@@ -10,6 +10,15 @@ if (!process.env.INTERNAL_SECRET) {
   appendFileSync('.env', `\nINTERNAL_SECRET=${secret}\n`);
   process.env.INTERNAL_SECRET = secret;
 }
+if (!process.env.LOCAL_DB_PASSWORD) {
+  process.env.LOCAL_DB_PASSWORD = randomBytes(32).toString('hex');
+  appendFileSync('.env', `LOCAL_DB_PASSWORD=${process.env.LOCAL_DB_PASSWORD}\n`);
+}
+if (process.argv.includes('--postgres')) {
+  for (const name of ['identity', 'learning', 'community', 'tutor']) {
+    process.env[`${name.toUpperCase()}_DATABASE_URL`] ??= `postgresql://${name}:${encodeURIComponent(process.env.LOCAL_DB_PASSWORD)}@127.0.0.1:5448/${name}`;
+  }
+}
 const children = [];
 let stopping = false;
 function start(args, label) {

@@ -1,0 +1,35 @@
+import type { Database } from '../../packages/runtime/database.js';
+import { createService,objectSchema,principalOf,requireRole,stringSchema } from '../../packages/runtime/http.js';
+import { createLearningRepository } from './repository.js';
+import {courseSchema,lessonSchema} from './schemas.js';
+import type {Course} from '../../packages/contracts/index.js';
+import type {ContentLesson} from './content.js';
+
+export async function createLearningApp({db,secret}:{db:Database;secret:string}) {
+  const repository=await createLearningRepository(db);
+  const app=createService('learning',db);
+  const goals={type:'array',maxItems:8,items:stringSchema(40)};
+  app.get('/v1/courses',async()=>({data:await repository.catalog()}));
+  app.get<{Params:{id:string}}>('/v1/courses/:id',async(request)=>({data:await repository.course(request.params.id)}));
+  app.get<{Params:{id:string}}>('/v1/lessons/:id',async(request)=>({data:await repository.lesson(request.params.id)}));
+  app.get('/v1/enrollments',async(request)=>({data:await repository.enrollments(principalOf(request,secret))}));
+  app.post<{Body:{courseId:string;goals:string[]}}>('/v1/enrollments',{schema:{body:objectSchema({courseId:stringSchema(80),goals})}},async(request,reply)=>reply.status(201).send({data:await repository.enroll(principalOf(request,secret),request.body)}));
+  app.patch<{Params:{id:string};Body:{explanationLocale:string;showPinyin:boolean;goals:string[]}}>('/v1/enrollments/:id/preferences',{schema:{body:objectSchema({explanationLocale:{type:'string',enum:['vi','en','zh']},showPinyin:{type:'boolean'},goals})}},async(request)=>({data:await repository.preferences(principalOf(request,secret),request.params.id,request.body)}));
+  app.post<{Body:{lessonId:string;mode:'practice'|'exam'}}>('/v1/attempts',{schema:{body:objectSchema({lessonId:stringSchema(80),mode:{type:'string',enum:['practice','exam']}})}},async(request,reply)=>reply.status(201).send({data:await repository.issue(principalOf(request,secret),request.body)}));
+  app.post<{Body:{courseId:string}}>('/v1/placement',{schema:{body:objectSchema({courseId:stringSchema(80)})}},async(request,reply)=>reply.status(201).send({data:await repository.issuePlacement(principalOf(request,secret),request.body.courseId)}));
+  app.post<{Params:{id:string};Body:{answers:Record<string,string>}}>('/v1/attempts/:id/submit',{schema:{params:objectSchema({id:{type:'string',format:'uuid'}}),body:objectSchema({answers:{type:'object',maxProperties:30,additionalProperties:stringSchema(2000,0)}})}},async(request)=>({data:await repository.submit(principalOf(request,secret),request.params.id,request.body.answers)}));
+  app.get('/v1/review',async(request)=>({data:await repository.review(principalOf(request,secret))}));
+  app.post<{Params:{id:string}}>('/v1/attempts/:id/cancel',async(request)=>({data:await repository.cancelAttempt(principalOf(request,secret),request.params.id)}));
+  app.get('/v1/history',async(request)=>({data:await repository.history(principalOf(request,secret))}));
+  app.get('/v1/dashboard',async(request)=>({data:await repository.dashboard(principalOf(request,secret))}));
+  app.get('/v1/learning-policy',async(request)=>({data:{examActive:await repository.activeExam(principalOf(request,secret))}}));
+  app.get('/v1/admin/languages',async(request)=>{requireRole(principalOf(request,secret),'editor');return{data:await repository.languages()};});
+  app.get('/v1/admin/courses',async(request)=>{requireRole(principalOf(request,secret),'editor');return{data:await repository.adminCourses()};});
+  app.get<{Params:{id:string}}>('/v1/admin/lessons/:id',async request=>{requireRole(principalOf(request,secret),'editor');return{data:await repository.adminLesson(request.params.id)};});
+  app.post<{Body:Course}>('/v1/admin/courses',{schema:{body:courseSchema}},async(request,reply)=>{const p=principalOf(request,secret);requireRole(p,'editor');return reply.status(201).send({data:await repository.addCourse(p,request.body)});});
+  app.put<{Params:{id:string};Body:{expectedVersion:number;lesson:ContentLesson}}>('/v1/admin/lessons/:id',{schema:{body:objectSchema({expectedVersion:{type:'integer',minimum:0},lesson:lessonSchema})}},async request=>{const p=principalOf(request,secret);requireRole(p,'editor');return{data:await repository.saveLesson(p,request.params.id,request.body.expectedVersion,request.body.lesson)};});
+  app.put<{Params:{code:string};Body:{curriculum:boolean;translations:boolean;audio:boolean;assessment:boolean;evidence:string}}>('/v1/admin/languages/:code/readiness',{schema:{body:objectSchema({curriculum:{type:'boolean'},translations:{type:'boolean'},audio:{type:'boolean'},assessment:{type:'boolean'},evidence:stringSchema(2000,20)})}},async request=>{const p=principalOf(request,secret);requireRole(p,'admin');return{data:await repository.readiness(p,request.params.code,request.body)};});
+  app.post<{Body:{code:string;name:string}}>('/v1/admin/languages',{schema:{body:objectSchema({code:{type:'string',pattern:'^[a-z]{2,3}(-[A-Za-z]{2,8})?$',maxLength:20},name:stringSchema(80)})}},async(request,reply)=>{const principal=principalOf(request,secret);requireRole(principal,'editor');return reply.status(201).send({data:await repository.addLanguage(principal,request.body)});});
+  app.post<{Params:{code:string}}>('/v1/admin/languages/:code/publish',async(request)=>{const principal=principalOf(request,secret);requireRole(principal,'admin');return{data:await repository.publishLanguage(principal,request.params.code)};});
+  return app;
+}

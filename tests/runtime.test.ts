@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve, relative } from 'node:path';
 
 test('runtime: a failed transaction leaves no partially recorded achievement', async () => {
   const { openDatabase } = await import('../packages/runtime/database.js');
@@ -29,7 +29,7 @@ test('runtime: migrations persist through restart and refuse modified historical
     await db.migrate('001', 'CREATE TABLE notes(id TEXT PRIMARY KEY, body TEXT NOT NULL)');
     assert.equal((await db.query<{ body: string }>('SELECT body FROM notes')).rows[0]?.body, 'learned today');
     await assert.rejects(db.migrate('001', 'CREATE TABLE notes(id TEXT PRIMARY KEY)'), /checksum/i);
-  } finally { await db.close(); await rm(directory, { recursive: true, force: true }); }
+  } finally { await db.close(); const target=resolve(directory);const rel=relative(resolve(tmpdir()),target);assert.ok(rel&&!rel.startsWith('..')&&target.includes('polyglot-runtime-'));await rm(target, { recursive: true, force: true }); }
 });
 
 test('runtime: forged or expired identity assertions cannot become a principal', async () => {
