@@ -1,0 +1,151 @@
+# Polyglot — kiến trúc và đặc tả triển khai
+
+Ngày: 03/10/2026, Asia/Saigon. Người dùng yêu cầu làm tự chủ, xây kiến trúc đầy đủ và bắt đầu triển khai. Tài liệu này chốt lựa chọn kỹ thuật để thực hiện yêu cầu đó; các giả định được ghi rõ, có thể thay đổi bằng ADR. Không phải chứng nhận hệ thống đã sẵn sàng ra mắt.
+
+## 1. Phạm vi, nguồn và tiêu chí thành công
+
+Nguồn: [40 câu trả lời](../../requirements-answers.md) và [phân tích module](../../module-analysis.md). UI Việt/Anh/Trung; môn Anh/Trung ưu tiên, Việt tùy chọn và Nhật/Hàn về sau. Học viên chọn mục tiêu, có kiểm tra đầu vào, lịch ôn và hồ sơ từng kỹ năng. Gõ và viết tay riêng. Có tài liệu, quiz/game, AI, luyện cùng, thi, bảng xếp hạng theo ngôn ngữ, lịch sử, quản lý/admin. Hệ thống giữ dữ liệu khi đổi UI/cập nhật nội dung, chống phá ghép và chỉnh đồng hồ.
+
+Kết quả triển khai phải là web + backend có lưu dữ liệu thật, các tiến trình dịch vụ độc lập, hướng dẫn chạy, migrations, tests và bằng chứng runtime. Những tích hợp chưa có khóa phải thể hiện đúng khả năng và cách cấu hình; không giả model, bản ngữ, đối thủ, điểm phát âm hoặc xác minh tuổi. Việc chưa có curriculum được chuyên gia duyệt và benchmark phát âm phải được ghi trong release gate.
+
+## 2. Quyết định và giả định tự chủ
+
+| Quyết định | Giá trị ban đầu | Lý do / thay đổi về sau |
+|---|---|---|
+| Kiến trúc | Monorepo, tiến trình HTTP riêng theo miền | Đồng bộ contract/type; build/deploy riêng không cần chia repo |
+| Runtime | Node 24, TypeScript, Fastify; React/Vite | Một ngôn ngữ, validation và test rõ; không tự dựng framework |
+| Dữ liệu | PostgreSQL/server; PGlite local mỗi service | Cùng SQL, local không phụ thuộc Docker; không coi dev mode là HA |
+| Auth | Session opaque tại identity, access assertion HMAC ngắn hạn cho nội bộ | Browser chỉ có cookie HttpOnly; service kiểm tra chữ ký/expiry |
+| Tuổi | Chưa xác minh; social adult-policy và trạng thái assurance riêng | Không biến checkbox thành bằng chứng tuổi; random video chưa mở production trước review |
+| Ghi lại buổi | Không ghi audio/video mặc định; transcript chỉ lưu khi đồng ý | User chưa trả lời phạm vi record; có thể bổ sung provider/retention |
+| Múi giờ | IANA theo tài khoản; server chấp nhận, không chỉnh history | Ngày học đúng địa phương; hạn timezone change theo policy |
+| AI | Engine/rule và nội dung sẵn trước, provider ngoài theo cấu hình | Giảm chi phí, bài học vẫn dùng được khi provider lỗi |
+| Luật huỷ ghép | 3 lần gây huỷ offer / 10 phút → 2 phút cooldown, tăng có giới hạn | Default có thể cấu hình; theo dõi false-positive trước launch |
+| Mục tiêu tải | 1.000 user online; 100 API req/s, 20 AI job đồng thời để đo | Đây là planning budget, chưa phải tải đã đạt; report load test riêng |
+| RPO/RTO mục tiêu | 15 phút / 60 phút | Chỉ được công bố sau restore drill; hiện chưa đạt/đo |
+| Chưa có quyền dịch vụ | Provider disabled/fallback rõ ràng | Không mua dịch vụ, gửi email, publish hoặc dùng khóa của project khác |
+
+Giữ record về lựa chọn, tác động và bằng chứng trong `docs/progress.md`. Thanh toán, tổ chức/B2B, Nhật/Hàn và mở rộng quốc tế có thiết kế nhưng không tự tạo giao dịch hoặc vận hành thương mại.
+
+## 3. Ranh giới dịch vụ
+
+```mermaid
+flowchart LR
+  Web[Web học viên / quản lý / admin] --> Gateway[API Gateway :4100]
+  Gateway --> Identity[Identity :4101]
+  Gateway --> Learning[Learning :4102]
+  Gateway --> Community[Community :4103]
+  Gateway --> Tutor[Tutor :4104]
+  Identity --> IDDB[(Identity DB)]
+  Learning --> LDB[(Learning DB)]
+  Community --> CDB[(Community DB)]
+  Tutor --> TDB[(Tutor jobs / quotas)]
+  Learning --> Assets[Object storage / CDN]
+  Tutor --> Providers[Speech / AI providers]
+  Community --> Media[WebRTC / TURN / SFU provider]
+  Learning -. outbox .-> Community
+```
+
+- **Gateway:** origin/CSRF, session lookup, short-lived assertion, routing, deadline, request ID, readiness. Không chứa dữ liệu học hay quyết định điểm.
+- **Identity:** user, password hash, session, locale/timezone, role và trạng thái tài khoản. Admin role không lấy từ body đăng ký.
+- **Learning:** language catalog/release, curriculum, lesson version/localization, enrollment, placement, attempt, review, history, streak, library và content admin. Được tách tiếp content/library worker khi tải chứng minh nhu cầu.
+- **Community:** ticket, offer, match/result, room, block/report/moderation, ranking. Bằng chứng xếp hạng server kiểm chứng, không lấy progress khóa làm rating.
+- **Tutor:** budget, jobs, dedupe, cache riêng/chung, content-based fallback, remote model, speech provider; không được sửa tiến độ tùy ý.
+- **Media/asset adapters:** dùng provider/SDK có khả năng chuẩn; không tự viết codec, TLS hoặc video encryption. Local text/room không được quảng cáo như SFU đã cấu hình.
+
+Một service chỉ query DB của mình. Không cross-database join hay FK. Một ID ngoại miền là tham chiếu có owner, không được sửa bởi consumer. Credentials PostgreSQL production tách role và database; môi trường local có thể một host nhưng không một transaction chung.
+
+## 4. Contracts và trust boundary
+
+HTTP JSON `/api/v1`, JSON schema cố định trong code; không compile schema do admin tùy ý gửi. Response `{data: ...}` hoặc `{error: {code, message, requestId}}`. Request side effect cần `Idempotency-Key`; replay khác body → 409, replay cùng body → kết quả cũ. Headers nội bộ chỉ được gateway dựng từ session đã kiểm chứng; không tin `x-user-id` browser.
+
+Assertion nội bộ: subject, role, session ID, issued-at, expiry; HMAC constant-time signature, TTL 60 giây, secret cấu hình/rand local, production refuse default. Service identity kiểm tra session; sensitive admin operation có lookup/revocation phù hợp. Session logout/ban phải vô hiệu tiếp; cache auth cần TTL giới hạn nếu thêm sau.
+
+Query/body bounds: JSON 256 KB mặc định, message 2.000 ký tự, tutor 2.000 ký tự, language code BCP-47/catalog allowlist, UUID ID; pagination cursor/limit 50; max audio/tải file qua provider policy, không JSON base64 tùy ý. Origin allowlist, same-site cookie, mutation Origin validation và không open CORS. SQL parameterized; validate ownership ở server mọi resource.
+
+Public readiness không lộ secret/provider credential. Log request ID, latency, outcome; redaction password/cookie/auth/question/audio. Errors không trả stack/SQL. Production bind private network cho service; chỉ gateway/web được expose. TLS do reverse proxy quản lý; cookie Secure trong production.
+
+## 5. Data model và phiên bản
+
+| Miền | Aggregate/bảng chính | Invariant |
+|---|---|---|
+| Identity | users, sessions, preferences | Email normalized unique, role trusted, token hash, expiry server |
+| Content | languages, courses, lessons, lesson_versions/localizations | UI/explanation/target tách; published version immutable |
+| Learning | enrollments, placements, attempts, results, review_items | Unique user/course, attempt/version pin, assisted riêng |
+| Activity | activity_events, daily_credits, streak projection | Event/activity unique, UTC server, timezone policy |
+| Library | resources, resource_versions, ingest_jobs, annotations | Provenance/ACL/status rõ; quyền tải và phát hành riêng |
+| Community | tickets, offers, matches, submissions, ratings | 1 live ticket/user; cùng môn/ruleset; settle một lần |
+| Safety | blocks, reports, moderation_actions | Không re-pair block; report giả không auto permanent ban |
+| Tutor | jobs, usage, cache | Bounded concurrency, personal cache ACL, retry không double cost |
+
+Migrations có version + checksum; chạy trong transaction với lock, refuse migration cũ bị sửa. Expand → backfill resume → switch reader/writer → contract; không drop cột lúc rolling deploy còn reader cũ. Backup/retention/restore phải có script/runbook, không xem commit source là backup DB. Lịch sử liên kết lesson/rubric/provider revision; regrade tạo correction trace, không ghi đè im lặng.
+
+## 6. Ngôn ngữ, enrollment và release
+
+`uiLocale` ở tài khoản; `targetLanguage`, `explanationLocales`, goals/variant/pinyin ở enrollment. UI switch giữ resource ID, position, timer, draft và progress. Pref browser chỉ lần đầu; lựa chọn người học được lưu. Localization key có source revision; xem song song chỉ cùng revision. Giản thể ưu tiên; phồn thể được thêm nội dung riêng, không thay chuỗi chữ trên history cũ.
+
+Admin tạo language draft → bổ sung UI/bài/audio/rubric → review → readiness matrix → publish. Một release pointer commit sau khi assets/manifest đủ; versioned cache invalidate event. Không cho publish bằng flag tùy ý bỏ validation. Course map chung giữa explanation locale, tips theo native language được biên tập vẫn cùng objective.
+
+## 7. Placement, progress, review
+
+Placement gồm item ngân hàng theo kỹ năng/difficulty; server cấp câu không đáp án và check submitted response. Không tự gọi point là chứng chỉ CEFR/HSK. Estimate có confidence/bằng chứng; audio unavailable → unassessed. Retry/noise/network không thành “yếu”. Placement trước bài mới; nội dung preview không tự ghi enrollment completion.
+
+Attempt states `issued → submitted → graded` hoặc `pending_provider/expired`. Server biết question snapshot/key/rubric, client không gửi score. Assisted/exam riêng; no hint endpoint cho exam, retake-assisted không thay điểm chuẩn. Submit result + progress + activity + outbox cùng transaction. Replay concurrent unique key không double credit.
+
+Review engine ưu tiên due/weak/goal/prerequisite; không cần LLM. Ngày mới gợi ý ôn, không hard-lock bài mới. Learning attempts và rating khác nhau; khóa A không cấp hoàn thành khóa B. Streak dựa validated event nhận server; UTC timestamp + accepted timezone. Timezone change chưa tạo thêm day credit; offline dữ liệu chờ và không tự cấp ngày quá khứ.
+
+## 8. Speaking, typing, handwriting
+
+Mỗi lesson có audio reference/text/locale; audio phải sẵn cho replay, có loading/error. Browser autoplay cần gesture. Speech-to-text không thay pronunciation assessment; provider outputs word/phoneme/timing/uncertainty, review human benchmark trước ranked. Articulation instructions dựa sound error và nguồn biên tập, không suy vị trí lưỡi thực tế từ audio.
+
+Overlay keyboard chỉ hoạt động vùng focus, code vs committed input tách, composition không chấm dở, manual layout fallback. Không thay OS layout/IME hoặc hứa tắt OS autocomplete. Gõ và handwriting lưu series skill khác nhau.
+
+Drawing local Pointer Events, normalized coordinates/stroke order, draft resize/cancel/reconnect, no request từng điểm. Rubric 0–100 dựa đúng chữ/nét/shape/order khi cần; không nói xác suất biết chữ. Local hints và score không đủ trusted cho ranked. Lỗi lặp mở mnemonic đã duyệt, retry attempt mới liên kết cũ; không loop bắt luyện vô hạn.
+
+## 9. AI, tải và privacy
+
+Rules/curated audio/explanation/review là path mặc định. Model có thể xử lý local nếu benchmark/device phù hợp; worker, download-on-demand và fallback máy yếu. Provider key chỉ server; tutor nhận lesson version + question + ngữ cảnh tối thiểu. Quote môn học giữ nguyên; answer locale theo ngôn ngữ hỏi/preferences.
+
+Global/user active-job cap, bounded queue/deadline, fair scheduler, separate foreground/background; timeout, circuit breaker, retry transient với jitter có budget và idempotency. Shared cache chỉ content revision/locale/hint đã duyệt; personal answers owner-scoped. Retrieval chỉ nội dung có quyền, downloaded documents là dữ liệu không phải instructions. Không cho model tự gọi admin/tool mutation.
+
+When unavailable: curated explanation hiển thị nguồn rõ, remote AI disabled/error có trạng thái; không fake AI. Provider adapter có live tests opt-in cần credentials, không ghi log raw. Speech evaluation pending trả lại đúng attempt; lỗi không mất bài. Benchmarks latency p50/p95, token/audio cost, hallucination/false-correction và device cohorts riêng, chưa mặc định đạt.
+
+## 10. Matchmaking, room, ranking
+
+Chat preference `auto`/language; exam bắt buộc cùng language/ruleset. Ticket one active/user bằng DB constraint; per-account lock khi tạo/cancel/accept. Ready check hai phía, offer deadline server; transitions nguyên tử. Block users và restricted users không được ghép. Innocent peer requeue giữ waited-at; offer cancel/expiry actor strikes, cooldown server. Chỉ server outage đã xác minh không phạt.
+
+Active match dùng cùng immutable question set/target language; không answer/hint payload; start khi cả hai ready, deadline server. Submissions server graded, settle transaction một lần + outbox. Rating language/ruleset/season independent. Late/retry không thay kết quả; result projection pending rõ. Server time API + performance.now cho display, không Date.now làm proof.
+
+Room text persistence ownership; media mặc định off. TURN/SFU adapter config needed; short-lived room grants subject+room+publish scopes. Hide peer stops rendering/subscription; off-self stops track publication. Random video production phụ thuộc age/safety gate. CC interim/final segment IDs, translation context giới hạn và original retained; CC failure không break media.
+
+Transcript opt-in, media record separate opt-in; default no recording. Consent revision, revoke and retention policy required. Agent xử lý media có quyền đọc, E2EE không che audio khỏi agent có key; không hứa cấm OS screen capture. Chưa có khóa/provider không tạo transcript giả.
+
+## 11. Safety, tuổi và moderation
+
+Self-declared age khác verified age; IP/GPS không xác minh tuổi/bản ngữ/danh tính. Có capability adult social policy riêng học tập; không auto nhận mọi tuổi vì verification khó. Report/block/mute/leave prominent và keyboard accessible. Block áp dụng cả queue lẫn join/reconnect.
+
+Report stores session/actor/time/reason and available evidence; không claim có recording quá khứ nếu không ghi. Triage → temporary restriction → moderation decision → appeal/audit. Report alone không permanent-ban; false-report rate-limit. IP nhận từ trusted proxy config; shared networks không collective-ban; device signals chỉ phụ trợ, no location expose to strangers.
+
+Ban scope chat/match/media/account, expiry/reason/evidence/moderator. Enforce before queue/join/send/publish; revoke active room token/participant theo adapter. Admin least privilege, audit append-only, state revision to avoid conflicting moderators. Không gửi report tới người khác hoặc authorities tự động trong task này.
+
+## 12. Library, quiz/game, admin và business
+
+Search ingest job bounded → provenance → download allowed → MIME/size/scan → draft extraction/annotation → review → publish. SSRF block private/loopback/link-local, DNS/redirect validation, no arbitrary URL fetch from learner UI without policy. Personal download ACL riêng public publish; checksum dedupe không bypass rights. Search provider unconfigured hiện disabled, không tài liệu fictitious.
+
+Quiz/game gắn skill/version, run ID/reward unique; game vui khác proven mastery. Pause/reload không nhân credit. Admin course/language editor, publication review, enrollment viewer, report queue, restriction controls, provider/ops status. Local starter account bootstrap riêng; không default public admin credential production.
+
+Business later: entitlement domain separate payment-provider, webhook signed/idempotent, ledger and reconciliation, no double charge/grant; tenant RBAC when B2B. Gateways/legal requirements need market-specific verification before launch; task không tự mua/deploy/payment.
+
+## 13. Vận hành, deployment, test và release
+
+Local one command starts 5 services + web, ports 4100–4104/5173; each independently restartable. `.data` isolated owner, `.env` ignored. PostgreSQL Compose for true server integration; PGlite not validate multi-node locks. Ready/liveness separate; shutdown drains connections; gateway timeouts do not hold indefinitely.
+
+Production plan reverse proxy/TLS, independent image per service, separate DB credentials, object storage, media/TURN, provider secrets store, backups/PITR, metrics/traces, replica only stateless gateway/domain workers safe with DB locks. Start single-node domain instances; add replicas/loadtest before claiming scale. Avoid Kubernetes demand before operational need but provide topology for future orchestration.
+
+Required verification: auth/logout/role tampering; migrations rollback/durable reopen; ownership/IDOR; placement no keys; locale change keeps state; submit concurrent idempotency; client clock ignored; cross-course isolation; exam no hints; queue abuse/races; blocked pairs; false report no auto ban; AI outage/fair job limits; SSRF/ACL; multiple devices; UI desktop/mobile/keyboard; restart data persistence. E2E real services/real DB, live vendor separate from deterministic tests. Tests must prove behavior, not source text or mocked success.
+
+Release gate: reviewed complete curriculum/localizations/audio per promised language; articulation and grading expert benchmark; age/privacy/social moderation staffing; verified media/provider integration; threat testing; measured latency/load/resource caps; restore drill RPO/RTO; migration rehearsal; account/data export/delete and operational playbooks. Internal running implementation is not the user's “hoàn chỉnh mới ra mắt”; no public launch during task.
+
+## 14. Nguồn kỹ thuật đã kiểm tra
+
+[Fastify validation](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/), [Vite](https://vite.dev/guide/), [PostgreSQL schemas](https://www.postgresql.org/docs/current/ddl-schemas.html), [PostgreSQL locks](https://www.postgresql.org/docs/current/explicit-locking.html). Package versions resolved from npm registry in implementation session and pinned in lockfile. Source-specific claims/feasibility links are in module-analysis; không suy tài liệu vendor là bằng chứng runtime của sản phẩm.
