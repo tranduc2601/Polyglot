@@ -3,7 +3,7 @@ import type { Database } from './database.js';
 import { AppError, verifyAssertion, type Principal } from './security.js';
 
 export function createService(name: string, db?: Database) {
-  const app = Fastify({ bodyLimit: 262144, logger: false, requestTimeout: 15000 });
+  const app = Fastify({ bodyLimit: 262144, logger: false, requestTimeout: 15000, ajv: { customOptions: { removeAdditional: false } } });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) return reply.status(error.status).send({ error: { code: error.code, message: error.message, requestId: request.id } });
     if (error && typeof error === 'object' && 'validation' in error && error.validation) return reply.status(400).send({ error: { code: 'INVALID_INPUT', message: 'Dữ liệu chưa hợp lệ.', requestId: request.id } });

@@ -1,0 +1,46 @@
+import { existsSync, appendFileSync, readFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { loadEnvFile } from 'node:process';
+import { setTimeout as delay } from 'node:timers/promises';
+
+if (existsSync('.env')) loadEnvFile('.env');
+if (!process.env.INTERNAL_SECRET) {
+  const secret = randomBytes(48).toString('hex');
+  appendFileSync('.env', `\nINTERNAL_SECRET=${secret}\n`);
+  process.env.INTERNAL_SECRET = secret;
+}
+const children = [];
+let stopping = false;
+function start(args, label) {
+  const child = spawn(process.execPath, args, { stdio: 'inherit', env: process.env, windowsHide: true });
+  children.push(child);
+  child.on('exit', (code) => {
+    if (!stopping && code !== 0) {
+      console.error(`${label} exited (${code}). Other services remain visible through /api/v1/status.`);
+    }
+  });
+  return child;
+}
+const requested = process.argv.find((arg) => arg.startsWith('--services='))?.split('=')[1]?.split(',');
+const domains = ['identity', 'learning', 'community', 'tutor'].filter((name) => existsSync(`apps/${name}/app.ts`) && (!requested || requested.includes(name)));
+for (const name of domains) start(['--import', 'tsx', 'scripts/service.ts', name], name);
+for (let attempt = 0; attempt < 80; attempt++) {
+  try { if ((await fetch('http://127.0.0.1:4101/health/ready', { signal: AbortSignal.timeout(500) })).ok) break; }
+  catch { /* Domain startup is observed, not restarted on a single timeout. */ }
+  await delay(250);
+}
+start(['--import', 'tsx', 'scripts/service.ts', 'gateway'], 'gateway');
+if (existsSync('apps/web/vite.config.ts') && !process.argv.includes('--no-web')) {
+  start(['node_modules/vite/bin/vite.js', '--config', 'apps/web/vite.config.ts', '--host', '127.0.0.1'], 'web');
+}
+console.log('Gateway: http://localhost:4100 — status: /api/v1/status');
+if (existsSync('apps/web/vite.config.ts')) console.log('Web: http://localhost:5173');
+function shutdown() {
+  if (stopping) return;
+  stopping = true;
+  for (const child of children) if (child.exitCode === null) child.kill('SIGTERM');
+  setTimeout(() => process.exit(0), 1000).unref();
+}
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

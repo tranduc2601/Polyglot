@@ -1,0 +1,82 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import type { Database } from '../../packages/runtime/database.js';
+import { AppError, checkPassword, hashPassword, hashToken, type Principal } from '../../packages/runtime/security.js';
+import type { User } from '../../packages/contracts/index.js';
+
+interface UserRow { id: string; name: string; email: string; password_hash: string; role: User['role']; ui_locale: string; timezone: string; age_assurance: User['ageAssurance']; status: string }
+const userView = (row: UserRow): User => ({ id: row.id, name: row.name, email: row.email, role: row.role, uiLocale: row.ui_locale, timezone: row.timezone, ageAssurance: row.age_assurance });
+export async function createIdentityRepository(db: Database) {
+  await db.migrate('identity-001', `
+    CREATE TABLE users (
+      id UUID PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL,
+      role TEXT NOT NULL DEFAULT 'learner' CHECK(role IN ('learner','editor','admin')),
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','disabled')),
+      ui_locale TEXT NOT NULL DEFAULT 'vi', timezone TEXT NOT NULL DEFAULT 'Asia/Saigon',
+      age_assurance TEXT NOT NULL DEFAULT 'unverified' CHECK(age_assurance IN ('unverified','verified')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE TABLE sessions (
+      id UUID PRIMARY KEY, user_id UUID NOT NULL REFERENCES users(id), token_hash TEXT NOT NULL UNIQUE,
+      expires_at TIMESTAMPTZ NOT NULL, revoked_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX sessions_user_idx ON sessions(user_id);
+    CREATE TABLE auth_limits (key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, window_start TIMESTAMPTZ NOT NULL DEFAULT now());
+  `);
+  async function createSession(user: User) {
+    const sessionToken = randomBytes(32).toString('base64url');
+    await db.query("INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES ($1,$2,$3,now()+interval '30 days')", [randomUUID(), user.id, hashToken(sessionToken)]);
+    return { user, sessionToken };
+  }
+  async function inspect(token: string) {
+    const result = await db.query<UserRow & { session_id: string }>(`SELECT u.*,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id
+      WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.status='active'`, [hashToken(token)]);
+    const row = result.rows[0];
+    if (!row) throw new AppError(401, 'SESSION_EXPIRED', 'Phiên đăng nhập đã hết hạn.');
+    return { user: userView(row), principal: { userId: row.id, role: row.role, sessionId: row.session_id } satisfies Principal };
+  }
+  return {
+    async register(input: { name: string; email: string; password: string; uiLocale?: string }) {
+      const email = input.email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !input.name.trim()) throw new AppError(400, 'INVALID_INPUT', 'Tên hoặc email chưa hợp lệ.');
+      const passwordHash = await hashPassword(input.password);
+      try {
+        const row = (await db.query<UserRow>('INSERT INTO users(id,name,email,password_hash,ui_locale) VALUES ($1,$2,$3,$4,$5) RETURNING *', [randomUUID(), input.name.trim(), email, passwordHash, input.uiLocale ?? 'vi'])).rows[0]!;
+        return await createSession(userView(row));
+      } catch (error) {
+        if (error && typeof error === 'object' && 'code' in error && error.code === '23505') throw new AppError(409, 'EMAIL_EXISTS', 'Email này đã được đăng ký.');
+        throw error;
+      }
+    },
+    async login(input: { email: string; password: string }, address: string) {
+      const email = input.email.trim().toLowerCase();
+      const limitKey = hashToken(`${address}:${email}`);
+      const attempts = (await db.query<{ attempts: number }>(`INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
+        ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN auth_limits.window_start<now()-interval '10 minutes' THEN 1 ELSE auth_limits.attempts+1 END,
+        window_start=CASE WHEN auth_limits.window_start<now()-interval '10 minutes' THEN now() ELSE auth_limits.window_start END RETURNING attempts`, [limitKey])).rows[0]!.attempts;
+      if (attempts > 20) throw new AppError(429, 'LOGIN_COOLDOWN', 'Hãy đợi một chút rồi đăng nhập lại.');
+      const row = (await db.query<UserRow>('SELECT * FROM users WHERE email=$1', [email])).rows[0];
+      const fallbackHash = 'scrypt:5a14d88938521f41e3c0047d2cf38678:' + '00'.repeat(64);
+      const valid = await checkPassword(input.password, row?.password_hash ?? fallbackHash);
+      if (!row || !valid || row.status !== 'active') throw new AppError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu chưa đúng.');
+      await db.query('DELETE FROM auth_limits WHERE key=$1', [limitKey]);
+      return createSession(userView(row));
+    },
+    inspect,
+    async logout(token: string) { await db.query('UPDATE sessions SET revoked_at=now() WHERE token_hash=$1 AND revoked_at IS NULL', [hashToken(token)]); },
+    async current(principal: Principal) {
+      const row = (await db.query<UserRow>(`SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id
+        WHERE u.id=$1 AND s.id=$2 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.status='active'`, [principal.userId, principal.sessionId])).rows[0];
+      if (!row) throw new AppError(401, 'SESSION_EXPIRED', 'Phiên đăng nhập đã hết hạn.');
+      return userView(row);
+    },
+    async preferences(principal: Principal, input: { uiLocale: string; timezone?: string }) {
+      await this.current(principal);
+      if (input.timezone) {
+        try { new Intl.DateTimeFormat('en', { timeZone: input.timezone }); }
+        catch { throw new AppError(400, 'INVALID_TIMEZONE', 'Múi giờ chưa hợp lệ.'); }
+      }
+      const row = (await db.query<UserRow>('UPDATE users SET ui_locale=$2,timezone=COALESCE($3,timezone) WHERE id=$1 RETURNING *', [principal.userId, input.uiLocale, input.timezone ?? null])).rows[0]!;
+      return userView(row);
+    },
+  };
+}
