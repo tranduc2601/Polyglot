@@ -3,17 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.0.0" },
+  "engines": {
+    "node": ">=24.0.0"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
-    "test": "tsx --test tests/**/*.test.ts",
-    "typecheck": "tsc --noEmit",
+    "test": "tsx --test --test-concurrency=2 tests/**/*.test.ts",
+    "typecheck": "tsc --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "build": "vite build --config apps/web/vite.config.ts",
     "test:e2e": "playwright test",
-    "db:check": "tsx scripts/check-database.ts"
+    "db:check": "tsx scripts/check-database.ts",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "format": "prettier --write apps packages scripts tests playwright.config.ts tsconfig.json package.json"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.8",
+    "@phosphor-icons/react": "2.1.10",
     "fastify": "5.12.5",
     "pg": "8.23.1",
     "react": "19.3.0",
@@ -26,6 +31,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "6.1.1",
+    "prettier": "3.9.9",
     "tsx": "4.23.15",
     "typescript": "7.0.2",
     "vite": "8.3.2"

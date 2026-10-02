@@ -1,30 +1,147 @@
-import Fastify, { type FastifyRequest } from 'fastify';
-import type { Database } from './database.js';
-import { AppError, verifyAssertion, type Principal } from './security.js';
+import Fastify, { type FastifyRequest } from "fastify";
+import type { Database } from "./database.js";
+import { AppError, verifyAssertion, type Principal } from "./security.js";
 
-export function createService(name: string, db?: Database) {
-  const app = Fastify({ bodyLimit: 262144, logger: false, requestTimeout: 15000, ajv: { customOptions: { removeAdditional: false } } });
+export function createService(name: string, db?: Database, bodyLimit = 262144) {
+  const app = Fastify({
+    bodyLimit,
+    logger: {
+      level: process.env.LOG_LEVEL ?? "warn",
+      redact: [
+        "req.headers.authorization",
+        "req.headers.cookie",
+        "res.headers.set-cookie",
+      ],
+    },
+    requestTimeout: 15000,
+    ajv: { customOptions: { removeAdditional: false } },
+  });
   app.setErrorHandler((error, request, reply) => {
-    if (error instanceof AppError) return reply.status(error.status).send({ error: { code: error.code, message: error.message, requestId: request.id } });
-    if (error && typeof error === 'object' && 'validation' in error && error.validation) return reply.status(400).send({ error: { code: 'INVALID_INPUT', message: 'Dữ liệu chưa hợp lệ.', requestId: request.id } });
-    app.log.error({ error, requestId: request.id }, 'request failed');
-    return reply.status(500).send({ error: { code: 'INTERNAL_ERROR', message: 'Không thể xử lý lúc này.', requestId: request.id } });
+    if (
+      error &&
+      typeof error === "object" &&
+      "statusCode" in error &&
+      [400, 413, 415].includes(Number(error.statusCode))
+    )
+      return reply
+        .status(Number(error.statusCode))
+        .send({
+          error: {
+            code: "INVALID_INPUT",
+            message: "Dữ liệu hoặc kích thước yêu cầu chưa hợp lệ.",
+            requestId: request.id,
+          },
+        });
+    if (error instanceof AppError)
+      return reply.status(error.status).send({
+        error: {
+          code: error.code,
+          message: error.message,
+          requestId: request.id,
+        },
+      });
+    if (
+      error &&
+      typeof error === "object" &&
+      "validation" in error &&
+      error.validation
+    )
+      return reply.status(400).send({
+        error: {
+          code: "INVALID_INPUT",
+          message: "Dữ liệu chưa hợp lệ.",
+          requestId: request.id,
+        },
+      });
+    app.log.error(
+      {
+        code:
+          error && typeof error === "object" && "code" in error
+            ? String(error.code)
+            : "INTERNAL_ERROR",
+        requestId: request.id,
+        route: request.routeOptions.url,
+      },
+      "request failed",
+    );
+    return reply.status(500).send({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Không thể xử lý lúc này.",
+        requestId: request.id,
+      },
+    });
   });
-  app.get('/health/live', async () => ({ data: { service: name, status: 'alive' } }));
-  app.get('/health/ready', async () => {
-    if (db) await db.query('SELECT 1');
-    return { data: { service: name, status: 'ready' } };
+  app.get("/health/live", async () => ({
+    data: { service: name, status: "alive" },
+  }));
+  app.get("/health/ready", async () => {
+    if (db) await db.query("SELECT 1");
+    return { data: { service: name, status: "ready" } };
   });
+  const measurements = new Map<
+    string,
+    { requests: number; errors: number; totalMs: number; maxMs: number }
+  >();
+  app.addHook("onResponse", async (request, reply) => {
+    const key = `${request.method} ${request.routeOptions.url ?? "unknown"}`;
+    const row = measurements.get(key) ?? {
+      requests: 0,
+      errors: 0,
+      totalMs: 0,
+      maxMs: 0,
+    };
+    row.requests++;
+    if (reply.statusCode >= 500) row.errors++;
+    row.totalMs += reply.elapsedTime;
+    row.maxMs = Math.max(row.maxMs, reply.elapsedTime);
+    measurements.set(key, row);
+  });
+  app.get("/metrics", async () => ({
+    data: {
+      service: name,
+      uptimeSeconds: Math.round(process.uptime()),
+      routes: Array.from(measurements, ([route, m]) => ({
+        route,
+        requests: m.requests,
+        serverErrors: m.errors,
+        averageMs: Math.round(m.totalMs / m.requests),
+        maxMs: Math.round(m.maxMs),
+      })),
+    },
+  }));
   return app;
 }
-export function principalOf(request: FastifyRequest, secret: string): Principal {
+export function principalOf(
+  request: FastifyRequest,
+  secret: string,
+): Principal {
   const header = request.headers.authorization;
-  const principal = typeof header === 'string' && header.startsWith('Bearer ') ? verifyAssertion(header.slice(7), secret) : null;
-  if (!principal) throw new AppError(401, 'UNAUTHENTICATED', 'Vui lòng đăng nhập.');
+  const principal =
+    typeof header === "string" && header.startsWith("Bearer ")
+      ? verifyAssertion(header.slice(7), secret)
+      : null;
+  if (!principal)
+    throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
   return principal;
 }
-export function requireRole(principal: Principal, role: 'admin' | 'editor'): void {
-  if (principal.role !== 'admin' && principal.role !== role) throw new AppError(403, 'FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này.');
+export function requireRole(
+  principal: Principal,
+  role: "admin" | "editor",
+): void {
+  if (principal.role !== "admin" && principal.role !== role)
+    throw new AppError(
+      403,
+      "FORBIDDEN",
+      "Bạn không có quyền thực hiện thao tác này.",
+    );
 }
-export const objectSchema = (properties: Record<string, unknown>, required = Object.keys(properties)) => ({ type: 'object', additionalProperties: false, properties, required });
-export const stringSchema = (maxLength = 2000, minLength = 1) => ({ type: 'string', minLength, maxLength });
+export const objectSchema = (
+  properties: Record<string, unknown>,
+  required = Object.keys(properties),
+) => ({ type: "object", additionalProperties: false, properties, required });
+export const stringSchema = (maxLength = 2000, minLength = 1) => ({
+  type: "string",
+  minLength,
+  maxLength,
+});

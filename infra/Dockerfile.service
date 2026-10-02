@@ -1,0 +1,11 @@
+FROM node:24-alpine
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY packages ./packages
+COPY apps ./apps
+COPY scripts ./scripts
+COPY tsconfig.json ./
+USER node
+ENV HOST=0.0.0.0
+ENTRYPOINT ["node","--import","tsx","scripts/service.ts"]

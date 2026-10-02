@@ -1,16 +1,67 @@
-import { randomUUID, createHash } from 'node:crypto';
-import type { Database, SqlClient } from '../../packages/runtime/database.js';
-import { AppError, type Principal } from '../../packages/runtime/security.js';
-import type { Enrollment, Grade, Course } from '../../packages/contracts/index.js';
-import { courses, lessons, normalizeAnswer, publicLesson, type ContentLesson } from './content.js';
+import { randomUUID, createHash } from "node:crypto";
+import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { AppError, type Principal } from "../../packages/runtime/security.js";
+import type {
+  Enrollment,
+  Grade,
+  Course,
+} from "../../packages/contracts/index.js";
+import {
+  courses,
+  lessons,
+  normalizeAnswer,
+  publicLesson,
+  type ContentLesson,
+} from "./content.js";
 
-interface EnrollmentRow { id: string; user_id: string; course_id: string; language: string; goals: string[]; explanation_locale: string; show_pinyin: boolean; placement_level: number | null; completed_lessons: string[]; skill_profile:Enrollment['skillProfile'] }
-interface AttemptRow { id: string; user_id: string; lesson_id: string; course_id: string; language: string; mode: 'practice' | 'exam' | 'placement'; content: ContentLesson; expires_at: Date; submitted_at: Date | null; payload_hash: string | null }
-const viewEnrollment = (row: EnrollmentRow): Enrollment => ({ id: row.id, courseId: row.course_id, language: row.language, goals: row.goals, explanationLocale: row.explanation_locale, showPinyin: row.show_pinyin, placementLevel: row.placement_level, completedLessons: row.completed_lessons,skillProfile:row.skill_profile });
-const digestAnswers = (answers: Record<string, string>) => createHash('sha256').update(JSON.stringify(Object.entries(answers).sort(([a],[b]) => a.localeCompare(b)))).digest('hex');
+interface EnrollmentRow {
+  id: string;
+  user_id: string;
+  course_id: string;
+  language: string;
+  goals: string[];
+  explanation_locale: string;
+  show_pinyin: boolean;
+  placement_level: number | null;
+  completed_lessons: string[];
+  skill_profile: Enrollment["skillProfile"];
+}
+interface AttemptRow {
+  id: string;
+  user_id: string;
+  lesson_id: string;
+  course_id: string;
+  language: string;
+  mode: "practice" | "exam" | "placement";
+  content: ContentLesson;
+  expires_at: Date;
+  submitted_at: Date | null;
+  payload_hash: string | null;
+}
+const viewEnrollment = (row: EnrollmentRow): Enrollment => ({
+  id: row.id,
+  courseId: row.course_id,
+  language: row.language,
+  goals: row.goals,
+  explanationLocale: row.explanation_locale,
+  showPinyin: row.show_pinyin,
+  placementLevel: row.placement_level,
+  completedLessons: row.completed_lessons,
+  skillProfile: row.skill_profile,
+});
+const digestAnswers = (answers: Record<string, string>) =>
+  createHash("sha256")
+    .update(
+      JSON.stringify(
+        Object.entries(answers).sort(([a], [b]) => a.localeCompare(b)),
+      ),
+    )
+    .digest("hex");
 
 export async function createLearningRepository(db: Database) {
-  await db.migrate('learning-001', `
+  await db.migrate(
+    "learning-001",
+    `
     CREATE TABLE languages (code TEXT PRIMARY KEY, name TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('draft','published')), readiness JSONB NOT NULL DEFAULT '{}');
     CREATE TABLE courses (id TEXT PRIMARY KEY, language TEXT NOT NULL REFERENCES languages(code), content JSONB NOT NULL, published BOOLEAN NOT NULL DEFAULT true);
     CREATE TABLE lessons (id TEXT PRIMARY KEY, course_id TEXT NOT NULL REFERENCES courses(id), version INTEGER NOT NULL, content JSONB NOT NULL, UNIQUE(id,version));
@@ -29,195 +80,806 @@ export async function createLearningRepository(db: Database) {
     CREATE TABLE review_items (id UUID PRIMARY KEY, user_id UUID NOT NULL, course_id TEXT NOT NULL, lesson_id TEXT NOT NULL, question_id TEXT NOT NULL,
       due_at TIMESTAMPTZ NOT NULL DEFAULT now(), mistakes INTEGER NOT NULL DEFAULT 1, UNIQUE(user_id,course_id,question_id));
     CREATE TABLE content_audit (id UUID PRIMARY KEY, actor UUID NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
-  `);
-  await db.migrate('learning-002', "ALTER TABLE enrollments ADD COLUMN skill_profile JSONB NOT NULL DEFAULT '{}'; ALTER TABLE learning_attempts ADD COLUMN cancelled_at TIMESTAMPTZ;");
-  await db.migrate('learning-003', `CREATE TABLE lesson_revisions(lesson_id TEXT NOT NULL,version INTEGER NOT NULL,content JSONB NOT NULL,actor UUID,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(lesson_id,version)); INSERT INTO lesson_revisions(lesson_id,version,content) SELECT id,version,content FROM lessons;`);
+  `,
+  );
+  await db.migrate(
+    "learning-002",
+    "ALTER TABLE enrollments ADD COLUMN skill_profile JSONB NOT NULL DEFAULT '{}'; ALTER TABLE learning_attempts ADD COLUMN cancelled_at TIMESTAMPTZ;",
+  );
+  await db.migrate(
+    "learning-003",
+    `CREATE TABLE lesson_revisions(lesson_id TEXT NOT NULL,version INTEGER NOT NULL,content JSONB NOT NULL,actor UUID,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(lesson_id,version)); INSERT INTO lesson_revisions(lesson_id,version,content) SELECT id,version,content FROM lessons;`,
+  );
   await db.transaction(async (tx) => {
-    for (const [code,name,state] of [['en','English','published'],['zh','中文','published'],['vi','Tiếng Việt','draft']]) {
-      await tx.query('INSERT INTO languages(code,name,state) VALUES ($1,$2,$3) ON CONFLICT(code) DO NOTHING', [code,name,state]);
+    for (const [code, name, state] of [
+      ["en", "English", "published"],
+      ["zh", "中文", "published"],
+      ["vi", "Tiếng Việt", "draft"],
+    ]) {
+      await tx.query(
+        "INSERT INTO languages(code,name,state) VALUES ($1,$2,$3) ON CONFLICT(code) DO NOTHING",
+        [code, name, state],
+      );
     }
-    for (const course of courses) await tx.query('INSERT INTO courses(id,language,content) VALUES ($1,$2,$3) ON CONFLICT(id) DO NOTHING', [course.id, course.language, JSON.stringify(course)]);
-    for (const lesson of lessons) await tx.query('INSERT INTO lessons(id,course_id,version,content) VALUES ($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING', [lesson.id,lesson.courseId,lesson.version,JSON.stringify(lesson)]);
+    for (const course of courses)
+      await tx.query(
+        "INSERT INTO courses(id,language,content) VALUES ($1,$2,$3) ON CONFLICT(id) DO NOTHING",
+        [course.id, course.language, JSON.stringify(course)],
+      );
+    for (const lesson of lessons)
+      await tx.query(
+        "INSERT INTO lessons(id,course_id,version,content) VALUES ($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING",
+        [lesson.id, lesson.courseId, lesson.version, JSON.stringify(lesson)],
+      );
   });
   async function getCourse(id: string) {
-    const row = (await db.query<{ content: Course }>("SELECT c.content FROM courses c JOIN languages l ON l.code=c.language WHERE c.id=$1 AND c.published=true AND l.state='published'", [id])).rows[0];
-    if (!row) throw new AppError(404, 'COURSE_NOT_FOUND', 'Không tìm thấy khóa học.');
+    const row = (
+      await db.query<{ content: Course }>(
+        "SELECT c.content FROM courses c JOIN languages l ON l.code=c.language WHERE c.id=$1 AND c.published=true AND l.state='published'",
+        [id],
+      )
+    ).rows[0];
+    if (!row)
+      throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
     return row.content;
   }
   async function getLesson(id: string) {
-    const row = (await db.query<{ content: ContentLesson }>("SELECT s.content FROM lessons s JOIN courses c ON c.id=s.course_id JOIN languages l ON l.code=c.language WHERE s.id=$1 AND c.published=true AND l.state='published'", [id])).rows[0];
-    if (!row) throw new AppError(404, 'LESSON_NOT_FOUND', 'Không tìm thấy bài học.');
+    const row = (
+      await db.query<{ content: ContentLesson }>(
+        "SELECT s.content FROM lessons s JOIN courses c ON c.id=s.course_id JOIN languages l ON l.code=c.language WHERE s.id=$1 AND c.published=true AND l.state='published'",
+        [id],
+      )
+    ).rows[0];
+    if (!row)
+      throw new AppError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học.");
     return row.content;
   }
-  async function ownedEnrollment(client: SqlClient, userId: string, courseId: string, lock = false) {
-    const row = (await client.query<EnrollmentRow>(`SELECT * FROM enrollments WHERE user_id=$1 AND course_id=$2${lock ? ' FOR UPDATE' : ''}`, [userId,courseId])).rows[0];
-    if (!row) throw new AppError(409, 'ENROLLMENT_REQUIRED', 'Hãy chọn khóa học trước.');
+  async function ownedEnrollment(
+    client: SqlClient,
+    userId: string,
+    courseId: string,
+    lock = false,
+  ) {
+    const row = (
+      await client.query<EnrollmentRow>(
+        `SELECT * FROM enrollments WHERE user_id=$1 AND course_id=$2${lock ? " FOR UPDATE" : ""}`,
+        [userId, courseId],
+      )
+    ).rows[0];
+    if (!row)
+      throw new AppError(
+        409,
+        "ENROLLMENT_REQUIRED",
+        "Hãy chọn khóa học trước.",
+      );
     return row;
   }
   return {
-    async catalog() { return (await db.query<{ content: Course }>("SELECT c.content FROM courses c JOIN languages l ON l.code=c.language WHERE c.published=true AND l.state='published' ORDER BY c.id")).rows.map((row) => row.content); },
+    async catalog() {
+      return (
+        await db.query<{ content: Course }>(
+          "SELECT c.content FROM courses c JOIN languages l ON l.code=c.language WHERE c.published=true AND l.state='published' ORDER BY c.id",
+        )
+      ).rows.map((row) => row.content);
+    },
     async course(id: string) {
       const course = await getCourse(id);
-      const rows = (await db.query<{ content: ContentLesson }>('SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>\'position\')::integer', [id])).rows;
-      return { ...course, lessons: rows.map((row) => publicLesson(row.content)) };
+      const rows = (
+        await db.query<{ content: ContentLesson }>(
+          "SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>'position')::integer",
+          [id],
+        )
+      ).rows;
+      return {
+        ...course,
+        lessons: rows.map((row) => publicLesson(row.content)),
+      };
     },
-    async lesson(id: string) { return publicLesson(await getLesson(id)); },
-    async lessonContext(id: string) { return getLesson(id); },
-    async enroll(principal: Principal, input: { courseId: string; goals: string[] }) {
+    async lesson(id: string) {
+      return publicLesson(await getLesson(id));
+    },
+    async lessonContext(id: string) {
+      return getLesson(id);
+    },
+    async enroll(
+      principal: Principal,
+      input: { courseId: string; goals: string[] },
+    ) {
       const course = await getCourse(input.courseId);
-      const row = (await db.query<EnrollmentRow>(`INSERT INTO enrollments(id,user_id,course_id,language,goals) VALUES ($1,$2,$3,$4,$5)
-        ON CONFLICT(user_id,course_id) DO UPDATE SET goals=EXCLUDED.goals RETURNING *`, [randomUUID(),principal.userId,input.courseId,course.language,JSON.stringify(input.goals)])).rows[0]!;
+      const row = (
+        await db.query<EnrollmentRow>(
+          `INSERT INTO enrollments(id,user_id,course_id,language,goals) VALUES ($1,$2,$3,$4,$5)
+        ON CONFLICT(user_id,course_id) DO UPDATE SET goals=EXCLUDED.goals RETURNING *`,
+          [
+            randomUUID(),
+            principal.userId,
+            input.courseId,
+            course.language,
+            JSON.stringify(input.goals),
+          ],
+        )
+      ).rows[0]!;
       return viewEnrollment(row);
     },
-    async enrollments(principal: Principal) { return (await db.query<EnrollmentRow>('SELECT * FROM enrollments WHERE user_id=$1 ORDER BY created_at', [principal.userId])).rows.map(viewEnrollment); },
-    async preferences(principal: Principal, id: string, input: { explanationLocale: string; showPinyin: boolean; goals: string[] }) {
-      const row = (await db.query<EnrollmentRow>('UPDATE enrollments SET explanation_locale=$3,show_pinyin=$4,goals=$5 WHERE id=$1 AND user_id=$2 RETURNING *', [id,principal.userId,input.explanationLocale,input.showPinyin,JSON.stringify(input.goals)])).rows[0];
-      if (!row) throw new AppError(404,'ENROLLMENT_NOT_FOUND','Không tìm thấy khóa đã đăng ký.');
+    async enrollments(principal: Principal) {
+      return (
+        await db.query<EnrollmentRow>(
+          "SELECT * FROM enrollments WHERE user_id=$1 ORDER BY created_at",
+          [principal.userId],
+        )
+      ).rows.map(viewEnrollment);
+    },
+    async preferences(
+      principal: Principal,
+      id: string,
+      input: {
+        explanationLocale: string;
+        showPinyin: boolean;
+        goals: string[];
+      },
+    ) {
+      const row = (
+        await db.query<EnrollmentRow>(
+          "UPDATE enrollments SET explanation_locale=$3,show_pinyin=$4,goals=$5 WHERE id=$1 AND user_id=$2 RETURNING *",
+          [
+            id,
+            principal.userId,
+            input.explanationLocale,
+            input.showPinyin,
+            JSON.stringify(input.goals),
+          ],
+        )
+      ).rows[0];
+      if (!row)
+        throw new AppError(
+          404,
+          "ENROLLMENT_NOT_FOUND",
+          "Không tìm thấy khóa đã đăng ký.",
+        );
       return viewEnrollment(row);
     },
-    async issue(principal: Principal, input: { lessonId: string; mode: 'practice' | 'exam' }) {
+    async issue(
+      principal: Principal,
+      input: { lessonId: string; mode: "practice" | "exam" },
+    ) {
       const lesson = await getLesson(input.lessonId);
-      const enrollment = await ownedEnrollment(db, principal.userId, lesson.courseId);
-      if(enrollment.placement_level===null) throw new AppError(409,'PLACEMENT_REQUIRED','Hãy kiểm tra đầu vào trước khi bắt đầu bài học.');
-      const row = (await db.query<AttemptRow>(`INSERT INTO learning_attempts(id,user_id,course_id,lesson_id,language,mode,content,expires_at)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,now()+interval '20 minutes') RETURNING *`, [randomUUID(),principal.userId,lesson.courseId,lesson.id,enrollment.language,input.mode,JSON.stringify(lesson)])).rows[0]!;
-      return { id: row.id, lessonId: lesson.id, mode: row.mode, questions: publicLesson(lesson).questions, expiresAt: new Date(row.expires_at).toISOString() };
+      const enrollment = await ownedEnrollment(
+        db,
+        principal.userId,
+        lesson.courseId,
+      );
+      if (enrollment.placement_level === null)
+        throw new AppError(
+          409,
+          "PLACEMENT_REQUIRED",
+          "Hãy kiểm tra đầu vào trước khi bắt đầu bài học.",
+        );
+      const row = (
+        await db.query<AttemptRow>(
+          `INSERT INTO learning_attempts(id,user_id,course_id,lesson_id,language,mode,content,expires_at)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,now()+interval '20 minutes') RETURNING *`,
+          [
+            randomUUID(),
+            principal.userId,
+            lesson.courseId,
+            lesson.id,
+            enrollment.language,
+            input.mode,
+            JSON.stringify(lesson),
+          ],
+        )
+      ).rows[0]!;
+      return {
+        id: row.id,
+        lessonId: lesson.id,
+        mode: row.mode,
+        questions: publicLesson(lesson).questions,
+        expiresAt: new Date(row.expires_at).toISOString(),
+      };
     },
     async issuePlacement(principal: Principal, courseId: string) {
       const course = await getCourse(courseId);
-      await ownedEnrollment(db, principal.userId,courseId);
-      const contentRows=(await db.query<{content:ContentLesson}>('SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>\'position\')::integer',[courseId])).rows;
-      const bank=contentRows.flatMap(row=>row.content.questions).slice(0,6);
-      if(!bank.length)throw new AppError(409,'ASSESSMENT_UNAVAILABLE','Khóa học chưa có bài kiểm tra đầu vào.');
-      const snapshot = { ...contentRows[0]!.content, id: `placement-${courseId}`, questions: bank };
-      const row = (await db.query<AttemptRow>(`INSERT INTO learning_attempts(id,user_id,course_id,lesson_id,language,mode,content,expires_at)
-        VALUES ($1,$2,$3,$4,$5,'placement',$6,now()+interval '30 minutes') RETURNING *`, [randomUUID(),principal.userId,courseId,snapshot.id,course.language,JSON.stringify(snapshot)])).rows[0]!;
-      return { id: row.id, courseId, questions: bank.map(({ answer: _answer, feedback: _feedback, ...question }) => question), expiresAt: new Date(row.expires_at).toISOString() };
+      await ownedEnrollment(db, principal.userId, courseId);
+      const contentRows = (
+        await db.query<{ content: ContentLesson }>(
+          "SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>'position')::integer",
+          [courseId],
+        )
+      ).rows;
+      const bank = contentRows
+        .flatMap((row) => row.content.questions)
+        .slice(0, 6);
+      if (!bank.length)
+        throw new AppError(
+          409,
+          "ASSESSMENT_UNAVAILABLE",
+          "Khóa học chưa có bài kiểm tra đầu vào.",
+        );
+      const snapshot = {
+        ...contentRows[0]!.content,
+        id: `placement-${courseId}`,
+        questions: bank,
+      };
+      const row = (
+        await db.query<AttemptRow>(
+          `INSERT INTO learning_attempts(id,user_id,course_id,lesson_id,language,mode,content,expires_at)
+        VALUES ($1,$2,$3,$4,$5,'placement',$6,now()+interval '30 minutes') RETURNING *`,
+          [
+            randomUUID(),
+            principal.userId,
+            courseId,
+            snapshot.id,
+            course.language,
+            JSON.stringify(snapshot),
+          ],
+        )
+      ).rows[0]!;
+      return {
+        id: row.id,
+        courseId,
+        questions: bank.map(
+          ({ answer: _answer, feedback: _feedback, ...question }) => question,
+        ),
+        expiresAt: new Date(row.expires_at).toISOString(),
+      };
     },
-    async submit(principal: Principal, id: string, answers: Record<string,string>): Promise<Grade> {
+    async submit(
+      principal: Principal,
+      id: string,
+      answers: Record<string, string>,
+    ): Promise<Grade> {
       return db.transaction(async (tx) => {
-        const attempt = (await tx.query<AttemptRow>('SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE', [id,principal.userId])).rows[0];
-        if (!attempt) throw new AppError(404,'ATTEMPT_NOT_FOUND','Không tìm thấy lượt bài.');
-        const cancelled=(await tx.query<{cancelled_at:Date|null}>('SELECT cancelled_at FROM learning_attempts WHERE id=$1',[id])).rows[0]!.cancelled_at;
-        if(cancelled) throw new AppError(409,'ATTEMPT_CANCELLED','Lượt bài đã được dừng.');
+        const attempt = (
+          await tx.query<AttemptRow>(
+            "SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
+            [id, principal.userId],
+          )
+        ).rows[0];
+        if (!attempt)
+          throw new AppError(
+            404,
+            "ATTEMPT_NOT_FOUND",
+            "Không tìm thấy lượt bài.",
+          );
+        const cancelled = (
+          await tx.query<{ cancelled_at: Date | null }>(
+            "SELECT cancelled_at FROM learning_attempts WHERE id=$1",
+            [id],
+          )
+        ).rows[0]!.cancelled_at;
+        if (cancelled)
+          throw new AppError(
+            409,
+            "ATTEMPT_CANCELLED",
+            "Lượt bài đã được dừng.",
+          );
         const payloadHash = digestAnswers(answers);
         if (attempt.submitted_at) {
-          if (attempt.payload_hash !== payloadHash) throw new AppError(409,'ALREADY_SUBMITTED','Lượt bài đã được nộp với đáp án khác.');
-          return (await tx.query<{ result: Grade }>('SELECT result FROM learning_results WHERE attempt_id=$1', [id])).rows[0]!.result;
+          if (attempt.payload_hash !== payloadHash)
+            throw new AppError(
+              409,
+              "ALREADY_SUBMITTED",
+              "Lượt bài đã được nộp với đáp án khác.",
+            );
+          return (
+            await tx.query<{ result: Grade }>(
+              "SELECT result FROM learning_results WHERE attempt_id=$1",
+              [id],
+            )
+          ).rows[0]!.result;
         }
-        const alive = (await tx.query<{ valid: boolean }>('SELECT expires_at>now() AS valid FROM learning_attempts WHERE id=$1', [id])).rows[0]!.valid;
-        if (!alive) throw new AppError(409,'ATTEMPT_EXPIRED','Lượt bài đã hết hạn.');
+        const alive = (
+          await tx.query<{ valid: boolean }>(
+            "SELECT expires_at>now() AS valid FROM learning_attempts WHERE id=$1",
+            [id],
+          )
+        ).rows[0]!.valid;
+        if (!alive)
+          throw new AppError(409, "ATTEMPT_EXPIRED", "Lượt bài đã hết hạn.");
         const questions = attempt.content.questions;
-        if (Object.keys(answers).some((key) => !questions.some((question) => question.id===key))) throw new AppError(400,'UNKNOWN_ANSWER','Đáp án không thuộc lượt bài này.');
-        const feedback = questions.map((question) => ({ questionId: question.id, correct: normalizeAnswer(answers[question.id] ?? '')===normalizeAnswer(question.answer), ...(attempt.mode==='practice' ? { explanation: question.feedback } : {}) }));
+        if (
+          Object.keys(answers).some(
+            (key) => !questions.some((question) => question.id === key),
+          )
+        )
+          throw new AppError(
+            400,
+            "UNKNOWN_ANSWER",
+            "Đáp án không thuộc lượt bài này.",
+          );
+        const feedback = questions.map((question) => ({
+          questionId: question.id,
+          correct:
+            normalizeAnswer(answers[question.id] ?? "") ===
+            normalizeAnswer(question.answer),
+          ...(attempt.mode === "practice"
+            ? { explanation: question.feedback }
+            : {}),
+        }));
         const correct = feedback.filter((item) => item.correct).length;
-        const result: Grade = { attemptId: id, score: Math.round(correct/questions.length*100), correct, total: questions.length, feedback, assisted: attempt.mode==='practice' };
-        await tx.query('UPDATE learning_attempts SET submitted_at=now(),payload_hash=$2 WHERE id=$1', [id,payloadHash]);
-        await tx.query('INSERT INTO learning_results(attempt_id,user_id,result) VALUES ($1,$2,$3)', [id,principal.userId,JSON.stringify(result)]);
-        const enrollment = await ownedEnrollment(tx,principal.userId,attempt.course_id,true);
-        if (attempt.mode==='placement') {
-          const level = result.score>=80 ? 2 : 1;
-          const profile:Enrollment['skillProfile']={};
-          for(const skill of ['reading','listening','speaking','typing','handwriting'] as const){
-            const items=questions.filter((question)=>question.skill===skill);
-            const hits=items.filter((question)=>feedback.find((item)=>item.questionId===question.id)?.correct).length;
-            profile[skill]=items.length?{status:'assessed',score:Math.round(hits/items.length*100)}:{status:'unassessed'};
+        const result: Grade = {
+          attemptId: id,
+          score: Math.round((correct / questions.length) * 100),
+          correct,
+          total: questions.length,
+          feedback,
+          assisted: attempt.mode === "practice",
+        };
+        await tx.query(
+          "UPDATE learning_attempts SET submitted_at=now(),payload_hash=$2 WHERE id=$1",
+          [id, payloadHash],
+        );
+        await tx.query(
+          "INSERT INTO learning_results(attempt_id,user_id,result) VALUES ($1,$2,$3)",
+          [id, principal.userId, JSON.stringify(result)],
+        );
+        const enrollment = await ownedEnrollment(
+          tx,
+          principal.userId,
+          attempt.course_id,
+          true,
+        );
+        if (attempt.mode === "placement") {
+          const level = result.score >= 80 ? 2 : 1;
+          const profile: Enrollment["skillProfile"] = {};
+          for (const skill of [
+            "reading",
+            "listening",
+            "speaking",
+            "typing",
+            "handwriting",
+          ] as const) {
+            const items = questions.filter(
+              (question) => question.skill === skill,
+            );
+            const hits = items.filter(
+              (question) =>
+                feedback.find((item) => item.questionId === question.id)
+                  ?.correct,
+            ).length;
+            profile[skill] = items.length
+              ? {
+                  status: "assessed",
+                  score: Math.round((hits / items.length) * 100),
+                }
+              : { status: "unassessed" };
           }
-          await tx.query('UPDATE enrollments SET placement_level=$3,skill_profile=$4 WHERE user_id=$1 AND course_id=$2', [principal.userId,attempt.course_id,level,JSON.stringify(profile)]);
+          await tx.query(
+            "UPDATE enrollments SET placement_level=$3,skill_profile=$4 WHERE user_id=$1 AND course_id=$2",
+            [
+              principal.userId,
+              attempt.course_id,
+              level,
+              JSON.stringify(profile),
+            ],
+          );
         } else {
-          if (result.score>=70 && !enrollment.completed_lessons.includes(attempt.lesson_id)) {
-            await tx.query('UPDATE enrollments SET completed_lessons=$3 WHERE user_id=$1 AND course_id=$2', [principal.userId,attempt.course_id,JSON.stringify([...enrollment.completed_lessons,attempt.lesson_id])]);
+          if (
+            result.score >= 70 &&
+            !enrollment.completed_lessons.includes(attempt.lesson_id)
+          ) {
+            await tx.query(
+              "UPDATE enrollments SET completed_lessons=$3 WHERE user_id=$1 AND course_id=$2",
+              [
+                principal.userId,
+                attempt.course_id,
+                JSON.stringify([
+                  ...enrollment.completed_lessons,
+                  attempt.lesson_id,
+                ]),
+              ],
+            );
           }
           for (const item of feedback) {
-            if (!item.correct) await tx.query(`INSERT INTO review_items(id,user_id,course_id,lesson_id,question_id) VALUES ($1,$2,$3,$4,$5)
-              ON CONFLICT(user_id,course_id,question_id) DO UPDATE SET mistakes=review_items.mistakes+1,due_at=now()`, [randomUUID(),principal.userId,attempt.course_id,attempt.lesson_id,item.questionId]);
-            else await tx.query("UPDATE review_items SET due_at=now()+interval '2 days' WHERE user_id=$1 AND course_id=$2 AND question_id=$3", [principal.userId,attempt.course_id,item.questionId]);
+            if (!item.correct)
+              await tx.query(
+                `INSERT INTO review_items(id,user_id,course_id,lesson_id,question_id) VALUES ($1,$2,$3,$4,$5)
+              ON CONFLICT(user_id,course_id,question_id) DO UPDATE SET mistakes=review_items.mistakes+1,due_at=now()`,
+                [
+                  randomUUID(),
+                  principal.userId,
+                  attempt.course_id,
+                  attempt.lesson_id,
+                  item.questionId,
+                ],
+              );
+            else
+              await tx.query(
+                "UPDATE review_items SET due_at=now()+interval '2 days' WHERE user_id=$1 AND course_id=$2 AND question_id=$3",
+                [principal.userId, attempt.course_id, item.questionId],
+              );
           }
           const activityId = randomUUID();
-          await tx.query('INSERT INTO activity_events(id,user_id,course_id,language,attempt_id,kind) VALUES ($1,$2,$3,$4,$5,$6)', [activityId,principal.userId,attempt.course_id,attempt.language,id,'lesson']);
-          if (correct>0) {
-            await tx.query('INSERT INTO learner_timezones(user_id,timezone) VALUES ($1,$2) ON CONFLICT(user_id) DO NOTHING', [principal.userId,'Asia/Saigon']);
-            await tx.query(`INSERT INTO daily_credits(user_id,day,activity_id) SELECT $1,to_char(now() AT TIME ZONE timezone,'YYYY-MM-DD'),$2
-              FROM learner_timezones WHERE user_id=$1 ON CONFLICT(user_id,day) DO NOTHING`, [principal.userId,activityId]);
+          await tx.query(
+            "INSERT INTO activity_events(id,user_id,course_id,language,attempt_id,kind) VALUES ($1,$2,$3,$4,$5,$6)",
+            [
+              activityId,
+              principal.userId,
+              attempt.course_id,
+              attempt.language,
+              id,
+              "lesson",
+            ],
+          );
+          if (correct > 0) {
+            await tx.query(
+              "INSERT INTO learner_timezones(user_id,timezone) VALUES ($1,$2) ON CONFLICT(user_id) DO NOTHING",
+              [principal.userId, "Asia/Saigon"],
+            );
+            await tx.query(
+              `INSERT INTO daily_credits(user_id,day,activity_id) SELECT $1,to_char(now() AT TIME ZONE timezone,'YYYY-MM-DD'),$2
+              FROM learner_timezones WHERE user_id=$1 ON CONFLICT(user_id,day) DO NOTHING`,
+              [principal.userId, activityId],
+            );
           }
         }
         return result;
       });
     },
     async review(principal: Principal) {
-      const rows = (await db.query<{ id:string; course_id:string; lesson_id:string; question_id:string; mistakes:number; due_at:Date; content:ContentLesson }>(`SELECT r.*,l.content FROM review_items r JOIN lessons l ON l.id=r.lesson_id WHERE r.user_id=$1 AND r.due_at<=now() ORDER BY r.due_at LIMIT 50`, [principal.userId])).rows;
-      return rows.map((row) => ({ id:row.id,courseId:row.course_id,lessonId:row.lesson_id,mistakes:row.mistakes,dueAt:new Date(row.due_at).toISOString(),title:row.content.title,question:publicLesson(row.content).questions.find((question) => question.id===row.question_id) }));
+      const rows = (
+        await db.query<{
+          id: string;
+          course_id: string;
+          lesson_id: string;
+          question_id: string;
+          mistakes: number;
+          due_at: Date;
+          content: ContentLesson;
+        }>(
+          `SELECT r.*,l.content FROM review_items r JOIN lessons l ON l.id=r.lesson_id WHERE r.user_id=$1 AND r.due_at<=now() ORDER BY r.due_at LIMIT 50`,
+          [principal.userId],
+        )
+      ).rows;
+      return rows.map((row) => ({
+        id: row.id,
+        courseId: row.course_id,
+        lessonId: row.lesson_id,
+        mistakes: row.mistakes,
+        dueAt: new Date(row.due_at).toISOString(),
+        title: row.content.title,
+        question: publicLesson(row.content).questions.find(
+          (question) => question.id === row.question_id,
+        ),
+      }));
     },
     async history(principal: Principal) {
-      const rows = (await db.query<{ id:string; mode:string; content:ContentLesson; result:Grade; created_at:Date; course_id:string; language:string }>(`SELECT a.id,a.mode,a.content,a.course_id,a.language,r.result,r.created_at FROM learning_results r JOIN learning_attempts a ON a.id=r.attempt_id WHERE r.user_id=$1 ORDER BY r.created_at DESC LIMIT 50`, [principal.userId])).rows;
-      return rows.map((row) => ({ id:row.id,courseId:row.course_id,language:row.language,title:row.content.title,lessonVersion:row.content.version,mode:row.mode,result:row.result,createdAt:new Date(row.created_at).toISOString() }));
+      const rows = (
+        await db.query<{
+          id: string;
+          mode: string;
+          content: ContentLesson;
+          result: Grade;
+          created_at: Date;
+          course_id: string;
+          language: string;
+        }>(
+          `SELECT a.id,a.mode,a.content,a.course_id,a.language,r.result,r.created_at FROM learning_results r JOIN learning_attempts a ON a.id=r.attempt_id WHERE r.user_id=$1 ORDER BY r.created_at DESC LIMIT 50`,
+          [principal.userId],
+        )
+      ).rows;
+      return rows.map((row) => ({
+        id: row.id,
+        courseId: row.course_id,
+        language: row.language,
+        title: row.content.title,
+        lessonVersion: row.content.version,
+        mode: row.mode,
+        result: row.result,
+        createdAt: new Date(row.created_at).toISOString(),
+      }));
     },
     async dashboard(principal: Principal) {
-      const enrollmentRows = (await db.query<EnrollmentRow>('SELECT * FROM enrollments WHERE user_id=$1 ORDER BY created_at', [principal.userId])).rows;
-      const activities = (await db.query<{ count:string }>('SELECT count(*)::text AS count FROM activity_events WHERE user_id=$1',[principal.userId])).rows[0]!.count;
-      const credits = (await db.query<{ day:string }>('SELECT day FROM daily_credits WHERE user_id=$1 ORDER BY day DESC LIMIT 366',[principal.userId])).rows.map((row)=>row.day);
-      const today = (await db.query<{ day:string }>("SELECT to_char(now() AT TIME ZONE 'Asia/Saigon','YYYY-MM-DD') AS day")).rows[0]!.day;
-      let cursor=new Date(`${today}T00:00:00Z`); let streak=0;
-      if (!credits.includes(today)) cursor.setUTCDate(cursor.getUTCDate()-1);
-      for (const day of credits) { if (day!==cursor.toISOString().slice(0,10)) break; streak++; cursor.setUTCDate(cursor.getUTCDate()-1); }
-      const due = Number((await db.query<{ count:string }>('SELECT count(*)::text AS count FROM review_items WHERE user_id=$1 AND due_at<=now()',[principal.userId])).rows[0]!.count);
-      return { enrollments:enrollmentRows.map(viewEnrollment),completed:enrollmentRows.reduce((sum,row)=>sum+row.completed_lessons.length,0),studySessions:Number(activities),streak,dueReview:due,activeDays:credits,streakTimezone:'Asia/Saigon',serverTime:new Date().toISOString() };
+      const enrollmentRows = (
+        await db.query<EnrollmentRow>(
+          "SELECT * FROM enrollments WHERE user_id=$1 ORDER BY created_at",
+          [principal.userId],
+        )
+      ).rows;
+      const activities = (
+        await db.query<{ count: string }>(
+          "SELECT count(*)::text AS count FROM activity_events WHERE user_id=$1",
+          [principal.userId],
+        )
+      ).rows[0]!.count;
+      const credits = (
+        await db.query<{ day: string }>(
+          "SELECT day FROM daily_credits WHERE user_id=$1 ORDER BY day DESC LIMIT 366",
+          [principal.userId],
+        )
+      ).rows.map((row) => row.day);
+      const today = (
+        await db.query<{ day: string }>(
+          "SELECT to_char(now() AT TIME ZONE 'Asia/Saigon','YYYY-MM-DD') AS day",
+        )
+      ).rows[0]!.day;
+      let cursor = new Date(`${today}T00:00:00Z`);
+      let streak = 0;
+      if (!credits.includes(today)) cursor.setUTCDate(cursor.getUTCDate() - 1);
+      for (const day of credits) {
+        if (day !== cursor.toISOString().slice(0, 10)) break;
+        streak++;
+        cursor.setUTCDate(cursor.getUTCDate() - 1);
+      }
+      const due = Number(
+        (
+          await db.query<{ count: string }>(
+            "SELECT count(*)::text AS count FROM review_items WHERE user_id=$1 AND due_at<=now()",
+            [principal.userId],
+          )
+        ).rows[0]!.count,
+      );
+      return {
+        enrollments: enrollmentRows.map(viewEnrollment),
+        completed: enrollmentRows.reduce(
+          (sum, row) => sum + row.completed_lessons.length,
+          0,
+        ),
+        studySessions: Number(activities),
+        streak,
+        dueReview: due,
+        activeDays: credits,
+        streakTimezone: "Asia/Saigon",
+        serverTime: new Date().toISOString(),
+      };
     },
-    async activeExam(principal:Principal) { return (await db.query('SELECT id FROM learning_attempts WHERE user_id=$1 AND mode IN (\'exam\',\'placement\') AND submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>now()',[principal.userId])).rows.length>0; },
-    async cancelAttempt(principal:Principal,id:string){
-      const row=(await db.query('UPDATE learning_attempts SET cancelled_at=COALESCE(cancelled_at,now()) WHERE id=$1 AND user_id=$2 AND submitted_at IS NULL RETURNING id',[id,principal.userId])).rows[0];
-      if(!row)throw new AppError(404,'ATTEMPT_NOT_FOUND','Không tìm thấy lượt bài đang làm.');
-      return {cancelled:true};
+    async activeExam(principal: Principal) {
+      return (
+        (
+          await db.query(
+            "SELECT id FROM learning_attempts WHERE user_id=$1 AND mode IN ('exam','placement') AND submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>now()",
+            [principal.userId],
+          )
+        ).rows.length > 0
+      );
     },
-    async languages() { return (await db.query('SELECT * FROM languages ORDER BY code')).rows; },
-    async adminCourses(){return(await db.query('SELECT id,language,content,published FROM courses ORDER BY id')).rows;},
-    async adminLesson(id:string){const row=(await db.query<{content:ContentLesson}>('SELECT content FROM lessons WHERE id=$1',[id])).rows[0];if(!row)throw new AppError(404,'LESSON_NOT_FOUND','Không tìm thấy bài học.');return row.content;},
-    async addCourse(principal:Principal,course:Course){
-      return db.transaction(async tx=>{
-        if(!(await tx.query('SELECT code FROM languages WHERE code=$1',[course.language])).rows.length)throw new AppError(404,'LANGUAGE_NOT_FOUND','Hãy thêm ngôn ngữ trước.');
-        const inserted=await tx.query('INSERT INTO courses(id,language,content,published) VALUES($1,$2,$3,false) ON CONFLICT(id) DO NOTHING RETURNING id',[course.id,course.language,JSON.stringify(course)]);
-        if(!inserted.rows.length)throw new AppError(409,'COURSE_EXISTS','Mã khóa học đã tồn tại.');
-        await tx.query('INSERT INTO content_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)',[randomUUID(),principal.userId,'course.create',course.id]);return course;
+    async cancelAttempt(principal: Principal, id: string) {
+      const row = (
+        await db.query(
+          "UPDATE learning_attempts SET cancelled_at=COALESCE(cancelled_at,now()) WHERE id=$1 AND user_id=$2 AND submitted_at IS NULL RETURNING id",
+          [id, principal.userId],
+        )
+      ).rows[0];
+      if (!row)
+        throw new AppError(
+          404,
+          "ATTEMPT_NOT_FOUND",
+          "Không tìm thấy lượt bài đang làm.",
+        );
+      return { cancelled: true };
+    },
+    async languages() {
+      return (await db.query("SELECT * FROM languages ORDER BY code")).rows;
+    },
+    async adminCourses() {
+      return (
+        await db.query(
+          "SELECT id,language,content,published FROM courses ORDER BY id",
+        )
+      ).rows;
+    },
+    async adminLesson(id: string) {
+      const row = (
+        await db.query<{ content: ContentLesson }>(
+          "SELECT content FROM lessons WHERE id=$1",
+          [id],
+        )
+      ).rows[0];
+      if (!row)
+        throw new AppError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học.");
+      return row.content;
+    },
+    async addCourse(principal: Principal, course: Course) {
+      return db.transaction(async (tx) => {
+        if (
+          !(
+            await tx.query("SELECT code FROM languages WHERE code=$1", [
+              course.language,
+            ])
+          ).rows.length
+        )
+          throw new AppError(
+            404,
+            "LANGUAGE_NOT_FOUND",
+            "Hãy thêm ngôn ngữ trước.",
+          );
+        const inserted = await tx.query(
+          "INSERT INTO courses(id,language,content,published) VALUES($1,$2,$3,false) ON CONFLICT(id) DO NOTHING RETURNING id",
+          [course.id, course.language, JSON.stringify(course)],
+        );
+        if (!inserted.rows.length)
+          throw new AppError(409, "COURSE_EXISTS", "Mã khóa học đã tồn tại.");
+        await tx.query(
+          "INSERT INTO content_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)",
+          [randomUUID(), principal.userId, "course.create", course.id],
+        );
+        return course;
       });
     },
-    async saveLesson(principal:Principal,id:string,expectedVersion:number,lesson:ContentLesson){
-      if(lesson.id!==id)throw new AppError(400,'ID_MISMATCH','Mã bài không khớp.');
-      if(new Set(lesson.questions.map(q=>q.id)).size!==lesson.questions.length)throw new AppError(400,'DUPLICATE_QUESTION','Mã câu hỏi bị trùng.');
-      for(const question of lesson.questions)if(question.type==='choice'&&!question.options?.includes(question.answer))throw new AppError(400,'INVALID_ANSWER','Đáp án phải thuộc lựa chọn.');
-      return db.transaction(async tx=>{
-        const course=(await tx.query('SELECT id FROM courses WHERE id=$1 FOR UPDATE',[lesson.courseId])).rows[0];
-        if(!course)throw new AppError(404,'COURSE_NOT_FOUND','Không tìm thấy khóa.');
-        const previous=(await tx.query<{version:number;course_id:string;content:ContentLesson}>('SELECT version,course_id,content FROM lessons WHERE id=$1 FOR UPDATE',[id])).rows[0];
-        if((previous?.version??0)!==expectedVersion)throw new AppError(409,'VERSION_CONFLICT','Bài đã được sửa. Hãy tải phiên bản mới.');
-        if(previous&&previous.course_id!==lesson.courseId)throw new AppError(409,'COURSE_IMMUTABLE','Không chuyển bài sang khóa khác.');
-        const content={...lesson,version:expectedVersion+1};
-        if(previous)await tx.query('INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3) ON CONFLICT DO NOTHING',[id,previous.version,JSON.stringify(previous.content)]);
-        await tx.query('INSERT INTO lesson_revisions(lesson_id,version,content,actor) VALUES($1,$2,$3,$4)',[id,content.version,JSON.stringify(content),principal.userId]);
-        await tx.query('INSERT INTO lessons(id,course_id,version,content) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO UPDATE SET version=EXCLUDED.version,content=EXCLUDED.content',[id,lesson.courseId,content.version,JSON.stringify(content)]);
-        await tx.query('INSERT INTO content_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)',[randomUUID(),principal.userId,'lesson.revise',`${id}:${content.version}`]);return content;
+    async saveLesson(
+      principal: Principal,
+      id: string,
+      expectedVersion: number,
+      lesson: ContentLesson,
+    ) {
+      if (lesson.id !== id)
+        throw new AppError(400, "ID_MISMATCH", "Mã bài không khớp.");
+      if (
+        new Set(lesson.questions.map((q) => q.id)).size !==
+        lesson.questions.length
+      )
+        throw new AppError(400, "DUPLICATE_QUESTION", "Mã câu hỏi bị trùng.");
+      for (const question of lesson.questions)
+        if (
+          question.type === "choice" &&
+          !question.options?.includes(question.answer)
+        )
+          throw new AppError(
+            400,
+            "INVALID_ANSWER",
+            "Đáp án phải thuộc lựa chọn.",
+          );
+      return db.transaction(async (tx) => {
+        const course = (
+          await tx.query("SELECT id FROM courses WHERE id=$1 FOR UPDATE", [
+            lesson.courseId,
+          ])
+        ).rows[0];
+        if (!course)
+          throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa.");
+        const previous = (
+          await tx.query<{
+            version: number;
+            course_id: string;
+            content: ContentLesson;
+          }>(
+            "SELECT version,course_id,content FROM lessons WHERE id=$1 FOR UPDATE",
+            [id],
+          )
+        ).rows[0];
+        if ((previous?.version ?? 0) !== expectedVersion)
+          throw new AppError(
+            409,
+            "VERSION_CONFLICT",
+            "Bài đã được sửa. Hãy tải phiên bản mới.",
+          );
+        if (previous && previous.course_id !== lesson.courseId)
+          throw new AppError(
+            409,
+            "COURSE_IMMUTABLE",
+            "Không chuyển bài sang khóa khác.",
+          );
+        const content = { ...lesson, version: expectedVersion + 1 };
+        if (previous)
+          await tx.query(
+            "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+            [id, previous.version, JSON.stringify(previous.content)],
+          );
+        await tx.query(
+          "INSERT INTO lesson_revisions(lesson_id,version,content,actor) VALUES($1,$2,$3,$4)",
+          [id, content.version, JSON.stringify(content), principal.userId],
+        );
+        await tx.query(
+          "INSERT INTO lessons(id,course_id,version,content) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO UPDATE SET version=EXCLUDED.version,content=EXCLUDED.content",
+          [id, lesson.courseId, content.version, JSON.stringify(content)],
+        );
+        await tx.query(
+          "INSERT INTO content_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)",
+          [
+            randomUUID(),
+            principal.userId,
+            "lesson.revise",
+            `${id}:${content.version}`,
+          ],
+        );
+        return content;
       });
     },
-    async readiness(principal:Principal,code:string,readiness:{curriculum:boolean;translations:boolean;audio:boolean;assessment:boolean;evidence:string}){
-      return db.transaction(async tx=>{
-        const row=(await tx.query('UPDATE languages SET readiness=$2 WHERE code=$1 RETURNING code',[code,JSON.stringify(readiness)])).rows[0];
-        if(!row)throw new AppError(404,'LANGUAGE_NOT_FOUND','Không tìm thấy ngôn ngữ.');
-        await tx.query('INSERT INTO content_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)',[randomUUID(),principal.userId,'language.review',code]);return{code,readiness};
+    async readiness(
+      principal: Principal,
+      code: string,
+      readiness: {
+        curriculum: boolean;
+        translations: boolean;
+        audio: boolean;
+        assessment: boolean;
+        evidence: string;
+      },
+    ) {
+      return db.transaction(async (tx) => {
+        const row = (
+          await tx.query(
+            "UPDATE languages SET readiness=$2 WHERE code=$1 RETURNING code",
+            [code, JSON.stringify(readiness)],
+          )
+        ).rows[0];
+        if (!row)
+          throw new AppError(
+            404,
+            "LANGUAGE_NOT_FOUND",
+            "Không tìm thấy ngôn ngữ.",
+          );
+        await tx.query(
+          "INSERT INTO content_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)",
+          [randomUUID(), principal.userId, "language.review", code],
+        );
+        return { code, readiness };
       });
     },
-    async addLanguage(principal:Principal,input:{code:string;name:string}) {
-      try { await db.query('INSERT INTO languages(code,name,state) VALUES ($1,$2,\'draft\')',[input.code,input.name]); }
-      catch (error) { if(error&&typeof error==='object'&&'code' in error&&error.code==='23505') throw new AppError(409,'LANGUAGE_EXISTS','Ngôn ngữ này đã tồn tại.'); throw error; }
-      await db.query('INSERT INTO content_audit(id,actor,action,resource) VALUES ($1,$2,$3,$4)',[randomUUID(),principal.userId,'language.create',input.code]);
-      return {code:input.code,name:input.name,state:'draft'};
+    async addLanguage(
+      principal: Principal,
+      input: { code: string; name: string },
+    ) {
+      try {
+        await db.query(
+          "INSERT INTO languages(code,name,state) VALUES ($1,$2,'draft')",
+          [input.code, input.name],
+        );
+      } catch (error) {
+        if (
+          error &&
+          typeof error === "object" &&
+          "code" in error &&
+          error.code === "23505"
+        )
+          throw new AppError(
+            409,
+            "LANGUAGE_EXISTS",
+            "Ngôn ngữ này đã tồn tại.",
+          );
+        throw error;
+      }
+      await db.query(
+        "INSERT INTO content_audit(id,actor,action,resource) VALUES ($1,$2,$3,$4)",
+        [randomUUID(), principal.userId, "language.create", input.code],
+      );
+      return { code: input.code, name: input.name, state: "draft" };
     },
-    async publishLanguage(principal:Principal,code:string) {
-      return db.transaction(async tx=>{
-        const language=(await tx.query<{readiness:Record<string,unknown>}>('SELECT readiness FROM languages WHERE code=$1 FOR UPDATE',[code])).rows[0];
-        if(!language)throw new AppError(404,'LANGUAGE_NOT_FOUND','Không tìm thấy ngôn ngữ.');
-        const rows=(await tx.query<{content:Course;count:string}>('SELECT c.content,count(s.id)::text AS count FROM courses c LEFT JOIN lessons s ON s.course_id=c.id WHERE c.language=$1 GROUP BY c.id,c.content',[code])).rows;
-        if(!rows.length||rows.some(r=>Number(r.count)<r.content.lessonCount)||!['curriculum','translations','audio','assessment'].every(key=>language.readiness[key]===true)||typeof language.readiness.evidence!=='string'||language.readiness.evidence.length<20)throw new AppError(409,'LANGUAGE_INCOMPLETE','Cần đủ bài học và hồ sơ duyệt giáo trình, bản dịch, audio, chấm.');
-        await tx.query("UPDATE languages SET state='published' WHERE code=$1",[code]);await tx.query('UPDATE courses SET published=true WHERE language=$1',[code]);
-        await tx.query('INSERT INTO content_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)',[randomUUID(),principal.userId,'language.publish',code]);return{code,state:'published'};
+    async publishLanguage(principal: Principal, code: string) {
+      return db.transaction(async (tx) => {
+        const language = (
+          await tx.query<{ readiness: Record<string, unknown> }>(
+            "SELECT readiness FROM languages WHERE code=$1 FOR UPDATE",
+            [code],
+          )
+        ).rows[0];
+        if (!language)
+          throw new AppError(
+            404,
+            "LANGUAGE_NOT_FOUND",
+            "Không tìm thấy ngôn ngữ.",
+          );
+        const rows = (
+          await tx.query<{ content: Course; count: string }>(
+            "SELECT c.content,count(s.id)::text AS count FROM courses c LEFT JOIN lessons s ON s.course_id=c.id WHERE c.language=$1 GROUP BY c.id,c.content",
+            [code],
+          )
+        ).rows;
+        if (
+          !rows.length ||
+          rows.some((r) => Number(r.count) < r.content.lessonCount) ||
+          !["curriculum", "translations", "audio", "assessment"].every(
+            (key) => language.readiness[key] === true,
+          ) ||
+          typeof language.readiness.evidence !== "string" ||
+          language.readiness.evidence.length < 20
+        )
+          throw new AppError(
+            409,
+            "LANGUAGE_INCOMPLETE",
+            "Cần đủ bài học và hồ sơ duyệt giáo trình, bản dịch, audio, chấm.",
+          );
+        await tx.query("UPDATE languages SET state='published' WHERE code=$1", [
+          code,
+        ]);
+        await tx.query("UPDATE courses SET published=true WHERE language=$1", [
+          code,
+        ]);
+        await tx.query(
+          "INSERT INTO content_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)",
+          [randomUUID(), principal.userId, "language.publish", code],
+        );
+        return { code, state: "published" };
       });
     },
   };

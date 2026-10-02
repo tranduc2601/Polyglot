@@ -2,6 +2,7 @@ node_modules/
 dist/
 .env
 .data/
+backups/
 .superpowers/
 test-results/
 playwright-report/

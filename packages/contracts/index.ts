@@ -1,12 +1,91 @@
-export type Locale = 'vi' | 'en' | 'zh';
-export type Skill = 'reading' | 'listening' | 'speaking' | 'typing' | 'handwriting';
-export interface User { id: string; name: string; email: string; role: 'learner' | 'editor' | 'admin'; uiLocale: string; timezone: string; ageAssurance: 'unverified' | 'verified'; }
-export interface Course { id: string; language: string; title: Record<string, string>; description: Record<string, string>; level: string; lessonCount: number; script: string; }
-export interface LessonSummary { id: string; courseId: string; title: Record<string, string>; skill: Skill; level: number; minutes: number; position: number; }
-export interface Question { id: string; prompt: string; options?: string[]; type: 'choice' | 'typing'; skill: Skill; }
-export interface Lesson extends LessonSummary { version: number; text: string; explanation: Record<string, string>; vocabulary: { term: string; meaning: Record<string, string>; pinyin?: string; }[]; questions: Question[]; audioLocale: string; }
-export interface Enrollment { id: string; courseId: string; language: string; goals: string[]; explanationLocale: string; showPinyin: boolean; placementLevel: number | null; completedLessons: string[]; skillProfile: Partial<Record<Skill,{score?:number;status:'assessed'|'unassessed'}>>; }
-export interface Attempt { id: string; lessonId: string; mode: 'practice' | 'exam'; questions: Question[]; expiresAt: string; }
-export interface Grade { attemptId: string; score: number; correct: number; total: number; feedback: { questionId: string; correct: boolean; explanation?: string }[]; assisted: boolean; }
-export interface Ticket { id: string; mode: 'chat' | 'ranked'; language: string; state: 'queued' | 'offered' | 'active' | 'cancelled'; offerId?: string; expiresAt?: string; matchId?: string; }
-export interface HelpResponse { answer: string; source: 'curriculum' | 'remote_ai'; providerAvailable: boolean; }
+export type Locale = "vi" | "en" | "zh";
+export type Skill =
+  "reading" | "listening" | "speaking" | "typing" | "handwriting";
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  role: "learner" | "editor" | "admin";
+  uiLocale: string;
+  timezone: string;
+  ageAssurance: "unverified" | "verified";
+}
+export interface Course {
+  id: string;
+  language: string;
+  title: Record<string, string>;
+  description: Record<string, string>;
+  level: string;
+  lessonCount: number;
+  script: string;
+}
+export interface LessonSummary {
+  id: string;
+  courseId: string;
+  title: Record<string, string>;
+  skill: Skill;
+  level: number;
+  minutes: number;
+  position: number;
+}
+export interface Question {
+  id: string;
+  prompt: string;
+  options?: string[];
+  type: "choice" | "typing";
+  skill: Skill;
+}
+export interface Lesson extends LessonSummary {
+  version: number;
+  text: string;
+  explanation: Record<string, string>;
+  vocabulary: {
+    term: string;
+    meaning: Record<string, string>;
+    pinyin?: string;
+  }[];
+  questions: Question[];
+  audioLocale: string;
+}
+export interface Enrollment {
+  id: string;
+  courseId: string;
+  language: string;
+  goals: string[];
+  explanationLocale: string;
+  showPinyin: boolean;
+  placementLevel: number | null;
+  completedLessons: string[];
+  skillProfile: Partial<
+    Record<Skill, { score?: number; status: "assessed" | "unassessed" }>
+  >;
+}
+export interface Attempt {
+  id: string;
+  lessonId: string;
+  mode: "practice" | "exam";
+  questions: Question[];
+  expiresAt: string;
+}
+export interface Grade {
+  attemptId: string;
+  score: number;
+  correct: number;
+  total: number;
+  feedback: { questionId: string; correct: boolean; explanation?: string }[];
+  assisted: boolean;
+}
+export interface Ticket {
+  id: string;
+  mode: "chat" | "ranked";
+  language: string;
+  state: "queued" | "offered" | "active" | "cancelled";
+  offerId?: string;
+  expiresAt?: string;
+  matchId?: string;
+}
+export interface HelpResponse {
+  answer: string;
+  source: "curriculum" | "remote_ai";
+  providerAvailable: boolean;
+}

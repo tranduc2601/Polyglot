@@ -1,0 +1,45 @@
+# Vận hành và kiểm chứng tích hợp
+
+## Tiến trình và dữ liệu
+
+| Service | Local port | Database sở hữu | Khi lỗi |
+|---|---:|---|---|
+| Gateway | 4100 | Không có | Web nhận lỗi kết nối; không chấp nhận user-ID từ client |
+| Identity | 4101 | identity | Request cần tài khoản fail closed; catalog vẫn truy cập được |
+| Learning | 4102 | learning | Draft browser giữ riêng; không tự công nhận điểm offline |
+| Community | 4103 | community | Phòng/queue báo gián đoạn; không tạo đối tác giả |
+| Tutor + library | 4104 | tutor | Học/chấm chính vẫn chạy; UI báo unavailable |
+
+`/health/live`, `/health/ready` từng service kiểm tra tiến trình/SQL. `/api/v1/status` trả khả năng kết nối, timeout 1s; không coi health check là chứng minh đủ tính năng hoặc chất lượng nội dung. Gateway có deadline 5s; OpenAI adapter 2.5s/500 output tokens; Azure 3.5s; policy/context 1s. API metadata không gồm password, token hoặc audio.
+
+## AI và phát âm
+
+Trong `.env` local có thể điền `OPENAI_API_KEY` và `OPENAI_MODEL` của tài khoản đã được cấp quyền; để trống dùng giáo trình lưu trước. Endpoint cố định `https://api.openai.com/v1/responses`, không nhận URL tùy ý từ học viên, `store:false`, không cung cấp tools hay chức năng truy cập tài khoản. Không coi `store:false` là bảo đảm xóa mọi log của provider; quản trị cần xem chính sách dữ liệu của nhà cung cấp. [Hợp đồng tạo văn bản](https://developers.openai.com/api/docs/guides/text), [kiểm soát dữ liệu](https://developers.openai.com/api/docs/guides/your-data).
+
+Scheduler hiện 2 request đang chạy, 16 đang chờ, một request mỗi tài khoản; thứ tự FIFO theo tài khoản, quota trợ giúp 20 lượt/phút lưu DB; circuit ngắt 30s sau 3 lỗi liên tiếp. Đây là giới hạn cho một instance. Khi chạy nhiều replica, phải đưa quota/budget/lease về bộ điều phối chung và kiểm tra fairness. Chưa benchmark cost, model quality hay on-device inference; không cho rằng thiết bị nào cũng chạy model. Context chỉ lấy bài public đúng phiên bản; lịch sử câu hỏi riêng theo user, giữ tối đa 100 và có quyền xóa. Policy chặn trợ giúp nếu đang placement/exam/ranked, kiểm tra lại trước khi trả kết quả; service policy lỗi thì từ chối hỗ trợ.
+
+Adapter Azure cần `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`; chỉ nhận WAV PCM16 mono 16kHz, tối đa khoảng 30s, locale `en-US`/`zh-CN`. Audio không lưu vào DB. UI chỉ bật recorder khi provider được cấu hình và học viên đồng ý gửi; stream đóng khi dừng/rời bài, chuyển WAV tại thiết bị. Chưa gọi provider thật/chưa hiệu chuẩn; cần kiểm tra mic/codec/permission trên thiết bị thật. Không suy ra vị trí lưỡi từ audio; hướng dẫn cấu âm cần nội dung chuyên môn đã duyệt. [REST Speech](https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text-short). Browser sample hiện dùng voice synthesis được cài trên thiết bị, hiển thị nguồn và lỗi; trước ra mắt cần asset đã duyệt cho mọi bài/giọng cần hỗ trợ.
+
+## Thư viện
+
+Search gồm ghi chú do project soạn và tùy chọn Wikimedia API. Nguồn ngoài được gắn nhãn tài liệu tham khảo chưa duyệt, không tự xuất bản vào giáo trình. Chỉ cho lưu ID `local-*` hoặc `wiki-(en|zh)-pageid`, endpoint HTTPS allowlist cố định, redirect không theo; không fetch URL nội bộ hoặc URL tự nhập. Tải về là ghi chú/bản trích văn bản mở đầu kèm nguồn/license, không hứa tải mọi PDF hoặc toàn bộ sách. [MediaWiki Search](https://www.mediawiki.org/wiki/API:Search). Cần bổ sung bộ nguồn ngôn ngữ, quyền tải và quy trình đánh giá trước vận hành tự động diện rộng.
+
+## Backup và phục hồi
+
+```powershell
+node scripts/backup-check.mjs
+```
+
+Script xác minh Docker container thuộc project `polyglot-local`, dump riêng learning vào `backups/` (gitignored), phục hồi vào DB scratch có UUID, kiểm tra đúng target và các bảng/bản ghi, sau đó xóa đúng DB scratch và file tạm trong container. File dump local được giữ. Kiểm tra hiện chỉ chứng minh learning restore, không chứng minh disaster recovery toàn bộ hệ thống. Production cần dump/backup riêng cả bốn DB, lưu object store phiên bản và mã hóa, kiểm tra consistent point giữa domain, retention, quyền truy cập, RPO/RTO đã thống nhất. Không xóa volume Docker để “reset” dữ liệu người dùng.
+
+## Migration, rollback và release
+
+Mỗi service áp dụng migration checksum dưới transaction/advisory lock trước readiness. Release theo expand→backfill→switch→contract; snapshot lượt bài và revision giữ nguyên khi bản mới xuất hiện. Schema migrations không rollback bằng sửa file cũ. Tạo backup đã restore thử trước thay đổi dữ liệu; giữ bản ứng dụng trước và kiểm tra khả năng đọc cả schema cũ/mới. Local language publication kiểm tra số bài và checklist có evidence của admin; đây là attestation thủ công, chưa tự chứng minh chất lượng audio/curriculum.
+
+Trước nhiều instance phải: tách secret theo service/audience hoặc workload identity; unique DB credentials; khóa/token giới hạn scope; quota phân tán; job leasing; outbox/consumer dedupe; SFU consent và storage retention; bổ sung structured telemetry/correlation/SLO alert. Không đưa JWT HMAC chung local hay một global queue lock thành thiết kế đa vùng không giới hạn.
+
+## Trình duyệt
+
+Một lượt full suite trên Windows Node 24.16.0 đã abort native ở V8/WASM trong lúc nhiều worker PGlite/Docker chạy song song. Chưa chứng minh nguyên nhân; upstream có [báo cáo native crash khi khởi tạo PGlite đồng thời](https://github.com/electric-sql/pglite/issues/1053). Giới hạn test worker ở 2 và khởi tạo embedded domain lần lượt; lần kiểm tra sau đạt 21/21. Đây là giảm áp lực/giảm tái hiện, không tuyên bố sửa bug upstream. PostgreSQL thật không dùng WASM backend và kiểm tra riêng vẫn đạt.
+
+Đã thử Browser của ứng dụng; bootstrap lỗi native bridge “browser-client is not trusted”. Không điều khiển tab/profile khác để vượt lỗi. Bộ E2E repo dùng process headless Brave riêng với context tạm và đã chạy được. Tải Chromium mặc định timeout từ CDN; không coi đó là lỗi sản phẩm. [Playwright executablePath](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-option-executable-path). CI nên cài browser chuẩn cùng version Playwright và chạy lại.

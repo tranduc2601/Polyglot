@@ -1,14 +1,72 @@
-import {randomUUID,createHash} from 'node:crypto';
-import type {Database,SqlClient} from '../../packages/runtime/database.js';
-import {AppError,type Principal} from '../../packages/runtime/security.js';
-import {lessons,normalizeAnswer,type ContentQuestion} from '../learning/content.js';
-type Ticket={id:string;user_id:string;mode:'practice'|'ranked';language:string|null;state:string;match_id:string|null;created_at:Date;expires_at:Date};
-type Match={id:string;user_a:string;user_b:string;mode:string;language:string;state:string;ready_a:boolean;ready_b:boolean;questions:ContentQuestion[];deadline:Date;created_at:Date};
-const publicMatch=(m:Match|null)=>m?{id:m.id,mode:m.mode,language:m.language,state:m.state,readyA:m.ready_a,readyB:m.ready_b,deadline:new Date(m.deadline).toISOString(),questions:m.questions.map(({answer:_a,feedback:_f,...q})=>q),media:{available:false,sendCamera:false,receiveCamera:false,microphone:false,recording:false},ruleset:'foundation-v1'}:null;
-const publicTicket=(t:Ticket|null)=>t?{id:t.id,mode:t.mode,language:t.language,state:t.state,matchId:t.match_id,createdAt:new Date(t.created_at).toISOString(),expiresAt:new Date(t.expires_at).toISOString()}:null;
+import { randomUUID, createHash } from "node:crypto";
+import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { AppError, type Principal } from "../../packages/runtime/security.js";
+import {
+  lessons,
+  normalizeAnswer,
+  type ContentQuestion,
+} from "../learning/content.js";
+type Ticket = {
+  id: string;
+  user_id: string;
+  mode: "practice" | "ranked";
+  language: string | null;
+  state: string;
+  match_id: string | null;
+  created_at: Date;
+  expires_at: Date;
+};
+type Match = {
+  id: string;
+  user_a: string;
+  user_b: string;
+  mode: string;
+  language: string;
+  state: string;
+  ready_a: boolean;
+  ready_b: boolean;
+  questions: ContentQuestion[];
+  deadline: Date;
+  created_at: Date;
+};
+const publicMatch = (m: Match | null) =>
+  m
+    ? {
+        id: m.id,
+        mode: m.mode,
+        language: m.language,
+        state: m.state,
+        readyA: m.ready_a,
+        readyB: m.ready_b,
+        deadline: new Date(m.deadline).toISOString(),
+        questions: m.questions.map(({ answer: _a, feedback: _f, ...q }) => q),
+        media: {
+          available: false,
+          sendCamera: false,
+          receiveCamera: false,
+          microphone: false,
+          recording: false,
+        },
+        ruleset: "foundation-v1",
+      }
+    : null;
+const publicTicket = (t: Ticket | null) =>
+  t
+    ? {
+        id: t.id,
+        mode: t.mode,
+        language: t.language,
+        state: t.state,
+        matchId: t.match_id,
+        createdAt: new Date(t.created_at).toISOString(),
+        expiresAt: new Date(t.expires_at).toISOString(),
+      }
+    : null;
 
-export async function createCommunityRepository(db:Database){
-  await db.migrate('community-001',`
+export async function createCommunityRepository(db: Database) {
+  await db.migrate(
+    "community-001",
+    `
     CREATE TABLE queue_tickets(id UUID PRIMARY KEY,user_id UUID NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('practice','ranked')),language TEXT,state TEXT NOT NULL CHECK(state IN ('queued','offered','accepted','cancelled','expired','finished')),match_id UUID,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),expires_at TIMESTAMPTZ NOT NULL DEFAULT now()+interval '5 minutes');
     CREATE UNIQUE INDEX queue_one_active ON queue_tickets(user_id) WHERE state IN ('queued','offered','accepted');
     CREATE INDEX queue_candidates ON queue_tickets(mode,language,created_at) WHERE state='queued';
@@ -23,74 +81,614 @@ export async function createCommunityRepository(db:Database){
     CREATE TABLE reports(id UUID PRIMARY KEY,reporter UUID NOT NULL,target_id UUID NOT NULL,match_id UUID NOT NULL,reason TEXT NOT NULL,state TEXT NOT NULL DEFAULT 'open',created_at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE TABLE restrictions(id UUID PRIMARY KEY,user_id UUID NOT NULL,actor UUID NOT NULL,reason TEXT NOT NULL,until_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE TABLE moderation_audit(id UUID PRIMARY KEY,actor UUID NOT NULL,action TEXT NOT NULL,resource TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
-  `);
-  async function serialized<T>(work:(tx:SqlClient)=>Promise<T>):Promise<T>{return db.transaction(async tx=>{await tx.query('SELECT pg_advisory_xact_lock(734511)');await sweep(tx);return work(tx);});}
-  async function ownedMatch(tx:SqlClient,p:Principal,id:string){const m=(await tx.query<Match>('SELECT * FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2) FOR UPDATE',[id,p.userId])).rows[0];if(!m)throw new AppError(404,'ROOM_NOT_FOUND','Không tìm thấy phòng.');return m;}
-  async function checkRestriction(tx:SqlClient,userId:string){if((await tx.query('SELECT id FROM restrictions WHERE user_id=$1 AND until_at>now()',[userId])).rows.length)throw new AppError(403,'COMMUNITY_RESTRICTED','Quyền cộng đồng đang bị hạn chế. Học cá nhân vẫn sử dụng được.');}
-  async function isBlocked(tx:SqlClient,a:string,b:string){return(await tx.query('SELECT 1 FROM blocks WHERE (user_id=$1 AND target_id=$2) OR (user_id=$2 AND target_id=$1)',[a,b])).rows.length>0;}
-  async function sweep(tx:SqlClient){
-    await tx.query("UPDATE queue_tickets SET state='expired' WHERE state='queued' AND expires_at<=now()");
-    const expired=(await tx.query<Match>("SELECT * FROM matches WHERE state IN ('offered','active') AND deadline<=now() FOR UPDATE")).rows;
-    for(const m of expired){
-      if(m.state==='active'&&m.mode==='ranked'){for(const userId of [m.user_a,m.user_b])await tx.query('INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,0,\'timeout\') ON CONFLICT DO NOTHING',[m.id,userId]);await settle(tx,m);}
-      else{await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1",[m.id]);await tx.query("UPDATE queue_tickets SET state='expired' WHERE match_id=$1 AND state IN ('offered','accepted')",[m.id]);}
+  `,
+  );
+  async function serialized<T>(
+    work: (tx: SqlClient) => Promise<T>,
+  ): Promise<T> {
+    return db.transaction(async (tx) => {
+      await tx.query("SELECT pg_advisory_xact_lock(734511)");
+      await sweep(tx);
+      return work(tx);
+    });
+  }
+  async function ownedMatch(tx: SqlClient, p: Principal, id: string) {
+    const m = (
+      await tx.query<Match>(
+        "SELECT * FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2) FOR UPDATE",
+        [id, p.userId],
+      )
+    ).rows[0];
+    if (!m) throw new AppError(404, "ROOM_NOT_FOUND", "Không tìm thấy phòng.");
+    return m;
+  }
+  async function checkRestriction(tx: SqlClient, userId: string) {
+    if (
+      (
+        await tx.query(
+          "SELECT id FROM restrictions WHERE user_id=$1 AND until_at>now()",
+          [userId],
+        )
+      ).rows.length
+    )
+      throw new AppError(
+        403,
+        "COMMUNITY_RESTRICTED",
+        "Quyền cộng đồng đang bị hạn chế. Học cá nhân vẫn sử dụng được.",
+      );
+  }
+  async function isBlocked(tx: SqlClient, a: string, b: string) {
+    return (
+      (
+        await tx.query(
+          "SELECT 1 FROM blocks WHERE (user_id=$1 AND target_id=$2) OR (user_id=$2 AND target_id=$1)",
+          [a, b],
+        )
+      ).rows.length > 0
+    );
+  }
+  async function sweep(tx: SqlClient) {
+    await tx.query(
+      "UPDATE queue_tickets SET state='expired' WHERE state='queued' AND expires_at<=now()",
+    );
+    const expired = (
+      await tx.query<Match>(
+        "SELECT * FROM matches WHERE state IN ('offered','active') AND deadline<=now() FOR UPDATE",
+      )
+    ).rows;
+    for (const m of expired) {
+      if (m.state === "active" && m.mode === "ranked") {
+        for (const userId of [m.user_a, m.user_b])
+          await tx.query(
+            "INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,0,'timeout') ON CONFLICT DO NOTHING",
+            [m.id, userId],
+          );
+        await settle(tx, m);
+      } else {
+        await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
+          m.id,
+        ]);
+        await tx.query(
+          "UPDATE queue_tickets SET state='expired' WHERE match_id=$1 AND state IN ('offered','accepted')",
+          [m.id],
+        );
+      }
     }
   }
-  async function settle(tx:SqlClient,m:Match){
-    const submissions=(await tx.query<{user_id:string;score:number}>('SELECT user_id,score FROM match_submissions WHERE match_id=$1',[m.id])).rows;if(submissions.length!==2)return;
-    const a=submissions.find(s=>s.user_id===m.user_a)!,b=submissions.find(s=>s.user_id===m.user_b)!;
-    if(m.mode==='ranked')for(const [own,peer] of [[a,b],[b,a]])await tx.query('INSERT INTO ranked_results(match_id,user_id,language,ruleset,score,points) VALUES($1,$2,$3,\'foundation-v1\',$4,$5) ON CONFLICT DO NOTHING',[m.id,own!.user_id,m.language,own!.score,own!.score>peer!.score?3:own!.score===peer!.score?1:0]);
-    await tx.query("UPDATE matches SET state='finished' WHERE id=$1",[m.id]);await tx.query("UPDATE queue_tickets SET state='finished' WHERE match_id=$1",[m.id]);
+  async function settle(tx: SqlClient, m: Match) {
+    const submissions = (
+      await tx.query<{ user_id: string; score: number }>(
+        "SELECT user_id,score FROM match_submissions WHERE match_id=$1",
+        [m.id],
+      )
+    ).rows;
+    if (submissions.length !== 2) return;
+    const a = submissions.find((s) => s.user_id === m.user_a)!,
+      b = submissions.find((s) => s.user_id === m.user_b)!;
+    if (m.mode === "ranked")
+      for (const [own, peer] of [
+        [a, b],
+        [b, a],
+      ])
+        await tx.query(
+          "INSERT INTO ranked_results(match_id,user_id,language,ruleset,score,points) VALUES($1,$2,$3,'foundation-v1',$4,$5) ON CONFLICT DO NOTHING",
+          [
+            m.id,
+            own!.user_id,
+            m.language,
+            own!.score,
+            own!.score > peer!.score ? 3 : own!.score === peer!.score ? 1 : 0,
+          ],
+        );
+    await tx.query("UPDATE matches SET state='finished' WHERE id=$1", [m.id]);
+    await tx.query(
+      "UPDATE queue_tickets SET state='finished' WHERE match_id=$1",
+      [m.id],
+    );
   }
-  async function state(tx:SqlClient,p:Principal){const ticket=(await tx.query<Ticket>("SELECT * FROM queue_tickets WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",[p.userId])).rows[0]??null;const match=ticket?.match_id?(await tx.query<Match>('SELECT * FROM matches WHERE id=$1',[ticket.match_id])).rows[0]??null:null;const cooldown=(await tx.query<{until_at:Date}>('SELECT until_at FROM cooldowns WHERE user_id=$1 AND until_at>now()',[p.userId])).rows[0];return{ticket:publicTicket(ticket),match:match?{...publicMatch(match),partnerId:p.userId===match.user_a?match.user_b:match.user_a}:null,cooldownUntil:cooldown?new Date(cooldown.until_at).toISOString():null,serverTime:new Date().toISOString()};}
-  return{
-    async current(p:Principal){return serialized(tx=>state(tx,p));},
-    async enqueue(p:Principal,input:{mode:'practice'|'ranked';language:string|null}){return serialized(async tx=>{
-      await checkRestriction(tx,p.userId);
-      if(input.mode==='ranked'&&!['en','zh'].includes(input.language??''))throw new AppError(400,'RANKED_LANGUAGE_REQUIRED','Thi cần chọn cùng ngôn ngữ Anh hoặc Trung.');
-      if(input.language!==null&&!['en','zh'].includes(input.language))throw new AppError(400,'LANGUAGE_UNAVAILABLE','Ngôn ngữ chưa có ngân hàng câu hỏi.');
-      if((await tx.query('SELECT 1 FROM cooldowns WHERE user_id=$1 AND until_at>now()',[p.userId])).rows.length)throw new AppError(429,'QUEUE_COOLDOWN','Hãy chờ trước khi ghép lại.');
-      if((await tx.query("SELECT id FROM queue_tickets WHERE user_id=$1 AND state IN ('queued','offered','accepted')",[p.userId])).rows.length)return state(tx,p);
-      const ticket=(await tx.query<Ticket>('INSERT INTO queue_tickets(id,user_id,mode,language,state) VALUES($1,$2,$3,$4,\'queued\') RETURNING *',[randomUUID(),p.userId,input.mode,input.language])).rows[0]!;
-      const candidates=(await tx.query<Ticket>("SELECT q.* FROM queue_tickets q WHERE q.user_id<>$1 AND q.mode=$2 AND q.state='queued' AND ($3::text IS NULL OR q.language IS NULL OR q.language=$3) AND NOT EXISTS(SELECT 1 FROM restrictions r WHERE r.user_id=q.user_id AND r.until_at>now()) ORDER BY q.created_at,q.id FOR UPDATE",[p.userId,input.mode,input.language])).rows;
-      for(const peer of candidates){
-        if(await isBlocked(tx,p.userId,peer.user_id))continue;
-        const language=input.language??peer.language??'en';const questions=input.mode==='ranked'?structuredClone(lessons.find(l=>l.id===(language==='zh'?'zh-greetings':'en-introductions'))!.questions):[];
-        const matchId=randomUUID();await tx.query("INSERT INTO matches(id,user_a,user_b,mode,language,state,questions,deadline) VALUES($1,$2,$3,$4,$5,'offered',$6,now()+interval '30 seconds')",[matchId,peer.user_id,p.userId,input.mode,language,JSON.stringify(questions)]);
-        await tx.query("UPDATE queue_tickets SET state='offered',match_id=$3 WHERE id IN ($1,$2)",[ticket.id,peer.id,matchId]);break;
-      }return state(tx,p);
-    });},
-    async cancel(p:Principal){return serialized(async tx=>{
-      const ticket=(await tx.query<Ticket>("SELECT * FROM queue_tickets WHERE user_id=$1 AND state IN ('queued','offered','accepted') FOR UPDATE",[p.userId])).rows[0];if(!ticket)return{cancelled:true};
-      if(ticket.match_id){const m=await ownedMatch(tx,p,ticket.match_id);if(m.state==='active')throw new AppError(409,'MATCH_STARTED','Trận đã bắt đầu. Dùng rời phòng để kết thúc.');
-        if(m.state==='offered'){await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1",[m.id]);await tx.query("UPDATE queue_tickets SET state='queued',match_id=NULL,expires_at=now()+interval '5 minutes' WHERE match_id=$1 AND user_id<>$2",[m.id,p.userId]);await tx.query('INSERT INTO cancellations(user_id) VALUES($1)',[p.userId]);const n=Number((await tx.query<{n:string}>("SELECT count(*)::text AS n FROM cancellations WHERE user_id=$1 AND created_at>now()-interval '10 minutes'",[p.userId])).rows[0]!.n);if(n>=3)await tx.query("INSERT INTO cooldowns(user_id,until_at) VALUES($1,now()+interval '1 minute') ON CONFLICT(user_id) DO UPDATE SET until_at=EXCLUDED.until_at",[p.userId]);}}
-      await tx.query("UPDATE queue_tickets SET state='cancelled' WHERE id=$1",[ticket.id]);return{cancelled:true};
-    });},
-    async ready(p:Principal,id:string){return serialized(async tx=>{await checkRestriction(tx,p.userId);const m=await ownedMatch(tx,p,id);if(m.state==='active')return publicMatch(m);if(m.state!=='offered')throw new AppError(409,'OFFER_ENDED','Lời mời đã kết thúc.');if(await isBlocked(tx,m.user_a,m.user_b))throw new AppError(409,'PARTNER_BLOCKED','Không thể kết nối.');await tx.query(`UPDATE matches SET ${p.userId===m.user_a?'ready_a':'ready_b'}=true WHERE id=$1`,[id]);const updated=await ownedMatch(tx,p,id);if(updated.ready_a&&updated.ready_b){await tx.query("UPDATE matches SET state='active',deadline=now()+interval '10 minutes' WHERE id=$1",[id]);await tx.query("UPDATE queue_tickets SET state='accepted' WHERE match_id=$1",[id]);}return publicMatch(await ownedMatch(tx,p,id));});},
-    async match(p:Principal,id:string){return serialized(async tx=>{const m=await ownedMatch(tx,p,id);const result=(await tx.query('SELECT user_id,score FROM match_submissions WHERE match_id=$1',[id])).rows;return{...publicMatch(m),partnerId:p.userId===m.user_a?m.user_b:m.user_a,results:m.state==='finished'?result:[],yourSubmitted:result.some(r=>r.user_id===p.userId)};});},
-    async submit(p:Principal,id:string,answers:Record<string,string>){return serialized(async tx=>{
-      const m=await ownedMatch(tx,p,id);if(m.mode!=='ranked')throw new AppError(409,'NOT_RANKED','Phòng này không có đề thi.');
-      const digest=createHash('sha256').update(JSON.stringify(Object.entries(answers).sort(([a],[b])=>a.localeCompare(b)))).digest('hex');const previous=(await tx.query<{score:number;payload_hash:string}>('SELECT * FROM match_submissions WHERE match_id=$1 AND user_id=$2',[id,p.userId])).rows[0];
-      if(previous){if(previous.payload_hash!==digest)throw new AppError(409,'ALREADY_SUBMITTED','Đã nộp đáp án khác.');return{score:previous.score,submitted:true};}
-      if(m.state!=='active')throw new AppError(409,'MATCH_ENDED','Trận chưa mở hoặc đã kết thúc.');if(Object.keys(answers).some(key=>!m.questions.some(q=>q.id===key)))throw new AppError(400,'UNKNOWN_ANSWER','Câu hỏi không thuộc trận.');
-      const score=Math.round(m.questions.filter(q=>normalizeAnswer(answers[q.id]??'')===normalizeAnswer(q.answer)).length/m.questions.length*100);
-      await tx.query('INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,$3,$4)',[id,p.userId,score,digest]);await settle(tx,m);return{score,submitted:true};
-    });},
-    async messages(p:Principal,id:string,after:string|null){return serialized(async tx=>{await ownedMatch(tx,p,id);return(await tx.query("SELECT id,user_id AS \"userId\",text,created_at AS \"createdAt\" FROM room_messages WHERE match_id=$1 AND ($2::timestamptz IS NULL OR created_at>$2::timestamptz) ORDER BY created_at,id LIMIT 100",[id,after])).rows;});},
-    async send(p:Principal,id:string,input:{clientId:string;text:string}){return serialized(async tx=>{await checkRestriction(tx,p.userId);const m=await ownedMatch(tx,p,id);if(m.state!=='active')throw new AppError(409,'ROOM_CLOSED','Phòng không còn hoạt động.');if(await isBlocked(tx,m.user_a,m.user_b))throw new AppError(409,'PARTNER_BLOCKED','Người dùng đã bị chặn.');
-      const prior=(await tx.query<{text:string}>('SELECT text FROM room_messages WHERE match_id=$1 AND user_id=$2 AND client_id=$3',[id,p.userId,input.clientId])).rows[0];if(prior){if(prior.text!==input.text)throw new AppError(409,'MESSAGE_CONFLICT','Mã tin nhắn đã được dùng.');return{sent:true};}
-      if(Number((await tx.query<{n:string}>("SELECT count(*)::text AS n FROM room_messages WHERE user_id=$1 AND created_at>now()-interval '1 minute'",[p.userId])).rows[0]!.n)>=30)throw new AppError(429,'CHAT_RATE_LIMIT','Gửi quá nhanh. Hãy chờ một chút.');
-      await tx.query('INSERT INTO room_messages(id,match_id,user_id,client_id,text) VALUES($1,$2,$3,$4,$5)',[randomUUID(),id,p.userId,input.clientId,input.text]);return{sent:true};});},
-    async leave(p:Principal,id:string){return serialized(async tx=>{const m=await ownedMatch(tx,p,id);if(m.state==='active'||m.state==='offered'){await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1",[id]);await tx.query("UPDATE queue_tickets SET state='cancelled' WHERE match_id=$1",[id]);}return{left:true};});},
-    async block(p:Principal,targetId:string){if(p.userId===targetId)throw new AppError(400,'SELF_BLOCK','Không thể chặn chính mình.');return serialized(async tx=>{await tx.query('INSERT INTO blocks(user_id,target_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[p.userId,targetId]);const active=(await tx.query<Match>("SELECT * FROM matches WHERE state IN ('active','offered') AND ((user_a=$1 AND user_b=$2) OR (user_a=$2 AND user_b=$1))",[p.userId,targetId])).rows;for(const m of active){await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1",[m.id]);await tx.query("UPDATE queue_tickets SET state='cancelled' WHERE match_id=$1",[m.id]);}return{blocked:true};});},
-    async blocks(p:Principal){return(await db.query('SELECT target_id AS "targetId",created_at AS "createdAt" FROM blocks WHERE user_id=$1',[p.userId])).rows;},
-    async unblock(p:Principal,targetId:string){await db.query('DELETE FROM blocks WHERE user_id=$1 AND target_id=$2',[p.userId,targetId]);return{unblocked:true};},
-    async report(p:Principal,input:{targetId:string;matchId:string;reason:string}){return serialized(async tx=>{const m=await ownedMatch(tx,p,input.matchId);if(input.targetId==p.userId||![m.user_a,m.user_b].includes(input.targetId))throw new AppError(400,'INVALID_TARGET','Chỉ báo cáo người đã tham gia phòng này.');if(Number((await tx.query<{n:string}>("SELECT count(*)::text AS n FROM reports WHERE reporter=$1 AND created_at>now()-interval '1 hour'",[p.userId])).rows[0]!.n)>=10)throw new AppError(429,'REPORT_RATE_LIMIT','Đã gửi nhiều báo cáo; yêu cầu đang được xem xét.');const id=randomUUID();await tx.query('INSERT INTO reports(id,reporter,target_id,match_id,reason) VALUES($1,$2,$3,$4,$5)',[id,p.userId,input.targetId,input.matchId,input.reason]);return{id,state:'open'};});},
-    async reports(){return(await db.query('SELECT * FROM reports ORDER BY created_at DESC LIMIT 100')).rows;},
-    async restrict(p:Principal,input:{userId:string;reason:string;hours:number}){return serialized(async tx=>{const id=randomUUID();await tx.query("INSERT INTO restrictions(id,user_id,actor,reason,until_at) VALUES($1,$2,$3,$4,now()+$5*interval '1 hour')",[id,input.userId,p.userId,input.reason,input.hours]);await tx.query('INSERT INTO moderation_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)',[randomUUID(),p.userId,'restriction.create',id]);return{id};});},
-    async resolveReport(p:Principal,id:string,state:'resolved'|'dismissed'){const row=(await db.query('UPDATE reports SET state=$2 WHERE id=$1 RETURNING id',[id,state])).rows[0];if(!row)throw new AppError(404,'REPORT_NOT_FOUND','Không tìm thấy báo cáo.');await db.query('INSERT INTO moderation_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)',[randomUUID(),p.userId,`report.${state}`,id]);return{id,state};},
-    async ranking(language:string){return(await db.query("SELECT p.display_name AS \"name\",sum(r.points)::integer AS points,count(*)::integer AS matches FROM ranked_results r JOIN ranking_preferences p ON p.user_id=r.user_id AND p.opt_in=true WHERE r.language=$1 AND r.ruleset='foundation-v1' GROUP BY r.user_id,p.display_name ORDER BY points DESC,matches DESC LIMIT 100",[language])).rows;},
-    async rankingPreference(p:Principal,input:{optIn:boolean;displayName:string}){await db.query('INSERT INTO ranking_preferences(user_id,opt_in,display_name) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET opt_in=EXCLUDED.opt_in,display_name=EXCLUDED.display_name',[p.userId,input.optIn,input.displayName]);return input;},
-    async policy(p:Principal){return serialized(async tx=>({examActive:(await tx.query("SELECT id FROM matches WHERE mode='ranked' AND state IN ('offered','active') AND (user_a=$1 OR user_b=$1)",[p.userId])).rows.length>0}));},
+  async function state(tx: SqlClient, p: Principal) {
+    const ticket =
+      (
+        await tx.query<Ticket>(
+          "SELECT * FROM queue_tickets WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
+          [p.userId],
+        )
+      ).rows[0] ?? null;
+    const match = ticket?.match_id
+      ? ((
+          await tx.query<Match>("SELECT * FROM matches WHERE id=$1", [
+            ticket.match_id,
+          ])
+        ).rows[0] ?? null)
+      : null;
+    const cooldown = (
+      await tx.query<{ until_at: Date }>(
+        "SELECT until_at FROM cooldowns WHERE user_id=$1 AND until_at>now()",
+        [p.userId],
+      )
+    ).rows[0];
+    return {
+      ticket: publicTicket(ticket),
+      match: match
+        ? {
+            ...publicMatch(match),
+            partnerId: p.userId === match.user_a ? match.user_b : match.user_a,
+          }
+        : null,
+      cooldownUntil: cooldown
+        ? new Date(cooldown.until_at).toISOString()
+        : null,
+      serverTime: new Date().toISOString(),
+    };
+  }
+  return {
+    async current(p: Principal) {
+      return serialized((tx) => state(tx, p));
+    },
+    async enqueue(
+      p: Principal,
+      input: { mode: "practice" | "ranked"; language: string | null },
+    ) {
+      return serialized(async (tx) => {
+        await checkRestriction(tx, p.userId);
+        if (
+          input.mode === "ranked" &&
+          !["en", "zh"].includes(input.language ?? "")
+        )
+          throw new AppError(
+            400,
+            "RANKED_LANGUAGE_REQUIRED",
+            "Thi cần chọn cùng ngôn ngữ Anh hoặc Trung.",
+          );
+        if (input.language !== null && !["en", "zh"].includes(input.language))
+          throw new AppError(
+            400,
+            "LANGUAGE_UNAVAILABLE",
+            "Ngôn ngữ chưa có ngân hàng câu hỏi.",
+          );
+        if (
+          (
+            await tx.query(
+              "SELECT 1 FROM cooldowns WHERE user_id=$1 AND until_at>now()",
+              [p.userId],
+            )
+          ).rows.length
+        )
+          throw new AppError(
+            429,
+            "QUEUE_COOLDOWN",
+            "Hãy chờ trước khi ghép lại.",
+          );
+        if (
+          (
+            await tx.query(
+              "SELECT id FROM queue_tickets WHERE user_id=$1 AND state IN ('queued','offered','accepted')",
+              [p.userId],
+            )
+          ).rows.length
+        )
+          return state(tx, p);
+        const ticket = (
+          await tx.query<Ticket>(
+            "INSERT INTO queue_tickets(id,user_id,mode,language,state) VALUES($1,$2,$3,$4,'queued') RETURNING *",
+            [randomUUID(), p.userId, input.mode, input.language],
+          )
+        ).rows[0]!;
+        const candidates = (
+          await tx.query<Ticket>(
+            "SELECT q.* FROM queue_tickets q WHERE q.user_id<>$1 AND q.mode=$2 AND q.state='queued' AND ($3::text IS NULL OR q.language IS NULL OR q.language=$3) AND NOT EXISTS(SELECT 1 FROM restrictions r WHERE r.user_id=q.user_id AND r.until_at>now()) ORDER BY q.created_at,q.id FOR UPDATE",
+            [p.userId, input.mode, input.language],
+          )
+        ).rows;
+        for (const peer of candidates) {
+          if (await isBlocked(tx, p.userId, peer.user_id)) continue;
+          const language = input.language ?? peer.language ?? "en";
+          const questions =
+            input.mode === "ranked"
+              ? structuredClone(
+                  lessons.find(
+                    (l) =>
+                      l.id ===
+                      (language === "zh" ? "zh-greetings" : "en-introductions"),
+                  )!.questions,
+                )
+              : [];
+          const matchId = randomUUID();
+          await tx.query(
+            "INSERT INTO matches(id,user_a,user_b,mode,language,state,questions,deadline) VALUES($1,$2,$3,$4,$5,'offered',$6,now()+interval '30 seconds')",
+            [
+              matchId,
+              peer.user_id,
+              p.userId,
+              input.mode,
+              language,
+              JSON.stringify(questions),
+            ],
+          );
+          await tx.query(
+            "UPDATE queue_tickets SET state='offered',match_id=$3 WHERE id IN ($1,$2)",
+            [ticket.id, peer.id, matchId],
+          );
+          break;
+        }
+        return state(tx, p);
+      });
+    },
+    async cancel(p: Principal) {
+      return serialized(async (tx) => {
+        const ticket = (
+          await tx.query<Ticket>(
+            "SELECT * FROM queue_tickets WHERE user_id=$1 AND state IN ('queued','offered','accepted') FOR UPDATE",
+            [p.userId],
+          )
+        ).rows[0];
+        if (!ticket) return { cancelled: true };
+        if (ticket.match_id) {
+          const m = await ownedMatch(tx, p, ticket.match_id);
+          if (m.state === "active")
+            throw new AppError(
+              409,
+              "MATCH_STARTED",
+              "Trận đã bắt đầu. Dùng rời phòng để kết thúc.",
+            );
+          if (m.state === "offered") {
+            await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
+              m.id,
+            ]);
+            await tx.query(
+              "UPDATE queue_tickets SET state='queued',match_id=NULL,expires_at=now()+interval '5 minutes' WHERE match_id=$1 AND user_id<>$2",
+              [m.id, p.userId],
+            );
+            await tx.query("INSERT INTO cancellations(user_id) VALUES($1)", [
+              p.userId,
+            ]);
+            const n = Number(
+              (
+                await tx.query<{ n: string }>(
+                  "SELECT count(*)::text AS n FROM cancellations WHERE user_id=$1 AND created_at>now()-interval '10 minutes'",
+                  [p.userId],
+                )
+              ).rows[0]!.n,
+            );
+            if (n >= 3)
+              await tx.query(
+                "INSERT INTO cooldowns(user_id,until_at) VALUES($1,now()+interval '1 minute') ON CONFLICT(user_id) DO UPDATE SET until_at=EXCLUDED.until_at",
+                [p.userId],
+              );
+          }
+        }
+        await tx.query(
+          "UPDATE queue_tickets SET state='cancelled' WHERE id=$1",
+          [ticket.id],
+        );
+        return { cancelled: true };
+      });
+    },
+    async ready(p: Principal, id: string) {
+      return serialized(async (tx) => {
+        await checkRestriction(tx, p.userId);
+        const m = await ownedMatch(tx, p, id);
+        if (m.state === "active") return publicMatch(m);
+        if (m.state !== "offered")
+          throw new AppError(409, "OFFER_ENDED", "Lời mời đã kết thúc.");
+        if (await isBlocked(tx, m.user_a, m.user_b))
+          throw new AppError(409, "PARTNER_BLOCKED", "Không thể kết nối.");
+        await tx.query(
+          `UPDATE matches SET ${p.userId === m.user_a ? "ready_a" : "ready_b"}=true WHERE id=$1`,
+          [id],
+        );
+        const updated = await ownedMatch(tx, p, id);
+        if (updated.ready_a && updated.ready_b) {
+          await tx.query(
+            "UPDATE matches SET state='active',deadline=now()+interval '10 minutes' WHERE id=$1",
+            [id],
+          );
+          await tx.query(
+            "UPDATE queue_tickets SET state='accepted' WHERE match_id=$1",
+            [id],
+          );
+        }
+        return publicMatch(await ownedMatch(tx, p, id));
+      });
+    },
+    async match(p: Principal, id: string) {
+      return serialized(async (tx) => {
+        const m = await ownedMatch(tx, p, id);
+        const result = (
+          await tx.query(
+            "SELECT user_id,score FROM match_submissions WHERE match_id=$1",
+            [id],
+          )
+        ).rows;
+        return {
+          ...publicMatch(m),
+          partnerId: p.userId === m.user_a ? m.user_b : m.user_a,
+          results: m.state === "finished" ? result : [],
+          yourSubmitted: result.some((r) => r.user_id === p.userId),
+        };
+      });
+    },
+    async submit(p: Principal, id: string, answers: Record<string, string>) {
+      return serialized(async (tx) => {
+        const m = await ownedMatch(tx, p, id);
+        if (m.mode !== "ranked")
+          throw new AppError(409, "NOT_RANKED", "Phòng này không có đề thi.");
+        const digest = createHash("sha256")
+          .update(
+            JSON.stringify(
+              Object.entries(answers).sort(([a], [b]) => a.localeCompare(b)),
+            ),
+          )
+          .digest("hex");
+        const previous = (
+          await tx.query<{ score: number; payload_hash: string }>(
+            "SELECT * FROM match_submissions WHERE match_id=$1 AND user_id=$2",
+            [id, p.userId],
+          )
+        ).rows[0];
+        if (previous) {
+          if (previous.payload_hash !== digest)
+            throw new AppError(409, "ALREADY_SUBMITTED", "Đã nộp đáp án khác.");
+          return { score: previous.score, submitted: true };
+        }
+        if (m.state !== "active")
+          throw new AppError(
+            409,
+            "MATCH_ENDED",
+            "Trận chưa mở hoặc đã kết thúc.",
+          );
+        if (
+          Object.keys(answers).some(
+            (key) => !m.questions.some((q) => q.id === key),
+          )
+        )
+          throw new AppError(
+            400,
+            "UNKNOWN_ANSWER",
+            "Câu hỏi không thuộc trận.",
+          );
+        const score = Math.round(
+          (m.questions.filter(
+            (q) =>
+              normalizeAnswer(answers[q.id] ?? "") ===
+              normalizeAnswer(q.answer),
+          ).length /
+            m.questions.length) *
+            100,
+        );
+        await tx.query(
+          "INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,$3,$4)",
+          [id, p.userId, score, digest],
+        );
+        await settle(tx, m);
+        return { score, submitted: true };
+      });
+    },
+    async messages(p: Principal, id: string, after: string | null) {
+      return serialized(async (tx) => {
+        await ownedMatch(tx, p, id);
+        return (
+          await tx.query(
+            'SELECT id,user_id AS "userId",text,created_at AS "createdAt" FROM room_messages WHERE match_id=$1 AND ($2::timestamptz IS NULL OR created_at>$2::timestamptz) ORDER BY created_at,id LIMIT 100',
+            [id, after],
+          )
+        ).rows;
+      });
+    },
+    async send(
+      p: Principal,
+      id: string,
+      input: { clientId: string; text: string },
+    ) {
+      return serialized(async (tx) => {
+        await checkRestriction(tx, p.userId);
+        const m = await ownedMatch(tx, p, id);
+        if (m.state !== "active")
+          throw new AppError(409, "ROOM_CLOSED", "Phòng không còn hoạt động.");
+        if (await isBlocked(tx, m.user_a, m.user_b))
+          throw new AppError(409, "PARTNER_BLOCKED", "Người dùng đã bị chặn.");
+        const prior = (
+          await tx.query<{ text: string }>(
+            "SELECT text FROM room_messages WHERE match_id=$1 AND user_id=$2 AND client_id=$3",
+            [id, p.userId, input.clientId],
+          )
+        ).rows[0];
+        if (prior) {
+          if (prior.text !== input.text)
+            throw new AppError(
+              409,
+              "MESSAGE_CONFLICT",
+              "Mã tin nhắn đã được dùng.",
+            );
+          return { sent: true };
+        }
+        if (
+          Number(
+            (
+              await tx.query<{ n: string }>(
+                "SELECT count(*)::text AS n FROM room_messages WHERE user_id=$1 AND created_at>now()-interval '1 minute'",
+                [p.userId],
+              )
+            ).rows[0]!.n,
+          ) >= 30
+        )
+          throw new AppError(
+            429,
+            "CHAT_RATE_LIMIT",
+            "Gửi quá nhanh. Hãy chờ một chút.",
+          );
+        await tx.query(
+          "INSERT INTO room_messages(id,match_id,user_id,client_id,text) VALUES($1,$2,$3,$4,$5)",
+          [randomUUID(), id, p.userId, input.clientId, input.text],
+        );
+        return { sent: true };
+      });
+    },
+    async leave(p: Principal, id: string) {
+      return serialized(async (tx) => {
+        const m = await ownedMatch(tx, p, id);
+        if (m.state === "active" || m.state === "offered") {
+          await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
+            id,
+          ]);
+          await tx.query(
+            "UPDATE queue_tickets SET state='cancelled' WHERE match_id=$1",
+            [id],
+          );
+        }
+        return { left: true };
+      });
+    },
+    async block(p: Principal, targetId: string) {
+      if (p.userId === targetId)
+        throw new AppError(400, "SELF_BLOCK", "Không thể chặn chính mình.");
+      return serialized(async (tx) => {
+        await tx.query(
+          "INSERT INTO blocks(user_id,target_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
+          [p.userId, targetId],
+        );
+        const active = (
+          await tx.query<Match>(
+            "SELECT * FROM matches WHERE state IN ('active','offered') AND ((user_a=$1 AND user_b=$2) OR (user_a=$2 AND user_b=$1))",
+            [p.userId, targetId],
+          )
+        ).rows;
+        for (const m of active) {
+          await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
+            m.id,
+          ]);
+          await tx.query(
+            "UPDATE queue_tickets SET state='cancelled' WHERE match_id=$1",
+            [m.id],
+          );
+        }
+        return { blocked: true };
+      });
+    },
+    async blocks(p: Principal) {
+      return (
+        await db.query(
+          'SELECT target_id AS "targetId",created_at AS "createdAt" FROM blocks WHERE user_id=$1',
+          [p.userId],
+        )
+      ).rows;
+    },
+    async unblock(p: Principal, targetId: string) {
+      await db.query("DELETE FROM blocks WHERE user_id=$1 AND target_id=$2", [
+        p.userId,
+        targetId,
+      ]);
+      return { unblocked: true };
+    },
+    async report(
+      p: Principal,
+      input: { targetId: string; matchId: string; reason: string },
+    ) {
+      return serialized(async (tx) => {
+        const m = await ownedMatch(tx, p, input.matchId);
+        if (
+          input.targetId == p.userId ||
+          ![m.user_a, m.user_b].includes(input.targetId)
+        )
+          throw new AppError(
+            400,
+            "INVALID_TARGET",
+            "Chỉ báo cáo người đã tham gia phòng này.",
+          );
+        if (
+          Number(
+            (
+              await tx.query<{ n: string }>(
+                "SELECT count(*)::text AS n FROM reports WHERE reporter=$1 AND created_at>now()-interval '1 hour'",
+                [p.userId],
+              )
+            ).rows[0]!.n,
+          ) >= 10
+        )
+          throw new AppError(
+            429,
+            "REPORT_RATE_LIMIT",
+            "Đã gửi nhiều báo cáo; yêu cầu đang được xem xét.",
+          );
+        const id = randomUUID();
+        await tx.query(
+          "INSERT INTO reports(id,reporter,target_id,match_id,reason) VALUES($1,$2,$3,$4,$5)",
+          [id, p.userId, input.targetId, input.matchId, input.reason],
+        );
+        return { id, state: "open" };
+      });
+    },
+    async reports() {
+      return (
+        await db.query(
+          "SELECT * FROM reports ORDER BY created_at DESC LIMIT 100",
+        )
+      ).rows;
+    },
+    async restrict(
+      p: Principal,
+      input: { userId: string; reason: string; hours: number },
+    ) {
+      return serialized(async (tx) => {
+        const id = randomUUID();
+        await tx.query(
+          "INSERT INTO restrictions(id,user_id,actor,reason,until_at) VALUES($1,$2,$3,$4,now()+$5*interval '1 hour')",
+          [id, input.userId, p.userId, input.reason, input.hours],
+        );
+        await tx.query(
+          "INSERT INTO moderation_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)",
+          [randomUUID(), p.userId, "restriction.create", id],
+        );
+        return { id };
+      });
+    },
+    async resolveReport(
+      p: Principal,
+      id: string,
+      state: "resolved" | "dismissed",
+    ) {
+      const row = (
+        await db.query("UPDATE reports SET state=$2 WHERE id=$1 RETURNING id", [
+          id,
+          state,
+        ])
+      ).rows[0];
+      if (!row)
+        throw new AppError(404, "REPORT_NOT_FOUND", "Không tìm thấy báo cáo.");
+      await db.query(
+        "INSERT INTO moderation_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)",
+        [randomUUID(), p.userId, `report.${state}`, id],
+      );
+      return { id, state };
+    },
+    async ranking(language: string) {
+      return (
+        await db.query(
+          "SELECT p.display_name AS \"name\",sum(r.points)::integer AS points,count(*)::integer AS matches FROM ranked_results r JOIN ranking_preferences p ON p.user_id=r.user_id AND p.opt_in=true WHERE r.language=$1 AND r.ruleset='foundation-v1' GROUP BY r.user_id,p.display_name ORDER BY points DESC,matches DESC LIMIT 100",
+          [language],
+        )
+      ).rows;
+    },
+    async rankingPreference(
+      p: Principal,
+      input: { optIn: boolean; displayName: string },
+    ) {
+      await db.query(
+        "INSERT INTO ranking_preferences(user_id,opt_in,display_name) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET opt_in=EXCLUDED.opt_in,display_name=EXCLUDED.display_name",
+        [p.userId, input.optIn, input.displayName],
+      );
+      return input;
+    },
+    async policy(p: Principal) {
+      return serialized(async (tx) => ({
+        examActive:
+          (
+            await tx.query(
+              "SELECT id FROM matches WHERE mode='ranked' AND state IN ('offered','active') AND (user_a=$1 OR user_b=$1)",
+              [p.userId],
+            )
+          ).rows.length > 0,
+      }));
+    },
   };
 }
