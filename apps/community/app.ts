@@ -1,6 +1,9 @@
 import type { Database } from "../../packages/runtime/database.js";
 import {
   createService,
+  authorizeRequests,
+  identityValidator,
+  type PrincipalValidator,
   principalOf,
   requireRole,
   objectSchema,
@@ -10,13 +13,25 @@ import { createCommunityRepository } from "./repository.js";
 export async function createCommunityApp({
   db,
   secret,
+  services,
+  authorize,
 }: {
   db: Database;
   secret: string;
+  services?: Record<string, string>;
+  authorize?: PrincipalValidator;
 }) {
   const r = await createCommunityRepository(db),
     app = createService("community", db);
   const uuid = { type: "string", format: "uuid" };
+  authorizeRequests(
+    app,
+    secret,
+    authorize ?? identityValidator(secret, services?.identity),
+  );
+  app.get("/v1/rankings/preferences", async (req) => ({
+    data: await r.readRankingPreference(principalOf(req, secret)),
+  }));
   const params = { params: objectSchema({ id: uuid }) };
   app.get("/v1/matchmaking", async (req) => ({
     data: await r.current(principalOf(req, secret)),
@@ -80,23 +95,16 @@ export async function createCommunityApp({
       ),
     }),
   );
-  app.get<{ Params: { id: string }; Querystring: { after?: string } }>(
+  app.get<{ Params: { id: string } }>(
     "/v1/rooms/:id/messages",
     {
       schema: {
         ...params,
-        querystring: objectSchema(
-          { after: { type: "string", format: "date-time" } },
-          [],
-        ),
+        querystring: objectSchema({}, []),
       },
     },
     async (req) => ({
-      data: await r.messages(
-        principalOf(req, secret),
-        req.params.id,
-        req.query.after ?? null,
-      ),
+      data: await r.messages(principalOf(req, secret), req.params.id, null),
     }),
   );
   app.post<{

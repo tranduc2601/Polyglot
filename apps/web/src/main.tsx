@@ -59,7 +59,14 @@ function App() {
   const refresh = () => setRevision((n) => n + 1);
   useEffect(() => {
     api<User>("/me")
-      .then(setUser)
+      .then((u) => {
+        setUser(u);
+        setLocale(
+          ["vi", "en", "zh"].includes(u.uiLocale)
+            ? (u.uiLocale as Locale)
+            : "en",
+        );
+      })
       .catch(() => {})
       .finally(() => setBooting(false));
     const change = () => setPath(location.hash.slice(1) || "home");
@@ -119,6 +126,11 @@ function App() {
             locale={locale}
             onUser={(u) => {
               setUser(u);
+              setLocale(
+                ["vi", "en", "zh"].includes(u.uiLocale)
+                  ? (u.uiLocale as Locale)
+                  : "en",
+              );
               go("home");
             }}
           />

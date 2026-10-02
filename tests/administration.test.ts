@@ -9,10 +9,30 @@ test("administration: disabled account loses existing sessions and an administra
     secret = "admin-test-secret";
   const app = await createIdentityApp({ db, secret });
   try {
-    const adminId = randomUUID(),
-      headers = {
-        authorization: `Bearer ${signAssertion({ userId: adminId, role: "admin", sessionId: randomUUID() }, secret)}`,
-      };
+    const administrator = (
+      await app.inject({
+        method: "POST",
+        url: "/v1/auth/register",
+        payload: {
+          name: "Admin fixture",
+          email: "admin-fixture@example.invalid",
+          password: "long-admin-password",
+        },
+      })
+    ).json().data;
+    const adminId = administrator.user.id;
+    await db.query("UPDATE users SET role='admin' WHERE id=$1", [adminId]);
+    const session = (
+      await app.inject({
+        method: "POST",
+        url: "/v1/auth/session",
+        headers: { "x-internal-key": secret },
+        payload: { token: administrator.sessionToken },
+      })
+    ).json().data.principal;
+    const headers = {
+      authorization: `Bearer ${signAssertion(session, secret)}`,
+    };
     const registered = (
       await app.inject({
         method: "POST",

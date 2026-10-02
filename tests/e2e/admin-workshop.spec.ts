@@ -54,6 +54,7 @@ test("real administrator authoring and learner drawing/library flows", async ({
   await expect(
     page.getByRole("cell", { name: email, exact: true }),
   ).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: "docs/screenshots/admin-accounts.png",
     fullPage: true,
@@ -92,6 +93,7 @@ test("real administrator authoring and learner drawing/library flows", async ({
       { exact: true },
     ),
   ).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: "docs/screenshots/writing-workshop.png",
     fullPage: true,

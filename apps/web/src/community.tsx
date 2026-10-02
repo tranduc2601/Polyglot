@@ -294,11 +294,19 @@ export function Rankings() {
   const [language, setLanguage] = useState("en"),
     [revision, setRevision] = useState(0),
     [optIn, setOptIn] = useState(false),
+    [saving, setSaving] = useState(false),
     [error, setError] = useState("");
   const state = useData<{ name: string; points: number; matches: number }[]>(
     `/rankings?language=${language}`,
     revision,
   );
+  const preference = useData<{ optIn: boolean; displayName: string }>(
+    "/rankings/preferences",
+    revision,
+  );
+  useEffect(() => {
+    if (preference.data) setOptIn(preference.data.optIn);
+  }, [preference.data]);
   return (
     <>
       <PageHeader
@@ -316,19 +324,27 @@ export function Rankings() {
         <input
           type="checkbox"
           checked={optIn}
+          disabled={!preference.data || saving}
           onChange={(e) => {
-            setOptIn(e.target.checked);
+            const next = e.target.checked;
+            setSaving(true);
+            setError("");
             api("/rankings/preferences", "PUT", {
-              optIn: e.target.checked,
+              optIn: next,
               displayName: user.name,
             })
-              .then(() => setRevision((n) => n + 1))
-              .catch((e) => setError(e.message));
+              .then(() => {
+                setOptIn(next);
+                setRevision((n) => n + 1);
+              })
+              .catch((e) => setError(e.message))
+              .finally(() => setSaving(false));
           }}
         />
         {t("optIn")}
       </label>
       <Alert>{error}</Alert>
+      <LoadState {...preference} />
       <LoadState {...state} />
       {state.data?.length ? (
         <div className="table-wrap">

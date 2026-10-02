@@ -13,6 +13,7 @@ test("tutor: exam hints fail closed, outages return attributed curriculum, histo
   const db = await openDatabase({ name: "tutor" });
   let exam = false;
   const app = await createTutorApp({
+    authorize: async (p) => p,
     db,
     secret,
     context: {
@@ -96,6 +97,7 @@ test("library: private URLs rejected and saved resource is owned and downloadabl
   const { createTutorApp } = await import("../apps/tutor/app.js");
   const db = await openDatabase({ name: "library" });
   const app = await createTutorApp({
+    authorize: async (p) => p,
     db,
     secret,
     context: {

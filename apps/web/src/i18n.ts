@@ -4,6 +4,7 @@ const copy = {
     audioConsent:
       "Tôi đồng ý gửi bản thu này đến dịch vụ chấm phát âm. Không lưu bản thu vào tài khoản.",
     recordVoice: "Thu giọng nói",
+    recordLimit: "Tối đa 30 giây mỗi lượt",
     stopRecording: "Dừng và gửi bản thu",
     speechCalibration:
       "Điểm từ nhà cung cấp chưa được hiệu chuẩn với giáo viên; đây không phải xác nhận trình độ.",
@@ -157,6 +158,7 @@ const copy = {
     audioConsent:
       "I agree to send this recording to the speech assessment provider. Audio is not saved to my account.",
     recordVoice: "Record voice",
+    recordLimit: "Up to 30 seconds per recording",
     stopRecording: "Stop and send recording",
     speechCalibration:
       "The provider score has not been calibrated with teachers and does not certify proficiency.",
@@ -308,6 +310,7 @@ const copy = {
   zh: {
     audioConsent: "我同意将本次录音发送给发音评估服务，录音不会保存到账户。",
     recordVoice: "录音",
+    recordLimit: "每次录音最多30秒",
     stopRecording: "停止并发送录音",
     speechCalibration: "评分尚未与教师评估校准，不代表水平认证。",
     needsHelp: "需要课程提示吗？",

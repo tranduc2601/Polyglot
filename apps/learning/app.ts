@@ -1,6 +1,9 @@
 import type { Database } from "../../packages/runtime/database.js";
 import {
   createService,
+  authorizeRequests,
+  identityValidator,
+  type PrincipalValidator,
   objectSchema,
   principalOf,
   requireRole,
@@ -14,13 +17,39 @@ import type { ContentLesson } from "./content.js";
 export async function createLearningApp({
   db,
   secret,
+  services,
+  authorize,
 }: {
   db: Database;
   secret: string;
+  services?: Record<string, string>;
+  authorize?: PrincipalValidator;
 }) {
   const repository = await createLearningRepository(db);
   const app = createService("learning", db);
+  authorizeRequests(
+    app,
+    secret,
+    authorize ?? identityValidator(secret, services?.identity),
+  );
   const goals = { type: "array", maxItems: 8, items: stringSchema(40) };
+  app.get<{ Querystring: { lessonId?: string; courseId?: string } }>(
+    "/v1/attempts/active",
+    {
+      schema: {
+        querystring: objectSchema(
+          { lessonId: stringSchema(80), courseId: stringSchema(80) },
+          [],
+        ),
+      },
+    },
+    async (request) => ({
+      data: await repository.activeAttempt(
+        principalOf(request, secret),
+        request.query,
+      ),
+    }),
+  );
   app.get("/v1/courses", async () => ({ data: await repository.catalog() }));
   app.get<{ Params: { id: string } }>("/v1/courses/:id", async (request) => ({
     data: await repository.course(request.params.id),
@@ -35,14 +64,12 @@ export async function createLearningApp({
     "/v1/enrollments",
     { schema: { body: objectSchema({ courseId: stringSchema(80), goals }) } },
     async (request, reply) =>
-      reply
-        .status(201)
-        .send({
-          data: await repository.enroll(
-            principalOf(request, secret),
-            request.body,
-          ),
-        }),
+      reply.status(201).send({
+        data: await repository.enroll(
+          principalOf(request, secret),
+          request.body,
+        ),
+      }),
   );
   app.patch<{
     Params: { id: string };
@@ -77,27 +104,23 @@ export async function createLearningApp({
       },
     },
     async (request, reply) =>
-      reply
-        .status(201)
-        .send({
-          data: await repository.issue(
-            principalOf(request, secret),
-            request.body,
-          ),
-        }),
+      reply.status(201).send({
+        data: await repository.issue(
+          principalOf(request, secret),
+          request.body,
+        ),
+      }),
   );
   app.post<{ Body: { courseId: string } }>(
     "/v1/placement",
     { schema: { body: objectSchema({ courseId: stringSchema(80) }) } },
     async (request, reply) =>
-      reply
-        .status(201)
-        .send({
-          data: await repository.issuePlacement(
-            principalOf(request, secret),
-            request.body.courseId,
-          ),
-        }),
+      reply.status(201).send({
+        data: await repository.issuePlacement(
+          principalOf(request, secret),
+          request.body.courseId,
+        ),
+      }),
   );
   app.post<{
     Params: { id: string };

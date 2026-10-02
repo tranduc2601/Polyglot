@@ -16,7 +16,11 @@ const account = (role: "learner" | "admin" = "learner") => {
 test("community: duplicate queue, destructive cancellation and language boundaries preserve innocent waiting", async () => {
   const { createCommunityApp } = await import("../apps/community/app.js");
   const db = await openDatabase({ name: "queue" });
-  const app = await createCommunityApp({ db, secret });
+  const app = await createCommunityApp({
+    authorize: async (p) => p,
+    db,
+    secret,
+  });
   const a = account(),
     b = account(),
     c = account();
@@ -80,7 +84,11 @@ test("community: duplicate queue, destructive cancellation and language boundari
 test("community: ready race, private text, block/report and ranked settlement are authorized and idempotent", async () => {
   const { createCommunityApp } = await import("../apps/community/app.js");
   const db = await openDatabase({ name: "matches" });
-  const app = await createCommunityApp({ db, secret });
+  const app = await createCommunityApp({
+    authorize: async (p) => p,
+    db,
+    secret,
+  });
   const a = account(),
     b = account(),
     stranger = account(),

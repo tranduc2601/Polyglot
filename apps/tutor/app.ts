@@ -3,6 +3,9 @@ import type { Principal } from "../../packages/runtime/security.js";
 import { signAssertion, AppError } from "../../packages/runtime/security.js";
 import {
   createService,
+  authorizeRequests,
+  identityValidator,
+  type PrincipalValidator,
   principalOf,
   objectSchema,
   stringSchema,
@@ -26,10 +29,17 @@ export async function createTutorApp(options: {
   services?: Record<string, string>;
   context?: Context;
   provider?: TutorProvider;
+  authorize?: PrincipalValidator;
+  requestBudgetMs?: number;
 }) {
   const { db, secret } = options;
   const app = createService("tutor", db),
     scheduler = new FairScheduler();
+  authorizeRequests(
+    app,
+    secret,
+    options.authorize ?? identityValidator(secret, options.services?.identity),
+  );
   const provider = options.provider ?? openAIProvider();
   const library = await createLibrary(db);
   let failures = 0,
@@ -77,8 +87,19 @@ export async function createTutorApp(options: {
       return results.some((r) => r.examActive);
     },
   };
-  async function allowHelp(p: Principal) {
-    if (await context.examActive(p))
+  function alive(signal?: AbortSignal) {
+    if (signal?.aborted)
+      throw new AppError(
+        503,
+        "HELP_DEADLINE",
+        "Trợ giúp hết thời gian xử lý; hãy thử lại.",
+      );
+  }
+  async function allowHelp(p: Principal, signal?: AbortSignal) {
+    alive(signal);
+    const active = await context.examActive(p);
+    alive(signal);
+    if (active)
       throw new AppError(
         403,
         "EXAM_NO_HINTS",
@@ -122,7 +143,10 @@ export async function createTutorApp(options: {
     },
     async (req) => {
       const p = principalOf(req, secret);
-      await allowHelp(p);
+      const budget = options.requestBudgetMs ?? 3500,
+        deadline = Date.now() + budget;
+      const signal = AbortSignal.timeout(budget);
+      await allowHelp(p, signal);
       const n = Number(
         (
           await db.query<{ n: string }>(
@@ -137,55 +161,71 @@ export async function createTutorApp(options: {
           "HELP_RATE_LIMIT",
           "Hãy chờ trước khi gửi thêm.",
         );
-      return scheduler.run(p.userId, async () => {
-        const lesson = await context.lesson(req.body.lessonId);
-        let answer =
-            lesson.explanation[req.body.locale] ?? lesson.explanation.vi!,
-          source = "curriculum",
-          liveAI = false;
-        if (provider && Date.now() >= openUntil) {
-          try {
-            answer = await provider.answer({
-              lesson,
-              question: req.body.question,
-              locale: req.body.locale,
-            });
-            source = "remote_ai";
-            liveAI = true;
-            failures = 0;
-          } catch {
-            failures++;
-            if (failures >= 3) openUntil = Date.now() + 30000;
+      return scheduler.run(
+        p.userId,
+        async () => {
+          alive(signal);
+          const lesson = await context.lesson(req.body.lessonId);
+          alive(signal);
+          let answer =
+              lesson.explanation[req.body.locale] ?? lesson.explanation.vi!,
+            source = "curriculum",
+            liveAI = false;
+          if (provider && Date.now() >= openUntil) {
+            if (deadline - Date.now() < 500)
+              throw new AppError(
+                503,
+                "HELP_BUSY",
+                "Không còn đủ thời gian gọi AI. Hãy thử lại sau.",
+              );
+            try {
+              answer = await provider.answer({
+                lesson,
+                question: req.body.question,
+                locale: req.body.locale,
+                signal,
+              });
+              source = "remote_ai";
+              liveAI = true;
+              failures = 0;
+            } catch {
+              alive(signal);
+              failures++;
+              if (failures >= 3) openUntil = Date.now() + 30000;
+            }
           }
-        }
-        await allowHelp(p);
-        const data = {
-          answer,
-          source,
-          liveAI,
-          lessonId: lesson.id,
-          lessonVersion: lesson.version,
-          fallback: !!provider && !liveAI,
-        };
-        await db.transaction(async (tx) => {
-          await tx.query(
-            "INSERT INTO tutor_history(id,user_id,lesson_id,lesson_version,question,response) VALUES($1,$2,$3,$4,$5,$6)",
-            [
-              randomUUID(),
-              p.userId,
-              lesson.id,
-              lesson.version,
-              req.body.question,
-              JSON.stringify(data),
-            ],
-          );
-          await tx.query(
-            "DELETE FROM tutor_history WHERE user_id=$1 AND id NOT IN(SELECT id FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100)",
-            [p.userId],
-          );
-        });
-        return { data };
-      });
+          await allowHelp(p, signal);
+          const data = {
+            answer,
+            source,
+            liveAI,
+            lessonId: lesson.id,
+            lessonVersion: lesson.version,
+            fallback: !!provider && !liveAI,
+          };
+          await db.transaction(async (tx) => {
+            alive(signal);
+            await tx.query(
+              "INSERT INTO tutor_history(id,user_id,lesson_id,lesson_version,question,response) VALUES($1,$2,$3,$4,$5,$6)",
+              [
+                randomUUID(),
+                p.userId,
+                lesson.id,
+                lesson.version,
+                req.body.question,
+                JSON.stringify(data),
+              ],
+            );
+            await tx.query(
+              "DELETE FROM tutor_history WHERE user_id=$1 AND id NOT IN(SELECT id FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100)",
+              [p.userId],
+            );
+            alive(signal);
+          });
+          return { data };
+        },
+        { signal },
+      );
     },
   );
   app.get("/v1/tutor/history", async (req) => ({
@@ -215,7 +255,8 @@ export async function createTutorApp(options: {
     },
     async (req) => {
       const p = principalOf(req, secret);
-      await allowHelp(p);
+      const signal = AbortSignal.timeout(options.requestBudgetMs ?? 3500);
+      await allowHelp(p, signal);
       if (!process.env.AZURE_SPEECH_KEY || !process.env.AZURE_SPEECH_REGION)
         throw new AppError(
           503,
@@ -224,14 +265,18 @@ export async function createTutorApp(options: {
         );
       const lesson = await context.lesson(req.body.lessonId);
       try {
-        const data = await scheduler.run(p.userId, () =>
-          assessPronunciation({
-            wav: req.body.wav,
-            reference: lesson.text,
-            locale: lesson.audioLocale,
-          }),
+        const data = await scheduler.run(
+          p.userId,
+          () =>
+            assessPronunciation({
+              wav: req.body.wav,
+              reference: lesson.text,
+              locale: lesson.audioLocale,
+              signal,
+            }),
+          { signal },
         );
-        await allowHelp(p);
+        await allowHelp(p, signal);
         return { data };
       } catch (error) {
         if (error instanceof AppError) throw error;
@@ -277,14 +322,9 @@ export async function createTutorApp(options: {
     "/v1/library/save",
     { schema: { body: objectSchema({ resourceId: stringSchema(100) }) } },
     async (req, reply) =>
-      reply
-        .status(201)
-        .send({
-          data: await library.save(
-            principalOf(req, secret),
-            req.body.resourceId,
-          ),
-        }),
+      reply.status(201).send({
+        data: await library.save(principalOf(req, secret), req.body.resourceId),
+      }),
   );
   app.get<{ Params: { id: string } }>(
     "/v1/library/:id/download",

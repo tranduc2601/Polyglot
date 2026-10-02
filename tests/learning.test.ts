@@ -40,7 +40,11 @@ async function finishPlacement(
 test("learning: concurrent attempt replay grants one completion and client clock cannot grant future credit", async () => {
   const { createLearningApp } = await import("../apps/learning/app.js");
   const db = await openDatabase({ name: "learning-submit" });
-  const app = await createLearningApp({ db, secret: "learning-test-secret" });
+  const app = await createLearningApp({
+    authorize: async (p) => p,
+    db,
+    secret: "learning-test-secret",
+  });
   const headers = {
     authorization: `Bearer ${signAssertion({ userId: randomUUID(), role: "learner", sessionId: randomUUID() }, "learning-test-secret")}`,
   };
@@ -118,7 +122,11 @@ test("learning: concurrent attempt replay grants one completion and client clock
 test("learning: cancel releases exam policy and an editor revision cannot alter an issued attempt", async () => {
   const { createLearningApp } = await import("../apps/learning/app.js");
   const db = await openDatabase({ name: "learning-revisions" });
-  const app = await createLearningApp({ db, secret: "learning-test-secret" });
+  const app = await createLearningApp({
+    authorize: async (p) => p,
+    db,
+    secret: "learning-test-secret",
+  });
   const own = {
     authorization: `Bearer ${signAssertion({ userId: randomUUID(), role: "learner", sessionId: randomUUID() }, "learning-test-secret")}`,
   };
@@ -224,7 +232,11 @@ test("learning: cancel releases exam policy and an editor revision cannot alter 
 test("learning: reviewed new course remains private until explicit language release", async () => {
   const { createLearningApp } = await import("../apps/learning/app.js");
   const db = await openDatabase({ name: "learning-release" });
-  const app = await createLearningApp({ db, secret: "learning-test-secret" });
+  const app = await createLearningApp({
+    authorize: async (p) => p,
+    db,
+    secret: "learning-test-secret",
+  });
   const headers = {
     authorization: `Bearer ${signAssertion({ userId: randomUUID(), role: "admin", sessionId: randomUUID() }, "learning-test-secret")}`,
   };
@@ -331,7 +343,11 @@ test("learning: reviewed new course remains private until explicit language rele
 test("learning: exam has no answer keys or guidance and another learner cannot submit it", async () => {
   const { createLearningApp } = await import("../apps/learning/app.js");
   const db = await openDatabase({ name: "learning-exam" });
-  const app = await createLearningApp({ db, secret: "learning-test-secret" });
+  const app = await createLearningApp({
+    authorize: async (p) => p,
+    db,
+    secret: "learning-test-secret",
+  });
   const own = {
     authorization: `Bearer ${signAssertion({ userId: randomUUID(), role: "learner", sessionId: randomUUID() }, "learning-test-secret")}`,
   };
@@ -377,7 +393,11 @@ test("learning: exam has no answer keys or guidance and another learner cannot s
 test("learning: placement is required before a lesson and preserves unassessed speaking instead of inventing a level", async () => {
   const { createLearningApp } = await import("../apps/learning/app.js");
   const db = await openDatabase({ name: "learning-placement" });
-  const app = await createLearningApp({ db, secret: "learning-test-secret" });
+  const app = await createLearningApp({
+    authorize: async (p) => p,
+    db,
+    secret: "learning-test-secret",
+  });
   const headers = {
     authorization: `Bearer ${signAssertion({ userId: randomUUID(), role: "learner", sessionId: randomUUID() }, "learning-test-secret")}`,
   };
@@ -412,7 +432,11 @@ test("learning: placement is required before a lesson and preserves unassessed s
 test("learning: course enrollment stays independent and content publishing requires trusted role and readiness", async () => {
   const { createLearningApp } = await import("../apps/learning/app.js");
   const db = await openDatabase({ name: "learning-courses" });
-  const app = await createLearningApp({ db, secret: "learning-test-secret" });
+  const app = await createLearningApp({
+    authorize: async (p) => p,
+    db,
+    secret: "learning-test-secret",
+  });
   const own = {
     authorization: `Bearer ${signAssertion({ userId: randomUUID(), role: "learner", sessionId: randomUUID() }, "learning-test-secret")}`,
   };

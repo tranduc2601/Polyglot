@@ -4,6 +4,8 @@ type Job = {
   work: () => Promise<unknown>;
   resolve: (value: unknown) => void;
   reject: (error: unknown) => void;
+  signal?: AbortSignal;
+  cleanup: () => void;
 };
 export class FairScheduler {
   private active = 0;
@@ -13,7 +15,19 @@ export class FairScheduler {
     private concurrency = 2,
     private queueLimit = 16,
   ) {}
-  run<T>(key: string, work: () => Promise<T>): Promise<T> {
+  run<T>(
+    key: string,
+    work: () => Promise<T>,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<T> {
+    if (options.signal?.aborted)
+      return Promise.reject(
+        new AppError(
+          503,
+          "HELP_DEADLINE",
+          "Trợ giúp hết thời gian xử lý; hãy thử lại.",
+        ),
+      );
     if (this.accounts.has(key))
       return Promise.reject(
         new AppError(
@@ -28,12 +42,32 @@ export class FairScheduler {
       );
     this.accounts.add(key);
     return new Promise<T>((resolve, reject) => {
-      this.pending.push({
+      const job: Job = {
         key,
         work,
         resolve: resolve as (value: unknown) => void,
         reject,
-      });
+        signal: options.signal,
+        cleanup: () => {},
+      };
+      const abort = () => {
+        const index = this.pending.indexOf(job);
+        if (index >= 0) {
+          this.pending.splice(index, 1);
+          this.accounts.delete(key);
+          job.cleanup();
+        }
+        reject(
+          new AppError(
+            503,
+            "HELP_DEADLINE",
+            "Trợ giúp hết thời gian xử lý; hãy thử lại.",
+          ),
+        );
+      };
+      job.cleanup = () => options.signal?.removeEventListener("abort", abort);
+      options.signal?.addEventListener("abort", abort, { once: true });
+      this.pending.push(job);
       this.drain();
     });
   }
@@ -45,6 +79,7 @@ export class FairScheduler {
         .then(job.work)
         .then(job.resolve, job.reject)
         .finally(() => {
+          job.cleanup();
           this.active--;
           this.accounts.delete(job.key);
           this.drain();

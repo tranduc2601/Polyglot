@@ -29,27 +29,24 @@ type Match = {
   deadline: Date;
   created_at: Date;
 };
-const publicMatch = (m: Match | null) =>
-  m
-    ? {
-        id: m.id,
-        mode: m.mode,
-        language: m.language,
-        state: m.state,
-        readyA: m.ready_a,
-        readyB: m.ready_b,
-        deadline: new Date(m.deadline).toISOString(),
-        questions: m.questions.map(({ answer: _a, feedback: _f, ...q }) => q),
-        media: {
-          available: false,
-          sendCamera: false,
-          receiveCamera: false,
-          microphone: false,
-          recording: false,
-        },
-        ruleset: "foundation-v1",
-      }
-    : null;
+const publicMatch = (m: Match) => ({
+  id: m.id,
+  mode: m.mode,
+  language: m.language,
+  state: m.state,
+  readyA: m.ready_a,
+  readyB: m.ready_b,
+  deadline: new Date(m.deadline).toISOString(),
+  questions: m.questions.map(({ answer: _a, feedback: _f, ...q }) => q),
+  media: {
+    available: false,
+    sendCamera: false,
+    receiveCamera: false,
+    microphone: false,
+    recording: false,
+  },
+  ruleset: "foundation-v1",
+});
 const publicTicket = (t: Ticket | null) =>
   t
     ? {
@@ -82,6 +79,10 @@ export async function createCommunityRepository(db: Database) {
     CREATE TABLE restrictions(id UUID PRIMARY KEY,user_id UUID NOT NULL,actor UUID NOT NULL,reason TEXT NOT NULL,until_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
     CREATE TABLE moderation_audit(id UUID PRIMARY KEY,actor UUID NOT NULL,action TEXT NOT NULL,resource TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
   `,
+  );
+  await db.migrate(
+    "community-002",
+    "CREATE TABLE match_endings(match_id UUID PRIMARY KEY REFERENCES matches(id),user_id UUID NOT NULL,reason TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());",
   );
   async function serialized<T>(
     work: (tx: SqlClient) => Promise<T>,
@@ -144,6 +145,20 @@ export async function createCommunityRepository(db: Database) {
             [m.id, userId],
           );
         await settle(tx, m);
+      } else if (m.state === "offered") {
+        await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
+          m.id,
+        ]);
+        for (const [userId, ready] of [
+          [m.user_a, m.ready_a],
+          [m.user_b, m.ready_b],
+        ] as const) {
+          await tx.query(
+            "UPDATE queue_tickets SET state=$3,match_id=NULL,expires_at=now()+interval '5 minutes' WHERE match_id=$1 AND user_id=$2",
+            [m.id, userId, ready ? "queued" : "expired"],
+          );
+          if (!ready) await strike(tx, userId);
+        }
       } else {
         await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
           m.id,
@@ -155,7 +170,70 @@ export async function createCommunityRepository(db: Database) {
       }
     }
   }
-  async function settle(tx: SqlClient, m: Match) {
+  async function strike(tx: SqlClient, userId: string) {
+    await tx.query("INSERT INTO cancellations(user_id) VALUES($1)", [userId]);
+    const n = Number(
+      (
+        await tx.query<{ n: string }>(
+          "SELECT count(*)::text AS n FROM cancellations WHERE user_id=$1 AND created_at>now()-interval '10 minutes'",
+          [userId],
+        )
+      ).rows[0]!.n,
+    );
+    if (n >= 3)
+      await tx.query(
+        "INSERT INTO cooldowns(user_id,until_at) VALUES($1,now()+interval '1 minute') ON CONFLICT(user_id) DO UPDATE SET until_at=EXCLUDED.until_at",
+        [userId],
+      );
+  }
+  async function cancelOffer(
+    tx: SqlClient,
+    m: Match,
+    userId: string,
+    penalty = true,
+  ) {
+    await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [m.id]);
+    await tx.query(
+      "UPDATE queue_tickets SET state='queued',match_id=NULL,expires_at=now()+interval '5 minutes' WHERE match_id=$1 AND user_id<>$2",
+      [m.id, userId],
+    );
+    await tx.query(
+      "UPDATE queue_tickets SET state='cancelled' WHERE match_id=$1 AND user_id=$2",
+      [m.id, userId],
+    );
+    if (penalty) await strike(tx, userId);
+  }
+  async function endParticipation(
+    tx: SqlClient,
+    m: Match,
+    userId: string,
+    reason: string,
+    penalty = true,
+  ) {
+    if (m.state === "offered") return cancelOffer(tx, m, userId, penalty);
+    if (m.state !== "active") return;
+    if (m.mode === "ranked") {
+      for (const id of [m.user_a, m.user_b])
+        await tx.query(
+          "INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,0,'forfeit') ON CONFLICT DO NOTHING",
+          [m.id, id],
+        );
+      await settle(tx, m, userId);
+      await tx.query(
+        "INSERT INTO match_endings(match_id,user_id,reason) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
+        [m.id, userId, reason],
+      );
+    } else {
+      await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
+        m.id,
+      ]);
+      await tx.query(
+        "UPDATE queue_tickets SET state='cancelled' WHERE match_id=$1",
+        [m.id],
+      );
+    }
+  }
+  async function settle(tx: SqlClient, m: Match, forfeiter?: string) {
     const submissions = (
       await tx.query<{ user_id: string; score: number }>(
         "SELECT user_id,score FROM match_submissions WHERE match_id=$1",
@@ -177,7 +255,15 @@ export async function createCommunityRepository(db: Database) {
             own!.user_id,
             m.language,
             own!.score,
-            own!.score > peer!.score ? 3 : own!.score === peer!.score ? 1 : 0,
+            forfeiter
+              ? own!.user_id === forfeiter
+                ? 0
+                : 3
+              : own!.score > peer!.score
+                ? 3
+                : own!.score === peer!.score
+                  ? 1
+                  : 0,
           ],
         );
     await tx.query("UPDATE matches SET state='finished' WHERE id=$1", [m.id]);
@@ -368,6 +454,8 @@ export async function createCommunityRepository(db: Database) {
       return serialized(async (tx) => {
         await checkRestriction(tx, p.userId);
         const m = await ownedMatch(tx, p, id);
+        await checkRestriction(tx, m.user_a);
+        await checkRestriction(tx, m.user_b);
         if (m.state === "active") return publicMatch(m);
         if (m.state !== "offered")
           throw new AppError(409, "OFFER_ENDED", "Lời mời đã kết thúc.");
@@ -405,11 +493,19 @@ export async function createCommunityRepository(db: Database) {
           partnerId: p.userId === m.user_a ? m.user_b : m.user_a,
           results: m.state === "finished" ? result : [],
           yourSubmitted: result.some((r) => r.user_id === p.userId),
+          ending:
+            (
+              await tx.query(
+                'SELECT user_id AS "userId",reason FROM match_endings WHERE match_id=$1',
+                [id],
+              )
+            ).rows[0] ?? null,
         };
       });
     },
     async submit(p: Principal, id: string, answers: Record<string, string>) {
       return serialized(async (tx) => {
+        await checkRestriction(tx, p.userId);
         const m = await ownedMatch(tx, p, id);
         if (m.mode !== "ranked")
           throw new AppError(409, "NOT_RANKED", "Phòng này không có đề thi.");
@@ -464,13 +560,13 @@ export async function createCommunityRepository(db: Database) {
         return { score, submitted: true };
       });
     },
-    async messages(p: Principal, id: string, after: string | null) {
+    async messages(p: Principal, id: string, _after: string | null) {
       return serialized(async (tx) => {
         await ownedMatch(tx, p, id);
         return (
           await tx.query(
-            'SELECT id,user_id AS "userId",text,created_at AS "createdAt" FROM room_messages WHERE match_id=$1 AND ($2::timestamptz IS NULL OR created_at>$2::timestamptz) ORDER BY created_at,id LIMIT 100',
-            [id, after],
+            'SELECT * FROM (SELECT id,user_id AS "userId",text,created_at AS "createdAt" FROM room_messages WHERE match_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100) recent ORDER BY "createdAt",id',
+            [id],
           )
         ).rows;
       });
@@ -527,15 +623,7 @@ export async function createCommunityRepository(db: Database) {
     async leave(p: Principal, id: string) {
       return serialized(async (tx) => {
         const m = await ownedMatch(tx, p, id);
-        if (m.state === "active" || m.state === "offered") {
-          await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
-            id,
-          ]);
-          await tx.query(
-            "UPDATE queue_tickets SET state='cancelled' WHERE match_id=$1",
-            [id],
-          );
-        }
+        await endParticipation(tx, m, p.userId, "leave");
         return { left: true };
       });
     },
@@ -554,13 +642,7 @@ export async function createCommunityRepository(db: Database) {
           )
         ).rows;
         for (const m of active) {
-          await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
-            m.id,
-          ]);
-          await tx.query(
-            "UPDATE queue_tickets SET state='cancelled' WHERE match_id=$1",
-            [m.id],
-          );
+          await endParticipation(tx, m, p.userId, "block");
         }
         return { blocked: true };
       });
@@ -635,6 +717,18 @@ export async function createCommunityRepository(db: Database) {
           "INSERT INTO restrictions(id,user_id,actor,reason,until_at) VALUES($1,$2,$3,$4,now()+$5*interval '1 hour')",
           [id, input.userId, p.userId, input.reason, input.hours],
         );
+        const matches = (
+          await tx.query<Match>(
+            "SELECT * FROM matches WHERE state IN ('active','offered') AND (user_a=$1 OR user_b=$1) FOR UPDATE",
+            [input.userId],
+          )
+        ).rows;
+        for (const m of matches)
+          await endParticipation(tx, m, input.userId, "moderation", false);
+        await tx.query(
+          "UPDATE queue_tickets SET state='cancelled' WHERE user_id=$1 AND state IN ('queued','offered','accepted')",
+          [input.userId],
+        );
         await tx.query(
           "INSERT INTO moderation_audit(id,actor,action,resource) VALUES($1,$2,$3,$4)",
           [randomUUID(), p.userId, "restriction.create", id],
@@ -678,6 +772,16 @@ export async function createCommunityRepository(db: Database) {
         [p.userId, input.optIn, input.displayName],
       );
       return input;
+    },
+    async readRankingPreference(p: Principal) {
+      return (
+        (
+          await db.query<{ optIn: boolean; displayName: string }>(
+            'SELECT opt_in AS "optIn",display_name AS "displayName" FROM ranking_preferences WHERE user_id=$1',
+            [p.userId],
+          )
+        ).rows[0] ?? { optIn: false, displayName: "" }
+      );
     },
     async policy(p: Principal) {
       return serialized(async (tx) => ({

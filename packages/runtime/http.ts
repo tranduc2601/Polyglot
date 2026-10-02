@@ -1,4 +1,4 @@
-import Fastify, { type FastifyRequest } from "fastify";
+import Fastify, { type FastifyRequest, type FastifyInstance } from "fastify";
 import type { Database } from "./database.js";
 import { AppError, verifyAssertion, type Principal } from "./security.js";
 
@@ -23,15 +23,13 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
       "statusCode" in error &&
       [400, 413, 415].includes(Number(error.statusCode))
     )
-      return reply
-        .status(Number(error.statusCode))
-        .send({
-          error: {
-            code: "INVALID_INPUT",
-            message: "Dữ liệu hoặc kích thước yêu cầu chưa hợp lệ.",
-            requestId: request.id,
-          },
-        });
+      return reply.status(Number(error.statusCode)).send({
+        error: {
+          code: "INVALID_INPUT",
+          message: "Dữ liệu hoặc kích thước yêu cầu chưa hợp lệ.",
+          requestId: request.id,
+        },
+      });
     if (error instanceof AppError)
       return reply.status(error.status).send({
         error: {
@@ -112,10 +110,55 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
   }));
   return app;
 }
+const authorized = new WeakMap<FastifyRequest, Principal>();
+export type PrincipalValidator = (principal: Principal) => Promise<Principal>;
+export function authorizeRequests(
+  app: FastifyInstance,
+  secret: string,
+  validate: PrincipalValidator,
+) {
+  app.addHook("preHandler", async (request) => {
+    if (!request.headers.authorization) return;
+    const p = principalOf(request, secret);
+    authorized.set(request, await validate(p));
+  });
+}
+export function identityValidator(
+  secret: string,
+  url = "http://127.0.0.1:4101",
+): PrincipalValidator {
+  return async (p) => {
+    const { signAssertion } = await import("./security.js");
+    let response: Response;
+    try {
+      response = await fetch(`${url}/v1/auth/assertion`, {
+        signal: AbortSignal.timeout(1000),
+        headers: { authorization: `Bearer ${signAssertion(p, secret)}` },
+      });
+    } catch {
+      throw new AppError(
+        503,
+        "AUTHORITY_UNAVAILABLE",
+        "Chưa xác minh được phiên đăng nhập.",
+      );
+    }
+    if (response.status === 401)
+      throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
+    if (!response.ok)
+      throw new AppError(
+        503,
+        "AUTHORITY_UNAVAILABLE",
+        "Chưa xác minh được phiên đăng nhập.",
+      );
+    return ((await response.json()) as { data: Principal }).data;
+  };
+}
 export function principalOf(
   request: FastifyRequest,
   secret: string,
 ): Principal {
+  const current = authorized.get(request);
+  if (current) return current;
   const header = request.headers.authorization;
   const principal =
     typeof header === "string" && header.startsWith("Bearer ")

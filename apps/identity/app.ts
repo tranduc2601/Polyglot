@@ -1,6 +1,7 @@
 import type { Database } from "../../packages/runtime/database.js";
 import {
   createService,
+  authorizeRequests,
   objectSchema,
   principalOf,
   requireRole,
@@ -18,6 +19,13 @@ export async function createIdentityApp({
 }) {
   const repository = await createIdentityRepository(db);
   const app = createService("identity", db);
+  authorizeRequests(app, secret, async (p) => {
+    const user = await repository.current(p);
+    return { ...p, role: user.role };
+  });
+  app.get("/v1/auth/assertion", async (request) => ({
+    data: principalOf(request, secret),
+  }));
   const credentials = objectSchema({
     email: stringSchema(254),
     password: stringSchema(256, 10),

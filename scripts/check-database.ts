@@ -6,6 +6,7 @@ import { openDatabase } from "../packages/runtime/database.js";
 import { createLearningApp } from "../apps/learning/app.js";
 import { createCommunityApp } from "../apps/community/app.js";
 import { signAssertion } from "../packages/runtime/security.js";
+import { lessons } from "../apps/learning/content.js";
 if (existsSync(".env")) loadEnvFile(".env");
 if (!process.env.LOCAL_DB_PASSWORD)
   throw new Error("Run npm run dev to generate local .env first.");
@@ -39,8 +40,16 @@ const user = () => {
   };
 };
 try {
-  const learning = await createLearningApp({ db, secret });
-  const community = await createCommunityApp({ db, secret });
+  const learning = await createLearningApp({
+    authorize: async (p) => p,
+    db,
+    secret,
+  });
+  const community = await createCommunityApp({
+    authorize: async (p) => p,
+    db,
+    secret,
+  });
   try {
     const a = user(),
       b = user();
@@ -96,14 +105,22 @@ try {
       headers: a.headers,
       payload: { courseId: "en-everyday", goals: [] },
     });
-    const placement = (
-      await learning.inject({
-        method: "POST",
-        url: "/v1/placement",
-        headers: a.headers,
-        payload: { courseId: "en-everyday" },
-      })
-    ).json().data;
+    const issuedPlacements = await Promise.all(
+      Array.from({ length: 12 }, () =>
+        learning.inject({
+          method: "POST",
+          url: "/v1/placement",
+          headers: a.headers,
+          payload: { courseId: "en-everyday" },
+        }),
+      ),
+    );
+    assert.ok(issuedPlacements.every((r) => r.statusCode === 201));
+    assert.equal(
+      new Set(issuedPlacements.map((r) => r.json().data.id)).size,
+      1,
+    );
+    const placement = issuedPlacements[0]!.json().data;
     const answers = {
       "en-introductions-q1": "am",
       "en-introductions-q2": "student",
@@ -152,6 +169,114 @@ try {
       (await db.query("SELECT * FROM daily_credits")).rows.length,
       1,
     );
+    const offer = (
+      await community.inject({
+        method: "POST",
+        url: "/v1/matchmaking",
+        headers: b.headers,
+        payload: { mode: "ranked", language: "en" },
+      })
+    ).json().data.match;
+    for (const u of [a, b])
+      assert.equal(
+        (
+          await community.inject({
+            method: "POST",
+            url: `/v1/matches/${offer.id}/ready`,
+            headers: u.headers,
+            payload: {},
+          })
+        ).statusCode,
+        200,
+      );
+    await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        community.inject(
+          i % 3 === 0
+            ? {
+                method: "POST",
+                url: `/v1/matches/${offer.id}/leave`,
+                headers: a.headers,
+                payload: {},
+              }
+            : i % 3 === 1
+              ? {
+                  method: "POST",
+                  url: "/v1/blocks",
+                  headers: a.headers,
+                  payload: { targetId: b.id },
+                }
+              : {
+                  method: "POST",
+                  url: `/v1/matches/${offer.id}/submit`,
+                  headers: b.headers,
+                  payload: {
+                    answers: Object.fromEntries(
+                      Object.entries(answers).slice(0, 3),
+                    ),
+                  },
+                },
+        ),
+      ),
+    );
+    const ranked = (
+      await db.query<{ user_id: string; points: number }>(
+        "SELECT * FROM ranked_results WHERE match_id=$1",
+        [offer.id],
+      )
+    ).rows;
+    assert.equal(ranked.length, 2);
+    assert.equal(ranked.find((r) => r.user_id === a.id)!.points, 0);
+    assert.equal(ranked.find((r) => r.user_id === b.id)!.points, 3);
+    const ah = {
+      authorization: `Bearer ${signAssertion({ userId: randomUUID(), sessionId: randomUUID(), role: "admin" }, secret)}`,
+    };
+    const authored = ["pg-owner-one", "pg-owner-two"].map((id) => ({
+      ...structuredClone(lessons[0]!),
+      id,
+      questions: [{ ...lessons[0]!.questions[0]!, id: "pg-stable-question" }],
+    }));
+    const saves = await Promise.all(
+      authored.map((lesson) =>
+        learning.inject({
+          method: "PUT",
+          url: `/v1/admin/lessons/${lesson.id}`,
+          headers: ah,
+          payload: { expectedVersion: 0, lesson },
+        }),
+      ),
+    );
+    assert.deepEqual(saves.map((r) => r.statusCode).sort(), [200, 409]);
+    const winner = saves.find((r) => r.statusCode === 200)!.json().data;
+    const next = {
+      ...winner,
+      questions: [{ ...winner.questions[0], id: "pg-replacement" }],
+    };
+    assert.equal(
+      (
+        await learning.inject({
+          method: "PUT",
+          url: `/v1/admin/lessons/${winner.id}`,
+          headers: ah,
+          payload: { expectedVersion: 1, lesson: next },
+        })
+      ).statusCode,
+      200,
+    );
+    assert.equal(
+      (
+        await learning.inject({
+          method: "PUT",
+          url: "/v1/admin/lessons/pg-new-owner",
+          headers: ah,
+          payload: {
+            expectedVersion: 0,
+            lesson: { ...winner, id: "pg-new-owner" },
+          },
+        })
+      ).statusCode,
+      409,
+    );
     console.log(
       JSON.stringify({
         database: "PostgreSQL",
@@ -161,6 +286,12 @@ try {
         activities: 1,
         credits: 1,
         readyCancelRace: "consistent",
+        placementIssueConcurrent: 12,
+        placementAttempts: 1,
+        leaveBlockSubmitConcurrent: 12,
+        rankedResults: 2,
+        concurrentQuestionIdentity: "unique",
+        retiredQuestionIdentity: "protected",
       }),
     );
   } finally {

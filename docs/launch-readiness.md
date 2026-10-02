@@ -6,21 +6,21 @@ Mục tiêu lượt tự chủ: có kiến trúc chi tiết, source nền hoạt
 |---|---|---|
 | Memory dự án | State, requirements, journal, architecture/plan/ledger trong file; Git repo riêng | Backup remote và quy trình handoff nhiều chat; đây không phải export mọi event |
 | UI VI/EN/ZH | Copy catalog, menu/auth/course/practice/admin/settings; browser desktop/mobile | Rà dịch chuyên môn, lỗi API/email/điều khoản/admin/a11y đầy đủ |
-| Locale độc lập | UI đổi không mất draft qua E2E; explanation độc lập, song song; enrollment riêng | Thử đồng bộ nhiều thiết bị, preference merge và mọi dạng bài |
+| Locale độc lập | UI đổi giữ draft; account locale được khôi phục, placement giữ ID/draft/deadline qua reload và navigation; explanation/enrollment riêng | Thử đồng bộ nhiều thiết bị, preference merge và mọi dạng bài |
 | Anh/Trung ưu tiên | 4 bài EN, 3 bài ZH khởi đầu có giải thích 3 locale | Giáo trình trọn vẹn, người duyệt, đủ audio/giọng, phồn thể; Việt học vẫn draft |
-| Ngôn ngữ mới admin | Language/course/lesson API, revision conflict, checklist/evidence/publish; unit flow positive | Plugin engines/chấm/speech/stroke/thi cho script mới; kiểm chứng checklist thật |
+| Ngôn ngữ mới admin | Language/course/lesson API, revision conflict, checklist/evidence/publish; unit flow positive | Plugin engines/chấm/speech/stroke/thi cho script mới; kiểm chứng checklist thật; thêm locale UI mới cần copy/QA/build, chưa tự import mọi UI locale từ admin |
 | Đầu vào | Required trước issued lesson, grade server; per-skill unassessed rõ | Assessment adaptive bao phủ nghe/nói/viết; calibration/IRT, duration và accommodations |
 | Lộ trình/mục tiêu | Enrollment goals, hiển thị bài theo foundation placement, ôn lỗi | Personalized weak-skill scheduler, hiệu quả sư phạm; không gợi ý dễ quá cho người vượt cả seed |
 | Ôn đầu ngày | Due review và daily credit server, gợi ý trên dashboard | Memory decay/review scheduling được nghiên cứu; timezone/offline chính sách đầy đủ |
 | Nộp/chấm/historical version | Transaction, snapshot, payload hash, 12 concurrent submit trên PostgreSQL → một side effect | Các dạng rubric free text/audio/handwriting chuyên môn, scale/load rộng hơn |
 | Thi không hints | DTO không answer/hint; UI ẩn explanation/pinyin; tutor policy chặn | Policy cho OS IME, chống gian lận ngoài thiết bị và accessibility; không hứa tuyệt đối chống cheat |
-| Audio mẫu/nói | Browser TTS có nguồn/error, Azure REST adapter tùy cấu hình | Mẫu audio bắt buộc đủ coverage, recorder/assessment UI, real provider E2E, cấu âm được duyệt |
+| Audio mẫu/nói | Browser TTS có nguồn/error; consent/capability gated recorder, PCM chuyển local; synthetic permission-after-navigation cleanup E2E; Azure adapter | Mẫu audio bắt buộc đủ coverage, real mic/codec/provider E2E, cấu âm được duyệt |
 | Gõ/viết tay riêng | IME aware input, QWERTY overlay trong vùng bài; mouse/touch SVG, mẫu/undo/compare; score geometry | Lưu/sync stroke server, calibrated recognition, nét tự do, rubric tăng dần, keyboard layout detection |
 | Quiz/mini game | Choice/typing server quiz; local word-matching, no ranked credits giả | Content library/challenge/fair rewards/telemetry hiệu quả và UX mobile test đầy đủ |
-| AI bình đẳng/chịu tải | Bounded FIFO, one request/account, quota/fallback/circuit/history riêng; 3 tutor/library tests | Provider benchmark, global budget/quotas, on-device capability tiers, real-time stuck detection |
+| AI bình đẳng/chịu tải | Bounded FIFO, one request/account, quota/fallback/circuit/history riêng; deadline/cancel/queue và gateway overload test, private history | Provider benchmark, global budget/quotas, on-device capability tiers, real-time stuck detection |
 | Practice với người khác | Queue thật, offer/ready/text/leave, block/report; E2E 2 account | Video/audio SFU, CC/translation, native speaker signals, reconnect/retention và consent |
-| Phá ghép/hủy | Unique active ticket, atomic cancel/ready/settle; innocent requeue giữ created_at; cooldown local | Threshold người dùng/chuyên môn vận hành duyệt; distributed partitions + stress/fault tests |
-| Ranked/bảng xếp hạng | Shared question snapshot/deadline; same language/ruleset; opt-in public points; duplicate settle test | Robust rating/anti boosting, question rotation, skill bands, network accommodations/calibration |
+| Phá ghép/hủy | Unique active ticket, atomic cancel/ready/settle; innocent requeue giữ created_at; leave/timeout cũng áp dụng cooldown; restrict revoke active | Threshold người dùng/chuyên môn vận hành duyệt; distributed partitions + stress/fault tests |
+| Ranked/bảng xếp hạng | Shared question snapshot/deadline; same language/ruleset; opt-in public points; leave/block/submit race, forfeit once; persisted privacy preference test | Bộ đề Trung loại câu dịch sang Anh để toàn đề dùng môn học; robust rating/anti boosting, question rotation, skill bands, network accommodations/calibration; policy bảo vệ nạn nhân và chỉnh kết quả có audit |
 | Đồng hồ/chuỗi | Server expires/now(), daily unique; fixed Asia/Saigon; forged client time rejected | User timezone-change policy, travel/offline, reward eligibility và fiscal load, leap/DST tests |
 | Tuổi/bảo vệ/report | Age unverified rõ; text-only, camera/mic/recording off; report không auto ban; moderator tạm hạn chế | Chốt nhóm tuổi, age assurance thật, appeal, evidence/retention, trained moderation, escalation |
 | IP/device/location | Chưa coi là chứng minh tuổi/danh tính; không khóa cả IP theo report | Risk signals trusted proxy, retention/privacy, device token chống spoof và human review; benchmark false positives |
@@ -31,8 +31,8 @@ Mục tiêu lượt tự chủ: có kiến trúc chi tiết, source nền hoạt
 ## Các quyết định local có thể đảo lại
 
 - Foundation placement 80%→level 2, lesson pass 70%, 20/30 phút, review sai ngay/đúng lùi 2 ngày.
-- Offer 30s, queue 5 phút, phòng/thi 10 phút; 3 post-offer cancel/10 phút→cooldown 1 phút.
-- Ranked points 3/1/0, public opt-in theo ngôn ngữ/ruleset; không gọi là Elo đã hiệu chuẩn.
+- Offer 30s, queue 5 phút, phòng/thi 10 phút; 3 post-offer cancel/không ready/10 phút→cooldown 1 phút.
+- Ranked points 3/1/0, forfeit 0/3, public opt-in theo ngôn ngữ/ruleset; không gọi là Elo đã hiệu chuẩn.
 - Streak Asia/Saigon cố định; không dùng thay đổi timezone tài khoản để mint credit.
 - Không lưu media; tutor giữ tối đa 100 entry/người; thư viện bản trích có attribution.
 

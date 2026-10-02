@@ -4,6 +4,7 @@ export interface TutorProvider {
     lesson: Lesson;
     question: string;
     locale: Locale;
+    signal?: AbortSignal;
   }): Promise<string>;
 }
 export function openAIProvider(): TutorProvider | undefined {
@@ -11,10 +12,12 @@ export function openAIProvider(): TutorProvider | undefined {
     model = process.env.OPENAI_MODEL;
   if (!key || !model) return;
   return {
-    async answer({ lesson, question, locale }) {
+    async answer({ lesson, question, locale, signal }) {
       const response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
-        signal: AbortSignal.timeout(2500),
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(2500)])
+          : AbortSignal.timeout(2500),
         headers: {
           authorization: `Bearer ${key}`,
           "content-type": "application/json",
@@ -58,6 +61,7 @@ export async function assessPronunciation(input: {
   wav: string;
   reference: string;
   locale: string;
+  signal?: AbortSignal;
 }) {
   const key = process.env.AZURE_SPEECH_KEY,
     region = process.env.AZURE_SPEECH_REGION;
@@ -100,7 +104,9 @@ export async function assessPronunciation(input: {
   const url = `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${input.locale}&format=detailed`;
   const response = await fetch(url, {
     method: "POST",
-    signal: AbortSignal.timeout(3500),
+    signal: input.signal
+      ? AbortSignal.any([input.signal, AbortSignal.timeout(3500)])
+      : AbortSignal.timeout(3500),
     headers: {
       "Ocp-Apim-Subscription-Key": key,
       "Pronunciation-Assessment": assessment,

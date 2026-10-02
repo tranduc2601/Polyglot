@@ -16,6 +16,7 @@ export function Workshop() {
   const [mode, setMode] = useState("both"),
     [character, setCharacter] = useState("人"),
     [strokes, setStrokes] = useState<Strokes>([]),
+    [loadedKey, setLoadedKey] = useState(""),
     [sample, setSample] = useState(true),
     [score, setScore] = useState<number | null>(null),
     [typed, setTyped] = useState(""),
@@ -39,14 +40,15 @@ export function Workshop() {
       setStrokes([]);
     }
     setScore(null);
+    setLoadedKey(`${user.id}.${character}`);
   }, [character, user.id]);
   useEffect(() => {
-    if (strokes.length)
+    if (loadedKey === `${user.id}.${character}`)
       localStorage.setItem(
         `polyglot.strokes.${user.id}.${character}`,
         JSON.stringify(strokes),
       );
-  }, [strokes, character, user.id]);
+  }, [strokes, character, user.id, loadedKey]);
   const point = (e: PointerEvent<SVGSVGElement>): Point => {
     const r = e.currentTarget.getBoundingClientRect();
     return [

@@ -2,6 +2,7 @@
 
 Source chạy được cho giai đoạn xây nền: 5 tiến trình API riêng, PostgreSQL theo domain và web React với giao diện Việt/Anh/Trung. Có luồng đăng ký, đầu vào, luyện/kiểm tra, lịch sử, ôn tập, phòng luyện văn bản, thi đôi, bảng xếp hạng tự nguyện, thư viện lưu/tải và quản trị. Đây chưa phải sản phẩm đủ điều kiện ra mắt: giáo trình hiện có 7 bài khởi đầu; AI cloud, phát âm, video/CC/dịch và xác minh tuổi cần tích hợp/benchmark thực tế.
 
+- [Báo cáo bàn giao và sửa review](docs/delivery-report.md)
 - [Kiến trúc và các quyết định](docs/architecture.md)
 - [Kế hoạch thực hiện](docs/implementation-plan.md)
 - [Bằng chứng và tiến độ](docs/progress.md)
@@ -32,7 +33,7 @@ PostgreSQL bind `127.0.0.1:5448`. Các database `identity`, `learning`, `communi
 
 ## Quản trị
 
-Đăng ký web chỉ tạo learner. CLI dành cho người có quyền truy cập máy tạo **tài khoản mới**:
+Đăng ký web chỉ tạo learner. Máy hiện tại đã tạo admin@polyglot.local cho DB PostgreSQL local; file mật khẩu nằm trong .data/admin-<UUID>.txt, không commit. Nếu tài khoản đã tồn tại, CLI không tự ghi đè mật khẩu hoặc nâng quyền tài khoản khác. CLI dành cho người có quyền truy cập máy tạo **tài khoản mới**:
 
 ```powershell
 npm run admin:create -- --email=admin@polyglot.local --postgres

@@ -66,6 +66,7 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
     stream = useRef<MediaStream | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     mounted = useRef(true);
+  const starting = useRef(false);
   useEffect(
     () => () => {
       mounted.current = false;
@@ -79,14 +80,28 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
     [],
   );
   async function start() {
-    if (!consent || !capabilities.data?.speech.available) return;
+    if (
+      !consent ||
+      !capabilities.data?.speech.available ||
+      starting.current ||
+      recording ||
+      busy
+    )
+      return;
+    starting.current = true;
+    setBusy(true);
     setError("");
     setScore(null);
     try {
-      stream.current = await navigator.mediaDevices.getUserMedia({
+      const acquired = await navigator.mediaDevices.getUserMedia({
         audio: true,
         video: false,
       });
+      if (!mounted.current) {
+        acquired.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      stream.current = acquired;
       const chunks: Blob[] = [];
       recorder.current = new MediaRecorder(stream.current);
       recorder.current.ondataavailable = (event) => {
@@ -99,12 +114,13 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
         setRecording(false);
         setBusy(true);
         pcmWav(new Blob(chunks, { type: recorder.current?.mimeType }))
-          .then((wav) =>
-            api<{ score: number }>(`/tutor/pronunciation`, "POST", {
+          .then((wav) => {
+            if (!mounted.current) throw new Error("Recording cancelled");
+            return api<{ score: number }>(`/tutor/pronunciation`, "POST", {
               lessonId,
               wav,
-            }),
-          )
+            });
+          })
           .then((result) => {
             if (mounted.current) setScore(result.score);
           })
@@ -122,7 +138,10 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
       }, 30000);
     } catch (e) {
       stream.current?.getTracks().forEach((track) => track.stop());
-      setError((e as Error).message);
+      if (mounted.current) setError((e as Error).message);
+    } finally {
+      starting.current = false;
+      if (mounted.current) setBusy(false);
     }
   }
   return (
@@ -150,7 +169,7 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
               ? t("loading")
               : t(recording ? "stopRecording" : "recordVoice")}
           </button>
-          <small>PCM16 / 16kHz / 30s</small>
+          <small>{t("recordLimit")}</small>
           {score !== null && (
             <>
               <h2>{score}%</h2>

@@ -27,6 +27,7 @@ export function LessonPage({
     [result, setResult] = useState<Grade | null>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
+    [recovering, setRecovering] = useState(true),
     [secondary, setSecondary] = useState("");
   const enrollment = enrolled.data?.find(
     (e) => e.courseId === (courseId ?? state.data?.courseId),
@@ -50,14 +51,31 @@ export function LessonPage({
     }
   }
   useEffect(() => {
-    if (courseId) {
-      setBusy(true);
-      api<Attempt>("/placement", "POST", { courseId })
-        .then(setAttempt)
-        .catch((e) => setError(e.message))
-        .finally(() => setBusy(false));
-    }
-  }, [courseId]);
+    let cancelled = false;
+    setBusy(true);
+    setRecovering(true);
+    const request = courseId
+      ? api<Attempt>("/placement", "POST", { courseId })
+      : api<Attempt | null>(
+          `/attempts/active?lessonId=${encodeURIComponent(lessonId!)}`,
+        );
+    request
+      .then((value) => {
+        if (!cancelled) setAttempt(value);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setBusy(false);
+          setRecovering(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId, lessonId]);
   return (
     <>
       <LoadState {...state} />
@@ -74,7 +92,9 @@ export function LessonPage({
               {t("backCourse")}
             </button>
           </PageHeader>
-          {assessment ? (
+          {recovering ? (
+            <p>{t("loading")}</p>
+          ) : assessment ? (
             <div className="notice">{t("examNotice")}</div>
           ) : (
             <div className="lesson-layout">
@@ -145,7 +165,7 @@ export function LessonPage({
               <Tutor lessonId={state.data.id} explanation={explain} />
             </div>
           )}
-          {!courseId && !attempt && !result && (
+          {!recovering && !courseId && !attempt && !result && (
             <div className="action-row">
               <button
                 className="primary"
