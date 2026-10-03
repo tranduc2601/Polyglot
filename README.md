@@ -8,6 +8,7 @@ Source chạy được cho giai đoạn xây nền: 5 tiến trình API riêng, 
 - [Bằng chứng và tiến độ](docs/progress.md)
 - [Ma trận yêu cầu và điều kiện ra mắt](docs/launch-readiness.md)
 - [Vận hành, phục hồi và tích hợp](docs/operations.md)
+- [Mở và chạy trong IntelliJ IDEA](docs/ide-guide.md)
 
 ## Chạy nhanh trên Windows
 
