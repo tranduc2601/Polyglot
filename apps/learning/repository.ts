@@ -238,20 +238,20 @@ export async function createLearningRepository(db: Database) {
       principal: Principal,
       id: string,
       input: {
-        explanationLocale: string;
-        showPinyin: boolean;
-        goals: string[];
+        explanationLocale?: string;
+        showPinyin?: boolean;
+        goals?: string[];
       },
     ) {
       const row = (
         await db.query<EnrollmentRow>(
-          "UPDATE enrollments SET explanation_locale=$3,show_pinyin=$4,goals=$5 WHERE id=$1 AND user_id=$2 RETURNING *",
+          "UPDATE enrollments SET explanation_locale=COALESCE($3,explanation_locale),show_pinyin=COALESCE($4,show_pinyin),goals=COALESCE($5::jsonb,goals) WHERE id=$1 AND user_id=$2 RETURNING *",
           [
             id,
             principal.userId,
-            input.explanationLocale,
-            input.showPinyin,
-            JSON.stringify(input.goals),
+            input.explanationLocale ?? null,
+            input.showPinyin ?? null,
+            input.goals === undefined ? null : JSON.stringify(input.goals),
           ],
         )
       ).rows[0];

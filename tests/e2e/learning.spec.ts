@@ -14,6 +14,7 @@ test("register, place, study, change UI language without losing draft, submit an
   await page
     .getByLabel("Mật khẩu", { exact: true })
     .fill("a-long-test-password");
+  await page.getByLabel("Ngày sinh", { exact: true }).fill("2000-01-01");
   await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Một chút mỗi ngày." }),

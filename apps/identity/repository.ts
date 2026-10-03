@@ -8,6 +8,7 @@ import {
   type Principal,
 } from "../../packages/runtime/security.js";
 import type { User } from "../../packages/contracts/index.js";
+import { isValidBirthDate } from "../../packages/contracts/age.js";
 
 interface UserRow {
   id: string;
@@ -18,6 +19,7 @@ interface UserRow {
   ui_locale: string;
   timezone: string;
   age_assurance: User["ageAssurance"];
+  date_of_birth: string | null;
   status: string;
 }
 const userView = (row: UserRow): User => ({
@@ -28,6 +30,7 @@ const userView = (row: UserRow): User => ({
   uiLocale: row.ui_locale,
   timezone: row.timezone,
   ageAssurance: row.age_assurance,
+  dateOfBirth: row.date_of_birth,
 });
 export async function createIdentityRepository(db: Database) {
   await db.migrate(
@@ -52,6 +55,10 @@ export async function createIdentityRepository(db: Database) {
   await db.migrate(
     "identity-002",
     "CREATE TABLE account_audit(id UUID PRIMARY KEY,actor UUID NOT NULL,target UUID NOT NULL,action TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());",
+  );
+  await db.migrate(
+    "identity-003",
+    "ALTER TABLE users ADD COLUMN date_of_birth TEXT CHECK(date_of_birth IS NULL OR (date_of_birth ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND date_of_birth::date <= CURRENT_DATE));",
   );
   async function createSession(user: User) {
     const sessionToken = randomBytes(32).toString("base64url");
@@ -85,21 +92,28 @@ export async function createIdentityRepository(db: Database) {
       email: string;
       password: string;
       uiLocale?: string;
+      dateOfBirth?: string;
     }) {
       const email = input.email.trim().toLowerCase();
+      if (
+        input.dateOfBirth !== undefined &&
+        !isValidBirthDate(input.dateOfBirth)
+      )
+        throw new AppError(400, "INVALID_BIRTH_DATE", "Ngày sinh chưa hợp lệ.");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !input.name.trim())
         throw new AppError(400, "INVALID_INPUT", "Tên hoặc email chưa hợp lệ.");
       const passwordHash = await hashPassword(input.password);
       try {
         const row = (
           await db.query<UserRow>(
-            "INSERT INTO users(id,name,email,password_hash,ui_locale) VALUES ($1,$2,$3,$4,$5) RETURNING *",
+            "INSERT INTO users(id,name,email,password_hash,ui_locale,date_of_birth) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *",
             [
               randomUUID(),
               input.name.trim(),
               email,
               passwordHash,
               input.uiLocale ?? "vi",
+              input.dateOfBirth ?? null,
             ],
           )
         ).rows[0]!;
@@ -218,9 +232,14 @@ export async function createIdentityRepository(db: Database) {
     },
     async preferences(
       principal: Principal,
-      input: { uiLocale: string; timezone?: string },
+      input: { uiLocale?: string; timezone?: string; dateOfBirth?: string },
     ) {
       await this.current(principal);
+      if (
+        input.dateOfBirth !== undefined &&
+        !isValidBirthDate(input.dateOfBirth)
+      )
+        throw new AppError(400, "INVALID_BIRTH_DATE", "Ngày sinh chưa hợp lệ.");
       if (input.timezone) {
         try {
           new Intl.DateTimeFormat("en", { timeZone: input.timezone });
@@ -230,8 +249,13 @@ export async function createIdentityRepository(db: Database) {
       }
       const row = (
         await db.query<UserRow>(
-          "UPDATE users SET ui_locale=$2,timezone=COALESCE($3,timezone) WHERE id=$1 RETURNING *",
-          [principal.userId, input.uiLocale, input.timezone ?? null],
+          "UPDATE users SET ui_locale=COALESCE($2,ui_locale),timezone=COALESCE($3,timezone),date_of_birth=COALESCE($4,date_of_birth) WHERE id=$1 RETURNING *",
+          [
+            principal.userId,
+            input.uiLocale ?? null,
+            input.timezone ?? null,
+            input.dateOfBirth ?? null,
+          ],
         )
       ).rows[0]!;
       return userView(row);

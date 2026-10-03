@@ -73,16 +73,26 @@ export async function createLearningApp({
   );
   app.patch<{
     Params: { id: string };
-    Body: { explanationLocale: string; showPinyin: boolean; goals: string[] };
+    Body: {
+      explanationLocale?: string;
+      showPinyin?: boolean;
+      goals?: string[];
+    };
   }>(
     "/v1/enrollments/:id/preferences",
     {
       schema: {
-        body: objectSchema({
-          explanationLocale: { type: "string", enum: ["vi", "en", "zh"] },
-          showPinyin: { type: "boolean" },
-          goals,
-        }),
+        body: {
+          ...objectSchema(
+            {
+              explanationLocale: { type: "string", enum: ["vi", "en", "zh"] },
+              showPinyin: { type: "boolean" },
+              goals,
+            },
+            [],
+          ),
+          minProperties: 1,
+        },
       },
     },
     async (request) => ({

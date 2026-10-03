@@ -4,6 +4,7 @@ export default defineConfig({
   timeout: 40000,
   expect: { timeout: 10000 },
   fullyParallel: false,
+  workers: process.env.CI ? 1 : 2,
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
     trace: "retain-on-failure",

@@ -1,0 +1,384 @@
+import type { Locale } from "./index.js";
+
+const messages: Record<string, readonly [string, string, string]> = {
+  REQUIRED_FIELD: [
+    "Hãy nhập trường này.",
+    "Complete this field.",
+    "请输入此字段。",
+  ],
+  INPUT_TOO_SHORT: [
+    "Nội dung nhập quá ngắn.",
+    "This entry is too short.",
+    "输入的内容过短。",
+  ],
+  INPUT_TOO_LONG: [
+    "Nội dung nhập quá dài.",
+    "This entry is too long.",
+    "输入的内容过长。",
+  ],
+  INVALID_INPUT: [
+    "Dữ liệu chưa hợp lệ. Hãy kiểm tra các trường đã nhập.",
+    "Some details are invalid. Check the fields you entered.",
+    "部分信息无效，请检查填写的内容。",
+  ],
+  INVALID_EMAIL: [
+    "Hãy nhập email hợp lệ.",
+    "Enter a valid email address.",
+    "请输入有效的邮箱地址。",
+  ],
+  INVALID_NAME: [
+    "Tên hiển thị phải có từ 1 đến 80 ký tự.",
+    "Display name must contain 1 to 80 characters.",
+    "显示名称须为1至80个字符。",
+  ],
+  INVALID_PASSWORD: [
+    "Mật khẩu phải có từ 10 đến 256 ký tự.",
+    "Password must contain 10 to 256 characters.",
+    "密码须为10至256个字符。",
+  ],
+  INVALID_BIRTH_DATE: [
+    "Hãy chọn ngày sinh hợp lệ, từ năm 1900 đến hôm nay.",
+    "Choose a valid date of birth, from 1900 through today.",
+    "请选择1900年至今天之间的有效出生日期。",
+  ],
+  INVALID_CREDENTIALS: [
+    "Email hoặc mật khẩu chưa đúng.",
+    "Email or password is incorrect.",
+    "邮箱或密码不正确。",
+  ],
+  EMAIL_EXISTS: [
+    "Email này đã được đăng ký.",
+    "This email address is already registered.",
+    "此邮箱已被注册。",
+  ],
+  INVALID_ORIGIN: [
+    "Nguồn yêu cầu chưa được cho phép.",
+    "This request origin is not allowed.",
+    "此请求来源未获允许。",
+  ],
+  LOGIN_COOLDOWN: [
+    "Hãy đợi một chút rồi đăng nhập lại.",
+    "Too many sign-in attempts. Wait a little and try again.",
+    "登录尝试过多，请稍后重试。",
+  ],
+  UNAUTHENTICATED: [
+    "Vui lòng đăng nhập.",
+    "Please sign in to continue.",
+    "请先登录。",
+  ],
+  SESSION_EXPIRED: [
+    "Phiên đăng nhập đã hết hạn.",
+    "Your session has expired. Please sign in again.",
+    "登录已过期，请重新登录。",
+  ],
+  FORBIDDEN: [
+    "Bạn không có quyền thực hiện thao tác này.",
+    "You do not have permission to perform this action.",
+    "您没有执行此操作的权限。",
+  ],
+  CONNECTION_FAILED: [
+    "Không thể kết nối. Hãy kiểm tra mạng và thử lại.",
+    "Unable to connect. Check your connection and try again.",
+    "无法连接，请检查网络后重试。",
+  ],
+  INTERNAL_ERROR: [
+    "Không thể xử lý lúc này. Hãy thử lại.",
+    "Unable to complete this action right now. Please try again.",
+    "暂时无法完成此操作，请重试。",
+  ],
+  SERVICE_UNAVAILABLE: [
+    "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+    "This service is temporarily unavailable. Please try again.",
+    "服务暂时不可用，请重试。",
+  ],
+  AUTHORITY_UNAVAILABLE: [
+    "Chưa kiểm tra được phiên đăng nhập. Hãy thử lại.",
+    "Unable to check your session right now. Please try again.",
+    "暂时无法检查登录状态，请重试。",
+  ],
+  ACCOUNT_NOT_FOUND: [
+    "Không tìm thấy tài khoản.",
+    "Account not found.",
+    "未找到账户。",
+  ],
+  SELF_MODIFICATION: [
+    "Không thể tự khóa tài khoản quản trị đang dùng.",
+    "You cannot disable your current administrator account.",
+    "不能停用您当前的管理员账户。",
+  ],
+  INVALID_TIMEZONE: [
+    "Múi giờ chưa hợp lệ.",
+    "Choose a valid time zone.",
+    "请选择有效的时区。",
+  ],
+  COURSE_NOT_FOUND: [
+    "Không tìm thấy khóa học.",
+    "Course not found.",
+    "未找到课程。",
+  ],
+  LESSON_NOT_FOUND: [
+    "Không tìm thấy bài học.",
+    "Lesson not found.",
+    "未找到课文。",
+  ],
+  ENROLLMENT_REQUIRED: [
+    "Hãy đăng ký khóa học trước.",
+    "Enroll in the course first.",
+    "请先加入课程。",
+  ],
+  ENROLLMENT_NOT_FOUND: [
+    "Không tìm thấy khóa đã đăng ký.",
+    "Course enrollment not found.",
+    "未找到课程报名记录。",
+  ],
+  PLACEMENT_REQUIRED: [
+    "Hãy kiểm tra đầu vào trước khi bắt đầu bài học.",
+    "Complete the placement test before starting lessons.",
+    "请先完成分级测试，再开始学习。",
+  ],
+  ASSESSMENT_UNAVAILABLE: [
+    "Khóa học chưa có bài kiểm tra đầu vào.",
+    "A placement test is not available for this course yet.",
+    "此课程暂未提供分级测试。",
+  ],
+  ATTEMPT_NOT_FOUND: [
+    "Không tìm thấy lượt bài đang làm.",
+    "Study attempt not found.",
+    "未找到本次练习。",
+  ],
+  ATTEMPT_EXPIRED: [
+    "Lượt bài đã hết hạn.",
+    "This attempt has expired.",
+    "本次练习已超时。",
+  ],
+  ATTEMPT_CANCELLED: [
+    "Lượt bài đã được dừng.",
+    "This attempt has been stopped.",
+    "本次练习已停止。",
+  ],
+  ALREADY_SUBMITTED: [
+    "Lượt bài đã được nộp với đáp án khác.",
+    "Different answers have already been submitted for this attempt.",
+    "本次练习已提交其他答案。",
+  ],
+  INVALID_ANSWER: [
+    "Đáp án phải thuộc lựa chọn.",
+    "Select one of the available answers.",
+    "请选择提供的答案之一。",
+  ],
+  UNKNOWN_ANSWER: [
+    "Đáp án không thuộc lượt bài này.",
+    "An answer does not belong to this attempt.",
+    "答案不属于本次练习。",
+  ],
+  EXAM_NO_HINTS: [
+    "Không có trợ giúp khi thi. Hãy nộp hoặc dừng lượt thi trước.",
+    "Help is unavailable during a test. Submit or stop the test first.",
+    "考试期间不可使用提示，请先提交或停止考试。",
+  ],
+  CONTEXT_UNAVAILABLE: [
+    "Chưa kiểm tra được quyền trợ giúp. Hãy thử lại.",
+    "Unable to check access to help. Please try again.",
+    "无法检查辅导权限，请重试。",
+  ],
+  HELP_BUSY: [
+    "Trợ giúp đang bận. Hãy thử lại sau.",
+    "Learning support is busy. Please try again shortly.",
+    "学习辅导繁忙，请稍后重试。",
+  ],
+  HELP_DEADLINE: [
+    "Trợ giúp hết thời gian xử lý; hãy thử lại.",
+    "Learning support timed out. Please try again.",
+    "学习辅导超时，请重试。",
+  ],
+  HELP_PENDING: [
+    "Bạn có yêu cầu trợ giúp đang xử lý.",
+    "A learning support request is already in progress.",
+    "已有一项学习辅导请求正在处理。",
+  ],
+  HELP_RATE_LIMIT: [
+    "Hãy chờ trước khi gửi thêm yêu cầu trợ giúp.",
+    "Wait a little before requesting more help.",
+    "请稍后再请求辅导。",
+  ],
+  SPEECH_UNAVAILABLE: [
+    "Dịch vụ chấm phát âm chưa sẵn sàng. Bản thu không được lưu.",
+    "Speech assessment is unavailable. Your recording is not saved.",
+    "发音评估暂不可用，录音不会保存。",
+  ],
+  SPEECH_UNCERTAIN: [
+    "Chưa có kết quả chấm đáng tin cậy. Hãy nghe mẫu và thử lại.",
+    "No reliable assessment was returned. Listen to the example and try again.",
+    "未获得可靠评估，请听示范后重试。",
+  ],
+  ROOM_NOT_FOUND: [
+    "Không tìm thấy phòng.",
+    "Practice room not found.",
+    "未找到练习室。",
+  ],
+  ROOM_CLOSED: [
+    "Phòng không còn hoạt động.",
+    "This practice room is closed.",
+    "此练习室已关闭。",
+  ],
+  MATCH_ENDED: [
+    "Trận chưa mở hoặc đã kết thúc.",
+    "This match has not started or has ended.",
+    "比赛尚未开始或已结束。",
+  ],
+  MATCH_STARTED: [
+    "Trận đã bắt đầu. Dùng rời phòng để kết thúc.",
+    "The match has started. Use Leave room to exit.",
+    "比赛已开始，请使用离开房间退出。",
+  ],
+  OFFER_ENDED: [
+    "Lời mời đã kết thúc.",
+    "This matching offer has ended.",
+    "此匹配邀请已结束。",
+  ],
+  PARTNER_BLOCKED: [
+    "Không thể kết nối với người dùng này.",
+    "You cannot connect with this person.",
+    "无法与此用户连接。",
+  ],
+  NOT_RANKED: [
+    "Phòng này không có đề thi.",
+    "This room does not have a ranked test.",
+    "此房间没有排位测试。",
+  ],
+  QUEUE_COOLDOWN: [
+    "Hãy chờ trước khi ghép lại.",
+    "Wait a little before joining the queue again.",
+    "请稍后再加入匹配队列。",
+  ],
+  RANKED_LANGUAGE_REQUIRED: [
+    "Thi cần chọn ngôn ngữ Anh hoặc Trung.",
+    "Select English or Chinese for a ranked test.",
+    "排位测试请选择英语或中文。",
+  ],
+  LANGUAGE_UNAVAILABLE: [
+    "Ngôn ngữ chưa có ngân hàng câu hỏi.",
+    "A question bank is not available for this language yet.",
+    "此语言暂未提供题库。",
+  ],
+  COMMUNITY_RESTRICTED: [
+    "Quyền cộng đồng đang bị hạn chế. Học cá nhân vẫn sử dụng được.",
+    "Community access is restricted. Individual study remains available.",
+    "社交功能受限，仍可进行个人学习。",
+  ],
+  CHAT_RATE_LIMIT: [
+    "Gửi quá nhanh. Hãy chờ một chút.",
+    "You are sending messages too quickly. Wait a little.",
+    "消息发送过快，请稍等。",
+  ],
+  MESSAGE_CONFLICT: [
+    "Mã tin nhắn đã được dùng.",
+    "This message identifier has already been used.",
+    "此消息编号已被使用。",
+  ],
+  SELF_BLOCK: [
+    "Không thể chặn chính mình.",
+    "You cannot block yourself.",
+    "不能屏蔽自己。",
+  ],
+  INVALID_TARGET: [
+    "Chỉ báo cáo người đã tham gia phòng này.",
+    "Only report someone who participated in this room.",
+    "只能举报参加过此房间的用户。",
+  ],
+  REPORT_NOT_FOUND: [
+    "Không tìm thấy báo cáo.",
+    "Report not found.",
+    "未找到举报记录。",
+  ],
+  REPORT_RATE_LIMIT: [
+    "Đã gửi nhiều báo cáo; hãy chờ xử lý.",
+    "You have submitted several reports. Please wait for review.",
+    "已提交多项举报，请等待审核。",
+  ],
+  RESOURCE_NOT_ALLOWED: [
+    "Chỉ lưu tài liệu từ nguồn được hỗ trợ.",
+    "Only save resources from supported sources.",
+    "只能保存来自支持来源的资料。",
+  ],
+  RESOURCE_NOT_FOUND: [
+    "Không tìm thấy tài liệu.",
+    "Resource not found.",
+    "未找到资料。",
+  ],
+  NO_DOWNLOADABLE_TEXT: [
+    "Nguồn chưa có bản văn bản có thể lưu.",
+    "This source has no downloadable text yet.",
+    "此来源暂未提供可下载的文本。",
+  ],
+  SEARCH_UNAVAILABLE: [
+    "Nguồn tài liệu đang gián đoạn.",
+    "The resource search service is unavailable.",
+    "资料搜索服务暂不可用。",
+  ],
+  COURSE_EXISTS: [
+    "Mã khóa học đã tồn tại.",
+    "This course code already exists.",
+    "此课程代码已存在。",
+  ],
+  COURSE_IMMUTABLE: [
+    "Không chuyển bài sang khóa khác.",
+    "A lesson cannot be moved to another course.",
+    "不能将课文移至其他课程。",
+  ],
+  ID_MISMATCH: [
+    "Mã bài không khớp.",
+    "The lesson identifier does not match.",
+    "课文编号不匹配。",
+  ],
+  DUPLICATE_QUESTION: [
+    "Mã câu hỏi phải duy nhất trong khóa học.",
+    "Question identifiers must be unique within a course.",
+    "同一课程中的题目编号须唯一。",
+  ],
+  VERSION_CONFLICT: [
+    "Bài đã được sửa. Hãy tải phiên bản mới.",
+    "This lesson has changed. Load the latest version.",
+    "课文已更新，请加载最新版本。",
+  ],
+  LANGUAGE_EXISTS: [
+    "Ngôn ngữ này đã tồn tại.",
+    "This language already exists.",
+    "此语言已存在。",
+  ],
+  LANGUAGE_NOT_FOUND: [
+    "Không tìm thấy ngôn ngữ.",
+    "Language not found.",
+    "未找到语言。",
+  ],
+  LANGUAGE_INCOMPLETE: [
+    "Cần đủ giáo trình, bản dịch, audio và hồ sơ duyệt trước khi xuất bản.",
+    "Complete the curriculum, translations, audio and review evidence before publication.",
+    "发布前请完成教材、翻译、音频和审核资料。",
+  ],
+};
+
+export function errorMessage(code: string, locale: Locale): string {
+  return (messages[code] ?? messages.INTERNAL_ERROR!)[
+    { vi: 0, en: 1, zh: 2 }[locale]
+  ]!;
+}
+
+export function requestLocale(header?: string): Locale {
+  const choices = (header ?? "")
+    .split(",")
+    .map((entry) => {
+      const [language, ...params] = entry.trim().toLowerCase().split(";");
+      const quality = params.find((p) => p.trim().startsWith("q="));
+      return {
+        language: language?.split("-")[0],
+        q: quality ? Number(quality.trim().slice(2)) : 1,
+      };
+    })
+    .filter((entry) => Number.isFinite(entry.q) && entry.q > 0 && entry.q <= 1)
+    .sort((a, b) => b.q - a.q);
+  return (
+    (choices.find((entry) => ["vi", "en", "zh"].includes(entry.language ?? ""))
+      ?.language as Locale) ?? "vi"
+  );
+}

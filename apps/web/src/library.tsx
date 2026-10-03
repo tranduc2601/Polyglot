@@ -1,7 +1,14 @@
-import { useEffect, useState } from "react";
-import { api, useData } from "./api.js";
+import { useEffect, useRef, useState } from "react";
+import { api, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
-import { PageHeader, Alert, Badge, Empty, LoadState } from "./ui.js";
+import {
+  PageHeader,
+  Alert,
+  Badge,
+  Empty,
+  LoadState,
+  ValidatedForm,
+} from "./ui.js";
 type Resource = {
   id: string;
   title: string;
@@ -16,35 +23,46 @@ export function Library() {
     [remote, setRemote] = useState(false),
     [results, setResults] = useState<Resource[]>([]),
     [status, setStatus] = useState(""),
-    [error, setError] = useState(""),
+    [error, setError] = useState<DisplayError>(""),
     [revision, setRevision] = useState(0),
     [busy, setBusy] = useState(false);
   const saved = useData<{ id: string; metadata: Resource }[]>(
     "/library",
     revision,
   );
+  const searching = useRef<AbortController | null>(null);
   async function search() {
+    searching.current?.abort();
+    const controller = new AbortController();
+    searching.current = controller;
     setBusy(true);
     setError("");
     try {
       const result = await api<{ resources: Resource[]; remoteStatus: string }>(
         `/library/search?query=${encodeURIComponent(query)}&language=${language}&remote=${remote}`,
+        "GET",
+        undefined,
+        controller.signal,
       );
+      if (controller.signal.aborted) return;
       setResults(result.resources);
       setStatus(result.remoteStatus);
     } catch (e) {
-      setError((e as Error).message);
+      if (!controller.signal.aborted) setError(e as Error);
     } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) setBusy(false);
     }
   }
   useEffect(() => {
+    setResults([]);
+    setStatus("");
     void search();
+    return () => searching.current?.abort();
   }, [language]);
   return (
     <>
       <PageHeader title={t("library")} description={t("notes")} />
-      <form
+      <ValidatedForm
         className="search-bar"
         onSubmit={(e) => {
           e.preventDefault();
@@ -67,7 +85,7 @@ export function Library() {
         <button className="primary" disabled={busy}>
           {busy ? t("loading") : t("search")}
         </button>
-      </form>
+      </ValidatedForm>
       <label className="check-label">
         <input
           type="checkbox"
@@ -94,7 +112,7 @@ export function Library() {
               onClick={() =>
                 void api("/library/save", "POST", { resourceId: r.id })
                   .then(() => setRevision((n) => n + 1))
-                  .catch((e) => setError(e.message))
+                  .catch((e) => setError(e))
               }
             >
               {t("save")}
@@ -125,7 +143,7 @@ export function Library() {
                     anchor.click();
                     setTimeout(() => URL.revokeObjectURL(url), 1000);
                   })
-                  .catch((e) => setError(e.message))
+                  .catch((e) => setError(e))
               }
             >
               {t("download")}
@@ -134,7 +152,7 @@ export function Library() {
               onClick={() =>
                 void api(`/library/${r.id}`, "DELETE")
                   .then(() => setRevision((n) => n + 1))
-                  .catch((e) => setError(e.message))
+                  .catch((e) => setError(e))
               }
             >
               {t("remove")}

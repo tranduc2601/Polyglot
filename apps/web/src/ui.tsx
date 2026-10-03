@@ -1,9 +1,80 @@
-import type { ReactNode } from "react";
-import { useApp } from "./context.js";
-export function Alert({ children }: { children: ReactNode }) {
+import {
+  useContext,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
+import { AppContext, useApp } from "./context.js";
+import type { Locale } from "../../../packages/contracts/index.js";
+import { errorMessage } from "../../../packages/contracts/errors.js";
+import { ApiError, type DisplayError } from "./api.js";
+export function ValidatedForm({
+  onSubmit,
+  children,
+  ...props
+}: ComponentProps<"form">) {
+  const [error, setError] = useState<DisplayError>("");
+  return (
+    <form
+      {...props}
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        for (const field of Array.from(event.currentTarget.elements)) {
+          if (
+            !(
+              field instanceof HTMLInputElement ||
+              field instanceof HTMLTextAreaElement ||
+              field instanceof HTMLSelectElement
+            ) ||
+            field.disabled
+          )
+            continue;
+          const minimum = "minLength" in field ? field.minLength : -1;
+          const maximum = "maxLength" in field ? field.maxLength : -1;
+          const code =
+            field.required && !field.value.trim()
+              ? "REQUIRED_FIELD"
+              : minimum > 0 && field.value.length < minimum
+                ? "INPUT_TOO_SHORT"
+                : maximum > 0 && field.value.length > maximum
+                  ? "INPUT_TOO_LONG"
+                  : !field.validity.valid
+                    ? "INVALID_INPUT"
+                    : null;
+          if (code) {
+            setError(new ApiError(400, code, code));
+            field.focus();
+            return;
+          }
+        }
+        setError("");
+        onSubmit?.(event);
+      }}
+    >
+      {children}
+      <Alert>{error}</Alert>
+    </form>
+  );
+}
+export function Alert({
+  children,
+  locale,
+}: {
+  children: ReactNode | Error;
+  locale?: Locale;
+}) {
+  const context = useContext(AppContext);
+  const content =
+    children instanceof Error
+      ? errorMessage(
+          (children as ApiError).code ?? "INTERNAL_ERROR",
+          locale ?? context?.locale ?? "en",
+        )
+      : children;
   return children ? (
     <div role="alert" className="alert">
-      {children}
+      {content}
     </div>
   ) : null;
 }
@@ -34,7 +105,7 @@ export function LoadState({
   error,
 }: {
   loading: boolean;
-  error: string;
+  error: DisplayError;
 }) {
   const { t } = useApp();
   return loading ? (

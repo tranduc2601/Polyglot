@@ -14,6 +14,7 @@ test("administration: disabled account loses existing sessions and an administra
         method: "POST",
         url: "/v1/auth/register",
         payload: {
+          dateOfBirth: "2000-01-01",
           name: "Admin fixture",
           email: "admin-fixture@example.invalid",
           password: "long-admin-password",
@@ -38,6 +39,7 @@ test("administration: disabled account loses existing sessions and an administra
         method: "POST",
         url: "/v1/auth/register",
         payload: {
+          dateOfBirth: "2000-01-01",
           name: "An",
           email: "an@example.invalid",
           password: "long-password-test",

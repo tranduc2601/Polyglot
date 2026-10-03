@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
@@ -13,7 +13,8 @@ import {
   SignOut,
 } from "@phosphor-icons/react";
 import type { Locale, User } from "../../../packages/contracts/index.js";
-import { api } from "./api.js";
+import { api, ApiError, type DisplayError } from "./api.js";
+import { isValidBirthDate } from "../../../packages/contracts/age.js";
 import { translator, type CopyKey } from "./i18n.js";
 import { AppContext } from "./context.js";
 import { Alert } from "./ui.js";
@@ -50,7 +51,7 @@ function App() {
     [booting, setBooting] = useState(true),
     [path, setPath] = useState(location.hash.slice(1) || "home"),
     [revision, setRevision] = useState(0),
-    [error, setError] = useState("");
+    [error, setError] = useState<DisplayError>("");
   const go = (next: string) => {
     location.hash = next;
     setPath(next);
@@ -77,14 +78,22 @@ function App() {
     document.documentElement.lang = locale;
     localStorage.setItem("polyglot.locale", locale);
   }, [locale]);
+  const localeWrites = useRef<Promise<void>>(Promise.resolve()),
+    account = useRef(user);
+  account.current = user;
   async function changeLocale(next: Locale) {
     setLocale(next);
-    if (user)
+    if (!user) return;
+    const userId = user.id;
+    localeWrites.current = localeWrites.current.then(async () => {
+      if (account.current?.id !== userId) return;
       try {
         await api("/me/preferences", "PATCH", { uiLocale: next });
       } catch (e) {
-        setError((e as Error).message);
+        if (account.current?.id === userId) setError(e as Error);
       }
+    });
+    await localeWrites.current;
   }
   const localePicker = (
     <label className="locale-picker">
@@ -174,7 +183,9 @@ function App() {
       content = <Dashboard />;
   }
   return (
-    <AppContext.Provider value={{ locale, t, user, go, refresh, revision }}>
+    <AppContext.Provider
+      value={{ locale, t, user, updateUser: setUser, go, refresh, revision }}
+    >
       <div className="app-shell">
         <aside className="sidebar">
           <a className="wordmark" href="#home">
@@ -214,7 +225,7 @@ function App() {
                     setUser(null);
                     go("home");
                   })
-                  .catch((e) => setError(e.message))
+                  .catch((e) => setError(e))
               }
             >
               <SignOut size={20} weight="bold" />
@@ -250,7 +261,8 @@ function Auth({
     [name, setName] = useState(""),
     [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
-    [error, setError] = useState(""),
+    [dateOfBirth, setDateOfBirth] = useState(""),
+    [error, setError] = useState<DisplayError>(""),
     [busy, setBusy] = useState(false);
   return (
     <div className="auth-form">
@@ -271,19 +283,42 @@ function Auth({
         </button>
       </div>
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          if (busy) return;
+          const invalid =
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+            email.trim().length > 254
+              ? "INVALID_EMAIL"
+              : password.length < 10 || password.length > 256
+                ? "INVALID_PASSWORD"
+                : register && (!name.trim() || name.trim().length > 80)
+                  ? "INVALID_NAME"
+                  : register && !isValidBirthDate(dateOfBirth)
+                    ? "INVALID_BIRTH_DATE"
+                    : null;
+          if (invalid) {
+            setError(new ApiError(400, invalid, invalid));
+            return;
+          }
           setBusy(true);
           setError("");
           api<{ user: User }>(
             register ? "/auth/register" : "/auth/login",
             "POST",
             register
-              ? { name, email, password, uiLocale: locale }
-              : { email, password },
+              ? {
+                  name,
+                  email: email.trim(),
+                  password,
+                  uiLocale: locale,
+                  dateOfBirth,
+                }
+              : { email: email.trim(), password },
           )
             .then((r) => onUser(r.user))
-            .catch((e) => setError(e.message))
+            .catch((e) => setError(e))
             .finally(() => setBusy(false));
         }}
       >
@@ -316,11 +351,25 @@ function Auth({
             autoComplete={register ? "new-password" : "current-password"}
             required
             minLength={10}
+            maxLength={256}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <Alert>{error}</Alert>
+        {register && (
+          <label>
+            {t("dateOfBirth")}
+            <input
+              type="date"
+              required
+              min="1900-01-01"
+              max={new Date().toISOString().slice(0, 10)}
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+            />
+          </label>
+        )}
+        <Alert locale={locale}>{error}</Alert>
         <button className="primary" disabled={busy}>
           {busy ? t("loading") : t(register ? "register" : "login")}
         </button>

@@ -42,6 +42,7 @@ async function wait(service) {
   throw new Error(`${service} did not recover`);
 }
 const registered = await call("/auth/register", "POST", {
+  dateOfBirth: "2000-01-01",
   email: `resilience-${randomUUID()}@example.invalid`,
   name: "Resilience test",
   password: randomUUID(),

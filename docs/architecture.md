@@ -16,7 +16,7 @@ Kết quả triển khai phải là web + backend có lưu dữ liệu thật, c
 | Runtime | Node 24, TypeScript, Fastify; React/Vite | Một ngôn ngữ, validation và test rõ; không tự dựng framework |
 | Dữ liệu | PostgreSQL/server; PGlite local mỗi service | Cùng SQL, local không phụ thuộc Docker; không coi dev mode là HA |
 | Auth | Session opaque tại identity, access assertion HMAC ngắn hạn cho nội bộ | Browser chỉ có cookie HttpOnly; mỗi service kiểm tra chữ ký/expiry và hỏi identity về session/status/role hiện tại |
-| Tuổi | Chưa xác minh; social adult-policy và trạng thái assurance riêng | Không biến checkbox thành bằng chứng tuổi; random video chưa mở production trước review |
+| Tuổi | Người dùng tự khai ngày sinh; assurance riêng và không tự verified | Theo lựa chọn mới 03/10, xác minh phát triển sau thanh toán; không dùng làm cổng chặn đăng ký hiện tại |
 | Ghi lại buổi | Không ghi audio/video mặc định; transcript chỉ lưu khi đồng ý | User chưa trả lời phạm vi record; có thể bổ sung provider/retention |
 | Múi giờ | Streak local cố định Asia/Saigon; tài khoản lưu IANA nhưng chưa dùng cấp ngày | Chính sách timezone cá nhân/travel/offline là thiết kế đích chưa triển khai |
 | AI | Engine/rule và nội dung sẵn trước, provider ngoài theo cấu hình | Giảm chi phí, bài học vẫn dùng được khi provider lỗi |

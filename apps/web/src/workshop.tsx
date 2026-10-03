@@ -6,7 +6,7 @@ import {
   type Strokes,
   type Point,
 } from "../../../packages/contracts/handwriting.js";
-import { api, useData } from "./api.js";
+import { api, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { PageHeader, Alert, Badge } from "./ui.js";
 import type { Lesson } from "../../../packages/contracts/index.js";
@@ -22,7 +22,7 @@ export function Workshop() {
     [typed, setTyped] = useState(""),
     [key, setKey] = useState(""),
     [composing, setComposing] = useState(false),
-    [error, setError] = useState(""),
+    [error, setError] = useState<DisplayError>(""),
     [language, setLanguage] = useState("zh");
   const drawing = useRef(false);
   const lesson = useData<Lesson>(

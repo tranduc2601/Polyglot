@@ -5,7 +5,9 @@ import type {
   Enrollment,
   Grade,
 } from "../../../packages/contracts/index.js";
-import { api, useData } from "./api.js";
+import { api, ApiError, useData, type DisplayError } from "./api.js";
+import { isValidBirthDate } from "../../../packages/contracts/age.js";
+import type { User } from "../../../packages/contracts/index.js";
 import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Empty, Badge, Alert } from "./ui.js";
@@ -180,20 +182,15 @@ export function CoursePage({ id }: { id: string }) {
     ),
     enrolled = useData<Enrollment[]>("/enrollments", revision);
   const [goals, setGoals] = useState<string[]>([]),
-    [error, setError] = useState("");
+    [error, setError] = useState<DisplayError>("");
   const e = enrolled.data?.find((e) => e.courseId === id);
   async function preferences(patch: Partial<Enrollment>) {
     if (!e) return;
     try {
-      await api(`/enrollments/${e.id}/preferences`, "PATCH", {
-        explanationLocale: e.explanationLocale,
-        showPinyin: e.showPinyin,
-        goals: e.goals,
-        ...patch,
-      });
+      await api(`/enrollments/${e.id}/preferences`, "PATCH", patch);
       refresh();
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
     }
   }
   return (
@@ -240,7 +237,7 @@ export function CoursePage({ id }: { id: string }) {
                     onClick={() =>
                       void api("/enrollments", "POST", { courseId: id, goals })
                         .then(refresh)
-                        .catch((e) => setError(e.message))
+                        .catch((e) => setError(e))
                     }
                   >
                     {t("enroll")}
@@ -378,8 +375,10 @@ export function History() {
   );
 }
 export function Settings() {
-  const { t, user } = useApp();
-  const [message, setMessage] = useState("");
+  const { t, user, updateUser } = useApp();
+  const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth ?? "");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<DisplayError>("");
   return (
     <>
       <PageHeader title={t("settings")} />
@@ -390,11 +389,43 @@ export function Settings() {
         <p>Asia/Saigon</p>
         <p className="muted">{t("timezoneNotice")}</p>
         <h3>{t("ageNotice")}</h3>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (saving) return;
+            setMessage("");
+            if (!isValidBirthDate(dateOfBirth)) {
+              setMessage(
+                new ApiError(400, "INVALID_BIRTH_DATE", "Invalid birth date"),
+              );
+              return;
+            }
+            setSaving(true);
+            void api<User>("/me/preferences", "PATCH", { dateOfBirth })
+              .then(updateUser)
+              .catch((error) => setMessage(error))
+              .finally(() => setSaving(false));
+          }}
+        >
+          <label>
+            {t("dateOfBirth")}
+            <input
+              type="date"
+              min="1900-01-01"
+              max={new Date().toISOString().slice(0, 10)}
+              value={dateOfBirth}
+              onChange={(event) => setDateOfBirth(event.target.value)}
+              required
+            />
+          </label>
+          <button disabled={saving}>{saving ? t("loading") : t("save")}</button>
+        </form>
         <button
           onClick={() =>
             void api("/tutor/history", "DELETE")
               .then(() => setMessage(t("clearTutor")))
-              .catch((e) => setMessage(e.message))
+              .catch((e) => setMessage(e))
           }
         >
           {t("clearTutor")}

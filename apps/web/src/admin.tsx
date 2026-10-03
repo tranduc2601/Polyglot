@@ -1,7 +1,14 @@
 import { useState } from "react";
-import { api, useData } from "./api.js";
+import { api, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
-import { PageHeader, Alert, Badge, LoadState, Empty } from "./ui.js";
+import {
+  PageHeader,
+  Alert,
+  Badge,
+  LoadState,
+  Empty,
+  ValidatedForm,
+} from "./ui.js";
 import { text } from "./i18n.js";
 import type {
   Course,
@@ -27,7 +34,7 @@ export function Admin() {
   const { t, user, locale } = useApp();
   const [tab, setTab] = useState("languages"),
     [revision, setRevision] = useState(0),
-    [error, setError] = useState(""),
+    [error, setError] = useState<DisplayError>(""),
     [notice, setNotice] = useState("");
   const languages = useData<Language[]>("/admin/languages", revision),
     courses = useData<{ id: string; content: Course; published: boolean }[]>(
@@ -82,7 +89,7 @@ export function Admin() {
       setNotice(t("save"));
       return true;
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
       return false;
     }
   }
@@ -208,7 +215,7 @@ export function Admin() {
                 </Badge>
               </button>
             ))}
-            <form
+            <ValidatedForm
               onSubmit={(e) => {
                 e.preventDefault();
                 void mutate("/admin/languages", "POST", { code, name });
@@ -233,14 +240,14 @@ export function Admin() {
                 />
               </label>
               <button>{t("addLanguage")}</button>
-            </form>
+            </ValidatedForm>
           </section>
           {user.role === "admin" && (
             <section className="card">
               <h2>
                 {t("readiness")} · {selected}
               </h2>
-              <form
+              <ValidatedForm
                 onSubmit={(e) => {
                   e.preventDefault();
                   void mutate(`/admin/languages/${selected}/readiness`, "PUT", {
@@ -276,7 +283,7 @@ export function Admin() {
                   />
                 </label>
                 <button>{t("save")}</button>
-              </form>
+              </ValidatedForm>
               <button
                 className="primary"
                 onClick={() =>
@@ -306,13 +313,13 @@ export function Admin() {
               </div>
             ))}
             <h3>{t("newCourse")}</h3>
-            <form
+            <ValidatedForm
               onSubmit={(e) => {
                 e.preventDefault();
                 try {
                   void mutate("/admin/courses", "POST", JSON.parse(courseJson));
                 } catch (e) {
-                  setError((e as Error).message);
+                  setError(e as Error);
                 }
               }}
             >
@@ -325,7 +332,7 @@ export function Admin() {
                 />
               </label>
               <button>{t("newCourse")}</button>
-            </form>
+            </ValidatedForm>
           </section>
           <section className="card">
             <h2>{t("editLesson")}</h2>
@@ -345,12 +352,12 @@ export function Admin() {
                     setLessonJson(JSON.stringify(l, null, 2));
                     setExpectedVersion(l.version);
                   })
-                  .catch((e) => setError(e.message))
+                  .catch((e) => setError(e))
               }
             >
               {t("refresh")}
             </button>
-            <form
+            <ValidatedForm
               onSubmit={(e) => {
                 e.preventDefault();
                 try {
@@ -362,7 +369,7 @@ export function Admin() {
                     if (saved) setExpectedVersion((v) => v + 1);
                   });
                 } catch (e) {
-                  setError((e as Error).message);
+                  setError(e as Error);
                 }
               }}
             >
@@ -384,7 +391,7 @@ export function Admin() {
                 />
               </label>
               <button className="primary">{t("save")}</button>
-            </form>
+            </ValidatedForm>
           </section>
         </div>
       )}

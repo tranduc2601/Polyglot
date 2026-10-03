@@ -3,12 +3,13 @@
 Source chạy được cho giai đoạn xây nền: 5 tiến trình API riêng, PostgreSQL theo domain và web React với giao diện Việt/Anh/Trung. Có luồng đăng ký, đầu vào, luyện/kiểm tra, lịch sử, ôn tập, phòng luyện văn bản, thi đôi, bảng xếp hạng tự nguyện, thư viện lưu/tải và quản trị. Đây chưa phải sản phẩm đủ điều kiện ra mắt: giáo trình hiện có 7 bài khởi đầu; AI cloud, phát âm, video/CC/dịch và xác minh tuổi cần tích hợp/benchmark thực tế.
 
 - [Báo cáo bàn giao và sửa review](docs/delivery-report.md)
+- [Kiểm tra và sửa các luồng hiện có ngày03/10](docs/stabilization-report.md)
 - [Kiến trúc và các quyết định](docs/architecture.md)
 - [Kế hoạch thực hiện](docs/implementation-plan.md)
 - [Bằng chứng và tiến độ](docs/progress.md)
 - [Ma trận yêu cầu và điều kiện ra mắt](docs/launch-readiness.md)
 - [Vận hành, phục hồi và tích hợp](docs/operations.md)
-- [Mở và chạy trong IntelliJ IDEA](docs/ide-guide.md)
+- [Mở và chạy trong IntelliJ IDEA hoặc Antigravity](docs/ide-guide.md)
 
 ## Chạy nhanh trên Windows
 
@@ -68,6 +69,8 @@ npm run test:e2e
 ```
 
 ## Quy tắc dữ liệu
+
+Người dùng hiện tự khai ngày sinh khi đăng ký; tài khoản cũ có thể bổ sung từ Thiết lập. Xác minh tuổi sẽ phát triển sau thanh toán theo lựa chọn ngày03/10. Ngày sinh không nâng trạng thái xác minh. Lỗi và validation hiển thị theo locale giao diện, tách khỏi ngôn ngữ môn học.
 
 UI locale, ngôn ngữ giải thích, môn học và enrollment độc lập. Server phát/chấm đề theo snapshot phiên bản và thời hạn server; nộp lặp chỉ ghi side effect một lần. Kết quả viết tay hình học và trò chơi cục bộ không được dùng làm điểm xếp hạng hay kết luận năng lực. Xác minh tuổi chưa được thực hiện; camera/mic/recording mặc định tắt và chưa kết nối nhà cung cấp media. Report không tự tạo ban vĩnh viễn hay khóa tất cả người cùng IP.
 

@@ -1,6 +1,7 @@
 import Fastify, { type FastifyRequest, type FastifyInstance } from "fastify";
 import type { Database } from "./database.js";
 import { AppError, verifyAssertion, type Principal } from "./security.js";
+import { errorMessage, requestLocale } from "../contracts/errors.js";
 
 export function createService(name: string, db?: Database, bodyLimit = 262144) {
   const app = Fastify({
@@ -17,6 +18,7 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
     ajv: { customOptions: { removeAdditional: false } },
   });
   app.setErrorHandler((error, request, reply) => {
+    const locale = requestLocale(request.headers["accept-language"]);
     if (
       error &&
       typeof error === "object" &&
@@ -26,7 +28,7 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
       return reply.status(Number(error.statusCode)).send({
         error: {
           code: "INVALID_INPUT",
-          message: "Dữ liệu hoặc kích thước yêu cầu chưa hợp lệ.",
+          message: errorMessage("INVALID_INPUT", locale),
           requestId: request.id,
         },
       });
@@ -34,7 +36,7 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
       return reply.status(error.status).send({
         error: {
           code: error.code,
-          message: error.message,
+          message: errorMessage(error.code, locale),
           requestId: request.id,
         },
       });
@@ -47,7 +49,7 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
       return reply.status(400).send({
         error: {
           code: "INVALID_INPUT",
-          message: "Dữ liệu chưa hợp lệ.",
+          message: errorMessage("INVALID_INPUT", locale),
           requestId: request.id,
         },
       });
@@ -65,7 +67,7 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
     return reply.status(500).send({
       error: {
         code: "INTERNAL_ERROR",
-        message: "Không thể xử lý lúc này.",
+        message: errorMessage("INTERNAL_ERROR", locale),
         requestId: request.id,
       },
     });

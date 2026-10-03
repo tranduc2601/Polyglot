@@ -1,8 +1,18 @@
-# Mở và chạy Polyglot trong IntelliJ IDEA
+# Mở và chạy Polyglot trong IntelliJ IDEA hoặc Antigravity
 
-Hướng dẫn cho Windows/PowerShell, cập nhật 03/10/2026. Máy hiện tại có IntelliJ IDEA 2026.1.2, Node 24.16.0, npm 11.13.0 và Docker Desktop. Đã kiểm tra stack Docker đang chạy và bốn API domain đều ready. Các lệnh native bên dưới đối chiếu với runner hiện tại; không chuyển stack đang chạy sang native chỉ để viết hướng dẫn.
+Hướng dẫn cho Windows/PowerShell, cập nhật 03/10/2026. Máy hiện tại có IntelliJ IDEA 2026.1.2, Node 24.16.0, npm 11.13.0 và Docker Desktop; người dùng đang dùng Antigravity. Đã chạy và kiểm tra native PostgreSQL tại5173 và Docker tại8088 từ terminal Codex. Chưa thao tác GUI hoặc khởi chạy từ terminal IDE của người dùng.
 
 ## 1. Mở đúng thư mục
+
+Trong **Antigravity**, chọn File → Open Folder → `D:\Desktop\t-i-2\outputs\polyglot-platform`, rồi Terminal → New Terminal → PowerShell. Với dữ liệu PostgreSQL hiện có, mở Docker Desktop và chạy từng dòng:
+
+```powershell
+cd "D:\Desktop\t-i-2\outputs\polyglot-platform"
+docker compose --env-file .env -f infra/compose.yaml up -d
+npm.cmd run dev -- --postgres
+```
+
+Mở http://localhost:5173; giữ terminal đang chạy, Ctrl+C để dừng. `npm.cmd` dùng trực tiếp trên PowerShell để tránh chính sách chặn npm.ps1. Repo hiện đã có dependencies; khi cài mới hoặc package-lock thay đổi, chạy `npm.cmd ci` trước lệnh dev. Frontend tự cập nhật; sửa backend cần dừng và khởi chạy runner lại. Nếu port đang có runner, dùng terminal của runner đó để Ctrl+C trước khi mở bản mới.
 
 Mở IntelliJ → File → Open → chọn `D:\Desktop\t-i-2\outputs\polyglot-platform`. Chờ IDE lập chỉ mục. Thư mục mở phải có `package.json`, `apps`, `packages`, `scripts` và `infra`.
 

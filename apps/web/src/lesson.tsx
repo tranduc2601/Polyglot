@@ -6,10 +6,10 @@ import type {
   Enrollment,
   Locale,
 } from "../../../packages/contracts/index.js";
-import { api, useData } from "./api.js";
+import { api, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { text } from "./i18n.js";
-import { PageHeader, LoadState, Alert, Badge } from "./ui.js";
+import { PageHeader, LoadState, Alert, Badge, ValidatedForm } from "./ui.js";
 import { SpeechPractice } from "./speech.js";
 export function LessonPage({
   lessonId,
@@ -25,7 +25,7 @@ export function LessonPage({
   const enrolled = useData<Enrollment[]>("/enrollments", revision);
   const [attempt, setAttempt] = useState<Attempt | null>(null),
     [result, setResult] = useState<Grade | null>(null),
-    [error, setError] = useState(""),
+    [error, setError] = useState<DisplayError>(""),
     [busy, setBusy] = useState(false),
     [recovering, setRecovering] = useState(true),
     [secondary, setSecondary] = useState("");
@@ -45,7 +45,7 @@ export function LessonPage({
       });
       setAttempt(issued);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
     } finally {
       setBusy(false);
     }
@@ -64,7 +64,7 @@ export function LessonPage({
         if (!cancelled) setAttempt(value);
       })
       .catch((e) => {
-        if (!cancelled) setError(e.message);
+        if (!cancelled) setError(e);
       })
       .finally(() => {
         if (!cancelled) {
@@ -118,12 +118,10 @@ export function LessonPage({
                             "PATCH",
                             {
                               explanationLocale: e.target.value,
-                              showPinyin: enrollment.showPinyin,
-                              goals: enrollment.goals,
                             },
                           )
                             .then(refresh)
-                            .catch((e) => setError(e.message));
+                            .catch((e) => setError(e));
                       }}
                     >
                       <option value="vi">Tiếng Việt</option>
@@ -253,7 +251,7 @@ export function AttemptForm({
       }
     }),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
+    [error, setError] = useState<DisplayError>(""),
     [left, setLeft] = useState<number | null>(null),
     [composing, setComposing] = useState(false);
   useEffect(() => {
@@ -289,7 +287,7 @@ export function AttemptForm({
     };
   }, [attempt.id, attempt.expiresAt]);
   return (
-    <form
+    <ValidatedForm
       className="card attempt-card"
       onSubmit={(e) => {
         e.preventDefault();
@@ -297,7 +295,7 @@ export function AttemptForm({
         setBusy(true);
         setError("");
         onSubmit(answers)
-          .catch((e) => setError(e.message))
+          .catch((e) => setError(e))
           .finally(() => setBusy(false));
       }}
     >
@@ -359,16 +357,15 @@ export function AttemptForm({
           disabled={busy}
           onClick={() => {
             setBusy(true);
-            onCancel().catch((e) => {
-              setError(e.message);
-              setBusy(false);
-            });
+            onCancel()
+              .catch((e) => setError(e))
+              .finally(() => setBusy(false));
           }}
         >
           {t("cancel")}
         </button>
       </div>
-    </form>
+    </ValidatedForm>
   );
 }
 function AudioSample({ lesson }: { lesson: Lesson }) {
@@ -447,13 +444,13 @@ function Tutor({
     [answer, setAnswer] = useState<{ answer: string; source: string } | null>(
       null,
     ),
-    [error, setError] = useState(""),
+    [error, setError] = useState<DisplayError>(""),
     [busy, setBusy] = useState(false);
   return (
     <aside id="lesson-help" className="card tutor-card">
       <Badge>STUDY HELP</Badge>
       <h2>{t("help")}</h2>
-      <form
+      <ValidatedForm
         onSubmit={(e) => {
           e.preventDefault();
           setBusy(true);
@@ -471,7 +468,7 @@ function Tutor({
             locale,
           })
             .then(setAnswer)
-            .catch((e) => setError(e.message))
+            .catch((e) => setError(e))
             .finally(() => setBusy(false));
         }}
       >
@@ -485,7 +482,7 @@ function Tutor({
           />
         </label>
         <button disabled={busy}>{busy ? t("loading") : t("ask")}</button>
-      </form>
+      </ValidatedForm>
       <Alert>{error}</Alert>
       {answer && (
         <div className="tutor-response">

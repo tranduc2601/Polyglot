@@ -60,7 +60,13 @@ export async function createIdentityApp({
     },
   );
   app.post<{
-    Body: { name: string; email: string; password: string; uiLocale?: string };
+    Body: {
+      name: string;
+      email: string;
+      password: string;
+      uiLocale?: string;
+      dateOfBirth: string;
+    };
   }>(
     "/v1/auth/register",
     {
@@ -71,8 +77,12 @@ export async function createIdentityApp({
             email: stringSchema(254),
             password: stringSchema(256, 10),
             uiLocale: { type: "string", enum: ["vi", "en", "zh"] },
+            dateOfBirth: {
+              type: "string",
+              pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+            },
           },
-          ["name", "email", "password"],
+          ["name", "email", "password", "dateOfBirth"],
         ),
       },
     },
@@ -106,17 +116,26 @@ export async function createIdentityApp({
   app.get("/v1/me", async (request) => ({
     data: await repository.current(principalOf(request, secret)),
   }));
-  app.patch<{ Body: { uiLocale: string; timezone?: string } }>(
+  app.patch<{
+    Body: { uiLocale?: string; timezone?: string; dateOfBirth?: string };
+  }>(
     "/v1/me/preferences",
     {
       schema: {
-        body: objectSchema(
-          {
-            uiLocale: { type: "string", enum: ["vi", "en", "zh"] },
-            timezone: stringSchema(80),
-          },
-          ["uiLocale"],
-        ),
+        body: {
+          ...objectSchema(
+            {
+              uiLocale: { type: "string", enum: ["vi", "en", "zh"] },
+              timezone: stringSchema(80),
+              dateOfBirth: {
+                type: "string",
+                pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              },
+            },
+            [],
+          ),
+          minProperties: 1,
+        },
       },
     },
     async (request) => ({

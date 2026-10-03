@@ -13,6 +13,49 @@ const account = (role: "learner" | "admin" = "learner") => {
     },
   };
 };
+
+test("community: a Chinese ranked match uses the same target-language questions without answers or hints", async () => {
+  const { createCommunityApp } = await import("../apps/community/app.js");
+  const db = await openDatabase({ name: "chinese-ranked-bank" });
+  const app = await createCommunityApp({
+    db,
+    secret,
+    authorize: async (p) => p,
+  });
+  const a = account(),
+    b = account();
+  try {
+    for (const u of [a, b])
+      await app.inject({
+        method: "POST",
+        url: "/v1/matchmaking",
+        headers: u.headers,
+        payload: { mode: "ranked", language: "zh" },
+      });
+    const matches = await Promise.all(
+      [a, b].map(
+        async (u) =>
+          (
+            await app.inject({ url: "/v1/matchmaking", headers: u.headers })
+          ).json().data.match,
+      ),
+    );
+    assert.deepEqual(matches[0].questions, matches[1].questions);
+    assert.equal(matches[0].language, "zh");
+    assert.ok(matches[0].questions.length >= 3);
+    for (const q of matches[0].questions) {
+      assert.equal(q.answer, undefined);
+      assert.equal(q.feedback, undefined);
+      assert.ok(
+        !/[a-z]/i.test([q.prompt, ...(q.options ?? [])].join(" ")),
+        "Chinese ranked questions must not require English",
+      );
+    }
+  } finally {
+    await app.close();
+    await db.close();
+  }
+});
 test("community: duplicate queue, destructive cancellation and language boundaries preserve innocent waiting", async () => {
   const { createCommunityApp } = await import("../apps/community/app.js");
   const db = await openDatabase({ name: "queue" });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, useData } from "./api.js";
+import { api, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { Alert } from "./ui.js";
 async function pcmWav(blob: Blob) {
@@ -60,7 +60,7 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
   const [consent, setConsent] = useState(false),
     [recording, setRecording] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
+    [error, setError] = useState<DisplayError>(""),
     [score, setScore] = useState<number | null>(null);
   const recorder = useRef<MediaRecorder | null>(null),
     stream = useRef<MediaStream | null>(null),
@@ -125,7 +125,7 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
             if (mounted.current) setScore(result.score);
           })
           .catch((e) => {
-            if (mounted.current) setError(e.message);
+            if (mounted.current) setError(e);
           })
           .finally(() => {
             if (mounted.current) setBusy(false);
@@ -138,7 +138,7 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
       }, 30000);
     } catch (e) {
       stream.current?.getTracks().forEach((track) => track.stop());
-      if (mounted.current) setError((e as Error).message);
+      if (mounted.current) setError(e as Error);
     } finally {
       starting.current = false;
       if (mounted.current) setBusy(false);
@@ -177,8 +177,10 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
             </>
           )}
         </>
+      ) : capabilities.error ? (
+        <Alert>{capabilities.error}</Alert>
       ) : (
-        <p className="muted">{capabilities.error ?? t("speechUnavailable")}</p>
+        <p className="muted">{t("speechUnavailable")}</p>
       )}
       <Alert>{error}</Alert>
     </div>

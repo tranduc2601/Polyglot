@@ -40,6 +40,8 @@ Trước nhiều instance phải: tách secret theo service/audience hoặc work
 
 ## Trình duyệt
 
+Trong lượt kiểm tra lại ngày03/10, chạy browser E2E nhiều worker đồng thời với suite PGlite đã làm Vite Windows thoát mã3221226505. Chưa xác định được nguyên nhân hoặc có kết luận sửa bug native. Lượt6browserworkers sau chạy riêng không làm Vite thoát; cấu hình mặc định mới giới hạn2browserworkers (CI1) và giữ2service-testworkers, chạy các nhóm kiểm chứng theo lượt. Full browser suite19/19 đạt ở native và Docker. Đây là giảm áp lực trên máy local, không phải benchmark tải hay bằng chứng loại bỏ mọi native crash. Nếu gặp lại, giữ log runner và dùng Docker8088 để kiểm tra độc lập; không xóa dữ liệu để khắc phục.
+
 Một lượt full suite trên Windows Node 24.16.0 đã abort native ở V8/WASM trong lúc nhiều worker PGlite/Docker chạy song song. Chưa chứng minh nguyên nhân; upstream có [báo cáo native crash khi khởi tạo PGlite đồng thời](https://github.com/electric-sql/pglite/issues/1053). Giới hạn test worker ở 2 và khởi tạo embedded domain lần lượt; các lượt giới hạn worker sau đạt 21/21, 22/22 rồi 30/30 sau sửa review. Đây là giảm áp lực/giảm tái hiện, không tuyên bố sửa bug upstream. PostgreSQL thật không dùng WASM backend và kiểm tra riêng vẫn đạt.
 
 Đã thử Browser của ứng dụng; bootstrap lỗi native bridge “browser-client is not trusted”. Không điều khiển tab/profile khác để vượt lỗi. Bộ E2E repo dùng process headless Brave riêng với context tạm và đã chạy được. Tải Chromium mặc định timeout từ CDN; không coi đó là lỗi sản phẩm. [Playwright executablePath](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-option-executable-path). CI nên cài browser chuẩn cùng version Playwright và chạy lại.

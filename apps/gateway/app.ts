@@ -21,6 +21,16 @@ export function createGatewayApp(options: {
   secureCookies?: boolean;
 }) {
   const app = createService("gateway", undefined, 1400000);
+  const origins = new Set([new URL(options.origin).origin]);
+  const configuredOrigin = new URL(options.origin);
+  if (
+    !options.secureCookies &&
+    ["localhost", "127.0.0.1"].includes(configuredOrigin.hostname)
+  ) {
+    configuredOrigin.hostname =
+      configuredOrigin.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    origins.add(configuredOrigin.origin);
+  }
   const cookieName = "polyglot_session";
   function sessionToken(cookie: string | undefined): string | null {
     return (
@@ -90,7 +100,7 @@ export function createGatewayApp(options: {
       .header("cache-control", "no-store");
     if (
       !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
-      request.headers.origin !== options.origin
+      !origins.has(request.headers.origin ?? "")
     ) {
       throw new AppError(
         403,
@@ -126,6 +136,10 @@ export function createGatewayApp(options: {
     const path = request.url.slice("/api/v1".length);
     const pathname = path.split("?")[0]!;
     const token = sessionToken(request.headers.cookie);
+    const localeHeader =
+      typeof request.headers["accept-language"] === "string"
+        ? request.headers["accept-language"]
+        : "vi";
     if (
       ["/auth/register", "/auth/login"].includes(pathname) &&
       request.method === "POST"
@@ -135,6 +149,7 @@ export function createGatewayApp(options: {
         `/v1${path}`,
         request.method,
         request.body,
+        { "accept-language": localeHeader },
       );
       if (response.status < 300 && response.payload.data) {
         const data = response.payload.data as {
@@ -186,7 +201,7 @@ export function createGatewayApp(options: {
     else if (/^\/(?:tutor|capabilities|library)(?:\/|$)/.test(pathname))
       service = "tutor";
     else service = "learning";
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = { "accept-language": localeHeader };
     if (authorization) headers.authorization = authorization;
     if (typeof request.headers["idempotency-key"] === "string")
       headers["idempotency-key"] = request.headers["idempotency-key"];

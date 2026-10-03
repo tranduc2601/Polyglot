@@ -1,7 +1,14 @@
-import { useEffect, useState } from "react";
-import { api, useData } from "./api.js";
+import { useEffect, useRef, useState } from "react";
+import { api, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
-import { PageHeader, Alert, Badge, Empty, LoadState } from "./ui.js";
+import {
+  PageHeader,
+  Alert,
+  Badge,
+  Empty,
+  LoadState,
+  ValidatedForm,
+} from "./ui.js";
 import { AttemptForm } from "./lesson.js";
 import type { Question } from "../../../packages/contracts/index.js";
 type Match = {
@@ -29,37 +36,81 @@ export function Practice() {
     [messages, setMessages] = useState<Message[]>([]),
     [message, setMessage] = useState(""),
     [reason, setReason] = useState(""),
-    [error, setError] = useState(""),
+    [error, setError] = useState<DisplayError>(""),
     [busy, setBusy] = useState(false),
     [reporting, setReporting] = useState(false),
     [notice, setNotice] = useState("");
+  const polling = useRef<AbortController | null>(null),
+    generation = useRef(0),
+    mounted = useRef(false),
+    mutating = useRef(false);
   async function poll() {
-    const queue = await api<QueueState>("/matchmaking");
+    polling.current?.abort();
+    const controller = new AbortController(),
+      current = ++generation.current;
+    polling.current = controller;
+    const queue = await api<QueueState>(
+      "/matchmaking",
+      "GET",
+      undefined,
+      controller.signal,
+    );
+    let nextMessages: Message[] = [];
     if (queue.match) {
-      const match = await api<Match>(`/matches/${queue.match.id}`);
+      const match = await api<Match>(
+        `/matches/${queue.match.id}`,
+        "GET",
+        undefined,
+        controller.signal,
+      );
       queue.match = match;
       if (match.state === "active")
-        setMessages(await api<Message[]>(`/rooms/${match.id}/messages`));
+        nextMessages = await api<Message[]>(
+          `/rooms/${match.id}/messages`,
+          "GET",
+          undefined,
+          controller.signal,
+        );
     }
-    setState(queue);
+    if (
+      mounted.current &&
+      !controller.signal.aborted &&
+      current === generation.current
+    ) {
+      setMessages(nextMessages);
+      setState(queue);
+    }
+  }
+  function pollError(error: Error) {
+    if (mounted.current && error.name !== "AbortError") setError(error);
   }
   useEffect(() => {
-    void poll().catch((e) => setError(e.message));
-    const interval = setInterval(
-      () => void poll().catch((e) => setError(e.message)),
-      2500,
-    );
-    return () => clearInterval(interval);
+    mounted.current = true;
+    void poll().catch(pollError);
+    const interval = setInterval(() => {
+      if (!mutating.current) void poll().catch(pollError);
+    }, 2500);
+    return () => {
+      mounted.current = false;
+      ++generation.current;
+      polling.current?.abort();
+      clearInterval(interval);
+    };
   }, []);
   async function act(path: string, body: unknown = {}) {
+    if (mutating.current) return;
+    mutating.current = true;
+    ++generation.current;
+    polling.current?.abort();
     setBusy(true);
     setError("");
     try {
       await api(path, "POST", body);
       await poll();
     } catch (e) {
-      setError((e as Error).message);
+      setError(e as Error);
     } finally {
+      mutating.current = false;
       setBusy(false);
     }
   }
@@ -79,6 +130,7 @@ export function Practice() {
           <label>
             {t("language")}
             <select
+              aria-label={t("language")}
               value={language ?? "auto"}
               onChange={(e) =>
                 setLanguage(e.target.value === "auto" ? null : e.target.value)
@@ -182,7 +234,7 @@ export function Practice() {
                       </div>
                     ))}
                   </div>
-                  <form
+                  <ValidatedForm
                     className="message-compose"
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -197,7 +249,7 @@ export function Practice() {
                           setMessage("");
                           return poll();
                         })
-                        .catch((e) => setError(e.message))
+                        .catch((e) => setError(e))
                         .finally(() => setBusy(false));
                     }}
                   >
@@ -210,7 +262,7 @@ export function Practice() {
                     <button className="primary" disabled={busy}>
                       {t("send")}
                     </button>
-                  </form>
+                  </ValidatedForm>
                 </>
               )}
               <div className="action-row">
@@ -229,7 +281,7 @@ export function Practice() {
                 </button>
               </div>
               {reporting && (
-                <form
+                <ValidatedForm
                   onSubmit={(e) => {
                     e.preventDefault();
                     api("/reports", "POST", {
@@ -241,7 +293,7 @@ export function Practice() {
                         setReporting(false);
                         setNotice(t("report"));
                       })
-                      .catch((e) => setError(e.message));
+                      .catch((e) => setError(e));
                   }}
                 >
                   <label>
@@ -254,7 +306,7 @@ export function Practice() {
                     />
                   </label>
                   <button>{t("send")}</button>
-                </form>
+                </ValidatedForm>
               )}
               {match.results?.map((r) => (
                 <p key={r.user_id}>
@@ -295,7 +347,7 @@ export function Rankings() {
     [revision, setRevision] = useState(0),
     [optIn, setOptIn] = useState(false),
     [saving, setSaving] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState<DisplayError>("");
   const state = useData<{ name: string; points: number; matches: number }[]>(
     `/rankings?language=${language}`,
     revision,
@@ -337,7 +389,7 @@ export function Rankings() {
                 setOptIn(next);
                 setRevision((n) => n + 1);
               })
-              .catch((e) => setError(e.message))
+              .catch((e) => setError(e))
               .finally(() => setSaving(false));
           }}
         />

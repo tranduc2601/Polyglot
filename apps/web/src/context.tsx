@@ -5,6 +5,7 @@ export type AppContextValue = {
   locale: Locale;
   t: (key: CopyKey) => string;
   user: User;
+  updateUser: (user: User) => void;
   go: (path: string) => void;
   refresh: () => void;
   revision: number;

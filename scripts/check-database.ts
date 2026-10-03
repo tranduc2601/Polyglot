@@ -105,6 +105,26 @@ try {
       headers: a.headers,
       payload: { courseId: "en-everyday", goals: [] },
     });
+    const enrollment = (
+      await learning.inject({ url: "/v1/enrollments", headers: a.headers })
+    ).json().data[0];
+    const preferences = await Promise.all(
+      [{ explanationLocale: "zh" }, { showPinyin: false }].map((payload) =>
+        learning.inject({
+          method: "PATCH",
+          url: `/v1/enrollments/${enrollment.id}/preferences`,
+          headers: a.headers,
+          payload,
+        }),
+      ),
+    );
+    assert.ok(preferences.every((response) => response.statusCode === 200));
+    const preserved = (
+      await learning.inject({ url: "/v1/enrollments", headers: a.headers })
+    ).json().data[0];
+    assert.equal(preserved.explanationLocale, "zh");
+    assert.equal(preserved.showPinyin, false);
+    assert.deepEqual(preserved.goals, []);
     const issuedPlacements = await Promise.all(
       Array.from({ length: 12 }, () =>
         learning.inject({
@@ -292,6 +312,7 @@ try {
         rankedResults: 2,
         concurrentQuestionIdentity: "unique",
         retiredQuestionIdentity: "protected",
+        independentPreferences: "preserved",
       }),
     );
   } finally {

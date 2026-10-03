@@ -9,6 +9,7 @@ export interface User {
   uiLocale: string;
   timezone: string;
   ageAssurance: "unverified" | "verified";
+  dateOfBirth: string | null;
 }
 export interface Course {
   id: string;

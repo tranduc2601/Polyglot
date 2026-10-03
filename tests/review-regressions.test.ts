@@ -225,6 +225,7 @@ test("review: captured internal assertions are rejected immediately after logout
           method: "POST",
           url: "/v1/auth/register",
           payload: {
+            dateOfBirth: "2000-01-01",
             name: "Fixture",
             email,
             password: "long-password-fixture",

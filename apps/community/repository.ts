@@ -6,6 +6,7 @@ import {
   normalizeAnswer,
   type ContentQuestion,
 } from "../learning/content.js";
+import { chineseRankedQuestions } from "./questions.js";
 type Ticket = {
   id: string;
   user_id: string;
@@ -372,11 +373,10 @@ export async function createCommunityRepository(db: Database) {
           const questions =
             input.mode === "ranked"
               ? structuredClone(
-                  lessons.find(
-                    (l) =>
-                      l.id ===
-                      (language === "zh" ? "zh-greetings" : "en-introductions"),
-                  )!.questions,
+                  language === "zh"
+                    ? chineseRankedQuestions
+                    : lessons.find((l) => l.id === "en-introductions")!
+                        .questions,
                 )
               : [];
           const matchId = randomUUID();

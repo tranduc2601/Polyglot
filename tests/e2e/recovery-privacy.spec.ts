@@ -5,6 +5,7 @@ async function register(page: Page) {
   const response = await page.request.post("/api/v1/auth/register", {
     headers: { Origin: origin },
     data: {
+      dateOfBirth: "2000-01-01",
       name: "Recovery fixture",
       email: `recovery-${Date.now()}-${Math.random()}@example.invalid`,
       password: "recovery-password-long",
