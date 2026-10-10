@@ -160,6 +160,50 @@ export async function createLearningApp({
       ),
     }),
   );
+  app.put<{
+    Params: { id: string };
+    Body: { answers: Record<string, string>; expectedRevision: number };
+  }>(
+    "/v1/attempts/:id/answers",
+    {
+      schema: {
+        params: objectSchema({ id: { type: "string", format: "uuid" } }),
+        body: objectSchema({
+          answers: {
+            type: "object",
+            maxProperties: 30,
+            additionalProperties: stringSchema(2000, 0),
+          },
+          expectedRevision: { type: "integer", minimum: 0, maximum: 1000000 },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await repository.savePlacementAnswers(
+        principalOf(request, secret),
+        request.params.id,
+        request.body.answers,
+        request.body.expectedRevision,
+      ),
+    }),
+  );
+  app.post<{ Params: { id: string } }>(
+    "/v1/attempts/:id/finish",
+    {
+      schema: {
+        params: objectSchema({ id: { type: "string", format: "uuid" } }),
+        body: objectSchema({}, []),
+      },
+    },
+    async (request) => ({
+      data: await repository.submit(
+        principalOf(request, secret),
+        request.params.id,
+        {},
+        true,
+      ),
+    }),
+  );
   app.get("/v1/review", async (request) => ({
     data: await repository.review(principalOf(request, secret)),
   }));

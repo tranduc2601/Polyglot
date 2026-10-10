@@ -68,10 +68,12 @@ export interface Attempt {
   id: string;
   lessonId: string;
   language?: string;
-  mode: "practice" | "exam";
+  mode: "practice" | "exam" | "placement";
   questions: Question[];
   passages?: { id: string; text: string; audioLocale: string }[];
   expiresAt: string;
+  savedAnswers?: Record<string, string>;
+  answerRevision?: number;
 }
 export interface Grade {
   attemptId: string;
@@ -80,6 +82,7 @@ export interface Grade {
   total: number;
   feedback: { questionId: string; correct: boolean; explanation?: string }[];
   assisted: boolean;
+  outcome?: "deadline";
 }
 export interface Ticket {
   id: string;

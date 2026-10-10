@@ -38,6 +38,8 @@ interface AttemptRow {
   mode: "practice" | "exam" | "placement";
   content: ContentLesson;
   expires_at: Date;
+  saved_answers: Record<string, string>;
+  answer_revision: number;
   submitted_at: Date | null;
   payload_hash: string | null;
 }
@@ -88,6 +90,9 @@ const attemptView = (row: AttemptRow) => ({
         }
       : {}),
   expiresAt: new Date(row.expires_at).toISOString(),
+  ...(row.mode === "placement"
+    ? { savedAnswers: row.saved_answers, answerRevision: row.answer_revision }
+    : {}),
 });
 
 export async function createLearningRepository(db: Database) {
@@ -129,6 +134,10 @@ export async function createLearningRepository(db: Database) {
   await db.migrate(
     "learning-005",
     "CREATE INDEX lessons_course_idx ON lessons(course_id); CREATE INDEX review_owner_course_due_idx ON review_items(user_id,course_id,due_at); CREATE INDEX enrollments_owner_created_idx ON enrollments(user_id,created_at DESC,id);",
+  );
+  await db.migrate(
+    "learning-006",
+    "ALTER TABLE learning_attempts ADD COLUMN saved_answers JSONB NOT NULL DEFAULT '{}'; ALTER TABLE learning_attempts ADD COLUMN answer_revision INTEGER NOT NULL DEFAULT 0;",
   );
   await db.transaction(async (tx) => {
     for (const [code, name, state] of [
@@ -193,7 +202,7 @@ export async function createLearningRepository(db: Database) {
   ) {
     const row = (
       await tx.query<AttemptRow>(
-        "SELECT * FROM learning_attempts WHERE user_id=$1 AND submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>now() AND (($2::text IS NOT NULL AND lesson_id=$2 AND mode<>'placement') OR ($3::text IS NOT NULL AND course_id=$3 AND mode='placement')) ORDER BY created_at DESC,id DESC LIMIT 1",
+        "SELECT * FROM learning_attempts WHERE user_id=$1 AND submitted_at IS NULL AND cancelled_at IS NULL AND ((expires_at>now() AND $2::text IS NOT NULL AND lesson_id=$2 AND mode<>'placement') OR ($3::text IS NOT NULL AND course_id=$3 AND mode='placement')) ORDER BY created_at DESC,id DESC LIMIT 1",
         [principal.userId, input.lessonId ?? null, input.courseId ?? null],
       )
     ).rows[0];
@@ -434,10 +443,85 @@ export async function createLearningRepository(db: Database) {
       });
     },
     activeAttempt,
+    async savePlacementAnswers(
+      principal: Principal,
+      id: string,
+      answers: Record<string, string>,
+      expectedRevision: number,
+    ) {
+      return db.transaction(async (tx) => {
+        const row = (
+          await tx.query<AttemptRow & { cancelled_at: Date | null }>(
+            "SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
+            [id, principal.userId],
+          )
+        ).rows[0];
+        if (!row)
+          throw new AppError(
+            404,
+            "ATTEMPT_NOT_FOUND",
+            "Không tìm thấy lượt bài.",
+          );
+        if (row.mode !== "placement")
+          throw new AppError(
+            409,
+            "NOT_PLACEMENT",
+            "Chỉ lưu đáp án cho lượt kiểm tra đầu vào.",
+          );
+        if (row.cancelled_at || row.submitted_at)
+          throw new AppError(
+            409,
+            "ATTEMPT_CLOSED",
+            "Lượt kiểm tra đã kết thúc.",
+          );
+        if (
+          Object.keys(answers).some(
+            (id) => !row.content.questions.some((q) => q.id === id),
+          )
+        )
+          throw new AppError(
+            400,
+            "UNKNOWN_ANSWER",
+            "Đáp án không thuộc lượt bài này.",
+          );
+        const view = () => ({
+          answers: row.saved_answers,
+          revision: row.answer_revision,
+          serverTime: new Date().toISOString(),
+        });
+        if (
+          row.answer_revision === expectedRevision + 1 &&
+          digestAnswers(row.saved_answers) === digestAnswers(answers)
+        )
+          return view();
+        const valid = (
+          await tx.query<{ valid: boolean }>(
+            "SELECT expires_at>clock_timestamp() AS valid FROM learning_attempts WHERE id=$1",
+            [id],
+          )
+        ).rows[0]!.valid;
+        if (!valid)
+          throw new AppError(409, "ATTEMPT_EXPIRED", "Lượt bài đã hết hạn.");
+        if (row.answer_revision !== expectedRevision)
+          throw new AppError(
+            409,
+            "ANSWER_CONFLICT",
+            "Đáp án đã thay đổi trên thiết bị khác. Tải lại lượt kiểm tra để tiếp tục.",
+          );
+        await tx.query(
+          "UPDATE learning_attempts SET saved_answers=$2,answer_revision=answer_revision+1 WHERE id=$1",
+          [id, JSON.stringify(answers)],
+        );
+        row.saved_answers = answers;
+        row.answer_revision++;
+        return view();
+      });
+    },
     async submit(
       principal: Principal,
       id: string,
       answers: Record<string, string>,
+      deadlineOnly = false,
     ): Promise<Grade> {
       return db.transaction(async (tx) => {
         const attempt = (
@@ -464,9 +548,18 @@ export async function createLearningRepository(db: Database) {
             "ATTEMPT_CANCELLED",
             "Lượt bài đã được dừng.",
           );
+        if (deadlineOnly) {
+          if (attempt.mode !== "placement")
+            throw new AppError(
+              409,
+              "NOT_PLACEMENT",
+              "Chỉ kết thúc lượt kiểm tra đầu vào.",
+            );
+          answers = attempt.saved_answers;
+        }
         const payloadHash = digestAnswers(answers);
         if (attempt.submitted_at) {
-          if (attempt.payload_hash !== payloadHash)
+          if (!deadlineOnly && attempt.payload_hash !== payloadHash)
             throw new AppError(
               409,
               "ALREADY_SUBMITTED",
@@ -481,11 +574,17 @@ export async function createLearningRepository(db: Database) {
         }
         const alive = (
           await tx.query<{ valid: boolean }>(
-            "SELECT expires_at>now() AS valid FROM learning_attempts WHERE id=$1",
+            "SELECT expires_at>clock_timestamp() AS valid FROM learning_attempts WHERE id=$1",
             [id],
           )
         ).rows[0]!.valid;
-        if (!alive)
+        if (alive && deadlineOnly)
+          throw new AppError(
+            409,
+            "ATTEMPT_NOT_EXPIRED",
+            "Lượt kiểm tra vẫn còn thời gian.",
+          );
+        if (!alive && !deadlineOnly)
           throw new AppError(409, "ATTEMPT_EXPIRED", "Lượt bài đã hết hạn.");
         const questions = attempt.content.questions;
         if (
@@ -515,6 +614,7 @@ export async function createLearningRepository(db: Database) {
           total: questions.length,
           feedback,
           assisted: attempt.mode === "practice",
+          ...(deadlineOnly ? { outcome: "deadline" as const } : {}),
         };
         await tx.query(
           "UPDATE learning_attempts SET submitted_at=now(),payload_hash=$2 WHERE id=$1",

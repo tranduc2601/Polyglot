@@ -1,6 +1,26 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  ANSWER_CONFLICT: [
+    "Đáp án đã thay đổi trên thiết bị khác. Giữ bản nháp và tải lại lượt kiểm tra.",
+    "Answers changed on another device. Keep your draft and reload this assessment.",
+    "答案已在其他设备上修改。请保留草稿并重新加载本次测试。",
+  ],
+  ATTEMPT_CLOSED: [
+    "Lượt kiểm tra đã kết thúc.",
+    "This assessment has ended.",
+    "本次测试已结束。",
+  ],
+  ATTEMPT_NOT_EXPIRED: [
+    "Lượt kiểm tra vẫn còn thời gian.",
+    "There is still time remaining in this assessment.",
+    "本次测试尚未到时限。",
+  ],
+  NOT_PLACEMENT: [
+    "Thao tác chỉ áp dụng cho kiểm tra đầu vào.",
+    "This action applies only to placement assessments.",
+    "此操作仅适用于分级测试。",
+  ],
   WORK_REPLAY_MISMATCH: [
     "Yêu cầu đã được lưu với nội dung khác.",
     "This request was already saved with different content.",
