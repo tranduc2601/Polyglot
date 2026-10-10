@@ -95,7 +95,7 @@ export function Admin() {
   }
   return (
     <>
-      <PageHeader title={t("admin")} description={t("foundationNotice")} />
+      <PageHeader title={t("admin")} />
       <div className="tabs">
         <button
           className={tab === "languages" ? "selected" : ""}

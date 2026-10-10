@@ -99,7 +99,6 @@ function AccountStudyPlan() {
             <time dateTime={state.data.day}>{state.data.day}</time> ·{" "}
             {state.data.timezone}
           </p>
-          <small>{c.recent}</small>
           {!state.data.enrollments.length && <Empty>{c.empty}</Empty>}
           <div className="course-grid">
             {state.data.enrollments.map((e) => (
@@ -114,7 +113,6 @@ function AccountStudyPlan() {
                         .map((s) => `${c[s.skill]} · ${s.score}%`)
                         .join(" / ")}
                     </p>
-                    <small>{c.note}</small>
                   </>
                 )}
                 {e.status === "placement-required" ? (

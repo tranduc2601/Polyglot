@@ -119,11 +119,7 @@ export function AudioSample({
         </select>
       )}
       <small role={failed ? "status" : undefined}>
-        {failed || (!loading && !asset)
-          ? t("audioUnavailable")
-          : asset
-            ? t("audioSource")
-            : ""}
+        {failed || (!loading && !asset) ? t("audioUnavailable") : ""}
       </small>
     </div>
   );

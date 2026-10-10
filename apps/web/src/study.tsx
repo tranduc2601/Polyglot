@@ -12,6 +12,8 @@ import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Empty, Badge, Alert } from "./ui.js";
 import { DailyStudyPlan } from "./daily-study-plan.js";
+import { CourseProgress } from "./course-progress.js";
+import { learnerCopy } from "./learner-copy.js";
 type DashboardData = {
   enrollments: Enrollment[];
   completed: number;
@@ -76,10 +78,13 @@ export function Dashboard() {
                           locale,
                         )}
                       </h3>
-                      <p>
-                        {e.completedLessons.length}{" "}
-                        {t("completed").toLowerCase()}
-                      </p>
+                      <CourseProgress
+                        completed={e.completedLessons.length}
+                        total={
+                          catalog.data?.find((c) => c.id === e.courseId)
+                            ?.lessonCount ?? 0
+                        }
+                      />
                     </div>
                     <span>↗</span>
                   </button>
@@ -133,9 +138,6 @@ export function Dashboard() {
                   );
                 })}
               </div>
-              <small>
-                {state.data.streakTimezone} · {t("serverTime")}
-              </small>
             </section>
           </div>
         </>
@@ -144,34 +146,79 @@ export function Dashboard() {
   );
 }
 export function Catalog() {
-  const { t, locale, go } = useApp();
+  const { t, locale, go, user, revision } = useApp();
   const state = useData<Course[]>("/courses");
+  const enrolled = useData<Enrollment[]>("/enrollments", revision);
+  const c = learnerCopy(locale);
+  const [language, setLanguage] = useState(() => {
+    try {
+      return localStorage.getItem(`polyglot.catalog.${user.id}`) ?? "en";
+    } catch {
+      return "en";
+    }
+  });
+  const languages = [
+    ...new Set(state.data?.map((course) => course.language) ?? []),
+  ];
+  const selected = languages.includes(language) ? language : languages[0];
   return (
     <>
-      <PageHeader title={t("courses")} description={t("foundationNotice")} />
+      <PageHeader title={t("courses")} />
       <LoadState {...state} />
-      <div className="course-grid">
-        {state.data?.map((c, i) => (
+      <div
+        className="course-language-picker"
+        role="group"
+        aria-label={c.language}
+      >
+        {languages.map((code) => (
           <button
-            className="card course-card"
-            aria-label={text(c.title, locale)}
-            key={c.id}
-            onClick={() => go(`courses/${c.id}`)}
+            key={code}
+            type="button"
+            aria-pressed={selected === code}
+            onClick={() => {
+              setLanguage(code);
+              try {
+                localStorage.setItem(`polyglot.catalog.${user.id}`, code);
+              } catch {
+                /* Selection still works without storage. */
+              }
+            }}
           >
-            <div className="course-art">
-              <span>{c.language === "zh" ? "字" : "Aa"}</span>
-              <small>0{i + 1}</small>
-            </div>
-            <Badge>
-              {c.language.toUpperCase()} · {c.level}
-            </Badge>
-            <h2>{text(c.title, locale)}</h2>
-            <p>{text(c.description, locale)}</p>
-            <small>
-              {c.lessonCount} {t("completed").toLowerCase()} · {c.script}
-            </small>
+            {code === "en" ? c.en : code === "zh" ? c.zh : code.toUpperCase()}
           </button>
         ))}
+      </div>
+      <div className="course-grid">
+        {state.data
+          ?.filter((course) => course.language === selected)
+          .map((course, i) => (
+            <button
+              className="card course-card"
+              aria-label={text(course.title, locale)}
+              key={course.id}
+              onClick={() => go(`courses/${course.id}`)}
+            >
+              <div className="course-art">
+                <span>{course.language === "zh" ? "字" : "Aa"}</span>
+                <small>{String(i + 1).padStart(2, "0")}</small>
+              </div>
+              <Badge>{course.level}</Badge>
+              <h2>{text(course.title, locale)}</h2>
+              <p>{text(course.description, locale)}</p>
+              <small>
+                {course.lessonCount} {c.lessons}
+              </small>
+              {enrolled.data?.some((e) => e.courseId === course.id) && (
+                <CourseProgress
+                  completed={
+                    enrolled.data.find((e) => e.courseId === course.id)!
+                      .completedLessons.length
+                  }
+                  total={course.lessonCount}
+                />
+              )}
+            </button>
+          ))}
       </div>
     </>
   );
@@ -185,6 +232,7 @@ export function CoursePage({ id }: { id: string }) {
   const [goals, setGoals] = useState<string[]>([]),
     [error, setError] = useState<DisplayError>("");
   const e = enrolled.data?.find((e) => e.courseId === id);
+  const c = learnerCopy(locale);
   async function preferences(patch: Partial<Enrollment>) {
     if (!e) return;
     try {
@@ -210,6 +258,42 @@ export function CoursePage({ id }: { id: string }) {
           </PageHeader>
           <div className="course-detail-grid">
             <section>
+              {e && (
+                <section className="card course-overview">
+                  <CourseProgress
+                    completed={
+                      state.data.lessons.filter((lesson) =>
+                        e.completedLessons.includes(lesson.id),
+                      ).length
+                    }
+                    total={state.data.lessons.length}
+                  />
+                  <p>
+                    {c.remaining}:{" "}
+                    {
+                      state.data.lessons.filter(
+                        (lesson) => !e.completedLessons.includes(lesson.id),
+                      ).length
+                    }
+                  </p>
+                  {e.placementLevel !== null &&
+                    (() => {
+                      const next = state.data.lessons.find(
+                        (lesson) =>
+                          !e.completedLessons.includes(lesson.id) &&
+                          lesson.level >= e.placementLevel!,
+                      );
+                      return next ? (
+                        <button
+                          className="primary"
+                          onClick={() => go(`lesson/${next.id}`)}
+                        >
+                          {c.next}: {text(next.title, locale)}
+                        </button>
+                      ) : null;
+                    })()}
+                </section>
+              )}
               {!e ? (
                 <div className="card">
                   <h3>{t("goals")}</h3>
@@ -255,12 +339,7 @@ export function CoursePage({ id }: { id: string }) {
                     {t("placement")}
                   </button>
                 </div>
-              ) : (
-                <div className="notice">
-                  <strong>{t("recommendation")}</strong>
-                  <p>{t("pendingSpeaking")}</p>
-                </div>
-              )}
+              ) : null}
               {state.data.lessons.map((l) => (
                 <button
                   className={`lesson-row ${e?.placementLevel && l.level >= e.placementLevel ? "recommended" : ""}`}
@@ -273,9 +352,7 @@ export function CoursePage({ id }: { id: string }) {
                   </span>
                   <div>
                     <h3>{text(l.title, locale)}</h3>
-                    <small>
-                      {l.minutes} min · {l.skill} · {t("version")} {l.version}
-                    </small>
+                    <small>{l.minutes} min</small>
                   </div>
                   <Badge>
                     {e?.completedLessons.includes(l.id) ? "✓" : `L${l.level}`}
@@ -314,7 +391,6 @@ export function CoursePage({ id }: { id: string }) {
                   </label>
                 </>
               )}
-              <p>{t("foundationNotice")}</p>
             </aside>
           </div>
         </>

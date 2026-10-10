@@ -241,9 +241,7 @@ function App() {
             <Alert>{error}</Alert>
             {content}
           </main>
-          <footer className="app-footer">
-            polyglot · {t("foundationNotice")}
-          </footer>
+          <footer className="app-footer">polyglot</footer>
         </div>
       </div>
     </AppContext.Provider>

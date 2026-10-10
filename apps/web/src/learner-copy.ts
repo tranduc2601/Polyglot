@@ -1,0 +1,51 @@
+import type { Locale } from "../../../packages/contracts/index.js";
+
+const copy = {
+  en: {
+    language: "Course language",
+    en: "English",
+    zh: "Mandarin Chinese",
+    lessons: "lessons",
+    progress: "Course progress",
+    remaining: "Remaining lessons",
+    next: "Continue learning",
+    finished: "Course completed",
+    contents: "Lesson contents",
+    reading: "Read and listen",
+    vocabulary: "Vocabulary",
+    questions: "Questions",
+    yourWork: "Your practice",
+  },
+  vi: {
+    language: "Ngôn ngữ khóa học",
+    en: "Tiếng Anh",
+    zh: "Tiếng Trung",
+    lessons: "bài học",
+    progress: "Tiến độ khóa học",
+    remaining: "Bài học còn lại",
+    next: "Tiếp tục học",
+    finished: "Đã hoàn thành khóa học",
+    contents: "Mục lục bài học",
+    reading: "Đọc và nghe",
+    vocabulary: "Từ vựng",
+    questions: "Câu hỏi",
+    yourWork: "Bài luyện của bạn",
+  },
+  zh: {
+    language: "课程语言",
+    en: "英语",
+    zh: "中文",
+    lessons: "课",
+    progress: "课程进度",
+    remaining: "剩余课程",
+    next: "继续学习",
+    finished: "课程已完成",
+    contents: "本课目录",
+    reading: "阅读与听力",
+    vocabulary: "词汇",
+    questions: "题目",
+    yourWork: "你的练习",
+  },
+};
+
+export const learnerCopy = (locale: Locale) => copy[locale];

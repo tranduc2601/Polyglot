@@ -123,8 +123,105 @@
 }
 .productive-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
+}
+
+.course-language-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 24px;
+}
+.course-language-picker button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--ink, #26352c);
+}
+.course-progress {
+  width: 100%;
+  margin: 16px 0 4px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.course-progress > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.course-progress progress {
+  display: block;
+  width: 100%;
+  height: 7px;
+  accent-color: #526751;
+  border: none;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.course-progress progress::-webkit-progress-bar {
+  background: #e8eae3;
+}
+.course-progress progress::-webkit-progress-value {
+  background: #526751;
+}
+.course-overview {
+  margin-bottom: 24px;
+}
+.lesson-contents {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  background: #f7f8f4;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 24px;
+  min-width: 0;
+}
+.lesson-contents > strong {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.lesson-contents > div {
+  display: flex;
+  gap: 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.lesson-contents button {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+[data-lesson-section] {
+  scroll-margin-top: 112px;
+}
+[data-lesson-section]:focus-visible {
+  outline: 2px solid #526751;
+  outline-offset: 4px;
+}
+.productive-task .local-recordings {
+  border: 1px solid #dce4d8;
+  border-radius: 8px;
+  padding: 18px;
+  margin: 16px 0 24px;
+  background: #f5f8f2;
+}
+.productive-task .local-recordings h3 {
+  margin-top: 0;
+}
+.local-recordings .action-row {
+  flex-wrap: wrap;
+}
+
+@media (max-width: 520px) {
+  .lesson-contents {
+    padding: 10px;
+  }
+  .course-language-picker button {
+    flex: 1;
+  }
 }
 .productive-task {
   min-width: 0;
@@ -152,6 +249,10 @@
 .productive-task .target-text {
   font-size: 20px;
 }
+.productive-task textarea {
+  width: 100%;
+  min-height: 180px;
+}
 .local-recordings {
   border-top: 1px solid var(--border);
   margin-top: 22px;
@@ -162,6 +263,7 @@
 }
 .record-consent {
   display: flex;
+  flex-direction: row;
   gap: 10px;
   align-items: flex-start;
 }

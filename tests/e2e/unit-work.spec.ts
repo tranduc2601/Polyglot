@@ -378,9 +378,11 @@ test("real LessonPage renders tri-locale teaching and saves a private writing/se
     panel.getByRole("status").filter({ hasText: "Self-reviewed" }),
   ).toBeVisible();
   expect(backend.posts.at(-1)?.checks).toEqual([true, false, false]);
-  await expect(panel).toContainText(
+  await expect(panel).not.toContainText(
     "Self-review does not assign a proficiency score",
   );
+  await expect(panel).not.toContainText("%");
+  expect(backend.posts.at(-1)).not.toHaveProperty("score");
   await page.getByLabel("Fixture UI locale").selectOption("zh");
   await expect(page.getByRole("heading", { name: "学习目标" })).toBeVisible();
   await expect(
@@ -693,7 +695,8 @@ test("microphone permission denial leaves no recording and no invented speaking 
     "Microphone access was unavailable",
   );
   await expect(panel.locator("audio")).toHaveCount(0);
-  await expect(panel).toContainText("not a pronunciation score");
+  await expect(panel).not.toContainText("%");
+  await expect(panel).not.toContainText("not a pronunciation score");
 });
 test("an account change while microphone permission is pending stops late tracks and saves nothing", async ({
   page,
@@ -864,7 +867,7 @@ for (const preparedLesson of [
     await expect
       .poll(() => audio.evaluate((node) => (node as HTMLAudioElement).paused))
       .toBe(true);
-    await expect(sample).toContainText("Prepared synthetic sample audio");
+    await expect(sample).not.toContainText("Prepared synthetic sample audio");
     expect(errors).toEqual([]);
   });
 }

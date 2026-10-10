@@ -268,9 +268,22 @@ export function ProductiveTask({
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   return (
-    <section className="card productive-task" aria-label={name}>
+    <section
+      id={`lesson-task-${task.id}`}
+      data-lesson-section
+      tabIndex={-1}
+      className="card productive-task"
+      aria-label={name}
+    >
       <h2>{name}</h2>
       <p>{text(task.prompt, explanation)}</p>
+      {task.kind === "speaking" && (
+        <LocalSpeaking
+          key={`${user.id}:${lesson.id}:${lesson.version}:${task.id}`}
+          lesson={lesson}
+          taskId={task.id}
+        />
+      )}
       <details>
         <summary>{copy.model}</summary>
         <p className="target-text" lang={lesson.audioLocale}>
@@ -282,12 +295,6 @@ export function ProductiveTask({
           />
         )}
       </details>
-      {task.kind === "speaking" && (
-        <p className="muted">{copy.localSpeaking}</p>
-      )}
-      <p className="muted">
-        {copy.private} · {t("version")} {lesson.version}
-      </p>
       <label>
         {task.kind === "writing" ? copy.writingDraft : copy.speakingDraft}
         <ChineseInput
@@ -425,7 +432,6 @@ export function ProductiveTask({
           </label>
         ))}
       </fieldset>
-      <p className="muted">{copy.neutral}</p>
       <button
         type="button"
         disabled={frozen || !canReview || conflict}
@@ -450,13 +456,6 @@ export function ProductiveTask({
             </article>
           ))}
         </details>
-      )}
-      {task.kind === "speaking" && (
-        <LocalSpeaking
-          key={`${user.id}:${lesson.id}:${lesson.version}:${task.id}`}
-          lesson={lesson}
-          taskId={task.id}
-        />
       )}
     </section>
   );

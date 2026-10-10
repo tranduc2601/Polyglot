@@ -144,6 +144,7 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
       if (mounted.current) setBusy(false);
     }
   }
+  if (!capabilities.data?.speech.available && !capabilities.error) return null;
   return (
     <div className="speech-practice">
       <h3>{t("spoken")}</h3>

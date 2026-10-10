@@ -15,6 +15,7 @@ import { AudioSample } from "./audio-sample.js";
 import { ChineseInput } from "./chinese-input.js";
 import { LearningUnitView } from "./learning-unit.js";
 import { unitCopy } from "./unit-copy.js";
+import { LessonNavigation } from "./lesson-navigation.js";
 export function LessonPage({
   lessonId,
   courseId,
@@ -96,16 +97,21 @@ export function LessonPage({
               {t("backCourse")}
             </button>
           </PageHeader>
+          {!recovering && !assessment && (
+            <LessonNavigation lesson={state.data} />
+          )}
           {recovering ? (
             <p>{t("loading")}</p>
           ) : assessment ? (
             <div className="notice">{t("examNotice")}</div>
           ) : (
             <div className="lesson-layout">
-              <section className="card reading-card">
-                <Badge>
-                  {state.data.audioLocale} · {t("version")} {state.data.version}
-                </Badge>
+              <section
+                id="lesson-reading"
+                data-lesson-section
+                tabIndex={-1}
+                className="card reading-card"
+              >
                 <div className="target-text" lang={state.data.audioLocale}>
                   {state.data.text}
                 </div>
@@ -179,7 +185,12 @@ export function LessonPage({
             />
           )}
           {!recovering && !courseId && !attempt && !result && (
-            <div className="action-row">
+            <div
+              id="lesson-questions"
+              data-lesson-section
+              tabIndex={-1}
+              className="action-row"
+            >
               <button
                 className="primary"
                 disabled={busy}
@@ -241,7 +252,13 @@ export function LessonPage({
             </>
           )}
           {result && (
-            <section className="card result-card" role="status">
+            <section
+              id="lesson-questions"
+              data-lesson-section
+              tabIndex={-1}
+              className="card result-card"
+              role="status"
+            >
               <span className="eyebrow">{t("score")}</span>
               <h2>{result.score}%</h2>
               <p>
@@ -329,6 +346,9 @@ export function AttemptForm({
   }, [attempt.id, attempt.expiresAt]);
   return (
     <ValidatedForm
+      id="lesson-questions"
+      data-lesson-section
+      tabIndex={-1}
       className="card attempt-card"
       onSubmit={(e) => {
         e.preventDefault();

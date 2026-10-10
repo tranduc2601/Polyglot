@@ -23,7 +23,12 @@ export function LearningUnitView({
   if (!unit) return null;
   return (
     <div className="learning-unit">
-      <section className="card">
+      <section
+        id="lesson-objectives"
+        data-lesson-section
+        tabIndex={-1}
+        className="card"
+      >
         <h2>{copy.objectives}</h2>
         <ul>
           {unit.objectives.map((objective, i) => (
@@ -40,7 +45,12 @@ export function LearningUnitView({
           )}
         </details>
       </section>
-      <section className="card">
+      <section
+        id="lesson-teaching"
+        data-lesson-section
+        tabIndex={-1}
+        className="card"
+      >
         <h2>{copy.teaching}</h2>
         {unit.teachingPoints.map((point, i) => (
           <article key={i}>
@@ -63,7 +73,12 @@ export function LearningUnitView({
           </article>
         ))}
       </section>
-      <section className="card">
+      <section
+        id="lesson-pronunciation"
+        data-lesson-section
+        tabIndex={-1}
+        className="card"
+      >
         <h2>{copy.pronunciation}</h2>
         {unit.pronunciation.map((item, i) => (
           <article className="unit-pronunciation" key={i}>
@@ -84,7 +99,12 @@ export function LearningUnitView({
           />
         ))}
       </div>
-      <section className="card">
+      <section
+        id="lesson-review"
+        data-lesson-section
+        tabIndex={-1}
+        className="card"
+      >
         <h2>{copy.review}</h2>
         <ol>
           {unit.review.map((item, i) => (

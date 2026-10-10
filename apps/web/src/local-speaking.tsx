@@ -209,8 +209,6 @@ export function LocalSpeaking({
   return (
     <section className="local-recordings" aria-label={copy.title}>
       <h3>{copy.title}</h3>
-      <p className="muted">{copy.notice}</p>
-      <p className="muted">{copy.limit}</p>
       {!supported && <p>{copy.unsupported}</p>}
       <label className="record-consent">
         <input
