@@ -1,6 +1,16 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  HELP_CONTEXT_MISS: [
+    "Hãy hỏi cụ thể về từ, câu hoặc bài tập trong bài học này.",
+    "Ask about a specific word, sentence or exercise in this lesson.",
+    "请具体询问本课的词语、句子或练习。",
+  ],
+  HELP_REPLAY_MISMATCH: [
+    "Yêu cầu này đã được dùng cho câu hỏi khác. Hãy gửi câu hỏi mới.",
+    "This request was used for a different question. Send a new question.",
+    "此请求已用于其他问题，请重新提问。",
+  ],
   ANSWER_CONFLICT: [
     "Đáp án đã thay đổi trên thiết bị khác. Giữ bản nháp và tải lại lượt kiểm tra.",
     "Answers changed on another device. Keep your draft and reload this assessment.",

@@ -141,8 +141,12 @@ test("an existing account without a birth date can declare it in settings and ke
   page,
 }) => {
   loadEnvFile(".env");
-  const url = new URL("postgresql://identity@127.0.0.1:5448/identity");
-  url.password = process.env.LOCAL_DB_PASSWORD!;
+  const url = new URL(
+    process.env.IDENTITY_DATABASE_URL ??
+      "postgresql://identity@127.0.0.1:5448/identity",
+  );
+  if (!process.env.IDENTITY_DATABASE_URL)
+    url.password = process.env.LOCAL_DB_PASSWORD!;
   const db = await openDatabase({
     name: "legacy-age",
     postgresUrl: url.toString(),
@@ -208,7 +212,11 @@ test("invalid lesson help uses UI locale instead of the browser's validation lan
   expect(registered.status()).toBe(201);
   await page.goto("/#lesson/en-introductions");
   await page.getByLabel("Ngôn ngữ giao diện").selectOption("zh");
-  await page.getByRole("button", { name: "发送问题", exact: true }).click();
+  await page.getByRole("button", { name: "课程助手", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "课程助手", exact: true })
+    .getByRole("button", { name: "提问", exact: true })
+    .click();
   await expect(page.getByRole("alert")).toHaveText("请输入此字段。");
 });
 

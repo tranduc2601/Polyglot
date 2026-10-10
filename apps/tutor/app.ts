@@ -14,11 +14,13 @@ import type { Lesson, Locale } from "../../packages/contracts/index.js";
 import { FairScheduler } from "./scheduler.js";
 import {
   openAIProvider,
+  ollamaProvider,
   assessPronunciation,
   type TutorProvider,
 } from "./providers.js";
 import { createLibrary } from "./library.js";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
+import { curriculumAnswer } from "./evidence.js";
 interface Context {
   lesson(id: string): Promise<Lesson>;
   examActive(p: Principal): Promise<boolean>;
@@ -33,20 +35,25 @@ export async function createTutorApp(options: {
   requestBudgetMs?: number;
 }) {
   const { db, secret } = options;
-  const app = createService("tutor", db),
-    scheduler = new FairScheduler();
+  const app = createService("tutor", db);
   authorizeRequests(
     app,
     secret,
     options.authorize ?? identityValidator(secret, options.services?.identity),
   );
-  const provider = options.provider ?? openAIProvider();
+  const provider = options.provider ?? ollamaProvider() ?? openAIProvider();
+  const scheduler = new FairScheduler(provider?.kind === "local" ? 1 : 2, 4);
   const library = await createLibrary(db);
   let failures = 0,
-    openUntil = 0;
+    openUntil = 0,
+    lastRatePrune = 0;
   await db.migrate(
     "tutor-001",
     `CREATE TABLE tutor_history(id UUID PRIMARY KEY,user_id UUID NOT NULL,lesson_id TEXT NOT NULL,lesson_version INTEGER NOT NULL,question TEXT NOT NULL,response JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());CREATE INDEX tutor_owner ON tutor_history(user_id,created_at);`,
+  );
+  await db.migrate(
+    "tutor-002",
+    `ALTER TABLE tutor_history ADD COLUMN request_id UUID; ALTER TABLE tutor_history ADD COLUMN input_hash TEXT; CREATE UNIQUE INDEX tutor_replay ON tutor_history(user_id,request_id) WHERE request_id IS NOT NULL; CREATE TABLE tutor_help_rate(user_id UUID NOT NULL,bucket TIMESTAMPTZ NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(user_id,bucket)); CREATE INDEX tutor_rate_expiry ON tutor_help_rate(bucket);`,
   );
   const remote = async (service: string, path: string, p?: Principal) => {
     const base = options.services?.[service];
@@ -112,7 +119,9 @@ export async function createTutorApp(options: {
       data: {
         tutor: {
           liveAI: !!provider,
-          mode: provider ? "remote_with_curriculum_fallback" : "curriculum",
+          mode: provider
+            ? `${provider.kind ?? "remote"}_with_curriculum_fallback`
+            : "curriculum",
           ...scheduler.stats(),
         },
         speech: {
@@ -130,112 +139,207 @@ export async function createTutorApp(options: {
       },
     };
   });
-  app.post<{ Body: { lessonId: string; question: string; locale: Locale } }>(
+  app.post<{
+    Body: {
+      lessonId: string;
+      question: string;
+      locale: Locale;
+      requestId?: string;
+    };
+  }>(
     "/v1/tutor/help",
     {
       schema: {
-        body: objectSchema({
-          lessonId: stringSchema(80),
-          question: stringSchema(2000),
-          locale: { type: "string", enum: ["vi", "en", "zh"] },
-        }),
+        body: objectSchema(
+          {
+            lessonId: stringSchema(80),
+            question: stringSchema(2000),
+            locale: { type: "string", enum: ["vi", "en", "zh"] },
+            requestId: { type: "string", format: "uuid" },
+          },
+          ["lessonId", "question", "locale"],
+        ),
       },
     },
-    async (req) => {
+    async (req, reply) => {
       const p = principalOf(req, secret);
-      const budget = options.requestBudgetMs ?? 3500,
+      const budget =
+          options.requestBudgetMs ??
+          (provider?.kind === "local" ? 28000 : 3500),
         deadline = Date.now() + budget;
       const signal = AbortSignal.timeout(budget);
-      await allowHelp(p, signal);
-      const n = Number(
-        (
-          await db.query<{ n: string }>(
-            "SELECT count(*)::text AS n FROM tutor_history WHERE user_id=$1 AND created_at>now()-interval '1 minute'",
-            [p.userId],
-          )
-        ).rows[0]!.n,
-      );
-      if (n >= 20)
-        throw new AppError(
-          429,
-          "HELP_RATE_LIMIT",
-          "Hãy chờ trước khi gửi thêm.",
-        );
-      return scheduler.run(
-        p.userId,
-        async () => {
-          alive(signal);
-          const lesson = await context.lesson(req.body.lessonId);
-          alive(signal);
-          let answer =
-              lesson.explanation[req.body.locale] ?? lesson.explanation.vi!,
-            source = "curriculum",
-            liveAI = false;
-          if (provider && Date.now() >= openUntil) {
-            if (deadline - Date.now() < 500)
+      const controller = new AbortController();
+      const disconnected = () => controller.abort();
+      const closed = () => {
+        if (!reply.raw.writableEnded) controller.abort();
+      };
+      req.raw.once("aborted", disconnected);
+      reply.raw.once("close", closed);
+      const requestSignal = AbortSignal.any([signal, controller.signal]);
+      try {
+        return await scheduler.run(
+          p.userId,
+          async () => {
+            const signal = requestSignal;
+            await allowHelp(p, signal);
+            const inputHash = createHash("sha256")
+              .update(
+                JSON.stringify([
+                  req.body.lessonId,
+                  req.body.question,
+                  req.body.locale,
+                ]),
+              )
+              .digest("hex");
+            if (req.body.requestId) {
+              const prior = (
+                await db.query<{ input_hash: string; response: unknown }>(
+                  "SELECT input_hash,response FROM tutor_history WHERE user_id=$1 AND request_id=$2",
+                  [p.userId, req.body.requestId],
+                )
+              ).rows[0];
+              if (prior) {
+                if (prior.input_hash !== inputHash)
+                  throw new AppError(
+                    409,
+                    "HELP_REPLAY_MISMATCH",
+                    "This request already has different content.",
+                  );
+                await allowHelp(p, signal);
+                return { data: prior.response };
+              }
+            }
+            const rate = (
+              await db.query<{ count: number }>(
+                "INSERT INTO tutor_help_rate(user_id,bucket,count) VALUES($1,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=tutor_help_rate.count+1 RETURNING count",
+                [p.userId],
+              )
+            ).rows[0]!.count;
+            if (rate > 20)
               throw new AppError(
-                503,
-                "HELP_BUSY",
-                "Không còn đủ thời gian gọi AI. Hãy thử lại sau.",
+                429,
+                "HELP_RATE_LIMIT",
+                "Wait before asking again.",
               );
-            try {
-              answer = await provider.answer({
+            if (Date.now() - lastRatePrune > 60000) {
+              lastRatePrune = Date.now();
+              await db.query(
+                "DELETE FROM tutor_help_rate WHERE bucket<clock_timestamp()-interval '2 minutes'",
+              );
+            }
+            alive(signal);
+            const lesson = await context.lesson(req.body.lessonId);
+            alive(signal);
+            let answer = curriculumAnswer(
+                lesson,
+                req.body.question,
+                req.body.locale,
+              ),
+              source = "curriculum",
+              liveAI = false;
+            if (
+              provider &&
+              Date.now() >= openUntil &&
+              (provider.shouldCall?.({
                 lesson,
                 question: req.body.question,
                 locale: req.body.locale,
-                signal,
-              });
-              source = "remote_ai";
-              liveAI = true;
-              failures = 0;
-            } catch {
-              alive(signal);
-              failures++;
-              if (failures >= 3) openUntil = Date.now() + 30000;
+              }) ??
+                true)
+            ) {
+              if (deadline - Date.now() < 500)
+                throw new AppError(
+                  503,
+                  "HELP_BUSY",
+                  "Không còn đủ thời gian gọi AI. Hãy thử lại sau.",
+                );
+              try {
+                answer = await provider.answer({
+                  lesson,
+                  question: req.body.question,
+                  locale: req.body.locale,
+                  signal,
+                });
+                source = provider.grounded
+                  ? "ai_selected_curriculum"
+                  : provider.kind === "local"
+                    ? "local_ai"
+                    : "remote_ai";
+                liveAI = true;
+                failures = 0;
+              } catch {
+                alive(signal);
+                failures++;
+                if (failures >= 3) openUntil = Date.now() + 30000;
+              }
             }
-          }
-          await allowHelp(p, signal);
-          const data = {
-            answer,
-            source,
-            liveAI,
-            lessonId: lesson.id,
-            lessonVersion: lesson.version,
-            fallback: !!provider && !liveAI,
-          };
-          await db.transaction(async (tx) => {
-            alive(signal);
-            await tx.query(
-              "INSERT INTO tutor_history(id,user_id,lesson_id,lesson_version,question,response) VALUES($1,$2,$3,$4,$5,$6)",
-              [
-                randomUUID(),
-                p.userId,
-                lesson.id,
-                lesson.version,
-                req.body.question,
-                JSON.stringify(data),
-              ],
-            );
-            await tx.query(
-              "DELETE FROM tutor_history WHERE user_id=$1 AND id NOT IN(SELECT id FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100)",
-              [p.userId],
-            );
-            alive(signal);
-          });
-          return { data };
-        },
-        { signal },
-      );
+            if (!answer)
+              throw new AppError(
+                422,
+                "HELP_CONTEXT_MISS",
+                "Hãy hỏi về từ, câu hoặc nội dung trong bài học này.",
+              );
+            await allowHelp(p, signal);
+            const data = {
+              answer,
+              requestId: req.body.requestId,
+              source,
+              liveAI,
+              lessonId: lesson.id,
+              lessonVersion: lesson.version,
+              fallback:
+                !!provider &&
+                !liveAI &&
+                (provider.shouldCall?.({
+                  lesson,
+                  question: req.body.question,
+                  locale: req.body.locale,
+                }) ??
+                  true),
+            };
+            await db.transaction(async (tx) => {
+              alive(signal);
+              await tx.query(
+                "INSERT INTO tutor_history(id,user_id,lesson_id,lesson_version,question,response,request_id,input_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+                [
+                  randomUUID(),
+                  p.userId,
+                  lesson.id,
+                  lesson.version,
+                  req.body.question,
+                  JSON.stringify(data),
+                  req.body.requestId ?? null,
+                  inputHash,
+                ],
+              );
+              await tx.query(
+                "DELETE FROM tutor_history WHERE user_id=$1 AND id NOT IN(SELECT id FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100)",
+                [p.userId],
+              );
+              alive(signal);
+            });
+            return { data };
+          },
+          { signal: requestSignal },
+        );
+      } finally {
+        req.raw.removeListener("aborted", disconnected);
+        reply.raw.removeListener("close", closed);
+      }
     },
   );
-  app.get("/v1/tutor/history", async (req) => ({
-    data: (
+  app.get("/v1/tutor/history", async (req) => {
+    const p = principalOf(req, secret);
+    await allowHelp(p);
+    const rows = (
       await db.query(
-        'SELECT id,lesson_id AS "lessonId",question,response,created_at AS "createdAt" FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100',
-        [principalOf(req, secret).userId],
+        'SELECT coalesce(request_id,id)::text AS id,lesson_id AS "lessonId",question,response,created_at AS "createdAt" FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100',
+        [p.userId],
       )
-    ).rows,
-  }));
+    ).rows;
+    await allowHelp(p);
+    return { data: rows };
+  });
   app.delete("/v1/tutor/history", async (req) => {
     await db.query("DELETE FROM tutor_history WHERE user_id=$1", [
       principalOf(req, secret).userId,

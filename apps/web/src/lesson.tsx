@@ -11,6 +11,7 @@ import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Alert, Badge, ValidatedForm } from "./ui.js";
 import { SpeechPractice } from "./speech.js";
+import { LessonAssistant } from "./lesson-assistant.js";
 import { AudioSample } from "./audio-sample.js";
 import { ChineseInput } from "./chinese-input.js";
 import { LearningUnitView } from "./learning-unit.js";
@@ -170,8 +171,15 @@ export function LessonPage({
                   ))}
                 </div>
               </section>
-              <Tutor lessonId={state.data.id} explanation={explain} />
+              <SpeechPractice lessonId={state.data.id} />
             </div>
+          )}
+          {!recovering && !assessment && (
+            <LessonAssistant
+              key={`${user.id}:${state.data.id}:${explain}`}
+              lessonId={state.data.id}
+              explanation={explain as Locale}
+            />
           )}
           {!recovering && !assessment && state.data.unit && (
             <LearningUnitView
@@ -454,69 +462,5 @@ function LessonAttemptForm({
         </button>
       </div>
     </ValidatedForm>
-  );
-}
-function Tutor({
-  lessonId,
-  explanation,
-}: {
-  lessonId: string;
-  explanation: string;
-}) {
-  const { t } = useApp();
-  const [question, setQuestion] = useState(""),
-    [answer, setAnswer] = useState<{ answer: string; source: string } | null>(
-      null,
-    ),
-    [error, setError] = useState<DisplayError>(""),
-    [busy, setBusy] = useState(false);
-  return (
-    <aside id="lesson-help" className="card tutor-card">
-      <Badge>STUDY HELP</Badge>
-      <h2>{t("help")}</h2>
-      <ValidatedForm
-        onSubmit={(e) => {
-          e.preventDefault();
-          setBusy(true);
-          setError("");
-          const locale: Locale = /[\u4e00-\u9fff]/u.test(question)
-            ? "zh"
-            : /[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹíìỉĩịóòỏõọúùủũụýỳỷỹỵ]/iu.test(
-                  question,
-                )
-              ? "vi"
-              : (explanation as Locale);
-          api<{ answer: string; source: string }>("/tutor/help", "POST", {
-            lessonId,
-            question,
-            locale,
-          })
-            .then(setAnswer)
-            .catch((e) => setError(e))
-            .finally(() => setBusy(false));
-        }}
-      >
-        <label>
-          {t("help")}
-          <textarea
-            required
-            maxLength={2000}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-          />
-        </label>
-        <button disabled={busy}>{busy ? t("loading") : t("ask")}</button>
-      </ValidatedForm>
-      <Alert>{error}</Alert>
-      {answer && (
-        <div className="tutor-response">
-          <small>
-            {t(answer.source === "remote_ai" ? "tutorAI" : "tutorStored")}
-          </small>
-          <p>{answer.answer}</p>
-        </div>
-      )}
-      <SpeechPractice lessonId={lessonId} />
-    </aside>
   );
 }

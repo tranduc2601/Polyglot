@@ -47,6 +47,7 @@ export function createGatewayApp(options: {
     method = "GET",
     body?: unknown,
     headers: Record<string, string> = {},
+    clientSignal?: AbortSignal,
   ) {
     const base = options.services[service];
     if (!base)
@@ -58,7 +59,12 @@ export function createGatewayApp(options: {
     try {
       const response = await fetch(`${base}${path}`, {
         method,
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(
+            service === "tutor" && path === "/v1/tutor/help" ? 30000 : 5000,
+          ),
+          ...(clientSignal ? [clientSignal] : []),
+        ]),
         redirect: "error",
         headers: {
           ...headers,
@@ -205,14 +211,24 @@ export function createGatewayApp(options: {
     if (authorization) headers.authorization = authorization;
     if (typeof request.headers["idempotency-key"] === "string")
       headers["idempotency-key"] = request.headers["idempotency-key"];
-    const response = await call(
-      service,
-      `/v1${path}`,
-      request.method,
-      request.body,
-      headers,
-    );
-    return reply.status(response.status).send(response.payload);
+    const controller = new AbortController();
+    const disconnected = () => {
+      if (!reply.raw.writableEnded) controller.abort();
+    };
+    reply.raw.once("close", disconnected);
+    try {
+      const response = await call(
+        service,
+        `/v1${path}`,
+        request.method,
+        request.body,
+        headers,
+        controller.signal,
+      );
+      return reply.status(response.status).send(response.payload);
+    } finally {
+      reply.raw.removeListener("close", disconnected);
+    }
   });
   return app;
 }

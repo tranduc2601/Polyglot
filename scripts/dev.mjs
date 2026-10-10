@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { loadEnvFile } from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
+import { startLocalTutor } from "./local-tutor.mjs";
 
 if (existsSync(".env")) loadEnvFile(".env");
 if (!process.env.INTERNAL_SECRET) {
@@ -25,6 +26,7 @@ if (process.argv.includes("--postgres")) {
 }
 const children = [];
 let stopping = false;
+await startLocalTutor(process.env, (child) => children.push(child));
 function start(args, label) {
   const child = spawn(process.execPath, args, {
     stdio: "inherit",
