@@ -1,6 +1,21 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  SPEECH_VERSION: [
+    "Bài học đã đổi. Giữ bản thu và mở lại bài học.",
+    "The lesson changed. Keep your recording and reopen the lesson.",
+    "课时已更新。请保留录音并重新打开课时。",
+  ],
+  SPEECH_REPLAY: [
+    "Yêu cầu đã dùng cho bản thu khác. Hãy gửi yêu cầu mới.",
+    "This request was used for another recording. Send a new request.",
+    "此请求已用于其他录音，请重新提交。",
+  ],
+  SPEECH_RATE: [
+    "Hãy chờ một phút rồi thử lại bản thu.",
+    "Wait a minute, then try your recording again.",
+    "请等待一分钟后重试录音。",
+  ],
   HELP_CONTEXT_MISS: [
     "Hãy hỏi cụ thể về từ, câu hoặc bài tập trong bài học này.",
     "Ask about a specific word, sentence or exercise in this lesson.",
@@ -272,9 +287,9 @@ const messages: Record<string, readonly [string, string, string]> = {
     "发音评估暂不可用，录音不会保存。",
   ],
   SPEECH_UNCERTAIN: [
-    "Chưa có kết quả chấm đáng tin cậy. Hãy nghe mẫu và thử lại.",
-    "No reliable assessment was returned. Listen to the example and try again.",
-    "未获得可靠评估，请听示范后重试。",
+    "Chưa nhận được phản hồi tin cậy. Hãy thu đoạn ngắn, rõ tiếng, nghe mẫu và thử lại.",
+    "No reliable feedback was returned. Record a short clear passage, listen to the sample and try again.",
+    "尚未获得可靠反馈，请录制清楚的短片段，听示范后重试。",
   ],
   ROOM_NOT_FOUND: [
     "Không tìm thấy phòng.",

@@ -20,6 +20,7 @@ type Owned = {
   level: number;
   next: (LessonSummary & { version: number }) | null;
   review: StudyPlanEnrollment["review"];
+  practice: StudyPlanEnrollment["practice"];
 };
 
 export async function studyPlan(
@@ -42,7 +43,8 @@ export async function studyPlan(
         ORDER BY e.created_at DESC,e.id LIMIT 20
       )
       SELECT e.id,e.course_id,e.language,e.goals,e.placement_level,e.skill_profile,e.title,
-        bounds.level,unit.next,coalesce(recall.review,'[]'::jsonb) AS review
+        bounds.level,unit.next,coalesce(recall.review,'[]'::jsonb) AS review,
+        coalesce(written.practice,'[]'::jsonb) AS practice
       FROM owned e
       JOIN LATERAL (SELECT min((content->>'level')::int) AS level FROM lessons WHERE course_id=e.course_id) bounds ON bounds.level IS NOT NULL
       LEFT JOIN LATERAL (
@@ -67,6 +69,18 @@ export async function studyPlan(
           ORDER BY sum(r.mistakes) DESC,min(r.due_at),r.lesson_id LIMIT 3
         ) items
       ) recall ON true
+      LEFT JOIN LATERAL (
+        SELECT jsonb_agg(items.item ORDER BY items.updated_at DESC) AS practice FROM (
+          SELECT w.updated_at,jsonb_build_object('lessonId',w.lesson_id,'title',s.content->'title',
+            'kind',w.snapshot->'task'->>'kind','inputRevision',evaluated.feedback->'inputRevision',
+            'issues',evaluated.feedback->'issues') AS item
+          FROM learning_work w JOIN lessons s ON s.id=w.lesson_id AND s.version=w.lesson_version
+          JOIN LATERAL (SELECT feedback FROM learning_work_feedback f WHERE f.work_id=w.id AND f.user_id=w.user_id ORDER BY revision DESC LIMIT 1) evaluated ON true
+          WHERE w.user_id=$1 AND s.course_id=e.course_id
+            AND jsonb_array_length(evaluated.feedback->'issues')>0
+          ORDER BY w.updated_at DESC LIMIT 3
+        ) items
+      ) written ON true
       ORDER BY e.created_at DESC,e.id
     `,
         [userId],
@@ -121,6 +135,7 @@ export async function studyPlan(
           title: e.title,
           placementLevel: placement,
           goals: e.goals,
+          practice: e.practice,
           weakSkills: (["reading", "typing"] as const)
             .flatMap((skill) => {
               const result = e.skill_profile[skill];

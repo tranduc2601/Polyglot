@@ -3,6 +3,7 @@ import type { StudyPlan } from "../../../packages/contracts/study-plan.js";
 import { useApp } from "./context.js";
 import { useData } from "./api.js";
 import { text } from "./i18n.js";
+import { unitCopy } from "./unit-copy.js";
 import { Badge, LoadState, Empty } from "./ui.js";
 
 const copy = {
@@ -105,6 +106,26 @@ function AccountStudyPlan() {
               <article key={e.enrollmentId}>
                 <Badge>{e.language.toUpperCase()}</Badge>
                 <h3>{text(e.title, locale)}</h3>
+                {!!e.practice?.length && (
+                  <div className="practice-next">
+                    <h4>{c.review}</h4>
+                    {e.practice.map((item) => (
+                      <button
+                        className="review-row"
+                        key={`${item.lessonId}:${item.kind}`}
+                        onClick={() => go(`lesson/${item.lessonId}`)}
+                      >
+                        <strong>
+                          {text(item.title, locale)} ·{" "}
+                          {item.kind === "writing"
+                            ? unitCopy(locale).writing
+                            : unitCopy(locale).speaking}
+                        </strong>
+                        <span>{text(item.issues[0]!.practice, locale)}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {e.weakSkills.length > 0 && (
                   <>
                     <h4>{c.weak}</h4>

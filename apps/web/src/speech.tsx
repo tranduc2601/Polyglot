@@ -2,20 +2,26 @@ import { useEffect, useRef, useState } from "react";
 import { api, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { Alert } from "./ui.js";
-async function pcmWav(blob: Blob) {
+export async function pcmWav(blob: Blob, startSeconds = 0) {
   const context = new AudioContext();
   try {
     const decoded = await context.decodeAudioData(await blob.arrayBuffer());
-    if (decoded.duration > 30.5) throw new Error("Audio exceeds 30 seconds");
+    if (
+      decoded.duration > 181 ||
+      startSeconds < 0 ||
+      startSeconds >= decoded.duration
+    )
+      throw new Error("Choose a shorter recording segment");
+    const duration = Math.min(30, decoded.duration - startSeconds);
     const offline = new OfflineAudioContext(
         1,
-        Math.ceil(decoded.duration * 16000),
+        Math.floor(duration * 16000),
         16000,
       ),
       source = offline.createBufferSource();
     source.buffer = decoded;
     source.connect(offline.destination);
-    source.start();
+    source.start(0, startSeconds, duration);
     const buffer = await offline.startRendering(),
       samples = buffer.getChannelData(0),
       bytes = new ArrayBuffer(44 + samples.length * 2),

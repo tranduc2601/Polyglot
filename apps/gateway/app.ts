@@ -61,7 +61,10 @@ export function createGatewayApp(options: {
         method,
         signal: AbortSignal.any([
           AbortSignal.timeout(
-            service === "tutor" && path === "/v1/tutor/help" ? 30000 : 5000,
+            service === "tutor" &&
+              ["/v1/tutor/help", "/v1/tutor/speaking"].includes(path)
+              ? 30000
+              : 5000,
           ),
           ...(clientSignal ? [clientSignal] : []),
         ]),

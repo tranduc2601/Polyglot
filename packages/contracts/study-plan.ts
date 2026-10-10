@@ -8,6 +8,13 @@ export interface StudyPlanEnrollment {
   placementLevel: number | null;
   goals: string[];
   weakSkills: { skill: "reading" | "typing"; score: number }[];
+  practice?: {
+    lessonId: string;
+    title: Course["title"];
+    kind: "writing" | "speaking";
+    inputRevision: number;
+    issues: { code: string; practice: Record<string, string> }[];
+  }[];
   status:
     | "placement-required"
     | "ready"

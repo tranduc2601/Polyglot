@@ -15,6 +15,7 @@
     "audio:export": "tsx scripts/export-audio.ts",
     "audio:prepare": "node scripts/prepare-audio.mjs",
     "audio:verify": "node scripts/prepare-audio.mjs --verify-only",
+    "speech:prepare": "node scripts/prepare-speech.mjs",
     "test:e2e": "playwright test",
     "db:check": "tsx scripts/check-database.ts",
     "admin:create": "tsx scripts/create-admin.ts",

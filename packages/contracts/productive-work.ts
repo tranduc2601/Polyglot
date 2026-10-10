@@ -1,4 +1,5 @@
 export interface ProductiveWork {
+  feedback?: WorkFeedback | null;
   id: string;
   lessonId: string;
   lessonVersion: number;
@@ -11,6 +12,23 @@ export interface ProductiveWork {
   status: "draft" | "submitted" | "self-reviewed";
   revision: number;
   updatedAt: string;
+}
+export interface WorkFeedback {
+  engine: "checks-v1";
+  inputRevision: number;
+  textHash: string;
+  createdAt: string;
+  issues: {
+    code: string;
+    evidence: string;
+    replacement?: string;
+    message: Record<string, string>;
+    practice: Record<string, string>;
+  }[];
+  observed: { code: string; message: Record<string, string> }[];
+  model: string;
+  rubric: Record<string, string>[];
+  focus: { text: string; pinyin?: string; guide: Record<string, string> }[];
 }
 export interface SaveProductiveWork {
   requestId: string;

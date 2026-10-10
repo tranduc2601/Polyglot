@@ -147,6 +147,7 @@ async function setup(page: Page, fixtureLesson: Lesson = lesson) {
     if (url.pathname.endsWith("/attempts/active")) return send(null);
     if (url.pathname.endsWith("/capabilities"))
       return send({ speech: { available: false } });
+    if (url.pathname.endsWith("/tutor/speaking/history")) return send([]);
     if (url.pathname.endsWith("/attempts") && request.method() === "POST")
       return send({
         id: "exam",
@@ -258,6 +259,24 @@ async function setup(page: Page, fixtureLesson: Lesson = lesson) {
     },
   };
 }
+test("malformed speaking history cannot crash the lesson or erase its writing draft", async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route("**/api/v1/tutor/speaking/history?*", (route) =>
+    route.fulfill({ json: { data: null } }),
+  );
+  await page.reload();
+  await expect(
+    page.getByRole("textbox", { name: "Writing draft" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Retry feedback history" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Start local recording" }),
+  ).toBeVisible();
+});
 for (const capstone of [
   c2Lessons.at(-1)!,
   zh5Lessons.at(-1)!,

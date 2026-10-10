@@ -57,6 +57,8 @@ async function setup(
         });
       return route.fulfill({ json: { data: entries(owner) } }).catch(() => {});
     }
+    if (path.endsWith("/tutor/speaking/history"))
+      return route.fulfill({ json: { data: [] } });
     if (path.endsWith("/history"))
       return route.fulfill({
         json: {

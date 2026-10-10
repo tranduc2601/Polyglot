@@ -21,6 +21,8 @@ import {
 import { createLibrary } from "./library.js";
 import { randomUUID, createHash } from "node:crypto";
 import { curriculumAnswer } from "./evidence.js";
+import { localSpeechProvider, type SpeechProvider } from "./local-speech.js";
+import { registerSpeaking } from "./speaking.js";
 interface Context {
   lesson(id: string): Promise<Lesson>;
   examActive(p: Principal): Promise<boolean>;
@@ -33,6 +35,7 @@ export async function createTutorApp(options: {
   provider?: TutorProvider;
   authorize?: PrincipalValidator;
   requestBudgetMs?: number;
+  speechProvider?: SpeechProvider;
 }) {
   const { db, secret } = options;
   const app = createService("tutor", db);
@@ -113,6 +116,13 @@ export async function createTutorApp(options: {
         "Không có trợ giúp khi thi, kiểm tra đầu vào hoặc đấu xếp hạng. Hãy nộp hoặc dừng lượt thi trước.",
       );
   }
+  const speaking = await registerSpeaking(app, {
+    db,
+    secret,
+    provider: options.speechProvider ?? localSpeechProvider(),
+    lesson: context.lesson,
+    allowHelp,
+  });
   app.get("/v1/capabilities", async (req) => {
     principalOf(req, secret);
     return {
@@ -125,6 +135,7 @@ export async function createTutorApp(options: {
           ...scheduler.stats(),
         },
         speech: {
+          recognitionAvailable: speaking.available,
           available:
             !!process.env.AZURE_SPEECH_KEY && !!process.env.AZURE_SPEECH_REGION,
           locales: ["en-US", "zh-CN"],

@@ -6,6 +6,8 @@ import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Empty, Badge } from "./ui.js";
 import { unitCopy } from "./unit-copy.js";
+import { FeedbackDetails } from "./work-feedback.js";
+import type { SpeakingFeedback } from "../../../packages/contracts/speaking-feedback.js";
 
 const labels = {
   en: {
@@ -80,6 +82,10 @@ function AccountHistory() {
   const [retry, setRetry] = useState(0);
   const attempts = useData<AttemptHistory[]>("/history", revision + retry);
   const work = useData<WorkSummary[]>("/work/history", revision + retry);
+  const speaking = useData<SpeakingFeedback[]>(
+    "/tutor/speaking/history",
+    revision + retry,
+  );
   const copy = labels[locale],
     practice = unitCopy(locale);
   const visibleAttempts = attempts.data?.filter(
@@ -185,6 +191,18 @@ function AccountHistory() {
                         : item.status === "submitted"
                           ? practice.submitted
                           : practice.saved}
+                      {item.feedback && (
+                        <details>
+                          <summary>
+                            {labels[locale].open} · {practice.revision}{" "}
+                            {item.feedback.inputRevision}
+                          </summary>
+                          <FeedbackDetails
+                            feedback={item.feedback}
+                            explanation={locale}
+                          />
+                        </details>
+                      )}
                     </td>
                     <td>
                       {item.lessonVersion}
@@ -210,6 +228,36 @@ function AccountHistory() {
         ) : (
           !work.loading && !work.error && <Empty>{copy.empty}</Empty>
         )}
+      </section>
+      <section aria-label={practice.speaking}>
+        <h2>{practice.speaking}</h2>
+        <LoadState {...speaking} />
+        {speaking.error && (
+          <button onClick={() => setRetry((value) => value + 1)}>
+            {copy.retry}
+          </button>
+        )}
+        {speaking.data
+          ?.filter((item) => !language || item.language === language)
+          .map((item) => (
+            <article className="card" key={item.requestId}>
+              <Badge>{item.language.toUpperCase()}</Badge>
+              <time dateTime={item.createdAt}>
+                {new Date(item.createdAt).toLocaleString(locale)}
+              </time>
+              <p className="target-text">{item.transcript}</p>
+              <details>
+                <summary>{practice.criteria}</summary>
+                <FeedbackDetails
+                  feedback={item.feedback}
+                  explanation={locale}
+                />
+              </details>
+              <button onClick={() => go(`lesson/${item.lessonId}`)}>
+                {copy.open} · {t("version")} {item.lessonVersion}
+              </button>
+            </article>
+          ))}
       </section>
     </>
   );

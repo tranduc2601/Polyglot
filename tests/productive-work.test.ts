@@ -312,6 +312,9 @@ test("productive work preserves private versioned drafts and deduplicates retrie
     });
     assert.equal(submitted.statusCode, 200);
     assert.equal(submitted.json().data.status, "submitted");
+    assert.equal(submitted.json().data.feedback?.engine, "checks-v1");
+    assert.equal(submitted.json().data.feedback?.inputRevision, 3);
+    assert.equal(submitted.json().data.feedback?.model, unit.tasks[0]!.model);
     const reviewed = await app.inject({
       method: "POST",
       url: "/v1/work",
@@ -327,6 +330,10 @@ test("productive work preserves private versioned drafts and deduplicates retrie
     assert.equal(reviewed.statusCode, 200);
     assert.equal(reviewed.json().data.status, "self-reviewed");
     assert.equal(reviewed.json().data.score, undefined);
+    assert.deepEqual(
+      reviewed.json().data.feedback,
+      submitted.json().data.feedback,
+    );
     assert.deepEqual(reviewed.json().data.checks, [true, false, true]);
     assert.equal(
       (
@@ -344,6 +351,73 @@ test("productive work preserves private versioned drafts and deduplicates retrie
     ).json().data;
     assert.equal(history.length, 1);
     assert.equal(history[0].text, undefined);
+    assert.deepEqual(history[0].feedback, submitted.json().data.feedback);
+    const corrected = await app.inject({
+      method: "POST",
+      url: "/v1/work",
+      headers,
+      payload: {
+        ...submission,
+        requestId: randomUUID(),
+        expectedRevision: 4,
+        text: "Hello. I is a student. She are a teacher.",
+      },
+    });
+    assert.equal(corrected.statusCode, 200);
+    assert.deepEqual(
+      corrected
+        .json()
+        .data.feedback.issues.map(
+          (item: { replacement: string }) => item.replacement,
+        ),
+      ["I am", "She is"],
+    );
+    const feedbackUrl = `/v1/work/${corrected.json().data.id}/feedback`;
+    const feedbackHistory = (
+      await app.inject({ method: "GET", url: feedbackUrl, headers })
+    ).json().data;
+    assert.equal(feedbackHistory.length, 2);
+    assert.equal(feedbackHistory[1].inputRevision, 3);
+    assert.deepEqual(
+      (
+        await app.inject({ method: "GET", url: feedbackUrl, headers: other })
+      ).json().data,
+      [],
+    );
+    const plan = (
+      await app.inject({ method: "GET", url: "/v1/study-plan", headers })
+    ).json().data;
+    assert.equal(plan.enrollments[0].practice[0].lessonId, payload.lessonId);
+    assert.equal(plan.enrollments[0].practice[0].issues[0].code, "subject-be");
+    assert.equal(plan.enrollments[0].practice[0].score, undefined);
+    const laterDraft = await app.inject({
+      method: "POST",
+      url: "/v1/work",
+      headers,
+      payload: {
+        ...submission,
+        requestId: randomUUID(),
+        expectedRevision: 5,
+        action: "save",
+        text: "Hello. I am Mina.",
+      },
+    });
+    assert.equal(laterDraft.statusCode, 200);
+    assert.equal(laterDraft.json().data.feedback, null);
+    const draftPlan = (
+      await app.inject({ method: "GET", url: "/v1/study-plan", headers })
+    ).json().data;
+    assert.equal(
+      draftPlan.enrollments[0].practice[0]?.issues[0].code,
+      "subject-be",
+    );
+    const replay = await app.inject({
+      method: "POST",
+      url: "/v1/work",
+      headers,
+      payload: submission,
+    });
+    assert.deepEqual(replay.json().data, submitted.json().data);
   } finally {
     await app.close();
     await db.close();

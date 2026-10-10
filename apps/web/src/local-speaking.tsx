@@ -2,6 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import type { Lesson } from "../../../packages/contracts/index.js";
 import { useApp } from "./context.js";
 import { recordingCopy } from "./recording-copy.js";
+import type { SpeakingFeedback } from "../../../packages/contracts/speaking-feedback.js";
+import {
+  RecordingFeedback,
+  SpeakingResult,
+  SpeakingPreparation,
+} from "./speaking-feedback.js";
+import { api } from "./api.js";
 import {
   deleteLocalRecording,
   listLocalRecordings,
@@ -14,9 +21,11 @@ type Stage = "idle" | "starting" | "recording" | "saving";
 export function LocalSpeaking({
   lesson,
   taskId,
+  onTranscript,
 }: {
   lesson: Lesson;
   taskId: string;
+  onTranscript?: (value: string) => void;
 }) {
   const { user, locale, t } = useApp(),
     copy = recordingCopy(locale);
@@ -29,7 +38,19 @@ export function LocalSpeaking({
   const supported =
     !!navigator.mediaDevices?.getUserMedia &&
     typeof MediaRecorder !== "undefined";
+  const modeKey = `polyglot.speaking-mode.${JSON.stringify([user.id, lesson.audioLocale])}`;
+  const [practiceMode, setPracticeMode] = useState<"free" | "sample">(() => {
+      try {
+        return localStorage.getItem(modeKey) === "sample" ? "sample" : "free";
+      } catch {
+        return "free";
+      }
+    }),
+    [sampleIndex, setSampleIndex] = useState(0);
   const [consent, setConsent] = useState(false),
+    [feedback, setFeedback] = useState<SpeakingFeedback[]>([]),
+    [feedbackFailed, setFeedbackFailed] = useState(false),
+    [recognitionAvailable, setRecognitionAvailable] = useState(false),
     [stage, setStage] = useState<Stage>("idle"),
     [seconds, setSeconds] = useState(0),
     [clips, setClips] = useState<LocalRecording[]>([]),
@@ -43,6 +64,34 @@ export function LocalSpeaking({
     discard = useRef(false),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     ticker = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  const feedbackController = useRef<AbortController | null>(null);
+  async function loadFeedback(signal: AbortSignal) {
+    setFeedbackFailed(false);
+    try {
+      const data = await api<SpeakingFeedback[]>(
+        `/tutor/speaking/history?lessonId=${encodeURIComponent(lesson.id)}&lessonVersion=${lesson.version}&taskId=${encodeURIComponent(taskId)}`,
+        "GET",
+        undefined,
+        signal,
+      );
+      if (
+        !Array.isArray(data) ||
+        data.some(
+          (item) =>
+            !item ||
+            typeof item.transcript !== "string" ||
+            !item.feedback ||
+            item.lessonId !== lesson.id ||
+            item.lessonVersion !== lesson.version ||
+            item.taskId !== taskId,
+        )
+      )
+        throw new Error("Invalid speaking history");
+      if (alive.current && !signal.aborted) setFeedback(data);
+    } catch {
+      if (alive.current && !signal.aborted) setFeedbackFailed(true);
+    }
+  }
   async function refresh() {
     setLoading(true);
     try {
@@ -71,9 +120,25 @@ export function LocalSpeaking({
   useEffect(() => {
     alive.current = true;
     void refresh();
+    const controller = new AbortController();
+    feedbackController.current = controller;
+    void api<{ speech: { recognitionAvailable?: boolean } }>(
+      "/capabilities",
+      "GET",
+      undefined,
+      controller.signal,
+    )
+      .then((data) => {
+        if (alive.current)
+          setRecognitionAvailable(!!data.speech.recognitionAvailable);
+      })
+      .catch(() => {});
+    void loadFeedback(controller.signal);
     return () => {
       alive.current = false;
       discard.current = true;
+      controller.abort();
+      feedbackController.current?.abort();
       release();
     };
   }, []);
@@ -167,6 +232,8 @@ export function LocalSpeaking({
         }
         const clip: LocalRecording = {
           ...scope,
+          practiceMode,
+          sampleIndex,
           id: crypto.randomUUID(),
           blob: new Blob(chunks, {
             type: current.mimeType || mimeType || "audio/webm",
@@ -209,6 +276,20 @@ export function LocalSpeaking({
   return (
     <section className="local-recordings" aria-label={copy.title}>
       <h3>{copy.title}</h3>
+      <SpeakingPreparation
+        lesson={lesson}
+        taskId={taskId}
+        mode={practiceMode}
+        sampleIndex={sampleIndex}
+        disabled={stage !== "idle"}
+        onMode={(mode) => {
+          setPracticeMode(mode);
+          try {
+            localStorage.setItem(modeKey, mode);
+          } catch {}
+        }}
+        onSample={setSampleIndex}
+      />
       {!supported && <p>{copy.unsupported}</p>}
       <label className="record-consent">
         <input
@@ -258,6 +339,22 @@ export function LocalSpeaking({
       </div>
       {stage === "saving" && <p role="status">{copy.saving}</p>}
       {error && <p role="alert">{error}</p>}
+      {feedbackFailed && (
+        <p role="alert">
+          {copy.feedbackFailure}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              feedbackController.current?.abort();
+              const controller = new AbortController();
+              feedbackController.current = controller;
+              void loadFeedback(controller.signal);
+            }}
+          >
+            {copy.feedbackRetry}
+          </button>
+        </p>
+      )}
       {pending && (
         <p>
           {copy.retained}{" "}
@@ -285,6 +382,24 @@ export function LocalSpeaking({
             · {Math.round(clip.durationSeconds)}s
           </p>
           <audio src={url} controls preload="metadata" />
+          {(recognitionAvailable ||
+            feedback.some((item) => item.clipId === clip.id)) && (
+            <RecordingFeedback
+              clip={clip}
+              lesson={lesson}
+              taskId={taskId}
+              result={feedback.find((item) => item.clipId === clip.id)}
+              onTranscript={onTranscript}
+              onResult={(result) =>
+                setFeedback((items) => [
+                  result,
+                  ...items.filter(
+                    (item) => item.requestId !== result.requestId,
+                  ),
+                ])
+              }
+            />
+          )}
           <div className="action-row">
             <a
               href={url}
@@ -316,6 +431,19 @@ export function LocalSpeaking({
           </div>
         </article>
       ))}
+      {feedback
+        .filter((item) => !links.some((link) => link.clip.id === item.clipId))
+        .map((item) => (
+          <details key={item.requestId}>
+            <summary>{new Date(item.createdAt).toLocaleString(locale)}</summary>
+            <SpeakingResult
+              result={item}
+              lesson={lesson}
+              taskId={taskId}
+              onTranscript={onTranscript}
+            />
+          </details>
+        ))}
       {error && !pending && stage === "idle" && (
         <button
           type="button"

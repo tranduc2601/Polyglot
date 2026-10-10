@@ -10,6 +10,8 @@ export interface RecordingScope {
   taskId: string;
 }
 export interface LocalRecording extends RecordingScope {
+  practiceMode?: "free" | "sample";
+  sampleIndex?: number;
   id: string;
   blob: Blob;
   durationSeconds: number;

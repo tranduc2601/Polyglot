@@ -237,6 +237,20 @@ export async function createLearningApp({
   app.get("/v1/work/history", async (request) => ({
     data: await work.history(principalOf(request, secret)),
   }));
+  app.get<{ Params: { id: string } }>(
+    "/v1/work/:id/feedback",
+    {
+      schema: {
+        params: objectSchema({ id: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (request) => ({
+      data: await work.feedbackHistory(
+        principalOf(request, secret),
+        request.params.id,
+      ),
+    }),
+  );
   app.post<{ Body: SaveProductiveWork }>(
     "/v1/work",
     {

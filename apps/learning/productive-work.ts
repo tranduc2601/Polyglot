@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { workFeedback } from "../../packages/runtime/work-feedback.js";
+import type { WorkFeedback } from "../../packages/contracts/productive-work.js";
 import type { Database } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
@@ -11,6 +13,7 @@ import type { LearningUnit } from "../../packages/contracts/learning-unit.js";
 
 type Task = LearningUnit["tasks"][number];
 interface WorkRow {
+  feedback: WorkFeedback | null;
   id: string;
   user_id: string;
   lesson_id: string;
@@ -24,6 +27,7 @@ interface WorkRow {
   updated_at: Date;
 }
 const view = (row: WorkRow): ProductiveWork => ({
+  feedback: row.feedback ?? null,
   id: row.id,
   lessonId: row.lesson_id,
   lessonVersion: row.lesson_version,
@@ -68,7 +72,22 @@ export async function createProductiveWorkRepository(db: Database) {
     CREATE INDEX learning_work_commands_time_idx ON learning_work_commands(user_id,created_at);
   `,
   );
+  await db.migrate(
+    "learning-work-002",
+    `ALTER TABLE learning_work ADD COLUMN feedback JSONB;
+    CREATE TABLE learning_work_feedback(work_id UUID NOT NULL REFERENCES learning_work(id),user_id UUID NOT NULL,
+      revision INTEGER NOT NULL,feedback JSONB NOT NULL,PRIMARY KEY(work_id,revision));
+    CREATE INDEX learning_work_feedback_owner ON learning_work_feedback(user_id,work_id,revision DESC);`,
+  );
   return {
+    async feedbackHistory(principal: Principal, workId: string) {
+      return (
+        await db.query<{ feedback: WorkFeedback }>(
+          "SELECT feedback FROM learning_work_feedback WHERE user_id=$1 AND work_id=$2 ORDER BY revision DESC LIMIT 50",
+          [principal.userId, workId],
+        )
+      ).rows.map((row) => row.feedback);
+    },
     async list(principal: Principal, lessonId: string) {
       return (
         await db.query<WorkRow>(
@@ -227,12 +246,28 @@ export async function createProductiveWorkRepository(db: Database) {
           title: lesson.content.title,
           language: lesson.language,
         };
+        const feedback =
+          input.action === "submit"
+            ? workFeedback({
+                text: input.text,
+                language: snapshot.language,
+                revision: input.expectedRevision + 1,
+                task: snapshot.task,
+                pronunciation: lesson.content.unit?.pronunciation ?? [],
+                createdAt: new Date(
+                  (await tx.query<{ clock: Date }>("SELECT now() AS clock"))
+                    .rows[0]!.clock,
+                ).toISOString(),
+              })
+            : input.action === "self-review"
+              ? (current?.feedback ?? null)
+              : null;
         const saved = (
           await tx.query<WorkRow>(
             `
-          INSERT INTO learning_work(id,user_id,lesson_id,lesson_version,task_id,snapshot,text,checks,status,revision)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-          ON CONFLICT(user_id,lesson_id,lesson_version,task_id) DO UPDATE SET text=EXCLUDED.text,checks=EXCLUDED.checks,status=EXCLUDED.status,revision=EXCLUDED.revision,updated_at=now()
+          INSERT INTO learning_work(id,user_id,lesson_id,lesson_version,task_id,snapshot,text,checks,status,revision,feedback)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+          ON CONFLICT(user_id,lesson_id,lesson_version,task_id) DO UPDATE SET text=EXCLUDED.text,checks=EXCLUDED.checks,status=EXCLUDED.status,revision=EXCLUDED.revision,feedback=EXCLUDED.feedback,updated_at=now()
           RETURNING *`,
             [
               current?.id ?? randomUUID(),
@@ -245,10 +280,21 @@ export async function createProductiveWorkRepository(db: Database) {
               JSON.stringify(checks),
               status,
               input.expectedRevision + 1,
+              feedback ? JSON.stringify(feedback) : null,
             ],
           )
         ).rows[0]!;
         const result = view(saved);
+        if (feedback && input.action === "submit")
+          await tx.query(
+            "INSERT INTO learning_work_feedback(work_id,user_id,revision,feedback) VALUES($1,$2,$3,$4)",
+            [
+              saved.id,
+              principal.userId,
+              saved.revision,
+              JSON.stringify(feedback),
+            ],
+          );
         await tx.query(
           "INSERT INTO learning_work_commands(user_id,request_id,payload_hash,result) VALUES($1,$2,$3,$4)",
           [principal.userId, input.requestId, digest, JSON.stringify(result)],

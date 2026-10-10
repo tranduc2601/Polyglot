@@ -27,6 +27,14 @@ if (process.argv.includes("--postgres")) {
 const children = [];
 let stopping = false;
 await startLocalTutor(process.env, (child) => children.push(child));
+if (
+  process.env.SPEECH_LOCAL === undefined &&
+  existsSync(
+    ".data/speech-models/sherpa-onnx-whisper-base/base-encoder.int8.onnx",
+  ) &&
+  existsSync(".data/tools/audio-python/python.exe")
+)
+  process.env.SPEECH_LOCAL = "1";
 function start(args, label) {
   const child = spawn(process.execPath, args, {
     stdio: "inherit",

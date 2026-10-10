@@ -1,6 +1,9 @@
 import type { Locale } from "../../../packages/contracts/index.js";
 const copy = {
   en: {
+    feedbackFailure:
+      "Could not load speaking feedback. Your recordings are still available.",
+    feedbackRetry: "Retry feedback history",
     title: "Local speaking recordings",
     consent: "I agree to record and keep this audio in this browser only.",
     start: "Start local recording",
@@ -33,6 +36,8 @@ const copy = {
       "This recording exceeded the local size or duration limit. Download it before leaving.",
   },
   vi: {
+    feedbackFailure: "Không tải được nhận xét nói. Các bản thu vẫn còn.",
+    feedbackRetry: "Tải lại lịch sử nhận xét",
     title: "Bản thu luyện nói tại thiết bị",
     consent: "Tôi đồng ý thu âm và giữ bản thu chỉ trong trình duyệt này.",
     start: "Bắt đầu thu tại thiết bị",
@@ -64,6 +69,8 @@ const copy = {
       "Bản thu vượt giới hạn dung lượng hoặc thời gian tại thiết bị. Hãy tải xuống trước khi rời trang.",
   },
   zh: {
+    feedbackFailure: "无法加载口语反馈，录音仍可使用。",
+    feedbackRetry: "重试反馈历史",
     title: "本地口语录音",
     consent: "我同意录音并仅保存在当前浏览器中。",
     start: "开始本地录音",

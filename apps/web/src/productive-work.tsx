@@ -14,6 +14,7 @@ import { ChineseInput } from "./chinese-input.js";
 import { AudioSample } from "./audio-sample.js";
 import { unitCopy } from "./unit-copy.js";
 import { LocalSpeaking } from "./local-speaking.js";
+import { ResponseFeedback } from "./work-feedback.js";
 type Task = LearningUnit["tasks"][number];
 type Draft = {
   text: string;
@@ -282,6 +283,11 @@ export function ProductiveTask({
           key={`${user.id}:${lesson.id}:${lesson.version}:${task.id}`}
           lesson={lesson}
           taskId={task.id}
+          onTranscript={
+            frozen || conflict
+              ? undefined
+              : (value) => remember({ ...draft, text: value, checks: [] })
+          }
         />
       )}
       <details>
@@ -414,6 +420,14 @@ export function ProductiveTask({
           {copy.export}
         </button>
       </div>
+      {saved?.feedback && saved.text === draft.text && (
+        <ResponseFeedback
+          key={`${saved.id}:${saved.feedback.inputRevision}`}
+          workId={saved.id}
+          feedback={saved.feedback}
+          explanation={explanation}
+        />
+      )}
       <fieldset disabled={frozen || !canReview || conflict}>
         <legend>{copy.criteria}</legend>
         {task.rubric.map((criterion, i) => (
