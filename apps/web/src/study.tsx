@@ -2,8 +2,8 @@ import { useState } from "react";
 import type {
   Course,
   Lesson,
+  LessonSummary,
   Enrollment,
-  Grade,
 } from "../../../packages/contracts/index.js";
 import { api, ApiError, useData, type DisplayError } from "./api.js";
 import { isValidBirthDate } from "../../../packages/contracts/age.js";
@@ -11,6 +11,7 @@ import type { User } from "../../../packages/contracts/index.js";
 import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Empty, Badge, Alert } from "./ui.js";
+import { DailyStudyPlan } from "./daily-study-plan.js";
 type DashboardData = {
   enrollments: Enrollment[];
   completed: number;
@@ -40,6 +41,7 @@ export function Dashboard() {
         description={`${user.name}, ${t("intro")}`}
       />
       <LoadState {...state} />
+      <DailyStudyPlan />
       {state.data && (
         <>
           <div className="stats-row">
@@ -176,10 +178,9 @@ export function Catalog() {
 }
 export function CoursePage({ id }: { id: string }) {
   const { t, locale, go, refresh, revision } = useApp();
-  const state = useData<Course & { lessons: Lesson[] }>(
-      `/courses/${id}`,
-      revision,
-    ),
+  const state = useData<
+      Course & { lessons: (LessonSummary & { version: number })[] }
+    >(`/courses/${id}`, revision),
     enrolled = useData<Enrollment[]>("/enrollments", revision);
   const [goals, setGoals] = useState<string[]>([]),
     [error, setError] = useState<DisplayError>("");
@@ -321,59 +322,7 @@ export function CoursePage({ id }: { id: string }) {
     </>
   );
 }
-export function History() {
-  const { t, locale, revision } = useApp();
-  const state = useData<
-    {
-      id: string;
-      courseId: string;
-      language: string;
-      title: Record<string, string>;
-      lessonVersion: number;
-      mode: string;
-      result: Grade;
-      createdAt: string;
-    }[]
-  >("/history", revision);
-  return (
-    <>
-      <PageHeader title={t("history")} />
-      <LoadState {...state} />
-      {state.data?.length ? (
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>{t("courses")}</th>
-                <th>{t("score")}</th>
-                <th>{t("version")}</th>
-                <th>{t("serverTime")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {state.data.map((h) => (
-                <tr key={h.id}>
-                  <td>
-                    <Badge>{h.language.toUpperCase()}</Badge>
-                    <strong>{text(h.title, locale)}</strong>
-                    <small>
-                      {h.courseId} · {h.mode}
-                    </small>
-                  </td>
-                  <td>{h.result.score}%</td>
-                  <td>{h.lessonVersion}</td>
-                  <td>{new Date(h.createdAt).toLocaleString(locale)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <Empty>{t("noHistory")}</Empty>
-      )}
-    </>
-  );
-}
+export { PrivateHistoryPage as History } from "./private-history.js";
 export function Settings() {
   const { t, user, updateUser } = useApp();
   const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth ?? "");

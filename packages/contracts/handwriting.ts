@@ -1,5 +1,86 @@
 export type Point = [number, number];
 export type Strokes = Point[][];
+export type PracticeDraft = {
+  version: 1;
+  dataVersion: "2.0.1";
+  userId: string;
+  character: string;
+  expectedStrokes: number;
+  correctStrokes: number;
+  mistakes: number;
+  hints: number;
+  guided: boolean;
+};
+export function parsePracticeDraft(
+  raw: string | null,
+  userId: string,
+  character: string,
+  expectedStrokes: number,
+): PracticeDraft | null {
+  try {
+    const draft = JSON.parse(raw ?? "null") as PracticeDraft | null;
+    const count = (value: number) =>
+      Number.isSafeInteger(value) && value >= 0 && value <= 1_000_000;
+    if (
+      !draft ||
+      draft.version !== 1 ||
+      draft.dataVersion !== "2.0.1" ||
+      draft.userId !== userId ||
+      draft.character !== character ||
+      draft.expectedStrokes !== expectedStrokes ||
+      !count(expectedStrokes) ||
+      expectedStrokes === 0 ||
+      !count(draft.correctStrokes) ||
+      draft.correctStrokes >= expectedStrokes ||
+      !count(draft.mistakes) ||
+      !count(draft.hints) ||
+      typeof draft.guided !== "boolean"
+    )
+      return null;
+    return {
+      version: 1,
+      dataVersion: "2.0.1",
+      userId,
+      character,
+      expectedStrokes,
+      correctStrokes: draft.correctStrokes,
+      mistakes: draft.mistakes,
+      hints: draft.hints,
+      guided: draft.guided,
+    };
+  } catch {
+    return null;
+  }
+}
+export function strokeDataUrl(character: string) {
+  if (!/^\p{Script=Han}$/u.test(character))
+    throw new Error("Enter one Han character");
+  return `/strokes/v2.0.1/${Math.floor(character.codePointAt(0)! / 256).toString(16)}.json`;
+}
+export function medianToPad(point: number[], size = 320, padding = 24) {
+  const scale = (size - 2 * padding) / 1024;
+  return {
+    x: padding + point[0]! * scale,
+    y: padding + (900 - point[1]!) * scale,
+  };
+}
+export function practiceResult(
+  character: string,
+  expectedStrokes: number,
+  mistakes: number,
+  hints: number,
+) {
+  return {
+    character,
+    expectedStrokes,
+    mistakes,
+    hints,
+    score: Math.round((expectedStrokes * 100) / (expectedStrokes + mistakes)),
+    assisted: true as const,
+    certifiedRecognition: false as const,
+    rubric: "hanzi-writer-practice-v1",
+  };
+}
 export const templates: Record<string, Strokes> = {
   人: [
     [

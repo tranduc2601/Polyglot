@@ -1,0 +1,155 @@
+import type { Database } from "../../packages/runtime/database.js";
+import type {
+  Enrollment,
+  Course,
+  LessonSummary,
+} from "../../packages/contracts/index.js";
+import type {
+  StudyPlan,
+  StudyPlanEnrollment,
+} from "../../packages/contracts/study-plan.js";
+
+type Owned = {
+  id: string;
+  course_id: string;
+  language: string;
+  goals: string[];
+  placement_level: number | null;
+  skill_profile: Enrollment["skillProfile"];
+  title: Course["title"];
+  level: number;
+  next: (LessonSummary & { version: number }) | null;
+  review: StudyPlanEnrollment["review"];
+};
+
+export async function studyPlan(
+  db: Database,
+  userId: string,
+): Promise<StudyPlan> {
+  return db.transaction(async (tx) => {
+    const clock = (
+      await tx.query<{ server_time: Date; day: string }>(
+        "SELECT now() AS server_time,to_char(now() AT TIME ZONE 'Asia/Saigon','YYYY-MM-DD') AS day",
+      )
+    ).rows[0]!;
+    const enrolled = (
+      await tx.query<Owned>(
+        `
+      WITH owned AS (
+        SELECT e.*,c.content->'title' AS title FROM enrollments e
+        JOIN courses c ON c.id=e.course_id JOIN languages g ON g.code=c.language
+        WHERE e.user_id=$1 AND c.published AND g.state='published'
+        ORDER BY e.created_at DESC,e.id LIMIT 20
+      )
+      SELECT e.id,e.course_id,e.language,e.goals,e.placement_level,e.skill_profile,e.title,
+        bounds.level,unit.next,coalesce(recall.review,'[]'::jsonb) AS review
+      FROM owned e
+      JOIN LATERAL (SELECT min((content->>'level')::int) AS level FROM lessons WHERE course_id=e.course_id) bounds ON bounds.level IS NOT NULL
+      LEFT JOIN LATERAL (
+        SELECT jsonb_build_object('id',s.id,'courseId',s.course_id,'title',s.content->'title',
+          'skill',s.content->>'skill','level',(s.content->>'level')::int,
+          'minutes',(s.content->>'minutes')::int,'position',(s.content->>'position')::int,
+          'version',s.version) AS next
+        FROM lessons s WHERE s.course_id=e.course_id
+          AND e.placement_level IS NOT NULL AND (s.content->>'level')::int>=e.placement_level
+          AND NOT e.completed_lessons ? s.id
+        ORDER BY (s.content->>'position')::int,s.id LIMIT 1
+      ) unit ON true
+      LEFT JOIN LATERAL (
+        SELECT jsonb_agg(items.item ORDER BY items.mistakes DESC,items.due_at,items.lesson_id) AS review
+        FROM (
+          SELECT r.lesson_id,sum(r.mistakes)::int AS mistakes,min(r.due_at) AS due_at,
+            jsonb_build_object('id',r.lesson_id,'title',s.content->'title',
+              'mistakes',sum(r.mistakes)::int,'questionCount',count(*)::int,'dueAt',min(r.due_at)) AS item
+          FROM review_items r JOIN lessons s ON s.id=r.lesson_id AND s.course_id=r.course_id
+          WHERE r.user_id=$1 AND r.course_id=e.course_id AND r.due_at<=now()
+          GROUP BY r.lesson_id,s.content->'title'
+          ORDER BY sum(r.mistakes) DESC,min(r.due_at),r.lesson_id LIMIT 3
+        ) items
+      ) recall ON true
+      ORDER BY e.created_at DESC,e.id
+    `,
+        [userId],
+      )
+    ).rows;
+    const available = enrolled.length
+      ? (
+          await tx.query<{
+            id: string;
+            language: string;
+            title: Course["title"];
+            label: string;
+            level: number;
+          }>(
+            `
+      SELECT c.id,c.language,c.content->'title' AS title,c.content->>'level' AS label,
+        min((s.content->>'level')::int) AS level
+      FROM courses c JOIN lessons s ON s.course_id=c.id JOIN languages g ON g.code=c.language
+      WHERE c.published AND g.state='published' AND c.language=ANY($1::text[])
+      GROUP BY c.id,c.language,c.content ORDER BY level,c.id
+    `,
+            [[...new Set(enrolled.map((e) => e.language))]],
+          )
+        ).rows
+      : [];
+    return {
+      serverTime: new Date(clock.server_time).toISOString(),
+      day: clock.day,
+      timezone: "Asia/Saigon",
+      enrollmentLimit: 20,
+      enrollments: enrolled.map((e) => {
+        const placement = e.placement_level;
+        const course =
+          placement === null
+            ? undefined
+            : available.find(
+                (c) =>
+                  c.language === e.language &&
+                  c.level >=
+                    (!e.next && e.level >= placement ? e.level + 1 : placement),
+              );
+        const suggest =
+          placement !== null &&
+          course?.id !== e.course_id &&
+          (e.level !== placement || !e.next)
+            ? course
+            : undefined;
+        return {
+          enrollmentId: e.id,
+          courseId: e.course_id,
+          language: e.language,
+          title: e.title,
+          placementLevel: placement,
+          goals: e.goals,
+          weakSkills: (["reading", "typing"] as const)
+            .flatMap((skill) => {
+              const result = e.skill_profile[skill];
+              return result?.status === "assessed" &&
+                typeof result.score === "number" &&
+                Number.isFinite(result.score) &&
+                result.score >= 0 &&
+                result.score < 70
+                ? [{ skill, score: result.score }]
+                : [];
+            })
+            .sort((a, b) => a.score - b.score),
+          status:
+            placement === null
+              ? "placement-required"
+              : suggest
+                ? "course-suggested"
+                : e.level < placement
+                  ? "course-unavailable"
+                  : e.next
+                    ? "ready"
+                    : "complete",
+          suggestedCourse: suggest
+            ? { id: suggest.id, title: suggest.title, level: suggest.label }
+            : null,
+          next: placement === null || suggest ? null : e.next,
+          review: e.review,
+        };
+      }),
+    };
+  });
+}

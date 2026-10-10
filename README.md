@@ -1,12 +1,16 @@
 # Polyglot — nền tảng học ngoại ngữ
 
-Source chạy được cho giai đoạn xây nền: 5 tiến trình API riêng, PostgreSQL theo domain và web React với giao diện Việt/Anh/Trung. Có luồng đăng ký, đầu vào, luyện/kiểm tra, lịch sử, ôn tập, phòng luyện văn bản, thi đôi, bảng xếp hạng tự nguyện, thư viện lưu/tải và quản trị. Đây chưa phải sản phẩm đủ điều kiện ra mắt: giáo trình hiện có 7 bài khởi đầu; AI cloud, phát âm, video/CC/dịch và xác minh tuổi cần tích hợp/benchmark thực tế.
+5 tiến trình API riêng, PostgreSQL theo domain và web React với giao diện Việt/Anh/Trung. Phần lõi hiện có 15 khóa mới/162 bài: Anh A1–C2 và Trung1–9, cộng 7 bài cũ được bảo toàn. Mỗi bài mới có mục tiêu, bài đọc, giải thích đa ngôn ngữ, ví dụ, câu hỏi, luyện viết/nói, mẫu và rubric tự kiểm tra. Có đầu vào/gợi ý học, lịch sử riêng, Pinyin→Hanzi bằng Space và hoạt họa nét chữ thật. Trung1–3 đã phát hành bản dịch đầy đủ ở version2 qua nâng cấp bảo toàn dữ liệu.
+
+Đủ3.267 audio đã được verify với source/settings/checksum/WAV, phát qua giao diện thật23/23 và build ổn định. Bộ source sau review đạt118/118; các lỗi reviewer phát hiện đã sửa và kiểm tra lại. Xem [bàn giao phần lõi](docs/learning-core-delivery.md), [bằng chứng](docs/learning-core-report.md) và [đối chiếu yêu cầu](docs/learning-core-completion-audit.md). AI cloud/chấm phát âm, video/CC/dịch và xác minh tuổi vẫn thuộc phạm vi sản phẩm cần tích hợp/benchmark; không được suy thành đã ra mắt toàn nền tảng.
 
 - [Báo cáo bàn giao và sửa review](docs/delivery-report.md)
 - [Kiểm tra và sửa các luồng hiện có ngày03/10](docs/stabilization-report.md)
 - [Kiến trúc và các quyết định](docs/architecture.md)
 - [Kế hoạch thực hiện](docs/implementation-plan.md)
 - [Bằng chứng và tiến độ](docs/progress.md)
+- [Phạm vi và chất lượng giáo trình](docs/curriculum/core-coverage.md)
+- [Âm thanh mẫu local](docs/local-audio.md), [nét chữ](docs/handwriting-practice.md), [Pinyin](docs/pinyin-input.md)
 - [Ma trận yêu cầu và điều kiện ra mắt](docs/launch-readiness.md)
 - [Vận hành, phục hồi và tích hợp](docs/operations.md)
 - [Mở và chạy trong IntelliJ IDEA hoặc Antigravity](docs/ide-guide.md)
@@ -16,11 +20,11 @@ Source chạy được cho giai đoạn xây nền: 5 tiến trình API riêng, 
 PowerShell, tại thư mục repo này; Node 24+.
 
 ```powershell
-npm ci
-npm run dev
+npm.cmd ci
+npm.cmd run dev
 ```
 
-Mở `http://localhost:5173`. Mỗi service có PGlite riêng trong `.data/`; dữ liệu giữ qua khởi động lại. Runner tự tạo `.env` với secret ngẫu nhiên, không commit. Không chạy nhiều bản PGlite trên cùng thư mục. Nhấn Ctrl+C để dừng các tiến trình do runner tạo.
+Mở `http://localhost:5173`. Khi không cấu hình các URL database trong môi trường, mỗi service có PGlite riêng trong `.data/`; dữ liệu giữ qua khởi động lại và cách này không cần Docker. Đây là bộ dữ liệu riêng với PostgreSQL. Runner tự tạo `.env` với secret ngẫu nhiên, không commit. Không chạy nhiều bản PGlite trên cùng thư mục. Nhấn Ctrl+C để dừng các tiến trình do runner tạo.
 
 ## PostgreSQL local
 

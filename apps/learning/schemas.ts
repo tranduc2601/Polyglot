@@ -18,7 +18,7 @@ export const courseSchema = objectSchema({
   lessonCount: positive,
   script: stringSchema(40),
 });
-export const lessonSchema = objectSchema({
+const baseLessonSchema = objectSchema({
   id: { type: "string", pattern: "^[a-z0-9-]{2,80}$" },
   courseId: stringSchema(80),
   title: localized,
@@ -65,3 +65,70 @@ export const lessonSchema = objectSchema({
     ),
   },
 });
+const arrayOf = (items: unknown, minItems: number, maxItems: number) => ({
+  type: "array",
+  items,
+  minItems,
+  maxItems,
+});
+const example = objectSchema(
+  {
+    text: stringSchema(3000),
+    translation: localized,
+    pinyin: stringSchema(3000),
+  },
+  ["text", "translation"],
+);
+const unitSchema = objectSchema({
+  band: stringSchema(40),
+  objectives: arrayOf(localized, 2, 8),
+  readingTranslation: localized,
+  teachingPoints: arrayOf(
+    objectSchema({
+      title: localized,
+      explanation: localized,
+      examples: arrayOf(example, 1, 12),
+    }),
+    1,
+    10,
+  ),
+  pronunciation: arrayOf(
+    objectSchema(
+      {
+        text: stringSchema(1000),
+        pinyin: stringSchema(1000),
+        guide: localized,
+      },
+      ["text", "guide"],
+    ),
+    1,
+    12,
+  ),
+  tasks: arrayOf(
+    objectSchema({
+      id: stringSchema(100),
+      kind: { type: "string", enum: ["writing", "speaking"] },
+      prompt: localized,
+      model: stringSchema(10000),
+      minLength: positive,
+      maxLength: positive,
+      lengthUnit: { type: "string", enum: ["words", "characters"] },
+      rubric: arrayOf(localized, 3, 8),
+    }),
+    2,
+    6,
+  ),
+  review: arrayOf(localized, 2, 10),
+  sources: arrayOf(
+    objectSchema({
+      title: stringSchema(300),
+      url: { ...stringSchema(2000), pattern: "^https://[^\\s]+$" },
+    }),
+    1,
+    12,
+  ),
+});
+export const lessonSchema = {
+  ...baseLessonSchema,
+  properties: { ...baseLessonSchema.properties, unit: unitSchema },
+};

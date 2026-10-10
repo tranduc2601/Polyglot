@@ -11,6 +11,10 @@ import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Alert, Badge, ValidatedForm } from "./ui.js";
 import { SpeechPractice } from "./speech.js";
+import { AudioSample } from "./audio-sample.js";
+import { ChineseInput } from "./chinese-input.js";
+import { LearningUnitView } from "./learning-unit.js";
+import { unitCopy } from "./unit-copy.js";
 export function LessonPage({
   lessonId,
   courseId,
@@ -163,6 +167,17 @@ export function LessonPage({
               <Tutor lessonId={state.data.id} explanation={explain} />
             </div>
           )}
+          {!recovering && !assessment && state.data.unit && (
+            <LearningUnitView
+              lesson={state.data}
+              explanation={explain}
+              secondary={secondary}
+              showPinyin={!!enrollment?.showPinyin}
+              language={
+                enrollment?.language ?? state.data.audioLocale.split("-")[0]!
+              }
+            />
+          )}
           {!recovering && !courseId && !attempt && !result && (
             <div className="action-row">
               <button
@@ -178,28 +193,52 @@ export function LessonPage({
             </div>
           )}
           {attempt && !result && (
-            <AttemptForm
-              key={attempt.id}
-              attempt={attempt}
-              draftKey={`${user.id}:${attempt.id}`}
-              onSubmit={async (answers) => {
-                const grade = await api<Grade>(
-                  `/attempts/${attempt.id}/submit`,
-                  "POST",
-                  { answers },
-                );
-                setResult(grade);
-                localStorage.removeItem(
-                  `polyglot.draft.${user.id}:${attempt.id}`,
-                );
-                refresh();
-              }}
-              onCancel={async () => {
-                await api(`/attempts/${attempt.id}/cancel`, "POST", {});
-                setAttempt(null);
-                go(`courses/${courseId ?? state.data!.courseId}`);
-              }}
-            />
+            <>
+              {attempt.passages?.length ? (
+                <section
+                  className="card assessment-reading"
+                  aria-label={unitCopy(locale).assessmentReading}
+                >
+                  <h2>{unitCopy(locale).assessmentReading}</h2>
+                  {attempt.passages.map((passage, i) => (
+                    <article
+                      id={`passage-${attempt.id}-${passage.id}`}
+                      key={passage.id}
+                    >
+                      <h3>
+                        {unitCopy(locale).passage} {i + 1}
+                      </h3>
+                      <p className="target-text" lang={passage.audioLocale}>
+                        {passage.text}
+                      </p>
+                    </article>
+                  ))}
+                </section>
+              ) : null}
+              <AttemptForm
+                key={attempt.id}
+                attempt={attempt}
+                targetLanguage={enrollment?.language}
+                draftKey={`${user.id}:${attempt.id}`}
+                onSubmit={async (answers) => {
+                  const grade = await api<Grade>(
+                    `/attempts/${attempt.id}/submit`,
+                    "POST",
+                    { answers },
+                  );
+                  setResult(grade);
+                  localStorage.removeItem(
+                    `polyglot.draft.${user.id}:${attempt.id}`,
+                  );
+                  refresh();
+                }}
+                onCancel={async () => {
+                  await api(`/attempts/${attempt.id}/cancel`, "POST", {});
+                  setAttempt(null);
+                  go(`courses/${courseId ?? state.data!.courseId}`);
+                }}
+              />
+            </>
           )}
           {result && (
             <section className="card result-card" role="status">
@@ -231,16 +270,18 @@ export function LessonPage({
 }
 export function AttemptForm({
   attempt,
+  targetLanguage,
   draftKey,
   onSubmit,
   onCancel,
 }: {
   attempt: Attempt;
+  targetLanguage?: string;
   draftKey: string;
   onSubmit: (answers: Record<string, string>) => Promise<void>;
   onCancel: () => Promise<void>;
 }) {
-  const { t } = useApp();
+  const { t, locale } = useApp();
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
       try {
         return JSON.parse(
@@ -313,6 +354,15 @@ export function AttemptForm({
             <span>{String(i + 1).padStart(2, "0")}</span>
             {q.prompt}
           </legend>
+          {q.passageId &&
+            attempt.passages?.some((passage) => passage.id === q.passageId) && (
+              <a href={`#passage-${attempt.id}-${q.passageId}`}>
+                {unitCopy(locale).passage}{" "}
+                {attempt.passages.findIndex(
+                  (passage) => passage.id === q.passageId,
+                ) + 1}
+              </a>
+            )}
           {q.type === "choice" ? (
             <div className="answer-options">
               {q.options?.map((option) => (
@@ -330,7 +380,10 @@ export function AttemptForm({
               ))}
             </div>
           ) : (
-            <input
+            <ChineseInput
+              enabled={(targetLanguage ?? attempt.language) === "zh"}
+              showHelp={attempt.mode === "practice"}
+              locale={locale}
               aria-label={q.prompt}
               autoComplete="off"
               value={answers[q.id] ?? ""}
@@ -366,70 +419,6 @@ export function AttemptForm({
         </button>
       </div>
     </ValidatedForm>
-  );
-}
-function AudioSample({ lesson }: { lesson: Lesson }) {
-  const { t } = useApp();
-  const [available, setAvailable] = useState(false),
-    [speaking, setSpeaking] = useState(false),
-    [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (!("speechSynthesis" in window)) return;
-    const check = () =>
-      setAvailable(
-        speechSynthesis
-          .getVoices()
-          .some((v) =>
-            v.lang
-              .toLowerCase()
-              .startsWith(lesson.audioLocale.slice(0, 2).toLowerCase()),
-          ),
-      );
-    check();
-    speechSynthesis.addEventListener("voiceschanged", check);
-    return () => {
-      speechSynthesis.removeEventListener("voiceschanged", check);
-      speechSynthesis.cancel();
-    };
-  }, [lesson.audioLocale]);
-  return (
-    <div className="audio-sample">
-      <button
-        onClick={() => {
-          if (speaking) {
-            speechSynthesis.cancel();
-            setSpeaking(false);
-            return;
-          }
-          if (!available) {
-            setFailed(true);
-            return;
-          }
-          const utterance = new SpeechSynthesisUtterance(lesson.text);
-          utterance.lang = lesson.audioLocale;
-          utterance.rate = 0.8;
-          utterance.voice =
-            speechSynthesis
-              .getVoices()
-              .find((v) =>
-                v.lang
-                  .toLowerCase()
-                  .startsWith(lesson.audioLocale.slice(0, 2).toLowerCase()),
-              ) ?? null;
-          utterance.onend = () => setSpeaking(false);
-          utterance.onerror = () => {
-            setSpeaking(false);
-            setFailed(true);
-          };
-          setSpeaking(true);
-          speechSynthesis.speak(utterance);
-        }}
-      >
-        {t(speaking ? "stopAudio" : "listen")}
-      </button>
-      <small>{available ? t("audioSource") : t("audioUnavailable")}</small>
-      {failed && <Alert>{t("audioUnavailable")}</Alert>}
-    </div>
   );
 }
 function Tutor({

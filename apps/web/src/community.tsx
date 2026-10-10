@@ -10,6 +10,7 @@ import {
   ValidatedForm,
 } from "./ui.js";
 import { AttemptForm } from "./lesson.js";
+import { ChineseInput } from "./chinese-input.js";
 import type { Question } from "../../../packages/contracts/index.js";
 type Match = {
   id: string;
@@ -29,7 +30,7 @@ type QueueState = {
 };
 type Message = { id: string; userId: string; text: string; createdAt: string };
 export function Practice() {
-  const { t, user } = useApp();
+  const { t, user, locale } = useApp();
   const [language, setLanguage] = useState<string | null>("en"),
     [mode, setMode] = useState("practice"),
     [state, setState] = useState<QueueState | null>(null),
@@ -41,6 +42,7 @@ export function Practice() {
     [reporting, setReporting] = useState(false),
     [notice, setNotice] = useState("");
   const polling = useRef<AbortController | null>(null),
+    messageComposing = useRef(false),
     generation = useRef(0),
     mounted = useRef(false),
     mutating = useRef(false);
@@ -238,7 +240,7 @@ export function Practice() {
                     className="message-compose"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!message.trim()) return;
+                      if (!message.trim() || messageComposing.current) return;
                       const text = message;
                       setBusy(true);
                       api(`/rooms/${match.id}/messages`, "POST", {
@@ -253,7 +255,15 @@ export function Practice() {
                         .finally(() => setBusy(false));
                     }}
                   >
-                    <input
+                    <ChineseInput
+                      enabled={match.language === "zh"}
+                      locale={locale}
+                      onCompositionStart={() => {
+                        messageComposing.current = true;
+                      }}
+                      onCompositionEnd={() => {
+                        messageComposing.current = false;
+                      }}
                       aria-label={t("message")}
                       value={message}
                       maxLength={2000}
@@ -323,6 +333,7 @@ export function Practice() {
           <AttemptForm
             attempt={{
               id: match.id,
+              language: match.language,
               lessonId: "ranked",
               mode: "exam",
               questions: match.questions,

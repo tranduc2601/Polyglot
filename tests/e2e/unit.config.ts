@@ -1,0 +1,30 @@
+import { defineConfig } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+export default defineConfig({
+  testDir: ".",
+  testMatch: [
+    "unit-work.spec.ts",
+    "private-history.spec.ts",
+    "daily-study-plan.spec.ts",
+  ],
+  workers: 1,
+  timeout: 30000,
+  use: {
+    baseURL: "http://127.0.0.1:5194",
+    launchOptions: {
+      executablePath: process.env.E2E_BROWSER_PATH,
+      args: [
+        "--use-fake-ui-for-media-stream",
+        "--use-fake-device-for-media-stream",
+      ],
+    },
+  },
+  webServer: {
+    command:
+      "node node_modules/vite/bin/vite.js --config tests/fixtures/unit/vite.config.ts --host 127.0.0.1 --port 5194 --strictPort",
+    cwd: fileURLToPath(new URL("../..", import.meta.url)),
+    url: "http://127.0.0.1:5194",
+    reuseExistingServer: false,
+  },
+  reporter: [["list"]],
+});

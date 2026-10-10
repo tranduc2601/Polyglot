@@ -1,0 +1,463 @@
+import { useEffect, useRef, useState } from "react";
+import type { Lesson } from "../../../packages/contracts/index.js";
+import type { LearningUnit } from "../../../packages/contracts/learning-unit.js";
+import {
+  productiveLength,
+  type ProductiveWork,
+  type SaveProductiveWork,
+} from "../../../packages/contracts/productive-work.js";
+import { api, ApiError, type DisplayError } from "./api.js";
+import { useApp } from "./context.js";
+import { text } from "./i18n.js";
+import { Alert } from "./ui.js";
+import { ChineseInput } from "./chinese-input.js";
+import { AudioSample } from "./audio-sample.js";
+import { unitCopy } from "./unit-copy.js";
+import { LocalSpeaking } from "./local-speaking.js";
+type Task = LearningUnit["tasks"][number];
+type Draft = {
+  text: string;
+  checks: boolean[];
+  baseRevision: number;
+  pending: SaveProductiveWork | null;
+};
+function readDraft(key: string, lesson: Lesson, task: Task): Draft | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(key) ?? "null") as Draft | null;
+    if (
+      !raw ||
+      typeof raw.text !== "string" ||
+      raw.text.length > 20000 ||
+      !Array.isArray(raw.checks) ||
+      raw.checks.length > 8 ||
+      raw.checks.some((item) => typeof item !== "boolean") ||
+      !Number.isSafeInteger(raw.baseRevision) ||
+      raw.baseRevision < 0
+    )
+      return null;
+    if (
+      raw.pending &&
+      (raw.pending.lessonId !== lesson.id ||
+        raw.pending.lessonVersion !== lesson.version ||
+        raw.pending.taskId !== task.id ||
+        raw.pending.expectedRevision !== raw.baseRevision ||
+        raw.pending.text !== raw.text ||
+        !/^[a-f0-9-]{36}$/i.test(raw.pending.requestId) ||
+        !["save", "submit", "self-review"].includes(raw.pending.action) ||
+        !Array.isArray(raw.pending.checks))
+    )
+      return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+export function ProductiveTask({
+  lesson,
+  task,
+  explanation,
+  language,
+}: {
+  lesson: Lesson;
+  task: Task;
+  explanation: string;
+  language: string;
+}) {
+  const { user, locale, t } = useApp(),
+    copy = unitCopy(locale);
+  const cacheKey = `polyglot.work.${JSON.stringify([user.id, lesson.id, lesson.version, task.id])}`;
+  const restored = useRef(readDraft(cacheKey, lesson, task));
+  const [draft, setDraft] = useState<Draft>(
+    () =>
+      restored.current ?? {
+        text: "",
+        checks: [],
+        baseRevision: 0,
+        pending: null,
+      },
+  );
+  const [saved, setSaved] = useState<ProductiveWork | null>(null),
+    [previous, setPrevious] = useState<ProductiveWork[]>([]),
+    [dirty, setDirty] = useState(!!restored.current),
+    [loading, setLoading] = useState(true),
+    [loadFailed, setLoadFailed] = useState(false),
+    [busy, setBusy] = useState(false),
+    [conflict, setConflict] = useState(false),
+    [compared, setCompared] = useState(false),
+    [storageFailed, setStorageFailed] = useState(false),
+    [error, setError] = useState<DisplayError>("");
+  const alive = useRef(true),
+    controllers = useRef(new Set<AbortController>());
+  const target = language === "zh";
+  async function fetchWork() {
+    const controller = new AbortController();
+    controllers.current.add(controller);
+    try {
+      return await api<ProductiveWork[]>(
+        `/work?lessonId=${encodeURIComponent(lesson.id)}`,
+        "GET",
+        undefined,
+        controller.signal,
+      );
+    } finally {
+      controllers.current.delete(controller);
+    }
+  }
+  function remember(next: Draft) {
+    setDraft(next);
+    setDirty(true);
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify(next));
+      setStorageFailed(false);
+    } catch {
+      setStorageFailed(true);
+    }
+  }
+  function clearCache() {
+    try {
+      localStorage.removeItem(cacheKey);
+      setStorageFailed(false);
+    } catch {
+      setStorageFailed(true);
+    }
+  }
+  async function load(initial: boolean) {
+    setLoading(true);
+    setLoadFailed(false);
+    setError("");
+    try {
+      const records = await fetchWork();
+      if (!alive.current) return;
+      const current =
+        records.find(
+          (item) =>
+            item.lessonVersion === lesson.version && item.taskId === task.id,
+        ) ?? null;
+      setSaved(current);
+      setPrevious(
+        records.filter(
+          (item) =>
+            item.lessonVersion !== lesson.version && item.kind === task.kind,
+        ),
+      );
+      if ((initial || loadFailed) && !restored.current && !dirty)
+        setDraft({
+          text: current?.text ?? "",
+          checks: current?.checks ?? [],
+          baseRevision: current?.revision ?? 0,
+          pending: null,
+        });
+      else if (
+        initial &&
+        restored.current &&
+        !restored.current.pending &&
+        restored.current.baseRevision !== (current?.revision ?? 0)
+      ) {
+        setConflict(true);
+        setCompared(true);
+      }
+      if (!initial) setCompared(true);
+    } catch (e) {
+      if (alive.current && (e as Error).name !== "AbortError") {
+        setError(e as Error);
+        setLoadFailed(true);
+      }
+    } finally {
+      if (alive.current) setLoading(false);
+    }
+  }
+  useEffect(() => {
+    alive.current = true;
+    void load(true);
+    return () => {
+      alive.current = false;
+      for (const controller of controllers.current) controller.abort();
+    };
+  }, []);
+  function adoptServer() {
+    setDraft({
+      text: saved?.text ?? "",
+      checks: saved?.checks ?? [],
+      baseRevision: saved?.revision ?? 0,
+      pending: null,
+    });
+    setDirty(false);
+    setConflict(false);
+    setCompared(false);
+    setError("");
+    clearCache();
+  }
+  async function save(action: SaveProductiveWork["action"]) {
+    if (busy || loading || loadFailed || conflict) return;
+    const command = draft.pending ?? {
+      requestId: crypto.randomUUID(),
+      lessonId: lesson.id,
+      lessonVersion: lesson.version,
+      taskId: task.id,
+      expectedRevision: draft.baseRevision,
+      text: draft.text,
+      checks:
+        action === "self-review"
+          ? task.rubric.map((_, i) => !!draft.checks[i])
+          : [],
+      action,
+    };
+    const next = { ...draft, pending: command };
+    remember(next);
+    setBusy(true);
+    setError("");
+    const controller = new AbortController();
+    controllers.current.add(controller);
+    try {
+      const result = await api<ProductiveWork>(
+        "/work",
+        "POST",
+        command,
+        controller.signal,
+      );
+      if (!alive.current) return;
+      setSaved(result);
+      setDraft({
+        text: result.text,
+        checks: result.checks,
+        baseRevision: result.revision,
+        pending: null,
+      });
+      setDirty(false);
+      clearCache();
+    } catch (e) {
+      if (!alive.current || (e as Error).name === "AbortError") return;
+      setError(e as Error);
+      if (e instanceof ApiError && e.status > 0 && e.status < 500) {
+        remember({ ...next, pending: null });
+        if (e.code === "WORK_CONFLICT") {
+          setConflict(true);
+          setCompared(false);
+        }
+      }
+    } finally {
+      controllers.current.delete(controller);
+      if (alive.current) setBusy(false);
+    }
+  }
+  const frozen = loading || busy || !!draft.pending;
+  const count = productiveLength(draft.text, task.lengthUnit),
+    validLength = count >= task.minLength && count <= task.maxLength;
+  const canReview =
+    saved &&
+    saved.status !== "draft" &&
+    saved.text === draft.text &&
+    saved.revision === draft.baseRevision;
+  const name = task.kind === "writing" ? copy.writing : copy.speaking;
+  const status =
+    saved?.status === "self-reviewed"
+      ? copy.reviewed
+      : saved?.status === "submitted"
+        ? copy.submitted
+        : saved
+          ? copy.saved
+          : "";
+  function download() {
+    const url = URL.createObjectURL(
+      new Blob([draft.text], { type: "text/plain;charset=utf-8" }),
+    );
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `${lesson.id}-v${lesson.version}-${task.kind}.txt`;
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return (
+    <section className="card productive-task" aria-label={name}>
+      <h2>{name}</h2>
+      <p>{text(task.prompt, explanation)}</p>
+      <details>
+        <summary>{copy.model}</summary>
+        <p className="target-text" lang={lesson.audioLocale}>
+          {task.model}
+        </p>
+        {task.kind === "speaking" && (
+          <AudioSample
+            lesson={{ text: task.model, audioLocale: lesson.audioLocale }}
+          />
+        )}
+      </details>
+      {task.kind === "speaking" && (
+        <p className="muted">{copy.localSpeaking}</p>
+      )}
+      <p className="muted">
+        {copy.private} · {t("version")} {lesson.version}
+      </p>
+      <label>
+        {task.kind === "writing" ? copy.writingDraft : copy.speakingDraft}
+        <ChineseInput
+          aria-label={
+            task.kind === "writing" ? copy.writingDraft : copy.speakingDraft
+          }
+          enabled={target}
+          locale={locale}
+          showHelp
+          multiline
+          rows={7}
+          disabled={frozen}
+          value={draft.text}
+          maxLength={20000}
+          onChange={(e) =>
+            remember({ ...draft, text: e.target.value, checks: [] })
+          }
+        />
+      </label>
+      <p className="work-length">
+        {count} / {task.minLength}–{task.maxLength}{" "}
+        {task.lengthUnit === "words" ? copy.words : copy.characters}
+      </p>
+      <p role="status">
+        {status}
+        {saved && (
+          <>
+            {" "}
+            · {copy.revision} {saved.revision} ·{" "}
+            <time dateTime={saved.updatedAt}>
+              {new Date(saved.updatedAt).toLocaleString(locale)}
+            </time>
+          </>
+        )}
+      </p>
+      {dirty && !draft.pending && (
+        <p className="muted">
+          {storageFailed ? copy.localFailure : copy.unsaved}
+        </p>
+      )}
+      {storageFailed && !dirty && <p role="alert">{copy.localFailure}</p>}
+      <Alert>{error}</Alert>
+      {loadFailed && (
+        <p>
+          {copy.loadFailure}{" "}
+          <button type="button" onClick={() => void load(false)}>
+            {t("retry")}
+          </button>
+        </p>
+      )}
+      {draft.pending && (
+        <div className="notice">
+          <p>{copy.pending}</p>
+          <button
+            type="button"
+            disabled={loading || busy || loadFailed}
+            onClick={() => void save(draft.pending!.action)}
+          >
+            {copy.retrySave}
+          </button>
+        </div>
+      )}
+      {conflict && (
+        <div className="notice">
+          <p>{copy.conflict}</p>
+          <button
+            type="button"
+            disabled={loading || busy}
+            onClick={() => void load(false)}
+          >
+            {copy.serverCopy}
+          </button>
+          {compared && !loading && !loadFailed && (
+            <>
+              <pre>{saved?.text || copy.emptyServer}</pre>
+              <div className="action-row">
+                <button
+                  type="button"
+                  onClick={() => {
+                    remember({
+                      ...draft,
+                      baseRevision: saved?.revision ?? 0,
+                      pending: null,
+                    });
+                    setConflict(false);
+                    setCompared(false);
+                    setError("");
+                  }}
+                >
+                  {copy.keepMine}
+                </button>
+                <button type="button" onClick={adoptServer}>
+                  {copy.useServer}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      <div className="action-row">
+        <button
+          type="button"
+          disabled={frozen || loadFailed || conflict}
+          onClick={() => void save("save")}
+        >
+          {copy.save}
+        </button>
+        <button
+          type="button"
+          className="primary"
+          disabled={frozen || loadFailed || conflict || !validLength}
+          onClick={() => void save("submit")}
+        >
+          {copy.submit}
+        </button>
+        <button type="button" disabled={!draft.text} onClick={download}>
+          {copy.export}
+        </button>
+      </div>
+      <fieldset disabled={frozen || !canReview || conflict}>
+        <legend>{copy.criteria}</legend>
+        {task.rubric.map((criterion, i) => (
+          <label key={i} className="work-criterion">
+            <input
+              type="checkbox"
+              checked={!!draft.checks[i]}
+              onChange={(e) => {
+                const checks = task.rubric.map((_, index) =>
+                  index === i ? e.target.checked : !!draft.checks[index],
+                );
+                remember({ ...draft, checks });
+              }}
+            />
+            {text(criterion, explanation)}
+          </label>
+        ))}
+      </fieldset>
+      <p className="muted">{copy.neutral}</p>
+      <button
+        type="button"
+        disabled={frozen || !canReview || conflict}
+        onClick={() => void save("self-review")}
+      >
+        {copy.selfReview}
+      </button>
+      {previous.length > 0 && (
+        <details>
+          <summary>{copy.previous}</summary>
+          {previous.map((item) => (
+            <article key={item.id}>
+              <h3>
+                {t("version")} {item.lessonVersion} ·{" "}
+                {item.status === "self-reviewed"
+                  ? copy.reviewed
+                  : item.status === "submitted"
+                    ? copy.submitted
+                    : copy.saved}
+              </h3>
+              <pre>{item.text}</pre>
+            </article>
+          ))}
+        </details>
+      )}
+      {task.kind === "speaking" && (
+        <LocalSpeaking
+          key={`${user.id}:${lesson.id}:${lesson.version}:${task.id}`}
+          lesson={lesson}
+          taskId={task.id}
+        />
+      )}
+    </section>
+  );
+}

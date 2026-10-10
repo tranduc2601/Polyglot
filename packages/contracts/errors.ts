@@ -1,6 +1,41 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  WORK_REPLAY_MISMATCH: [
+    "Yêu cầu đã được lưu với nội dung khác.",
+    "This request was already saved with different content.",
+    "此请求已保存其他内容。",
+  ],
+  WORK_CONFLICT: [
+    "Bài đã được lưu ở nơi khác. Giữ bản nháp và tải bản trên server trước khi sửa tiếp.",
+    "This work changed elsewhere. Keep your draft and load the server copy before editing again.",
+    "此作业已在其他位置更新。请保留草稿并加载服务器版本后再修改。",
+  ],
+  WORK_TASK_NOT_FOUND: [
+    "Không tìm thấy nhiệm vụ luyện tập.",
+    "This practice task was not found.",
+    "未找到此练习任务。",
+  ],
+  WORK_LENGTH: [
+    "Bài luyện chưa đáp ứng độ dài yêu cầu.",
+    "Your work does not meet the required length.",
+    "作业长度不符合要求。",
+  ],
+  WORK_SUBMIT_REQUIRED: [
+    "Hãy lưu bản nộp trước khi tự đánh giá.",
+    "Save your submission before self-reviewing it.",
+    "请先提交作业，再进行自评。",
+  ],
+  WORK_REVIEW_INVALID: [
+    "Hãy đánh giá đủ các tiêu chí của bài luyện.",
+    "Review every criterion for this task.",
+    "请完成此任务的所有评价标准。",
+  ],
+  WORK_SAVE_LIMIT: [
+    "Đã đạt giới hạn lưu trong ngày. Hãy thử lại ngày mai.",
+    "You have reached today's save limit. Try again tomorrow.",
+    "今日保存次数已达上限，请明天再试。",
+  ],
   REQUIRED_FIELD: [
     "Hãy nhập trường này.",
     "Complete this field.",

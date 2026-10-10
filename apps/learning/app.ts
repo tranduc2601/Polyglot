@@ -10,6 +10,8 @@ import {
   stringSchema,
 } from "../../packages/runtime/http.js";
 import { createLearningRepository } from "./repository.js";
+import { createProductiveWorkRepository } from "./productive-work.js";
+import type { SaveProductiveWork } from "../../packages/contracts/productive-work.js";
 import { courseSchema, lessonSchema } from "./schemas.js";
 import type { Course } from "../../packages/contracts/index.js";
 import type { ContentLesson } from "./content.js";
@@ -26,6 +28,7 @@ export async function createLearningApp({
   authorize?: PrincipalValidator;
 }) {
   const repository = await createLearningRepository(db);
+  const work = await createProductiveWorkRepository(db);
   const app = createService("learning", db);
   authorizeRequests(
     app,
@@ -160,6 +163,9 @@ export async function createLearningApp({
   app.get("/v1/review", async (request) => ({
     data: await repository.review(principalOf(request, secret)),
   }));
+  app.get("/v1/study-plan", async (request) => ({
+    data: await repository.studyPlan(principalOf(request, secret)),
+  }));
   app.post<{ Params: { id: string } }>(
     "/v1/attempts/:id/cancel",
     async (request) => ({
@@ -172,6 +178,41 @@ export async function createLearningApp({
   app.get("/v1/history", async (request) => ({
     data: await repository.history(principalOf(request, secret)),
   }));
+  app.get<{ Querystring: { lessonId: string } }>(
+    "/v1/work",
+    {
+      schema: { querystring: objectSchema({ lessonId: stringSchema(80) }) },
+    },
+    async (request) => ({
+      data: await work.list(
+        principalOf(request, secret),
+        request.query.lessonId,
+      ),
+    }),
+  );
+  app.get("/v1/work/history", async (request) => ({
+    data: await work.history(principalOf(request, secret)),
+  }));
+  app.post<{ Body: SaveProductiveWork }>(
+    "/v1/work",
+    {
+      schema: {
+        body: objectSchema({
+          requestId: { type: "string", format: "uuid" },
+          lessonId: stringSchema(80),
+          taskId: stringSchema(100),
+          lessonVersion: { type: "integer", minimum: 1, maximum: 10000 },
+          expectedRevision: { type: "integer", minimum: 0, maximum: 1000000 },
+          text: stringSchema(20000, 0),
+          checks: { type: "array", maxItems: 8, items: { type: "boolean" } },
+          action: { type: "string", enum: ["save", "submit", "self-review"] },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await work.save(principalOf(request, secret), request.body),
+    }),
+  );
   app.get("/v1/dashboard", async (request) => ({
     data: await repository.dashboard(principalOf(request, secret)),
   }));

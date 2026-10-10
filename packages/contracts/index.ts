@@ -1,3 +1,4 @@
+import type { LearningUnit } from "./learning-unit.js";
 export type Locale = "vi" | "en" | "zh";
 export type Skill =
   "reading" | "listening" | "speaking" | "typing" | "handwriting";
@@ -35,8 +36,10 @@ export interface Question {
   options?: string[];
   type: "choice" | "typing";
   skill: Skill;
+  passageId?: string;
 }
 export interface Lesson extends LessonSummary {
+  unit?: LearningUnit;
   version: number;
   text: string;
   explanation: Record<string, string>;
@@ -64,8 +67,10 @@ export interface Enrollment {
 export interface Attempt {
   id: string;
   lessonId: string;
+  language?: string;
   mode: "practice" | "exam";
   questions: Question[];
+  passages?: { id: string; text: string; audioLocale: string }[];
   expiresAt: string;
 }
 export interface Grade {

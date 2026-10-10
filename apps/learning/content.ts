@@ -3,6 +3,8 @@ import type {
   Lesson,
   Question,
 } from "../../packages/contracts/index.js";
+import { curriculumCourses, curriculumLessons } from "./curriculum/index.js";
+import type { DiagnosticSnapshot } from "./diagnostic.js";
 
 export interface ContentQuestion extends Question {
   answer: string;
@@ -10,6 +12,7 @@ export interface ContentQuestion extends Question {
 }
 export interface ContentLesson extends Omit<Lesson, "questions"> {
   questions: ContentQuestion[];
+  diagnostic?: DiagnosticSnapshot;
 }
 const localized = (vi: string, en: string, zh: string) => ({ vi, en, zh });
 export const courses: Course[] = [
@@ -394,9 +397,12 @@ export const lessons: ContentLesson[] = [
     ),
   },
 ];
+courses.push(...curriculumCourses);
+lessons.push(...curriculumLessons);
 export function publicLesson(lesson: ContentLesson): Lesson {
+  const { diagnostic: _diagnostic, ...content } = lesson;
   return {
-    ...lesson,
+    ...content,
     questions: lesson.questions.map(
       ({ answer: _answer, feedback: _feedback, ...question }) => question,
     ),

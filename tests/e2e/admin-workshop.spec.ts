@@ -89,37 +89,23 @@ test("real administrator authoring and learner drawing/library flows", async ({
   await page
     .getByRole("button", { name: "Writing & games", exact: true })
     .click();
-  const pad = page.getByRole("img", { name: "Write with mouse / touch" });
-  const box = await pad.boundingBox();
-  expect(box).not.toBeNull();
-  await page.mouse.move(
-    box!.x + box!.width * 0.52,
-    box!.y + box!.height * 0.18,
-  );
-  await page.mouse.down();
-  await page.mouse.move(
-    box!.x + box!.width * 0.45,
-    box!.y + box!.height * 0.45,
-    { steps: 5 },
-  );
-  await page.mouse.move(box!.x + box!.width * 0.2, box!.y + box!.height * 0.8, {
-    steps: 5,
-  });
-  await page.mouse.up();
-  await expect(pad.locator(".user-stroke")).toHaveCount(1);
+  const engine = page.getByTestId("handwriting");
+  await expect(engine).toHaveAttribute("data-state", "ready");
+  await expect(engine).toHaveAttribute("data-character", "人");
+  await expect(engine).toHaveAttribute("data-stroke-count", "2");
+  await page
+    .getByRole("button", { name: "Replay strokes", exact: true })
+    .click();
+  await expect(engine).toHaveAttribute("data-state", "animating");
+  await expect(engine).toHaveAttribute("data-state", "ready");
+  await page
+    .getByRole("button", { name: "Practice stroke by stroke", exact: true })
+    .click();
+  await expect(engine).toHaveAttribute("data-state", "practice");
   await page.getByLabel("Ngôn ngữ giao diện").selectOption("vi");
-  const vietnamesePad = page.getByRole("img", {
-    name: "Viết bằng chuột / cảm ứng",
-  });
-  await expect(vietnamesePad).toBeVisible();
-  await expect(vietnamesePad.locator(".user-stroke")).toHaveCount(1);
-  await page.getByRole("button", { name: "So sánh nét", exact: true }).click();
-  await expect(
-    page.getByText(
-      "Điểm ở đây đo độ gần với nét mẫu, không xác nhận nhận dạng chữ hay trình độ viết tay.",
-      { exact: true },
-    ),
-  ).toBeVisible();
+  await expect(engine).toHaveAttribute("data-state", "practice");
+  await expect(page.getByTestId("hanzi-pad")).toBeVisible();
+  await expect(engine).toHaveAttribute("data-correct-strokes", "0");
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.screenshot({
     path: "docs/screenshots/writing-workshop.png",

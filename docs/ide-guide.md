@@ -67,7 +67,19 @@ Vite cập nhật giao diện khi sửa/lưu file trong `apps/web/src`. API runn
 
 Khi quay lại bản Docker, dừng runner bằng Ctrl+C trước rồi chạy lệnh Docker ở mục 2. Bản Docker dùng cổng 8088; bản phát triển dùng 5173. Cookie đăng nhập cùng hostname có thể được chia sẻ giữa các cổng; nếu đổi chế độ, đăng nhập lại khi cần.
 
-`npm run dev` không có `--postgres` dùng bộ database PGlite trong `.data`, khác bộ PostgreSQL hiện có. Không thấy tài khoản PostgreSQL ở chế độ này không có nghĩa là mất dữ liệu.
+Nếu Docker chưa khởi động được và muốn chạy bản local với PGlite, dùng PowerShell:
+
+```powershell
+Set-Location 'D:\Desktop\t-i-2\outputs\polyglot-platform'
+npm.cmd run dev
+```
+
+Mở http://localhost:5173. Khi không cấu hình URL database riêng trong môi trường,
+`npm run dev` không có `--postgres` dùng bộ PGlite trong `.data`, khác bộ PostgreSQL
+hiện có. Không thấy tài khoản PostgreSQL ở chế độ này không có nghĩa là mất dữ liệu;
+không tự chuyển tài khoản giữa hai bộ. Nếu đang có runner, dừng chính runner đó
+bằng Ctrl+C trước, không mở hai bản trên cùng dữ liệu PGlite. Các cập nhật giáo
+trình được seed khi API khởi động; cần chạy lại runner sau khi đổi code backend.
 
 ## 4. Tạo nút Run nếu IntelliJ hỗ trợ npm
 

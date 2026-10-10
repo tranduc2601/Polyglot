@@ -59,8 +59,9 @@ const copy = {
     listen: "Nghe mẫu",
     stopAudio: "Dừng âm thanh",
     audioUnavailable:
-      "Thiết bị chưa có giọng đọc phù hợp. Mẫu phát âm cần được bổ sung trước khi ra mắt.",
-    audioSource: "Giọng tổng hợp trên thiết bị",
+      "Chưa phát được audio mẫu. Hãy thử lại hoặc báo lỗi bài học.",
+    audioSource: "Audio mẫu tạo sẵn bằng giọng tổng hợp",
+    audioSpeed: "Tốc độ phát",
     examNotice:
       "Lượt kiểm tra không có gợi ý hoặc phiên âm. Thời hạn do server xác định.",
     placementNotice:
@@ -213,8 +214,9 @@ const copy = {
     listen: "Listen to sample",
     stopAudio: "Stop audio",
     audioUnavailable:
-      "No matching voice is installed. Approved audio is needed before launch.",
-    audioSource: "Synthesized voice on this device",
+      "Sample audio could not play. Retry or report the lesson.",
+    audioSource: "Prepared synthetic sample audio",
+    audioSpeed: "Playback speed",
     examNotice:
       "No hints or pinyin during assessment. The server controls the deadline.",
     placementNotice:
@@ -364,8 +366,9 @@ const copy = {
     pinyin: "练习时显示拼音",
     listen: "播放示范",
     stopAudio: "停止播放",
-    audioUnavailable: "设备没有对应的语音。发布前需要补充已审核的音频。",
-    audioSource: "设备合成语音",
+    audioUnavailable: "示范音频暂时无法播放。请重试或报告课程问题。",
+    audioSource: "预先生成的合成示范音频",
+    audioSpeed: "播放速度",
     examNotice: "测试时不提供提示或拼音。截止时间由服务器确定。",
     placementNotice: "入门测试只评估阅读和打字。口语、听力和手写尚未评估。",
     foundationNotice: "正在开发的入门内容，尚非完整的专业审核课程。",

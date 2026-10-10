@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
+import { seededLessonRevisions } from "./curriculum/seed-revisions.js";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import type {
@@ -13,6 +14,8 @@ import {
   publicLesson,
   type ContentLesson,
 } from "./content.js";
+import { diagnosticBank, diagnosticLevel } from "./diagnostic.js";
+import { studyPlan } from "./study-plan.js";
 
 interface EnrollmentRow {
   id: string;
@@ -59,10 +62,31 @@ const digestAnswers = (answers: Record<string, string>) =>
     .digest("hex");
 const attemptView = (row: AttemptRow) => ({
   id: row.id,
+  language: row.language,
   courseId: row.course_id,
   lessonId: row.lesson_id,
   mode: row.mode,
-  questions: publicLesson(row.content).questions,
+  questions: publicLesson(row.content).questions.map((question) => ({
+    ...question,
+    ...(row.content.diagnostic
+      ? { passageId: row.content.diagnostic.questionPassages[question.id] }
+      : row.content.unit
+        ? { passageId: row.content.id }
+        : {}),
+  })),
+  ...(row.content.diagnostic
+    ? { passages: row.content.diagnostic.passages }
+    : row.content.unit
+      ? {
+          passages: [
+            {
+              id: row.content.id,
+              text: row.content.text,
+              audioLocale: row.content.audioLocale,
+            },
+          ],
+        }
+      : {}),
   expiresAt: new Date(row.expires_at).toISOString(),
 });
 
@@ -102,6 +126,10 @@ export async function createLearningRepository(db: Database) {
     "learning-004",
     `WITH duplicates AS (SELECT id,row_number() OVER(PARTITION BY user_id,lesson_id ORDER BY created_at DESC,id DESC) AS position FROM learning_attempts WHERE submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>now()) UPDATE learning_attempts SET cancelled_at=now() WHERE id IN(SELECT id FROM duplicates WHERE position>1);`,
   );
+  await db.migrate(
+    "learning-005",
+    "CREATE INDEX lessons_course_idx ON lessons(course_id); CREATE INDEX review_owner_course_due_idx ON review_items(user_id,course_id,due_at); CREATE INDEX enrollments_owner_created_idx ON enrollments(user_id,created_at DESC,id);",
+  );
   await db.transaction(async (tx) => {
     for (const [code, name, state] of [
       ["en", "English", "published"],
@@ -123,6 +151,29 @@ export async function createLearningRepository(db: Database) {
         "INSERT INTO lessons(id,course_id,version,content) VALUES ($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING",
         [lesson.id, lesson.courseId, lesson.version, JSON.stringify(lesson)],
       );
+    await tx.query(
+      "INSERT INTO lesson_revisions(lesson_id,version,content) SELECT id,version,content FROM lessons ON CONFLICT(lesson_id,version) DO NOTHING",
+    );
+    for (const { before, after } of seededLessonRevisions) {
+      const original = JSON.stringify(before);
+      const eligible = await tx.query(
+        `SELECT l.id FROM lessons l JOIN lesson_revisions r ON r.lesson_id=l.id AND r.version=l.version
+         WHERE l.id=$1 AND l.version=$2 AND l.content=$3::jsonb AND r.content=l.content AND r.actor IS NULL
+         AND NOT EXISTS (SELECT 1 FROM lesson_revisions later WHERE later.lesson_id=l.id AND later.version>l.version)
+         FOR UPDATE OF l`,
+        [before.id, before.version, original],
+      );
+      if (!eligible.rows.length) continue;
+      await tx.query(
+        "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3)",
+        [after.id, after.version, JSON.stringify(after)],
+      );
+      await tx.query("UPDATE lessons SET version=$2,content=$3 WHERE id=$1", [
+        after.id,
+        after.version,
+        JSON.stringify(after),
+      ]);
+    }
   });
   async function getCourse(id: string) {
     const row = (
@@ -197,7 +248,16 @@ export async function createLearningRepository(db: Database) {
       ).rows;
       return {
         ...course,
-        lessons: rows.map((row) => publicLesson(row.content)),
+        lessons: rows.map(({ content: lesson }) => ({
+          id: lesson.id,
+          courseId: lesson.courseId,
+          title: lesson.title,
+          skill: lesson.skill,
+          level: lesson.level,
+          position: lesson.position,
+          minutes: lesson.minutes,
+          version: lesson.version,
+        })),
       };
     },
     async lesson(id: string) {
@@ -317,9 +377,25 @@ export async function createLearningRepository(db: Database) {
             [courseId],
           )
         ).rows;
-        const bank = contentRows
+        const legacyBank = contentRows
           .flatMap((row) => row.content.questions)
           .slice(0, 6);
+        const rich = contentRows.some((row) => row.content.unit);
+        const richRows = rich
+          ? (
+              await tx.query<{ content: ContentLesson }>(
+                "SELECT s.content FROM lessons s JOIN courses c ON c.id=s.course_id JOIN languages l ON l.code=c.language WHERE c.language=$1 AND c.published=true AND l.state='published' AND s.content->'unit' IS NOT NULL ORDER BY (s.content->>'level')::integer,(s.content->>'position')::integer",
+                [course.language],
+              )
+            ).rows
+          : [];
+        const diagnostic = rich
+          ? diagnosticBank(
+              richRows.map((row) => row.content),
+              principal.userId,
+            )
+          : null;
+        const bank = diagnostic?.questions ?? legacyBank;
         if (!bank.length)
           throw new AppError(
             409,
@@ -330,6 +406,15 @@ export async function createLearningRepository(db: Database) {
           ...contentRows[0]!.content,
           id: `placement-${courseId}`,
           questions: bank,
+          ...(diagnostic
+            ? {
+                diagnostic: diagnostic.snapshot,
+                unit: undefined,
+                text: "",
+                vocabulary: [],
+                explanation: {},
+              }
+            : {}),
         };
         const row = (
           await tx.query<AttemptRow>(
@@ -446,7 +531,19 @@ export async function createLearningRepository(db: Database) {
           true,
         );
         if (attempt.mode === "placement") {
-          const level = result.score >= 80 ? 2 : 1;
+          const level = attempt.content.diagnostic
+            ? diagnosticLevel(
+                questions,
+                attempt.content.diagnostic,
+                new Set(
+                  feedback
+                    .filter((item) => item.correct)
+                    .map((item) => item.questionId),
+                ),
+              )
+            : result.score >= 80
+              ? 2
+              : 1;
           const profile: Enrollment["skillProfile"] = {};
           for (const skill of [
             "reading",
@@ -541,6 +638,9 @@ export async function createLearningRepository(db: Database) {
         }
         return result;
       });
+    },
+    async studyPlan(principal: Principal) {
+      return studyPlan(db, principal.userId);
     },
     async review(principal: Principal) {
       const rows = (

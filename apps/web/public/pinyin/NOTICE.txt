@@ -1,0 +1,28 @@
+Polyglot browser Pinyin dictionary
+
+The adapted Pinyin/Hanzi lexicon is licensed under Creative Commons
+Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+Copyright: CC-CEDICT contributors / MDBG.
+Original project: https://cc-cedict.org/
+Source and release: https://www.mdbg.net/chinese/dictionary?page=cedict
+License: https://creativecommons.org/licenses/by-sa/4.0/
+Local license: LICENSE-CC-BY-SA-4.0.html
+Local adapted data: lexicon.tsv
+Local provenance and SHA-256 checksums: manifest.json
+
+Changes: removed English definitions and entries containing non-Hanzi words
+or unsupported non-Mandarin spellings; selected simplified Hanzi;
+normalized u: to v; deduplicated readings; added jieba word frequencies.
+No lesson words, question targets or answer keys were injected.
+You may redistribute or adapt this lexicon under CC BY-SA 4.0, with attribution
+and the same license. The dictionary data license applies to this adapted
+lexicon; it does not declare a license for the application's independent code.
+
+Word-frequency data: jieba v0.42.1, by Sun Junyi, copyright (c) 2013.
+Source: https://github.com/fxsjy/jieba/tree/v0.42.1
+License: MIT, preserved in LICENSE-jieba-MIT.txt.
+
+The repository includes the original compressed snapshots in data/pinyin,
+and scripts/pinyin-dictionary.py regenerates lexicon.tsv and manifest.json
+offline. No conversion request is sent to an external server. The application
+must load the bundled dictionary asset before browser conversion is available.

@@ -1,0 +1,334 @@
+import { useEffect, useRef, useState } from "react";
+import type { Lesson } from "../../../packages/contracts/index.js";
+import { useApp } from "./context.js";
+import { recordingCopy } from "./recording-copy.js";
+import {
+  deleteLocalRecording,
+  listLocalRecordings,
+  saveLocalRecording,
+  RecordingStorageError,
+  LOCAL_RECORDING_LIMITS,
+  type LocalRecording,
+} from "./local-recordings.js";
+type Stage = "idle" | "starting" | "recording" | "saving";
+export function LocalSpeaking({
+  lesson,
+  taskId,
+}: {
+  lesson: Lesson;
+  taskId: string;
+}) {
+  const { user, locale, t } = useApp(),
+    copy = recordingCopy(locale);
+  const scope = {
+    owner: user.id,
+    lessonId: lesson.id,
+    version: lesson.version,
+    taskId,
+  };
+  const supported =
+    !!navigator.mediaDevices?.getUserMedia &&
+    typeof MediaRecorder !== "undefined";
+  const [consent, setConsent] = useState(false),
+    [stage, setStage] = useState<Stage>("idle"),
+    [seconds, setSeconds] = useState(0),
+    [clips, setClips] = useState<LocalRecording[]>([]),
+    [pending, setPending] = useState<LocalRecording | null>(null),
+    [loading, setLoading] = useState(true),
+    [error, setError] = useState("");
+  const alive = useRef(true),
+    active = useRef(false),
+    recorder = useRef<MediaRecorder | null>(null),
+    stream = useRef<MediaStream | null>(null),
+    discard = useRef(false),
+    timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
+    ticker = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
+  async function refresh() {
+    setLoading(true);
+    try {
+      const items = await listLocalRecordings(scope);
+      if (alive.current) setClips(items);
+    } catch {
+      if (alive.current) setError(copy.failed);
+    } finally {
+      if (alive.current) setLoading(false);
+    }
+  }
+  function release() {
+    const current = recorder.current;
+    recorder.current = null;
+    if (current) {
+      current.onstop = null;
+      current.onerror = null;
+      current.ondataavailable = null;
+      if (current.state !== "inactive") current.stop();
+    }
+    clearTimeout(timer.current);
+    clearInterval(ticker.current);
+    stream.current?.getTracks().forEach((track) => track.stop());
+    stream.current = null;
+  }
+  useEffect(() => {
+    alive.current = true;
+    void refresh();
+    return () => {
+      alive.current = false;
+      discard.current = true;
+      release();
+    };
+  }, []);
+  async function keep(clip: LocalRecording) {
+    setStage("saving");
+    setPending(clip);
+    setError("");
+    try {
+      await saveLocalRecording(clip);
+      if (alive.current) {
+        setPending(null);
+        await refresh();
+      }
+    } catch (e) {
+      if (alive.current)
+        setError(
+          e instanceof RecordingStorageError
+            ? e.code === "QUOTA"
+              ? copy.quota
+              : copy.tooLarge
+            : copy.storage,
+        );
+    } finally {
+      if (alive.current) {
+        active.current = false;
+        setStage("idle");
+      }
+    }
+  }
+  async function start() {
+    if (!consent || !supported || active.current || pending) return;
+    active.current = true;
+    setStage("starting");
+    setError("");
+    discard.current = false;
+    setSeconds(0);
+    try {
+      const media = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: false,
+      });
+      if (!alive.current) {
+        media.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      stream.current = media;
+      const mimeType = [
+        "audio/webm;codecs=opus",
+        "audio/ogg;codecs=opus",
+        "audio/mp4",
+      ].find((type) => MediaRecorder.isTypeSupported(type));
+      const current = new MediaRecorder(media, {
+        ...(mimeType ? { mimeType } : {}),
+        audioBitsPerSecond: 64000,
+      });
+      recorder.current = current;
+      const chunks: Blob[] = [];
+      let bytes = 0;
+      const began = performance.now();
+      current.ondataavailable = (event) => {
+        if (!alive.current || recorder.current !== current) return;
+        if (event.data.size) {
+          chunks.push(event.data);
+          bytes += event.data.size;
+          if (
+            bytes > LOCAL_RECORDING_LIMITS.clipBytes &&
+            current.state === "recording"
+          )
+            current.stop();
+        }
+      };
+      current.onerror = () => {
+        if (!alive.current || recorder.current !== current) return;
+        discard.current = true;
+        release();
+        if (alive.current) {
+          active.current = false;
+          setStage("idle");
+          setError(copy.unavailable);
+        }
+      };
+      current.onstop = () => {
+        if (recorder.current !== current) return;
+        release();
+        if (!alive.current || discard.current) {
+          if (alive.current) {
+            active.current = false;
+            setStage("idle");
+          }
+          return;
+        }
+        const clip: LocalRecording = {
+          ...scope,
+          id: crypto.randomUUID(),
+          blob: new Blob(chunks, {
+            type: current.mimeType || mimeType || "audio/webm",
+          }),
+          durationSeconds: (performance.now() - began) / 1000,
+          createdAt: new Date().toISOString(),
+        };
+        void keep(clip);
+      };
+      current.start(250);
+      setStage("recording");
+      timer.current = setTimeout(() => {
+        if (recorder.current === current && current.state === "recording")
+          current.stop();
+      }, LOCAL_RECORDING_LIMITS.seconds * 1000);
+      ticker.current = setInterval(() => {
+        if (alive.current && recorder.current === current)
+          setSeconds(Math.floor((performance.now() - began) / 1000));
+      }, 250);
+    } catch {
+      release();
+      if (alive.current) {
+        active.current = false;
+        setStage("idle");
+        setError(copy.unavailable);
+      }
+    }
+  }
+  const [links, setLinks] = useState<
+    { clip: LocalRecording; url: string; unsaved: boolean }[]
+  >([]);
+  useEffect(() => {
+    const next = [
+      ...(pending ? [{ clip: pending, unsaved: true }] : []),
+      ...clips.map((clip) => ({ clip, unsaved: false })),
+    ].map((entry) => ({ ...entry, url: URL.createObjectURL(entry.clip.blob) }));
+    setLinks(next);
+    return () => next.forEach((entry) => URL.revokeObjectURL(entry.url));
+  }, [clips, pending]);
+  return (
+    <section className="local-recordings" aria-label={copy.title}>
+      <h3>{copy.title}</h3>
+      <p className="muted">{copy.notice}</p>
+      <p className="muted">{copy.limit}</p>
+      {!supported && <p>{copy.unsupported}</p>}
+      <label className="record-consent">
+        <input
+          type="checkbox"
+          checked={consent}
+          disabled={stage !== "idle"}
+          onChange={(e) => setConsent(e.target.checked)}
+        />
+        {copy.consent}
+      </label>
+      <div className="action-row">
+        <button
+          type="button"
+          disabled={
+            !supported || !consent || stage !== "idle" || loading || !!pending
+          }
+          onClick={() => void start()}
+        >
+          {stage === "starting" ? copy.preparing : copy.start}
+        </button>
+        {stage === "recording" && (
+          <>
+            <output aria-label={copy.timer}>
+              {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+            </output>
+            <button
+              type="button"
+              onClick={() => {
+                if (recorder.current?.state === "recording")
+                  recorder.current.stop();
+              }}
+            >
+              {copy.stop}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                discard.current = true;
+                if (recorder.current?.state === "recording")
+                  recorder.current.stop();
+              }}
+            >
+              {copy.discard}
+            </button>
+          </>
+        )}
+      </div>
+      {stage === "saving" && <p role="status">{copy.saving}</p>}
+      {error && <p role="alert">{error}</p>}
+      {pending && (
+        <p>
+          {copy.retained}{" "}
+          <button
+            type="button"
+            disabled={stage !== "idle"}
+            onClick={() => {
+              if (active.current) return;
+              active.current = true;
+              void keep(pending);
+            }}
+          >
+            {copy.retry}
+          </button>
+        </p>
+      )}
+      {!loading && !links.length && <p>{copy.empty}</p>}
+      {links.map(({ clip, url, unsaved }) => (
+        <article key={clip.id}>
+          <p>
+            {unsaved ? copy.retained : copy.saved} ·{" "}
+            <time dateTime={clip.createdAt}>
+              {new Date(clip.createdAt).toLocaleString(locale)}
+            </time>{" "}
+            · {Math.round(clip.durationSeconds)}s
+          </p>
+          <audio src={url} controls preload="metadata" />
+          <div className="action-row">
+            <a
+              href={url}
+              download={`${lesson.id}-v${lesson.version}-${clip.id}.${clip.blob.type.includes("mp4") ? "mp4" : clip.blob.type.includes("ogg") ? "ogg" : "webm"}`}
+            >
+              {copy.download}
+            </a>
+            <button
+              type="button"
+              disabled={stage !== "idle"}
+              onClick={() => {
+                if (unsaved) {
+                  setPending(null);
+                  setError("");
+                  return;
+                }
+                setError("");
+                void deleteLocalRecording(user.id, clip.id)
+                  .then(() => {
+                    if (alive.current) void refresh();
+                  })
+                  .catch(() => {
+                    if (alive.current) setError(copy.failed);
+                  });
+              }}
+            >
+              {copy.remove}
+            </button>
+          </div>
+        </article>
+      ))}
+      {error && !pending && stage === "idle" && (
+        <button
+          type="button"
+          onClick={() => {
+            setError("");
+            void refresh();
+          }}
+        >
+          {t("retry")}
+        </button>
+      )}
+    </section>
+  );
+}
