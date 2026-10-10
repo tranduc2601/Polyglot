@@ -1,1 +1,4 @@
 * text=auto eol=lf
+/apps/web/public/** -text
+/data/pinyin/*.gz -text
+/scripts/audio-input.json -text
