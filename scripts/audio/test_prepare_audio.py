@@ -14,6 +14,35 @@ sys.dont_write_bytecode = True
 
 
 class AudioPreparationTests(unittest.TestCase):
+    def test_native_timeout_stops_only_the_owned_worker_and_publishes_nothing(self):
+        module=self.preparer()
+        self.assertTrue(hasattr(module.NativeTtsWorker, '_next_response'), 'Native worker has no response deadline')
+        original=module.subprocess.Popen
+        code="import sys,time; print('{\"ready\":true}',flush=True); sys.stdin.readline(); time.sleep(60)"
+        def start(*args,**kwargs):
+            return original([sys.executable,'-u','-c',code],**kwargs)
+        with tempfile.TemporaryDirectory() as temporary, patch.object(module.subprocess,'Popen',side_effect=start), \
+                patch.object(module,'WORKER_REQUEST_TIMEOUT',.05):
+            worker=module.NativeTtsWorker(Path(temporary),2,'en')
+            try:
+                path=Path(temporary)/'must-not-exist.wav'
+                with self.assertRaisesRegex(ValueError,'deadline'):
+                    worker.write_wave({'id':'timeout','language':'en','text':'Hello.'},{'sid':0,'speed':.9},path)
+                self.assertIsNotNone(worker.process.poll())
+                self.assertFalse(path.exists())
+            finally:worker.close()
+
+    def test_only_one_preparation_can_own_an_output_and_the_lock_releases(self):
+        module = self.preparer()
+        with tempfile.TemporaryDirectory() as temporary:
+            cache, output = Path(temporary)/'cache', Path(temporary)/'output'
+            with module.preparation_lock(cache, output):
+                with self.assertRaisesRegex(ValueError, 'already running'):
+                    with module.preparation_lock(cache, output):
+                        self.fail('A duplicate producer acquired the output')
+            with module.preparation_lock(cache, output):
+                self.assertFalse(output.exists())
+
     @classmethod
     def setUpClass(cls):
         if SCRIPT.exists():

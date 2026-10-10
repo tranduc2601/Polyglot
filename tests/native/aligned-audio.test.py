@@ -1,0 +1,76 @@
+"""Run explicitly with the pinned local neural models installed."""
+from pathlib import Path
+import hashlib
+import importlib
+import json
+import sys
+import tempfile
+import unittest
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'scripts'))
+sys.path.insert(0,str(ROOT/'scripts/audio'))
+from audio.native_duration import AlignedTts, verify_alignment
+preparation=importlib.import_module('prepare-audio')
+
+
+class NativeAlignedAudioTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.temporary=tempfile.TemporaryDirectory()
+        cls.out=Path(cls.temporary.name)
+        cls.engines={language:AlignedTts(preparation,preparation.download_model(ROOT/'.data/audio-models',True,language),
+                                       language,2,cls.out/language) for language in ['en','zh']}
+
+    @classmethod
+    def tearDownClass(cls): cls.temporary.cleanup()
+
+    def test_english_coarticulation_numbers_and_sentence_boundaries(self):
+        entry={'id':'native-en','language':'en','text':'There are 1,200 students. Their teacher is here.'}
+        self.assert_native(entry)
+
+    def test_mandarin_erhua_context_and_percentage_preserve_exact_source(self):
+        entry={'id':'native-zh','language':'zh','text':'在银行等一会儿，75%的学生来了。'}
+        result=self.assert_native(entry)
+        spans=[entry['text'].encode('utf-16-le')[t['startOffset']*2:t['endOffset']*2].decode('utf-16-le') for t in result['alignment']['tokens']]
+        self.assertIn('会儿',spans)
+        self.assertIn('75%',spans)
+
+    def test_melo_native_tones_context_overrides_and_original_source(self):
+        engine=AlignedTts(preparation,ROOT/'.data/audio-models/vits-melo-tts-zh_en','zh',2,self.out/'melo',model_kind='melo')
+        entry={'id':'native-melo','language':'zh','text':'请重读诗句：在银行等一会儿，比例75%。'}
+        result=self.assert_native(entry,engine,{'sid':0,'speed':.95,'silenceScale':.6,'sampleRate':44100})
+        self.assertEqual(result['sampleRate'],44100)
+        batches,spans=engine.plan(entry)
+        unit=next(s for s in spans if entry['text'][s[0]:s[1]]=='重')
+        bi,left,_,right=unit[2:];phones=[(engine.symbols[int(v)%1024],int(v)//1024) for v in batches[bi][0,left:right] if int(v)%1024]
+        self.assertEqual(phones,[('ch',2),('ong',2)])
+        stress={'id':'stress','language':'zh','text':'重读这个音节。'}
+        batches,spans=engine.plan(stress);unit=spans[0];bi,left,_,right=unit[2:]
+        phones=[(engine.symbols[int(v)%1024],int(v)//1024) for v in batches[bi][0,left:right] if int(v)%1024]
+        self.assertEqual(phones,[('zh',4),('ong',4)])
+
+    def assert_native(self,entry,engine=None,voice=None):
+        engine=engine or self.engines[entry['language']]
+        path=self.out/(entry['id']+'.wav')
+        result=engine.write_wave(entry,voice or preparation.CONFIG['voices'][entry['language']],path)
+        inspected=preparation.inspect_wave(path)
+        self.assertEqual(result['sha256'],inspected['sha256'])
+        self.assertEqual(result['alignment']['wavSha256'],hashlib.sha256(path.read_bytes()).hexdigest())
+        self.assertEqual(result['alignment']['textSha256'],hashlib.sha256(entry['text'].encode()).hexdigest())
+        evidence=json.loads(path.with_suffix('.timing.json').read_text(encoding='utf8'))
+        self.assertTrue(verify_alignment(entry,result,evidence))
+        self.assertGreater(len(result['alignment']['tokens']),3)
+        for batch in evidence['batches']:
+            self.assertEqual(sum(batch['durations'])*batch['hop'],batch['rawFrames'])
+            self.assertEqual(batch['rawFrames']-sum(end-start for start,end in batch['cuts']),batch['frames'])
+        altered=json.loads(json.dumps(result))
+        altered['alignment']['tokens'][0]['endSeconds']+=.1
+        self.assertFalse(verify_alignment(entry,altered,evidence))
+        self.assertFalse(verify_alignment({**entry,'text':entry['text']+'!'},result,evidence))
+        evidence['batches'][0]['durations'][0]+=1
+        self.assertFalse(verify_alignment(entry,result,evidence))
+        return result
+
+
+if __name__=='__main__': unittest.main()

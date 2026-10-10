@@ -47,7 +47,7 @@ try {
     const directory = join(root, '.data/tools/audio-python');
     python = join(directory, 'python.exe');
     try {
-      await run(python, ['-c', 'import sherpa_onnx,numpy; assert sherpa_onnx.__version__ == "1.13.8" and numpy.__version__ == "2.2.6"'], { stdio: 'ignore' });
+      await run(python, ['-c', 'import sherpa_onnx,numpy,onnx,onnxruntime,rapidfuzz; assert (sherpa_onnx.__version__,numpy.__version__,onnx.__version__,onnxruntime.__version__,rapidfuzz.__version__) == ("1.13.8","2.2.6","1.20.1","1.24.4","3.14.3")'], { stdio: 'ignore' });
     } catch {
       if (offline) throw new Error('Local audio Python runtime is unavailable; run preparation online once');
       await mkdir(directory, { recursive: true });

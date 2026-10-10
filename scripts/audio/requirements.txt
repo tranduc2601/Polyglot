@@ -1,3 +1,6 @@
 sherpa-onnx==1.13.8
 sherpa-onnx-core==1.13.8
 numpy==2.2.6
+onnx==1.20.1
+onnxruntime==1.24.4
+rapidfuzz==3.14.3

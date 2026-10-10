@@ -115,3 +115,79 @@ prototype also briefly used the previous Mandarin loop's IDs in a Piper probe;
 that diagnostic result was discarded and the correctly scoped English probe
 rerun. Neither mistake changed published audio. The remaining catalog/voice
 gates, Task 6 integration and final review are still required before handoff.
+
+## Native catalog pipeline checkpoint
+
+`--aligned` is an opt-in preparation path; published samples and the default
+preparation mode still use the existing voices. It runs a complete native
+source-mapping preflight before creating any WAV, then obtains waveform and
+phoneme duration tensors in the same ONNX invocation. Piper's stochastic
+durations cannot be applied retrospectively to a previous WAV. Repeated Kokoro
+generation also produced different sample values, so comparing two separate
+generations is not evidence of identical PCM edits.
+
+Source mapping covers ordinary words, grouped numbers/dates/percentages,
+Chinese erhua spans and source units crossing a model's native chunk boundary.
+English linking /r/ uses actual native separators or contextual native frontend
+evidence. Ambiguous cross-word phoneme changes fail preparation. Long silent
+intervals are shortened using the native pause policy; token offsets follow
+the actual deleted PCM frames. English segments in Mandarin are resampled from
+22.05 kHz to 24 kHz, with source boundaries transformed by the exact resampling
+ratio and segment frame counts. No equal-duration timestamps are generated.
+
+Each WAV has a `.timing.json` trace with the actual IDs, durations, PCM edits,
+source spans and segment frame counts. Alignment binds source, WAV and trace
+SHA-256 values. Verification recomputes boundaries and rejects altered or
+missing evidence. A native OS file lock permits one producer for each output;
+the published manifest is replaced only after all entries validate.
+
+The maintained preflight audited all 3,267 entries, 133,692 source units and
+14,399 native batches in 17.97 seconds. This is source-to-phoneme evidence, not
+full catalog waveform generation or listening acceptance. Native same-pass
+tests passed 2/2 (12.050 seconds); mixed preparation, offline reuse and corrupt
+trace rejection passed 1/1 (15.333 seconds). Mapping tests passed 10/10; PCM
+timing tests passed 5/5; preparation regression/locking passed 13/13. Source
+146/146 and typecheck passed. Existing published assets independently passed
+offline verification: 3,267 reused, zero generated, 146.06 seconds.
+
+Preparation commands (PowerShell, from the repository root):
+
+```powershell
+npm run audio:prepare -- --offline --alignment-preflight-only .data/native-alignment-preflight.json
+# Only after choosing and validating the publication voice:
+npm run audio:prepare -- --offline --aligned
+npm run audio:verify -- --aligned
+```
+
+The earlier A/B listening question is still pending. MeloTTS is being evaluated
+as a replacement candidate; native feasibility or recognition alone does not
+establish clearer or more natural speech. No full-catalog producer has started.
+
+The pinned Melo candidate now has a native duration path as well. Its frontend
+echo captures the actual phoneme IDs and tones separately from the audio model;
+published PCM never comes from that echo. The single-speaker native model uses
+speaker ID 1 from model metadata, as the pinned [Sherpa implementation](https://github.com/k2-fsa/sherpa-onnx/blob/v1.13.8/sherpa-onnx/csrc/offline-tts-vits-model.cc)
+does, and returns 44.1 kHz PCM with a 512-frame duration hop. Chinese syllable
+edges are validated against actual paired phone/tone inputs. Authored rereading
+contexts change 重 to chong2 while stress-reading contexts retain zhong4;
+normalizing unsupported quotation/pause punctuation preserves the source text.
+
+The maintained candidate preflight passed all 3,267 entries / 133,692 source
+units / 14,673 native batches in 41.36 seconds without dropped-phoneme warnings.
+Native generation/context/integrity tests passed 3/3 (19.587 seconds), and both
+Kokoro/Piper and Melo/Piper mixed pipelines passed 2/2 (27.956 seconds).
+Preparation ownership/deadline regressions passed 14/14 (0.514 seconds);
+timeouts terminate only the owned worker and publish no WAV. Source mapping
+tests passed 11/11. The original 3,267 published entries remain unchanged.
+
+```powershell
+npm run audio:prepare -- --offline --mandarin-candidate melo --alignment-preflight-only .data/native-melo-preflight.json
+```
+
+Ruling: candidate generation may run in an isolated, ignored staging directory
+after its license, pinned archive, native pronunciation, alignment and resource
+probes pass. Publication remains gated on full asset validation and actual
+listening evidence. This keeps useful technical work moving while the optional
+A/B response is pending; if another voice is preferred, the staged candidate
+may need to be regenerated. At most one producer may own an output. Freeze its
+input, configuration and preparation code before a long catalog run.

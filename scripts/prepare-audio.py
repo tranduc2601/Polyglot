@@ -1,9 +1,12 @@
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import math
 import os
 import re
+from queue import Queue, Empty
+from threading import Thread
 import subprocess
 import sys
 import tarfile
@@ -17,17 +20,21 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 CONFIG = json.loads((ROOT / "scripts/audio-models.json").read_text(encoding="utf-8"))
 CONTEXT_LEXICON = ROOT / "scripts/audio/zh-context-lexicon.txt"
 CONTEXT_BYTES = CONTEXT_LEXICON.read_bytes()
 CONTEXT_PHRASES = tuple(line.split()[0] for line in CONTEXT_BYTES.decode("utf-8").splitlines() if line.strip())
 CONTEXT_SHA256 = hashlib.sha256(CONTEXT_BYTES).hexdigest()
+WORKER_REQUEST_TIMEOUT = 600
 LATIN = "A-Za-zÀ-ÖØ-öø-ÿ"
 ENGLISH_SPAN = re.compile(
     rf"[{LATIN}][{LATIN}0-9]*(?:['’\-][{LATIN}0-9]+)*"
     rf"(?:(?:[ \t\r\n]+|[,;:][ \t]+)[{LATIN}0-9]+(?:['’\-][{LATIN}0-9]+)*)*[.!?]?"
 )
 PERCENT_NUMBER = re.compile(r"([0-9]+(?:\.[0-9]+)?)\s*[%％]")
+MELO_PUNCTUATION = str.maketrans({character: "," for character in "—／：；"} |
+                               {character: "" for character in "‘’“”《》【】"})
 
 
 def validate_entries(entries):
@@ -62,10 +69,13 @@ def content_hash(entry, settings):
     return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
-def spoken_text(entry):
+def spoken_text(entry, model_kind=None):
     if entry["language"] != "zh":
         return entry["text"]
-    return PERCENT_NUMBER.sub(r"百分之\1", entry["text"].replace("〇", "零"))
+    text = PERCENT_NUMBER.sub(r"百分之\1", entry["text"].replace("〇", "零"))
+    if (model_kind or CONFIG["model"].get("kind")) == "melo":
+        text = text.translate(MELO_PUNCTUATION)
+    return text
 
 
 def pronunciation_transforms(entry):
@@ -74,6 +84,8 @@ def pronunciation_transforms(entry):
     transforms = ["zh-ideographic-zero-v1"] if "〇" in entry["text"] else []
     if PERCENT_NUMBER.search(entry["text"]):
         transforms.append("zh-percent-v1")
+    if CONFIG["model"].get("kind") == "melo" and entry["text"].translate(MELO_PUNCTUATION) != entry["text"]:
+        transforms.append("zh-melo-punctuation-v1")
     return transforms
 
 
@@ -102,7 +114,7 @@ def mixed_speech_settings(entry):
     segments = speech_segments(entry)
     if entry["language"] != "zh" or not any(segment["language"] == "en" for segment in segments):
         return None
-    return {"policy": "english-spans-piper-linear-pcm-v1", "sampleRate": 24000,
+    return {"policy": "english-spans-piper-linear-pcm-v1", "sampleRate": CONFIG["voices"]["zh"]["sampleRate"],
             "englishEngine": {**CONFIG["engine"], "model": CONFIG["englishModel"]["name"],
                               "modelArchiveSha256": CONFIG["englishModel"]["sha256"], "pipelineVersion": 3},
             "englishVoice": CONFIG["voices"]["en"], "segments": segments}
@@ -113,10 +125,41 @@ def file_hash(path):
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
-def write_json(path, value):
+@contextmanager
+def preparation_lock(cache, output):
+    directory = cache / ".preparation-locks"
+    directory.mkdir(parents=True, exist_ok=True)
+    key = hashlib.sha256(str(output.resolve()).casefold().encode()).hexdigest()
+    with (directory / (key + ".lock")).open("a+b") as lock:
+        lock.seek(0, 2)
+        if lock.tell() == 0:
+            lock.write(b"0")
+            lock.flush()
+        lock.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
+            raise ValueError("Audio preparation is already running for this output") from error
+        try:
+            yield
+        finally:
+            lock.seek(0)
+            if os.name == "nt":
+                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
+def write_json(path, value, compact=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=None if compact else 2,
+                                   separators=(",", ":") if compact else None) + "\n", encoding="utf-8")
     os.replace(temporary, path)
 
 
@@ -127,7 +170,7 @@ def inspect_wave(path):
             data = wav.readframes(frames)
     except (wave.Error, EOFError) as error:
         raise ValueError(f"Invalid WAV: {path.name}") from error
-    if channels != 1 or width != 2 or rate not in (22050, 24000) or frames < 480 or len(data) != frames * width:
+    if channels != 1 or width != 2 or rate not in (22050, 24000, 44100) or frames < 480 or len(data) != frames * width:
         raise ValueError(f"Truncated or unsupported WAV: {path.name}")
     samples = array("h", data)
     if sys.byteorder != "little":
@@ -148,8 +191,11 @@ def download_model(cache, offline, language="zh"):
     model = model_for(language)
     directory = cache / model["directory"]
     required = ([model["file"], "tokens.txt", "MODEL_CARD"] if language == "en" else
+                ["model.onnx", "tokens.txt", "lexicon.txt", "LICENSE", "date.fst", "phone.fst", "number.fst"]
+                if model.get("kind") == "melo" else
                 ["model.int8.onnx", "voices.bin", "tokens.txt", "lexicon-us-en.txt", "lexicon-zh.txt", "LICENSE"])
-    required.append("espeak-ng-data/phontab")
+    if model.get("kind") != "melo":
+        required.append("espeak-ng-data/phontab")
     marker = directory / ".verified.json"
     if marker.exists() and all((directory / name).is_file() for name in required):
         verified = json.loads(marker.read_text(encoding="utf-8"))
@@ -182,31 +228,39 @@ def download_model(cache, offline, language="zh"):
     return directory
 
 
-def create_tts(directory, threads, language="zh"):
+def create_tts(directory, threads, language="zh", *, model_path=None, silence_scale=.2, model_kind=None):
     import sherpa_onnx
 
     if sherpa_onnx.__version__ != CONFIG["engine"]["version"]:
         raise ValueError("Installed sherpa-onnx version differs from scripts/audio-models.json")
-    if language == "en":
+    kind = model_kind or ("piper" if language == "en" else CONFIG["model"].get("kind", "kokoro"))
+    if kind == "melo":
+        model_config = sherpa_onnx.OfflineTtsModelConfig(
+            vits=sherpa_onnx.OfflineTtsVitsModelConfig(model=str(model_path or directory / "model.onnx"),
+                tokens=str(directory / "tokens.txt"), lexicon=str(directory / "lexicon.txt")),
+            provider="cpu", num_threads=threads, debug=False,
+        )
+    elif language == "en":
         model_config = sherpa_onnx.OfflineTtsModelConfig(
             vits=sherpa_onnx.OfflineTtsVitsModelConfig(
-                model=str(directory / CONFIG["englishModel"]["file"]),
+                model=str(model_path or directory / CONFIG["englishModel"]["file"]),
                 tokens=str(directory / "tokens.txt"), data_dir=str(directory / "espeak-ng-data"),
             ), provider="cpu", num_threads=threads, debug=False,
         )
     else:
         model_config = sherpa_onnx.OfflineTtsModelConfig(
             kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(
-                model=str(directory / "model.int8.onnx"), voices=str(directory / "voices.bin"),
+                model=str(model_path or directory / "model.int8.onnx"), voices=str(directory / "voices.bin"),
                 tokens=str(directory / "tokens.txt"), data_dir=str(directory / "espeak-ng-data"),
                 lexicon=",".join([str(CONTEXT_LEXICON)] + [str(directory / name) for name in ["lexicon-us-en.txt", "lexicon-zh.txt"]]),
             ), provider="cpu", num_threads=threads, debug=False,
         )
     config = sherpa_onnx.OfflineTtsConfig(
         model=model_config,
-        rule_fsts=(",".join(str(directory / name) for name in ["date-zh.fst", "phone-zh.fst", "number-zh.fst"])
+        rule_fsts=(",".join(str(directory / name) for name in (["date.fst", "phone.fst", "number.fst"] if kind == "melo" else ["date-zh.fst", "phone-zh.fst", "number-zh.fst"]))
                    if language == "zh" else ""),
         max_num_sentences=1,
+        silence_scale=silence_scale,
     )
     if not config.validate():
         raise ValueError(f"Invalid {language} model configuration")
@@ -214,29 +268,50 @@ def create_tts(directory, threads, language="zh"):
 
 
 class NativeTtsWorker:
-    def __init__(self, directory, threads, language):
+    def __init__(self, directory, threads, language, aligned=False):
+        self.aligned = aligned
         self.diagnostics = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
             [sys.executable, "-X", "utf8", "-u", str(Path(__file__).resolve()),
-             "--worker", str(directory), "--language", language, "--threads", str(threads)],
+             "--worker", str(directory), "--language", language, "--threads", str(threads),
+             *(["--aligned"] if aligned else []),
+             *(["--mandarin-candidate", "melo"] if CONFIG["model"].get("kind") == "melo" else [])],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.diagnostics,
             encoding="utf-8", bufsize=1, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
+        self.responses = Queue(maxsize=2)
+        self.reader = Thread(target=self._read_responses, daemon=True)
+        self.reader.start()
         try:
-            response = self.process.stdout.readline()
+            response = self._next_response(60)
             if not response or not json.loads(response).get("ready"):
-                raise ValueError("Native audio worker failed to initialize")
+                self.diagnostics.seek(0)
+                diagnostic = self.diagnostics.read().decode("utf8", errors="replace")
+                raise ValueError(f"Native audio worker failed to initialize: {diagnostic.strip()}")
         except Exception:
             self.close()
             raise
 
+    def _read_responses(self):
+        for line in self.process.stdout:
+            self.responses.put(line)
+        self.responses.put(None)
+
+    def _next_response(self, timeout=None):
+        try:
+            return self.responses.get(timeout=WORKER_REQUEST_TIMEOUT if timeout is None else timeout)
+        except Empty as error:
+            self.process.kill()
+            self.process.wait(timeout=5)
+            raise ValueError("Native audio worker exceeded its response deadline") from error
+
     def write_wave(self, entry, voice, path):
-        staging = path.with_name(path.name + ".native-tmp")
+        staging = path.with_name(path.stem + ".native-tmp.wav") if self.aligned else path.with_name(path.name + ".native-tmp")
         offset = self.diagnostics.seek(0, 2)
         try:
             self.process.stdin.write(json.dumps({"entry": entry, "voice": voice, "path": str(staging)}) + "\n")
             self.process.stdin.flush()
-            line = self.process.stdout.readline()
+            line = self._next_response()
             self.diagnostics.seek(offset)
             warning = self.diagnostics.read().decode("utf-8", errors="replace")
             if not line:
@@ -244,18 +319,50 @@ class NativeTtsWorker:
             response = json.loads(line)
             if "error" in response:
                 raise ValueError(response["error"])
+            if self.aligned:
+                from audio.native_duration import verify_alignment
+                inspected = inspect_wave(staging)
+                result = {**inspected, "alignment": response["alignment"]}
+                evidence = json.loads(staging.with_suffix(".timing.json").read_text(encoding="utf8"))
+                if not verify_alignment(entry, result, evidence):
+                    raise ValueError("Native worker timing evidence is invalid")
+                promote_wave(staging, path, warning, entry["id"])
+                os.replace(staging.with_suffix(".timing.json"), path.with_suffix(".timing.json"))
+                return result
             return promote_wave(staging, path, warning, entry["id"])
         finally:
             staging.unlink(missing_ok=True)
+            if self.aligned:
+                staging.with_suffix(".timing.json").unlink(missing_ok=True)
+
+    def preflight(self, entry):
+        if not self.aligned:
+            raise ValueError("Timing preflight requires an aligned worker")
+        offset = self.diagnostics.seek(0, 2)
+        self.process.stdin.write(json.dumps({"action": "plan", "entry": entry}) + "\n")
+        self.process.stdin.flush()
+        line = self._next_response(30)
+        self.diagnostics.seek(offset)
+        warning = self.diagnostics.read().decode("utf8", errors="replace")
+        if not line:
+            raise ValueError("Native timing worker exited during source mapping")
+        response = json.loads(line)
+        if "error" in response or re.search(r"Skip unknown phonemes|Skip OOV token|Ignore OOV", warning):
+            raise ValueError(response.get("error", f"Native frontend dropped a phoneme: {warning.strip()}"))
+        return response
 
     def close(self):
-        self.process.stdin.close()
+        try:
+            self.process.stdin.close()
+        except BrokenPipeError:
+            pass
         try:
             self.process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.wait()
         finally:
+            self.reader.join(timeout=5)
             self.process.stdout.close()
             self.diagnostics.close()
 
@@ -306,20 +413,48 @@ def join_waves(sources, path, rate):
         temporary.unlink(missing_ok=True)
 
 
-def generate_mixed_wave(workers, entry, mixed, path, cache, threads, offline):
+def generate_mixed_wave(workers, entry, mixed, path, cache, threads, offline, aligned=False):
     with tempfile.TemporaryDirectory(prefix="mixed-audio-", dir=path.parent) as temporary:
-        sources = []
+        sources, parts = [], []
+        source_offset = 0
         for index, segment in enumerate(mixed["segments"]):
             if not any(character.isalnum() for character in segment["text"]):
+                source_offset += len(segment["text"].encode("utf-16-le")) // 2
                 continue
             language = segment["language"]
             if language not in workers:
-                workers[language] = NativeTtsWorker(download_model(cache, offline, language), threads, language)
+                workers[language] = NativeTtsWorker(download_model(cache, offline, language), threads, language, aligned=True) if aligned else NativeTtsWorker(download_model(cache, offline, language), threads, language)
             source = Path(temporary) / f"{index}.wav"
             generate_wave(workers[language], {"id": f"{entry['id']}-segment-{index}", **segment},
                           CONFIG["voices"][language], source)
             sources.append(source)
-        return join_waves(sources, path, mixed["sampleRate"])
+            if aligned:
+                parts.append((source_offset, json.loads(source.with_suffix(".timing.json").read_text(encoding="utf8"))))
+            source_offset += len(segment["text"].encode("utf-16-le")) // 2
+        inspected = join_waves(sources, path, mixed["sampleRate"])
+        if not aligned:
+            return inspected
+        from audio.native_duration import digest, aligned_tokens, verify_alignment
+        evidence = {"schemaVersion": 1, "modelSha256": {}, "textSha256": hashlib.sha256(entry["text"].encode()).hexdigest(),
+                    "sampleRate": mixed["sampleRate"], "frames": round(inspected["durationSeconds"] * mixed["sampleRate"]),
+                    "wavSha256": inspected["sha256"], "batches": [], "units": [], "segments": []}
+        with wave.open(str(path), "rb") as wav:
+            evidence["frames"] = wav.getnframes()
+        for offset, part in parts:
+            first = len(evidence["batches"])
+            evidence["batches"].extend(part["batches"])
+            evidence["units"].extend([[start+offset, end+offset, first+bi, left, first+last, right]
+                                      for start, end, bi, left, last, right in part["units"]])
+            evidence["modelSha256"][str(part["sampleRate"])] = part["modelSha256"]
+            evidence["segments"].append({"firstBatch": first, "endBatch": len(evidence["batches"]),
+                                         "sampleRate": part["sampleRate"], "frames": part["frames"],
+                                         "outputFrames": round(part["frames"] * mixed["sampleRate"] / part["sampleRate"])})
+        result = {**inspected, "alignment": {"schemaVersion": 1, "method": "native-duration-v1", "textSha256": evidence["textSha256"],
+                   "wavSha256": inspected["sha256"], "evidenceSha256": digest(evidence), "tokens": aligned_tokens(evidence)}}
+        if not verify_alignment(entry, result, evidence):
+            raise ValueError("Mixed audio timing evidence is invalid")
+        write_json(path.with_suffix(".timing.json"), evidence)
+        return result
 
 
 def synthesize_wave(tts, entry, voice, path):
@@ -339,16 +474,39 @@ def synthesize_wave(tts, entry, voice, path):
     return inspected
 
 
-def prepare(entries, output, cache, threads=2, offline=False, verify_only=False, url_prefix="/audio"):
+def prepare(entries, output, cache, threads=2, offline=False, verify_only=False, url_prefix="/audio", aligned=False):
     workers = {}
     try:
-        return prepare_entries(entries, output, cache, threads, offline, verify_only, url_prefix, workers)
+        with preparation_lock(cache, output):
+            if aligned and not verify_only:
+                preflight_entries(entries, cache, threads, offline, workers)
+            return prepare_entries(entries, output, cache, threads, offline, verify_only, url_prefix, workers, aligned)
     finally:
         for worker in workers.values():
             worker.close()
 
 
-def prepare_entries(entries, output, cache, threads, offline, verify_only, url_prefix, tts):
+def preflight_entries(entries, cache, threads, offline, workers):
+    results, start = [], time.monotonic()
+    for entry in validate_entries(entries):
+        units, batches = 0, 0
+        for segment in speech_segments(entry):
+            if not any(character.isalnum() for character in segment["text"]):
+                continue
+            language = segment["language"]
+            if language not in workers:
+                workers[language] = NativeTtsWorker(download_model(cache, offline, language), threads, language, aligned=True)
+            result = workers[language].preflight({"id": entry["id"], **segment})
+            units += result["units"]
+            batches += result["batches"]
+        results.append({"id": entry["id"], "units": units, "batches": batches})
+    summary = {"entries": len(results), "units": sum(r["units"] for r in results),
+               "nativeBatches": sum(r["batches"] for r in results), "seconds": round(time.monotonic()-start, 2)}
+    print(json.dumps({"alignmentPreflight": summary}), flush=True)
+    return {"summary": summary, "entries": results}
+
+
+def prepare_entries(entries, output, cache, threads, offline, verify_only, url_prefix, tts, aligned=False):
     entries = validate_entries(entries)
     engine = {"name": CONFIG["engine"]["name"], "version": CONFIG["engine"]["version"],
               "models": {language: {"model": model_for(language).get("name", CONFIG["engine"]["model"]),
@@ -363,6 +521,9 @@ def prepare_entries(entries, output, cache, threads, offline, verify_only, url_p
         asset_engine = {**CONFIG["engine"], **engine["models"][language]}
         settings = {**asset_engine, "voice": voice["name"], "sid": voice["sid"], "speed": voice["speed"],
                     "pipelineVersion": 3 if language == "en" else 2}
+        if aligned:
+            settings.update(pipelineVersion=4, alignment="native-duration-v1", onnxVersion="1.20.1",
+                            onnxruntimeVersion="1.24.4", silenceScale=voice.get("silenceScale", .2))
         spoken = spoken_text(entry)
         if spoken != entry["text"]:
             settings["spokenText"] = spoken
@@ -371,6 +532,10 @@ def prepare_entries(entries, output, cache, threads, offline, verify_only, url_p
         if context:
             settings["contextPronunciation"] = context
         mixed = mixed_speech_settings(entry)
+        if mixed and aligned:
+            mixed = {**mixed, "policy": "english-spans-piper-linear-pcm-native-duration-v1",
+                     "englishEngine": {**mixed["englishEngine"], "pipelineVersion": 4,
+                                       "alignment": "native-duration-v1"}}
         if mixed:
             settings["mixedSpeech"] = mixed
         fingerprint = content_hash(entry, settings)
@@ -397,16 +562,21 @@ def prepare_entries(entries, output, cache, threads, offline, verify_only, url_p
                         and cached.get("synthetic") is True and "id" not in cached
                         and cached.get("reviewStatus") in ("pending", "reviewed")):
                     metadata = {**cached, **inspected}
+                    if aligned:
+                        from audio.native_duration import verify_alignment
+                        evidence = json.loads(path.with_suffix(".timing.json").read_text(encoding="utf8"))
+                        if not verify_alignment(entry, metadata, evidence):
+                            metadata = None
             except (ValueError, OSError):
-                pass
+                metadata = None
         if metadata is None:
             if verify_only:
                 raise ValueError(f"Missing, corrupt or stale audio asset for {entry['id']}")
             if mixed:
-                inspected = generate_mixed_wave(tts, entry, mixed, path, cache, threads, offline)
+                inspected = generate_mixed_wave(tts, entry, mixed, path, cache, threads, offline, aligned=True) if aligned else generate_mixed_wave(tts, entry, mixed, path, cache, threads, offline)
             else:
                 if language not in tts:
-                    tts[language] = NativeTtsWorker(download_model(cache, offline, language), threads, language)
+                    tts[language] = NativeTtsWorker(download_model(cache, offline, language), threads, language, aligned=True) if aligned else NativeTtsWorker(download_model(cache, offline, language), threads, language)
                 inspected = generate_wave(tts[language], entry, voice, path)
             metadata = {"language": entry["language"], "text": entry["text"],
                         "src": f"{url_prefix.rstrip('/')}/{entry['language']}/{fingerprint}.wav",
@@ -436,7 +606,7 @@ def prepare_entries(entries, output, cache, threads, offline, verify_only, url_p
         if published != manifest:
             raise ValueError("Published audio manifest does not match verified input and WAV files")
     else:
-        write_json(output / "manifest.json", manifest)
+        write_json(output / "manifest.json", manifest, compact=aligned)
     print(json.dumps({"entries": len(entries), "generated": generated, "reused": skipped,
                       "seconds": round(time.monotonic() - start, 2), "verifiedOnly": verify_only}, ensure_ascii=False), flush=True)
     return manifest
@@ -450,24 +620,60 @@ def main():
     parser.add_argument("--threads", type=int, choices=range(1, 9), default=2)
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--aligned", action="store_true", help="Generate WAVs and native word/character timing together")
+    parser.add_argument("--alignment-preflight-only", type=Path, help="Audit all native source mappings without generating WAVs; save the report")
+    parser.add_argument("--mandarin-candidate", choices=["melo"], help="Use a pinned Mandarin candidate for an aligned preparation/probe")
     parser.add_argument("--url-prefix", default="/audio")
     parser.add_argument("--worker", type=Path, help=argparse.SUPPRESS)
     parser.add_argument("--language", choices=["en", "zh"], default="zh", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.mandarin_candidate:
+        if not (args.aligned or args.alignment_preflight_only):
+            parser.error("Mandarin candidate preparation requires --aligned or --alignment-preflight-only")
+        candidate = CONFIG["mandarinCandidates"][args.mandarin_candidate]
+        CONFIG["model"], CONFIG["voices"]["zh"] = candidate["model"], candidate["voice"]
+        CONFIG["engine"]["model"] = candidate["model"]["name"]
     try:
         if args.worker:
-            tts = create_tts(args.worker, args.threads, args.language)
+            if args.aligned:
+                from audio.native_duration import AlignedTts
+                tts = AlignedTts(sys.modules[__name__], args.worker, args.language, args.threads,
+                                 args.worker / ".native-duration-v1")
+            else:
+                tts = create_tts(args.worker, args.threads, args.language)
             print(json.dumps({"ready": True}), flush=True)
             for line in sys.stdin:
                 try:
                     request = json.loads(line)
-                    synthesize_wave(tts, request["entry"], request["voice"], Path(request["path"]))
-                    print(json.dumps({"ok": True}), flush=True)
+                    if args.aligned:
+                        if request.get("action") == "plan":
+                            batches, units = tts.plan(request["entry"])
+                            budget = 2048 if tts.kind == "melo" else 511 if tts.kind == "kokoro" else 12000
+                            if any(batch.shape[1] > budget for batch in batches):
+                                raise ValueError("Native batch exceeds pinned style budget")
+                            print(json.dumps({"ok": True, "units": len(units), "batches": len(batches),
+                                              "maxTokens": max(batch.shape[1] for batch in batches)}), flush=True)
+                        else:
+                            result = tts.write_wave(request["entry"], request["voice"], Path(request["path"]))
+                            print(json.dumps({"ok": True, "alignment": result["alignment"]}), flush=True)
+                    else:
+                        synthesize_wave(tts, request["entry"], request["voice"], Path(request["path"]))
+                        print(json.dumps({"ok": True}), flush=True)
                 except Exception as error:
                     print(json.dumps({"error": str(error)}), flush=True)
             return 0
         entries = json.loads(args.input.read_text(encoding="utf-8-sig"))
-        prepare(entries, args.output.resolve(), args.cache.resolve(), args.threads, args.offline, args.verify_only, args.url_prefix)
+        if args.alignment_preflight_only:
+            workers = {}
+            try:
+                report = preflight_entries(entries, args.cache.resolve(), args.threads, args.offline, workers)
+                report.update(inputSha256=file_hash(args.input), configSha256=file_hash(ROOT / "scripts/audio-models.json"))
+                write_json(args.alignment_preflight_only.resolve(), report)
+            finally:
+                for worker in workers.values():
+                    worker.close()
+            return 0
+        prepare(entries, args.output.resolve(), args.cache.resolve(), args.threads, args.offline, args.verify_only, args.url_prefix, args.aligned)
     except (ValueError, OSError, ImportError) as error:
         print(f"Audio preparation failed: {error}", file=sys.stderr)
         return 1
