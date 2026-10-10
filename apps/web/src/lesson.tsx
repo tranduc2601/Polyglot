@@ -113,9 +113,6 @@ export function LessonPage({
                 tabIndex={-1}
                 className="card reading-card"
               >
-                <div className="target-text" lang={state.data.audioLocale}>
-                  {state.data.text}
-                </div>
                 <AudioSample lesson={state.data} />
                 <div className="explanation-panel">
                   <label>

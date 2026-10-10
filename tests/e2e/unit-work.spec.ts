@@ -863,12 +863,12 @@ for (const preparedLesson of [
     const sample = page.locator(".reading-card .audio-sample").first();
     const audio = sample.locator("audio");
     await expect(audio).toHaveAttribute("src", asset!.src);
-    await expect
-      .poll(() => audio.evaluate((node) => (node as HTMLAudioElement).duration))
-      .toBeCloseTo(asset!.durationSeconds, 1);
     await sample
       .getByRole("button", { name: "Listen to sample", exact: true })
       .click();
+    await expect
+      .poll(() => audio.evaluate((node) => (node as HTMLAudioElement).duration))
+      .toBeCloseTo(asset!.durationSeconds, 1);
     await expect
       .poll(() =>
         audio.evaluate((node) => (node as HTMLAudioElement).currentTime),

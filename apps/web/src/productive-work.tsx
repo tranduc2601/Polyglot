@@ -292,10 +292,11 @@ export function ProductiveTask({
       )}
       <details>
         <summary>{copy.model}</summary>
-        <p className="target-text" lang={lesson.audioLocale}>
-          {task.model}
-        </p>
-        {task.kind === "speaking" && (
+        {task.kind === "writing" ? (
+          <p className="target-text" lang={lesson.audioLocale}>
+            {task.model}
+          </p>
+        ) : (
           <AudioSample
             lesson={{ text: task.model, audioLocale: lesson.audioLocale }}
           />

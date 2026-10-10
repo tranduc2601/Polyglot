@@ -62,6 +62,8 @@ const copy = {
       "Chưa phát được audio mẫu. Hãy thử lại hoặc báo lỗi bài học.",
     audioSource: "Audio mẫu tạo sẵn bằng giọng tổng hợp",
     audioSpeed: "Tốc độ phát",
+    replayAudio: "Nghe lại từ đầu",
+    audioPosition: "Vị trí phát âm thanh",
     examNotice:
       "Lượt kiểm tra không có gợi ý hoặc phiên âm. Thời hạn do server xác định.",
     placementNotice:
@@ -217,6 +219,8 @@ const copy = {
       "Sample audio could not play. Retry or report the lesson.",
     audioSource: "Prepared synthetic sample audio",
     audioSpeed: "Playback speed",
+    replayAudio: "Replay sample",
+    audioPosition: "Audio position",
     examNotice:
       "No hints or pinyin during assessment. The server controls the deadline.",
     placementNotice:
@@ -369,6 +373,8 @@ const copy = {
     audioUnavailable: "示范音频暂时无法播放。请重试或报告课程问题。",
     audioSource: "预先生成的合成示范音频",
     audioSpeed: "播放速度",
+    replayAudio: "从头重播",
+    audioPosition: "音频播放位置",
     examNotice: "测试时不提供提示或拼音。截止时间由服务器确定。",
     placementNotice: "入门测试只评估阅读和打字。口语、听力和手写尚未评估。",
     foundationNotice: "正在开发的入门内容，尚非完整的专业审核课程。",

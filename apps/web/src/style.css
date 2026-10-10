@@ -1317,3 +1317,7 @@ kbd.pressed {
     max-height: 90px;
   }
 }
+.audio-controls { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.audio-position { min-width: 120px; flex: 1 1 160px; accent-color: var(--accent, #26624c); }
+.audio-sample-text { flex: 1 0 100%; margin-bottom: .2rem; }
+.audio-token[data-current="true"] { background: #ffe18f; color: #31270f; border-radius: .2em; box-shadow: 0 0 0 .12em #ffe18f; }
