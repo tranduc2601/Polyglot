@@ -93,7 +93,11 @@ for (const [courseId, lessonId, level] of [
     const placement = (await issued.json()).data;
     await page.goto(`/#placement/${courseId}`);
     await expect(page.locator(".attempt-card legend").first()).toBeVisible();
-    for (const q of placement.questions) {
+    for (const [index, q] of placement.questions.entries()) {
+      await page
+        .getByRole("navigation", { name: "Question navigation", exact: true })
+        .getByRole("button", { name: `Question ${index + 1}`, exact: true })
+        .click();
       expect(q.answer).toBeUndefined();
       expect(q.feedback).toBeUndefined();
       const lesson = lessons.find((l) =>

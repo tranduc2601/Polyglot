@@ -1,5 +1,28 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import pg from "pg";
+
+async function learningDb<T>(work: (db: pg.Client) => Promise<T>) {
+  const env = JSON.parse(
+    (await readFile(".data/core-qa-env.json", "utf8")).replace(/^\uFEFF/, ""),
+  );
+  const url = new URL(env.LEARNING_DATABASE_URL);
+  if (
+    url.hostname !== "127.0.0.1" ||
+    url.port !== "5449" ||
+    url.pathname !== "/coreqa_learning_6e5f768403" ||
+    url.username !== "coreqa_learning_6e5f768403"
+  )
+    throw new Error("Not the owned QA Learning database");
+  const db = new pg.Client({ connectionString: url.toString() });
+  await db.connect();
+  try {
+    return await work(db);
+  } finally {
+    await db.end();
+  }
+}
 
 test.skip(
   !process.env.LEARNER_NATIVE_QA,
@@ -130,4 +153,557 @@ test("course and dashboard show completed versus total rather than opening-page 
     page.getByRole("progressbar", { name: "Course progress", exact: true }),
   ).toHaveAttribute("max", "12");
   await expect(page.locator(".continue-card")).toContainText("0 / 12");
+});
+
+for (const courseId of ["en-a1", "zh-1"]) {
+  test(`${courseId}: placement keeps the matching passage and one active question beside visible time and navigation`, async ({
+    page,
+  }) => {
+    const headers = { origin: process.env.E2E_BASE_URL! };
+    await page.request.post("/api/v1/enrollments", {
+      headers,
+      data: { courseId, goals: ["reading"] },
+    });
+    const response = await page.request.post("/api/v1/placement", {
+      headers,
+      data: { courseId },
+    });
+    const attempt = (await response.json()).data;
+    await page.goto(`/#placement/${courseId}`);
+    const navigation = page.getByRole("navigation", {
+      name: "Question navigation",
+      exact: true,
+    });
+    await expect(navigation).toBeVisible();
+    const timer = page.getByRole("timer", {
+      name: "Time remaining",
+      exact: true,
+    });
+    await expect(timer).toBeInViewport();
+    const readings = page.getByRole("region", {
+      name: "Assessment reading",
+      exact: true,
+    });
+    const readingBox = await readings.boundingBox();
+    const questionBox = await page.locator(".attempt-card").boundingBox();
+    expect(readingBox!.x + readingBox!.width).toBeLessThanOrEqual(
+      questionBox!.x,
+    );
+    for (const index of [0, 3, 1]) {
+      const q = attempt.questions[index];
+      await navigation
+        .getByRole("button", { name: `Question ${index + 1}`, exact: true })
+        .click();
+      await expect(page.locator(".attempt-card fieldset")).toHaveCount(1);
+      await expect(
+        page.getByRole("group", { name: q.prompt, exact: true }),
+      ).toBeVisible();
+      await expect(readings).toHaveText(
+        new RegExp(
+          attempt.passages
+            .find((p: { id: string }) => p.id === q.passageId)
+            .text.slice(0, 12)
+            .replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        ),
+      );
+      if (q.type === "choice") {
+        expect(q.options).toHaveLength(4);
+        await expect(page.locator(".answer .choice-letter")).toHaveText([
+          "A",
+          "B",
+          "C",
+          "D",
+        ]);
+        await page
+          .getByRole("button", { name: q.options[0], exact: true })
+          .click();
+      }
+    }
+    await navigation
+      .getByRole("button", { name: "Question 1", exact: true })
+      .click();
+    const first = attempt.questions[0];
+    await expect(
+      page.getByRole("button", { name: first.options[0], exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.setViewportSize({ width: 320, height: 812 });
+    await expect(timer).toBeInViewport();
+    const narrowReading = await readings.boundingBox();
+    const narrowQuestion = await page.locator(".attempt-card").boundingBox();
+    expect(narrowReading!.y + narrowReading!.height).toBeLessThanOrEqual(
+      narrowQuestion!.y,
+    );
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      )
+      .toBe(true);
+    await page.locator("fieldset .answer").first().scrollIntoViewIfNeeded();
+    await expect(timer).toBeInViewport();
+    await expect(navigation).toBeInViewport();
+  });
+}
+
+test("placement autosaves, resumes the same deadline despite client wall-clock changes, and marks only saved answers on expiry", async ({
+  page,
+}) => {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  await page.request.post("/api/v1/enrollments", {
+    headers,
+    data: { courseId: "en-a1", goals: [] },
+  });
+  const attempt = (
+    await (
+      await page.request.post("/api/v1/placement", {
+        headers,
+        data: { courseId: "en-a1" },
+      })
+    ).json()
+  ).data;
+  const expiresAt = await learningDb(async (db) =>
+    (
+      await db.query(
+        "UPDATE learning_attempts SET expires_at=clock_timestamp()+interval '12 seconds' WHERE id=$1 RETURNING expires_at",
+        [attempt.id],
+      )
+    ).rows[0].expires_at.toISOString(),
+  );
+  await page.addInitScript(() => {
+    Date.now = () => 4102444800000;
+  });
+  await page.goto("/#placement/en-a1");
+  const q = attempt.questions[0];
+  await page.getByRole("button", { name: q.options[0], exact: true }).click();
+  await expect(
+    page
+      .getByRole("status", { exact: false })
+      .filter({ hasText: /^Answers saved$/ }),
+  ).toBeVisible();
+  const accepted = (
+    await (
+      await page.request.get("/api/v1/attempts/active?courseId=en-a1")
+    ).json()
+  ).data;
+  expect(accepted.savedAnswers[q.id]).toBe(q.options[0]);
+  expect(accepted.answerRevision).toBe(1);
+  expect(accepted.expiresAt).toBe(expiresAt);
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: q.options[0], exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  expect(
+    (
+      await (
+        await page.request.get("/api/v1/attempts/active?courseId=en-a1")
+      ).json()
+    ).data.expiresAt,
+  ).toBe(expiresAt);
+  await expect(
+    page
+      .getByRole("status")
+      .getByText("Time is up. Your saved answers have been marked.", {
+        exact: true,
+      }),
+  ).toBeVisible({ timeout: 18000 });
+  const result = await learningDb(
+    async (db) =>
+      (
+        await db.query(
+          "SELECT result FROM learning_results WHERE attempt_id=$1",
+          [attempt.id],
+        )
+      ).rows,
+  );
+  expect(result).toHaveLength(1);
+  expect(result[0].result.outcome).toBe("deadline");
+  expect(result[0].result.total).toBe(attempt.questions.length);
+  expect(
+    (
+      await page.request.put(`/api/v1/attempts/${attempt.id}/answers`, {
+        headers,
+        data: { answers: { [q.id]: q.options[1] }, expectedRevision: 1 },
+      })
+    ).status(),
+  ).toBe(409);
+  const accountId = (await (await page.request.get("/api/v1/me")).json()).data
+    .id;
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (id) => localStorage.getItem(`polyglot.placement.${id}`),
+        `${accountId}:${attempt.id}`,
+      ),
+    )
+    .toBeNull();
+});
+
+for (const keepDraft of [false, true]) {
+  test(`placement explicitly resolves two-tab changes using the ${keepDraft ? "local" : "saved"} answers`, async ({
+    page,
+    context,
+  }) => {
+    const headers = { origin: process.env.E2E_BASE_URL! };
+    await page.request.post("/api/v1/enrollments", {
+      headers,
+      data: { courseId: "en-a1", goals: [] },
+    });
+    const attempt = (
+      await (
+        await page.request.post("/api/v1/placement", {
+          headers,
+          data: { courseId: "en-a1" },
+        })
+      ).json()
+    ).data;
+    const q = attempt.questions[0];
+    await page.goto("/#placement/en-a1");
+    const other = await context.newPage();
+    await other.goto("/#placement/en-a1");
+    await expect(
+      other.getByRole("button", { name: q.options[0], exact: true }),
+    ).toBeEnabled();
+    await page.getByRole("button", { name: q.options[0], exact: true }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: /^Answers saved$/ }),
+    ).toBeVisible();
+    await other
+      .getByRole("button", { name: q.options[1], exact: true })
+      .click();
+    await expect(
+      other.getByText(
+        "Answers changed on another device. Compare the saved answers before continuing.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await other
+      .getByRole("button", { name: "Load saved answers", exact: true })
+      .click();
+    await expect(other.locator("dl")).toContainText(q.options[0]);
+    await expect(other.locator("dl")).toContainText(q.options[1]);
+    await other
+      .getByRole("button", {
+        name: keepDraft ? "Keep my answers" : "Use saved answers",
+        exact: true,
+      })
+      .click();
+    await expect(
+      other.getByRole("button", {
+        name: q.options[keepDraft ? 1 : 0],
+        exact: true,
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      other.getByRole("status").filter({ hasText: /^Answers saved$/ }),
+    ).toBeVisible();
+    const saved = (
+      await (
+        await other.request.get("/api/v1/attempts/active?courseId=en-a1")
+      ).json()
+    ).data;
+    expect(saved.savedAnswers[q.id]).toBe(q.options[keepDraft ? 1 : 0]);
+    expect(saved.answerRevision).toBe(keepDraft ? 2 : 1);
+    await other.close();
+  });
+}
+
+test("placement retries a lost acknowledgement without duplicating the accepted save", async ({
+  page,
+}) => {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  await page.request.post("/api/v1/enrollments", {
+    headers,
+    data: { courseId: "en-a1", goals: [] },
+  });
+  const attempt = (
+    await (
+      await page.request.post("/api/v1/placement", {
+        headers,
+        data: { courseId: "en-a1" },
+      })
+    ).json()
+  ).data;
+  const q = attempt.questions[0];
+  let dropped = false;
+  await page.route(
+    `**/api/v1/attempts/${attempt.id}/answers`,
+    async (route) => {
+      if (!dropped) {
+        dropped = true;
+        const accepted = await route.fetch();
+        expect(accepted.status()).toBe(200);
+        await route.abort("failed");
+      } else await route.continue();
+    },
+  );
+  await page.goto("/#placement/en-a1");
+  await page.getByRole("button", { name: q.options[0], exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "Unable to connect. Check your connection and try again.",
+  );
+  await expect(
+    page.getByRole("button", { name: q.options[0], exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: /^Answers saved$/ }),
+  ).toBeVisible();
+  const saved = (
+    await (
+      await page.request.get("/api/v1/attempts/active?courseId=en-a1")
+    ).json()
+  ).data;
+  expect(saved.answerRevision).toBe(1);
+  expect(saved.savedAnswers[q.id]).toBe(q.options[0]);
+});
+
+test("placement does not substitute device time when server time cannot be loaded", async ({
+  page,
+}) => {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  await page.request.post("/api/v1/enrollments", {
+    headers,
+    data: { courseId: "zh-1", goals: [] },
+  });
+  let offline = true;
+  await page.route("**/api/v1/time", (route) =>
+    offline ? route.abort("failed") : route.continue(),
+  );
+  await page.goto("/#placement/zh-1");
+  await expect(page.getByRole("alert")).toContainText(
+    "Unable to connect. Check your connection and try again.",
+  );
+  await expect(page.getByRole("timer")).toContainText("—");
+  await expect(page.locator("fieldset .answer").first()).toBeDisabled();
+  offline = false;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByRole("timer")).toContainText(/\d+:\d{2}/);
+  await expect(page.locator("fieldset .answer").first()).toBeEnabled();
+});
+
+for (const courseId of ["en-everyday", "zh-foundations"]) {
+  test(`${courseId}: placement presents four choices and the original passage for every legacy question`, async ({
+    page,
+  }) => {
+    const headers = { origin: process.env.E2E_BASE_URL! };
+    await page.request.post("/api/v1/enrollments", {
+      headers,
+      data: { courseId, goals: [] },
+    });
+    const attempt = (
+      await (
+        await page.request.post("/api/v1/placement", {
+          headers,
+          data: { courseId },
+        })
+      ).json()
+    ).data;
+    expect(attempt.passages).toHaveLength(2);
+    await page.goto(`/#placement/${courseId}`);
+    for (const [index, q] of attempt.questions.entries()) {
+      await page
+        .getByRole("navigation", { name: "Question navigation", exact: true })
+        .getByRole("button", { name: `Question ${index + 1}`, exact: true })
+        .click();
+      const passage = attempt.passages.find(
+        (p: { id: string }) => p.id === q.passageId,
+      );
+      expect(passage).toBeDefined();
+      await expect(page.locator(".assessment-reading p")).toHaveText(
+        passage.text,
+      );
+      if (q.type === "choice") {
+        expect(q.options).toHaveLength(4);
+        await expect(page.locator(".choice-letter")).toHaveText([
+          "A",
+          "B",
+          "C",
+          "D",
+        ]);
+      } else
+        await expect(
+          page.getByRole("textbox", { name: q.prompt, exact: true }),
+        ).toBeVisible();
+    }
+  });
+}
+
+test("placement recovers an already marked result after the final response is lost", async ({
+  page,
+}) => {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  await page.request.post("/api/v1/enrollments", {
+    headers,
+    data: { courseId: "en-a1", goals: [] },
+  });
+  const attempt = (
+    await (
+      await page.request.post("/api/v1/placement", {
+        headers,
+        data: { courseId: "en-a1" },
+      })
+    ).json()
+  ).data;
+  await learningDb((db) =>
+    db.query(
+      "UPDATE learning_attempts SET expires_at=clock_timestamp()+interval '5 seconds' WHERE id=$1",
+      [attempt.id],
+    ),
+  );
+  let lost = false;
+  await page.route(`**/api/v1/attempts/${attempt.id}/finish`, async (route) => {
+    if (!lost) {
+      lost = true;
+      expect((await route.fetch()).status()).toBe(200);
+      await route.abort("failed");
+    } else await route.continue();
+  });
+  await page.goto("/#placement/en-a1");
+  const recover = page.getByRole("button", { name: "Get result", exact: true });
+  await expect(recover).toBeVisible({ timeout: 10000 });
+  await expect(page.locator("fieldset .answer").first()).toBeDisabled();
+  await recover.click();
+  await expect(
+    page.getByText("Time is up. Your saved answers have been marked.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(
+    (
+      await learningDb((db) =>
+        db.query(
+          "SELECT attempt_id FROM learning_results WHERE attempt_id=$1",
+          [attempt.id],
+        ),
+      )
+    ).rowCount,
+  ).toBe(1);
+});
+
+test("reloading an expired pending placement marks the original attempt without starting a new clock", async ({
+  page,
+}) => {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  await page.request.post("/api/v1/enrollments", {
+    headers,
+    data: { courseId: "zh-1", goals: [] },
+  });
+  const attempt = (
+    await (
+      await page.request.post("/api/v1/placement", {
+        headers,
+        data: { courseId: "zh-1" },
+      })
+    ).json()
+  ).data;
+  await learningDb((db) =>
+    db.query(
+      "UPDATE learning_attempts SET expires_at=clock_timestamp()+interval '5 seconds' WHERE id=$1",
+      [attempt.id],
+    ),
+  );
+  let offline = true;
+  await page.route(`**/api/v1/attempts/${attempt.id}/finish`, (route) =>
+    offline ? route.abort("failed") : route.continue(),
+  );
+  await page.goto("/#placement/zh-1");
+  await expect(
+    page.getByRole("button", { name: "Get result", exact: true }),
+  ).toBeVisible({ timeout: 10000 });
+  const pending = (
+    await (
+      await page.request.get("/api/v1/attempts/active?courseId=zh-1")
+    ).json()
+  ).data;
+  expect(pending.id).toBe(attempt.id);
+  offline = false;
+  await page.reload();
+  await expect(
+    page.getByText("Time is up. Your saved answers have been marked.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  const account = (await (await page.request.get("/api/v1/me")).json()).data;
+  const attempts = (
+    await learningDb((db) =>
+      db.query(
+        "SELECT id,submitted_at FROM learning_attempts WHERE user_id=$1 AND mode='placement'",
+        [account.id],
+      ),
+    )
+  ).rows;
+  expect(attempts).toHaveLength(1);
+  expect(attempts[0].id).toBe(attempt.id);
+  expect(attempts[0].submitted_at).not.toBeNull();
+});
+
+test("a placement draft stays with its account when a different learner signs in", async ({
+  page,
+}) => {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  await page.request.post("/api/v1/enrollments", {
+    headers,
+    data: { courseId: "en-a1", goals: [] },
+  });
+  const first = (
+    await (
+      await page.request.post("/api/v1/placement", {
+        headers,
+        data: { courseId: "en-a1" },
+      })
+    ).json()
+  ).data;
+  const firstAccount = (await (await page.request.get("/api/v1/me")).json())
+    .data.id;
+  await page.route(`**/api/v1/attempts/${first.id}/answers`, (route) =>
+    route.abort("failed"),
+  );
+  await page.goto("/#placement/en-a1");
+  await page
+    .getByRole("button", { name: first.questions[0].options[0], exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  const key = `polyglot.placement.${firstAccount}:${first.id}`;
+  const originalDraft = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    key,
+  );
+  expect(originalDraft).not.toBeNull();
+  const registered = await page.request.post("/api/v1/auth/register", {
+    headers,
+    data: {
+      name: "Second placement learner",
+      email: `placement-scope-${randomUUID()}@example.invalid`,
+      password: "native-experience-test-password",
+      uiLocale: "en",
+      dateOfBirth: "2000-01-01",
+    },
+  });
+  expect(registered.status()).toBe(201);
+  await page.request.post("/api/v1/enrollments", {
+    headers,
+    data: { courseId: "en-a1", goals: [] },
+  });
+  await page.reload();
+  await expect(
+    page.getByRole("navigation", { name: "Question navigation", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator('.answer[aria-pressed="true"]')).toHaveCount(0);
+  const second = (
+    await (
+      await page.request.get("/api/v1/attempts/active?courseId=en-a1")
+    ).json()
+  ).data;
+  expect(second.id).not.toBe(first.id);
+  expect(second.savedAnswers).toEqual({});
+  expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(
+    originalDraft,
+  );
+  expect(
+    (
+      await page.request.put(`/api/v1/attempts/${first.id}/answers`, {
+        headers,
+        data: { answers: {}, expectedRevision: 0 },
+      })
+    ).status(),
+  ).toBe(404);
 });

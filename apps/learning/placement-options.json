@@ -1,0 +1,1234 @@
+[
+  {
+    "lessonId": "en-introductions",
+    "questionId": "en-introductions-q1",
+    "sourceHash": "d10ebff0e606ad83a2bdb46a8acbc8d6974bfb291210e9b0efb97db9852dfb73",
+    "option": "be",
+    "rationale": "The singular first-person present form in the sentence is am, not the infinitive be."
+  },
+  {
+    "lessonId": "en-introductions",
+    "questionId": "en-introductions-q2",
+    "sourceHash": "55dd0cccedebbf1e2fb3544bf8b24bc5eb78bbfbd1eb0f8594dc03c7a07cf69c",
+    "option": "pilot",
+    "rationale": "A student studies; pilot names a different occupation."
+  },
+  {
+    "lessonId": "en-greetings",
+    "questionId": "en-greetings-q1",
+    "sourceHash": "f755a4f9d1b59eafa943c735d9d7223beb91b3a1e8bb5c8a18966570446956e5",
+    "option": "live",
+    "rationale": "The passage asks for a name; live cannot complete this noun slot."
+  },
+  {
+    "lessonId": "en-greetings",
+    "questionId": "en-greetings-q2",
+    "sourceHash": "197d318fab56567e096dcf998b39ef8097808cb841e756f2061df13381414013",
+    "option": "say",
+    "rationale": "The greeting is Nice to meet you; say requires something said rather than you as its object here."
+  },
+  {
+    "lessonId": "en-routine",
+    "questionId": "en-routine-q1",
+    "sourceHash": "ee84df1e6a2665865ca3c2019712b67bd5f3d23d762228546cc24e947b8db6a2",
+    "option": "after",
+    "rationale": "The passage gives at seven, not a time later than seven."
+  },
+  {
+    "lessonId": "en-routine",
+    "questionId": "en-routine-q2",
+    "sourceHash": "282e34bdefc98590df715319e79a69e7b75bc69dc67f546e20795bb1a6766065",
+    "option": "night",
+    "rationale": "The narrator studies in the morning and reads a book at night."
+  },
+  {
+    "lessonId": "en-questions",
+    "questionId": "en-questions-q1",
+    "sourceHash": "82f1ad0bb2c26e3ea54960c7b4f288dd1c099fa91267b530b0f776a89fd89185",
+    "option": "When",
+    "rationale": "Where asks the location of living; When asks a time that the Hanoi response does not give."
+  },
+  {
+    "lessonId": "en-questions",
+    "questionId": "en-questions-q2",
+    "sourceHash": "439d1225a99eb1613a075615089340c95663a13e7b32ad7029ec896b1d2d0131",
+    "option": "from",
+    "rationale": "The passage locates the speaker in Hanoi; from would identify an origin instead."
+  },
+  {
+    "lessonId": "zh-greetings",
+    "questionId": "zh-greetings-q1",
+    "sourceHash": "446ce4cc2727a66d3f5eabe6c95d0320b6f0fd4203ce855e5a54f0cddb52a53a",
+    "option": "老师",
+    "rationale": "老师 identifies a teacher and is not a greeting."
+  },
+  {
+    "lessonId": "zh-greetings",
+    "questionId": "zh-greetings-q2",
+    "sourceHash": "847b89b08b352eb9fa44eb081a417fe4a9d59a082b188f3702f21ee221181850",
+    "option": "we / us",
+    "rationale": "我 is singular first person; we and us refer to a group."
+  },
+  {
+    "lessonId": "zh-identity",
+    "questionId": "zh-identity-q1",
+    "sourceHash": "1848dea4e4c39aca7f668aa10b5357ea831b4959dd132f992067760696ac70b9",
+    "option": "有",
+    "rationale": "是 identifies the speaker as a student; 有 indicates possession or existence instead."
+  },
+  {
+    "lessonId": "zh-identity",
+    "questionId": "zh-identity-q2",
+    "sourceHash": "26b57fe170384241d744ef22a1a1025a9a6e1b44dbc4b7a5abbac301b931cd17",
+    "option": "的",
+    "rationale": "吗 marks this yes/no question; 的 does not perform that role."
+  },
+  {
+    "lessonId": "zh-characters",
+    "questionId": "zh-characters-q1",
+    "sourceHash": "541d5c8c6130f6fe2c014c6bd435d26055c4775f0282311f01f4e748899d6578",
+    "option": "月",
+    "rationale": "月 means moon or month, not person."
+  },
+  {
+    "lessonId": "zh-characters",
+    "questionId": "zh-characters-q2",
+    "sourceHash": "b45af963a37a6945d1cea66d6609987afa24039c67c7e540f955fb0de40f231f",
+    "option": "目",
+    "rationale": "目 refers to an eye, not a mouth."
+  },
+  {
+    "lessonId": "en-a1-01",
+    "questionId": "en-a1-01-q1",
+    "sourceHash": "bd4c034d8a758d7c14ce1fc51bf82202ec658bd1ac83c0449ed1cbbd223abe30",
+    "option": "Sam",
+    "rationale": "The passage explicitly identifies Ben as Canadian and introduces no Canadian Sam."
+  },
+  {
+    "lessonId": "en-a1-02",
+    "questionId": "en-a1-02-q1",
+    "sourceHash": "5cd25fa4b2e2c17ae778ef3eb921e4b226731db0a90e9e1cb0f15ebcae0dc332",
+    "option": "Minh",
+    "rationale": "An is the six-year-old little brother; Minh is the father."
+  },
+  {
+    "lessonId": "en-a1-03",
+    "questionId": "en-a1-03-q1",
+    "sourceHash": "9aaadc07bb39cb2e3fc7e730da7b058947365a4abf52d681c6752db0bfda6c87",
+    "option": "Five",
+    "rationale": "The three pencils are two blue and one black, not five."
+  },
+  {
+    "lessonId": "en-a1-04",
+    "questionId": "en-a1-04-q1",
+    "sourceHash": "7d7b7fcf91e784d0e60d18f15d27c85c3bbd093d1231a8a0ea0524c95db9d0c6",
+    "option": "The reading group",
+    "rationale": "The one o'clock group is after the eight-thirty meeting at the bus stop."
+  },
+  {
+    "lessonId": "en-a1-05",
+    "questionId": "en-a1-05-q1",
+    "sourceHash": "2788a037d7766c8cc9628e77f1de686cdca650e27258cbcd607b767ed75237c3",
+    "option": "Maya",
+    "rationale": "The passage names Rosa as the person walking to work at six, not Maya."
+  },
+  {
+    "lessonId": "en-a1-06",
+    "questionId": "en-a1-06-q1",
+    "sourceHash": "9bbff5d8037590644b37c3c9bb039ff027fefc7cc077cf156e37d47d07ca8a60",
+    "option": "His job is at the library",
+    "rationale": "Sam works Monday to Friday; the library is his study location, not the stated reason for Saturday availability."
+  },
+  {
+    "lessonId": "en-a1-07",
+    "questionId": "en-a1-07-q1",
+    "sourceHash": "b12d768ecb8cee4b1d63562dc996bea975db2884c2f26c9246172323ab752908",
+    "option": "They need to be printed",
+    "rationale": "The tables need carrying because they are heavy; printing concerns Mai's poster."
+  },
+  {
+    "lessonId": "en-a1-08",
+    "questionId": "en-a1-08-q1",
+    "sourceHash": "5c854e13abcd5cb79867e0cc92f12cb3f906be6d0a8a4e77796869d758c1ed04",
+    "option": "On the shelf beside the radio",
+    "rationale": "Books and a radio are on the shelf; cups are in the box under the desk."
+  },
+  {
+    "lessonId": "en-a1-09",
+    "questionId": "en-a1-09-q1",
+    "sourceHash": "a0d020e887729249c32bbf1dea8e4b7c6231a82ec61e75d836f2ac333f915c68",
+    "option": "They plan to buy bread at the milk shop",
+    "rationale": "They already have bread at the club; the other shop is for milk."
+  },
+  {
+    "lessonId": "en-a1-10",
+    "questionId": "en-a1-10-q1",
+    "sourceHash": "04f85e7c62870507897465dd2801886b0b7d9aedc1980240b801dcf15266f286",
+    "option": "Feeding the birds",
+    "rationale": "A child feeds the birds; Mai draws the lake."
+  },
+  {
+    "lessonId": "en-a1-11",
+    "questionId": "en-a1-11-q1",
+    "sourceHash": "953b40930e431bc592e428999ea427bae9aa7b43b6ba41bba66a73a0623e591c",
+    "option": "Continue straight past the bank",
+    "rationale": "The instruction specifically requires turning left at the bank."
+  },
+  {
+    "lessonId": "en-a1-12",
+    "questionId": "en-a1-12-q1",
+    "sourceHash": "9c10042b4acf8f49e8ea7595e4709cd4f0610c5cfc57dbada64d195e9ab15ab2",
+    "option": "Mai",
+    "rationale": "Mai brings water and cups; Maya has the travel tickets."
+  },
+  {
+    "lessonId": "en-a2-01",
+    "questionId": "en-a2-01-q1",
+    "sourceHash": "fcf022bb3cdc3b64dbb3337ecd88d2cfc4853541ff05f073e18a9b4aea61853a",
+    "option": "He needed a bag for empty bottles",
+    "rationale": "Rosa collects bottles; Ben's extra bag is for sandwiches for hungry people."
+  },
+  {
+    "lessonId": "en-a2-02",
+    "questionId": "en-a2-02-q1",
+    "sourceHash": "56d079e0bb8d09ba2bf4c93cc7b0037d8970de06ea9448d3e3ce76e2fc34b17b",
+    "option": "Painting a sign",
+    "rationale": "Mai paints the sign; the narrator tests music when the lights fail."
+  },
+  {
+    "lessonId": "en-a2-03",
+    "questionId": "en-a2-03-q1",
+    "sourceHash": "cbb30f63900d7c3ae463f5ae449dea977134b110212723614f564797955c689a",
+    "option": "A Sunday afternoon activity",
+    "rationale": "Sunday afternoon is explicitly still open, unlike the Saturday station meeting."
+  },
+  {
+    "lessonId": "en-a2-04",
+    "questionId": "en-a2-04-q1",
+    "sourceHash": "c7f7c5d49cc6e00769340eae06882354d8f078624a8f7cb9640ecf83e6f1ee87",
+    "option": "A larger room at Hill Lodge",
+    "rationale": "Hill Lodge costs more and does not meet the stated small-budget preference as well as the back room at River House."
+  },
+  {
+    "lessonId": "en-a2-05",
+    "questionId": "en-a2-05-q1",
+    "sourceHash": "3dabd601c117d03b37a413f60c591b79ef4cdad4a6e4ce192ea7cea2ecadd70b",
+    "option": "Visiting three museums",
+    "rationale": "Linh has visited three museums, so that is an experience she has had, unlike a science museum visit."
+  },
+  {
+    "lessonId": "en-a2-06",
+    "questionId": "en-a2-06-q1",
+    "sourceHash": "45d208468da94151197ccb3b1c38788dc79386afbba77db0a313b14116f4bb39",
+    "option": "Reading the posted rules",
+    "rationale": "The rules may be read aloud; the prohibition applies to using the cutting machine without an instructor."
+  },
+  {
+    "lessonId": "en-a2-07",
+    "questionId": "en-a2-07-q1",
+    "sourceHash": "d290e45e3ff9ffd4cca3d765da40c7934955e5c0c0c855dbdcd11a9cd9f90ac0",
+    "option": "Ten",
+    "rationale": "Eighteen guests minus twelve chairs requires six additional chairs, not ten."
+  },
+  {
+    "lessonId": "en-a2-08",
+    "questionId": "en-a2-08-q1",
+    "sourceHash": "286813bbb814342b2d5f58ffa6dcfc11af2751aa3cf249c3b5060684fb6994e4",
+    "option": "Nine forty-five",
+    "rationale": "The first train only reaches the station at ten five; the fifteen-minute bus ride gives ten twenty."
+  },
+  {
+    "lessonId": "en-a2-09",
+    "questionId": "en-a2-09-q1",
+    "sourceHash": "c646340170ef96941ac717030c05b1190a3b115c5866d8f74741bf4204029bdb",
+    "option": "A blue exterior with no name",
+    "rationale": "The unnamed blue bag is a different bag; Linh's has a yellow flower."
+  },
+  {
+    "lessonId": "en-a2-10",
+    "questionId": "en-a2-10-q1",
+    "sourceHash": "828bcc99cad0ca4593f1c9085ea835d41c84e9d9d3ab48e644fd35cee397af87",
+    "option": "To register for the film night",
+    "rationale": "Linh requests a library room for a reading group, not film-night registration."
+  },
+  {
+    "lessonId": "en-a2-11",
+    "questionId": "en-a2-11-q1",
+    "sourceHash": "e3185dd3052ef7a9d6163079d3ec12939fdd2eab6226b93b4c9c500e4fda51aa",
+    "option": "The group no longer needs chairs",
+    "rationale": "The larger group needs confirmation of enough chairs, rather than dispensing with them."
+  },
+  {
+    "lessonId": "en-a2-12",
+    "questionId": "en-a2-12-q1",
+    "sourceHash": "1924f66fa9d61e026d1ca6d20d382b66ca76353b9cbf473ce6639b662a18b7b7",
+    "option": "The library required every book to be new",
+    "rationale": "New books are explicitly not required; unexpected attendance caused the seating shortage."
+  },
+  {
+    "lessonId": "en-b1-01",
+    "questionId": "en-b1-01-q1",
+    "sourceHash": "a56bc77444ce0ae1c52ae318dbca5ac0fa188ab83ac3376ed7c4eb7bfd3af9c3",
+    "option": "The bridge was the only route to her workplace.",
+    "rationale": "The stated usual reason is traffic on the main road, not the absence of another route."
+  },
+  {
+    "lessonId": "en-b1-02",
+    "questionId": "en-b1-02-q1",
+    "sourceHash": "927820786eb9784a4f9f7d8c753d7c3953d9072fb94f8e1a3f9d8fda56ee2657",
+    "option": "Managing a repair café",
+    "rationale": "Daniel had repaired only his own bicycle before joining; no prior café-management experience is stated."
+  },
+  {
+    "lessonId": "en-b1-03",
+    "questionId": "en-b1-03-q1",
+    "sourceHash": "45c933cff1e536d89f0843103b97b79c33d9244fc8f6c70d17bcfb1daaa2e9f1",
+    "option": "The outdoor market",
+    "rationale": "Visiting the market is being considered; the train is the arrangement already reserved."
+  },
+  {
+    "lessonId": "en-b1-04",
+    "questionId": "en-b1-04-q1",
+    "sourceHash": "8d97319b3311c47d70399e28788eaf7e2cbfce817550569acce58afe38908084",
+    "option": "New equipment for a private gym",
+    "rationale": "The fair raises funds for the community reading corner, not private gym equipment."
+  },
+  {
+    "lessonId": "en-b1-05",
+    "questionId": "en-b1-05-q1",
+    "sourceHash": "b934156365b59d408536fbde86b3d46c6813a77e2a8ec0bbd4574d9665d841ea",
+    "option": "It replaced all shops with housing.",
+    "rationale": "The map includes help locations as well as shopping locations; it does not replace the shops."
+  },
+  {
+    "lessonId": "en-b1-06",
+    "questionId": "en-b1-06-q1",
+    "sourceHash": "76dc98e4bb3eb12c56a3e22256a1558f409384d17f65b7e7a35e64a8b600db01",
+    "option": "They wanted to choose a colour for the walls.",
+    "rationale": "The meeting addresses daily living problems and arguments rather than decorating the walls."
+  },
+  {
+    "lessonId": "en-b1-07",
+    "questionId": "en-b1-07-q1",
+    "sourceHash": "1783b02ed7abcedbfb1c2094598dffb5bd2845e50e0caeb788fae30227c43cb8",
+    "option": "Every room in the town centre",
+    "rationale": "The school hall is confirmed unavailable; the passage does not establish that every town-centre room is unavailable."
+  },
+  {
+    "lessonId": "en-b1-08",
+    "questionId": "en-b1-08-q1",
+    "sourceHash": "9c51163f3663c9add05f584de01a80693ff1987fdd063bb2d4d618a2be2e9429",
+    "option": "Paper with ordinary pencil notes",
+    "rationale": "The exclusion concerns plastic or heavy paint, not ordinary pencil writing."
+  },
+  {
+    "lessonId": "en-b1-09",
+    "questionId": "en-b1-09-q1",
+    "sourceHash": "7f8a8795b70416effa0740fdfcbadaa48dfed467d9eb5abec5c75d9cf3e3507a",
+    "option": "Two hours",
+    "rationale": "The closure runs from nine to one, four hours rather than two."
+  },
+  {
+    "lessonId": "en-b1-10",
+    "questionId": "en-b1-10-q1",
+    "sourceHash": "ab4ba81cdc541537e6f2cd61f38fa3aaaf591f6150b6ca3be9d47316fae4e685",
+    "option": "Cancel the display session entirely",
+    "rationale": "The email confirms arrangements and asks for information; it does not cancel the session."
+  },
+  {
+    "lessonId": "en-b1-11",
+    "questionId": "en-b1-11-q1",
+    "sourceHash": "c8fe52f6ab6698cbec92999f1005916d775068d8e1137d3bb0715b9ab5ed6f4b",
+    "option": "The guesthouse had permanently closed.",
+    "rationale": "The problem is the following week's booking date, not permanent closure."
+  },
+  {
+    "lessonId": "en-b1-12",
+    "questionId": "en-b1-12-q1",
+    "sourceHash": "b31f1151d7a20a904229cff5d0d9531c92554913ca77017266888020a352e79b",
+    "option": "They had already invited every resident.",
+    "rationale": "They choose a manageable welcome afternoon, rather than an event for every resident."
+  },
+  {
+    "lessonId": "en-b2-01",
+    "questionId": "en-b2-01-q1",
+    "sourceHash": "c6054ee6a875ba6ca2d3c47828c4efce27a9fb45a4a62707a9444a0f65bdedee",
+    "option": "Evening workers were prohibited from entering.",
+    "rationale": "The disadvantage is already occupied rooms, not an explicit prohibition on entry."
+  },
+  {
+    "lessonId": "en-b2-02",
+    "questionId": "en-b2-02-q1",
+    "sourceHash": "b0d9f1429f36839c4279441ce12f148c2a20b597c02d2168290810401e3068ba",
+    "option": "People requesting a longer borrowing limit",
+    "rationale": "The proposal addresses distance and transport difficulties, not a change in borrowing limits."
+  },
+  {
+    "lessonId": "en-b2-03",
+    "questionId": "en-b2-03-q1",
+    "sourceHash": "059b17bcad161bec65f76d84e8e0563b39a887e54b4937bed30854463b14306d",
+    "option": "The object's manufacture date was certified precisely.",
+    "rationale": "The brief late record and missing preserved letter weaken certainty; certification would not explain that weakness."
+  },
+  {
+    "lessonId": "en-b2-04",
+    "questionId": "en-b2-04-q1",
+    "sourceHash": "d84a283eaf677df65b1d9746b8990c8dfbe9d005991035da045320453a291dd6",
+    "option": "The final version was available before anyone started editing.",
+    "rationale": "Printed corrected handouts establish a suitable version at printing time, not before all editing began."
+  },
+  {
+    "lessonId": "en-b2-05",
+    "questionId": "en-b2-05-q1",
+    "sourceHash": "d7a75e422b35b76b6523e572300c75205096fe5bab0d1d4941caa5dacc01cb15",
+    "option": "Remote students would never need live discussion.",
+    "rationale": "The initial assumption is easier participation through remote access, not that live discussion could be eliminated."
+  },
+  {
+    "lessonId": "en-b2-06",
+    "questionId": "en-b2-06-q1",
+    "sourceHash": "449f7f0464d6acfca2fdb55e39397c2bd025fd981a2b495525b61bc20748d351",
+    "option": "A measured increase in every worker's speed",
+    "rationale": "The twenty-nine reports concern perceived focus; they do not measure every worker's speed."
+  },
+  {
+    "lessonId": "en-b2-07",
+    "questionId": "en-b2-07-q1",
+    "sourceHash": "0ab1a5a06a20aadf4d8cef4e8b360844a384c3bc28dd99459609616b85450343",
+    "option": "Paid membership would remove the need for maintenance.",
+    "rationale": "Mina cites unreliable equipment and cancellations as access problems; payment does not remove maintenance requirements."
+  },
+  {
+    "lessonId": "en-b2-08",
+    "questionId": "en-b2-08-q1",
+    "sourceHash": "651dc41debc37d3c15987fec6390b581d48a37c526877e4adf0db15fdb2d1a07",
+    "option": "It already contains a confirmed revised price.",
+    "rationale": "The internal message leaves negotiable changes unspecified; it is not a confirmed revised quote."
+  },
+  {
+    "lessonId": "en-b2-09",
+    "questionId": "en-b2-09-q1",
+    "sourceHash": "dad72bb86355373ecea7b2222bac2bf11314136713530b0a3c5a773e9a12d763",
+    "option": "A comprehensive assessment of year-round accessibility",
+    "rationale": "Source A foregrounds appeal and launch-weekend popularity, not a full year-round access assessment."
+  },
+  {
+    "lessonId": "en-b2-10",
+    "questionId": "en-b2-10-q1",
+    "sourceHash": "b9b4c0c84ff40f84d5a2e28794d5ebff30e2ed24660aabacfd589baed4ac5c00",
+    "option": "Every April visitor returned in May.",
+    "rationale": "Meter totals establish a reduction in electricity used, not visitor identities or return rates."
+  },
+  {
+    "lessonId": "en-b2-11",
+    "questionId": "en-b2-11-q1",
+    "sourceHash": "4571ff553a4f7b4f19231908c2e10edf16b1a98a90104f7851b13fd1516cfba1",
+    "option": "Closing the existing daytime service",
+    "rationale": "The evidence supports exploring a limited evening trial, not closing daytime service."
+  },
+  {
+    "lessonId": "en-b2-12",
+    "questionId": "en-b2-12-q1",
+    "sourceHash": "e2ed0d18fb05b8899d431fbd1bfc1abf5ec99e6b2b2a7b77c428a9d459a601e2",
+    "option": "All thirty registrants attended every session.",
+    "rationale": "The records establish twelve of thirty attending every session, not all thirty."
+  },
+  {
+    "lessonId": "en-c1-01",
+    "questionId": "en-c1-01-q1",
+    "sourceHash": "cff941ffbd087e1e0f013c68c3414fa9a31880c50b709a8aceae87c5d099ccb8",
+    "option": "Whether printed books should disappear immediately",
+    "rationale": "The disagreement is generalising volunteer results to the community; immediate elimination of print is not established as the question under debate."
+  },
+  {
+    "lessonId": "en-c1-02",
+    "questionId": "en-c1-02-q1",
+    "sourceHash": "475c317cba510e99175181e14623254bb8e5177c0c6e27f5b07c720a447d8e5a",
+    "option": "Everyone needs the same daily office hours",
+    "rationale": "Arun accepts reliable contact while questioning a uniform solution; he does not concede identical daily hours for everyone."
+  },
+  {
+    "lessonId": "en-c1-03",
+    "questionId": "en-c1-03-q1",
+    "sourceHash": "bfe5faa1b81ba0106924d6d308b6d2169caf1d4b6915aca51cf9c54e2ec1a5cd",
+    "option": "The museum shortened its opening week",
+    "rationale": "The extra open day and new exhibition confound the evening-only claim; shortening the week reverses the stated change."
+  },
+  {
+    "lessonId": "en-c1-04",
+    "questionId": "en-c1-04-q1",
+    "sourceHash": "9304ed53b498728588a1a4f4dee889e68420b63e54bd51c9179d4170b10b5537",
+    "option": "Maintenance can be omitted after the first year",
+    "rationale": "The estimate assumes ongoing twice-yearly maintenance and clear drainage, not omission of maintenance."
+  },
+  {
+    "lessonId": "en-c1-05",
+    "questionId": "en-c1-05-q1",
+    "sourceHash": "9bf027b87da4e80a648ab56715f5bd4b959d5120e5c0d74ab2f184e690898fc4",
+    "option": "The organiser checked and rejected every backup venue",
+    "rationale": "Source B establishes an unchecked backup and late notice, not a completed exhaustive search."
+  },
+  {
+    "lessonId": "en-c1-06",
+    "questionId": "en-c1-06-q1",
+    "sourceHash": "c1f78fa3f69831e30b622090b72854930d629e64879d5c231483b622f4fba449",
+    "option": "The group can fund both options indefinitely",
+    "rationale": "Staff time allows one small experiment; indefinite support for both options is not the common constraint."
+  },
+  {
+    "lessonId": "en-c1-07",
+    "questionId": "en-c1-07-q1",
+    "sourceHash": "334170bf62a86b0eba4a61d746c4a464577f5086e03ea7873fbf72118fd4c33b",
+    "option": "The site's legal ownership",
+    "rationale": "The phrase foregrounds apparent lack of productive activity; it does not specify legal ownership."
+  },
+  {
+    "lessonId": "en-c1-08",
+    "questionId": "en-c1-08-q1",
+    "sourceHash": "3a26f24f7346fc3c13c067c4690254b58b02b00005f8b5eef8922d55994c9dbf",
+    "option": "Both were scored with the same identification test",
+    "rationale": "Different activities and measured outcomes explain the findings; a common scored identification test is not established."
+  },
+  {
+    "lessonId": "en-c1-09",
+    "questionId": "en-c1-09-q1",
+    "sourceHash": "2e13faf8597ffa0f3ef3b08d81a31559ab4d924c9d268dd1a37b33597319e290",
+    "option": "She has attended a daytime poetry reading",
+    "rationale": "This accurately preserves a stated example, so it is not the distortion the question asks for."
+  },
+  {
+    "lessonId": "en-c1-10",
+    "questionId": "en-c1-10-q1",
+    "sourceHash": "acfe6c213b1d615f6ed8847dd40dc9b5533efe7734f6432257ea773f7e1883ec",
+    "option": "The family giving up all caption checks",
+    "rationale": "The offer depends on approving the final selection by month end; joint caption checking is retained rather than waived."
+  },
+  {
+    "lessonId": "en-c1-11",
+    "questionId": "en-c1-11-q1",
+    "sourceHash": "d7584c6dafaa67b85afb0636d6a97e26018208d1b8ee3c494eeff37d8f78e67e",
+    "option": "The director's choice of ticket prices",
+    "rationale": "Both interpretations address empty-platform sequences, not ticket pricing."
+  },
+  {
+    "lessonId": "en-c1-12",
+    "questionId": "en-c1-12-q1",
+    "sourceHash": "865b4c36c4594742e7b1c9c4856837c646bc7bb1f4b21315287a415fdf20de26",
+    "option": "Whether some visitors described themselves as first-time users",
+    "rationale": "Nia's records include first-time self-reports; sustained participation and dependable future volunteer availability remain unestablished."
+  },
+  {
+    "lessonId": "en-c2-01",
+    "questionId": "en-c2-01-q1",
+    "sourceHash": "00c8a886ace953175f08e5a26f37d37ea9c4452582493b9fbf4c62428e5385d9",
+    "option": "Keeping every existing room unchanged",
+    "rationale": "Reviewing comments is required; it does not commit the trust to preserving every room unchanged."
+  },
+  {
+    "lessonId": "en-c2-02",
+    "questionId": "en-c2-02-q1",
+    "sourceHash": "495c741598250c5ce8d35ba0f7ed9a9ad8e6085b78b71c39181e1d295b2dcd66",
+    "option": "An independently verified absence of disruption",
+    "rationale": "Felt inconvenienced moves attention towards perception; it does not independently verify the absence of disruption."
+  },
+  {
+    "lessonId": "en-c2-03",
+    "questionId": "en-c2-03-q1",
+    "sourceHash": "931d01b8be7d90ab418f04cbd1b22166e19b7c3404f6ed18e4a2a23a4cd67824",
+    "option": "The guests unanimously rejecting the host's opinions",
+    "rationale": "The host selects the guests' opinions, complicating the praise; unanimous rejection by guests is not what is described."
+  },
+  {
+    "lessonId": "en-c2-04",
+    "questionId": "en-c2-04-q1",
+    "sourceHash": "e1f014a9b0c762bb886d0f6518839c9c43ef082bd3e7885652aafe6a483ca757",
+    "option": "Keeping the two helping examples on their original dates",
+    "rationale": "Preserving the original dates would maintain chronology, unlike combining the examples into the first morning."
+  },
+  {
+    "lessonId": "en-c2-05",
+    "questionId": "en-c2-05-q1",
+    "sourceHash": "04cf6fcf0b9f915c196a098841be10c9dff2ab374ed2fd4590337c7cf6030b86",
+    "option": "The exact date when the garden was planted",
+    "rationale": "The unstated evaluative issue is who defines promise and productivity, not a planting date."
+  },
+  {
+    "lessonId": "en-c2-06",
+    "questionId": "en-c2-06-q1",
+    "sourceHash": "9566436729f1b1d717a3e5bb193d6ffa71894cae93c41bbb5d31a060fe685b17",
+    "option": "It reports no completions among respondents.",
+    "rationale": "The rate can be arithmetically correct using respondents; claiming zero completions contradicts that account."
+  },
+  {
+    "lessonId": "en-c2-07",
+    "questionId": "en-c2-07-q1",
+    "sourceHash": "a35221df14ed53b39c950a74b51a38798c403df8c2c574567ba0ca25eaa666b3",
+    "option": "The team has already approved every final caption.",
+    "rationale": "Willingness to continue after comment is not final approval of every caption."
+  },
+  {
+    "lessonId": "en-c2-08",
+    "questionId": "en-c2-08-q1",
+    "sourceHash": "64b18ffa022d5e0851c15ed5a73fb1927e2fbf96cf5eac0781ffee438dea7d90",
+    "option": "No member agreed to any trial.",
+    "rationale": "Source A adds confidence in success to agreement; saying no one agreed contradicts the starting evidence."
+  },
+  {
+    "lessonId": "en-c2-09",
+    "questionId": "en-c2-09-q1",
+    "sourceHash": "05a3d00144e4c5fcbd8476196f79271b4c537246ba1ccf61ea9b12989dac054c",
+    "option": "The narrator has independently confirmed every assumption.",
+    "rationale": "The certainty belongs to Mara, whose assumptions have been questioned, rather than independent confirmation."
+  },
+  {
+    "lessonId": "en-c2-10",
+    "questionId": "en-c2-10-q1",
+    "sourceHash": "f0c7afda3cdd110f9c4e6aad71ab0a8b5e2580ebaea9ed28f06f5316effadddf",
+    "option": "A common queue guarantees unlimited places.",
+    "rationale": "Published allocation rules can constrain favouritism; they do not create unlimited capacity."
+  },
+  {
+    "lessonId": "en-c2-11",
+    "questionId": "en-c2-11-q1",
+    "sourceHash": "d6e25bd5bb058b5dc43f077df2dc2b905bb2da38ef189a832806ac6c3c7aa7a5",
+    "option": "Staffing costs do not exist.",
+    "rationale": "Excluding staffing from the report's assessment does not establish zero staffing cost."
+  },
+  {
+    "lessonId": "en-c2-12",
+    "questionId": "en-c2-12-q1",
+    "sourceHash": "fad90d794a21e71aeae3f382ecb53855c6ea975812282005346a41ec1ad215c3",
+    "option": "Quiet sessions alone require eight staff-hours.",
+    "rationale": "Four quiet sessions plus two workshops together require eight hours; assigning all eight to quiet sessions changes the calculation."
+  },
+  {
+    "lessonId": "zh-1-01",
+    "questionId": "zh-1-01-q1",
+    "sourceHash": "f9e4654d3dfb87123dcb79a0caf1567ba4b5f1e1a739ffd0657a28a054626f45",
+    "option": "王",
+    "rationale": "The teacher says 我姓李, not 王."
+  },
+  {
+    "lessonId": "zh-1-02",
+    "questionId": "zh-1-02-q1",
+    "sourceHash": "8795ebf1d0ec4accf6c762d267bc00b597215d8de012dc51850337c7476af1b3",
+    "option": "四笔",
+    "rationale": "人 is written with two strokes rather than four."
+  },
+  {
+    "lessonId": "zh-1-03",
+    "questionId": "zh-1-03-q1",
+    "sourceHash": "ae173e17122c08d4f210eded5db05fd1085377d37183260c61fa2b01caa6c2f2",
+    "option": "不是，她是医生",
+    "rationale": "林月 identifies herself as a student, not a doctor."
+  },
+  {
+    "lessonId": "zh-1-04",
+    "questionId": "zh-1-04-q1",
+    "sourceHash": "b54ab20ae2fa86be6b2892558ff551f79dcea706c8f898f5f1b4213ddf99ef0d",
+    "option": "弟弟",
+    "rationale": "The mother is on the left; a younger brother is not the identified person."
+  },
+  {
+    "lessonId": "zh-1-05",
+    "questionId": "zh-1-05-q1",
+    "sourceHash": "35d14b7fc4533c28d1623b80f3369c7197d19611666a15bc0879af185ebfa77a",
+    "option": "十月十三号",
+    "rationale": "The date is October third, not October thirteenth."
+  },
+  {
+    "lessonId": "zh-1-06",
+    "questionId": "zh-1-06-q1",
+    "sourceHash": "7906d83d747ade7f9adebe535d7f8e787a611dbe079a34cb00871c67a566840e",
+    "option": "银行后面",
+    "rationale": "The library is beside the canteen, not behind the bank."
+  },
+  {
+    "lessonId": "zh-1-07",
+    "questionId": "zh-1-07-q1",
+    "sourceHash": "65b09adf13422e9d656e1003d8d6dbddf1a338f9b6e23fa2c1711e92c68158d2",
+    "option": "今天是考试日",
+    "rationale": "安 explains there is no class that day; an examination is not the stated reason."
+  },
+  {
+    "lessonId": "zh-1-08",
+    "questionId": "zh-1-08-q1",
+    "sourceHash": "66ac71cef6e8c49efe2364aa3b9dba1d08340d1e1f892eff0da5a3ca35a05111",
+    "option": "一碗面和一杯咖啡",
+    "rationale": "The drink ordered with the noodles is water, not coffee."
+  },
+  {
+    "lessonId": "zh-1-09",
+    "questionId": "zh-1-09-q1",
+    "sourceHash": "40ca4a4b412dcbe3a2c36e0d683615ad01583f5c927a9a8ceb754f3bb9390d9c",
+    "option": "图书馆门口",
+    "rationale": "The left turn is at the red door, not the library entrance."
+  },
+  {
+    "lessonId": "zh-1-10",
+    "questionId": "zh-1-10-q1",
+    "sourceHash": "71bf934b8c043e444161283b4dbac52ea297d327c36d93252664ba48feefffd2",
+    "option": "六点",
+    "rationale": "安 gets up at seven, not six."
+  },
+  {
+    "lessonId": "zh-2-01",
+    "questionId": "zh-2-01-q1",
+    "sourceHash": "7d3c6a8b7b11d30ee308f45360123f54b2dca551a08bbe0fdf6230437c824e81",
+    "option": "十二页",
+    "rationale": "The passage gives twenty pages, not twelve."
+  },
+  {
+    "lessonId": "zh-2-02",
+    "questionId": "zh-2-02-q1",
+    "sourceHash": "fa7ad69aad7793c5d3fb7ceac8d724c13f4afcc0e510935085aa1fda687451cd",
+    "option": "去过一次",
+    "rationale": "安 has never been to Beijing, rather than once."
+  },
+  {
+    "lessonId": "zh-2-03",
+    "questionId": "zh-2-03-q1",
+    "sourceHash": "301984de5b7954ef1703d93f2353674c2d3a5e1014dcb572ac18536ec541e42c",
+    "option": "听音乐",
+    "rationale": "林月 is doing homework when 安 enters, not listening to music."
+  },
+  {
+    "lessonId": "zh-2-04",
+    "questionId": "zh-2-04-q1",
+    "sourceHash": "e3ca67225431121127d0dc4b8462124fbee4d2510e957232e4b9cb9bfbdb2821",
+    "option": "更安静但更贵",
+    "rationale": "The library is both quieter and cheaper; more expensive reverses the cost comparison."
+  },
+  {
+    "lessonId": "zh-2-05",
+    "questionId": "zh-2-05-q1",
+    "sourceHash": "72744977ef6569eae5fe8dd79434928c5a785d8ce6207d796a6e51ed67b2984a",
+    "option": "只有林月会游泳",
+    "rationale": "The passage explicitly says 安 can swim; restricting the ability to 林月 is wrong."
+  },
+  {
+    "lessonId": "zh-2-06",
+    "questionId": "zh-2-06-q1",
+    "sourceHash": "70cb2c813cf94a45b5a1a8f4ff85e546bffd024829cc56f9bec791b05f675488",
+    "option": "六元",
+    "rationale": "The stated per-person metro price is eight yuan, not six."
+  },
+  {
+    "lessonId": "zh-2-07",
+    "questionId": "zh-2-07-q1",
+    "sourceHash": "4c2b7102e1389d0db9f646affbbd52aca94a1cf51051c0c61933319e31dd5325",
+    "option": "两百元",
+    "rationale": "The red coat costs one hundred sixty yuan, not two hundred."
+  },
+  {
+    "lessonId": "zh-2-08",
+    "questionId": "zh-2-08-q1",
+    "sourceHash": "0316001792072c2f5bdce996c37526d04d5809f9f7bc6964141788010c43b919",
+    "option": "昨天晚上",
+    "rationale": "The discomfort starts this morning, not yesterday evening."
+  },
+  {
+    "lessonId": "zh-2-09",
+    "questionId": "zh-2-09-q1",
+    "sourceHash": "ea9a80ac1ad427233af5527ad994b5b6705e5677e6eeffe5745da1b36e743f54",
+    "option": "二十分钟",
+    "rationale": "林月 reads ten minutes daily, not twenty."
+  },
+  {
+    "lessonId": "zh-2-10",
+    "questionId": "zh-2-10-q1",
+    "sourceHash": "2d48dd7858a45497318680ff7ad90083e7c3d0562b11dadd08ecf1a921fe9e78",
+    "option": "星期日有免费的火车票",
+    "rationale": "The choice is based on a sunny Sunday forecast, not free rail tickets."
+  },
+  {
+    "lessonId": "zh-3-01",
+    "questionId": "zh-3-01-q1",
+    "sourceHash": "db64ce99f5145cc3fe67d865215eafc896418468e61eed8ccaf974f4df29fdaf",
+    "option": "打印好的照片",
+    "rationale": "An electronic version is due before three; printed photos are not that submission."
+  },
+  {
+    "lessonId": "zh-3-02",
+    "questionId": "zh-3-02-q1",
+    "sourceHash": "849691887c34351e48a3da0559e608998b733945dcefd9526104409d3c6a1265",
+    "option": "阅读室外面的走廊",
+    "rationale": "进来 uses the teacher's position inside the reading room, not an outside corridor."
+  },
+  {
+    "lessonId": "zh-3-03",
+    "questionId": "zh-3-03-q1",
+    "sourceHash": "b44b28c69046dc0109ebc3871947eded1118544c0b863cf303cccba459d33a00",
+    "option": "第二章的十页",
+    "rationale": "The discussion is twenty pages of the first chapter, not ten pages of the second."
+  },
+  {
+    "lessonId": "zh-3-04",
+    "questionId": "zh-3-04-q1",
+    "sourceHash": "9c219770dc014e3c8799eb98d1de1e2051bb20dbe6eb630cc702318bf73a6a3c",
+    "option": "中间",
+    "rationale": "The books borrowed yesterday go on the left, not in the middle."
+  },
+  {
+    "lessonId": "zh-3-05",
+    "questionId": "zh-3-05-q1",
+    "sourceHash": "6f9d66b260eda6a76369fe14f5ae464b9a25daaab9555277a089e3ac7810b5d5",
+    "option": "今天重新写的空白稿",
+    "rationale": "They restore the previous version rather than recreate it from a new blank draft."
+  },
+  {
+    "lessonId": "zh-3-06",
+    "questionId": "zh-3-06-q1",
+    "sourceHash": "fa34641bb94357394322a7694cce492dc277a23bb3177e485f6f5a46a47d90c7",
+    "option": "新教室每天有免费午饭",
+    "rationale": "林's reason concerns the journey home, not free meals in the new classroom."
+  },
+  {
+    "lessonId": "zh-3-07",
+    "questionId": "zh-3-07-q1",
+    "sourceHash": "a63eda0be34c07a2c38391684ff40a88862c79a4e4dd686ec4150d398b0687d6",
+    "option": "不能，因为大厅已经拆除了",
+    "rationale": "The hall is unavailable because of another activity, not demolition."
+  },
+  {
+    "lessonId": "zh-3-08",
+    "questionId": "zh-3-08-q1",
+    "sourceHash": "f1aa9430dba5684026ea9fffc30aeb00df3d692651153d57f12141309309b603",
+    "option": "只在深夜参加",
+    "rationale": "安 states a dietary restriction on beef, not a late-night-only attendance condition."
+  },
+  {
+    "lessonId": "zh-3-09",
+    "questionId": "zh-3-09-q1",
+    "sourceHash": "1056425bd6fa44d4caacf04624bf157556c15c21d17bbb14abe5c9d2c4d654a0",
+    "option": "只给负责修楼的人",
+    "rationale": "The directions are for first-time visitors, not exclusively building-repair staff."
+  },
+  {
+    "lessonId": "zh-3-10",
+    "questionId": "zh-3-10-q1",
+    "sourceHash": "4109c27026c2bfcb0a3a2b21d3c6229d5d616f38a801bddff651b34c695c08a2",
+    "option": "星期一",
+    "rationale": "The actual activity is on Sunday, not Monday."
+  },
+  {
+    "lessonId": "zh-4-01",
+    "questionId": "zh-4-01-q1",
+    "sourceHash": "9c40ccf6ed94e31cab462d348ba291bea77b2f6cdaafd28e530f502c19f000b2",
+    "option": "图书馆前面的公交站",
+    "rationale": "The second floor closes temporarily; the bus stop is not the announced closure."
+  },
+  {
+    "lessonId": "zh-4-02",
+    "questionId": "zh-4-02-q1",
+    "sourceHash": "be8add040b3187f6dbc7cd38f4caecb3967390f7b33934594ce129870694103d",
+    "option": "所有参加者已经在公园集合",
+    "rationale": "The confirmed indoor venue supports keeping the time; prior assembly in the park is not the reason."
+  },
+  {
+    "lessonId": "zh-4-03",
+    "questionId": "zh-4-03-q1",
+    "sourceHash": "69ada56848d66ee5ccfb7cd7920aa40b60a04e36dd266ab696ebed4d37c0e70f",
+    "option": "以为活动就在车站里面",
+    "rationale": "林 initially assumes a ten-minute walk, not an activity inside the station."
+  },
+  {
+    "lessonId": "zh-4-04",
+    "questionId": "zh-4-04-q1",
+    "sourceHash": "d5ed5b61a2d37fb68e0661b0c92dcc2e602435112abab3bedd18045c5ce0352a",
+    "option": "录音练习只能在车站进行",
+    "rationale": "安's evening recording practice makes room conditions matter; no station-only requirement is stated."
+  },
+  {
+    "lessonId": "zh-4-05",
+    "questionId": "zh-4-05-q1",
+    "sourceHash": "4a6e1efe2cf8f8267bab2447705f117dfffe421ce34f9b795fef233c22d84f55",
+    "option": "直接向参加者收取电话费",
+    "rationale": "The number enables notice of location changes, not collection of telephone charges."
+  },
+  {
+    "lessonId": "zh-4-06",
+    "questionId": "zh-4-06-q1",
+    "sourceHash": "f7fc9aaf649e8b7839a19cfa87591911c59f4f835975be1a656a0cf81e9b50d9",
+    "option": "星期五记成星期日",
+    "rationale": "The recorded confusion is Friday versus Thursday, not Friday versus Sunday."
+  },
+  {
+    "lessonId": "zh-4-07",
+    "questionId": "zh-4-07-q1",
+    "sourceHash": "d7db67e532c9de55211757053f8df06092770d42f74b6918cc7b26b7ff146f0f",
+    "option": "二、三、二",
+    "rationale": "The successive correct counts are one, two and three, not two, three and two."
+  },
+  {
+    "lessonId": "zh-4-08",
+    "questionId": "zh-4-08-q1",
+    "sourceHash": "3a86476c6919815f71b2ed7e2a443f690c64815b16d415d4dac04cf3e2496acc",
+    "option": "制作整辆电动自行车",
+    "rationale": "The class teaches basic checks and changing an outer tyre, not building an entire electric bicycle."
+  },
+  {
+    "lessonId": "zh-4-09",
+    "questionId": "zh-4-09-q1",
+    "sourceHash": "bd756187166567c6765ec1c2efe8e78d277189beed10935429d25d3e87c45f8a",
+    "option": "保证当天收到使用钥匙",
+    "rationale": "Complete materials guarantee a reply within three working days, not same-day keys or approval."
+  },
+  {
+    "lessonId": "zh-4-10",
+    "questionId": "zh-4-10-q1",
+    "sourceHash": "29a70fea04d14707dd0c661aa7161dac29ce204f40543a64b43b3c62d705a810",
+    "option": "有，三位都只问开放时间",
+    "rationale": "The three problems concern entrance, type size and an old name, rather than a shared opening-time question."
+  },
+  {
+    "lessonId": "zh-5-01",
+    "questionId": "zh-5-01-q1",
+    "sourceHash": "3574cb4a76afb4c92e8fb095aa03ba26456b379f757675d1a4b40401b2ec6d4a",
+    "option": "八十位全部回复的人",
+    "rationale": "Only twenty-four replied; calling all eighty respondents changes the denominator."
+  },
+  {
+    "lessonId": "zh-5-02",
+    "questionId": "zh-5-02-q1",
+    "sourceHash": "e01e111dc80f0538cd533efb5b505ed3a5ebe04c30fd7e5727ec0c54b627b03f",
+    "option": "比较用的“更”字",
+    "rationale": "The advertisement uses a comparative claim; the missing part is its comparison target, not the comparative wording itself."
+  },
+  {
+    "lessonId": "zh-5-03",
+    "questionId": "zh-5-03-q1",
+    "sourceHash": "372cb7241b756e60c363e93775598d6a88722ad51d2cf087e725be07f20670de",
+    "option": "只能选择口语或安静学习中的一种",
+    "rationale": "王林 preserves both needs instead of imposing an exclusive choice."
+  },
+  {
+    "lessonId": "zh-5-04",
+    "questionId": "zh-5-04-q1",
+    "sourceHash": "45d02d7843ebd2dea17cc6f28af3cccc2c8abfc1e38d56b0bd80e55b10ab3824",
+    "option": "活动已经提前取消",
+    "rationale": "小雨's pauses are connected to repeated interruptions, not an activity cancellation."
+  },
+  {
+    "lessonId": "zh-5-05",
+    "questionId": "zh-5-05-q1",
+    "sourceHash": "bb55a10934492f1426fdd4f04e4137418adf71ea5578d60d052386c83002c2fb",
+    "option": "周四中午前确认任何彩色文件",
+    "rationale": "The original commitment requires the final black-and-white file, not any colour file."
+  },
+  {
+    "lessonId": "zh-5-06",
+    "questionId": "zh-5-06-q1",
+    "sourceHash": "c3dddbae27e2b92ea5cd26e4374b1aaf1fd35f3b39be22f1a19a1047acc2ffa1",
+    "option": "舅舅已经在家中出现",
+    "rationale": "A return plan supported by a diary and ticket does not establish that he arrived home."
+  },
+  {
+    "lessonId": "zh-5-07",
+    "questionId": "zh-5-07-q1",
+    "sourceHash": "89505dfc533d4a75dff39de7a315bf6433b87c2a9dcbc475d86b9cce02095725",
+    "option": "只负责活动结束后的维修",
+    "rationale": "林月 helps register readers and organise questions; post-event repair is not her stated responsibility."
+  },
+  {
+    "lessonId": "zh-5-08",
+    "questionId": "zh-5-08-q1",
+    "sourceHash": "85564138f30f18f194d939903f87691bc0c69eeb1f12e08de645c4fb828a85b1",
+    "option": "车站的建筑材料全部改变",
+    "rationale": "The metaphor connects changing information channels, not wholesale replacement of building materials."
+  },
+  {
+    "lessonId": "zh-5-09",
+    "questionId": "zh-5-09-q1",
+    "sourceHash": "2ecd0f9f772a629f2d331d2811765edf8e014ded5cb547318908f3a093a87c1c",
+    "option": "陈雯已经提交了报告",
+    "rationale": "林越 prematurely treats Sunday attendance as confirmed, not a submitted report."
+  },
+  {
+    "lessonId": "zh-5-10",
+    "questionId": "zh-5-10-q1",
+    "sourceHash": "ee187fc294153cbcbe25bc1df4aa4e51432b1d16dc3a4f4418aae3e5817486b4",
+    "option": "六份作品足以证明十二人都同意公开",
+    "rationale": "The number of submissions does not establish consent and stage readiness for all twelve people."
+  },
+  {
+    "lessonId": "zh-6-01",
+    "questionId": "zh-6-01-q1",
+    "sourceHash": "a9bf55012ccafe35a9acde77d5c9898566d487b4db5aacb499fa1406d6779586",
+    "option": "十题都相同且难度不变",
+    "rationale": "Two questions are easier and eight repeat; all ten being identical at unchanged difficulty is false."
+  },
+  {
+    "lessonId": "zh-6-02",
+    "questionId": "zh-6-02-q1",
+    "sourceHash": "52cedd22c59a36613b5ed2446a1ecbd3245711771e9c245bf1e83b3dc33882e2",
+    "option": "本次展览的公开网站",
+    "rationale": "The stated consent covers the current printed booklet, not a public website."
+  },
+  {
+    "lessonId": "zh-6-03",
+    "questionId": "zh-6-03-q1",
+    "sourceHash": "e74950eec9ea2021c2fb5e27b7f662769ba5a1535736e1f8a6ed430f5fb69b1b",
+    "option": "母亲已经收到那封未寄出的信",
+    "rationale": "The omitted complication is knowledge of his busy work, not receipt of an unsent letter."
+  },
+  {
+    "lessonId": "zh-6-04",
+    "questionId": "zh-6-04-q1",
+    "sourceHash": "6b5b6b8bf8057e7b0dd05fbda50a623d6700f90fadc602bf70fbd03e36d1ebbd",
+    "option": "两个版本都要求直接覆盖原件",
+    "rationale": "The instructions differ about replacement and copying first; both requiring immediate overwrite is false."
+  },
+  {
+    "lessonId": "zh-6-05",
+    "questionId": "zh-6-05-q1",
+    "sourceHash": "e965787c76bce65e3fed12a75b5df0ff4d6cff6d4d0e2dec152fc0d7b003d5bc",
+    "option": "承诺在任何版本中删除全部文章",
+    "rationale": "The vague promise lacks scope, version and time; it does not require a promise to delete all articles."
+  },
+  {
+    "lessonId": "zh-6-06",
+    "questionId": "zh-6-06-q1",
+    "sourceHash": "ed19eddbde6004aab0f0b5225280e33089875955fbd0bc19b772149f37eb2d33",
+    "option": "五十份都在南口开放后收集",
+    "rationale": "The comments predate the south entrance opening, so calling them post-opening changes the evidence."
+  },
+  {
+    "lessonId": "zh-6-07",
+    "questionId": "zh-6-07-q1",
+    "sourceHash": "c0741b9422df20f384d98ebe38ced1d6be6292b7e1fd04663b2833a75064151c",
+    "option": "四点到场，一直留到活动结束",
+    "rationale": "林夏 leaves at four fifty to catch transport rather than staying until the end."
+  },
+  {
+    "lessonId": "zh-6-08",
+    "questionId": "zh-6-08-q1",
+    "sourceHash": "80e3d5fd929b8b10a6ec59725e1bf53b28adeee216eb99b145d0b0e1f3c6265f",
+    "option": "根据张宁当天发出的确认信",
+    "rationale": "艾拉 infers from an old activity table, not a new confirmation letter."
+  },
+  {
+    "lessonId": "zh-6-09",
+    "questionId": "zh-6-09-q1",
+    "sourceHash": "5beb57378ae2af9b2f537ca529e9181ec127fac0fcb849b35b33b5b074132ad7",
+    "option": "八只都是老人自己收藏的走钟",
+    "rationale": "Seven are customers' stopped clocks left temporarily, not all functioning clocks owned by the old man."
+  },
+  {
+    "lessonId": "zh-6-10",
+    "questionId": "zh-6-10-q1",
+    "sourceHash": "3911f9ff391b0183d6db397a705c91c9530347dd80e242a4debfa1cdce71eec8",
+    "option": "六十位回复者全部反对延长时间",
+    "rationale": "Forty-two of the sixty respondents support extension; unanimous opposition is contradicted by the counts."
+  },
+  {
+    "lessonId": "zh-7-01",
+    "questionId": "zh-7-01-q1",
+    "sourceHash": "28dad2fa4c0b37bde16db77e5cdcf7ee78139838ba3a1617cf2a2b02fb4843cf",
+    "option": "每位用户完成路线所用的总时间",
+    "rationale": "The report records operations per activation, not each user's full journey duration."
+  },
+  {
+    "lessonId": "zh-7-02",
+    "questionId": "zh-7-02-q1",
+    "sourceHash": "4649ec02bc33b00aea931f983eef03bc4d0db475738973280480c2917a40adec",
+    "option": "所有未来上传的稿件都免于核对",
+    "rationale": "The scope is manuscripts in the current review round; future submissions are not exempted."
+  },
+  {
+    "lessonId": "zh-7-03",
+    "questionId": "zh-7-03-q1",
+    "sourceHash": "adce85d8f3f1ab6b2a74bc6f00d354858363e04daf54169093d42e36f6b02305",
+    "option": "母亲已经把旧桌送给别人",
+    "rationale": "The explicit constraint is transport cost exceeding remaining money, not a completed gift of the desk."
+  },
+  {
+    "lessonId": "zh-7-04",
+    "questionId": "zh-7-04-q1",
+    "sourceHash": "cf2dcdce517e199a21db3c925f1cebc5274e041b0e0d0171bc8109cb8b51e118",
+    "option": "允许把全部录音永久公开",
+    "rationale": "Initial agreement concerns an internal review recording, not perpetual public access to every recording."
+  },
+  {
+    "lessonId": "zh-7-05",
+    "questionId": "zh-7-05-q1",
+    "sourceHash": "95eb07cd693f912f1538f28561d4b989dedcf63886cb746d4a29fc0a2c2d10e2",
+    "option": "已经证实就是作者在访谈中的自称",
+    "rationale": "The poetic first person is not automatically a verified autobiographical interview statement."
+  },
+  {
+    "lessonId": "zh-7-06",
+    "questionId": "zh-7-06-q1",
+    "sourceHash": "61146dfa8bffdeac83fd4a5f4f9c9ee39861464975601de78907750cf6b9ed3d",
+    "option": "每期答对题目的总数",
+    "rationale": "Each denominator counts forty people who completed that period, not a count of correctly answered questions."
+  },
+  {
+    "lessonId": "zh-7-07",
+    "questionId": "zh-7-07-q1",
+    "sourceHash": "2f2867292745624187549593a70194432af08f01b50d2fab0ac40e2f6863a94c",
+    "option": "主人明确拒绝让客人进门",
+    "rationale": "The host welcomes the guest, likes the tea and discourages repeated expense; refusal of entry contradicts those details."
+  },
+  {
+    "lessonId": "zh-7-08",
+    "questionId": "zh-7-08-q1",
+    "sourceHash": "a0ccc9f495d30810b2ccab5e1d5f5f01f7e548b04859d57cb0f6eb190aaf9d92",
+    "option": "转入下一场已经自动完成",
+    "rationale": "The current place remains reserved, while a transfer still needs confirmation."
+  },
+  {
+    "lessonId": "zh-7-09",
+    "questionId": "zh-7-09-q1",
+    "sourceHash": "0f1c1d33f47767e7ae896e5a710987caff2e047a5eaabcfc0469ea657835b200",
+    "option": "调查记录越短就必然越准确",
+    "rationale": "The concern is accuracy, avoiding repetition and remembering wording, not a guarantee from shorter records."
+  },
+  {
+    "lessonId": "zh-7-10",
+    "questionId": "zh-7-10-q1",
+    "sourceHash": "357a7a93859261aef0b9cadfc2e5b28112a075afaee0d04f4d6e849461145d67",
+    "option": "二十点半结束就不需要还原场地",
+    "rationale": "Time left before the restoration deadline does not waive the restoration requirement."
+  },
+  {
+    "lessonId": "zh-8-01",
+    "questionId": "zh-8-01-q1",
+    "sourceHash": "3deccffb4b01f818b83849454de7bf09b24d4c022071fa7d67d742f2cd8bd32d",
+    "option": "这次返回后收到口头解释",
+    "rationale": "The departure three years earlier precedes events during the current return."
+  },
+  {
+    "lessonId": "zh-8-02",
+    "questionId": "zh-8-02-q1",
+    "sourceHash": "6af827e2a879d5191a6f056d4d4bf51358c71d211c4b17b92e09cd365d95ec89",
+    "option": "从肯定回来改成可能回来",
+    "rationale": "未必归来 is uncertainty; 必不归来 asserts non-return rather than weakening a promise of return."
+  },
+  {
+    "lessonId": "zh-8-03",
+    "questionId": "zh-8-03-q1",
+    "sourceHash": "64809aa5fc63ee3721ca7e10ba0b8b02f95073341b2098baff5da683d619bbf9",
+    "option": "把每个受访者的观点改成相同结论",
+    "rationale": "The proposed uniformity concerns documenting sources and interview information, not forcing identical conclusions."
+  },
+  {
+    "lessonId": "zh-8-04",
+    "questionId": "zh-8-04-q1",
+    "sourceHash": "7a71bbef08600f4c3c9cd9c8cf4fe408b5220d65b6b9128eca1daf437baea62f",
+    "option": "第二份通知每题都让所有人答对",
+    "rationale": "An immediate average improvement of one answer does not establish perfect accuracy for everyone."
+  },
+  {
+    "lessonId": "zh-8-05",
+    "questionId": "zh-8-05-q1",
+    "sourceHash": "a8f0f0e5f6e399c82db471f94bf31ad5bfd427b2a3d12b6042109449b3ee189d",
+    "option": "只按报名先后排队就能保证所有机会公平",
+    "rationale": "温澜 considers practical opportunities as well as common rules; queue order alone does not establish the conclusion."
+  },
+  {
+    "lessonId": "zh-8-06",
+    "questionId": "zh-8-06-q1",
+    "sourceHash": "7db2a3c304a82bd0a4cae4a7f43ffdb3bb0423690230055d7800ff15b14ab42c",
+    "option": "取号机没有启动过",
+    "rationale": "A number was obtained quickly; an unstarted machine contradicts that observation."
+  },
+  {
+    "lessonId": "zh-8-07",
+    "questionId": "zh-8-07-q1",
+    "sourceHash": "40ceed16426fa98f3a0a2c78664cc5f9f564189a89bd1765d4590529d1160d03",
+    "option": "今年访谈中精确记录的施工日期",
+    "rationale": "The year is a photo-back inscription, not a verified construction date in this year's interview."
+  },
+  {
+    "lessonId": "zh-8-08",
+    "questionId": "zh-8-08-q1",
+    "sourceHash": "ecbec7e00493c7caccdb3f5d7376912bd6423b2c2016d9b3c083336d355bbff1",
+    "option": "允许直接删掉全部限定后公开",
+    "rationale": "Permission is to try removing repetition while retaining qualifications, not immediate publication without them."
+  },
+  {
+    "lessonId": "zh-8-09",
+    "questionId": "zh-8-09-q1",
+    "sourceHash": "8a118a6d81956046a0803e4052c0debd159960156489a89f8aa7a7711f760fb6",
+    "option": "证明受访者能代表全城每类居民",
+    "rationale": "The preface presents individual descriptions and disclaims a citywide opinion survey."
+  },
+  {
+    "lessonId": "zh-8-10",
+    "questionId": "zh-8-10-q1",
+    "sourceHash": "a4c6bf2e8573bddca0552377827f0a0dba3d96686944325672782ecf585e6286",
+    "option": "说话者已经否认伞有任何帮助",
+    "rationale": "The first context includes practical help and thanks, not a denial of help."
+  },
+  {
+    "lessonId": "zh-9-01",
+    "questionId": "zh-9-01-q1",
+    "sourceHash": "1272873cd1cd1702e50c06c428b3eef841c49c547f8e5c5cfa8add649b3aebed",
+    "option": "确认两篇中的旧屋就是同一座建筑",
+    "rationale": "Similar imagery can be compared without identifying the two buildings as one."
+  },
+  {
+    "lessonId": "zh-9-02",
+    "questionId": "zh-9-02-q1",
+    "sourceHash": "406c386ca0f8f072297ab7d5dba93f84065f96c47fd8acb6fc798a511e4b4fd5",
+    "option": "证明所有实际路线都相差六十米",
+    "rationale": "The example permits an internal distance comparison, not a universal statement about real routes."
+  },
+  {
+    "lessonId": "zh-9-03",
+    "questionId": "zh-9-03-q1",
+    "sourceHash": "3d496b9406cd6bad075cc4b270b347c3dd54b6115b57064a7d2a4f24bf04b88f",
+    "option": "林女士对全部读者的正式声明",
+    "rationale": "The line belongs to 顾叔's complaint that evening, not a formal declaration by 林女士."
+  },
+  {
+    "lessonId": "zh-9-04",
+    "questionId": "zh-9-04-q1",
+    "sourceHash": "d6f392ba517cbfc0a214e54e9200aa1d3238cb5818062828a3961f22a5451201",
+    "option": "已经确认南侧替代方案可立即使用",
+    "rationale": "The original request is refused and the alternative still needs checking; immediate confirmation overstates the reply."
+  },
+  {
+    "lessonId": "zh-9-05",
+    "questionId": "zh-9-05-q1",
+    "sourceHash": "3b129ce55df9836994459081c36b7dfabb7e83dcaa569e443d4ff5e5784ae1f8",
+    "option": "新版把题名改成《灯光》",
+    "rationale": "The title remains 回声 while the page number changes from twenty to thirty-four."
+  },
+  {
+    "lessonId": "zh-9-06",
+    "questionId": "zh-9-06-q1",
+    "sourceHash": "faa466c851583fb7f55148b5218bf8bd534be1abb8bc146a6e9f5f9c5feffa1a",
+    "option": "全体四十报名者中三十人都已长期提高",
+    "rationale": "The percentage refers to twenty-one of twenty-eight responses about clear expression, not longitudinal gains among all forty registrants."
+  },
+  {
+    "lessonId": "zh-9-07",
+    "questionId": "zh-9-07-q1",
+    "sourceHash": "31a42fb30ab72ee78764a007392ed26363b10e70b13be3b30d07e9c18989b658",
+    "option": "原信要求当天删除全部旧版",
+    "rationale": "The letter supports a three-week trial while keeping current versions accessible, not same-day deletion."
+  },
+  {
+    "lessonId": "zh-9-08",
+    "questionId": "zh-9-08-q1",
+    "sourceHash": "9dccdbfc62b062d129f5499829cc066636bb4af318e39190ada941fbbc09ef44",
+    "option": "只保留最终稿，删除所有修订理由",
+    "rationale": "Traceability needs originals, revision times and reasons; deleting the reasons undermines it."
+  },
+  {
+    "lessonId": "zh-9-09",
+    "questionId": "zh-9-09-q1",
+    "sourceHash": "01d3a14077e30f83dc7f0f834a94699c53e7bd01e2df8fce0455e565be9a4f95",
+    "option": "确认来者身份之后才开始再读",
+    "rationale": "After rereading he sees action relationships while still wanting to know the identity, not after confirming it."
+  },
+  {
+    "lessonId": "zh-9-10",
+    "questionId": "zh-9-10-q1",
+    "sourceHash": "cd771623aa0ac4115d357bc4bcf6359937f228fff645a03c347ae175738e8db6",
+    "option": "已经测量出每位读者的唯一诗意理解",
+    "rationale": "The proposal considers alternative readings and possible sound effects without establishing one measured meaning for every reader."
+  }
+]

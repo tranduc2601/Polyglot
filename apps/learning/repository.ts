@@ -16,6 +16,7 @@ import {
 } from "./content.js";
 import { diagnosticBank, diagnosticLevel } from "./diagnostic.js";
 import { studyPlan } from "./study-plan.js";
+import { placementQuestion } from "./placement-choices.js";
 
 interface EnrollmentRow {
   id: string;
@@ -70,14 +71,20 @@ const attemptView = (row: AttemptRow) => ({
   mode: row.mode,
   questions: publicLesson(row.content).questions.map((question) => ({
     ...question,
-    ...(row.content.diagnostic
-      ? { passageId: row.content.diagnostic.questionPassages[question.id] }
+    ...(row.content.diagnostic || row.content.assessmentReading
+      ? {
+          passageId: (row.content.diagnostic ?? row.content.assessmentReading)!
+            .questionPassages[question.id],
+        }
       : row.content.unit
         ? { passageId: row.content.id }
         : {}),
   })),
-  ...(row.content.diagnostic
-    ? { passages: row.content.diagnostic.passages }
+  ...(row.content.diagnostic || row.content.assessmentReading
+    ? {
+        passages: (row.content.diagnostic ?? row.content.assessmentReading)!
+          .passages,
+      }
     : row.content.unit
       ? {
           passages: [
@@ -387,7 +394,11 @@ export async function createLearningRepository(db: Database) {
           )
         ).rows;
         const legacyBank = contentRows
-          .flatMap((row) => row.content.questions)
+          .flatMap(({ content }) =>
+            content.questions.map((question) =>
+              placementQuestion(content, question, principal.userId),
+            ),
+          )
           .slice(0, 6);
         const rich = contentRows.some((row) => row.content.unit);
         const richRows = rich
@@ -423,7 +434,28 @@ export async function createLearningRepository(db: Database) {
                 vocabulary: [],
                 explanation: {},
               }
-            : {}),
+            : {
+                assessmentReading: {
+                  questionPassages: Object.fromEntries(
+                    contentRows.flatMap(({ content }) =>
+                      content.questions
+                        .filter((q) => legacyBank.some((b) => b.id === q.id))
+                        .map((q) => [q.id, content.id]),
+                    ),
+                  ),
+                  passages: contentRows
+                    .filter(({ content }) =>
+                      content.questions.some((q) =>
+                        legacyBank.some((b) => b.id === q.id),
+                      ),
+                    )
+                    .map(({ content }) => ({
+                      id: content.id,
+                      text: content.text,
+                      audioLocale: content.audioLocale,
+                    })),
+                },
+              }),
         };
         const row = (
           await tx.query<AttemptRow>(

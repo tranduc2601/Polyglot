@@ -66,6 +66,7 @@ export interface Enrollment {
 }
 export interface Attempt {
   id: string;
+  courseId?: string;
   lessonId: string;
   language?: string;
   mode: "practice" | "exam" | "placement";

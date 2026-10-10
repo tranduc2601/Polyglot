@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ContentLesson, ContentQuestion } from "./content.js";
+import { placementQuestion } from "./placement-choices.js";
 export interface DiagnosticSnapshot {
   levels: Record<string, number>;
   questionPassages: Record<string, string>;
@@ -69,7 +70,7 @@ export function diagnosticBank(lessons: ContentLesson[], userId: string) {
         id = JSON.stringify([lesson.id, question.id]);
         while (sourceIds.has(id)) id = `diagnostic:${id}`;
       }
-      selected.push({ ...question, id });
+      selected.push({ ...placementQuestion(lesson, question, userId), id });
       levels[id] = level;
       questionPassages[id] = lesson.id;
       passages.set(lesson.id, {

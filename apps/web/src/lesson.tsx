@@ -16,6 +16,11 @@ import { ChineseInput } from "./chinese-input.js";
 import { LearningUnitView } from "./learning-unit.js";
 import { unitCopy } from "./unit-copy.js";
 import { LessonNavigation } from "./lesson-navigation.js";
+import {
+  AssessmentWorkspace,
+  type AttemptFormProps,
+} from "./assessment-workspace.js";
+import { assessmentCopy } from "./assessment-copy.js";
 export function LessonPage({
   lessonId,
   courseId,
@@ -87,10 +92,7 @@ export function LessonPage({
       <Alert>{error}</Alert>
       {state.data && (
         <>
-          <PageHeader
-            title={text(state.data.title, locale)}
-            description={courseId ? t("placementNotice") : undefined}
-          >
+          <PageHeader title={text(state.data.title, locale)}>
             <button
               onClick={() => go(`courses/${courseId ?? state.data!.courseId}`)}
             >
@@ -102,9 +104,7 @@ export function LessonPage({
           )}
           {recovering ? (
             <p>{t("loading")}</p>
-          ) : assessment ? (
-            <div className="notice">{t("examNotice")}</div>
-          ) : (
+          ) : assessment ? null : (
             <div className="lesson-layout">
               <section
                 id="lesson-reading"
@@ -205,7 +205,7 @@ export function LessonPage({
           )}
           {attempt && !result && (
             <>
-              {attempt.passages?.length ? (
+              {attempt.mode !== "placement" && attempt.passages?.length ? (
                 <section
                   className="card assessment-reading"
                   aria-label={unitCopy(locale).assessmentReading}
@@ -231,6 +231,15 @@ export function LessonPage({
                 attempt={attempt}
                 targetLanguage={enrollment?.language}
                 draftKey={`${user.id}:${attempt.id}`}
+                onFinish={async () => {
+                  const grade = await api<Grade>(
+                    `/attempts/${attempt.id}/finish`,
+                    "POST",
+                    {},
+                  );
+                  setResult(grade);
+                  refresh();
+                }}
                 onSubmit={async (answers) => {
                   const grade = await api<Grade>(
                     `/attempts/${attempt.id}/submit`,
@@ -260,6 +269,9 @@ export function LessonPage({
               role="status"
             >
               <span className="eyebrow">{t("score")}</span>
+              {result.outcome === "deadline" && (
+                <p>{assessmentCopy(locale).deadlineResult}</p>
+              )}
               <h2>{result.score}%</h2>
               <p>
                 {result.correct} / {result.total}
@@ -267,7 +279,9 @@ export function LessonPage({
               {result.feedback.map((f) => (
                 <p key={f.questionId}>
                   <Badge>{t(f.correct ? "correct" : "incorrect")}</Badge>{" "}
-                  {f.explanation ?? f.questionId}
+                  {f.explanation ??
+                    attempt?.questions.find((q) => q.id === f.questionId)
+                      ?.prompt}
                 </p>
               ))}
               <button
@@ -285,19 +299,20 @@ export function LessonPage({
     </>
   );
 }
-export function AttemptForm({
+export function AttemptForm(props: AttemptFormProps) {
+  return props.attempt.mode === "placement" ? (
+    <AssessmentWorkspace key={props.draftKey} {...props} />
+  ) : (
+    <LessonAttemptForm {...props} />
+  );
+}
+function LessonAttemptForm({
   attempt,
   targetLanguage,
   draftKey,
   onSubmit,
   onCancel,
-}: {
-  attempt: Attempt;
-  targetLanguage?: string;
-  draftKey: string;
-  onSubmit: (answers: Record<string, string>) => Promise<void>;
-  onCancel: () => Promise<void>;
-}) {
+}: AttemptFormProps) {
   const { t, locale } = useApp();
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
       try {

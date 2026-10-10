@@ -13,6 +13,7 @@ export interface ContentQuestion extends Question {
 export interface ContentLesson extends Omit<Lesson, "questions"> {
   questions: ContentQuestion[];
   diagnostic?: DiagnosticSnapshot;
+  assessmentReading?: Pick<DiagnosticSnapshot, "questionPassages" | "passages">;
 }
 const localized = (vi: string, en: string, zh: string) => ({ vi, en, zh });
 export const courses: Course[] = [
@@ -400,7 +401,11 @@ export const lessons: ContentLesson[] = [
 courses.push(...curriculumCourses);
 lessons.push(...curriculumLessons);
 export function publicLesson(lesson: ContentLesson): Lesson {
-  const { diagnostic: _diagnostic, ...content } = lesson;
+  const {
+    diagnostic: _diagnostic,
+    assessmentReading: _assessmentReading,
+    ...content
+  } = lesson;
   return {
     ...content,
     questions: lesson.questions.map(
