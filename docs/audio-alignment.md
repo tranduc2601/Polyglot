@@ -31,6 +31,36 @@ The [official project](https://github.com/QwenLM/Qwen3-TTS) and
 identify native Chinese speaker profiles and Apache-2.0 licensing. No candidate
 audio quality, word alignment or production readiness is claimed from that.
 
+The bounded native probe subsequently completed both same-source `zh-1-01`
+samples offline on the actual RTX 3050 Ti GPU: Serena 33.52s/1,609,004 WAV
+bytes, generated in 123.773s; Uncle Fu 48.8s/2,342,444 bytes, generated in
+179.065s. PCM16 mono 24kHz, exact source equality, WAV frames and hashes were
+independently checked. Peak reserved GPU memory was 3,665,821,696 bytes.
+Both processes exited and released their GPU memory. Isolated runtime
+`qwen-tts==0.1.1`, Transformers 4.57.3, PyTorch/torchaudio 2.9.1+cu128 passes
+`pip check`; existing audio/Whisper runtime dependencies were not changed.
+The declared model snapshot's 13 files total 2,498,388,392 bytes and both
+weight digests match upstream LFS metadata. No student startup model download
+or published audio replacement was introduced.
+
+The actual local WAVs were presented as C (Serena) and D (Uncle Fu), with a
+new optional listening question. No acceptance has been received for these
+samples. A bounded actual Whisper check covers both WAVs in 20-second chunks;
+transcripts include omissions/substitutions, especially for D. This is an
+uncertain intelligibility proxy, not a certificate of faithful pronunciation
+or naturalness. Unmodified source/WAV hashes, codec counts, resource use and
+transcripts are retained under `.data/task5-probes/qwen-voice-samples`.
+Their acoustic codec frames do **not** supply character/word timing.
+
+Alignment research is separate: upstream Qwen3-ForcedAligner predicts
+audio/text timestamps, but its [processor source](https://github.com/QwenLM/Qwen3-ASR/blob/main/qwen_asr/inference/qwen3_forced_aligner.py)
+interpolates anomalous timestamp runs, and [issue 197](https://github.com/QwenLM/Qwen3-ASR/issues/197)
+reports zero-duration lexical spans. Do not adopt those repairs as exact
+timing or invent positive durations. No aligner weights have been downloaded.
+MFA and acoustic CTC alignment are other researched candidates; neither has
+been validated here. Native word alignment, broad curriculum quality,
+listening acceptance and a complete validated catalog remain required.
+
 ## Playback contract
 
 Optional `AudioAsset.alignment` uses `native-duration-v1`, the SHA-256 of the
