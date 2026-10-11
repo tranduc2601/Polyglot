@@ -14,6 +14,7 @@ import { PageHeader, LoadState, Empty, Badge, Alert } from "./ui.js";
 import { DailyStudyPlan } from "./daily-study-plan.js";
 import { CourseProgress } from "./course-progress.js";
 import { learnerCopy } from "./learner-copy.js";
+import { studyDays } from "./study-calendar.js";
 type DashboardData = {
   enrollments: Enrollment[];
   completed: number;
@@ -121,22 +122,20 @@ export function Dashboard() {
               <span className="eyebrow">03 / SHOWING UP</span>
               <h3>{t("streak")}</h3>
               <div className="activity-grid">
-                {Array.from({ length: 28 }, (_, i) => {
-                  const day = new Date(state.data!.serverTime);
-                  day.setUTCDate(day.getUTCDate() - (27 - i));
-                  const stamp = day.toISOString().slice(0, 10);
-                  return (
-                    <span
-                      key={stamp}
-                      title={stamp}
-                      className={
-                        state.data!.activeDays.includes(stamp)
-                          ? "day studied"
-                          : "day"
-                      }
-                    />
-                  );
-                })}
+                {studyDays(
+                  state.data.serverTime,
+                  state.data.streakTimezone,
+                ).map((stamp) => (
+                  <span
+                    key={stamp}
+                    title={stamp}
+                    className={
+                      state.data!.activeDays.includes(stamp)
+                        ? "day studied"
+                        : "day"
+                    }
+                  />
+                ))}
               </div>
             </section>
           </div>

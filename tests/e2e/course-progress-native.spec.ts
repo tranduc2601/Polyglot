@@ -173,4 +173,23 @@ test("real completions advance only their course, survive locale changes and rep
       }),
     ).toBeVisible();
   }
+  await page.clock.setFixedTime(new Date("2099-12-31T23:59:59Z"));
+  const dashboardResponse = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/v1/dashboard") &&
+      response.request().method() === "GET",
+  );
+  await page.reload();
+  const server = (await (await dashboardResponse).json()).data;
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: server.streakTimezone,
+  }).format(new Date(server.serverTime));
+  await expect(page.locator(".activity-grid .day")).toHaveCount(28);
+  await expect(page.locator(".activity-grid .day").last()).toHaveAttribute(
+    "title",
+    today,
+  );
+  await expect(page.locator(".activity-grid .day").last()).toHaveClass(
+    "day studied",
+  );
 });

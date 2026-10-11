@@ -335,3 +335,21 @@ The cost is regenerating Mandarin assets; another preferred voice could still
 require replacement. Freeze the exact source/configuration and retain one
 producer. Full validated source/audio/timing and listening evidence still gate
 publication.
+
+The controlled repair is committed at `daf5bcc`. One fresh hidden producer
+uses its seven frozen preparation/configuration/input files, two inference
+threads, offline cached weights, and `--split-alignment` in
+`.data/task5-controlled-melo-catalog`. Its owner is PID 20436 with UTC creation
+`2026-10-11T06:17:05.4206915Z`; verify PID and creation together before any action.
+Prior owner/freeze records remain archived as `*-second.json`. The old random
+candidate directory remains intact. The new run independently validated and
+reused all 1,420 copied English assets; Mandarin version-6 generation is ongoing.
+
+Actual controlled `en-c2-01` / `zh-1-01` sidecar/WAV previews passed 4/4 native
+browser cases in 20.6 seconds at 320px/375px. The released lesson response was
+unchanged; first/middle/last visible highlighting, seeking, speed, replay and
+pointer access used real native clocks. The Mandarin timing trace independently
+confirms `noiseScale=0` in all 31 native batches. The 15-source native probe's
+maximum WAV is 19,988,524 bytes; every complete-catalog WAV still needs a budget
+audit against the client limit after the producer finishes. No completed
+candidate catalog, listening verdict or public publication is claimed yet.
