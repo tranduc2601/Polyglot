@@ -274,3 +274,24 @@ visible highlighting, pause/rate/replay and physical pointer access. Both
 English and Mandarin readings were exercised at 320px and 375px; real Identity
 and lesson APIs were preserved. Mobile screenshots were inspected. These are
 verified staged previews, not full-catalog publication or listening acceptance.
+
+### Remaining native signal failure (2026-10-11)
+
+The resumed frozen producer terminated naturally after its 2,640-entry
+checkpoint, with a signal-floor rejection. No completed candidate manifest
+exists and public assets remain unchanged. Read-only verification of entries
+2,641–2,650 identifies the first missing asset as entry 2,649,
+`zh-6-10-vocabulary-1` (`阅览室`). No second producer or random retry was started.
+
+A bounded native investigation repeated that exact source 12 times with the
+same actual phone/tone IDs and 27,648 frames. Two forwards failed the existing
+signal gate, including a peak of 0.0000193 / RMS 0.00000229; normalization would
+amplify near-silence. Controlled diagnostic inference with `noise_scale=0`
+produced a stable peak of 0.15878 / RMS 0.02859 in all 12 forwards, preserving
+all native frames and source alignment; `意象`, `现行` and `走` also passed.
+These ignored diagnostic WAVs establish the effect of latent inference noise
+on this sample, not a production repair or voice-quality approval. The root
+production policy and published catalog are unchanged. Next work must assess
+the controlled policy on broader sources, add a failing maintained native
+regression, and retain full source/WAV/trace, cache and listening gates before
+any new full run.

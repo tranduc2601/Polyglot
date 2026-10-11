@@ -372,7 +372,7 @@ export function Rankings() {
   }, [preference.data]);
   return (
     <>
-      <PageHeader title={t("ranking")} />
+      <PageHeader title={t("ranking")} description={t("rankingScope")} />
       <label>
         {t("language")}
         <select value={language} onChange={(e) => setLanguage(e.target.value)}>

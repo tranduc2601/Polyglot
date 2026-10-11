@@ -110,6 +110,14 @@ for (const locale of ["vi", "en", "zh"] as const) {
       await page.goto(`/#${route}`);
       await expect(page.locator("h1")).toHaveText(title!);
       await expect(page.locator("html")).toHaveAttribute("lang", locale);
+      if (route === "rankings") {
+        const scope = {
+          vi: "Xếp hạng bài thi kiến thức nền tảng",
+          en: "Foundation quiz standings",
+          zh: "基础测验排名",
+        }[locale];
+        await expect(page.locator(".page-heading")).toContainText(scope);
+      }
       await capture(route!);
     }
     await page.goto("/#lesson/zh-1-01");
