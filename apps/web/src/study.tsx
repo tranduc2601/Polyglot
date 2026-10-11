@@ -412,7 +412,6 @@ export function Settings() {
         <p>{user.email}</p>
         <h3>{t("timezone")}</h3>
         <p>Asia/Saigon</p>
-        <p className="muted">{t("timezoneNotice")}</p>
         <h3>{t("ageNotice")}</h3>
         <form
           noValidate

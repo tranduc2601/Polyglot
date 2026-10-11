@@ -119,7 +119,7 @@ export function Practice() {
   const match = state?.match;
   return (
     <>
-      <PageHeader title={t("practice")} description={t("textOnly")} />
+      <PageHeader title={t("practice")} />
       <Alert>{error}</Alert>
       {notice && (
         <div role="status" className="notice">
@@ -372,10 +372,7 @@ export function Rankings() {
   }, [preference.data]);
   return (
     <>
-      <PageHeader
-        title={t("ranking")}
-        description={`${language.toUpperCase()} / FOUNDATION V1`}
-      />
+      <PageHeader title={t("ranking")} />
       <label>
         {t("language")}
         <select value={language} onChange={(e) => setLanguage(e.target.value)}>

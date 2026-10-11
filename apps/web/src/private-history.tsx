@@ -4,7 +4,7 @@ import type { ProductiveWork } from "../../../packages/contracts/productive-work
 import { useData } from "./api.js";
 import { useApp } from "./context.js";
 import { text } from "./i18n.js";
-import { PageHeader, LoadState, Empty, Badge } from "./ui.js";
+import { PageHeader, LoadState, Empty, Badge, Alert } from "./ui.js";
 import { unitCopy } from "./unit-copy.js";
 import { FeedbackDetails } from "./work-feedback.js";
 import type { SpeakingFeedback } from "../../../packages/contracts/speaking-feedback.js";
@@ -12,6 +12,8 @@ import type { SpeakingFeedback } from "../../../packages/contracts/speaking-feed
 const labels = {
   en: {
     attempts: "Graded attempts",
+    assessment: "Assessment",
+    practiceAttempt: "Practice",
     portfolio: "My writing and speaking notes",
     language: "Learning language",
     all: "All languages",
@@ -23,11 +25,11 @@ const labels = {
     empty: "No matching items in these recent records.",
     recent:
       "Each list shows up to 50 recently saved items. Open the lesson to see your text and work on older lesson versions.",
-    neutral:
-      "Submitted and self-reviewed practice has no proficiency score. Speaking notes are separate from recordings saved in this browser.",
   },
   vi: {
     attempts: "Bài kiểm tra đã chấm",
+    assessment: "Bài kiểm tra",
+    practiceAttempt: "Bài luyện",
     portfolio: "Bài viết và ghi chú nói của tôi",
     language: "Ngôn ngữ học",
     all: "Tất cả ngôn ngữ",
@@ -39,11 +41,11 @@ const labels = {
     empty: "Không có mục phù hợp trong các bản ghi gần đây này.",
     recent:
       "Mỗi danh sách hiển thị tối đa 50 mục lưu gần đây. Mở bài học để xem nội dung của mình và bài luyện ở phiên bản bài học cũ.",
-    neutral:
-      "Bài nộp và tự đánh giá không có điểm trình độ. Ghi chú nói khác với bản thu lưu trong trình duyệt này.",
   },
   zh: {
     attempts: "已评分测验",
+    assessment: "测验",
+    practiceAttempt: "练习",
     portfolio: "我的写作与口语笔记",
     language: "学习语言",
     all: "所有语言",
@@ -55,7 +57,6 @@ const labels = {
     empty: "这些近期记录中暂无匹配项。",
     recent:
       "每个列表显示最多50条最近保存记录。打开课时可查看自己的文字及旧课时版本练习。",
-    neutral: "已提交或自评练习没有能力分数。口语笔记与本浏览器保存的录音分开。",
   },
 } satisfies Record<Locale, Record<string, string>>;
 
@@ -108,7 +109,9 @@ function AccountHistory() {
           <option value="zh">中文</option>
         </select>
       </label>
-      <p className="muted">{copy.recent}</p>
+      {(attempts.data?.length === 50 || work.data?.length === 50) && (
+        <Alert>{copy.recent}</Alert>
+      )}
       <section aria-labelledby="attempt-history-title">
         <h2 id="attempt-history-title">{copy.attempts}</h2>
         <LoadState {...attempts} />
@@ -122,9 +125,8 @@ function AccountHistory() {
             <table>
               <thead>
                 <tr>
-                  <th>{t("courses")}</th>
+                  <th>{copy.assessment}</th>
                   <th>{t("score")}</th>
-                  <th>{t("version")}</th>
                   <th>{t("serverTime")}</th>
                 </tr>
               </thead>
@@ -135,11 +137,14 @@ function AccountHistory() {
                       <Badge>{item.language.toUpperCase()}</Badge>
                       <strong>{text(item.title, locale)}</strong>
                       <small>
-                        {item.courseId} · {item.mode}
+                        {item.mode === "placement"
+                          ? t("placement")
+                          : item.mode === "exam"
+                            ? t("exam")
+                            : copy.practiceAttempt}
                       </small>
                     </td>
                     <td>{item.result.score}%</td>
-                    <td>{item.lessonVersion}</td>
                     <td>{new Date(item.createdAt).toLocaleString(locale)}</td>
                   </tr>
                 ))}
@@ -152,7 +157,6 @@ function AccountHistory() {
       </section>
       <section aria-labelledby="work-history-title">
         <h2 id="work-history-title">{copy.portfolio}</h2>
-        <p className="muted">{copy.neutral}</p>
         <LoadState {...work} />
         {work.error && (
           <button onClick={() => setRetry((value) => value + 1)}>
@@ -167,7 +171,7 @@ function AccountHistory() {
                   <th>{copy.lesson}</th>
                   <th>{copy.kind}</th>
                   <th>{copy.state}</th>
-                  <th>{t("version")}</th>
+                  <th>{practice.revision}</th>
                   <th>{t("serverTime")}</th>
                   <th>{copy.open}</th>
                 </tr>
@@ -178,7 +182,6 @@ function AccountHistory() {
                     <td>
                       <Badge>{item.language.toUpperCase()}</Badge>
                       <strong>{text(item.title, locale)}</strong>
-                      <small>{item.lessonId}</small>
                     </td>
                     <td>
                       {item.kind === "writing"
@@ -204,12 +207,7 @@ function AccountHistory() {
                         </details>
                       )}
                     </td>
-                    <td>
-                      {item.lessonVersion}
-                      <small>
-                        {practice.revision} {item.revision}
-                      </small>
-                    </td>
+                    <td>{item.revision}</td>
                     <td>{new Date(item.updatedAt).toLocaleString(locale)}</td>
                     <td>
                       <button
