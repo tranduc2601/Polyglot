@@ -102,11 +102,19 @@ for (const language of ["en", "zh"] as const) {
         )
         .toBeGreaterThan(0.9);
       const tokens = asset.alignment!.tokens;
-      for (const index of [
+      const indices = new Set([
         0,
         Math.floor(tokens.length / 2),
         tokens.length - 1,
-      ]) {
+        ...tokens.flatMap((token, index) =>
+          /〇|[0-9]\s*[%％]/.test(
+            asset.text.slice(token.startOffset, token.endOffset),
+          )
+            ? [index]
+            : [],
+        ),
+      ]);
+      for (const index of indices) {
         const token = tokens[index]!;
         await sample.locator("audio").evaluate(
           (a: HTMLAudioElement, time) => {
@@ -120,6 +128,14 @@ for (const language of ["en", "zh"] as const) {
         await expect(
           sample.locator('.audio-token[data-current="true"]'),
         ).toBeInViewport();
+        if (
+          /〇|[0-9]\s*[%％]/.test(
+            asset.text.slice(token.startOffset, token.endOffset),
+          )
+        )
+          await sample.screenshot({
+            path: `.data/learner-experience/candidate-${asset.id}-${width}-transformed.png`,
+          });
       }
       await sample
         .getByRole("combobox", { name: "Playback speed" })

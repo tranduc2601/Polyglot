@@ -120,6 +120,50 @@ cases on the original voice, not an improved Mandarin voice or all derived
 pronunciations. The added dictionary rows have no estimated pronunciation
 probabilities; their lack of calibrated priors remains an experimental limit.
 
+## Source normalization checkpoint (2026-10-11)
+
+`scripts/audio/acoustic_alignment.py` now converts native MFA exports to the
+existing reader contract using the shared source-unit/UTF-16 helpers. Its
+explicit reading plan replaces `〇` with `零` and expands supported integer or
+decimal percentages into Chinese. The displayed source and its SHA remain
+unchanged. An expanded percentage has one source token, whose boundaries come
+from the first and last actual native labels; no duration is divided by text
+length. Unsupported mixed-language or numeric units fail explicitly.
+
+Seven Python tests cover normalization, source/WAV binding, missing/different
+labels, malformed native word/phone tiers, nonfinite/overlapping/zero intervals
+and duration limits. Actual NaN export-duration and invalid-phone regressions
+failed before their guards, then passed. The embedded runtime's script-path
+setup was corrected before evaluating those behavioral failures. Existing
+source mapping 11/11 and preparation 14/14 also pass.
+
+Three bounded Qwen Serena diagnostics use exact authored spans: an `〇` date,
+`75%`, and the Chinese prefix of a bilingual quotation. Their spoken reading
+plans, full lesson/source-span hashes, raw WAV frames and hashes were checked.
+Native generation took 15.894s/11.270s/4.824s for 3.92s/3.04s/1.28s audio;
+peak reserved GPU memory was 2,346,713,088 bytes. MFA aligned these three WAVs
+in 32.989s. Neither the prefix nor its timing establishes bilingual coverage.
+No full candidate batch or public audio replacement was started.
+
+Two complete **original** released readings (`zh-8-07`, `zh-9-06`) were also
+aligned in 40.515s: 916/1,160 source units across 228.684s/289.730s WAVs.
+The new converter verifies 12 actual native cases totaling 2,308 source units,
+with exact WAV/raw-export hashes and valid word/phone intervals. This remains
+structural evidence rather than a pronunciation certificate. Browser checks
+pass for both full readings plus English at 320px and 375px (8 cases);
+two extra checks capture `〇`. Tests seek specifically to transformed source
+tokens, and screenshots showing the original `〇` and `75%` highlighted were
+inspected. Typecheck passes. Public files remain unchanged.
+
+Native Whisper on the three new short WAVs still has omissions and
+substitutions (`学员` recognized as `血源`); the short prefix is recognized
+correctly. Those uncertain transcripts cannot establish faithful full reading
+or naturalness. The resampling diagnostic runs in the existing Qwen environment
+with SciPy 1.18.1, invoking the unchanged pinned audio runtime for Whisper;
+no dependencies were added to fix the initial wrong-runtime import failure.
+The C/D listening choice, full catalog mapping, improved voice and final
+publication/build/review remain open gates.
+
 ## Playback contract
 
 Optional `AudioAsset.alignment` identifies `native-duration-v1` (same TTS pass)
