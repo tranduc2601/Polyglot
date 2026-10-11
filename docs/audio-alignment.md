@@ -6,6 +6,62 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Larger voice model checkpoint (2026-10-11)
+
+The [official Qwen 1.7B CustomVoice model](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)
+supports instruction-driven delivery. Its revision
+`0c0e3051f131929182e2c023b9537f8b1c68adfe` has 13 verified local files,
+4,520,218,951 bytes total. Download took 225.784 seconds and transferred
+3,833,465,306 bytes; the identical codec was reused only after matching its
+upstream LFS digest. This remains an offline preparation experiment.
+
+An isolated `bitsandbytes==0.50.2` target installation leaves the existing
+voice and Whisper dependencies intact. Native 0.6B NF4 feasibility succeeded
+with 233 actual quantized linear layers and 1,753,219,072 bytes peak reserved
+GPU memory. Transformers' default deep-copy failed on Qwen's `dict_keys`;
+the documented explicit output-head skip list avoids that operation and keeps
+the output heads in BF16. Installed libraries were not patched.
+
+The actual 1.7B model loaded in 20.7 seconds with 234 quantized layers.
+For the same authored 16-character date excerpt, instructed Serena produced
+3.12 seconds in 14.561 seconds and Vivian 5.04 seconds in 21.460 seconds.
+Peak reserved GPU memory across both samples was 2,181,038,080 bytes.
+Independent PCM/header/frame/hash checks passed. Native MFA/Kaldi alignment
+completed in 33.799 seconds; the maintained converter accepted all 32 source
+units with actual ordered acoustic boundaries and source/WAV binding.
+
+Whisper returned the same shortened transcript for both new voices and the
+prior unquantized 0.6B diagnostic. This uncertain proxy does not establish
+that the models omitted speech or that the larger model sounds better.
+No human listening acceptance, full catalog generation or publication follows
+from these resource and timing results.
+
+The subsequent exact same-source `zh-1-01` probes both completed within the
+240-second per-sample limit: E (Serena) 46.88 seconds / 200.566 seconds generation,
+F (Vivian) 48.32 seconds / 207.392 seconds generation. Peak GPU reservation was
+3,529,506,816 bytes. Both retain the exact authored 120 UTF-16 characters,
+source SHA-256 `517c1d032ed8e68beac2cb6c209a06dfd0e3a97a0f43e3349f98b8151a0feb46`;
+PCM frames/header and raw WAV hashes were independently verified. The native
+probe exited with code 0, and matching launcher/native processes are absent.
+
+Native MFA completed both dialogue maps in 35.087 seconds. The maintained
+converter accepted 168/168 source units, including strict phone/word intervals
+and WAV/source binding. Each candidate passed actual mobile playback at
+320px and 375px: Serena 2/2 in 9.3 seconds, Vivian 2/2 in 9.5 seconds. These
+previews use released lesson responses and actual native media clocks, hashed
+sidecars, physical seeking, speed changes, replay and visible current tokens.
+The first anchored grep selected no tests; it was corrected before running
+these four cases. No product fix or quality claim derives from that harness error.
+
+Whisper covers both full waves in bounded 20-second chunks and still reports
+omissions/homophone substitutions; it is an uncertain diagnostic rather than
+phoneme grading. Actual E/F WAVs were presented with a new listening question
+superseding the pending C/D selection. No answer or acceptance has arrived.
+Evidence is retained under `.data/task5-probes/qwen17-*`; the public manifest
+still hashes to `f0e75ce60d433ccfe93305351fafea533d773d951525a501fb596326e16432fc`.
+No complete-catalog producer has been started. Voice acceptance, broader native
+source/quality coverage, full catalog publication and final integration remain open.
+
 ## Current listening decision (2026-10-11)
 
 The user listened to the same-source original `zf_001` and controlled Melo
