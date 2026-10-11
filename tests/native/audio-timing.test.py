@@ -5,9 +5,22 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'scripts/audio'))
 from timing import compress_silence
+import timing
 
 
 class NativeTimingTests(unittest.TestCase):
+    def test_quiet_speech_gain_preserves_every_frame_and_relative_amplitude(self):
+        pcm=np.concatenate([np.zeros(1000,dtype=np.float32),np.linspace(-.003,.003,15000,dtype=np.float32),np.zeros(1000,dtype=np.float32)])
+        output,gain=timing.normalize_pcm(pcm)
+        self.assertEqual(len(output),len(pcm))
+        self.assertAlmostEqual(float(np.max(np.abs(output))),.9,places=5)
+        np.testing.assert_allclose(output,pcm*gain,rtol=1e-6)
+        self.assertTrue(np.all(output[pcm==0]==0))
+
+    def test_gain_does_not_promote_silence_noise_or_invalid_pcm(self):
+        for pcm in [np.zeros(1000,dtype=np.float32),np.full(1000,1e-6,dtype=np.float32),np.array([np.nan]),np.ones((2,10)),np.array([])]:
+            with self.assertRaises(ValueError):timing.normalize_pcm(pcm)
+
     def test_speech_samples_remain_identical_and_word_boundaries_follow_removed_pcm(self):
         pcm = np.concatenate([np.full(5000, .3, dtype=np.float32), np.zeros(5000, dtype=np.float32), np.full(5000, -.3, dtype=np.float32)])
         output, timeline = compress_silence(pcm, 24000, .6)

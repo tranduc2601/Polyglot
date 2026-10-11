@@ -12,7 +12,7 @@ import sherpa_onnx
 from onnx import helper, TensorProto
 
 from .alignment import source_units, speech_phones, melo_speech_phones, phone_boundaries, utf16_offset
-from .timing import compress_silence, SampleTimeline
+from .timing import compress_silence, normalize_pcm, SampleTimeline
 
 
 def digest(value):
@@ -179,6 +179,8 @@ class AlignedTts:
         return batches,source_spans
 
     def write_wave(self,entry,voice,path):
+        if self.kind=='melo' and voice.get('silenceScale',1)!=1:
+            raise ValueError('Melo quiet speech requires silenceScale=1')
         batches,units=self.plan(entry);samples=[];traces=[]
         for batch in batches:
             if self.kind=='melo':
@@ -202,7 +204,7 @@ class AlignedTts:
                     or np.any(durations!=np.floor(durations)) or len(durations)!=batch.shape[1]
                     or int(np.sum(durations,dtype=np.float64))*hop!=len(audio) or rate!=voice['sampleRate']):
                 raise ValueError('Native durations do not describe this waveform')
-            output,timeline=compress_silence(audio,rate,voice.get('silenceScale',.2))
+            output,timeline=compress_silence(audio,rate,voice.get('silenceScale',1 if self.kind=='melo' else .2))
             samples.append(output)
             traces.append({'ids':batch.reshape(-1).tolist(),'durations':durations.astype(np.int64).tolist(),
                            'hop':hop,'rawFrames':len(audio),'frames':len(output),'cuts':timeline.cuts})
@@ -212,6 +214,9 @@ class AlignedTts:
         evidence={'schemaVersion':1,'modelSha256':self.model_hash,'textSha256':hashlib.sha256(entry['text'].encode()).hexdigest(),
                   'sampleRate':rate,'frames':len(pcm),'batches':traces,'units':units,
                   'segments':[{'firstBatch':0,'endBatch':len(traces),'sampleRate':rate,'frames':len(pcm),'outputFrames':len(pcm)}]}
+        if self.kind=='melo':
+            pcm,gain=normalize_pcm(pcm)
+            evidence['amplitudeNormalization']={'policy':'utterance-peak-0.9-signal-floor-v1','gain':gain}
         try:
             with wave.open(str(temporary),'wb') as wav:
                 wav.setparams((1,2,rate,0,'NONE','not compressed'))

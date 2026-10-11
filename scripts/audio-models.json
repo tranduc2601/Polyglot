@@ -37,7 +37,7 @@
         "license": "MIT",
         "source": "https://huggingface.co/myshell-ai/MeloTTS-Chinese"
       },
-      "voice": { "name": "melo-zh", "sid": 0, "locale": "zh-CN", "speed": 0.95, "silenceScale": 0.6, "sampleRate": 44100 }
+      "voice": { "name": "melo-zh", "sid": 0, "locale": "zh-CN", "speed": 0.95, "silenceScale": 1, "sampleRate": 44100 }
     }
   },
   "python": {

@@ -161,7 +161,9 @@ npm run audio:verify -- --aligned
 
 The earlier A/B listening question is still pending. MeloTTS is being evaluated
 as a replacement candidate; native feasibility or recognition alone does not
-establish clearer or more natural speech. No full-catalog producer has started.
+establish clearer or more natural speech. The first staged full-catalog run
+subsequently started and stopped safely on a quiet single-character waveform;
+see the current checkpoint below.
 
 The pinned Melo candidate now has a native duration path as well. Its frontend
 echo captures the actual phoneme IDs and tones separately from the audio model;
@@ -191,3 +193,37 @@ listening evidence. This keeps useful technical work moving while the optional
 A/B response is pending; if another voice is preferred, the staged candidate
 may need to be regenerated. At most one producer may own an output. Freeze its
 input, configuration and preparation code before a long catalog run.
+
+### Quiet native speech and mobile integration checkpoint (2026-10-11)
+
+The first frozen candidate producer stopped at `zh-1-09-vocabulary-7` (`走`)
+after 1,598 validated entries. No candidate manifest was published. Repeated
+native probes reproduced low-amplitude speech: peak 0.00347 and RMS 0.00066 in
+one actual forward pass. The amplitude-based native pause rule treated the
+whole syllable as silence and removed 7,168 frames, including speech. Lowering
+the WAV validation threshold or retrying until a stochastic waveform passed
+would conceal that defect.
+
+Melo now preserves every native frame (`silenceScale=1`) and normalizes the
+whole utterance peak to 0.9 before PCM16 conversion. Gain changes amplitude,
+never duration, source spans or phone boundaries. Finite mono PCM is required;
+peak below 0.001 or RMS below 0.0001 fails instead of amplifying near-silence.
+The normalization policy and actual gain are recorded in the timing trace.
+Mandarin candidate fingerprint version 5 invalidates earlier candidate caches;
+English stays on version 4. Old public assets remain unchanged. This repair
+addresses clipping of quiet speech, not a human verdict on voice naturalness.
+
+DSP tests observed missing normalization RED then passed 7/7. Native generation
+passed 4/4, including 12 separate actual forwards of `走`, with every frame
+retained, one correct source token, and an audible-range PCM peak. Both native
+mixed pipelines passed 2/2; preparation regressions passed 14/14. A model cannot
+hear the A/B clips in this session: the audio tool explicitly reported
+unsupported audio input. Actual listening acceptance remains pending.
+
+The native browser integration passed 38/38 across placement, curriculum,
+assistant, microphone feedback and aligned audio. Two additional actual
+curriculum readings bound verified staged WAVs to unchanged lesson responses.
+Physical pointer checks reproduced a floating-assistant overlap at the seek
+bar's right edge on mobile (2 failures). Reserving inline space fixed it; the
+combined audio browser regressions passed 6/6 in 20.3 seconds. These previews
+route only verified audio fixtures; Identity and lesson APIs remain real.

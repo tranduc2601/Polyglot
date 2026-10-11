@@ -5,6 +5,18 @@ import numbers
 import numpy as np
 
 
+def normalize_pcm(samples):
+    samples=np.asarray(samples,dtype=np.float32)
+    if samples.ndim!=1 or not samples.size or not np.all(np.isfinite(samples)):
+        raise ValueError('Invalid PCM for amplitude normalization')
+    peak=float(np.max(np.abs(samples)))
+    rms=float(np.sqrt(np.mean(samples.astype(np.float64)**2)))
+    if peak<.001 or rms<.0001:
+        raise ValueError('Native PCM is silent or below the normalization signal floor')
+    gain=.9/peak
+    return samples*np.float32(gain),gain
+
+
 @dataclass(frozen=True)
 class SampleTimeline:
     frames: int

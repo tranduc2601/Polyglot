@@ -524,6 +524,8 @@ def prepare_entries(entries, output, cache, threads, offline, verify_only, url_p
         if aligned:
             settings.update(pipelineVersion=4, alignment="native-duration-v1", onnxVersion="1.20.1",
                             onnxruntimeVersion="1.24.4", silenceScale=voice.get("silenceScale", .2))
+            if language == 'zh' and CONFIG['model'].get('kind') == 'melo':
+                settings.update(pipelineVersion=5, amplitudeNormalization='utterance-peak-0.9-signal-floor-v1')
         spoken = spoken_text(entry)
         if spoken != entry["text"]:
             settings["spokenText"] = spoken
