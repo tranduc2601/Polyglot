@@ -103,6 +103,23 @@ broader native audio quality, listening acceptance and a complete validated
 catalog remain required. Probe scripts/results are retained under
 `.data/task5-probes`; no production MFA generator is claimed.
 
+A subsequent dictionary experiment derives 29 of the 30 missing Han characters
+from exact official word-phone sequences. Known prefix/suffix pronunciations or
+a unique syllable partition supply the mapping; ambiguous partitions are
+rejected and source-word proofs retained. No new phones were invented. This
+reduces dictionary-only exceptions to eight entries (four `〇` readings, one
+percentage passage, two mixed English readings and `反诘`). These are input
+eligibility counts, not full-catalog acoustic results.
+
+An expanded diagnostic dictionary was then used on five existing public WAVs:
+`玻璃杯`, `反馈`, `尴尬` and two complete examples containing `匆忙`/`覆盖`.
+Native MFA/Kaldi completed in 33.021s; all 34 lexical characters have positive,
+finite, ordered intervals and complete source coverage, with source/WAV/raw
+export hashes checked. No unknown-phone interval appears. This validates five
+cases on the original voice, not an improved Mandarin voice or all derived
+pronunciations. The added dictionary rows have no estimated pronunciation
+probabilities; their lack of calibrated priors remains an experimental limit.
+
 ## Playback contract
 
 Optional `AudioAsset.alignment` identifies `native-duration-v1` (same TTS pass)
