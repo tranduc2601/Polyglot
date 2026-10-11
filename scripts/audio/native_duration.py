@@ -181,13 +181,17 @@ class AlignedTts:
     def write_wave(self,entry,voice,path):
         if self.kind=='melo' and voice.get('silenceScale',1)!=1:
             raise ValueError('Melo quiet speech requires silenceScale=1')
+        if self.kind=='melo':
+            noise_scale=voice.get('noiseScale',0)
+            if isinstance(noise_scale,bool) or not isinstance(noise_scale,(int,float)) or not 0<=noise_scale<=1:
+                raise ValueError('Melo noiseScale must be a finite number between 0 and 1')
         batches,units=self.plan(entry);samples=[];traces=[]
         for batch in batches:
             if self.kind=='melo':
                 ids,tones=batch%1024,batch//1024
                 audio,durations=self.session.run(None,{'x':ids,'x_lengths':np.array([ids.shape[1]],dtype=np.int64),
                     'tones':tones,'sid':np.array([self.native_sid],dtype=np.int64),
-                    'noise_scale':np.array([.667],dtype=np.float32),'length_scale':np.array([1/voice['speed']],dtype=np.float32),
+                    'noise_scale':np.array([noise_scale],dtype=np.float32),'length_scale':np.array([1/voice['speed']],dtype=np.float32),
                     'noise_scale_w':np.array([.8],dtype=np.float32)})
                 rate,hop=44100,512
             elif self.language=='zh':
@@ -209,7 +213,8 @@ class AlignedTts:
             traces.append({'ids':batch.reshape(-1).tolist(),'durations':durations.astype(np.int64).tolist(),
                            'hop':hop,'rawFrames':len(audio),'frames':len(output),'cuts':timeline.cuts})
             if self.kind=='melo':
-                traces[-1].update(ids=ids.reshape(-1).tolist(),tones=tones.reshape(-1).tolist(),nativeSid=self.native_sid)
+                traces[-1].update(ids=ids.reshape(-1).tolist(),tones=tones.reshape(-1).tolist(),nativeSid=self.native_sid,
+                                  noiseScale=noise_scale,noiseScaleW=.8)
         pcm=np.concatenate(samples);temporary=path.with_name(path.name+'.aligned-tmp')
         evidence={'schemaVersion':1,'modelSha256':self.model_hash,'textSha256':hashlib.sha256(entry['text'].encode()).hexdigest(),
                   'sampleRate':rate,'frames':len(pcm),'batches':traces,'units':units,

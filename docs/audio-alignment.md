@@ -295,3 +295,43 @@ production policy and published catalog are unchanged. Next work must assess
 the controlled policy on broader sources, add a failing maintained native
 regression, and retain full source/WAV/trace, cache and listening gates before
 any new full run.
+
+### Controlled native inference repair (2026-10-11)
+
+The production candidate now uses `noiseScale=0` for its native Melo latent
+input. This disables the random latent perturbation observed to produce
+near-silence; duration, tone IDs, frame preservation and amplitude signal floors
+remain independently validated. The [upstream Melo inference](https://github.com/myshell-ai/MeloTTS/blob/main/melo/models.py)
+applies this scale to the random latent component. That source establishes the
+parameter's meaning; the native observations above establish its effect on
+this pinned model. Human naturalness acceptance remains distinct.
+
+A maintained native short-word regression observed different waveform hashes
+before the repair, then passed 12 repeated actual forwards with identical
+valid WAV hashes and complete three-character alignment. Invalid noise values
+also reproduced unwanted inference before the fix; finite values in [0,1] are
+now required before inference or any output change. Boolean/string/non-finite
+or out-of-range values cannot overwrite an existing file. Actual noise scale,
+duration noise scale and native speaker ID are stored in every Melo batch trace.
+
+Mandarin candidate fingerprint version 6 includes the actual noise scale,
+invalidating version-5 random candidate caches. English remains on version 4.
+No old Mandarin candidate is relabeled as controlled output. An independent
+ignored native probe passed 15/15 sources: beginner/intermediate/advanced real
+readings, tones, numbers, percentage/zero transforms, polyphones and the quiet
+vocabulary cases. The longest tested reading contains 1,141 source tokens;
+timing is still from the actual same forward pass. Native maintained tests
+passed 6/6 in 44.370 seconds, both native mixed pipelines passed 2/2 in 50.672
+seconds, preparation regressions passed 14/14, and source tests passed 149/149
+in 62.221 seconds. Full-catalog validation, actual listening and publication
+remain open.
+
+Ruling: use controlled latent inference for the staged Mandarin candidate after
+the native repeated-word and broader-source probes pass. Stage version 6 in a
+fresh ignored output, reuse only verified English version-4 caches, and retain
+the incomplete random candidate for comparison. This eliminates stochastic
+near-silence without relaxing acceptance or retrying until a waveform passes.
+The cost is regenerating Mandarin assets; another preferred voice could still
+require replacement. Freeze the exact source/configuration and retain one
+producer. Full validated source/audio/timing and listening evidence still gate
+publication.

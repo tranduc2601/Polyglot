@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'scripts'))
@@ -67,6 +68,34 @@ class NativeAlignedAudioTests(unittest.TestCase):
             self.assertGreater(int(np.abs(pcm).max()),29000)
         with self.assertRaisesRegex(ValueError,'silenceScale=1'):
             engine.write_wave(entry,{**voice,'silenceScale':.6},self.out/'trimmed.wav')
+
+    def test_melo_short_word_stays_audible_and_repeatable_without_random_silent_outputs(self):
+        engine=AlignedTts(preparation,ROOT/'.data/audio-models/vits-melo-tts-zh_en','zh',2,self.out/'melo-stable',model_kind='melo')
+        entry={'id':'native-melo-stable','language':'zh','text':'阅览室'}
+        voice={'sid':0,'speed':.95,'silenceScale':1,'sampleRate':44100}
+        first=None
+        for i in range(12):
+            path=self.out/f'melo-stable-{i}.wav'
+            result=engine.write_wave(entry,voice,path)
+            evidence=json.loads(path.with_suffix('.timing.json').read_text(encoding='utf8'))
+            self.assertTrue(verify_alignment(entry,result,evidence))
+            self.assertEqual(len(result['alignment']['tokens']),3)
+            first=result['sha256'] if first is None else first
+            self.assertEqual(result['sha256'],first,'Prepared vocabulary must not depend on random latent noise')
+            self.assertTrue(all(not batch['cuts'] for batch in evidence['batches']))
+        engine.close()
+
+    def test_melo_invalid_noise_is_rejected_before_inference_or_file_changes(self):
+        engine=AlignedTts(preparation,ROOT/'.data/audio-models/vits-melo-tts-zh_en','zh',2,self.out/'melo-invalid-noise',model_kind='melo')
+        entry={'id':'native-melo-invalid','language':'zh','text':'阅览室'}
+        path=self.out/'preserved.wav'
+        path.write_bytes(b'preserved existing bytes')
+        with patch.object(engine.session,'run',side_effect=AssertionError('Inference must not run')):
+            for value in [-1,2,float('nan'),float('inf'),'0',True]:
+                with self.assertRaisesRegex(ValueError,'noiseScale'):
+                    engine.write_wave(entry,{'sid':0,'speed':.95,'silenceScale':1,'sampleRate':44100,'noiseScale':value},path)
+                self.assertEqual(path.read_bytes(),b'preserved existing bytes')
+        engine.close()
 
     def assert_native(self,entry,engine=None,voice=None):
         engine=engine or self.engines[entry['language']]
