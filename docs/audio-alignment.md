@@ -6,6 +6,47 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Measured mixed-source composition checkpoint (2026-10-11)
+
+`compose_measured_wave` reuses the existing PCM join/resampling routine and
+projects each provider's measured boundaries onto the actual output sample grid.
+Its `measured-composite-v1` descriptor distinguishes mixed native-duration and
+acoustic timing. Before atomic promotion it checks exact concatenated source,
+complete source-unit coverage, source/WAV identities, finite ordered timings,
+actual input/output frame counts and unchanged source waves. A segment boundary
+cannot split a source word. Invalid preparation preserves an existing output.
+The reader retains its full source/WAV guards for this third measured method.
+
+Whitespace-preserving acoustic fragments retain the complete original hash and
+UTF-16 offsets without changing their native acoustic intervals. Maintained
+regressions observed missing composition/fragment support and invalid splitting
+before the fixes: preparation 17/17 and acoustic mapping 8/8 now pass. The complete
+source suite passes 155/155 in 61.632 seconds; typecheck passes. The current build
+succeeds and all 6,643 public files / 1,966,315,765 bytes match the built copies.
+This is preservation of the original 3,267 audio entries, not candidate publication.
+
+The actual authored `zh-9-07` excerpt “下一句说：I am not yet convinced that the
+shorter guide improves understanding.” joins the cached Qwen/MFA Chinese prefix
+and new same-pass Piper English wave. Native English evidence and the composite
+map cover 15 source units, 142,343 actual PCM frames at 24kHz (5.930958 seconds).
+The English source is 102,554 frames at 22,050Hz; resampling produces 111,623
+frames after the 30,720-frame Chinese prefix. Its report is retained under
+`.data/task5-probes/mixed-measured-native`. This is an excerpt proof, not a full
+released reading or approved voice.
+
+The full 1,353-character mixed reading has five original source spans. A bounded
+original Mandarin/Piper timing probe completed the first four; the last 878-unit
+Chinese span exhausted the original total limit. After verified reuse of those
+four exact source/WAV/model/native traces, the last span also reached its
+240-second deadline (captured native exit 124). No incomplete wave was published.
+A separate bounded profile completed planning in 2.391 seconds and reports 78
+native neural batches for that span. The next action is bounded sentence-level
+preparation with retained validated chunks and actual per-batch evidence, rather
+than another blind timeout extension. Full reading composition, native acoustic
+mapping and browser playback remain unverified. E/F listening is also pending;
+no full-catalog producer or improved-voice publication is authorized by these
+technical passes alone.
+
 ## Larger voice model checkpoint (2026-10-11)
 
 The [official Qwen 1.7B CustomVoice model](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice)

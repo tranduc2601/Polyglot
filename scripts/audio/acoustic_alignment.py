@@ -43,6 +43,18 @@ def normalization_plan(text):
     return spoken + text[previous:], groups
 
 
+def build_fragment_acoustic_alignment(text, wav_sha256, duration_seconds, raw):
+    if not isinstance(text, str) or text != unicodedata.normalize('NFC', text):
+        raise ValueError('Fragment must preserve canonical source text')
+    result = build_acoustic_alignment(text.strip(), wav_sha256, duration_seconds, raw)
+    offset = utf16_offset(text, len(text) - len(text.lstrip()))
+    for token in result['tokens']:
+        token['startOffset'] += offset
+        token['endOffset'] += offset
+    result['textSha256'] = hashlib.sha256(text.encode('utf8')).hexdigest()
+    return result
+
+
 def build_acoustic_alignment(text, wav_sha256, duration_seconds, raw):
     if (not isinstance(wav_sha256, str) or not re.fullmatch('[a-f0-9]{64}', wav_sha256)
             or not isinstance(duration_seconds, (int, float)) or isinstance(duration_seconds, bool)

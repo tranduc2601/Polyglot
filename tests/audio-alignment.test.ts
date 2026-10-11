@@ -92,8 +92,27 @@ test("acoustic alignment keeps source/WAV binding and uses the media clock acros
   );
 });
 
+test("measured composition preserves mixed-script source coverage and clock gaps", () => {
+  const composite = {
+    ...asset,
+    alignment: { ...asset.alignment, method: "measured-composite-v1" },
+  } as unknown as AudioAsset;
+  const alignment = audioAlignment(composite, textHash);
+  assert.deepEqual(alignment, composite.alignment);
+  assert.equal(activeAudioToken(alignment!, 1), -1);
+  assert.equal(activeAudioToken(alignment!, 1.5), 1);
+  assert.equal(
+    audioAlignment({ ...composite, sha256: "c".repeat(64) }, textHash),
+    null,
+  );
+});
+
 test("alignment rejects malformed, overlapping, partial, nonfinite and out-of-duration token spans", () => {
-  for (const method of ["native-duration-v1", "acoustic-forced-v1"] as const)
+  for (const method of [
+    "native-duration-v1",
+    "acoustic-forced-v1",
+    "measured-composite-v1",
+  ] as const)
     for (const tokens of [
       [],
       asset.alignment.tokens.slice(1),

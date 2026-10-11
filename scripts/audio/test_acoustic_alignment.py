@@ -18,6 +18,18 @@ def exported(labels):
 
 
 class AcousticAlignmentTests(unittest.TestCase):
+    def test_fragment_keeps_outer_whitespace_in_the_hash_and_utf16_offsets(self):
+        import acoustic_alignment
+        function=getattr(acoustic_alignment,'build_fragment_acoustic_alignment',None)
+        self.assertTrue(callable(function),'Exact whitespace-preserving fragment mapping is missing')
+        text=' \n你好，\n '
+        result=function(text,'b'*64,10,exported(list('你好')))
+        self.assertEqual(result['textSha256'],hashlib.sha256(text.encode()).hexdigest())
+        self.assertEqual([(t['startOffset'],t['endOffset']) for t in result['tokens']],[(2,3),(3,4)])
+        self.assertEqual(result['tokens'][0]['startSeconds'],.2)
+        for bad in ['   ',None,' \nI am a student '] :
+            with self.subTest(text=bad),self.assertRaises(ValueError):function(bad,'b'*64,10,exported(list('你好')))
+
     def test_zero_and_percentage_keep_source_offsets_and_explicit_spoken_text(self):
         spoken, groups = normalization_plan('二〇二六，75%。')
         self.assertEqual(spoken, '二零二六，百分之七十五。')

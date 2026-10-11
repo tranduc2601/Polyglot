@@ -14,6 +14,77 @@ sys.dont_write_bytecode = True
 
 
 class AudioPreparationTests(unittest.TestCase):
+    def measured_parts(self, directory):
+        import hashlib
+        parts = []
+        for text, rate, frames, method, spans in [
+            ("你好，", 24000, 960, "acoustic-forced-v1", [(0, 1, .002, .015), (1, 2, .02, .035)]),
+            ("Hi!", 22050, 661, "native-duration-v1", [(0, 2, .004, .02)]),
+        ]:
+            path = directory / (str(rate) + '.wav')
+            with wave.open(str(path), 'wb') as wav:
+                wav.setnchannels(1); wav.setsampwidth(2); wav.setframerate(rate)
+                wav.writeframes(array('h', [1200] * frames).tobytes())
+            parts.append({'text': text, 'file': path, 'alignment': {
+                'schemaVersion': 1, 'method': method,
+                'textSha256': hashlib.sha256(text.encode()).hexdigest(),
+                'wavSha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+                'tokens': [dict(zip(('startOffset','endOffset','startSeconds','endSeconds'), span)) for span in spans],
+            }})
+        return parts
+
+    def test_acoustic_and_native_segments_join_with_real_pcm_frames_and_utf16_offsets(self):
+        module = self.preparer()
+        self.assertTrue(callable(getattr(module, 'compose_measured_wave', None)), 'Measured bilingual composition is missing')
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary); parts = self.measured_parts(folder)
+            result = module.compose_measured_wave({'text':'你好，Hi!'}, parts, folder/'joined.wav', 24000)
+            with wave.open(str(folder/'joined.wav'), 'rb') as wav:
+                self.assertEqual(wav.getnframes(), 1679)
+            self.assertEqual(result['alignment']['method'], 'measured-composite-v1')
+            self.assertEqual(result['alignment']['tokens'][-1], {'startOffset':3,'endOffset':5,'startSeconds':.044,'endSeconds':.06})
+            self.assertEqual([p['outputFrames'] for p in result['segments']], [960,719])
+            self.assertEqual(result['alignment']['wavSha256'], result['wave']['sha256'])
+
+    def test_measured_composition_rejects_missing_tampered_or_invalid_parts_before_publication(self):
+        import copy
+        module = self.preparer()
+        self.assertTrue(callable(getattr(module, 'compose_measured_wave', None)), 'Measured bilingual composition is missing')
+        with tempfile.TemporaryDirectory() as temporary:
+            folder=Path(temporary); original=self.measured_parts(folder)
+            mutations = [
+                lambda p:p[1].update(text='Bye!'),
+                lambda p:p[0]['alignment'].update(textSha256='0'*64),
+                lambda p:p[0]['alignment'].update(wavSha256='0'*64),
+                lambda p:p[0]['alignment'].update(tokens=p[0]['alignment']['tokens'][:1]),
+                lambda p:p[0]['alignment'].update(method='estimated'),
+                lambda p:p[1]['alignment']['tokens'][0].update(startSeconds=float('nan')),
+                lambda p:p[1]['alignment']['tokens'][0].update(endSeconds=1),
+                lambda p:p[1]['alignment']['tokens'][0].update(startOffset=True),
+            ]
+            for change in mutations:
+                parts=copy.deepcopy(original);change(parts);path=folder/'must-not-exist.wav'
+                with self.subTest(change=change),self.assertRaises(ValueError):
+                    module.compose_measured_wave({'text':'你好，Hi!'},parts,path,24000)
+                self.assertFalse(path.exists())
+
+    def test_malformed_parts_and_word_split_cannot_replace_an_existing_output(self):
+        import hashlib
+        module=self.preparer()
+        with tempfile.TemporaryDirectory() as temporary:
+            folder=Path(temporary);path=folder/'existing.wav';path.write_bytes(b'preserve')
+            for parts in [[{}], [None], 'bad']:
+                with self.subTest(parts=parts),self.assertRaises(ValueError):
+                    module.compose_measured_wave({'text':'Hi!'},parts,path,24000)
+                self.assertEqual(path.read_bytes(),b'preserve')
+            parts=self.measured_parts(folder)
+            for part,text in zip(parts,['H','i!']):
+                part['text']=text;part['alignment']['textSha256']=hashlib.sha256(text.encode()).hexdigest()
+                part['alignment']['tokens']=[{'startOffset':0,'endOffset':1,'startSeconds':.004,'endSeconds':.02}]
+            with self.assertRaises(ValueError):
+                module.compose_measured_wave({'text':'Hi!'},parts,path,24000)
+            self.assertEqual(path.read_bytes(),b'preserve')
+
     def test_native_timeout_stops_only_the_owned_worker_and_publishes_nothing(self):
         module=self.preparer()
         self.assertTrue(hasattr(module.NativeTtsWorker, '_next_response'), 'Native worker has no response deadline')

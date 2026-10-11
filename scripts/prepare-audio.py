@@ -413,6 +413,74 @@ def join_waves(sources, path, rate):
         temporary.unlink(missing_ok=True)
 
 
+def compose_measured_wave(entry, parts, path, rate):
+    from audio.alignment import source_units, utf16_offset
+    text = entry['text']
+    if (not isinstance(text, str) or not text or text != unicodedata.normalize('NFC', text).strip()
+            or rate not in (22050, 24000, 44100) or not isinstance(parts, list) or not parts
+            or any(not isinstance(part, dict) or not isinstance(part.get('text'), str) for part in parts)
+            or ''.join(part['text'] for part in parts) != text):
+        raise ValueError('Measured segments must preserve the complete source')
+    tokens, segments, source_offset, output_offset = [], [], 0, 0
+    try:
+        for part in parts:
+            source, alignment = Path(part['file']), part['alignment']
+            inspected = inspect_wave(source)
+            with wave.open(str(source), 'rb') as wav:
+                frames, source_rate = wav.getnframes(), wav.getframerate()
+            if (alignment['schemaVersion'] != 1
+                    or alignment['method'] not in ('native-duration-v1', 'acoustic-forced-v1')
+                    or alignment['textSha256'] != hashlib.sha256(part['text'].encode()).hexdigest()
+                    or alignment['wavSha256'] != inspected['sha256']):
+                raise ValueError('Segment source/WAV identity differs from measured alignment')
+            expected = [(utf16_offset(part['text'], u.start), utf16_offset(part['text'], u.end))
+                        for u in source_units(part['text'])]
+            measured = alignment['tokens']
+            if not expected or [(t['startOffset'], t['endOffset']) for t in measured] != expected:
+                raise ValueError('Incomplete measured segment coverage')
+            output_frames, previous = round(frames * rate / source_rate), 0
+            for token in measured:
+                start, end = token['startSeconds'], token['endSeconds']
+                if (any(isinstance(token[k], bool) or not isinstance(token[k], int)
+                        for k in ('startOffset', 'endOffset'))
+                        or any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v)
+                               for v in (start, end))
+                        or not previous <= start < end <= frames / source_rate + .000001):
+                    raise ValueError('Invalid measured segment timing')
+                left, right = min(round(start * rate), output_frames), min(round(end * rate), output_frames)
+                if right <= left:
+                    raise ValueError('Measured token disappears on the output sample grid')
+                tokens.append({'startOffset': source_offset + token['startOffset'],
+                               'endOffset': source_offset + token['endOffset'],
+                               'startSeconds': (output_offset + left) / rate,
+                               'endSeconds': (output_offset + right) / rate})
+                previous = end
+            segments.append({'sourceSha256': alignment['textSha256'], 'wavSha256': inspected['sha256'],
+                             'method': alignment['method'], 'sampleRate': source_rate, 'frames': frames,
+                             'outputFrames': output_frames, 'outputStartFrame': output_offset,
+                             'sourceStartOffset': source_offset})
+            source_offset += len(part['text'].encode('utf-16-le')) // 2
+            output_offset += output_frames
+        if [(t['startOffset'], t['endOffset']) for t in tokens] != [
+                (utf16_offset(text, u.start), utf16_offset(text, u.end)) for u in source_units(text)]:
+            raise ValueError('Measured segment boundaries split a source unit')
+        with tempfile.TemporaryDirectory(prefix='measured-audio-', dir=path.parent) as temporary:
+            staging = Path(temporary) / 'joined.wav'
+            inspected = join_waves([Path(p['file']) for p in parts], staging, rate)
+            with wave.open(str(staging), 'rb') as wav:
+                if wav.getnframes() != output_offset:
+                    raise ValueError('Joined waveform length differs from measured segments')
+            if any(file_hash(Path(p['file'])) != segment['wavSha256'] for p, segment in zip(parts, segments)):
+                raise ValueError('Source waveform changed during composition')
+            os.replace(staging, path)
+    except (KeyError, TypeError, IndexError, OverflowError) as error:
+        raise ValueError('Malformed measured segments') from error
+    return {'wave': inspected, 'segments': segments,
+            'alignment': {'schemaVersion': 1, 'method': 'measured-composite-v1',
+                          'textSha256': hashlib.sha256(text.encode()).hexdigest(),
+                          'wavSha256': inspected['sha256'], 'tokens': tokens}}
+
+
 def generate_mixed_wave(workers, entry, mixed, path, cache, threads, offline, aligned=False):
     with tempfile.TemporaryDirectory(prefix="mixed-audio-", dir=path.parent) as temporary:
         sources, parts = [], []
