@@ -307,11 +307,12 @@ def create_tts(directory, threads, language="zh", *, model_path=None, silence_sc
 
 
 class NativeTtsWorker:
-    def __init__(self, directory, threads, language, aligned=False):
+    def __init__(self, directory, threads, language, aligned=False, command=None, request_timeout=None):
         self.aligned = aligned
+        self.request_timeout = request_timeout
         self.diagnostics = tempfile.TemporaryFile()
         self.process = subprocess.Popen(
-            [sys.executable, "-X", "utf8", "-u", str(Path(__file__).resolve()),
+            command or [sys.executable, "-X", "utf8", "-u", str(Path(__file__).resolve()),
              "--worker", str(directory), "--language", language, "--threads", str(threads),
              *(["--aligned"] if aligned else []),
              *(["--mandarin-candidate", "melo"] if CONFIG["model"].get("kind") == "melo" else [])],
@@ -338,17 +339,23 @@ class NativeTtsWorker:
 
     def _next_response(self, timeout=None):
         try:
-            return self.responses.get(timeout=WORKER_REQUEST_TIMEOUT if timeout is None else timeout)
+            return self.responses.get(timeout=(self.request_timeout or WORKER_REQUEST_TIMEOUT) if timeout is None else timeout)
         except Empty as error:
             self.process.kill()
             self.process.wait(timeout=5)
             raise ValueError("Native audio worker exceeded its response deadline") from error
 
+    def request_body(self, entry, voice, path):
+        return {'entry':entry, 'voice':voice, 'path':str(path)}
+
+    def verify_response(self, entry, response, path):
+        return {}
+
     def write_wave(self, entry, voice, path):
         staging = path.with_name(path.stem + ".native-tmp.wav") if self.aligned else path.with_name(path.name + ".native-tmp")
         offset = self.diagnostics.seek(0, 2)
         try:
-            self.process.stdin.write(json.dumps({"entry": entry, "voice": voice, "path": str(staging)}) + "\n")
+            self.process.stdin.write(json.dumps(self.request_body(entry, voice, staging)) + "\n")
             self.process.stdin.flush()
             line = self._next_response()
             self.diagnostics.seek(offset)
@@ -358,6 +365,7 @@ class NativeTtsWorker:
             response = json.loads(line)
             if "error" in response:
                 raise ValueError(response["error"])
+            extra = self.verify_response(entry, response, staging)
             if self.aligned:
                 from audio.native_duration import verify_alignment
                 inspected = inspect_wave(staging)
@@ -368,7 +376,7 @@ class NativeTtsWorker:
                 promote_wave(staging, path, warning, entry["id"])
                 os.replace(staging.with_suffix(".timing.json"), path.with_suffix(".timing.json"))
                 return result
-            return promote_wave(staging, path, warning, entry["id"])
+            return {**promote_wave(staging, path, warning, entry["id"]), **extra}
         finally:
             staging.unlink(missing_ok=True)
             if self.aligned:
@@ -404,6 +412,44 @@ class NativeTtsWorker:
             self.reader.join(timeout=5)
             self.process.stdout.close()
             self.diagnostics.close()
+
+
+class QwenTtsWorker(NativeTtsWorker):
+    def __init__(self, model, python, quant_libraries, speaker):
+        self.speaker = speaker
+        super().__init__(None, 2, 'zh', command=[str(python), '-X', 'utf8', '-u',
+            str(ROOT/'scripts/audio/qwen_worker.py'), '--model', str(model),
+            '--quant-libraries', str(quant_libraries), '--speaker', speaker], request_timeout=250)
+
+    def request_body(self, entry, voice, path):
+        from audio.acoustic_alignment import normalization_plan
+        from audio.alignment import source_units
+        if entry['language'] != 'zh' or len(source_units(entry['text'])) > 80:
+            raise ValueError('Qwen preparation requires a bounded Mandarin fragment')
+        spoken, _ = normalization_plan(entry['text'].strip())
+        return {**super().request_body(entry, voice, path), 'spokenText':spoken}
+
+    def verify_response(self, entry, response, path):
+        from audio import qwen_worker
+        inspected = inspect_wave(path)
+        provenance = response.get('provenance', {})
+        request = self.request_body(entry, {}, path)
+        identity = qwen_worker.validate_request(request)
+        with wave.open(str(path), 'rb') as wav:
+            frames = wav.getnframes()
+        expected = {**identity, 'model':qwen_worker.MODEL, 'revision':qwen_worker.REVISION,
+                    'speaker':self.speaker, 'sampleRate':24000, 'frames':frames,
+                    'wavSha256':inspected['sha256'], 'nativeWordAlignment':False, 'listeningAccepted':False,
+                    'inventorySha256':file_hash(ROOT/'scripts/audio/qwen-model-inventory.json'),
+                    'instructSha256':hashlib.sha256(qwen_worker.INSTRUCTION.encode()).hexdigest(),
+                    'quantization':'NF4-double-bfloat16', 'quantizedLinearLayers':234, 'seed':41}
+        codec = provenance.get('codecFrames') if isinstance(provenance, dict) else None
+        if (not response.get('ok') or not isinstance(provenance, dict)
+                or any(provenance.get(key) != value for key,value in expected.items())
+                or not isinstance(codec, list) or len(codec) != 1
+                or isinstance(codec[0], bool) or not isinstance(codec[0], int) or not 0 < codec[0] < 768):
+            raise ValueError('Qwen worker source/PCM provenance mismatch')
+        return {'provenance':provenance}
 
 
 def promote_wave(staging, path, warning, identifier):

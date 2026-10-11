@@ -4,7 +4,10 @@ import math
 import re
 import unicodedata
 
-from alignment import source_units, utf16_offset
+if __package__:
+    from .alignment import source_units, utf16_offset
+else:
+    from alignment import source_units, utf16_offset
 
 
 def chinese_number(number):

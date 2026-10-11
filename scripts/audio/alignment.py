@@ -2,7 +2,6 @@
 from dataclasses import dataclass
 import re
 import unicodedata
-from rapidfuzz.distance import Levenshtein
 
 
 UNIT = re.compile(
@@ -125,6 +124,7 @@ def phone_boundaries(language, units, expected, actual, separators=frozenset(), 
         if offset != len(actual):
             raise ValueError('Unassigned Mandarin phonemes after last syllable')
     else:
+        from rapidfuzz.distance import Levenshtein
         left = [(s, owner) for owner, phones in enumerate(expected) for s, _, _ in phones]
         left_symbols, right_symbols = [s for s, _ in left], [s for s, _, _ in actual]
         if Levenshtein.normalized_distance(left_symbols, right_symbols) > .25:

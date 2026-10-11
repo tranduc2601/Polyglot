@@ -1,0 +1,90 @@
+import hashlib
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+import wave
+from array import array
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name('qwen_worker.py')
+
+class QwenWorkerTests(unittest.TestCase):
+    def module(self):
+        self.assertTrue(SCRIPT.exists(), 'Maintained isolated Qwen worker is missing')
+        spec = importlib.util.spec_from_file_location('qwen_worker', SCRIPT)
+        module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+        return module
+
+    def test_pinned_snapshot_rejects_missing_corrupt_and_escaping_files(self):
+        module = self.module()
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary); file=root/'config.json'; file.write_bytes(b'config')
+            item={'name':'config.json','size':6,'sha256':hashlib.sha256(b'config').hexdigest()}
+            module.verify_files(root,[item])
+            for modified in ({**item,'name':'../config.json'}, {**item,'size':7},
+                             {**item,'sha256':'0'*64}, {**item,'name':'missing.json'}):
+                with self.assertRaises(ValueError): module.verify_files(root,[modified])
+
+    def test_exact_source_and_spoken_job_binding_rejects_oversize_and_invalid_requests(self):
+        module=self.module()
+        text=' \n妈妈、一九八〇年。 '
+        request={'entry':{'id':'sample','language':'zh','text':text}, 'spokenText':'妈妈、一九八零年。',
+                 'path':'destination.wav'}
+        result=module.validate_request(request)
+        self.assertEqual(result['sourceSha256'],hashlib.sha256(text.encode()).hexdigest())
+        self.assertEqual(result['spokenSha256'],hashlib.sha256(request['spokenText'].encode()).hexdigest())
+        for modified in ({**request,'spokenText':''}, {**request,'spokenText':'中'*501},
+                         {**request,'entry':{**request['entry'],'language':'en'}},
+                         {**request,'entry':{**request['entry'],'text':'中'*501}},
+                         {**request,'entry':{**request['entry'],'text':'e\u0301'}},
+                         {**request,'path':None}):
+            with self.assertRaises(ValueError): module.validate_request(modified)
+
+    def test_native_pcm_is_not_written_when_codec_cap_or_signal_checks_fail(self):
+        module=self.module()
+        import numpy as np
+        samples=np.full(2400,.1,dtype=np.float32)
+        module.validate_pcm(samples,24000,[24],768)
+        for wave,rate,frames in ((samples,22050,[24]),(samples,24000,[768]),
+                                (samples,24000,[]),(samples*0,24000,[24]),
+                                (samples*float('nan'),24000,[24]),(samples*20,24000,[24]),
+                                (samples.reshape(2,-1),24000,[24])):
+            with self.assertRaises(ValueError): module.validate_pcm(wave,rate,frames,768)
+
+    def test_provider_converts_explicit_reading_without_losing_original_source(self):
+        import importlib
+        sys.path.insert(0,str(SCRIPT.parents[1]))
+        preparation=importlib.import_module('prepare-audio')
+        cls=getattr(preparation,'QwenTtsWorker',None)
+        self.assertTrue(cls is not None,'Standard preparation has no isolated Qwen provider')
+        worker=object.__new__(cls)
+        request=worker.request_body({'id':'zero','language':'zh','text':' \n一九八〇年有75%。 '}, {}, Path('sample.wav'))
+        self.assertEqual(request['entry']['text'],' \n一九八〇年有75%。 ')
+        self.assertEqual(request['spokenText'],'一九八零年有百分之七十五。')
+
+    def test_provider_rejects_stale_source_wave_model_and_boolean_codec_evidence(self):
+        import importlib
+        sys.path.insert(0,str(SCRIPT.parents[1]))
+        preparation=importlib.import_module('prepare-audio'); module=self.module()
+        worker=object.__new__(preparation.QwenTtsWorker); worker.speaker='serena'
+        entry={'id':'sample','language':'zh','text':'你好。'}
+        with tempfile.TemporaryDirectory() as temporary:
+            path=Path(temporary)/'sample.wav'
+            with wave.open(str(path),'wb') as wav:
+                wav.setparams((1,2,24000,0,'NONE','not compressed'))
+                wav.writeframes(array('h',[1000]*2400).tobytes())
+            provenance={**module.validate_request(worker.request_body(entry,{},path)),
+                'model':module.MODEL,'revision':module.REVISION,'speaker':'serena','sampleRate':24000,
+                'frames':2400,'wavSha256':preparation.file_hash(path),'nativeWordAlignment':False,
+                'listeningAccepted':False,'inventorySha256':preparation.file_hash(SCRIPT.with_name('qwen-model-inventory.json')),
+                'instructSha256':hashlib.sha256(module.INSTRUCTION.encode()).hexdigest(),
+                'quantization':'NF4-double-bfloat16','quantizedLinearLayers':234,'seed':41,'codecFrames':[1]}
+            worker.verify_response(entry,{'ok':True,'provenance':provenance},path)
+            for change in ({'sourceSha256':'0'*64},{'wavSha256':'0'*64},{'revision':'stale'},
+                           {'codecFrames':[True]},{'codecFrames':[]},{'codecFrames':[768]}):
+                with self.subTest(change=change),self.assertRaises(ValueError):
+                    worker.verify_response(entry,{'ok':True,'provenance':{**provenance,**change}},path)
+
+if __name__=='__main__': unittest.main()

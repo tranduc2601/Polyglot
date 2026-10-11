@@ -6,6 +6,49 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Maintained isolated Qwen and native acoustic adapters (2026-10-11)
+
+The larger Qwen candidate now has a maintained offline PCM worker,
+`scripts/audio/qwen_worker.py`, and `QwenTtsWorker` uses the standard preparation
+process transport. It runs in the existing isolated Qwen Python environment,
+checks all 13 pinned model files, and requires the measured runtime versions.
+The model is Qwen3-TTS-12Hz-1.7B-CustomVoice revision
+`0c0e3051f131929182e2c023b9537f8b1c68adfe` (Apache-2.0). NF4 uses the measured
+234 quantized layers, retained output heads, a 240-second request deadline,
+bounded codec generation and GPU memory fraction; no CPU fallback or foreign
+model unloading. Provider evidence binds original and spoken text, instruction,
+speaker, model inventory, actual PCM hash/frames and native codec frame count.
+The parent verifies this evidence before promoting the WAV. Word timing is
+explicitly unavailable from Qwen and listening acceptance remains false.
+
+`scripts/audio/mfa_worker.py` runs the pinned native MFA 3.4.2 environment on
+batches of at most 64 bounded fragments. It checks dictionary/model hashes,
+exact input WAV bytes, transcript labels and lexical coverage, creates a fresh
+native workspace and converts actual raw MFA JSON into source/WAV-bound timings.
+Both word and phone guards remain active; input/model/dictionary changes fail.
+Acoustic-source parsing now imports without RapidFuzz; only native English
+phoneme matching loads that dependency. A reproduced isolated-environment
+failure and a missing-dependency regression failed before that fix.
+
+Native verification through the maintained provider produced three exact
+curriculum excerpts: four tones (`妈、麻、马、骂，声音一样吗？`), ideographic zero
+(`材料三是林先生一九八〇年的回忆稿。`) and contextual rereading
+(`在家重读了文章`). Their PCM durations are 4.96, 3.12 and 1.92 seconds;
+generation takes 25.410, 14.968 and 9.713 seconds. Peak reserved GPU memory is
+2,147,483,648 bytes. A fresh final native MFA run passes all 32 source units
+in 40.625 seconds and its raw results reconstruct identical verified timings.
+Provider native session 95057 and final MFA session 98531 are terminal exit 0;
+retained evidence is `.data/task5-probes/qwen-provider-native/verified.json`.
+
+Qwen regressions pass 5/5; acoustic-worker regressions 4/4; preparation 19/19,
+mapping 14/14 and acoustic conversion 8/8 pass. The default standard native
+CLI also passes actual 84-unit preflight after the transport change. These
+checks prove the adapters and hash/timing binding. They do not certify natural
+speech, actual pronunciation fidelity or full-catalog quality. A/B remain
+rejected, E/F listening is pending, public audio is unchanged, and the full
+Qwen/acoustic catalog orchestrator, accepted-voice resource/quality gate,
+publication and final whole-goal integration/review remain outstanding.
+
 ## Standard preparation now resumes bounded source chunks (2026-10-11)
 
 `prepare-audio.py --aligned` now uses the same bounded source planner in its
