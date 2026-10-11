@@ -1,3 +1,8 @@
+import {
+  audioAlignment,
+  type AudioAsset,
+} from "../../../packages/contracts/audio.js";
+
 export async function textDigest(text: string): Promise<string> {
   return hex(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
@@ -17,8 +22,62 @@ export async function readVerifiedAudio(
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     cache: "no-cache",
   });
+  const bytes = await readBytes(response, 20 * 1024 * 1024);
+  if (hex(await crypto.subtle.digest("SHA-256", bytes)) !== sha256)
+    throw new Error("Audio integrity check failed");
+  return new Blob([bytes], { type: "audio/wav" });
+}
+
+export async function resolveAudioAsset(
+  asset: AudioAsset,
+  textSha256: string,
+  signal: AbortSignal,
+): Promise<AudioAsset> {
+  if (!asset.alignmentSrc) return asset;
+  if (
+    asset.alignmentSrc !== asset.src.replace(/\.wav$/, ".json") ||
+    !/^[a-f0-9]{64}$/.test(asset.alignmentSha256 ?? "")
+  )
+    throw new Error("Invalid audio metadata reference");
+  const response = await fetch(asset.alignmentSrc, {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+    cache: "no-cache",
+  });
+  const bytes = await readBytes(response, 1024 * 1024);
+  if (
+    hex(await crypto.subtle.digest("SHA-256", bytes)) !== asset.alignmentSha256
+  )
+    throw new Error("Audio metadata integrity check failed");
+  const parsed = JSON.parse(new TextDecoder().decode(bytes));
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    throw new Error("Invalid audio metadata");
+  for (const key of [
+    "language",
+    "text",
+    "src",
+    "contentHash",
+    "sha256",
+    "durationSeconds",
+    "sampleRate",
+    "channels",
+    "source",
+    "voice",
+    "synthetic",
+    "reviewStatus",
+  ] as const)
+    if (parsed[key] !== asset[key])
+      throw new Error("Audio metadata does not match this sample");
+  const resolved = { ...asset, alignment: parsed.alignment };
+  if (!audioAlignment(resolved, textSha256))
+    throw new Error("Invalid audio alignment");
+  return resolved;
+}
+
+async function readBytes(
+  response: Response,
+  limit: number,
+): Promise<Uint8Array<ArrayBuffer>> {
   if (!response.ok || !response.body) throw new Error("Audio unavailable");
-  const limit = 20 * 1024 * 1024;
   if (Number(response.headers.get("content-length")) > limit) {
     await response.body.cancel();
     throw new Error("Audio size limit exceeded");
@@ -44,7 +103,5 @@ export async function readVerifiedAudio(
     bytes.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  if (hex(await crypto.subtle.digest("SHA-256", bytes)) !== sha256)
-    throw new Error("Audio integrity check failed");
-  return new Blob([bytes], { type: "audio/wav" });
+  return bytes;
 }

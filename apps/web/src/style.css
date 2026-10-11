@@ -1332,6 +1332,13 @@ kbd.pressed {
 .audio-sample-text {
   flex: 1 0 100%;
   margin-bottom: 0.2rem;
+  max-height: min(50vh, 22rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.audio-sample-text:focus-visible {
+  outline: 2px solid var(--accent, #26624c);
+  outline-offset: 0.15rem;
 }
 .audio-token[data-current="true"] {
   background: #ffe18f;

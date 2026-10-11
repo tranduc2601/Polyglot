@@ -64,6 +64,7 @@ const copy = {
     audioSpeed: "Tốc độ phát",
     replayAudio: "Nghe lại từ đầu",
     audioPosition: "Vị trí phát âm thanh",
+    audioText: "Nội dung nghe mẫu",
     examNotice:
       "Lượt kiểm tra không có gợi ý hoặc phiên âm. Thời hạn do server xác định.",
     placementNotice:
@@ -221,6 +222,7 @@ const copy = {
     audioSpeed: "Playback speed",
     replayAudio: "Replay sample",
     audioPosition: "Audio position",
+    audioText: "Sample text",
     examNotice:
       "No hints or pinyin during assessment. The server controls the deadline.",
     placementNotice:
@@ -375,6 +377,7 @@ const copy = {
     audioSpeed: "播放速度",
     replayAudio: "从头重播",
     audioPosition: "音频播放位置",
+    audioText: "示范文本",
     examNotice: "测试时不提供提示或拼音。截止时间由服务器确定。",
     placementNotice: "入门测试只评估阅读和打字。口语、听力和手写尚未评估。",
     foundationNotice: "正在开发的入门内容，尚非完整的专业审核课程。",

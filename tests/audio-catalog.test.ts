@@ -32,6 +32,19 @@ test("audio lookup refuses broken metadata and remote or mismatched-language fil
     { durationSeconds: 0 },
     { sampleRate: 0 },
     { synthetic: false },
+    {
+      alignmentSrc: "https://example.com/timing.json",
+      alignmentSha256: "c".repeat(64),
+    },
+    {
+      alignmentSrc: `/audio/en/${"a".repeat(64)}.json`,
+      alignmentSha256: "c".repeat(64),
+    },
+    {
+      alignmentSrc: `/audio/zh/${"c".repeat(64)}.json`,
+      alignmentSha256: "c".repeat(64),
+    },
+    { alignmentSrc: `/audio/zh/${"a".repeat(64)}.json` },
   ]) {
     assert.equal(
       findAudioSample(

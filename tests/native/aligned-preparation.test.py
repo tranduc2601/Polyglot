@@ -32,11 +32,22 @@ class AlignedPreparationTests(unittest.TestCase):
             self.assertEqual(asset['alignment']['textSha256'],__import__('hashlib').sha256(text.encode()).hexdigest())
             self.assertGreater(len(asset['alignment']['tokens']),8)
             result=run('--verify-only');self.assertEqual(result.returncode,0,result.stderr)
+            wav=output/'zh'/(asset['contentHash']+'.wav')
+            wave_before=wav.read_bytes()
+            result=run('--split-alignment');self.assertEqual(result.returncode,0,result.stderr)
+            self.assertEqual(wav.read_bytes(),wave_before)
+            summary=json.loads((output/'manifest.json').read_text(encoding='utf8'))['assets'][0]
+            self.assertNotIn('alignment',summary)
+            self.assertEqual(summary['alignmentSrc'],asset['src'].removesuffix('.wav')+'.json')
+            detailed=output/'zh'/(asset['contentHash']+'.json')
+            self.assertEqual(summary['alignmentSha256'],__import__('hashlib').sha256(detailed.read_bytes()).hexdigest())
+            self.assertEqual(json.loads(detailed.read_text(encoding='utf8'))['alignment'],asset['alignment'])
+            result=run('--verify-only','--split-alignment');self.assertEqual(result.returncode,0,result.stderr)
             old_manifest=(output/'manifest.json').read_bytes()
             trace=output/'zh'/(asset['contentHash']+'.timing.json')
             evidence=json.loads(trace.read_text(encoding='utf8'));evidence['batches'][0]['durations'][0]+=1
             trace.write_text(json.dumps(evidence),encoding='utf8')
-            result=run('--verify-only');self.assertNotEqual(result.returncode,0)
+            result=run('--verify-only','--split-alignment');self.assertNotEqual(result.returncode,0)
             self.assertIn('audio asset',result.stderr)
             self.assertEqual((output/'manifest.json').read_bytes(),old_manifest)
 

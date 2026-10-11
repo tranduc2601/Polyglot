@@ -28,6 +28,8 @@ export interface AudioAsset {
   synthetic: true;
   reviewStatus: "pending" | "reviewed";
   alignment?: AudioAlignment;
+  alignmentSrc?: string;
+  alignmentSha256?: string;
 }
 
 const sha256 = /^[a-f0-9]{64}$/;
@@ -121,6 +123,10 @@ export function findAudioSample(
       sha256.test(a.contentHash) &&
       sha256.test(a.sha256) &&
       a.src === `/audio/${language}/${a.contentHash}.wav` &&
+      ((a.alignmentSrc === undefined && a.alignmentSha256 === undefined) ||
+        (a.alignmentSrc === `/audio/${language}/${a.contentHash}.json` &&
+          typeof a.alignmentSha256 === "string" &&
+          sha256.test(a.alignmentSha256))) &&
       Number.isFinite(a.durationSeconds) &&
       a.durationSeconds > 0 &&
       Number.isInteger(a.sampleRate) &&

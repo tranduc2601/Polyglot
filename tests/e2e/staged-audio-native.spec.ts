@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import type { AudioAsset } from "../../packages/contracts/audio.js";
 
 test.skip(
@@ -34,8 +34,21 @@ for (const language of ["en", "zh"] as const) {
       const source = await page.request.get(`/api/v1/lessons/${asset.id}`);
       expect(source.status()).toBe(200);
       expect((await source.json()).data.text).toBe(asset.text);
+      let catalogAsset = asset;
+      if (process.env.SPLIT_AUDIO_PREVIEW) {
+        const details = readFileSync(file.replace(/\.wav$/, ".json"));
+        const { alignment, ...summary } = asset;
+        catalogAsset = {
+          ...summary,
+          alignmentSrc: asset.src.replace(/\.wav$/, ".json"),
+          alignmentSha256: createHash("sha256").update(details).digest("hex"),
+        };
+        await page.route(`**${catalogAsset.alignmentSrc}`, (route) =>
+          route.fulfill({ body: details, contentType: "application/json" }),
+        );
+      }
       await page.route("**/audio/manifest.json", (route) =>
-        route.fulfill({ json: { schemaVersion: 1, assets: [asset] } }),
+        route.fulfill({ json: { schemaVersion: 1, assets: [catalogAsset] } }),
       );
       await page.route(`**${asset.src}`, (route) =>
         route.fulfill({ body: readFileSync(file), contentType: "audio/wav" }),
@@ -104,6 +117,9 @@ for (const language of ["en", "zh"] as const) {
         await expect(
           sample.locator('.audio-token[data-current="true"]'),
         ).toHaveText(asset.text.slice(token.startOffset, token.endOffset));
+        await expect(
+          sample.locator('.audio-token[data-current="true"]'),
+        ).toBeInViewport();
       }
       await sample
         .getByRole("combobox", { name: "Playback speed" })
@@ -124,6 +140,9 @@ for (const language of ["en", "zh"] as const) {
       await expect
         .poll(() => sample.locator('.audio-token[data-current="true"]').count())
         .toBe(1);
+      await expect(
+        sample.locator('.audio-token[data-current="true"]'),
+      ).toBeInViewport();
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,

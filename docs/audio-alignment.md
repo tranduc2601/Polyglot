@@ -208,7 +208,9 @@ Melo now preserves every native frame (`silenceScale=1`) and normalizes the
 whole utterance peak to 0.9 before PCM16 conversion. Gain changes amplitude,
 never duration, source spans or phone boundaries. Finite mono PCM is required;
 peak below 0.001 or RMS below 0.0001 fails instead of amplifying near-silence.
-The normalization policy and actual gain are recorded in the timing trace.
+The normalization policy and actual gain are recorded in single-engine timing
+traces. Mixed-engine traces retain segment frame and duration evidence; their
+merged trace does not retain the individual normalization gain fields.
 Mandarin candidate fingerprint version 5 invalidates earlier candidate caches;
 English stays on version 4. Old public assets remain unchanged. This repair
 addresses clipping of quiet speech, not a human verdict on voice naturalness.
@@ -235,3 +237,40 @@ candidate, so these results exercise the repaired waveform policy. The resumed
 producer is frozen at `ca1d8bd` and reuses verified English fingerprint-4 assets;
 Mandarin fingerprint-5 assets are still being generated. This remains ignored
 staging, with no change to the published manifest.
+
+### Hashed timing metadata and visible long readings (2026-10-11)
+
+An actual partial-catalog budget probe found 6,713,781 bytes of compact manifest
+data for 2,035 source records, including 5,015,981 bytes of token alignment.
+These figures are a partial measurement, not complete catalog coverage. Loading
+every token timeline for one lesson would unnecessarily enlarge the shared
+catalog. Optional `--split-alignment` keeps schema version 1 and puts canonical
+same-origin `alignmentSrc` / `alignmentSha256` references in the catalog instead.
+The referenced JSON files are the preparation pipeline's actual per-WAV
+metadata. Their bytes are hashed directly; waveform fingerprints and WAV bytes
+do not change. Existing inline-alignment catalogs remain compatible.
+
+The client fetches only the selected sample's metadata, limits it to 1 MiB and
+10 seconds, verifies its SHA-256 and identity against the catalog, then validates
+source/WAV binding, complete source coverage and timing bounds. Switching
+lessons aborts that request. Corrupt metadata displays actionable retry and
+cannot create estimated highlighting. WAV verification retains its independent
+20 MiB / 15-second bound. Preparation's split conversion must wait until the
+single producer releases the output lock; it must not mutate its live output.
+
+The actual `en-c2-01` reading contains 3,907 source characters / 596 tokens.
+Native browser checks exposed highlighted words outside the viewport in three
+of four 320px/375px reading cases. A bounded keyboard-focusable text pane now
+scrolls its current word into that pane without moving the outer page or focus.
+Every source character remains accessible. Text rendering is memoized between
+token changes; no performance improvement is claimed without a benchmark.
+
+Source checks passed 149/149 in 68.349 seconds and typecheck passed after the
+final reader changes. Native mixed-engine split preparation/reuse/tamper tests
+passed 2/2 in 49.033 seconds; preparation regressions passed 14/14. Actual native
+browser checks passed 10/10 in 37.7 seconds: corrupted sidecar/retry, abort on
+lesson change, WAV-integrity recovery, source-bound first/middle/last seeking,
+visible highlighting, pause/rate/replay and physical pointer access. Both
+English and Mandarin readings were exercised at 320px and 375px; real Identity
+and lesson APIs were preserved. Mobile screenshots were inspected. These are
+verified staged previews, not full-catalog publication or listening acceptance.

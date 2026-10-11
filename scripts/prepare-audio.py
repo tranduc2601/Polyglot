@@ -474,13 +474,15 @@ def synthesize_wave(tts, entry, voice, path):
     return inspected
 
 
-def prepare(entries, output, cache, threads=2, offline=False, verify_only=False, url_prefix="/audio", aligned=False):
+def prepare(entries, output, cache, threads=2, offline=False, verify_only=False, url_prefix="/audio", aligned=False, split_alignment=False):
+    if split_alignment and not aligned:
+        raise ValueError('Split alignment requires --aligned')
     workers = {}
     try:
         with preparation_lock(cache, output):
             if aligned and not verify_only:
                 preflight_entries(entries, cache, threads, offline, workers)
-            return prepare_entries(entries, output, cache, threads, offline, verify_only, url_prefix, workers, aligned)
+            return prepare_entries(entries, output, cache, threads, offline, verify_only, url_prefix, workers, aligned, split_alignment)
     finally:
         for worker in workers.values():
             worker.close()
@@ -506,7 +508,7 @@ def preflight_entries(entries, cache, threads, offline, workers):
     return {"summary": summary, "entries": results}
 
 
-def prepare_entries(entries, output, cache, threads, offline, verify_only, url_prefix, tts, aligned=False):
+def prepare_entries(entries, output, cache, threads, offline, verify_only, url_prefix, tts, aligned=False, split_alignment=False):
     entries = validate_entries(entries)
     engine = {"name": CONFIG["engine"]["name"], "version": CONFIG["engine"]["version"],
               "models": {language: {"model": model_for(language).get("name", CONFIG["engine"]["model"]),
@@ -599,6 +601,11 @@ def prepare_entries(entries, output, cache, threads, offline, verify_only, url_p
         assets.append({**metadata, "id": entry["id"]})
         if generated and (position % 10 == 0 or position == len(entries)):
             print(f"Audio {position}/{len(entries)}: generated={generated}, reused={skipped}", flush=True)
+    if split_alignment:
+        assets = [{**{key: value for key, value in asset.items() if key != 'alignment'},
+                   'alignmentSrc': asset['src'].removesuffix('.wav')+'.json',
+                   'alignmentSha256': file_hash(output / asset['language'] / (asset['contentHash']+'.json'))}
+                  for asset in assets]
     manifest = {"schemaVersion": 1, "engine": engine, "assets": assets}
     if verify_only:
         try:
@@ -623,6 +630,7 @@ def main():
     parser.add_argument("--offline", action="store_true")
     parser.add_argument("--verify-only", action="store_true")
     parser.add_argument("--aligned", action="store_true", help="Generate WAVs and native word/character timing together")
+    parser.add_argument('--split-alignment', action='store_true', help='Keep verified timings in hashed per-asset metadata instead of the whole catalog')
     parser.add_argument("--alignment-preflight-only", type=Path, help="Audit all native source mappings without generating WAVs; save the report")
     parser.add_argument("--mandarin-candidate", choices=["melo"], help="Use a pinned Mandarin candidate for an aligned preparation/probe")
     parser.add_argument("--url-prefix", default="/audio")
@@ -675,7 +683,7 @@ def main():
                 for worker in workers.values():
                     worker.close()
             return 0
-        prepare(entries, args.output.resolve(), args.cache.resolve(), args.threads, args.offline, args.verify_only, args.url_prefix, args.aligned)
+        prepare(entries, args.output.resolve(), args.cache.resolve(), args.threads, args.offline, args.verify_only, args.url_prefix, args.aligned, args.split_alignment)
     except (ValueError, OSError, ImportError) as error:
         print(f"Audio preparation failed: {error}", file=sys.stderr)
         return 1

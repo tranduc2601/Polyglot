@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { Lesson } from "../../../packages/contracts/index.js";
 import {
   activeAudioToken,
@@ -8,7 +8,11 @@ import {
   type AudioAsset,
 } from "../../../packages/contracts/audio.js";
 import { useApp } from "./context.js";
-import { readVerifiedAudio, textDigest } from "./audio-data.js";
+import {
+  readVerifiedAudio,
+  resolveAudioAsset,
+  textDigest,
+} from "./audio-data.js";
 
 let catalog: Promise<unknown> | undefined;
 function loadCatalog() {
@@ -27,7 +31,7 @@ function loadCatalog() {
   return catalog;
 }
 
-function SampleText({
+const SampleText = memo(function SampleText({
   text,
   alignment,
   current,
@@ -59,7 +63,7 @@ function SampleText({
       {text.slice(offset)}
     </>
   );
-}
+});
 
 export function AudioSample({
   lesson,
@@ -68,6 +72,7 @@ export function AudioSample({
 }) {
   const { t } = useApp(),
     audio = useRef<HTMLAudioElement>(null);
+  const reader = useRef<HTMLDivElement>(null);
   const [asset, setAsset] = useState<AudioAsset | null>(null);
   const [alignment, setAlignment] = useState<AudioAlignment | null>(null);
   const [playing, setPlaying] = useState(false),
@@ -80,8 +85,22 @@ export function AudioSample({
   const prepared = useRef<string | null>(null),
     pending = useRef<AbortController | null>(null);
   const sourceText = lesson.text.normalize("NFC").trim();
+  const current = alignment ? activeAudioToken(alignment, seconds) : -1;
+  useEffect(() => {
+    const region = reader.current;
+    const marker = region?.querySelector<HTMLElement>('[data-current="true"]');
+    if (!region || !marker || current < 0) return;
+    const area = region.getBoundingClientRect(),
+      word = marker.getBoundingClientRect();
+    const top = area.top + region.clientTop,
+      bottom = top + region.clientHeight;
+    if (word.top < top || word.bottom > bottom)
+      region.scrollTop +=
+        word.top - top - (region.clientHeight - word.height) / 2;
+  }, [current, alignment]);
   useEffect(() => {
     let active = true;
+    const resolving = new AbortController();
     setAsset(null);
     setAlignment(null);
     setPlaying(false);
@@ -89,10 +108,15 @@ export function AudioSample({
     setBuffering(false);
     setFailed(false);
     setSeconds(0);
+    if (reader.current) reader.current.scrollTop = 0;
     void Promise.all([loadCatalog(), textDigest(sourceText)])
-      .then(([data, digest]) => {
+      .then(async ([data, digest]) => {
+        if (!active) return;
+        const selected = findAudioSample(data, sourceText, lesson.audioLocale);
+        const found = selected
+          ? await resolveAudioAsset(selected, digest, resolving.signal)
+          : null;
         if (active) {
-          const found = findAudioSample(data, sourceText, lesson.audioLocale);
           setAsset(found);
           setAlignment(found ? audioAlignment(found, digest) : null);
         }
@@ -105,6 +129,7 @@ export function AudioSample({
       });
     return () => {
       active = false;
+      resolving.abort();
     };
   }, [sourceText, lesson.audioLocale, retry]);
   useEffect(() => {
@@ -181,12 +206,15 @@ export function AudioSample({
   }
   return (
     <div className="audio-sample">
-      <div className="target-text audio-sample-text" lang={lesson.audioLocale}>
-        <SampleText
-          text={sourceText}
-          alignment={alignment}
-          current={alignment ? activeAudioToken(alignment, seconds) : -1}
-        />
+      <div
+        className="target-text audio-sample-text"
+        lang={lesson.audioLocale}
+        ref={reader}
+        tabIndex={0}
+        role="group"
+        aria-label={t("audioText")}
+      >
+        <SampleText text={sourceText} alignment={alignment} current={current} />
       </div>
       {asset && (
         <audio
