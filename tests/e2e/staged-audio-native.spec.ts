@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { randomUUID, createHash } from "node:crypto";
 import type { AudioAsset } from "../../packages/contracts/audio.js";
+import type { Lesson } from "../../packages/contracts/index.js";
 
 test.skip(
   !process.env.LEARNER_NATIVE_QA || !process.env.STAGED_AUDIO_PREVIEW,
@@ -31,9 +32,18 @@ for (const language of ["en", "zh"] as const) {
         },
       });
       expect(registered.status()).toBe(201);
-      const source = await page.request.get(`/api/v1/lessons/${asset.id}`);
+      const isSpeakingModel = asset.id.endsWith("-speaking-model");
+      const lessonId = isSpeakingModel
+        ? asset.id.slice(0, -"-speaking-model".length)
+        : asset.id;
+      const source = await page.request.get(`/api/v1/lessons/${lessonId}`);
       expect(source.status()).toBe(200);
-      expect((await source.json()).data.text).toBe(asset.text);
+      const lesson = (await source.json()).data as Lesson;
+      expect(
+        isSpeakingModel
+          ? lesson.unit?.tasks.find((task) => task.kind === "speaking")?.model
+          : lesson.text,
+      ).toBe(asset.text);
       let catalogAsset = asset;
       if (process.env.SPLIT_AUDIO_PREVIEW) {
         const details = readFileSync(file.replace(/\.wav$/, ".json"));
@@ -54,8 +64,18 @@ for (const language of ["en", "zh"] as const) {
         route.fulfill({ body: readFileSync(file), contentType: "audio/wav" }),
       );
       await page.setViewportSize({ width, height: 812 });
-      await page.goto(`/#lesson/${asset.id}`);
-      const sample = page.locator(".reading-card .audio-sample");
+      await page.goto(`/#lesson/${lessonId}`);
+      const speakingSection = page.getByRole("region", {
+        name: "Speaking practice",
+        exact: true,
+      });
+      if (isSpeakingModel)
+        await speakingSection
+          .getByText("Worked model", { exact: true })
+          .click();
+      const sample = isSpeakingModel
+        ? speakingSection.locator("details .audio-sample")
+        : page.locator(".reading-card .audio-sample");
       await expect(sample.locator(".target-text")).toHaveText(asset.text);
       await expect(sample.locator(".audio-token")).toHaveCount(
         asset.alignment!.tokens.length,
@@ -102,10 +122,29 @@ for (const language of ["en", "zh"] as const) {
         )
         .toBeGreaterThan(0.9);
       const tokens = asset.alignment!.tokens;
+      const languageBoundaries = new Set<number>();
+      let previousScript: string | undefined;
+      let previousScriptIndex = -1;
+      tokens.forEach((token, index) => {
+        const source = asset.text.slice(token.startOffset, token.endOffset);
+        const script = /[\u3400-\u9fff]/.test(source)
+          ? "zh"
+          : /[A-Za-z]/.test(source)
+            ? "en"
+            : undefined;
+        if (!script) return;
+        if (previousScript && script !== previousScript) {
+          languageBoundaries.add(previousScriptIndex);
+          languageBoundaries.add(index);
+        }
+        previousScript = script;
+        previousScriptIndex = index;
+      });
       const indices = new Set([
         0,
         Math.floor(tokens.length / 2),
         tokens.length - 1,
+        ...languageBoundaries,
         ...tokens.flatMap((token, index) =>
           /〇|[0-9]\s*[%％]/.test(
             asset.text.slice(token.startOffset, token.endOffset),
@@ -135,6 +174,10 @@ for (const language of ["en", "zh"] as const) {
         )
           await sample.screenshot({
             path: `.data/learner-experience/candidate-${asset.id}-${width}-transformed.png`,
+          });
+        if (languageBoundaries.has(index))
+          await sample.screenshot({
+            path: `.data/learner-experience/candidate-${asset.id}-${width}-language-boundary.png`,
           });
       }
       await sample

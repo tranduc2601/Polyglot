@@ -7,6 +7,39 @@ from alignment import source_units, phone_boundaries, utf16_offset
 
 
 class AudioMappingTests(unittest.TestCase):
+    def test_bounded_source_chunks_preserve_paragraphs_words_numbers_and_original_text(self):
+        import alignment
+        chunk=getattr(alignment,'source_chunks',None)
+        self.assertTrue(callable(chunk),'Bounded exact-source chunks are missing')
+        text=' 前句。\nHello, 世界！ 后句。'
+        pieces=chunk(text,3)
+        self.assertEqual(''.join(pieces),text)
+        self.assertEqual(len(pieces),3)
+        self.assertTrue(all(0<len(source_units(p))<=3 for p in pieces))
+        text='😀2026年3月2日，three-week trial: 75% ready。你好！'
+        pieces=chunk(text,2)
+        self.assertEqual(''.join(pieces),text)
+        self.assertEqual([u.text for p in pieces for u in source_units(p)],[u.text for u in source_units(text)])
+        self.assertIn('2026年3月2日',[u.text for p in pieces for u in source_units(p)])
+        self.assertIn('three-week',[u.text for p in pieces for u in source_units(p)])
+
+    def test_chunk_budget_applies_when_a_sentence_has_no_punctuation(self):
+        import alignment
+        chunk=getattr(alignment,'source_chunks',None)
+        self.assertTrue(callable(chunk),'Bounded exact-source chunks are missing')
+        self.assertEqual(chunk('你好世界',2),['你好','世界'])
+        self.assertEqual(chunk('hello extraordinary world',1),['hello ','extraordinary ','world'])
+        self.assertEqual(chunk('你好。\n ',8),['你好。\n '])
+
+    def test_invalid_chunk_budgets_and_sources_fail_explicitly(self):
+        import alignment
+        chunk=getattr(alignment,'source_chunks',None)
+        self.assertTrue(callable(chunk),'Bounded exact-source chunks are missing')
+        for budget in [0,-1,True,1.5,None]:
+            with self.subTest(budget=budget),self.assertRaises(ValueError):chunk('你好',budget)
+        for text in ['',None,'   ','кириллица']:
+            with self.subTest(text=text),self.assertRaises(ValueError):chunk(text,2)
+
     def test_source_numbers_dates_percentages_and_non_bmp_offsets(self):
         text = '😀2026年3月2日，比例75%，你好。'
         units = source_units(text)

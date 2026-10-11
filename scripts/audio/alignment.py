@@ -1,6 +1,7 @@
 """Map source spans to native phonemes; time comes only from model durations."""
 from dataclasses import dataclass
 import re
+import unicodedata
 from rapidfuzz.distance import Levenshtein
 
 
@@ -35,6 +36,31 @@ def source_units(text):
 
 def utf16_offset(text, offset):
     return len(text[:offset].encode('utf-16-le')) // 2
+
+
+def source_chunks(text, max_units=80):
+    if (not isinstance(text, str) or text != unicodedata.normalize('NFC', text)
+            or isinstance(max_units, bool) or not isinstance(max_units, int) or max_units < 1):
+        raise ValueError('Invalid source or chunk budget')
+    units = source_units(text)
+    if not units:
+        raise ValueError('Source contains no spoken units')
+    chunks, offset, first = [], 0, 0
+    while first < len(units):
+        limit = min(first + max_units, len(units))
+        cut = units[limit].start if limit < len(units) else len(text)
+        boundaries = []
+        for end in range(first + 1, limit + 1):
+            right = units[end].start if end < len(units) else len(text)
+            if re.search(r'[。！？!?；;，,:：\n]', text[units[end - 1].end:right]):
+                boundaries.append(right)
+        if limit < len(units) and boundaries:
+            cut = boundaries[-1]
+        chunks.append(text[offset:cut])
+        offset = cut
+        while first < len(units) and units[first].end <= cut:
+            first += 1
+    return chunks
 
 
 def speech_phones(batches, symbols, language):

@@ -6,6 +6,63 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Complete mixed-source and exceptional-input checkpoint (2026-10-11)
+
+Maintained `source_chunks` prefers punctuation boundaries within a spoken-unit
+budget, uses complete-unit boundaries if punctuation is absent, and preserves
+all original text, words, numbers, dates, percentages and paragraph whitespace.
+Three missing-feature regressions failed before implementation; all 14 mapping
+checks now pass. Acoustic mapping 8/8, preparation 17/17 and typecheck pass.
+No JavaScript product behavior changed in this checkpoint; the previous complete
+155-source-test/build/public-byte-preservation checkpoint remains separate.
+
+The full `zh-9-07` reading now completes as 17 persisted parts (four independently
+verified legacy spans, thirteen new final-span chunks). Exact-source native traces,
+model/voice/code/context fingerprints and WAV hashes gate cache reuse. Preparation
+took 326.516 seconds: 78 actual neural batches took 320.061 seconds, with a maximum
+batch of 7.265 seconds. This proves why a 240-second monolithic deadline failed;
+per-chunk deadlines and persisted results finish the same source without weakening
+signal or timing guards. Native MFA maps the fifteen Chinese parts in 36.605 seconds.
+
+Measured joining produces the full 1,353-character / 1,108-unit reading, 284.0058
+seconds, WAV SHA-256 `6cc85bbcf090b94626c418ececf00809201f1fa59ca0da58efd2085d7cad7b79`.
+It passes actual 320px/375px reader cases 2/2 in 15.9 seconds. The maintained browser
+check now seeks both adjacent tokens at every Chinese/Latin script transition,
+in addition to first/middle/last, speed, pause, replay, pointer and visibility checks.
+The released lesson response is not mocked or changed.
+
+The separate 434-character `zh-9-07-speaking-model` completes eight native parts
+in 203.781 seconds; MFA maps six Chinese parts in 41.628 seconds. Joining preserves
+375 source units, 99.8879 seconds, WAV SHA-256
+`c6b36d99539946f2acb01562d98413c9b02b31ca1be3cf3d4e9d804e8ac5a660`.
+Actual model-response playback passes 2/2 in 13.5 seconds at 320px/375px, including
+script transitions. The test first verifies the actual lesson's speaking task
+model, then opens its real Worked model section; it does not substitute a reading
+or mock the lesson API. Both probes are terminal with native exit 0; no full producer
+was started. These are timing proofs on original voices, not an improved-voice release.
+
+A source-scoped acoustic dictionary entry for `诘` in the authored `反诘` vocabulary
+uses the exact existing `劫` phone row. Authored `fǎnjié` and primary lexical entries
+for [反诘](https://www.zdic.net/hans/反诘) and [劫](https://www.zdic.net/hans/劫)
+confirm this jié reading. Native MFA maps both original-wave units in 34.832 seconds.
+This curated alias is restricted to `zh-9-09-vocabulary-11`; it is not a global
+polyphonic reading rule or a certificate that a TTS wave pronounces the word faithfully.
+
+The remaining three `〇` writing/speaking/reading sources also retain bit-identical
+original WAVs and pass native acoustic mapping for all 1,580 source units (44.774s).
+Together with the previous full date/percentage checks and the two mixed cases,
+all eight formerly exceptional inputs now have actual timing evidence, indexed in
+`.data/task5-probes/mandarin-exception-native-index.json`.
+
+Current exported source matches all 3,267 published source texts. Input planning and
+lexicon coverage pass for 1,847/1,847 Mandarin assets with zero unsupported inputs;
+this is eligibility, not all-catalog waveform/acoustic/quality validation. Reports,
+raw model intervals, per-part wave hashes and browser artifacts remain in
+`.data/task5-probes`. A/B remain rejected; E/F human listening remains pending.
+No new voice or complete catalog is published. Full candidate voice acceptance,
+broad candidate-native quality/resource validation, catalog publication and final
+whole-goal integration/review remain required.
+
 ## Measured mixed-source composition checkpoint (2026-10-11)
 
 `compose_measured_wave` reuses the existing PCM join/resampling routine and
