@@ -6,6 +6,31 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Current listening decision (2026-10-11)
+
+The user listened to the same-source original `zf_001` and controlled Melo
+`noiseScale=0` samples and reported that **both still need improvement**.
+Neither is accepted as the improved Mandarin voice. Earlier sections recording
+pending listening questions or a live candidate producer are historical.
+The rejected batch was cancelled by stopping its verified owned Mandarin worker
+22332; producer 20436 unwound its cleanup and English worker 22064 also exited.
+All three processes and the parent's console host were verified absent.
+The last complete log checkpoint was 2,280/3,267 (860 generated, 1,420 reused);
+there is no completed candidate manifest. Existing public audio is unchanged.
+Caches, comparison WAVs and technical regression evidence are retained.
+
+Ruling: evaluate short samples from a different voice family before another
+full batch. Repairs to clipping, signal floor and native timing remain valid
+technical work, but cannot substitute for listening acceptance. Qwen3-TTS
+0.6B CustomVoice is the first bounded local investigation: an isolated Python
+environment, official revision-pinned safetensors (under 3GB model-download
+budget), no paid API or voice cloning, and only authored curriculum samples.
+GPU/RAM and inference duration must be measured before any catalog decision.
+The [official project](https://github.com/QwenLM/Qwen3-TTS) and
+[model card](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice)
+identify native Chinese speaker profiles and Apache-2.0 licensing. No candidate
+audio quality, word alignment or production readiness is claimed from that.
+
 ## Playback contract
 
 Optional `AudioAsset.alignment` uses `native-duration-v1`, the SHA-256 of the
