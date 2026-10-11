@@ -64,43 +64,72 @@ test("native alignment binds the exact source and WAV hash with complete mixed-s
   );
 });
 
+test("acoustic alignment keeps source/WAV binding and uses the media clock across gaps and seeks", () => {
+  const acoustic: AudioAsset = {
+    ...asset,
+    alignment: { ...asset.alignment, method: "acoustic-forced-v1" },
+  };
+  const alignment = audioAlignment(acoustic, textHash);
+  assert.deepEqual(alignment, acoustic.alignment);
+  assert.equal(activeAudioToken(alignment!, 0.3), 0);
+  assert.equal(activeAudioToken(alignment!, 1), -1);
+  assert.equal(activeAudioToken(alignment!, 2), 2);
+  assert.equal(activeAudioToken(alignment!, 0.3), 0);
+  assert.equal(
+    audioAlignment({ ...acoustic, sha256: "c".repeat(64) }, textHash),
+    null,
+  );
+  assert.equal(audioAlignment(acoustic, "d".repeat(64)), null);
+  assert.equal(
+    audioAlignment(
+      {
+        ...acoustic,
+        alignment: { ...acoustic.alignment!, method: "estimated" },
+      } as unknown as AudioAsset,
+      textHash,
+    ),
+    null,
+  );
+});
+
 test("alignment rejects malformed, overlapping, partial, nonfinite and out-of-duration token spans", () => {
-  for (const tokens of [
-    [],
-    asset.alignment.tokens.slice(1),
-    [
-      { ...asset.alignment.tokens[0]!, startOffset: -1 },
-      ...asset.alignment.tokens.slice(1),
-    ],
-    [
-      { ...asset.alignment.tokens[0]!, endOffset: 8 },
-      ...asset.alignment.tokens.slice(1),
-    ],
-    [
-      { ...asset.alignment.tokens[0]!, startSeconds: NaN },
-      ...asset.alignment.tokens.slice(1),
-    ],
-    [
-      { ...asset.alignment.tokens[0]!, endSeconds: 4 },
-      ...asset.alignment.tokens.slice(1),
-    ],
-    [
-      { ...asset.alignment.tokens[0]!, endSeconds: 0.25 },
-      ...asset.alignment.tokens.slice(1),
-    ],
-    [
-      asset.alignment.tokens[0]!,
-      { ...asset.alignment.tokens[1]!, startSeconds: 0.7 },
-      asset.alignment.tokens[2]!,
-    ],
-  ])
-    assert.equal(
-      audioAlignment(
-        { ...asset, alignment: { ...asset.alignment, tokens } },
-        textHash,
-      ),
-      null,
-    );
+  for (const method of ["native-duration-v1", "acoustic-forced-v1"] as const)
+    for (const tokens of [
+      [],
+      asset.alignment.tokens.slice(1),
+      [
+        { ...asset.alignment.tokens[0]!, startOffset: -1 },
+        ...asset.alignment.tokens.slice(1),
+      ],
+      [
+        { ...asset.alignment.tokens[0]!, endOffset: 8 },
+        ...asset.alignment.tokens.slice(1),
+      ],
+      [
+        { ...asset.alignment.tokens[0]!, startSeconds: NaN },
+        ...asset.alignment.tokens.slice(1),
+      ],
+      [
+        { ...asset.alignment.tokens[0]!, endSeconds: 4 },
+        ...asset.alignment.tokens.slice(1),
+      ],
+      [
+        { ...asset.alignment.tokens[0]!, endSeconds: 0.25 },
+        ...asset.alignment.tokens.slice(1),
+      ],
+      [
+        asset.alignment.tokens[0]!,
+        { ...asset.alignment.tokens[1]!, startSeconds: 0.7 },
+        asset.alignment.tokens[2]!,
+      ],
+    ])
+      assert.equal(
+        audioAlignment(
+          { ...asset, alignment: { ...asset.alignment, method, tokens } },
+          textHash,
+        ),
+        null,
+      );
 });
 
 test("active token follows media seconds through seek, pause, speed and replay without a separate elapsed timer", () => {

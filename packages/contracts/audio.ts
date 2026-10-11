@@ -7,7 +7,7 @@ export interface AudioToken {
 
 export interface AudioAlignment {
   schemaVersion: 1;
-  method: "native-duration-v1";
+  method: "native-duration-v1" | "acoustic-forced-v1";
   textSha256: string;
   wavSha256: string;
   tokens: AudioToken[];
@@ -44,7 +44,8 @@ export function audioAlignment(
     typeof candidate !== "object" ||
     Array.isArray(candidate) ||
     candidate.schemaVersion !== 1 ||
-    candidate.method !== "native-duration-v1" ||
+    (candidate.method !== "native-duration-v1" &&
+      candidate.method !== "acoustic-forced-v1") ||
     !sha256.test(textSha256) ||
     candidate.textSha256 !== textSha256 ||
     !sha256.test(asset.sha256) ||

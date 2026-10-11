@@ -56,14 +56,57 @@ Alignment research is separate: upstream Qwen3-ForcedAligner predicts
 audio/text timestamps, but its [processor source](https://github.com/QwenLM/Qwen3-ASR/blob/main/qwen_asr/inference/qwen3_forced_aligner.py)
 interpolates anomalous timestamp runs, and [issue 197](https://github.com/QwenLM/Qwen3-ASR/issues/197)
 reports zero-duration lexical spans. Do not adopt those repairs as exact
-timing or invent positive durations. No aligner weights have been downloaded.
-MFA and acoustic CTC alignment are other researched candidates; neither has
-been validated here. Native word alignment, broad curriculum quality,
-listening acceptance and a complete validated catalog remain required.
+timing or invent positive durations. Qwen aligner weights have not been downloaded.
+
+## Acoustic alignment checkpoint (2026-10-11)
+
+An isolated CPU-only MFA 3.4.2 environment now aligns the actual C/D WAVs with
+the official Mandarin MFA acoustic model and China dictionary v3.0.0. The
+[model](https://mfa-models.readthedocs.io/en/latest/acoustic/Mandarin/Mandarin%20MFA%20acoustic%20model%20v3_0_0.html)
+and [dictionary](https://mfa-models.readthedocs.io/en/latest/dictionary/Mandarin/Mandarin%20%28China%29%20MFA%20dictionary%20v3_0_0.html)
+declare CC BY 4.0. Native Kaldi/MFCC decoding completed both files in 34.288s.
+Each output contains all 84 lexical characters in source order, with positive,
+finite, nonoverlapping intervals within its actual WAV duration. No interval
+was interpolated or stretched. Source, WAV and raw export hashes were checked.
+Forced alignment follows a supplied transcript; these checks do not certify
+that the voice pronounced that transcript faithfully or naturally.
+
+The CPU environment's 206 packages match the explicit version/build/SHA-256
+plan (412,637,225 download bytes). Micromamba, environments, caches and MFA work
+files remain under `.data`; no system installation or PostgreSQL service was
+started. Windows' 260-character extraction failure was resolved with a shorter
+project-local package cache, without changing registry settings. The model and
+dictionary total 96,180,240 bytes; their locally observed SHA-256 digests are
+retained, but those older upstream releases supplied no independent digest.
+
+The reader now distinguishes `acoustic-forced-v1` from TTS same-pass
+`native-duration-v1`. Both require exact source/WAV binding and complete lexical
+coverage. A meaningful regression failed before accepting the acoustic method,
+then passed with the existing malformed-data guards applied to both methods.
+Source 154/154 and typecheck pass. Actual browser playback of both provisional
+WAVs with separate hashed JSON metadata passes at 320px and 375px (8 cases,
+including the unchanged English comparison): native play/pause, seek,
+speed/replay, current-token visibility and mobile pointer access. Screenshots
+were inspected. These previews do not change published audio.
+
+The full English staging audit verifies all 1,420 prepared samples against
+the current authoritative input, native timing traces, model SHA, source/WAV
+hashes and browser byte budgets (51.14s). This establishes staging coverage;
+it is not a claim that public audio has those timings yet.
+
+Mandarin input eligibility was checked across all 1,847 authored samples:
+1,745 have complete coverage by the current single-Han-character dictionary
+prototype; 102 need extra mapping, including characters available only inside
+dictionary words, `〇`, digits and Latin text. Eligibility is not an acoustic
+test. General dictionary segmentation, polyphones, normalization/mixed text,
+broader native audio quality, listening acceptance and a complete validated
+catalog remain required. Probe scripts/results are retained under
+`.data/task5-probes`; no production MFA generator is claimed.
 
 ## Playback contract
 
-Optional `AudioAsset.alignment` uses `native-duration-v1`, the SHA-256 of the
+Optional `AudioAsset.alignment` identifies `native-duration-v1` (same TTS pass)
+or `acoustic-forced-v1` (independent acoustic alignment), the SHA-256 of the
 exact NFC/trimmed UTF-8 source, the exact WAV SHA-256, and ordered source offsets
 in JavaScript UTF-16 units with start/end times in media seconds. Validation
 rejects changed hashes, partial lexical coverage, overlaps, nonfinite values,
