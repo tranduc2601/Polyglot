@@ -9,124 +9,132 @@ test.skip(
 );
 
 for (const language of ["en", "zh"] as const) {
-  test(`${language}: a real released reading plays native candidate timings without altering lesson content`, async ({
-    page,
-  }) => {
-    const fixtures = JSON.parse(
-      readFileSync(process.env.STAGED_AUDIO_PREVIEW!, "utf8"),
-    ) as { file: string; asset: AudioAsset }[];
-    const { asset, file } = fixtures.find(
-      (f) => f.asset.language === language,
-    )!;
-    const origin = process.env.E2E_BASE_URL!;
-    const registered = await page.request.post("/api/v1/auth/register", {
-      headers: { origin },
-      data: {
-        name: "Candidate audio learner",
-        email: `candidate-${randomUUID()}@example.invalid`,
-        password: "native-candidate-audio-password",
-        uiLocale: "en",
-        dateOfBirth: "2000-01-01",
-      },
-    });
-    expect(registered.status()).toBe(201);
-    const source = await page.request.get(`/api/v1/lessons/${asset.id}`);
-    expect(source.status()).toBe(200);
-    expect((await source.json()).data.text).toBe(asset.text);
-    await page.route("**/audio/manifest.json", (route) =>
-      route.fulfill({ json: { schemaVersion: 1, assets: [asset] } }),
-    );
-    await page.route(`**${asset.src}`, (route) =>
-      route.fulfill({ body: readFileSync(file), contentType: "audio/wav" }),
-    );
-    await page.setViewportSize({ width: 375, height: 812 });
-    await page.goto(`/#lesson/${asset.id}`);
-    const sample = page.locator(".reading-card .audio-sample");
-    await expect(sample.locator(".target-text")).toHaveText(asset.text);
-    await expect(sample.locator(".audio-token")).toHaveCount(
-      asset.alignment!.tokens.length,
-    );
-    await sample
-      .getByRole("button", { name: "Listen to sample", exact: true })
-      .click();
-    await expect
-      .poll(() =>
-        sample
-          .locator("audio")
-          .evaluate((a: HTMLAudioElement) => !a.paused && a.currentTime > 0.03),
-      )
-      .toBe(true);
-    await sample
-      .getByRole("button", { name: "Stop audio", exact: true })
-      .click();
-    const slider = sample.getByRole("slider", { name: "Audio position" });
-    await slider.evaluate((el) => el.scrollIntoView({ block: "end" }));
-    await page.evaluate(() => window.scrollBy(0, 40));
-    expect(
-      await slider.evaluate((el) => {
-        const rect = el.getBoundingClientRect();
-        return (
-          document.elementFromPoint(
-            rect.right - 4,
-            rect.top + rect.height / 2,
-          ) === el
-        );
-      }),
-    ).toBe(true);
-    const sliderBounds = (await slider.boundingBox())!;
-    await page.mouse.click(
-      sliderBounds.x + sliderBounds.width - 8,
-      sliderBounds.y + sliderBounds.height / 2,
-    );
-    await expect
-      .poll(() =>
-        sample
-          .locator("audio")
-          .evaluate((a: HTMLAudioElement) => a.currentTime / a.duration),
-      )
-      .toBeGreaterThan(0.9);
-    const tokens = asset.alignment!.tokens;
-    for (const index of [0, Math.floor(tokens.length / 2), tokens.length - 1]) {
-      const token = tokens[index]!;
-      await sample.locator("audio").evaluate(
-        (a: HTMLAudioElement, time) => {
-          a.currentTime = time;
+  for (const width of [320, 375]) {
+    test(`${language} ${width}px: a real released reading plays native candidate timings without altering lesson content`, async ({
+      page,
+    }) => {
+      const fixtures = JSON.parse(
+        readFileSync(process.env.STAGED_AUDIO_PREVIEW!, "utf8"),
+      ) as { file: string; asset: AudioAsset }[];
+      const { asset, file } = fixtures.find(
+        (f) => f.asset.language === language,
+      )!;
+      const origin = process.env.E2E_BASE_URL!;
+      const registered = await page.request.post("/api/v1/auth/register", {
+        headers: { origin },
+        data: {
+          name: "Candidate audio learner",
+          email: `candidate-${randomUUID()}@example.invalid`,
+          password: "native-candidate-audio-password",
+          uiLocale: "en",
+          dateOfBirth: "2000-01-01",
         },
-        (token.startSeconds + token.endSeconds) / 2,
+      });
+      expect(registered.status()).toBe(201);
+      const source = await page.request.get(`/api/v1/lessons/${asset.id}`);
+      expect(source.status()).toBe(200);
+      expect((await source.json()).data.text).toBe(asset.text);
+      await page.route("**/audio/manifest.json", (route) =>
+        route.fulfill({ json: { schemaVersion: 1, assets: [asset] } }),
       );
-      await expect(
-        sample.locator('.audio-token[data-current="true"]'),
-      ).toHaveText(asset.text.slice(token.startOffset, token.endOffset));
-    }
-    await sample
-      .getByRole("combobox", { name: "Playback speed" })
-      .selectOption("0.75");
-    await sample
-      .getByRole("button", { name: "Replay sample", exact: true })
-      .click();
-    await expect
-      .poll(() =>
-        sample
-          .locator("audio")
-          .evaluate(
-            (a: HTMLAudioElement) =>
-              !a.paused && a.currentTime < 3 && a.playbackRate === 0.75,
-          ),
-      )
-      .toBe(true);
-    await expect
-      .poll(() => sample.locator('.audio-token[data-current="true"]').count())
-      .toBe(1);
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= window.innerWidth,
-      ),
-    ).toBe(true);
-    await sample.screenshot({
-      path: `.data/learner-experience/candidate-${language}-real-source-mobile.png`,
+      await page.route(`**${asset.src}`, (route) =>
+        route.fulfill({ body: readFileSync(file), contentType: "audio/wav" }),
+      );
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto(`/#lesson/${asset.id}`);
+      const sample = page.locator(".reading-card .audio-sample");
+      await expect(sample.locator(".target-text")).toHaveText(asset.text);
+      await expect(sample.locator(".audio-token")).toHaveCount(
+        asset.alignment!.tokens.length,
+      );
+      await sample
+        .getByRole("button", { name: "Listen to sample", exact: true })
+        .click();
+      await expect
+        .poll(() =>
+          sample
+            .locator("audio")
+            .evaluate(
+              (a: HTMLAudioElement) => !a.paused && a.currentTime > 0.03,
+            ),
+        )
+        .toBe(true);
+      await sample
+        .getByRole("button", { name: "Stop audio", exact: true })
+        .click();
+      const slider = sample.getByRole("slider", { name: "Audio position" });
+      await slider.evaluate((el) => el.scrollIntoView({ block: "end" }));
+      await page.evaluate(() => window.scrollBy(0, 40));
+      expect(
+        await slider.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          return (
+            document.elementFromPoint(
+              rect.right - 4,
+              rect.top + rect.height / 2,
+            ) === el
+          );
+        }),
+      ).toBe(true);
+      const sliderBounds = (await slider.boundingBox())!;
+      await page.mouse.click(
+        sliderBounds.x + sliderBounds.width - 8,
+        sliderBounds.y + sliderBounds.height / 2,
+      );
+      await expect
+        .poll(() =>
+          sample
+            .locator("audio")
+            .evaluate((a: HTMLAudioElement) => a.currentTime / a.duration),
+        )
+        .toBeGreaterThan(0.9);
+      const tokens = asset.alignment!.tokens;
+      for (const index of [
+        0,
+        Math.floor(tokens.length / 2),
+        tokens.length - 1,
+      ]) {
+        const token = tokens[index]!;
+        await sample.locator("audio").evaluate(
+          (a: HTMLAudioElement, time) => {
+            a.currentTime = time;
+          },
+          (token.startSeconds + token.endSeconds) / 2,
+        );
+        await expect(
+          sample.locator('.audio-token[data-current="true"]'),
+        ).toHaveText(asset.text.slice(token.startOffset, token.endOffset));
+      }
+      await sample
+        .getByRole("combobox", { name: "Playback speed" })
+        .selectOption("0.75");
+      await sample
+        .getByRole("button", { name: "Replay sample", exact: true })
+        .click();
+      await expect
+        .poll(() =>
+          sample
+            .locator("audio")
+            .evaluate(
+              (a: HTMLAudioElement) =>
+                !a.paused && a.currentTime < 3 && a.playbackRate === 0.75,
+            ),
+        )
+        .toBe(true);
+      await expect
+        .poll(() => sample.locator('.audio-token[data-current="true"]').count())
+        .toBe(1);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await sample.screenshot({
+        path: `.data/learner-experience/candidate-${language}-${width}-real-source-mobile.png`,
+      });
+      await sample
+        .getByRole("button", { name: "Stop audio", exact: true })
+        .click();
     });
-    await sample
-      .getByRole("button", { name: "Stop audio", exact: true })
-      .click();
-  });
+  }
 }

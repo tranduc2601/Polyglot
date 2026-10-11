@@ -17,6 +17,7 @@ def main():
     parser.add_argument('--audio',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--ids',nargs='+',default=['en-a1-01','zh-greetings'])
+    parser.add_argument('--normalized-melo',action='store_true',help='Preview only the untrimmed normalized Melo candidate')
     args=parser.parse_args()
     inputs=json.loads((ROOT/'scripts/audio-input.json').read_text(encoding='utf8'))
     assets=[]
@@ -27,6 +28,9 @@ def main():
             asset=json.loads(path.read_text(encoding='utf8'))
             if asset.get('text')!=entry['text'] or asset.get('language')!=entry['language']:continue
             evidence=json.loads(path.with_suffix('.timing.json').read_text(encoding='utf8'))
+            if args.normalized_melo and entry['language']=='zh':
+                if asset.get('voice')!='melo-zh' or evidence.get('amplitudeNormalization',{}).get('policy')!='utterance-peak-0.9-signal-floor-v1':
+                    continue
             wav=path.with_suffix('.wav')
             if preparation.file_hash(wav)!=asset['sha256'] or not verify_alignment(entry,asset,evidence):
                 raise ValueError(f'Invalid candidate evidence for {identifier}')

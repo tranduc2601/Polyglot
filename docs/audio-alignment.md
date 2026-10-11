@@ -227,3 +227,11 @@ Physical pointer checks reproduced a floating-assistant overlap at the seek
 bar's right edge on mobile (2 failures). Reserving inline space fixed it; the
 combined audio browser regressions passed 6/6 in 20.3 seconds. These previews
 route only verified audio fixtures; Identity and lesson APIs remain real.
+
+After the repair, normalized Melo/Piper previews passed 2/2 on original sources
+and 4/4 on actual `en-c2-01` / `zh-1-01` readings at 320px and 375px. The preview
+selector's `--normalized-melo` flag excludes the earlier cached unnormalized
+candidate, so these results exercise the repaired waveform policy. The resumed
+producer is frozen at `ca1d8bd` and reuses verified English fingerprint-4 assets;
+Mandarin fingerprint-5 assets are still being generated. This remains ignored
+staging, with no change to the published manifest.
