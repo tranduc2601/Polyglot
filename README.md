@@ -14,6 +14,7 @@
 - [Ma trận yêu cầu và điều kiện ra mắt](docs/launch-readiness.md)
 - [Vận hành, phục hồi và tích hợp](docs/operations.md)
 - [Mở và chạy trong IntelliJ IDEA hoặc Antigravity](docs/ide-guide.md)
+- [Đợt cải tiến trải nghiệm đang triển khai](docs/learner-experience-delivery.md), [ma trận kiểm chứng hiện tại](docs/learner-experience-audit.md)
 
 ## Chạy nhanh trên Windows
 
