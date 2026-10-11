@@ -6,6 +6,40 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Standard preparation now resumes bounded source chunks (2026-10-11)
+
+`prepare-audio.py --aligned` now uses the same bounded source planner in its
+preflight and generation paths. Long Mandarin and mixed-language samples retain
+each completed chunk under an output-scoped cache. Cache identity includes exact
+source, voice settings, model archive, context lexicon and generator/timing code;
+reuse validates the actual WAV and native duration evidence. Truncated PCM,
+changed durations or changed voice settings regenerate the affected chunks.
+An interruption leaves the previous output WAV intact. Composition verifies the
+whole source and measured frame trace before promoting the completed output.
+Existing contextual pronunciation phrases remain within one chunk; a phrase
+larger than the budget fails explicitly. English-only preparation keeps its
+existing source and asset fingerprint policy.
+
+Two new behavioral regressions failed before implementation; preparation now
+passes 19/19, mapping 14/14 and acoustic conversion 8/8. Planning all 3,267 current
+inputs preserves their text and source units, including all five authored
+context-phrase occurrences: 1,420 English and 1,847 Mandarin, with 222 Mandarin
+inputs split into multiple parts. This is planning coverage, not synthesis or
+voice-quality approval for the whole catalog.
+
+A real offline CLI run on the complete `zh-1-01` source produced 84 native timed
+units and 22.4916 seconds of PCM: initial preparation 46.265 seconds,
+`--verify-only` 0.610 seconds, reconstruction from retained chunks 3.984 seconds.
+The reconstructed asset metadata and WAV are identical (WAV SHA-256
+`37f2a40eaeada80443844321de6a1be1b56d96a7b920a0754521a3e8eae65aea`).
+Two real 320/375px playback cases pass in 9.4 seconds using this CLI output and
+the actual released lesson API. Native evidence is retained in
+`.data/task5-probes/production-chunks-native/report.json`; browser and regression
+logs are beside it. All jobs terminated successfully. The published manifest is
+unchanged. This validates preparation and timing on the original voice;
+rejected A/B voices remain rejected, E/F listening feedback remains pending,
+and the new voice, full catalog publication and final review are still required.
+
 ## Complete mixed-source and exceptional-input checkpoint (2026-10-11)
 
 Maintained `source_chunks` prefers punctuation boundaries within a spoken-unit

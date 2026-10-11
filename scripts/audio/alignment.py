@@ -38,13 +38,19 @@ def utf16_offset(text, offset):
     return len(text[:offset].encode('utf-16-le')) // 2
 
 
-def source_chunks(text, max_units=80):
+def source_chunks(text, max_units=80, protected_phrases=()):
     if (not isinstance(text, str) or text != unicodedata.normalize('NFC', text)
             or isinstance(max_units, bool) or not isinstance(max_units, int) or max_units < 1):
         raise ValueError('Invalid source or chunk budget')
     units = source_units(text)
     if not units:
         raise ValueError('Source contains no spoken units')
+    protected = []
+    for phrase in protected_phrases:
+        if not isinstance(phrase, str) or not phrase:
+            raise ValueError('Invalid protected source phrase')
+        for match in re.finditer(re.escape(phrase), text):
+            protected.append(match.span())
     chunks, offset, first = [], 0, 0
     while first < len(units):
         limit = min(first + max_units, len(units))
@@ -56,6 +62,11 @@ def source_chunks(text, max_units=80):
                 boundaries.append(right)
         if limit < len(units) and boundaries:
             cut = boundaries[-1]
+        while any(left < cut < right for left, right in protected):
+            left = min(left for left, right in protected if left < cut < right)
+            cut = max((u.start for u in units[first:limit] if u.start <= left), default=offset)
+        if cut <= offset:
+            raise ValueError('Protected phrase exceeds the chunk budget')
         chunks.append(text[offset:cut])
         offset = cut
         while first < len(units) and units[first].end <= cut:

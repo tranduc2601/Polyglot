@@ -120,6 +120,45 @@ def mixed_speech_settings(entry):
             "englishVoice": CONFIG["voices"]["en"], "segments": segments}
 
 
+def aligned_segments(entry):
+    from audio.alignment import source_chunks
+    return [dict(segment, text=chunk)
+            for segment in speech_segments(entry)
+            for chunk in (source_chunks(segment['text'], protected_phrases=CONTEXT_PHRASES)
+                          if segment['language'] == 'zh' and any(c.isalnum() for c in segment['text'])
+                          else [segment['text']])]
+
+
+def cached_native_chunk(worker, entry, voice, directory):
+    from audio.native_duration import verify_alignment
+    settings = {'policy':'exact-context-unit-chunks80-v1', 'voice':voice,
+                'modelArchiveSha256':model_for(entry['language'])['sha256'],
+                'engine':CONFIG['engine'], 'contextSha256':CONTEXT_SHA256,
+                'generatorSha256':file_hash(Path(__file__).resolve()),
+                'nativeSha256':file_hash(ROOT/'scripts/audio/native_duration.py'),
+                'alignmentSha256':file_hash(ROOT/'scripts/audio/alignment.py'),
+                'timingSha256':file_hash(ROOT/'scripts/audio/timing.py')}
+    fingerprint = content_hash(entry, settings)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory/(fingerprint+'.wav'); metadata = path.with_suffix('.json')
+    try:
+        saved = json.loads(metadata.read_text(encoding='utf8'))
+        result = {**inspect_wave(path), 'alignment':saved['alignment']}
+        evidence = json.loads(path.with_suffix('.timing.json').read_text(encoding='utf8'))
+        if (saved['settings'] == settings and saved['text'] == entry['text']
+                and saved['wave'] == result and verify_alignment(entry, result, evidence)):
+            return path, result
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    result = generate_wave(worker, entry, voice, path)
+    evidence = json.loads(path.with_suffix('.timing.json').read_text(encoding='utf8'))
+    if not verify_alignment(entry, result, evidence):
+        raise ValueError('Invalid completed native chunk')
+    write_json(metadata, {'settings':settings, 'text':entry['text'], 'wave':result,
+                          'alignment':result['alignment']})
+    return path, result
+
+
 def file_hash(path):
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
@@ -485,7 +524,9 @@ def generate_mixed_wave(workers, entry, mixed, path, cache, threads, offline, al
     with tempfile.TemporaryDirectory(prefix="mixed-audio-", dir=path.parent) as temporary:
         sources, parts = [], []
         source_offset = 0
-        for index, segment in enumerate(mixed["segments"]):
+        segments = aligned_segments(entry) if aligned else mixed['segments']
+        namespace = hashlib.sha256(str(path.parent.resolve()).casefold().encode()).hexdigest()
+        for index, segment in enumerate(segments):
             if not any(character.isalnum() for character in segment["text"]):
                 source_offset += len(segment["text"].encode("utf-16-le")) // 2
                 continue
@@ -493,20 +534,26 @@ def generate_mixed_wave(workers, entry, mixed, path, cache, threads, offline, al
             if language not in workers:
                 workers[language] = NativeTtsWorker(download_model(cache, offline, language), threads, language, aligned=True) if aligned else NativeTtsWorker(download_model(cache, offline, language), threads, language)
             source = Path(temporary) / f"{index}.wav"
-            generate_wave(workers[language], {"id": f"{entry['id']}-segment-{index}", **segment},
-                          CONFIG["voices"][language], source)
+            chunk = {"id": f"{entry['id']}-segment-{index}", **segment}
+            if aligned:
+                source, _ = cached_native_chunk(workers[language], chunk, CONFIG['voices'][language],
+                                                 cache/'.aligned-chunks'/namespace)
+            else:
+                generate_wave(workers[language], chunk, CONFIG['voices'][language], source)
             sources.append(source)
             if aligned:
                 parts.append((source_offset, json.loads(source.with_suffix(".timing.json").read_text(encoding="utf8"))))
             source_offset += len(segment["text"].encode("utf-16-le")) // 2
-        inspected = join_waves(sources, path, mixed["sampleRate"])
+        staging = Path(temporary)/'joined.wav'
+        inspected = join_waves(sources, staging, mixed["sampleRate"])
         if not aligned:
+            os.replace(staging, path)
             return inspected
         from audio.native_duration import digest, aligned_tokens, verify_alignment
         evidence = {"schemaVersion": 1, "modelSha256": {}, "textSha256": hashlib.sha256(entry["text"].encode()).hexdigest(),
                     "sampleRate": mixed["sampleRate"], "frames": round(inspected["durationSeconds"] * mixed["sampleRate"]),
                     "wavSha256": inspected["sha256"], "batches": [], "units": [], "segments": []}
-        with wave.open(str(path), "rb") as wav:
+        with wave.open(str(staging), "rb") as wav:
             evidence["frames"] = wav.getnframes()
         for offset, part in parts:
             first = len(evidence["batches"])
@@ -521,7 +568,9 @@ def generate_mixed_wave(workers, entry, mixed, path, cache, threads, offline, al
                    "wavSha256": inspected["sha256"], "evidenceSha256": digest(evidence), "tokens": aligned_tokens(evidence)}}
         if not verify_alignment(entry, result, evidence):
             raise ValueError("Mixed audio timing evidence is invalid")
-        write_json(path.with_suffix(".timing.json"), evidence)
+        write_json(staging.with_suffix('.timing.json'), evidence)
+        os.replace(staging, path)
+        os.replace(staging.with_suffix('.timing.json'), path.with_suffix('.timing.json'))
         return result
 
 
@@ -560,7 +609,7 @@ def preflight_entries(entries, cache, threads, offline, workers):
     results, start = [], time.monotonic()
     for entry in validate_entries(entries):
         units, batches = 0, 0
-        for segment in speech_segments(entry):
+        for segment in aligned_segments(entry):
             if not any(character.isalnum() for character in segment["text"]):
                 continue
             language = segment["language"]
@@ -594,6 +643,8 @@ def prepare_entries(entries, output, cache, threads, offline, verify_only, url_p
         if aligned:
             settings.update(pipelineVersion=4, alignment="native-duration-v1", onnxVersion="1.20.1",
                             onnxruntimeVersion="1.24.4", silenceScale=voice.get("silenceScale", .2))
+            if language == 'zh':
+                settings['chunkPolicy'] = 'exact-context-unit-chunks80-v1'
             if language == 'zh' and CONFIG['model'].get('kind') == 'melo':
                 settings.update(pipelineVersion=6, amplitudeNormalization='utterance-peak-0.9-signal-floor-v1',
                                 noiseScale=voice.get('noiseScale',0))
@@ -645,8 +696,10 @@ def prepare_entries(entries, output, cache, threads, offline, verify_only, url_p
         if metadata is None:
             if verify_only:
                 raise ValueError(f"Missing, corrupt or stale audio asset for {entry['id']}")
-            if mixed:
-                inspected = generate_mixed_wave(tts, entry, mixed, path, cache, threads, offline, aligned=True) if aligned else generate_mixed_wave(tts, entry, mixed, path, cache, threads, offline)
+            chunked = aligned and language == 'zh' and len(aligned_segments(entry)) > 1
+            if mixed or chunked:
+                segmented = mixed or {'segments':aligned_segments(entry), 'sampleRate':voice['sampleRate']}
+                inspected = generate_mixed_wave(tts, entry, segmented, path, cache, threads, offline, aligned=True) if aligned else generate_mixed_wave(tts, entry, segmented, path, cache, threads, offline)
             else:
                 if language not in tts:
                     tts[language] = NativeTtsWorker(download_model(cache, offline, language), threads, language, aligned=True) if aligned else NativeTtsWorker(download_model(cache, offline, language), threads, language)

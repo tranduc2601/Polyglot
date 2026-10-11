@@ -14,6 +14,81 @@ sys.dont_write_bytecode = True
 
 
 class AudioPreparationTests(unittest.TestCase):
+    def test_aligned_chunks_preserve_context_and_leave_english_unchanged(self):
+        module = self.preparer()
+        planner = getattr(module, 'aligned_segments', None)
+        self.assertTrue(callable(planner), 'Production chunk planner is missing')
+        text = '中' * 79 + '在家重读了文章' + '文' * 82
+        segments = planner({'language': 'zh', 'text': text})
+        self.assertEqual(''.join(s['text'] for s in segments), text)
+        self.assertTrue(any('在家重读了文章' in s['text'] for s in segments))
+        from audio.alignment import source_units
+        self.assertTrue(all(0 < len(source_units(s['text'])) <= 80 for s in segments))
+        english = {'language':'en', 'text':'word ' * 200}
+        self.assertEqual(planner(english), [english])
+        from audio.alignment import source_chunks
+        with self.assertRaisesRegex(ValueError, 'exceeds the chunk budget'):
+            source_chunks('在家重读了文章', 3, ('在家重读了文章',))
+
+    def test_segmented_generation_resumes_verified_chunks_and_rejects_corrupt_cache(self):
+        module = self.preparer()
+        from audio.native_duration import digest, aligned_tokens, verify_alignment
+        from audio.alignment import source_units, utf16_offset
+        import hashlib
+        calls, fail = [], [True]
+        class Worker:
+            def write_wave(self, entry, voice, path):
+                calls.append(entry['text'])
+                if len(calls) == 2 and fail[0]:
+                    raise ValueError('interrupted')
+                units = source_units(entry['text']); frames = len(units) * 600
+                with wave.open(str(path), 'wb') as wav:
+                    wav.setparams((1, 2, 24000, 0, 'NONE', 'not compressed'))
+                    wav.writeframes(array('h', [1200] * frames).tobytes())
+                wave_info = module.inspect_wave(path)
+                evidence = {'schemaVersion':1, 'modelSha256':'test-model',
+                    'textSha256':hashlib.sha256(entry['text'].encode()).hexdigest(),
+                    'wavSha256':wave_info['sha256'], 'sampleRate':24000, 'frames':frames,
+                    'batches':[{'ids':[1]*len(units), 'durations':[1]*len(units), 'hop':600,
+                                'rawFrames':frames, 'frames':frames, 'cuts':[]}],
+                    'units':[[utf16_offset(entry['text'], u.start), utf16_offset(entry['text'], u.end),
+                              0, i, 0, i+1] for i,u in enumerate(units)],
+                    'segments':[{'firstBatch':0, 'endBatch':1, 'sampleRate':24000,
+                                 'frames':frames, 'outputFrames':frames}]}
+                module.write_json(path.with_suffix('.timing.json'), evidence)
+                return {**wave_info, 'alignment':{'schemaVersion':1, 'method':'native-duration-v1',
+                    'textSha256':evidence['textSha256'], 'wavSha256':wave_info['sha256'],
+                    'evidenceSha256':digest(evidence), 'tokens':aligned_tokens(evidence)}}
+        entry = {'id':'long', 'language':'zh', 'text':'你好。' * 40 + '再见。' * 40 + '谢谢。'}
+        mixed = {'segments':[{'language':'zh','text':entry['text']}], 'sampleRate':24000}
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary); path = folder/'joined.wav'; cache = folder/'models'
+            path.write_bytes(b'previous-published-wave')
+            with self.assertRaisesRegex(ValueError, 'interrupted'):
+                module.generate_mixed_wave({'zh':Worker()}, entry, mixed, path, cache, 2, True, aligned=True)
+            self.assertEqual(path.read_bytes(), b'previous-published-wave')
+            first = calls[0]; calls.clear(); fail[0] = False
+            result = module.generate_mixed_wave({'zh':Worker()}, entry, mixed, path, cache, 2, True, aligned=True)
+            self.assertNotIn(first, calls, 'A verified completed chunk was regenerated')
+            self.assertEqual(len(calls), 2)
+            evidence = json.loads(path.with_suffix('.timing.json').read_text())
+            self.assertTrue(verify_alignment(entry, result, evidence))
+            chunks = list(cache.rglob('*.wav')); self.assertEqual(len(chunks), 3)
+            victim = next(p for p in chunks if json.loads(p.with_suffix('.timing.json').read_text())['textSha256'] == hashlib.sha256(first.encode()).hexdigest())
+            victim.write_bytes(victim.read_bytes()[:-20]); calls.clear()
+            module.generate_mixed_wave({'zh':Worker()}, entry, mixed, path, cache, 2, True, aligned=True)
+            self.assertEqual(calls, [first])
+            timing = json.loads(victim.with_suffix('.timing.json').read_text())
+            timing['batches'][0]['durations'][0] += 1
+            module.write_json(victim.with_suffix('.timing.json'), timing)
+            calls.clear()
+            module.generate_mixed_wave({'zh':Worker()}, entry, mixed, path, cache, 2, True, aligned=True)
+            self.assertEqual(calls, [first], 'Corrupt native durations were reused')
+            calls.clear()
+            with patch.dict(module.CONFIG['voices'], zh={**module.CONFIG['voices']['zh'], 'speed':1.0}):
+                module.generate_mixed_wave({'zh':Worker()}, entry, mixed, path, cache, 2, True, aligned=True)
+            self.assertEqual(len(calls), 3, 'Changed voice settings reused old chunk audio')
+
     def measured_parts(self, directory):
         import hashlib
         parts = []
