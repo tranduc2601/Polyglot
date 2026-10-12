@@ -1,0 +1,23 @@
+{
+  "modelCache": ".data/audio-models",
+  "englishDirectory": ".data/task5-controlled-melo-catalog/en",
+  "qwen": {
+    "model": ".data/audio-models/qwen3-tts-1.7b-customvoice",
+    "python": ".data/tools/qwen-voice-python/Scripts/python.exe",
+    "quantLibraries": ".data/tools/qwen-quant-libraries",
+    "speaker": "serena"
+  },
+  "mfa": {
+    "launcher": ".data/tools/mfa-micromamba/micromamba.exe",
+    "mambaRoot": ".data/mfa-mamba",
+    "environment": ".data/tools/mfa-runtime",
+    "root": ".data/mfa-root",
+    "work": ".data/k",
+    "dictionary": ".data/task5-probes/mfa-expanded-character.dict",
+    "dictionarySha256": "decc806248c1ff59f87ad103c84794a68f5621ce2c8d4197010e3733c71b864e",
+    "contextDictionary": ".data/task5-probes/mfa-jie-context.dict",
+    "contextDictionarySha256": "4257a869e6f9021dfb5ea4af392f64ccb9310431219b9e13b865d8e0bfbeab77",
+    "model": ".data/audio-models/mfa-mandarin-v3/mandarin_mfa.zip",
+    "modelSha256": "c4c91c499ada0de35346481d4af69c7328075ddb0ce16a8cfb19fc74d0401199"
+  }
+}

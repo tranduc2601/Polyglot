@@ -118,6 +118,20 @@ class AudioPreparationTests(unittest.TestCase):
                 self.assertEqual(wav.getnframes(), 1679)
             self.assertEqual(result['alignment']['method'], 'measured-composite-v1')
             self.assertEqual(result['alignment']['tokens'][-1], {'startOffset':3,'endOffset':5,'startSeconds':.044,'endSeconds':.06})
+
+    def test_measured_composition_keeps_unspoken_punctuation_gaps_without_inventing_audio(self):
+        module=self.preparer()
+        with tempfile.TemporaryDirectory() as temporary:
+            folder=Path(temporary);parts=self.measured_parts(folder)
+            parts.insert(1,{'text':' \n🙂 '})
+            result=module.compose_measured_wave({'text':'你好， \n🙂 Hi!'},parts,folder/'joined.wav',24000)
+            self.assertEqual(result['alignment']['tokens'][-1]['startOffset'],8)
+            self.assertEqual(result['alignment']['tokens'][-1]['startSeconds'],.044)
+            parts[1]['text']='missed'
+            before=(folder/'joined.wav').read_bytes()
+            with self.assertRaises(ValueError):
+                module.compose_measured_wave({'text':'你好，missedHi!'},parts,folder/'joined.wav',24000)
+            self.assertEqual((folder/'joined.wav').read_bytes(),before)
             self.assertEqual([p['outputFrames'] for p in result['segments']], [960,719])
             self.assertEqual(result['alignment']['wavSha256'], result['wave']['sha256'])
 

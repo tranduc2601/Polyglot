@@ -506,10 +506,16 @@ def compose_measured_wave(entry, parts, path, rate):
             or any(not isinstance(part, dict) or not isinstance(part.get('text'), str) for part in parts)
             or ''.join(part['text'] for part in parts) != text):
         raise ValueError('Measured segments must preserve the complete source')
-    tokens, segments, source_offset, output_offset = [], [], 0, 0
+    tokens, segments, sources, source_offset, output_offset = [], [], [], 0, 0
     try:
         for part in parts:
+            if 'file' not in part:
+                if source_units(part['text']) or 'alignment' in part:
+                    raise ValueError('An unspoken gap must contain only punctuation/whitespace')
+                source_offset += len(part['text'].encode('utf-16-le')) // 2
+                continue
             source, alignment = Path(part['file']), part['alignment']
+            sources.append(source)
             inspected = inspect_wave(source)
             with wave.open(str(source), 'rb') as wav:
                 frames, source_rate = wav.getnframes(), wav.getframerate()
@@ -551,11 +557,11 @@ def compose_measured_wave(entry, parts, path, rate):
             raise ValueError('Measured segment boundaries split a source unit')
         with tempfile.TemporaryDirectory(prefix='measured-audio-', dir=path.parent) as temporary:
             staging = Path(temporary) / 'joined.wav'
-            inspected = join_waves([Path(p['file']) for p in parts], staging, rate)
+            inspected = join_waves(sources, staging, rate)
             with wave.open(str(staging), 'rb') as wav:
                 if wav.getnframes() != output_offset:
                     raise ValueError('Joined waveform length differs from measured segments')
-            if any(file_hash(Path(p['file'])) != segment['wavSha256'] for p, segment in zip(parts, segments)):
+            if any(file_hash(source) != segment['wavSha256'] for source, segment in zip(sources, segments)):
                 raise ValueError('Source waveform changed during composition')
             os.replace(staging, path)
     except (KeyError, TypeError, IndexError, OverflowError) as error:

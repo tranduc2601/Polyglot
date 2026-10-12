@@ -6,6 +6,64 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Complete staged-catalog command and real two-course proof (2026-10-12)
+
+`scripts/prepare-qwen-audio.py` now orchestrates exact-source planning, persisted
+Qwen PCM, native English reuse, bounded MFA batches, measured composition and
+split timing metadata. The final manifest is written only after every input is
+covered in order and all output WAV/metadata hashes and byte budgets pass.
+Failed preparation preserves the previous manifest. Public output directories
+are rejected: this command stages a candidate before the separate release gate.
+
+The planner keeps punctuation-only gaps in original UTF-16 offsets without
+inventing speech or silence. Existing contextual phrases remain intact, and the
+special `反诘` dictionary is restricted to the exact authored vocabulary ID and
+source. Cached acoustic intervals must match actual raw MFA data, current model,
+dictionary and mapper/worker hashes. `--verify-only` reconstructs the measured
+Chinese PCM and timings from validated chunks and checks the copied English
+asset against its verified source. It does not start speech or acoustic workers.
+
+Run from the repository root, using the existing isolated environments and
+verified model/dictionary caches described above:
+
+```powershell
+& ./.data/tools/audio-python/python.exe -X utf8 scripts/prepare-qwen-audio.py --config scripts/audio/qwen-catalog.config.example.json --input scripts/audio-input.json --output .data/qwen-catalog
+& ./.data/tools/audio-python/python.exe -X utf8 scripts/prepare-qwen-audio.py --config scripts/audio/qwen-catalog.config.example.json --input scripts/audio-input.json --output .data/qwen-catalog --verify-only
+```
+
+These are the full-catalog commands; the full producer has not run and the
+voice-quality gate remains pending. The example selects Serena for technical staging and
+does not record listening acceptance. Environment paths can be adjusted in the
+config file. The existing derived dictionaries and isolated environments are
+required; this command does not install or download them.
+
+A controlled two-source pilot completes on actual `en-c2-01` and `zh-1-01` in
+297.781 seconds. English reuses the exact previously verified 245.3997-second
+WAV and 596 timed units. Mandarin produces two real Qwen fragments, receives
+native MFA timings for all 84 units, and composes 44.56 seconds of measured PCM.
+The pilot's `--verify-only` passes in 2.063 seconds; cache reconstruction passes
+in 1.922 seconds without another model run. Four real 320/375px English/Chinese
+lesson playback checks pass in 18.2 seconds, including seek, speed, pause/replay,
+the current text highlight and the unchanged released lesson API source.
+
+The initial browser attempt found the owned QA stack stopped (`ECONNREFUSED`),
+before any page interaction. The existing owned PostgreSQL cluster and QA
+services were resumed with their original databases; the learner runtime and
+data were untouched. Earlier interrupted pilot handles were confirmed absent
+along with their processes before a single controlled resume. The completed
+producer and browser sessions are terminal. The public manifest is unchanged.
+
+Planning all 3,267 current inputs passes exact source/unit/context and lexicon
+coverage: 1,847 Mandarin sources yield 2,817 bounded Qwen fragments; all 1,420
+English source cache triplets are present at the expected fingerprints. This
+is planning/cache-presence coverage, not synthesis or voice-quality approval for
+the full catalog. Maintained regressions pass: catalog 4/4, preparation 20/20,
+Qwen 5/5, native acoustic worker 4/4, source mapping 14/14 and conversion 8/8.
+Evidence is retained under `.data/task5-probes/qwen-catalog-native` and adjacent
+logs. Voice listening, broader/longest-source quality and resource verification,
+one complete candidate producer, publication and final integration/review remain
+required. Task 5 is partial; the full goal remains active.
+
 ## Maintained isolated Qwen and native acoustic adapters (2026-10-11)
 
 The larger Qwen candidate now has a maintained offline PCM worker,
