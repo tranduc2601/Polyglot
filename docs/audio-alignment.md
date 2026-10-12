@@ -6,6 +6,48 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Verified local publication and failure recovery (2026-10-12)
+
+`scripts/publish-audio.py` validates the complete current exported input through
+the catalog's `--verify-only` path before switching local references. It checks
+exact source/order, canonical content-addressed paths, actual WAV/metadata hashes
+and byte limits, complete UTF-16 source-unit coverage and finite ordered timing.
+Its production CLI always reads `scripts/audio-input.json`; a pilot cannot stand
+in for the full catalog. It does not generate speech, download models or deploy
+anything externally.
+
+Assets are copied and verified before the manifest is replaced atomically.
+Existing content-addressed files with different bytes fail without overwriting
+them. Previous referenced files remain for open pages; the old manifest is
+backed up by its hash under `backups/audio-manifests`. Staged or published manifest
+changes during copying abort the switch. Copy failures, changed staging data and
+a failed final manifest rename preserve the old catalog; temporary files are
+removed. The normal CLI also takes the existing publication-directory lock.
+
+After voice acceptance and complete candidate generation/verification, the
+local release command is:
+
+```powershell
+& ./.data/tools/audio-python/python.exe -X utf8 scripts/publish-audio.py --config scripts/audio/qwen-catalog.config.example.json --stage .data/qwen-catalog
+```
+
+Publication regressions failed before implementation, then pass 4/4. They cover
+missing sources, corrupt PCM, invalid source spans, escaping paths, address
+collisions, late copy failure, concurrent staging change and final commit failure.
+Catalog regressions pass 5/5 and preparation 20/20. Two real candidate sources
+were published to a private sandbox and repeated idempotently in 1.656 seconds;
+all four copied file hashes and the exact manifest bytes match their verified
+staging data. The actual production CLI rejects that two-source pilot against
+the full current input with exit 1 and preserves the sandbox's old manifest.
+Evidence: `.data/task5-probes/audio-publication-native-proof.json` and
+`publication-partial-rejection.json`.
+
+The real web audio manifest remains
+`f0e75ce60d433ccfe93305351fafea533d773d951525a501fb596326e16432fc`.
+These tests establish the release mechanism; voice listening, complete new
+Mandarin generation and the final published-catalog/build/integration/review
+gates are still outstanding.
+
 ## Complete new-voice mixed speaking model verified (2026-10-12)
 
 The actual `zh-9-07-speaking-model` now completes through the Qwen/Piper catalog
