@@ -6,6 +6,40 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Longest Mandarin candidate and complete English reuse verified (2026-10-12)
+
+The actual catalog importer now verifies all 1,420 current English inputs,
+including source text, expected fingerprint, model identity, PCM header/hash and
+native duration evidence. This fresh audit passes in 150.328 seconds without
+generation. Evidence: `.data/task5-probes/qwen-english-reuse-audit.json`.
+
+The largest Mandarin source, `zh-9-06`, has 1,282 characters and 1,160 spoken
+units. Its one guarded Qwen pilot completes all 16 fragments in 1,359.703 seconds;
+actual neural generation totals 1,273.676 seconds. Native MFA aligns the 16 real
+WAVs in about 45 seconds. The measured composite is 271.76 seconds and
+13,044,524 bytes, with 171,464 bytes of metadata, below the existing 20 MiB WAV
+and 1 MiB metadata limits. Peak reserved GPU memory is 3,229,614,080 bytes.
+WAV SHA-256: `f3909adf75af8937c07a1083e5e10d084405de3a40d5158af13bea74038cca8a`.
+All 1,160 source units remain bound to actual native acoustic intervals and the
+original source hash. `--verify-only` reconstructs and validates the complete
+asset in 4.219 seconds without model inference.
+
+Two real 320/375px lesson playback cases pass in 28.9 seconds after extending the
+maintained browser check to seek on both sides of every measured chunk join.
+This covers all 15 joins, the original `75%` token, first/middle/last words,
+visible current text, speed, pause and replay. The actual 320px screenshot shows
+`75%` highlighted in the unchanged lesson text and the playback controls visible.
+Typecheck passes. Retained evidence is under
+`.data/task5-probes/qwen-longest-native` with result, verification and browser
+logs beside it. The owned producer is terminal exit 0; no Qwen producer remains
+live. The published audio manifest is unchanged.
+
+These results validate the largest-input resource and synchronization case for
+the Serena candidate. They do not establish naturalness or pronunciation
+fidelity. A/B remain rejected, E/F feedback remains pending, and a complete
+new-voice mixed-language case, full candidate catalog, publication/build and
+final whole-goal integration/review are still required.
+
 ## Complete staged-catalog command and real two-course proof (2026-10-12)
 
 `scripts/prepare-qwen-audio.py` now orchestrates exact-source planning, persisted

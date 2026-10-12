@@ -153,6 +153,23 @@ for (const language of ["en", "zh"] as const) {
             : [],
         ),
       ]);
+      const segments = (
+        asset as AudioAsset & {
+          provenance?: { segments?: { sourceStartOffset: number }[] };
+        }
+      ).provenance?.segments;
+      for (const segment of segments ?? []) {
+        if (segment.sourceStartOffset === 0) continue;
+        const next = tokens.findIndex(
+          (token) => token.startOffset >= segment.sourceStartOffset,
+        );
+        expect(
+          next,
+          "Every measured audio segment retains source coverage",
+        ).toBeGreaterThan(0);
+        indices.add(next - 1);
+        indices.add(next);
+      }
       for (const index of indices) {
         const token = tokens[index]!;
         await sample.locator("audio").evaluate(
