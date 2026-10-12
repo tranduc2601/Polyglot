@@ -111,6 +111,20 @@ def cached_alignment(part, settings, metadata):
     except (OSError,ValueError,TypeError,KeyError): return None
 
 
+def native_fragment(entry, config, cache, workers, verify_only):
+    try: return verified_english(entry,config)
+    except ValueError: pass
+    class CachedOnly:
+        def write_wave(self, entry, voice, path):
+            raise ValueError('Missing or corrupt cached English fragment: '+entry['id'])
+    try: return base.cached_native_chunk(CachedOnly(),entry,base.CONFIG['voices']['en'],cache)
+    except ValueError:
+        if verify_only: raise
+    if 'en' not in workers:
+        workers['en']=base.NativeTtsWorker(base.download_model(Path(config['modelCache']),True,'en'),2,'en',aligned=True)
+    return base.cached_native_chunk(workers['en'],entry,base.CONFIG['voices']['en'],cache)
+
+
 def run_mfa(jobs, dictionary, digest, config, folder):
     mfa=config['mfa'];folder.mkdir(parents=True,exist_ok=True)
     base.write_json(folder/'jobs.json',jobs)
@@ -166,12 +180,7 @@ def prepare(entries, output, config, verify_only=False):
                     if part['kind']=='gap':continue
                     fragment={'id':entry['id']+'-part-'+str(index),'language':part['language'],'text':part['text']}
                     if part['kind']=='native':
-                        try: file,asset=verified_english(fragment,config)
-                        except ValueError:
-                            if verify_only: raise
-                            if 'en' not in workers:
-                                workers['en']=base.NativeTtsWorker(base.download_model(Path(config['modelCache']),True,'en'),2,'en',aligned=True)
-                            file,asset=base.cached_native_chunk(workers['en'],fragment,base.CONFIG['voices']['en'],output/'.chunks/en')
+                        file,asset=native_fragment(fragment,config,output/'.chunks/en',workers,verify_only)
                         part.update(file=str(file),wave=asset,alignment=asset['alignment'])
                         continue
                     chunk_settings={**settings,'dictionarySha256':digest}

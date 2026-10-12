@@ -5,6 +5,9 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import wave
+from array import array
+from unittest.mock import patch
 
 SCRIPT=Path(__file__).parents[1]/'prepare-qwen-audio.py'
 
@@ -67,5 +70,38 @@ class QwenCatalogTests(unittest.TestCase):
             saved['result']['provenance']=provenance
             metadata.write_text(json.dumps(saved),encoding='utf8');rawfile.write_bytes(b'corrupt')
             self.assertIsNone(module.cached_alignment(part,settings,metadata))
+
+    def test_verify_only_reuses_generated_english_fragment_without_starting_a_model(self):
+        module=self.module();base=module.base
+        loader=getattr(module,'native_fragment',None)
+        self.assertTrue(callable(loader),'Cached generated English fragments cannot be verified')
+        from audio.native_duration import digest,aligned_tokens
+        import hashlib
+        class Worker:
+            def write_wave(self,entry,voice,path):
+                with wave.open(str(path),'wb') as wav:
+                    wav.setparams((1,2,22050,0,'NONE','not compressed'))
+                    wav.writeframes(array('h',[1000]*512).tobytes())
+                inspected=base.inspect_wave(path)
+                evidence={'schemaVersion':1,'modelSha256':'fixture','textSha256':hashlib.sha256(entry['text'].encode()).hexdigest(),
+                    'wavSha256':inspected['sha256'],'sampleRate':22050,'frames':512,
+                    'batches':[{'ids':[1],'durations':[2],'hop':256,'rawFrames':512,'frames':512,'cuts':[]}],
+                    'units':[[0,len(entry['text']),0,0,0,1]],
+                    'segments':[{'firstBatch':0,'endBatch':1,'sampleRate':22050,'frames':512,'outputFrames':512}]}
+                base.write_json(path.with_suffix('.timing.json'),evidence)
+                return {**inspected,'alignment':{'schemaVersion':1,'method':'native-duration-v1',
+                    'textSha256':evidence['textSha256'],'wavSha256':evidence['wavSha256'],
+                    'evidenceSha256':digest(evidence),'tokens':aligned_tokens(evidence)}}
+        entry={'id':'provided','language':'en','text':'provided'}
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);cache=root/'chunks'
+            file,expected=base.cached_native_chunk(Worker(),entry,base.CONFIG['voices']['en'],cache)
+            config={'englishDirectory':str(root/'missing'),'modelCache':str(root/'models')}
+            with patch.object(base,'NativeTtsWorker',side_effect=AssertionError('No model may start')):
+                actual_file,actual=loader(entry,config,cache,{},True)
+            self.assertEqual(actual_file,file);self.assertEqual(actual,expected)
+            file.write_bytes(file.read_bytes()[:-20])
+            with patch.object(base,'NativeTtsWorker',side_effect=AssertionError('No model may start')):
+                with self.assertRaises(ValueError):loader(entry,config,cache,{},True)
 
 if __name__=='__main__': unittest.main()
