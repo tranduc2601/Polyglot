@@ -6,6 +6,29 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Complete new-voice mixed speaking model verified (2026-10-12)
+
+The actual `zh-9-07-speaking-model` now completes through the Qwen/Piper catalog
+command: 434 original characters, 375 spoken units, eight parts, six native
+Mandarin acoustic alignments and the two English spans (`provided` and
+`not yet convinced`). The guarded producer exits 0 in 593.031 seconds. Measured
+PCM lasts 102.7891 seconds, with 4,933,922 WAV bytes and 59,652 metadata bytes,
+within the unchanged playback limits. WAV SHA-256:
+`02b56dcc0085ad6447d9c9cf2a6f71f5407927a714b5da2e30a1ca6b43f7a748`.
+The exact source SHA-256 remains
+`a382d1e169a05a529e36fb559108eec08c4d9baa92e900dbce0c22fbf332d5dd`.
+
+`--verify-only` passes in 2.062 seconds after the generated-English-cache fix,
+without a model run. Two real 320/375px browser cases pass in 21.4 seconds on
+the actual released lesson's Speaking practice → Worked model view. They check
+the actual API speaking-model text, both sides of chunk joins and language
+changes, seek, speed, pause/replay and visible current text. Native producer
+and browser sessions are terminal exit 0. Evidence is retained under
+`.data/task5-probes/qwen-mixed-model-native` and adjacent result/verification/
+browser logs. This closes the new-provider mixed-source transport case;
+naturalness/listening acceptance and complete catalog publication are still
+outstanding. The public manifest remains unchanged.
+
 ## Verification of newly generated English fragments (2026-10-12)
 
 The mixed-catalog verifier now reads native English fragments from its own
