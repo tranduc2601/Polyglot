@@ -21,7 +21,7 @@ from audio.quality import verify_edge_voice
 
 def plan_entry(entry):
     parts=[]
-    for segment in base.aligned_segments(entry):
+    for segment in base.aligned_segments(entry, max_units=40):
         kind='gap' if not source_units(segment['text']) else 'qwen' if segment['language']=='zh' else 'native'
         part={**segment,'kind':kind}
         if kind=='qwen': part['spokenText']=normalization_plan(segment['text'].strip())[0]
@@ -56,7 +56,7 @@ def publish_manifest(entries, assets, output):
 
 
 def identity(config):
-    return {'pipeline':'qwen-piper-native-mfa-chunks80-v1','speaker':config['qwen']['speaker'],
+    return {'pipeline':'qwen-piper-native-mfa-chunks40-v2','speaker':config['qwen']['speaker'],
         'model':qwen_worker.MODEL,'revision':qwen_worker.REVISION,
         'inventorySha256':base.file_hash(ROOT/'scripts/audio/qwen-model-inventory.json'),
         'voiceWorkerSha256':base.file_hash(ROOT/'scripts/audio/qwen_worker.py'),

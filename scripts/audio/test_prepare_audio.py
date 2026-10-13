@@ -14,6 +14,19 @@ sys.dont_write_bytecode = True
 
 
 class AudioPreparationTests(unittest.TestCase):
+    def test_exited_worker_reports_its_native_status_without_publishing_audio(self):
+        module=self.preparer()
+        command=[sys.executable,'-c',
+                 'import sys;print(\'{"ready":true}\',flush=True);sys.stdin.readline();sys.exit(124)']
+        with tempfile.TemporaryDirectory() as temporary:
+            path=Path(temporary)/'failed.wav'
+            worker=module.NativeTtsWorker(None,2,'zh',command=command)
+            try:
+                with self.assertRaisesRegex(ValueError,'exit 124'):
+                    worker.write_wave({'id':'dialogue','language':'zh','text':'老师，你好。'},{},path)
+                self.assertFalse(path.exists())
+            finally:worker.close()
+
     def test_aligned_chunks_preserve_context_and_leave_english_unchanged(self):
         module = self.preparer()
         planner = getattr(module, 'aligned_segments', None)

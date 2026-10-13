@@ -12,6 +12,14 @@ from unittest.mock import patch
 SCRIPT=Path(__file__).parents[1]/'prepare-qwen-audio.py'
 
 class QwenCatalogTests(unittest.TestCase):
+    def test_qwen_chunks_bound_long_dialogue_without_losing_protected_readings(self):
+        module=self.module()
+        entry={'id':'dialogue','language':'zh','text':'中'*36+'在家重读了文章'+'文'*77}
+        parts=module.plan_entry(entry)
+        self.assertEqual(''.join(p['text'] for p in parts),entry['text'])
+        self.assertTrue(all(len(module.source_units(p['text']))<=40 for p in parts))
+        self.assertTrue(any('在家重读了文章' in p['text'] for p in parts))
+
     def module(self):
         self.assertTrue(SCRIPT.exists(),'Whole-catalog Qwen orchestrator is missing')
         sys.path.insert(0,str(SCRIPT.parent))

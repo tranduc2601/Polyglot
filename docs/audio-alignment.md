@@ -1055,3 +1055,52 @@ Those future gates are still pending. Task5 partial/Task6 pending, goal active;
 no independent fresh whole-branch review or final handoff yet. Previous turn
 classified real progress; present work fixes a concrete newly observed defect.
 
+
+## 2026-10-13: complete failed dialogue verified with forty-unit chunks
+
+Previous goal turn was real progress (e10b8b7 bounded short words/edge coverage).
+This continuation initially verified the exact live producer, then observed
+attempt3 actual terminal exit1/482.063s at zh-1-02-part-0. Its inner native exit
+status was not present in the old opaque error: do not assert an unlogged code.
+Public audio remained unchanged; no restart based only on a stale file/timeout.
+
+Native isolated forty-unit probe of the FULL authored zh-1-02 succeeded:
+three fragments,99 original source units, actual gen85.906/80.271/29.558s,
+42.0s complete measured PCM. Native MFA/edge coverage passed, wrapper exit0
+263.109s, complete exact-source SHA b409a350e31883fbf9e80debaf5308cba274809c84334c47892cf12b17345bce.
+Maintained catalog assembles the same verified native chunks in .781s and
+verify-only passes .766s. Real API/native audio browser320/375 both passed,
+2/2 in9.9s, all measured joins/seek/speed/pause/replay/visible complete source.
+Actual mobile screenshot viewed: first spoken 安 highlighted; original complete
+lesson source and visible controls retained, no fabricated timestamps.
+
+Ruling: bound Qwen fragments to40 source units, while native default remains80
+and English corpus remains unchanged. This preserves every original character,
+punctuation, protected reading and mixed-language segment; does not increase
+worker deadlines or skip troublesome content. Cost if wrong: more boundaries/
+preparation overhead; native full dialogue/physical UI proves this input class,
+full corpus plus longest/mixed playback still required before handoff.
+Pipeline qwen-piper-native-mfa-chunks40-v2. Complete plan4074 Mandarin fragments,
+90419 original units, max40, all3267 inputs retained. No output truncation.
+
+Meaningful planner regression RED80->GREEN6/6/.438s; real failed subprocess
+status test RED missing exit124 ->GREEN21/21/1.223s. Native error now includes
+actual wait exit status; this is observability, not a claim about attempt3's
+unrecorded inner exit. Complete audio unit discovery51 passed, seven opt-in
+old-provider native skips (58 total)/1.688s. Native probe/evidence:
+qwen-forty-native, qwen-forty-catalog, qwen-forty-{exit,browser,complete-plan}.json/log.
+Current complete candidate WaveSHA 8c33299e771c4d8b5023996441e83807076c0a1fbf6a00794f76efd9815c62c8, bytes 2016044, metadata 16781.
+
+Three current native dialogue chunks seeded;39 compatible unchanged exact-text
+chunks revalidated under current request/model/WAV/caps,12 native raw alignments
+reconstructed with edge coverage. Mismatching80-unit slices not reused as40.
+Cache migration records old/new settings and actual hashes; no fake new speech.
+Attempt3 ownership/exit/follower evidence archived before the next real launch.
+
+Current one full producer PID22576 createUTC2026-10-13T04:20:25.785992+00:00;
+follower PID2212 createUTC2026-10-13T04:20:25.923277+00:00. Existing full-catalog
+owner/exit/progress and full-release owner/result/log paths refer to this attempt.
+Do not edit hashed native runtime while live. Full preparation/publication/build,
+new-policy whole-source/longest/mixed checks, native AI/UI integration and ONE
+fresh final whole-branch review remain. Task5 partial/Task6 pending, goal active.
+

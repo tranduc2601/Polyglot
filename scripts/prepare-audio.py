@@ -120,11 +120,11 @@ def mixed_speech_settings(entry):
             "englishVoice": CONFIG["voices"]["en"], "segments": segments}
 
 
-def aligned_segments(entry):
+def aligned_segments(entry, max_units=80):
     from audio.alignment import source_chunks
     return [dict(segment, text=chunk)
             for segment in speech_segments(entry)
-            for chunk in (source_chunks(segment['text'], protected_phrases=CONTEXT_PHRASES)
+            for chunk in (source_chunks(segment['text'], max_units, protected_phrases=CONTEXT_PHRASES)
                           if segment['language'] == 'zh' and any(c.isalnum() for c in segment['text'])
                           else [segment['text']])]
 
@@ -361,7 +361,8 @@ class NativeTtsWorker:
             self.diagnostics.seek(offset)
             warning = self.diagnostics.read().decode("utf-8", errors="replace")
             if not line:
-                raise ValueError(f"Native audio worker exited while generating {entry['id']}: {warning.strip()}")
+                code = self.process.wait(timeout=5)
+                raise ValueError(f"Native audio worker exited while generating {entry['id']} (exit {code}): {warning.strip()}")
             response = json.loads(line)
             if "error" in response:
                 raise ValueError(response["error"])
