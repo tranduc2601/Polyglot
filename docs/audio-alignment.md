@@ -1104,3 +1104,50 @@ Do not edit hashed native runtime while live. Full preparation/publication/build
 new-policy whole-source/longest/mixed checks, native AI/UI integration and ONE
 fresh final whole-branch review remain. Task5 partial/Task6 pending, goal active.
 
+
+## 2026-10-13: bounded secondary seed repairs the isolated 的 failure
+
+Previous goal turn was a verified wait on exact owned producer22576. This turn
+revalidated its live handle, then actual terminal attempt4 exit1/1079.218s at
+zh-1-04-vocabulary-8, source 的: both primary short-word readings exceeded the
+measured output budget. Release follower failed closed, public audio unchanged.
+No deadline increase, source substitution or removal of the quality gate.
+
+Native experiment with same model/voice/instruction and seed42: bare 的 .64s,
+gen4.065s, eight codec frames; punctuation variant .40s, gen2.151s. Controlled
+experimental worker copies are retained as such, not substituted for maintained
+proof. Maintained producer then generated actual 的 using the bounded fallback:
+exit0/91.594s including native MFA, full verify-only0/.187s, seed42, cap30,
+WaveSHA db3451e6b76d1125f6e2b09239caf70b04fe6ab4439a9f72ec4ebed5f161942d.
+Actual native phones t (.06-.11s), ə (.11-.45s), surrounding silence, and edge
+coverage passed; no extra lecture/output. Evidence qwen-de-native, de42 probe.
+
+Ruling (extends prior short-word retry): try exactly four candidate combinations
+for1–8 bare Han words: seed41 bare/terminated, then seed42 bare/terminated ONLY
+on actual codec/word-budget rejection. Longer text remains seed41/one attempt;
+CUDA, inventory, signal and infrastructure errors propagate. Seeds validated
+as exact integers41/42, secondary seed forbidden for longer/non-bare requests;
+actual accepted seed/reading remains bound to source/WAV provenance and cached
+validation. Cost if wrong: rare words take additional bounded preprocessing,
+or fail closed after four candidates; no arbitrary/infinite retries.
+
+Meaningful new retry/seed-validation tests RED ->GREEN9/9/.196s; added cold-cache
+seed42 acceptance and rejection of unknown/long-text seed42 ->GREEN9/.229s.
+Complete audio suite53 passed, seven opt-in old-provider native skips (60 total),
+latest run recorded in2026-10-13-secondary-seed-final-tests.log. No new native
+whole-corpus/publication/build claim. Existing fourty-unit/pause/byte guards stay.
+
+83 compatible unchanged native chunks revalidated/re-keyed under current
+request/caps/model/PCM binding,15 raw native acoustic timings rechecked with
+edge coverage; actual seed42 的 cache copied. Old settings/raw evidence recorded
+in qwen-secondary-seed-cache-migration.json, no fake newly generated audio.
+Attempt4 evidence archived before the next single full producer starts.
+
+Current full producer PID14776 createUTC2026-10-13T04:54:03.117514+00:00;
+follower PID21524 createUTC2026-10-13T04:54:03.229916+00:00. Same full-catalog
+owner/exit/progress and full-release owner/result/log paths now mean this attempt.
+No generator/runtime edits while live. Full4074-fragment/3267-source validation,
+local release/build, new-policy longest/mixed playback, native provider/UI
+integration and ONE fresh whole-branch review still required. Task5 partial,
+Task6 pending, goal active; no E/F feedback blocker or completion claim.
+

@@ -50,6 +50,10 @@ def validate_request(request):
                 or spoken != unicodedata.normalize('NFC', spoken)
                 or not isinstance(path, str) or not path):
             raise ValueError('Invalid bounded Mandarin request')
+        seed = request.get('seed', 41)
+        if (type(seed) is not int or seed not in (41, 42)
+                or (seed == 42 and generation_limits(entry)[1] == 65)):
+            raise ValueError('Invalid bounded Mandarin generation seed')
         return {'sourceSha256':hashlib.sha256(source.encode()).hexdigest(),
                 'spokenSha256':hashlib.sha256(spoken.encode()).hexdigest()}
     except (KeyError, TypeError) as error:
@@ -124,7 +128,8 @@ def main():
         try:
             request = json.loads(line); identity = validate_request(request)
             cap, max_seconds = generation_limits(request['entry'])
-            torch.manual_seed(41); torch.cuda.reset_peak_memory_stats()
+            seed = request.get('seed', 41)
+            torch.manual_seed(seed); torch.cuda.reset_peak_memory_stats()
             native = []; original = model.model.generate
             def traced_generate(*a, **kw):
                 result = original(*a, **kw)
@@ -149,7 +154,7 @@ def main():
                 temporary.unlink(missing_ok=True)
             provenance = {**identity,**signal,'model':MODEL,'revision':REVISION,'speaker':args.speaker,
                 'inventorySha256':file_hash(inventory_path),'instructSha256':hashlib.sha256(INSTRUCTION.encode()).hexdigest(),
-                'quantization':'NF4-double-bfloat16','quantizedLinearLayers':layers,'seed':41,
+                'quantization':'NF4-double-bfloat16','quantizedLinearLayers':layers,'seed':seed,
                 'codecFrames':native,'wavSha256':file_hash(destination),'generationSeconds':time.monotonic()-start,
                 'maxNewTokens':cap,
                 'gpuPeakReservedBytes':torch.cuda.max_memory_reserved(),'nativeWordAlignment':False,
