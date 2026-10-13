@@ -16,6 +16,7 @@ base=importlib.import_module('prepare-audio')
 from audio.acoustic_alignment import normalization_plan,build_fragment_acoustic_alignment
 from audio.alignment import source_units
 from audio import qwen_worker
+from audio.quality import verify_edge_voice
 
 
 def plan_entry(entry):
@@ -107,6 +108,7 @@ def cached_alignment(part, settings, metadata):
             return None
         result=build_fragment_acoustic_alignment(part['text'],part['wave']['sha256'],
                                                  part['wave']['durationSeconds'],json.loads(raw))
+        verify_edge_voice(part['file'],result)
         return result if result==saved['result']['alignment'] else None
     except (OSError,ValueError,TypeError,KeyError): return None
 

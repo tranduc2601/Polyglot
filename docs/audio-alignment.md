@@ -1004,3 +1004,54 @@ six services. Native placement/deadline/locking regression1/1 passed3.195s.
 AI model runtime remains deferred until the audio GPU producer releases memory;
 fresh provider/UI integration and one final whole-branch review still required.
 
+
+## 2026-10-13: bounded short-word fallback and actual transcript-edge validation
+
+Correction to the preceding checkpoint: the terminator-only twelve-word run
+proved timing/hash coverage, not content fidelity. Inspecting actual PCM found
+substantial voiced output after the only aligned source word: 人8.48s and
+这3.92s. Forced alignment can still pass such extra speech. Full attempt2 was
+stopped ONLY after verifying its owned PID/creation/tree; actual parent exit1
+recorded406.016s. Release follower preserved public audio. Old artifacts/markers
+are archived as attempt2; qwen-unmatched-voicing-stop.json records ownership.
+
+Ruling (supersedes always appending punctuation): first read the bare source;
+for entirely bare Han words1–8 chars, enforce measured word/codec budgets and
+allow exactly ONE punctuation-only retry on codec/budget rejection. Keep source
+bytes, model/voice/instruction/seed unchanged; do not retry CUDA/infrastructure
+errors. Cost if wrong: unusually slow valid words can be rejected; validation
+fails closed rather than publishing incomplete/misleading samples. Native
+provenance and cache verification bind actual accepted reading variant and
+reject overruns; generation records the actual codec cap.
+
+Ruling: require actual hashed-WAV head/tail coverage, with300ms boundary margin
+and no more than240ms of clear voiced frames outside the transcript (20ms RMS
+windows100 PCM units). Timing files alone are insufficient evidence. Cost if
+wrong: noisy/poor native alignments may require regeneration; this check does
+not certify every internal phoneme or all possible hallucinations. It does
+reject the concrete audible overrun class before public publication.
+
+Meaningful tests RED retry/budget missing ->GREEN7/7/.189s; edge-voice missing
+->GREEN1/1/.043s; catalog5/5/.667s. Complete audio unit discovery49 passed,
+seven explicitly skipped opt-in old-provider native tests (56 total)/1.574s.
+Native current-policy twelve-word run actual exit0/121.203s with15 source units;
+full verify-only, including the actual-WAV coverage check, exit0/.406s. Maximum
+new word duration .72s. New physical coverage check explicitly rejected BOTH
+original bad PCM files (8.48s/3.92s) despite their previously green alignment.
+Evidence qwen-short-word-bounded-proof.json and old counterexamples preserved.
+
+Successful current-policy word caches seeded;50 compatible legacy WAVs rechecked
+under current request/caps/PCM binding,24 native raw alignments reconstructed
+with actual edge coverage. No reuse of the known bad word WAVs: current-policy
+validated replacements take precedence. Migration evidence includes old/new
+settings and native hashes; no fabricated generation/listening evidence.
+
+Single full producer PID19800 createUTC2026-10-13T03:49:16.582014+00:00;
+release follower PID25244 createUTC2026-10-13T03:49:16.685047+00:00. Same durable
+owner/progress/exit/result paths describe this current attempt. Follower also
+pins quality.py; no runtime/source mutation during production. It will verify
+all3267, locally publish only complete verified corpus, build/hash actual copies.
+Those future gates are still pending. Task5 partial/Task6 pending, goal active;
+no independent fresh whole-branch review or final handoff yet. Previous turn
+classified real progress; present work fixes a concrete newly observed defect.
+

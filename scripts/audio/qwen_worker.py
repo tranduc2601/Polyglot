@@ -4,9 +4,11 @@ from contextlib import redirect_stdout
 import hashlib
 import importlib.metadata
 import json
+import math
 import os
 from pathlib import Path
 import sys
+import re
 import threading
 import time
 import unicodedata
@@ -54,7 +56,15 @@ def validate_request(request):
         raise ValueError('Invalid worker request') from error
 
 
-def validate_pcm(samples, rate, codec_frames, cap):
+def generation_limits(entry):
+    text = entry['text'].strip()
+    if re.fullmatch(r'[\u3400-\u9fff〇]{1,8}', text):
+        seconds = len(text)*1.25+.75
+        return math.ceil((seconds+.4)/.08), seconds
+    return 768, 65
+
+
+def validate_pcm(samples, rate, codec_frames, cap, max_seconds=65):
     import numpy as np
     samples = np.asarray(samples)
     if (rate != 24000 or samples.ndim != 1 or not 480 <= samples.size <= rate*65
@@ -62,6 +72,8 @@ def validate_pcm(samples, rate, codec_frames, cap):
             or len(codec_frames) != 1 or any(isinstance(n, bool) or not isinstance(n, int)
                                           or not 0 < n < cap for n in codec_frames)):
         raise ValueError('Invalid waveform or codec limit reached')
+    if samples.size > rate*max_seconds:
+        raise ValueError('Short Mandarin output exceeds word budget')
     peak = float(np.max(np.abs(samples))); rms = float(np.sqrt(np.mean(samples.astype('float64')**2)))
     if peak < .001 or rms < .0001 or peak > 1:
         raise ValueError('Invalid native signal; no automatic boosting')
@@ -111,6 +123,7 @@ def main():
         request = None; timer = None
         try:
             request = json.loads(line); identity = validate_request(request)
+            cap, max_seconds = generation_limits(request['entry'])
             torch.manual_seed(41); torch.cuda.reset_peak_memory_stats()
             native = []; original = model.model.generate
             def traced_generate(*a, **kw):
@@ -123,11 +136,11 @@ def main():
             try:
                 with redirect_stdout(sys.stderr), torch.inference_mode():
                     waves,rate = model.generate_custom_voice(text=request['spokenText'], language='Chinese',
-                        speaker=args.speaker, instruct=INSTRUCTION, non_streaming_mode=True, max_new_tokens=768)
+                        speaker=args.speaker, instruct=INSTRUCTION, non_streaming_mode=True, max_new_tokens=cap)
             finally:
                 model.model.generate = original
             samples = np.asarray(waves[0],dtype=np.float32)
-            signal = validate_pcm(samples,int(rate),native,768)
+            signal = validate_pcm(samples,int(rate),native,cap,max_seconds)
             destination=Path(request['path']); temporary=destination.with_name(destination.name+'.qwen-tmp')
             try:
                 sf.write(temporary,samples,rate,subtype='PCM_16',format='WAV')
@@ -138,6 +151,7 @@ def main():
                 'inventorySha256':file_hash(inventory_path),'instructSha256':hashlib.sha256(INSTRUCTION.encode()).hexdigest(),
                 'quantization':'NF4-double-bfloat16','quantizedLinearLayers':layers,'seed':41,
                 'codecFrames':native,'wavSha256':file_hash(destination),'generationSeconds':time.monotonic()-start,
+                'maxNewTokens':cap,
                 'gpuPeakReservedBytes':torch.cuda.max_memory_reserved(),'nativeWordAlignment':False,
                 'listeningAccepted':False}
             print(json.dumps({'ok':True,'provenance':provenance}),flush=True)

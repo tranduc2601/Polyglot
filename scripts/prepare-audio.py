@@ -427,9 +427,25 @@ class QwenTtsWorker(NativeTtsWorker):
         if entry['language'] != 'zh' or len(source_units(entry['text'])) > 80:
             raise ValueError('Qwen preparation requires a bounded Mandarin fragment')
         spoken, _ = normalization_plan(entry['text'].strip())
-        if re.fullmatch(r'[\u3400-\u9fff]+', spoken):
-            spoken += '。'
+        spoken += getattr(self, 'spoken_suffix', '')
         return {**super().request_body(entry, voice, path), 'spokenText':spoken}
+
+    def write_wave(self, entry, voice, path):
+        from audio import qwen_worker
+        self.spoken_suffix = ''
+        self.active_request = True
+        try:
+            try:
+                return super().write_wave(entry, voice, path)
+            except ValueError as error:
+                if (qwen_worker.generation_limits(entry)[1] == 65
+                        or not any(reason in str(error) for reason in ('codec limit reached', 'word budget'))):
+                    raise
+                self.spoken_suffix = '。'
+                return super().write_wave(entry, voice, path)
+        finally:
+            self.spoken_suffix = ''
+            self.active_request = False
 
     def verify_response(self, entry, response, path):
         from audio import qwen_worker
@@ -437,6 +453,12 @@ class QwenTtsWorker(NativeTtsWorker):
         provenance = response.get('provenance', {})
         request = self.request_body(entry, {}, path)
         identity = qwen_worker.validate_request(request)
+        cap, max_seconds = qwen_worker.generation_limits(entry)
+        if isinstance(provenance, dict) and not getattr(self, 'active_request', False) and max_seconds < 65:
+            alternate = {**request, 'spokenText':request['spokenText']+'。'}
+            alternate_identity = qwen_worker.validate_request(alternate)
+            if provenance.get('spokenSha256') == alternate_identity['spokenSha256']:
+                identity = alternate_identity
         with wave.open(str(path), 'rb') as wav:
             frames = wav.getnframes()
         expected = {**identity, 'model':qwen_worker.MODEL, 'revision':qwen_worker.REVISION,
@@ -449,7 +471,9 @@ class QwenTtsWorker(NativeTtsWorker):
         if (not response.get('ok') or not isinstance(provenance, dict)
                 or any(provenance.get(key) != value for key,value in expected.items())
                 or not isinstance(codec, list) or len(codec) != 1
-                or isinstance(codec[0], bool) or not isinstance(codec[0], int) or not 0 < codec[0] < 768):
+                or isinstance(codec[0], bool) or not isinstance(codec[0], int) or not 0 < codec[0] < cap
+                or frames > 24000*max_seconds
+                or ('maxNewTokens' in provenance and provenance['maxNewTokens'] != cap)):
             raise ValueError('Qwen worker source/PCM provenance mismatch')
         return {'provenance':provenance}
 

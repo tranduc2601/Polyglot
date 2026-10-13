@@ -55,9 +55,14 @@ class QwenCatalogTests(unittest.TestCase):
         provenance={'modelSha256':settings['mfaModelSha256'],'dictionarySha256':settings['dictionarySha256'],
                     'workerSha256':settings['mfaWorkerSha256'],'mapperSha256':settings['mapperSha256'],
                     'sourceMapperSha256':settings['sourceMapperSha256']}
-        part={'text':'你好。','wave':{'sha256':'6'*64,'durationSeconds':1}}
-        alignment=module.build_fragment_acoustic_alignment(part['text'],'6'*64,1,raw)
         with tempfile.TemporaryDirectory() as temporary:
+            waveform=Path(temporary)/'sample.wav'
+            with wave.open(str(waveform),'wb') as output:
+                output.setparams((1,2,24000,0,'NONE','not compressed'))
+                output.writeframes(array('h',[1000]*24000).tobytes())
+            digest=hashlib.sha256(waveform.read_bytes()).hexdigest()
+            part={'text':'你好。','file':str(waveform),'wave':{'sha256':digest,'durationSeconds':1}}
+            alignment=module.build_fragment_acoustic_alignment(part['text'],digest,1,raw)
             metadata=Path(temporary)/'sample.alignment.json';rawfile=metadata.with_suffix('.raw.json')
             rawfile.write_text(json.dumps(raw),encoding='utf8')
             saved={'settings':settings,'result':{'alignment':alignment,'provenance':provenance,

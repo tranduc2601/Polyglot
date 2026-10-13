@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 import wave
+from unittest.mock import patch
 from array import array
 from pathlib import Path
 
@@ -64,13 +65,13 @@ class QwenWorkerTests(unittest.TestCase):
         self.assertEqual(request['entry']['text'],' \n一九八〇年有75%。 ')
         self.assertEqual(request['spokenText'],'一九八零年有百分之七十五。')
 
-    def test_bare_mandarin_words_have_a_spoken_terminator_without_changing_source(self):
+    def test_bare_mandarin_word_retry_preserves_the_exact_source(self):
         import importlib
         sys.path.insert(0,str(SCRIPT.parents[1]))
         preparation=importlib.import_module('prepare-audio')
         worker=object.__new__(preparation.QwenTtsWorker)
-        for source,spoken in [('口','口。'),('人','人。'),('什么','什么。'),
-                              (' 口 ','口。'),('一九八〇','一九八零。'),
+        for source,spoken in [('口','口'),('人','人'),('什么','什么'),
+                              (' 口 ','口'),('一九八〇','一九八零'),
                               ('你好。','你好。'),('字；日','字；日'),('你好，','你好，')]:
             with self.subTest(source=source):
                 entry={'id':'word','language':'zh','text':source}
@@ -79,6 +80,29 @@ class QwenWorkerTests(unittest.TestCase):
                 self.assertEqual(request['spokenText'],spoken)
                 self.assertEqual(self.module().validate_request(request)['sourceSha256'],
                                  hashlib.sha256(source.encode()).hexdigest())
+        calls=[]
+        def generate(instance,entry,voice,path):
+            calls.append(instance.request_body(entry,voice,path)['spokenText'])
+            if len(calls)==1:raise ValueError('Invalid waveform or codec limit reached')
+            return {'sha256':'verified-second-candidate'}
+        with patch.object(preparation.NativeTtsWorker,'write_wave',generate):
+            result=worker.write_wave({'id':'word','language':'zh','text':'口'},{},Path('sample.wav'))
+        self.assertEqual(calls,['口','口。'])
+        self.assertEqual(result['sha256'],'verified-second-candidate')
+        with patch.object(preparation.NativeTtsWorker,'write_wave',side_effect=ValueError('Insufficient CUDA memory')) as generate:
+            with self.assertRaisesRegex(ValueError,'Insufficient CUDA'):
+                worker.write_wave({'id':'word','language':'zh','text':'口'},{},Path('sample.wav'))
+            self.assertEqual(generate.call_count,1)
+
+    def test_short_word_limits_reject_extra_utterances_and_preserve_long_readings(self):
+        module=self.module()
+        limits=module.generation_limits
+        self.assertEqual(limits({'text':'口'}),(30,2.0))
+        self.assertEqual(limits({'text':'什么'}),(46,3.25))
+        self.assertEqual(limits({'text':'这是一段完整的长文章。'}),(768,65))
+        import numpy as np
+        with self.assertRaisesRegex(ValueError,'word budget'):
+            module.validate_pcm(np.full(24000*4,.1,dtype=np.float32),24000,[20],30,2.0)
 
     def test_provider_rejects_stale_source_wave_model_and_boolean_codec_evidence(self):
         import importlib
