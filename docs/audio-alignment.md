@@ -913,3 +913,50 @@ confirms `noiseScale=0` in all 31 native batches. The 15-source native probe's
 maximum WAV is 19,988,524 bytes; every complete-catalog WAV still needs a budget
 audit against the client limit after the producer finishes. No completed
 candidate catalog, listening verdict or public publication is claimed yet.
+
+## 2026-10-13: E/F listening accepted; full Serena catalog started
+
+User explicitly answered "đều đạt": both E (Serena) and F (Vivian) are acceptable.
+Ruling: select Serena for the complete catalog because its longest and mixed
+sources already have native generation/alignment/playback evidence; choosing
+Vivian would require repeating those provider-specific checks. This acceptance
+covers the supplied voice samples, not every ungenerated source pronunciation.
+Previous A/B rejection remains historical; E/F feedback impasse is resolved.
+
+One hidden, owned, breakaway producer stages all 3,267 exported sources at
+.data/qwen-catalog, reusing the 1,420 verified English assets and 102 pilot cache
+files. Owner PID 18864, creation UTC 2026-10-13T03:09:55.924097+00:00, deadline 172800 seconds. Exact
+ownership/exit/progress/log records are .data/task5-probes/qwen-full-catalog-
+owner.json, qwen-full-catalog-exit.json, qwen-full-catalog.log, and
+.data/qwen-catalog/progress.json. No public audio changed. Do not restart while
+this exact owner remains live; preserve chunks after failure and diagnose the
+actual exit. Qwen generation/alignment tools remain unchanged during production.
+
+Task5 remains partial, Task6 pending. Full verification, local cutover, fresh
+build/native integration and one fresh whole-branch review remain required.
+Goal tool currently reports paused externally; user feedback authorizes this
+continuation but the tool cannot resume status. No completion claim.
+
+
+### 2026-10-13: current checks and guarded release continuation
+
+Fresh source suite 155/155, zero skips/failures, 81.817 seconds; typecheck passed.
+Audio Python discovery: 46 passed, 7 opt-in native old-provider tests skipped,
+53 total in 2.467 seconds. Skips are not new native proof. Existing Serena
+longest/mixed/native browser proofs remain valid; full new corpus not yet done.
+Full source plan contains 2,817 Mandarin fragments / 90,419 source units (max80).
+Exact live producer ownership and newly created chunks/progress checked.
+
+A separate hidden owned follower waits for the producer's actual native exit0;
+missing/nonzero exit or changed source/config/tools aborts before publication.
+It then invokes the maintained full-corpus verify/local-publication CLI, builds
+with Vite, and hashes every reachable WAV/sidecar plus manifest against dist.
+Follower PID10588, creation UTC2026-10-13T03:14:10.631456+00:00. Evidence:
+.data/task5-probes/qwen-full-release-{owner,result}.json and
+qwen-full-release.log. Current phase waiting-for-producer is verified; these
+future release/build checks are planned, not claimed passed. No external deploy.
+This follower does not generate audio, infer final quality or mark goal complete.
+Remaining Task6 actual native integration/provider checks, Git assets and fresh
+whole-branch review require agent continuation after this long producer ends.
+Read the actual release result and process identities before any next action.
+
