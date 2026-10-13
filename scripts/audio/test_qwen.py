@@ -135,6 +135,14 @@ class QwenWorkerTests(unittest.TestCase):
                         {**request,'seed':42,'entry':{**request['entry'],'text':'老师：你好。'}}):
             with self.assertRaises(ValueError):module.validate_request(changed)
 
+    def test_short_pronunciation_lists_share_word_limits_and_bounded_candidates(self):
+        module=self.module()
+        self.assertEqual(module.generation_limits({'text':'着；正在'}),(62,4.5))
+        self.assertEqual(module.generation_limits({'text':'妈、麻、马、骂'}),(77,5.75))
+        module.validate_request({'entry':{'id':'aspect','language':'zh','text':'着；正在'},
+                                 'spokenText':'着；正在。','path':'sample.wav','seed':42})
+        self.assertEqual(module.generation_limits({'text':'老师：请读课文。'}),(768,65))
+
     def test_quality_retry_resumes_after_the_rejected_variant_and_cannot_restart_it(self):
         import importlib
         sys.path.insert(0,str(SCRIPT.parents[1]));preparation=importlib.import_module('prepare-audio')

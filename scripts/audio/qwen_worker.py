@@ -61,7 +61,7 @@ def validate_request(request):
 
 
 def generation_limits(entry):
-    text = entry['text'].strip()
+    text = re.sub(r'[、；;，,\s]', '', entry['text'])
     if re.fullmatch(r'[\u3400-\u9fff〇]{1,8}', text):
         seconds = len(text)*1.25+.75
         return math.ceil((seconds+.4)/.08), seconds

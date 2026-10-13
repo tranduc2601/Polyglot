@@ -1208,3 +1208,45 @@ Do not edit hashed runtime while live. Source plan retains all3267 entries,
 build, longest/mixed playback, native AI/UI integration and ONE fresh whole-
 branch review still required. Task5 partial/Task6 pending, goal active.
 
+
+## 2026-10-13: short pronunciation-list eligibility fixed; source preserved
+
+Previous goal turn was a verified wait on exact owned producer7692. Current
+observations proved attempt6 terminal exit1/3473.625s in an early64-chunk gate;
+latest prepared zh-2-04-vocabulary-2. Actual failed waveform source was
+zh-2-03-pronunciation-1: 着；正在. Report/current-acoustic-failure.json identifies
+the actual source/old WaveSHA and native boundaries. Release follower preserved
+public audio. This was not an external-feedback blocker or a scope reduction.
+
+Root cause: Han pronunciation lists with comma/semicolon separators fell into
+the long-text profile and were denied bounded quality retry. Ruling: ignore
+only allowed list separators/whitespace when selecting the1–8-Han speech budget
+and four-candidate policy; keep ALL original source text/offsets/punctuation.
+Sentence markers/roles and mixed Latin remain outside this profile. Cost if
+wrong: short lists get stricter preprocessing bounds; failure remains closed,
+not a silent missing sample or relaxed transcript-quality threshold.
+
+Meaningful list-profile test RED old768/65 ->GREEN11/11/.175s. Maintained actual
+problem-source run exit0/130.438s, full verify-only exit0/.219s; final3.12s WAV,
+seed41/cap62, source 着；正在 unchanged, native intervals/edge checks pass.
+WaveSHA9e79e56f38f317685a355de17a465217bcbca5eed47e0bbc9d0e8645bef3c088.
+Evidence qwen-aspect-native, qwen-aspect-exit.json, current-acoustic-failure.json.
+Whole audio suite57 passed, seven opt-in old-provider native skips (64 total),
+1.826s. Existing complete-source/nativeUI evidence retained; full corpus pending.
+
+299 unchanged-compatible native WAVs rechecked/re-keyed under current source/
+model/codec-budget/provenance;282 native raw timings reconstructed and physical
+edge coverage rechecked, current aspect chunk seeded. Old caps incompatible
+with newly bounded lists are not falsified/reused; actual cap fields retained.
+Migration qwen-short-list-cache-migration.json preserves original/current hashes.
+Attempt6 ownership/exit/result/log archived before the next real single launch.
+
+Current full producer PID15396 createUTC2026-10-13T11:43:49.401148+00:00;
+follower PID17728 createUTC2026-10-13T11:43:49.505905+00:00. Same durable full-
+catalog owner/exit/progress and full-release owner/result/log paths describe
+this attempt. Do not edit hashed runtime while live. All3267 inputs/4074
+Mandarin fragments/90419 units/max40 retained; no local publication yet.
+Task5 partial/Task6 pending, goal active. Remaining full validation/cutover/build,
+new-policy longest/mixed playback, native provider/UI integration and ONE fresh
+whole-branch review; stop/report only when the full original objective is proven.
+
