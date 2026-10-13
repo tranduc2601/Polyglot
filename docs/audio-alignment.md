@@ -960,3 +960,47 @@ Remaining Task6 actual native integration/provider checks, Git assets and fresh
 whole-branch review require agent continuation after this long producer ends.
 Read the actual release result and process identities before any next action.
 
+
+## 2026-10-13: bare-word generation fixed; full corpus resumed
+
+Previous goal turn made real progress: accepted E/F, started an owned full
+producer, and proved 155/155 source tests plus typecheck. On resume, actual
+terminal evidence showed full attempt1 exit1 after430.125s at source
+zh-1-02-vocabulary-3 (口); release follower correctly preserved public audio.
+Isolated reproduction: bare 口 native exit124 after watchdog; same model/seed/
+voice with spoken 口。 native exit0, generation3.271s, seven codec frames,
+0.56s actual WAV. Both root-cause records in qwen-kou-root-cause.json.
+No installation/download/voice switch or increased deadlines concealed failure.
+
+Ruling: append a spoken full stop to entirely bare Han reading strings; retain
+original lesson/source bytes and offsets. An explicit input/source hash binding
+rejects stale bare-word WAVs. Cost if wrong: altered pause/short-word rendition;
+the native twelve-word affected-lesson regression covers real output and MFA.
+Meaningful test RED five missing terminators -> GREEN6/6/.212s; audio discovery
+47 passed, seven opt-in old-provider native skips (54 total)/1.638s. Twelve real
+vocabulary words native exit0/155.391s, all15 source units aligned; full verify-
+only exit0/.563s; native longest individual word 8.48s. Source hashes unchanged.
+
+Ruling: preserve compatible pilot audio only after current request/provenance/
+PCM checks; re-key cache settings for the transport change and reconstruct
+unchanged raw MFA evidence. Changed spoken requests are not reused. Cost if
+wrong: cache identity misbinding; current mandatory full verify checks all
+bindings again before publication. Migration27 actual compatible waveforms,
+24 reconstructed native timings; twelve new word caches copied. Records:
+qwen-transport-cache-migration.json, qwen-bare-words-proof.json. Old failure/
+ownership/exit evidence archived with attempt1 names, never overwritten.
+
+Current single full producer PID8928 createUTC2026-10-13T03:28:35.774979+00:00;
+follower PID1440 createUTC2026-10-13T03:28:35.878395+00:00. Existing ownership/
+progress/exit/result paths apply to this attempt. No generator/runtime edits
+while the producer is live. Full preparation/publication/build and final Task6
+checks remain pending, not completed by the twelve-word proof.
+Goal tool now active after user resumes; no remaining E/F feedback blocker.
+
+Native QA PostgreSQL recovered its existing cluster after unclean reboot,
+PID19212, port5449; no reset/foreign service change. QA resumed the same four
+databases, owner12848 createUTC2026-10-13T03:28:36.070499+00:00, actual ready
+six services. Native placement/deadline/locking regression1/1 passed3.195s.
+AI model runtime remains deferred until the audio GPU producer releases memory;
+fresh provider/UI integration and one final whole-branch review still required.
+

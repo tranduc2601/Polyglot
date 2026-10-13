@@ -64,6 +64,22 @@ class QwenWorkerTests(unittest.TestCase):
         self.assertEqual(request['entry']['text'],' \n一九八〇年有75%。 ')
         self.assertEqual(request['spokenText'],'一九八零年有百分之七十五。')
 
+    def test_bare_mandarin_words_have_a_spoken_terminator_without_changing_source(self):
+        import importlib
+        sys.path.insert(0,str(SCRIPT.parents[1]))
+        preparation=importlib.import_module('prepare-audio')
+        worker=object.__new__(preparation.QwenTtsWorker)
+        for source,spoken in [('口','口。'),('人','人。'),('什么','什么。'),
+                              (' 口 ','口。'),('一九八〇','一九八零。'),
+                              ('你好。','你好。'),('字；日','字；日'),('你好，','你好，')]:
+            with self.subTest(source=source):
+                entry={'id':'word','language':'zh','text':source}
+                request=worker.request_body(entry,{},Path('sample.wav'))
+                self.assertEqual(request['entry'],entry)
+                self.assertEqual(request['spokenText'],spoken)
+                self.assertEqual(self.module().validate_request(request)['sourceSha256'],
+                                 hashlib.sha256(source.encode()).hexdigest())
+
     def test_provider_rejects_stale_source_wave_model_and_boolean_codec_evidence(self):
         import importlib
         sys.path.insert(0,str(SCRIPT.parents[1]))

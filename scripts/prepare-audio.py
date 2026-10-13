@@ -427,6 +427,8 @@ class QwenTtsWorker(NativeTtsWorker):
         if entry['language'] != 'zh' or len(source_units(entry['text'])) > 80:
             raise ValueError('Qwen preparation requires a bounded Mandarin fragment')
         spoken, _ = normalization_plan(entry['text'].strip())
+        if re.fullmatch(r'[\u3400-\u9fff]+', spoken):
+            spoken += '。'
         return {**super().request_body(entry, voice, path), 'spokenText':spoken}
 
     def verify_response(self, entry, response, path):
