@@ -432,13 +432,15 @@ class QwenTtsWorker(NativeTtsWorker):
         return {**super().request_body(entry, voice, path), 'spokenText':spoken,
                 'seed':getattr(self, 'generation_seed', 41)}
 
-    def write_wave(self, entry, voice, path):
+    def write_wave(self, entry, voice, path, *, start_variant=0):
         from audio import qwen_worker
         self.spoken_suffix = ''
-        self.active_request = True
         variants = ((41,''),(41,'。'),(42,''),(42,'。')) if qwen_worker.generation_limits(entry)[1] < 65 else ((41,''),)
+        if type(start_variant) is not int or not 0 <= start_variant < len(variants):
+            raise ValueError('Invalid bounded Qwen candidate index')
+        self.active_request = True
         try:
-            for index, (seed, suffix) in enumerate(variants):
+            for index, (seed, suffix) in enumerate(variants[start_variant:], start_variant):
                 self.generation_seed, self.spoken_suffix = seed, suffix
                 try:
                     return super().write_wave(entry, voice, path)

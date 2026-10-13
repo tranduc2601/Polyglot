@@ -114,7 +114,7 @@ def main():
     missing=sorted({label for job in jobs for label in job['labels'] if label not in words})
     if missing: raise ValueError('Missing acoustic lexicon labels: '+','.join(missing))
     os.environ.update(OMP_NUM_THREADS='2',OPENBLAS_NUM_THREADS='2',MKL_NUM_THREADS='2',NUMBA_NUM_THREADS='2')
-    config=run/'config.yaml';config.write_text('uses_speaker_adaptation: false\nbeam: 10\nretry_beam: 40\n',encoding='utf8')
+    config=run/'config.yaml';config.write_text('uses_speaker_adaptation: false\nbeam: 100\nretry_beam: 400\n',encoding='utf8')
     started=time.monotonic()
     timer=threading.Timer(args.deadline,lambda:os._exit(124));timer.daemon=True;timer.start()
     try:

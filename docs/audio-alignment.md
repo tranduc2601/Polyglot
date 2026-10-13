@@ -1151,3 +1151,60 @@ local release/build, new-policy longest/mixed playback, native provider/UI
 integration and ONE fresh whole-branch review still required. Task5 partial,
 Task6 pending, goal active; no E/F feedback blocker or completion claim.
 
+
+## 2026-10-13: acoustic search repaired; validation now runs every64 chunks
+
+Previous interrupted turn produced real early verification evidence:64 native
+chunks tested,59 passed and5 failed hashed-WAV transcript-edge coverage. Owned
+full attempt5 was explicitly stopped after PID/creation/tree verification;
+actual parent exit1/1027.156s, release follower preserved public audio. Records:
+early-qwen-audit-20261013, qwen-early-audit-stop.json, attempt5 ownership/exit.
+Do not describe all five as hallucinated speech: that was not proven.
+
+Independent local Whisper-base diagnostics were consistent with supplied text
+but ambiguous for tone/minimal pairs, so not listening certification. Native
+MFA wider search on the SAME five WAVs (beam100/retry400, unchanged dictionary/
+model/mapper) repaired4/5 physical edge checks without modifying any audio or
+stretching/fabricating timestamps. 中文 still failed. Native seed42 experiment
+produced .88s bare/terminated 中文; preserved experimental copies, not claimed
+as maintained generation. Evidence early-qwen-asr-diagnostics.json and
+mfa-wide-beam/quality-result.json plus qwen-zhongwen-seed42-proof.json.
+
+Ruling: maintained acoustic search beam100/retry400, same180s deadline/model/
+lexicon/no speaker adaptation. Cost if wrong: increased CPU search/possible
+poor forced matches; independent physical edge/cap/source/hash checks remain.
+No relaxed voicing threshold or artificial endpoint correction.
+
+Ruling: validate native acoustic batches during source preparation (max64
+unverified distinct chunks), then flush remainder before composition. On actual
+edge-voice failure, bounded bare words may resume at the NEXT allowed speech
+variant; never re-run the rejected variant or retry non-quality errors. Keep
+all aliases updated to the accepted actual WAV/alignment, preserve rejected
+PCM/raw evidence, and fail closed if the four variants exhaust or long speech
+fails. Cost if wrong: additional bounded native preprocessing; prevents waiting
+for an entire corpus before discovering the concrete alignment/content defect.
+
+Tests observed RED missing early gate/start-variant ->GREEN Qwen10/10/.191s,
+catalog7/7/.429s; additional concrete alias/rejected-PCM regression passes
+catalog8/8/.739s. Complete audio suite56 passed, seven opt-in old-provider native
+skips (63 total)/1.617s. No claim all regressions were written before code.
+Maintained actual64-chunk gate now exit0/164.609s (163.453 core), all64 source/
+Wave/raw intervals/physical edge checks passed. 中文 primary/punctuation failures
+advanced to actual seed42 native candidate, WaveSHA 7c582704a5f1e9986dc148a84a9d725c8c1360be60abf7261a10bf30549201c7. Native64
+results, rejected original WAVs and every native retry log preserved under
+early-qwen-current-gate. This is evidence for that real batch, not all3267.
+
+Verified64 current-search chunks seeded.70 compatible generated WAVs rechecked
+under current source/model/caps/provenance and re-keyed; previous narrow-search
+raw timings NOT rebound to the new worker signature. They must align again.
+Migration qwen-early-gate-cache-migration.json preserves original/current settings.
+No public data/learner DB changed; no external deployment or new model download.
+
+Current full producer PID7692 createUTC2026-10-13T10:38:37.547653+00:00;
+follower PID10680 createUTC2026-10-13T10:38:37.652441+00:00. Same durable owner/
+exit/progress and release owner/result/log paths describe this new attempt.
+Do not edit hashed runtime while live. Source plan retains all3267 entries,
+4074 Mandarin fragments/90419 units/max40. Full validation/local publication/
+build, longest/mixed playback, native AI/UI integration and ONE fresh whole-
+branch review still required. Task5 partial/Task6 pending, goal active.
+

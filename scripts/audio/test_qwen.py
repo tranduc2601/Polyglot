@@ -135,6 +135,21 @@ class QwenWorkerTests(unittest.TestCase):
                         {**request,'seed':42,'entry':{**request['entry'],'text':'老师：你好。'}}):
             with self.assertRaises(ValueError):module.validate_request(changed)
 
+    def test_quality_retry_resumes_after_the_rejected_variant_and_cannot_restart_it(self):
+        import importlib
+        sys.path.insert(0,str(SCRIPT.parents[1]));preparation=importlib.import_module('prepare-audio')
+        worker=object.__new__(preparation.QwenTtsWorker);calls=[]
+        def generate(instance,entry,voice,path):
+            request=instance.request_body(entry,voice,path)
+            calls.append((request['seed'],request['spokenText']))
+            return {'accepted':True}
+        with patch.object(preparation.NativeTtsWorker,'write_wave',generate):
+            worker.write_wave({'id':'word','language':'zh','text':'中文'},{},Path('sample.wav'),start_variant=2)
+        self.assertEqual(calls,[(42,'中文')])
+        for index in [True,-1,4]:
+            with self.assertRaises(ValueError):
+                worker.write_wave({'id':'word','language':'zh','text':'中文'},{},Path('sample.wav'),start_variant=index)
+
     def test_provider_rejects_stale_source_wave_model_and_boolean_codec_evidence(self):
         import importlib
         sys.path.insert(0,str(SCRIPT.parents[1]))

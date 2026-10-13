@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import time
+import uuid
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
@@ -153,6 +154,56 @@ def run_mfa(jobs, dictionary, digest, config, folder):
     return report['jobs']
 
 
+def align_pending(pending, config, output, workers, force=False):
+    for digest, group in pending.items():
+        remaining=group['parts']
+        while len(remaining)>=64 or (force and remaining):
+            keys=list(remaining)[:64]
+            def job(key):
+                part=remaining[key][0]
+                return {'id':'c-'+key[:32],'text':part['text'],'file':part['file'],
+                        'wavSha256':part['wave']['sha256']}
+            batch=output/'.mfa'/digest[:12]/uuid.uuid4().hex[:12]
+            results=run_mfa([job(key) for key in keys],group['dictionary'],digest,config,batch)
+            for key,result in zip(keys,results):
+                parts=remaining[key];part=parts[0]
+                while True:
+                    if result['id']!='c-'+key[:32]:raise ValueError('Native batch order mismatch')
+                    raw=Path(result['provenance']['rawFolder'])/'original'/(result['id']+'.json')
+                    if base.file_hash(raw)!=result['rawSha256']:raise ValueError('Native raw alignment changed')
+                    try:
+                        verify_edge_voice(part['file'],result['alignment'])
+                        break
+                    except ValueError as error:
+                        entry={'id':part['sourceId'],'language':'zh','text':part['text']}
+                        if ('Unmatched voiced audio' not in str(error)
+                                or qwen_worker.generation_limits(entry)[1]==65):
+                            raise
+                        provenance=part['wave']['provenance']
+                        spoken=normalization_plan(entry['text'].strip())[0]
+                        variant=(2 if provenance['seed']==42 else 0)+int(
+                            provenance['spokenSha256']!=hashlib.sha256(spoken.encode()).hexdigest())
+                        if variant>=3:raise ValueError('All bounded speech candidates failed transcript coverage: '+entry['id']) from error
+                        archive=output/'.rejected'/(key+'-'+part['wave']['sha256'])
+                        archive.mkdir(parents=True,exist_ok=True)
+                        shutil.copyfile(part['file'],archive/'original.wav')
+                        base.write_json(archive/'wave.json',part['wave'])
+                        shutil.copyfile(raw,archive/'alignment.raw.json')
+                        if 'zh' not in workers:
+                            q=config['qwen'];workers['zh']=base.QwenTtsWorker(Path(q['model']),Path(q['python']),Path(q['quantLibraries']),q['speaker'])
+                        wave=workers['zh'].write_wave(entry,{},Path(part['file']),start_variant=variant+1)
+                        for alias in parts:alias['wave']=wave
+                        base.write_json(Path(part['file']).with_suffix('.wave.json'),{'settings':part['settings'],'wave':wave})
+                        result=run_mfa([job(key)],group['dictionary'],digest,config,
+                                       batch/('retry-'+str(variant+1)))[0]
+                for alias in parts:
+                    shutil.copyfile(raw,alias['alignmentPath'].with_suffix('.raw.json'))
+                    base.write_json(alias['alignmentPath'],{'settings':alias['settings'],'result':result})
+                    alias['alignment']=cached_alignment(alias,alias['settings'],alias['alignmentPath'])
+                    if not alias['alignment']:raise ValueError('Native acoustic cache failed verification')
+                del remaining[key]
+
+
 def prepare(entries, output, config, verify_only=False):
     entries=base.validate_entries(entries);output=Path(output).resolve()
     if output.is_relative_to(ROOT/'apps/web/public'):
@@ -204,32 +255,18 @@ def prepare(entries, output, config, verify_only=False):
                         asset=workers['zh'].write_wave(fragment,{},file)
                         base.write_json(metadata,{'settings':chunk_settings,'wave':asset})
                     alignment_path=folder/(key+'.alignment.json')
-                    part.update(file=str(file),wave=asset,chunkKey=key,settings=chunk_settings,alignmentPath=alignment_path)
+                    part.update(file=str(file),wave=asset,chunkKey=key,settings=chunk_settings,alignmentPath=alignment_path,sourceId=fragment['id'])
                     alignment=cached_alignment(part,chunk_settings,alignment_path)
                     if alignment:part['alignment']=alignment
                     elif verify_only:raise ValueError('Missing or corrupt native acoustic timing: '+fragment['id'])
-                    else:pending.setdefault(digest,{'dictionary':dictionary,'parts':{}})['parts'].setdefault(key,[]).append(part)
+                    else:
+                        pending.setdefault(digest,{'dictionary':dictionary,'parts':{}})['parts'].setdefault(key,[]).append(part)
+                        align_pending(pending,config,output,workers)
                 base.write_json(output/'progress.json',{'preparedSourceId':entry['id'],'totalEntries':len(entries),
                     'pendingAcousticChunks':sum(len(group['parts']) for group in pending.values()),'manifestPublished':False})
+            align_pending(pending,config,output,workers,force=True)
             for worker in workers.values():worker.close()
             workers.clear()
-            for digest,group in pending.items():
-                keys=list(group['parts'])
-                for first in range(0,len(keys),64):
-                    subset=keys[first:first+64]
-                    jobs=[{'id':'c-'+key[:32],'text':group['parts'][key][0]['text'],
-                           'file':group['parts'][key][0]['file'],'wavSha256':group['parts'][key][0]['wave']['sha256']} for key in subset]
-                    batch=output/'.mfa'/digest[:12]/str(first//64)
-                    results=run_mfa(jobs,group['dictionary'],digest,config,batch)
-                    for key,result in zip(subset,results):
-                        if result['id']!='c-'+key[:32]:raise ValueError('Native batch order mismatch')
-                        for part in group['parts'][key]:
-                            provenance=result['provenance'];raw=Path(provenance['rawFolder'])/'original'/(result['id']+'.json')
-                            if base.file_hash(raw)!=result['rawSha256']:raise ValueError('Native raw alignment changed')
-                            shutil.copyfile(raw,part['alignmentPath'].with_suffix('.raw.json'))
-                            base.write_json(part['alignmentPath'],{'settings':part['settings'],'result':result})
-                            part['alignment']=cached_alignment(part,part['settings'],part['alignmentPath'])
-                            if not part['alignment']:raise ValueError('Native acoustic cache failed verification')
             for entry,parts,dictionary,digest in plans:
                 if entry['language']=='en':
                     file=Path(parts[0]['file']);native=parts[0]['wave']

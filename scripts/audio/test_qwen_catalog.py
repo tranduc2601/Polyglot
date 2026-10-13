@@ -12,6 +12,69 @@ from unittest.mock import patch
 SCRIPT=Path(__file__).parents[1]/'prepare-qwen-audio.py'
 
 class QwenCatalogTests(unittest.TestCase):
+    def test_transcript_failure_retries_once_validates_new_pcm_and_updates_all_aliases(self):
+        module=self.module();base=module.base
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);file=root/'sample.wav';key='a'*64
+            def write(seconds):
+                with wave.open(str(file),'wb') as wav:
+                    wav.setparams((1,2,24000,0,'NONE','not compressed'))
+                    wav.writeframes(array('h',[1000]*int(seconds*24000)).tobytes())
+                return {**base.inspect_wave(file),'provenance':{'seed':41,
+                    'spokenSha256':hashlib.sha256('中文'.encode()).hexdigest()}}
+            original=write(2)
+            settings={'mfaModelSha256':'1'*64,'dictionarySha256':'2'*64,
+                      'mfaWorkerSha256':'3'*64,'mapperSha256':'4'*64,'sourceMapperSha256':'5'*64}
+            part={'sourceId':'word','text':'中文','file':str(file),'wave':original,
+                  'settings':settings,'alignmentPath':root/'sample.alignment.json'}
+            aliases=[part,{**part,'sourceId':'other-word'}]
+            pending={'2'*64:{'dictionary':Path('dictionary'),'parts':{key:aliases}}}
+            calls=[]
+            class Worker:
+                def write_wave(self,entry,voice,path,*,start_variant):
+                    calls.append(start_variant)
+                    value=write(1)
+                    value['provenance']['spokenSha256']=hashlib.sha256('中文。'.encode()).hexdigest()
+                    return value
+            def native(jobs,dictionary,digest,config,output):
+                output.mkdir(parents=True,exist_ok=True);folder=output/'raw/original';folder.mkdir(parents=True)
+                job=jobs[0];duration=base.inspect_wave(file)['durationSeconds']
+                intervals=[[.1,.2,'中'],[.2,.3,'文']] if duration==2 else [[.1,.4,'中'],[.4,.7,'文']]
+                raw={'start':0,'end':duration,'tiers':{'words':{'entries':intervals},
+                    'phones':{'entries':[[.1,intervals[-1][1],'a˥']]}}}
+                rawfile=folder/(job['id']+'.json');rawfile.write_text(json.dumps(raw),encoding='utf8')
+                return [{'id':job['id'],'alignment':module.build_fragment_acoustic_alignment(
+                    job['text'],job['wavSha256'],duration,raw),'rawSha256':base.file_hash(rawfile),
+                    'provenance':{'rawFolder':str(folder.parent),'modelSha256':'1'*64,
+                        'dictionarySha256':'2'*64,'workerSha256':'3'*64,'mapperSha256':'4'*64,'sourceMapperSha256':'5'*64}}]
+            with patch.object(module,'run_mfa',side_effect=native):
+                module.align_pending(pending,{},root,{'zh':Worker()},force=True)
+            self.assertEqual(calls,[1])
+            self.assertEqual(len(pending['2'*64]['parts']),0)
+            self.assertEqual(aliases[0]['wave'],aliases[1]['wave'])
+            self.assertEqual(aliases[0]['alignment'],aliases[1]['alignment'])
+            self.assertNotEqual(aliases[0]['wave']['sha256'],original['sha256'])
+            archived=list((root/'.rejected').glob('*/original.wav'))
+            self.assertEqual(len(archived),1)
+            self.assertEqual(base.file_hash(archived[0]),original['sha256'])
+
+    def test_acoustic_gate_runs_before_more_than_one_unverified_batch_accumulates(self):
+        module=self.module();gate=getattr(module,'align_pending',None)
+        self.assertTrue(callable(gate),'Missing acoustic gate during source preparation')
+        with tempfile.TemporaryDirectory() as temporary:
+            def pending(count):
+                return {'1'*64:{'dictionary':Path('dictionary.dict'),'parts':{
+                    f'{i:064x}':[{'text':'中文','file':'sample.wav','wave':{'sha256':'2'*64}}] for i in range(count)}}}
+            waiting=pending(63)
+            with patch.object(module,'run_mfa',side_effect=AssertionError('Partial batch must wait')):
+                gate(waiting,{},Path(temporary),{},force=False)
+            self.assertEqual(len(waiting['1'*64]['parts']),63)
+            full=pending(64)
+            with patch.object(module,'run_mfa',side_effect=ValueError('Native batch failed')) as native:
+                with self.assertRaisesRegex(ValueError,'Native batch failed'):
+                    gate(full,{},Path(temporary),{},force=False)
+                self.assertEqual(len(native.call_args.args[0]),64)
+            self.assertEqual(len(full['1'*64]['parts']),64)
     def test_qwen_chunks_bound_long_dialogue_without_losing_protected_readings(self):
         module=self.module()
         entry={'id':'dialogue','language':'zh','text':'中'*36+'在家重读了文章'+'文'*77}
