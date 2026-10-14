@@ -1250,3 +1250,63 @@ Task5 partial/Task6 pending, goal active. Remaining full validation/cutover/buil
 new-policy longest/mixed playback, native provider/UI integration and ONE fresh
 whole-branch review; stop/report only when the full original objective is proven.
 
+
+## 2026-10-14: finite retries cover rejected sentence fragments
+
+Full attempt8 ended with actual native exit1/5606.875s in a64-chunk acoustic
+gate. Independent read-only audit found62 passed and two voiced-edge rejects:
+`zh-3-08-speaking-model-part-2` (`免得你多准备。谢谢你理解。`,3.44s) and
+`zh-3-09-vocabulary-5-part-0` (`主要`,1.84s). The long fragment was outside the
+short-word profile, so the existing quality gate correctly stopped and the
+candidate policy supplied no alternate. The public manifest remained unchanged.
+
+The shared finite policy retains four existing short-word/list candidates and
+allows sentence fragments exactly two candidates: seeds41 and42 with the SAME
+normalized reading. Request/cache seed types are strict; an active request
+cannot accept an unrequested seed. Quality retries advance only from the actual
+recorded candidate, archive rejected PCM/raw evidence, update every alias and
+re-run native MFA/physical checks. Budget768/65s for sentence fragments, source
+text/offsets, model revision, Serena, instruction, quantization, dictionary,
+acoustic search and the physical threshold are unchanged. Infrastructure errors
+are not speech-candidate retries. Exhausted candidates still fail closed.
+
+Meaningful RED request/transport/cache/quality paths -> GREEN21/21/.581s;
+whole audio suite59 passed, seven opt-in historical-provider native skips
+(66total)/1.877s. Maintained two-source native pilot exit0/189.453s and full
+verify-only exit0/.297s. Resulting sentence2.24s/seed42/WaveSHA
+`e6511dbd46bb0646a2d0941a541f4d634a8b2f874e745e77d8449ef7a3f8fd76`;
+主要1.12s/seed41/WaveSHA
+`a25adc49b44824c114448e2120169c77de9897b5496a7b07cc17116b16dcc244`.
+All original source units and physical native boundaries were verified.
+
+Whisper-base and pinned Whisper-small diagnostics omitted words of the sentence.
+Controlled sentence splitting, BF16 text projection, full BF16 CPU/GPU placement,
+incremental text conditioning, default instruction and Vivian did not resolve
+that recognizer discrepancy; none of those experimental settings was adopted.
+Actual tokenizer3:-5 slices decoded every source character. A second ASR family,
+SenseVoiceSmall, independently recognized ALL Han words of both maintained
+repairs (`免得你多准备，谢谢你理解。`, `主要。`) and the full-BF16/Vivian controls.
+It also recognized the old short reject as `主主要。`. This supports a
+Whisper-diagnostic limitation for this phrase; it does not establish that
+quantization, source slicing or the selected voice was defective. ASR agreement
+is not tone/proficiency calibration or expert listening certification.
+
+Diagnostic models stay private under `.data/task5-probes`: Whisper-small revision
+`8f3c18b358db4d1f2fc1eae49d75cd20989e4309`, three upstream blob/hash checks;
+SenseVoice official Sherpa asset288366523,163002883-byte archiveSHA
+`7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e`, five
+verified files. The learner ASR and all public audio are unchanged. Model sources:
+[Sherpa Whisper exports](https://k2-fsa.github.io/sherpa/onnx/pretrained_models/whisper/export-onnx.html),
+[Sherpa SenseVoice](https://k2-fsa.github.io/sherpa/onnx/sense-voice/pretrained.html).
+Whisper code/weights license is documented by
+[OpenAI Whisper](https://github.com/openai/whisper#license); the SenseVoice
+archive's license points to [FunASR licensing](https://github.com/modelscope/FunASR#license).
+
+794 compatible WAVs/754 native timings revalidated and re-keyed with original
+provenance/raw SHA retained; two known rejected originals excluded and the two
+maintained repairs seeded. Current physical cache reconstruction checks model,
+dictionary, worker/mapper identity and actual PCM; no invented native timings or
+rewritten codec caps. Evidence: `qwen-long-quality-native-proof.json`,
+`qwen-long-quality-cache-migration.json`, `qwen-lexical-sensevoice-diagnostic.json`.
+The full3267 catalog and final integration/review remain pending. These local
+probes are not a complete-corpus publication or a complete-project claim.

@@ -125,15 +125,32 @@ class QwenWorkerTests(unittest.TestCase):
         with patch.object(preparation.NativeTtsWorker,'write_wave',side_effect=ValueError('codec limit reached')) as generate:
             with self.assertRaisesRegex(ValueError,'codec limit'):
                 worker.write_wave({'id':'dialogue','language':'zh','text':'老师：你好。'},{},Path('sample.wav'))
-            self.assertEqual(generate.call_count,1)
+            self.assertEqual(generate.call_count,2)
 
-    def test_secondary_seed_is_allowed_only_for_bounded_bare_words(self):
+    def test_secondary_seed_preserves_long_sources_and_rejects_unknown_seeds(self):
         module=self.module()
         request={'entry':{'id':'de','language':'zh','text':'的'},'spokenText':'的','path':'sample.wav','seed':42}
         module.validate_request(request)
-        for changed in ({**request,'seed':True},{**request,'seed':43},
-                        {**request,'seed':42,'entry':{**request['entry'],'text':'老师：你好。'}}):
+        source='免得你多准备。谢谢你理解。'
+        longer={**request,'entry':{**request['entry'],'text':source},'spokenText':source}
+        self.assertEqual(module.validate_request(longer)['sourceSha256'],hashlib.sha256(source.encode()).hexdigest())
+        for changed in ({**request,'seed':True},{**request,'seed':43},{**request,'seed':41.0}):
             with self.assertRaises(ValueError):module.validate_request(changed)
+
+    def test_long_quality_retry_uses_one_secondary_seed_and_keeps_the_exact_reading(self):
+        import importlib
+        sys.path.insert(0,str(SCRIPT.parents[1]));preparation=importlib.import_module('prepare-audio')
+        worker=object.__new__(preparation.QwenTtsWorker);calls=[]
+        entry={'id':'sentence','language':'zh','text':'免得你多准备。谢谢你理解。'}
+        def generate(instance,source,voice,path):
+            request=instance.request_body(source,voice,path)
+            self.module().validate_request(request)
+            calls.append((request['seed'],request['spokenText']))
+            return {'accepted':True}
+        with patch.object(preparation.NativeTtsWorker,'write_wave',generate):
+            worker.write_wave(entry,{},Path('sample.wav'),start_variant=1)
+        self.assertEqual(calls,[(42,entry['text'])])
+        with self.assertRaises(ValueError):worker.write_wave(entry,{},Path('sample.wav'),start_variant=2)
 
     def test_short_pronunciation_lists_share_word_limits_and_bounded_candidates(self):
         module=self.module()
@@ -178,9 +195,14 @@ class QwenWorkerTests(unittest.TestCase):
             worker.verify_response(entry,{'ok':True,'provenance':provenance},path)
             for change in ({'sourceSha256':'0'*64},{'wavSha256':'0'*64},{'revision':'stale'},
                            {'codecFrames':[True]},{'codecFrames':[]},{'codecFrames':[768]},
-                           {'seed':42},{'seed':43}):
+                           {'seed':43},{'seed':41.0}):
                 with self.subTest(change=change),self.assertRaises(ValueError):
                     worker.verify_response(entry,{'ok':True,'provenance':{**provenance,**change}},path)
+            worker.verify_response(entry,{'ok':True,'provenance':{**provenance,'seed':42}},path)
+            worker.active_request=True
+            with self.assertRaises(ValueError):
+                worker.verify_response(entry,{'ok':True,'provenance':{**provenance,'seed':42}},path)
+            worker.active_request=False
             short={'id':'word','language':'zh','text':'口'}
             short_proof={**provenance,**module.validate_request(worker.request_body(short,{},path)),'seed':42}
             worker.verify_response(short,{'ok':True,'provenance':short_proof},path)

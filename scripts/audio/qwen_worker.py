@@ -51,8 +51,7 @@ def validate_request(request):
                 or not isinstance(path, str) or not path):
             raise ValueError('Invalid bounded Mandarin request')
         seed = request.get('seed', 41)
-        if (type(seed) is not int or seed not in (41, 42)
-                or (seed == 42 and generation_limits(entry)[1] == 65)):
+        if type(seed) is not int or seed not in (41, 42):
             raise ValueError('Invalid bounded Mandarin generation seed')
         return {'sourceSha256':hashlib.sha256(source.encode()).hexdigest(),
                 'spokenSha256':hashlib.sha256(spoken.encode()).hexdigest()}
@@ -66,6 +65,12 @@ def generation_limits(entry):
         seconds = len(text)*1.25+.75
         return math.ceil((seconds+.4)/.08), seconds
     return 768, 65
+
+
+def generation_candidates(entry):
+    if generation_limits(entry)[1] < 65:
+        return ((41,''),(41,'。'),(42,''),(42,'。'))
+    return ((41,''),(42,''))
 
 
 def validate_pcm(samples, rate, codec_frames, cap, max_seconds=65):

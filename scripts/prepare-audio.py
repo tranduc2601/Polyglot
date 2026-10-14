@@ -435,7 +435,7 @@ class QwenTtsWorker(NativeTtsWorker):
     def write_wave(self, entry, voice, path, *, start_variant=0):
         from audio import qwen_worker
         self.spoken_suffix = ''
-        variants = ((41,''),(41,'。'),(42,''),(42,'。')) if qwen_worker.generation_limits(entry)[1] < 65 else ((41,''),)
+        variants = qwen_worker.generation_candidates(entry)
         if type(start_variant) is not int or not 0 <= start_variant < len(variants):
             raise ValueError('Invalid bounded Qwen candidate index')
         self.active_request = True
@@ -462,7 +462,7 @@ class QwenTtsWorker(NativeTtsWorker):
         cap, max_seconds = qwen_worker.generation_limits(entry)
         recorded_seed = provenance.get('seed') if isinstance(provenance, dict) else None
         expected_seed = (getattr(self, 'generation_seed', 41) if getattr(self, 'active_request', False)
-                         else recorded_seed if max_seconds < 65 and recorded_seed in (41, 42) else 41)
+                         else recorded_seed if recorded_seed in (41, 42) else 41)
         if isinstance(provenance, dict) and not getattr(self, 'active_request', False) and max_seconds < 65:
             alternate = {**request, 'spokenText':request['spokenText']+'。'}
             alternate_identity = qwen_worker.validate_request(alternate)
@@ -478,6 +478,7 @@ class QwenTtsWorker(NativeTtsWorker):
                     'quantization':'NF4-double-bfloat16', 'quantizedLinearLayers':234, 'seed':expected_seed}
         codec = provenance.get('codecFrames') if isinstance(provenance, dict) else None
         if (not response.get('ok') or not isinstance(provenance, dict)
+                or type(recorded_seed) is not int
                 or any(provenance.get(key) != value for key,value in expected.items())
                 or not isinstance(codec, list) or len(codec) != 1
                 or isinstance(codec[0], bool) or not isinstance(codec[0], int) or not 0 < codec[0] < cap

@@ -13,6 +13,13 @@ SCRIPT=Path(__file__).parents[1]/'prepare-qwen-audio.py'
 
 class QwenCatalogTests(unittest.TestCase):
     def test_transcript_failure_retries_once_validates_new_pcm_and_updates_all_aliases(self):
+        self.assert_quality_retry('中文',41,'中文。')
+
+    def test_long_transcript_failure_retries_one_secondary_seed_and_updates_all_aliases(self):
+        source='免得你多准备。谢谢你理解。'
+        self.assert_quality_retry(source,42,source)
+
+    def assert_quality_retry(self,source,accepted_seed,accepted_reading):
         module=self.module();base=module.base
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary);file=root/'sample.wav';key='a'*64
@@ -21,11 +28,11 @@ class QwenCatalogTests(unittest.TestCase):
                     wav.setparams((1,2,24000,0,'NONE','not compressed'))
                     wav.writeframes(array('h',[1000]*int(seconds*24000)).tobytes())
                 return {**base.inspect_wave(file),'provenance':{'seed':41,
-                    'spokenSha256':hashlib.sha256('中文'.encode()).hexdigest()}}
+                    'spokenSha256':hashlib.sha256(source.encode()).hexdigest()}}
             original=write(2)
             settings={'mfaModelSha256':'1'*64,'dictionarySha256':'2'*64,
                       'mfaWorkerSha256':'3'*64,'mapperSha256':'4'*64,'sourceMapperSha256':'5'*64}
-            part={'sourceId':'word','text':'中文','file':str(file),'wave':original,
+            part={'sourceId':'word','text':source,'file':str(file),'wave':original,
                   'settings':settings,'alignmentPath':root/'sample.alignment.json'}
             aliases=[part,{**part,'sourceId':'other-word'}]
             pending={'2'*64:{'dictionary':Path('dictionary'),'parts':{key:aliases}}}
@@ -34,12 +41,15 @@ class QwenCatalogTests(unittest.TestCase):
                 def write_wave(self,entry,voice,path,*,start_variant):
                     calls.append(start_variant)
                     value=write(1)
-                    value['provenance']['spokenSha256']=hashlib.sha256('中文。'.encode()).hexdigest()
+                    value['provenance'].update(seed=accepted_seed,
+                        spokenSha256=hashlib.sha256(accepted_reading.encode()).hexdigest())
                     return value
             def native(jobs,dictionary,digest,config,output):
                 output.mkdir(parents=True,exist_ok=True);folder=output/'raw/original';folder.mkdir(parents=True)
                 job=jobs[0];duration=base.inspect_wave(file)['durationSeconds']
-                intervals=[[.1,.2,'中'],[.2,.3,'文']] if duration==2 else [[.1,.4,'中'],[.4,.7,'文']]
+                labels=[label for group in module.normalization_plan(source)[1] for label in group['labels']]
+                span=.2 if duration==2 else .6
+                intervals=[[.1+i*span/len(labels),.1+(i+1)*span/len(labels),label] for i,label in enumerate(labels)]
                 raw={'start':0,'end':duration,'tiers':{'words':{'entries':intervals},
                     'phones':{'entries':[[.1,intervals[-1][1],'a˥']]}}}
                 rawfile=folder/(job['id']+'.json');rawfile.write_text(json.dumps(raw),encoding='utf8')

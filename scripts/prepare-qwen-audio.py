@@ -176,14 +176,16 @@ def align_pending(pending, config, output, workers, force=False):
                         break
                     except ValueError as error:
                         entry={'id':part['sourceId'],'language':'zh','text':part['text']}
-                        if ('Unmatched voiced audio' not in str(error)
-                                or qwen_worker.generation_limits(entry)[1]==65):
+                        if 'Unmatched voiced audio' not in str(error):
                             raise
                         provenance=part['wave']['provenance']
                         spoken=normalization_plan(entry['text'].strip())[0]
-                        variant=(2 if provenance['seed']==42 else 0)+int(
-                            provenance['spokenSha256']!=hashlib.sha256(spoken.encode()).hexdigest())
-                        if variant>=3:raise ValueError('All bounded speech candidates failed transcript coverage: '+entry['id']) from error
+                        candidates=qwen_worker.generation_candidates(entry)
+                        variant=next((i for i,(seed,suffix) in enumerate(candidates)
+                            if provenance['seed']==seed and provenance['spokenSha256']==
+                            hashlib.sha256((spoken+suffix).encode()).hexdigest()),None)
+                        if variant is None:raise ValueError('Unknown bounded speech candidate provenance') from error
+                        if variant==len(candidates)-1:raise ValueError('All bounded speech candidates failed transcript coverage: '+entry['id']) from error
                         archive=output/'.rejected'/(key+'-'+part['wave']['sha256'])
                         archive.mkdir(parents=True,exist_ok=True)
                         shutil.copyfile(part['file'],archive/'original.wav')
