@@ -1310,3 +1310,34 @@ rewritten codec caps. Evidence: `qwen-long-quality-native-proof.json`,
 `qwen-long-quality-cache-migration.json`, `qwen-lexical-sensevoice-diagnostic.json`.
 The full3267 catalog and final integration/review remain pending. These local
 probes are not a complete-corpus publication or a complete-project claim.
+## 2026-10-15: exact-label rejection and an existing bounded candidate
+
+The full producer stopped with native exit 1 at `zh-8-01`'s pending batch
+`701ca6087ce4`. Native MFA finished exporting 64 files in 75.906 seconds;
+the strict mapper then rejected one file, before any timing publication.
+The other 63 original WAV/raw pairs passed both mapping and the physical
+edge check in a read-only audit.
+
+The rejected `zh-8-01-part-14` contains 37 source units. Its seed-41 WAV
+lasts 47.52 seconds (SHA-256
+`432e60f99e47d540ac6387706f6d7eb1964227dd63899439516d94fcc3fe03cc`).
+The native word tier repeats `寄`, including an interval whose phone tier
+is silence. The exact-label guard reproduces the rejection; no duplicate
+label was removed and no timestamp was invented. This observation does
+not establish an expert diagnosis of the underlying speech or MFA model.
+
+The already-supported next candidate, seed 42 with the identical source,
+Serena model, instruction and quantization, passed a separate actual native
+MFA run and unchanged physical edge check: 37 tokens, 8.56 seconds, SHA-256
+`5665303c4edda266e331c5c178cf1ddcf5bd8f8da5518acd8cd2c8a0ffe4f68d`.
+The private probe exited 0 in 153.016 seconds. Its source/PCM/provenance/raw
+identities were checked again before replacing that one staged chunk.
+The original WAV, metadata and raw export remain under `.data/qwen-catalog/.rejected/`.
+
+Ruling: use this verified existing candidate for the offline catalogue;
+retain the strict mapper and finite generation policy. No production code,
+model identity, source text or quality threshold changed. The full producer
+must reconstruct the cache and rerun the pending native batch. A successful
+single-fragment repair is not full-catalogue or release verification.
+Evidence: `.data/task5-probes/qwen-label-mismatch-native/proof.json` and
+`qwen-label-mismatch-cache-repair.json`; attempt-12 native logs are archived.
