@@ -1310,6 +1310,24 @@ rewritten codec caps. Evidence: `qwen-long-quality-native-proof.json`,
 `qwen-long-quality-cache-migration.json`, `qwen-lexical-sensevoice-diagnostic.json`.
 The full3267 catalog and final integration/review remain pending. These local
 probes are not a complete-corpus publication or a complete-project claim.
+## 2026-10-15: native deadline and available GPU memory
+
+The native 240-second request guard terminated `zh-8-03-part-2` with exit
+124; the full producer exited 1 without caching a partial WAV. At diagnosis,
+free GPU memory was about 2 GiB and failed the existing model admission
+requirement. A foreign GPU application was present; contention is a possible
+cause, rather than a proven diagnosis. No application was unloaded and no
+timeout or quality threshold was increased.
+
+After free memory recovered above 3 GiB, the unchanged guarded producer
+resumed. The identical source and seed 41 generated in 50.592 seconds:
+10.72-second WAV, SHA-256
+`2dad1cb32fc66d9f729a1c0496d27dd97f7ad1b627e7a69eaf5e3abe7bb0f054`.
+Actual PCM/source/provenance checks passed. Native timing and full-catalogue
+verification remain pending. Attempt-13 logs and
+`.data/task5-probes/qwen-full-attempt13-timeout-diagnosis.json` retain the
+failed observation; `qwen-timeout-fragment.json` identifies the exact input.
+
 ## 2026-10-15: exact-label rejection and an existing bounded candidate
 
 The full producer stopped with native exit 1 at `zh-8-01`'s pending batch
