@@ -1323,8 +1323,13 @@ After free memory recovered above 3 GiB, the unchanged guarded producer
 resumed. The identical source and seed 41 generated in 50.592 seconds:
 10.72-second WAV, SHA-256
 `2dad1cb32fc66d9f729a1c0496d27dd97f7ad1b627e7a69eaf5e3abe7bb0f054`.
-Actual PCM/source/provenance checks passed. Native timing and full-catalogue
-verification remain pending. Attempt-13 logs and
+Actual PCM/source/provenance checks passed. Subsequent native mapping,
+raw identity and physical edge checks also passed for all 36 source units,
+with the same seed-41 WAV. Evidence:
+`.data/task5-probes/qwen-timeout-recovery-native-proof.json`.
+The full producer then advanced through another native checkpoint to
+`zh-8-03-writing-model`. Full-catalogue verification remains pending.
+Attempt-13 logs and
 `.data/task5-probes/qwen-full-attempt13-timeout-diagnosis.json` retain the
 failed observation; `qwen-timeout-fragment.json` identifies the exact input.
 
