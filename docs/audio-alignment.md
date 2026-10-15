@@ -1372,3 +1372,36 @@ and physical edges; all passed, including the seed-42 replacement. The
 full producer advanced beyond the old failure to `zh-8-01-writing-model`.
 Evidence: `qwen-label-mismatch-full-batch-proof.json`. Full catalogue
 coverage, publication, build and final integration remain unverified.
+
+## 2026-10-15: reproduced per-fragment timeout and verified seed-42 recovery
+
+Attempt 14 stopped after 21,702.735 seconds: producer exit 1, native worker
+exit 124 at `zh-9-04-part-11`. The unchanged 240-second native guard fired;
+no WAV or metadata existed for that 35-unit fragment. The follower performed
+no publication steps and preserved the previous public manifest. All six
+owner/exit/report/log records are retained with the `-attempt14` suffix.
+
+A fresh worker repeated the identical source, approved Serena configuration
+and initial seed 41 with 3,721 MiB GPU memory available before admission.
+It also exited 124; the diagnostic wrapper finished in 263.438 seconds.
+This reproduces the failure without the long-lived worker. The evidence
+does not establish the model's internal reason for the slow generation.
+
+The already-supported second candidate, seed 42, used the same source,
+model, instruction, quantization and deadlines. Generation took 40.330
+seconds and produced a 9.6-second WAV, SHA-256
+`ed24b03f7c74900f2c0df75b2f73b7309f561e7b766164eeaf8679d614cb2bbf`.
+Actual native MFA, exact mapping and unchanged physical edge checks passed
+for all 35 tokens; the isolated probe exited 0 in 101.140 seconds.
+PCM, provenance, raw hash and reconstructed mapping were checked again
+before adding the WAV and its metadata to the staged cache. No partial
+output, replacement text or estimated timing was accepted.
+
+Ruling: retain this separately verified, existing bounded candidate for
+the offline corpus; keep infrastructure timeouts fail-closed. No production
+code, source, model, deadline or quality threshold changed. The resumed
+producer must reconstruct the cache and validate its complete pending group;
+that whole-group replay and full-catalogue publication remain unverified.
+Evidence: `.data/task5-probes/qwen-attempt14-timeout-fragment.json`,
+`qwen-attempt14-cold-native/proof.json`,
+`qwen-attempt14-seed42-native/proof.json` and `qwen-attempt14-cache-repair.json`.
