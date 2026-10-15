@@ -1405,3 +1405,11 @@ that whole-group replay and full-catalogue publication remain unverified.
 Evidence: `.data/task5-probes/qwen-attempt14-timeout-fragment.json`,
 `qwen-attempt14-cold-native/proof.json`,
 `qwen-attempt14-seed42-native/proof.json` and `qwen-attempt14-cache-repair.json`.
+
+The resumed full producer subsequently completed group `e05efeeb9ea8`:
+native exit 0, 64 jobs, 56.031 seconds. A separate read-only audit verified
+all 64 current cached WAV/source/provenance/raw/mapping/physical identities,
+including the same seed-42 WAV and all 35 tokens of the recovered fragment.
+Evidence: `qwen-attempt14-full-batch-proof.json`. This closes the pending
+whole-group replay above; full catalogue, publication and final integration
+remain incomplete.
