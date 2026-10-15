@@ -1341,3 +1341,11 @@ must reconstruct the cache and rerun the pending native batch. A successful
 single-fragment repair is not full-catalogue or release verification.
 Evidence: `.data/task5-probes/qwen-label-mismatch-native/proof.json` and
 `qwen-label-mismatch-cache-repair.json`; attempt-12 native logs are archived.
+
+The resumed full producer subsequently reran the entire pending group in
+`22185e80db85`: native exit 0, 64 jobs, 60.125 seconds. A separate read-only
+audit rechecked all 64 actual PCM/source/raw identities, native mappings
+and physical edges; all passed, including the seed-42 replacement. The
+full producer advanced beyond the old failure to `zh-8-01-writing-model`.
+Evidence: `qwen-label-mismatch-full-batch-proof.json`. Full catalogue
+coverage, publication, build and final integration remain unverified.
