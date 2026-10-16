@@ -6,6 +6,19 @@ or given alignment metadata; full catalog alignment and a materially better
 Mandarin voice remain acceptance gates. This document is technical evidence,
 not a claim that U4/U8 are complete.
 
+## Full production checkpoint (2026-10-16)
+
+The user accepted the E/Serena and F/Vivian listening samples. The full Serena
+producer completed all 3,267 sources with native exit 0, including the final
+general and context-specific dictionary batches. Its staged manifest exists.
+Independent verification before publication then failed with `MemoryError`
+while joining measured PCM under low available Windows memory. The existing
+public manifest was preserved. After pausing only the owned QA/model processes,
+the existing verification-only publication/build follower was restarted; no
+new speech producer or changed model/configuration was introduced. Actual
+publication/build exit codes and current real-publication browser evidence
+remain required. A phase name denotes a command in progress, not its success.
+
 ## Verified local publication and failure recovery (2026-10-12)
 
 `scripts/publish-audio.py` validates the complete current exported input through
