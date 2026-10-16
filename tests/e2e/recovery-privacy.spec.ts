@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 const origin = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 async function register(page: Page) {
   await page.goto("/");
@@ -75,36 +76,59 @@ test("placement survives reload and navigation with the same attempt, draft and 
     ).status(),
   ).toBe(201);
   await page.goto("/#placement/en-everyday");
-  await page.getByLabel("Write: I / am / a / student").fill("I am a student");
+  await expect(
+    page.getByRole("navigation", { name: "Question navigation", exact: true }),
+  ).toBeVisible();
+  const current = (
+    await (
+      await page.request.get("/api/v1/attempts/active?courseId=en-everyday")
+    ).json()
+  ).data;
+  const question = current.questions[0];
+  const answer = page.getByRole("button", {
+    name: question.options[0],
+    exact: true,
+  });
+  await answer.click();
+  await expect
+    .poll(
+      async () =>
+        (
+          await (
+            await page.request.get(
+              "/api/v1/attempts/active?courseId=en-everyday",
+            )
+          ).json()
+        ).data.savedAnswers[question.id],
+    )
+    .toBe(question.options[0]);
   const before = (
-    await page.request.get("/api/v1/attempts/active?courseId=en-everyday")
-  ).json();
+    await (
+      await page.request.get("/api/v1/attempts/active?courseId=en-everyday")
+    ).json()
+  ).data;
   await page.reload();
-  await expect(page.getByLabel("Write: I / am / a / student")).toHaveValue(
-    "I am a student",
-  );
+  await expect(answer).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "History", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "History", exact: true }),
   ).toBeVisible();
   await page.goto("/#placement/en-everyday");
-  await expect(page.getByLabel("Write: I / am / a / student")).toHaveValue(
-    "I am a student",
-  );
+  await expect(answer).toHaveAttribute("aria-pressed", "true");
   expect(
     (
       await (
         await page.request.get("/api/v1/attempts/active?courseId=en-everyday")
       ).json()
     ).data,
-  ).toEqual((await before).data);
+  ).toEqual(before);
   await page.getByRole("button", { name: "Stop attempt", exact: true }).click();
   expect(
     (await (await page.request.get("/api/v1/learning-policy")).json()).data
       .examActive,
   ).toBe(false);
 });
-test("ranking privacy and account locale are restored, handwriting undo and character switching persist separately", async ({
+test("ranking privacy and account locale are restored, accepted handwriting survives character switching and explicit retry clears it", async ({
   page,
 }) => {
   const user = await register(page);
@@ -130,20 +154,45 @@ test("ranking privacy and account locale are restored, handwriting undo and char
   await page.reload();
   await expect(page.getByLabel("Ngôn ngữ giao diện")).toHaveValue("vi");
   await page.goto("/#workshop");
-  const pad = page.getByRole("img", { name: "Viết bằng chuột / cảm ứng" });
-  const box = (await pad.boundingBox())!;
-  await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.2);
+  const engine = page.getByTestId("handwriting");
+  await page
+    .getByRole("button", { name: "Luyện từng nét", exact: true })
+    .click();
+  await expect(engine).toHaveAttribute("data-state", "practice");
+  const pad = page.getByTestId("hanzi-pad");
+  await pad.scrollIntoViewIfNeeded();
+  const data = JSON.parse(
+    await readFile("apps/web/public/strokes/v2.0.1/4e.json", "utf8"),
+  );
+  const points = await pad.evaluate((node, median: [number, number][]) => {
+    const svg = node as SVGSVGElement;
+    return median.map(([x, y]) => {
+      const point = svg.createSVGPoint();
+      point.x = 24 + (x * 272) / 1024;
+      point.y = 24 + ((900 - y) * 272) / 1024;
+      const screen = point.matrixTransform(svg.getScreenCTM()!);
+      return [screen.x, screen.y];
+    });
+  }, data["人"].medians[0]);
+  await page.mouse.move(points[0]![0]!, points[0]![1]!);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.8, {
-    steps: 5,
-  });
+  for (const [x, y] of points.slice(1))
+    await page.mouse.move(x!, y!, { steps: 2 });
   await page.mouse.up();
-  await expect(pad.locator(".user-stroke")).toHaveCount(1);
+  await expect(engine).toHaveAttribute("data-correct-strokes", "1");
   await page.getByRole("button", { name: "口", exact: true }).click();
-  await expect(pad.locator(".user-stroke")).toHaveCount(0);
+  await expect(engine).toHaveAttribute("data-correct-strokes", "0");
   await page.getByRole("button", { name: "人", exact: true }).click();
-  await expect(pad.locator(".user-stroke")).toHaveCount(1);
-  await page.getByRole("button", { name: "Lùi một nét", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Tiếp tục luyện", exact: true })
+    .click();
+  await expect(engine).toHaveAttribute("data-correct-strokes", "1");
+  await page.getByRole("button", { name: "Làm lại", exact: true }).click();
+  await expect(engine).toHaveAttribute("data-correct-strokes", "0");
   await page.reload();
-  await expect(pad.locator(".user-stroke")).toHaveCount(0);
+  await expect(engine).toHaveAttribute("data-correct-strokes", "0");
+  await page
+    .getByRole("button", { name: "Tiếp tục luyện", exact: true })
+    .click();
+  await expect(engine).toHaveAttribute("data-correct-strokes", "0");
 });

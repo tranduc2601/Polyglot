@@ -1,10 +1,51 @@
 # Audio synchronization investigation
 
-Task 5 is in progress. The playback component and integrity checks work with
-native timing fixtures. The 3,267 published lesson WAVs have not yet been replaced
-or given alignment metadata; full catalog alignment and a materially better
-Mandarin voice remain acceptance gates. This document is technical evidence,
-not a claim that U4/U8 are complete.
+Task 5 is complete; final whole-branch review remains open in Task 6. All 3,267
+published samples now have exact source/WAV-bound native timing metadata.
+Mandarin uses the user-accepted Serena voice and English retains its measured
+Piper voice. The dated investigation entries below are historical evidence;
+their old pending-feedback and unpublished-catalog states are superseded by
+the current release checkpoint. This is not a whole-project completion claim.
+
+## Verified full release and native integration (2026-10-16)
+
+Commit `01f2a7e` contains only the complete reachable audio catalog. Independent
+verification/publication exits 0 in 675.328 seconds; production build exits 0
+in 18.219 seconds. All 6,535 referenced WAV/sidecar/manifest files match between
+public and build. Every referenced Git index blob was independently recomputed
+from its exact bytes; public assets use the existing `-text` attribute so line
+ending conversion cannot change their integrity hashes. Private weights,
+recordings, alignment caches, databases and previous published assets remain
+preserved. [Attribution](audio-attribution.md) records upstream declarations.
+
+Manifest SHA-256:
+`c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546`.
+Coverage: 1,420 English and 1,847 Mandarin sources; complete source order and
+UTF-16 lexical units, PCM, provenance, original native exports, physical edge
+checks and complete manifest equivalence passed before the atomic switch.
+
+Fresh actual-browser core playback passes 23/23, including every current band
+capstone, long/mixed readings and pronunciation/speaking samples with browser
+speech synthesis disabled. Actual-public mode passes 4/4 for `en-c2-01` and
+`zh-9-06` at 320/375px, followed by 2/2 for `zh-9-07-speaking-model`. These six
+cases use real public HTTP resources, without routing substitutes. They check
+manifest/WAV/sidecar hashes, pause, seek, speed, replay, visible current-token
+background and both sides of all measured joins. The longest Mandarin reading
+has 1,160 lexical units and 34 measured segments; the mixed speaking model has
+375 units and 14 segments. Current screenshots were visually inspected.
+
+Six native metadata/alignment recovery cases pass. The separate real-service
+learner integration passes 38/38; recording component cases pass 4/4 and current
+privacy/recovery cases pass 3/3. Three actual PostgreSQL checks pass separately.
+The unchanged Node source inputs pass 155/155 serially; the catalog workflow
+passes 10/10 after the completed-plan memory-lifetime fix `c76c291`. Typecheck
+passes. The earlier parallel run exhausted Windows commit memory; failed logs
+were retained. None of these checks is expert pronunciation calibration.
+
+Private evidence: `.data/task5-probes/qwen-full-release-result.json`,
+`final-audio-git-proof.json`, `final-non-audio-build-proof.json`,
+`final-core-audio-browser.log`, `final-published-{long,mixed}-browser.log`,
+`final-audio-recovery-browser.log` and `final-privacy-recovery-green.log`.
 
 ## Full production checkpoint (2026-10-16)
 

@@ -4,6 +4,9 @@ import { randomUUID, createHash } from "node:crypto";
 import type { AudioAsset } from "../../packages/contracts/audio.js";
 import type { Lesson } from "../../packages/contracts/index.js";
 
+const publishedAudio = process.env.PUBLISHED_AUDIO_QA === "1";
+const artifactPrefix = publishedAudio ? "published" : "candidate";
+
 test.skip(
   !process.env.LEARNER_NATIVE_QA || !process.env.STAGED_AUDIO_PREVIEW,
   "Requires the owned QA stack and verified real-curriculum candidate samples",
@@ -11,7 +14,7 @@ test.skip(
 
 for (const language of ["en", "zh"] as const) {
   for (const width of [320, 375]) {
-    test(`${language} ${width}px: a real released reading plays native candidate timings without altering lesson content`, async ({
+    test(`${language} ${width}px: a real released reading plays native ${artifactPrefix} timings without altering lesson content`, async ({
       page,
     }) => {
       const fixtures = JSON.parse(
@@ -44,25 +47,53 @@ for (const language of ["en", "zh"] as const) {
           ? lesson.unit?.tasks.find((task) => task.kind === "speaking")?.model
           : lesson.text,
       ).toBe(asset.text);
-      let catalogAsset = asset;
-      if (process.env.SPLIT_AUDIO_PREVIEW) {
-        const details = readFileSync(file.replace(/\.wav$/, ".json"));
-        const { alignment, ...summary } = asset;
-        catalogAsset = {
-          ...summary,
-          alignmentSrc: asset.src.replace(/\.wav$/, ".json"),
-          alignmentSha256: createHash("sha256").update(details).digest("hex"),
-        };
-        await page.route(`**${catalogAsset.alignmentSrc}`, (route) =>
-          route.fulfill({ body: details, contentType: "application/json" }),
+      if (publishedAudio) {
+        const response = await page.request.get("/audio/manifest.json");
+        expect(response.status()).toBe(200);
+        const manifest = (await response.json()) as { assets: AudioAsset[] };
+        expect(
+          manifest.assets.find((item) => item.id === asset.id),
+        ).toMatchObject({
+          id: asset.id,
+          language: asset.language,
+          text: asset.text,
+          sha256: asset.sha256,
+          alignmentSrc: asset.alignmentSrc,
+          alignmentSha256: asset.alignmentSha256,
+        });
+        for (const [url, digest] of [
+          [asset.src, asset.sha256],
+          [asset.alignmentSrc!, asset.alignmentSha256!],
+        ]) {
+          const resource = await page.request.get(url!);
+          expect(resource.status()).toBe(200);
+          expect(
+            createHash("sha256")
+              .update(await resource.body())
+              .digest("hex"),
+          ).toBe(digest);
+        }
+      } else {
+        let catalogAsset = asset;
+        if (process.env.SPLIT_AUDIO_PREVIEW) {
+          const details = readFileSync(file.replace(/\.wav$/, ".json"));
+          const { alignment, ...summary } = asset;
+          catalogAsset = {
+            ...summary,
+            alignmentSrc: asset.src.replace(/\.wav$/, ".json"),
+            alignmentSha256: createHash("sha256").update(details).digest("hex"),
+          };
+          await page.route(`**${catalogAsset.alignmentSrc}`, (route) =>
+            route.fulfill({ body: details, contentType: "application/json" }),
+          );
+        }
+        await page.route("**/audio/manifest.json", (route) =>
+          route.fulfill({ json: { schemaVersion: 1, assets: [catalogAsset] } }),
+        );
+        await page.route(`**${asset.src}`, (route) =>
+          route.fulfill({ body: readFileSync(file), contentType: "audio/wav" }),
         );
       }
-      await page.route("**/audio/manifest.json", (route) =>
-        route.fulfill({ json: { schemaVersion: 1, assets: [catalogAsset] } }),
-      );
-      await page.route(`**${asset.src}`, (route) =>
-        route.fulfill({ body: readFileSync(file), contentType: "audio/wav" }),
-      );
       await page.setViewportSize({ width, height: 812 });
       await page.goto(`/#lesson/${lessonId}`);
       const speakingSection = page.getByRole("region", {
@@ -190,11 +221,11 @@ for (const language of ["en", "zh"] as const) {
           )
         )
           await sample.screenshot({
-            path: `.data/learner-experience/candidate-${asset.id}-${width}-transformed.png`,
+            path: `.data/learner-experience/${artifactPrefix}-${asset.id}-${width}-transformed.png`,
           });
         if (languageBoundaries.has(index))
           await sample.screenshot({
-            path: `.data/learner-experience/candidate-${asset.id}-${width}-language-boundary.png`,
+            path: `.data/learner-experience/${artifactPrefix}-${asset.id}-${width}-language-boundary.png`,
           });
       }
       await sample
@@ -225,7 +256,7 @@ for (const language of ["en", "zh"] as const) {
         ),
       ).toBe(true);
       await sample.screenshot({
-        path: `.data/learner-experience/candidate-${language}-${width}-real-source-mobile.png`,
+        path: `.data/learner-experience/${artifactPrefix}-${publishedAudio ? asset.id : language}-${width}-real-source-mobile.png`,
       });
       await sample
         .getByRole("button", { name: "Stop audio", exact: true })

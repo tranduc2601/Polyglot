@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { lessons } from "../../apps/learning/content.js";
 import { curriculumCourses } from "../../apps/learning/curriculum/index.js";
@@ -26,14 +26,81 @@ test("complete core audio catalog covers frozen input and discloses corrected Ma
     ).not.toBeNull();
   const asset = (id: string) =>
     manifest.assets.find((item: { id: string }) => item.id === id);
-  expect(asset("zh-9-06").pronunciationTransforms).toContain("zh-percent-v1");
-  expect(asset("zh-9-06").spokenText).toContain("百分之75");
-  expect(asset("zh-9-06").text).toContain("75%");
-  for (const id of ["zh-9-07", "zh-9-07-speaking-model"]) {
-    expect(asset(id).mixedVoices).toEqual({
-      zh: "zf_001",
-      en: "piper-en_US-ljspeech-medium",
+  const configuration = JSON.parse(
+    readFileSync("scripts/audio/qwen-catalog.config.example.json", "utf8"),
+  );
+  const model = JSON.parse(
+    readFileSync("scripts/audio/qwen-model-inventory.json", "utf8"),
+  );
+  const contextSha256 = createHash("sha256")
+    .update(readFileSync("scripts/audio/zh-context-lexicon.txt"))
+    .digest("hex");
+  const chinese = manifest.assets.filter(
+    (item: { language: string }) => item.language === "zh",
+  );
+  expect(chinese).toHaveLength(1847);
+  for (const item of chinese) {
+    expect(item.voice).toBe("qwen-serena");
+    expect(item.provenance.pipeline).toMatchObject({
+      pipeline: "qwen-piper-native-mfa-chunks40-v2",
+      speaker: "serena",
+      model: model.model,
+      revision: model.revision,
+      contextSha256,
+      mfaModelSha256: configuration.mfa.modelSha256,
     });
+    expect(item.provenance.dictionarySha256).toBe(
+      item.id === "zh-9-09-vocabulary-11"
+        ? configuration.mfa.contextDictionarySha256
+        : configuration.mfa.dictionarySha256,
+    );
+  }
+  const detailed = (id: string) => {
+    const summary = asset(id);
+    const bytes = readFileSync(`apps/web/public${summary.alignmentSrc}`);
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(
+      summary.alignmentSha256,
+    );
+    const details = JSON.parse(bytes.toString("utf8"));
+    expect(details.text).toBe(summary.text);
+    expect(details.alignment.wavSha256).toBe(summary.sha256);
+    expect(details.alignment.textSha256).toBe(
+      createHash("sha256").update(summary.text).digest("hex"),
+    );
+    expect(details.alignment.method).toBe("measured-composite-v1");
+    return details;
+  };
+  const percentage = detailed("zh-9-06");
+  expect(percentage.text).toContain("75%");
+  expect(
+    percentage.alignment.tokens.filter(
+      (token: { startOffset: number; endOffset: number }) =>
+        percentage.text.slice(token.startOffset, token.endOffset) === "75%",
+    ),
+  ).toHaveLength(percentage.text.match(/75%/g).length);
+  for (const id of ["zh-9-07", "zh-9-07-speaking-model"]) {
+    const details = detailed(id);
+    const segments = details.provenance.segments as {
+      method: string;
+      sourceStartOffset: number;
+    }[];
+    expect(segments.some((part) => part.method === "acoustic-forced-v1")).toBe(
+      true,
+    );
+    const english = segments
+      .flatMap((part, index) =>
+        part.method === "native-duration-v1"
+          ? [
+              details.text.slice(
+                part.sourceStartOffset,
+                segments[index + 1]?.sourceStartOffset,
+              ),
+            ]
+          : [],
+      )
+      .join(" ");
+    expect(english).toContain("provided");
+    expect(english).toContain("not yet convinced");
     expect(asset(id).sampleRate).toBe(24000);
   }
   for (const id of [
@@ -42,7 +109,7 @@ test("complete core audio catalog covers frozen input and discloses corrected Ma
     "zh-9-10-pronunciation-1",
     "zh-9-10-speaking-model",
   ])
-    expect(asset(id).contextPronunciation.phrases.length).toBeGreaterThan(0);
+    expect(detailed(id).provenance.pipeline.contextSha256).toBe(contextSha256);
 });
 
 const capstones = curriculumCourses.map(
