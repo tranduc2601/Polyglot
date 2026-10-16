@@ -316,6 +316,7 @@ def prepare(entries, output, config, verify_only=False):
                 summary={k:v for k,v in asset.items() if k!='alignment'}
                 summary.update(alignmentSrc=summary['src'].removesuffix('.wav')+'.json',alignmentSha256=base.file_hash(path.with_suffix('.json')))
                 assets.append(summary)
+                parts.clear()
             if verify_only:
                 expected={'schemaVersion':1,'assets':assets}
                 if json.loads((output/'manifest.json').read_text(encoding='utf8'))!=expected:

@@ -6,12 +6,45 @@ import sys
 import tempfile
 import unittest
 import wave
+import weakref
 from array import array
 from unittest.mock import patch
 
 SCRIPT=Path(__file__).parents[1]/'prepare-qwen-audio.py'
 
 class QwenCatalogTests(unittest.TestCase):
+    def test_completed_source_metadata_is_released_before_final_publication(self):
+        module=self.module();base=module.base
+        class Wave(dict):pass
+        references=[]
+        with tempfile.TemporaryDirectory() as temporary:
+            root=Path(temporary);output=root/'catalog';model=root/'model';dictionary=root/'dictionary'
+            model.write_bytes(b'fixture acoustic model');dictionary.write_text('中 zh ong\n',encoding='utf8')
+            config={'modelCache':str(root/'cache'),'qwen':{'speaker':'serena'},
+                    'mfa':{'model':str(model),'modelSha256':base.file_hash(model),
+                           'dictionary':str(dictionary),'dictionarySha256':base.file_hash(dictionary)}}
+            entries=[{'id':word,'language':'en','text':word} for word in ['provided','again']]
+            def native(entry,*args):
+                file=root/(entry['id']+'.wav')
+                with wave.open(str(file),'wb') as wav:
+                    wav.setparams((1,2,22050,0,'NONE','not compressed'))
+                    wav.writeframes(array('h',[1000]*512).tobytes())
+                asset=Wave({**base.inspect_wave(file),'language':'en','text':entry['text'],
+                            'alignment':{'schemaVersion':1,'method':'native-duration-v1','tokens':[]}})
+                references.append(weakref.ref(asset))
+                file.with_suffix('.timing.json').write_text('{}',encoding='utf8')
+                return file,asset
+            publish=module.publish_manifest
+            def finish(*args):
+                self.assertIsNone(references[0](),
+                    'Completed sources retain native timing payloads while later sources are composed')
+                return publish(*args)
+            with patch.object(module,'native_fragment',side_effect=native), \
+                 patch.object(module,'publish_manifest',side_effect=finish):
+                result=module.prepare(entries,output,config)
+            self.assertEqual([a['id'] for a in result['assets']],['provided','again'])
+            self.assertEqual(json.loads((output/'manifest.json').read_text()),result)
+
     def test_transcript_failure_retries_once_validates_new_pcm_and_updates_all_aliases(self):
         self.assert_quality_retry('中文',41,'中文。')
 
