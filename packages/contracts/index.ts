@@ -75,6 +75,7 @@ export interface Attempt {
   expiresAt: string;
   savedAnswers?: Record<string, string>;
   answerRevision?: number;
+  result?: Grade;
 }
 export interface Grade {
   attemptId: string;

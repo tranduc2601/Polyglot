@@ -36,6 +36,7 @@ export function LessonPage({
   const enrolled = useData<Enrollment[]>("/enrollments", revision);
   const [attempt, setAttempt] = useState<Attempt | null>(null),
     [result, setResult] = useState<Grade | null>(null),
+    [unaccepted, setUnaccepted] = useState(false),
     [error, setError] = useState<DisplayError>(""),
     [busy, setBusy] = useState(false),
     [recovering, setRecovering] = useState(true),
@@ -72,7 +73,11 @@ export function LessonPage({
         );
     request
       .then((value) => {
-        if (!cancelled) setAttempt(value);
+        if (!cancelled) {
+          setAttempt(value);
+          setResult(value?.result ?? null);
+          setUnaccepted(false);
+        }
       })
       .catch((e) => {
         if (!cancelled) setError(e);
@@ -236,13 +241,14 @@ export function LessonPage({
                 attempt={attempt}
                 targetLanguage={enrollment?.language}
                 draftKey={`${user.id}:${attempt.id}`}
-                onFinish={async () => {
+                onFinish={async (unacceptedChanges) => {
                   const grade = await api<Grade>(
                     `/attempts/${attempt.id}/finish`,
                     "POST",
                     {},
                   );
                   setResult(grade);
+                  setUnaccepted(!!unacceptedChanges);
                   refresh();
                 }}
                 onSubmit={async (answers) => {
@@ -278,6 +284,19 @@ export function LessonPage({
                 <p>{assessmentCopy(locale).deadlineResult}</p>
               )}
               <h2>{result.score}%</h2>
+              {attempt?.mode === "placement" &&
+                (unaccepted ||
+                  (() => {
+                    try {
+                      return !!localStorage.getItem(
+                        `polyglot.placement.${user.id}:${attempt.id}`,
+                      );
+                    } catch {
+                      return false;
+                    }
+                  })()) && (
+                  <p role="alert">{assessmentCopy(locale).retained}</p>
+                )}
               <p>
                 {result.correct} / {result.total}
               </p>
@@ -297,6 +316,30 @@ export function LessonPage({
               >
                 {t("backCourse")}
               </button>
+              {courseId && attempt && (
+                <button
+                  disabled={busy}
+                  onClick={async () => {
+                    setBusy(true);
+                    setError("");
+                    try {
+                      const issued = await api<Attempt>("/placement", "POST", {
+                        courseId,
+                        retakeOf: attempt.id,
+                      });
+                      setAttempt(issued);
+                      setResult(issued.result ?? null);
+                      setUnaccepted(false);
+                    } catch (e) {
+                      setError(e as Error);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {assessmentCopy(locale).retake}
+                </button>
+              )}
             </section>
           )}
         </>

@@ -38,6 +38,21 @@ test("local tutor sends full teaching context without assessment answers and rej
     assert.equal("answer" in context, false);
     assert.equal(body.stream, false);
     assert.equal(body.options.temperature, 0);
+    assert.equal(body.format.properties.evidence.minItems, 0);
+    result = {
+      done: true,
+      done_reason: "stop",
+      message: { content: '{"evidence":[]}' },
+    };
+    assert.equal(
+      await provider.answer({
+        lesson,
+        question: "What does 我姓李 mean?",
+        locale: "en",
+      }),
+      "",
+      "Explicit rejection must remain distinct from provider failure",
+    );
     result = {
       done: true,
       done_reason: "length",

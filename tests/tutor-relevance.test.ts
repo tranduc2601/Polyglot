@@ -7,6 +7,62 @@ import { signAssertion } from "../packages/runtime/security.js";
 import { lessons, publicLesson } from "../apps/learning/content.js";
 import { ollamaProvider } from "../apps/tutor/providers.js";
 
+test("lesson terms alone cannot make unrelated questions answerable, including provider failure", async () => {
+  for (const availability of ["unavailable", "failing", "rejecting"] as const) {
+    const db = await openDatabase({
+      name: `tutor-answerability-${availability}`,
+    });
+    const secret = "answerability-test-secret";
+    const app = await createTutorApp({
+      db,
+      secret,
+      authorize: async (p) => p,
+      context: {
+        lesson: async () => publicLesson(lessons[0]!),
+        examActive: async () => false,
+      },
+      provider:
+        availability === "unavailable"
+          ? undefined
+          : {
+              kind: "local",
+              grounded: true,
+              answer: async () => {
+                if (availability === "failing")
+                  throw new Error("Provider offline");
+                return "";
+              },
+            },
+    });
+    const headers = {
+      authorization: `Bearer ${signAssertion({ userId: randomUUID(), sessionId: randomUUID(), role: "learner" }, secret)}`,
+    };
+    try {
+      for (const question of [
+        "What scholarships can a student apply for?",
+        "Compare the salary of a student and a teacher.",
+        "I am a student; which stocks should I buy?",
+        "What visa does a student need?",
+      ]) {
+        const response = await app.inject({
+          method: "POST",
+          url: "/v1/tutor/help",
+          headers,
+          payload: { lessonId: lessons[0]!.id, question, locale: "en" },
+        });
+        assert.equal(response.statusCode, 422, `${availability}: ${question}`);
+      }
+      assert.equal(
+        (await db.query("SELECT id FROM tutor_history")).rows.length,
+        0,
+      );
+    } finally {
+      await app.close();
+      await db.close();
+    }
+  }
+});
+
 test("an unambiguous authored answer needs no model call and is not marked as failed AI fallback", async () => {
   const db = await openDatabase({ name: "tutor-direct" }),
     secret = "tutor-direct-test-secret";

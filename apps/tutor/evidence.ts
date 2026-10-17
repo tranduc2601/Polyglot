@@ -153,5 +153,44 @@ export function curriculumAnswer(
   question: string,
   locale: Locale,
 ) {
+  if (!directTeachingQuestion(lesson, question)) return;
   return tutorEvidence(lesson, question, locale)[0];
+}
+
+// Offline answers are limited to complete, recognized teaching requests.
+// Retrieval overlap alone only supplies candidates for provider selection.
+function directTeachingQuestion(lesson: Lesson, question: string) {
+  const q = normalise(question)
+    .replace(/["“”‘’«»]/gu, "")
+    .trim();
+  const term = (value: string) =>
+    value
+      .trim()
+      .replace(/[.!?。？！]+$/gu, "")
+      .trim();
+  const targets = new Set(lesson.vocabulary.map((v) => normalise(v.term)));
+  const known = (value: string) =>
+    targets.has(term(value)) ||
+    /^(?:i am a student|i am|i is|我姓李|我叫林月|你|您|姓|叫)$/u.test(
+      term(value),
+    );
+  const definition = q.match(
+    /^(?:what (?:does|do) (.+?) mean|what is (.+?)|(?:tôi không hiểu(?: câu)?|giải thích(?: câu| từ)?) (.+?)(?: là gì| nghĩa là gì)?)(?:[.!?。？！]+(?:\s*(?:giải thích từng phần cho tôi|give (?:one |a )?(?:short )?example)[.!?]*)?)?$/u,
+  );
+  if (definition && known(definition[1] ?? definition[2] ?? definition[3]!))
+    return true;
+  const comparison = q.match(
+    /^what is the difference between (.+?) and (.+?)[?!.]*$/u,
+  );
+  if (comparison && known(comparison[1]!) && known(comparison[2]!)) return true;
+  if (
+    /^(?:why is (?:it )?i am (?:correct (?:instead of|and) i is(?: wrong)?|instead of i is)|why is i am correct instead of i is)[?!.]*(?:\s*give one short example[.!]*)?$/u.test(
+      q,
+    )
+  )
+    return true;
+  const chinese = q.match(
+    /^(.+?)和(.+?)有什么区别[？?]*(?:请用中文解释并保留英文词[。.]*)?$/u,
+  );
+  return !!chinese && known(chinese[1]!) && known(chinese[2]!);
 }

@@ -14,7 +14,7 @@ export type AttemptFormProps = {
   draftKey: string;
   onSubmit: (answers: Record<string, string>) => Promise<void>;
   onCancel: () => Promise<void>;
-  onFinish?: () => Promise<void>;
+  onFinish?: (unacceptedChanges?: boolean) => Promise<void>;
 };
 export function AssessmentWorkspace({
   attempt,
@@ -48,7 +48,8 @@ export function AssessmentWorkspace({
     setBusy(true);
     setError("");
     try {
-      await finishRef.current();
+      await state.settle();
+      await finishRef.current(state.hasUnaccepted());
       state.clearDraft();
     } catch (error) {
       if (alive.current) {
@@ -137,7 +138,7 @@ export function AssessmentWorkspace({
             setError("");
             try {
               await onSubmit(state.answers);
-              state.clearDraft();
+              state.clearDraft(true);
             } catch (error) {
               if (!alive.current) return;
               if (

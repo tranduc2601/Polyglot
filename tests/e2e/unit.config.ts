@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 export default defineConfig({
   testDir: ".",
   testMatch: [
+    "placement-timing.spec.ts",
     "unit-work.spec.ts",
     "private-history.spec.ts",
     "daily-study-plan.spec.ts",

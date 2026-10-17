@@ -65,6 +65,12 @@ export function usePlacementState(
   const [left, setLeft] = useState<number | null>(null);
   const alive = useRef(true),
     requests = useRef(new Set<AbortController>());
+  const latest = useRef(answers),
+    accepted = useRef(saved);
+  latest.current = answers;
+  accepted.current = saved;
+  const lastSend = useRef(-Infinity),
+    inFlight = useRef<Promise<void> | null>(null);
   const syncClock = useRef<() => void>(() => {});
   useEffect(() => {
     alive.current = true;
@@ -95,6 +101,7 @@ export function usePlacementState(
       if (syncing || !active) return;
       syncing = true;
       const controller = new AbortController();
+      const sent = performance.now();
       requests.current.add(controller);
       try {
         const data = await api<{ serverTime: string }>(
@@ -106,7 +113,14 @@ export function usePlacementState(
         if (!active) return;
         const server = Date.parse(data.serverTime);
         if (!Number.isFinite(server)) throw new Error("Invalid server time");
-        baseline = { server, monotonic: performance.now() };
+        const received = performance.now();
+        const conservativeNow = Math.max(
+          server + received - sent,
+          baseline
+            ? baseline.server + received - baseline.monotonic
+            : -Infinity,
+        );
+        baseline = { server: conservativeNow, monotonic: received };
         setClockError("");
         tick();
       } catch (error) {
@@ -157,39 +171,52 @@ export function usePlacementState(
       !dirty
     )
       return;
-    const timer = setTimeout(async () => {
-      const controller = new AbortController();
-      requests.current.add(controller);
-      setSaving(true);
-      setError("");
-      try {
-        const result = await api<Saved>(
-          `/attempts/${attempt.id}/answers`,
-          "PUT",
-          { answers, expectedRevision: saved.revision },
-          AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]),
-        );
-        if (alive.current) setSaved(result);
-      } catch (error) {
-        if (!alive.current) return;
-        setError(error as Error);
-        if (error instanceof ApiError && error.code === "ANSWER_CONFLICT") {
-          setConflict(true);
-          setComparison(null);
-        }
-        if (
-          error instanceof ApiError &&
-          (error.code === "ATTEMPT_EXPIRED" || error.code === "ATTEMPT_CLOSED")
-        )
-          syncClock.current();
-      } finally {
-        requests.current.delete(controller);
-        if (alive.current) setSaving(false);
-      }
-    }, 500);
+    const timer = setTimeout(
+      () => {
+        const snapshot = latest.current;
+        lastSend.current = performance.now();
+        inFlight.current = (async () => {
+          const controller = new AbortController();
+          requests.current.add(controller);
+          setSaving(true);
+          setError("");
+          try {
+            const result = await api<Saved>(
+              `/attempts/${attempt.id}/answers`,
+              "PUT",
+              {
+                answers: snapshot,
+                expectedRevision: accepted.current.revision,
+              },
+              AbortSignal.any([controller.signal, AbortSignal.timeout(7000)]),
+            );
+            if (alive.current) {
+              accepted.current = result;
+              setSaved(result);
+            }
+          } catch (error) {
+            if (!alive.current) return;
+            setError(error as Error);
+            if (error instanceof ApiError && error.code === "ANSWER_CONFLICT") {
+              setConflict(true);
+              setComparison(null);
+            }
+            if (
+              error instanceof ApiError &&
+              (error.code === "ATTEMPT_EXPIRED" ||
+                error.code === "ATTEMPT_CLOSED")
+            )
+              syncClock.current();
+          } finally {
+            requests.current.delete(controller);
+            if (alive.current) setSaving(false);
+          }
+        })();
+      },
+      Math.max(0, 100 - (performance.now() - lastSend.current)),
+    );
     return () => clearTimeout(timer);
   }, [
-    answers,
     saved,
     conflict,
     saving,
@@ -252,7 +279,12 @@ export function usePlacementState(
       setRetry((n) => n + 1);
       syncClock.current();
     },
-    clearDraft: () => {
+    settle: async () => {
+      await inFlight.current;
+    },
+    hasUnaccepted: () => !same(latest.current, accepted.current.answers),
+    clearDraft: (submitted = false) => {
+      if (!submitted && !same(latest.current, accepted.current.answers)) return;
       try {
         localStorage.removeItem(key);
       } catch {}

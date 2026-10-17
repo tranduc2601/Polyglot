@@ -49,17 +49,36 @@ export async function registerSpeaking(
     {
       bodyLimit: 1400000,
       schema: {
-        body: objectSchema({
-          requestId: { type: "string", format: "uuid" },
-          clipId: { type: "string", format: "uuid" },
-          lessonId: stringSchema(80),
-          lessonVersion: { type: "integer", minimum: 1, maximum: 10000 },
-          taskId: stringSchema(100),
-          consent: { type: "boolean", const: true },
-          wav: stringSchema(1280060),
-          mode: { type: "string", enum: ["free", "sample"] },
-          sampleIndex: { type: "integer", minimum: 0, maximum: 100 },
-        }),
+        body: objectSchema(
+          {
+            requestId: { type: "string", format: "uuid" },
+            clipId: { type: "string", format: "uuid" },
+            lessonId: stringSchema(80),
+            lessonVersion: { type: "integer", minimum: 1, maximum: 10000 },
+            taskId: stringSchema(100),
+            consent: { type: "boolean", const: true },
+            wav: stringSchema(1280060),
+            mode: { type: "string", enum: ["free", "sample"] },
+            sampleIndex: { type: "integer", minimum: 0, maximum: 100 },
+            segmentStartSeconds: {
+              type: "integer",
+              minimum: 0,
+              maximum: 180,
+              multipleOf: 30,
+            },
+          },
+          [
+            "requestId",
+            "clipId",
+            "lessonId",
+            "lessonVersion",
+            "taskId",
+            "consent",
+            "wav",
+            "mode",
+            "sampleIndex",
+          ],
+        ),
       },
     },
     async (req, reply) => {
@@ -116,6 +135,9 @@ export async function registerSpeaking(
                   input.wav,
                   input.mode,
                   input.sampleIndex,
+                  ...(input.segmentStartSeconds
+                    ? [input.segmentStartSeconds]
+                    : []),
                 ]),
               )
               .digest("hex");
@@ -191,6 +213,8 @@ export async function registerSpeaking(
             const data: SpeakingFeedback = {
               requestId: input.requestId,
               clipId: input.clipId,
+              segmentStartSeconds: input.segmentStartSeconds ?? 0,
+              sampleIndex: input.sampleIndex,
               lessonId: lesson.id,
               lessonVersion: lesson.version,
               taskId: task.id,

@@ -381,12 +381,32 @@ export async function createLearningRepository(db: Database) {
         return attemptView(row);
       });
     },
-    async issuePlacement(principal: Principal, courseId: string) {
+    async issuePlacement(
+      principal: Principal,
+      courseId: string,
+      retakeOf?: string,
+    ) {
       const course = await getCourse(courseId);
       return db.transaction(async (tx) => {
         await ownedEnrollment(tx, principal.userId, courseId, true);
         const active = await activeAttempt(principal, { courseId }, tx);
         if (active) return active;
+        const completed = (
+          await tx.query<AttemptRow & { result: Grade }>(
+            `SELECT a.*,r.result FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id
+           WHERE a.user_id=$1 AND a.course_id=$2 AND a.mode='placement'
+           ORDER BY a.created_at DESC,a.id DESC LIMIT 1`,
+            [principal.userId, courseId],
+          )
+        ).rows[0];
+        if (completed && retakeOf !== completed.id)
+          return { ...attemptView(completed), result: completed.result };
+        if (retakeOf && !completed)
+          throw new AppError(
+            409,
+            "RETAKE_UNAVAILABLE",
+            "Complete a placement before retaking it.",
+          );
         const contentRows = (
           await tx.query<{ content: ContentLesson }>(
             "SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>'position')::integer",

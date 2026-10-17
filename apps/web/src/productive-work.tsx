@@ -280,6 +280,7 @@ export function ProductiveTask({
       <p>{text(task.prompt, explanation)}</p>
       {task.kind === "speaking" && (
         <LocalSpeaking
+          explanation={explanation}
           key={`${user.id}:${lesson.id}:${lesson.version}:${task.id}`}
           lesson={lesson}
           taskId={task.id}

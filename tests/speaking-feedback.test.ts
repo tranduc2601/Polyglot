@@ -59,6 +59,11 @@ test("consented speaking feedback uses the saved task, owned replay/history and 
     assert.equal(feedback.feedback.issues[0].replacement, "I am");
     assert.equal(feedback.comparison, null);
     assert.equal(feedback.taskId, task.id);
+    assert.equal(
+      feedback.segmentStartSeconds,
+      0,
+      "Legacy requests refer to the first segment",
+    );
     assert.equal(calls, 1);
     const replay = await app.inject({
       method: "POST",
@@ -137,6 +142,31 @@ test("consented speaking feedback uses the saved task, owned replay/history and 
     );
     assert.ok(sampleReply.json().data.comparison.missing.includes("hello"));
     assert.equal(sampleReply.json().data.score, undefined);
+    const later = await app.inject({
+      method: "POST",
+      url: "/v1/tutor/speaking",
+      headers,
+      payload: { ...payload, requestId: randomUUID(), segmentStartSeconds: 30 },
+    });
+    assert.equal(later.statusCode, 200, later.body);
+    assert.equal(later.json().data.segmentStartSeconds, 30);
+    const segments = (
+      await app.inject({ method: "GET", url: historyUrl, headers })
+    ).json().data;
+    assert.ok(segments.some((item: any) => item.segmentStartSeconds === 0));
+    assert.ok(segments.some((item: any) => item.segmentStartSeconds === 30));
+    assert.equal(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/tutor/speaking",
+          headers,
+          payload: { ...payload, segmentStartSeconds: 30 },
+        })
+      ).statusCode,
+      409,
+      "Replay cannot change segment identity",
+    );
     const missingSample = await app.inject({
       method: "POST",
       url: "/v1/tutor/speaking",

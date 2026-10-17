@@ -22,9 +22,11 @@ export function LocalSpeaking({
   lesson,
   taskId,
   onTranscript,
+  explanation,
 }: {
   lesson: Lesson;
   taskId: string;
+  explanation?: string;
   onTranscript?: (value: string) => void;
 }) {
   const { user, locale, t } = useApp(),
@@ -388,7 +390,8 @@ export function LocalSpeaking({
               clip={clip}
               lesson={lesson}
               taskId={taskId}
-              result={feedback.find((item) => item.clipId === clip.id)}
+              results={feedback.filter((item) => item.clipId === clip.id)}
+              explanation={explanation}
               onTranscript={onTranscript}
               onResult={(result) =>
                 setFeedback((items) => [
@@ -438,6 +441,7 @@ export function LocalSpeaking({
             <summary>{new Date(item.createdAt).toLocaleString(locale)}</summary>
             <SpeakingResult
               result={item}
+              explanation={explanation}
               lesson={lesson}
               taskId={taskId}
               onTranscript={onTranscript}

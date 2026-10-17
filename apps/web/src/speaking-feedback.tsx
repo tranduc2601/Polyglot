@@ -150,10 +150,12 @@ export function SpeakingResult({
   lesson,
   taskId,
   onTranscript,
+  explanation,
 }: {
   result: SpeakingFeedback;
   lesson: Lesson;
   taskId: string;
+  explanation?: string;
   onTranscript?: (value: string) => void;
 }) {
   const { locale } = useApp(),
@@ -161,6 +163,11 @@ export function SpeakingResult({
   return (
     <section className="speaking-result" aria-label={c.saved}>
       <h4>{c.transcript}</h4>
+      <p>
+        {result.segmentStartSeconds ?? 0}–
+        {Math.round((result.segmentStartSeconds ?? 0) + result.durationSeconds)}
+        s
+      </p>
       <p className="target-text" lang={lesson.audioLocale}>
         {result.transcript}
       </p>
@@ -194,7 +201,10 @@ export function SpeakingResult({
           )}
         </>
       )}
-      <FeedbackDetails feedback={result.feedback} explanation={locale} />
+      <FeedbackDetails
+        feedback={result.feedback}
+        explanation={explanation ?? locale}
+      />
       {!!lesson.unit?.pronunciation.length && (
         <details>
           <summary>{c.coach}</summary>
@@ -202,7 +212,7 @@ export function SpeakingResult({
             <p key={item.text}>
               <strong className="target-text">{item.text}</strong>
               {item.pinyin && <> · {item.pinyin}</>} —{" "}
-              {text(item.guide, locale)}
+              {text(item.guide, explanation ?? locale)}
             </p>
           ))}
         </details>
@@ -219,14 +229,16 @@ export function RecordingFeedback({
   clip,
   lesson,
   taskId,
-  result: previous,
+  results = [],
+  explanation,
   onResult,
   onTranscript,
 }: {
   clip: LocalRecording;
   lesson: Lesson;
   taskId: string;
-  result?: SpeakingFeedback;
+  results?: SpeakingFeedback[];
+  explanation?: string;
   onResult: (result: SpeakingFeedback) => void;
   onTranscript?: (value: string) => void;
 }) {
@@ -275,6 +287,7 @@ export function RecordingFeedback({
           consent: true,
           mode,
           sampleIndex,
+          segmentStartSeconds: startSeconds,
         };
       }
       const data = await api<SpeakingFeedback>(
@@ -299,7 +312,7 @@ export function RecordingFeedback({
   }
   return (
     <div className="recording-feedback">
-      {!previous && (
+      {(!results.length || clip.durationSeconds > 30) && (
         <>
           <label>
             <input
@@ -369,7 +382,17 @@ export function RecordingFeedback({
           <div className="action-row">
             <button
               type="button"
-              disabled={!consent || busy}
+              disabled={
+                !consent ||
+                busy ||
+                results.some(
+                  (item) =>
+                    (item.segmentStartSeconds ?? 0) === startSeconds &&
+                    item.mode === mode &&
+                    (mode === "free" ||
+                      (item.sampleIndex ?? 0) === sampleIndex),
+                )
+              }
               onClick={() => void analyze()}
             >
               {error ? c.retry : c.check}
@@ -384,14 +407,16 @@ export function RecordingFeedback({
       )}
       {busy && <p role="status">{c.busy}</p>}
       <Alert>{error}</Alert>
-      {previous && (
+      {results.map((previous) => (
         <SpeakingResult
+          key={previous.requestId}
           result={previous}
           lesson={lesson}
           taskId={taskId}
+          explanation={explanation}
           onTranscript={onTranscript}
         />
-      )}
+      ))}
     </div>
   );
 }

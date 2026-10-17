@@ -595,6 +595,129 @@ test("local speaking requires consent, records actual browser media and preserve
   await page.reload();
   await expect(media).toHaveCount(0);
 });
+
+test("a long clip retains all segment feedback and remaining-segment access across reload", async ({
+  page,
+}) => {
+  await setup(page);
+  const results: any[] = [];
+  await page.route("**/api/v1/capabilities", (route) =>
+    route.fulfill({
+      json: {
+        data: { speech: { available: true, recognitionAvailable: true } },
+      },
+    }),
+  );
+  await page.route("**/api/v1/tutor/speaking/history?**", (route) =>
+    route.fulfill({ json: { data: results } }),
+  );
+  await page.route("**/api/v1/tutor/speaking", (route) => {
+    const input = route.request().postDataJSON();
+    const result = {
+      ...input,
+      wav: undefined,
+      consent: undefined,
+      language: "zh",
+      transcript: `Segment ${input.segmentStartSeconds ?? 0}`,
+      durationSeconds: 30,
+      createdAt: new Date().toISOString(),
+      engine: "fixture-asr",
+      sample: null,
+      comparison: null,
+      feedback: {
+        engine: "checks-v1",
+        inputRevision: 1,
+        textHash: "fixture",
+        createdAt: new Date().toISOString(),
+        issues: [],
+        observed: [
+          {
+            code: "fixture",
+            message: l("Nhận xét tiếng Việt", "English feedback", "中文反馈"),
+          },
+        ],
+        model: "你好",
+        rubric: [],
+        focus: [],
+      },
+    };
+    results.unshift(result);
+    return route.fulfill({ json: { data: result } });
+  });
+  // Seed a 65-second PCM clip to exercise real decoding/slicing without a 65-second microphone wait.
+  await page.evaluate(async () => {
+    const bytes = new ArrayBuffer(44 + 65 * 16000 * 2),
+      view = new DataView(bytes);
+    const write = (at: number, value: string) =>
+      [...value].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+    write(0, "RIFF");
+    view.setUint32(4, bytes.byteLength - 8, true);
+    write(8, "WAVE");
+    write(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, 16000, true);
+    view.setUint32(28, 32000, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    write(36, "data");
+    view.setUint32(40, bytes.byteLength - 44, true);
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("polyglot.local-speaking", 1);
+      request.onsuccess = () => {
+        const db = request.result,
+          tx = db.transaction("clips", "readwrite");
+        tx.objectStore("clips").add({
+          id: crypto.randomUUID(),
+          owner: "one",
+          lessonId: "zh-unit",
+          version: 1,
+          taskId: "speak",
+          blob: new Blob([bytes], { type: "audio/wav" }),
+          durationSeconds: 65,
+          createdAt: new Date().toISOString(),
+        });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+      request.onerror = () => reject(request.error);
+    });
+  });
+  await page.reload();
+  const panel = page.locator(".recording-feedback");
+  await expect(panel).toHaveCount(1);
+  const segment = panel
+    .locator("select")
+    .filter({ has: page.locator('option[value="60"]') });
+  await panel.getByRole("checkbox").check();
+  await panel
+    .getByRole("button", { name: "Get speaking feedback", exact: true })
+    .click();
+  await expect(panel.locator(".speaking-result")).toHaveCount(1);
+  await expect(segment).toBeVisible();
+  await segment.selectOption("30");
+  await panel
+    .getByRole("button", { name: "Get speaking feedback", exact: true })
+    .click();
+  await expect(panel.locator(".speaking-result")).toHaveCount(2);
+  await page.reload();
+  await expect(panel.locator(".speaking-result")).toHaveCount(2);
+  await expect(panel).toContainText("Segment 0");
+  await expect(panel).toContainText("Segment 30");
+  await segment.selectOption("60");
+  await expect(panel.getByRole("checkbox")).not.toBeChecked();
+  await panel.getByRole("checkbox").check();
+  await expect(
+    panel.getByRole("button", { name: "Get speaking feedback", exact: true }),
+  ).toBeEnabled();
+  await expect(panel.locator(".feedback-details").first()).toContainText(
+    "Nhận xét tiếng Việt",
+  );
+});
 test("a delayed stop or error from a failed recorder cannot end or save over the next recording", async ({
   page,
 }) => {

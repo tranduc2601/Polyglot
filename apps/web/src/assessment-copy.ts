@@ -1,6 +1,9 @@
 import type { Locale } from "../../../packages/contracts/index.js";
 const copy = {
   en: {
+    retake: "Retake placement",
+    retained:
+      "Some changes could not be accepted before the deadline. Only answers accepted by the server were graded.",
     navigation: "Question navigation",
     question: "Question",
     time: "Time remaining",
@@ -25,6 +28,9 @@ const copy = {
       "Could not keep this draft in this browser. Keep the page open until your answers are saved.",
   },
   vi: {
+    retake: "Làm lại kiểm tra đầu vào",
+    retained:
+      "Một số thay đổi chưa được nhận trước hạn. Chỉ đáp án server đã nhận mới được chấm.",
     navigation: "Điều hướng câu hỏi",
     question: "Câu",
     time: "Thời gian còn lại",
@@ -49,6 +55,9 @@ const copy = {
       "Chưa giữ được bản nháp trong trình duyệt. Giữ trang mở đến khi đáp án được lưu.",
   },
   zh: {
+    retake: "重新参加分级测试",
+    retained:
+      "部分修改未能在截止前提交。仅对服务器已接受的答案评分。",
     navigation: "题目导航",
     question: "题目",
     time: "剩余时间",

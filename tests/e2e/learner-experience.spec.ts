@@ -561,7 +561,8 @@ test("placement recovers an already marked result after the final response is lo
   const recover = page.getByRole("button", { name: "Get result", exact: true });
   await expect(recover).toBeVisible({ timeout: 10000 });
   await expect(page.locator("fieldset .answer").first()).toBeDisabled();
-  await recover.click();
+  // Recover a server-committed result by refreshing after its response was lost.
+  await page.reload();
   await expect(
     page.getByText("Time is up. Your saved answers have been marked.", {
       exact: true,
@@ -577,6 +578,42 @@ test("placement recovers an already marked result after the final response is lo
       )
     ).rowCount,
   ).toBe(1);
+  const recovered = (
+    await (
+      await page.request.post("/api/v1/placement", {
+        headers,
+        data: { courseId: "en-a1" },
+      })
+    ).json()
+  ).data;
+  expect(recovered.id).toBe(attempt.id);
+  expect(recovered.result.attemptId).toBe(attempt.id);
+  const enrollments = (
+    await (await page.request.get("/api/v1/enrollments")).json()
+  ).data;
+  const countAttempts = () =>
+    learningDb(
+      async (db) =>
+        (
+          await db.query(
+            "SELECT id FROM learning_attempts WHERE user_id=(SELECT user_id FROM learning_attempts WHERE id=$1) AND course_id='en-a1'",
+            [attempt.id],
+          )
+        ).rows,
+    );
+  await page.reload();
+  await expect(page.locator(".result-card h2")).toHaveText(
+    `${recovered.result.score}%`,
+  );
+  expect(await countAttempts()).toHaveLength(1);
+  expect(
+    (await (await page.request.get("/api/v1/enrollments")).json()).data,
+  ).toEqual(enrollments);
+  await page
+    .getByRole("button", { name: "Retake placement", exact: true })
+    .click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  expect(await countAttempts()).toHaveLength(2);
 });
 
 test("reloading an expired pending placement marks the original attempt without starting a new clock", async ({

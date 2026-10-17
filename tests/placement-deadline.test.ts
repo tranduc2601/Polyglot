@@ -35,12 +35,12 @@ test("placement saves owned versioned answers and finalizes only accepted answer
       ).statusCode,
       201,
     );
-    const issue = () =>
+    const issue = (retakeOf?: string) =>
       app.inject({
         method: "POST",
         url: "/v1/placement",
         headers: headers(),
-        payload: { courseId: "en-a1" },
+        payload: { courseId: "en-a1", ...(retakeOf ? { retakeOf } : {}) },
       });
     const attempt = (await issue()).json().data;
     const snapshot = (
@@ -171,6 +171,51 @@ test("placement saves owned versioned answers and finalizes only accepted answer
       "Placement must not grant lesson/streak credit",
     );
     assert.equal((await save(accepted, 1)).statusCode, 409);
+    const enrollmentBefore = (
+      await app.inject({
+        method: "GET",
+        url: "/v1/enrollments",
+        headers: headers(),
+      })
+    ).json().data;
+    for (let reload = 0; reload < 2; reload++) {
+      const recovered = (await issue()).json().data;
+      assert.equal(
+        recovered.id,
+        attempt.id,
+        "Refresh after completion or a lost finish response must recover the result",
+      );
+      assert.deepEqual(recovered.result, results[0]!.json().data);
+    }
+    assert.equal(
+      (
+        await db.query("SELECT id FROM learning_attempts WHERE user_id=$1", [
+          userId,
+        ])
+      ).rows.length,
+      1,
+    );
+    assert.deepEqual(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/v1/enrollments",
+          headers: headers(),
+        })
+      ).json().data,
+      enrollmentBefore,
+    );
+    const retaken = (await issue(attempt.id)).json().data;
+    assert.notEqual(
+      retaken.id,
+      attempt.id,
+      "A new attempt needs an explicit retake",
+    );
+    assert.equal(
+      (await issue(attempt.id)).json().data.id,
+      retaken.id,
+      "Replaying retake cannot create another attempt",
+    );
     if (process.env.LEARNER_DEADLINE_TEST_URL) {
       const next = (await issue()).json().data;
       const blocker = new pg.Client({

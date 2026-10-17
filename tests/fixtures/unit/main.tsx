@@ -67,7 +67,16 @@ function Fixture() {
         "daily" ? (
         <Dashboard />
       ) : (
-        <LessonPage key={owner} lessonId={lessonId} />
+        <LessonPage
+          key={owner}
+          {...(new URLSearchParams(window.location.search).has("course")
+            ? {
+                courseId: new URLSearchParams(window.location.search).get(
+                  "course",
+                )!,
+              }
+            : { lessonId })}
+        />
       )}
     </AppContext.Provider>
   );

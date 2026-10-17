@@ -9,10 +9,13 @@ export interface SpeakingCommand {
   wav: string;
   mode: "free" | "sample";
   sampleIndex: number;
+  segmentStartSeconds?: number;
 }
 export interface SpeakingFeedback {
   requestId: string;
   clipId: string;
+  segmentStartSeconds?: number;
+  sampleIndex?: number;
   lessonId: string;
   lessonVersion: number;
   taskId: string;

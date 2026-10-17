@@ -124,14 +124,25 @@ export async function createLearningApp({
         ),
       }),
   );
-  app.post<{ Body: { courseId: string } }>(
+  app.post<{ Body: { courseId: string; retakeOf?: string } }>(
     "/v1/placement",
-    { schema: { body: objectSchema({ courseId: stringSchema(80) }) } },
+    {
+      schema: {
+        body: objectSchema(
+          {
+            courseId: stringSchema(80),
+            retakeOf: { type: "string", format: "uuid" },
+          },
+          ["courseId"],
+        ),
+      },
+    },
     async (request, reply) =>
       reply.status(201).send({
         data: await repository.issuePlacement(
           principalOf(request, secret),
           request.body.courseId,
+          request.body.retakeOf,
         ),
       }),
   );
