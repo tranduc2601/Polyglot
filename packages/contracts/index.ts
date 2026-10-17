@@ -1,5 +1,12 @@
 import type { LearningUnit } from "./learning-unit.js";
 export type Locale = "vi" | "en" | "zh";
+export type ThemeMode = "light" | "dark" | "system";
+export interface UserPreferences {
+  uiLocale?: Locale;
+  timezone?: string;
+  dateOfBirth?: string;
+  themeMode?: ThemeMode;
+}
 export type Skill =
   "reading" | "listening" | "speaking" | "typing" | "handwriting";
 export interface User {
@@ -11,6 +18,7 @@ export interface User {
   timezone: string;
   ageAssurance: "unverified" | "verified";
   dateOfBirth: string | null;
+  themeMode?: ThemeMode;
 }
 export interface Course {
   id: string;

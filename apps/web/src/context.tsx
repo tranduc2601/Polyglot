@@ -1,5 +1,10 @@
 import { createContext, useContext } from "react";
-import type { Locale, User } from "../../../packages/contracts/index.js";
+import type {
+  Locale,
+  User,
+  ThemeMode,
+  UserPreferences,
+} from "../../../packages/contracts/index.js";
 import type { CopyKey } from "./i18n.js";
 export type AppContextValue = {
   locale: Locale;
@@ -9,6 +14,10 @@ export type AppContextValue = {
   go: (path: string) => void;
   refresh: () => void;
   revision: number;
+  themeMode?: ThemeMode;
+  changeTheme?: (value: ThemeMode) => Promise<void>;
+  preferencesBusy?: boolean;
+  savePreferences?: (value: UserPreferences) => Promise<void>;
 };
 export const AppContext = createContext<AppContextValue | null>(null);
 export const useApp = () => useContext(AppContext)!;

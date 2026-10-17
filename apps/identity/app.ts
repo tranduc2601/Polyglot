@@ -9,6 +9,7 @@ import {
 } from "../../packages/runtime/http.js";
 import { AppError } from "../../packages/runtime/security.js";
 import { createIdentityRepository } from "./repository.js";
+import type { ThemeMode } from "../../packages/contracts/index.js";
 
 export async function createIdentityApp({
   db,
@@ -117,7 +118,12 @@ export async function createIdentityApp({
     data: await repository.current(principalOf(request, secret)),
   }));
   app.patch<{
-    Body: { uiLocale?: string; timezone?: string; dateOfBirth?: string };
+    Body: {
+      uiLocale?: string;
+      timezone?: string;
+      dateOfBirth?: string;
+      themeMode?: ThemeMode;
+    };
   }>(
     "/v1/me/preferences",
     {
@@ -126,6 +132,7 @@ export async function createIdentityApp({
           ...objectSchema(
             {
               uiLocale: { type: "string", enum: ["vi", "en", "zh"] },
+              themeMode: { type: "string", enum: ["light", "dark", "system"] },
               timezone: stringSchema(80),
               dateOfBirth: {
                 type: "string",

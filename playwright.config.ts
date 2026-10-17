@@ -8,7 +8,10 @@ export default defineConfig({
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
     trace: "retain-on-failure",
-    launchOptions: { executablePath: process.env.E2E_BROWSER_PATH },
+    launchOptions: {
+      executablePath: process.env.E2E_BROWSER_PATH,
+      args: process.env.E2E_SOFTWARE_RENDERING === "1" ? ["--disable-gpu"] : [],
+    },
   },
   webServer: process.env.E2E_BASE_URL
     ? undefined

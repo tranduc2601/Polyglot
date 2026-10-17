@@ -7,7 +7,7 @@ import {
   hashToken,
   type Principal,
 } from "../../packages/runtime/security.js";
-import type { User } from "../../packages/contracts/index.js";
+import type { User, ThemeMode } from "../../packages/contracts/index.js";
 import { isValidBirthDate } from "../../packages/contracts/age.js";
 
 interface UserRow {
@@ -21,6 +21,7 @@ interface UserRow {
   age_assurance: User["ageAssurance"];
   date_of_birth: string | null;
   status: string;
+  theme_mode: ThemeMode;
 }
 const userView = (row: UserRow): User => ({
   id: row.id,
@@ -31,6 +32,7 @@ const userView = (row: UserRow): User => ({
   timezone: row.timezone,
   ageAssurance: row.age_assurance,
   dateOfBirth: row.date_of_birth,
+  themeMode: row.theme_mode,
 });
 export async function createIdentityRepository(db: Database) {
   await db.migrate(
@@ -59,6 +61,10 @@ export async function createIdentityRepository(db: Database) {
   await db.migrate(
     "identity-003",
     "ALTER TABLE users ADD COLUMN date_of_birth TEXT CHECK(date_of_birth IS NULL OR (date_of_birth ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND date_of_birth::date <= CURRENT_DATE));",
+  );
+  await db.migrate(
+    "identity-004",
+    "ALTER TABLE users ADD COLUMN theme_mode TEXT NOT NULL DEFAULT 'system' CHECK(theme_mode IN ('light','dark','system'));",
   );
   async function createSession(user: User) {
     const sessionToken = randomBytes(32).toString("base64url");
@@ -232,7 +238,12 @@ export async function createIdentityRepository(db: Database) {
     },
     async preferences(
       principal: Principal,
-      input: { uiLocale?: string; timezone?: string; dateOfBirth?: string },
+      input: {
+        uiLocale?: string;
+        timezone?: string;
+        dateOfBirth?: string;
+        themeMode?: ThemeMode;
+      },
     ) {
       await this.current(principal);
       if (
@@ -249,12 +260,13 @@ export async function createIdentityRepository(db: Database) {
       }
       const row = (
         await db.query<UserRow>(
-          "UPDATE users SET ui_locale=COALESCE($2,ui_locale),timezone=COALESCE($3,timezone),date_of_birth=COALESCE($4,date_of_birth) WHERE id=$1 RETURNING *",
+          "UPDATE users SET ui_locale=COALESCE($2,ui_locale),timezone=COALESCE($3,timezone),date_of_birth=COALESCE($4,date_of_birth),theme_mode=COALESCE($5,theme_mode) WHERE id=$1 RETURNING *",
           [
             principal.userId,
             input.uiLocale ?? null,
             input.timezone ?? null,
             input.dateOfBirth ?? null,
+            input.themeMode ?? null,
           ],
         )
       ).rows[0]!;

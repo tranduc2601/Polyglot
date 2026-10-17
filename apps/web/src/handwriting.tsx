@@ -14,6 +14,17 @@ import {
 
 const SIZE = 320;
 const PADDING = 24;
+function writingColors() {
+  const style = getComputedStyle(document.documentElement);
+  const color = (name: string, fallback: string) =>
+    style.getPropertyValue(name).trim() || fallback;
+  return {
+    strokeColor: color("--glyph-stroke", "#22362e"),
+    outlineColor: color("--glyph-outline", "#cbd5ce"),
+    drawingColor: color("--glyph-drawing", "#176848"),
+    highlightColor: color("--glyph-hint", "#ca7950"),
+  };
+}
 const suggestions = [
   "人",
   "口",
@@ -337,10 +348,7 @@ export function Handwriting({
           padding: PADDING,
           showCharacter: true,
           showOutline: false,
-          strokeColor: "#22362e",
-          outlineColor: "#cbd5ce",
-          drawingColor: "#176848",
-          highlightColor: "#ca7950",
+          ...writingColors(),
           strokeAnimationSpeed: 0.8,
           delayBetweenStrokes: 250,
           strokeFadeDuration: 100,
@@ -413,6 +421,22 @@ export function Handwriting({
       ?.querySelector("svg")
       ?.setAttribute("aria-label", copy.pad);
   }, [copy.pad, state]);
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      const native = writer.current;
+      if (!native) return;
+      const colors = writingColors();
+      for (const name of Object.keys(colors) as (keyof typeof colors)[])
+        void native
+          .updateColor(name, colors[name], { duration: 0 })
+          .catch(() => {});
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    return () => observer.disconnect();
+  }, []);
 
   function loadCharacter(next = candidate.trim()) {
     try {
@@ -614,8 +638,8 @@ export function Handwriting({
           maxWidth: 360,
           aspectRatio: "1",
           margin: "16px auto",
-          border: "1px solid #d8ded8",
-          background: "#fcfdf9",
+          border: "1px solid var(--control-border, #d8ded8)",
+          background: "var(--surface-soft, #fcfdf9)",
         }}
       >
         <div ref={renderer} style={{ position: "absolute", inset: 0 }} />
@@ -634,7 +658,7 @@ export function Handwriting({
           <path
             d="M160 0V320M0 160H320M0 0L320 320M320 0L0 320"
             fill="none"
-            stroke="#bcc8bc"
+            stroke="var(--glyph-grid, #bcc8bc)"
             strokeWidth="0.6"
             strokeDasharray="4 5"
           />
@@ -645,8 +669,8 @@ export function Handwriting({
                 cx={marker.x}
                 cy={marker.y}
                 r="10"
-                fill="#fffdf7"
-                stroke="#b75535"
+                fill="var(--surface, #fffdf7)"
+                stroke="var(--glyph-hint, #b75535)"
                 strokeWidth="1.5"
               />
               <text
@@ -654,7 +678,7 @@ export function Handwriting({
                 y={marker.y}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill="#793c26"
+                fill="var(--glyph-hint, #793c26)"
                 fontSize="11"
                 fontWeight="700"
               >

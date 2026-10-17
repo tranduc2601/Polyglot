@@ -15,6 +15,7 @@ import { DailyStudyPlan } from "./daily-study-plan.js";
 import { CourseProgress } from "./course-progress.js";
 import { learnerCopy } from "./learner-copy.js";
 import { studyDays } from "./study-calendar.js";
+import { ThemePicker } from "./theme-picker.js";
 type DashboardData = {
   enrollments: Enrollment[];
   completed: number;
@@ -399,7 +400,16 @@ export function CoursePage({ id }: { id: string }) {
 }
 export { PrivateHistoryPage as History } from "./private-history.js";
 export function Settings() {
-  const { t, user, updateUser } = useApp();
+  const {
+    t,
+    user,
+    updateUser,
+    locale,
+    themeMode,
+    changeTheme,
+    preferencesBusy,
+    savePreferences,
+  } = useApp();
   const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth ?? "");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<DisplayError>("");
@@ -409,6 +419,14 @@ export function Settings() {
       <section className="card settings-card">
         <h3>{user.name}</h3>
         <p>{user.email}</p>
+        {themeMode && changeTheme && (
+          <ThemePicker
+            locale={locale}
+            mode={themeMode}
+            onChange={changeTheme}
+            disabled={preferencesBusy}
+          />
+        )}
         <h3>{t("timezone")}</h3>
         <p>Asia/Saigon</p>
         <h3>{t("ageNotice")}</h3>
@@ -425,8 +443,13 @@ export function Settings() {
               return;
             }
             setSaving(true);
-            void api<User>("/me/preferences", "PATCH", { dateOfBirth })
-              .then(updateUser)
+            void (
+              savePreferences
+                ? savePreferences({ dateOfBirth })
+                : api<User>("/me/preferences", "PATCH", { dateOfBirth }).then(
+                    updateUser,
+                  )
+            )
               .catch((error) => setMessage(error))
               .finally(() => setSaving(false));
           }}

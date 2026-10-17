@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BookOpen,
@@ -12,7 +12,12 @@ import {
   SquaresFour,
   SignOut,
 } from "@phosphor-icons/react";
-import type { Locale, User } from "../../../packages/contracts/index.js";
+import type {
+  Locale,
+  User,
+  ThemeMode,
+  UserPreferences,
+} from "../../../packages/contracts/index.js";
 import { api, ApiError, type DisplayError } from "./api.js";
 import { isValidBirthDate } from "../../../packages/contracts/age.js";
 import { translator, type CopyKey } from "./i18n.js";
@@ -24,6 +29,14 @@ import { Practice, Rankings } from "./community.js";
 import { Library } from "./library.js";
 import { Workshop } from "./workshop.js";
 import { Admin } from "./admin.js";
+import { ThemePicker } from "./theme-picker.js";
+import {
+  isThemeMode,
+  readActiveTheme,
+  readThemeMode,
+  rememberTheme,
+  paintTheme,
+} from "./theme.js";
 import "./style.css";
 const navigation: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
@@ -37,7 +50,10 @@ const navigation: [string, CopyKey, typeof House][] = [
 ];
 function App() {
   const [locale, setLocale] = useState<Locale>(() => {
-    const saved = localStorage.getItem("polyglot.locale");
+    let saved: string | null = null;
+    try {
+      saved = localStorage.getItem("polyglot.locale");
+    } catch {}
     return ["vi", "en", "zh"].includes(saved ?? "")
       ? (saved as Locale)
       : navigator.language.startsWith("zh")
@@ -52,6 +68,29 @@ function App() {
     [path, setPath] = useState(location.hash.slice(1) || "home"),
     [revision, setRevision] = useState(0),
     [error, setError] = useState<DisplayError>("");
+  const [themeMode, setThemeMode] = useState<ThemeMode>(readActiveTheme),
+    [pendingPreferences, setPendingPreferences] = useState(0);
+  const preferenceWrites = useRef<Promise<void>>(Promise.resolve()),
+    account = useRef(user);
+  account.current = user;
+  useLayoutEffect(() => {
+    if (booting) return;
+    const next =
+      user && isThemeMode(user.themeMode)
+        ? user.themeMode
+        : readThemeMode(user?.id ?? null);
+    setThemeMode(next);
+    paintTheme(next, matchMedia("(prefers-color-scheme: dark)").matches);
+    rememberTheme(user?.id ?? null, next);
+  }, [user?.id, booting]);
+  useLayoutEffect(() => {
+    if (booting) return;
+    const media = matchMedia("(prefers-color-scheme: dark)"),
+      update = () => paintTheme(themeMode, media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [themeMode, booting]);
   const go = (next: string) => {
     location.hash = next;
     setPath(next);
@@ -61,6 +100,7 @@ function App() {
   useEffect(() => {
     api<User>("/me")
       .then((u) => {
+        account.current = u;
         setUser(u);
         setLocale(
           ["vi", "en", "zh"].includes(u.uiLocale)
@@ -76,24 +116,53 @@ function App() {
   }, []);
   useEffect(() => {
     document.documentElement.lang = locale;
-    localStorage.setItem("polyglot.locale", locale);
+    try {
+      localStorage.setItem("polyglot.locale", locale);
+    } catch {}
   }, [locale]);
-  const localeWrites = useRef<Promise<void>>(Promise.resolve()),
-    account = useRef(user);
-  account.current = user;
+  async function savePreferences(patch: UserPreferences) {
+    if (!user) return;
+    const userId = user.id;
+    setPendingPreferences((n) => n + 1);
+    const operation = preferenceWrites.current.then(async () => {
+      if (account.current?.id !== userId) return;
+      const updated = await api<User>("/me/preferences", "PATCH", patch);
+      if (account.current?.id === userId) {
+        account.current = updated;
+        setUser(updated);
+      }
+    });
+    preferenceWrites.current = operation.catch(() => {});
+    try {
+      await operation;
+    } finally {
+      setPendingPreferences((n) => Math.max(0, n - 1));
+    }
+  }
   async function changeLocale(next: Locale) {
     setLocale(next);
     if (!user) return;
     const userId = user.id;
-    localeWrites.current = localeWrites.current.then(async () => {
-      if (account.current?.id !== userId) return;
+    try {
+      await savePreferences({ uiLocale: next });
+    } catch (e) {
+      if (account.current?.id === userId) setError(e as Error);
+    }
+  }
+  async function changeTheme(next: ThemeMode) {
+    if (!isThemeMode(next)) return;
+    const userId = user?.id ?? null;
+    if (userId) {
       try {
-        await api("/me/preferences", "PATCH", { uiLocale: next });
+        await savePreferences({ themeMode: next });
       } catch (e) {
         if (account.current?.id === userId) setError(e as Error);
+        return;
       }
-    });
-    await localeWrites.current;
+      if (account.current?.id !== userId) return;
+    }
+    setThemeMode(next);
+    rememberTheme(userId, next);
   }
   const localePicker = (
     <label className="locale-picker">
@@ -101,6 +170,7 @@ function App() {
       <select
         aria-label="Ngôn ngữ giao diện"
         value={locale}
+        disabled={pendingPreferences > 0}
         onChange={(e) => void changeLocale(e.target.value as Locale)}
       >
         <option value="vi">Tiếng Việt</option>
@@ -131,9 +201,16 @@ function App() {
         </div>
         <div className="auth-panel">
           {localePicker}
+          <ThemePicker
+            locale={locale}
+            mode={themeMode}
+            onChange={changeTheme}
+            disabled={pendingPreferences > 0}
+          />
           <Auth
             locale={locale}
             onUser={(u) => {
+              account.current = u;
               setUser(u);
               setLocale(
                 ["vi", "en", "zh"].includes(u.uiLocale)
@@ -184,7 +261,24 @@ function App() {
   }
   return (
     <AppContext.Provider
-      value={{ locale, t, user, updateUser: setUser, go, refresh, revision }}
+      value={{
+        locale,
+        t,
+        user,
+        updateUser: (next) => {
+          if (account.current?.id === next.id) {
+            account.current = next;
+            setUser(next);
+          }
+        },
+        go,
+        refresh,
+        revision,
+        themeMode,
+        changeTheme,
+        preferencesBusy: pendingPreferences > 0,
+        savePreferences,
+      }}
     >
       <div className="app-shell">
         <aside className="sidebar">
@@ -222,6 +316,7 @@ function App() {
               onClick={() =>
                 void api("/auth/logout", "POST", {})
                   .then(() => {
+                    account.current = null;
                     setUser(null);
                     go("home");
                   })
@@ -235,7 +330,15 @@ function App() {
         <div className="workspace">
           <header className="topbar">
             <span>LEARN / PRACTICE / REMEMBER</span>
-            {localePicker}
+            <div className="header-controls">
+              {localePicker}
+              <ThemePicker
+                locale={locale}
+                mode={themeMode}
+                onChange={changeTheme}
+                disabled={pendingPreferences > 0}
+              />
+            </div>
           </header>
           <main>
             <Alert>{error}</Alert>
