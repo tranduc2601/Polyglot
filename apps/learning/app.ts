@@ -12,7 +12,11 @@ import {
 import { createLearningRepository } from "./repository.js";
 import { createProductiveWorkRepository } from "./productive-work.js";
 import type { SaveProductiveWork } from "../../packages/contracts/productive-work.js";
-import { courseSchema, lessonSchema } from "./schemas.js";
+import {
+  courseSchema,
+  lessonSchema,
+  writingPracticeSchema,
+} from "./schemas.js";
 import type { Course } from "../../packages/contracts/index.js";
 import type { ContentLesson } from "./content.js";
 
@@ -266,16 +270,29 @@ export async function createLearningApp({
     "/v1/work",
     {
       schema: {
-        body: objectSchema({
-          requestId: { type: "string", format: "uuid" },
-          lessonId: stringSchema(80),
-          taskId: stringSchema(100),
-          lessonVersion: { type: "integer", minimum: 1, maximum: 10000 },
-          expectedRevision: { type: "integer", minimum: 0, maximum: 1000000 },
-          text: stringSchema(20000, 0),
-          checks: { type: "array", maxItems: 8, items: { type: "boolean" } },
-          action: { type: "string", enum: ["save", "submit", "self-review"] },
-        }),
+        body: objectSchema(
+          {
+            requestId: { type: "string", format: "uuid" },
+            lessonId: stringSchema(80),
+            taskId: stringSchema(100),
+            lessonVersion: { type: "integer", minimum: 1, maximum: 10000 },
+            expectedRevision: { type: "integer", minimum: 0, maximum: 1000000 },
+            text: stringSchema(20000, 0),
+            checks: { type: "array", maxItems: 8, items: { type: "boolean" } },
+            action: { type: "string", enum: ["save", "submit", "self-review"] },
+            practice: writingPracticeSchema,
+          },
+          [
+            "requestId",
+            "lessonId",
+            "taskId",
+            "lessonVersion",
+            "expectedRevision",
+            "text",
+            "checks",
+            "action",
+          ],
+        ),
       },
     },
     async (request) => ({

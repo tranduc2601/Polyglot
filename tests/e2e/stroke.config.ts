@@ -3,12 +3,18 @@ import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   testDir: ".",
+  outputDir: fileURLToPath(
+    new URL("../../.data/test-results/stroke", import.meta.url),
+  ),
   testMatch: "stroke-core.spec.ts",
   workers: 1,
   timeout: 30000,
   use: {
     baseURL: "http://127.0.0.1:5195",
-    launchOptions: { executablePath: process.env.E2E_BROWSER_PATH },
+    launchOptions: {
+      executablePath: process.env.E2E_BROWSER_PATH,
+      args: process.env.E2E_SOFTWARE_RENDERING === "1" ? ["--disable-gpu"] : [],
+    },
   },
   webServer: {
     command:

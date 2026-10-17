@@ -105,16 +105,49 @@ const unitSchema = objectSchema({
     12,
   ),
   tasks: arrayOf(
-    objectSchema({
-      id: stringSchema(100),
-      kind: { type: "string", enum: ["writing", "speaking"] },
-      prompt: localized,
-      model: stringSchema(10000),
-      minLength: positive,
-      maxLength: positive,
-      lengthUnit: { type: "string", enum: ["words", "characters"] },
-      rubric: arrayOf(localized, 3, 8),
-    }),
+    {
+      ...objectSchema(
+        {
+          id: stringSchema(100),
+          kind: { type: "string", enum: ["writing", "speaking"] },
+          practiceTier: {
+            type: "string",
+            enum: ["glyph", "word", "sentence", "paragraph"],
+          },
+          optional: { type: "boolean" },
+          prompt: localized,
+          model: stringSchema(10000),
+          minLength: positive,
+          maxLength: positive,
+          lengthUnit: { type: "string", enum: ["words", "characters"] },
+          rubric: arrayOf(localized, 3, 8),
+        },
+        [
+          "id",
+          "kind",
+          "prompt",
+          "model",
+          "minLength",
+          "maxLength",
+          "lengthUnit",
+          "rubric",
+        ],
+      ),
+      dependencies: { practiceTier: ["optional"], optional: ["practiceTier"] },
+      allOf: [
+        {
+          if: { required: ["practiceTier"] },
+          then: { properties: { kind: { const: "writing" } } },
+        },
+        {
+          if: {
+            required: ["practiceTier"],
+            properties: { practiceTier: { const: "paragraph" } },
+          },
+          then: { properties: { optional: { const: true } } },
+        },
+      ],
+    },
     2,
     6,
   ),
@@ -131,4 +164,56 @@ const unitSchema = objectSchema({
 export const lessonSchema = {
   ...baseLessonSchema,
   properties: { ...baseLessonSchema.properties, unit: unitSchema },
+};
+
+export const writingPracticeSchema = {
+  anyOf: [
+    { type: "null" },
+    objectSchema(
+      {
+        mode: { type: "string", enum: ["typing", "drawing", "both"] },
+        drawing: {
+          oneOf: [
+            objectSchema({
+              kind: { const: "guided-hanzi", type: "string" },
+              glyphs: arrayOf(
+                objectSchema({
+                  index: { type: "integer", minimum: 0, maximum: 63 },
+                  character: stringSchema(2),
+                  expectedStrokes: {
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 100,
+                  },
+                  correctStrokes: { type: "integer", minimum: 0, maximum: 100 },
+                  mistakes: { type: "integer", minimum: 0, maximum: 1000000 },
+                  hints: { type: "integer", minimum: 0, maximum: 1000000 },
+                }),
+                0,
+                64,
+              ),
+            }),
+            objectSchema({
+              kind: { const: "freehand", type: "string" },
+              strokes: arrayOf(
+                arrayOf(
+                  {
+                    type: "array",
+                    minItems: 2,
+                    maxItems: 2,
+                    items: { type: "number", minimum: 0, maximum: 1 },
+                  },
+                  1,
+                  128,
+                ),
+                0,
+                256,
+              ),
+            }),
+          ],
+        },
+      },
+      ["mode"],
+    ),
+  ],
 };

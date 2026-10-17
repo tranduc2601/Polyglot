@@ -2,6 +2,38 @@
   width: 100%;
   min-width: 0;
 }
+.freehand-pad {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 2;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  background: var(--surface-soft);
+  touch-action: none;
+}
+.freehand-pad path {
+  fill: none;
+  stroke: var(--glyph-drawing);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.optional-writing > summary {
+  cursor: pointer;
+  padding: 16px 0;
+  font-weight: 600;
+}
+.workshop-grid[data-mode="typing"],
+.workshop-grid[data-mode="drawing"] {
+  grid-template-columns: 1fr;
+}
+.work-review {
+  margin-top: 20px;
+}
+.work-review > summary {
+  cursor: pointer;
+}
 .message-compose .pinyin-input {
   flex: 1;
 }

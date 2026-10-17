@@ -17,6 +17,7 @@ import {
 import { diagnosticBank, diagnosticLevel } from "./diagnostic.js";
 import { studyPlan } from "./study-plan.js";
 import { placementQuestion } from "./placement-choices.js";
+import { validWritingTasks } from "../../packages/contracts/learning-unit.js";
 
 interface EnrollmentRow {
   id: string;
@@ -171,6 +172,10 @@ export async function createLearningRepository(db: Database) {
       "INSERT INTO lesson_revisions(lesson_id,version,content) SELECT id,version,content FROM lessons ON CONFLICT(lesson_id,version) DO NOTHING",
     );
     for (const { before, after } of seededLessonRevisions) {
+      await tx.query(
+        "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3) ON CONFLICT(lesson_id,version) DO NOTHING",
+        [before.id, before.version, JSON.stringify(before)],
+      );
       const original = JSON.stringify(before);
       const eligible = await tx.query(
         `SELECT l.id FROM lessons l JOIN lesson_revisions r ON r.lesson_id=l.id AND r.version=l.version
@@ -420,11 +425,13 @@ export async function createLearningRepository(db: Database) {
             ),
           )
           .slice(0, 6);
-        const rich = contentRows.some((row) => row.content.unit);
+        const rich =
+          course.level !== "Foundation" &&
+          contentRows.some((row) => row.content.unit);
         const richRows = rich
           ? (
               await tx.query<{ content: ContentLesson }>(
-                "SELECT s.content FROM lessons s JOIN courses c ON c.id=s.course_id JOIN languages l ON l.code=c.language WHERE c.language=$1 AND c.published=true AND l.state='published' AND s.content->'unit' IS NOT NULL ORDER BY (s.content->>'level')::integer,(s.content->>'position')::integer",
+                "SELECT s.content FROM lessons s JOIN courses c ON c.id=s.course_id JOIN languages l ON l.code=c.language WHERE c.language=$1 AND c.published=true AND l.state='published' AND c.content->>'level'<>'Foundation' AND s.content->'unit' IS NOT NULL ORDER BY (s.content->>'level')::integer,(s.content->>'position')::integer",
                 [course.language],
               )
             ).rows
@@ -982,6 +989,12 @@ export async function createLearningRepository(db: Database) {
     ) {
       if (lesson.id !== id)
         throw new AppError(400, "ID_MISMATCH", "Mã bài không khớp.");
+      if (lesson.unit && !validWritingTasks(lesson.unit.tasks))
+        throw new AppError(
+          400,
+          "INVALID_WRITING_TASK",
+          "Kiểm tra bậc luyện viết, mẫu chữ, tính tùy chọn và mã nhiệm vụ.",
+        );
       if (
         new Set(lesson.questions.map((q) => q.id)).size !==
         lesson.questions.length

@@ -4,6 +4,65 @@ import { text } from "./i18n.js";
 import { AudioSample } from "./audio-sample.js";
 import { ProductiveTask } from "./productive-work.js";
 import { unitCopy } from "./unit-copy.js";
+import { useState } from "react";
+import { writingCopy } from "./writing-copy.js";
+
+function WritingChoices(props: {
+  lesson: Lesson;
+  explanation: string;
+  language: string;
+}) {
+  const { user, locale } = useApp(),
+    c = writingCopy(locale);
+  const tasks = props.lesson.unit!.tasks.filter(
+    (task) =>
+      task.kind === "writing" &&
+      task.practiceTier &&
+      task.practiceTier !== "paragraph",
+  );
+  const cacheKey = `polyglot.writing-target.${JSON.stringify([user.id, props.lesson.id, props.lesson.version])}`;
+  const [selected, setSelected] = useState(() => {
+    try {
+      const stored = localStorage.getItem(cacheKey);
+      if (tasks.some((task) => task.id === stored)) return stored!;
+    } catch {}
+    return tasks[0]!.id;
+  });
+  return (
+    <div id="lesson-writing" data-lesson-section tabIndex={-1}>
+      {tasks.length > 1 && (
+        <label>
+          {c.target}
+          <select
+            aria-label={c.target}
+            value={selected}
+            onChange={(event) => {
+              setSelected(event.target.value);
+              try {
+                localStorage.setItem(cacheKey, event.target.value);
+              } catch {}
+            }}
+          >
+            {tasks.map((task) => (
+              <option key={task.id} value={task.id}>
+                {task.model}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {tasks.map((task) => (
+        <div
+          className="writing-practice-target"
+          key={task.id}
+          hidden={selected !== task.id}
+        >
+          <ProductiveTask {...props} task={task} />
+        </div>
+      ))}
+    </div>
+  );
+}
 export function LearningUnitView({
   lesson,
   explanation,
@@ -21,6 +80,12 @@ export function LearningUnitView({
     copy = unitCopy(locale),
     unit = lesson.unit;
   if (!unit) return null;
+  const shortWriting = unit.tasks.filter(
+    (task) =>
+      task.kind === "writing" &&
+      task.practiceTier &&
+      task.practiceTier !== "paragraph",
+  );
   return (
     <div className="learning-unit">
       <section
@@ -92,12 +157,27 @@ export function LearningUnitView({
         ))}
       </section>
       <div className="productive-grid">
-        {unit.tasks.map((task) => (
-          <ProductiveTask
-            key={`${user.id}:${lesson.id}:${lesson.version}:${task.id}`}
-            {...{ lesson, task, explanation, language }}
+        {shortWriting.length > 0 && (
+          <WritingChoices
+            key={`${user.id}:${lesson.id}:${lesson.version}`}
+            {...{ lesson, explanation, language }}
           />
-        ))}
+        )}
+        {unit.tasks
+          .filter((task) => !shortWriting.includes(task))
+          .map((task) =>
+            task.optional ? (
+              <details key={task.id} className="optional-writing">
+                <summary>{writingCopy(locale).advanced}</summary>
+                <ProductiveTask {...{ lesson, task, explanation, language }} />
+              </details>
+            ) : (
+              <ProductiveTask
+                key={`${user.id}:${lesson.id}:${lesson.version}:${task.id}`}
+                {...{ lesson, task, explanation, language }}
+              />
+            ),
+          )}
       </div>
       <section
         id="lesson-review"

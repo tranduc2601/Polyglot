@@ -4,6 +4,7 @@ import { text } from "./i18n.js";
 import { useApp } from "./context.js";
 import { api, type DisplayError } from "./api.js";
 import { Alert } from "./ui.js";
+import { writingCopy } from "./writing-copy.js";
 
 const copy = {
   en: {
@@ -53,6 +54,13 @@ export function FeedbackDetails({
     c = copy[locale];
   return (
     <div className="feedback-details">
+      {feedback.targetMatch && (
+        <p data-testid="writing-target-match">
+          <strong>
+            {writingCopy(locale).match}: {feedback.targetMatch.percent}%
+          </strong>
+        </p>
+      )}
       {!!feedback.observed.length && <h4>{c.observed}</h4>}
       {feedback.observed.map((item) => (
         <p key={item.code}>{text(item.message, explanation)}</p>
@@ -82,16 +90,20 @@ export function FeedbackDetails({
           </ul>
         </>
       )}
-      <p>{c.compare}</p>
-      <details>
-        <summary>{c.next}</summary>
-        <p className="target-text">{feedback.model}</p>
-        <ul>
-          {feedback.rubric.map((criterion, index) => (
-            <li key={index}>{text(criterion, explanation)}</li>
-          ))}
-        </ul>
-      </details>
+      {!feedback.targetMatch && (
+        <>
+          <p>{c.compare}</p>
+          <details>
+            <summary>{c.next}</summary>
+            <p className="target-text">{feedback.model}</p>
+            <ul>
+              {feedback.rubric.map((criterion, index) => (
+                <li key={index}>{text(criterion, explanation)}</li>
+              ))}
+            </ul>
+          </details>
+        </>
+      )}
       {!!feedback.focus.length && (
         <details>
           <summary>{c.focus}</summary>

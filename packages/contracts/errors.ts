@@ -1,6 +1,26 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  WORK_PRACTICE_INVALID: [
+    "Phần viết tay không khớp kiểu luyện hoặc mẫu của bài tập.",
+    "The drawing does not match this task's practice type or model.",
+    "手写内容与本题的练习类型或范例不匹配。",
+  ],
+  WORK_DRAWING_LIMIT: [
+    "Bản vẽ quá lớn. Hãy bớt nét hoặc tách thành lượt luyện ngắn hơn.",
+    "This drawing is too large. Use fewer strokes or a shorter practice session.",
+    "手写内容过大，请减少笔画或分成较短的练习。",
+  ],
+  WORK_DRAWING_INCOMPLETE: [
+    "Hãy hoàn thành phần viết tay trước khi nộp.",
+    "Complete the handwriting practice before submitting.",
+    "请先完成手写练习再提交。",
+  ],
+  INVALID_WRITING_TASK: [
+    "Kiểm tra bậc luyện viết, mẫu chữ, tính tùy chọn và mã nhiệm vụ.",
+    "Check writing tiers, character models, optional status and unique task IDs.",
+    "请检查书写层级、范字、可选状态以及任务编号是否唯一。",
+  ],
   SPEECH_VERSION: [
     "Bài học đã đổi. Giữ bản thu và mở lại bài học.",
     "The lesson changed. Keep your recording and reopen the lesson.",

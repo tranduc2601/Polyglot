@@ -2,6 +2,9 @@ import { defineConfig } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 export default defineConfig({
   testDir: ".",
+  outputDir: fileURLToPath(
+    new URL("../../.data/test-results/unit", import.meta.url),
+  ),
   testMatch: [
     "placement-timing.spec.ts",
     "unit-work.spec.ts",
@@ -17,6 +20,9 @@ export default defineConfig({
       args: [
         "--use-fake-ui-for-media-stream",
         "--use-fake-device-for-media-stream",
+        ...(process.env.E2E_SOFTWARE_RENDERING === "1"
+          ? ["--disable-gpu"]
+          : []),
       ],
     },
   },

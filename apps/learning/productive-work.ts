@@ -10,9 +10,11 @@ import {
 } from "../../packages/contracts/productive-work.js";
 import type { ContentLesson } from "./content.js";
 import type { LearningUnit } from "../../packages/contracts/learning-unit.js";
+import { validateWritingPractice } from "./writing-practice.js";
 
 type Task = LearningUnit["tasks"][number];
 interface WorkRow {
+  practice: ProductiveWork["practice"];
   feedback: WorkFeedback | null;
   id: string;
   user_id: string;
@@ -27,6 +29,7 @@ interface WorkRow {
   updated_at: Date;
 }
 const view = (row: WorkRow): ProductiveWork => ({
+  practice: row.practice ?? null,
   feedback: row.feedback ?? null,
   id: row.id,
   lessonId: row.lesson_id,
@@ -52,6 +55,7 @@ const hashInput = (input: SaveProductiveWork) =>
         input.text,
         input.checks,
         input.action,
+        ...(input.practice !== undefined ? [["practice", input.practice]] : []),
       ]),
     )
     .digest("hex");
@@ -79,6 +83,10 @@ export async function createProductiveWorkRepository(db: Database) {
       revision INTEGER NOT NULL,feedback JSONB NOT NULL,PRIMARY KEY(work_id,revision));
     CREATE INDEX learning_work_feedback_owner ON learning_work_feedback(user_id,work_id,revision DESC);`,
   );
+  await db.migrate(
+    "learning-work-003",
+    "ALTER TABLE learning_work ADD COLUMN practice JSONB;",
+  );
   return {
     async feedbackHistory(principal: Principal, workId: string) {
       return (
@@ -103,7 +111,12 @@ export async function createProductiveWorkRepository(db: Database) {
           [principal.userId],
         )
       ).rows.map((row) => {
-        const { text: _text, checks: _checks, ...summary } = view(row);
+        const {
+          text: _text,
+          checks: _checks,
+          practice: _practice,
+          ...summary
+        } = view(row);
         return summary;
       });
     },
@@ -194,9 +207,31 @@ export async function createProductiveWorkRepository(db: Database) {
             "WORK_TASK_NOT_FOUND",
             "Không tìm thấy nhiệm vụ luyện tập.",
           );
+        if (
+          task.practiceTier &&
+          task.practiceTier !== "paragraph" &&
+          input.text.length > 2048
+        )
+          throw new AppError(
+            422,
+            "WORK_LENGTH",
+            "Bài luyện ngắn không được vượt quá 2048 ký tự.",
+          );
+        const practice =
+          input.practice === undefined
+            ? (current?.practice ?? null)
+            : input.practice;
+        if (input.practice !== undefined || practice)
+          validateWritingPractice(
+            task,
+            lesson.language,
+            practice,
+            input.action !== "save",
+          );
         const length = productiveLength(input.text, task.lengthUnit);
         if (
           input.action !== "save" &&
+          practice?.mode !== "drawing" &&
           (length < task.minLength || length > task.maxLength)
         )
           throw new AppError(
@@ -208,7 +243,9 @@ export async function createProductiveWorkRepository(db: Database) {
           if (
             !current ||
             current.status === "draft" ||
-            current.text !== input.text
+            current.text !== input.text ||
+            JSON.stringify(current.practice ?? null) !==
+              JSON.stringify(practice)
           )
             throw new AppError(
               409,
@@ -247,7 +284,7 @@ export async function createProductiveWorkRepository(db: Database) {
           language: lesson.language,
         };
         const feedback =
-          input.action === "submit"
+          input.action === "submit" && practice?.mode !== "drawing"
             ? workFeedback({
                 text: input.text,
                 language: snapshot.language,
@@ -265,9 +302,9 @@ export async function createProductiveWorkRepository(db: Database) {
         const saved = (
           await tx.query<WorkRow>(
             `
-          INSERT INTO learning_work(id,user_id,lesson_id,lesson_version,task_id,snapshot,text,checks,status,revision,feedback)
-          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-          ON CONFLICT(user_id,lesson_id,lesson_version,task_id) DO UPDATE SET text=EXCLUDED.text,checks=EXCLUDED.checks,status=EXCLUDED.status,revision=EXCLUDED.revision,feedback=EXCLUDED.feedback,updated_at=now()
+          INSERT INTO learning_work(id,user_id,lesson_id,lesson_version,task_id,snapshot,text,checks,status,revision,feedback,practice)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+          ON CONFLICT(user_id,lesson_id,lesson_version,task_id) DO UPDATE SET text=EXCLUDED.text,checks=EXCLUDED.checks,status=EXCLUDED.status,revision=EXCLUDED.revision,feedback=EXCLUDED.feedback,practice=EXCLUDED.practice,updated_at=now()
           RETURNING *`,
             [
               current?.id ?? randomUUID(),
@@ -281,6 +318,7 @@ export async function createProductiveWorkRepository(db: Database) {
               status,
               input.expectedRevision + 1,
               feedback ? JSON.stringify(feedback) : null,
+              practice ? JSON.stringify(practice) : null,
             ],
           )
         ).rows[0]!;

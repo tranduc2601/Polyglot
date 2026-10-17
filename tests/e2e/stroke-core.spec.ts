@@ -458,11 +458,8 @@ test("actual Workshop remembers the active character and resumes after mode swit
     exact: true,
   });
   await mode.selectOption("typing");
-  await expect(engine).toHaveCount(0);
+  await expect(engine).toBeHidden();
   await mode.selectOption("both");
-  await page
-    .getByRole("button", { name: "Resume practice", exact: true })
-    .click();
   await expect(engine).toHaveAttribute("data-correct-strokes", "1");
   await page.reload();
   await workshop(page, true);

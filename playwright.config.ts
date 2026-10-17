@@ -1,6 +1,7 @@
 import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/e2e",
+  outputDir: ".data/test-results/app",
   timeout: 40000,
   expect: { timeout: 10000 },
   fullyParallel: false,

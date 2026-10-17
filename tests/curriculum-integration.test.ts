@@ -63,7 +63,7 @@ test("rich units seed immutable revisions, course summaries stay small, and exam
     assert.equal(summary.unit, undefined);
     assert.equal(summary.questions, undefined);
     assert.equal(summary.text, undefined);
-    assert.equal(summary.version, 1);
+    assert.equal(summary.version, 2);
     assert.ok(catalog.rawPayload.length < 10000);
     const lesson = (
       await app.inject({ url: "/v1/lessons/en-a1-01", headers })
@@ -115,14 +115,16 @@ test("rich units seed immutable revisions, course summaries stay small, and exam
       assert.equal(question.feedback, undefined);
       assert.equal(question.passageId, attempt.passages[0].id);
     }
+    const editorVersion = lesson.version + 1;
     await db.query(
-      "UPDATE lessons SET version=2,content=$1 WHERE id='en-a1-01'",
+      "UPDATE lessons SET version=$2,content=$1 WHERE id='en-a1-01'",
       [
         JSON.stringify({
           ...lessons.find((item) => item.id === "en-a1-01")!,
-          version: 2,
+          version: editorVersion,
           text: "An editor's newly published passage.",
         }),
+        editorVersion,
       ],
     );
     await createLearningRepository(db);
@@ -131,10 +133,10 @@ test("rich units seed immutable revisions, course summaries stay small, and exam
         "SELECT version,content FROM lesson_revisions WHERE lesson_id='en-a1-01' ORDER BY version",
       )
     ).rows;
-    assert.equal(revisions.length, 2);
+    assert.equal(revisions.length, 3);
     assert.equal(revisions[0]!.content.text, lesson.text);
     assert.equal(
-      revisions[1]!.content.text,
+      revisions[2]!.content.text,
       "An editor's newly published passage.",
     );
     const oldWork = await app.inject({

@@ -69,8 +69,7 @@ const labels = {
     stroke: "Stroke",
     mistakes: "Retries",
     hints: "Hints",
-    notice:
-      "Practice accuracy counts accepted strokes and retries. This assisted exercise is not a certified handwriting assessment.",
+    accuracy: "Accepted stroke attempts",
     saved: "Latest completed practice",
     source: "Stroke data and licenses",
     stop: "Stop demonstration",
@@ -103,8 +102,7 @@ const labels = {
     stroke: "Nét",
     mistakes: "Lượt viết sai",
     hints: "Gợi ý",
-    notice:
-      "Điểm luyện tập tính theo số nét đúng và lượt viết lại. Bài luyện có hỗ trợ này chưa xác nhận trình độ viết tay.",
+    accuracy: "Lượt nét đúng",
     saved: "Lượt luyện hoàn thành gần nhất",
     source: "Nguồn nét chữ và giấy phép",
     stop: "Dừng viết mẫu",
@@ -134,8 +132,7 @@ const labels = {
     stroke: "笔画",
     mistakes: "错误次数",
     hints: "提示次数",
-    notice:
-      "练习准确率根据正确笔画和重试次数计算。本辅助练习不能认证书写水平。",
+    accuracy: "笔画尝试通过率",
     saved: "最近完成的练习",
     source: "笔画来源与许可",
     stop: "停止演示",
@@ -275,12 +272,14 @@ export function Handwriting({
   locale = "vi",
   onCharacterChange,
   onComplete,
+  practiceScope,
 }: {
   character: string;
   userId: string;
   locale?: Locale;
   onCharacterChange?: (character: string) => void;
   onComplete?: (result: PracticeResult) => void;
+  practiceScope?: string;
 }) {
   const copy = labels[locale];
   const [data, setData] = useState<CharacterJson | null>(null);
@@ -302,7 +301,10 @@ export function Handwriting({
   const operation = useRef(0);
   const hintsRef = useRef(0);
   const draftRef = useRef<PracticeDraft | null>(null);
-  const draftKey = `polyglot.hanzi-draft.${encodeURIComponent(userId)}.${character}`;
+  const storageOwner = practiceScope
+    ? `${userId}.task.${encodeURIComponent(practiceScope)}`
+    : userId;
+  const draftKey = `polyglot.hanzi-draft.${encodeURIComponent(storageOwner)}.${character}`;
   const callbacks = useRef({ onComplete });
   callbacks.current = { onComplete };
 
@@ -327,7 +329,8 @@ export function Handwriting({
     setStorageUnavailable(false);
     try {
       const saved = JSON.parse(
-        localStorage.getItem(`polyglot.hanzi.${userId}.${character}`) ?? "null",
+        localStorage.getItem(`polyglot.hanzi.${storageOwner}.${character}`) ??
+          "null",
       ) as PracticeResult | null;
       setResult(
         saved?.rubric === "hanzi-writer-practice-v1" &&
@@ -414,7 +417,7 @@ export function Handwriting({
       writer.current = null;
       target.replaceChildren();
     };
-  }, [character, userId, revision]);
+  }, [character, userId, revision, practiceScope]);
 
   useEffect(() => {
     renderer.current
@@ -449,6 +452,10 @@ export function Handwriting({
   }
 
   async function replay(selected?: number) {
+    renderer.current?.parentElement?.scrollIntoView({
+      block: "center",
+      behavior: "instant",
+    });
     const native = writer.current;
     if (!native || !data) return;
     const token = ++operation.current;
@@ -495,6 +502,10 @@ export function Handwriting({
   }
 
   function practice(resume = false) {
+    renderer.current?.parentElement?.scrollIntoView({
+      block: "center",
+      behavior: "instant",
+    });
     const native = writer.current;
     if (!native || !data) return;
     const token = ++operation.current;
@@ -570,7 +581,7 @@ export function Handwriting({
         storeDraft(null);
         try {
           localStorage.setItem(
-            `polyglot.hanzi.${userId}.${character}`,
+            `polyglot.hanzi.${storageOwner}.${character}`,
             JSON.stringify(completed),
           );
         } catch {
@@ -794,12 +805,11 @@ export function Handwriting({
       {storageUnavailable && <p role="status">{copy.storageUnavailable}</p>}
       {result && (
         <p className="hanzi-score" data-testid="practice-score">
-          <strong>{result.score}%</strong> ·{" "}
+          {copy.accuracy}: <strong>{result.score}%</strong> ·{" "}
           {state === "complete" ? copy.complete : copy.saved} · {copy.mistakes}:{" "}
           {result.mistakes}
         </p>
       )}
-      <p className="muted">{copy.notice}</p>
       <details className="hanzi-attribution">
         <summary>{copy.source}</summary>
         <p>

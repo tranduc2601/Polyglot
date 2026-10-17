@@ -5,6 +5,9 @@ import {
   productiveLength,
   type ProductiveWork,
   type SaveProductiveWork,
+  type WritingPractice,
+  isWritingPractice,
+  writingDrawingComplete,
 } from "../../../packages/contracts/productive-work.js";
 import { api, ApiError, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
@@ -15,8 +18,11 @@ import { AudioSample } from "./audio-sample.js";
 import { unitCopy } from "./unit-copy.js";
 import { LocalSpeaking } from "./local-speaking.js";
 import { ResponseFeedback } from "./work-feedback.js";
+import { WritingPad } from "./writing-pad.js";
+import { writingCopy } from "./writing-copy.js";
 type Task = LearningUnit["tasks"][number];
 type Draft = {
+  practice?: WritingPractice | null;
   text: string;
   checks: boolean[];
   baseRevision: number;
@@ -32,6 +38,7 @@ function readDraft(key: string, lesson: Lesson, task: Task): Draft | null {
       !Array.isArray(raw.checks) ||
       raw.checks.length > 8 ||
       raw.checks.some((item) => typeof item !== "boolean") ||
+      (raw.practice != null && !isWritingPractice(raw.practice)) ||
       !Number.isSafeInteger(raw.baseRevision) ||
       raw.baseRevision < 0
     )
@@ -43,6 +50,8 @@ function readDraft(key: string, lesson: Lesson, task: Task): Draft | null {
         raw.pending.taskId !== task.id ||
         raw.pending.expectedRevision !== raw.baseRevision ||
         raw.pending.text !== raw.text ||
+        JSON.stringify(raw.pending.practice ?? null) !==
+          JSON.stringify(raw.practice ?? null) ||
         !/^[a-f0-9-]{36}$/i.test(raw.pending.requestId) ||
         !["save", "submit", "self-review"].includes(raw.pending.action) ||
         !Array.isArray(raw.pending.checks))
@@ -66,6 +75,11 @@ export function ProductiveTask({
 }) {
   const { user, locale, t } = useApp(),
     copy = unitCopy(locale);
+  const writing = writingCopy(locale),
+    shortWriting =
+      task.kind === "writing" &&
+      !!task.practiceTier &&
+      task.practiceTier !== "paragraph";
   const cacheKey = `polyglot.work.${JSON.stringify([user.id, lesson.id, lesson.version, task.id])}`;
   const restored = useRef(readDraft(cacheKey, lesson, task));
   const [draft, setDraft] = useState<Draft>(
@@ -86,6 +100,7 @@ export function ProductiveTask({
     [conflict, setConflict] = useState(false),
     [compared, setCompared] = useState(false),
     [storageFailed, setStorageFailed] = useState(false),
+    [composing, setComposing] = useState(false),
     [error, setError] = useState<DisplayError>("");
   const alive = useRef(true),
     controllers = useRef(new Set<AbortController>());
@@ -144,6 +159,7 @@ export function ProductiveTask({
       if ((initial || loadFailed) && !restored.current && !dirty)
         setDraft({
           text: current?.text ?? "",
+          practice: current?.practice,
           checks: current?.checks ?? [],
           baseRevision: current?.revision ?? 0,
           pending: null,
@@ -178,6 +194,7 @@ export function ProductiveTask({
   function adoptServer() {
     setDraft({
       text: saved?.text ?? "",
+      practice: saved?.practice,
       checks: saved?.checks ?? [],
       baseRevision: saved?.revision ?? 0,
       pending: null,
@@ -189,7 +206,7 @@ export function ProductiveTask({
     clearCache();
   }
   async function save(action: SaveProductiveWork["action"]) {
-    if (busy || loading || loadFailed || conflict) return;
+    if (busy || loading || loadFailed || conflict || composing) return;
     const command = draft.pending ?? {
       requestId: crypto.randomUUID(),
       lessonId: lesson.id,
@@ -202,8 +219,15 @@ export function ProductiveTask({
           ? task.rubric.map((_, i) => !!draft.checks[i])
           : [],
       action,
+      ...(shortWriting
+        ? { practice: draft.practice ?? { mode: "typing" as const } }
+        : {}),
     };
-    const next = { ...draft, pending: command };
+    const next = {
+      ...draft,
+      practice: command.practice ?? draft.practice,
+      pending: command,
+    };
     remember(next);
     setBusy(true);
     setError("");
@@ -220,6 +244,7 @@ export function ProductiveTask({
       setSaved(result);
       setDraft({
         text: result.text,
+        practice: result.practice,
         checks: result.checks,
         baseRevision: result.revision,
         pending: null,
@@ -242,12 +267,22 @@ export function ProductiveTask({
     }
   }
   const frozen = loading || busy || !!draft.pending;
+  const practice = draft.practice ?? { mode: "typing" as const };
+  const samePractice =
+    JSON.stringify(saved?.practice ?? null) ===
+    JSON.stringify(draft.practice ?? null);
   const count = productiveLength(draft.text, task.lengthUnit),
-    validLength = count >= task.minLength && count <= task.maxLength;
+    validLength =
+      ((shortWriting && practice.mode === "drawing") ||
+        (count >= task.minLength && count <= task.maxLength)) &&
+      (!shortWriting ||
+        practice.mode === "typing" ||
+        writingDrawingComplete(practice, task.model));
   const canReview =
     saved &&
     saved.status !== "draft" &&
     saved.text === draft.text &&
+    samePractice &&
     saved.revision === draft.baseRevision;
   const name = task.kind === "writing" ? copy.writing : copy.speaking;
   const status =
@@ -277,7 +312,34 @@ export function ProductiveTask({
       aria-label={name}
     >
       <h2>{name}</h2>
+      {task.practiceTier && (
+        <p className="eyebrow">{writing[task.practiceTier]}</p>
+      )}
       <p>{text(task.prompt, explanation)}</p>
+      {shortWriting && (
+        <label>
+          {writing.mode}
+          <select
+            aria-label={writing.mode}
+            value={practice.mode}
+            disabled={frozen || conflict || composing}
+            onChange={(event) =>
+              remember({
+                ...draft,
+                practice: {
+                  ...practice,
+                  mode: event.target.value as WritingPractice["mode"],
+                },
+                checks: [],
+              })
+            }
+          >
+            <option value="typing">{writing.typing}</option>
+            <option value="drawing">{writing.drawing}</option>
+            <option value="both">{writing.both}</option>
+          </select>
+        </label>
+      )}
       {task.kind === "speaking" && (
         <LocalSpeaking
           explanation={explanation}
@@ -291,41 +353,67 @@ export function ProductiveTask({
           }
         />
       )}
-      <details>
-        <summary>{copy.model}</summary>
-        {task.kind === "writing" ? (
-          <p className="target-text" lang={lesson.audioLocale}>
-            {task.model}
-          </p>
-        ) : (
-          <AudioSample
-            lesson={{ text: task.model, audioLocale: lesson.audioLocale }}
-          />
-        )}
-      </details>
-      <label>
-        {task.kind === "writing" ? copy.writingDraft : copy.speakingDraft}
-        <ChineseInput
-          aria-label={
-            task.kind === "writing" ? copy.writingDraft : copy.speakingDraft
-          }
-          enabled={target}
+      {shortWriting ? (
+        <p className="target-text" lang={lesson.audioLocale}>
+          {task.model}
+        </p>
+      ) : (
+        <details>
+          <summary>{copy.model}</summary>
+          {task.kind === "writing" ? (
+            <p className="target-text" lang={lesson.audioLocale}>
+              {task.model}
+            </p>
+          ) : (
+            <AudioSample
+              lesson={{ text: task.model, audioLocale: lesson.audioLocale }}
+            />
+          )}
+        </details>
+      )}
+      {shortWriting && (
+        <WritingPad
+          practice={practice}
+          model={task.model}
+          language={language}
+          userId={user.id}
+          scope={`${lesson.id}:${lesson.version}:${task.id}`}
           locale={locale}
-          showHelp
-          multiline
-          rows={7}
-          disabled={frozen}
-          value={draft.text}
-          maxLength={20000}
-          onChange={(e) =>
-            remember({ ...draft, text: e.target.value, checks: [] })
+          disabled={frozen || conflict}
+          onChange={(value) =>
+            remember({ ...draft, practice: value, checks: [] })
           }
         />
-      </label>
-      <p className="work-length">
-        {count} / {task.minLength}–{task.maxLength}{" "}
-        {task.lengthUnit === "words" ? copy.words : copy.characters}
-      </p>
+      )}
+      <div hidden={shortWriting && practice.mode === "drawing"}>
+        <label>
+          {task.kind === "writing" ? copy.writingDraft : copy.speakingDraft}
+          <ChineseInput
+            aria-label={
+              task.kind === "writing" ? copy.writingDraft : copy.speakingDraft
+            }
+            enabled={target}
+            locale={locale}
+            showHelp
+            multiline={!shortWriting || task.practiceTier === "sentence"}
+            {...(!shortWriting || task.practiceTier === "sentence"
+              ? { rows: shortWriting ? 3 : 7 }
+              : {})}
+            disabled={frozen}
+            value={draft.text}
+            maxLength={shortWriting ? 2048 : 20000}
+            onCompositionStart={() => setComposing(true)}
+            onCompositionEnd={() => setComposing(false)}
+            onChange={(e) =>
+              remember({ ...draft, text: e.target.value, checks: [] })
+            }
+          />
+        </label>
+        <p className="work-length">
+          {count} / {task.minLength}–{task.maxLength}{" "}
+          {task.lengthUnit === "words" ? copy.words : copy.characters}
+        </p>
+      </div>
       <p role="status">
         {status}
         {saved && (
@@ -405,7 +493,7 @@ export function ProductiveTask({
       <div className="action-row">
         <button
           type="button"
-          disabled={frozen || loadFailed || conflict}
+          disabled={frozen || loadFailed || conflict || composing}
           onClick={() => void save("save")}
         >
           {copy.save}
@@ -413,7 +501,9 @@ export function ProductiveTask({
         <button
           type="button"
           className="primary"
-          disabled={frozen || loadFailed || conflict || !validLength}
+          disabled={
+            frozen || loadFailed || conflict || composing || !validLength
+          }
           onClick={() => void save("submit")}
         >
           {copy.submit}
@@ -422,7 +512,7 @@ export function ProductiveTask({
           {copy.export}
         </button>
       </div>
-      {saved?.feedback && saved.text === draft.text && (
+      {saved?.feedback && saved.text === draft.text && samePractice && (
         <ResponseFeedback
           key={`${saved.id}:${saved.feedback.inputRevision}`}
           workId={saved.id}
@@ -430,31 +520,34 @@ export function ProductiveTask({
           explanation={explanation}
         />
       )}
-      <fieldset disabled={frozen || !canReview || conflict}>
-        <legend>{copy.criteria}</legend>
-        {task.rubric.map((criterion, i) => (
-          <label key={i} className="work-criterion">
-            <input
-              type="checkbox"
-              checked={!!draft.checks[i]}
-              onChange={(e) => {
-                const checks = task.rubric.map((_, index) =>
-                  index === i ? e.target.checked : !!draft.checks[index],
-                );
-                remember({ ...draft, checks });
-              }}
-            />
-            {text(criterion, explanation)}
-          </label>
-        ))}
-      </fieldset>
-      <button
-        type="button"
-        disabled={frozen || !canReview || conflict}
-        onClick={() => void save("self-review")}
-      >
-        {copy.selfReview}
-      </button>
+      <details className="work-review" open={!shortWriting}>
+        <summary>{copy.criteria}</summary>
+        <fieldset disabled={frozen || !canReview || conflict || composing}>
+          <legend>{copy.criteria}</legend>
+          {task.rubric.map((criterion, i) => (
+            <label key={i} className="work-criterion">
+              <input
+                type="checkbox"
+                checked={!!draft.checks[i]}
+                onChange={(e) => {
+                  const checks = task.rubric.map((_, index) =>
+                    index === i ? e.target.checked : !!draft.checks[index],
+                  );
+                  remember({ ...draft, checks });
+                }}
+              />
+              {text(criterion, explanation)}
+            </label>
+          ))}
+        </fieldset>
+        <button
+          type="button"
+          disabled={frozen || !canReview || conflict || composing}
+          onClick={() => void save("self-review")}
+        >
+          {copy.selfReview}
+        </button>
+      </details>
       {previous.length > 0 && (
         <details>
           <summary>{copy.previous}</summary>

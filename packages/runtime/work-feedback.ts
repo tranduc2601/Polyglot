@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { LearningUnit } from "../contracts/learning-unit.js";
 import {
   productiveLength,
+  writingTargetMatch,
   type WorkFeedback,
 } from "../contracts/productive-work.js";
 
@@ -15,6 +16,57 @@ export function workFeedback(input: {
   createdAt: string;
 }): WorkFeedback {
   const { text, task, language } = input;
+  const base = {
+    engine: "checks-v1" as const,
+    inputRevision: input.revision,
+    textHash: createHash("sha256").update(text).digest("hex"),
+    createdAt: input.createdAt,
+    model: task.model,
+    rubric: task.rubric,
+  };
+  if (
+    task.kind === "writing" &&
+    task.practiceTier &&
+    task.practiceTier !== "paragraph"
+  ) {
+    const targetMatch = writingTargetMatch(text, task.model);
+    return {
+      ...base,
+      targetMatch,
+      focus: [],
+      observed: targetMatch.exact
+        ? [
+            {
+              code: "target-exact",
+              message: localized(
+                "Đã viết khớp mẫu. Hãy che mẫu rồi thử viết lại từ trí nhớ.",
+                "Your writing matches the model. Hide it and try again from memory.",
+                "书写与范例一致。遮住范例，尝试凭记忆再写一次。",
+              ),
+            },
+          ]
+        : [],
+      issues: targetMatch.exact
+        ? []
+        : [
+            {
+              code: "target-copy",
+              evidence: text,
+              replacement: task.model,
+              message: localized(
+                "Chưa khớp mẫu. Kiểm tra từng chữ, chữ hoa, dấu và khoảng trắng.",
+                "The copy differs from the model. Check each character, capitalization, diacritics and spaces.",
+                "与范例尚有差异，请逐字检查大小写、附加符号和空格。",
+              ),
+              practice: localized(
+                "Đối chiếu hai bản bên dưới, sửa chỗ khác nhau rồi nộp lại.",
+                "Compare the two versions below, correct the differences and submit again.",
+                "对照下面两种写法，修改差异后再次提交。",
+              ),
+            },
+          ],
+    };
+  }
   const issues: WorkFeedback["issues"] = [];
   const observed: WorkFeedback["observed"] = [];
   const count = productiveLength(text, task.lengthUnit);
@@ -164,14 +216,9 @@ export function workFeedback(input: {
     .filter((p) => !includes(p.text))
     .slice(0, 3);
   return {
-    engine: "checks-v1",
-    inputRevision: input.revision,
-    textHash: createHash("sha256").update(text).digest("hex"),
-    createdAt: input.createdAt,
+    ...base,
     issues,
     observed,
-    model: task.model,
-    rubric: task.rubric,
     focus,
   };
 }

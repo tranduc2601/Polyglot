@@ -4,6 +4,8 @@ import type {
   Question,
 } from "../../packages/contracts/index.js";
 import { curriculumCourses, curriculumLessons } from "./curriculum/index.js";
+import { withWritingProgression } from "./curriculum/writing-progression.js";
+import { withFoundationWriting } from "./curriculum/foundation-writing.js";
 import type { DiagnosticSnapshot } from "./diagnostic.js";
 
 export interface ContentQuestion extends Question {
@@ -73,7 +75,7 @@ const makeQuestions = (
     skill: "typing" as const,
   },
 ];
-export const lessons: ContentLesson[] = [
+export const foundationLessons: ContentLesson[] = [
   {
     id: "en-introductions",
     courseId: "en-everyday",
@@ -399,7 +401,10 @@ export const lessons: ContentLesson[] = [
   },
 ];
 courses.push(...curriculumCourses);
-lessons.push(...curriculumLessons);
+export const lessons: ContentLesson[] = [
+  ...foundationLessons.map(withFoundationWriting),
+  ...curriculumLessons.map(withWritingProgression),
+];
 export function publicLesson(lesson: ContentLesson): Lesson {
   const {
     diagnostic: _diagnostic,

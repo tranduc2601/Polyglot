@@ -2,6 +2,7 @@ import type { Lesson } from "../../../packages/contracts/index.js";
 import { useApp } from "./context.js";
 import { learnerCopy } from "./learner-copy.js";
 import { unitCopy } from "./unit-copy.js";
+import { writingCopy } from "./writing-copy.js";
 
 export function focusLessonSection(target: HTMLElement | null) {
   target?.focus({ preventScroll: true });
@@ -19,11 +20,26 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
       ["lesson-teaching", unit.teaching],
       ["lesson-pronunciation", unit.pronunciation],
     );
-    for (const task of lesson.unit.tasks)
+    let writingAdded = false;
+    for (const task of lesson.unit.tasks) {
+      if (
+        task.kind === "writing" &&
+        task.practiceTier &&
+        task.practiceTier !== "paragraph"
+      ) {
+        if (!writingAdded) entries.push(["lesson-writing", unit.writing]);
+        writingAdded = true;
+        continue;
+      }
       entries.push([
         `lesson-task-${task.id}`,
-        task.kind === "writing" ? unit.writing : unit.speaking,
+        task.optional
+          ? writingCopy(locale).advanced
+          : task.kind === "writing"
+            ? unit.writing
+            : unit.speaking,
       ]);
+    }
     entries.push(["lesson-review", unit.review]);
   }
   entries.push(["lesson-questions", c.questions]);
@@ -36,7 +52,10 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
             type="button"
             key={id}
             onClick={() => {
-              focusLessonSection(document.getElementById(id));
+              const target = document.getElementById(id),
+                disclosure = target?.closest("details");
+              if (disclosure) disclosure.open = true;
+              focusLessonSection(target);
             }}
           >
             {label}
