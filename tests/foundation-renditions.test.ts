@@ -4,7 +4,10 @@ import { randomUUID } from "node:crypto";
 import * as foundation from "../apps/learning/curriculum/zh-1.js";
 import * as second from "../apps/learning/curriculum/zh-2.js";
 import * as third from "../apps/learning/curriculum/zh-3.js";
-import type { ContentLesson } from "../apps/learning/content.js";
+import {
+  lessons as canonicalLessons,
+  type ContentLesson,
+} from "../apps/learning/content.js";
 import { openDatabase } from "../packages/runtime/database.js";
 import { createLearningApp } from "../apps/learning/app.js";
 import { createLearningRepository } from "../apps/learning/repository.js";
@@ -190,7 +193,7 @@ test("seed translation release upgrades untouched v1 once while preserving work,
     ).json().data;
     assert.equal(
       current.version,
-      2,
+      3,
       "Existing installations must receive the correction, not only fresh databases",
     );
     assert.equal(current.unit.readingTranslation.zh, current.text);
@@ -214,7 +217,7 @@ test("seed translation release upgrades untouched v1 once while preserving work,
       ).json().data;
       assert.equal(
         released.version,
-        2,
+        3,
         `${before.id}: all declared foundation releases upgrade old installations`,
       );
       assert.equal(released.unit.readingTranslation.zh, before.text);
@@ -232,9 +235,14 @@ test("seed translation release upgrades untouched v1 once while preserving work,
     ).rows;
     assert.deepEqual(
       revisions.map((r) => r.version),
-      [1, 2],
+      [1, 2, 3],
     );
     assert.deepEqual(revisions[0]!.content, original);
+    assert.deepEqual(revisions[1]!.content, foundation.lessons[1]!);
+    assert.deepEqual(
+      revisions[2]!.content,
+      canonicalLessons.find((lesson) => lesson.id === original.id),
+    );
     const history = (
       await app.inject({ url: `/v1/work?lessonId=${original.id}`, headers })
     ).json().data;

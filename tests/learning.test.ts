@@ -195,15 +195,15 @@ test("learning: cancel releases exam policy and an editor revision cannot alter 
       method: "PUT",
       url: "/v1/admin/lessons/en-introductions",
       headers: admin,
-      payload: { expectedVersion: 1, lesson: edited },
+      payload: { expectedVersion: edited.version, lesson: edited },
     });
     assert.equal(save.statusCode, 200);
-    assert.equal(save.json().data.version, 2);
+    assert.equal(save.json().data.version, edited.version + 1);
     const conflict = await app.inject({
       method: "PUT",
       url: "/v1/admin/lessons/en-introductions",
       headers: admin,
-      payload: { expectedVersion: 1, lesson: edited },
+      payload: { expectedVersion: edited.version, lesson: edited },
     });
     assert.equal(conflict.statusCode, 409);
     const result = await app.inject({
@@ -222,7 +222,7 @@ test("learning: cancel releases exam policy and an editor revision cannot alter 
     const history = (
       await app.inject({ url: "/v1/history", headers: own })
     ).json().data;
-    assert.equal(history[0].lessonVersion, 1);
+    assert.equal(history[0].lessonVersion, lessons[0]!.version);
   } finally {
     await app.close();
     await db.close();

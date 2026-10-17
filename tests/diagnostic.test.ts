@@ -370,7 +370,7 @@ for (const scenario of [
             item.id === issued.id &&
             item.courseId === scenario.courseId &&
             item.language === scenario.language &&
-            item.lessonVersion === 1 &&
+            item.lessonVersion === capstone.version &&
             item.result.score === 100,
         ),
       );
@@ -385,7 +385,7 @@ for (const scenario of [
         payload: {
           requestId: randomUUID(),
           lessonId: capstone.id,
-          lessonVersion: 1,
+          lessonVersion: capstone.version,
           taskId: task.id,
           expectedRevision: 0,
           text: scenario.draft,
@@ -401,7 +401,7 @@ for (const scenario of [
         reloaded.some(
           (item: { taskId: string; lessonVersion: number; text: string }) =>
             item.taskId === task.id &&
-            item.lessonVersion === 1 &&
+            item.lessonVersion === capstone.version &&
             item.text === saved.json().data.text,
         ),
       );
