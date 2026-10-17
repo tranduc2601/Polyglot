@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   Lesson,
   Attempt,
@@ -16,7 +16,7 @@ import { AudioSample } from "./audio-sample.js";
 import { ChineseInput } from "./chinese-input.js";
 import { LearningUnitView } from "./learning-unit.js";
 import { unitCopy } from "./unit-copy.js";
-import { LessonNavigation } from "./lesson-navigation.js";
+import { LessonNavigation, focusLessonSection } from "./lesson-navigation.js";
 import {
   AssessmentWorkspace,
   type AttemptFormProps,
@@ -46,6 +46,13 @@ export function LessonPage({
   );
   const explain = enrollment?.explanationLocale ?? locale;
   const assessment = !!courseId || attempt?.mode === "exam";
+  const resultNode = useRef<HTMLElement>(null),
+    errorNode = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    focusLessonSection(
+      error ? errorNode.current : result ? resultNode.current : null,
+    );
+  }, [error, result]);
   async function start(mode: "practice" | "exam") {
     setBusy(true);
     setError("");
@@ -95,7 +102,11 @@ export function LessonPage({
   return (
     <>
       <LoadState {...state} />
-      <Alert>{error}</Alert>
+      {error && (
+        <div ref={errorNode} tabIndex={-1}>
+          <Alert>{error}</Alert>
+        </div>
+      )}
       {state.data && (
         <>
           <PageHeader title={text(state.data.title, locale)}>
@@ -200,6 +211,7 @@ export function LessonPage({
               data-lesson-section
               tabIndex={-1}
               className="action-row"
+              aria-busy={busy}
             >
               <button
                 className="primary"
@@ -211,6 +223,7 @@ export function LessonPage({
               <button disabled={busy} onClick={() => void start("exam")}>
                 {t("exam")}
               </button>
+              {busy && <span role="status">{t("loading")}</span>}
             </div>
           )}
           {attempt && !result && (
@@ -278,6 +291,7 @@ export function LessonPage({
               tabIndex={-1}
               className="card result-card"
               role="status"
+              ref={resultNode}
             >
               <span className="eyebrow">{t("score")}</span>
               {result.outcome === "deadline" && (
@@ -362,6 +376,10 @@ function LessonAttemptForm({
   onCancel,
 }: AttemptFormProps) {
   const { t, locale } = useApp();
+  const formNode = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    focusLessonSection(formNode.current);
+  }, [attempt.id]);
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
       try {
         return JSON.parse(
@@ -409,6 +427,7 @@ function LessonAttemptForm({
   }, [attempt.id, attempt.expiresAt]);
   return (
     <ValidatedForm
+      ref={formNode}
       id="lesson-questions"
       data-lesson-section
       tabIndex={-1}
@@ -424,7 +443,7 @@ function LessonAttemptForm({
       }}
     >
       <div className="attempt-heading">
-        <h2>{t("lessonPractice")}</h2>
+        <h2>{t(attempt.mode === "exam" ? "exam" : "lessonPractice")}</h2>
         <Badge>
           {left === null
             ? "—"

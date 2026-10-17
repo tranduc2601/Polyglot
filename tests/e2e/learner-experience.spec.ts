@@ -2,6 +2,50 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import pg from "pg";
+import type { Page } from "@playwright/test";
+
+async function prepareLessonActions(page: Page, courseId: string) {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  expect(
+    (
+      await page.request.post("/api/v1/enrollments", {
+        headers,
+        data: { courseId, goals: [] },
+      })
+    ).status(),
+  ).toBe(201);
+  const attempt = (
+    await (
+      await page.request.post("/api/v1/placement", {
+        headers,
+        data: { courseId },
+      })
+    ).json()
+  ).data;
+  const snapshot = await learningDb(
+    async (db) =>
+      (
+        await db.query("SELECT content FROM learning_attempts WHERE id=$1", [
+          attempt.id,
+        ])
+      ).rows[0].content,
+  );
+  expect(
+    (
+      await page.request.post(`/api/v1/attempts/${attempt.id}/submit`, {
+        headers,
+        data: {
+          answers: Object.fromEntries(
+            snapshot.questions.map((q: { id: string; answer: string }) => [
+              q.id,
+              q.answer,
+            ]),
+          ),
+        },
+      })
+    ).status(),
+  ).toBe(200);
+}
 
 async function learningDb<T>(work: (db: pg.Client) => Promise<T>) {
   const env = JSON.parse(
@@ -41,6 +85,169 @@ test.beforeEach(async ({ page }) => {
     },
   });
   expect(response.status()).toBe(201);
+});
+
+for (const [courseId, lessonId] of [
+  ["en-c2", "en-c2-12"],
+  ["zh-9", "zh-9-10"],
+]) {
+  test(`P00 ${courseId}: long-lesson actions enter the correct assessment and keyboard result on desktop/mobile`, async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await prepareLessonActions(page, courseId!);
+    for (const width of [1280, 320, 375])
+      for (const [label, mode] of [
+        ["Practice", "practice"],
+        ["Self test", "exam"],
+      ]) {
+        await page.setViewportSize({ width, height: 812 });
+        await page.goto(`/#lesson/${lessonId}`);
+        const start = page.getByRole("button", { name: label, exact: true });
+        await start.scrollIntoViewIfNeeded();
+        await start.focus();
+        const issued = page.waitForResponse(
+          (r) =>
+            r.url().endsWith("/api/v1/attempts") &&
+            r.request().method() === "POST",
+        );
+        await start.press("Enter");
+        const response = await issued;
+        expect(response.status()).toBe(201);
+        const attempt = (await response.json()).data;
+        expect(attempt.mode).toBe(mode);
+        const form = page.locator("form.attempt-card");
+        await expect(form).toBeFocused();
+        await expect(
+          form.getByRole("heading", { name: label, exact: true }),
+        ).toBeInViewport();
+        await expect(form.locator("fieldset")).toHaveCount(
+          attempt.questions.length,
+        );
+        if (width === 320 && mode === "exam") {
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            await new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            );
+          });
+          await page.screenshot({
+            path: `.data/learner-experience/p00-${courseId}-self-test-320.png`,
+            animations: "disabled",
+          });
+        }
+        await page.reload();
+        await expect(form).toBeFocused();
+        const active = (
+          await (
+            await page.request.get(
+              `/api/v1/attempts/active?lessonId=${lessonId}`,
+            )
+          ).json()
+        ).data;
+        expect(active.id).toBe(attempt.id);
+        const submit = form.getByRole("button", {
+          name: "Submit",
+          exact: true,
+        });
+        await submit.focus();
+        await submit.press("Enter");
+        const result = page.locator(".result-card");
+        await expect(result).toBeFocused();
+        await expect(result.locator("h2")).toBeInViewport();
+        await result
+          .getByRole("button", { name: "Back to course", exact: true })
+          .press("Enter");
+        await expect(page).toHaveURL(new RegExp(`#courses/${courseId}$`));
+      }
+  });
+}
+
+test("P00 long-lesson pending/error/retry remains visible and cannot duplicate a committed attempt", async ({
+  page,
+}) => {
+  await prepareLessonActions(page, "en-c2");
+  await page.setViewportSize({ width: 320, height: 812 });
+  await page.goto("/#lesson/en-c2-12");
+  let release!: () => void, entered!: () => void;
+  const gate = new Promise<void>((r) => (release = r)),
+    accepted = new Promise<void>((r) => (entered = r));
+  let attemptId = "",
+    calls = 0;
+  await page.route("**/api/v1/attempts", async (route) => {
+    calls++;
+    const response = await route.fetch();
+    expect(response.status()).toBe(201);
+    attemptId = (await response.json()).data.id;
+    entered();
+    await gate;
+    await route.abort("failed");
+  });
+  const start = page.getByRole("button", { name: "Practice", exact: true });
+  try {
+    await start.click();
+    await accepted;
+    await expect(start).toBeDisabled();
+    await expect(
+      page.getByRole("status").filter({ hasText: /^Loading/ }),
+    ).toBeInViewport();
+    await start.evaluate((button) => {
+      (button as HTMLButtonElement).click();
+      (button as HTMLButtonElement).click();
+    });
+    expect(calls).toBe(1);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole("alert").first()).toBeInViewport();
+  await expect(start).toBeEnabled();
+  await page.unroute("**/api/v1/attempts");
+  await start.click();
+  await expect(page.locator("form.attempt-card")).toBeFocused();
+  const active = (
+    await (
+      await page.request.get("/api/v1/attempts/active?lessonId=en-c2-12")
+    ).json()
+  ).data;
+  expect(active.id).toBe(attemptId);
+  expect(
+    (
+      await learningDb(
+        async (db) =>
+          (
+            await db.query(
+              "SELECT id FROM learning_attempts WHERE user_id=(SELECT user_id FROM learning_attempts WHERE id=$1) AND lesson_id='en-c2-12'",
+              [attemptId],
+            )
+          ).rows,
+      )
+    ).length,
+  ).toBe(1);
+});
+
+test("P00 unplaced learners see prerequisite errors beside the action without receiving an attempt", async ({
+  page,
+}) => {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  await page.request.post("/api/v1/enrollments", {
+    headers,
+    data: { courseId: "zh-9", goals: [] },
+  });
+  await page.goto("/#lesson/zh-9-10");
+  for (const label of ["Practice", "Self test"]) {
+    await page.getByRole("button", { name: label, exact: true }).click();
+    await expect(page.getByRole("alert").first()).toBeInViewport();
+    await expect(page.locator("form.attempt-card")).toHaveCount(0);
+    expect(
+      (
+        await (
+          await page.request.get("/api/v1/attempts/active?lessonId=zh-9-10")
+        ).json()
+      ).data,
+    ).toBeNull();
+  }
 });
 
 test("catalog separates course languages, counts lessons correctly and keeps the choice on reload", async ({

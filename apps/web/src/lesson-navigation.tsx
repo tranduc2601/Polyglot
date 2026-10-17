@@ -3,6 +3,11 @@ import { useApp } from "./context.js";
 import { learnerCopy } from "./learner-copy.js";
 import { unitCopy } from "./unit-copy.js";
 
+export function focusLessonSection(target: HTMLElement | null) {
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "start", behavior: "instant" });
+}
+
 export function LessonNavigation({ lesson }: { lesson: Lesson }) {
   const { locale } = useApp();
   const c = learnerCopy(locale),
@@ -31,9 +36,7 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
             type="button"
             key={id}
             onClick={() => {
-              const target = document.getElementById(id);
-              target?.focus({ preventScroll: true });
-              target?.scrollIntoView({ block: "start", behavior: "instant" });
+              focusLessonSection(document.getElementById(id));
             }}
           >
             {label}
