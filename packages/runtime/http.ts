@@ -144,8 +144,22 @@ export function identityValidator(
         "Chưa xác minh được phiên đăng nhập.",
       );
     }
-    if (response.status === 401)
-      throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
+    if (response.status === 401) {
+      const error = (await response.json().catch(() => null)) as {
+        error?: { code?: string };
+      } | null;
+      if (error?.error?.code === "SESSION_EXPIRED")
+        throw new AppError(
+          401,
+          "SESSION_EXPIRED",
+          "Phiên đăng nhập đã hết hạn.",
+        );
+      throw new AppError(
+        503,
+        "AUTHORITY_UNAVAILABLE",
+        "Chưa xác minh được phiên đăng nhập.",
+      );
+    }
     if (!response.ok)
       throw new AppError(
         503,

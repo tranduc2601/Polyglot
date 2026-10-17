@@ -112,6 +112,64 @@ test("runtime: forged or expired identity assertions cannot become a principal",
   assert.equal(verifyAssertion(token, "secret-for-tests-only", 990), null);
 });
 
+test("runtime: minting tolerates neighboring clocks straddling a millisecond boundary without widening verification", async (t) => {
+  const { signAssertion, verifyAssertion } =
+    await import("../packages/runtime/security.js");
+  const principal = {
+      userId: "clock-user",
+      role: "learner" as const,
+      sessionId: "clock-session",
+    },
+    secret = "clock-test-secret";
+  t.mock.method(Date, "now", () => 1000000);
+  const token = signAssertion(principal, secret);
+  // The receiving server is only one millisecond behind, at 999999ms.
+  assert.deepEqual(
+    verifyAssertion(token, secret, Math.floor(999999 / 1000)),
+    principal,
+  );
+  const claims = JSON.parse(
+    Buffer.from(token.split(".")[0]!, "base64url").toString(),
+  );
+  assert.equal(claims.exp - claims.iat, 60);
+  assert.ok(claims.exp <= 1060);
+  assert.equal(verifyAssertion(token, secret, claims.exp), null);
+  assert.equal(
+    verifyAssertion(signAssertion(principal, secret, 1001), secret, 1000),
+    null,
+  );
+  assert.equal(verifyAssertion(token, "wrong-secret", 1000), null);
+});
+
+test("runtime: an invalid internal assertion is an authority failure while an actual revoked session stays expired", async (t) => {
+  const { identityValidator } = await import("../packages/runtime/http.js");
+  const principal = {
+    userId: "authority-user",
+    role: "learner" as const,
+    sessionId: "authority-session",
+  };
+  let code = "UNAUTHENTICATED";
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(JSON.stringify({ error: { code } }), {
+        status: 401,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+  const validate = identityValidator("authority-test-secret");
+  await assert.rejects(validate(principal), {
+    status: 503,
+    code: "AUTHORITY_UNAVAILABLE",
+  });
+  code = "SESSION_EXPIRED";
+  await assert.rejects(validate(principal), {
+    status: 401,
+    code: "SESSION_EXPIRED",
+  });
+});
+
 test("runtime: migration preserves semicolons inside SQL text instead of splitting content", async () => {
   const { openDatabase } = await import("../packages/runtime/database.js");
   const db = await openDatabase({ name: "sql-literals" });

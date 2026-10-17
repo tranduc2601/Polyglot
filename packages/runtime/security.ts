@@ -16,7 +16,8 @@ const scrypt = promisify(scryptCallback);
 export function signAssertion(
   principal: Principal,
   secret: string,
-  now = Math.floor(Date.now() / 1000),
+  // Backdate issuance conservatively; verification still rejects future and expired claims.
+  now = Math.floor(Date.now() / 1000) - 1,
 ): string {
   const body = Buffer.from(
     JSON.stringify({
