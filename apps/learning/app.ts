@@ -18,10 +18,14 @@ import {
   writingPracticeSchema,
   publishCurriculumSchema,
   rollbackCurriculumSchema,
+  enrollmentIdSchema,
+  upgradeCurriculumSchema,
+  upgradeHistoryQuerySchema,
 } from "./schemas.js";
 import type {
   PublishCurriculumRelease,
   RollbackCurriculumRelease,
+  UpgradeCurriculum,
 } from "../../packages/contracts/curriculum-release.js";
 import type { Course } from "../../packages/contracts/index.js";
 import type { ContentLesson } from "./content.js";
@@ -64,7 +68,11 @@ export async function createLearningApp({
     }),
   );
   app.addHook("onSend", async (request, reply, payload) => {
-    if (/^\/v1\/(courses|lessons)(?:\/|$)/.test(request.url))
+    if (
+      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments)(?:\/|$)/.test(
+        request.url,
+      )
+    )
       reply.header("cache-control", "private, no-store");
     return payload;
   });
@@ -88,6 +96,43 @@ export async function createLearningApp({
   app.get("/v1/enrollments", async (request) => ({
     data: await repository.enrollments(principalOf(request, secret)),
   }));
+  app.get<{ Params: { id: string } }>(
+    "/v1/enrollments/:id/curriculum-upgrade",
+    { schema: { params: enrollmentIdSchema } },
+    async (request) => ({
+      data: await repository.curriculumUpgradePreview(
+        principalOf(request, secret),
+        request.params.id,
+      ),
+    }),
+  );
+  app.post<{ Params: { id: string }; Body: UpgradeCurriculum }>(
+    "/v1/enrollments/:id/curriculum-upgrade",
+    { schema: { params: enrollmentIdSchema, body: upgradeCurriculumSchema } },
+    async (request) => ({
+      data: await repository.upgradeCurriculum(
+        principalOf(request, secret),
+        request.params.id,
+        request.body,
+      ),
+    }),
+  );
+  app.get<{ Params: { id: string }; Querystring: { beforeRevision?: number } }>(
+    "/v1/enrollments/:id/curriculum-upgrade/history",
+    {
+      schema: {
+        params: enrollmentIdSchema,
+        querystring: upgradeHistoryQuerySchema,
+      },
+    },
+    async (request) => ({
+      data: await repository.curriculumUpgradeHistory(
+        principalOf(request, secret),
+        request.params.id,
+        request.query.beforeRevision,
+      ),
+    }),
+  );
   app.post<{ Body: { courseId: string; goals: string[] } }>(
     "/v1/enrollments",
     { schema: { body: objectSchema({ courseId: stringSchema(80), goals }) } },
@@ -351,15 +396,13 @@ export async function createLearningApp({
     async (request, reply) => {
       const principal = principalOf(request, secret);
       requireRole(principal, "admin");
-      return reply
-        .status(201)
-        .send({
-          data: await repository.publishCurriculumRelease(
-            principal,
-            request.params.id,
-            request.body,
-          ),
-        });
+      return reply.status(201).send({
+        data: await repository.publishCurriculumRelease(
+          principal,
+          request.params.id,
+          request.body,
+        ),
+      });
     },
   );
   app.post<{ Params: { id: string }; Body: RollbackCurriculumRelease }>(

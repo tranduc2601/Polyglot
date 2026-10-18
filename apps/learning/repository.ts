@@ -7,6 +7,13 @@ import {
 } from "./curriculum-releases.js";
 import { randomUUID, createHash } from "node:crypto";
 import {
+  migrateCurriculumUpgrades,
+  curriculumUpgradePreview,
+  curriculumUpgradeHistory,
+  upgradeCurriculum,
+} from "./curriculum-upgrades.js";
+import type { UpgradeCurriculum } from "../../packages/contracts/curriculum-release.js";
+import {
   publishCurriculumRelease,
   rollbackCurriculumRelease,
 } from "./curriculum-publication.js";
@@ -36,6 +43,7 @@ import { validWritingTasks } from "../../packages/contracts/learning-unit.js";
 import { validPhoneticAnnotations } from "./phonetics.js";
 
 interface EnrollmentRow {
+  curriculum_revision: number;
   id: string;
   user_id: string;
   course_id: string;
@@ -65,6 +73,7 @@ interface AttemptRow {
   payload_hash: string | null;
 }
 const viewEnrollment = (row: EnrollmentRow): Enrollment => ({
+  curriculumRevision: row.curriculum_revision,
   id: row.id,
   courseId: row.course_id,
   language: row.language,
@@ -174,6 +183,7 @@ export async function createLearningRepository(db: Database) {
     "ALTER TABLE enrollments ADD COLUMN show_phonetics BOOLEAN;",
   );
   await migrateCurriculumReleases(db);
+  await migrateCurriculumUpgrades(db);
   await db.transaction(preserveExistingCurricula);
   await db.transaction(async (tx) => {
     for (const [code, name, state] of [
@@ -286,9 +296,24 @@ export async function createLearningRepository(db: Database) {
     courseId: string,
     lock = false,
   ) {
+    // Lock the enrollment first: a release join can lose its row after waiting on an upgrade.
+    if (
+      lock &&
+      !(
+        await client.query(
+          "SELECT id FROM enrollments WHERE user_id=$1 AND course_id=$2 FOR UPDATE",
+          [userId, courseId],
+        )
+      ).rows.length
+    )
+      throw new AppError(
+        409,
+        "ENROLLMENT_REQUIRED",
+        "Hãy chọn khóa học trước.",
+      );
     const row = (
       await client.query<EnrollmentRow>(
-        `${enrollmentReleaseSelect} WHERE e.user_id=$1 AND e.course_id=$2${lock ? " FOR UPDATE OF e" : ""}`,
+        `${enrollmentReleaseSelect} WHERE e.user_id=$1 AND e.course_id=$2`,
         [userId, courseId],
       )
     ).rows[0];
@@ -301,6 +326,23 @@ export async function createLearningRepository(db: Database) {
     return row;
   }
   return {
+    curriculumUpgradePreview(principal: Principal, id: string) {
+      return curriculumUpgradePreview(db, principal, id);
+    },
+    curriculumUpgradeHistory(
+      principal: Principal,
+      id: string,
+      beforeRevision?: number,
+    ) {
+      return curriculumUpgradeHistory(db, principal, id, beforeRevision);
+    },
+    upgradeCurriculum(
+      principal: Principal,
+      id: string,
+      command: UpgradeCurriculum,
+    ) {
+      return upgradeCurriculum(db, principal, id, command);
+    },
     async curriculumReleases(courseId: string) {
       const head = (
         await db.query<{ release_id: string; revision: number }>(

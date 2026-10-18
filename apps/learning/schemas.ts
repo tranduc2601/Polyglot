@@ -246,6 +246,21 @@ export const rollbackCurriculumSchema = objectSchema({
   expectedHeadRevision: headRevision,
   releaseId: releaseRequestId,
 });
+export const enrollmentIdSchema = objectSchema({ id: releaseRequestId });
+export const upgradeCurriculumSchema = objectSchema({
+  requestId: releaseRequestId,
+  fromReleaseId: releaseRequestId,
+  targetReleaseId: releaseRequestId,
+  expectedEnrollmentRevision: {
+    type: "integer",
+    minimum: 1,
+    maximum: 2147483646,
+  },
+});
+export const upgradeHistoryQuerySchema = objectSchema(
+  { beforeRevision: { type: "integer", minimum: 1, maximum: 2147483646 } },
+  [],
+);
 
 export const writingPracticeSchema = {
   anyOf: [

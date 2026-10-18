@@ -70,6 +70,7 @@ export interface Lesson extends LessonSummary {
   audioLocale: string;
 }
 export interface Enrollment {
+  curriculumRevision?: number;
   releaseId?: string;
   requiredLessonIds?: string[];
   id: string;

@@ -1,6 +1,21 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  ENROLLMENT_RELEASE_CONFLICT: [
+    "Giáo trình của tài khoản đã thay đổi. Hãy tải lại trước khi tiếp tục.",
+    "Your enrolled curriculum changed. Reload before continuing.",
+    "您已登记的课程版本已变更，请刷新后继续。",
+  ],
+  UPGRADE_REPLAY_MISMATCH: [
+    "Yêu cầu nâng cấp này đã được dùng với nội dung khác. Hãy tải lại và gửi yêu cầu mới.",
+    "This upgrade request was already used with different content. Reload and submit a new request.",
+    "此升级请求已用于其他内容，请刷新后重新提交。",
+  ],
+  UPGRADE_ACTIVE_ATTEMPT: [
+    "Hãy hoàn thành hoặc hủy lượt làm bài đang mở trước khi đổi giáo trình.",
+    "Finish or end your open attempt before changing curriculum.",
+    "请先完成或结束当前作答，再切换课程版本。",
+  ],
   CURRICULUM_INCOMPLETE: [
     "Giáo trình cần ít nhất 20 bài bắt buộc, đủ mục tiêu, bài tập, bản dịch và nguồn tham chiếu.",
     "A curriculum needs at least 20 required lessons with objectives, tasks, translations and references.",
