@@ -256,7 +256,7 @@ function App() {
       content = <History />;
       break;
     case "rankings":
-      content = <Rankings />;
+      content = <Rankings key={user.id} />;
       break;
     case "settings":
       content = <Settings />;

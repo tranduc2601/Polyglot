@@ -10,6 +10,7 @@ import {
   stringSchema,
 } from "../../packages/runtime/http.js";
 import { createCommunityRepository } from "./repository.js";
+import type { RankingPreferenceInput } from "../../packages/contracts/ranking.js";
 export async function createCommunityApp({
   db,
   secret,
@@ -24,6 +25,11 @@ export async function createCommunityApp({
   const r = await createCommunityRepository(db),
     app = createService("community", db);
   const uuid = { type: "string", format: "uuid" };
+  app.addHook("onSend", async (req, reply, payload) => {
+    if (req.url.startsWith("/v1/rankings"))
+      reply.header("cache-control", "private, no-store");
+    return payload;
+  });
   authorizeRequests(
     app,
     secret,
@@ -219,14 +225,19 @@ export async function createCommunityApp({
       return { data: await r.ranking(req.query.language) };
     },
   );
-  app.put<{ Body: { optIn: boolean; displayName: string } }>(
+  app.put<{ Body: RankingPreferenceInput }>(
     "/v1/rankings/preferences",
     {
       schema: {
-        body: objectSchema({
-          optIn: { type: "boolean" },
-          displayName: stringSchema(60, 2),
-        }),
+        body: objectSchema(
+          {
+            optIn: { type: "boolean" },
+            displayName: stringSchema(60, 1),
+            displayMode: { type: "string", enum: ["named", "anonymous"] },
+            expectedRevision: { type: "integer", minimum: 0 },
+          },
+          ["optIn"],
+        ),
       },
     },
     async (req) => ({

@@ -21,6 +21,11 @@ export function createGatewayApp(options: {
   secureCookies?: boolean;
 }) {
   const app = createService("gateway", undefined, 1400000);
+  app.addHook("onSend", async (req, reply, payload) => {
+    if (req.url.startsWith("/api/v1/rankings"))
+      reply.header("cache-control", "private, no-store");
+    return payload;
+  });
   const origins = new Set([new URL(options.origin).origin]);
   const configuredOrigin = new URL(options.origin);
   if (

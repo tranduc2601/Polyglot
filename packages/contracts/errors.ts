@@ -1,6 +1,21 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  RANKING_PREFERENCE_CHANGED: [
+    "Lựa chọn bảng xếp hạng vừa đổi. Hãy kiểm tra trạng thái mới rồi lưu lại.",
+    "Your ranking preferences changed. Check the latest choice before saving again.",
+    "排行榜设置已更新，请核对最新状态后重新保存。",
+  ],
+  RANKING_NAME_INVALID: [
+    "Tên hiển thị cần từ 1 đến 60 ký tự hợp lệ.",
+    "Enter a display name from 1 to 60 valid characters.",
+    "显示名称须为1至60个有效字符。",
+  ],
+  RANKING_ALIAS_BUSY: [
+    "Chưa thể lưu bí danh. Hãy thử lại.",
+    "A public label could not be saved. Try again.",
+    "暂时无法保存匿名名称，请重试。",
+  ],
   FEEDBACK_PAGE_INVALID: [
     "Trang được chọn chưa hợp lệ.",
     "Choose a page in this application.",

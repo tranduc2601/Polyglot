@@ -1,4 +1,4 @@
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID, createHash, randomBytes } from "node:crypto";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
@@ -8,6 +8,38 @@ import {
 } from "../learning/content.js";
 import { chineseRankedQuestions } from "./questions.js";
 import { publicQuestion } from "../../packages/contracts/index.js";
+import type {
+  RankingPreferenceInput,
+  RankingPreference,
+  RankingDisplayMode,
+} from "../../packages/contracts/ranking.js";
+
+interface RankingRow {
+  opt_in: boolean;
+  display_name: string;
+  display_mode: RankingDisplayMode;
+  anonymous_label: string;
+  revision: number;
+}
+const publicPreference = (row?: RankingRow): RankingPreference =>
+  row
+    ? {
+        optIn: row.opt_in,
+        displayName:
+          row.display_mode === "anonymous"
+            ? row.anonymous_label
+            : row.display_name,
+        displayMode: row.display_mode,
+        anonymousLabel: row.anonymous_label,
+        revision: row.revision,
+      }
+    : {
+        optIn: false,
+        displayName: "",
+        displayMode: "anonymous",
+        anonymousLabel: null,
+        revision: 0,
+      };
 type Ticket = {
   id: string;
   user_id: string;
@@ -85,6 +117,16 @@ export async function createCommunityRepository(db: Database) {
   await db.migrate(
     "community-002",
     "CREATE TABLE match_endings(match_id UUID PRIMARY KEY REFERENCES matches(id),user_id UUID NOT NULL,reason TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());",
+  );
+  await db.migrate(
+    "community-003",
+    `
+    ALTER TABLE ranking_preferences ADD COLUMN display_mode TEXT NOT NULL DEFAULT 'named' CHECK(display_mode IN ('named','anonymous')),
+      ADD COLUMN anonymous_label TEXT NOT NULL DEFAULT ('Learner-'||substr(replace(gen_random_uuid()::text,'-',''),1,12)),
+      ADD COLUMN revision INTEGER NOT NULL DEFAULT 1 CHECK(revision>=1);
+    CREATE UNIQUE INDEX ranking_anonymous_label ON ranking_preferences(anonymous_label);
+    CREATE INDEX ranked_results_board ON ranked_results(language,ruleset,user_id) INCLUDE(points);
+  `,
   );
   async function serialized<T>(
     work: (tx: SqlClient) => Promise<T>,
@@ -759,29 +801,96 @@ export async function createCommunityRepository(db: Database) {
     async ranking(language: string) {
       return (
         await db.query(
-          "SELECT p.display_name AS \"name\",sum(r.points)::integer AS points,count(*)::integer AS matches FROM ranked_results r JOIN ranking_preferences p ON p.user_id=r.user_id AND p.opt_in=true WHERE r.language=$1 AND r.ruleset='foundation-v1' GROUP BY r.user_id,p.display_name ORDER BY points DESC,matches DESC LIMIT 100",
+          "SELECT CASE WHEN p.display_mode='anonymous' THEN p.anonymous_label ELSE p.display_name END AS \"name\",sum(r.points)::integer AS points,count(*)::integer AS matches FROM ranked_results r JOIN ranking_preferences p ON p.user_id=r.user_id AND p.opt_in=true WHERE r.language=$1 AND r.ruleset='foundation-v1' GROUP BY r.user_id,p.display_mode,p.anonymous_label,p.display_name ORDER BY points DESC,matches DESC,\"name\" ASC LIMIT 100",
           [language],
         )
       ).rows;
     },
-    async rankingPreference(
-      p: Principal,
-      input: { optIn: boolean; displayName: string },
-    ) {
-      await db.query(
-        "INSERT INTO ranking_preferences(user_id,opt_in,display_name) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET opt_in=EXCLUDED.opt_in,display_name=EXCLUDED.display_name",
-        [p.userId, input.optIn, input.displayName],
-      );
-      return input;
-    },
-    async readRankingPreference(p: Principal) {
-      return (
-        (
-          await db.query<{ optIn: boolean; displayName: string }>(
-            'SELECT opt_in AS "optIn",display_name AS "displayName" FROM ranking_preferences WHERE user_id=$1',
+    async rankingPreference(p: Principal, input: RankingPreferenceInput) {
+      return db.transaction(async (tx) => {
+        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+          `ranking:${p.userId}`,
+        ]);
+        const current = (
+          await tx.query<RankingRow>(
+            "SELECT * FROM ranking_preferences WHERE user_id=$1 FOR UPDATE",
             [p.userId],
           )
-        ).rows[0] ?? { optIn: false, displayName: "" }
+        ).rows[0];
+        if (
+          input.expectedRevision !== undefined &&
+          input.expectedRevision !== (current?.revision ?? 0)
+        )
+          throw new AppError(
+            409,
+            "RANKING_PREFERENCE_CHANGED",
+            "Your ranking preferences changed. Check the latest choice before saving again.",
+          );
+        const mode =
+          input.displayMode ??
+          current?.display_mode ??
+          (input.displayName === undefined ? "anonymous" : "named");
+        let name = (
+          mode === "named"
+            ? (input.displayName ?? current?.display_name ?? "Learner")
+            : (current?.display_name ?? "")
+        )
+          .normalize("NFC")
+          .trim();
+        if (
+          mode === "named" &&
+          (![...name].length ||
+            [...name].length > 60 ||
+            /[\u0000-\u001f\u007f]/u.test(name))
+        ) {
+          if (!input.optIn && current) name = current.display_name;
+          else
+            throw new AppError(
+              400,
+              "RANKING_NAME_INVALID",
+              "Enter a display name from 1 to 60 characters.",
+            );
+        }
+        if (current) {
+          const row = (
+            await tx.query<RankingRow>(
+              "UPDATE ranking_preferences SET opt_in=$2,display_mode=$3,display_name=$4,revision=revision+1 WHERE user_id=$1 RETURNING *",
+              [p.userId, input.optIn, mode, name],
+            )
+          ).rows[0]!;
+          return publicPreference(row);
+        }
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const alias = `Learner-${randomBytes(6).toString("hex")}`;
+          const row = (
+            await tx.query<RankingRow>(
+              "INSERT INTO ranking_preferences(user_id,opt_in,display_name,display_mode,anonymous_label) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING *",
+              [
+                p.userId,
+                input.optIn,
+                mode === "anonymous" ? alias : name,
+                mode,
+                alias,
+              ],
+            )
+          ).rows[0];
+          if (row) return publicPreference(row);
+        }
+        throw new AppError(
+          503,
+          "RANKING_ALIAS_BUSY",
+          "A public label could not be saved. Try again.",
+        );
+      });
+    },
+    async readRankingPreference(p: Principal) {
+      return publicPreference(
+        (
+          await db.query<RankingRow>(
+            "SELECT * FROM ranking_preferences WHERE user_id=$1",
+            [p.userId],
+          )
+        ).rows[0],
       );
     },
     async policy(p: Principal) {

@@ -1544,3 +1544,26 @@ kbd.pressed {
   color: var(--muted);
   font-size: 0.85rem;
 }
+.ranking-table {
+  min-width: 0;
+  table-layout: fixed;
+}
+.ranking-table th,
+.ranking-table td {
+  padding: 0.85rem 0.5rem;
+  overflow-wrap: anywhere;
+}
+.ranking-table th:first-child {
+  width: 2.75rem;
+}
+.ranking-table th:nth-child(3),
+.ranking-table th:nth-child(4) {
+  width: 4rem;
+}
+@media (max-width: 480px) {
+  .ranking-table th,
+  .ranking-table td {
+    font-size: 0.85rem;
+    padding: 0.8rem 0.35rem;
+  }
+}

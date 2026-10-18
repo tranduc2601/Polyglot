@@ -12,6 +12,12 @@ import {
 import { AttemptForm } from "./lesson.js";
 import { ChineseInput } from "./chinese-input.js";
 import type { Question } from "../../../packages/contracts/index.js";
+import type {
+  RankingPreference,
+  RankingPreferenceInput,
+  RankingDisplayMode,
+} from "../../../packages/contracts/ranking.js";
+import { rankingCopy } from "./ranking-copy.js";
 type Match = {
   id: string;
   mode: string;
@@ -353,77 +359,222 @@ export function Practice() {
   );
 }
 export function Rankings() {
-  const { t, user } = useApp();
+  const { t, user, locale } = useApp(),
+    copy = rankingCopy(locale);
   const [language, setLanguage] = useState("en"),
     [revision, setRevision] = useState(0),
-    [optIn, setOptIn] = useState(false),
+    [preference, setPreference] = useState<RankingPreference | null>(null),
+    [rows, setRows] = useState<
+      { name: string; points: number; matches: number }[] | null
+    >(null),
+    [loading, setLoading] = useState(true),
     [saving, setSaving] = useState(false),
-    [error, setError] = useState<DisplayError>("");
-  const state = useData<{ name: string; points: number; matches: number }[]>(
-    `/rankings?language=${language}`,
-    revision,
-  );
-  const preference = useData<{ optIn: boolean; displayName: string }>(
-    "/rankings/preferences",
-    revision,
-  );
+    [error, setError] = useState<DisplayError>(""),
+    [loadError, setLoadError] = useState<DisplayError>("");
+  const active = useRef(true),
+    epoch = useRef(0),
+    busy = useRef(false),
+    request = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (preference.data) setOptIn(preference.data.optIn);
-  }, [preference.data]);
+    active.current = true;
+    const refresh = () => {
+      if (!busy.current) {
+        setRows(null);
+        setLoading(true);
+        setRevision((n) => n + 1);
+      }
+    };
+    window.addEventListener("focus", refresh);
+    return () => {
+      active.current = false;
+      request.current?.abort();
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController(),
+      before = ++epoch.current;
+    request.current = controller;
+    setLoading(true);
+    setRows(null);
+    setLoadError("");
+    void Promise.all([
+      api<RankingPreference>(
+        "/rankings/preferences",
+        "GET",
+        undefined,
+        controller.signal,
+      ),
+      api<{ name: string; points: number; matches: number }[]>(
+        `/rankings?language=${language}`,
+        "GET",
+        undefined,
+        controller.signal,
+      ),
+    ])
+      .then(([next, board]) => {
+        if (
+          active.current &&
+          !controller.signal.aborted &&
+          before === epoch.current
+        ) {
+          setPreference(next);
+          setRows(board);
+        }
+      })
+      .catch((e) => {
+        if (
+          active.current &&
+          !controller.signal.aborted &&
+          before === epoch.current
+        )
+          setLoadError(e);
+      })
+      .finally(() => {
+        if (
+          active.current &&
+          !controller.signal.aborted &&
+          before === epoch.current
+        )
+          setLoading(false);
+      });
+    return () => controller.abort();
+  }, [user.id, language, revision]);
+  async function save(
+    change: Pick<RankingPreferenceInput, "optIn" | "displayMode">,
+  ) {
+    if (busy.current || loading || !preference) return;
+    busy.current = true;
+    epoch.current++;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    setSaving(true);
+    setLoading(true);
+    setRows(null);
+    setError("");
+    const mode = change.displayMode ?? preference.displayMode;
+    const displayName =
+      preference.displayMode === "named"
+        ? preference.displayName
+        : [...user.name.normalize("NFC").trim()].slice(0, 60).join("");
+    try {
+      const next = await api<RankingPreference>(
+        "/rankings/preferences",
+        "PUT",
+        {
+          optIn: change.optIn,
+          displayMode: mode,
+          expectedRevision: preference.revision,
+          ...(mode === "named" ? { displayName } : {}),
+        },
+        controller.signal,
+      );
+      if (!active.current || controller.signal.aborted) return;
+      setPreference(next);
+      const board = await api<
+        { name: string; points: number; matches: number }[]
+      >(`/rankings?language=${language}`, "GET", undefined, controller.signal);
+      if (active.current && !controller.signal.aborted) setRows(board);
+    } catch (e) {
+      if (active.current && !controller.signal.aborted) {
+        setError(e as Error);
+        setRevision((n) => n + 1);
+      }
+    } finally {
+      if (active.current && request.current === controller) {
+        busy.current = false;
+        setSaving(false);
+        setLoading(false);
+      }
+    }
+  }
+  const disabled = loading || saving || !preference;
   return (
     <>
       <PageHeader title={t("ranking")} description={t("rankingScope")} />
       <label>
         {t("language")}
-        <select value={language} onChange={(e) => setLanguage(e.target.value)}>
+        <select
+          value={language}
+          disabled={saving}
+          onChange={(e) => setLanguage(e.target.value)}
+        >
           <option value="en">English</option>
           <option value="zh">中文</option>
+        </select>
+      </label>
+      <label>
+        {copy.identity}
+        <select
+          disabled={disabled}
+          value={preference?.displayMode ?? "anonymous"}
+          onChange={(e) =>
+            void save({
+              optIn: preference!.optIn,
+              displayMode: e.target.value as RankingDisplayMode,
+            })
+          }
+        >
+          <option value="anonymous">{copy.anonymous}</option>
+          <option value="named">{copy.named}</option>
         </select>
       </label>
       <label className="check-label">
         <input
           type="checkbox"
-          checked={optIn}
-          disabled={!preference.data || saving}
-          onChange={(e) => {
-            const next = e.target.checked;
-            setSaving(true);
-            setError("");
-            api("/rankings/preferences", "PUT", {
-              optIn: next,
-              displayName: user.name,
-            })
-              .then(() => {
-                setOptIn(next);
-                setRevision((n) => n + 1);
-              })
-              .catch((e) => setError(e))
-              .finally(() => setSaving(false));
-          }}
+          checked={preference?.optIn ?? false}
+          disabled={disabled}
+          onChange={(e) => void save({ optIn: e.target.checked })}
         />
         {t("optIn")}
       </label>
+      {preference?.displayName && (
+        <p>
+          {copy.publicName}: <strong>{preference.displayName}</strong>
+        </p>
+      )}
+      <button
+        disabled={loading || saving}
+        onClick={() => {
+          setRows(null);
+          setLoading(true);
+          setRevision((n) => n + 1);
+        }}
+      >
+        {copy.refresh}
+      </button>
       <Alert>{error}</Alert>
-      <LoadState {...preference} />
-      <LoadState {...state} />
-      {state.data?.length ? (
+      <LoadState loading={loading} error={loadError} />
+      {!loading && rows?.length ? (
         <div className="table-wrap">
-          <table>
+          <table className="ranking-table">
+            <caption>
+              {language === "zh" ? copy.zh : copy.en} · {copy.foundation}
+            </caption>
+            <thead>
+              <tr>
+                <th>{copy.rank}</th>
+                <th>{copy.learner}</th>
+                <th>{copy.points}</th>
+                <th>{copy.matches}</th>
+              </tr>
+            </thead>
             <tbody>
-              {state.data.map((r, i) => (
+              {rows.map((r, i) => (
                 <tr key={`${r.name}-${i}`}>
                   <td>{String(i + 1).padStart(2, "0")}</td>
                   <td>{r.name}</td>
-                  <td>{r.points} points</td>
-                  <td>{r.matches} matches</td>
+                  <td>{r.points.toLocaleString(locale)}</td>
+                  <td>{r.matches.toLocaleString(locale)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      ) : (
+      ) : !loading && rows !== null ? (
         <Empty>{t("noRanking")}</Empty>
-      )}
+      ) : null}
     </>
   );
 }

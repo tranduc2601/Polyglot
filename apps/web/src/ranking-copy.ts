@@ -1,0 +1,47 @@
+import type { Locale } from "../../../packages/contracts/index.js";
+
+export const rankingCopy = (locale: Locale) =>
+  ({
+    vi: {
+      identity: "Tên trên bảng xếp hạng",
+      anonymous: "Ẩn danh",
+      named: "Hiện tên của tôi",
+      publicName: "Tên công khai",
+      refresh: "Cập nhật bảng",
+      rank: "Hạng",
+      learner: "Học viên",
+      points: "Điểm",
+      matches: "Trận",
+      foundation: "Bài thi nền tảng",
+      en: "Tiếng Anh",
+      zh: "Tiếng Trung",
+    },
+    en: {
+      identity: "Ranking identity",
+      anonymous: "Anonymous",
+      named: "Display my name",
+      publicName: "Public name",
+      refresh: "Refresh rankings",
+      rank: "Rank",
+      learner: "Learner",
+      points: "Points",
+      matches: "Matches",
+      foundation: "Foundation assessment",
+      en: "English",
+      zh: "Chinese",
+    },
+    zh: {
+      identity: "排行榜身份",
+      anonymous: "匿名",
+      named: "显示我的姓名",
+      publicName: "公开名称",
+      refresh: "刷新排行榜",
+      rank: "名次",
+      learner: "学员",
+      points: "积分",
+      matches: "场次",
+      foundation: "基础测评",
+      en: "英语",
+      zh: "中文",
+    },
+  })[locale];
