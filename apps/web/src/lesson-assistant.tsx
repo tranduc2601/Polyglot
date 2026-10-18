@@ -12,7 +12,7 @@ import { assistantCopy, questionLocale } from "./assistant-copy.js";
 type Entry = {
   id: string;
   question: string;
-  response: Pick<AssistantReply, "answer" | "source" | "liveAI">;
+  response: Pick<AssistantReply, "answer" | "source" | "liveAI" | "citations">;
 };
 type History = {
   threadId: string | null;
@@ -408,11 +408,24 @@ export function StudyAssistant({
                           ? copy.course
                           : entry.response.source === "saved_resource"
                             ? copy.resource
-                            : entry.response.liveAI
-                              ? copy.ai
-                              : copy.curriculum}
+                            : entry.response.source === "ai_grounded_resource"
+                              ? copy.resourceAI
+                              : entry.response.liveAI
+                                ? copy.ai
+                                : copy.curriculum}
                     </small>
                     <p className="assistant-answer">{entry.response.answer}</p>
+                    {entry.response.citations?.length && (
+                      <details className="assistant-citations">
+                        <summary>{copy.citations}</summary>
+                        {entry.response.citations.map((citation, index) => (
+                          <blockquote key={index}>
+                            <strong>{citation.title}</strong>
+                            <p>{citation.excerpt}</p>
+                          </blockquote>
+                        ))}
+                      </details>
+                    )}
                   </article>
                 ))}
                 {busy && (

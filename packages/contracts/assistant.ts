@@ -13,6 +13,7 @@ export interface AssistantReply {
   source: string;
   liveAI: boolean;
   scopeRevision: string;
+  citations?: { title: string; excerpt: string }[];
 }
 export interface AssistantMessage {
   messageId: string;

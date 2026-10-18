@@ -1504,3 +1504,12 @@ kbd.pressed {
 .assistant-topics button {
   text-align: left;
 }
+.assistant-citations {
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.assistant-citations blockquote {
+  margin: 8px 0;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid var(--border);
+}

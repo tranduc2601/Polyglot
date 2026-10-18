@@ -1,6 +1,16 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  HELP_DOCUMENT_UNAVAILABLE: [
+    "Chưa thể giải thích tài liệu lúc này. Bạn vẫn có thể đọc hoặc tải tài liệu và thử hỏi lại sau.",
+    "Document explanations are unavailable right now. You can still read or download the resource and try again later.",
+    "暂时无法讲解资料。你仍可阅读或下载资料，稍后再试。",
+  ],
+  HELP_DOCUMENT_CONTEXT_MISS: [
+    "Hãy nêu rõ từ hoặc câu trong tài liệu bạn muốn được giải thích.",
+    "Specify the word or sentence in this resource that you want explained.",
+    "请指出你希望讲解的资料中的词语或句子。",
+  ],
   HELP_SCOPE_CHANGED: [
     "Nội dung đã đổi. Hãy mở lại trang rồi hỏi tiếp.",
     "The content changed. Reopen the page before continuing.",

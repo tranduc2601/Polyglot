@@ -1,7 +1,177 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
 
 test.skip(!process.env.LEARNER_NATIVE_QA, "Requires owned native QA services");
+test("saved document AI explains actual text in Vietnamese, English and Chinese with verifiable source excerpts", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await learner(page);
+  const saved = await page.request.post("/api/v1/library/save", {
+    headers: { origin: process.env.E2E_BASE_URL! },
+    data: { resourceId: "local-en-foundation" },
+  });
+  expect(saved.status()).toBe(201);
+  const resourceId = (await saved.json()).data.id;
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(`/#library/${resourceId}`);
+  const panel = page.getByRole("dialog", {
+    name: "Study assistant",
+    exact: true,
+  });
+  const field = panel.getByRole("textbox", {
+    name: "Your question",
+    exact: true,
+  });
+  await expect(field).toBeEnabled();
+  await field.fill('Từ "student" trong tài liệu nghĩa là gì?');
+  const response = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/v1/tutor/chat") && r.request().method() === "POST",
+  );
+  await panel.getByRole("button", { name: "Ask", exact: true }).click();
+  const actual = await response;
+  expect(actual.status()).toBe(200);
+  const answer = (await actual.json()).data;
+  expect(answer.source).toBe("ai_grounded_resource");
+  expect(answer.liveAI).toBe(true);
+  expect(answer.answer).toMatch(/học sinh|sinh viên|người học/iu);
+  expect(answer.citations.length).toBeGreaterThan(0);
+  await expect(panel.locator(".assistant-answer")).toHaveText(answer.answer);
+  await panel.getByText("Source excerpts", { exact: true }).click();
+  await expect(panel.locator("blockquote").first()).toContainText(
+    answer.citations[0].excerpt,
+  );
+  const original = (
+    await (
+      await page.request.get(`/api/v1/library/${resourceId}/download`)
+    ).json()
+  ).data.content;
+  for (const citation of answer.citations)
+    expect(original).toContain(citation.excerpt);
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
+  await mkdir("docs/screenshots", { recursive: true });
+  await page.screenshot({
+    path: "docs/screenshots/assistant-resource-375.png",
+  });
+  const samples = [
+    { locale: "vi", answer: answer.answer, citations: answer.citations },
+  ];
+  for (const sample of [
+    {
+      locale: "en",
+      question: 'What is the speaker’s name in "My name is Lan"?',
+      expected: /Lan/u,
+    },
+    {
+      locale: "zh",
+      question: "资料中“I am”在自我介绍时是什么意思？",
+      expected: /我是|介绍自己|身份/u,
+    },
+  ]) {
+    await expect(field).toBeEnabled();
+    await field.fill(sample.question);
+    const next = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/v1/tutor/chat") &&
+        r.request().method() === "POST",
+    );
+    await panel.getByRole("button", { name: "Ask", exact: true }).click();
+    const reply = await next;
+    expect(reply.status()).toBe(200);
+    expect(reply.request().postDataJSON().locale).toBe(sample.locale);
+    const data = (await reply.json()).data;
+    expect(data.liveAI).toBe(true);
+    expect(data.source).toBe("ai_grounded_resource");
+    expect(data.answer).toMatch(sample.expected);
+    for (const citation of data.citations)
+      expect(original).toContain(citation.excerpt);
+    samples.push({
+      locale: sample.locale,
+      answer: data.answer,
+      citations: data.citations,
+    });
+  }
+  await expect(field).toBeEnabled();
+  await field.fill(
+    'What does "student" mean, and what is the capital of France?',
+  );
+  const unsupported = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/v1/tutor/chat") && r.request().method() === "POST",
+  );
+  await panel.getByRole("button", { name: "Ask", exact: true }).click();
+  expect((await unsupported).status()).toBe(422);
+  await expect(panel.locator(".assistant-answer")).toHaveCount(3);
+  await mkdir(".data/task5-probes", { recursive: true });
+  await writeFile(
+    ".data/task5-probes/p04-document-language-quality.json",
+    JSON.stringify(
+      {
+        verifiedAt: new Date().toISOString(),
+        syntheticQaMaterial: true,
+        samples,
+      },
+      null,
+      2,
+    ),
+  );
+});
+test("an assessment in a second tab hides an open chat and a delayed prior answer cannot unlock it", async ({
+  page,
+  context,
+}) => {
+  await learner(page);
+  await page.goto("/#lesson/en-introductions");
+  await page
+    .getByRole("button", { name: "Lesson assistant", exact: true })
+    .click();
+  const panel = page.getByRole("dialog", {
+    name: "Lesson assistant",
+    exact: true,
+  });
+  const field = panel.getByRole("textbox");
+  await expect(field).toBeEnabled();
+  let release!: () => void, accepted!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const arrived = new Promise<void>((resolve) => {
+    accepted = resolve;
+  });
+  await page.route("**/api/v1/tutor/chat", async (route) => {
+    const response = await route.fetch();
+    expect(response.status()).toBe(200);
+    accepted();
+    await held;
+    await route.fulfill({ response }).catch(() => {});
+  });
+  try {
+    await field.fill("What does student mean?");
+    await panel.getByRole("button", { name: "Ask", exact: true }).click();
+    await arrived;
+    const other = await context.newPage();
+    await other.goto("/#lesson/en-introductions");
+    await other.getByRole("button", { name: "Self test", exact: true }).click();
+    await expect(
+      other.getByRole("heading", { name: "Self test", exact: true }),
+    ).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(panel).toContainText("Help is locked");
+    release();
+    await expect(panel.locator(".assistant-answer")).toHaveCount(0);
+    await expect(field).toHaveCount(0);
+    await other.close();
+  } finally {
+    release();
+  }
+});
+
 test("opening chat during an exam does not flash cached hints while the policy reply is pending", async ({
   page,
 }) => {

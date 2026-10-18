@@ -30,6 +30,7 @@ import { curriculumAnswer } from "./evidence.js";
 import { localSpeechProvider, type SpeechProvider } from "./local-speech.js";
 import { registerSpeaking } from "./speaking.js";
 import { registerGlobalAssistant } from "./global-assistant.js";
+import type { DocumentQuestion } from "./document-provider.js";
 interface Context {
   lesson(id: string): Promise<Lesson>;
   examActive(p: Principal): Promise<boolean>;
@@ -211,6 +212,34 @@ export async function createTutorApp(options: {
     allowHelp,
     consumeRate,
     answerLesson,
+    answerDocument: async (input: DocumentQuestion, deadline: number) => {
+      if (!provider?.answerDocument || Date.now() < openUntil)
+        throw new AppError(
+          503,
+          "HELP_DOCUMENT_UNAVAILABLE",
+          "Document guidance is temporarily unavailable.",
+        );
+      if (deadline - Date.now() < 500)
+        throw new AppError(
+          503,
+          "HELP_BUSY",
+          "There is not enough time to request guidance.",
+        );
+      try {
+        const result = await provider.answerDocument(input);
+        failures = 0;
+        return result;
+      } catch {
+        alive(input.signal);
+        failures++;
+        if (failures >= 3) openUntil = Date.now() + 30000;
+        throw new AppError(
+          503,
+          "HELP_DOCUMENT_UNAVAILABLE",
+          "Document guidance is temporarily unavailable.",
+        );
+      }
+    },
     course:
       context.course ??
       (async (p, id) => {

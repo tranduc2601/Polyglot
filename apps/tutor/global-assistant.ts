@@ -26,6 +26,8 @@ import {
   type AssistantResourceContext,
 } from "./scoped-guides.js";
 import { threadFollowup } from "./thread-followup.js";
+import { documentExcerpts } from "./document-excerpts.js";
+import type { DocumentQuestion, DocumentAnswer } from "./document-provider.js";
 
 const hash = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -90,6 +92,10 @@ export async function registerGlobalAssistant(
       signal: AbortSignal,
       deadline: number,
     ): Promise<{ answer: string; source: string; liveAI: boolean }>;
+    answerDocument(
+      input: DocumentQuestion,
+      deadline: number,
+    ): Promise<DocumentAnswer | undefined>;
   },
 ) {
   const { db, secret } = deps;
@@ -354,6 +360,10 @@ export async function registerGlobalAssistant(
               [p.userId],
             );
             await db.query(
+              "DELETE FROM assistant_threads t WHERE user_id=$1 AND NOT EXISTS(SELECT 1 FROM assistant_messages m WHERE m.thread_id=t.id)",
+              [p.userId],
+            );
+            await db.query(
               "DELETE FROM assistant_daily_requests WHERE user_id=$1 AND day<(clock_timestamp() AT TIME ZONE 'UTC')::date-35",
               [p.userId],
             );
@@ -404,7 +414,7 @@ export async function registerGlobalAssistant(
                         input.locale,
                       )
                     : productAnswer(input.question.trim(), input.locale));
-            const result =
+            let result =
               resolved.lesson && !prepared
                 ? await deps.answerLesson(
                     resolved.lesson,
@@ -424,10 +434,60 @@ export async function registerGlobalAssistant(
                           : "product_guide",
                     liveAI: false,
                   };
+            let citations: AssistantReply["citations"];
+            if (resolved.resource && !prepared) {
+              const excerpts = documentExcerpts(
+                resolved.resource.content,
+                input.question.trim(),
+              );
+              if (excerpts.length) {
+                const document = await deps.answerDocument(
+                  {
+                    title: resolved.resource.title.slice(0, 300),
+                    excerpts,
+                    question: input.question.trim(),
+                    locale: input.locale,
+                    previousQuestions: previous,
+                    signal,
+                  },
+                  deadline,
+                );
+                if (document) {
+                  if (
+                    !document.answer.trim() ||
+                    document.answer.length > 4000 ||
+                    !document.citations.length ||
+                    document.citations.length > 2 ||
+                    document.citations.some(
+                      (index) =>
+                        !Number.isInteger(index) ||
+                        index < 0 ||
+                        index >= excerpts.length,
+                    )
+                  )
+                    throw new AppError(
+                      503,
+                      "HELP_RESPONSE_INVALID",
+                      "Source citations are invalid.",
+                    );
+                  result = {
+                    answer: document.answer,
+                    source: "ai_grounded_resource",
+                    liveAI: true,
+                  };
+                  citations = document.citations.map((index) => ({
+                    title: resolved.resource!.title,
+                    excerpt: excerpts[index]!,
+                  }));
+                }
+              }
+            }
             if (!result.answer)
               throw new AppError(
                 422,
-                "HELP_SCOPE_CONTEXT_MISS",
+                resolved.resource
+                  ? "HELP_DOCUMENT_CONTEXT_MISS"
+                  : "HELP_SCOPE_CONTEXT_MISS",
                 "Ask about the current study context.",
               );
             if (result.answer.length > 12000)
@@ -492,7 +552,7 @@ export async function registerGlobalAssistant(
                     [p.userId],
                   )
                 ).rows[0]!.count;
-                if (threads >= 20)
+                if (threads >= 500)
                   throw new AppError(
                     429,
                     "HELP_THREAD_LIMIT",
@@ -522,6 +582,7 @@ export async function registerGlobalAssistant(
                 source: result.source,
                 liveAI: result.liveAI,
                 scopeRevision: resolved.scopeRevision,
+                ...(citations ? { citations } : {}),
               };
               signal.throwIfAborted();
               await tx.query(

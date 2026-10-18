@@ -19,6 +19,162 @@ const account = () => {
   };
 };
 
+test("owned reading assistance sends bounded saved excerpts, binds real citations and never sends another account's document", async () => {
+  const db = await openDatabase({ name: "global-document-inference" });
+  const a = account(),
+    b = account(),
+    resourceId = randomUUID();
+  let calls = 0,
+    captured:
+      import("../apps/tutor/document-provider.js").DocumentQuestion | undefined;
+  const app = await createTutorApp({
+    db,
+    secret,
+    authorize: async (p) => p,
+    context: {
+      lesson: async () => {
+        throw new Error("Must not borrow a lesson");
+      },
+      examActive: async () => false,
+    },
+    provider: {
+      kind: "local",
+      answer: async () => {
+        throw new Error("Must use document context");
+      },
+      answerDocument: async (input) => {
+        calls++;
+        captured = input;
+        return { answer: "student nghĩa là người học.", citations: [0] };
+      },
+    },
+  });
+  const send = (headers = a.headers) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/tutor/chat",
+      headers,
+      payload: {
+        scope: { kind: "ownedResource", resourceId, revision: "current" },
+        locale: "vi",
+        question: 'Từ "student" trong tài liệu nghĩa là gì?',
+        requestId: randomUUID(),
+      },
+    });
+  try {
+    await db.query(
+      "INSERT INTO saved_resources(id,user_id,resource_id,metadata,content) VALUES($1,$2,'reading-study-notes',$3,$4)",
+      [
+        resourceId,
+        a.userId,
+        JSON.stringify({
+          title: "My reading notes",
+          id: "reading-study-notes",
+        }),
+        "A student is a person who studies. The plural is students.\nA teacher helps a student learn.",
+      ],
+    );
+    const answer = await send();
+    assert.equal(answer.statusCode, 200, answer.body);
+    assert.equal(answer.json().data.source, "ai_grounded_resource");
+    assert.equal(answer.json().data.liveAI, true);
+    assert.ok(
+      captured && captured.excerpts.length > 0 && captured.excerpts.length <= 4,
+    );
+    assert.ok(captured.excerpts.every((text) => text.length <= 900));
+    assert.equal(answer.json().data.citations[0].title, "My reading notes");
+    assert.equal(answer.json().data.citations[0].excerpt, captured.excerpts[0]);
+    assert.equal((await send(b.headers)).statusCode, 404);
+    assert.equal(calls, 1);
+  } finally {
+    await app.close();
+    await db.close();
+  }
+});
+
+test("document failures, changed ownership and an exam starting during inference publish no answer or history", async () => {
+  const db = await openDatabase({ name: "document-publication-guards" });
+  const a = account(),
+    resourceId = randomUUID();
+  let mode = "unsupported",
+    active = false,
+    calls = 0;
+  const app = await createTutorApp({
+    db,
+    secret,
+    authorize: async (p) => p,
+    context: {
+      lesson: async () => publicLesson(lessons[0]!),
+      examActive: async () => active,
+    },
+    provider: {
+      kind: "local",
+      answer: async () => "unused",
+      answerDocument: async () => {
+        calls++;
+        if (mode === "unsupported") return undefined;
+        if (mode === "failure") throw new Error("provider offline");
+        if (mode === "invalid")
+          return { answer: "Unverified", citations: [99] };
+        if (mode === "exam") active = true;
+        if (mode === "removed")
+          await db.query("DELETE FROM saved_resources WHERE id=$1", [
+            resourceId,
+          ]);
+        return { answer: "A student is a learner.", citations: [0] };
+      },
+    },
+  });
+  const send = (question = "What does student mean?") =>
+    app.inject({
+      method: "POST",
+      url: "/v1/tutor/chat",
+      headers: a.headers,
+      payload: {
+        scope: { kind: "ownedResource", resourceId, revision: "current" },
+        question,
+        locale: "en",
+        requestId: randomUUID(),
+      },
+    });
+  try {
+    await db.query(
+      "INSERT INTO saved_resources(id,user_id,resource_id,metadata,content) VALUES($1,$2,'guard-notes',$3,$4)",
+      [
+        resourceId,
+        a.userId,
+        JSON.stringify({ title: "Study notes", id: "guard-notes" }),
+        "A student is a person who studies.",
+      ],
+    );
+    assert.equal((await send("Explain photosynthesis")).statusCode, 422);
+    assert.equal(calls, 0, "no source match must not invoke a provider");
+    for (const [next, status] of [
+      ["unsupported", 422],
+      ["invalid", 503],
+      ["failure", 503],
+      ["exam", 403],
+      ["removed", 404],
+    ] as const) {
+      mode = next;
+      active = false;
+      const response = await send();
+      assert.equal(response.statusCode, status, `${mode}: ${response.body}`);
+      assert.equal(
+        (
+          await db.query("SELECT id FROM assistant_messages WHERE user_id=$1", [
+            a.userId,
+          ])
+        ).rows.length,
+        0,
+      );
+    }
+  } finally {
+    await app.close();
+    await db.close();
+  }
+});
+
 test("same-thread follow-ups resolve the discussed word without borrowing another scope or account", async () => {
   const db = await openDatabase({ name: "global-followup" });
   const lesson = publicLesson(lessons[0]!);

@@ -20,6 +20,8 @@ const copy = {
     product: "Product guide",
     course: "Course guidance",
     resource: "Saved resource",
+    resourceAI: "AI explanation with source excerpts",
+    citations: "Source excerpts",
     globalEmpty: "Ask about this page or your study steps.",
     locked:
       "Help is locked during an assessment. Finish or end it before returning to practice.",
@@ -52,6 +54,8 @@ const copy = {
     product: "Hướng dẫn hệ thống",
     course: "Hướng dẫn khóa học",
     resource: "Tài liệu đã lưu",
+    resourceAI: "Giải thích bằng AI kèm trích nguồn",
+    citations: "Trích nguồn",
     globalEmpty: "Hỏi về trang này hoặc việc học tiếp theo của bạn.",
     locked:
       "Trợ giúp đang khóa khi kiểm tra. Hãy hoàn tất hoặc dừng lượt kiểm tra rồi quay lại luyện tập.",
@@ -84,6 +88,8 @@ const copy = {
     product: "使用指南",
     course: "课程指导",
     resource: "已保存的资料",
+    resourceAI: "AI讲解及原文引用",
+    citations: "原文引用",
     globalEmpty: "可以询问当前页面或下一步学习安排。",
     locked: "测评期间已锁定帮助。请完成或结束测评后回到练习。",
     reload: "重新打开内容",
