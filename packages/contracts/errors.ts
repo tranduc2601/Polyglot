@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  HELP_HISTORY_CHANGED: [
+    "Lịch sử đã được xóa. Hãy gửi câu hỏi mới.",
+    "Help history was cleared. Send a new question.",
+    "帮助记录已删除，请重新提问。",
+  ],
   HELP_DOCUMENT_UNAVAILABLE: [
     "Chưa thể giải thích tài liệu lúc này. Bạn vẫn có thể đọc hoặc tải tài liệu và thử hỏi lại sau.",
     "Document explanations are unavailable right now. You can still read or download the resource and try again later.",

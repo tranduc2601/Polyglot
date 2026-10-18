@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database } from "../../packages/runtime/database.js";
+import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
   objectSchema,
@@ -80,6 +80,12 @@ export async function registerGlobalAssistant(
     resource(p: Principal, id: string): Promise<AssistantResourceContext>;
     allowHelp(p: Principal, signal?: AbortSignal): Promise<void>;
     consumeRate(p: Principal): Promise<void>;
+    historyGeneration(userId: string): Promise<string | null>;
+    preserveHistory(
+      tx: SqlClient,
+      userId: string,
+      generation: string | null,
+    ): Promise<void>;
     run<T>(
       p: Principal,
       work: () => Promise<T>,
@@ -108,6 +114,10 @@ export async function registerGlobalAssistant(
     CREATE INDEX assistant_replay_expiry ON assistant_messages(user_id,created_at) WHERE response IS NULL;
     CREATE TABLE assistant_daily_requests(user_id UUID NOT NULL,day DATE NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(user_id,day));
   `,
+  );
+  await db.migrate(
+    "tutor-004",
+    "CREATE TABLE tutor_history_generation(user_id UUID PRIMARY KEY,generation UUID NOT NULL);",
   );
   async function resolve(scope: AssistantScope, p: Principal) {
     if (scope.kind === "product")
@@ -309,6 +319,7 @@ export async function registerGlobalAssistant(
           p,
           async () => {
             await deps.allowHelp(p, signal);
+            const generation = await deps.historyGeneration(p.userId);
             const resolved = await resolve(input.scope, p),
               scopeKey = JSON.stringify(resolved.scope);
             if (input.threadId) {
@@ -507,9 +518,7 @@ export async function registerGlobalAssistant(
             signal.throwIfAborted();
             const data = await db.transaction(async (tx) => {
               // Shared across process replicas; inference remains bounded by the service lane.
-              await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
-                `assistant:${p.userId}`,
-              ]);
+              await deps.preserveHistory(tx, p.userId, generation);
               await deps.allowHelp(p, signal);
               const concurrent = (
                 await tx.query<StoredMessage>(

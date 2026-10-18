@@ -122,6 +122,62 @@ test("saved document AI explains actual text in Vietnamese, English and Chinese 
     ),
   );
 });
+test("Settings deletes legacy and scoped history and an open bubble can start a fresh conversation", async ({
+  page,
+}) => {
+  await learner(page);
+  await page.goto("/#settings");
+  await page
+    .getByRole("button", { name: "Study assistant", exact: true })
+    .click();
+  const panel = page.getByRole("dialog", {
+    name: "Study assistant",
+    exact: true,
+  });
+  const ask = async () => {
+    await expect(panel.getByRole("textbox")).toBeEnabled();
+    await panel
+      .getByRole("textbox")
+      .fill("How do I change the interface language?");
+    const response = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/v1/tutor/chat") &&
+        r.request().method() === "POST",
+    );
+    await panel.getByRole("button", { name: "Ask", exact: true }).click();
+    const answer = await response;
+    expect(answer.status()).toBe(200);
+    return (await answer.json()).data;
+  };
+  const before = await ask();
+  const legacy = await page.request.post("/api/v1/tutor/help", {
+    headers: { origin: process.env.E2E_BASE_URL! },
+    data: {
+      lessonId: "en-introductions",
+      locale: "en",
+      question: "What does student mean?",
+      requestId: randomUUID(),
+    },
+  });
+  expect(legacy.status()).toBe(200);
+  const deletion = page.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/v1/tutor/history") &&
+      r.request().method() === "DELETE",
+  );
+  await page
+    .getByRole("button", { name: "Delete help history", exact: true })
+    .click();
+  expect((await deletion).status()).toBe(200);
+  await expect(panel.locator(".assistant-answer")).toHaveCount(0);
+  expect(
+    (await (await page.request.get("/api/v1/tutor/history")).json()).data,
+  ).toEqual([]);
+  const fresh = await ask();
+  expect(fresh.threadId).not.toBe(before.threadId);
+  await expect(panel.locator(".assistant-answer")).toHaveCount(1);
+});
+
 test("an assessment in a second tab hides an open chat and a delayed prior answer cannot unlock it", async ({
   page,
   context,

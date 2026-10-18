@@ -73,10 +73,23 @@ export function StudyAssistant({
   };
   useEffect(() => {
     active.current = true;
+    const reset = () => {
+      revision.current++;
+      request.current?.abort();
+      request.current = null;
+      pending.current = null;
+      threadId.current = null;
+      setEntries([]);
+      setError("");
+      setBusy(false);
+      setHistoryRevision((value) => value + 1);
+    };
     window.addEventListener("polyglot.open-assistant", show);
+    window.addEventListener("polyglot.clear-assistant", reset);
     return () => {
       active.current = false;
       window.removeEventListener("polyglot.open-assistant", show);
+      window.removeEventListener("polyglot.clear-assistant", reset);
       request.current?.abort();
     };
   }, []);

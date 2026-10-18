@@ -492,7 +492,10 @@ export function Settings() {
         <button
           onClick={() =>
             void api("/tutor/history", "DELETE")
-              .then(() => setMessage(t("clearTutor")))
+              .then(() => {
+                window.dispatchEvent(new Event("polyglot.clear-assistant"));
+                setMessage(t("clearTutor"));
+              })
               .catch((e) => setMessage(e))
           }
         >

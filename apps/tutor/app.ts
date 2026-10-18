@@ -1,4 +1,4 @@
-import type { Database } from "../../packages/runtime/database.js";
+import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import type { Principal } from "../../packages/runtime/security.js";
 import { signAssertion, AppError } from "../../packages/runtime/security.js";
 import {
@@ -203,6 +203,28 @@ export async function createTutorApp(options: {
         (provider.shouldCall?.({ lesson, question, locale }) ?? true),
     };
   }
+  const historyGeneration = async (userId: string, tx: SqlClient = db) =>
+    (
+      await tx.query<{ generation: string }>(
+        "SELECT generation FROM tutor_history_generation WHERE user_id=$1",
+        [userId],
+      )
+    ).rows[0]?.generation ?? null;
+  const preserveHistory = async (
+    tx: SqlClient,
+    userId: string,
+    generation: string | null,
+  ) => {
+    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+      `assistant:${userId}`,
+    ]);
+    if ((await historyGeneration(userId, tx)) !== generation)
+      throw new AppError(
+        409,
+        "HELP_HISTORY_CHANGED",
+        "Help history was cleared. Send a new question.",
+      );
+  };
   await registerGlobalAssistant(app, {
     db,
     secret,
@@ -211,6 +233,8 @@ export async function createTutorApp(options: {
     lesson: context.lesson,
     allowHelp,
     consumeRate,
+    historyGeneration,
+    preserveHistory,
     answerLesson,
     answerDocument: async (input: DocumentQuestion, deadline: number) => {
       if (!provider?.answerDocument || Date.now() < openUntil)
@@ -338,6 +362,7 @@ export async function createTutorApp(options: {
           async () => {
             const signal = requestSignal;
             await allowHelp(p, signal);
+            const generation = await historyGeneration(p.userId);
             const inputHash = createHash("sha256")
               .update(
                 JSON.stringify([
@@ -385,6 +410,7 @@ export async function createTutorApp(options: {
             };
             await db.transaction(async (tx) => {
               alive(signal);
+              await preserveHistory(tx, p.userId, generation);
               await tx.query(
                 "INSERT INTO tutor_history(id,user_id,lesson_id,lesson_version,question,response,request_id,input_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
                 [
@@ -427,9 +453,20 @@ export async function createTutorApp(options: {
     return { data: rows };
   });
   app.delete("/v1/tutor/history", async (req) => {
-    await db.query("DELETE FROM tutor_history WHERE user_id=$1", [
-      principalOf(req, secret).userId,
-    ]);
+    const { userId } = principalOf(req, secret);
+    await db.transaction(async (tx) => {
+      await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+        `assistant:${userId}`,
+      ]);
+      await tx.query(
+        "INSERT INTO tutor_history_generation(user_id,generation) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET generation=EXCLUDED.generation",
+        [userId, randomUUID()],
+      );
+      await tx.query("DELETE FROM tutor_history WHERE user_id=$1", [userId]);
+      await tx.query("DELETE FROM assistant_threads WHERE user_id=$1", [
+        userId,
+      ]);
+    });
     return { data: { deleted: true } };
   });
   app.post<{ Body: { lessonId: string; wav: string } }>(
