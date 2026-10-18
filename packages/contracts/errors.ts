@@ -1,6 +1,41 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  HELP_SCOPE_CHANGED: [
+    "Nội dung đã đổi. Hãy mở lại trang rồi hỏi tiếp.",
+    "The content changed. Reopen the page before continuing.",
+    "内容已更新，请重新打开页面后继续提问。",
+  ],
+  HELP_THREAD_NOT_FOUND: [
+    "Không tìm thấy cuộc trò chuyện này.",
+    "This conversation could not be found.",
+    "找不到此对话。",
+  ],
+  HELP_THREAD_SCOPE: [
+    "Cuộc trò chuyện thuộc nội dung khác. Hãy mở cuộc trò chuyện của trang hiện tại.",
+    "This conversation belongs to different content. Open the conversation for this page.",
+    "此对话属于其他内容，请打开当前页面的对话。",
+  ],
+  HELP_SCOPE_CONTEXT_MISS: [
+    "Hãy hỏi cụ thể về nội dung đang mở. Với câu hỏi ngôn ngữ, hãy mở bài học có từ hoặc câu đó.",
+    "Ask about the content currently open. For a language question, open the lesson containing that word or sentence.",
+    "请具体询问当前打开的内容。语言问题请先打开包含相关词句的课时。",
+  ],
+  HELP_HISTORY_EXPIRED: [
+    "Câu trả lời đã ra ngoài lịch sử đang lưu. Hãy gửi câu hỏi mới.",
+    "This answer is outside the retained history. Send a new question.",
+    "此回答已超出保留的历史范围，请重新提问。",
+  ],
+  HELP_THREAD_LIMIT: [
+    "Hãy xóa một cuộc trò chuyện cũ trước khi mở cuộc trò chuyện mới.",
+    "Clear an old conversation before starting a new one.",
+    "请先清除旧对话，再开始新对话。",
+  ],
+  HELP_RESPONSE_INVALID: [
+    "Chưa có câu trả lời đáng tin cậy. Hãy thử hỏi cụ thể hơn.",
+    "A reliable answer is unavailable. Try a more specific question.",
+    "暂时无法提供可靠的回答，请尝试更具体的问题。",
+  ],
   INVALID_PHONETIC_ANNOTATION: [
     "Phiên âm không khớp văn bản hoặc vị trí từ. Hãy kiểm tra lại nguồn và lưu lại.",
     "The phonetics do not match the text or word positions. Check the source and save again.",

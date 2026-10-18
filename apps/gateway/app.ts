@@ -62,7 +62,11 @@ export function createGatewayApp(options: {
         signal: AbortSignal.any([
           AbortSignal.timeout(
             service === "tutor" &&
-              ["/v1/tutor/help", "/v1/tutor/speaking"].includes(path)
+              [
+                "/v1/tutor/help",
+                "/v1/tutor/chat",
+                "/v1/tutor/speaking",
+              ].includes(path.split("?")[0]!)
               ? 30000
               : 5000,
           ),
@@ -186,7 +190,8 @@ export function createGatewayApp(options: {
     const isPublic =
       request.method === "GET" &&
       (/^\/courses(?:\/|$)/.test(pathname) ||
-        /^\/lessons(?:\/|$)/.test(pathname));
+        /^\/lessons(?:\/|$)/.test(pathname) ||
+        pathname === "/tutor/product-help");
     let authorization: string | undefined;
     if (!isPublic) {
       if (!token)

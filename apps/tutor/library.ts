@@ -180,5 +180,30 @@ export async function createLibrary(db: Database) {
       ]);
       return { deleted: true };
     },
+    async assistantContext(p: Principal, id: string) {
+      const row = (
+        await db.query<{
+          metadata: Resource;
+          content: string;
+          created_at: Date;
+          truncated: boolean;
+        }>(
+          "SELECT metadata,left(content,16000) AS content,created_at,length(content)>16000 AS truncated FROM saved_resources WHERE id=$1 AND user_id=$2",
+          [id, p.userId],
+        )
+      ).rows[0];
+      if (!row)
+        throw new AppError(
+          404,
+          "RESOURCE_NOT_FOUND",
+          "Saved resource not found.",
+        );
+      return {
+        title: row.metadata.title,
+        content: row.content,
+        truncated: row.truncated,
+        revision: `saved:${id}:${new Date(row.created_at).toISOString()}`,
+      };
+    },
   };
 }

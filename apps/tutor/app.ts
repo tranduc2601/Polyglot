@@ -10,7 +10,13 @@ import {
   objectSchema,
   stringSchema,
 } from "../../packages/runtime/http.js";
-import type { Lesson, Locale } from "../../packages/contracts/index.js";
+import type {
+  Lesson,
+  Locale,
+  Enrollment,
+} from "../../packages/contracts/index.js";
+import type { StudyPlan } from "../../packages/contracts/study-plan.js";
+import type { AssistantCourseContext } from "./scoped-guides.js";
 import { FairScheduler } from "./scheduler.js";
 import {
   openAIProvider,
@@ -23,9 +29,11 @@ import { randomUUID, createHash } from "node:crypto";
 import { curriculumAnswer } from "./evidence.js";
 import { localSpeechProvider, type SpeechProvider } from "./local-speech.js";
 import { registerSpeaking } from "./speaking.js";
+import { registerGlobalAssistant } from "./global-assistant.js";
 interface Context {
   lesson(id: string): Promise<Lesson>;
   examActive(p: Principal): Promise<boolean>;
+  course?(p: Principal, id: string): Promise<AssistantCourseContext>;
 }
 export async function createTutorApp(options: {
   db: Database;
@@ -116,6 +124,114 @@ export async function createTutorApp(options: {
         "Không có trợ giúp khi thi, kiểm tra đầu vào hoặc đấu xếp hạng. Hãy nộp hoặc dừng lượt thi trước.",
       );
   }
+  async function consumeRate(p: Principal) {
+    const rate = (
+      await db.query<{ count: number }>(
+        "INSERT INTO tutor_help_rate(user_id,bucket,count) VALUES($1,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=tutor_help_rate.count+1 RETURNING count",
+        [p.userId],
+      )
+    ).rows[0]!.count;
+    if (rate > 20)
+      throw new AppError(429, "HELP_RATE_LIMIT", "Wait before asking again.");
+    if (Date.now() - lastRatePrune > 60000) {
+      lastRatePrune = Date.now();
+      await db.query(
+        "DELETE FROM tutor_help_rate WHERE bucket<clock_timestamp()-interval '2 minutes'",
+      );
+    }
+  }
+  async function answerLesson(
+    lesson: Lesson,
+    question: string,
+    locale: Locale,
+    signal: AbortSignal,
+    deadline: number,
+  ) {
+    let answer = curriculumAnswer(lesson, question, locale),
+      source = "curriculum",
+      liveAI = false;
+    if (
+      provider &&
+      Date.now() >= openUntil &&
+      (provider.shouldCall?.({
+        lesson,
+        question: question,
+        locale: locale,
+      }) ??
+        true)
+    ) {
+      if (deadline - Date.now() < 500)
+        throw new AppError(
+          503,
+          "HELP_BUSY",
+          "Không còn đủ thời gian gọi AI. Hãy thử lại sau.",
+        );
+      try {
+        answer = await provider.answer({
+          lesson,
+          question: question,
+          locale: locale,
+          signal,
+        });
+        source = provider.grounded
+          ? "ai_selected_curriculum"
+          : provider.kind === "local"
+            ? "local_ai"
+            : "remote_ai";
+        liveAI = true;
+        failures = 0;
+      } catch {
+        alive(signal);
+        failures++;
+        if (failures >= 3) openUntil = Date.now() + 30000;
+      }
+    }
+    if (!answer)
+      throw new AppError(
+        422,
+        "HELP_CONTEXT_MISS",
+        "Hãy hỏi về từ, câu hoặc nội dung trong bài học này.",
+      );
+    return {
+      answer,
+      source,
+      liveAI,
+      fallback:
+        !!provider &&
+        !liveAI &&
+        (provider.shouldCall?.({ lesson, question, locale }) ?? true),
+    };
+  }
+  await registerGlobalAssistant(app, {
+    db,
+    secret,
+    budgetMs:
+      options.requestBudgetMs ?? (provider?.kind === "local" ? 28000 : 3500),
+    lesson: context.lesson,
+    allowHelp,
+    consumeRate,
+    answerLesson,
+    course:
+      context.course ??
+      (async (p, id) => {
+        const [course, plan, enrollments] = await Promise.all([
+          remote(
+            "learning",
+            `/courses/${encodeURIComponent(id)}`,
+            p,
+          ) as Promise<AssistantCourseContext["course"]>,
+          remote("learning", "/study-plan", p) as Promise<StudyPlan>,
+          remote("learning", "/enrollments", p) as Promise<Enrollment[]>,
+        ]);
+        return {
+          course,
+          enrollment: enrollments.find((e) => e.courseId === id) ?? null,
+          plan: plan.enrollments.find((e) => e.courseId === id) ?? null,
+        };
+      }),
+    resource: library.assistantContext,
+    run: (p, work, signal) => scheduler.run(p.userId, work, { signal }),
+  });
   const speaking = await registerSpeaking(app, {
     db,
     secret,
@@ -220,93 +336,23 @@ export async function createTutorApp(options: {
                 return { data: prior.response };
               }
             }
-            const rate = (
-              await db.query<{ count: number }>(
-                "INSERT INTO tutor_help_rate(user_id,bucket,count) VALUES($1,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=tutor_help_rate.count+1 RETURNING count",
-                [p.userId],
-              )
-            ).rows[0]!.count;
-            if (rate > 20)
-              throw new AppError(
-                429,
-                "HELP_RATE_LIMIT",
-                "Wait before asking again.",
-              );
-            if (Date.now() - lastRatePrune > 60000) {
-              lastRatePrune = Date.now();
-              await db.query(
-                "DELETE FROM tutor_help_rate WHERE bucket<clock_timestamp()-interval '2 minutes'",
-              );
-            }
+            await consumeRate(p);
             alive(signal);
             const lesson = await context.lesson(req.body.lessonId);
             alive(signal);
-            let answer = curriculumAnswer(
-                lesson,
-                req.body.question,
-                req.body.locale,
-              ),
-              source = "curriculum",
-              liveAI = false;
-            if (
-              provider &&
-              Date.now() >= openUntil &&
-              (provider.shouldCall?.({
-                lesson,
-                question: req.body.question,
-                locale: req.body.locale,
-              }) ??
-                true)
-            ) {
-              if (deadline - Date.now() < 500)
-                throw new AppError(
-                  503,
-                  "HELP_BUSY",
-                  "Không còn đủ thời gian gọi AI. Hãy thử lại sau.",
-                );
-              try {
-                answer = await provider.answer({
-                  lesson,
-                  question: req.body.question,
-                  locale: req.body.locale,
-                  signal,
-                });
-                source = provider.grounded
-                  ? "ai_selected_curriculum"
-                  : provider.kind === "local"
-                    ? "local_ai"
-                    : "remote_ai";
-                liveAI = true;
-                failures = 0;
-              } catch {
-                alive(signal);
-                failures++;
-                if (failures >= 3) openUntil = Date.now() + 30000;
-              }
-            }
-            if (!answer)
-              throw new AppError(
-                422,
-                "HELP_CONTEXT_MISS",
-                "Hãy hỏi về từ, câu hoặc nội dung trong bài học này.",
-              );
+            const resolved = await answerLesson(
+              lesson,
+              req.body.question,
+              req.body.locale,
+              signal,
+              deadline,
+            );
             await allowHelp(p, signal);
             const data = {
-              answer,
+              ...resolved,
               requestId: req.body.requestId,
-              source,
-              liveAI,
               lessonId: lesson.id,
               lessonVersion: lesson.version,
-              fallback:
-                !!provider &&
-                !liveAI &&
-                (provider.shouldCall?.({
-                  lesson,
-                  question: req.body.question,
-                  locale: req.body.locale,
-                }) ??
-                  true),
             };
             await db.transaction(async (tx) => {
               alive(signal);

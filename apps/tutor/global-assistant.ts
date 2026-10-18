@@ -1,0 +1,553 @@
+import { randomUUID, createHash } from "node:crypto";
+import type { FastifyInstance } from "fastify";
+import type { Database } from "../../packages/runtime/database.js";
+import { AppError, type Principal } from "../../packages/runtime/security.js";
+import {
+  objectSchema,
+  stringSchema,
+  principalOf,
+} from "../../packages/runtime/http.js";
+import type { Lesson, Locale } from "../../packages/contracts/index.js";
+import type {
+  AssistantChat,
+  AssistantReply,
+  AssistantScope,
+} from "../../packages/contracts/assistant.js";
+import {
+  productAnswer,
+  productGuide,
+  productHelpTopics,
+} from "./product-guides.js";
+import {
+  courseGuidance,
+  resourceGuidance,
+  lessonGuidance,
+  type AssistantCourseContext,
+  type AssistantResourceContext,
+} from "./scoped-guides.js";
+
+const hash = (value: unknown) =>
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const id = { type: "string", format: "uuid" };
+const revision = stringSchema(120);
+const scopeSchema = {
+  anyOf: [
+    objectSchema({ kind: { const: "product" } }),
+    objectSchema({
+      kind: { const: "lesson" },
+      lessonId: stringSchema(80),
+      version: { type: "integer", minimum: 1 },
+    }),
+    objectSchema({
+      kind: { const: "course" },
+      courseId: stringSchema(80),
+      releaseId: revision,
+    }),
+    objectSchema({
+      kind: { const: "ownedResource" },
+      resourceId: id,
+      revision,
+    }),
+  ],
+};
+
+interface Thread {
+  id: string;
+  scope: AssistantScope;
+  scope_key: string;
+  scope_revision: string;
+}
+interface StoredMessage {
+  id: string;
+  thread_id: string;
+  input_hash: string;
+  question: string;
+  locale: Locale;
+  response: AssistantReply | null;
+  created_at: Date;
+}
+export async function registerGlobalAssistant(
+  app: FastifyInstance,
+  deps: {
+    db: Database;
+    secret: string;
+    budgetMs: number;
+    lesson(id: string): Promise<Lesson>;
+    course(p: Principal, id: string): Promise<AssistantCourseContext>;
+    resource(p: Principal, id: string): Promise<AssistantResourceContext>;
+    allowHelp(p: Principal, signal?: AbortSignal): Promise<void>;
+    consumeRate(p: Principal): Promise<void>;
+    run<T>(
+      p: Principal,
+      work: () => Promise<T>,
+      signal: AbortSignal,
+    ): Promise<T>;
+    answerLesson(
+      lesson: Lesson,
+      question: string,
+      locale: Locale,
+      signal: AbortSignal,
+      deadline: number,
+    ): Promise<{ answer: string; source: string; liveAI: boolean }>;
+  },
+) {
+  const { db, secret } = deps;
+  await db.migrate(
+    "tutor-003",
+    `
+    CREATE TABLE assistant_threads(id UUID PRIMARY KEY,user_id UUID NOT NULL,scope JSONB NOT NULL,scope_key TEXT NOT NULL,scope_revision TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),UNIQUE(user_id,scope_key));
+    CREATE TABLE assistant_messages(id UUID PRIMARY KEY,user_id UUID NOT NULL,thread_id UUID NOT NULL REFERENCES assistant_threads(id) ON DELETE CASCADE,request_id UUID NOT NULL,input_hash TEXT NOT NULL,question TEXT,locale TEXT NOT NULL,response JSONB,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),UNIQUE(user_id,request_id));
+    CREATE INDEX assistant_message_history ON assistant_messages(user_id,thread_id,created_at,id);
+    CREATE INDEX assistant_replay_expiry ON assistant_messages(user_id,created_at) WHERE response IS NULL;
+    CREATE TABLE assistant_daily_requests(user_id UUID NOT NULL,day DATE NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(user_id,day));
+  `,
+  );
+  async function resolve(scope: AssistantScope, p: Principal) {
+    if (scope.kind === "product")
+      return {
+        scope: { kind: "product" } as AssistantScope,
+        scopeRevision: `product:${hash(productHelpTopics.map((topic) => [topic, productGuide(topic, "vi"), productGuide(topic, "en"), productGuide(topic, "zh")]))}`,
+      };
+    if (scope.kind === "lesson") {
+      const lesson = await deps.lesson(scope.lessonId);
+      if (lesson.version !== scope.version)
+        throw new AppError(
+          409,
+          "HELP_SCOPE_CHANGED",
+          "Reopen the current lesson before asking.",
+        );
+      return {
+        scope: {
+          kind: "lesson",
+          lessonId: lesson.id,
+          version: lesson.version,
+        } as AssistantScope,
+        scopeRevision: `lesson:${lesson.id}:${lesson.version}`,
+        lesson,
+      };
+    }
+    if (scope.kind === "course") {
+      const course = await deps.course(p, scope.courseId);
+      const current = `course:${hash(course.course)}`;
+      if (scope.releaseId !== "current" && scope.releaseId !== current)
+        throw new AppError(
+          409,
+          "HELP_SCOPE_CHANGED",
+          "The course release changed.",
+        );
+      return {
+        scope: {
+          kind: "course",
+          courseId: course.course.id,
+          releaseId: current,
+        } as AssistantScope,
+        scopeRevision: current,
+        course,
+      };
+    }
+    const resource = await deps.resource(p, scope.resourceId);
+    if (scope.revision !== "current" && scope.revision !== resource.revision)
+      throw new AppError(
+        409,
+        "HELP_SCOPE_CHANGED",
+        "The saved resource changed.",
+      );
+    return {
+      scope: {
+        kind: "ownedResource",
+        resourceId: scope.resourceId,
+        revision: resource.revision,
+      } as AssistantScope,
+      scopeRevision: resource.revision,
+      resource,
+    };
+  }
+  const ownedThread = async (p: Principal, threadId: string) => {
+    const row = (
+      await db.query<Thread>(
+        "SELECT id,scope,scope_key,scope_revision FROM assistant_threads WHERE id=$1 AND user_id=$2",
+        [threadId, p.userId],
+      )
+    ).rows[0];
+    if (!row)
+      throw new AppError(
+        404,
+        "HELP_THREAD_NOT_FOUND",
+        "Conversation not found.",
+      );
+    return row;
+  };
+  app.get<{
+    Querystring: { topic: (typeof productHelpTopics)[number]; locale: Locale };
+  }>(
+    "/v1/tutor/product-help",
+    {
+      schema: {
+        querystring: objectSchema({
+          topic: { type: "string", enum: productHelpTopics },
+          locale: { type: "string", enum: ["vi", "en", "zh"] },
+        }),
+      },
+    },
+    async (req) => ({
+      data: {
+        answer: productGuide(req.query.topic, req.query.locale),
+        source: "product_guide",
+        liveAI: false,
+        topic: req.query.topic,
+      },
+    }),
+  );
+  const history = async (p: Principal, thread: Thread) => {
+    const rows = (
+      await db.query<StoredMessage>(
+        "SELECT * FROM assistant_messages WHERE user_id=$1 AND thread_id=$2 AND response IS NOT NULL ORDER BY created_at,id LIMIT 100",
+        [p.userId, thread.id],
+      )
+    ).rows;
+    await deps.allowHelp(p);
+    return {
+      threadId: thread.id,
+      scope: thread.scope,
+      scopeRevision: thread.scope_revision,
+      messages: rows.map((row) => ({
+        messageId: row.id,
+        question: row.question,
+        locale: row.locale,
+        response: row.response,
+        createdAt: new Date(row.created_at).toISOString(),
+      })),
+    };
+  };
+  app.post<{ Body: { scope: AssistantScope } }>(
+    "/v1/tutor/threads/resolve",
+    { schema: { body: objectSchema({ scope: scopeSchema }) } },
+    async (req) => {
+      const p = principalOf(req, secret);
+      await deps.allowHelp(p);
+      const resolved = await resolve(req.body.scope, p);
+      const thread = (
+        await db.query<Thread>(
+          "SELECT * FROM assistant_threads WHERE user_id=$1 AND scope_key=$2",
+          [p.userId, JSON.stringify(resolved.scope)],
+        )
+      ).rows[0];
+      await deps.allowHelp(p);
+      return {
+        data: thread
+          ? await history(p, thread)
+          : {
+              threadId: null,
+              scope: resolved.scope,
+              scopeRevision: resolved.scopeRevision,
+              messages: [],
+            },
+      };
+    },
+  );
+  app.delete<{ Params: { id: string } }>(
+    "/v1/tutor/threads/:id",
+    { schema: { params: objectSchema({ id }) } },
+    async (req) => {
+      const p = principalOf(req, secret);
+      const removed = (
+        await db.query(
+          "DELETE FROM assistant_threads WHERE id=$1 AND user_id=$2 RETURNING id",
+          [req.params.id, p.userId],
+        )
+      ).rows;
+      if (!removed.length)
+        throw new AppError(
+          404,
+          "HELP_THREAD_NOT_FOUND",
+          "Conversation not found.",
+        );
+      return { data: { deleted: true } };
+    },
+  );
+  app.post<{ Body: AssistantChat }>(
+    "/v1/tutor/chat",
+    {
+      schema: {
+        body: objectSchema(
+          {
+            threadId: id,
+            scope: scopeSchema,
+            requestId: id,
+            locale: { type: "string", enum: ["vi", "en", "zh"] },
+            question: stringSchema(2000),
+          },
+          ["scope", "requestId", "locale", "question"],
+        ),
+      },
+    },
+    async (req, reply) => {
+      const p = principalOf(req, secret),
+        input = req.body;
+      const controller = new AbortController(),
+        budget = Math.min(35000, deps.budgetMs);
+      const signal = AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(budget),
+        ]),
+        deadline = Date.now() + budget;
+      const aborted = () => controller.abort();
+      const closed = () => {
+        if (!reply.raw.writableEnded) controller.abort();
+      };
+      req.raw.once("aborted", aborted);
+      reply.raw.once("close", closed);
+      try {
+        return await deps.run(
+          p,
+          async () => {
+            await deps.allowHelp(p, signal);
+            const resolved = await resolve(input.scope, p),
+              scopeKey = JSON.stringify(resolved.scope);
+            if (input.threadId) {
+              const thread = await ownedThread(p, input.threadId);
+              if (
+                thread.scope_key !== scopeKey ||
+                thread.scope_revision !== resolved.scopeRevision
+              )
+                throw new AppError(
+                  409,
+                  "HELP_THREAD_SCOPE",
+                  "Use a conversation from this study context.",
+                );
+            }
+            const inputHash = hash([
+              resolved.scope,
+              resolved.scopeRevision,
+              input.locale,
+              input.question.trim(),
+            ]);
+            const prior = (
+              await db.query<StoredMessage>(
+                "SELECT * FROM assistant_messages WHERE user_id=$1 AND request_id=$2",
+                [p.userId, input.requestId],
+              )
+            ).rows[0];
+            if (prior) {
+              if (
+                prior.input_hash !== inputHash ||
+                (input.threadId && prior.thread_id !== input.threadId)
+              )
+                throw new AppError(
+                  409,
+                  "HELP_REPLAY_MISMATCH",
+                  "The request already has different content.",
+                );
+              if (!prior.response)
+                throw new AppError(
+                  409,
+                  "HELP_HISTORY_EXPIRED",
+                  "This saved conversation has expired. Send a new question.",
+                );
+              await deps.allowHelp(p, signal);
+              return { data: prior.response };
+            }
+            await deps.consumeRate(p);
+            await db.query(
+              "DELETE FROM assistant_messages WHERE user_id=$1 AND response IS NULL AND created_at<clock_timestamp()-interval '30 days'",
+              [p.userId],
+            );
+            await db.query(
+              "DELETE FROM assistant_daily_requests WHERE user_id=$1 AND day<(clock_timestamp() AT TIME ZONE 'UTC')::date-35",
+              [p.userId],
+            );
+            const count = (
+              await db.query<{ count: number }>(
+                "INSERT INTO assistant_daily_requests(user_id,day,count) VALUES($1,(clock_timestamp() AT TIME ZONE 'UTC')::date,1) ON CONFLICT(user_id,day) DO UPDATE SET count=assistant_daily_requests.count+1 RETURNING count",
+                [p.userId],
+              )
+            ).rows[0]!.count;
+            if (count > 500)
+              throw new AppError(
+                429,
+                "HELP_RATE_LIMIT",
+                "The daily help limit has been reached.",
+              );
+            const prepared = resolved.course
+              ? courseGuidance(
+                  resolved.course,
+                  input.question.trim(),
+                  input.locale,
+                )
+              : resolved.resource
+                ? resourceGuidance(
+                    resolved.resource,
+                    input.question.trim(),
+                    input.locale,
+                  )
+                : resolved.lesson
+                  ? lessonGuidance(
+                      resolved.lesson,
+                      input.question.trim(),
+                      input.locale,
+                    )
+                  : productAnswer(input.question.trim(), input.locale);
+            const result =
+              resolved.lesson && !prepared
+                ? await deps.answerLesson(
+                    resolved.lesson,
+                    input.question.trim(),
+                    input.locale,
+                    signal,
+                    deadline,
+                  )
+                : {
+                    answer: prepared,
+                    source: resolved.course
+                      ? "course_guide"
+                      : resolved.resource
+                        ? "saved_resource"
+                        : resolved.lesson
+                          ? "curriculum"
+                          : "product_guide",
+                    liveAI: false,
+                  };
+            if (!result.answer)
+              throw new AppError(
+                422,
+                "HELP_SCOPE_CONTEXT_MISS",
+                "Ask about the current study context.",
+              );
+            if (result.answer.length > 12000)
+              throw new AppError(
+                503,
+                "HELP_RESPONSE_INVALID",
+                "The answer could not be validated.",
+              );
+            await deps.allowHelp(p, signal);
+            const fresh = await resolve(input.scope, p);
+            if (fresh.scopeRevision !== resolved.scopeRevision)
+              throw new AppError(
+                409,
+                "HELP_SCOPE_CHANGED",
+                "The study content changed. Reopen it and ask again.",
+              );
+            signal.throwIfAborted();
+            const data = await db.transaction(async (tx) => {
+              // Shared across process replicas; inference remains bounded by the service lane.
+              await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+                `assistant:${p.userId}`,
+              ]);
+              await deps.allowHelp(p, signal);
+              const concurrent = (
+                await tx.query<StoredMessage>(
+                  "SELECT * FROM assistant_messages WHERE user_id=$1 AND request_id=$2",
+                  [p.userId, input.requestId],
+                )
+              ).rows[0];
+              if (concurrent) {
+                if (concurrent.input_hash !== inputHash || !concurrent.response)
+                  throw new AppError(
+                    409,
+                    "HELP_REPLAY_MISMATCH",
+                    "The request already has different content.",
+                  );
+                return concurrent.response;
+              }
+              let thread = input.threadId
+                ? (
+                    await tx.query<Thread>(
+                      "SELECT * FROM assistant_threads WHERE id=$1 AND user_id=$2",
+                      [input.threadId, p.userId],
+                    )
+                  ).rows[0]
+                : (
+                    await tx.query<Thread>(
+                      "SELECT * FROM assistant_threads WHERE user_id=$1 AND scope_key=$2",
+                      [p.userId, scopeKey],
+                    )
+                  ).rows[0];
+              if (input.threadId && !thread)
+                throw new AppError(
+                  404,
+                  "HELP_THREAD_NOT_FOUND",
+                  "Conversation not found.",
+                );
+              if (!thread) {
+                const threads = (
+                  await tx.query<{ count: number }>(
+                    "SELECT count(*)::integer AS count FROM assistant_threads WHERE user_id=$1",
+                    [p.userId],
+                  )
+                ).rows[0]!.count;
+                if (threads >= 20)
+                  throw new AppError(
+                    429,
+                    "HELP_THREAD_LIMIT",
+                    "Clear an old conversation before starting another.",
+                  );
+                thread = {
+                  id: randomUUID(),
+                  scope: resolved.scope,
+                  scope_key: scopeKey,
+                  scope_revision: resolved.scopeRevision,
+                };
+                await tx.query(
+                  "INSERT INTO assistant_threads(id,user_id,scope,scope_key,scope_revision) VALUES($1,$2,$3,$4,$5)",
+                  [
+                    thread.id,
+                    p.userId,
+                    JSON.stringify(thread.scope),
+                    scopeKey,
+                    thread.scope_revision,
+                  ],
+                );
+              }
+              const response: AssistantReply = {
+                threadId: thread.id,
+                messageId: randomUUID(),
+                answer: result.answer!,
+                source: result.source,
+                liveAI: result.liveAI,
+                scopeRevision: resolved.scopeRevision,
+              };
+              signal.throwIfAborted();
+              await tx.query(
+                "INSERT INTO assistant_messages(id,user_id,thread_id,request_id,input_hash,question,locale,response) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+                [
+                  response.messageId,
+                  p.userId,
+                  thread.id,
+                  input.requestId,
+                  inputHash,
+                  input.question.trim(),
+                  input.locale,
+                  JSON.stringify(response),
+                ],
+              );
+              await tx.query(
+                "UPDATE assistant_messages SET question=NULL,response=NULL WHERE user_id=$1 AND response IS NOT NULL AND id NOT IN(SELECT id FROM assistant_messages WHERE user_id=$1 AND response IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 100)",
+                [p.userId],
+              );
+              signal.throwIfAborted();
+              await deps.allowHelp(p, signal);
+              return response;
+            });
+            await deps.allowHelp(p, signal);
+            return { data };
+          },
+          signal,
+        );
+      } finally {
+        req.raw.removeListener("aborted", aborted);
+        reply.raw.removeListener("close", closed);
+      }
+    },
+  );
+  app.get<{ Params: { id: string } }>(
+    "/v1/tutor/threads/:id",
+    { schema: { params: objectSchema({ id }) } },
+    async (req) => {
+      const p = principalOf(req, secret);
+      await deps.allowHelp(p);
+      const thread = await ownedThread(p, req.params.id);
+      await resolve(thread.scope, p);
+      return { data: await history(p, thread) };
+    },
+  );
+}
