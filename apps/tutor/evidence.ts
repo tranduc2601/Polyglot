@@ -153,7 +153,17 @@ export function curriculumAnswer(
   question: string,
   locale: Locale,
 ) {
-  if (!directTeachingQuestion(lesson, question)) return;
+  const request = directTeachingQuestion(lesson, question);
+  if (!request) return;
+  const foundation = foundationEvidence(lesson, question, locale);
+  if (foundation) return foundation;
+  if (typeof request === "string") {
+    const item = lesson.vocabulary.find(
+      (item) => normalise(item.term) === request,
+    );
+    if (item)
+      return `${item.term}${item.pinyin ? ` (${item.pinyin})` : ""} — ${localise(item.meaning, locale)}`;
+  }
   return tutorEvidence(lesson, question, locale)[0];
 }
 
@@ -178,7 +188,7 @@ function directTeachingQuestion(lesson: Lesson, question: string) {
     /^(?:what (?:does|do) (.+?) mean|what is (.+?)|(?:tôi không hiểu(?: câu)?|giải thích(?: câu| từ)?) (.+?)(?: là gì| nghĩa là gì)?)(?:[.!?。？！]+(?:\s*(?:giải thích từng phần cho tôi|give (?:one |a )?(?:short )?example)[.!?]*)?)?$/u,
   );
   if (definition && known(definition[1] ?? definition[2] ?? definition[3]!))
-    return true;
+    return term(definition[1] ?? definition[2] ?? definition[3]!);
   const comparison = q.match(
     /^what is the difference between (.+?) and (.+?)[?!.]*$/u,
   );

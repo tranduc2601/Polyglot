@@ -11,7 +11,6 @@ import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Alert, Badge, ValidatedForm } from "./ui.js";
 import { SpeechPractice } from "./speech.js";
-import { LessonAssistant } from "./lesson-assistant.js";
 import { AudioSample } from "./audio-sample.js";
 import { ChineseInput } from "./chinese-input.js";
 import { LearningUnitView } from "./learning-unit.js";
@@ -195,13 +194,6 @@ export function LessonPage({
               </section>
               <SpeechPractice lessonId={state.data.id} />
             </div>
-          )}
-          {!recovering && !assessment && (
-            <LessonAssistant
-              key={`${user.id}:${state.data.id}:${explain}`}
-              lessonId={state.data.id}
-              explanation={explain as Locale}
-            />
           )}
           {!recovering && !assessment && state.data.unit && (
             <label className="check-label">

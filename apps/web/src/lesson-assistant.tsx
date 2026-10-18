@@ -1,56 +1,75 @@
 import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../packages/contracts/index.js";
+import type {
+  AssistantScope,
+  AssistantChat,
+  AssistantReply,
+} from "../../../packages/contracts/assistant.js";
 import { api, ApiError, type DisplayError } from "./api.js";
-import { useApp } from "./context.js";
 import { Alert, ValidatedForm } from "./ui.js";
 import { assistantCopy, questionLocale } from "./assistant-copy.js";
 
-type Answer = {
-  answer: string;
-  source: string;
-  lessonId: string;
-  lessonVersion: number;
-};
 type Entry = {
   id: string;
-  lessonId: string;
   question: string;
-  response: Answer;
+  response: Pick<AssistantReply, "answer" | "source" | "liveAI">;
 };
-export function LessonAssistant({
-  lessonId,
+type History = {
+  threadId: string | null;
+  messages: { messageId: string; question: string; response: AssistantReply }[];
+};
+export function StudyAssistant({
+  scope,
   explanation,
+  locale,
+  lessonMode = false,
+  publicMode = false,
+  locked: routeLocked = false,
+  contextError,
+  initialOpen = false,
 }: {
-  lessonId: string;
+  scope: AssistantScope | null;
   explanation: Locale;
+  locale: Locale;
+  lessonMode?: boolean;
+  publicMode?: boolean;
+  locked?: boolean;
+  contextError?: DisplayError;
+  initialOpen?: boolean;
 }) {
-  const { locale } = useApp(),
-    copy = assistantCopy(locale);
-  const [open, setOpen] = useState(false),
+  const copy = assistantCopy(locale),
+    title = lessonMode ? copy.title : copy.globalTitle;
+  const [open, setOpen] = useState(initialOpen),
     [question, setQuestion] = useState(""),
     [language, setLanguage] = useState<Locale | "auto">("auto"),
     [entries, setEntries] = useState<Entry[]>([]),
     [busy, setBusy] = useState(false),
+    [loading, setLoading] = useState(false),
     [error, setError] = useState<DisplayError>(""),
+    [policyLocked, setPolicyLocked] = useState(false),
+    [checkingPolicy, setCheckingPolicy] = useState(false),
+    [historyRevision, setHistoryRevision] = useState(0),
     [viewport, setViewport] = useState<{
       height: number;
       bottom: number;
     } | null>(null);
+  const locked = routeLocked || policyLocked || checkingPolicy;
+  const scopeKey = JSON.stringify(scope);
   const bubble = useRef<HTMLButtonElement>(null),
     field = useRef<HTMLTextAreaElement>(null),
     panel = useRef<HTMLDivElement>(null),
     request = useRef<AbortController | null>(null),
     active = useRef(true),
     revision = useRef(0),
-    pending = useRef<{
-      question: string;
-      locale: Locale;
-      requestId: string;
-    } | null>(null);
+    threadId = useRef<string | null>(null),
+    pending = useRef<AssistantChat | null>(null);
   useEffect(() => {
     active.current = true;
+    const show = () => setOpen(true);
+    window.addEventListener("polyglot.open-assistant", show);
     return () => {
       active.current = false;
+      window.removeEventListener("polyglot.open-assistant", show);
       request.current?.abort();
     };
   }, []);
@@ -60,7 +79,7 @@ export function LessonAssistant({
     const update = () =>
       setViewport({
         height: view.height,
-        bottom: Math.max(0, window.innerHeight - view.height - view.offsetTop),
+        bottom: Math.max(0, innerHeight - view.height - view.offsetTop),
       });
     update();
     view.addEventListener("resize", update);
@@ -75,81 +94,212 @@ export function LessonAssistant({
     if (log) log.scrollTop = log.scrollHeight;
   }, [entries, busy, open]);
   useEffect(() => {
-    if (!open) return;
-    field.current?.focus();
+    if (!open || publicMode || !scope || routeLocked) return;
     const controller = new AbortController(),
       before = revision.current;
-    api<Entry[]>("/tutor/history", "GET", undefined, controller.signal)
+    setLoading(true);
+    setError("");
+    field.current?.focus();
+    api<History>("/tutor/threads/resolve", "POST", { scope }, controller.signal)
       .then((history) => {
         if (
           !controller.signal.aborted &&
           active.current &&
           revision.current === before
-        )
-          setEntries(history.filter((e) => e.lessonId === lessonId).reverse());
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted && active.current) {
-          if (e instanceof ApiError && e.code === "EXAM_NO_HINTS")
-            setEntries([]);
-          setError(e);
+        ) {
+          threadId.current = history.threadId;
+          setEntries(
+            history.messages.map((m) => ({
+              id: m.messageId,
+              question: m.question,
+              response: m.response,
+            })),
+          );
+          setPolicyLocked(false);
         }
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted && active.current) {
+          setEntries([]);
+          if (error instanceof ApiError && error.code === "EXAM_NO_HINTS")
+            setPolicyLocked(true);
+          setError(error);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted && active.current) setLoading(false);
       });
     return () => controller.abort();
-  }, [open, lessonId]);
+  }, [open, scopeKey, publicMode, routeLocked, historyRevision]);
+  useEffect(() => {
+    if (!open || publicMode) return;
+    let controller: AbortController | null = null;
+    const stopRequest = () => {
+      const pendingRequest = request.current;
+      request.current = null;
+      pendingRequest?.abort();
+      setBusy(false);
+    };
+    const check = async (event: Event) => {
+      revision.current++;
+      setCheckingPolicy(true);
+      if (event.type === "polyglot.assessment-change") stopRequest();
+      controller?.abort();
+      controller = new AbortController();
+      const current = controller;
+      try {
+        const states = await Promise.all(
+          ["/learning-policy", "/matchmaking/policy"].map((path) =>
+            api<{ examActive: boolean }>(
+              path,
+              "GET",
+              undefined,
+              AbortSignal.any([current.signal, AbortSignal.timeout(3000)]),
+            ),
+          ),
+        );
+        if (active.current && !current.signal.aborted) {
+          const blocked = states.some((s) => s.examActive);
+          setPolicyLocked(blocked);
+          if (blocked) {
+            stopRequest();
+            setEntries([]);
+          } else setHistoryRevision((value) => value + 1);
+        }
+      } catch (error) {
+        if (active.current && !current.signal.aborted) {
+          setPolicyLocked(true);
+          stopRequest();
+          setEntries([]);
+          setError(error as Error);
+        }
+      } finally {
+        if (active.current && !current.signal.aborted) setCheckingPolicy(false);
+      }
+    };
+    window.addEventListener("focus", check);
+    window.addEventListener("polyglot.assessment-change", check);
+    return () => {
+      controller?.abort();
+      window.removeEventListener("focus", check);
+      window.removeEventListener("polyglot.assessment-change", check);
+    };
+  }, [open, publicMode]);
   const close = () => {
     setOpen(false);
     bubble.current?.focus();
   };
-  async function ask(retry = false) {
-    if (busy || !question.trim()) return;
-    const desiredLocale =
+  async function ask() {
+    if (busy || loading || locked || !scope || !question.trim()) return;
+    const locale =
       language === "auto" ? questionLocale(question, explanation) : language;
     if (
-      !retry ||
       !pending.current ||
       pending.current.question !== question.trim() ||
-      pending.current.locale !== desiredLocale
+      pending.current.locale !== locale
     )
       pending.current = {
+        scope,
         question: question.trim(),
-        locale: desiredLocale,
+        locale,
         requestId: crypto.randomUUID(),
+        ...(threadId.current ? { threadId: threadId.current } : {}),
       };
-    const submitted = pending.current;
-    const controller = new AbortController();
+    const submitted = pending.current,
+      controller = new AbortController();
     request.current = controller;
     setBusy(true);
     setError("");
+    revision.current++;
     const timeout = window.setTimeout(() => controller.abort(), 35000);
     try {
-      const answer = await api<Answer>(
-        "/tutor/help",
+      const answer = await api<AssistantReply>(
+        "/tutor/chat",
         "POST",
-        { lessonId, ...submitted },
+        submitted,
         controller.signal,
       );
       if (!active.current || controller.signal.aborted) return;
       revision.current++;
+      threadId.current = answer.threadId;
       setEntries((old) => [
-        ...old.filter((e) => e.id !== submitted.requestId),
+        ...old.filter((e) => e.id !== answer.messageId),
         {
-          id: submitted.requestId,
-          lessonId,
+          id: answer.messageId,
           question: submitted.question,
           response: answer,
         },
       ]);
       pending.current = null;
       setQuestion("");
-    } catch (e) {
+    } catch (error) {
       if (active.current && !controller.signal.aborted) {
-        if (e instanceof ApiError && e.code === "EXAM_NO_HINTS") setEntries([]);
-        setError(e as Error);
+        if (error instanceof ApiError && error.code === "EXAM_NO_HINTS") {
+          setEntries([]);
+          setPolicyLocked(true);
+        }
+        setError(error as Error);
       } else if (active.current && request.current === controller)
         setError(new ApiError(503, "HELP_DEADLINE", ""));
     } finally {
-      window.clearTimeout(timeout);
+      clearTimeout(timeout);
+      if (active.current && request.current === controller) {
+        request.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  async function faq(topic: keyof typeof copy.topics) {
+    if (busy) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await api<Entry["response"]>(
+        `/tutor/product-help?topic=${topic}&locale=${locale}`,
+        "GET",
+        undefined,
+        controller.signal,
+      );
+      if (active.current && !controller.signal.aborted)
+        setEntries((old) => [
+          ...old,
+          { id: crypto.randomUUID(), question: copy.topics[topic], response },
+        ]);
+    } catch (error) {
+      if (active.current && !controller.signal.aborted)
+        setError(error as Error);
+    } finally {
+      if (active.current && request.current === controller) {
+        request.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  async function clear() {
+    if (busy || !threadId.current) return;
+    setBusy(true);
+    revision.current++;
+    setError("");
+    const controller = new AbortController();
+    request.current = controller;
+    try {
+      await api(
+        `/tutor/threads/${threadId.current}`,
+        "DELETE",
+        undefined,
+        controller.signal,
+      );
+      if (active.current && !controller.signal.aborted) {
+        threadId.current = null;
+        pending.current = null;
+        setEntries([]);
+      }
+    } catch (error) {
+      if (active.current && !controller.signal.aborted)
+        setError(error as Error);
+    } finally {
       if (active.current && request.current === controller) {
         request.current = null;
         setBusy(false);
@@ -162,7 +312,7 @@ export function LessonAssistant({
         ref={bubble}
         type="button"
         className="assistant-bubble"
-        aria-label={copy.title}
+        aria-label={title}
         aria-expanded={open}
         aria-controls="lesson-assistant"
         onClick={() => (open ? close() : setOpen(true))}
@@ -186,24 +336,24 @@ export function LessonAssistant({
           id="lesson-assistant"
           className={`assistant-panel${viewport && viewport.bottom > 0 ? " assistant-keyboard" : ""}`}
           role="dialog"
-          aria-label={copy.title}
+          aria-label={title}
           style={
             viewport && viewport.bottom > 0
               ? {
                   bottom: viewport.bottom + 12,
-                  maxHeight: viewport.height - 24,
+                  maxHeight: Math.max(120, viewport.height - 24),
                 }
               : undefined
           }
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
               close();
             }
           }}
         >
           <header>
-            <h2>{copy.title}</h2>
+            <h2>{title}</h2>
             <button type="button" aria-label={copy.close} onClick={close}>
               ×
             </button>
@@ -214,80 +364,145 @@ export function LessonAssistant({
             aria-live="polite"
             aria-relevant="additions"
           >
-            {!entries.length && <p className="muted">{copy.empty}</p>}
-            {entries.map((entry) => (
-              <article key={entry.id}>
-                <p className="assistant-question">{entry.question}</p>
-                <small>
-                  {entry.response.source === "curriculum"
-                    ? copy.curriculum
-                    : copy.ai}
-                </small>
-                <p className="assistant-answer">{entry.response.answer}</p>
-              </article>
-            ))}
-            {busy && <p role="status">{copy.waiting}</p>}
+            {locked ? (
+              <p role="status">
+                {checkingPolicy && !routeLocked && !policyLocked
+                  ? copy.checking
+                  : copy.locked}
+              </p>
+            ) : (
+              <>
+                {!entries.length && (
+                  <p className="muted">
+                    {lessonMode ? copy.empty : copy.globalEmpty}
+                  </p>
+                )}
+                {entries.map((entry) => (
+                  <article key={entry.id}>
+                    <p className="assistant-question">{entry.question}</p>
+                    <small>
+                      {entry.response.source === "product_guide"
+                        ? copy.product
+                        : entry.response.source === "course_guide"
+                          ? copy.course
+                          : entry.response.source === "saved_resource"
+                            ? copy.resource
+                            : entry.response.liveAI
+                              ? copy.ai
+                              : copy.curriculum}
+                    </small>
+                    <p className="assistant-answer">{entry.response.answer}</p>
+                  </article>
+                ))}
+                {busy && (
+                  <>
+                    <p className="assistant-question">
+                      {pending.current?.question}
+                    </p>
+                    <p role="status">{copy.waiting}</p>
+                  </>
+                )}
+              </>
+            )}
           </div>
-          <Alert>{error}</Alert>
-          <ValidatedForm
-            onSubmit={(e) => {
-              e.preventDefault();
-              void ask();
-            }}
-          >
-            <label>
-              {copy.language}
-              <select
-                value={language}
-                onChange={(e) => setLanguage(e.target.value as Locale | "auto")}
-                disabled={busy}
-              >
-                <option value="auto">{copy.auto}</option>
-                <option value="vi">Tiếng Việt</option>
-                <option value="en">English</option>
-                <option value="zh">中文</option>
-              </select>
-            </label>
-            <label>
-              {copy.question}
-              <textarea
-                ref={field}
-                required
-                maxLength={2000}
-                rows={3}
-                value={question}
-                disabled={busy}
-                onChange={(e) => setQuestion(e.target.value)}
-              />
-            </label>
-            <div className="action-row">
-              <button className="primary" disabled={busy}>
-                {copy.send}
-              </button>
-              {error && pending.current && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void ask(true)}
-                >
-                  {copy.retry}
-                </button>
-              )}
-              {busy && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const current = request.current;
-                    request.current = null;
-                    current?.abort();
-                    setBusy(false);
-                  }}
-                >
-                  {copy.cancel}
-                </button>
+          <Alert>{error || contextError}</Alert>
+          {error instanceof ApiError && error.code === "HELP_SCOPE_CHANGED" && (
+            <button type="button" onClick={() => location.reload()}>
+              {copy.reload}
+            </button>
+          )}
+          {publicMode ? (
+            <div className="assistant-topics">
+              {(Object.keys(copy.topics) as (keyof typeof copy.topics)[]).map(
+                (topic) => (
+                  <button
+                    key={topic}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void faq(topic)}
+                  >
+                    {copy.topics[topic]}
+                  </button>
+                ),
               )}
             </div>
-          </ValidatedForm>
+          ) : (
+            !locked && (
+              <ValidatedForm
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void ask();
+                }}
+              >
+                <label>
+                  {copy.language}
+                  <select
+                    value={language}
+                    onChange={(event) =>
+                      setLanguage(event.target.value as Locale | "auto")
+                    }
+                    disabled={busy}
+                  >
+                    <option value="auto">{copy.auto}</option>
+                    <option value="vi">Tiếng Việt</option>
+                    <option value="en">English</option>
+                    <option value="zh">中文</option>
+                  </select>
+                </label>
+                <label>
+                  {copy.question}
+                  <textarea
+                    ref={field}
+                    required
+                    maxLength={2000}
+                    rows={3}
+                    value={question}
+                    disabled={busy || loading || !scope}
+                    onChange={(event) => setQuestion(event.target.value)}
+                  />
+                </label>
+                <div className="action-row">
+                  <button
+                    className="primary"
+                    disabled={busy || loading || !scope}
+                  >
+                    {copy.send}
+                  </button>
+                  {error && pending.current && (
+                    <button
+                      type="button"
+                      disabled={busy || loading}
+                      onClick={() => void ask()}
+                    >
+                      {copy.retry}
+                    </button>
+                  )}
+                  {threadId.current && (
+                    <button
+                      type="button"
+                      disabled={busy || loading}
+                      onClick={() => void clear()}
+                    >
+                      {copy.clear}
+                    </button>
+                  )}
+                  {busy && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const current = request.current;
+                        request.current = null;
+                        current?.abort();
+                        setBusy(false);
+                      }}
+                    >
+                      {copy.cancel}
+                    </button>
+                  )}
+                </div>
+              </ValidatedForm>
+            )
+          )}
         </div>
       )}
     </>

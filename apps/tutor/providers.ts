@@ -22,8 +22,7 @@ export function ollamaProvider(config?: {
     kind: "local",
     grounded: true,
     shouldCall: ({ lesson, question, locale }) =>
-      !curriculumAnswer(lesson, question, locale) ||
-      tutorEvidence(lesson, question, locale).length > 1,
+      !curriculumAnswer(lesson, question, locale),
     async answer({ lesson, question, locale, signal }) {
       signal?.throwIfAborted();
       const evidence = tutorEvidence(lesson, question, locale);

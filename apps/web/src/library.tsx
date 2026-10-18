@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
+import { assistantCopy } from "./assistant-copy.js";
 import {
   PageHeader,
   Alert,
@@ -17,7 +18,7 @@ type Resource = {
   url: string;
 };
 export function Library() {
-  const { t } = useApp();
+  const { t, locale, go } = useApp();
   const [query, setQuery] = useState(""),
     [language, setLanguage] = useState("en"),
     [remote, setRemote] = useState(false),
@@ -156,6 +157,16 @@ export function Library() {
               }
             >
               {t("remove")}
+            </button>
+            <button
+              onClick={() => {
+                const path = `library/${r.id}`;
+                if (location.hash.slice(1) === path)
+                  window.dispatchEvent(new Event("polyglot.open-assistant"));
+                else go(path);
+              }}
+            >
+              {assistantCopy(locale).askResource}
             </button>
           </div>
         ))

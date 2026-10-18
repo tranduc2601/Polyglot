@@ -6,6 +6,7 @@ import { createTutorApp } from "../apps/tutor/app.js";
 import { signAssertion } from "../packages/runtime/security.js";
 import { publicLesson, lessons } from "../apps/learning/content.js";
 import { createGatewayApp } from "../apps/gateway/app.js";
+import { ollamaProvider } from "../apps/tutor/providers.js";
 
 const secret = "global-assistant-test-secret";
 const account = () => {
@@ -17,6 +18,75 @@ const account = () => {
     },
   };
 };
+
+test("same-thread follow-ups resolve the discussed word without borrowing another scope or account", async () => {
+  const db = await openDatabase({ name: "global-followup" });
+  const lesson = publicLesson(lessons[0]!);
+  const app = await createTutorApp({
+    db,
+    secret,
+    authorize: async (p) => p,
+    context: { lesson: async () => lesson, examActive: async () => false },
+  });
+  const a = account(),
+    b = account();
+  const scope = {
+    kind: "lesson",
+    lessonId: lesson.id,
+    version: lesson.version,
+  };
+  const send = (question: string, threadId?: string, headers = a.headers) =>
+    app.inject({
+      method: "POST",
+      url: "/v1/tutor/chat",
+      headers,
+      payload: {
+        question,
+        scope,
+        threadId,
+        locale: "en",
+        requestId: randomUUID(),
+      },
+    });
+  try {
+    const first = await send("What does student mean?");
+    assert.equal(first.statusCode, 200, first.body);
+    assert.equal(first.json().data.answer, "student — a person who studies");
+    const local = ollamaProvider({
+      url: "http://127.0.0.1:1",
+      model: "not-loaded",
+    })!;
+    assert.equal(
+      local.shouldCall!({
+        lesson,
+        question: "What does student mean?",
+        locale: "en",
+      }),
+      false,
+    );
+    const threadId = first.json().data.threadId;
+    const second = await send("And how do I pronounce it?", threadId);
+    assert.equal(second.statusCode, 200, second.body);
+    assert.match(second.json().data.answer, /student/);
+    assert.match(second.json().data.answer, /ˈstuːdənt/);
+    assert.notEqual(second.json().data.answer, first.json().data.answer);
+    const third = await send("What does it mean?", threadId);
+    assert.equal(third.statusCode, 200, third.body);
+    assert.equal(third.json().data.answer, first.json().data.answer);
+    assert.equal(
+      (await send("What does it mean?", undefined, b.headers)).statusCode,
+      422,
+    );
+    const unrelated = await send(
+      "What does it mean and which cryptocurrency should I buy?",
+      threadId,
+    );
+    assert.equal(unrelated.statusCode, 422);
+  } finally {
+    await app.close();
+    await db.close();
+  }
+});
 
 test("daily help quotas use the server clock, preserve replay, and old tombstones do not accumulate forever", async () => {
   const db = await openDatabase({ name: "global-help-retention" });

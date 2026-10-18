@@ -14,6 +14,22 @@ export function questionLocale(question: string, fallback: Locale): Locale {
 }
 const copy = {
   en: {
+    globalTitle: "Study assistant",
+    askResource: "Ask about this resource",
+    checking: "Checking study status…",
+    product: "Product guide",
+    course: "Course guidance",
+    resource: "Saved resource",
+    globalEmpty: "Ask about this page or your study steps.",
+    locked:
+      "Help is locked during an assessment. Finish or end it before returning to practice.",
+    reload: "Reopen content",
+    topics: {
+      language: "Interface language",
+      theme: "Appearance",
+      start: "Getting started",
+      assessment: "During assessments",
+    },
     title: "Lesson assistant",
     close: "Close assistant",
     question: "Your question",
@@ -30,6 +46,22 @@ const copy = {
     clear: "Clear history",
   },
   vi: {
+    globalTitle: "Trợ lý học tập",
+    askResource: "Hỏi về tài liệu này",
+    checking: "Đang kiểm tra trạng thái học…",
+    product: "Hướng dẫn hệ thống",
+    course: "Hướng dẫn khóa học",
+    resource: "Tài liệu đã lưu",
+    globalEmpty: "Hỏi về trang này hoặc việc học tiếp theo của bạn.",
+    locked:
+      "Trợ giúp đang khóa khi kiểm tra. Hãy hoàn tất hoặc dừng lượt kiểm tra rồi quay lại luyện tập.",
+    reload: "Mở lại nội dung",
+    topics: {
+      language: "Ngôn ngữ giao diện",
+      theme: "Giao diện",
+      start: "Bắt đầu học",
+      assessment: "Khi kiểm tra",
+    },
     title: "Trợ lý bài học",
     close: "Đóng trợ lý",
     question: "Câu hỏi của bạn",
@@ -46,6 +78,21 @@ const copy = {
     clear: "Xoá lịch sử",
   },
   zh: {
+    globalTitle: "学习助手",
+    askResource: "询问此资料",
+    checking: "正在检查学习状态…",
+    product: "使用指南",
+    course: "课程指导",
+    resource: "已保存的资料",
+    globalEmpty: "可以询问当前页面或下一步学习安排。",
+    locked: "测评期间已锁定帮助。请完成或结束测评后回到练习。",
+    reload: "重新打开内容",
+    topics: {
+      language: "界面语言",
+      theme: "外观",
+      start: "开始学习",
+      assessment: "测评期间",
+    },
     title: "课程助手",
     close: "关闭助手",
     question: "你的问题",

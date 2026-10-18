@@ -1,0 +1,74 @@
+import { useEffect, useState } from "react";
+import type {
+  Enrollment,
+  Lesson,
+  Locale,
+} from "../../../packages/contracts/index.js";
+import type { AssistantScope } from "../../../packages/contracts/assistant.js";
+import { api, type DisplayError } from "./api.js";
+import { StudyAssistant } from "./lesson-assistant.js";
+
+function routeScope(path: string): AssistantScope | null {
+  const [page, id] = path.split("/");
+  if (page === "lesson" && id) return null;
+  if (page === "courses" && id)
+    return { kind: "course", courseId: id, releaseId: "current" };
+  if (page === "library" && id)
+    return { kind: "ownedResource", resourceId: id, revision: "current" };
+  return { kind: "product" };
+}
+export function GlobalAssistant({
+  path,
+  locale,
+}: {
+  path: string;
+  locale: Locale;
+}) {
+  const [scope, setScope] = useState<AssistantScope | null>(() =>
+    routeScope(path),
+  );
+  const [explanation, setExplanation] = useState(locale),
+    [error, setError] = useState<DisplayError>("");
+  const [page, id] = path.split("/");
+  useEffect(() => {
+    if (page !== "lesson" || !id) return;
+    const controller = new AbortController();
+    Promise.all([
+      api<Lesson>(
+        `/lessons/${encodeURIComponent(id)}`,
+        "GET",
+        undefined,
+        controller.signal,
+      ),
+      api<Enrollment[]>("/enrollments", "GET", undefined, controller.signal),
+    ])
+      .then(([lesson, enrollments]) => {
+        if (controller.signal.aborted) return;
+        setScope({
+          kind: "lesson",
+          lessonId: lesson.id,
+          version: lesson.version,
+        });
+        const preferred = enrollments.find(
+          (e) => e.courseId === lesson.courseId,
+        )?.explanationLocale;
+        if (preferred === "vi" || preferred === "en" || preferred === "zh")
+          setExplanation(preferred);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setError(error);
+      });
+    return () => controller.abort();
+  }, [page, id]);
+  return (
+    <StudyAssistant
+      scope={scope}
+      explanation={explanation}
+      locale={locale}
+      lessonMode={page === "lesson"}
+      locked={page === "placement"}
+      contextError={error}
+      initialOpen={page === "library" && !!id}
+    />
+  );
+}

@@ -25,6 +25,7 @@ import {
   type AssistantCourseContext,
   type AssistantResourceContext,
 } from "./scoped-guides.js";
+import { threadFollowup } from "./thread-followup.js";
 
 const hash = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -368,25 +369,41 @@ export async function registerGlobalAssistant(
                 "HELP_RATE_LIMIT",
                 "The daily help limit has been reached.",
               );
-            const prepared = resolved.course
-              ? courseGuidance(
-                  resolved.course,
+            const previous = (
+              await db.query<{ question: string }>(
+                "SELECT m.question FROM assistant_messages m JOIN assistant_threads t ON t.id=m.thread_id WHERE m.user_id=$1 AND t.user_id=$1 AND t.scope_key=$2 AND m.response IS NOT NULL ORDER BY m.created_at DESC,m.id DESC LIMIT 4",
+                [p.userId, scopeKey],
+              )
+            ).rows.map((row) => row.question);
+            const followup = resolved.lesson
+              ? threadFollowup(
+                  resolved.lesson,
                   input.question.trim(),
+                  previous,
                   input.locale,
                 )
-              : resolved.resource
-                ? resourceGuidance(
-                    resolved.resource,
+              : undefined;
+            const prepared =
+              followup ??
+              (resolved.course
+                ? courseGuidance(
+                    resolved.course,
                     input.question.trim(),
                     input.locale,
                   )
-                : resolved.lesson
-                  ? lessonGuidance(
-                      resolved.lesson,
+                : resolved.resource
+                  ? resourceGuidance(
+                      resolved.resource,
                       input.question.trim(),
                       input.locale,
                     )
-                  : productAnswer(input.question.trim(), input.locale);
+                  : resolved.lesson
+                    ? lessonGuidance(
+                        resolved.lesson,
+                        input.question.trim(),
+                        input.locale,
+                      )
+                    : productAnswer(input.question.trim(), input.locale));
             const result =
               resolved.lesson && !prepared
                 ? await deps.answerLesson(

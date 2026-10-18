@@ -51,6 +51,11 @@ export async function api<T>(
       payload.error?.code ?? "ERROR",
       payload.error?.message ?? "Connection failed",
     );
+  if (
+    method !== "GET" &&
+    /^\/(?:attempts|placement|matchmaking|matches)(?:\/|$)/.test(path)
+  )
+    window.dispatchEvent(new Event("polyglot.assessment-change"));
   return payload.data;
 }
 export function useData<T>(path: string, revision = 0) {

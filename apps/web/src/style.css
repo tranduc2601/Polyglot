@@ -1496,3 +1496,11 @@ kbd.pressed {
   font-size: 0.875rem;
   font-weight: 400;
 }
+.assistant-topics {
+  display: grid;
+  gap: 8px;
+  padding: 14px 18px;
+}
+.assistant-topics button {
+  text-align: left;
+}

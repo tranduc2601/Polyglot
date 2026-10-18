@@ -1,5 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { GlobalAssistant } from "./global-assistant.js";
+import { StudyAssistant } from "./lesson-assistant.js";
 import {
   BookOpen,
   House,
@@ -220,6 +222,12 @@ function App() {
               go("home");
             }}
           />
+          <StudyAssistant
+            scope={{ kind: "product" }}
+            explanation={locale}
+            locale={locale}
+            publicMode
+          />
         </div>
       </div>
     );
@@ -345,6 +353,11 @@ function App() {
             {content}
           </main>
           <footer className="app-footer">polyglot</footer>
+          <GlobalAssistant
+            key={`${user.id}:${path}`}
+            path={path}
+            locale={locale}
+          />
         </div>
       </div>
     </AppContext.Provider>
