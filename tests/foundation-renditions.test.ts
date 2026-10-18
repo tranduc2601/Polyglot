@@ -193,7 +193,7 @@ test("seed translation release upgrades untouched v1 once while preserving work,
     ).json().data;
     assert.equal(
       current.version,
-      3,
+      canonicalLessons.find((lesson) => lesson.id === original.id)!.version,
       "Existing installations must receive the correction, not only fresh databases",
     );
     assert.equal(current.unit.readingTranslation.zh, current.text);
@@ -217,7 +217,7 @@ test("seed translation release upgrades untouched v1 once while preserving work,
       ).json().data;
       assert.equal(
         released.version,
-        3,
+        canonicalLessons.find((lesson) => lesson.id === before.id)!.version,
         `${before.id}: all declared foundation releases upgrade old installations`,
       );
       assert.equal(released.unit.readingTranslation.zh, before.text);
@@ -235,12 +235,12 @@ test("seed translation release upgrades untouched v1 once while preserving work,
     ).rows;
     assert.deepEqual(
       revisions.map((r) => r.version),
-      [1, 2, 3],
+      [1, 2, 3, 4],
     );
     assert.deepEqual(revisions[0]!.content, original);
     assert.deepEqual(revisions[1]!.content, foundation.lessons[1]!);
     assert.deepEqual(
-      revisions[2]!.content,
+      revisions[3]!.content,
       canonicalLessons.find((lesson) => lesson.id === original.id),
     );
     const history = (

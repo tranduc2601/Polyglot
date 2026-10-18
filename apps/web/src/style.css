@@ -1439,7 +1439,7 @@ kbd.pressed {
 .audio-position {
   min-width: 120px;
   flex: 1 1 120px;
-  margin-inline-end: 4rem;
+  margin-inline-end: min(4rem, 15%);
   accent-color: var(--accent);
 }
 .audio-sample-text {
@@ -1467,4 +1467,32 @@ kbd.pressed {
     box-shadow: none;
     outline: 1px solid Highlight;
   }
+}
+.phonetic-source {
+  line-height: 2.5;
+  overflow-wrap: anywhere;
+}
+.lesson-layout > *,
+.learning-unit > *,
+.productive-grid > * {
+  min-width: 0;
+}
+.audio-controls > button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.phonetic-word {
+  ruby-position: over;
+  ruby-align: center;
+}
+.phonetic-word rt {
+  font-family: system-ui, sans-serif;
+  font-size: max(0.7em, 0.875rem);
+  font-weight: 400;
+  color: var(--muted);
+}
+.phonetic-legacy {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
 }

@@ -7,6 +7,7 @@ import {
   type ContentQuestion,
 } from "../learning/content.js";
 import { chineseRankedQuestions } from "./questions.js";
+import { publicQuestion } from "../../packages/contracts/index.js";
 type Ticket = {
   id: string;
   user_id: string;
@@ -38,7 +39,7 @@ const publicMatch = (m: Match) => ({
   readyA: m.ready_a,
   readyB: m.ready_b,
   deadline: new Date(m.deadline).toISOString(),
-  questions: m.questions.map(({ answer: _a, feedback: _f, ...q }) => q),
+  questions: m.questions.map(publicQuestion),
   media: {
     available: false,
     sendCamera: false,

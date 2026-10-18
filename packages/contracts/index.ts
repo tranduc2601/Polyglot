@@ -46,6 +46,16 @@ export interface Question {
   skill: Skill;
   passageId?: string;
 }
+export function publicQuestion(question: Question): Question {
+  return {
+    id: question.id,
+    prompt: question.prompt,
+    type: question.type,
+    skill: question.skill,
+    ...(question.options ? { options: question.options } : {}),
+    ...(question.passageId ? { passageId: question.passageId } : {}),
+  };
+}
 export interface Lesson extends LessonSummary {
   unit?: LearningUnit;
   version: number;
@@ -66,6 +76,7 @@ export interface Enrollment {
   goals: string[];
   explanationLocale: string;
   showPinyin: boolean;
+  showPhonetics?: boolean;
   placementLevel: number | null;
   completedLessons: string[];
   skillProfile: Partial<

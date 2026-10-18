@@ -39,12 +39,21 @@ export function LessonPage({
     [unaccepted, setUnaccepted] = useState(false),
     [error, setError] = useState<DisplayError>(""),
     [busy, setBusy] = useState(false),
+    [savingPhonetics, setSavingPhonetics] = useState(false),
+    [phoneticChoice, setPhoneticChoice] = useState<{
+      enrollmentId: string;
+      value: boolean;
+    } | null>(null),
     [recovering, setRecovering] = useState(true),
     [secondary, setSecondary] = useState("");
   const enrollment = enrolled.data?.find(
     (e) => e.courseId === (courseId ?? state.data?.courseId),
   );
   const explain = enrollment?.explanationLocale ?? locale;
+  const showPhonetics =
+    phoneticChoice && phoneticChoice.enrollmentId === enrollment?.id
+      ? phoneticChoice!.value
+      : (enrollment?.showPhonetics ?? enrollment?.showPinyin ?? false);
   const assessment = !!courseId || attempt?.mode === "exam";
   const resultNode = useRef<HTMLElement>(null),
     errorNode = useRef<HTMLDivElement>(null);
@@ -195,11 +204,45 @@ export function LessonPage({
             />
           )}
           {!recovering && !assessment && state.data.unit && (
+            <label className="check-label">
+              <input
+                type="checkbox"
+                disabled={!enrollment || enrolled.loading || savingPhonetics}
+                checked={showPhonetics}
+                onChange={async (event) => {
+                  if (!enrollment || savingPhonetics) return;
+                  const showPhonetics = event.target.checked;
+                  const previous = phoneticChoice;
+                  setPhoneticChoice({
+                    enrollmentId: enrollment.id,
+                    value: showPhonetics,
+                  });
+                  setSavingPhonetics(true);
+                  try {
+                    await api(
+                      `/enrollments/${enrollment.id}/preferences`,
+                      "PATCH",
+                      { showPhonetics },
+                    );
+                    refresh();
+                  } catch (error) {
+                    setPhoneticChoice(previous);
+                    setError(error as Error);
+                  } finally {
+                    setSavingPhonetics(false);
+                  }
+                }}
+              />
+              {t("pinyin")}
+            </label>
+          )}
+          {!recovering && !assessment && state.data.unit && (
             <LearningUnitView
               lesson={state.data}
               explanation={explain}
               secondary={secondary}
-              showPinyin={!!enrollment?.showPinyin}
+              showPinyin={showPhonetics}
+              showPhonetics={showPhonetics}
               language={
                 enrollment?.language ?? state.data.audioLocale.split("-")[0]!
               }

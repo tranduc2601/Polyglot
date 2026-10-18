@@ -1,5 +1,27 @@
 export type LocalizedText = Record<string, string>;
 export type WritingTier = "glyph" | "word" | "sentence" | "paragraph";
+export interface PhoneticAnnotation {
+  startOffset: number;
+  endOffset: number;
+  notation: "ipa" | "pinyin";
+  value: string;
+  sourceRevision: string;
+}
+export function phoneticSpans(
+  text: string,
+  notation: PhoneticAnnotation["notation"],
+) {
+  return [
+    ...text.matchAll(
+      notation === "pinyin"
+        ? /\p{Script=Han}/gu
+        : /[A-Za-z]+(?:['’][A-Za-z]+)?/gu,
+    ),
+  ].map((match) => ({
+    startOffset: match.index,
+    endOffset: match.index + match[0].length,
+  }));
+}
 export interface LearningUnit {
   band: string;
   objectives: LocalizedText[];
@@ -9,7 +31,12 @@ export interface LearningUnit {
     explanation: LocalizedText;
     examples: { text: string; translation: LocalizedText; pinyin?: string }[];
   }[];
-  pronunciation: { text: string; pinyin?: string; guide: LocalizedText }[];
+  pronunciation: {
+    text: string;
+    pinyin?: string;
+    annotations?: PhoneticAnnotation[];
+    guide: LocalizedText;
+  }[];
   tasks: {
     id: string;
     kind: "writing" | "speaking";

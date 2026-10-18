@@ -97,6 +97,20 @@ const unitSchema = objectSchema({
       {
         text: stringSchema(1000),
         pinyin: stringSchema(1000),
+        annotations: arrayOf(
+          objectSchema({
+            startOffset: { type: "integer", minimum: 0, maximum: 1000 },
+            endOffset: { type: "integer", minimum: 1, maximum: 1000 },
+            notation: { type: "string", enum: ["ipa", "pinyin"] },
+            value: stringSchema(160),
+            sourceRevision: {
+              type: "string",
+              pattern: "^sha256:[a-f0-9]{64}$",
+            },
+          }),
+          1,
+          1000,
+        ),
         guide: localized,
       },
       ["text", "guide"],

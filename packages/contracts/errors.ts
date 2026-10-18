@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  INVALID_PHONETIC_ANNOTATION: [
+    "Phiên âm không khớp văn bản hoặc vị trí từ. Hãy kiểm tra lại nguồn và lưu lại.",
+    "The phonetics do not match the text or word positions. Check the source and save again.",
+    "音标或拼音与原文或词语位置不匹配，请检查原文后重新保存。",
+  ],
   WORK_PRACTICE_INVALID: [
     "Phần viết tay không khớp kiểu luyện hoặc mẫu của bài tập.",
     "The drawing does not match this task's practice type or model.",

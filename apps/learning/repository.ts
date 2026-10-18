@@ -18,6 +18,7 @@ import { diagnosticBank, diagnosticLevel } from "./diagnostic.js";
 import { studyPlan } from "./study-plan.js";
 import { placementQuestion } from "./placement-choices.js";
 import { validWritingTasks } from "../../packages/contracts/learning-unit.js";
+import { validPhoneticAnnotations } from "./phonetics.js";
 
 interface EnrollmentRow {
   id: string;
@@ -27,6 +28,7 @@ interface EnrollmentRow {
   goals: string[];
   explanation_locale: string;
   show_pinyin: boolean;
+  show_phonetics: boolean | null;
   placement_level: number | null;
   completed_lessons: string[];
   skill_profile: Enrollment["skillProfile"];
@@ -52,6 +54,7 @@ const viewEnrollment = (row: EnrollmentRow): Enrollment => ({
   goals: row.goals,
   explanationLocale: row.explanation_locale,
   showPinyin: row.show_pinyin,
+  showPhonetics: row.show_phonetics ?? row.show_pinyin,
   placementLevel: row.placement_level,
   completedLessons: row.completed_lessons,
   skillProfile: row.skill_profile,
@@ -146,6 +149,10 @@ export async function createLearningRepository(db: Database) {
   await db.migrate(
     "learning-006",
     "ALTER TABLE learning_attempts ADD COLUMN saved_answers JSONB NOT NULL DEFAULT '{}'; ALTER TABLE learning_attempts ADD COLUMN answer_revision INTEGER NOT NULL DEFAULT 0;",
+  );
+  await db.migrate(
+    "learning-007",
+    "ALTER TABLE enrollments ADD COLUMN show_phonetics BOOLEAN;",
   );
   await db.transaction(async (tx) => {
     for (const [code, name, state] of [
@@ -321,17 +328,18 @@ export async function createLearningRepository(db: Database) {
       input: {
         explanationLocale?: string;
         showPinyin?: boolean;
+        showPhonetics?: boolean;
         goals?: string[];
       },
     ) {
       const row = (
         await db.query<EnrollmentRow>(
-          "UPDATE enrollments SET explanation_locale=COALESCE($3,explanation_locale),show_pinyin=COALESCE($4,show_pinyin),goals=COALESCE($5::jsonb,goals) WHERE id=$1 AND user_id=$2 RETURNING *",
+          "UPDATE enrollments SET explanation_locale=COALESCE($3,explanation_locale),show_pinyin=COALESCE($4,show_pinyin),goals=COALESCE($5::jsonb,goals),show_phonetics=COALESCE($4,show_phonetics) WHERE id=$1 AND user_id=$2 RETURNING *",
           [
             id,
             principal.userId,
             input.explanationLocale ?? null,
-            input.showPinyin ?? null,
+            input.showPhonetics ?? input.showPinyin ?? null,
             input.goals === undefined ? null : JSON.stringify(input.goals),
           ],
         )
@@ -989,6 +997,15 @@ export async function createLearningRepository(db: Database) {
     ) {
       if (lesson.id !== id)
         throw new AppError(400, "ID_MISMATCH", "Mã bài không khớp.");
+      if (
+        lesson.unit &&
+        !validPhoneticAnnotations(lesson.unit, lesson.audioLocale)
+      )
+        throw new AppError(
+          400,
+          "INVALID_PHONETIC_ANNOTATION",
+          "Phiên âm không khớp văn bản, vị trí từ hoặc phiên bản nguồn.",
+        );
       if (lesson.unit && !validWritingTasks(lesson.unit.tasks))
         throw new AppError(
           400,

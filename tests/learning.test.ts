@@ -273,6 +273,7 @@ test("learning: reviewed new course remains private until explicit language rele
       courseId: "ja-first",
       text: "こんにちは",
       audioLocale: "ja-JP",
+      unit: undefined,
     };
     assert.equal(
       (

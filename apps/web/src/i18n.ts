@@ -60,7 +60,7 @@ const copy = {
     ask: "Gửi câu hỏi",
     explanation: "Ngôn ngữ giải thích",
     parallel: "Xem thêm bản giải thích",
-    pinyin: "Hiện phiên âm khi luyện",
+    pinyin: "Hiện IPA / Pinyin khi luyện",
     listen: "Nghe mẫu",
     stopAudio: "Dừng âm thanh",
     audioUnavailable:
@@ -223,7 +223,7 @@ const copy = {
     ask: "Send question",
     explanation: "Explanation language",
     parallel: "Another explanation",
-    pinyin: "Show pinyin during practice",
+    pinyin: "Show IPA / Pinyin during practice",
     listen: "Listen to sample",
     stopAudio: "Stop audio",
     audioUnavailable:
@@ -384,7 +384,7 @@ const copy = {
     ask: "发送问题",
     explanation: "讲解语言",
     parallel: "另一个讲解版本",
-    pinyin: "练习时显示拼音",
+    pinyin: "练习时显示音标 / 拼音",
     listen: "播放示范",
     stopAudio: "停止播放",
     audioUnavailable: "示范音频暂时无法播放。请重试或报告课程问题。",

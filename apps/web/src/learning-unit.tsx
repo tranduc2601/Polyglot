@@ -6,6 +6,7 @@ import { ProductiveTask } from "./productive-work.js";
 import { unitCopy } from "./unit-copy.js";
 import { useState } from "react";
 import { writingCopy } from "./writing-copy.js";
+import { PhoneticText } from "./phonetic-text.js";
 
 function WritingChoices(props: {
   lesson: Lesson;
@@ -68,12 +69,14 @@ export function LearningUnitView({
   explanation,
   secondary,
   showPinyin,
+  showPhonetics = showPinyin,
   language,
 }: {
   lesson: Lesson;
   explanation: string;
   secondary: string;
   showPinyin: boolean;
+  showPhonetics?: boolean;
   language: string;
 }) {
   const { locale, user } = useApp(),
@@ -129,7 +132,7 @@ export function LearningUnitView({
                 <p lang={lesson.audioLocale} className="target-text">
                   {example.text}
                 </p>
-                {showPinyin && example.pinyin && (
+                {showPhonetics && example.pinyin && (
                   <small>{example.pinyin}</small>
                 )}
                 <p>{text(example.translation, explanation)}</p>
@@ -147,8 +150,14 @@ export function LearningUnitView({
         <h2>{copy.pronunciation}</h2>
         {unit.pronunciation.map((item, i) => (
           <article className="unit-pronunciation" key={i}>
-            <h3 lang={lesson.audioLocale}>{item.text}</h3>
-            {showPinyin && item.pinyin && <small>{item.pinyin}</small>}
+            <h3 lang={lesson.audioLocale} className="phonetic-source">
+              <PhoneticText
+                text={item.text}
+                annotations={item.annotations}
+                show={showPhonetics}
+                legacy={item.pinyin}
+              />
+            </h3>
             <p>{text(item.guide, explanation)}</p>
             <AudioSample
               lesson={{ text: item.text, audioLocale: lesson.audioLocale }}

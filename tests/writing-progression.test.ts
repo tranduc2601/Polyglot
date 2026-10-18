@@ -157,7 +157,7 @@ test("upgrading an untouched seed preserves prior submitted work and leaves edit
       JSON.stringify(original),
     ]);
     await db.query(
-      "DELETE FROM lesson_revisions WHERE lesson_id=$1 AND version=2",
+      "DELETE FROM lesson_revisions WHERE lesson_id=$1 AND version>1",
       [original.id],
     );
     await repository.enroll(principal, {
@@ -200,7 +200,10 @@ test("upgrading an untouched seed preserves prior submitted work and leaves edit
         [original.id],
       )
     ).rows[0]!.content;
-    assert.equal(current.version, 2);
+    assert.equal(
+      current.version,
+      lessons.find((lesson) => lesson.id === original.id)!.version,
+    );
     assert.equal(current.unit!.tasks[0]!.practiceTier, "glyph");
     const retained = (await work.list(principal, original.id)).find(
       (item) => item.id === previous.id,
@@ -660,11 +663,11 @@ test("new installations retain prior curriculum revisions alongside current writ
     ).rows;
     assert.deepEqual(
       revisions.filter((r) => r.lesson_id === "en-a1-01").map((r) => r.version),
-      [1, 2],
+      [1, 2, 3],
     );
     assert.deepEqual(
       revisions.filter((r) => r.lesson_id === "zh-1-01").map((r) => r.version),
-      [1, 2, 3],
+      [1, 2, 3, 4],
     );
     const previous = revisions.find(
       (r) => r.lesson_id === "en-a1-01" && r.version === 1,

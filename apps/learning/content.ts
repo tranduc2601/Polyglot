@@ -6,6 +6,8 @@ import type {
 import { curriculumCourses, curriculumLessons } from "./curriculum/index.js";
 import { withWritingProgression } from "./curriculum/writing-progression.js";
 import { withFoundationWriting } from "./curriculum/foundation-writing.js";
+import { withPhoneticAnnotations } from "./curriculum/phonetic-annotations.js";
+import { publicQuestion } from "../../packages/contracts/index.js";
 import type { DiagnosticSnapshot } from "./diagnostic.js";
 
 export interface ContentQuestion extends Question {
@@ -401,10 +403,13 @@ export const foundationLessons: ContentLesson[] = [
   },
 ];
 courses.push(...curriculumCourses);
-export const lessons: ContentLesson[] = [
+export const writingLessons: ContentLesson[] = [
   ...foundationLessons.map(withFoundationWriting),
   ...curriculumLessons.map(withWritingProgression),
 ];
+export const lessons: ContentLesson[] = writingLessons.map(
+  withPhoneticAnnotations,
+);
 export function publicLesson(lesson: ContentLesson): Lesson {
   const {
     diagnostic: _diagnostic,
@@ -413,9 +418,7 @@ export function publicLesson(lesson: ContentLesson): Lesson {
   } = lesson;
   return {
     ...content,
-    questions: lesson.questions.map(
-      ({ answer: _answer, feedback: _feedback, ...question }) => question,
-    ),
+    questions: lesson.questions.map(publicQuestion),
   };
 }
 export const normalizeAnswer = (value: string) =>

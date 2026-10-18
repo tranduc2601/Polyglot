@@ -83,6 +83,7 @@ export async function createLearningApp({
     Body: {
       explanationLocale?: string;
       showPinyin?: boolean;
+      showPhonetics?: boolean;
       goals?: string[];
     };
   }>(
@@ -94,6 +95,7 @@ export async function createLearningApp({
             {
               explanationLocale: { type: "string", enum: ["vi", "en", "zh"] },
               showPinyin: { type: "boolean" },
+              showPhonetics: { type: "boolean" },
               goals,
             },
             [],

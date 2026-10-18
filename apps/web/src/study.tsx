@@ -230,6 +230,11 @@ export function CoursePage({ id }: { id: string }) {
     >(`/courses/${id}`, revision),
     enrolled = useData<Enrollment[]>("/enrollments", revision);
   const [goals, setGoals] = useState<string[]>([]),
+    [phoneticChoice, setPhoneticChoice] = useState<{
+      enrollmentId: string;
+      value: boolean;
+    } | null>(null),
+    [savingPhonetics, setSavingPhonetics] = useState(false),
     [error, setError] = useState<DisplayError>("");
   const e = enrolled.data?.find((e) => e.courseId === id);
   const c = learnerCopy(locale);
@@ -238,8 +243,10 @@ export function CoursePage({ id }: { id: string }) {
     try {
       await api(`/enrollments/${e.id}/preferences`, "PATCH", patch);
       refresh();
+      return true;
     } catch (e) {
       setError(e as Error);
+      return false;
     }
   }
   return (
@@ -382,10 +389,25 @@ export function CoursePage({ id }: { id: string }) {
                   <label className="check-label">
                     <input
                       type="checkbox"
-                      checked={e.showPinyin}
-                      onChange={(event) =>
-                        void preferences({ showPinyin: event.target.checked })
+                      disabled={savingPhonetics}
+                      checked={
+                        phoneticChoice?.enrollmentId === e.id
+                          ? phoneticChoice.value
+                          : (e.showPhonetics ?? e.showPinyin)
                       }
+                      onChange={async (event) => {
+                        if (savingPhonetics) return;
+                        const previous = phoneticChoice;
+                        const showPhonetics = event.target.checked;
+                        setPhoneticChoice({
+                          enrollmentId: e.id,
+                          value: showPhonetics,
+                        });
+                        setSavingPhonetics(true);
+                        if (!(await preferences({ showPhonetics })))
+                          setPhoneticChoice(previous);
+                        setSavingPhonetics(false);
+                      }}
                     />
                     {t("pinyin")}
                   </label>
