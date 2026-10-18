@@ -60,12 +60,19 @@ export function StudyAssistant({
     panel = useRef<HTMLDivElement>(null),
     request = useRef<AbortController | null>(null),
     active = useRef(true),
+    focusOnOpen = useRef(initialOpen),
     revision = useRef(0),
     threadId = useRef<string | null>(null),
     pending = useRef<AssistantChat | null>(null);
+  const show = () => {
+    revision.current++;
+    focusOnOpen.current = true;
+    setEntries([]);
+    setLoading(!publicMode);
+    setOpen(true);
+  };
   useEffect(() => {
     active.current = true;
-    const show = () => setOpen(true);
     window.addEventListener("polyglot.open-assistant", show);
     return () => {
       active.current = false;
@@ -132,6 +139,19 @@ export function StudyAssistant({
     return () => controller.abort();
   }, [open, scopeKey, publicMode, routeLocked, historyRevision]);
   useEffect(() => {
+    if (
+      open &&
+      !loading &&
+      !locked &&
+      !publicMode &&
+      scope &&
+      focusOnOpen.current
+    ) {
+      focusOnOpen.current = false;
+      field.current?.focus();
+    }
+  }, [open, loading, locked, publicMode, scopeKey]);
+  useEffect(() => {
     if (!open || publicMode) return;
     let controller: AbortController | null = null;
     const stopRequest = () => {
@@ -186,6 +206,7 @@ export function StudyAssistant({
     };
   }, [open, publicMode]);
   const close = () => {
+    focusOnOpen.current = false;
     setOpen(false);
     bubble.current?.focus();
   };
@@ -315,7 +336,7 @@ export function StudyAssistant({
         aria-label={title}
         aria-expanded={open}
         aria-controls="lesson-assistant"
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => (open ? close() : show())}
       >
         <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
           <path
@@ -364,9 +385,9 @@ export function StudyAssistant({
             aria-live="polite"
             aria-relevant="additions"
           >
-            {locked ? (
+            {locked || loading ? (
               <p role="status">
-                {checkingPolicy && !routeLocked && !policyLocked
+                {(checkingPolicy || loading) && !routeLocked && !policyLocked
                   ? copy.checking
                   : copy.locked}
               </p>

@@ -2,6 +2,49 @@ import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 test.skip(!process.env.LEARNER_NATIVE_QA, "Requires owned native QA services");
+test("opening chat during an exam does not flash cached hints while the policy reply is pending", async ({
+  page,
+}) => {
+  await learner(page);
+  await page.goto("/#lesson/en-introductions");
+  const bubble = page.getByRole("button", {
+    name: "Lesson assistant",
+    exact: true,
+  });
+  await bubble.click();
+  const panel = page.getByRole("dialog", {
+    name: "Lesson assistant",
+    exact: true,
+  });
+  await expect(panel.getByRole("textbox")).toBeEnabled();
+  await panel.getByRole("textbox").fill("What does student mean?");
+  await panel.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(panel.locator(".assistant-answer")).toHaveCount(1);
+  await panel
+    .getByRole("button", { name: "Close assistant", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Self test", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Self test", exact: true }),
+  ).toBeVisible();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/v1/tutor/threads/resolve", async (route) => {
+    const rejected = await route.fetch();
+    expect(rejected.status()).toBe(403);
+    await gate;
+    await route.fulfill({ response: rejected });
+  });
+  try {
+    await bubble.click();
+    expect(await panel.locator(".assistant-answer").count()).toBe(0);
+  } finally {
+    release();
+  }
+  await expect(panel).toContainText("Help is locked");
+});
 test("an advanced Chinese conversation receives actual bounded local AI evidence selection through the scoped chat", async ({
   page,
 }) => {

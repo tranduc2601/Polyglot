@@ -1,10 +1,20 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
 test.skip(
   !process.env.LEARNER_NATIVE_QA,
   "Requires the owned native learner QA stack",
 );
+async function scopedHistory(page: Page, lessonId = "zh-1-01") {
+  const lesson = (
+    await (await page.request.get(`/api/v1/lessons/${lessonId}`)).json()
+  ).data;
+  return page.request.post("/api/v1/tutor/threads/resolve", {
+    headers: { origin: process.env.E2E_BASE_URL! },
+    data: { scope: { kind: "lesson", lessonId, version: lesson.version } },
+  });
+}
+
 test.beforeEach(async ({ page }) => {
   const headers = { origin: process.env.E2E_BASE_URL! };
   const register = await page.request.post("/api/v1/auth/register", {
@@ -86,7 +96,7 @@ test("a lesson opens a round bottom-right assistant with accessible close and us
   await expect(open).toBeFocused();
 });
 
-test("real assistance answers different questions, restores owned lesson history and hides the bubble during exams", async ({
+test("real assistance answers different questions, restores owned lesson history and locks the bubble during exams", async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -105,7 +115,7 @@ test("real assistance answers different questions, restores owned lesson history
   await field.fill("Tôi không hiểu câu 我姓李 nghĩa là gì?");
   const response = page.waitForResponse(
     (r) =>
-      r.url().endsWith("/api/v1/tutor/help") && r.request().method() === "POST",
+      r.url().endsWith("/api/v1/tutor/chat") && r.request().method() === "POST",
   );
   await dialog.getByRole("button", { name: "Ask", exact: true }).click();
   const result = await response;
@@ -116,7 +126,7 @@ test("real assistance answers different questions, restores owned lesson history
   await field.fill("Why do I use 我叫林月 for a full name?");
   const second = page.waitForResponse(
     (r) =>
-      r.url().endsWith("/api/v1/tutor/help") && r.request().method() === "POST",
+      r.url().endsWith("/api/v1/tutor/chat") && r.request().method() === "POST",
   );
   await dialog.getByRole("button", { name: "Ask", exact: true }).click();
   const next = await second;
@@ -134,8 +144,13 @@ test("real assistance answers different questions, restores owned lesson history
   await page.getByRole("button", { name: "Self test", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Lesson assistant", exact: true }),
-  ).toHaveCount(0);
-  const history = await page.request.get("/api/v1/tutor/history");
+  ).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Lesson assistant", exact: true })
+    .click();
+  await expect(dialog.locator(".assistant-answer")).toHaveCount(0);
+  await expect(dialog).toContainText("Help is locked");
+  const history = await scopedHistory(page);
   expect(history.status()).toBe(403);
 });
 
@@ -151,7 +166,7 @@ test("a late reply cannot enter another lesson", async ({ page }) => {
   let release!: () => void, entered!: () => void;
   const gate = new Promise<void>((r) => (release = r)),
     start = new Promise<void>((r) => (entered = r));
-  await page.route("**/api/v1/tutor/help", async (route) => {
+  await page.route("**/api/v1/tutor/chat", async (route) => {
     entered();
     await gate;
     await route
@@ -193,7 +208,7 @@ test("a late reply cannot enter a different signed-in account", async ({
   let release!: () => void, entered!: () => void;
   const gate = new Promise<void>((r) => (release = r)),
     start = new Promise<void>((r) => (entered = r));
-  await page.route("**/api/v1/tutor/help", async (route) => {
+  await page.route("**/api/v1/tutor/chat", async (route) => {
     entered();
     await gate;
     await route
@@ -254,7 +269,7 @@ test("retry after a lost server reply returns one saved answer and one history e
     exact: true,
   });
   let lost = true;
-  await page.route("**/api/v1/tutor/help", async (route) => {
+  await page.route("**/api/v1/tutor/chat", async (route) => {
     if (lost) {
       lost = false;
       const reply = await route.fetch();
@@ -269,9 +284,9 @@ test("retry after a lost server reply returns one saved answer and one history e
   await expect(dialog.getByRole("alert")).toBeVisible();
   await dialog.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(dialog.locator(".assistant-answer")).toHaveCount(1);
-  const history = await page.request.get("/api/v1/tutor/history");
+  const history = await scopedHistory(page);
   expect(history.status()).toBe(200);
-  expect((await history.json()).data).toHaveLength(1);
+  expect((await history.json()).data.messages).toHaveLength(1);
 });
 
 test("an advanced Mandarin question uses actual bounded local AI selection with authored evidence", async ({
@@ -291,7 +306,7 @@ test("an advanced Mandarin question uses actual bounded local AI selection with 
     .fill("原信里的“尚未确信”和“证明无效”为什么不能互换？请指出关键英文。");
   const reply = page.waitForResponse(
     (r) =>
-      r.url().endsWith("/api/v1/tutor/help") && r.request().method() === "POST",
+      r.url().endsWith("/api/v1/tutor/chat") && r.request().method() === "POST",
   );
   await dialog.getByRole("button", { name: "Ask", exact: true }).click();
   const result = await reply;
@@ -340,9 +355,9 @@ test("cancelling a real request releases capacity without saving an answer", asy
       { intervals: [50, 100, 100], timeout: 4000 },
     )
     .toBe(0);
-  const history = await page.request.get("/api/v1/tutor/history");
+  const history = await scopedHistory(page, "zh-9-07");
   expect(history.status()).toBe(200);
-  expect((await history.json()).data).toHaveLength(0);
+  expect((await history.json()).data.messages).toHaveLength(0);
   await expect(
     dialog.getByRole("textbox", { name: "Your question", exact: true }),
   ).toBeEditable();
