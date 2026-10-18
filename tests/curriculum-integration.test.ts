@@ -63,7 +63,10 @@ test("rich units seed immutable revisions, course summaries stay small, and exam
     assert.equal(summary.unit, undefined);
     assert.equal(summary.questions, undefined);
     assert.equal(summary.text, undefined);
-    assert.equal(summary.version, 2);
+    assert.equal(
+      summary.version,
+      lessons.find((item) => item.id === "en-a1-01")!.version,
+    );
     assert.ok(catalog.rawPayload.length < 10000);
     const lesson = (
       await app.inject({ url: "/v1/lessons/en-a1-01", headers })
@@ -133,11 +136,15 @@ test("rich units seed immutable revisions, course summaries stay small, and exam
         "SELECT version,content FROM lesson_revisions WHERE lesson_id='en-a1-01' ORDER BY version",
       )
     ).rows;
-    assert.equal(revisions.length, 3);
+    assert.equal(revisions.length, editorVersion);
     assert.equal(revisions[0]!.content.text, lesson.text);
     assert.equal(
-      revisions[2]!.content.text,
+      revisions.at(-1)!.content.text,
       "An editor's newly published passage.",
+    );
+    assert.deepEqual(
+      revisions[lesson.version - 1]!.content,
+      lessons.find((item) => item.id === "en-a1-01"),
     );
     const oldWork = await app.inject({
       method: "POST",
