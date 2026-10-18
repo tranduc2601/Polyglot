@@ -93,6 +93,24 @@ export async function createLearningApp({
       request.headers.authorization ? principalOf(request, secret) : undefined,
     ),
   }));
+  app.get<{ Params: { id: string; version: number } }>(
+    "/v1/lessons/:id/versions/:version",
+    {
+      schema: {
+        params: objectSchema({
+          id: stringSchema(80),
+          version: { type: "integer", minimum: 1, maximum: 2147483646 },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await repository.ownedLessonVersion(
+        principalOf(request, secret),
+        request.params.id,
+        request.params.version,
+      ),
+    }),
+  );
   app.get("/v1/enrollments", async (request) => ({
     data: await repository.enrollments(principalOf(request, secret)),
   }));

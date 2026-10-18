@@ -439,6 +439,36 @@ export async function createLearningRepository(db: Database) {
     async lesson(id: string, principal?: Principal) {
       return publicLesson(await getLesson(id, principal));
     },
+    async ownedLessonVersion(
+      principal: Principal,
+      id: string,
+      version: number,
+    ) {
+      const row = (
+        await db.query<{ content: ContentLesson }>(
+          `SELECT v.content FROM lesson_revisions v
+         JOIN courses c ON c.id=v.content->>'courseId' AND c.published
+         JOIN languages l ON l.code=c.language AND l.state='published'
+         JOIN enrollments e ON e.course_id=c.id AND e.user_id=$1
+         WHERE v.lesson_id=$2 AND v.version=$3 AND (
+           EXISTS (SELECT 1 FROM curriculum_release_lessons p JOIN curriculum_releases r ON r.id=p.release_id AND r.sealed
+             WHERE p.lesson_id=v.lesson_id AND p.lesson_version=v.version AND (
+               p.release_id=e.release_id OR EXISTS (SELECT 1 FROM curriculum_upgrades u
+                 WHERE u.enrollment_id=e.id AND u.user_id=$1 AND (u.from_release_id=p.release_id OR u.to_release_id=p.release_id))))
+           OR EXISTS (SELECT 1 FROM learning_attempts a WHERE a.user_id=$1 AND a.course_id=c.id
+             AND a.lesson_id=v.lesson_id AND (a.content->>'version')::integer=v.version)
+         ) LIMIT 1`,
+          [principal.userId, id, version],
+        )
+      ).rows[0];
+      if (!row)
+        throw new AppError(
+          404,
+          "LESSON_NOT_FOUND",
+          "Không tìm thấy phiên bản bài học được phép xem.",
+        );
+      return publicLesson(row.content);
+    },
     async lessonContext(id: string, principal?: Principal) {
       return getLesson(id, principal);
     },

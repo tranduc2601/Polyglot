@@ -336,6 +336,36 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
     );
     expect(second.status(), await second.text()).toBe(201);
     const b = (await second.json()).data;
+    const assistantScope = {
+      kind: "course",
+      courseId: course.id,
+      releaseId: "current",
+    };
+    const assistantChat = await page.request.post("/api/v1/tutor/chat", {
+      headers,
+      data: {
+        scope: assistantScope,
+        requestId: randomUUID(),
+        locale: "en",
+        question: "What should I study next?",
+      },
+    });
+    expect(assistantChat.status(), await assistantChat.text()).toBe(200);
+    const oldChat = (await assistantChat.json()).data;
+    expect(oldChat.scopeRevision).toBe(a.release.id);
+    expect(oldChat.liveAI).toBe(false);
+    const oldLessonScope = { kind: "lesson", lessonId: first.id, version: 1 };
+    const assistantLesson = await page.request.post(
+      "/api/v1/tutor/threads/resolve",
+      { headers, data: { scope: oldLessonScope } },
+    );
+    expect(assistantLesson.status(), await assistantLesson.text()).toBe(200);
+    expect(
+      (
+        await page.request.get(`/api/v1/lessons/${first.id}/versions/2`)
+      ).status(),
+    ).toBe(404);
+
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/#courses/" + course.id);
     await expect(
@@ -459,6 +489,26 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
       await (await page.request.get("/api/v1/enrollments")).json()
     ).data.find((e: any) => e.id === enrollment.id);
     expect(saved.releaseId).toBe(b.release.id);
+    const previousChat = await page.request.get(
+      `/api/v1/tutor/threads/${oldChat.threadId}`,
+    );
+    expect(previousChat.status(), await previousChat.text()).toBe(200);
+    expect((await previousChat.json()).data.messages).toHaveLength(1);
+    expect(
+      (
+        await page.request.post("/api/v1/tutor/threads/resolve", {
+          headers,
+          data: { scope: oldLessonScope },
+        })
+      ).status(),
+    ).toBe(200);
+    const newAssistant = await page.request.post(
+      "/api/v1/tutor/threads/resolve",
+      { headers, data: { scope: assistantScope } },
+    );
+    expect(newAssistant.status()).toBe(200);
+    expect((await newAssistant.json()).data.scope.releaseId).toBe(b.release.id);
+
     expect(saved.curriculumRevision).toBe(2);
     expect(saved.completedLessons).toEqual([last.id]);
     expect(
@@ -518,6 +568,20 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
       });
       expect(registered.status()).toBe(201);
       const bUser = (await registered.json()).data.user;
+      expect(
+        (
+          await bPage.request.post("/api/v1/tutor/threads/resolve", {
+            headers,
+            data: { scope: oldLessonScope },
+          })
+        ).status(),
+      ).toBe(404);
+      expect(
+        (
+          await bPage.request.get(`/api/v1/tutor/threads/${oldChat.threadId}`)
+        ).status(),
+      ).toBe(404);
+
       expect(
         (
           await bPage.request.post("/api/v1/enrollments", {
@@ -692,11 +756,9 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
           () => document.documentElement.scrollWidth <= window.innerWidth,
         ),
       ).toBe(true);
-      await panel
-        .locator(".curriculum-fields")
-        .screenshot({
-          path: `docs/screenshots/curriculum-admin-${locale}-375.png`,
-        });
+      await panel.locator(".curriculum-fields").screenshot({
+        path: `docs/screenshots/curriculum-admin-${locale}-375.png`,
+      });
     }
   } finally {
     await learning.query(

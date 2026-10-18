@@ -8,7 +8,10 @@ import type {
 import { productAnswer } from "./product-guides.js";
 
 export interface AssistantCourseContext {
-  course: Course & { lessons: (LessonSummary & { version: number })[] };
+  course: Course & {
+    releaseId?: string;
+    lessons: (LessonSummary & { version: number })[];
+  };
   enrollment: Pick<Enrollment, "placementLevel" | "completedLessons"> | null;
   plan: {
     status: string;

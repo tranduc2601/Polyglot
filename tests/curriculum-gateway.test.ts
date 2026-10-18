@@ -22,6 +22,12 @@ test("curriculum gateway: public course GET forwards the validated cookie owner 
         : null,
     },
   }));
+  learning.get("/v1/lessons/:id/versions/:version", async (req) => ({
+    data: {
+      owner: verifyAssertion(req.headers.authorization?.slice(7) ?? "", secret)
+        ?.userId,
+    },
+  }));
   const iu = await identity.listen({ port: 0, host: "127.0.0.1" }),
     lu = await learning.listen({ port: 0, host: "127.0.0.1" });
   const gateway = createGatewayApp({
@@ -40,6 +46,18 @@ test("curriculum gateway: public course GET forwards the validated cookie owner 
     const anonymous = await gateway.inject({ url: "/api/v1/courses" });
     assert.equal(anonymous.statusCode, 200);
     assert.equal(anonymous.json().data.owner, null);
+    assert.equal(
+      (await gateway.inject({ url: "/api/v1/lessons/en-a1-01/versions/1" }))
+        .statusCode,
+      401,
+    );
+    const historical = await gateway.inject({
+      url: "/api/v1/lessons/en-a1-01/versions/1",
+      headers: { cookie: "polyglot_session=server-validated-session" },
+    });
+    assert.equal(historical.statusCode, 200);
+    assert.equal(historical.json().data.owner, principal.userId);
+    assert.match(historical.headers["cache-control"] ?? "", /no-store/);
   } finally {
     await gateway.close();
     await learning.close();

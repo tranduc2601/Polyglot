@@ -32,7 +32,7 @@ import { registerSpeaking } from "./speaking.js";
 import { registerGlobalAssistant } from "./global-assistant.js";
 import type { DocumentQuestion } from "./document-provider.js";
 interface Context {
-  lesson(id: string): Promise<Lesson>;
+  lesson(id: string, principal?: Principal, version?: number): Promise<Lesson>;
   examActive(p: Principal): Promise<boolean>;
   course?(p: Principal, id: string): Promise<AssistantCourseContext>;
 }
@@ -82,9 +82,16 @@ export async function createTutorApp(options: {
           ? { authorization: `Bearer ${signAssertion(p, secret)}` }
           : {},
       });
+      if (response.status === 404 && path.startsWith("/lessons/"))
+        throw new AppError(
+          404,
+          "LESSON_NOT_FOUND",
+          "Không tìm thấy phiên bản bài học được phép xem.",
+        );
       if (!response.ok) throw new Error("context unavailable");
       return ((await response.json()) as { data: unknown }).data;
-    } catch {
+    } catch (error) {
+      if (error instanceof AppError) throw error;
       throw new AppError(
         503,
         "CONTEXT_UNAVAILABLE",
@@ -93,10 +100,11 @@ export async function createTutorApp(options: {
     }
   };
   const context = options.context ?? {
-    lesson: async (id: string) =>
+    lesson: async (id: string, principal?: Principal, version?: number) =>
       remote(
         "learning",
-        `/lessons/${encodeURIComponent(id)}`,
+        `/lessons/${encodeURIComponent(id)}${principal && version ? `/versions/${version}` : ""}`,
+        principal,
       ) as Promise<Lesson>,
     examActive: async (p: Principal) => {
       const results = (await Promise.all([
@@ -392,7 +400,7 @@ export async function createTutorApp(options: {
             }
             await consumeRate(p);
             alive(signal);
-            const lesson = await context.lesson(req.body.lessonId);
+            const lesson = await context.lesson(req.body.lessonId, p);
             alive(signal);
             const resolved = await answerLesson(
               lesson,
@@ -490,7 +498,7 @@ export async function createTutorApp(options: {
           "SPEECH_UNAVAILABLE",
           "Chưa cấu hình dịch vụ chấm phát âm. Bản thu không được gửi hoặc lưu.",
         );
-      const lesson = await context.lesson(req.body.lessonId);
+      const lesson = await context.lesson(req.body.lessonId, p);
       try {
         const data = await scheduler.run(
           p.userId,

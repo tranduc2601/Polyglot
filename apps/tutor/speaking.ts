@@ -24,7 +24,11 @@ export async function registerSpeaking(
     db: Database;
     secret: string;
     provider?: SpeechProvider;
-    lesson(id: string): Promise<Lesson>;
+    lesson(
+      id: string,
+      principal?: Principal,
+      version?: number,
+    ): Promise<Lesson>;
     allowHelp(p: Principal, signal?: AbortSignal): Promise<void>;
   },
 ) {
@@ -99,7 +103,11 @@ export async function registerSpeaking(
           p.userId,
           async () => {
             await options.allowHelp(p, signal);
-            const lesson = await options.lesson(input.lessonId);
+            const lesson = await options.lesson(
+              input.lessonId,
+              p,
+              input.lessonVersion,
+            );
             if (lesson.version !== input.lessonVersion)
               throw new AppError(
                 409,

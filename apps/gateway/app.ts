@@ -195,7 +195,7 @@ export function createGatewayApp(options: {
     const isPublic =
       request.method === "GET" &&
       (/^\/courses(?:\/|$)/.test(pathname) ||
-        /^\/lessons(?:\/|$)/.test(pathname) ||
+        /^\/lessons\/[^/]+$/.test(pathname) ||
         pathname === "/tutor/product-help");
     let authorization: string | undefined;
     if (!isPublic || (token && /^\/(courses|lessons)(?:\/|$)/.test(pathname))) {

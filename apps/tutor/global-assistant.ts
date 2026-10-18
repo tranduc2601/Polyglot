@@ -59,6 +59,7 @@ interface Thread {
   scope: AssistantScope;
   scope_key: string;
   scope_revision: string;
+  legacy_course_release_id?: string | null;
 }
 interface StoredMessage {
   id: string;
@@ -75,7 +76,11 @@ export async function registerGlobalAssistant(
     db: Database;
     secret: string;
     budgetMs: number;
-    lesson(id: string): Promise<Lesson>;
+    lesson(
+      id: string,
+      principal?: Principal,
+      version?: number,
+    ): Promise<Lesson>;
     course(p: Principal, id: string): Promise<AssistantCourseContext>;
     resource(p: Principal, id: string): Promise<AssistantResourceContext>;
     allowHelp(p: Principal, signal?: AbortSignal): Promise<void>;
@@ -119,6 +124,10 @@ export async function registerGlobalAssistant(
     "tutor-004",
     "CREATE TABLE tutor_history_generation(user_id UUID PRIMARY KEY,generation UUID NOT NULL);",
   );
+  await db.migrate(
+    "tutor-005",
+    "ALTER TABLE assistant_threads ADD COLUMN legacy_course_release_id UUID;",
+  );
   async function resolve(scope: AssistantScope, p: Principal) {
     if (scope.kind === "product")
       return {
@@ -126,7 +135,7 @@ export async function registerGlobalAssistant(
         scopeRevision: `product:${hash(productHelpTopics.map((topic) => [topic, productGuide(topic, "vi"), productGuide(topic, "en"), productGuide(topic, "zh")]))}`,
       };
     if (scope.kind === "lesson") {
-      const lesson = await deps.lesson(scope.lessonId);
+      const lesson = await deps.lesson(scope.lessonId, p, scope.version);
       if (lesson.version !== scope.version)
         throw new AppError(
           409,
@@ -145,20 +154,88 @@ export async function registerGlobalAssistant(
     }
     if (scope.kind === "course") {
       const course = await deps.course(p, scope.courseId);
-      const current = `course:${hash(course.course)}`;
-      if (scope.releaseId !== "current" && scope.releaseId !== current)
+      const {
+        releaseId,
+        release: _release,
+        ...legacyCourse
+      } = course.course as typeof course.course & { release?: unknown };
+      const legacy = [
+        ...new Set([
+          `course:${hash(course.course)}`,
+          `course:${hash(legacyCourse)}`,
+        ]),
+      ];
+      const current = releaseId ?? legacy[0]!;
+      if (
+        scope.releaseId !== "current" &&
+        scope.releaseId !== current &&
+        !(releaseId && legacy.includes(scope.releaseId))
+      )
         throw new AppError(
           409,
           "HELP_SCOPE_CHANGED",
           "The course release changed.",
         );
+      const canonical = {
+        kind: "course",
+        courseId: course.course.id,
+        releaseId: current,
+      } as const;
+      let selected: AssistantScope = canonical,
+        scopeRevision = current;
+      if (releaseId) {
+        const aliases = legacy.map((revision) =>
+          JSON.stringify({ ...canonical, releaseId: revision }),
+        );
+        const preferred =
+          scope.releaseId === "current"
+            ? JSON.stringify(canonical)
+            : JSON.stringify({ ...canonical, releaseId: scope.releaseId });
+        const thread = (
+          await db.query<Thread>(
+            `SELECT * FROM assistant_threads WHERE user_id=$1 AND scope_key=ANY($2::text[])
+           AND (scope_key=$3 OR legacy_course_release_id IS NULL OR legacy_course_release_id=$4)
+           ORDER BY CASE WHEN scope_key=$5 THEN 0 ELSE 1 END,created_at,id LIMIT 1`,
+            [
+              p.userId,
+              [JSON.stringify(canonical), ...aliases],
+              JSON.stringify(canonical),
+              releaseId,
+              preferred,
+            ],
+          )
+        ).rows[0];
+        if (thread && aliases.includes(thread.scope_key)) {
+          // Preserve old message hashes and receipts; bind this alias to exactly one release.
+          const claimed = (
+            await db.query(
+              `UPDATE assistant_threads SET legacy_course_release_id=$3 WHERE id=$1 AND user_id=$2
+             AND (legacy_course_release_id IS NULL OR legacy_course_release_id=$3) RETURNING id`,
+              [thread.id, p.userId, releaseId],
+            )
+          ).rows[0];
+          if (!claimed)
+            throw new AppError(
+              409,
+              "HELP_SCOPE_CHANGED",
+              "The course release changed.",
+            );
+          selected = thread.scope;
+          scopeRevision = thread.scope_revision;
+        } else if (
+          scope.releaseId !== "current" &&
+          scope.releaseId !== current
+        ) {
+          throw new AppError(
+            409,
+            "HELP_SCOPE_CHANGED",
+            "The course release changed.",
+          );
+        }
+      }
       return {
-        scope: {
-          kind: "course",
-          courseId: course.course.id,
-          releaseId: current,
-        } as AssistantScope,
-        scopeRevision: current,
+        scope: selected,
+        scopeRevision,
         course,
       };
     }
@@ -633,7 +710,11 @@ export async function registerGlobalAssistant(
       const p = principalOf(req, secret);
       await deps.allowHelp(p);
       const thread = await ownedThread(p, req.params.id);
-      await resolve(thread.scope, p);
+      // A course upgrade cannot erase access to this owner's saved conversation.
+      // New answers still resolve and check the current pinned release above.
+      if (thread.scope.kind === "course")
+        await deps.course(p, thread.scope.courseId);
+      else await resolve(thread.scope, p);
       return { data: await history(p, thread) };
     },
   );
