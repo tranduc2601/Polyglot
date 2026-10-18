@@ -65,7 +65,14 @@ lock recheck failure that embedded serial transactions did not reproduce. The sh
 ownedEnrollment helper now locks the enrollment alone, then hydrates its release
 in a new statement. Do not combine that read back into a locking release join.
 
-Remaining evidence: main native data backfill, browser consent/account-switching/
-three-locale flows, required/optional progress and admin publishing UI. Native source
-checks used Fastify injection plus real PostgreSQL, not a full-browser or distributed
-capacity certification. Applied008/009 SQL checksums are frozen; later DDL needs010+.
+Main native backfill preserved all 16 legacy table fingerprints and pinned all 718
+existing enrollments. Browser evidence now covers explicit consent/cancellation,
+all three UI locales, required/optional progress, preserved prior history, a lost
+acknowledgement retried with the same command, and delayed responses across account
+switches. The native browser regression passed 5/5 in 53.8 seconds; source and web
+typechecks passed. Screenshots at 375 pixels retain readable controls and counts.
+
+Remaining work includes admin publishing UI, assistant release context, substantive
+course expansion and its audio publication. This checkpoint does not certify
+distributed capacity or complete P07. Applied008/009 SQL checksums are frozen;
+later DDL needs010+.

@@ -17,6 +17,9 @@ import { learnerCopy } from "./learner-copy.js";
 import { studyDays } from "./study-calendar.js";
 import { ThemePicker } from "./theme-picker.js";
 import { ProductFeedbackForm } from "./product-feedback.js";
+import { CourseCurriculum } from "./course-curriculum.js";
+import { curriculumCopy } from "./curriculum-copy.js";
+import type { CurriculumRelease } from "../../../packages/contracts/curriculum-release.js";
 type DashboardData = {
   enrollments: Enrollment[];
   completed: number;
@@ -227,7 +230,10 @@ export function Catalog() {
 export function CoursePage({ id }: { id: string }) {
   const { t, locale, go, refresh, revision } = useApp();
   const state = useData<
-      Course & { lessons: (LessonSummary & { version: number })[] }
+      Course & {
+        release?: CurriculumRelease;
+        lessons: (LessonSummary & { version: number })[];
+      }
     >(`/courses/${id}`, revision),
     enrolled = useData<Enrollment[]>("/enrollments", revision);
   const [goals, setGoals] = useState<string[]>([]),
@@ -239,6 +245,17 @@ export function CoursePage({ id }: { id: string }) {
     [error, setError] = useState<DisplayError>("");
   const e = enrolled.data?.find((e) => e.courseId === id);
   const c = learnerCopy(locale);
+  const curriculum = curriculumCopy(locale);
+  const requiredIds = new Set(
+    e?.requiredLessonIds ??
+      state.data?.release?.requiredLessonIds ??
+      state.data?.lessons.map((l) => l.id) ??
+      [],
+  );
+  const requiredLessons =
+    state.data?.lessons.filter((l) => requiredIds.has(l.id)) ?? [];
+  const optionalLessons =
+    state.data?.lessons.filter((l) => !requiredIds.has(l.id)) ?? [];
   async function preferences(patch: Partial<Enrollment>) {
     if (!e) return;
     try {
@@ -270,23 +287,23 @@ export function CoursePage({ id }: { id: string }) {
                 <section className="card course-overview">
                   <CourseProgress
                     completed={
-                      state.data.lessons.filter((lesson) =>
+                      requiredLessons.filter((lesson) =>
                         e.completedLessons.includes(lesson.id),
                       ).length
                     }
-                    total={state.data.lessons.length}
+                    total={requiredLessons.length}
                   />
                   <p>
                     {c.remaining}:{" "}
                     {
-                      state.data.lessons.filter(
+                      requiredLessons.filter(
                         (lesson) => !e.completedLessons.includes(lesson.id),
                       ).length
                     }
                   </p>
                   {e.placementLevel !== null &&
                     (() => {
-                      const next = state.data.lessons.find(
+                      const next = requiredLessons.find(
                         (lesson) =>
                           !e.completedLessons.includes(lesson.id) &&
                           lesson.level >= e.placementLevel!,
@@ -300,6 +317,10 @@ export function CoursePage({ id }: { id: string }) {
                         </button>
                       ) : null;
                     })()}
+                  <CourseCurriculum
+                    enrollment={e}
+                    lessons={state.data.lessons}
+                  />
                 </section>
               )}
               {!e ? (
@@ -348,7 +369,10 @@ export function CoursePage({ id }: { id: string }) {
                   </button>
                 </div>
               ) : null}
-              {state.data.lessons.map((l) => (
+              {!!optionalLessons.length && (
+                <h2>{curriculum.requiredHeading}</h2>
+              )}
+              {requiredLessons.map((l) => (
                 <button
                   className={`lesson-row ${e?.placementLevel && l.level >= e.placementLevel ? "recommended" : ""}`}
                   key={l.id}
@@ -363,10 +387,37 @@ export function CoursePage({ id }: { id: string }) {
                     <small>{l.minutes} min</small>
                   </div>
                   <Badge>
-                    {e?.completedLessons.includes(l.id) ? "✓" : `L${l.level}`}
+                    {e?.completedLessons.includes(l.id)
+                      ? "✓"
+                      : curriculum.skills[l.skill]}
                   </Badge>
                 </button>
               ))}
+              {!!optionalLessons.length && (
+                <details className="course-optional-lessons">
+                  <summary>
+                    {curriculum.optional} ({optionalLessons.length})
+                  </summary>
+                  {optionalLessons.map((l) => (
+                    <button
+                      className="lesson-row"
+                      key={l.id}
+                      aria-label={text(l.title, locale)}
+                      onClick={() => go(`lesson/${l.id}`)}
+                    >
+                      <div>
+                        <h3>{text(l.title, locale)}</h3>
+                        <small>{l.minutes} min</small>
+                      </div>
+                      <Badge>
+                        {e?.completedLessons.includes(l.id)
+                          ? "✓"
+                          : curriculum.skills[l.skill]}
+                      </Badge>
+                    </button>
+                  ))}
+                </details>
+              )}
             </section>
             <aside className="card course-settings">
               <h3>{t("settings")}</h3>

@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  CURRICULUM_RESPONSE_INTERRUPTED: [
+    "Chưa nhận được phản hồi. Bạn có thể thử lại hoặc đóng để kiểm tra trạng thái mới nhất.",
+    "The response was interrupted. Retry safely or close to check the latest status.",
+    "未收到完整响应。您可以安全重试，或关闭后检查最新状态。",
+  ],
   ENROLLMENT_RELEASE_CONFLICT: [
     "Giáo trình của tài khoản đã thay đổi. Hãy tải lại trước khi tiếp tục.",
     "Your enrolled curriculum changed. Reload before continuing.",

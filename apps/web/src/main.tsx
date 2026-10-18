@@ -235,7 +235,11 @@ function App() {
   let content: React.ReactNode;
   switch (page) {
     case "courses":
-      content = id ? <CoursePage id={id} /> : <Catalog />;
+      content = id ? (
+        <CoursePage key={`${user.id}:${id}`} id={id} />
+      ) : (
+        <Catalog key={user.id} />
+      );
       break;
     case "lesson":
       content = <LessonPage key={path} lessonId={id!} />;

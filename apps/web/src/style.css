@@ -1567,3 +1567,19 @@ kbd.pressed {
     padding: 0.8rem 0.35rem;
   }
 }
+
+.curriculum-upgrade { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.curriculum-upgrade h3 { margin-bottom: .7rem; }
+.curriculum-comparison { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.curriculum-comparison dt { color: var(--muted); }
+.curriculum-comparison dd { margin: 0; overflow-wrap: anywhere; }
+.curriculum-credit-summary > div { display: flex; justify-content: space-between; gap: 1rem; margin: .5rem 0; }
+.curriculum-credit-summary dd { margin: 0; font-weight: 600; }
+.curriculum-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0; }
+.curriculum-actions button { white-space: normal; }
+.curriculum-history { padding-left: 1.2rem; }
+.curriculum-history li { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; padding: .6rem 0; }
+.curriculum-history time { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
+.course-optional-lessons { margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1rem; }
+.course-optional-lessons summary { cursor: pointer; font-weight: 600; }
+@media (max-width: 480px) { .curriculum-comparison { grid-template-columns: 1fr; gap: .6rem; } .curriculum-actions > button { width: 100%; } }
