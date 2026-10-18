@@ -1,3 +1,4 @@
+import { preserveExistingCurricula } from "../apps/learning/curriculum-releases.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -196,6 +197,7 @@ test("daily plan uses owned progress and reading placement, aggregates optional 
         [randomUUID(), owner, id, i + 1],
       );
     }
+    await db.transaction(preserveExistingCurricula);
     const bounded = (await get()).json().data;
     assert.equal(bounded.enrollmentLimit, 20);
     assert.equal(bounded.enrollments.length, 20);

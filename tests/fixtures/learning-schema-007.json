@@ -1,0 +1,41 @@
+{
+  "sourceCommit": "b6dd10700d622a5379030a4c8a4a2459edd8ef8e",
+  "purpose": "Frozen pre-curriculum-release schema for migration tests; never regenerate from current migrations during tests.",
+  "migrations": [
+    {
+      "version": "learning-001",
+      "sql": "\n    CREATE TABLE languages (code TEXT PRIMARY KEY, name TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('draft','published')), readiness JSONB NOT NULL DEFAULT '{}');\n    CREATE TABLE courses (id TEXT PRIMARY KEY, language TEXT NOT NULL REFERENCES languages(code), content JSONB NOT NULL, published BOOLEAN NOT NULL DEFAULT true);\n    CREATE TABLE lessons (id TEXT PRIMARY KEY, course_id TEXT NOT NULL REFERENCES courses(id), version INTEGER NOT NULL, content JSONB NOT NULL, UNIQUE(id,version));\n    CREATE TABLE enrollments (id UUID PRIMARY KEY, user_id UUID NOT NULL, course_id TEXT NOT NULL REFERENCES courses(id), language TEXT NOT NULL,\n      goals JSONB NOT NULL DEFAULT '[]', explanation_locale TEXT NOT NULL DEFAULT 'vi', show_pinyin BOOLEAN NOT NULL DEFAULT true,\n      placement_level INTEGER, completed_lessons JSONB NOT NULL DEFAULT '[]', created_at TIMESTAMPTZ NOT NULL DEFAULT now(), UNIQUE(user_id,course_id));\n    CREATE TABLE learning_attempts (id UUID PRIMARY KEY, user_id UUID NOT NULL, course_id TEXT NOT NULL, lesson_id TEXT NOT NULL,\n      language TEXT NOT NULL, mode TEXT NOT NULL CHECK(mode IN ('practice','exam','placement')), content JSONB NOT NULL,\n      expires_at TIMESTAMPTZ NOT NULL, submitted_at TIMESTAMPTZ, payload_hash TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT now());\n    CREATE INDEX attempts_owner_idx ON learning_attempts(user_id,created_at DESC);\n    CREATE TABLE learning_results (attempt_id UUID PRIMARY KEY REFERENCES learning_attempts(id), user_id UUID NOT NULL, result JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());\n    CREATE TABLE activity_events (id UUID PRIMARY KEY, user_id UUID NOT NULL, course_id TEXT NOT NULL, language TEXT NOT NULL, attempt_id UUID NOT NULL UNIQUE,\n      kind TEXT NOT NULL, server_time TIMESTAMPTZ NOT NULL DEFAULT now());\n    CREATE TABLE learner_timezones (user_id UUID PRIMARY KEY, timezone TEXT NOT NULL);\n    CREATE TABLE daily_credits (user_id UUID NOT NULL, day TEXT NOT NULL, activity_id UUID NOT NULL REFERENCES activity_events(id), PRIMARY KEY(user_id,day));\n    CREATE TABLE review_items (id UUID PRIMARY KEY, user_id UUID NOT NULL, course_id TEXT NOT NULL, lesson_id TEXT NOT NULL, question_id TEXT NOT NULL,\n      due_at TIMESTAMPTZ NOT NULL DEFAULT now(), mistakes INTEGER NOT NULL DEFAULT 1, UNIQUE(user_id,course_id,question_id));\n    CREATE TABLE content_audit (id UUID PRIMARY KEY, actor UUID NOT NULL, action TEXT NOT NULL, resource TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now());\n  ",
+      "sha256": "6b10164579d852c6ff639a21fbbcc91b2807552b4644476d1ba6591e70428c88"
+    },
+    {
+      "version": "learning-002",
+      "sql": "ALTER TABLE enrollments ADD COLUMN skill_profile JSONB NOT NULL DEFAULT '{}'; ALTER TABLE learning_attempts ADD COLUMN cancelled_at TIMESTAMPTZ;",
+      "sha256": "d1ee3fed8a974d90e7f80f875d8d2583a11000d4089dea35ea6df6261b8b9833"
+    },
+    {
+      "version": "learning-003",
+      "sql": "CREATE TABLE lesson_revisions(lesson_id TEXT NOT NULL,version INTEGER NOT NULL,content JSONB NOT NULL,actor UUID,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(lesson_id,version)); INSERT INTO lesson_revisions(lesson_id,version,content) SELECT id,version,content FROM lessons;",
+      "sha256": "a1eeb62ec3e96cd964fec045ff128f127b4e62fd6e189ae7bb153508dbc19e78"
+    },
+    {
+      "version": "learning-004",
+      "sql": "WITH duplicates AS (SELECT id,row_number() OVER(PARTITION BY user_id,lesson_id ORDER BY created_at DESC,id DESC) AS position FROM learning_attempts WHERE submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>now()) UPDATE learning_attempts SET cancelled_at=now() WHERE id IN(SELECT id FROM duplicates WHERE position>1);",
+      "sha256": "56fa430246b076b8a49e256f11632affa9ef722b2035900737a54caf59bc9fdf"
+    },
+    {
+      "version": "learning-005",
+      "sql": "CREATE INDEX lessons_course_idx ON lessons(course_id); CREATE INDEX review_owner_course_due_idx ON review_items(user_id,course_id,due_at); CREATE INDEX enrollments_owner_created_idx ON enrollments(user_id,created_at DESC,id);",
+      "sha256": "350354dae0d2e8558d41fa9a6676d651f20b998888c422d1200af123abdab4f1"
+    },
+    {
+      "version": "learning-006",
+      "sql": "ALTER TABLE learning_attempts ADD COLUMN saved_answers JSONB NOT NULL DEFAULT '{}'; ALTER TABLE learning_attempts ADD COLUMN answer_revision INTEGER NOT NULL DEFAULT 0;",
+      "sha256": "be1bd867fea5ff402070a387ca9753d74383e165245de1bbe9a4477c8f9621bf"
+    },
+    {
+      "version": "learning-007",
+      "sql": "ALTER TABLE enrollments ADD COLUMN show_phonetics BOOLEAN;",
+      "sha256": "4c991eaadd945e810cea64c10405069f9514029f27b6b78c49be5ce541e6f901"
+    }
+  ]
+}

@@ -198,7 +198,7 @@ export function createGatewayApp(options: {
         /^\/lessons(?:\/|$)/.test(pathname) ||
         pathname === "/tutor/product-help");
     let authorization: string | undefined;
-    if (!isPublic) {
+    if (!isPublic || (token && /^\/(courses|lessons)(?:\/|$)/.test(pathname))) {
       if (!token)
         throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
       const { principal } = await inspect(token);

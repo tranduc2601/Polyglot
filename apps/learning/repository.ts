@@ -1,4 +1,19 @@
+import {
+  migrateCurriculumReleases,
+  preserveExistingCurricula,
+  effectiveRelease,
+  releaseLessons,
+  enrollmentReleaseSelect,
+} from "./curriculum-releases.js";
 import { randomUUID, createHash } from "node:crypto";
+import {
+  publishCurriculumRelease,
+  rollbackCurriculumRelease,
+} from "./curriculum-publication.js";
+import type {
+  PublishCurriculumRelease,
+  RollbackCurriculumRelease,
+} from "../../packages/contracts/curriculum-release.js";
 import { seededLessonRevisions } from "./curriculum/seed-revisions.js";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
@@ -32,6 +47,8 @@ interface EnrollmentRow {
   placement_level: number | null;
   completed_lessons: string[];
   skill_profile: Enrollment["skillProfile"];
+  release_id: string;
+  required_lesson_ids: string[];
 }
 interface AttemptRow {
   id: string;
@@ -58,6 +75,8 @@ const viewEnrollment = (row: EnrollmentRow): Enrollment => ({
   placementLevel: row.placement_level,
   completedLessons: row.completed_lessons,
   skillProfile: row.skill_profile,
+  releaseId: row.release_id,
+  requiredLessonIds: row.required_lesson_ids,
 });
 const digestAnswers = (answers: Record<string, string>) =>
   createHash("sha256")
@@ -154,6 +173,8 @@ export async function createLearningRepository(db: Database) {
     "learning-007",
     "ALTER TABLE enrollments ADD COLUMN show_phonetics BOOLEAN;",
   );
+  await migrateCurriculumReleases(db);
+  await db.transaction(preserveExistingCurricula);
   await db.transaction(async (tx) => {
     for (const [code, name, state] of [
       ["en", "English", "published"],
@@ -202,6 +223,7 @@ export async function createLearningRepository(db: Database) {
         JSON.stringify(after),
       ]);
     }
+    await preserveExistingCurricula(tx);
   });
   async function getCourse(id: string) {
     const row = (
@@ -227,16 +249,36 @@ export async function createLearningRepository(db: Database) {
     ).rows[0];
     return row ? attemptView(row) : null;
   }
-  async function getLesson(id: string) {
-    const row = (
-      await db.query<{ content: ContentLesson }>(
-        "SELECT s.content FROM lessons s JOIN courses c ON c.id=s.course_id JOIN languages l ON l.code=c.language WHERE s.id=$1 AND c.published=true AND l.state='published'",
+  async function getLesson(
+    id: string,
+    principal?: Principal,
+    client: SqlClient = db,
+  ) {
+    const lookup = (
+      await client.query<{ course_id: string }>(
+        "SELECT course_id FROM lessons WHERE id=$1",
         [id],
       )
     ).rows[0];
-    if (!row)
-      throw new AppError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học.");
-    return row.content;
+    if (lookup) {
+      const release = await effectiveRelease(
+        client,
+        lookup.course_id,
+        principal?.userId,
+      );
+      if (release) {
+        const lesson = (
+          await client.query<{ content: ContentLesson }>(
+            `SELECT v.content FROM curriculum_release_lessons p JOIN lesson_revisions v
+           ON v.lesson_id=p.lesson_id AND v.version=p.lesson_version
+           WHERE p.release_id=$1 AND p.lesson_id=$2`,
+            [release.id, id],
+          )
+        ).rows[0]?.content;
+        if (lesson) return lesson;
+      }
+    }
+    throw new AppError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học.");
   }
   async function ownedEnrollment(
     client: SqlClient,
@@ -246,7 +288,7 @@ export async function createLearningRepository(db: Database) {
   ) {
     const row = (
       await client.query<EnrollmentRow>(
-        `SELECT * FROM enrollments WHERE user_id=$1 AND course_id=$2${lock ? " FOR UPDATE" : ""}`,
+        `${enrollmentReleaseSelect} WHERE e.user_id=$1 AND e.course_id=$2${lock ? " FOR UPDATE OF e" : ""}`,
         [userId, courseId],
       )
     ).rows[0];
@@ -259,24 +301,80 @@ export async function createLearningRepository(db: Database) {
     return row;
   }
   return {
-    async catalog() {
-      return (
-        await db.query<{ content: Course }>(
-          "SELECT c.content FROM courses c JOIN languages l ON l.code=c.language WHERE c.published=true AND l.state='published' ORDER BY c.id",
+    async curriculumReleases(courseId: string) {
+      const head = (
+        await db.query<{ release_id: string; revision: number }>(
+          "SELECT release_id,revision FROM curriculum_heads WHERE course_id=$1",
+          [courseId],
         )
-      ).rows.map((row) => row.content);
-    },
-    async course(id: string) {
-      const course = await getCourse(id);
-      const rows = (
-        await db.query<{ content: ContentLesson }>(
-          "SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>'position')::integer",
-          [id],
+      ).rows[0];
+      const course = (
+        await db.query("SELECT id FROM courses WHERE id=$1", [courseId])
+      ).rows[0];
+      if (!course)
+        throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
+      const releases = (
+        await db.query<{ content: unknown }>(
+          "SELECT content FROM curriculum_releases WHERE course_id=$1 AND sealed ORDER BY revision DESC LIMIT 100",
+          [courseId],
+        )
+      ).rows.map((r) => r.content);
+      const draftLessons = (
+        await db.query<{
+          id: string;
+          version: number;
+          title: Course["title"];
+          position: number;
+        }>(
+          "SELECT id,version,content->'title' AS title,(content->>'position')::integer AS position FROM lessons WHERE course_id=$1 ORDER BY (content->>'position')::integer,id",
+          [courseId],
         )
       ).rows;
       return {
-        ...course,
-        lessons: rows.map(({ content: lesson }) => ({
+        headRevision: head?.revision ?? 0,
+        publishedReleaseId: head?.release_id ?? null,
+        releases,
+        draftLessons,
+        historyLimit: 100,
+      };
+    },
+    rollbackCurriculumRelease(
+      principal: Principal,
+      courseId: string,
+      command: RollbackCurriculumRelease,
+    ) {
+      return rollbackCurriculumRelease(db, principal, courseId, command);
+    },
+    publishCurriculumRelease(
+      principal: Principal,
+      courseId: string,
+      command: PublishCurriculumRelease,
+    ) {
+      return publishCurriculumRelease(db, principal, courseId, command);
+    },
+    async catalog(principal?: Principal) {
+      return (
+        await db.query<{ content: Course }>(
+          `
+        SELECT r.course AS content FROM curriculum_heads h
+        LEFT JOIN enrollments e ON e.course_id=h.course_id AND e.user_id=$1
+        JOIN curriculum_releases r ON r.id=COALESCE(e.release_id,h.release_id) AND r.sealed
+        JOIN courses c ON c.id=h.course_id JOIN languages l ON l.code=c.language
+        WHERE c.published AND l.state='published' ORDER BY c.id`,
+          [principal?.userId ?? null],
+        )
+      ).rows.map((r) => r.content);
+    },
+    async course(id: string, principal?: Principal) {
+      const release = await effectiveRelease(db, id, principal?.userId);
+      if (!release)
+        throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
+      const units = await releaseLessons(db, release.id);
+      return {
+        ...release.course,
+        releaseId: release.id,
+        release: release.content,
+        lessons: units.map((lesson) => ({
           id: lesson.id,
           courseId: lesson.courseId,
           title: lesson.title,
@@ -288,11 +386,11 @@ export async function createLearningRepository(db: Database) {
         })),
       };
     },
-    async lesson(id: string) {
-      return publicLesson(await getLesson(id));
+    async lesson(id: string, principal?: Principal) {
+      return publicLesson(await getLesson(id, principal));
     },
-    async lessonContext(id: string) {
-      return getLesson(id);
+    async lessonContext(id: string, principal?: Principal) {
+      return getLesson(id, principal);
     },
     async enroll(
       principal: Principal,
@@ -301,7 +399,7 @@ export async function createLearningRepository(db: Database) {
       const course = await getCourse(input.courseId);
       const row = (
         await db.query<EnrollmentRow>(
-          `INSERT INTO enrollments(id,user_id,course_id,language,goals) VALUES ($1,$2,$3,$4,$5)
+          `INSERT INTO enrollments(id,user_id,course_id,language,goals,release_id) VALUES ($1,$2,$3,$4,$5,(SELECT release_id FROM curriculum_heads WHERE course_id=$3))
         ON CONFLICT(user_id,course_id) DO UPDATE SET goals=EXCLUDED.goals RETURNING *`,
           [
             randomUUID(),
@@ -312,12 +410,14 @@ export async function createLearningRepository(db: Database) {
           ],
         )
       ).rows[0]!;
-      return viewEnrollment(row);
+      return viewEnrollment(
+        await ownedEnrollment(db, principal.userId, row.course_id),
+      );
     },
     async enrollments(principal: Principal) {
       return (
         await db.query<EnrollmentRow>(
-          "SELECT * FROM enrollments WHERE user_id=$1 ORDER BY created_at",
+          `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at`,
           [principal.userId],
         )
       ).rows.map(viewEnrollment);
@@ -350,13 +450,15 @@ export async function createLearningRepository(db: Database) {
           "ENROLLMENT_NOT_FOUND",
           "Không tìm thấy khóa đã đăng ký.",
         );
-      return viewEnrollment(row);
+      return viewEnrollment(
+        await ownedEnrollment(db, principal.userId, row.course_id),
+      );
     },
     async issue(
       principal: Principal,
       input: { lessonId: string; mode: "practice" | "exam" },
     ) {
-      const lesson = await getLesson(input.lessonId);
+      let lesson = await getLesson(input.lessonId, principal);
       const enrollment = await ownedEnrollment(
         db,
         principal.userId,
@@ -370,6 +472,7 @@ export async function createLearningRepository(db: Database) {
         );
       return db.transaction(async (tx) => {
         await ownedEnrollment(tx, principal.userId, lesson.courseId, true);
+        lesson = await getLesson(input.lessonId, principal, tx);
         const active = await activeAttempt(
           principal,
           { lessonId: lesson.id },
@@ -420,12 +523,16 @@ export async function createLearningRepository(db: Database) {
             "RETAKE_UNAVAILABLE",
             "Complete a placement before retaking it.",
           );
-        const contentRows = (
-          await tx.query<{ content: ContentLesson }>(
-            "SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>'position')::integer",
-            [courseId],
-          )
-        ).rows;
+        const release = await effectiveRelease(tx, courseId, principal.userId);
+        if (!release)
+          throw new AppError(
+            404,
+            "COURSE_NOT_FOUND",
+            "Không tìm thấy khóa học.",
+          );
+        const contentRows = (await releaseLessons(tx, release.id)).map(
+          (content) => ({ content }),
+        );
         const legacyBank = contentRows
           .flatMap(({ content }) =>
             content.questions.map((question) =>
@@ -439,8 +546,8 @@ export async function createLearningRepository(db: Database) {
         const richRows = rich
           ? (
               await tx.query<{ content: ContentLesson }>(
-                "SELECT s.content FROM lessons s JOIN courses c ON c.id=s.course_id JOIN languages l ON l.code=c.language WHERE c.language=$1 AND c.published=true AND l.state='published' AND c.content->>'level'<>'Foundation' AND s.content->'unit' IS NOT NULL ORDER BY (s.content->>'level')::integer,(s.content->>'position')::integer",
-                [course.language],
+                "SELECT s.content FROM curriculum_heads h LEFT JOIN enrollments e ON e.course_id=h.course_id AND e.user_id=$2 JOIN curriculum_releases r ON r.id=COALESCE(e.release_id,h.release_id) AND r.sealed JOIN curriculum_release_lessons p ON p.release_id=r.id AND p.required JOIN lesson_revisions s ON s.lesson_id=p.lesson_id AND s.version=p.lesson_version JOIN courses c ON c.id=h.course_id JOIN languages l ON l.code=c.language WHERE c.language=$1 AND c.published=true AND l.state='published' AND r.course->>'level'<>'Foundation' AND s.content->'unit' IS NOT NULL ORDER BY (s.content->>'level')::integer,(s.content->>'position')::integer",
+                [course.language, principal.userId],
               )
             ).rows
           : [];
@@ -865,7 +972,7 @@ export async function createLearningRepository(db: Database) {
     async dashboard(principal: Principal) {
       const enrollmentRows = (
         await db.query<EnrollmentRow>(
-          "SELECT * FROM enrollments WHERE user_id=$1 ORDER BY created_at",
+          `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at`,
           [principal.userId],
         )
       ).rows;
@@ -1192,6 +1299,33 @@ export async function createLearningRepository(db: Database) {
             409,
             "LANGUAGE_INCOMPLETE",
             "Cần đủ bài học và hồ sơ duyệt giáo trình, bản dịch, audio, chấm.",
+          );
+        await tx.query(
+          "SELECT id FROM courses WHERE language=$1 ORDER BY id FOR UPDATE",
+          [code],
+        );
+        const releases = (
+          await tx.query<{
+            content:
+              | import("../../packages/contracts/curriculum-release.js").CurriculumRelease
+              | null;
+          }>(
+            `SELECT r.content FROM courses c LEFT JOIN curriculum_heads h ON h.course_id=c.id
+           LEFT JOIN curriculum_releases r ON r.id=h.release_id AND r.sealed WHERE c.language=$1`,
+            [code],
+          )
+        ).rows;
+        if (
+          releases.some(
+            (r) =>
+              r.content?.validationPolicy !== "curriculum-v1" ||
+              r.content.requiredLessonIds.length < 20,
+          )
+        )
+          throw new AppError(
+            409,
+            "CURRICULUM_RELEASE_REQUIRED",
+            "Mỗi khóa cần một giáo trình đã kiểm chứng với ít nhất 20 bài bắt buộc.",
           );
         await tx.query("UPDATE languages SET state='published' WHERE code=$1", [
           code,

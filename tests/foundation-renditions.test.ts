@@ -1,3 +1,4 @@
+import { seedLegacyLearning } from "./fixtures/legacy-learning.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -70,11 +71,7 @@ test("seed translation release upgrades untouched v1 once while preserving work,
     postgresUrl: process.env.CORE_RENDITION_TEST_URL,
   });
   const secret = "foundation-rendition-release-test";
-  const app = await createLearningApp({
-    db,
-    secret,
-    authorize: async (p) => p,
-  });
+  let app: Awaited<ReturnType<typeof createLearningApp>> | undefined;
   const initial =
     (foundation as typeof foundation & { initialLessons?: ContentLesson[] })
       .initialLessons ?? foundation.lessons;
@@ -93,25 +90,13 @@ test("seed translation release upgrades untouched v1 once while preserving work,
     authorization: `Bearer ${signAssertion(principal, secret)}`,
   };
   try {
-    for (const lesson of [
-      original,
-      initial[2]!,
-      initial[3]!,
-      initial[4]!,
-      ...additionalBases,
-    ]) {
-      await db.query("DELETE FROM lesson_revisions WHERE lesson_id=$1", [
-        lesson.id,
-      ]);
-      await db.query("UPDATE lessons SET version=1,content=$2 WHERE id=$1", [
-        lesson.id,
-        JSON.stringify(lesson),
-      ]);
-      await db.query(
-        "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,1,$2)",
-        [lesson.id, JSON.stringify(lesson)],
-      );
-    }
+    await seedLegacyLearning(db, [
+      ...initial,
+      ...((second as typeof second & { initialLessons?: ContentLesson[] })
+        .initialLessons ?? second.lessons),
+      ...((third as typeof third & { initialLessons?: ContentLesson[] })
+        .initialLessons ?? third.lessons),
+    ]);
     const edited = {
       ...initial[2]!,
       version: 3,
@@ -133,6 +118,10 @@ test("seed translation release upgrades untouched v1 once while preserving work,
       changedV1.id,
       JSON.stringify(changedV1),
     ]);
+    await db.query(
+      "UPDATE lesson_revisions SET content=$2 WHERE lesson_id=$1 AND version=1",
+      [changedV1.id, JSON.stringify(changedV1)],
+    );
     const reservedRevision = {
       ...initial[4]!,
       version: 2,
@@ -142,6 +131,11 @@ test("seed translation release upgrades untouched v1 once while preserving work,
       "INSERT INTO lesson_revisions(lesson_id,version,content,actor) VALUES($1,2,$2,$3)",
       [reservedRevision.id, JSON.stringify(reservedRevision), randomUUID()],
     );
+    app = await createLearningApp({
+      db,
+      secret,
+      authorize: async (p) => p,
+    });
     await app.inject({
       method: "POST",
       url: "/v1/enrollments",
@@ -188,14 +182,26 @@ test("seed translation release upgrades untouched v1 once while preserving work,
       createLearningRepository(db),
       createLearningRepository(db),
     ]);
-    const current = (
+    const pinned = (
       await app.inject({ url: `/v1/lessons/${original.id}`, headers })
     ).json().data;
+    assert.equal(
+      pinned.version,
+      original.version,
+      "A saved enrollment must retain its published snapshot",
+    );
+    const current = (
+      await db.query<{ content: ContentLesson }>(
+        "SELECT content FROM lessons WHERE id=$1",
+        [original.id],
+      )
+    ).rows[0]!.content;
     assert.equal(
       current.version,
       canonicalLessons.find((lesson) => lesson.id === original.id)!.version,
       "Existing installations must receive the correction, not only fresh databases",
     );
+    assert.ok(current.unit);
     assert.equal(current.unit.readingTranslation.zh, current.text);
     const reservedCurrent = await db.query<{ content: ContentLesson }>(
       "SELECT content FROM lessons WHERE id=$1",
@@ -213,13 +219,17 @@ test("seed translation release upgrades untouched v1 once while preserving work,
     assert.deepEqual(reservedHistory.rows[0]!.content, reservedRevision);
     for (const before of additionalBases) {
       const released = (
-        await app.inject({ url: `/v1/lessons/${before.id}`, headers })
-      ).json().data;
+        await db.query<{ content: ContentLesson }>(
+          "SELECT content FROM lessons WHERE id=$1",
+          [before.id],
+        )
+      ).rows[0]!.content;
       assert.equal(
         released.version,
         canonicalLessons.find((lesson) => lesson.id === before.id)!.version,
         `${before.id}: all declared foundation releases upgrade old installations`,
       );
+      assert.ok(released.unit);
       assert.equal(released.unit.readingTranslation.zh, before.text);
       const retained = await db.query<{ content: ContentLesson }>(
         "SELECT content FROM lesson_revisions WHERE lesson_id=$1 AND version=1",
@@ -298,7 +308,7 @@ test("seed translation release upgrades untouched v1 once while preserving work,
     assert.equal(submitted.statusCode, 200, submitted.body);
     assert.equal(submitted.json().data.score, 100);
   } finally {
-    await app.close();
+    await app?.close();
     await db.close();
   }
 });

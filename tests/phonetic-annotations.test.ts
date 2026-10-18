@@ -1,3 +1,4 @@
+import { seedLegacyLearning } from "./fixtures/legacy-learning.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
@@ -129,6 +130,7 @@ test("ranked API projects safe question fields even when an old snapshot carries
 test("an existing writing release receives annotations once while its exact history remains readable", async () => {
   const db = await openDatabase({ name: "phonetic-existing-release" });
   try {
+    await seedLegacyLearning(db, writingLessons);
     await createLearningRepository(db);
     for (const lesson of writingLessons) {
       await db.query(

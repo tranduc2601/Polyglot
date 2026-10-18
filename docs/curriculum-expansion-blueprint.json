@@ -1,0 +1,2603 @@
+{
+  "schemaVersion": 1,
+  "status": "authoring-plan-not-completion-evidence",
+  "originalCourses": 17,
+  "originalLessons": 169,
+  "plannedAdditions": 171,
+  "minimumFinalLessons": 340,
+  "calibration": "No official examination score equivalence claimed. HSK7-9 is one official syllabus group; internal courses7/8/9 provide increasing practice difficulty.",
+  "courses": [
+    {
+      "courseId": "en-everyday",
+      "band": "Foundation",
+      "frameworkRef": "cefr-companion-2020",
+      "blueprintRef": "p07-en-everyday-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "en-introductions",
+        "en-greetings",
+        "en-routine",
+        "en-questions"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "en-everyday-05",
+          "position": 5,
+          "objective": "Say and type numbers in a contact card",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-06",
+          "position": 6,
+          "objective": "Distinguish singular and plural classroom objects",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-07",
+          "position": 7,
+          "objective": "Spell a name and ask for repetition",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-08",
+          "position": 8,
+          "objective": "Choose a color and describe one item",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-09",
+          "position": 9,
+          "objective": "Tell a simple time and confirm it",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-10",
+          "position": 10,
+          "objective": "Identify days in a short weekly plan",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-11",
+          "position": 11,
+          "objective": "Express a basic food preference",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-12",
+          "position": 12,
+          "objective": "Ask for and give a price",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-13",
+          "position": 13,
+          "objective": "Describe a room with there is and there are",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-14",
+          "position": 14,
+          "objective": "Follow two short classroom instructions",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-15",
+          "position": 15,
+          "objective": "Say what you can and cannot do",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-16",
+          "position": 16,
+          "objective": "Describe clothing with this and that",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-17",
+          "position": 17,
+          "objective": "State a simple need and make a polite request",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-18",
+          "position": 18,
+          "objective": "Read a short notice and identify its action",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-19",
+          "position": 19,
+          "objective": "Arrange a meeting with a time and place",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-everyday-20",
+          "position": 20,
+          "objective": "Combine a personal introduction and a practical request",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-foundations",
+      "band": "Foundation",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-foundations-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": ["zh-greetings", "zh-identity", "zh-characters"],
+      "plannedAdditions": [
+        {
+          "id": "zh-foundations-04",
+          "position": 4,
+          "objective": "Hear and distinguish the four citation tones",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-05",
+          "position": 5,
+          "objective": "Recognize third-tone changes in a short phrase",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-06",
+          "position": 6,
+          "objective": "Distinguish aspirated b-p and d-t initials",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-07",
+          "position": 7,
+          "objective": "Contrast n-l and identify the initial in a word",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-08",
+          "position": 8,
+          "objective": "Contrast z-c-s with zh-ch-sh",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-09",
+          "position": 9,
+          "objective": "Form j-q-x with the rounded vowel ü",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-10",
+          "position": 10,
+          "objective": "Distinguish final n and ng by listening",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-11",
+          "position": 11,
+          "objective": "Read and type numbers from one to ten",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-12",
+          "position": 12,
+          "objective": "Read a date and copy its key characters",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-13",
+          "position": 13,
+          "objective": "Match classroom objects and their labels",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-14",
+          "position": 14,
+          "objective": "Read a name card and write a name label",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-15",
+          "position": 15,
+          "objective": "Distinguish left and right in a two-step instruction",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-16",
+          "position": 16,
+          "objective": "Recognize person and mouth components inside common characters",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-17",
+          "position": 17,
+          "objective": "Distinguish an enclosure from a mouth component",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-18",
+          "position": 18,
+          "objective": "Combine a day and a time in a spoken appointment",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-19",
+          "position": 19,
+          "objective": "Ask someone to repeat and confirm the word heard",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-foundations-20",
+          "position": 20,
+          "objective": "Integrate listening, typing and a short handwritten message",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "en-a1",
+      "band": "A1",
+      "frameworkRef": "cefr-companion-2020",
+      "blueprintRef": "p07-en-a1-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "en-a1-01",
+        "en-a1-02",
+        "en-a1-03",
+        "en-a1-04",
+        "en-a1-05",
+        "en-a1-06",
+        "en-a1-07",
+        "en-a1-08",
+        "en-a1-09",
+        "en-a1-10",
+        "en-a1-11",
+        "en-a1-12"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "en-a1-13",
+          "position": 13,
+          "objective": "Ask for clarification and confirm an instruction",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a1-14",
+          "position": 14,
+          "objective": "Compare a price tag and the change received",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a1-15",
+          "position": 15,
+          "objective": "Choose simple plans for different weather",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a1-16",
+          "position": 16,
+          "objective": "Read public signs and say what to do",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a1-17",
+          "position": 17,
+          "objective": "Give a phone number and correct a digit",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a1-18",
+          "position": 18,
+          "objective": "Write a short absence message to a teacher",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a1-19",
+          "position": 19,
+          "objective": "Invite a friend and agree on a weekend plan",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a1-20",
+          "position": 20,
+          "objective": "Understand and answer a short visitor information message",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "en-a2",
+      "band": "A2",
+      "frameworkRef": "cefr-companion-2020",
+      "blueprintRef": "p07-en-a2-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "en-a2-01",
+        "en-a2-02",
+        "en-a2-03",
+        "en-a2-04",
+        "en-a2-05",
+        "en-a2-06",
+        "en-a2-07",
+        "en-a2-08",
+        "en-a2-09",
+        "en-a2-10",
+        "en-a2-11",
+        "en-a2-12"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "en-a2-13",
+          "position": 13,
+          "objective": "Report a delayed delivery and request a practical update",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a2-14",
+          "position": 14,
+          "objective": "Explain a past habit and contrast it with now",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a2-15",
+          "position": 15,
+          "objective": "Give instructions for using a simple household device",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a2-16",
+          "position": 16,
+          "objective": "Read a train-change notice and choose a connection",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a2-17",
+          "position": 17,
+          "objective": "Describe a learning problem and ask a precise question",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a2-18",
+          "position": 18,
+          "objective": "Make a conditional promise for a shared task",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a2-19",
+          "position": 19,
+          "objective": "Compare service reviews without claiming every review is true",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-a2-20",
+          "position": 20,
+          "objective": "Combine two short sources into a practical travel email",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "en-b1",
+      "band": "B1",
+      "frameworkRef": "cefr-companion-2020",
+      "blueprintRef": "p07-en-b1-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "en-b1-01",
+        "en-b1-02",
+        "en-b1-03",
+        "en-b1-04",
+        "en-b1-05",
+        "en-b1-06",
+        "en-b1-07",
+        "en-b1-08",
+        "en-b1-09",
+        "en-b1-10",
+        "en-b1-11",
+        "en-b1-12"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "en-b1-13",
+          "position": 13,
+          "objective": "Summarize a hotel booking and clarify an unexpected charge",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b1-14",
+          "position": 14,
+          "objective": "Take notes from a short workplace briefing",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b1-15",
+          "position": 15,
+          "objective": "Write an application supported by concrete experience",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b1-16",
+          "position": 16,
+          "objective": "Describe a process and suggest one improvement",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b1-17",
+          "position": 17,
+          "objective": "Explain a misunderstanding and repair the conversation",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b1-18",
+          "position": 18,
+          "objective": "Compare an advertisement with its actual conditions",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b1-19",
+          "position": 19,
+          "objective": "Summarize a short educational talk with supporting details",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b1-20",
+          "position": 20,
+          "objective": "Develop a short opinion with a counterexample and a conclusion",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "en-b2",
+      "band": "B2",
+      "frameworkRef": "cefr-companion-2020",
+      "blueprintRef": "p07-en-b2-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "en-b2-01",
+        "en-b2-02",
+        "en-b2-03",
+        "en-b2-04",
+        "en-b2-05",
+        "en-b2-06",
+        "en-b2-07",
+        "en-b2-08",
+        "en-b2-09",
+        "en-b2-10",
+        "en-b2-11",
+        "en-b2-12"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "en-b2-13",
+          "position": 13,
+          "objective": "Interpret a product specification against a customer need",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b2-14",
+          "position": 14,
+          "objective": "Reconcile a meeting schedule and two conflicting emails",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b2-15",
+          "position": 15,
+          "objective": "Distinguish correlation from a plausible explanation in a study summary",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b2-16",
+          "position": 16,
+          "objective": "Write an academic comparison using a small fictional data set",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b2-17",
+          "position": 17,
+          "objective": "Evaluate a service complaint and propose a bounded remedy",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b2-18",
+          "position": 18,
+          "objective": "Synthesize two views of digital learning and attribution",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b2-19",
+          "position": 19,
+          "objective": "Adapt an informal explanation into a professional briefing",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-b2-20",
+          "position": 20,
+          "objective": "Defend a prioritization decision with criteria and exceptions",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "en-c1",
+      "band": "C1",
+      "frameworkRef": "cefr-companion-2020",
+      "blueprintRef": "p07-en-c1-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "en-c1-01",
+        "en-c1-02",
+        "en-c1-03",
+        "en-c1-04",
+        "en-c1-05",
+        "en-c1-06",
+        "en-c1-07",
+        "en-c1-08",
+        "en-c1-09",
+        "en-c1-10",
+        "en-c1-11",
+        "en-c1-12"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "en-c1-13",
+          "position": 13,
+          "objective": "Mediate an academic abstract for a non-specialist audience",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c1-14",
+          "position": 14,
+          "objective": "Negotiate a project handover with explicit dependencies",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c1-15",
+          "position": 15,
+          "objective": "Evaluate a claim about automated translation against stated evidence",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c1-16",
+          "position": 16,
+          "objective": "Compare two explanations for a fictional economic trend",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c1-17",
+          "position": 17,
+          "objective": "Write a recommendation that distinguishes values from observations",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c1-18",
+          "position": 18,
+          "objective": "Present a structured counterargument and a defensible concession",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c1-19",
+          "position": 19,
+          "objective": "Edit a personal statement for register, cohesion and specific evidence",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c1-20",
+          "position": 20,
+          "objective": "Synthesize competing sources into a reasoned extended response",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "en-c2",
+      "band": "C2",
+      "frameworkRef": "cefr-companion-2020",
+      "blueprintRef": "p07-en-c2-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "en-c2-01",
+        "en-c2-02",
+        "en-c2-03",
+        "en-c2-04",
+        "en-c2-05",
+        "en-c2-06",
+        "en-c2-07",
+        "en-c2-08",
+        "en-c2-09",
+        "en-c2-10",
+        "en-c2-11",
+        "en-c2-12"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "en-c2-13",
+          "position": 13,
+          "objective": "Infer voice and distance in a fictional review",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c2-14",
+          "position": 14,
+          "objective": "Compare literal meaning and pragmatic force across three registers",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c2-15",
+          "position": 15,
+          "objective": "Preserve ambiguity while translating a short original vignette",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c2-16",
+          "position": 16,
+          "objective": "Critique a causal narrative without denying its observations",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c2-17",
+          "position": 17,
+          "objective": "Recast a technical argument for audiences with different assumptions",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c2-18",
+          "position": 18,
+          "objective": "Expose a false dilemma and construct a qualified alternative",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c2-19",
+          "position": 19,
+          "objective": "Write a response that separates irony, endorsement and quotation",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "en-c2-20",
+          "position": 20,
+          "objective": "Integrate literary and analytical evidence without overstating certainty",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-1",
+      "band": "Chinese 1",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-1-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "zh-1-01",
+        "zh-1-02",
+        "zh-1-03",
+        "zh-1-04",
+        "zh-1-05",
+        "zh-1-06",
+        "zh-1-07",
+        "zh-1-08",
+        "zh-1-09",
+        "zh-1-10"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "zh-1-11",
+          "position": 11,
+          "objective": "Describe weather and choose a simple activity",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-1-12",
+          "position": 12,
+          "objective": "Give a phone number and correct one digit",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-1-13",
+          "position": 13,
+          "objective": "Ask a classmate to repeat a word politely",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-1-14",
+          "position": 14,
+          "objective": "State a food preference with 想 and 要",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-1-15",
+          "position": 15,
+          "objective": "Describe clothing and choose a color",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-1-16",
+          "position": 16,
+          "objective": "Tell a short daily sequence with 先 and 再",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-1-17",
+          "position": 17,
+          "objective": "Read a classroom notice and identify the required action",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-1-18",
+          "position": 18,
+          "objective": "Ask and answer how many items are needed",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-1-19",
+          "position": 19,
+          "objective": "Introduce a visitor and explain a simple meeting plan",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-1-20",
+          "position": 20,
+          "objective": "Combine a date, place and request in a short message",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-2",
+      "band": "Chinese 2",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-2-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "zh-2-01",
+        "zh-2-02",
+        "zh-2-03",
+        "zh-2-04",
+        "zh-2-05",
+        "zh-2-06",
+        "zh-2-07",
+        "zh-2-08",
+        "zh-2-09",
+        "zh-2-10"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "zh-2-11",
+          "position": 11,
+          "objective": "Explain a late arrival and give a simple reason",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-2-12",
+          "position": 12,
+          "objective": "Ask for a room change and describe the problem",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-2-13",
+          "position": 13,
+          "objective": "Compare two routes by time and convenience",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-2-14",
+          "position": 14,
+          "objective": "Invite a friend and negotiate a new time",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-2-15",
+          "position": 15,
+          "objective": "Explain a learning difficulty and ask for an example",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-2-16",
+          "position": 16,
+          "objective": "Describe a change using 以前 and 现在",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-2-17",
+          "position": 17,
+          "objective": "Read a delivery update and ask for clarification",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-2-18",
+          "position": 18,
+          "objective": "Follow and relay simple appliance instructions",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-2-19",
+          "position": 19,
+          "objective": "Describe a hobby experience with supporting details",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-2-20",
+          "position": 20,
+          "objective": "Plan a small group outing with responsibilities",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-3",
+      "band": "Chinese 3",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-3-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "zh-3-01",
+        "zh-3-02",
+        "zh-3-03",
+        "zh-3-04",
+        "zh-3-05",
+        "zh-3-06",
+        "zh-3-07",
+        "zh-3-08",
+        "zh-3-09",
+        "zh-3-10"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "zh-3-11",
+          "position": 11,
+          "objective": "Clarify a rental notice without assuming unstated terms",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-3-12",
+          "position": 12,
+          "objective": "Explain an unsuccessful attempt with result complements",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-3-13",
+          "position": 13,
+          "objective": "Compare an advertisement with two customer comments",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-3-14",
+          "position": 14,
+          "objective": "Present an opinion and acknowledge an exception",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-3-15",
+          "position": 15,
+          "objective": "Report a sequence of events and distinguish fact from a guess",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-3-16",
+          "position": 16,
+          "objective": "Summarize a short talk for an absent classmate",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-3-17",
+          "position": 17,
+          "objective": "Describe a community service process and identify a missing step",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-3-18",
+          "position": 18,
+          "objective": "Negotiate a study schedule using conditional commitments",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-3-19",
+          "position": 19,
+          "objective": "Write a practical complaint with a specific request",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-3-20",
+          "position": 20,
+          "objective": "Integrate two short sources into an action summary",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-4",
+      "band": "Chinese 4",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-4-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "zh-4-01",
+        "zh-4-02",
+        "zh-4-03",
+        "zh-4-04",
+        "zh-4-05",
+        "zh-4-06",
+        "zh-4-07",
+        "zh-4-08",
+        "zh-4-09",
+        "zh-4-10"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "zh-4-11",
+          "position": 11,
+          "objective": "Interpret a fictional survey and name its population",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-4-12",
+          "position": 12,
+          "objective": "Clarify a promise with 就 and 才 in contrasting conditions",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-4-13",
+          "position": 13,
+          "objective": "Summarize an academic introduction without importing its conclusion",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-4-14",
+          "position": 14,
+          "objective": "Compare two explanations for a service delay",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-4-15",
+          "position": 15,
+          "objective": "Read a character description and support an inference with wording",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-4-16",
+          "position": 16,
+          "objective": "Mediate a technical instruction for a beginner",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-4-17",
+          "position": 17,
+          "objective": "Evaluate an online learning recommendation against explicit needs",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-4-18",
+          "position": 18,
+          "objective": "Repair an overly broad statement with 不见得 and 未必",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-4-19",
+          "position": 19,
+          "objective": "Negotiate a change while preserving responsibility and deadlines",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-4-20",
+          "position": 20,
+          "objective": "Write an evidence-based review of a small pilot activity",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-5",
+      "band": "Chinese 5",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-5-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "zh-5-01",
+        "zh-5-02",
+        "zh-5-03",
+        "zh-5-04",
+        "zh-5-05",
+        "zh-5-06",
+        "zh-5-07",
+        "zh-5-08",
+        "zh-5-09",
+        "zh-5-10"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "zh-5-11",
+          "position": 11,
+          "objective": "Explain the scope of a fictional employment agreement",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-5-12",
+          "position": 12,
+          "objective": "Compare a news summary and its underlying report",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-5-13",
+          "position": 13,
+          "objective": "Identify stance in a narrator’s choice of detail",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-5-14",
+          "position": 14,
+          "objective": "Synthesize a lecture outline into a structured study note",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-5-15",
+          "position": 15,
+          "objective": "Evaluate a claim about language technology using stated limitations",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-5-16",
+          "position": 16,
+          "objective": "Write a formal request with reasons and a workable alternative",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-5-17",
+          "position": 17,
+          "objective": "Distinguish rhetorical concession from factual agreement",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-5-18",
+          "position": 18,
+          "objective": "Adapt a public information text for a specific audience",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-5-19",
+          "position": 19,
+          "objective": "Discuss cultural translation without treating one example as universal",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-5-20",
+          "position": 20,
+          "objective": "Compose a conditional recommendation with a clear review point",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-6",
+      "band": "Chinese 6",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-6-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "zh-6-01",
+        "zh-6-02",
+        "zh-6-03",
+        "zh-6-04",
+        "zh-6-05",
+        "zh-6-06",
+        "zh-6-07",
+        "zh-6-08",
+        "zh-6-09",
+        "zh-6-10"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "zh-6-11",
+          "position": 11,
+          "objective": "Analyze an argument that shifts between two meanings of a term",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-6-12",
+          "position": 12,
+          "objective": "Summarize a fictional research discussion with competing explanations",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-6-13",
+          "position": 13,
+          "objective": "Explain a professional process while preserving exception conditions",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-6-14",
+          "position": 14,
+          "objective": "Compare two literary perspectives on the same event",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-6-15",
+          "position": 15,
+          "objective": "Negotiate editorial changes without accepting unsupported claims",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-6-16",
+          "position": 16,
+          "objective": "Translate a practical explanation with clear responsibility boundaries",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-6-17",
+          "position": 17,
+          "objective": "Present a structured critique with an explicit standard of evidence",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-6-18",
+          "position": 18,
+          "objective": "Distinguish the scope of a policy rule from its motivating example",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-6-19",
+          "position": 19,
+          "objective": "Write an extended response that balances feasibility and fairness",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-6-20",
+          "position": 20,
+          "objective": "Integrate source notes into a concise decision briefing",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-7",
+      "band": "Chinese 7",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-7-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "zh-7-01",
+        "zh-7-02",
+        "zh-7-03",
+        "zh-7-04",
+        "zh-7-05",
+        "zh-7-06",
+        "zh-7-07",
+        "zh-7-08",
+        "zh-7-09",
+        "zh-7-10"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "zh-7-11",
+          "position": 11,
+          "objective": "Compare an original poem and a literal paraphrase",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-7-12",
+          "position": 12,
+          "objective": "Infer an implied criticism from register and context",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-7-13",
+          "position": 13,
+          "objective": "Mediate a technical abstract into a clear spoken explanation",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-7-14",
+          "position": 14,
+          "objective": "Reconcile two accounts without inventing a shared memory",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-7-15",
+          "position": 15,
+          "objective": "Analyze a metaphor’s explanatory value and limits",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-7-16",
+          "position": 16,
+          "objective": "Write a formal appeal that distinguishes procedure and outcome",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-7-17",
+          "position": 17,
+          "objective": "Evaluate a fictional cultural preservation proposal using competing values",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-7-18",
+          "position": 18,
+          "objective": "Translate a brief narrative while preserving the speaker’s uncertainty",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-7-19",
+          "position": 19,
+          "objective": "Respond to a loaded question by clarifying its premise",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-7-20",
+          "position": 20,
+          "objective": "Synthesize an interview and a document into a nuanced introduction",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-8",
+      "band": "Chinese 8",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-8-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "zh-8-01",
+        "zh-8-02",
+        "zh-8-03",
+        "zh-8-04",
+        "zh-8-05",
+        "zh-8-06",
+        "zh-8-07",
+        "zh-8-08",
+        "zh-8-09",
+        "zh-8-10"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "zh-8-11",
+          "position": 11,
+          "objective": "Analyze an unreliable narrator without resolving every ambiguity",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-8-12",
+          "position": 12,
+          "objective": "Compare competing translations of an original short passage",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-8-13",
+          "position": 13,
+          "objective": "Edit an argumentative essay for implicit assumptions and cohesion",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-8-14",
+          "position": 14,
+          "objective": "Explain a complex concept for two audiences without distorting its limits",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-8-15",
+          "position": 15,
+          "objective": "Evaluate a recommendation under changing conditions and incomplete evidence",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-8-16",
+          "position": 16,
+          "objective": "Distinguish reported speech, free indirect speech and the writer’s stance",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-8-17",
+          "position": 17,
+          "objective": "Negotiate a public explanation after a disputed decision",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-8-18",
+          "position": 18,
+          "objective": "Write a critical review that links interpretation to specific language",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-8-19",
+          "position": 19,
+          "objective": "Mediate culturally marked humor with contextual explanation",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-8-20",
+          "position": 20,
+          "objective": "Synthesize a debate into options that preserve material disagreements",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    },
+    {
+      "courseId": "zh-9",
+      "band": "Chinese 9",
+      "frameworkRef": "hsk-syllabus-2025-11",
+      "blueprintRef": "p07-zh-9-v1",
+      "requiredLessonTarget": 20,
+      "existingLessonIds": [
+        "zh-9-01",
+        "zh-9-02",
+        "zh-9-03",
+        "zh-9-04",
+        "zh-9-05",
+        "zh-9-06",
+        "zh-9-07",
+        "zh-9-08",
+        "zh-9-09",
+        "zh-9-10"
+      ],
+      "plannedAdditions": [
+        {
+          "id": "zh-9-11",
+          "position": 11,
+          "objective": "Contrast allegorical and literal readings of an original story",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-9-12",
+          "position": 12,
+          "objective": "Analyze an argument whose conclusion exceeds its selected evidence",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-9-13",
+          "position": 13,
+          "objective": "Translate pragmatic force across formal and conversational registers",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-9-14",
+          "position": 14,
+          "objective": "Compare historical narration with a fictional reflective recollection",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-9-15",
+          "position": 15,
+          "objective": "Write an extended critique while preserving a defensible opposing view",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-9-16",
+          "position": 16,
+          "objective": "Mediate a multi-source professional dispute with explicit uncertainty",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-9-17",
+          "position": 17,
+          "objective": "Edit a literary introduction without flattening its voice",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-9-18",
+          "position": 18,
+          "objective": "Explain the limits of a cross-cultural analogy to two audiences",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-9-19",
+          "position": 19,
+          "objective": "Construct a synthesis that distinguishes causes, criteria and choices",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        },
+        {
+          "id": "zh-9-20",
+          "position": 20,
+          "objective": "Present and revise a nuanced position after a substantive objection",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "planned-not-authored"
+        }
+      ],
+      "reviewStatus": "not-yet-authored-or-published"
+    }
+  ]
+}

@@ -177,8 +177,75 @@ const unitSchema = objectSchema({
 });
 export const lessonSchema = {
   ...baseLessonSchema,
-  properties: { ...baseLessonSchema.properties, unit: unitSchema },
+  properties: {
+    ...baseLessonSchema.properties,
+    unit: unitSchema,
+    provenance: objectSchema(
+      {
+        kind: {
+          type: "string",
+          enum: ["original", "AI-SYNTHESIZED", "licensed"],
+        },
+        revision: stringSchema(200),
+        reviewedLocales: {
+          type: "array",
+          uniqueItems: true,
+          maxItems: 3,
+          items: { type: "string", enum: ["vi", "en", "zh"] },
+        },
+        license: stringSchema(300),
+        attribution: stringSchema(2000),
+      },
+      ["kind", "revision", "reviewedLocales"],
+    ),
+  },
 };
+
+const releaseRequestId = {
+  type: "string",
+  pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+};
+const headRevision = { type: "integer", minimum: 0, maximum: 2147483646 };
+const releaseLessonIds = {
+  type: "array",
+  maxItems: 300,
+  items: { type: "string", pattern: "^[a-z0-9-]{2,80}$" },
+};
+export const publishCurriculumSchema = objectSchema({
+  requestId: releaseRequestId,
+  expectedHeadRevision: headRevision,
+  requiredLessonIds: releaseLessonIds,
+  optionalLessonIds: releaseLessonIds,
+  lessonVersions: {
+    type: "object",
+    maxProperties: 300,
+    propertyNames: { pattern: "^[a-z0-9-]{2,80}$" },
+    additionalProperties: { type: "integer", minimum: 1, maximum: 2147483646 },
+  },
+  frameworkRef: objectSchema({
+    examFamily: {
+      type: "string",
+      enum: [
+        "CEFR",
+        "HSK",
+        "TOEIC_LR",
+        "TOEIC_SW",
+        "IELTS_ACADEMIC",
+        "IELTS_GENERAL",
+        "custom",
+      ],
+    },
+    version: stringSchema(300),
+    sourceUrl: { ...stringSchema(2000), pattern: "^https://[^\\s]+$" },
+    targetBand: stringSchema(300),
+  }),
+  blueprintRef: stringSchema(300),
+});
+export const rollbackCurriculumSchema = objectSchema({
+  requestId: releaseRequestId,
+  expectedHeadRevision: headRevision,
+  releaseId: releaseRequestId,
+});
 
 export const writingPracticeSchema = {
   anyOf: [

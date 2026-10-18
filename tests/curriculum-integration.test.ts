@@ -153,7 +153,7 @@ test("rich units seed immutable revisions, course summaries stay small, and exam
       payload: {
         requestId: randomUUID(),
         lessonId: lesson.id,
-        lessonVersion: 1,
+        lessonVersion: lesson.version,
         taskId: lesson.unit.tasks[0].id,
         expectedRevision: 0,
         text: "My draft on the original task.",
@@ -162,7 +162,7 @@ test("rich units seed immutable revisions, course summaries stay small, and exam
       },
     });
     assert.equal(oldWork.statusCode, 200);
-    assert.equal(oldWork.json().data.lessonVersion, 1);
+    assert.equal(oldWork.json().data.lessonVersion, lesson.version);
   } finally {
     await app.close();
     await db.close();

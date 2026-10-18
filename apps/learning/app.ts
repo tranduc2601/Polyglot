@@ -16,7 +16,13 @@ import {
   courseSchema,
   lessonSchema,
   writingPracticeSchema,
+  publishCurriculumSchema,
+  rollbackCurriculumSchema,
 } from "./schemas.js";
+import type {
+  PublishCurriculumRelease,
+  RollbackCurriculumRelease,
+} from "../../packages/contracts/curriculum-release.js";
 import type { Course } from "../../packages/contracts/index.js";
 import type { ContentLesson } from "./content.js";
 
@@ -57,12 +63,27 @@ export async function createLearningApp({
       ),
     }),
   );
-  app.get("/v1/courses", async () => ({ data: await repository.catalog() }));
+  app.addHook("onSend", async (request, reply, payload) => {
+    if (/^\/v1\/(courses|lessons)(?:\/|$)/.test(request.url))
+      reply.header("cache-control", "private, no-store");
+    return payload;
+  });
+  app.get("/v1/courses", async (request) => ({
+    data: await repository.catalog(
+      request.headers.authorization ? principalOf(request, secret) : undefined,
+    ),
+  }));
   app.get<{ Params: { id: string } }>("/v1/courses/:id", async (request) => ({
-    data: await repository.course(request.params.id),
+    data: await repository.course(
+      request.params.id,
+      request.headers.authorization ? principalOf(request, secret) : undefined,
+    ),
   }));
   app.get<{ Params: { id: string } }>("/v1/lessons/:id", async (request) => ({
-    data: await repository.lesson(request.params.id),
+    data: await repository.lesson(
+      request.params.id,
+      request.headers.authorization ? principalOf(request, secret) : undefined,
+    ),
   }));
   app.get("/v1/enrollments", async (request) => ({
     data: await repository.enrollments(principalOf(request, secret)),
@@ -317,6 +338,45 @@ export async function createLearningApp({
     requireRole(principalOf(request, secret), "editor");
     return { data: await repository.adminCourses() };
   });
+  app.get<{ Params: { id: string } }>(
+    "/v1/admin/courses/:id/releases",
+    async (request) => {
+      requireRole(principalOf(request, secret), "editor");
+      return { data: await repository.curriculumReleases(request.params.id) };
+    },
+  );
+  app.post<{ Params: { id: string }; Body: PublishCurriculumRelease }>(
+    "/v1/admin/courses/:id/releases",
+    { schema: { body: publishCurriculumSchema } },
+    async (request, reply) => {
+      const principal = principalOf(request, secret);
+      requireRole(principal, "admin");
+      return reply
+        .status(201)
+        .send({
+          data: await repository.publishCurriculumRelease(
+            principal,
+            request.params.id,
+            request.body,
+          ),
+        });
+    },
+  );
+  app.post<{ Params: { id: string }; Body: RollbackCurriculumRelease }>(
+    "/v1/admin/courses/:id/releases/rollback",
+    { schema: { body: rollbackCurriculumSchema } },
+    async (request) => {
+      const principal = principalOf(request, secret);
+      requireRole(principal, "admin");
+      return {
+        data: await repository.rollbackCurriculumRelease(
+          principal,
+          request.params.id,
+          request.body,
+        ),
+      };
+    },
+  );
   app.get<{ Params: { id: string } }>(
     "/v1/admin/lessons/:id",
     async (request) => {

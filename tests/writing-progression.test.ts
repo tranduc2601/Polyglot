@@ -1,3 +1,4 @@
+import { seedLegacyLearning } from "./fixtures/legacy-learning.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { lessons } from "../apps/learning/content.js";
@@ -144,6 +145,7 @@ test("authoring rejects malformed single-glyph targets and repeated task IDs bef
 test("upgrading an untouched seed preserves prior submitted work and leaves editor revisions alone", async () => {
   const db = await openDatabase({ name: "writing-upgrade-existing" });
   try {
+    await seedLegacyLearning(db, [originalEnglish[0]!]);
     const repository = await createLearningRepository(db);
     const work = await createProductiveWorkRepository(db);
     const principal = {
@@ -580,7 +582,7 @@ test("freehand vectors remain bounded and cannot replace legacy or Han stroke ev
     assert.equal(
       (await send(payload.practice, { lessonVersion: 1, expectedRevision: 0 }))
         .statusCode,
-      422,
+      404,
     );
     const result = (
       await app.inject({ url: `/v1/work?lessonId=${lesson.id}`, headers })

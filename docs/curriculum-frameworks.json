@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-10-18",
+  "scope": "Authoring references, not certification, endorsement, or score calibration",
+  "redistribution": "Local source files are research copies outside the published app; lesson passages, questions and translations must be original or separately licensed.",
+  "sources": [
+    {
+      "id": "cefr-companion-2020",
+      "version": "Council of Europe, April 2020; ISBN 978-92-871-8621-8",
+      "sourceUrl": "https://rm.coe.int/common-european-framework-of-reference-for-languages-learning-teaching/16809ea0d4",
+      "pages": 278,
+      "sha256": null,
+      "verification": "Official PDF read through web viewer; local download returned HTTP403, no file hash claimed.",
+      "use": "Teaching objectives across reception, production, interaction and mediation; no exam score conversion."
+    },
+    {
+      "id": "toeic-listening-reading-2025",
+      "version": "ETS copyright 2025; 159279-123901; UNLWEB725",
+      "sourceUrl": "https://www.ets.org/pdfs/toeic/toeic-listening-reading-score-user-guide.pdf",
+      "resolvedUrl": "https://www.ets.org/pdfs/toeic/toeic-listening-reading-score-user-guide.pdf",
+      "sha256": "16beabccb656902791ff29eb62566ff20e05fafcc248a32a949d4928d4ac8b76",
+      "bytes": 270934,
+      "pages": 22,
+      "use": "L&R task format and intended workplace communication, separate from S&W; target tracks 300/500+/700+ are goals, not platform score equivalents."
+    },
+    {
+      "id": "toeic-speaking-writing-2025",
+      "version": "ETS copyright 2025; 159549-86294; UNLWEB925",
+      "sourceUrl": "https://www.ets.org/content/dam/ets-org/pdfs/toeic/toeic-speaking-writing-score-user-guide.pdf",
+      "resolvedUrl": "https://www.ets.org/pdfs/toeic/toeic-speaking-writing-score-user-guide.pdf",
+      "sha256": "fa79af346810c50819557058d6656ac81a5e7dd3686deff4d5a447bc515a8f0b",
+      "bytes": 335029,
+      "pages": 34,
+      "use": "S&W productive task families and separate scoring scales; no conversion from lessons completed."
+    },
+    {
+      "id": "ielts-academic-format",
+      "version": "Official format snapshot 2026-10-18",
+      "sourceUrl": "https://ielts.org/take-a-test/test-types/ielts-academic-test",
+      "resolvedUrl": "https://ielts.org/take-a-test/test-types/ielts-academic-test",
+      "sha256": "4dfaa4e139a74f5abbd4625f28580eceda39f96fc051505ffed455a28a4d7b0e",
+      "bytes": 167178,
+      "use": "Academic reading/writing contexts; listening/speaking shared with General Training. Targets 4/6/7 remain learning goals."
+    },
+    {
+      "id": "ielts-general-format",
+      "version": "Official format snapshot 2026-10-18",
+      "sourceUrl": "https://ielts.org/take-a-test/test-types/ielts-general-training-test",
+      "resolvedUrl": "https://ielts.org/take-a-test/test-types/ielts-general-training-test",
+      "sha256": "660758ae8668ead1603f2e17f7a6698f3f738efc010ead690c8f8fae2af6cae5",
+      "bytes": 167469,
+      "use": "General Training reading/writing contexts, not interchangeable with Academic Task 1."
+    },
+    {
+      "id": "ielts-writing-2023",
+      "version": "Updated May 2023",
+      "sourceUrl": "https://ielts.org/cdn/ielts-guides/ielts-writing-band-descriptors.pdf",
+      "resolvedUrl": "https://ielts.org/cdn/ielts-guides/ielts-writing-band-descriptors.pdf",
+      "sha256": "e3c88943ef92d98988ce4db454fd7fa8d8435f0b25e9ec667e3720a5c1168d1b",
+      "bytes": 141876,
+      "pages": 9,
+      "use": "Public task-specific criterion reference; original practice/rubrics authored separately. No independent platform calibration."
+    },
+    {
+      "id": "ielts-speaking-snapshot",
+      "version": "Official PDF snapshot 2026-10-18, pinned by sha256",
+      "sourceUrl": "https://ielts.org/cdn/ielts-guides/ielts-speaking-band-descriptors.pdf",
+      "resolvedUrl": "https://ielts.org/cdn/ielts-guides/ielts-speaking-band-descriptors.pdf",
+      "sha256": "8f8f556a64da18eefdcd68bb6addcc261f0299d72e0461bcf9a2c1d2a5b9c56b",
+      "bytes": 91142,
+      "pages": 4,
+      "use": "Speaking criteria reference. PDF metadata dates are not asserted as a standards release date."
+    },
+    {
+      "id": "hsk-syllabus-2025-11",
+      "version": "HSK syllabus, published 2025-11; official linked filename ends 1219.pdf",
+      "sourceUrl": "https://hsk.cn-bj.ufileos.com/3.0/%E6%96%B0%E7%89%88HSK%E8%80%83%E8%AF%95%E5%A4%A7%E7%BA%B21219.pdf",
+      "resolvedUrl": "https://hsk.cn-bj.ufileos.com/3.0/%E6%96%B0%E7%89%88HSK%E8%80%83%E8%AF%95%E5%A4%A7%E7%BA%B21219.pdf",
+      "sha256": "ec74ce0439e837bbb15154be13e747ae798903b2fd3a331629df6c3b45504941",
+      "bytes": 4636209,
+      "pages": 406,
+      "discoveryUrl": "https://www.chinesetest.cn/syllabus",
+      "use": "Graded task/topic/vocabulary/character/grammar reference for HSK1-6 and combined7-9. Cover says implementation2026-07; this is document metadata, not proof of current regional exam rollout. No equivalence claim from course labels."
+    }
+  ]
+}

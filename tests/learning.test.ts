@@ -229,7 +229,7 @@ test("learning: cancel releases exam policy and an editor revision cannot alter 
   }
 });
 
-test("learning: reviewed new course remains private until explicit language release", async () => {
+test("learning: readiness checkboxes cannot release a new course without a validated twenty-lesson curriculum", async () => {
   const { createLearningApp } = await import("../apps/learning/app.js");
   const db = await openDatabase({ name: "learning-release" });
   const app = await createLearningApp({
@@ -329,11 +329,11 @@ test("learning: reviewed new course remains private until explicit language rele
           payload: {},
         })
       ).statusCode,
-      200,
+      409,
     );
     assert.equal(
       (await app.inject({ url: "/v1/courses/ja-first" })).statusCode,
-      200,
+      404,
     );
   } finally {
     await app.close();

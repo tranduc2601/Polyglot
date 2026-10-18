@@ -37,22 +37,28 @@ export async function studyPlan(
       await tx.query<Owned>(
         `
       WITH owned AS (
-        SELECT e.*,c.content->'title' AS title FROM enrollments e
+        SELECT e.*,r.course->'title' AS title FROM enrollments e
+        JOIN curriculum_releases r ON r.id=e.release_id AND r.sealed
         JOIN courses c ON c.id=e.course_id JOIN languages g ON g.code=c.language
         WHERE e.user_id=$1 AND c.published AND g.state='published'
         ORDER BY e.created_at DESC,e.id LIMIT 20
+      ), pinned AS (
+        SELECT e.id AS enrollment_id,e.course_id,s.lesson_id AS id,s.lesson_version AS version,v.content
+        FROM owned e JOIN curriculum_release_lessons s ON s.release_id=e.release_id
+        JOIN lesson_revisions v ON v.lesson_id=s.lesson_id AND v.version=s.lesson_version
+        WHERE s.required
       )
       SELECT e.id,e.course_id,e.language,e.goals,e.placement_level,e.skill_profile,e.title,
         bounds.level,unit.next,coalesce(recall.review,'[]'::jsonb) AS review,
         coalesce(written.practice,'[]'::jsonb) AS practice
       FROM owned e
-      JOIN LATERAL (SELECT min((content->>'level')::int) AS level FROM lessons WHERE course_id=e.course_id) bounds ON bounds.level IS NOT NULL
+      JOIN LATERAL (SELECT min((content->>'level')::int) AS level FROM pinned WHERE enrollment_id=e.id) bounds ON bounds.level IS NOT NULL
       LEFT JOIN LATERAL (
         SELECT jsonb_build_object('id',s.id,'courseId',s.course_id,'title',s.content->'title',
           'skill',s.content->>'skill','level',(s.content->>'level')::int,
           'minutes',(s.content->>'minutes')::int,'position',(s.content->>'position')::int,
           'version',s.version) AS next
-        FROM lessons s WHERE s.course_id=e.course_id
+        FROM pinned s WHERE s.enrollment_id=e.id
           AND e.placement_level IS NOT NULL AND (s.content->>'level')::int>=e.placement_level
           AND NOT e.completed_lessons ? s.id
         ORDER BY (s.content->>'position')::int,s.id LIMIT 1
@@ -63,7 +69,7 @@ export async function studyPlan(
           SELECT r.lesson_id,sum(r.mistakes)::int AS mistakes,min(r.due_at) AS due_at,
             jsonb_build_object('id',r.lesson_id,'title',s.content->'title',
               'mistakes',sum(r.mistakes)::int,'questionCount',count(*)::int,'dueAt',min(r.due_at)) AS item
-          FROM review_items r JOIN lessons s ON s.id=r.lesson_id AND s.course_id=r.course_id
+          FROM review_items r JOIN pinned s ON s.id=r.lesson_id AND s.enrollment_id=e.id
           WHERE r.user_id=$1 AND r.course_id=e.course_id AND r.due_at<=now()
           GROUP BY r.lesson_id,s.content->'title'
           ORDER BY sum(r.mistakes) DESC,min(r.due_at),r.lesson_id LIMIT 3
@@ -74,9 +80,9 @@ export async function studyPlan(
           SELECT w.updated_at,jsonb_build_object('lessonId',w.lesson_id,'title',s.content->'title',
             'kind',w.snapshot->'task'->>'kind','inputRevision',evaluated.feedback->'inputRevision',
             'issues',evaluated.feedback->'issues') AS item
-          FROM learning_work w JOIN lessons s ON s.id=w.lesson_id AND s.version=w.lesson_version
+          FROM learning_work w JOIN lesson_revisions s ON s.lesson_id=w.lesson_id AND s.version=w.lesson_version
           JOIN LATERAL (SELECT feedback FROM learning_work_feedback f WHERE f.work_id=w.id AND f.user_id=w.user_id ORDER BY revision DESC LIMIT 1) evaluated ON true
-          WHERE w.user_id=$1 AND s.course_id=e.course_id
+          WHERE w.user_id=$1 AND s.content->>'courseId'=e.course_id
             AND jsonb_array_length(evaluated.feedback->'issues')>0
           ORDER BY w.updated_at DESC LIMIT 3
         ) items
@@ -96,11 +102,15 @@ export async function studyPlan(
             level: number;
           }>(
             `
-      SELECT c.id,c.language,c.content->'title' AS title,c.content->>'level' AS label,
+      SELECT c.id,c.language,r.course->'title' AS title,r.course->>'level' AS label,
         min((s.content->>'level')::int) AS level
-      FROM courses c JOIN lessons s ON s.course_id=c.id JOIN languages g ON g.code=c.language
+      FROM courses c JOIN curriculum_heads h ON h.course_id=c.id
+      JOIN curriculum_releases r ON r.id=h.release_id AND r.sealed
+      JOIN curriculum_release_lessons p ON p.release_id=r.id AND p.required
+      JOIN lesson_revisions s ON s.lesson_id=p.lesson_id AND s.version=p.lesson_version
+      JOIN languages g ON g.code=c.language
       WHERE c.published AND g.state='published' AND c.language=ANY($1::text[])
-      GROUP BY c.id,c.language,c.content ORDER BY level,c.id
+      GROUP BY c.id,c.language,r.course ORDER BY level,c.id
     `,
             [[...new Set(enrolled.map((e) => e.language))]],
           )

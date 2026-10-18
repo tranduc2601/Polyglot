@@ -16,6 +16,13 @@ export interface ContentQuestion extends Question {
 }
 export interface ContentLesson extends Omit<Lesson, "questions"> {
   questions: ContentQuestion[];
+  provenance?: {
+    kind: "original" | "AI-SYNTHESIZED" | "licensed";
+    revision: string;
+    reviewedLocales: string[];
+    license?: string;
+    attribution?: string;
+  };
   diagnostic?: DiagnosticSnapshot;
   assessmentReading?: Pick<DiagnosticSnapshot, "questionPassages" | "passages">;
 }

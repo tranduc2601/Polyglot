@@ -1,3 +1,4 @@
+import { preserveExistingCurricula } from "../apps/learning/curriculum-releases.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -102,7 +103,7 @@ test("productive save quotas use server UTC days across session time zones and r
         const payload = {
           requestId: randomUUID(),
           lessonId: lesson.id,
-          lessonVersion: 1,
+          lessonVersion: lesson.version,
           taskId: task.id,
           expectedRevision: 0,
           text: "My own writing draft for today.",
@@ -173,7 +174,7 @@ test("productive work preserves private versioned drafts and deduplicates retrie
   };
   const payload = {
     requestId: randomUUID(),
-    lessonId: "en-introductions",
+    lessonId: "qa-productive-intro",
     lessonVersion: 2,
     taskId: "write",
     expectedRevision: 0,
@@ -182,22 +183,38 @@ test("productive work preserves private versioned drafts and deduplicates retrie
     action: "save",
   };
   try {
-    await db.query("UPDATE lessons SET version=2,content=$2 WHERE id=$1", [
-      payload.lessonId,
-      JSON.stringify({ ...lessons[0]!, version: 2, unit }),
-    ]);
+    // Trusted legacy fixture: publish a distinct snapshot instead of mutating a released lesson.
+    await db.query(
+      "INSERT INTO courses(id,language,content) SELECT $1,'en',jsonb_set(content,'{id}',to_jsonb($1::text)) FROM courses WHERE id='en-everyday'",
+      ["qa-productive-course"],
+    );
+    await db.query(
+      "INSERT INTO lessons(id,course_id,version,content) VALUES($1,$2,2,$3)",
+      [
+        payload.lessonId,
+        "qa-productive-course",
+        JSON.stringify({
+          ...lessons[0]!,
+          id: payload.lessonId,
+          courseId: "qa-productive-course",
+          version: 2,
+          unit,
+        }),
+      ],
+    );
+    await db.transaction(preserveExistingCurricula);
     await app.inject({
       method: "POST",
       url: "/v1/enrollments",
       headers,
-      payload: { courseId: "en-everyday", goals: [] },
+      payload: { courseId: "qa-productive-course", goals: [] },
     });
     const placement = (
       await app.inject({
         method: "POST",
         url: "/v1/placement",
         headers,
-        payload: { courseId: "en-everyday" },
+        payload: { courseId: "qa-productive-course" },
       })
     ).json().data;
     const bank = lessons.flatMap((lesson) => lesson.questions);
@@ -228,7 +245,7 @@ test("productive work preserves private versioned drafts and deduplicates retrie
     const own = (
       await app.inject({
         method: "GET",
-        url: "/v1/work?lessonId=en-introductions",
+        url: "/v1/work?lessonId=qa-productive-intro",
         headers,
       })
     ).json().data;
@@ -239,7 +256,7 @@ test("productive work preserves private versioned drafts and deduplicates retrie
       (
         await app.inject({
           method: "GET",
-          url: "/v1/work?lessonId=en-introductions",
+          url: "/v1/work?lessonId=qa-productive-intro",
           headers: other,
         })
       ).json().data.length,

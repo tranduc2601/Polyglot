@@ -182,7 +182,7 @@ export async function createProductiveWorkRepository(db: Database) {
           );
         const enrollment = (
           await tx.query<{ placement_level: number | null }>(
-            "SELECT placement_level FROM enrollments WHERE user_id=$1 AND course_id=$2",
+            "SELECT placement_level FROM enrollments WHERE user_id=$1 AND course_id=$2 FOR UPDATE",
             [principal.userId, lesson.content.courseId],
           )
         ).rows[0];
@@ -197,6 +197,26 @@ export async function createProductiveWorkRepository(db: Database) {
             409,
             "PLACEMENT_REQUIRED",
             "Hãy kiểm tra đầu vào trước khi bắt đầu bài học.",
+          );
+        if (
+          !current &&
+          !(
+            await tx.query(
+              `SELECT 1 FROM enrollments e JOIN curriculum_release_lessons p ON p.release_id=e.release_id
+           WHERE e.user_id=$1 AND e.course_id=$2 AND p.lesson_id=$3 AND p.lesson_version=$4`,
+              [
+                principal.userId,
+                lesson.content.courseId,
+                input.lessonId,
+                input.lessonVersion,
+              ],
+            )
+          ).rows.length
+        )
+          throw new AppError(
+            404,
+            "LESSON_NOT_FOUND",
+            "Không tìm thấy phiên bản bài học trong giáo trình đã đăng ký.",
           );
         const task =
           current?.snapshot.task ??

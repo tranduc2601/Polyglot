@@ -1,6 +1,41 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  CURRICULUM_INCOMPLETE: [
+    "Giáo trình cần ít nhất 20 bài bắt buộc, đủ mục tiêu, bài tập, bản dịch và nguồn tham chiếu.",
+    "A curriculum needs at least 20 required lessons with objectives, tasks, translations and references.",
+    "课程至少需要20节必修课，并具备学习目标、练习、译文和参考来源。",
+  ],
+  CURRICULUM_AUDIO_NOT_READY: [
+    "Chưa thể phát hành: âm thanh hoặc phần theo dõi chữ còn thiếu hoặc không toàn vẹn.",
+    "Publication is unavailable: audio or word timing is missing or failed verification.",
+    "暂时无法发布：音频或逐字时间数据缺失，或未通过完整性检查。",
+  ],
+  CURRICULUM_RELEASE_REQUIRED: [
+    "Mỗi khóa cần một giáo trình đã kiểm chứng với ít nhất 20 bài bắt buộc trước khi mở ngôn ngữ.",
+    "Each course needs a validated release with at least 20 required lessons before this language can open.",
+    "开放该语言前，每门课程都须发布经过验证且至少包含20节必修课的版本。",
+  ],
+  CURRICULUM_BUSY: [
+    "Đang kiểm tra một giáo trình khác. Hãy thử lại sau.",
+    "Another curriculum is being verified. Try again shortly.",
+    "正在检查另一份课程，请稍后重试。",
+  ],
+  RELEASE_CONFLICT: [
+    "Bản giáo trình hiện tại đã thay đổi. Hãy tải lại trước khi tiếp tục.",
+    "The current curriculum release changed. Reload before continuing.",
+    "当前课程版本已变更，请刷新后继续。",
+  ],
+  RELEASE_REPLAY_MISMATCH: [
+    "Yêu cầu này đã được dùng với nội dung khác. Hãy tải lại và gửi yêu cầu mới.",
+    "This request was already used with different content. Reload and submit a new request.",
+    "此请求已用于其他内容，请刷新后重新提交。",
+  ],
+  RELEASE_NOT_FOUND: [
+    "Không tìm thấy phiên bản giáo trình trong khóa này.",
+    "This curriculum release was not found in this course.",
+    "未找到属于本课程的指定版本。",
+  ],
   RANKING_PREFERENCE_CHANGED: [
     "Lựa chọn bảng xếp hạng vừa đổi. Hãy kiểm tra trạng thái mới rồi lưu lại.",
     "Your ranking preferences changed. Check the latest choice before saving again.",

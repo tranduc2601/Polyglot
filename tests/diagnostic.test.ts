@@ -1,3 +1,5 @@
+import { seedLegacyLearning } from "./fixtures/legacy-learning.js";
+import { publishFixtureCurriculum } from "./fixtures/curriculum-head.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -11,6 +13,13 @@ test("placement independently grades legal cross-course duplicate question IDs a
     name: "diagnostic-duplicate-ids",
     postgresUrl: process.env.CORE_DIAGNOSTIC_TEST_URL,
   });
+  const legacyBases = ["en-a1-01", "en-a2-01"].map((id) =>
+    lessons.find((l) => l.id === id)!,
+  );
+  await seedLegacyLearning(db, [
+    legacyBases[0]!,
+    { ...legacyBases[1]!, unit: undefined },
+  ]);
   const secret = "diagnostic-duplicate-id-secret";
   const app = await createLearningApp({
     db,
@@ -59,7 +68,8 @@ test("placement independently grades legal cross-course duplicate question IDs a
         },
       });
     assert.equal((await save(0)).statusCode, 200);
-    for (const courseId of ["en-a1", "en-a2"])
+    await publishFixtureCurriculum(db, "en-a1", [editions[0]!]);
+    for (const courseId of ["en-a1"])
       assert.equal(
         (
           await app.inject({
@@ -84,6 +94,18 @@ test("placement independently grades legal cross-course duplicate question IDs a
       (await save(1)).statusCode,
       200,
       "Question IDs may legally repeat across different courses",
+    );
+    await publishFixtureCurriculum(db, "en-a2", [editions[1]!]);
+    assert.equal(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/enrollments",
+          headers: headers("learner"),
+          payload: { courseId: "en-a2", goals: [] },
+        })
+      ).statusCode,
+      201,
     );
     const issued = await app.inject({
       method: "POST",
