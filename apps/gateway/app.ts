@@ -202,7 +202,8 @@ export function createGatewayApp(options: {
     let service: keyof ServiceUrls;
     if (
       /^\/me(?:\/|$)/.test(pathname) ||
-      /^\/admin\/accounts(?:\/|$)/.test(pathname)
+      /^\/feedback(?:\/|$)/.test(pathname) ||
+      /^\/admin\/(?:accounts|feedback)(?:\/|$)/.test(pathname)
     )
       service = "identity";
     else if (

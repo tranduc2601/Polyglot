@@ -16,6 +16,7 @@ import { CourseProgress } from "./course-progress.js";
 import { learnerCopy } from "./learner-copy.js";
 import { studyDays } from "./study-calendar.js";
 import { ThemePicker } from "./theme-picker.js";
+import { ProductFeedbackForm } from "./product-feedback.js";
 type DashboardData = {
   enrollments: Enrollment[];
   completed: number;
@@ -503,6 +504,7 @@ export function Settings() {
         </button>
         <Alert>{message}</Alert>
       </section>
+      <ProductFeedbackForm key={user.id} />
     </>
   );
 }

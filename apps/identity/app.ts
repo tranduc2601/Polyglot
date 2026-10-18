@@ -10,6 +10,7 @@ import {
 import { AppError } from "../../packages/runtime/security.js";
 import { createIdentityRepository } from "./repository.js";
 import type { ThemeMode } from "../../packages/contracts/index.js";
+import { registerProductFeedback } from "./product-feedback.js";
 
 export async function createIdentityApp({
   db,
@@ -152,5 +153,6 @@ export async function createIdentityApp({
       ),
     }),
   );
+  await registerProductFeedback(app, db, secret);
   return app;
 }

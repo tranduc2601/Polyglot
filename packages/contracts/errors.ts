@@ -1,6 +1,46 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  FEEDBACK_PAGE_INVALID: [
+    "Trang được chọn chưa hợp lệ.",
+    "Choose a page in this application.",
+    "请选择本应用中的页面。",
+  ],
+  FEEDBACK_MESSAGE_INVALID: [
+    "Hãy nhập nội dung từ 10 đến 4000 ký tự.",
+    "Enter 10–4000 characters.",
+    "请输入10至4000个字符。",
+  ],
+  FEEDBACK_NOT_FOUND: [
+    "Không tìm thấy góp ý.",
+    "Feedback not found.",
+    "找不到反馈。",
+  ],
+  FEEDBACK_REPLAY_MISMATCH: [
+    "Lần gửi này đã có nội dung khác. Hãy kiểm tra lại.",
+    "This submission already has different content. Check it before retrying.",
+    "此提交已有其他内容，请核对后再试。",
+  ],
+  FEEDBACK_RATE_LIMIT: [
+    "Hãy đợi một phút trước khi gửi thêm góp ý.",
+    "Wait a minute before sending another suggestion.",
+    "请稍等一分钟再发送反馈。",
+  ],
+  FEEDBACK_DAILY_LIMIT: [
+    "Bạn đã đạt giới hạn góp ý hôm nay.",
+    "The daily feedback limit has been reached.",
+    "今日反馈次数已达上限。",
+  ],
+  FEEDBACK_REVISION_CONFLICT: [
+    "Góp ý vừa được cập nhật. Hãy xem trạng thái mới rồi thử lại.",
+    "This feedback was updated. Check its current status and try again.",
+    "反馈已更新，请查看最新状态后再试。",
+  ],
+  FEEDBACK_STATE: [
+    "Không thể chuyển sang trạng thái này.",
+    "This status transition is not available.",
+    "无法切换到此状态。",
+  ],
   HELP_HISTORY_CHANGED: [
     "Lịch sử đã được xóa. Hãy gửi câu hỏi mới.",
     "Help history was cleared. Send a new question.",

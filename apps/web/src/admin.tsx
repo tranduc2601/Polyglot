@@ -10,6 +10,7 @@ import {
   ValidatedForm,
 } from "./ui.js";
 import { text } from "./i18n.js";
+import { AdminProductFeedback, feedbackCopy } from "./product-feedback.js";
 import type {
   Course,
   Lesson,
@@ -117,10 +118,26 @@ export function Admin() {
             {t("moderation")}
           </button>
         )}
+        {user.role === "admin" && (
+          <>
+            <button
+              className={tab === "feedback" ? "selected" : ""}
+              onClick={() => setTab("feedback")}
+            >
+              {feedbackCopy(locale).title}
+            </button>
+            <button
+              className={tab === "accounts" ? "selected" : ""}
+              onClick={() => setTab("accounts")}
+            >
+              {t("accounts")}
+            </button>
+          </>
+        )}
       </div>
       <Alert>{error}</Alert>
-      {user.role === "admin" && (
-        <button onClick={() => setTab("accounts")}>{t("accounts")}</button>
+      {user.role === "admin" && tab === "feedback" && (
+        <AdminProductFeedback key={user.id} />
       )}
       {tab === "accounts" && (
         <>

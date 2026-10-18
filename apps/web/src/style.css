@@ -1513,3 +1513,34 @@ kbd.pressed {
   padding-inline-start: 10px;
   border-inline-start: 2px solid var(--border);
 }
+.product-feedback textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+.settings-card.product-feedback {
+  margin-top: 1.5rem;
+}
+.feedback-list {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.feedback-item {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+  min-width: 0;
+}
+.feedback-item p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.feedback-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+.feedback-meta time {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
