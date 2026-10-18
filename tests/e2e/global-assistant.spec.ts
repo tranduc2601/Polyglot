@@ -137,12 +137,15 @@ test("an assessment in a second tab hides an open chat and a delayed prior answe
   });
   const field = panel.getByRole("textbox");
   await expect(field).toBeEnabled();
-  let release!: () => void, accepted!: () => void;
+  let release!: () => void, accepted!: () => void, finished!: () => void;
   const held = new Promise<void>((resolve) => {
     release = resolve;
   });
   const arrived = new Promise<void>((resolve) => {
     accepted = resolve;
+  });
+  const settled = new Promise<void>((resolve) => {
+    finished = resolve;
   });
   await page.route("**/api/v1/tutor/chat", async (route) => {
     const response = await route.fetch();
@@ -150,6 +153,7 @@ test("an assessment in a second tab hides an open chat and a delayed prior answe
     accepted();
     await held;
     await route.fulfill({ response }).catch(() => {});
+    finished();
   });
   try {
     await field.fill("What does student mean?");
@@ -164,6 +168,7 @@ test("an assessment in a second tab hides an open chat and a delayed prior answe
     await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(panel).toContainText("Help is locked");
     release();
+    await settled;
     await expect(panel.locator(".assistant-answer")).toHaveCount(0);
     await expect(field).toHaveCount(0);
     await other.close();

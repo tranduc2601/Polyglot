@@ -986,9 +986,16 @@ for (const preparedLesson of [
     const sample = page.locator(".reading-card .audio-sample").first();
     const audio = sample.locator("audio");
     await expect(audio).toHaveAttribute("src", asset!.src);
+    const download = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === asset!.src,
+      { timeout: 15000 },
+    );
     await sample
       .getByRole("button", { name: "Listen to sample", exact: true })
       .click();
+    const response = await download;
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("audio/wav");
     await expect
       .poll(() => audio.evaluate((node) => (node as HTMLAudioElement).duration))
       .toBeCloseTo(asset!.durationSeconds, 1);
