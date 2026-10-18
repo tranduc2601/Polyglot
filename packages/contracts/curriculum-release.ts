@@ -40,6 +40,12 @@ export interface CurriculumPublicationReceipt {
   headRevision: number;
 }
 
+export interface CurriculumValidationReport {
+  valid: boolean;
+  issues: { code: string; lessonId?: string }[];
+  audioManifestSha256?: string;
+}
+
 export interface RollbackCurriculumRelease {
   requestId: string;
   expectedHeadRevision: number;

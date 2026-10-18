@@ -1582,4 +1582,23 @@ kbd.pressed {
 .curriculum-history time { grid-column: 1 / -1; color: var(--muted); font-size: .85rem; }
 .course-optional-lessons { margin-top: 1.5rem; border-top: 1px solid var(--border); padding-top: 1rem; }
 .course-optional-lessons summary { cursor: pointer; font-weight: 600; }
+.curriculum-admin { max-width: 64rem; }
+.curriculum-admin > label { max-width: 36rem; }
+.curriculum-admin h3 { margin-top: 2rem; }
+.curriculum-fields, .curriculum-selection { padding: 0; border: 0; margin: 1.5rem 0; min-width: 0; }
+.curriculum-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.curriculum-fields label { min-width: 0; }
+.curriculum-selection legend { margin-bottom: 1rem; font-weight: 600; }
+.curriculum-selection label { display: grid; grid-template-columns: minmax(0, 1fr) 10rem; align-items: center; gap: 1rem; padding: .65rem 0; border-bottom: 1px solid var(--border); }
+.curriculum-selection small { color: var(--muted); white-space: nowrap; }
+.curriculum-selection select { margin: 0; }
+.curriculum-issues { padding: 1rem 1rem 1rem 2rem; border-left: 3px solid var(--border); }
+.curriculum-issues li { margin-bottom: .5rem; overflow-wrap: anywhere; }
+.curriculum-release-history li { margin-bottom: .65rem; }
+.curriculum-restore { max-width: 40rem; margin-top: 1.5rem; }
+@media (max-width: 600px) {
+  .curriculum-fields { grid-template-columns: minmax(0, 1fr); }
+  .curriculum-selection label { grid-template-columns: minmax(0, 1fr); gap: .4rem; }
+  .curriculum-selection select { max-width: 100%; }
+}
 @media (max-width: 480px) { .curriculum-comparison { grid-template-columns: 1fr; gap: .6rem; } .curriculum-actions > button { width: 100%; } }

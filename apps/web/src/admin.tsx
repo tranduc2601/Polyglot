@@ -11,6 +11,8 @@ import {
 } from "./ui.js";
 import { text } from "./i18n.js";
 import { AdminProductFeedback, feedbackCopy } from "./product-feedback.js";
+import { AdminCurriculum } from "./admin-curriculum.js";
+import { curriculumCopy } from "./curriculum-copy.js";
 import type {
   Course,
   Lesson,
@@ -110,6 +112,12 @@ export function Admin() {
         >
           {t("content")}
         </button>
+        <button
+          className={tab === "curriculum" ? "selected" : ""}
+          onClick={() => setTab("curriculum")}
+        >
+          {curriculumCopy(locale).tabs}
+        </button>
         {user.role === "admin" && (
           <button
             className={tab === "moderation" ? "selected" : ""}
@@ -136,6 +144,14 @@ export function Admin() {
         )}
       </div>
       <Alert>{error}</Alert>
+      {tab === "curriculum" && (
+        <>
+          <LoadState {...courses} />
+          {courses.data && (
+            <AdminCurriculum key={user.id} courses={courses.data} />
+          )}
+        </>
+      )}
       {user.role === "admin" && tab === "feedback" && (
         <AdminProductFeedback key={user.id} />
       )}

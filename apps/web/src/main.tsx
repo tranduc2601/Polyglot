@@ -266,7 +266,8 @@ function App() {
       content = <Settings />;
       break;
     case "admin":
-      content = user.role === "learner" ? <Alert>403</Alert> : <Admin />;
+      content =
+        user.role === "learner" ? <Alert>403</Alert> : <Admin key={user.id} />;
       break;
     default:
       content = <Dashboard />;

@@ -15,6 +15,7 @@ import {
 import type { UpgradeCurriculum } from "../../packages/contracts/curriculum-release.js";
 import {
   publishCurriculumRelease,
+  checkCurriculumRelease,
   rollbackCurriculumRelease,
 } from "./curriculum-publication.js";
 import type {
@@ -386,6 +387,13 @@ export async function createLearningRepository(db: Database) {
       command: RollbackCurriculumRelease,
     ) {
       return rollbackCurriculumRelease(db, principal, courseId, command);
+    },
+    checkCurriculumRelease(
+      principal: Principal,
+      courseId: string,
+      command: PublishCurriculumRelease,
+    ) {
+      return checkCurriculumRelease(db, principal, courseId, command);
     },
     publishCurriculumRelease(
       principal: Principal,

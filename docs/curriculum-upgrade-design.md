@@ -72,7 +72,11 @@ acknowledgement retried with the same command, and delayed responses across acco
 switches. The native browser regression passed 5/5 in 53.8 seconds; source and web
 typechecks passed. Screenshots at 375 pixels retain readable controls and counts.
 
-Remaining work includes admin publishing UI, assistant release context, substantive
+Admin publishing/check/rollback UI now passes the native browser regression5/5,
+including interrupted publication replay and unchanged learner pins after rollback.
+Editors can inspect and validate; administrators alone publish or restore.
+
+Remaining work includes assistant release context, substantive
 course expansion and its audio publication. This checkpoint does not certify
 distributed capacity or complete P07. Applied008/009 SQL checksums are frozen;
 later DDL needs010+.

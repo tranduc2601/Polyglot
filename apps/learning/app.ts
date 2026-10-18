@@ -391,6 +391,20 @@ export async function createLearningApp({
     },
   );
   app.post<{ Params: { id: string }; Body: PublishCurriculumRelease }>(
+    "/v1/admin/courses/:id/releases/validate",
+    { schema: { body: publishCurriculumSchema } },
+    async (request, reply) => {
+      reply.header("cache-control", "private, no-store");
+      return {
+        data: await repository.checkCurriculumRelease(
+          principalOf(request, secret),
+          request.params.id,
+          request.body,
+        ),
+      };
+    },
+  );
+  app.post<{ Params: { id: string }; Body: PublishCurriculumRelease }>(
     "/v1/admin/courses/:id/releases",
     { schema: { body: publishCurriculumSchema } },
     async (request, reply) => {

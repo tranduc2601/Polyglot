@@ -37,6 +37,8 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
     baseURL: process.env.E2E_BASE_URL,
   });
   const admin = await adminContext.newPage();
+  admin.setDefaultTimeout(10000);
+  page.setDefaultTimeout(10000);
   const tag = randomUUID().replaceAll("-", "").slice(0, 12),
     prefix = "qa-curriculum-" + tag;
   const { course, units } = recordedCurriculum(prefix);
@@ -105,12 +107,99 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
       },
       blueprintRef: "communication-2026-1",
     };
-    const firstRelease = await admin.request.post(
-      `/api/v1/admin/courses/${course.id}/releases`,
-      { headers, data: base },
+    await admin.goto("/#admin");
+    const releaseTab = admin.getByRole("button", {
+      name: "Curriculum releases",
+      exact: true,
+    });
+    await expect(releaseTab).toBeVisible({ timeout: 10000 });
+    await releaseTab.click();
+    const releasePanel = admin.getByRole("region", {
+      name: "Curriculum releases",
+      exact: true,
+    });
+    await releasePanel
+      .getByLabel("Course", { exact: true })
+      .selectOption(course.id);
+    await releasePanel
+      .getByLabel("Framework", { exact: true })
+      .selectOption("custom");
+    await releasePanel
+      .getByLabel("Framework version", { exact: true })
+      .fill(base.frameworkRef.version);
+    await releasePanel
+      .getByLabel("Source URL", { exact: true })
+      .fill(base.frameworkRef.sourceUrl);
+    await releasePanel
+      .getByLabel("Target band", { exact: true })
+      .fill(base.frameworkRef.targetBand);
+    await releasePanel
+      .getByLabel("Blueprint reference", { exact: true })
+      .fill(base.blueprintRef);
+    await releasePanel
+      .locator(".curriculum-selection select")
+      .first()
+      .selectOption("optional");
+    await releasePanel
+      .getByRole("button", { name: "Check curriculum", exact: true })
+      .click();
+    await expect(releasePanel.getByRole("alert")).toContainText(
+      "At least 20 required lessons are needed.",
     );
-    expect(firstRelease.status(), await firstRelease.text()).toBe(201);
-    const a = (await firstRelease.json()).data;
+    await expect(
+      releasePanel.getByRole("button", {
+        name: "Publish curriculum",
+        exact: true,
+      }),
+    ).toBeDisabled();
+    await releasePanel
+      .locator(".curriculum-selection select")
+      .first()
+      .selectOption("required");
+    await releasePanel
+      .getByRole("button", { name: "Check curriculum", exact: true })
+      .click();
+    await expect(releasePanel.getByRole("status")).toHaveText(
+      "Curriculum is ready to publish",
+    );
+    const publicationBodies: unknown[] = [];
+    await admin.route(
+      `**/api/v1/admin/courses/${course.id}/releases`,
+      async (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        publicationBodies.push(route.request().postDataJSON());
+        if (publicationBodies.length === 1) {
+          const response = await route.fetch();
+          expect(response.status()).toBe(201);
+          await route.abort("failed");
+        } else await route.continue();
+      },
+    );
+    await releasePanel
+      .getByRole("button", { name: "Publish curriculum", exact: true })
+      .click();
+    await expect(releasePanel.getByRole("alert")).toBeVisible();
+    await releasePanel
+      .getByRole("button", { name: "Publish curriculum", exact: true })
+      .click();
+    await expect(
+      releasePanel
+        .getByRole("status")
+        .filter({ hasText: /^Curriculum published$/ }),
+    ).toBeVisible();
+    expect(publicationBodies).toHaveLength(2);
+    expect(publicationBodies[1]).toEqual(publicationBodies[0]);
+    await admin.unroute(`**/api/v1/admin/courses/${course.id}/releases`);
+    const firstHistory = (
+      await (
+        await admin.request.get(`/api/v1/admin/courses/${course.id}/releases`)
+      ).json()
+    ).data;
+    expect(firstHistory.releases).toHaveLength(1);
+    const a = {
+      release: firstHistory.releases[0],
+      headRevision: firstHistory.headRevision,
+    };
     const joined = await page.request.post("/api/v1/enrollments", {
       headers,
       data: { courseId: course.id, goals: ["conversation"] },
@@ -273,11 +362,9 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
     ).toBeVisible();
     await mkdir("docs/screenshots", { recursive: true });
     await page.setViewportSize({ width: 375, height: 1000 });
-    await page
-      .locator(".course-overview")
-      .screenshot({
-        path: "docs/screenshots/curriculum-upgrade-review-en-375.png",
-      });
+    await page.locator(".course-overview").screenshot({
+      path: "docs/screenshots/curriculum-upgrade-review-en-375.png",
+    });
     await page.setViewportSize({ width: 375, height: 812 });
     await panel
       .getByRole("button", { name: "Keep current curriculum", exact: true })
@@ -315,11 +402,9 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
         )
         .toBe(true);
       await page.setViewportSize({ width: 375, height: 1000 });
-      await page
-        .locator(".course-overview")
-        .screenshot({
-          path: `docs/screenshots/curriculum-upgrade-review-${locale}-375.png`,
-        });
+      await page.locator(".course-overview").screenshot({
+        path: `docs/screenshots/curriculum-upgrade-review-${locale}-375.png`,
+      });
       await page.setViewportSize({ width: 375, height: 812 });
       await translated
         .getByRole("button", { name: keep!, exact: true })
@@ -517,6 +602,101 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
     } finally {
       releaseRead();
       await bContext.close().catch(() => {});
+    }
+    await releasePanel
+      .getByRole("button", { name: "Reload versions", exact: true })
+      .click();
+    const restore = releasePanel.getByLabel("Version to restore", {
+      exact: true,
+    });
+    await expect(restore).toBeVisible();
+    await restore.selectOption(a.release.id);
+    await releasePanel
+      .getByRole("button", { name: "Restore curriculum", exact: true })
+      .click();
+    await expect(
+      releasePanel.getByText(
+        "This changes the version offered to new learners. Existing learners keep their curriculum and progress.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await releasePanel
+      .getByRole("button", { name: "Confirm restoration", exact: true })
+      .click();
+    await expect(
+      releasePanel
+        .getByRole("status")
+        .filter({ hasText: /^Curriculum restored$/ }),
+    ).toBeVisible();
+    const restoredHead = (
+      await (
+        await admin.request.get(`/api/v1/admin/courses/${course.id}/releases`)
+      ).json()
+    ).data;
+    expect(restoredHead.headRevision).toBe(4);
+    expect(restoredHead.publishedReleaseId).toBe(a.release.id);
+    expect(
+      (
+        await learning.query(
+          "SELECT release_id,completed_lessons FROM enrollments WHERE id=$1 AND user_id=$2",
+          [enrollment.id, learnerId],
+        )
+      ).rows[0]!.release_id,
+    ).toBe(b.release.id);
+    expect(
+      (
+        await identity.query(
+          "UPDATE users SET role='editor' WHERE id=$1 AND email=$2 AND role='admin' RETURNING id",
+          [adminId, adminEmail],
+        )
+      ).rowCount,
+    ).toBe(1);
+    await admin.reload();
+    await admin
+      .getByRole("button", { name: "Curriculum releases", exact: true })
+      .click();
+    await releasePanel
+      .getByLabel("Course", { exact: true })
+      .selectOption(course.id);
+    await expect(
+      releasePanel.getByRole("button", {
+        name: "Check curriculum",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      releasePanel.getByRole("button", {
+        name: "Publish curriculum",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await expect(
+      releasePanel.getByRole("button", {
+        name: "Restore curriculum",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await admin.setViewportSize({ width: 375, height: 812 });
+    for (const [locale, title] of [
+      ["vi", "Giáo trình"],
+      ["zh", "课程发布"],
+      ["en", "Curriculum releases"],
+    ] as const) {
+      await admin
+        .getByRole("combobox", { name: "Ngôn ngữ giao diện", exact: true })
+        .selectOption(locale);
+      const panel = admin.getByRole("region", { name: title, exact: true });
+      await expect(panel).toBeVisible();
+      expect(
+        await admin.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true);
+      await panel
+        .locator(".curriculum-fields")
+        .screenshot({
+          path: `docs/screenshots/curriculum-admin-${locale}-375.png`,
+        });
     }
   } finally {
     await learning.query(

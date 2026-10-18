@@ -8,6 +8,7 @@ import type {
   RollbackCurriculumRelease,
   CurriculumPublicationReceipt,
   CurriculumRelease,
+  CurriculumValidationReport,
 } from "../../packages/contracts/curriculum-release.js";
 import type { ContentLesson } from "./content.js";
 import { validateCurriculumRelease } from "./curriculum-releases.js";
@@ -40,6 +41,113 @@ const commandDigest = (courseId: string, c: PublishCurriculumRelease) =>
     )
     .digest("hex");
 
+function publicationState(db: Database) {
+  let state = stateByDatabase.get(db);
+  if (!state) {
+    state = { busy: false, pending: new Map() };
+    stateByDatabase.set(db, state);
+  }
+  return state;
+}
+
+async function inspectCurriculum(
+  db: Database,
+  courseId: string,
+  command: PublishCurriculumRelease,
+) {
+  const selected = [...command.requiredLessonIds, ...command.optionalLessonIds];
+  if (selected.length > 300)
+    throw new AppError(
+      400,
+      "INVALID_INPUT",
+      "Mỗi lần phát hành tối đa 300 bài.",
+    );
+  const snapshot = await db.transaction(async (tx) => {
+    const row = (
+      await tx.query<{ content: Course }>(
+        "SELECT content FROM courses WHERE id=$1 FOR UPDATE",
+        [courseId],
+      )
+    ).rows[0];
+    if (!row)
+      throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
+    const head = (
+      await tx.query<{ revision: number }>(
+        "SELECT revision FROM curriculum_heads WHERE course_id=$1",
+        [courseId],
+      )
+    ).rows[0];
+    if ((head?.revision ?? 0) !== command.expectedHeadRevision)
+      throw new AppError(
+        409,
+        "RELEASE_CONFLICT",
+        "Bản phát hành hiện tại đã thay đổi.",
+      );
+    const units = (
+      await tx.query<{ content: ContentLesson }>(
+        "SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>'position')::integer,id",
+        [courseId],
+      )
+    ).rows.map((r) => r.content);
+    return { course: row.content, units };
+  });
+  const issues = validateCurriculumRelease({
+    ...command,
+    course: snapshot.course,
+    lessons: snapshot.units,
+    audioReady: () => true,
+  });
+  const units = selected.flatMap((id) =>
+    snapshot.units.filter((l) => l.id === id),
+  );
+  if (issues.length)
+    return { snapshot, units, selected, issues, media: undefined };
+  if (
+    Object.keys(command.lessonVersions).length !== selected.length ||
+    units.some((l) => command.lessonVersions[l.id] !== l.version)
+  )
+    throw new AppError(
+      409,
+      "VERSION_CONFLICT",
+      "Phiên bản bài đã thay đổi. Hãy duyệt lại.",
+    );
+  const state = publicationState(db);
+  if (state.busy)
+    throw new AppError(
+      429,
+      "CURRICULUM_BUSY",
+      "Đang kiểm tra âm thanh của giáo trình.",
+    );
+  state.busy = true;
+  let media: Awaited<ReturnType<typeof verifyCurriculumAudio>>;
+  try {
+    media = await verifyCurriculumAudio(units);
+  } finally {
+    state.busy = false;
+  }
+  for (const unit of units)
+    if (!media.manifestSha256 || !media.ready[unit.id])
+      issues.push({ code: "AUDIO_NOT_READY", lessonId: unit.id });
+  return { snapshot, units, selected, issues, media };
+}
+
+export async function checkCurriculumRelease(
+  db: Database,
+  principal: Principal,
+  courseId: string,
+  command: PublishCurriculumRelease,
+): Promise<CurriculumValidationReport> {
+  requireRole(principal, "editor");
+  const checked = await inspectCurriculum(db, courseId, command);
+  return {
+    valid: checked.issues.length === 0,
+    issues: checked.issues,
+    ...(checked.media?.manifestSha256
+      ? { audioManifestSha256: checked.media.manifestSha256 }
+      : {}),
+  };
+}
+
 export async function publishCurriculumRelease(
   db: Database,
   principal: Principal,
@@ -47,11 +155,7 @@ export async function publishCurriculumRelease(
   command: PublishCurriculumRelease,
 ) {
   requireRole(principal, "admin");
-  let state = stateByDatabase.get(db);
-  if (!state) {
-    state = { busy: false, pending: new Map() };
-    stateByDatabase.set(db, state);
-  }
+  const state = publicationState(db);
   const key = `${principal.userId}:${command.requestId}`,
     hash = commandDigest(courseId, command);
   const running = state.pending.get(key);
@@ -99,88 +203,21 @@ export async function publishCurriculumRelease(
   async function publish(): Promise<CurriculumPublicationReceipt> {
     const previous = await replay(db);
     if (previous) return previous;
-    const selected = [
-      ...command.requiredLessonIds,
-      ...command.optionalLessonIds,
-    ];
-    if (selected.length > 300)
-      throw new AppError(
-        400,
-        "INVALID_INPUT",
-        "Mỗi lần phát hành tối đa 300 bài.",
-      );
-    const snapshot = await db.transaction(async (tx) => {
-      const row = (
-        await tx.query<{ content: Course }>(
-          "SELECT content FROM courses WHERE id=$1 FOR UPDATE",
-          [courseId],
-        )
-      ).rows[0];
-      if (!row)
-        throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
-      const head = (
-        await tx.query<{ revision: number }>(
-          "SELECT revision FROM curriculum_heads WHERE course_id=$1",
-          [courseId],
-        )
-      ).rows[0];
-      if ((head?.revision ?? 0) !== command.expectedHeadRevision)
+    const { snapshot, units, selected, issues, media } =
+      await inspectCurriculum(db, courseId, command);
+    if (issues.length) {
+      if (issues.some((i) => i.code === "AUDIO_NOT_READY"))
         throw new AppError(
           409,
-          "RELEASE_CONFLICT",
-          "Bản phát hành hiện tại đã thay đổi.",
+          "CURRICULUM_AUDIO_NOT_READY",
+          "Âm thanh hoặc phần theo dõi chữ chưa đủ hoặc không toàn vẹn.",
         );
-      const units = (
-        await tx.query<{ content: ContentLesson }>(
-          "SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>'position')::integer,id",
-          [courseId],
-        )
-      ).rows.map((r) => r.content);
-      return { course: row.content, units };
-    });
-    const input = {
-      ...command,
-      course: snapshot.course,
-      lessons: snapshot.units,
-      audioReady: () => true,
-    };
-    if (validateCurriculumRelease(input).length)
       throw new AppError(
         409,
         "CURRICULUM_INCOMPLETE",
         "Giáo trình chưa đủ nội dung, bản dịch hoặc nguồn tham chiếu.",
       );
-    const units = selected.map((id) =>
-      snapshot.units.find((l) => l.id === id)!,
-    );
-    if (
-      Object.keys(command.lessonVersions).length !== selected.length ||
-      units.some((l) => command.lessonVersions[l.id] !== l.version)
-    )
-      throw new AppError(
-        409,
-        "VERSION_CONFLICT",
-        "Phiên bản bài đã thay đổi. Hãy duyệt lại.",
-      );
-    if (state!.busy)
-      throw new AppError(
-        429,
-        "CURRICULUM_BUSY",
-        "Đang kiểm tra âm thanh của giáo trình.",
-      );
-    state!.busy = true;
-    let media: Awaited<ReturnType<typeof verifyCurriculumAudio>>;
-    try {
-      media = await verifyCurriculumAudio(units);
-    } finally {
-      state!.busy = false;
     }
-    if (!media.manifestSha256 || units.some((l) => !media.ready[l.id]))
-      throw new AppError(
-        409,
-        "CURRICULUM_AUDIO_NOT_READY",
-        "Âm thanh hoặc phần theo dõi chữ chưa đủ hoặc không toàn vẹn.",
-      );
     return db.transaction(async (tx) => {
       if (db.mode === "postgres")
         await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
@@ -235,7 +272,7 @@ export async function publishCurriculumRelease(
         blueprintRef: command.blueprintRef,
         status: "published",
         validationPolicy: "curriculum-v1",
-        audioManifestSha256: media.manifestSha256!,
+        audioManifestSha256: media!.manifestSha256!,
       };
       await tx.query(
         "INSERT INTO curriculum_releases(id,course_id,revision,content,course) VALUES($1,$2,$3,$4,$5)",
