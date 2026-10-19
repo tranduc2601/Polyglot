@@ -45,7 +45,7 @@ export function buildChineseFoundation(
 }
 
 export function buildChineseCandidate(
-  band: "Foundation" | 1,
+  band: "Foundation" | 1 | 2,
   position: number,
   draft: ChineseCandidate,
 ): ContentLesson {
@@ -61,8 +61,8 @@ export function buildChineseCandidate(
     courseId,
     title: L(...draft.title),
     skill: draft.primarySkill ?? "reading",
-    level: 1,
-    minutes: band === "Foundation" ? 20 : 25,
+    level: band === "Foundation" ? 1 : band,
+    minutes: band === "Foundation" ? 20 : band === 1 ? 25 : 30,
     position,
     version: 1,
     audioLocale: "zh-CN",
@@ -120,8 +120,8 @@ export function buildChineseCandidate(
           kind: "speaking",
           prompt: L(...draft.speak[0]),
           model: draft.speak[1],
-          minLength: band === "Foundation" ? 1 : 20,
-          maxLength: band === "Foundation" ? 100 : 140,
+          minLength: band === "Foundation" ? 1 : band === 1 ? 20 : 35,
+          maxLength: band === "Foundation" ? 100 : band === 1 ? 140 : 200,
           lengthUnit: "characters",
           rubric: [
             L(
