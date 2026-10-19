@@ -41,7 +41,16 @@ export function buildChineseFoundation(
   position: number,
   draft: ChineseCandidate,
 ): ContentLesson {
-  const id = `zh-foundations-${String(position).padStart(2, "0")}`;
+  return buildChineseCandidate("Foundation", position, draft);
+}
+
+export function buildChineseCandidate(
+  band: "Foundation" | 1,
+  position: number,
+  draft: ChineseCandidate,
+): ContentLesson {
+  const courseId = band === "Foundation" ? "zh-foundations" : `zh-${band}`;
+  const id = `${courseId}-${String(position).padStart(2, "0")}`;
   const [text, pinyin, guide] = draft.sound;
   const syllables = pinyin.split(/\s+/u),
     spans = phoneticSpans(text, "pinyin");
@@ -49,11 +58,11 @@ export function buildChineseFoundation(
     throw new Error(`${id}: pinyin does not align`);
   return {
     id,
-    courseId: "zh-foundations",
+    courseId,
     title: L(...draft.title),
     skill: draft.primarySkill ?? "reading",
     level: 1,
-    minutes: 20,
+    minutes: band === "Foundation" ? 20 : 25,
     position,
     version: 1,
     audioLocale: "zh-CN",
@@ -66,7 +75,7 @@ export function buildChineseFoundation(
     })),
     provenance: {
       kind: "AI-SYNTHESIZED",
-      revision: "p07-zh-foundations-author-check-1",
+      revision: `p07-${courseId}-author-check-1`,
       reviewedLocales: ["vi", "en", "zh"],
     },
     questions: draft.questions.map((q, i) => {
@@ -85,7 +94,7 @@ export function buildChineseFoundation(
       };
     }),
     unit: {
-      band: "Foundation",
+      band: band === "Foundation" ? "Foundation" : `Chinese ${band}`,
       objectives: draft.objectives.map((t) => L(...t)),
       readingTranslation: L(draft.vi, draft.en, draft.text),
       teachingPoints: draft.points,
@@ -111,8 +120,8 @@ export function buildChineseFoundation(
           kind: "speaking",
           prompt: L(...draft.speak[0]),
           model: draft.speak[1],
-          minLength: 1,
-          maxLength: 100,
+          minLength: band === "Foundation" ? 1 : 20,
+          maxLength: band === "Foundation" ? 100 : 140,
           lengthUnit: "characters",
           rubric: [
             L(
@@ -155,6 +164,15 @@ export function buildChineseFoundation(
           title: "Shandong Business Institute: connected-speech tone changes",
           url: "https://jc.sdbi.edu.cn/info/1028/1650.htm",
         },
+        ...(band === "Foundation"
+          ? []
+          : [
+              {
+                title:
+                  "Official HSK syllabus, published2025-11, printed implementation2026-07: authoring reference, no score equivalence",
+                url: "https://hsk.cn-bj.ufileos.com/3.0/%E6%96%B0%E7%89%88HSK%E8%80%83%E8%AF%95%E5%A4%A7%E7%BA%B21219.pdf",
+              },
+            ]),
       ],
     },
   };
