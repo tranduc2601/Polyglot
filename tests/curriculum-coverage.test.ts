@@ -102,3 +102,15 @@ test("release coverage: foreign lesson IDs, ambiguous answer keys, invalid phone
       code,
     );
 });
+
+test("new curriculum releases require explicit phonetic annotations even though older lesson shapes allow them to be absent", () => {
+  const input = fixture();
+  delete input.lessons[0]!.unit!.pronunciation[0]!.annotations;
+  assert.ok(
+    validate(input).some(
+      (issue) =>
+        issue.code === "INVALID_PHONETIC_ANNOTATION" &&
+        issue.lessonId === input.lessons[0]!.id,
+    ),
+  );
+});

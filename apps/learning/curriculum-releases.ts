@@ -108,6 +108,7 @@ export function validateCurriculumRelease(input: CurriculumPublication) {
       issue("PRODUCTIVE_MODALITIES_REQUIRED", id);
     if (
       !unit?.pronunciation.length ||
+      unit.pronunciation.some((item) => !item.annotations?.length) ||
       !validPhoneticAnnotations(unit, lesson.audioLocale)
     )
       issue("INVALID_PHONETIC_ANNOTATION", id);

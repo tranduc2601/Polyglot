@@ -107,6 +107,42 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
       },
       blueprintRef: "communication-2026-1",
     };
+    const missingPhonetics = structuredClone(units[0]!);
+    missingPhonetics.id = `${prefix}-missing-phonetics`;
+    missingPhonetics.position = 21;
+    missingPhonetics.title = {
+      vi: "Bản nháp thiếu phiên âm",
+      en: "Draft without phonetics",
+      zh: "缺少注音的草稿",
+    };
+    missingPhonetics.questions.forEach((q, i) => {
+      q.id = `${missingPhonetics.id}-q${i + 1}`;
+    });
+    delete missingPhonetics.unit!.pronunciation[0]!.annotations;
+    const incompleteDraft = await admin.request.put(
+      `/api/v1/admin/lessons/${missingPhonetics.id}`,
+      { headers, data: { expectedVersion: 0, lesson: missingPhonetics } },
+    );
+    expect(incompleteDraft.status(), await incompleteDraft.text()).toBe(200);
+    const incompleteCheck = await admin.request.post(
+      `/api/v1/admin/courses/${course.id}/releases/validate`,
+      {
+        headers,
+        data: {
+          ...base,
+          requiredLessonIds: [
+            missingPhonetics.id,
+            ...base.requiredLessonIds.slice(1),
+          ],
+          lessonVersions: { ...base.lessonVersions, [missingPhonetics.id]: 1 },
+        },
+      },
+    );
+    expect(incompleteCheck.status(), await incompleteCheck.text()).toBe(200);
+    expect((await incompleteCheck.json()).data.issues).toContainEqual({
+      code: "INVALID_PHONETIC_ANNOTATION",
+      lessonId: missingPhonetics.id,
+    });
     await admin.goto("/#admin");
     const releaseTab = admin.getByRole("button", {
       name: "Curriculum releases",
@@ -136,6 +172,9 @@ test("a learner previews a real curriculum upgrade, keeps prior history and retr
     await releasePanel
       .getByLabel("Blueprint reference", { exact: true })
       .fill(base.blueprintRef);
+    await releasePanel
+      .getByLabel("Draft without phonetics", { exact: true })
+      .selectOption("excluded");
     await releasePanel
       .locator(".curriculum-selection select")
       .first()
