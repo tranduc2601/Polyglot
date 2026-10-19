@@ -13,6 +13,7 @@ const bands = {
   3: [35, 50, 280],
   4: [35, 100, 400],
   5: [40, 140, 550],
+  6: [45, 180, 700],
 } as const;
 export type ChineseCandidate = {
   title: Triple;
