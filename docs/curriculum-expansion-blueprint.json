@@ -1670,7 +1670,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         },
         {
           "id": "zh-3-12",
@@ -1683,7 +1684,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         },
         {
           "id": "zh-3-13",
@@ -1696,7 +1698,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         },
         {
           "id": "zh-3-14",
@@ -1709,7 +1712,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         },
         {
           "id": "zh-3-15",
@@ -1722,7 +1726,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         },
         {
           "id": "zh-3-16",
@@ -1735,7 +1740,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         },
         {
           "id": "zh-3-17",
@@ -1748,7 +1754,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         },
         {
           "id": "zh-3-18",
@@ -1761,7 +1768,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         },
         {
           "id": "zh-3-19",
@@ -1774,7 +1782,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         },
         {
           "id": "zh-3-20",
@@ -1787,10 +1796,11 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts"
         }
       ],
-      "reviewStatus": "not-yet-authored-or-published"
+      "reviewStatus": "author-checked-not-published"
     },
     {
       "courseId": "zh-4",
@@ -2705,6 +2715,6 @@
       "reviewStatus": "not-yet-authored-or-published"
     }
   ],
-  "authoredCandidateAdditions": 101,
-  "remainingUnauthoredAdditions": 70
+  "authoredCandidateAdditions": 111,
+  "remainingUnauthoredAdditions": 60
 }
