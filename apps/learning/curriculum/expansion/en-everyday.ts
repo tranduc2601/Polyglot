@@ -1,38 +1,11 @@
 import type { ContentLesson } from "../../content.js";
-import { buildLesson, choice, typing, point, task } from "../en-a1.js";
-import { writingTask } from "../writing-progression.js";
-import { phoneticSpans } from "../../../../packages/contracts/learning-unit.js";
-import { phoneticSourceRevision } from "../../phonetics.js";
+import { choice, typing, point } from "../en-a1.js";
+import {
+  buildEnglishCandidate,
+  type EnglishCandidate,
+} from "./english-candidate.js";
 
-type Triple = [string, string, string];
-type Draft = {
-  title: Triple;
-  text: string;
-  vi: string;
-  zh: string;
-  objectives: Triple[];
-  points: NonNullable<ContentLesson["unit"]>["teachingPoints"];
-  vocabulary: [string, string, string, string][];
-  questions: ReturnType<typeof choice>[];
-  write: ["word" | "sentence", string];
-  speak: [Triple, string];
-  sound: [string, string[], Triple];
-  review: Triple;
-};
-const speakingRubric: Triple[] = [
-  [
-    "Dùng mẫu câu của bài để diễn đạt ý rõ ràng.",
-    "Use the lesson pattern to express a clear meaning.",
-    "用本课句型清楚表达意思。",
-  ],
-  [
-    "Nói rõ thông tin được yêu cầu và thử lại chỗ còn vấp.",
-    "Include the requested detail and retry any difficult part.",
-    "说出要求的信息，并重练不流利的部分。",
-  ],
-];
-
-const drafts: Draft[] = [
+const drafts: EnglishCandidate[] = [
   {
     title: [
       "Số điện thoại trên thẻ liên lạc",
@@ -1844,67 +1817,6 @@ const drafts: Draft[] = [
 ];
 
 export const foundationExpansionLessons: ContentLesson[] = drafts.map(
-  (draft, index) => {
-    const position = index + 5,
-      id = `en-everyday-${String(position).padStart(2, "0")}`;
-    const [sound, ipa, guide] = draft.sound;
-    const spans = phoneticSpans(sound, "ipa");
-    if (spans.length !== ipa.length)
-      throw new Error(`${id}: phonetics do not align`);
-    const lesson = buildLesson("A1", position, {
-      title: draft.title,
-      text: draft.text,
-      translation: [draft.vi, draft.zh],
-      explanation: [
-        draft.points[0]!.explanation.vi!,
-        draft.points[0]!.explanation.en!,
-        draft.points[0]!.explanation.zh!,
-      ],
-      objectives: draft.objectives,
-      points: draft.points,
-      vocabulary: draft.vocabulary,
-      questions: draft.questions,
-      pronunciation: [[sound, ...guide]],
-      tasks: [
-        writingTask("writing", draft.write[0], draft.write[1], "en"),
-        task(
-          "speaking",
-          draft.speak[0],
-          draft.speak[1],
-          [5, 40],
-          speakingRubric,
-        ),
-      ],
-      review: [draft.review],
-      minutes: 15,
-    });
-    return {
-      ...lesson,
-      id,
-      courseId: "en-everyday",
-      provenance: {
-        kind: "AI-SYNTHESIZED",
-        revision: "p07-foundation-author-check-1",
-        reviewedLocales: ["vi", "en", "zh"],
-      },
-      questions: lesson.questions.map((q, i) => ({
-        ...q,
-        id: `${id}-q${i + 1}`,
-      })),
-      unit: {
-        ...lesson.unit!,
-        band: "Foundation",
-        tasks: lesson.unit!.tasks.map((t) => ({ ...t, id: `${id}-${t.kind}` })),
-        pronunciation: lesson.unit!.pronunciation.map((p) => ({
-          ...p,
-          annotations: spans.map((span, i) => ({
-            ...span,
-            notation: "ipa" as const,
-            value: ipa[i]!,
-            sourceRevision: phoneticSourceRevision(sound),
-          })),
-        })),
-      },
-    };
-  },
+  (draft, index) =>
+    buildEnglishCandidate("en-everyday", "Foundation", index + 5, draft),
 );
