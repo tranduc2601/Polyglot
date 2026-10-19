@@ -31,7 +31,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-06",
@@ -44,7 +45,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-07",
@@ -57,7 +59,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-08",
@@ -70,7 +73,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-09",
@@ -83,7 +87,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-10",
@@ -96,7 +101,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-11",
@@ -109,7 +115,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-12",
@@ -122,7 +129,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-13",
@@ -135,7 +143,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-14",
@@ -148,7 +157,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-15",
@@ -161,7 +171,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-16",
@@ -174,7 +185,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-17",
@@ -187,7 +199,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-18",
@@ -200,7 +213,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-19",
@@ -213,7 +227,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         },
         {
           "id": "en-everyday-20",
@@ -226,10 +241,11 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts"
         }
       ],
-      "reviewStatus": "not-yet-authored-or-published"
+      "reviewStatus": "author-checked-not-published"
     },
     {
       "courseId": "zh-foundations",
@@ -237,7 +253,11 @@
       "frameworkRef": "hsk-syllabus-2025-11",
       "blueprintRef": "p07-zh-foundations-v1",
       "requiredLessonTarget": 20,
-      "existingLessonIds": ["zh-greetings", "zh-identity", "zh-characters"],
+      "existingLessonIds": [
+        "zh-greetings",
+        "zh-identity",
+        "zh-characters"
+      ],
       "plannedAdditions": [
         {
           "id": "zh-foundations-04",
@@ -2599,5 +2619,7 @@
       ],
       "reviewStatus": "not-yet-authored-or-published"
     }
-  ]
+  ],
+  "authoredCandidateAdditions": 16,
+  "remainingUnauthoredAdditions": 155
 }
