@@ -128,7 +128,7 @@ const drafts: EnglishCandidate[] = [
         "A friend may lend headphones if the delayed parcel still has not arrived.",
       ),
       typing(
-        "Complete: Could you give me an ___ by four?",
+        "Use the noun from the agent's promise: Could you give me an ___ by four?",
         "update",
         "Update asks for new information, while delivery refers to receiving the parcel.",
       ),
@@ -279,7 +279,7 @@ const drafts: EnglishCandidate[] = [
         "The speaker and a friend sometimes practice a short conversation while walking.",
       ),
       typing(
-        "Complete: I used to ___ the bus every morning.",
+        "Use the travel verb from the passage: I used to ___ the bus every morning.",
         "take",
         "Use the base form take after used to.",
       ),
@@ -587,7 +587,7 @@ const drafts: EnglishCandidate[] = [
         "The speaker plans to check the board again rather than treating the earlier notice as permanently current.",
       ),
       typing(
-        "Complete: The eleven o'clock train leaves from platform ___.",
+        "Write the platform number in words: The eleven o'clock train leaves from platform ___.",
         "three",
         "The later feasible connection is at eleven from platform three.",
       ),
@@ -743,7 +743,7 @@ const drafts: EnglishCandidate[] = [
         "The learner applies the explanation to examples and a new question without the answer visible.",
       ),
       typing(
-        "Complete: I have waited ___ two hours.",
+        "Complete with for or since: I have waited ___ two hours.",
         "for",
         "For introduces the duration two hours in this sentence.",
       ),

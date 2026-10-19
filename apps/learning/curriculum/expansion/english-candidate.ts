@@ -19,6 +19,7 @@ export type EnglishCandidate = {
   speak: [Triple, string];
   sound: [string, string[], Triple];
   review: Triple;
+  primarySkill?: ContentLesson["skill"];
   extraWriting?: {
     prompt: Triple;
     model: string;
@@ -46,7 +47,7 @@ const speakingRubric: Triple[] = [
 
 export function buildEnglishCandidate(
   courseId: string,
-  band: "Foundation" | "A1" | "A2",
+  band: "Foundation" | "A1" | "A2" | "B1",
   position: number,
   draft: EnglishCandidate,
 ): ContentLesson {
@@ -55,7 +56,7 @@ export function buildEnglishCandidate(
   const spans = phoneticSpans(sound, "ipa");
   if (spans.length !== ipa.length)
     throw new Error(`${id}: phonetics do not align`);
-  const lesson = buildLesson(band === "Foundation" ? "A1" : band, position, {
+  const lesson = buildLesson(band === "A2" ? "A2" : "A1", position, {
     title: draft.title,
     text: draft.text,
     translation: [draft.vi, draft.zh],
@@ -71,7 +72,13 @@ export function buildEnglishCandidate(
     pronunciation: [[sound, ...guide]],
     tasks: [
       writingTask("writing", draft.write[0], draft.write[1], "en"),
-      task("speaking", draft.speak[0], draft.speak[1], [5, 40], speakingRubric),
+      task(
+        "speaking",
+        draft.speak[0],
+        draft.speak[1],
+        band === "B1" ? [70, 130] : [5, 40],
+        speakingRubric,
+      ),
     ],
     review: [
       draft.review,
@@ -81,7 +88,8 @@ export function buildEnglishCandidate(
         `遮住范例，再次完成：${draft.speak[0][2]}`,
       ],
     ],
-    minutes: band === "Foundation" ? 15 : band === "A1" ? 25 : 30,
+    minutes:
+      band === "Foundation" ? 15 : band === "A1" ? 25 : band === "A2" ? 30 : 40,
   });
   const questions = lesson.questions.map((question, index) => ({
     ...question,
@@ -112,6 +120,8 @@ export function buildEnglishCandidate(
     ...lesson,
     id,
     courseId,
+    level: band === "B1" ? 3 : lesson.level,
+    skill: draft.primarySkill ?? lesson.skill,
     provenance: {
       kind: "AI-SYNTHESIZED",
       revision:

@@ -383,7 +383,7 @@ const drafts: EnglishCandidate[] = [
         "The passage keeps the park idea for a sunny day rather than rejecting it forever.",
       ),
       typing(
-        "Complete: We choose the library ___ it is indoors.",
+        "Use the reason word from the lesson: We choose the library ___ it is indoors.",
         "because",
         "Because introduces the reason for choosing an indoor place.",
       ),
@@ -799,7 +799,7 @@ const drafts: EnglishCandidate[] = [
         "The reply identifies page eight and also points Lan to the lesson recording.",
       ),
       typing(
-        "Complete: I cannot come to class today ___ I am ill.",
+        "Use the reason word from the message: I cannot come to class today ___ I am ill.",
         "because",
         "Because introduces Lan's reason for being absent.",
       ),
@@ -930,7 +930,7 @@ const drafts: EnglishCandidate[] = [
         "The speaker has lunch with family at one and asks to leave earlier, at twelve.",
       ),
       typing(
-        "Complete: Half past ten means ten ___.",
+        "Complete in words: Half past ten means ten ___.",
         "thirty",
         "Half past an hour means thirty minutes after that hour.",
       ),

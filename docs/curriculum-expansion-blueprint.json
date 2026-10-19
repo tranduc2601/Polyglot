@@ -787,25 +787,13 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-b1.ts"
         },
         {
           "id": "en-b1-14",
           "position": 14,
           "objective": "Take notes from a short workplace briefing",
-          "primarySkill": "reading",
-          "requiredModalities": [
-            "reading",
-            "listening",
-            "speaking",
-            "typing-or-handwriting"
-          ],
-          "status": "planned-not-authored"
-        },
-        {
-          "id": "en-b1-15",
-          "position": 15,
-          "objective": "Write an application supported by concrete experience",
           "primarySkill": "listening",
           "requiredModalities": [
             "reading",
@@ -813,7 +801,22 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-b1.ts"
+        },
+        {
+          "id": "en-b1-15",
+          "position": 15,
+          "objective": "Write an application supported by concrete experience",
+          "primarySkill": "reading",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-b1.ts"
         },
         {
           "id": "en-b1-16",
@@ -826,7 +829,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-b1.ts"
         },
         {
           "id": "en-b1-17",
@@ -839,25 +843,13 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-b1.ts"
         },
         {
           "id": "en-b1-18",
           "position": 18,
           "objective": "Compare an advertisement with its actual conditions",
-          "primarySkill": "listening",
-          "requiredModalities": [
-            "reading",
-            "listening",
-            "speaking",
-            "typing-or-handwriting"
-          ],
-          "status": "planned-not-authored"
-        },
-        {
-          "id": "en-b1-19",
-          "position": 19,
-          "objective": "Summarize a short educational talk with supporting details",
           "primarySkill": "reading",
           "requiredModalities": [
             "reading",
@@ -865,7 +857,22 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-b1.ts"
+        },
+        {
+          "id": "en-b1-19",
+          "position": 19,
+          "objective": "Summarize a short educational talk with supporting details",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-b1.ts"
         },
         {
           "id": "en-b1-20",
@@ -878,10 +885,11 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-b1.ts"
         }
       ],
-      "reviewStatus": "not-yet-authored-or-published"
+      "reviewStatus": "author-checked-not-published"
     },
     {
       "courseId": "en-b2",
@@ -2636,6 +2644,6 @@
       "reviewStatus": "not-yet-authored-or-published"
     }
   ],
-  "authoredCandidateAdditions": 32,
-  "remainingUnauthoredAdditions": 139
+  "authoredCandidateAdditions": 40,
+  "remainingUnauthoredAdditions": 131
 }

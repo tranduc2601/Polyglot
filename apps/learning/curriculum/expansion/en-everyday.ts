@@ -310,7 +310,7 @@ const drafts: EnglishCandidate[] = [
         "Please say it again asks the other person to repeat.",
       ),
       typing(
-        "Complete: Please say it ___.",
+        "Use the repetition word from the dialogue: Please say it ___.",
         "again",
         "Again means one more time.",
       ),
@@ -519,7 +519,7 @@ const drafts: EnglishCandidate[] = [
         "Use at before a specific clock time.",
       ),
       typing(
-        "Complete the class time: nine ___.",
+        "Complete the class time in words: nine ___.",
         "fifteen",
         "The class starts at nine fifteen, not at nine.",
       ),
@@ -1077,7 +1077,7 @@ const drafts: EnglishCandidate[] = [
         "Then introduces the action after the first step.",
       ),
       typing(
-        "Complete the instruction: ___ your book.",
+        "Use the first instruction's verb: ___ your book.",
         "Open",
         "Open is the action needed before finding page two.",
       ),
