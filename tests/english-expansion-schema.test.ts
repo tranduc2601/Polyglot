@@ -8,6 +8,7 @@ import { a2ExpansionLessons } from "../apps/learning/curriculum/expansion/en-a2.
 import { b1ExpansionLessons } from "../apps/learning/curriculum/expansion/en-b1.js";
 import { b2ExpansionLessons } from "../apps/learning/curriculum/expansion/en-b2.js";
 import { c1ExpansionLessons } from "../apps/learning/curriculum/expansion/en-c1.js";
+import { c2ExpansionLessons } from "../apps/learning/curriculum/expansion/en-c2.js";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
@@ -19,6 +20,7 @@ test("candidate option positions vary within each lesson and stay reproducible a
     ...b1ExpansionLessons,
     ...b2ExpansionLessons,
     ...c1ExpansionLessons,
+    ...c2ExpansionLessons,
   ];
   for (const lesson of candidates) {
     const positions = lesson.questions
@@ -40,7 +42,8 @@ test("candidate option positions vary within each lesson and stay reproducible a
     import { b1ExpansionLessons as c } from './apps/learning/curriculum/expansion/en-b1.ts';
     import { b2ExpansionLessons as d } from './apps/learning/curriculum/expansion/en-b2.ts';
     import { c1ExpansionLessons as e } from './apps/learning/curriculum/expansion/en-c1.ts';
-    console.log(JSON.stringify([...f,...a,...b,...c,...d,...e].map(l=>[l.id,l.questions.map(q=>[q.id,q.options,q.answer])])));
+    import { c2ExpansionLessons as g } from './apps/learning/curriculum/expansion/en-c2.ts';
+    console.log(JSON.stringify([...f,...a,...b,...c,...d,...e,...g].map(l=>[l.id,l.questions.map(q=>[q.id,q.options,q.answer])])));
   `;
   const run = () =>
     promisify(execFile)(
@@ -66,6 +69,7 @@ test("English expansion candidates pass the actual administrator authoring schem
       ...b1ExpansionLessons,
       ...b2ExpansionLessons,
       ...c1ExpansionLessons,
+      ...c2ExpansionLessons,
     ]) {
       const result = await app.inject({
         method: "POST",
