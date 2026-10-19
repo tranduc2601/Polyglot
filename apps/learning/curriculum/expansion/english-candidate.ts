@@ -47,7 +47,7 @@ const speakingRubric: Triple[] = [
 
 export function buildEnglishCandidate(
   courseId: string,
-  band: "Foundation" | "A1" | "A2" | "B1",
+  band: "Foundation" | "A1" | "A2" | "B1" | "B2",
   position: number,
   draft: EnglishCandidate,
 ): ContentLesson {
@@ -76,7 +76,7 @@ export function buildEnglishCandidate(
         "speaking",
         draft.speak[0],
         draft.speak[1],
-        band === "B1" ? [70, 130] : [5, 40],
+        band === "B2" ? [100, 170] : band === "B1" ? [70, 130] : [5, 40],
         speakingRubric,
       ),
     ],
@@ -89,7 +89,15 @@ export function buildEnglishCandidate(
       ],
     ],
     minutes:
-      band === "Foundation" ? 15 : band === "A1" ? 25 : band === "A2" ? 30 : 40,
+      band === "Foundation"
+        ? 15
+        : band === "A1"
+          ? 25
+          : band === "A2"
+            ? 30
+            : band === "B1"
+              ? 40
+              : 45,
   });
   const questions = lesson.questions.map((question, index) => ({
     ...question,
@@ -120,7 +128,7 @@ export function buildEnglishCandidate(
     ...lesson,
     id,
     courseId,
-    level: band === "B1" ? 3 : lesson.level,
+    level: band === "B2" ? 4 : band === "B1" ? 3 : lesson.level,
     skill: draft.primarySkill ?? lesson.skill,
     provenance: {
       kind: "AI-SYNTHESIZED",
