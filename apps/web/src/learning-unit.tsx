@@ -7,6 +7,7 @@ import { unitCopy } from "./unit-copy.js";
 import { useState } from "react";
 import { writingCopy } from "./writing-copy.js";
 import { PhoneticText } from "./phonetic-text.js";
+import { lessonSourceTitle } from "./lesson-sources.js";
 
 function WritingChoices(props: {
   lesson: Lesson;
@@ -206,7 +207,7 @@ export function LearningUnitView({
             {unit.sources.map((source) => (
               <li key={source.url}>
                 <a href={source.url} rel="noreferrer" target="_blank">
-                  {source.title}
+                  {lessonSourceTitle(source, locale)}
                 </a>
               </li>
             ))}
