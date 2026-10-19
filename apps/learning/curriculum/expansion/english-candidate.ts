@@ -3,6 +3,7 @@ import { buildLesson, choice, task } from "../en-a1.js";
 import { writingTask } from "../writing-progression.js";
 import { phoneticSpans } from "../../../../packages/contracts/learning-unit.js";
 import { phoneticSourceRevision } from "../../phonetics.js";
+import { createHash } from "node:crypto";
 
 type Triple = [string, string, string];
 export type EnglishCandidate = {
@@ -18,6 +19,12 @@ export type EnglishCandidate = {
   speak: [Triple, string];
   sound: [string, string[], Triple];
   review: Triple;
+  extraWriting?: {
+    prompt: Triple;
+    model: string;
+    limits: [number, number];
+    rubric: Triple[];
+  };
 };
 const speakingRubric: Triple[] = [
   [
@@ -39,7 +46,7 @@ const speakingRubric: Triple[] = [
 
 export function buildEnglishCandidate(
   courseId: string,
-  band: "Foundation" | "A1",
+  band: "Foundation" | "A1" | "A2",
   position: number,
   draft: EnglishCandidate,
 ): ContentLesson {
@@ -48,7 +55,7 @@ export function buildEnglishCandidate(
   const spans = phoneticSpans(sound, "ipa");
   if (spans.length !== ipa.length)
     throw new Error(`${id}: phonetics do not align`);
-  const lesson = buildLesson("A1", position, {
+  const lesson = buildLesson(band === "Foundation" ? "A1" : band, position, {
     title: draft.title,
     text: draft.text,
     translation: [draft.vi, draft.zh],
@@ -74,8 +81,33 @@ export function buildEnglishCandidate(
         `遮住范例，再次完成：${draft.speak[0][2]}`,
       ],
     ],
-    minutes: band === "Foundation" ? 15 : 25,
+    minutes: band === "Foundation" ? 15 : band === "A1" ? 25 : 30,
   });
+  const questions = lesson.questions.map((question, index) => ({
+    ...question,
+    id: `${id}-q${index + 1}`,
+    ...(question.options
+      ? {
+          options: question.options
+            .map((value) => ({
+              value,
+              key: createHash("sha256")
+                .update(`${id}:${index}:${value}`)
+                .digest("hex"),
+            }))
+            .sort((a, b) => a.key.localeCompare(b.key))
+            .map((item) => item.value),
+        }
+      : {}),
+  }));
+  const choices = questions.filter((q) => q.type === "choice");
+  if (
+    choices.length > 1 &&
+    new Set(choices.map((q) => q.options!.indexOf(q.answer))).size === 1
+  ) {
+    const last = choices.at(-1)!;
+    last.options = [...last.options!.slice(1), last.options![0]!];
+  }
   return {
     ...lesson,
     id,
@@ -85,17 +117,32 @@ export function buildEnglishCandidate(
       revision:
         band === "Foundation"
           ? "p07-foundation-author-check-1"
-          : "p07-en-a1-author-check-1",
+          : `p07-${courseId}-author-check-1`,
       reviewedLocales: ["vi", "en", "zh"],
     },
-    questions: lesson.questions.map((q, i) => ({
-      ...q,
-      id: `${id}-q${i + 1}`,
-    })),
+    questions,
     unit: {
       ...lesson.unit!,
       band,
-      tasks: lesson.unit!.tasks.map((t) => ({ ...t, id: `${id}-${t.kind}` })),
+      tasks: [
+        ...lesson.unit!.tasks.map((t) => ({ ...t, id: `${id}-${t.kind}` })),
+        ...(draft.extraWriting
+          ? [
+              {
+                ...task(
+                  "writing",
+                  draft.extraWriting.prompt,
+                  draft.extraWriting.model,
+                  draft.extraWriting.limits,
+                  draft.extraWriting.rubric,
+                ),
+                id: `${id}-writing-extended`,
+                practiceTier: "paragraph" as const,
+                optional: true,
+              },
+            ]
+          : []),
+      ],
       pronunciation: lesson.unit!.pronunciation.map((p) => ({
         ...p,
         annotations: spans.map((span, i) => ({

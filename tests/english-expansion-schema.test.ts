@@ -4,9 +4,48 @@ import Fastify from "fastify";
 import { lessonSchema } from "../apps/learning/schemas.js";
 import { foundationExpansionLessons } from "../apps/learning/curriculum/expansion/en-everyday.js";
 import { a1ExpansionLessons } from "../apps/learning/curriculum/expansion/en-a1.js";
+import { a2ExpansionLessons } from "../apps/learning/curriculum/expansion/en-a2.js";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
+test("candidate option positions vary within each lesson and stay reproducible across source loads", async () => {
+  const candidates = [
+    ...foundationExpansionLessons,
+    ...a1ExpansionLessons,
+    ...a2ExpansionLessons,
+  ];
+  for (const lesson of candidates) {
+    const positions = lesson.questions
+      .filter((q) => q.type === "choice")
+      .map((q) => q.options!.indexOf(q.answer));
+    assert.ok(
+      new Set(positions).size > 1,
+      `${lesson.id}: repeated answer position gives away the key`,
+    );
+    assert.ok(
+      positions.every((i) => i >= 0 && i < 4),
+      lesson.id,
+    );
+  }
+  const source = `
+    import { foundationExpansionLessons as f } from './apps/learning/curriculum/expansion/en-everyday.ts';
+    import { a1ExpansionLessons as a } from './apps/learning/curriculum/expansion/en-a1.ts';
+    import { a2ExpansionLessons as b } from './apps/learning/curriculum/expansion/en-a2.ts';
+    console.log(JSON.stringify([...f,...a,...b].map(l=>[l.id,l.questions.map(q=>[q.id,q.options,q.answer])])));
+  `;
+  const run = () =>
+    promisify(execFile)(
+      process.execPath,
+      ["--import", "tsx", "--input-type=module", "-e", source],
+      { windowsHide: true, maxBuffer: 1048576 },
+    );
+  const first = await run(),
+    second = await run();
+  assert.deepEqual(JSON.parse(first.stdout), JSON.parse(second.stdout));
+});
 
 test("English expansion candidates pass the actual administrator authoring schema before catalog integration", async () => {
-  const app = Fastify();
+  const app = Fastify({ ajv: { customOptions: { removeAdditional: false } } });
   app.post("/candidate", { schema: { body: lessonSchema } }, async () => ({
     accepted: true,
   }));
@@ -14,6 +53,7 @@ test("English expansion candidates pass the actual administrator authoring schem
     for (const lesson of [
       ...foundationExpansionLessons,
       ...a1ExpansionLessons,
+      ...a2ExpansionLessons,
     ]) {
       const result = await app.inject({
         method: "POST",
