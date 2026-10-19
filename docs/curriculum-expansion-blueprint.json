@@ -263,27 +263,29 @@
           "id": "zh-foundations-04",
           "position": 4,
           "objective": "Hear and distinguish the four citation tones",
-          "primarySkill": "reading",
+          "primarySkill": "listening",
           "requiredModalities": [
             "reading",
             "listening",
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-05",
           "position": 5,
           "objective": "Recognize third-tone changes in a short phrase",
-          "primarySkill": "reading",
+          "primarySkill": "listening",
           "requiredModalities": [
             "reading",
             "listening",
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-06",
@@ -296,7 +298,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-07",
@@ -309,25 +312,13 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-08",
           "position": 8,
           "objective": "Contrast z-c-s with zh-ch-sh",
-          "primarySkill": "reading",
-          "requiredModalities": [
-            "reading",
-            "listening",
-            "speaking",
-            "typing-or-handwriting"
-          ],
-          "status": "planned-not-authored"
-        },
-        {
-          "id": "zh-foundations-09",
-          "position": 9,
-          "objective": "Form j-q-x with the rounded vowel ü",
           "primarySkill": "listening",
           "requiredModalities": [
             "reading",
@@ -335,12 +326,13 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
-          "id": "zh-foundations-10",
-          "position": 10,
-          "objective": "Distinguish final n and ng by listening",
+          "id": "zh-foundations-09",
+          "position": 9,
+          "objective": "Form j-q-x with the rounded vowel ü",
           "primarySkill": "reading",
           "requiredModalities": [
             "reading",
@@ -348,7 +340,22 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
+        },
+        {
+          "id": "zh-foundations-10",
+          "position": 10,
+          "objective": "Distinguish final n and ng by listening",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-11",
@@ -361,20 +368,22 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-12",
           "position": 12,
           "objective": "Read a date and copy its key characters",
-          "primarySkill": "listening",
+          "primarySkill": "reading",
           "requiredModalities": [
             "reading",
             "listening",
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-13",
@@ -387,7 +396,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-14",
@@ -400,20 +410,22 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-15",
           "position": 15,
           "objective": "Distinguish left and right in a two-step instruction",
-          "primarySkill": "listening",
+          "primarySkill": "reading",
           "requiredModalities": [
             "reading",
             "listening",
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-16",
@@ -426,7 +438,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-17",
@@ -439,25 +452,13 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-18",
           "position": 18,
           "objective": "Combine a day and a time in a spoken appointment",
-          "primarySkill": "listening",
-          "requiredModalities": [
-            "reading",
-            "listening",
-            "speaking",
-            "typing-or-handwriting"
-          ],
-          "status": "planned-not-authored"
-        },
-        {
-          "id": "zh-foundations-19",
-          "position": 19,
-          "objective": "Ask someone to repeat and confirm the word heard",
           "primarySkill": "reading",
           "requiredModalities": [
             "reading",
@@ -465,7 +466,22 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
+        },
+        {
+          "id": "zh-foundations-19",
+          "position": 19,
+          "objective": "Ask someone to repeat and confirm the word heard",
+          "primarySkill": "listening",
+          "requiredModalities": [
+            "reading",
+            "listening",
+            "speaking",
+            "typing-or-handwriting"
+          ],
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         },
         {
           "id": "zh-foundations-20",
@@ -478,10 +494,11 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts"
         }
       ],
-      "reviewStatus": "not-yet-authored-or-published"
+      "reviewStatus": "author-checked-not-published"
     },
     {
       "courseId": "en-a1",
@@ -2644,6 +2661,6 @@
       "reviewStatus": "not-yet-authored-or-published"
     }
   ],
-  "authoredCandidateAdditions": 40,
-  "remainingUnauthoredAdditions": 131
+  "authoredCandidateAdditions": 57,
+  "remainingUnauthoredAdditions": 114
 }
