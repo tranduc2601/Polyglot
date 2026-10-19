@@ -2480,7 +2480,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         },
         {
           "id": "zh-8-12",
@@ -2493,7 +2494,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         },
         {
           "id": "zh-8-13",
@@ -2506,7 +2508,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         },
         {
           "id": "zh-8-14",
@@ -2519,7 +2522,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         },
         {
           "id": "zh-8-15",
@@ -2532,7 +2536,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         },
         {
           "id": "zh-8-16",
@@ -2545,7 +2550,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         },
         {
           "id": "zh-8-17",
@@ -2558,20 +2564,22 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         },
         {
           "id": "zh-8-18",
           "position": 18,
           "objective": "Write a critical review that links interpretation to specific language",
-          "primarySkill": "listening",
+          "primarySkill": "reading",
           "requiredModalities": [
             "reading",
             "listening",
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         },
         {
           "id": "zh-8-19",
@@ -2584,7 +2592,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         },
         {
           "id": "zh-8-20",
@@ -2597,10 +2606,11 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts"
         }
       ],
-      "reviewStatus": "not-yet-authored-or-published"
+      "reviewStatus": "author-checked-not-published"
     },
     {
       "courseId": "zh-9",
@@ -2755,6 +2765,6 @@
       "reviewStatus": "not-yet-authored-or-published"
     }
   ],
-  "authoredCandidateAdditions": 151,
-  "remainingUnauthoredAdditions": 20
+  "authoredCandidateAdditions": 161,
+  "remainingUnauthoredAdditions": 10
 }
