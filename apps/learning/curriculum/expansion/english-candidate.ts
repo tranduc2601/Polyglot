@@ -44,10 +44,27 @@ const speakingRubric: Triple[] = [
     "说清重点词，并在不同意思之间停顿。",
   ],
 ];
+const sourceSpeakingRubric: Triple[] = [
+  [
+    "Giữ đúng nguồn, vai trò và mức chắc chắn của phát biểu.",
+    "Preserve source attribution, roles and the strength of each claim.",
+    "保留来源、角色与各项主张的确定程度。",
+  ],
+  [
+    "Liên kết bằng chứng, giải thích và đề nghị mà không thêm kết quả chưa có.",
+    "Connect evidence, explanation and recommendation without inventing outcomes.",
+    "连接证据、解释与建议，不虚构结果。",
+  ],
+  [
+    "Nói theo cụm nghĩa, nhấn điều kiện trọng tâm và dùng văn phong phù hợp người nghe.",
+    "Use meaning groups, emphasize consequential conditions and match register to the listener.",
+    "按意群表达，突出关键条件，语域适合听众。",
+  ],
+];
 
 export function buildEnglishCandidate(
   courseId: string,
-  band: "Foundation" | "A1" | "A2" | "B1" | "B2",
+  band: "Foundation" | "A1" | "A2" | "B1" | "B2" | "C1",
   position: number,
   draft: EnglishCandidate,
 ): ContentLesson {
@@ -76,8 +93,14 @@ export function buildEnglishCandidate(
         "speaking",
         draft.speak[0],
         draft.speak[1],
-        band === "B2" ? [100, 170] : band === "B1" ? [70, 130] : [5, 40],
-        speakingRubric,
+        band === "C1"
+          ? [100, 210]
+          : band === "B2"
+            ? [100, 170]
+            : band === "B1"
+              ? [70, 130]
+              : [5, 40],
+        band === "C1" ? sourceSpeakingRubric : speakingRubric,
       ),
     ],
     review: [
@@ -97,7 +120,9 @@ export function buildEnglishCandidate(
             ? 30
             : band === "B1"
               ? 40
-              : 45,
+              : band === "B2"
+                ? 45
+                : 50,
   });
   const questions = lesson.questions.map((question, index) => ({
     ...question,
@@ -128,7 +153,8 @@ export function buildEnglishCandidate(
     ...lesson,
     id,
     courseId,
-    level: band === "B2" ? 4 : band === "B1" ? 3 : lesson.level,
+    level:
+      band === "C1" ? 5 : band === "B2" ? 4 : band === "B1" ? 3 : lesson.level,
     skill: draft.primarySkill ?? lesson.skill,
     provenance: {
       kind: "AI-SYNTHESIZED",

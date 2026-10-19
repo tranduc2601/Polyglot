@@ -1076,7 +1076,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-c1.ts"
         },
         {
           "id": "en-c1-14",
@@ -1089,7 +1090,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-c1.ts"
         },
         {
           "id": "en-c1-15",
@@ -1102,7 +1104,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-c1.ts"
         },
         {
           "id": "en-c1-16",
@@ -1115,7 +1118,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-c1.ts"
         },
         {
           "id": "en-c1-17",
@@ -1128,7 +1132,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-c1.ts"
         },
         {
           "id": "en-c1-18",
@@ -1141,7 +1146,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-c1.ts"
         },
         {
           "id": "en-c1-19",
@@ -1154,7 +1160,8 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-c1.ts"
         },
         {
           "id": "en-c1-20",
@@ -1167,10 +1174,11 @@
             "speaking",
             "typing-or-handwriting"
           ],
-          "status": "planned-not-authored"
+          "status": "authored-candidate-audio-pending",
+          "sourceFile": "apps/learning/curriculum/expansion/en-c1.ts"
         }
       ],
-      "reviewStatus": "not-yet-authored-or-published"
+      "reviewStatus": "author-checked-not-published"
     },
     {
       "courseId": "en-c2",
@@ -2669,6 +2677,6 @@
       "reviewStatus": "not-yet-authored-or-published"
     }
   ],
-  "authoredCandidateAdditions": 65,
-  "remainingUnauthoredAdditions": 106
+  "authoredCandidateAdditions": 73,
+  "remainingUnauthoredAdditions": 98
 }
