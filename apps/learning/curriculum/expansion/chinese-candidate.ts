@@ -5,6 +5,14 @@ import { phoneticSpans } from "../../../../packages/contracts/learning-unit.js";
 import { phoneticSourceRevision } from "../../phonetics.js";
 
 type Triple = [string, string, string];
+type Sound = [string, string, Triple];
+const bands = {
+  Foundation: [20, 1, 100],
+  1: [25, 20, 140],
+  2: [30, 35, 200],
+  3: [35, 50, 280],
+  4: [35, 100, 400],
+} as const;
 export type ChineseCandidate = {
   title: Triple;
   text: string;
@@ -14,8 +22,10 @@ export type ChineseCandidate = {
   points: NonNullable<ContentLesson["unit"]>["teachingPoints"];
   vocabulary: [string, string, string, string, string][];
   questions: Omit<ContentQuestion, "id">[];
-  sound: [string, string, Triple];
+  sound: Sound;
+  extraSound?: Sound;
   write: ["glyph" | "word" | "sentence", string[]];
+  extraWriting?: [Triple, string];
   speak: [Triple, string];
   review: Triple;
   primarySkill?: ContentLesson["skill"];
@@ -45,25 +55,40 @@ export function buildChineseFoundation(
 }
 
 export function buildChineseCandidate(
-  band: "Foundation" | 1 | 2 | 3,
+  band: keyof typeof bands,
   position: number,
   draft: ChineseCandidate,
 ): ContentLesson {
   const courseId = band === "Foundation" ? "zh-foundations" : `zh-${band}`;
   const id = `${courseId}-${String(position).padStart(2, "0")}`;
-  const [text, pinyin, guide] = draft.sound;
-  const syllables = pinyin.split(/\s+/u),
-    spans = phoneticSpans(text, "pinyin");
-  if (spans.length !== syllables.length)
-    throw new Error(`${id}: pinyin does not align`);
+  const [minutes, minLength, maxLength] = bands[band];
+  const pronunciation = [
+    draft.sound,
+    ...(draft.extraSound ? [draft.extraSound] : []),
+  ].map(([text, pinyin, guide]) => {
+    const syllables = pinyin.split(/\s+/u),
+      spans = phoneticSpans(text, "pinyin");
+    if (spans.length !== syllables.length)
+      throw new Error(`${id}: pinyin does not align`);
+    return {
+      text,
+      pinyin,
+      guide: L(...guide),
+      annotations: spans.map((span, i) => ({
+        ...span,
+        notation: "pinyin" as const,
+        value: syllables[i]!,
+        sourceRevision: phoneticSourceRevision(text),
+      })),
+    };
+  });
   return {
     id,
     courseId,
     title: L(...draft.title),
     skill: draft.primarySkill ?? "reading",
     level: band === "Foundation" ? 1 : band,
-    minutes:
-      band === "Foundation" ? 20 : band === 1 ? 25 : band === 2 ? 30 : 35,
+    minutes,
     position,
     version: 1,
     audioLocale: "zh-CN",
@@ -99,38 +124,50 @@ export function buildChineseCandidate(
       objectives: draft.objectives.map((t) => L(...t)),
       readingTranslation: L(draft.vi, draft.en, draft.text),
       teachingPoints: draft.points,
-      pronunciation: [
-        {
-          text,
-          pinyin,
-          guide: L(...guide),
-          annotations: spans.map((span, i) => ({
-            ...span,
-            notation: "pinyin" as const,
-            value: syllables[i]!,
-            sourceRevision: phoneticSourceRevision(text),
-          })),
-        },
-      ],
+      pronunciation,
       tasks: [
         ...draft.write[1].map((model, i) =>
           writingTask(`${id}-writing-${i + 1}`, draft.write[0], model, "zh"),
         ),
+        ...(draft.extraWriting
+          ? [
+              {
+                id: `${id}-writing-extended`,
+                kind: "writing" as const,
+                practiceTier: "paragraph" as const,
+                optional: true,
+                prompt: L(...draft.extraWriting[0]),
+                model: draft.extraWriting[1],
+                minLength,
+                maxLength,
+                lengthUnit: "characters" as const,
+                rubric: [
+                  L(
+                    "Dùng chi tiết từ bài để hỗ trợ ý chính.",
+                    "Support the main point with details from the text.",
+                    "用课文细节支持要点。",
+                  ),
+                  L(
+                    "Tách điều đã biết, suy luận và điều kiện còn thiếu.",
+                    "Separate known information, inferences and missing conditions.",
+                    "区分已知信息、推断和缺失条件。",
+                  ),
+                  L(
+                    "Sắp xếp đoạn rõ ràng rồi đọc và sửa lại.",
+                    "Organize the paragraph clearly, then reread and revise.",
+                    "段落安排清楚，写后重读修改。",
+                  ),
+                ],
+              },
+            ]
+          : []),
         {
           id: `${id}-speaking`,
           kind: "speaking",
           prompt: L(...draft.speak[0]),
           model: draft.speak[1],
-          minLength:
-            band === "Foundation" ? 1 : band === 1 ? 20 : band === 2 ? 35 : 50,
-          maxLength:
-            band === "Foundation"
-              ? 100
-              : band === 1
-                ? 140
-                : band === 2
-                  ? 200
-                  : 280,
+          minLength,
+          maxLength,
           lengthUnit: "characters",
           rubric: [
             L(
