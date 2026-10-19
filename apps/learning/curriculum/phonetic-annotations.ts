@@ -1,11 +1,21 @@
 import type { ContentLesson } from "../content.js";
 import { phoneticSpans } from "../../../packages/contracts/learning-unit.js";
-import { phoneticSourceRevision } from "../phonetics.js";
+import {
+  phoneticSourceRevision,
+  validPhoneticAnnotations,
+} from "../phonetics.js";
 import { englishIpa } from "./english-ipa.js";
 import { chinesePhonetics } from "./chinese-phonetics.js";
 
 export function withPhoneticAnnotations(lesson: ContentLesson): ContentLesson {
   if (!lesson.unit) return lesson;
+  if (!validPhoneticAnnotations(lesson.unit, lesson.audioLocale))
+    throw new Error(`Invalid authored phonetic annotations for ${lesson.id}`);
+  if (
+    lesson.unit.pronunciation.length &&
+    lesson.unit.pronunciation.every((item) => item.annotations !== undefined)
+  )
+    return lesson;
   const notation = lesson.audioLocale.startsWith("zh") ? "pinyin" : "ipa";
   return {
     ...lesson,
@@ -13,6 +23,7 @@ export function withPhoneticAnnotations(lesson: ContentLesson): ContentLesson {
     unit: {
       ...lesson.unit,
       pronunciation: lesson.unit.pronunciation.map((item) => {
+        if (item.annotations !== undefined) return item;
         const spans = phoneticSpans(item.text, notation);
         const sounds =
           notation === "pinyin"
