@@ -25,8 +25,8 @@ type Graph = { stream: MediaStream; release: () => void };
 type Options = {
   ownerId: string;
   roomId: string;
-  authorize: () => Promise<RecordingAuthority>;
-  prepare: (kind: "audio" | "video") => Promise<Graph>;
+  authorize: (signal: AbortSignal) => Promise<RecordingAuthority>;
+  prepare: (kind: "audio" | "video", signal: AbortSignal) => Promise<Graph>;
   recorder?: (stream: MediaStream, mimeType: string) => MediaRecorder;
   supports?: (mime: string) => boolean;
   clock?: {
@@ -38,6 +38,7 @@ type Options = {
   onError: (error: Error) => void;
 };
 export function createRoomRecorder(options: Options) {
+  let acquisition: AbortController | null = null;
   const clock = options.clock ?? {
     now: () => performance.now(),
     set: (work: () => void, ms: number) => setTimeout(work, ms),
@@ -74,6 +75,8 @@ export function createRoomRecorder(options: Options) {
   }
   function reset() {
     generation++;
+    acquisition?.abort();
+    acquisition = null;
     clearTimer();
     const active = recorder;
     recorder = null;
@@ -175,9 +178,11 @@ export function createRoomRecorder(options: Options) {
     async start() {
       if (disposed || stage !== "idle" || clip) return;
       const ticket = ++generation;
+      const controller = new AbortController();
+      acquisition = controller;
       state("starting");
       try {
-        const authority = await options.authorize();
+        const authority = await options.authorize(controller.signal);
         if (disposed || ticket !== generation) return;
         if (!valid(authority)) {
           fail("MEDIA_CONSENT_ENDED");
@@ -206,7 +211,8 @@ export function createRoomRecorder(options: Options) {
           fail("MEDIA_RECORDING_UNAVAILABLE");
           return;
         }
-        const prepared = await options.prepare(grant.kind);
+        arm();
+        const prepared = await options.prepare(grant.kind, controller.signal);
         if (disposed || ticket !== generation) {
           prepared.release();
           return;
@@ -308,6 +314,7 @@ export function createRoomRecorder(options: Options) {
       stopAt = clock.now();
       clearTimer();
       state("stopping");
+      timer = clock.set(() => fail(), 2000);
       try {
         if (recorder.state !== "inactive") recorder.stop();
         release();

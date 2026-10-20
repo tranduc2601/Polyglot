@@ -407,3 +407,46 @@ test("concurrent Start and stale stopped callback cannot create another recorder
   );
   f.client.dispose();
 });
+
+test("pending composition is cancelled at lease deadline and stalled native Stop cannot retain bytes forever", async () => {
+  const f = await fixture();
+  let signal: AbortSignal | undefined,
+    resolve!: (v: { stream: MediaStream; release: () => void }) => void,
+    release = 0;
+  const client = f.module.createRoomRecorder({
+    ...f.options,
+    prepare: (_kind, abort) => {
+      signal = abort;
+      return new Promise((r) => {
+        resolve = r;
+      });
+    },
+  });
+  const pending = client.start();
+  await turn();
+  f.clock.advance(15001);
+  assert.equal(
+    signal?.aborted,
+    true,
+    "Composition must receive cancellation at authority expiry even before its promise resolves",
+  );
+  resolve({
+    stream: f.stream,
+    release: () => {
+      release++;
+    },
+  });
+  await pending;
+  assert.equal(release, 1);
+  client.dispose();
+  const next = await fixture();
+  await next.client.start();
+  next.recorders[0]!.chunk();
+  next.clock.advance(500);
+  next.client.stop();
+  next.clock.advance(2001);
+  assert.equal(next.errors.at(-1), "MEDIA_RECORDING_FAILED");
+  assert.equal(next.client.pending(), null);
+  assert.equal(next.counts().releases, 1);
+  next.client.dispose();
+});
