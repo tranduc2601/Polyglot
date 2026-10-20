@@ -3,6 +3,7 @@ import type {
   CheckpointAttemptMetadata,
   CheckpointListeningAudio,
   CheckpointOutcome,
+  CourseAccessState,
 } from "./course-checkpoint.js";
 export type Locale = "vi" | "en" | "zh";
 export type ThemeMode = "light" | "dark" | "system";
@@ -34,6 +35,7 @@ export interface Course {
   lessonCount: number;
   script: string;
   checkpointAvailable?: boolean;
+  access?: CourseAccessState;
 }
 export interface LessonSummary {
   id: string;

@@ -29,6 +29,7 @@ import {
 } from "./checkpoint-media.js";
 import { scoreCheckpoint } from "./checkpoint-score.js";
 import { migrateCourseCheckpoints } from "./checkpoint-migration.js";
+import { requireCourseAccess } from "./course-access.js";
 
 type StoredSnapshot = PreparedCheckpointSnapshot & {
   previewId: string;
@@ -59,6 +60,11 @@ async function contextForEnrollment(
   enrollment: EnrollmentRow,
   lock = false,
 ) {
+  await requireCourseAccess(
+    tx,
+    { userId: enrollment.user_id, role: "learner" },
+    enrollment.course_id,
+  );
   const release = (
     await tx.query<{ content: CurriculumRelease }>(
       `SELECT r.content FROM curriculum_releases r JOIN courses c ON c.id=r.course_id JOIN languages l ON l.code=c.language

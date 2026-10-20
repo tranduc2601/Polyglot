@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  COURSE_ACCESS_REQUIRED: [
+    "Hãy kiểm tra đầu vào ở trình độ phù hợp hoặc hoàn thành kiểm tra của khóa trước để mở bài học.",
+    "Complete the appropriate placement or pass the preceding course checkpoint to open these lessons.",
+    "请完成相应水平的入学测评，或通过前一课程测评后再学习这些课时。",
+  ],
   CHECKPOINTS_UNAVAILABLE: [
     "Tạm dừng mở đề mới. Bạn vẫn có thể tiếp tục bài đang làm và xem kết quả đã lưu.",
     "New checkpoints are paused. You can still continue existing work and view saved results.",

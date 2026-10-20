@@ -15,11 +15,32 @@ test("course entry: access requires real placement evidence for the pinned cours
       placementQualifiesForEntry(policy, policy.minimumLevel - 1),
       false,
     );
-    assert.equal(placementQualifiesForEntry(policy, policy.minimumLevel), true);
+    assert.equal(
+      placementQualifiesForEntry(
+        policy,
+        policy.minimumLevel,
+        Array.from({ length: policy.minimumLevel }, (_, i) => i + 1),
+      ),
+      true,
+    );
     assert.equal(placementQualifiesForEntry(policy, null), false);
     assert.equal(placementQualifiesForEntry(policy, Number.NaN), false);
     assert.equal(placementQualifiesForEntry(policy, 999), false);
   }
+});
+
+test("course entry: a diagnostic missing lower bands cannot claim advanced entry from its lowest available band", async () => {
+  const { courseEntryPolicy, placementQualifiesForEntry } =
+    await import("../apps/learning/course-access.js");
+  const course = courses.find((c) => c.id === "en-c2")!;
+  const policy = courseEntryPolicy(
+    course,
+    "release",
+    lessons.filter((l) => l.courseId === course.id),
+  );
+  assert.equal(placementQualifiesForEntry(policy, 6, [6]), false);
+  assert.equal(placementQualifiesForEntry(policy, 6), false);
+  assert.equal(placementQualifiesForEntry(policy, 6, [1, 2, 3, 4, 5, 6]), true);
 });
 
 test("course entry: empty, foreign, duplicate or mixed-language scope cannot generate a permissive entry policy", async () => {

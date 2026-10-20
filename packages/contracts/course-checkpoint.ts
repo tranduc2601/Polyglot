@@ -110,6 +110,14 @@ export interface CheckpointSkillProfile {
   history: CheckpointEvidence[];
 }
 
+export interface CourseAccessState {
+  state:
+    "enrollment-required" | "placement-required" | "level-required" | "granted";
+  minimumLevel: number;
+  placementLevel: number | null;
+  recommendedCourseId: string | null;
+}
+
 export interface CheckpointPreview {
   id: string;
   retakeOf: string | null;

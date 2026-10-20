@@ -8,6 +8,7 @@ import type {
   StudyPlan,
   StudyPlanEnrollment,
 } from "../../packages/contracts/study-plan.js";
+import { hasCourseAccessSchema } from "./course-access.js";
 
 type Owned = {
   id: string;
@@ -92,6 +93,16 @@ export async function studyPlan(
         [userId],
       )
     ).rows;
+    const accessible = (await hasCourseAccessSchema(tx))
+      ? new Set(
+          (
+            await tx.query<{ target_course_id: string }>(
+              "SELECT target_course_id FROM course_access_grants WHERE user_id=$1",
+              [userId],
+            )
+          ).rows.map((r) => r.target_course_id),
+        )
+      : null;
     const available = enrolled.length
       ? (
           await tx.query<{
@@ -122,6 +133,7 @@ export async function studyPlan(
       timezone: "Asia/Saigon",
       enrollmentLimit: 20,
       enrollments: enrolled.map((e) => {
+        const blocked = accessible !== null && !accessible.has(e.course_id);
         const placement = e.placement_level;
         const course =
           placement === null
@@ -145,7 +157,7 @@ export async function studyPlan(
           title: e.title,
           placementLevel: placement,
           goals: e.goals,
-          practice: e.practice,
+          practice: blocked ? [] : e.practice,
           weakSkills: (["reading", "typing"] as const)
             .flatMap((skill) => {
               const result = e.skill_profile[skill];
@@ -158,8 +170,9 @@ export async function studyPlan(
                 : [];
             })
             .sort((a, b) => a.score - b.score),
-          status:
-            placement === null
+          status: blocked
+            ? "course-access-required"
+            : placement === null
               ? "placement-required"
               : suggest
                 ? "course-suggested"
@@ -171,8 +184,8 @@ export async function studyPlan(
           suggestedCourse: suggest
             ? { id: suggest.id, title: suggest.title, level: suggest.label }
             : null,
-          next: placement === null || suggest ? null : e.next,
-          review: e.review,
+          next: blocked || placement === null || suggest ? null : e.next,
+          review: blocked ? [] : e.review,
         };
       }),
     };

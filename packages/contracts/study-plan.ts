@@ -17,6 +17,7 @@ export interface StudyPlanEnrollment {
   }[];
   status:
     | "placement-required"
+    | "course-access-required"
     | "ready"
     | "course-suggested"
     | "course-unavailable"

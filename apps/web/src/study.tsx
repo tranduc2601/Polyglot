@@ -245,6 +245,8 @@ export function CoursePage({ id }: { id: string }) {
     [savingPhonetics, setSavingPhonetics] = useState(false),
     [error, setError] = useState<DisplayError>("");
   const e = enrolled.data?.find((e) => e.courseId === id);
+  const accessAllowed =
+    !state.data?.access || state.data.access.state === "granted";
   const c = learnerCopy(locale);
   const curriculum = curriculumCopy(locale);
   const requiredIds = new Set(
@@ -302,7 +304,8 @@ export function CoursePage({ id }: { id: string }) {
                       ).length
                     }
                   </p>
-                  {e.placementLevel !== null &&
+                  {accessAllowed &&
+                    e.placementLevel !== null &&
                     (() => {
                       const next = requiredLessons.find(
                         (lesson) =>
@@ -322,7 +325,7 @@ export function CoursePage({ id }: { id: string }) {
                     enrollment={e}
                     lessons={state.data.lessons}
                   />
-                  {state.data.checkpointAvailable && (
+                  {accessAllowed && state.data.checkpointAvailable && (
                     <button onClick={() => go(`checkpoint/${id}`)}>
                       {checkpointCopy(locale).title}
                     </button>
@@ -363,16 +366,29 @@ export function CoursePage({ id }: { id: string }) {
                     {t("enroll")}
                   </button>
                 </div>
-              ) : e.placementLevel === null ? (
+              ) : e.placementLevel === null || !accessAllowed ? (
                 <div className="card placement-card">
                   <h2>{t("placement")}</h2>
-                  <p>{t("placementNotice")}</p>
+                  <p>
+                    {accessAllowed
+                      ? t("placementNotice")
+                      : checkpointCopy(locale).entryRequired}
+                  </p>
                   <button
                     className="primary"
                     onClick={() => go(`placement/${id}`)}
                   >
                     {t("placement")}
                   </button>
+                  {state.data.access?.recommendedCourseId && (
+                    <button
+                      onClick={() =>
+                        go(`courses/${state.data!.access!.recommendedCourseId}`)
+                      }
+                    >
+                      {checkpointCopy(locale).suggested}
+                    </button>
+                  )}
                 </div>
               ) : null}
               {!!optionalLessons.length && (
@@ -383,6 +399,7 @@ export function CoursePage({ id }: { id: string }) {
                   className={`lesson-row ${e?.placementLevel && l.level >= e.placementLevel ? "recommended" : ""}`}
                   key={l.id}
                   aria-label={text(l.title, locale)}
+                  disabled={!accessAllowed}
                   onClick={() => go(`lesson/${l.id}`)}
                 >
                   <span className="lesson-number">
@@ -409,6 +426,7 @@ export function CoursePage({ id }: { id: string }) {
                       className="lesson-row"
                       key={l.id}
                       aria-label={text(l.title, locale)}
+                      disabled={!accessAllowed}
                       onClick={() => go(`lesson/${l.id}`)}
                     >
                       <div>

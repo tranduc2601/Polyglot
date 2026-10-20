@@ -45,6 +45,13 @@ import { validWritingTasks } from "../../packages/contracts/learning-unit.js";
 import { validPhoneticAnnotations } from "./phonetics.js";
 import { ownedEnrollment, type EnrollmentRow } from "./enrollment-state.js";
 import { createCourseCheckpointRepository } from "./checkpoint-repository.js";
+import {
+  courseEntryPolicy,
+  placementQualifiesForEntry,
+  hasCourseAccessSchema,
+  requireCourseAccess,
+  courseAccessState,
+} from "./course-access.js";
 import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
 
 interface AttemptRow {
@@ -306,6 +313,7 @@ export async function createLearningRepository(
       )
     ).rows[0];
     if (lookup) {
+      await requireCourseAccess(client, principal, lookup.course_id);
       const release = await effectiveRelease(
         client,
         lookup.course_id,
@@ -483,6 +491,7 @@ export async function createLearningRepository(
       const units = await releaseLessons(db, release.id);
       return {
         ...release.course,
+        access: await courseAccessState(db, principal?.userId, id),
         checkpointAvailable: Boolean(
           checkpoints && courses.some((course) => course.id === id),
         ),
@@ -508,6 +517,13 @@ export async function createLearningRepository(
       id: string,
       version: number,
     ) {
+      const ownerCourse = (
+        await db.query<{ course_id: string }>(
+          "SELECT content->>'courseId' AS course_id FROM lesson_revisions WHERE lesson_id=$1 AND version=$2",
+          [id, version],
+        )
+      ).rows[0]?.course_id;
+      if (ownerCourse) await requireCourseAccess(db, principal, ownerCourse);
       const row = (
         await db.query<{ content: ContentLesson }>(
           `SELECT v.content FROM lesson_revisions v
@@ -712,6 +728,26 @@ export async function createLearningRepository(
           ...contentRows[0]!.content,
           id: `placement-${courseId}`,
           questions: bank,
+          ...((await hasCourseAccessSchema(tx))
+            ? {
+                placementAccess: {
+                  policy: courseEntryPolicy(
+                    release.course,
+                    release.id,
+                    contentRows
+                      .map((r) => r.content)
+                      .filter((l) =>
+                        release.content.requiredLessonIds.includes(l.id),
+                      ),
+                  ),
+                  coveredDiagnosticLevels: diagnostic
+                    ? [
+                        ...new Set(Object.values(diagnostic.snapshot.levels)),
+                      ].sort((a, b) => a - b)
+                    : [],
+                },
+              }
+            : {}),
           ...(diagnostic
             ? {
                 diagnostic: diagnostic.snapshot,
@@ -1005,6 +1041,22 @@ export async function createLearningRepository(
               JSON.stringify(profile),
             ],
           );
+          const entry = attempt.content.placementAccess;
+          if (
+            entry &&
+            (await hasCourseAccessSchema(tx)) &&
+            entry.policy.courseId === attempt.course_id &&
+            entry.policy.language === attempt.language &&
+            placementQualifiesForEntry(
+              entry.policy,
+              level,
+              entry.coveredDiagnosticLevels,
+            )
+          )
+            await tx.query(
+              "INSERT INTO course_access_grants(user_id,target_course_id,source_course_id,source_attempt_id,source_kind,policy_revision) VALUES($1,$2,$2,$3,'placement',$4) ON CONFLICT(user_id,target_course_id) DO NOTHING",
+              [principal.userId, attempt.course_id, id, entry.policy.revision],
+            );
         } else {
           if (
             result.score >= 70 &&

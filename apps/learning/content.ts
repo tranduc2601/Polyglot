@@ -12,6 +12,7 @@ import { curriculumExpansionLessons } from "./curriculum/expansion/index.js";
 import { withEditorialClarification } from "./curriculum/editorial-clarifications.js";
 import { publicQuestion } from "../../packages/contracts/index.js";
 import type { DiagnosticSnapshot } from "./diagnostic.js";
+import type { CourseEntryPolicy } from "./course-access.js";
 
 export interface ContentQuestion extends Question {
   answer: string;
@@ -27,6 +28,10 @@ export interface ContentLesson extends Omit<Lesson, "questions"> {
     attribution?: string;
   };
   diagnostic?: DiagnosticSnapshot;
+  placementAccess?: {
+    policy: CourseEntryPolicy;
+    coveredDiagnosticLevels: number[];
+  };
   assessmentReading?: Pick<DiagnosticSnapshot, "questionPassages" | "passages">;
 }
 const localized = (vi: string, en: string, zh: string) => ({ vi, en, zh });

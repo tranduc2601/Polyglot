@@ -47,6 +47,9 @@ const copy = {
     typing: "Typing",
     handwriting: "Handwriting",
     formal: "Independent checkpoint",
+    entryRequired:
+      "Complete the appropriate placement or pass the preceding course checkpoint to open these lessons.",
+    suggested: "Open a suitable course",
     assistanceChoice: "Assessment mode",
     savedDraft: "Your unsent draft is retained on this device.",
   },
@@ -95,6 +98,9 @@ const copy = {
     typing: "Gõ chữ",
     handwriting: "Viết tay",
     formal: "Kiểm tra độc lập",
+    entryRequired:
+      "Hãy kiểm tra đầu vào ở trình độ phù hợp hoặc đạt kiểm tra của khóa trước để mở bài học.",
+    suggested: "Mở khóa học phù hợp",
     assistanceChoice: "Hình thức làm bài",
     savedDraft: "Bản nháp chưa nộp vẫn được giữ trên thiết bị này.",
   },
@@ -141,6 +147,9 @@ const copy = {
     typing: "键盘输入",
     handwriting: "手写",
     formal: "独立测评",
+    entryRequired:
+      "请完成相应水平的入学测评，或通过前一课程测评后再学习这些课时。",
+    suggested: "打开合适的课程",
     assistanceChoice: "测评方式",
     savedDraft: "尚未提交的草稿保留在此设备上。",
   },

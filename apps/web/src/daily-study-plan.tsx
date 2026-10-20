@@ -5,6 +5,7 @@ import { useData } from "./api.js";
 import { text } from "./i18n.js";
 import { unitCopy } from "./unit-copy.js";
 import { Badge, LoadState, Empty } from "./ui.js";
+import { checkpointCopy } from "./checkpoint-copy.js";
 
 const copy = {
   en: {
@@ -136,9 +137,14 @@ function AccountStudyPlan() {
                     </p>
                   </>
                 )}
-                {e.status === "placement-required" ? (
+                {e.status === "placement-required" ||
+                e.status === "course-access-required" ? (
                   <>
-                    <p>{c.placement}</p>
+                    <p>
+                      {e.status === "course-access-required"
+                        ? checkpointCopy(locale).entryRequired
+                        : c.placement}
+                    </p>
                     <button onClick={() => go(`courses/${e.courseId}`)}>
                       {c.start}
                     </button>

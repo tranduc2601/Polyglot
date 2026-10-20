@@ -32,6 +32,27 @@ test("checkpoint repository: real embedded ownership, immutable issue receipts a
     const learner = principal();
     const makeLearner = async (p = principal(), complete = 14) => {
       await legacy.enroll(p, { courseId: "en-everyday", goals: [] });
+      if (
+        (
+          await db.query(
+            "SELECT 1 FROM schema_migrations WHERE version='learning-010'",
+          )
+        ).rows.length
+      ) {
+        const placement = await legacy.issuePlacement(p, "en-everyday");
+        const frozen = (
+          await db.query<{
+            content: { questions: { id: string; answer: string }[] };
+          }>("SELECT content FROM learning_attempts WHERE id=$1", [
+            placement.id,
+          ])
+        ).rows[0]!.content;
+        await legacy.submit(
+          p,
+          placement.id,
+          Object.fromEntries(frozen.questions.map((q) => [q.id, q.answer])),
+        );
+      }
       await db.query(
         "UPDATE enrollments SET placement_level=1,completed_lessons=$2 WHERE user_id=$1",
         [
