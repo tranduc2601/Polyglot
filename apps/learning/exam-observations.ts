@@ -3,6 +3,7 @@ import { AppError } from "../../packages/runtime/security.js";
 import { createObservationStore } from "../../packages/runtime/observation-store.js";
 import type { ContentLesson } from "./content.js";
 import type { CheckpointSnapshot } from "./checkpoint-attempt.js";
+import { createObservationReviewStore } from "../../packages/runtime/observation-review.js";
 
 export async function createLearningObservations(db: Database) {
   await db.migrate(
@@ -12,7 +13,7 @@ export async function createLearningObservations(db: Database) {
       CHECK(observation_answered_ids IS NULL OR jsonb_typeof(observation_answered_ids)='array');
   `,
   );
-  return createObservationStore(db, {
+  const observations = await createObservationStore(db, {
     migrationVersion: "learning-observations-001",
     loadSubject: async (tx, p, id) => {
       const row = (
@@ -74,4 +75,11 @@ export async function createLearningObservations(db: Database) {
       };
     },
   });
+  return {
+    ...observations,
+    reviews: await createObservationReviewStore(db, {
+      migrationVersion: "learning-observation-review-001",
+      observations,
+    }),
+  };
 }

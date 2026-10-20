@@ -215,7 +215,9 @@ export function createGatewayApp(options: {
       /^\/(?:matchmaking|matches|rooms|rankings|blocks|reports)(?:\/|$)/.test(
         pathname,
       ) ||
-      /^\/admin\/(?:reports|restrictions)(?:\/|$)/.test(pathname)
+      /^\/admin\/(?:reports|restrictions|ranked-observation-reviews)(?:\/|$)/.test(
+        pathname,
+      )
     )
       service = "community";
     else if (/^\/(?:tutor|capabilities|library)(?:\/|$)/.test(pathname))

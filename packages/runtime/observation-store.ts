@@ -155,6 +155,23 @@ export async function createObservationStore(
     return row;
   }
   return {
+    async inspect(p: Principal, id: string, ownerId = p.userId) {
+      if (ownerId !== p.userId && p.role !== "admin")
+        return fail("FORBIDDEN", 403);
+      return db.transaction(async (tx) => {
+        const { subject, sourceHash } = await source(
+          tx,
+          { ...p, userId: ownerId, role: "learner" },
+          id,
+        );
+        return {
+          closed: subject.closed,
+          issuedAt: subject.issuedAt,
+          expiresAt: subject.expiresAt,
+          sourceHash,
+        };
+      });
+    },
     async claim(p: Principal, id: string, sessionEpoch: string) {
       if (!uuid.test(sessionEpoch)) return fail("INVALID_OBSERVATION", 400);
       return db.transaction(async (tx) => {

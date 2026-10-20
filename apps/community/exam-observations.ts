@@ -1,6 +1,7 @@
 import type { Database } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import { createObservationStore } from "../../packages/runtime/observation-store.js";
+import { createObservationReviewStore } from "../../packages/runtime/observation-review.js";
 
 export async function createCommunityObservations(db: Database) {
   await db.migrate(
@@ -11,7 +12,7 @@ export async function createCommunityObservations(db: Database) {
       CHECK(observation_answered_ids IS NULL OR jsonb_typeof(observation_answered_ids)='array');
   `,
   );
-  return createObservationStore(db, {
+  const observations = await createObservationStore(db, {
     migrationVersion: "community-observations-001",
     loadSubject: async (tx, p, id) => {
       const row = (
@@ -64,4 +65,11 @@ export async function createCommunityObservations(db: Database) {
       };
     },
   });
+  return {
+    ...observations,
+    reviews: await createObservationReviewStore(db, {
+      migrationVersion: "community-observation-review-001",
+      observations,
+    }),
+  };
 }

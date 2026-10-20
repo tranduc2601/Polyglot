@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { createObservationStore } from "./observation-store.js";
+import type { createObservationReviewStore } from "./observation-review.js";
 import { objectSchema, principalOf } from "./http.js";
 import { AppError } from "./security.js";
 import {
@@ -11,12 +12,19 @@ export function registerObservationRoutes(
   app: FastifyInstance,
   secret: string,
   prefix: "/v1/attempts" | "/v1/matches",
-  resolveStore: () => Promise<Awaited<
-    ReturnType<typeof createObservationStore>
-  > | null>,
+  resolveStore: () => Promise<
+    | (Awaited<ReturnType<typeof createObservationStore>> & {
+        reviews: Awaited<ReturnType<typeof createObservationReviewStore>>;
+      })
+    | null
+  >,
 ) {
   const uuid = { type: "string", format: "uuid" };
   const params = objectSchema({ id: uuid });
+  const queuePath =
+    prefix === "/v1/attempts"
+      ? "/v1/admin/exam-observation-reviews"
+      : "/v1/admin/ranked-observation-reviews";
   const available = async () => {
     const store = await resolveStore();
     if (!store)
@@ -29,8 +37,11 @@ export function registerObservationRoutes(
   };
   app.addHook("onSend", async (request, reply, payload) => {
     if (
-      request.url.startsWith(prefix + "/") &&
-      /\/observation(?:s|\-session)(?:[?]|$)/.test(request.url)
+      (request.url.startsWith(prefix + "/") &&
+        /\/observation(?:s|-session|-review(?:\/actions)?)(?:[?]|$)/.test(
+          request.url,
+        )) ||
+      request.url.startsWith(queuePath)
     )
       reply.header("cache-control", "private, no-store");
     return payload;
@@ -113,6 +124,94 @@ export function registerObservationRoutes(
         request.params.id,
         request.query.ownerId,
       ),
+    }),
+  );
+  app.get<{ Params: { id: string }; Querystring: { ownerId?: string } }>(
+    prefix + "/:id/observation-review",
+    {
+      schema: { params, querystring: objectSchema({ ownerId: uuid }, []) },
+    },
+    async (request) => ({
+      data: await (
+        await available()
+      ).reviews.get(
+        principalOf(request, secret),
+        request.params.id,
+        request.query.ownerId,
+      ),
+    }),
+  );
+  app.post<{
+    Params: { id: string };
+    Body: { requestId: string; ownerId: string; note: string };
+  }>(
+    prefix + "/:id/observation-review",
+    {
+      bodyLimit: 8192,
+      schema: {
+        params,
+        body: objectSchema({
+          requestId: uuid,
+          ownerId: uuid,
+          note: { type: "string", minLength: 1, maxLength: 2000 },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await (
+        await available()
+      ).reviews.open(
+        principalOf(request, secret),
+        request.params.id,
+        request.body,
+      ),
+    }),
+  );
+  app.post<{
+    Params: { id: string };
+    Body: {
+      requestId: string;
+      ownerId?: string;
+      expectedRevision: number;
+      action: "explain" | "dismiss" | "clarify";
+      note: string;
+    };
+  }>(
+    prefix + "/:id/observation-review/actions",
+    {
+      bodyLimit: 8192,
+      schema: {
+        params,
+        body: objectSchema(
+          {
+            requestId: uuid,
+            ownerId: uuid,
+            expectedRevision: { type: "integer", minimum: 1, maximum: 16 },
+            action: { type: "string", enum: ["explain", "dismiss", "clarify"] },
+            note: { type: "string", minLength: 1, maxLength: 2000 },
+          },
+          ["requestId", "expectedRevision", "action", "note"],
+        ),
+      },
+    },
+    async (request) => ({
+      data: await (
+        await available()
+      ).reviews.act(
+        principalOf(request, secret),
+        request.params.id,
+        request.body,
+        request.body.ownerId,
+      ),
+    }),
+  );
+  app.get(
+    queuePath,
+    { schema: { querystring: objectSchema({}, []) } },
+    async (request) => ({
+      data: await (
+        await available()
+      ).reviews.queue(principalOf(request, secret)),
     }),
   );
 }
