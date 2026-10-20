@@ -130,6 +130,11 @@ export type CheckpointAttempt = AttemptBase & {
   lessonId?: never;
   mode: "exam" | "practice";
   checkpoint: CheckpointAttemptMetadata;
+  practiceSources?: {
+    questionId: string;
+    lessonId: string;
+    lessonVersion: number;
+  }[];
   state: "open" | "submitted" | "cancelled";
 };
 

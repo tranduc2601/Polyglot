@@ -101,6 +101,15 @@ export function checkpointAttemptView(
       options: [...q.options!],
     })),
     passages,
+    ...(row.mode === "practice"
+      ? {
+          practiceSources: form.sources.map((source) => ({
+            questionId: source.questionId,
+            lessonId: source.lessonId,
+            lessonVersion: source.lessonVersion,
+          })),
+        }
+      : {}),
     savedAnswers: { ...row.savedAnswers },
     answerRevision: row.answerRevision,
   };

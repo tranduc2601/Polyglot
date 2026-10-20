@@ -5,6 +5,7 @@ import type {
   Enrollment,
   Grade,
   Lesson,
+  Locale,
 } from "../../../packages/contracts/index.js";
 import type {
   CheckpointReadiness,
@@ -45,6 +46,7 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
   const [course, setCourse] = useState<Course | null>(null),
     [ready, setReady] = useState<CheckpointReadiness | null>(null),
     [profile, setProfile] = useState<CheckpointSkillProfile | null>(null);
+  const [explanation, setExplanation] = useState<Locale>(locale);
   const [attempt, setAttempt] = useState<CheckpointAttempt | null>(null),
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
@@ -123,27 +125,34 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
           setError(e as Error);
         }
       }
-      const [loadedCourse, eligibility, evidence, active] = await Promise.all([
-        api<Course>(path, "GET", undefined, controller.signal),
-        api<CheckpointReadiness>(
-          `${path}/checkpoint/eligibility?mode=${mode}`,
-          "GET",
-          undefined,
-          controller.signal,
-        ),
-        api<CheckpointSkillProfile>(
-          `${path}/skill-profile`,
-          "GET",
-          undefined,
-          controller.signal,
-        ),
-        api<CheckpointAttempt | null>(
-          `/attempts/active?scope=course-checkpoint&courseId=${encodeURIComponent(courseId)}`,
-          "GET",
-          undefined,
-          controller.signal,
-        ),
-      ]);
+      const [loadedCourse, eligibility, evidence, active, enrollments] =
+        await Promise.all([
+          api<Course>(path, "GET", undefined, controller.signal),
+          api<CheckpointReadiness>(
+            `${path}/checkpoint/eligibility?mode=${mode}`,
+            "GET",
+            undefined,
+            controller.signal,
+          ),
+          api<CheckpointSkillProfile>(
+            `${path}/skill-profile`,
+            "GET",
+            undefined,
+            controller.signal,
+          ),
+          api<CheckpointAttempt | null>(
+            `/attempts/active?scope=course-checkpoint&courseId=${encodeURIComponent(courseId)}`,
+            "GET",
+            undefined,
+            controller.signal,
+          ),
+          api<Enrollment[]>(
+            "/enrollments",
+            "GET",
+            undefined,
+            controller.signal,
+          ),
+        ]);
       let current = active ?? recovered;
       if (!current && !preparing && evidence.history[0])
         current = await api<CheckpointAttempt>(
@@ -154,6 +163,14 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
         );
       if (controller.signal.aborted || !mounted.current) return;
       setCourse(loadedCourse);
+      const preferred = enrollments.find(
+        (e) => e.courseId === courseId,
+      )?.explanationLocale;
+      setExplanation(
+        preferred === "vi" || preferred === "en" || preferred === "zh"
+          ? preferred
+          : locale,
+      );
       setReady(eligibility);
       setProfile(evidence);
       setAttempt(current);
@@ -301,6 +318,28 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
           draftKey={`${user.id}:${attempt.id}`}
           onSubmit={(answers) => submit(answers)}
           onFinish={(retained) => submit({}, true, retained)}
+          renderAssistance={(question) => {
+            const source = attempt.practiceSources?.find(
+              (s) => s.questionId === question.id,
+            );
+            return (
+              <StudyAssistant
+                key={`${attempt.id}:${question.id}`}
+                scope={
+                  source
+                    ? {
+                        kind: "lesson",
+                        lessonId: source.lessonId,
+                        version: source.lessonVersion,
+                      }
+                    : null
+                }
+                lessonMode
+                locale={locale}
+                explanation={explanation}
+              />
+            );
+          }}
           onCancel={async () => {
             await api(`/attempts/${attempt.id}/cancel`, "POST", {});
             if (mounted.current) {
@@ -396,7 +435,7 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
           )}
         </>
       )}
-      {!remediation && (
+      {!remediation && !(open && attempt?.mode === "practice") && (
         <StudyAssistant
           key={`${attempt?.id ?? "preparation"}:${attempt?.state ?? "ready"}`}
           scope={{
@@ -406,7 +445,7 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
               attempt?.checkpoint.releaseId ?? ready?.releaseId ?? "current",
           }}
           locale={locale}
-          explanation={locale}
+          explanation={explanation}
           locked={!!open && attempt?.mode === "exam"}
         />
       )}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { Attempt } from "../../../packages/contracts/index.js";
+import type { ReactNode } from "react";
+import type { Attempt, Question } from "../../../packages/contracts/index.js";
 import { ApiError, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { Alert, ValidatedForm } from "./ui.js";
@@ -16,6 +17,7 @@ export type AttemptFormProps = {
   onSubmit: (answers: Record<string, string>) => Promise<void>;
   onCancel: () => Promise<void>;
   onFinish?: (unacceptedChanges?: boolean) => Promise<void>;
+  renderAssistance?: (question: Question) => ReactNode;
 };
 export function AssessmentWorkspace({
   attempt,
@@ -24,6 +26,7 @@ export function AssessmentWorkspace({
   onSubmit,
   onCancel,
   onFinish,
+  renderAssistance,
 }: AttemptFormProps) {
   const { t, locale } = useApp(),
     c = assessmentCopy(locale),
@@ -73,6 +76,7 @@ export function AssessmentWorkspace({
   ).length;
   return (
     <div className="assessment-workspace">
+      {attempt.mode === "practice" && renderAssistance?.(q)}
       <div className="assessment-header">
         <div className="assessment-toolbar">
           <span>

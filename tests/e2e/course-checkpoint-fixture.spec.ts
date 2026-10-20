@@ -84,6 +84,22 @@ async function setup(page: Page, loseFirstAcknowledgement = false) {
           courseId: "test",
           scope: "course-checkpoint",
           mode: input.mode ?? "exam",
+          ...(input.mode === "practice"
+            ? {
+                practiceSources: [
+                  {
+                    questionId: "read",
+                    lessonId: "source-unit",
+                    lessonVersion: 3,
+                  },
+                  {
+                    questionId: "listen",
+                    lessonId: "second-unit",
+                    lessonVersion: 2,
+                  },
+                ],
+              }
+            : {}),
           state: "open",
           language: "en",
           expiresAt: new Date(Date.now() + 5940000).toISOString(),
@@ -401,4 +417,53 @@ test("checkpoint UI: all system locales preserve the course-language question an
   await expect(
     page.getByText("Why did the meeting change?", { exact: true }),
   ).toBeVisible();
+});
+
+test("checkpoint assisted practice changes exact lesson scope with the selected question and clears the previous chat", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page
+    .getByLabel("Assessment mode", { exact: true })
+    .selectOption("practice");
+  await expect(page.locator(".checkpoint-preparation")).toContainText(
+    "99 minutes",
+  );
+  await page.locator("[data-checkpoint-start]").click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  await expect(page.locator(".assistant-bubble")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Lesson assistant", exact: true })
+    .click();
+  await expect
+    .poll(() => state.helpRequests.at(-1)?.scope)
+    .toEqual({
+      kind: "lesson",
+      lessonId: "source-unit",
+      version: 3,
+    });
+  await page.getByLabel("Your question", { exact: true }).fill("student");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("log")).toContainText("student là người học.");
+  expect(state.helpRequests.at(-1)?.locale).toBe("vi");
+  await page
+    .getByRole("button", { name: "Close assistant", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Next question", exact: true })
+    .click();
+  await expect(page.locator(".assistant-bubble")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Lesson assistant", exact: true })
+    .click();
+  await expect
+    .poll(() => state.helpRequests.at(-1)?.scope)
+    .toEqual({
+      kind: "lesson",
+      lessonId: "second-unit",
+      version: 2,
+    });
+  await expect(page.getByRole("log")).not.toContainText(
+    "student là người học.",
+  );
 });

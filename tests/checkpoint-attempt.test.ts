@@ -162,4 +162,25 @@ test("checkpoint attempt: an assisted practice scope remains explicitly practice
     createCheckpointSnapshot(form, manifest),
   );
   assert.equal(view.mode, "practice");
+  assert.deepEqual(
+    view.practiceSources,
+    form.sources.map((source) => ({
+      questionId: source.questionId,
+      lessonId: source.lessonId,
+      lessonVersion: source.lessonVersion,
+    })),
+  );
+  assert.ok(
+    !(
+      "practiceSources" in
+      checkpointAttemptView(row, createCheckpointSnapshot(form, manifest))
+    ),
+    "Formal attempts must not disclose the source context used for assisted practice",
+  );
+  for (const source of view.practiceSources!)
+    assert.deepEqual(Object.keys(source).sort(), [
+      "lessonId",
+      "lessonVersion",
+      "questionId",
+    ]);
 });
