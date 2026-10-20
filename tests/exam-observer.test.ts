@@ -237,6 +237,34 @@ test("logout while an older epoch is being replayed cannot recreate the discarde
   assert.equal(f.data.size, 0);
 });
 
+test("temporary observation admission pressure preserves pending identities and resumes on the next tick", async () => {
+  const create = await factory();
+  const f = fixture();
+  const append = f.options.transport.append;
+  let busy = true;
+  f.options.transport.append = async (batch) => {
+    if (busy)
+      throw Object.assign(new Error("Busy observation budget"), {
+        code: "OBSERVATIONS_BUSY",
+        status: 429,
+      });
+    return append(batch);
+  };
+  const observer = create(f.options);
+  try {
+    await assert.rejects(observer.start());
+    const snapshot = JSON.parse([...f.data.values()][0]!);
+    assert.equal(snapshot.events.length, 3);
+    busy = false;
+    await observer.tick();
+    assert.deepEqual(f.packets[0]!.events, snapshot.events);
+    assert.equal(f.claims(), 2);
+    assert.equal(JSON.parse([...f.data.values()][0]!).events.length, 0);
+  } finally {
+    observer.dispose(true);
+  }
+});
+
 test("retired raw telemetry stops lease retries and discards packets that can no longer be accepted", async () => {
   const create = await factory();
   const f = fixture();

@@ -61,6 +61,17 @@ open/appealed case holds raw events. Archiving preserves a summary/tombstone and
 does not delete grades, grants, accepted answers or review history. No automatic
 daily purge or exact deletion at day 90 guarantee has been implemented.
 
+## Load budget
+
+Observation routes use a per-process admission budget of four active operations
+and two per account, without a waiting queue. Excess traffic receives temporary
+`429 OBSERVATIONS_BUSY` and a one-second retry hint through Gateway; pending event
+identities remain available for the observer's existing next tick. This leaves
+capacity in the ten-connection PostgreSQL pool for other work under pressure from
+this route family. This is not a production throughput result, distributed rate
+limit or guarantee against unrelated workloads saturating the pool. See
+`exam-observation-load-evidence.json` for measured checks and boundaries.
+
 ## Remaining verification
 
 | Scenario                                                                                    | Current status        | Required acceptance evidence                                                                                   |

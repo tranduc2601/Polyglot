@@ -1,8 +1,8 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { createObservationStore } from "./observation-store.js";
 import type { createObservationReviewStore } from "./observation-review.js";
 import { objectSchema, principalOf } from "./http.js";
-import { AppError } from "./security.js";
+import { AppError, type Principal } from "./security.js";
 import {
   OBSERVATION_LIMITS,
   type ObservationBatch,
@@ -35,6 +35,37 @@ export function registerObservationRoutes(
       );
     return store;
   };
+  const active = new Map<string, number>();
+  const throttled = new WeakSet<FastifyRequest>();
+  let total = 0;
+  async function run<T>(
+    request: FastifyRequest,
+    work: (
+      store: NonNullable<Awaited<ReturnType<typeof resolveStore>>>,
+      principal: Principal,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const principal = principalOf(request, secret);
+    const count = active.get(principal.userId) ?? 0;
+    if (total >= 4 || count >= 2) {
+      throttled.add(request);
+      throw new AppError(
+        429,
+        "OBSERVATIONS_BUSY",
+        "Session statistics are busy. Try again shortly.",
+      );
+    }
+    total++;
+    active.set(principal.userId, count + 1);
+    try {
+      return await work(await available(), principal);
+    } finally {
+      total--;
+      const remaining = active.get(principal.userId)! - 1;
+      if (remaining) active.set(principal.userId, remaining);
+      else active.delete(principal.userId);
+    }
+  }
   app.addHook("onSend", async (request, reply, payload) => {
     if (
       (request.url.startsWith(prefix + "/") &&
@@ -44,6 +75,7 @@ export function registerObservationRoutes(
       request.url.startsWith(queuePath)
     )
       reply.header("cache-control", "private, no-store");
+    if (throttled.has(request)) reply.header("retry-after", "1");
     return payload;
   });
   app.post<{ Params: { id: string }; Body: { sessionEpoch: string } }>(
@@ -53,12 +85,8 @@ export function registerObservationRoutes(
       schema: { params, body: objectSchema({ sessionEpoch: uuid }) },
     },
     async (request) => ({
-      data: await (
-        await available()
-      ).claim(
-        principalOf(request, secret),
-        request.params.id,
-        request.body.sessionEpoch,
+      data: await run(request, (store, principal) =>
+        store.claim(principal, request.params.id, request.body.sessionEpoch),
       ),
     }),
   );
@@ -106,9 +134,9 @@ export function registerObservationRoutes(
       },
     },
     async (request) => ({
-      data: await (
-        await available()
-      ).append(principalOf(request, secret), request.params.id, request.body),
+      data: await run(request, (store, principal) =>
+        store.append(principal, request.params.id, request.body),
+      ),
     }),
   );
   app.get<{ Params: { id: string }; Querystring: { ownerId?: string } }>(
@@ -117,12 +145,8 @@ export function registerObservationRoutes(
       schema: { params, querystring: objectSchema({ ownerId: uuid }, []) },
     },
     async (request) => ({
-      data: await (
-        await available()
-      ).summary(
-        principalOf(request, secret),
-        request.params.id,
-        request.query.ownerId,
+      data: await run(request, (store, principal) =>
+        store.summary(principal, request.params.id, request.query.ownerId),
       ),
     }),
   );
@@ -132,12 +156,8 @@ export function registerObservationRoutes(
       schema: { params, querystring: objectSchema({ ownerId: uuid }, []) },
     },
     async (request) => ({
-      data: await (
-        await available()
-      ).reviews.get(
-        principalOf(request, secret),
-        request.params.id,
-        request.query.ownerId,
+      data: await run(request, (store, principal) =>
+        store.reviews.get(principal, request.params.id, request.query.ownerId),
       ),
     }),
   );
@@ -158,12 +178,8 @@ export function registerObservationRoutes(
       },
     },
     async (request) => ({
-      data: await (
-        await available()
-      ).reviews.open(
-        principalOf(request, secret),
-        request.params.id,
-        request.body,
+      data: await run(request, (store, principal) =>
+        store.reviews.open(principal, request.params.id, request.body),
       ),
     }),
   );
@@ -195,13 +211,13 @@ export function registerObservationRoutes(
       },
     },
     async (request) => ({
-      data: await (
-        await available()
-      ).reviews.act(
-        principalOf(request, secret),
-        request.params.id,
-        request.body,
-        request.body.ownerId,
+      data: await run(request, (store, principal) =>
+        store.reviews.act(
+          principal,
+          request.params.id,
+          request.body,
+          request.body.ownerId,
+        ),
       ),
     }),
   );
@@ -209,9 +225,9 @@ export function registerObservationRoutes(
     queuePath,
     { schema: { querystring: objectSchema({}, []) } },
     async (request) => ({
-      data: await (
-        await available()
-      ).reviews.queue(principalOf(request, secret)),
+      data: await run(request, (store, principal) =>
+        store.reviews.queue(principal),
+      ),
     }),
   );
   app.post<{
@@ -231,9 +247,9 @@ export function registerObservationRoutes(
       },
     },
     async (request) => ({
-      data: await (
-        await available()
-      ).retire(principalOf(request, secret), request.body),
+      data: await run(request, (store, principal) =>
+        store.retire(principal, request.body),
+      ),
     }),
   );
 }

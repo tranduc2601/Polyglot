@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  OBSERVATIONS_BUSY: [
+    "Thống kê đang bận. Hãy thử lại sau ít giây; bài làm của bạn vẫn được giữ.",
+    "Session statistics are busy. Try again shortly; your assessment is preserved.",
+    "计时统计暂时繁忙。请稍后重试，您的答题记录仍会保留。",
+  ],
   OBSERVATIONS_UNAVAILABLE: [
     "Thống kê phiên học chưa sẵn sàng. Hãy thử lại sau.",
     "Session statistics are unavailable. Try again later.",

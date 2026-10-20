@@ -241,6 +241,11 @@ export function createGatewayApp(options: {
         headers,
         controller.signal,
       );
+      if (
+        response.status === 429 &&
+        response.payload.error?.code === "OBSERVATIONS_BUSY"
+      )
+        reply.header("retry-after", "1");
       return reply.status(response.status).send(response.payload);
     } finally {
       reply.raw.removeListener("close", disconnected);
