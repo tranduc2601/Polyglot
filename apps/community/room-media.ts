@@ -1,0 +1,433 @@
+import { createHash } from "node:crypto";
+import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { AppError, type Principal } from "../../packages/runtime/security.js";
+import {
+  MEDIA_LIMITS,
+  validMediaSignal,
+  type MediaSignal,
+} from "../../packages/contracts/media-consent.js";
+
+type Match = {
+  id: string;
+  user_a: string;
+  user_b: string;
+  state: string;
+  deadline: Date;
+};
+type Control = { consent_revision: number; signal_sequence: number };
+type Session = {
+  user_id: string;
+  session_epoch: string;
+  auth_session_id: string;
+  lease_until: Date;
+  closed: boolean;
+  epochs_used: number;
+  signal_count: number;
+  description_count: number;
+};
+type Context = { match: Match; control: Control; at: Date };
+type Receipt = {
+  payload_hash: string;
+  sequence: number;
+  received_at: Date;
+  expires_at: Date;
+};
+const fail = (code: string, status = 409): never => {
+  throw new AppError(status, code, "Room media is unavailable.");
+};
+function uuid(value: string) {
+  if (
+    typeof value !== "string" ||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+      value,
+    )
+  )
+    return fail("INVALID_INPUT", 400);
+  return value.toLowerCase();
+}
+function canonical(signal: MediaSignal): MediaSignal {
+  const identity = {
+    requestId: signal.requestId.toLowerCase(),
+    toSessionEpoch: signal.toSessionEpoch.toLowerCase(),
+  };
+  return signal.kind === "candidate"
+    ? {
+        ...identity,
+        kind: "candidate",
+        data: {
+          candidate: signal.data.candidate,
+          sdpMid: signal.data.sdpMid ?? null,
+          sdpMLineIndex: signal.data.sdpMLineIndex ?? null,
+          usernameFragment: signal.data.usernameFragment ?? null,
+        },
+      }
+    : {
+        ...identity,
+        kind: signal.kind,
+        data: { type: signal.kind, sdp: signal.data.sdp },
+      };
+}
+
+export async function createCommunityRoomMediaStore(db: Database) {
+  await db.migrate(
+    "community-media-room-001",
+    `
+    CREATE TABLE community_room_media(room_id UUID PRIMARY KEY REFERENCES matches(id),consent_revision INTEGER NOT NULL DEFAULT 1 CHECK(consent_revision>0),signal_sequence INTEGER NOT NULL DEFAULT 0 CHECK(signal_sequence>=0));
+    CREATE TABLE community_room_media_epochs(room_id UUID NOT NULL REFERENCES community_room_media(room_id),user_id UUID NOT NULL,session_epoch UUID NOT NULL,created_at TIMESTAMPTZ NOT NULL,PRIMARY KEY(room_id,user_id,session_epoch));
+    CREATE TABLE community_room_media_sessions(room_id UUID NOT NULL,user_id UUID NOT NULL,session_epoch UUID NOT NULL,auth_session_id UUID NOT NULL,lease_until TIMESTAMPTZ NOT NULL,closed BOOLEAN NOT NULL DEFAULT false,epochs_used INTEGER NOT NULL CHECK(epochs_used BETWEEN 1 AND 16),signal_count INTEGER NOT NULL DEFAULT 0 CHECK(signal_count BETWEEN 0 AND 128),description_count INTEGER NOT NULL DEFAULT 0 CHECK(description_count BETWEEN 0 AND 8),PRIMARY KEY(room_id,user_id),FOREIGN KEY(room_id,user_id,session_epoch) REFERENCES community_room_media_epochs(room_id,user_id,session_epoch));
+    CREATE TABLE community_room_media_signals(room_id UUID NOT NULL REFERENCES community_room_media(room_id),sequence INTEGER NOT NULL,sender_id UUID NOT NULL,sender_epoch UUID NOT NULL,recipient_id UUID NOT NULL,recipient_epoch UUID NOT NULL,signal JSONB NOT NULL CHECK(jsonb_typeof(signal)='object'),created_at TIMESTAMPTZ NOT NULL,expires_at TIMESTAMPTZ NOT NULL,PRIMARY KEY(room_id,sequence));
+    CREATE INDEX community_room_media_signal_read ON community_room_media_signals(room_id,recipient_id,recipient_epoch,sequence);
+    CREATE INDEX community_room_media_signal_expiry ON community_room_media_signals(room_id,expires_at,sequence);
+    CREATE TABLE community_room_media_signal_receipts(room_id UUID NOT NULL,sender_id UUID NOT NULL,sender_epoch UUID NOT NULL,request_id UUID NOT NULL,payload_hash TEXT NOT NULL CHECK(length(payload_hash)=64),sequence INTEGER NOT NULL,received_at TIMESTAMPTZ NOT NULL,expires_at TIMESTAMPTZ NOT NULL,PRIMARY KEY(room_id,sender_id,sender_epoch,request_id),FOREIGN KEY(room_id,sender_id,sender_epoch) REFERENCES community_room_media_epochs(room_id,user_id,session_epoch));
+  `,
+  );
+  async function locked<T>(
+    p: Principal,
+    roomId: string,
+    work: (tx: SqlClient, context: Context) => Promise<T>,
+  ) {
+    const room = uuid(roomId),
+      owner = uuid(p.userId);
+    uuid(p.sessionId);
+    return db.transaction(async (tx) => {
+      const match = (
+        await tx.query<Match>(
+          "SELECT id,user_a,user_b,state,deadline FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2) FOR SHARE",
+          [room, owner],
+        )
+      ).rows[0];
+      if (!match) return fail("ROOM_NOT_FOUND", 404);
+      if (match.state === "offered") return fail("MEDIA_ROOM_NOT_ACTIVE");
+      if (match.state !== "active") return fail("MEDIA_ROOM_CLOSED");
+      await tx.query(
+        "INSERT INTO community_room_media(room_id) VALUES($1) ON CONFLICT DO NOTHING",
+        [room],
+      );
+      const control = (
+        await tx.query<Control>(
+          "SELECT consent_revision,signal_sequence FROM community_room_media WHERE room_id=$1 FOR UPDATE",
+          [room],
+        )
+      ).rows[0]!;
+      const at = (
+        await tx.query<{ at: Date }>("SELECT clock_timestamp() AS at")
+      ).rows[0]!.at;
+      if (+match.deadline <= +at) return fail("MEDIA_ROOM_CLOSED");
+      if (
+        (
+          await tx.query(
+            "SELECT 1 FROM restrictions WHERE user_id=ANY($1::uuid[]) AND until_at>$2 LIMIT 1",
+            [[match.user_a, match.user_b], at],
+          )
+        ).rows.length
+      )
+        return fail("COMMUNITY_RESTRICTED", 403);
+      if (
+        (
+          await tx.query(
+            "SELECT 1 FROM blocks WHERE (user_id=$1 AND target_id=$2) OR (user_id=$2 AND target_id=$1)",
+            [match.user_a, match.user_b],
+          )
+        ).rows.length
+      )
+        return fail("PARTNER_BLOCKED");
+      await tx.query(
+        "DELETE FROM community_room_media_signals WHERE room_id=$1 AND sequence IN (SELECT sequence FROM community_room_media_signals WHERE room_id=$1 AND expires_at<=$2 ORDER BY sequence LIMIT 32)",
+        [room, at],
+      );
+      return work(tx, { match, control, at });
+    });
+  }
+  const session = async (tx: SqlClient, roomId: string, ownerId: string) =>
+    (
+      await tx.query<Session>(
+        "SELECT * FROM community_room_media_sessions WHERE room_id=$1 AND user_id=$2",
+        [roomId, ownerId],
+      )
+    ).rows[0];
+  const active = (row: Session | undefined, at: Date) =>
+    !!row && !row.closed && +row.lease_until > +at;
+  async function owned(
+    tx: SqlClient,
+    p: Principal,
+    context: Context,
+    epoch: string,
+  ) {
+    const row = await session(tx, context.match.id, uuid(p.userId));
+    if (
+      !row ||
+      !active(row, context.at) ||
+      row.session_epoch !== uuid(epoch) ||
+      row.auth_session_id !== uuid(p.sessionId)
+    )
+      return fail("MEDIA_SESSION_ENDED");
+    return row;
+  }
+  const peerId = (context: Context, p: Principal) =>
+    context.match.user_a === uuid(p.userId)
+      ? context.match.user_b
+      : context.match.user_a;
+  async function invalidate(tx: SqlClient, context: Context) {
+    context.control.consent_revision = (
+      await tx.query<{ consent_revision: number }>(
+        "UPDATE community_room_media SET consent_revision=consent_revision+1 WHERE room_id=$1 RETURNING consent_revision",
+        [context.match.id],
+      )
+    ).rows[0]!.consent_revision;
+  }
+  async function view(
+    tx: SqlClient,
+    p: Principal,
+    context: Context,
+    own: Session,
+  ) {
+    const otherId = peerId(context, p),
+      peer = await session(tx, context.match.id, otherId);
+    const currentPeer =
+      peer && active(peer, context.at)
+        ? {
+            userId: peer.user_id,
+            sessionEpoch: peer.session_epoch,
+            leaseUntil: peer.lease_until.toISOString(),
+          }
+        : null;
+    return {
+      roomId: context.match.id,
+      ownerId: own.user_id,
+      state: context.match.state,
+      sessionEpoch: own.session_epoch,
+      leaseUntil: own.lease_until.toISOString(),
+      serverTime: context.at.toISOString(),
+      consentRevision: context.control.consent_revision,
+      polite: own.user_id.localeCompare(otherId) > 0,
+      peer: currentPeer,
+      participants: [
+        { userId: own.user_id, sessionEpoch: own.session_epoch },
+        ...(currentPeer
+          ? [
+              {
+                userId: currentPeer.userId,
+                sessionEpoch: currentPeer.sessionEpoch,
+              },
+            ]
+          : []),
+      ],
+    };
+  }
+  const receiptView = (receipt: Receipt) => ({
+    sequence: receipt.sequence,
+    receivedAt: receipt.received_at.toISOString(),
+    expiresAt: receipt.expires_at.toISOString(),
+  });
+  return {
+    async claim(p: Principal, roomId: string, sessionEpoch: string) {
+      const epoch = uuid(sessionEpoch);
+      return locked(p, roomId, async (tx, context) => {
+        const own = await session(tx, context.match.id, uuid(p.userId));
+        const until = new Date(
+          Math.min(
+            +context.match.deadline,
+            +context.at + MEDIA_LIMITS.leaseSeconds * 1000,
+          ),
+        );
+        if (own?.session_epoch === epoch) {
+          if (!active(own, context.at)) return fail("MEDIA_SESSION_ENDED");
+          if (own.auth_session_id !== uuid(p.sessionId))
+            return fail("MEDIA_WRITER_BUSY");
+          const renewed = (
+            await tx.query<Session>(
+              "UPDATE community_room_media_sessions SET lease_until=$3 WHERE room_id=$1 AND user_id=$2 RETURNING *",
+              [context.match.id, p.userId, until],
+            )
+          ).rows[0]!;
+          return view(tx, p, context, renewed);
+        }
+        if (
+          (
+            await tx.query(
+              "SELECT 1 FROM community_room_media_epochs WHERE room_id=$1 AND user_id=$2 AND session_epoch=$3",
+              [context.match.id, p.userId, epoch],
+            )
+          ).rows.length
+        )
+          return fail("MEDIA_SESSION_ENDED");
+        if (active(own, context.at)) return fail("MEDIA_WRITER_BUSY");
+        if (own && own.epochs_used >= 16)
+          return fail("MEDIA_SESSION_LIMIT", 429);
+        await tx.query(
+          "INSERT INTO community_room_media_epochs(room_id,user_id,session_epoch,created_at) VALUES($1,$2,$3,$4)",
+          [context.match.id, p.userId, epoch, context.at],
+        );
+        const current = (
+          await tx.query<Session>(
+            `INSERT INTO community_room_media_sessions(room_id,user_id,session_epoch,auth_session_id,lease_until,epochs_used) VALUES($1,$2,$3,$4,$5,1)
+          ON CONFLICT(room_id,user_id) DO UPDATE SET session_epoch=EXCLUDED.session_epoch,auth_session_id=EXCLUDED.auth_session_id,lease_until=EXCLUDED.lease_until,closed=false,epochs_used=community_room_media_sessions.epochs_used+1,signal_count=0,description_count=0 RETURNING *`,
+            [context.match.id, p.userId, epoch, p.sessionId, until],
+          )
+        ).rows[0]!;
+        await invalidate(tx, context);
+        return view(tx, p, context, current);
+      });
+    },
+    async state(p: Principal, roomId: string, sessionEpoch: string) {
+      return locked(p, roomId, async (tx, context) =>
+        view(tx, p, context, await owned(tx, p, context, sessionEpoch)),
+      );
+    },
+    async closeSession(p: Principal, roomId: string, sessionEpoch: string) {
+      const epoch = uuid(sessionEpoch);
+      return locked(p, roomId, async (tx, context) => {
+        const own = await session(tx, context.match.id, uuid(p.userId));
+        if (
+          !own ||
+          own.session_epoch !== epoch ||
+          own.auth_session_id !== uuid(p.sessionId)
+        )
+          return fail("MEDIA_SESSION_ENDED");
+        if (!own.closed) {
+          await tx.query(
+            "UPDATE community_room_media_sessions SET closed=true,lease_until=LEAST(lease_until,$3) WHERE room_id=$1 AND user_id=$2",
+            [context.match.id, p.userId, context.at],
+          );
+          await invalidate(tx, context);
+        }
+        return { closed: true };
+      });
+    },
+    async signal(
+      p: Principal,
+      roomId: string,
+      sessionEpoch: string,
+      input: unknown,
+    ) {
+      if (!validMediaSignal(input)) return fail("INVALID_INPUT", 400);
+      const signal = canonical(input);
+      const digest = createHash("sha256")
+        .update(JSON.stringify([uuid(sessionEpoch), signal]))
+        .digest("hex");
+      return locked(p, roomId, async (tx, context) => {
+        const own = await owned(tx, p, context, sessionEpoch);
+        const otherId = peerId(context, p),
+          peer = await session(tx, context.match.id, otherId);
+        if (
+          !peer ||
+          !active(peer, context.at) ||
+          peer.session_epoch !== signal.toSessionEpoch
+        )
+          return fail("MEDIA_PEER_CHANGED");
+        const prior = (
+          await tx.query<Receipt>(
+            "SELECT * FROM community_room_media_signal_receipts WHERE room_id=$1 AND sender_id=$2 AND sender_epoch=$3 AND request_id=$4",
+            [context.match.id, p.userId, own.session_epoch, signal.requestId],
+          )
+        ).rows[0];
+        if (prior) {
+          if (prior.payload_hash !== digest)
+            return fail("IDEMPOTENCY_CONFLICT");
+          return receiptView(prior);
+        }
+        if (
+          own.signal_count >= MEDIA_LIMITS.signalsPerEpoch ||
+          (signal.kind !== "candidate" &&
+            own.description_count >= MEDIA_LIMITS.descriptionsPerEpoch)
+        )
+          return fail("MEDIA_SIGNAL_LIMIT", 429);
+        const sequence = (
+          await tx.query<{ signal_sequence: number }>(
+            "UPDATE community_room_media SET signal_sequence=signal_sequence+1 WHERE room_id=$1 RETURNING signal_sequence",
+            [context.match.id],
+          )
+        ).rows[0]!.signal_sequence;
+        const expiresAt = new Date(
+          Math.min(
+            +context.match.deadline,
+            +context.at + MEDIA_LIMITS.signalSeconds * 1000,
+          ),
+        );
+        await tx.query(
+          "INSERT INTO community_room_media_signals(room_id,sequence,sender_id,sender_epoch,recipient_id,recipient_epoch,signal,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+          [
+            context.match.id,
+            sequence,
+            p.userId,
+            own.session_epoch,
+            otherId,
+            peer.session_epoch,
+            JSON.stringify(signal),
+            context.at,
+            expiresAt,
+          ],
+        );
+        await tx.query(
+          "INSERT INTO community_room_media_signal_receipts(room_id,sender_id,sender_epoch,request_id,payload_hash,sequence,received_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+          [
+            context.match.id,
+            p.userId,
+            own.session_epoch,
+            signal.requestId,
+            digest,
+            sequence,
+            context.at,
+            expiresAt,
+          ],
+        );
+        await tx.query(
+          "UPDATE community_room_media_sessions SET signal_count=signal_count+1,description_count=description_count+$3 WHERE room_id=$1 AND user_id=$2",
+          [context.match.id, p.userId, signal.kind === "candidate" ? 0 : 1],
+        );
+        return receiptView({
+          sequence,
+          received_at: context.at,
+          expires_at: expiresAt,
+          payload_hash: digest,
+        });
+      });
+    },
+    async signals(
+      p: Principal,
+      roomId: string,
+      sessionEpoch: string,
+      after: number,
+    ) {
+      if (!Number.isSafeInteger(after) || after < 0 || after > 1000000)
+        return fail("INVALID_INPUT", 400);
+      return locked(p, roomId, async (tx, context) => {
+        const own = await owned(tx, p, context, sessionEpoch);
+        if (after > context.control.signal_sequence)
+          return fail("INVALID_INPUT", 400);
+        const peer = await session(tx, context.match.id, peerId(context, p));
+        const rows =
+          peer && active(peer, context.at)
+            ? (
+                await tx.query<{
+                  sequence: number;
+                  sender_epoch: string;
+                  signal: MediaSignal;
+                  created_at: Date;
+                }>(
+                  `SELECT sequence,sender_epoch,signal,created_at FROM community_room_media_signals WHERE room_id=$1 AND recipient_id=$2 AND recipient_epoch=$3 AND sender_epoch=$4 AND sequence>$5 AND expires_at>$6 ORDER BY sequence LIMIT ${MEDIA_LIMITS.signalPage}`,
+                  [
+                    context.match.id,
+                    p.userId,
+                    own.session_epoch,
+                    peer.session_epoch,
+                    after,
+                    context.at,
+                  ],
+                )
+              ).rows
+            : [];
+        return {
+          items: rows.map((row) => ({
+            sequence: row.sequence,
+            fromSessionEpoch: row.sender_epoch,
+            signal: row.signal,
+            createdAt: row.created_at.toISOString(),
+          })),
+          nextCursor: rows.at(-1)?.sequence ?? after,
+          serverTime: context.at.toISOString(),
+        };
+      });
+    },
+  };
+}
