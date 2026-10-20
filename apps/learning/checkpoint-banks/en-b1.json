@@ -1,0 +1,570 @@
+{
+  "schemaVersion": 1,
+  "courseId": "en-b1",
+  "revision": "p08-en-b1-items-1",
+  "blueprintRevision": "p08-source-pairs-1",
+  "provenance": "AI-SYNTHESIZED",
+  "reviewStatus": "author-checked",
+  "entries": [
+    {
+      "lessonId": "en-b1-01",
+      "sourceSha256": "2ceb1a3148518b5467e8fdf391ee1398fd1319f4e46914dae115ec664f1a5f09",
+      "reading": {
+        "prompt": "Which sequence explains how Maya got her shopping back?",
+        "options": [
+          "She returned across the closed bridge.",
+          "The driver immediately turned the same boat around.",
+          "The driver called a colleague, who brought it on the next boat.",
+          "The older man carried it to her home."
+        ],
+        "answer": "The driver called a colleague, who brought it on the next boat.",
+        "feedback": "The driver could not turn back immediately, so a colleague found the bag and brought it on the following boat.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What did Maya do while waiting under the shelter?",
+        "options": [
+          "Helped protect another passenger's cake",
+          "Repaired a bicycle tyre",
+          "Bought a new dinner",
+          "Called the council to open the bridge"
+        ],
+        "answer": "Helped protect another passenger's cake",
+        "feedback": "Maya helped the woman protect her cake from the rain while waiting.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-02",
+      "sourceSha256": "698de159ae2b86a4524f7dce1dc7e6e70c7fdb8007ead9894379ba970a98ac26",
+      "reading": {
+        "prompt": "Which claim accurately describes the repair café equipment?",
+        "options": [
+          "The organisers have bought every tool new.",
+          "Tools have been borrowed from a local college.",
+          "Visitors must bring all their own tools.",
+          "The café has stopped accepting objects because it has no tools."
+        ],
+        "answer": "Tools have been borrowed from a local college.",
+        "feedback": "The organisers have not bought expensive equipment yet; instead they borrow college tools.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What fault was found in the visitor's radio?",
+        "options": [
+          "A broken case",
+          "A missing battery cover",
+          "A wet speaker",
+          "A loose wire"
+        ],
+        "answer": "A loose wire",
+        "feedback": "Daniel and an experienced volunteer found a loose wire and repaired it together.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b1-03",
+      "sourceSha256": "3148bea6d9f4833297d35b7018938a023d9be80fd48fdbe9d82dee61feb53a2a",
+      "reading": {
+        "prompt": "Which part of the original arrangements must be reconsidered after Leo's message?",
+        "options": [
+          "Meeting him outside the station on arrival",
+          "The existence of the booked train tickets",
+          "Whether the museum opens at all",
+          "Whether Amina knows her sister"
+        ],
+        "answer": "Meeting him outside the station on arrival",
+        "feedback": "Leo is now working until midday and suggests the market first, changing the original station meeting.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What do the visitors intend to do with their purchases before the river walk?",
+        "options": [
+          "Carry every bag all afternoon",
+          "Leave them at the market",
+          "Leave them at Leo's flat",
+          "Send them home by post"
+        ],
+        "answer": "Leave them at Leo's flat",
+        "feedback": "They agree to leave any shopping at Leo's flat before walking to the river.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-04",
+      "sourceSha256": "25ecedff9f3d5ada5dec845d4e35b3079418d7714d0383b77d78449171e67ce2",
+      "reading": {
+        "prompt": "Which pair makes the book-fair plan ready for a change of conditions?",
+        "options": [
+          "A promise of sunshine and no indoor option",
+          "Free books for everyone and no labels",
+          "Only online updates and no named roles",
+          "An indoor alternative and a backup person for each task"
+        ],
+        "answer": "An indoor alternative and a backup person for each task",
+        "feedback": "The group has a hall option if it rains, and each volunteer names a backup person.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. By what time will the final location be posted?",
+        "options": [
+          "Seven o'clock",
+          "Eight o'clock",
+          "Nine o'clock",
+          "Twelve o'clock"
+        ],
+        "answer": "Eight o'clock",
+        "feedback": "The final location will be posted by eight o'clock.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b1-05",
+      "sourceSha256": "aa9525c9a39dea410fe7f970b46e310ec80609ff6930a628bbc04ff9213ce028",
+      "reading": {
+        "prompt": "Which example shows Oliver using a local service for a practical need?",
+        "options": [
+          "Buying a drill from Grace",
+          "Paying Leila to repair his shelves",
+          "Borrowing a suitable tool at the workshop",
+          "Closing the garden noticeboard"
+        ],
+        "answer": "Borrowing a suitable tool at the workshop",
+        "feedback": "The workshop lends tools, and a resident helps Oliver choose a drill for his shelves.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. When is the workshop open?",
+        "options": [
+          "Wednesday evenings",
+          "Every morning before sunrise",
+          "Only Saturday mornings",
+          "Sunday afternoons"
+        ],
+        "answer": "Wednesday evenings",
+        "feedback": "The workshop opens on Wednesday evenings.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-06",
+      "sourceSha256": "2c1afcb73077c9efdb30b545e9755c8a2dc622070578e586c1341d23d947f161",
+      "reading": {
+        "prompt": "What must a flatmate do before using another resident's food?",
+        "options": [
+          "Agree to cook every meal together",
+          "Wait until the two-week review",
+          "Buy a new set of cleaning products",
+          "Tell the other people first"
+        ],
+        "answer": "Tell the other people first",
+        "feedback": "Cooking together is optional, but people must tell the others before using their food.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. How will the cost of the first cleaning products be handled?",
+        "options": [
+          "Eva pays for everything permanently.",
+          "Tom buys them first and the group shares the cost.",
+          "Each person buys a separate set.",
+          "The cost is not mentioned."
+        ],
+        "answer": "Tom buys them first and the group shares the cost.",
+        "feedback": "Tom offers to buy the first set, and the group agrees to share the cost.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b1-07",
+      "sourceSha256": "9f6d34059b62b605f08c07d1091ae271a24ab07ed0b62421bfdffe6e728b33bc",
+      "reading": {
+        "prompt": "Which Tuesday update can replace the earlier rumours?",
+        "options": [
+          "The concert is cancelled and no one should rehearse.",
+          "It is now on Friday at the school.",
+          "It remains on Saturday, now in the library meeting room.",
+          "The location is still entirely unknown after the announcement."
+        ],
+        "answer": "It remains on Saturday, now in the library meeting room.",
+        "feedback": "Emma confirms on Tuesday that Saturday performance will use the library meeting room.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Why was the original school hall unavailable?",
+        "options": [
+          "A pipe needed repairing.",
+          "The choir had sold no tickets.",
+          "The library required every singer to leave.",
+          "The event date had never been planned."
+        ],
+        "answer": "A pipe needed repairing.",
+        "feedback": "The school hall was unavailable because a pipe needed repair.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-08",
+      "sourceSha256": "b49f5cee657361d7e7d4345bb24801fc9a005bde110dce83c60acd11e9ed2400",
+      "reading": {
+        "prompt": "Which step occurs after paper sheets have dried but before they become notebooks?",
+        "options": [
+          "They are put back into the water.",
+          "They are sorted as plastic waste.",
+          "They are mixed with heavy paint.",
+          "They are checked for holes."
+        ],
+        "answer": "They are checked for holes.",
+        "feedback": "Dried sheets are checked for holes before being used in notebooks.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Who makes the covers used by the workshop?",
+        "options": [
+          "The local offices donating paper",
+          "A nearby printing shop",
+          "Every visiting student",
+          "The workshop energy supplier"
+        ],
+        "answer": "A nearby printing shop",
+        "feedback": "The covers are made by a nearby printing shop.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-09",
+      "sourceSha256": "8abf9831fcaf9bfc973c8dd57b457ffb421062ad3a4bb3bc684e69eacdbecfc8",
+      "reading": {
+        "prompt": "Which pair connects two different concerns to practical responses?",
+        "options": [
+          "Give every driver a café table and close the side road",
+          "Stop speaking to absent customers and remove all signs",
+          "Provide loading access for heavy goods and clearer delivery signs",
+          "Make every customer carry plants farther and cancel the review"
+        ],
+        "answer": "Provide loading access for heavy goods and clearer delivery signs",
+        "feedback": "Rosa proposes a loading point near the florist and clearer signs for delivery drivers.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Has the council adopted the trial as a permanent policy?",
+        "options": [
+          "No; it will review the trial after a month.",
+          "Yes; the public meeting made it permanent.",
+          "Yes; it must remain for a full year.",
+          "No; it has already cancelled all Saturday restrictions."
+        ],
+        "answer": "No; it will review the trial after a month.",
+        "feedback": "The council has not made a final decision and plans a review after a month.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-10",
+      "sourceSha256": "679966a1d4c761eaf118e9fc882818755c56951eb25d7d30d91e822162e8182c",
+      "reading": {
+        "prompt": "Which summary correctly combines the access change and the meeting arrangement?",
+        "options": [
+          "The meeting moves to Thursday because the room is closed.",
+          "Visitors must use the side entrance, but Friday two o'clock in the meeting room stays booked.",
+          "The session is cancelled until a new front entrance is built.",
+          "The volunteer waits inside because no map is available."
+        ],
+        "answer": "Visitors must use the side entrance, but Friday two o'clock in the meeting room stays booked.",
+        "feedback": "The front entrance closes for repair, while the room, date and time remain unchanged.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Why should any slide file arrive before the session?",
+        "options": [
+          "So the caretaker can repair the entrance",
+          "So the group can choose a new date",
+          "So every volunteer can rewrite it",
+          "So it can be checked on the library computer"
+        ],
+        "answer": "So it can be checked on the library computer",
+        "feedback": "Sending slides by Thursday afternoon allows testing on the library computer.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-11",
+      "sourceSha256": "f8cbad4ee530e130ac54cb5e2259d9db92f0f377daa19be6bc429160365981c6",
+      "reading": {
+        "prompt": "Why could the receptionist not offer Hannah a room in the same guesthouse that night?",
+        "options": [
+          "The guesthouse had closed permanently.",
+          "She had no email confirmation.",
+          "A nearby cycling event had filled every room.",
+          "She refused to say the correct date."
+        ],
+        "answer": "A nearby cycling event had filled every room.",
+        "feedback": "All rooms were occupied because a cycling event was taking place nearby.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What two conditions of the alternative room should Hannah include in her comparison?",
+        "options": [
+          "It costs slightly more and has no breakfast.",
+          "It costs less and includes all meals.",
+          "It is at the same guesthouse and costs the same.",
+          "It has free breakfast but no available route."
+        ],
+        "answer": "It costs slightly more and has no breakfast.",
+        "feedback": "The alternative costs slightly more and does not include breakfast.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b1-12",
+      "sourceSha256": "4bb7c427ccb4552b782ee1c9f6b9f471991044a85ec63cdc68ecab4da29589b9",
+      "reading": {
+        "prompt": "Which action improves the project material after visitors use it?",
+        "options": [
+          "Removing contact details before checking them",
+          "Replacing all local places with advertisements",
+          "Publishing the original map without changes",
+          "Adding clearer information about evening activities"
+        ],
+        "answer": "Adding clearer information about evening activities",
+        "feedback": "Visitor feedback leads the team to add evening-activity details before sharing the map online.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. How large was the welcome-afternoon event on the day?",
+        "options": [
+          "Five visitors",
+          "Twenty-eight attendees",
+          "Sixty sellers",
+          "Three hundred classmates"
+        ],
+        "answer": "Twenty-eight attendees",
+        "feedback": "Twenty-eight people attended the welcome afternoon.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-13",
+      "sourceSha256": "67661f16dc401e28216d831122edaf1be1814c3b15965417510422d1827ac9cd",
+      "reading": {
+        "prompt": "Which conclusion about the hotel bill is justified by the checked records?",
+        "options": [
+          "The deposit was definitely stolen.",
+          "The guest had booked a different hotel.",
+          "A rate mismatch caused breakfast charges; deliberate intent was not established.",
+          "Every hotel charges breakfast twice."
+        ],
+        "answer": "A rate mismatch caused breakfast charges; deliberate intent was not established.",
+        "feedback": "The deposit was recorded, and the mismatch concerned breakfast inclusion. The text does not establish deliberate overcharging.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. After the bill correction, what additional detail does the guest confirm for the next day?",
+        "options": [
+          "The breakfast hours",
+          "A different seminar date",
+          "The room cancellation fee",
+          "A second forty-dollar deposit"
+        ],
+        "answer": "The breakfast hours",
+        "feedback": "The guest confirms breakfast hours after checking the corrected bill.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-14",
+      "sourceSha256": "7791a9bd8ce1cf79d6dba911e852b09f7d11a2c5ae4e650dc49d681e7252ea05",
+      "reading": {
+        "prompt": "Which sequence keeps the attendance count and handout versions consistent?",
+        "options": [
+          "Mia prints first, then Sam guesses the numbers.",
+          "All team members send separate unfinished files.",
+          "The printer decides the chair count before registration.",
+          "Sam sends updated figures by Wednesday noon, then Mia sends the final file by four."
+        ],
+        "answer": "Sam sends updated figures by Wednesday noon, then Mia sends the final file by four.",
+        "feedback": "The figures come from the updated list by noon; Mia edits the handout and submits the finished file by four.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which two arrival times must not be confused?",
+        "options": [
+          "Volunteers at five thirty; visitors at four forty-five",
+          "Volunteers at four forty-five; visitors at five thirty",
+          "All participants at six; no earlier preparation",
+          "Visitors at four; volunteers at six"
+        ],
+        "answer": "Volunteers at four forty-five; visitors at five thirty",
+        "feedback": "Volunteers arrive at quarter to five, while visitors enter at half past five.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-15",
+      "sourceSha256": "20ef9d4cbc173443de308f80d7a10bbb0500e7faaa87841f1531eba11ac7f76e",
+      "reading": {
+        "prompt": "Which belief about the museum vacancy would misread the advertisement?",
+        "options": [
+          "Examples of welcoming visitors can support an application.",
+          "Applicants should state actual availability.",
+          "Applicants must already know every exhibition because there is no training.",
+          "Keeping booking records is relevant experience."
+        ],
+        "answer": "Applicants must already know every exhibition because there is no training.",
+        "feedback": "The advertisement says training is available, so prior knowledge of every exhibition is not required.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which part of Lan's application is removed because it does not support the role?",
+        "options": [
+          "A paragraph about her favourite films",
+          "Her examples from college open days",
+          "Her Saturday-morning work limit",
+          "Her question about available shifts"
+        ],
+        "answer": "A paragraph about her favourite films",
+        "feedback": "Lan removes an unrelated paragraph about favourite films.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-16",
+      "sourceSha256": "922bf7bf8f6e896f77f0554e66e9a34ecf78fb6b3bbc57db34e3cbd2c0b15b2c",
+      "reading": {
+        "prompt": "What should link the physical returned headphones to the updated return record?",
+        "options": [
+          "The colour of the shared table",
+          "The time when the class began",
+          "A general reminder sent to every learner",
+          "A checked item code at the handover"
+        ],
+        "answer": "A checked item code at the handover",
+        "feedback": "Reading the item code and marking that exact item returned connects the physical handover to the record.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. What made the two returned pairs harder to identify at the shared table?",
+        "options": [
+          "Both had been taken to another town.",
+          "Their labels faced down.",
+          "Neither had ever had an item code.",
+          "The learners had not borrowed headphones."
+        ],
+        "answer": "Their labels faced down.",
+        "feedback": "Two similar pairs were left with their labels facing down.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-17",
+      "sourceSha256": "f86d9f35c891b00e1fdef83aa8b92ee1b3224cc75b65aee28ff9501980ca62e8",
+      "reading": {
+        "prompt": "Which wording removes the date ambiguity from the final arrangement?",
+        "options": [
+          "Next Friday, whenever that means",
+          "The coming Friday, in the usual place",
+          "Friday the nineteenth at five in the afternoon, room two",
+          "Friday sometime after the twelfth"
+        ],
+        "answer": "Friday the nineteenth at five in the afternoon, room two",
+        "feedback": "The final confirmation states the calendar date, time and exact room.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. What does the first speaker acknowledge about their own part in the misunderstanding?",
+        "options": [
+          "They could have checked the date instead of assuming.",
+          "They had never agreed to meet at all.",
+          "They deliberately sent the wrong date.",
+          "They had already specified the nineteenth in the first reply."
+        ],
+        "answer": "They could have checked the date instead of assuming.",
+        "feedback": "The speaker acknowledges that checking the date would have avoided an assumption.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-18",
+      "sourceSha256": "dc92dda0ca11cd6f4c926113ec9c80956c4f45df8f929f1ba4ca388cdc9d41fc",
+      "reading": {
+        "prompt": "If Sam pays the stated separate entry price for four Saturday visits, what is the total?",
+        "options": [
+          "Five dollars",
+          "Twenty dollars",
+          "Forty dollars",
+          "No charge because the weekday pass says unlimited"
+        ],
+        "answer": "Twenty dollars",
+        "feedback": "Four separate weekend entries at five dollars each total twenty dollars; the weekday pass does not include them.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which activity is excluded in addition to the weekend restriction?",
+        "options": [
+          "All swimming on weekdays",
+          "All visits after nine in the morning",
+          "Swimming without a coach",
+          "Coached classes"
+        ],
+        "answer": "Coached classes",
+        "feedback": "The pass excludes coached classes as well as weekend entry.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-19",
+      "sourceSha256": "4361c773e59ccb0c99293616a0d6ebb76dd7e3d584b3d0fb081ec160cfe6bb7e",
+      "reading": {
+        "prompt": "Which sentence preserves the tutor's qualification about the suggested routine?",
+        "options": [
+          "Every learner must review every word daily.",
+          "Models should never be used.",
+          "The routine can be adapted and is not a guaranteed fixed schedule for everyone.",
+          "Seeing a familiar answer always proves independent use."
+        ],
+        "answer": "The routine can be adapted and is not a guaranteed fixed schedule for everyone.",
+        "feedback": "The tutor presents adaptable checks, keeps models useful and rejects a guaranteed schedule for everyone.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. In the appointment example, what can the learner recall before needing more practice?",
+        "options": [
+          "The word's definition",
+          "A complete new sentence using the word",
+          "Every possible use in any setting",
+          "The tutor joke word for word"
+        ],
+        "answer": "The word's definition",
+        "feedback": "The learner remembers the definition but is unsure how to use appointment in a sentence.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b1-20",
+      "sourceSha256": "132f3fd39ab6f0a2662e9a737b3e47011decfd00d9dfad7c650479cbbfe5d945",
+      "reading": {
+        "prompt": "Which proposal follows from the revised view without ruling out useful partner feedback?",
+        "options": [
+          "End all pair work because one learner wants time alone",
+          "Require every first attempt to be interrupted by a partner",
+          "Let learners choose tasks only by speed",
+          "Allow focused individual practice and then pair interaction where it fits the task"
+        ],
+        "answer": "Allow focused individual practice and then pair interaction where it fits the task",
+        "feedback": "The revised claim allows individual first attempts and pair work for interaction or message checking.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. What missing detail did Sam notice in the invitation example?",
+        "options": [
+          "A museum entry price",
+          "A meeting time",
+          "A tutor name",
+          "A pronunciation recording"
+        ],
+        "answer": "A meeting time",
+        "feedback": "Sam helped the speaker see that the invitation had no meeting time.",
+        "objectiveIndex": 0
+      }
+    }
+  ]
+}
