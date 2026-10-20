@@ -1,0 +1,535 @@
+{
+  "schemaVersion": 1,
+  "courseId": "en-a1",
+  "revision": "p08-en-a1-items-1",
+  "blueprintRevision": "p08-source-pairs-1",
+  "provenance": "AI-SYNTHESIZED",
+  "reviewStatus": "author-checked",
+  "entries": [
+    {
+      "lessonId": "en-a1-01",
+      "sourceSha256": "d4177ee7e248bb66a27cefe5955041aaa7573fd08fadf2088ac7ac8fed7b2460",
+      "reading": {
+        "prompt": "Which person and country are matched correctly?",
+        "options": [
+          "Maya — India",
+          "Linh — Canada",
+          "Ben — Vietnam",
+          "Maya — Canada"
+        ],
+        "answer": "Maya — India",
+        "feedback": "Maya is from India; Linh is from Vietnam and Ben is from Canada.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which description belongs to Ben?",
+        "options": [
+          "A teacher from India",
+          "A student from Vietnam",
+          "A cook from Canada",
+          "A driver from Canada"
+        ],
+        "answer": "A cook from Canada",
+        "feedback": "Ben is introduced as a cook from Canada.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-02",
+      "sourceSha256": "ceb2a86df2045d0c38da793c7ccf9ba428297e56852e11c954d916a1d74aa945",
+      "reading": {
+        "prompt": "Which statement correctly connects a person to an object?",
+        "options": [
+          "An has the red bag.",
+          "Mai has the red bag.",
+          "Linh has the blue bag.",
+          "Mai has the green bag."
+        ],
+        "answer": "Mai has the red bag.",
+        "feedback": "Mai has the red bag; An has the blue bag and Linh has the green bag.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Where is the phone belonging to Linh?",
+        "options": [
+          "Behind the parents",
+          "Inside the blue bag",
+          "Beside the sister in the photo",
+          "On the table"
+        ],
+        "answer": "On the table",
+        "feedback": "Linh says My phone is on the table.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a1-03",
+      "sourceSha256": "21ea3ce654a2d26bbcb7b796b62db1cf6484dc3d4aebe19f5ec1b1d6afe5a8d8",
+      "reading": {
+        "prompt": "Which items are in the box before anyone takes them?",
+        "options": [
+          "Three pencils and a notebook",
+          "A book and three pencils",
+          "Four erasers and two rulers",
+          "Two erasers and four rulers"
+        ],
+        "answer": "Four erasers and two rulers",
+        "feedback": "Ben has four erasers and two rulers in his box.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Where does Maya ask Ben to put the rulers?",
+        "options": [
+          "Beside the notebook",
+          "Inside the orange notebook",
+          "Under the new table",
+          "Behind the English book"
+        ],
+        "answer": "Beside the notebook",
+        "feedback": "Maya says to put the rulers beside the notebook.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a1-04",
+      "sourceSha256": "3c42a489f97211520f68c593c23b8dbde98d941192d41db164777ce8fd9b11e1",
+      "reading": {
+        "prompt": "Which activity begins at one?",
+        "options": [
+          "The class",
+          "The bus journey",
+          "Lunch",
+          "The reading group"
+        ],
+        "answer": "The reading group",
+        "feedback": "The reading group starts at one, after lunch at twelve thirty.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which bus do Ben and Linh use?",
+        "options": [
+          "Number two",
+          "Number twelve",
+          "Number four",
+          "Number fifteen"
+        ],
+        "answer": "Number twelve",
+        "feedback": "Their bus is number twelve.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-05",
+      "sourceSha256": "d0e093be8da9581e1fd8e922faedf543bd6e14e98af1602ca2d48a23de85a7d9",
+      "reading": {
+        "prompt": "Which two activities belong to Rosa, rather than Leo?",
+        "options": [
+          "Using a computer and finishing at five",
+          "Working at home and starting at eight",
+          "Making bread and finishing at two",
+          "Starting at eight and selling cakes"
+        ],
+        "answer": "Making bread and finishing at two",
+        "feedback": "Rosa makes bread at the bakery and finishes work at two.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What do Rosa and Leo do together at twelve?",
+        "options": ["Eat lunch", "Watch a film", "Make bread", "Start work"],
+        "answer": "Eat lunch",
+        "feedback": "At twelve they eat lunch together.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-06",
+      "sourceSha256": "1e059c81e4fe10d48a8c14b6ed725fb26ee8af92a911cd5a2ee580a4ad6dc374",
+      "reading": {
+        "prompt": "What does Sam do every evening to practise English?",
+        "options": [
+          "Reads for twenty minutes",
+          "Works in the cafe",
+          "Studies French with his sister",
+          "Goes to work at the library"
+        ],
+        "answer": "Reads for twenty minutes",
+        "feedback": "Sam reads for twenty minutes in the evening.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Why is the cafe unsuitable for Linh?",
+        "options": [
+          "It is closed on Saturdays.",
+          "It is too quiet.",
+          "It has no computer.",
+          "It is noisy."
+        ],
+        "answer": "It is noisy.",
+        "feedback": "Linh says she does not study well in a noisy cafe.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-07",
+      "sourceSha256": "527c8221d74f76b3032d178ba13275350d5cbd548e8a15f342cd4c5617646e61",
+      "reading": {
+        "prompt": "Who works together to move the heavy tables?",
+        "options": [
+          "Linh and Mai",
+          "Sam and Ben",
+          "Maya and Linh",
+          "Mai and Maya"
+        ],
+        "answer": "Sam and Ben",
+        "feedback": "Sam can carry the tables with Ben.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which request does Sam accept from Maya?",
+        "options": [
+          "Printing a poster",
+          "Making sandwiches",
+          "Putting a table near the window",
+          "Taking a photograph"
+        ],
+        "answer": "Putting a table near the window",
+        "feedback": "Maya asks Sam to put a table near the window, and he agrees.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a1-08",
+      "sourceSha256": "b80b90f8e108bfaabae6604fdc3182d161081154981e1d6e420834fa36bda192",
+      "reading": {
+        "prompt": "Which sentence gives the key location?",
+        "options": [
+          "It is under the desk.",
+          "It is above the door.",
+          "It is between the window and table.",
+          "It is next to the radio."
+        ],
+        "answer": "It is next to the radio.",
+        "feedback": "The key is next to the radio.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. What is above the door?",
+        "options": ["A clock", "A poster", "A shelf", "A computer"],
+        "answer": "A clock",
+        "feedback": "The room description places the clock above the door.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a1-09",
+      "sourceSha256": "a78f163fb90182f0ecd5fe9121752dc44a9faa8e5b0a16aed4dabd4f0f71b3e4",
+      "reading": {
+        "prompt": "Which quantities appear together on the shopping list?",
+        "options": [
+          "Six apples and four eggs",
+          "Four apples and six eggs",
+          "Four apples and four eggs",
+          "Six apples and six eggs"
+        ],
+        "answer": "Four apples and six eggs",
+        "feedback": "Ben lists four apples and six eggs.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. How much rice is requested from the seller?",
+        "options": ["Two bags", "Four bags", "One bag", "No rice"],
+        "answer": "One bag",
+        "feedback": "Ben asks for one bag of rice.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a1-10",
+      "sourceSha256": "1328c20df1f7125109d9827bf99c1cbdfa4f7c90b9c371d2ae9b9899d6532fd7",
+      "reading": {
+        "prompt": "Which statement describes Linh in the park now?",
+        "options": [
+          "She is reading under a tree.",
+          "She is feeding the birds.",
+          "She is running near the water.",
+          "She is making sandwiches."
+        ],
+        "answer": "She is reading under a tree.",
+        "feedback": "Linh is reading under a tree; the other activities belong to different people.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What are two people nearby doing?",
+        "options": [
+          "Studying English",
+          "Drawing the lake",
+          "Taking photographs",
+          "Playing music"
+        ],
+        "answer": "Playing music",
+        "feedback": "Two people are playing music nearby.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-11",
+      "sourceSha256": "ff994acdd01aa3ffd62e3a611ac68c4309ef76be41010a969138aa0a38ed0aa4",
+      "reading": {
+        "prompt": "Which landmark does Sam pass before the bank?",
+        "options": [
+          "The station on his left",
+          "The library on his right",
+          "The bakery on his right",
+          "The school on his left"
+        ],
+        "answer": "The bakery on his right",
+        "feedback": "The woman tells him to pass the bakery on his right.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. How long is the walk to the library?",
+        "options": [
+          "About fifteen minutes",
+          "About five minutes",
+          "About thirty minutes",
+          "About one hour"
+        ],
+        "answer": "About five minutes",
+        "feedback": "The woman says it is about five minutes on foot.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-12",
+      "sourceSha256": "728d930f1fce7204dc885b87294c66a3b7f2506feab3feaadc5ee081e9775ee2",
+      "reading": {
+        "prompt": "Which person brings water and cups to the picnic?",
+        "options": ["Maya", "Ben", "Sam", "Mai"],
+        "answer": "Mai",
+        "feedback": "Mai brings a bottle of water and some cups.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What is Sam doing at the park?",
+        "options": [
+          "Drawing a map",
+          "Buying travel tickets",
+          "Making bread",
+          "Carrying six apples"
+        ],
+        "answer": "Drawing a map",
+        "feedback": "At the park Sam is drawing a map.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a1-13",
+      "sourceSha256": "884335adddf5f33619cbbdab772ada7e60072ac1d4a0d20e8b6c4e976fbe40d6",
+      "reading": {
+        "prompt": "Which summary of the form is correct?",
+        "options": [
+          "Name in green; group in white",
+          "Name in blue; group in green",
+          "Name in white; group in blue",
+          "Name in green; group in blue"
+        ],
+        "answer": "Name in blue; group in green",
+        "feedback": "The teacher wants names in blue and the group in green.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which box belongs to the teacher?",
+        "options": [
+          "The blue box",
+          "The green box",
+          "The white box",
+          "All three boxes"
+        ],
+        "answer": "The white box",
+        "feedback": "The last white box is for the teacher, so the students leave it empty.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a1-14",
+      "sourceSha256": "d69b08a5aeb3c455fa730ae584d9571afb8aa226aacd8a01d83d68cc22aea6c5",
+      "reading": {
+        "prompt": "Which notebook is not part of the purchase?",
+        "options": [
+          "The red one priced at five dollars",
+          "The blue one priced at four dollars",
+          "The blue one paid for with ten dollars",
+          "The notebook for which change is checked"
+        ],
+        "answer": "The red one priced at five dollars",
+        "feedback": "The shopper chooses blue and explicitly does not buy the red notebook.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. How much extra money corrects the first change?",
+        "options": [
+          "Two dollars",
+          "Four dollars",
+          "Five dollars",
+          "One dollar"
+        ],
+        "answer": "One dollar",
+        "feedback": "The shopkeeper gives one more dollar, changing the total change from five to six.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a1-15",
+      "sourceSha256": "0dc2e5e1557de40cbb1003faae984b570da8023abe00579e51c0365de7b69f33",
+      "reading": {
+        "prompt": "Which reason explains moving the plan to Sunday?",
+        "options": [
+          "Saturday is rainy.",
+          "The library is closed on Saturday.",
+          "Kim works on Saturday.",
+          "Sam works on Sunday."
+        ],
+        "answer": "Kim works on Saturday.",
+        "feedback": "Kim works on Saturday and can only meet on Sunday.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. At what time is the final meeting?",
+        "options": ["At nine", "At ten", "At eleven", "At twelve"],
+        "answer": "At ten",
+        "feedback": "They plan to meet at ten on Sunday.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-16",
+      "sourceSha256": "72d5fec3b0f08533c3dcf7ed7e8fe51894e5e5ca56f04b0d993bd723f9ef4327",
+      "reading": {
+        "prompt": "Which interpretation of the first sign is correct?",
+        "options": [
+          "The whole hall is closed.",
+          "Every entrance is open.",
+          "The English event is cancelled.",
+          "The front entrance is closed, but another entrance can be used."
+        ],
+        "answer": "The front entrance is closed, but another entrance can be used.",
+        "feedback": "The sign closes only the front entrance and asks visitors to use the side entrance.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Who shows the visitors the event room?",
+        "options": [
+          "A volunteer at the side door",
+          "A student waiting at the front",
+          "A shopkeeper outside",
+          "A teacher at the bus stop"
+        ],
+        "answer": "A volunteer at the side door",
+        "feedback": "The volunteer at the side door shows them the room.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-17",
+      "sourceSha256": "6175f17105d9e4890214eec3b1d5a4a27cfdce724c81826e35ae003d88740551",
+      "reading": {
+        "prompt": "Which number is correctly confirmed from the card?",
+        "options": ["555 0141", "555 0147", "555 0417", "555 0174"],
+        "answer": "555 0147",
+        "feedback": "The repeated confirmed number is five five five, zero one four seven.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. After checking the card number, what do the learners do?",
+        "options": [
+          "Stop practising immediately",
+          "Ask the teacher for a new room",
+          "Change roles so the first speaker listens",
+          "Erase every digit on both cards"
+        ],
+        "answer": "Change roles so the first speaker listens",
+        "feedback": "Then they change roles; the first speaker listens and checks the other card.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-18",
+      "sourceSha256": "98436ff9f75434c0147cca901f137bee202b4b54c138f1ea9b5e579b945e88c3",
+      "reading": {
+        "prompt": "Which sentence accurately reports the teacher reply?",
+        "options": [
+          "Read page eight and use the lesson recording.",
+          "Come to class at eight on Wednesday.",
+          "Skip the lesson without reviewing it.",
+          "Ask for the entire lesson to be repeated by message."
+        ],
+        "answer": "Read page eight and use the lesson recording.",
+        "feedback": "The teacher gives page eight and the location of the lesson recording.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Who receives Lan's message?",
+        "options": ["Sam", "Kim", "Ana", "Ms Lee"],
+        "answer": "Ms Lee",
+        "feedback": "The message begins Dear Ms Lee.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a1-19",
+      "sourceSha256": "fc7cf0bf39b656cc70c5f4d1d0e56a3feb12e29d6eaa7cea5d6ae1be77c15501",
+      "reading": {
+        "prompt": "Which change keeps the museum visit possible?",
+        "options": [
+          "Keep Saturday although the learner is busy",
+          "Change the visit to Sunday when both are free",
+          "Meet before the museum opens on Saturday",
+          "Cancel lunch and stay until one"
+        ],
+        "answer": "Change the visit to Sunday when both are free",
+        "feedback": "The learner suggests Sunday because Saturday is busy, and Sam is free then.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which detail is agreed to avoid a problem with lunch?",
+        "options": [
+          "Visit the market at twelve",
+          "Meet at one instead of ten thirty",
+          "Finish the museum visit at twelve",
+          "Bring lunch to the front door"
+        ],
+        "answer": "Finish the museum visit at twelve",
+        "feedback": "They agree to leave at twelve so the learner can have family lunch at one.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a1-20",
+      "sourceSha256": "12dde20386f9f7febb633830e2b3cf8283d5bfab8105b8be06c6e411a3f3070d",
+      "reading": {
+        "prompt": "Which route matches the welcome instructions?",
+        "options": [
+          "Room four first, then reception",
+          "Upstairs to the class without giving a name",
+          "Wait outside until reception closes",
+          "Reception first, then upstairs to room four"
+        ],
+        "answer": "Reception first, then upstairs to room four",
+        "feedback": "New students give their names at reception before going upstairs to class.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Where is the lift in relation to the stairs?",
+        "options": [
+          "Beside the stairs",
+          "Behind reception on the ground floor only",
+          "Inside room four",
+          "Outside the building"
+        ],
+        "answer": "Beside the stairs",
+        "feedback": "The lift is beside the stairs and reaches the classroom floor.",
+        "objectiveIndex": 0
+      }
+    }
+  ]
+}

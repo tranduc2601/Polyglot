@@ -13,6 +13,28 @@ function authored() {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
+for (const courseId of ["en-a1"]) {
+  test(`checkpoint bank: ${courseId} has twenty source-bound pairs covering real course units`, async () => {
+    const path = `apps/learning/checkpoint-banks/${courseId}.json`;
+    assert.ok(
+      existsSync(path),
+      `${courseId} checkpoint items must be authored`,
+    );
+    const bank = JSON.parse(readFileSync(path, "utf8"));
+    const { validateCheckpointBank } =
+      await import("../apps/learning/checkpoint-bank.js");
+    const source = lessons.filter((lesson) => lesson.courseId === courseId);
+    assert.equal(bank.courseId, courseId);
+    assert.equal(bank.entries.length, 20);
+    assert.deepEqual(validateCheckpointBank(bank, source), []);
+    assert.equal(
+      new Set(bank.entries.map((entry: { lessonId: string }) => entry.lessonId))
+        .size,
+      20,
+    );
+  });
+}
+
 test("checkpoint bank: twenty real foundation units have distinct source-bound reading/listening items", async () => {
   const bank = authored();
   const { validateCheckpointBank } =
@@ -21,6 +43,33 @@ test("checkpoint bank: twenty real foundation units have distinct source-bound r
   assert.equal(bank.provenance, "AI-SYNTHESIZED");
   assert.equal(bank.reviewStatus, "author-checked");
   assert.deepEqual(validateCheckpointBank(bank, units), []);
+});
+
+test("checkpoint bank: Chinese foundations have complete original items in the course language without pinyin hints", async () => {
+  const path = "apps/learning/checkpoint-banks/zh-foundations.json";
+  assert.ok(
+    existsSync(path),
+    "The Chinese foundation checkpoint bank must be authored",
+  );
+  const bank = JSON.parse(readFileSync(path, "utf8"));
+  const { validateCheckpointBank } =
+    await import("../apps/learning/checkpoint-bank.js");
+  assert.equal(bank.entries.length, 20);
+  assert.deepEqual(
+    validateCheckpointBank(
+      bank,
+      lessons.filter((l) => l.courseId === "zh-foundations"),
+    ),
+    [],
+  );
+  for (const entry of bank.entries)
+    for (const item of [entry.reading, entry.listening]) {
+      assert.match(item.prompt, /\p{Script=Han}/u);
+      assert.ok(!/[a-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/iu.test(item.prompt));
+      assert.ok(
+        item.options.every((option: string) => /\p{Script=Han}/u.test(option)),
+      );
+    }
 });
 
 test("checkpoint bank: changing the passage or its declared objectives invalidates its bound assessment items", async () => {

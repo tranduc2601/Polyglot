@@ -1,0 +1,455 @@
+{
+  "schemaVersion": 1,
+  "courseId": "zh-foundations",
+  "revision": "p08-zh-foundations-items-1",
+  "blueprintRevision": "p08-source-pairs-1",
+  "provenance": "AI-SYNTHESIZED",
+  "reviewStatus": "author-checked",
+  "entries": [
+    {
+      "lessonId": "zh-greetings",
+      "sourceSha256": "246e2be7d5d0e9d1a1dfb2d024b8b619bee04eaf2b93c3b0328c6b08ba8d2f6e",
+      "reading": {
+        "prompt": "这段话先做什么，再说名字？",
+        "options": [
+          "先问候，再介绍自己。",
+          "先问价格，再说名字。",
+          "先说再见，再问候。",
+          "先说时间，再问地点。"
+        ],
+        "answer": "先问候，再介绍自己。",
+        "feedback": "先说你好，然后说我叫小明，是问候后介绍自己。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，介绍自己的人叫什么？",
+        "options": ["小林", "王安", "小明", "李林"],
+        "answer": "小明",
+        "feedback": "录音里说我叫小明。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-identity",
+      "sourceSha256": "7a21c2715a8abf98633de27c5ad0676aa676cd6c5cbf358db68dec6ef2f3eb75",
+      "reading": {
+        "prompt": "根据课文，哪句话说明说话人的身份？",
+        "options": ["我是老师。", "我是学生。", "我是店员。", "我是医生。"],
+        "answer": "我是学生。",
+        "feedback": "课文直接说我是学生，并否认是老师。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，哪句话是一个问题？",
+        "options": ["我是学生。", "我不是老师。", "我叫小明。", "你是老师吗？"],
+        "answer": "你是老师吗？",
+        "feedback": "带吗的你是老师吗是在询问对方。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-characters",
+      "sourceSha256": "9c37cfca7647a2f8a66e80d5ae61d6dbdbdde6b1cb6920b6c83c27d59b12f369",
+      "reading": {
+        "prompt": "哪一组按课文顺序出现？",
+        "options": ["口、人、日", "日、人、口", "人、口、日", "人、日、口"],
+        "answer": "人、口、日",
+        "feedback": "前三个单字依次是人、口、日。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，最后说到的短语是哪一个？",
+        "options": ["一天", "一个人", "一张口", "一个口"],
+        "answer": "一天",
+        "feedback": "录音最后说一天。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-foundations-04",
+      "sourceSha256": "715ddc1d220ced64e252110af3dc5574c3924d925f16be35057740cde9997be3",
+      "reading": {
+        "prompt": "安是根据什么选出动物卡的？",
+        "options": ["只看字母", "听老师读音", "看卡片价格", "数桌上的卡"],
+        "answer": "听老师读音",
+        "feedback": "老师先读马，安听后指动物卡；不是只看字母。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，老师一共拿出了几张字卡？",
+        "options": ["一张", "两张", "三张", "四张"],
+        "answer": "四张",
+        "feedback": "开头说老师拿出四张卡。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-foundations-05",
+      "sourceSha256": "fc1220ebe6831f7bd5c080ef221c07858d5ebfcb917e2f1ecfb4e04ac621992f",
+      "reading": {
+        "prompt": "把你好连起来读时，第一个音在这个例子里怎样走？",
+        "options": ["向上走", "一直平着走", "一直向下走", "完全不出声"],
+        "answer": "向上走",
+        "feedback": "安听到连读时第一个音向上走，是前一个三声变为二声。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，先读单字再连读，是为了比较什么？",
+        "options": [
+          "字卡的颜色",
+          "两个字的大小",
+          "单读和连读的声音",
+          "朋友的姓名"
+        ],
+        "answer": "单读和连读的声音",
+        "feedback": "老师让安先单读你和好，再连起来说，用来比较本调和连读。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-06",
+      "sourceSha256": "926a7386aa2331892b7355e9d6b4557892c495bc68b6d56dd29a5de83ac48501",
+      "reading": {
+        "prompt": "哪一种做法符合老师对比较气流的要求？",
+        "options": [
+          "越大声越好",
+          "比较时不要读词",
+          "只看字母不读音",
+          "放松比较，不用喊"
+        ],
+        "answer": "放松比较，不用喊",
+        "feedback": "老师说不用喊，轻松地比较气流。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，安先拿白纸，再拿什么？",
+        "options": ["书本", "票", "杯子", "水果"],
+        "answer": "票",
+        "feedback": "老师先说白纸，安拿白纸；再说票，安拿票。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-07",
+      "sourceSha256": "8fedae0becfd2b926e980390c350142d4078e324fbad214e9c19cb5655c8ac40",
+      "reading": {
+        "prompt": "老师最后要安怎样说这些话？",
+        "options": ["一直捏着鼻子说", "只张嘴不发声", "自然地说", "一直大声喊"],
+        "answer": "自然地说",
+        "feedback": "老师让安自然地说，不要一直捏着鼻子。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，老师先让安说哪个字，再说来？",
+        "options": ["你", "我", "好", "口"],
+        "answer": "你",
+        "feedback": "老师让安先说你，再说来。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-foundations-08",
+      "sourceSha256": "ac46cbe0374ed0a536fac1c809169e189a2ac44d58d657f7f37d414ec512bf54",
+      "reading": {
+        "prompt": "阿姨听清后拿走六个水果，最后留下几个？",
+        "options": ["两个", "六个", "十个", "四个"],
+        "answer": "四个",
+        "feedback": "原先拿出十个，拿走六个后留下安需要的四个。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，安怎样纠正阿姨？",
+        "options": [
+          "不是四个，是十个。",
+          "不是十个，是四个。",
+          "四个和十个都不要。",
+          "四个和十个都要。"
+        ],
+        "answer": "不是十个，是四个。",
+        "feedback": "安说不是十个，是四个，纠正数量。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-09",
+      "sourceSha256": "8543c55132ab841df5d921e6a26a7fd25e1d6d235af2bec93d35bcc87691fe86",
+      "reading": {
+        "prompt": "老师说拼写省略两点以后，读音会怎样？",
+        "options": [
+          "变成乌的音",
+          "不需要再发音",
+          "仍保持原来的圆唇音",
+          "只改变字的意思"
+        ],
+        "answer": "仍保持原来的圆唇音",
+        "feedback": "老师强调读音没有变成乌，拼写变化不等于改成另一个元音。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，最后谁一起去学校？",
+        "options": ["安和同学", "安和老师", "老师和同学", "只有安一个人"],
+        "answer": "安和同学",
+        "feedback": "安说我也去，请等我，最后两人一起去学校。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-10",
+      "sourceSha256": "59fd9057d9b98beaa3f70e2f77613729efd48925db3134adfbf32179f9d18533",
+      "reading": {
+        "prompt": "安用哪句话纠正被听错的姓？",
+        "options": [
+          "我姓成，不姓陈。",
+          "我姓陈，不姓成。",
+          "我姓林，不姓陈。",
+          "我姓成，不姓林。"
+        ],
+        "answer": "我姓陈，不姓成。",
+        "feedback": "安说我姓陈，不姓成，把实际的姓和误听的姓分开。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，老师写下了哪两个字供比较？",
+        "options": ["陈和林", "成和林", "你和来", "陈和成"],
+        "answer": "陈和成",
+        "feedback": "老师写下陈和成，请安听两个韵尾。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-foundations-11",
+      "sourceSha256": "ba26219955ffa42dd5bd475f896e1a43aa38ef38a355b1d372cf2b89959a4388",
+      "reading": {
+        "prompt": "整理前后，书的总数有什么变化？",
+        "options": [
+          "从一本变为三本",
+          "从三本变为一本",
+          "从两本变为四本",
+          "一直只有一本"
+        ],
+        "answer": "从一本变为三本",
+        "feedback": "原来一本，老师又放两本，所以总数从一变三。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，安分好书后请谁检查？",
+        "options": ["小林", "同学", "老师", "店员"],
+        "answer": "老师",
+        "feedback": "安先分好，再请老师检查，老师点头说对。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-12",
+      "sourceSha256": "35fe10d89a1538bec165bbd00e50ea3868ea4e88d5da6fcd4836b93c823c85fe",
+      "reading": {
+        "prompt": "两人核对日期时一起看了什么？",
+        "options": ["姓名卡", "课本", "车票", "日历"],
+        "answer": "日历",
+        "feedback": "发现六日和八日的误读后，两人一起看日历。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，小林最先把哪个日期当成活动日期？",
+        "options": ["六月八日", "六月六日", "八月六日", "八月八日"],
+        "answer": "六月六日",
+        "feedback": "小林最初问是六月六日吗，后来改为六月八日。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-13",
+      "sourceSha256": "9aff484ca3b6fd77f86d3fdf6bf60d81547d18df8e6ebb45c313d61ce9a7333b",
+      "reading": {
+        "prompt": "安先看标签上的字，然后做什么？",
+        "options": [
+          "马上走出教室",
+          "不再找东西",
+          "找对应的东西",
+          "把所有东西拿走"
+        ],
+        "answer": "找对应的东西",
+        "feedback": "安先看字，再找东西，把标签和实物对应起来。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，老师明确说不要拿哪件物品？",
+        "options": ["杯子", "书本", "铅笔", "姓名卡"],
+        "answer": "杯子",
+        "feedback": "老师说请拿铅笔，不是拿杯子。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-14",
+      "sourceSha256": "eb98249f7260670a5a4c2e65e01190204b0a1e883d4aa6cc8f40da9a1ddc3aec",
+      "reading": {
+        "prompt": "两张卡上写的姓名是哪一组？",
+        "options": ["王林和李安", "王安和李林", "王安和小明", "李林和小明"],
+        "answer": "王安和李林",
+        "feedback": "桌上的两张姓名卡写的是王安和李林。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，安寻找王安时先看什么，再看什么？",
+        "options": [
+          "先看名，再看姓",
+          "先看日期，再看号码",
+          "先看号码，再看名",
+          "先看姓，再看名"
+        ],
+        "answer": "先看姓，再看名",
+        "feedback": "课文说先看姓，再看名。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-foundations-15",
+      "sourceSha256": "a21b31b4514b4141561361442192ffccf61ab11dc1008ba0324e9e36479cdbec",
+      "reading": {
+        "prompt": "第二次问路后，安在走之前先做了什么？",
+        "options": [
+          "马上跑回办公室",
+          "先读自己的名字",
+          "用手指方向",
+          "关上所有的门"
+        ],
+        "answer": "用手指方向",
+        "feedback": "安回来问清后，先用手指方向，再往前走。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，第二次按指示走，结果怎样？",
+        "options": [
+          "找到了教室",
+          "又走进办公室",
+          "走到了图书馆",
+          "没有离开门口"
+        ],
+        "answer": "找到了教室",
+        "feedback": "第二次确认方向后，这次找到教室了。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-16",
+      "sourceSha256": "4526b6bad1fc8475412c486cdd7caa5e3c586d04743f6c42ff039e4065230fb1",
+      "reading": {
+        "prompt": "哪一组字与部件例子相符？",
+        "options": [
+          "你有口，吃有单人旁",
+          "你有单人旁，吃有口",
+          "你和吃都有围字框",
+          "你和吃都没有部件"
+        ],
+        "answer": "你有单人旁，吃有口",
+        "feedback": "课文用你说明单人旁，用吃说明口部件。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，安把新学的字记在哪里？",
+        "options": ["车票上", "桌子上", "日历上", "小卡上"],
+        "answer": "小卡上",
+        "feedback": "课文最后说安把新字记在小卡上。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-foundations-17",
+      "sourceSha256": "07b3c7bb09548deb570dbd92d5b36df7303ef5fe86aad84c0a1243ecccbbe29a",
+      "reading": {
+        "prompt": "按照老师的要求，安应先看哪部分，再看里面？",
+        "options": ["外面", "字的读音", "卡片背面", "自己的名字"],
+        "answer": "外面",
+        "feedback": "老师说先看外面，再看里面，以分清回的结构。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，为什么不能只随便套两个方框来练字？",
+        "options": [
+          "因为回不能手写",
+          "因为口和国完全相同",
+          "因为要跟完整字的笔顺动画练习",
+          "因为所有方框都只写一笔"
+        ],
+        "answer": "因为要跟完整字的笔顺动画练习",
+        "feedback": "老师要求跟笔顺动画练习完整字，不能随便套两个方框。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-18",
+      "sourceSha256": "7e3924fde68241f1ca9de95fda7fed4015bb9d9e62bc65ac8ed83d5556229328",
+      "reading": {
+        "prompt": "安先看课表，是要确认什么？",
+        "options": [
+          "图书馆有没有书",
+          "自己明天是否能在约定时间见面",
+          "小林的姓怎么写",
+          "手机号码有没有改"
+        ],
+        "answer": "自己明天是否能在约定时间见面",
+        "feedback": "安上午有课，查看后确认下午三点可以。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，最后安问的话包含哪些信息？",
+        "options": ["只有日期", "只有地点", "只有时间", "日期、时间和地点"],
+        "answer": "日期、时间和地点",
+        "feedback": "安重复明天下午三点和图书馆门口，再问对吗。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-19",
+      "sourceSha256": "5347bc700edce760d6b7fb21c1613a8227f85f845c2dfadc7a124569e9481fb3",
+      "reading": {
+        "prompt": "没听清完整号码时，安选择怎样做？",
+        "options": [
+          "只用最后一个数字猜",
+          "不再去教室",
+          "请求重说后再确认",
+          "马上记下随便一个号码"
+        ],
+        "answer": "请求重说后再确认",
+        "feedback": "安没有马上猜，而是请求重说并逐位确认。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，安怎样检查重说后的号码？",
+        "options": [
+          "复述二零三并问对吗",
+          "只问老师的姓名",
+          "再猜另一个号码",
+          "直接说不用再说"
+        ],
+        "answer": "复述二零三并问对吗",
+        "feedback": "安复述二零三，对吗，小林回答对。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-foundations-20",
+      "sourceSha256": "a702b515b3a283ad32a43c3ed2d3d360d4fe830f045b1fed58e71ad1eaa225e1",
+      "reading": {
+        "prompt": "安看消息时，时间、地点、物品的顺序是什么？",
+        "options": [
+          "物品、时间、地点",
+          "地点、物品、时间",
+          "时间、物品、地点",
+          "时间、地点、物品"
+        ],
+        "answer": "时间、地点、物品",
+        "feedback": "安先看时间，再看地点，最后看要带的东西。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，把书放进包后，安又检查了什么？",
+        "options": ["有没有票", "有没有笔", "有没有姓名卡", "有没有杯子"],
+        "answer": "有没有笔",
+        "feedback": "安放好两本书，又检查有没有笔。",
+        "objectiveIndex": 0
+      }
+    }
+  ]
+}
