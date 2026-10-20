@@ -319,21 +319,14 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
           onSubmit={(answers) => submit(answers)}
           onFinish={(retained) => submit({}, true, retained)}
           renderAssistance={(question) => {
-            const source = attempt.practiceSources?.find(
-              (s) => s.questionId === question.id,
-            );
             return (
               <StudyAssistant
                 key={`${attempt.id}:${question.id}`}
-                scope={
-                  source
-                    ? {
-                        kind: "lesson",
-                        lessonId: source.lessonId,
-                        version: source.lessonVersion,
-                      }
-                    : null
-                }
+                scope={{
+                  kind: "checkpointPractice",
+                  attemptId: attempt.id,
+                  questionId: question.id,
+                }}
                 lessonMode
                 locale={locale}
                 explanation={explanation}

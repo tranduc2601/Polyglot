@@ -84,22 +84,6 @@ async function setup(page: Page, loseFirstAcknowledgement = false) {
           courseId: "test",
           scope: "course-checkpoint",
           mode: input.mode ?? "exam",
-          ...(input.mode === "practice"
-            ? {
-                practiceSources: [
-                  {
-                    questionId: "read",
-                    lessonId: "source-unit",
-                    lessonVersion: 3,
-                  },
-                  {
-                    questionId: "listen",
-                    lessonId: "second-unit",
-                    lessonVersion: 2,
-                  },
-                ],
-              }
-            : {}),
           state: "open",
           language: "en",
           expiresAt: new Date(Date.now() + 5940000).toISOString(),
@@ -419,7 +403,7 @@ test("checkpoint UI: all system locales preserve the course-language question an
   ).toBeVisible();
 });
 
-test("checkpoint assisted practice changes exact lesson scope with the selected question and clears the previous chat", async ({
+test("checkpoint assisted practice binds each question to its owned attempt and clears the previous chat", async ({
   page,
 }) => {
   const state = await setup(page);
@@ -438,9 +422,9 @@ test("checkpoint assisted practice changes exact lesson scope with the selected 
   await expect
     .poll(() => state.helpRequests.at(-1)?.scope)
     .toEqual({
-      kind: "lesson",
-      lessonId: "source-unit",
-      version: 3,
+      kind: "checkpointPractice",
+      attemptId: state.active()!.id,
+      questionId: "read",
     });
   await page.getByLabel("Your question", { exact: true }).fill("student");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
@@ -459,9 +443,9 @@ test("checkpoint assisted practice changes exact lesson scope with the selected 
   await expect
     .poll(() => state.helpRequests.at(-1)?.scope)
     .toEqual({
-      kind: "lesson",
-      lessonId: "second-unit",
-      version: 2,
+      kind: "checkpointPractice",
+      attemptId: state.active()!.id,
+      questionId: "listen",
     });
   await expect(page.getByRole("log")).not.toContainText(
     "student là người học.",

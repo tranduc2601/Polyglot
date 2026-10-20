@@ -105,6 +105,24 @@ export async function createLearningApp({
   const checkpointCourseParams = objectSchema({
     id: { type: "string", pattern: "^[a-z0-9-]{2,80}$" },
   });
+  app.get<{ Params: { id: string; questionId: string } }>(
+    "/v1/attempts/:id/practice-context/:questionId",
+    {
+      schema: {
+        params: objectSchema({
+          id: { type: "string", format: "uuid" },
+          questionId: { type: "string", pattern: "^cp-[a-f0-9]{32}$" },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await repository.checkpointPracticeContext(
+        principalOf(request, secret),
+        request.params.id,
+        request.params.questionId,
+      ),
+    }),
+  );
   app.post<{ Params: { id: string }; Body: { attemptId: string } }>(
     "/v1/courses/:id/placement-access",
     {

@@ -126,6 +126,7 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     enabled = await start(true);
     const repository = await createLearningRepository(db);
     let providerCalls = 0;
+    let lastProviderQuestion = "";
     let duringInference: (() => Promise<void>) | undefined;
     const scopedLesson = units[0]!;
     tutor = await createTutorApp({
@@ -134,6 +135,8 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
       authorize: async (p) => p,
       context: {
         examActive: (p) => repository.activeExam(p),
+        practiceContext: (p, attemptId, questionId) =>
+          repository.checkpointPracticeContext(p, attemptId, questionId),
         lesson: async (id, principal, version) => {
           assert.ok(
             principal && version,
@@ -145,8 +148,9 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
       provider: {
         kind: "local",
         shouldCall: () => true,
-        answer: async ({ lesson }) => {
+        answer: async ({ lesson, question }) => {
           providerCalls++;
+          lastProviderQuestion = question;
           assert.equal(lesson.id, scopedLesson.id);
           assert.equal(lesson.version, scopedLesson.version);
           await duringInference?.();
@@ -490,17 +494,17 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     assert.equal(practiceIssued.statusCode, 201, practiceIssued.body);
     const practice = practiceIssued.json().data;
     assert.equal(practice.mode, "practice");
-    assert.equal(practice.practiceSources.length, 20);
+    assert.ok(!("practiceSources" in practice));
     assert.ok(!("practiceSources" in attempt));
-    for (const source of practice.practiceSources)
-      assert.deepEqual(Object.keys(source).sort(), [
-        "lessonId",
-        "lessonVersion",
-        "questionId",
-      ]);
-    const assistedSource = practice.practiceSources.find(
-      (s: { lessonId: string }) => s.lessonId === scopedLesson.id,
-    );
+    const frozenPractice = (
+      await db.query<{ content: { form: CheckpointForm } }>(
+        "SELECT content FROM learning_attempts WHERE id=$1",
+        [practice.id],
+      )
+    ).rows[0]!.content.form;
+    const assistedSource = frozenPractice.sources.find(
+      (s) => s.lessonId === scopedLesson.id,
+    )!;
     assert.equal(assistedSource.lessonVersion, scopedLesson.version);
     const practiceHelp = await ask({ ...helpInput, requestId: randomUUID() });
     assert.equal(practiceHelp.statusCode, 200, practiceHelp.body);
@@ -508,6 +512,190 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
       providerCalls,
       3,
       "Assisted practice keeps owned exact-version lesson help available",
+    );
+    const exactPractice = await enabled.inject({
+      method: "GET",
+      url: `/v1/attempts/${practice.id}/practice-context/${assistedSource.questionId}`,
+      headers: headers(),
+    });
+    assert.equal(exactPractice.statusCode, 200, exactPractice.body);
+    const exact = exactPractice.json().data;
+    assert.equal(exact.attemptId, practice.id);
+    assert.equal(exact.question.id, assistedSource.questionId);
+    assert.equal(exact.lesson.id, scopedLesson.id);
+    assert.equal(exact.lesson.version, scopedLesson.version);
+    assert.ok(!("answer" in exact.question) && !("feedback" in exact.question));
+    const practiceScope = {
+      kind: "checkpointPractice",
+      attemptId: practice.id,
+      questionId: assistedSource.questionId,
+    };
+    const questionRequestId = randomUUID();
+    const questionHelp = await tutor.inject({
+      method: "POST",
+      url: "/v1/tutor/chat",
+      headers: headers(),
+      payload: {
+        ...helpInput,
+        requestId: questionRequestId,
+        scope: practiceScope,
+        question: "Explain this question without giving the answer.",
+      },
+    });
+    assert.equal(questionHelp.statusCode, 200, questionHelp.body);
+    assert.equal(providerCalls, 4);
+    assert.ok(lastProviderQuestion.includes(exact.question.prompt));
+    assert.ok(
+      exact.question.options.every((option: string) =>
+        lastProviderQuestion.includes(option),
+      ),
+    );
+    assert.match(
+      questionHelp.json().data.scopeRevision,
+      /^checkpoint-practice:/,
+    );
+    assert.equal(exactPractice.headers["cache-control"], "private, no-store");
+    const helpHistory = await tutor.inject({
+      method: "POST",
+      url: "/v1/tutor/threads/resolve",
+      headers: headers(),
+      payload: { scope: practiceScope },
+    });
+    assert.equal(helpHistory.statusCode, 200, helpHistory.body);
+    assert.equal(helpHistory.json().data.messages.length, 1);
+    assert.equal(
+      helpHistory.json().data.messages[0].question,
+      "Explain this question without giving the answer.",
+    );
+    const otherQuestion = practice.questions.find(
+      (q: { id: string }) => q.id !== assistedSource.questionId,
+    )!;
+    const otherHistory = await tutor.inject({
+      method: "POST",
+      url: "/v1/tutor/threads/resolve",
+      headers: headers(),
+      payload: { scope: { ...practiceScope, questionId: otherQuestion.id } },
+    });
+    assert.equal(otherHistory.statusCode, 200, otherHistory.body);
+    assert.deepEqual(
+      otherHistory.json().data.messages,
+      [],
+      "Practice question threads must stay separate",
+    );
+    for (const [url, userId, status] of [
+      [
+        `/v1/attempts/${attempt.id}/practice-context/${attempt.questions[0].id}`,
+        owner,
+        403,
+      ],
+      [
+        `/v1/attempts/${practice.id}/practice-context/${assistedSource.questionId}`,
+        randomUUID(),
+        404,
+      ],
+      [
+        `/v1/attempts/${practice.id}/practice-context/cp-${"0".repeat(32)}`,
+        owner,
+        404,
+      ],
+    ] as const)
+      assert.equal(
+        (await enabled.inject({ method: "GET", url, headers: headers(userId) }))
+          .statusCode,
+        status,
+      );
+    assert.equal(
+      (
+        await tutor.inject({
+          method: "POST",
+          url: "/v1/tutor/chat",
+          headers: headers(),
+          payload: {
+            ...helpInput,
+            requestId: randomUUID(),
+            scope: { ...practiceScope, lessonId: "client-substitution" },
+          },
+        })
+      ).statusCode,
+      400,
+    );
+    assert.equal(providerCalls, 4);
+
+    await enabled.inject({
+      method: "POST",
+      url: `/v1/attempts/${practice.id}/cancel`,
+      headers: headers(),
+      payload: {},
+    });
+    duringInference = async () => {
+      const next = (await getEligibility()).json().data;
+      const response = await enabled!.inject({
+        method: "POST",
+        url: "/v1/courses/en-everyday/checkpoint/attempts",
+        headers: headers(),
+        payload: {
+          requestId: randomUUID(),
+          releaseId,
+          previewId: next.preview.id,
+          retakeOf: next.preview.retakeOf,
+        },
+      });
+      assert.equal(response.statusCode, 201, response.body);
+      raceAttemptId = response.json().data.id;
+    };
+    const questionRaceId = randomUUID();
+    const questionRace = await tutor.inject({
+      method: "POST",
+      url: "/v1/tutor/chat",
+      headers: headers(),
+      payload: {
+        ...helpInput,
+        scope: practiceScope,
+        requestId: questionRaceId,
+      },
+    });
+    assert.equal(questionRace.statusCode, 403, questionRace.body);
+    assert.equal(providerCalls, 5);
+    assert.equal(
+      (
+        await db.query(
+          "SELECT 1 FROM assistant_messages WHERE user_id=$1 AND request_id=$2",
+          [owner, questionRaceId],
+        )
+      ).rows.length,
+      0,
+    );
+    const practiceReplayDuringExam = await tutor.inject({
+      method: "POST",
+      url: "/v1/tutor/chat",
+      headers: headers(),
+      payload: {
+        ...helpInput,
+        scope: practiceScope,
+        requestId: questionRequestId,
+        question: "Explain this question without giving the answer.",
+      },
+    });
+    assert.equal(
+      practiceReplayDuringExam.statusCode,
+      403,
+      practiceReplayDuringExam.body,
+    );
+    assert.equal(
+      (
+        await tutor.inject({
+          method: "POST",
+          url: "/v1/tutor/threads/resolve",
+          headers: headers(),
+          payload: { scope: practiceScope },
+        })
+      ).statusCode,
+      403,
+    );
+    assert.equal(
+      providerCalls,
+      5,
+      "No saved practice reply or history may bypass an active formal checkpoint",
     );
   } finally {
     if (tutor) await tutor.close();

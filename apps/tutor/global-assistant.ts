@@ -7,11 +7,16 @@ import {
   stringSchema,
   principalOf,
 } from "../../packages/runtime/http.js";
-import type { Lesson, Locale } from "../../packages/contracts/index.js";
+import type {
+  Lesson,
+  Locale,
+  Question,
+} from "../../packages/contracts/index.js";
 import type {
   AssistantChat,
   AssistantReply,
   AssistantScope,
+  CheckpointPracticeContext,
 } from "../../packages/contracts/assistant.js";
 import {
   productAnswer,
@@ -40,6 +45,11 @@ const scopeSchema = {
       kind: { const: "lesson" },
       lessonId: stringSchema(80),
       version: { type: "integer", minimum: 1 },
+    }),
+    objectSchema({
+      kind: { const: "checkpointPractice" },
+      attemptId: id,
+      questionId: { type: "string", pattern: "^cp-[a-f0-9]{32}$" },
     }),
     objectSchema({
       kind: { const: "course" },
@@ -82,6 +92,11 @@ export async function registerGlobalAssistant(
       version?: number,
     ): Promise<Lesson>;
     course(p: Principal, id: string): Promise<AssistantCourseContext>;
+    practiceContext(
+      p: Principal,
+      attemptId: string,
+      questionId: string,
+    ): Promise<CheckpointPracticeContext>;
     resource(p: Principal, id: string): Promise<AssistantResourceContext>;
     allowHelp(p: Principal, signal?: AbortSignal): Promise<void>;
     consumeRate(p: Principal): Promise<void>;
@@ -128,7 +143,17 @@ export async function registerGlobalAssistant(
     "tutor-005",
     "ALTER TABLE assistant_threads ADD COLUMN legacy_course_release_id UUID;",
   );
-  async function resolve(scope: AssistantScope, p: Principal) {
+  async function resolve(
+    scope: AssistantScope,
+    p: Principal,
+  ): Promise<{
+    scope: AssistantScope;
+    scopeRevision: string;
+    lesson?: Lesson;
+    course?: AssistantCourseContext;
+    resource?: AssistantResourceContext;
+    practiceQuestion?: Question;
+  }> {
     if (scope.kind === "product")
       return {
         scope: { kind: "product" } as AssistantScope,
@@ -150,6 +175,33 @@ export async function registerGlobalAssistant(
         } as AssistantScope,
         scopeRevision: `lesson:${lesson.id}:${lesson.version}`,
         lesson,
+      };
+    }
+    if (scope.kind === "checkpointPractice") {
+      const context = await deps.practiceContext(
+        p,
+        scope.attemptId,
+        scope.questionId,
+      );
+      if (
+        context.attemptId !== scope.attemptId ||
+        context.question.id !== scope.questionId ||
+        !/^[a-f0-9]{64}$/.test(context.contentSha256)
+      )
+        throw new AppError(
+          409,
+          "HELP_SCOPE_CHANGED",
+          "Reopen the practice question before asking.",
+        );
+      return {
+        scope: {
+          kind: "checkpointPractice",
+          attemptId: scope.attemptId,
+          questionId: scope.questionId,
+        },
+        scopeRevision: `checkpoint-practice:${scope.attemptId}:${context.contentSha256}`,
+        lesson: context.lesson,
+        practiceQuestion: context.question,
       };
     }
     if (scope.kind === "course") {
@@ -473,40 +525,51 @@ export async function registerGlobalAssistant(
                 [p.userId, scopeKey],
               )
             ).rows.map((row) => row.question);
-            const followup = resolved.lesson
-              ? threadFollowup(
-                  resolved.lesson,
-                  input.question.trim(),
-                  previous,
-                  input.locale,
-                )
-              : undefined;
-            const prepared =
-              followup ??
-              (resolved.course
-                ? courseGuidance(
-                    resolved.course,
+            const contextualQuestion = resolved.practiceQuestion
+              ? JSON.stringify({
+                  practiceQuestion: {
+                    prompt: resolved.practiceQuestion.prompt,
+                    options: resolved.practiceQuestion.options ?? [],
+                  },
+                  learnerQuestion: input.question.trim(),
+                })
+              : input.question.trim();
+            const followup =
+              resolved.lesson && !resolved.practiceQuestion
+                ? threadFollowup(
+                    resolved.lesson,
                     input.question.trim(),
+                    previous,
                     input.locale,
                   )
-                : resolved.resource
-                  ? resourceGuidance(
-                      resolved.resource,
+                : undefined;
+            const prepared = resolved.practiceQuestion
+              ? undefined
+              : (followup ??
+                (resolved.course
+                  ? courseGuidance(
+                      resolved.course,
                       input.question.trim(),
                       input.locale,
                     )
-                  : resolved.lesson
-                    ? lessonGuidance(
-                        resolved.lesson,
+                  : resolved.resource
+                    ? resourceGuidance(
+                        resolved.resource,
                         input.question.trim(),
                         input.locale,
                       )
-                    : productAnswer(input.question.trim(), input.locale));
+                    : resolved.lesson
+                      ? lessonGuidance(
+                          resolved.lesson,
+                          input.question.trim(),
+                          input.locale,
+                        )
+                      : productAnswer(input.question.trim(), input.locale)));
             let result =
               resolved.lesson && !prepared
                 ? await deps.answerLesson(
                     resolved.lesson,
-                    input.question.trim(),
+                    contextualQuestion,
                     input.locale,
                     signal,
                     deadline,

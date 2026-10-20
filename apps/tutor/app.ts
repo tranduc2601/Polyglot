@@ -31,10 +31,16 @@ import { localSpeechProvider, type SpeechProvider } from "./local-speech.js";
 import { registerSpeaking } from "./speaking.js";
 import { registerGlobalAssistant } from "./global-assistant.js";
 import type { DocumentQuestion } from "./document-provider.js";
+import type { CheckpointPracticeContext } from "../../packages/contracts/assistant.js";
 interface Context {
   lesson(id: string, principal?: Principal, version?: number): Promise<Lesson>;
   examActive(p: Principal): Promise<boolean>;
   course?(p: Principal, id: string): Promise<AssistantCourseContext>;
+  practiceContext?(
+    p: Principal,
+    attemptId: string,
+    questionId: string,
+  ): Promise<CheckpointPracticeContext>;
 }
 export async function createTutorApp(options: {
   db: Database;
@@ -88,6 +94,26 @@ export async function createTutorApp(options: {
           "LESSON_NOT_FOUND",
           "Không tìm thấy phiên bản bài học được phép xem.",
         );
+      if (!response.ok && path.includes("/practice-context/")) {
+        if (response.status === 404)
+          throw new AppError(
+            404,
+            "ATTEMPT_NOT_FOUND",
+            "Không tìm thấy ngữ cảnh luyện tập được phép xem.",
+          );
+        if (response.status === 403)
+          throw new AppError(
+            403,
+            "EXAM_NO_HINTS",
+            "Không có trợ giúp trong lượt thi.",
+          );
+        if (response.status === 409)
+          throw new AppError(
+            409,
+            "HELP_SCOPE_CHANGED",
+            "Hãy mở lại câu hỏi luyện tập.",
+          );
+      }
       if (!response.ok) throw new Error("context unavailable");
       return ((await response.json()) as { data: unknown }).data;
     } catch (error) {
@@ -99,7 +125,7 @@ export async function createTutorApp(options: {
       );
     }
   };
-  const context = options.context ?? {
+  const context: Context = options.context ?? {
     lesson: async (id: string, principal?: Principal, version?: number) =>
       remote(
         "learning",
@@ -239,6 +265,14 @@ export async function createTutorApp(options: {
     budgetMs:
       options.requestBudgetMs ?? (provider?.kind === "local" ? 28000 : 3500),
     lesson: context.lesson,
+    practiceContext:
+      context.practiceContext ??
+      (async (p, attemptId, questionId) =>
+        remote(
+          "learning",
+          `/attempts/${encodeURIComponent(attemptId)}/practice-context/${encodeURIComponent(questionId)}`,
+          p,
+        ) as Promise<CheckpointPracticeContext>),
     allowHelp,
     consumeRate,
     historyGeneration,

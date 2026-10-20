@@ -30,6 +30,9 @@ import {
 import { scoreCheckpoint } from "./checkpoint-score.js";
 import { migrateCourseCheckpoints } from "./checkpoint-migration.js";
 import { requireCourseAccess } from "./course-access.js";
+import { publicLesson, type ContentLesson } from "./content.js";
+import { publicQuestion } from "../../packages/contracts/index.js";
+import type { CheckpointPracticeContext } from "../../packages/contracts/assistant.js";
 
 type StoredSnapshot = PreparedCheckpointSnapshot & {
   previewId: string;
@@ -492,6 +495,78 @@ export async function createCourseCheckpointRepository(
     },
     async get(principal: Principal, id: string) {
       return view(db, await ownedAttempt(db, principal, id, false));
+    },
+    async practiceContext(
+      principal: Principal,
+      id: string,
+      questionId: string,
+    ): Promise<CheckpointPracticeContext> {
+      const row = await ownedAttempt(db, principal, id, false);
+      if (
+        row.mode !== "practice" ||
+        (
+          await db.query(
+            "SELECT 1 FROM learning_attempts WHERE user_id=$1 AND mode IN ('exam','placement') AND submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>clock_timestamp() LIMIT 1",
+            [principal.userId],
+          )
+        ).rows.length
+      )
+        throw new AppError(
+          403,
+          "EXAM_NO_HINTS",
+          "Không có trợ giúp trong lượt thi.",
+        );
+      await requireCourseAccess(db, principal, row.course_id);
+      const source = row.content.form.sources.find(
+        (s) => s.questionId === questionId,
+      );
+      const question = row.content.form.questions.find(
+        (q) => q.id === questionId,
+      );
+      if (!source || !question)
+        throw new AppError(
+          404,
+          "QUESTION_NOT_FOUND",
+          "Không tìm thấy câu hỏi.",
+        );
+      const lesson = (
+        await db.query<{ content: ContentLesson }>(
+          `SELECT v.content FROM curriculum_release_lessons p
+        JOIN curriculum_releases r ON r.id=p.release_id AND r.sealed
+        JOIN lesson_revisions v ON v.lesson_id=p.lesson_id AND v.version=p.lesson_version
+        JOIN courses c ON c.id=r.course_id AND c.published JOIN languages l ON l.code=c.language AND l.state='published'
+        WHERE p.release_id=$1 AND p.required AND r.course_id=$2 AND p.lesson_id=$3 AND p.lesson_version=$4`,
+          [
+            row.content.form.releaseId,
+            row.course_id,
+            source.lessonId,
+            source.lessonVersion,
+          ],
+        )
+      ).rows[0]?.content;
+      if (
+        !lesson ||
+        lesson.courseId !== row.course_id ||
+        lesson.id !== source.lessonId ||
+        lesson.version !== source.lessonVersion
+      )
+        throw new AppError(
+          409,
+          "HELP_SCOPE_CHANGED",
+          "Hãy mở lại nội dung trợ giúp.",
+        );
+      return {
+        attemptId: id,
+        question: structuredClone(publicQuestion(question)),
+        lesson: publicLesson(lesson),
+        contentSha256: hash([
+          id,
+          row.content.form.releaseId,
+          row.content.form.bankContentSha256,
+          source,
+          publicQuestion(question),
+        ]),
+      };
     },
     async hasAttempt(principal: Principal, id: string) {
       return (

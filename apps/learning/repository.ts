@@ -363,6 +363,17 @@ export async function createLearningRepository(
     ) {
       return reusePlacementAccess(db, principal, courseId, attemptId);
     },
+    async checkpointPracticeContext(
+      principal: Principal,
+      attemptId: string,
+      questionId: string,
+    ) {
+      return (await requireCheckpoints()).practiceContext(
+        principal,
+        attemptId,
+        questionId,
+      );
+    },
     async attempt(principal: Principal, id: string): Promise<Attempt> {
       const checkpoints = await checkpointRepository();
       if (checkpoints && (await checkpoints.hasAttempt(principal, id)))
