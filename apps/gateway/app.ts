@@ -212,7 +212,7 @@ export function createGatewayApp(options: {
     )
       service = "identity";
     else if (
-      /^\/(?:matchmaking|matches|rooms|rankings|blocks|reports)(?:\/|$)/.test(
+      /^\/(?:matchmaking|matches|rooms|rankings|blocks|reports|media)(?:\/|$)/.test(
         pathname,
       ) ||
       /^\/admin\/(?:reports|restrictions|ranked-observation-reviews)(?:\/|$)/.test(
@@ -243,7 +243,9 @@ export function createGatewayApp(options: {
       );
       if (
         response.status === 429 &&
-        response.payload.error?.code === "OBSERVATIONS_BUSY"
+        ["OBSERVATIONS_BUSY", "MEDIA_BUSY"].includes(
+          response.payload.error?.code ?? "",
+        )
       )
         reply.header("retry-after", "1");
       return reply.status(response.status).send(response.payload);

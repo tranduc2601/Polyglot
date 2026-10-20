@@ -3,6 +3,7 @@ import type { createObservationStore } from "./observation-store.js";
 import type { createObservationReviewStore } from "./observation-review.js";
 import { objectSchema, principalOf } from "./http.js";
 import { AppError, type Principal } from "./security.js";
+import { createOperationBudget } from "./operation-budget.js";
 import {
   OBSERVATION_LIMITS,
   type ObservationBatch,
@@ -35,9 +36,8 @@ export function registerObservationRoutes(
       );
     return store;
   };
-  const active = new Map<string, number>();
   const throttled = new WeakSet<FastifyRequest>();
-  let total = 0;
+  const budget = createOperationBudget("OBSERVATIONS_BUSY");
   async function run<T>(
     request: FastifyRequest,
     work: (
@@ -46,25 +46,11 @@ export function registerObservationRoutes(
     ) => Promise<T>,
   ): Promise<T> {
     const principal = principalOf(request, secret);
-    const count = active.get(principal.userId) ?? 0;
-    if (total >= 4 || count >= 2) {
-      throttled.add(request);
-      throw new AppError(
-        429,
-        "OBSERVATIONS_BUSY",
-        "Session statistics are busy. Try again shortly.",
-      );
-    }
-    total++;
-    active.set(principal.userId, count + 1);
-    try {
-      return await work(await available(), principal);
-    } finally {
-      total--;
-      const remaining = active.get(principal.userId)! - 1;
-      if (remaining) active.set(principal.userId, remaining);
-      else active.delete(principal.userId);
-    }
+    return budget(
+      principal.userId,
+      async () => work(await available(), principal),
+      () => throttled.add(request),
+    );
   }
   app.addHook("onSend", async (request, reply, payload) => {
     if (

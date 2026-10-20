@@ -1,6 +1,41 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  MEDIA_BUSY: [
+    "Kết nối luyện tập đang bận. Hãy thử lại sau ít giây.",
+    "Practice media is busy. Try again shortly.",
+    "练习通话暂时繁忙。请稍后重试。",
+  ],
+  MEDIA_UNAVAILABLE: [
+    "Gọi thoại/video chưa sẵn sàng. Bạn vẫn có thể nhắn tin.",
+    "Voice and video are unavailable. You can still use text chat.",
+    "暂时无法语音或视频通话，您仍可使用文字聊天。",
+  ],
+  MEDIA_TIMEZONE_UNAVAILABLE: [
+    "Chưa xác định được ngày hiện tại cho tài khoản. Hãy thử lại sau.",
+    "The current day for your account is unavailable. Try again later.",
+    "暂时无法确定您账户的当前日期。请稍后重试。",
+  ],
+  MEDIA_PREFERENCES_CHANGED: [
+    "Lựa chọn thiết bị đã thay đổi ở cửa sổ khác. Hãy tải lại rồi chọn lại.",
+    "Device choices changed in another window. Refresh and choose again.",
+    "设备选项已在其他窗口更改。请刷新后重新选择。",
+  ],
+  MEDIA_PREFERENCE_LIMIT: [
+    "Chưa thể lưu thêm thay đổi thiết bị. Hãy thử lại sau.",
+    "More device changes cannot be saved yet. Try again later.",
+    "暂时无法保存更多设备更改。请稍后重试。",
+  ],
+  MEDIA_DAY_CHANGED: [
+    "Ngày hoặc múi giờ đã thay đổi. Hãy xem lại cảnh báo trước khi ghi nhớ lựa chọn.",
+    "The day or timezone changed. Review the warning before remembering your choice.",
+    "日期或时区已改变。请重新查看提醒后再记住您的选择。",
+  ],
+  MEDIA_DEVICE_LIMIT: [
+    "Đã đủ thiết bị được ghi nhớ. Bạn vẫn có thể tiếp tục sau khi xem cảnh báo.",
+    "The remembered device limit has been reached. You can still continue after reviewing the warning.",
+    "已达到可记住的设备数量上限。查看提醒后仍可继续。",
+  ],
   OBSERVATIONS_BUSY: [
     "Thống kê đang bận. Hãy thử lại sau ít giây; bài làm của bạn vẫn được giữ.",
     "Session statistics are busy. Try again shortly; your assessment is preserved.",

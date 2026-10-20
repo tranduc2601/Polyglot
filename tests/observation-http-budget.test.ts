@@ -35,13 +35,20 @@ test("Gateway preserves temporary observation backpressure and its retry hint wi
   learning.post("/v1/attempts/:id/submit", async () => ({
     data: { score: 70 },
   }));
+  learning.get("/v1/media/preferences", async () => {
+    throw new AppError(429, "MEDIA_BUSY", "Temporary media pressure");
+  });
   const identityUrl = await identity.listen({ host: "127.0.0.1", port: 0 }),
     learningUrl = await learning.listen({ host: "127.0.0.1", port: 0 });
   const origin = "http://localhost:5173";
   const gateway = createGatewayApp({
     secret: "admission-gateway-secret",
     origin,
-    services: { identity: identityUrl, learning: learningUrl },
+    services: {
+      identity: identityUrl,
+      learning: learningUrl,
+      community: learningUrl,
+    },
   });
   try {
     const headers = { origin, cookie: "polyglot_session=fixture-token" };
@@ -66,6 +73,13 @@ test("Gateway preserves temporary observation backpressure and its retry hint wi
     });
     assert.equal(grade.statusCode, 200);
     assert.equal(grade.json().data.score, 70);
+    const mediaBusy = await gateway.inject({
+      url: "/api/v1/media/preferences",
+      headers,
+    });
+    assert.equal(mediaBusy.statusCode, 429);
+    assert.equal(mediaBusy.json().error.code, "MEDIA_BUSY");
+    assert.equal(mediaBusy.headers["retry-after"], "1");
   } finally {
     await gateway.close();
     await learning.close();

@@ -13,22 +13,37 @@ import { createCommunityRepository } from "./repository.js";
 import type { RankingPreferenceInput } from "../../packages/contracts/ranking.js";
 import { createCommunityObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
+import {
+  createCommunityMediaStore,
+  identityMediaTimezone,
+  registerCommunityMediaRoutes,
+  type CommunityMediaOptions,
+} from "./media.js";
 export async function createCommunityApp({
   db,
   secret,
   services,
   authorize,
   examObservations = { enabled: process.env.EXAM_OBSERVATIONS_ENABLED === "1" },
+  media = { enabled: process.env.COMMUNITY_MEDIA_ENABLED === "1" },
 }: {
   db: Database;
   secret: string;
   services?: Record<string, string>;
   authorize?: PrincipalValidator;
   examObservations?: { enabled: boolean };
+  media?: CommunityMediaOptions;
 }) {
   const r = await createCommunityRepository(db),
     app = createService("community", db);
   const uuid = { type: "string", format: "uuid" };
+  const mediaStore = media.enabled
+    ? await createCommunityMediaStore(db, {
+        timezoneFor:
+          media.timezoneFor ??
+          identityMediaTimezone(secret, services?.identity),
+      })
+    : null;
   app.addHook("onSend", async (req, reply, payload) => {
     if (req.url.startsWith("/v1/rankings"))
       reply.header("cache-control", "private, no-store");
@@ -39,6 +54,7 @@ export async function createCommunityApp({
     secret,
     authorize ?? identityValidator(secret, services?.identity),
   );
+  registerCommunityMediaRoutes(app, secret, async () => mediaStore);
   const observationSchema =
     examObservations.enabled ||
     (
