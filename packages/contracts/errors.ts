@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  QUESTION_NOT_FOUND: [
+    "Không tìm thấy câu hỏi luyện tập này. Hãy mở lại lượt luyện của bạn.",
+    "This practice question is unavailable. Reopen your own practice attempt.",
+    "找不到此练习题。请重新打开自己的练习。",
+  ],
   PLACEMENT_REUSE_UNAVAILABLE: [
     "Kết quả đầu vào chưa thể dùng lại. Hãy hoàn tất lượt đang mở rồi tải lại hoặc kiểm tra đầu vào.",
     "This placement cannot be reused. Finish any open placement, then refresh or take a placement.",

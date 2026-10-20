@@ -4,6 +4,7 @@ import { errorMessage } from "../packages/contracts/errors.js";
 
 test("checkpoint errors: learners get localized recovery instructions rather than a generic failure or implementation note", () => {
   for (const code of [
+    "QUESTION_NOT_FOUND",
     "PLACEMENT_REUSE_UNAVAILABLE",
     "CHECKPOINTS_UNAVAILABLE",
     "CHECKPOINT_UNAVAILABLE",
