@@ -1,0 +1,570 @@
+{
+  "schemaVersion": 1,
+  "courseId": "en-c2",
+  "revision": "p08-en-c2-items-1",
+  "blueprintRevision": "p08-source-pairs-1",
+  "provenance": "AI-SYNTHESIZED",
+  "reviewStatus": "author-checked",
+  "entries": [
+    {
+      "lessonId": "en-c2-01",
+      "sourceSha256": "ca4c9fbf11bcbb514ed8207b6c28e5da21a153beb513ca0ec937e8ebc887906e",
+      "reading": {
+        "prompt": "After reviewing every comment, the board proceeds without residents' approval. Which judgment separates the original promise from the communication problem?",
+        "options": [
+          "Proceeding need not break the literal review condition, but the earlier exchange could still have invited an expectation of control.",
+          "Proceeding necessarily breaks an express resident-veto promise, whatever the review established.",
+          "Completing review proves that the audience understood the board's authority correctly.",
+          "Residents' applause transfers the board's formal decision authority to the audience."
+        ],
+        "answer": "Proceeding need not break the literal review condition, but the earlier exchange could still have invited an expectation of control.",
+        "feedback": "The express necessary condition was review, not resident approval. Meeting it does not resolve the wider expectation encouraged by the setting.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Which response would acknowledge the trust's part in the misunderstanding without conceding a veto it did not expressly promise?",
+        "options": [
+          "Name the board as decision-maker, acknowledge the unclear assurance, and commit to public reasons before a decision.",
+          "Repeat that no sentence was literally false, leaving the authority and response process unspecified.",
+          "Promise every objection will stop the conversion, describing this as merely a quotation of the original assurance.",
+          "Treat the resident's disappointment as proof that the chair intended to deceive the forum."
+        ],
+        "answer": "Name the board as decision-maker, acknowledge the unclear assurance, and commit to public reasons before a decision.",
+        "feedback": "The response can recognise ambiguity while identifying retained authority and a checkable obligation to explain the treatment of comments.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-02",
+      "sourceSha256": "7a0f734a5ada218d22900e7d9045bf2ded3ca83bf17bf80f65f2ed92f1e8ab8e",
+      "reading": {
+        "prompt": "Which pair of claims places certainty and uncertainty where the two sources support them?",
+        "options": [
+          "The school changed a confirmed date; whether it could have warned students earlier still needs checking.",
+          "Students may have imagined a date change; the school certainly had no opportunity to warn them.",
+          "The room explanation excuses every communication decision; all disruption was merely perceived.",
+          "The student proves deliberate concealment; the school must guarantee that every relative can attend."
+        ],
+        "answer": "The school changed a confirmed date; whether it could have warned students earlier still needs checking.",
+        "feedback": "The change and some disrupted arrangements are established, while the communication chronology remains unchecked.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "The manager adds a named contact to the revised apology. What would overstate the function of that addition?",
+        "options": [
+          "Saying it compensates the student's lost arrangements rather than providing a route to discuss individual concerns.",
+          "Saying it identifies someone who can receive the student's practical concerns.",
+          "Saying it belongs beside an acknowledgement of the changed confirmed date.",
+          "Saying it should accompany a bounded review of the communication sequence."
+        ],
+        "answer": "Saying it compensates the student's lost arrangements rather than providing a route to discuss individual concerns.",
+        "feedback": "A contact route enables a response; it does not itself undo or compensate the missed evening and changed work shift.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-03",
+      "sourceSha256": "8436a4ebf381dc6137ee32b066db4ca025dbe217c86c329352edf983782d9253",
+      "reading": {
+        "prompt": "Which statement from the steward can support part of Nell's account without confirming the reason she left early?",
+        "options": [
+          "Vale selected the seating in advance and kept his regular group together.",
+          "Vale said the departing guests had another engagement, so their reason is independently confirmed.",
+          "The face-down place card proves a planned attempt to humiliate Nell.",
+          "The painted rear section proves that separating newcomers was unavoidable."
+        ],
+        "answer": "Vale selected the seating in advance and kept his regular group together.",
+        "feedback": "The notebook records seating choices, but its report of another engagement remains Vale's attributed explanation, not independent confirmation.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "If a commentary treats Nell's polished wit as a reason to dismiss every incident, what distinction has it lost?",
+        "options": [
+          "A narrator can shape an account persuasively without that establishing that all its incidents were invented.",
+          "A private letter always gives neutral evidence whenever its language is elegant.",
+          "The steward's practical explanation establishes the sole correct interpretation of every event.",
+          "The host's complimentary vocabulary must be read literally because a guest wishes for sympathy."
+        ],
+        "answer": "A narrator can shape an account persuasively without that establishing that all its incidents were invented.",
+        "feedback": "The account asks readers to consider Nell's persuasive investment while preserving supported events and unresolved motives.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-04",
+      "sourceSha256": "6e68c2faa52e2eb522708ca04c633c201280f07963ba627a79170a43a0e94789",
+      "reading": {
+        "prompt": "Which proposed panel would preserve Mara's position most closely while still allowing editorial compression?",
+        "options": [
+          "A concise account of cooperation that also retains her brother's exclusion and her limit on what reopening restored.",
+          "A single collective recovery statement ending before her qualification about what was not restored.",
+          "A first-morning scene combining both helping examples without disclosing their different timing.",
+          "An account treating her brother's absence as evidence that no neighbour helped anyone."
+        ],
+        "answer": "A concise account of cooperation that also retains her brother's exclusion and her limit on what reopening restored.",
+        "feedback": "Mara acknowledges some mutual help but limits the collective and complete-recovery claims; those distinctions carry substance.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Why might paraphrasing the brother's situation outside quotation marks be preferable to silently shortening Mara's exact sentence?",
+        "options": [
+          "It makes the editor's formulation distinguishable from the words attributed directly to the speaker.",
+          "It lets the editor present shared relief as Mara's phrase without checking.",
+          "It proves that every conversational hesitation can be removed without altering meaning.",
+          "It turns a public panel into a complete unedited record of the interview."
+        ],
+        "answer": "It makes the editor's formulation distinguishable from the words attributed directly to the speaker.",
+        "feedback": "The suggested approach separates editorial framing from direct quotation and avoids implying that an altered causal phrase is verbatim.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-05",
+      "sourceSha256": "baf3586311c1c7800a979c462c5b6d5f62aeb622f6bd9fbb10a76c6551e60abc",
+      "reading": {
+        "prompt": "Suppose a policy gives identical requested hours identical results but ignores differences in access support. Which issue survives its machine-like consistency?",
+        "options": [
+          "Whether the chosen definition of equal input disregards a relevant difference between groups.",
+          "Whether every consistent procedure necessarily eliminates the need for judgment.",
+          "Whether using any metaphor automatically makes an allocation illegitimate.",
+          "Whether the garden image supplies a confirmed commercial-productivity criterion."
+        ],
+        "answer": "Whether the chosen definition of equal input disregards a relevant difference between groups.",
+        "feedback": "Choosing what counts as an input embeds judgment. Identical hours need not capture relevant differences of need.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Which question would most usefully turn the director's language of pruning into an accountable allocation discussion?",
+        "options": [
+          "Which reservations would be reduced, under what stated criterion, and whose opportunity would be lost?",
+          "Which image sounds warmer to listeners, regardless of the allocation it describes?",
+          "Can calling staff gardeners prove that their exceptions already have a review route?",
+          "Can a machine metaphor guarantee that every group's full request will be met?"
+        ],
+        "answer": "Which reservations would be reduced, under what stated criterion, and whose opportunity would be lost?",
+        "feedback": "The discussion needs an arguable criterion and named consequences, rather than allowing the metaphor to make a contested decision seem inevitable.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-06",
+      "sourceSha256": "e154337a1e0192f88efd00d917ad4b1ace7dacc2218583fc20332093ed962363",
+      "reading": {
+        "prompt": "A summary claims that the later course had thirty confirmed non-completers. What error does that introduce?",
+        "options": [
+          "It assigns failure to non-respondents whose outcomes the questionnaire did not establish.",
+          "It calculates a respondent completion rate of eighty per cent.",
+          "It recognises that admissions rose by one fifth.",
+          "It distinguishes seventy-two reported completions from one hundred and twenty admissions."
+        ],
+        "answer": "It assigns failure to non-respondents whose outcomes the questionnaire did not establish.",
+        "feedback": "The later ninety responses leave thirty admitted learners with unknown outcomes. Unknown cannot be silently converted to failed.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Which comparison best explains why the larger reported-completion count cannot by itself establish better teaching?",
+        "options": [
+          "The follow-up reached seventy-five per cent of later admissions, compared with sixty per cent earlier.",
+          "The follow-up reached eighty per cent of all admissions in both courses.",
+          "Admissions fell while the questionnaire response proportion stayed unchanged.",
+          "The later questionnaire establishes the final outcomes of every admitted learner."
+        ],
+        "answer": "The follow-up reached seventy-five per cent of later admissions, compared with sixty per cent earlier.",
+        "feedback": "The later survey reached a larger share of admissions, so improved ascertainment remains an alternative to improved underlying outcomes.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-07",
+      "sourceSha256": "090e5e2eaa4da592d2fdbf6b01d5351351ecb07cd0515c0898112c09dba9c82b",
+      "reading": {
+        "prompt": "A mediator rewrites the recording partner's email as 'Every contributor must approve every caption.' Why is this stronger than the source?",
+        "options": [
+          "The email conditions continuation on a chance to comment, without specifying universal caption approval.",
+          "The email confirms public release and leaves only optional corrections afterwards.",
+          "The design record proves that contributor review already happened.",
+          "The tentative opening removes any practical condition on continuing."
+        ],
+        "answer": "The email conditions continuation on a chance to comment, without specifying universal caption approval.",
+        "feedback": "An opportunity for comment is stated; a veto by every contributor over every caption is not.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "The partners later separate private testing from release and require joint confirmation. What must a fair account say about that procedure?",
+        "options": [
+          "It is a newly accepted arrangement, rather than a rule the mediator found already expressed in the earlier email.",
+          "It is evidence that the coordinator deliberately suppressed objections at the original meeting.",
+          "It proves a national convention of indirectness explains both teams' conduct.",
+          "It gives the mediator permanent authority to approve release for both teams."
+        ],
+        "answer": "It is a newly accepted arrangement, rather than a rule the mediator found already expressed in the earlier email.",
+        "feedback": "The passage distinguishes a constructive new agreement from a paraphrase of an existing position, leaving decision authority with the partners.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-08",
+      "sourceSha256": "f6112e2e4085a7bbb397dd49d1021590754cbe67791ae09170ef3b5890ebdfc6",
+      "reading": {
+        "prompt": "During the four-week trial, demand is high but ordinary opening hours are cancelled to cover evenings. Which part of the negotiated permission has become relevant?",
+        "options": [
+          "The trial's safeguard protecting ordinary hours, which high demand does not remove.",
+          "An unconditional promise to continue evenings whenever attendance is high.",
+          "A withdrawal of the representative's concern once the first visitor attends.",
+          "A guarantee that every trial cost can be settled by one attendance figure."
+        ],
+        "answer": "The trial's safeguard protecting ordinary hours, which high demand does not remove.",
+        "feedback": "Preserved ordinary hours are an express condition. Visitor counts do not alone resolve workload or authorise ignoring a safeguard.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "A later reader sees the representative's reservation attached to the trial decision. What practical role can that reservation play?",
+        "options": [
+          "It explains why the safeguards were terms of cooperation rather than needless obstacles added afterwards.",
+          "It proves the committee never reached permission to run any trial.",
+          "It changes conditional participation into confidence that evening demand will justify the work.",
+          "It establishes that every member made an equally satisfying concession."
+        ],
+        "answer": "It explains why the safeguards were terms of cooperation rather than needless obstacles added afterwards.",
+        "feedback": "Keeping the reasons for dissent makes the conditions intelligible at review while preserving the distinction between a trial decision and belief in its success.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-09",
+      "sourceSha256": "4042274087f5ab49e8427b5a6564191ac8025e712a535287b32d69d982528b22",
+      "reading": {
+        "prompt": "Which revision of the first ending would most directly reduce its unearned emotional certainty while keeping the brother's arrival?",
+        "options": [
+          "Replace Mara's asserted knowledge of forgiveness with an observed exchange whose limits readers can judge.",
+          "Add a statement that entering a garden always signifies complete forgiveness.",
+          "Declare that the moved pot in the other ending proves the brother destroyed the letters.",
+          "Remove the letters from the earlier story so their importance remains unexplained."
+        ],
+        "answer": "Replace Mara's asserted knowledge of forgiveness with an observed exchange whose limits readers can judge.",
+        "feedback": "The account offers an observed exchange as an alternative to accepting Mara's certainty as the reader's knowledge.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "A reader praises the revised ending solely because it refuses to answer what happened. What condition on effective openness does the account supply?",
+        "options": [
+          "Its images need preparation in the earlier conflict so that uncertainty is meaningful rather than arbitrary.",
+          "Its unanswered events make every possible interpretation equally defensible.",
+          "The brother's rejection must be certain whenever the key appears unused.",
+          "The author must conceal the importance of the letters to make the ending sophisticated."
+        ],
+        "answer": "Its images need preparation in the earlier conflict so that uncertainty is meaningful rather than arbitrary.",
+        "feedback": "Ambiguity needs narrative preparation. The account asks how the key, letters and gesture serve this story rather than treating withholding as an automatic virtue.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-10",
+      "sourceSha256": "2d94fdb066fd960f5f5db98b011d1ed1877ecdd205e0a78ca0a7546f069da830",
+      "reading": {
+        "prompt": "Staff-assisted applications now receive visible receipts and a correction route. Why would that still not establish the fairness of every allocation outcome?",
+        "options": [
+          "The priority rules need their own justification even when access and record-checking improve.",
+          "Recorded entry necessarily restores the old hidden discretionary requests.",
+          "The response has measured the exact number of applicants excluded by every digital system.",
+          "A visible receipt guarantees that no administrative mistake can occur."
+        ],
+        "answer": "The priority rules need their own justification even when access and record-checking improve.",
+        "feedback": "Accessible entry and checkable records address specific risks; consistently applying a rule does not establish that the rule is justified.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "What would show that the reply had taken the committee's concern about staff-recorded times seriously?",
+        "options": [
+          "Including a visible receipt, correction process and cross-channel review in the revised design.",
+          "Acknowledging the concern once and repeating the original assisted-entry proposal unchanged.",
+          "Giving assisted applicants unrecorded priority because their access problem is plausible.",
+          "Calling every question about timestamps hostility to inclusion."
+        ],
+        "answer": "Including a visible receipt, correction process and cross-channel review in the revised design.",
+        "feedback": "The response should change the design in answer to a risk related to the original aim of limiting favouritism.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-11",
+      "sourceSha256": "641b8752b8e5a267ff8c3cba4bdafd86491f8c2a4f13170bfa186a6dff3cbf61",
+      "reading": {
+        "prompt": "A reader sees the museum's recommendation without the commissioning brief. Which omission would most directly distort what the writer has assessed?",
+        "options": [
+          "The report's exclusion of staffing costs and the trial's dependence on staffing confirmation.",
+          "The director's preferred opening sentence and the writer's payment arrangements.",
+          "The names of everyone involved in editing the internal draft.",
+          "The exact number of words removed from the original introduction."
+        ],
+        "answer": "The report's exclusion of staffing costs and the trial's dependence on staffing confirmation.",
+        "feedback": "The brief excludes costs, but an audience who has not seen it still needs that boundary and the recommendation's material dependencies.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "The director wants a shorter announcement. Which distinction in the account would let the writer cooperate without endorsing an unqualified trial?",
+        "options": [
+          "The writer can simplify presentation while retaining the conditions that define the recommendation.",
+          "Any shorter sentence must count as a change to the museum's decision authority.",
+          "The writer can omit costs because their exclusion demonstrates that they are manageable.",
+          "Public attribution removes the need to check the final quoted wording."
+        ],
+        "answer": "The writer can simplify presentation while retaining the conditions that define the recommendation.",
+        "feedback": "Clearer or shorter presentation is compatible with preserving substance; deleting a dependency changes the proposition.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-12",
+      "sourceSha256": "a3d5c8e9a3593c4e7d3a0cb7a2e2187d02f22f87c9ba642685333bbf6f77e6d7",
+      "reading": {
+        "prompt": "A member proposes three quiet sessions and two workshops within the existing weekly allowance. How does that option compare with the staffing note?",
+        "options": [
+          "It needs seven staff-hours, one more than the allowance.",
+          "It needs five staff-hours, leaving one unused.",
+          "It needs six staff-hours because each event counts as one.",
+          "It needs eight staff-hours because every session needs two staff."
+        ],
+        "answer": "It needs seven staff-hours, one more than the allowance.",
+        "feedback": "Three quiet sessions use three staff-hours and two workshops use four; seven exceeds the stated six.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "During the trial, a learner submits useful attendance feedback but continues to oppose losing quiet sessions. How should the committee represent that response?",
+        "options": [
+          "Keep both the feedback and the continuing objection in the decision record.",
+          "Record consent because participation in the review settles the disagreement.",
+          "Exclude the feedback because only supporters can evaluate the trial.",
+          "Convert the objection into evidence that nobody needs guided entry."
+        ],
+        "answer": "Keep both the feedback and the continuing objection in the decision record.",
+        "feedback": "Taking part in feedback does not erase opposition. The account asks that reservations remain visible alongside review evidence.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-13",
+      "sourceSha256": "01511b9605320fb030e92991f0c026001d3d4edb50e18bed661ce7a8e5abd3c8",
+      "reading": {
+        "prompt": "The museum argues that next month's portable seats invalidate the opening-day review. Which reply best reconciles the two accounts?",
+        "options": [
+          "A later improvement can answer a concern without changing what visitors encountered at the opening.",
+          "Future seating proves the review's descriptions of the recordings were sarcastic.",
+          "A staged reopening establishes that every opening-day access promise was met.",
+          "The review proves staff deliberately withheld seats to provoke criticism."
+        ],
+        "answer": "A later improvement can answer a concern without changing what visitors encountered at the opening.",
+        "feedback": "The response can truthfully describe plans and staff effort while the review remains accurate about the earlier visit.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Which pair of judgments could Rowan consistently hold, according to the account?",
+        "options": [
+          "The recordings are moving, and the welcome claim exceeds the practical seating provision.",
+          "The lighting is poor, and nobody contributed meaningfully to the recordings.",
+          "The publicity is fully justified, and every phrase of praise is ironic.",
+          "The seating is sufficient, and the volunteer admits all access criticism is false."
+        ],
+        "answer": "The recordings are moving, and the welcome claim exceeds the practical seating provision.",
+        "feedback": "The analysis attaches genuine praise to lighting and recordings while retaining criticism of the wider welcome assurance.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-14",
+      "sourceSha256": "bcf0b6ddb9aa3ef8addd6b29b358c8f60c7e963e64479266d187f0ade8c19c50",
+      "reading": {
+        "prompt": "Someone concludes that the courteous partner email permits immediate release while the formal note does not. What makes that comparison unsound?",
+        "options": [
+          "It treats differences of register as changes to an agreed prerequisite.",
+          "It assumes the colleague has agreed to keep the draft offline.",
+          "It notices that the formal note does not identify the person checking names.",
+          "It distinguishes the announcement from cancellation of the whole exhibition."
+        ],
+        "answer": "It treats differences of register as changes to an agreed prerequisite.",
+        "feedback": "All three messages operate within the same prior agreement: confirmation of the list precedes release.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "A public editor rewrites the update as 'The checked notice will be published tomorrow.' Which commitment has that revision added without support?",
+        "options": [
+          "A completion state and publication date that none of the messages supplies.",
+          "The fact that a contributor list exists for the exhibition.",
+          "The distinction between an internal exchange and a public update.",
+          "The possibility of asking the checker for a feasible completion time."
+        ],
+        "answer": "A completion state and publication date that none of the messages supplies.",
+        "feedback": "The list is not confirmed as checked, and no finish or release date was supplied. Adaptation must retain those limits.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-15",
+      "sourceSha256": "90af50dd7fdd66e0b43a8de947994d1ea15f12dea311b02203e27bc5f776fc98",
+      "reading": {
+        "prompt": "A translation says 'The whole household had moved the lamp to welcome Arun home.' Which aspects of the vignette does it settle beyond the available evidence?",
+        "options": [
+          "Who moved the lamp, whether the act was collective, and its emotional purpose.",
+          "Whether a lamp changed position before Arun's return.",
+          "Whether Arun put down a bag on entering.",
+          "Whether Lea spoke after Arun arrived."
+        ],
+        "answer": "Who moved the lamp, whether the act was collective, and its emotional purpose.",
+        "feedback": "The source states a prior move but leaves agency unspecified; welcome is a supported reading rather than an established collective intention.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Which account of the invitation keeps the scene's events clear without closing its emotional uncertainty?",
+        "options": [
+          "Lea offers Arun the possibility of staying, with a pause before leaving the choice to him.",
+          "Lea and every resident confess they have been longing for a permanent reunion.",
+          "Arun refuses to stay because keeping his coat on proves hostility.",
+          "Nobody makes an invitation, because ambiguity means no action can be identified."
+        ],
+        "answer": "Lea offers Arun the possibility of staying, with a pause before leaving the choice to him.",
+        "feedback": "The invitation and pause are supplied; their relation to warmth or hesitation remains open. Ambiguity does not erase the action.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-16",
+      "sourceSha256": "c3c5e5c1e4dee9cf32b9ce6ea7f104e14e7c3e0b0b7852ea61a7a202fd54a5f2",
+      "reading": {
+        "prompt": "Why would fewer committee apologies after the fifteenth of March be an insecure measure of the repaired clock's effect?",
+        "options": [
+          "The later start changes the lateness threshold before the clock is repaired.",
+          "The clock repair demonstrably caused the committee to postpone its start.",
+          "The notices show no committee meeting existed before late March.",
+          "Every apology is a consistent numerical measure of a resident's character."
+        ],
+        "answer": "The later start changes the lateness threshold before the clock is repaired.",
+        "feedback": "The start moved from nine to quarter past nine on the fifteenth; repair came on the twentieth, so both chronology and the changed threshold matter.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Suppose residents sincerely value the sound of the repaired clock. What does the account allow a critic to retain while questioning the recovery story?",
+        "options": [
+          "Its symbolic value and reported scenes, without assigning it an isolated causal effect.",
+          "Proof that the repair alone produced more regular transport.",
+          "A finding that the article's writer knowingly fabricated the scenes.",
+          "The claim that timetable changes were irrelevant because residents preferred the metaphor."
+        ],
+        "answer": "Its symbolic value and reported scenes, without assigning it an isolated causal effect.",
+        "feedback": "A symbol may matter emotionally even when documents undermine a single-origin explanation. The sources neither isolate the repair's effect nor establish deception.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-17",
+      "sourceSha256": "9c12317406422385ae34c9e6811f80c2b2787a1f59c3a17a439afe688a78cef4",
+      "reading": {
+        "prompt": "A record is released just after a build's content was collected; that build then completes without it. Which conclusion follows from the stated operating conditions?",
+        "options": [
+          "The direct link may work even though that completed build's search does not include the record.",
+          "The release acknowledgement proves that the completed search build includes it.",
+          "The absent result demonstrates that the contributor only saved a private draft.",
+          "The hourly start schedule guarantees that this record becomes searchable within one hour."
+        ],
+        "answer": "The direct link may work even though that completed build's search does not include the record.",
+        "feedback": "Release and search incorporation are separate. A build can omit content released after its collection point while the direct link already works.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "The editor asks a contributor to explain what is complete and what should happen next. What is this check designed to test?",
+        "options": [
+          "Whether the simplified explanation preserved the distinction between release and search discovery.",
+          "Whether the contributor can reproduce every internal technical term.",
+          "Whether the friendly tone proves all future delays impossible.",
+          "Whether the contributor agrees that every absent result is a lost record."
+        ],
+        "answer": "Whether the simplified explanation preserved the distinction between release and search discovery.",
+        "feedback": "The proposed reader response tests the resulting understanding, rather than merely the friendliness of the wording.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-18",
+      "sourceSha256": "8aff9abb8e73549f657fe93fc2382d4fe14f63dae7b0951ad46f21ed91d9aadf",
+      "reading": {
+        "prompt": "If the full programme were funded only by the secured eight thousand and the confirmed public pledges, what shortfall would still remain?",
+        "options": [
+          "Three thousand five hundred dollars.",
+          "Five hundred dollars.",
+          "Four thousand five hundred dollars.",
+          "No shortfall, because future enthusiasm counts as secured funds."
+        ],
+        "answer": "Three thousand five hundred dollars.",
+        "feedback": "The unchanged programme costs twelve thousand. Eight thousand secured plus five hundred confirmed pledges leaves three thousand five hundred.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Why does the recommendation need a process for checking a late funding offer?",
+        "options": [
+          "To apply the same confirmed-funding and acceptable-terms conditions to a last-minute alternative.",
+          "To ensure that every proposed branding arrangement is treated as already agreed.",
+          "To make the smaller programme preserve all performances without extra resources.",
+          "To show that a provisional schedule creates no consequences for performers."
+        ],
+        "answer": "To apply the same confirmed-funding and acceptable-terms conditions to a last-minute alternative.",
+        "feedback": "The account retains a verifier and booking deadline so an attractive late suggestion cannot bypass the conditions used for the confirmed options.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-19",
+      "sourceSha256": "e23b0a99204f5ff4875700d8db4a2464a1344bc906af3f6739f17931c2fe7b12",
+      "reading": {
+        "prompt": "The promotional editor argues that every displayed word was copied exactly. Why is that insufficient to defend the display?",
+        "options": [
+          "Unchanged words can imply a different endorsement when their attribution and relation to the surrounding column are removed.",
+          "Exact quotation establishes that Inez adopted every policy uttered by a quoted speaker.",
+          "The column's praise of the volunteer makes all criticism of the form impossible.",
+          "The existence of four attachments establishes that every part of the revised process is useless."
+        ],
+        "answer": "Unchanged words can imply a different endorsement when their attribution and relation to the surrounding column are removed.",
+        "feedback": "The presentation puts the director's assurance beside Inez's name without attribution. Exact copying alone does not preserve the relation between voices.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Which opening could correct the reader's misunderstanding without blaming the reader or accepting an endorsement Inez did not make?",
+        "options": [
+          "The displayed extract omitted the director's attribution; my column tests that assurance against the attachment requirement.",
+          "I apologise for recommending more paperwork, which is the position my column consistently supports.",
+          "No careful reader could have misunderstood, so the magazine need not alter its display.",
+          "The patient volunteer's help proves the whole application process is simple for everyone."
+        ],
+        "answer": "The displayed extract omitted the director's attribution; my column tests that assurance against the attachment requirement.",
+        "feedback": "A responsible reply acknowledges the misleading extraction and restores the quoted voice and critical context without conceding a false recommendation.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c2-20",
+      "sourceSha256": "ce3bd9303ee1b82f41b1d9562e3f0667aff4446ad0aa09158e4d8d5f3999cae7",
+      "reading": {
+        "prompt": "A committee member uses the usage report to promise savings from closing early. What information is missing before that financial claim can be confirmed?",
+        "options": [
+          "The actual staffing arrangements and resource effects of the proposed hours.",
+          "A literal explanation of whether staff remove reading desks after closing.",
+          "A requirement that Sera's experience represent every late visitor.",
+          "A proof that the ninety earlier entries were ninety different people."
+        ],
+        "answer": "The actual staffing arrangements and resource effects of the proposed hours.",
+        "feedback": "The report counts entries in specified windows but does not calculate staffing savings; those require separate information.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Which further inquiry would preserve the different contributions of the two sources?",
+        "options": [
+          "Broaden observations and seek accounts of usable access, while separately checking staffing for a possible retained evening.",
+          "Treat Sera's imagery as a representative survey and preserve every hour without a resource decision.",
+          "Use the lower late count to conclude that all remaining late users have negligible needs.",
+          "Convert the thirty recorded entries into thirty unique visitors who all share Sera's experience."
+        ],
+        "answer": "Broaden observations and seek accounts of usable access, while separately checking staffing for a possible retained evening.",
+        "feedback": "The proposed inquiry retains counted use, particular experiences and resource conditions rather than forcing them into one kind of proof.",
+        "objectiveIndex": 1
+      }
+    }
+  ]
+}
