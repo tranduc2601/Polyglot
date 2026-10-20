@@ -265,6 +265,55 @@ test("temporary observation admission pressure preserves pending identities and 
   }
 });
 
+test("an older sealed packet refused during reload is retried on the next tick without resetting its event clock", async () => {
+  const create = await factory();
+  const f = fixture();
+  const { createExamOutbox } = await import("../apps/web/src/exam-outbox.js");
+  const oldEpoch = id(99);
+  const old = createExamOutbox({
+    ...f.options,
+    sessionEpoch: oldEpoch,
+    storedEvents: 0,
+  });
+  old.record("visible");
+  f.setNow(70);
+  old.record("question-enter", "q1");
+  const exact = structuredClone(old.peek());
+  const append = f.options.transport.append;
+  let oldCalls = 0;
+  f.options.transport.append = async (batch) => {
+    if (batch.sessionEpoch === oldEpoch) {
+      oldCalls++;
+      if (oldCalls === 1)
+        throw Object.assign(new Error("Temporary pressure during reload"), {
+          code: "OBSERVATIONS_BUSY",
+          status: 429,
+        });
+    }
+    return append(batch);
+  };
+  const observer = create(f.options);
+  try {
+    await observer.start();
+    assert.equal(oldCalls, 1);
+    assert.ok(f.storage.getItem(old.key));
+    f.setNow(10000);
+    await observer.tick();
+    assert.equal(
+      oldCalls,
+      2,
+      "An unacknowledged old epoch must not require another page reload to retry",
+    );
+    assert.deepEqual(
+      f.packets.find((batch) => batch.sessionEpoch === oldEpoch),
+      exact,
+    );
+    assert.equal(f.storage.getItem(old.key), null);
+  } finally {
+    observer.dispose(true);
+  }
+});
+
 test("retired raw telemetry stops lease retries and discards packets that can no longer be accepted", async () => {
   const create = await factory();
   const f = fixture();

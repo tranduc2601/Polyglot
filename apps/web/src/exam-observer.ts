@@ -115,6 +115,7 @@ export function createExamObserver(options: Options) {
           ].includes(code(error))
         )
           old.clear();
+        else recovered = false;
       }
     }
   }

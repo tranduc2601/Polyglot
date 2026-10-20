@@ -293,7 +293,7 @@ test("native observation lifecycle flushes private event IDs before grading with
   expect(JSON.stringify(batches)).not.toContain("Alpha");
   expect(JSON.stringify(batches)).not.toContain("clipboard");
 });
-test("lost observation acknowledgement survives reload with unchanged event identities while grading remains independent of the old writer lease", async ({
+test("lost observation acknowledgement survives reload and temporary pressure with unchanged identities while grading remains independent of the old writer lease", async ({
   page,
 }) => {
   const state = await setup(page, 60000, 0, false, false);
@@ -342,6 +342,16 @@ test("lost observation acknowledgement survives reload with unchanged event iden
       });
     const batch = route.request().postDataJSON() as ObservationBatch;
     batches.push(batch);
+    if (batches.length === 2)
+      return route.fulfill({
+        status: 429,
+        json: {
+          error: {
+            code: "OBSERVATIONS_BUSY",
+            message: "Temporary observation pressure.",
+          },
+        },
+      });
     for (const event of batch.events) {
       if (stored.has(event.eventId))
         expect(stored.get(event.eventId)).toBe(JSON.stringify(event));
@@ -388,8 +398,9 @@ test("lost observation acknowledgement survives reload with unchanged event iden
   const original = structuredClone(batches[0]!);
   const deadline = state.deadline();
   await page.reload();
-  await expect.poll(() => batches.length).toBe(2);
-  const replayed = batches[1]!;
+  await expect.poll(() => batches.length, { timeout: 15000 }).toBe(3);
+  expect(batches[2]).toEqual(batches[1]);
+  const replayed = batches[2]!;
   expect(replayed.sessionEpoch).toBe(original.sessionEpoch);
   expect(replayed.events.slice(0, original.events.length)).toEqual(
     original.events,
