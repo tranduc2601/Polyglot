@@ -676,6 +676,9 @@ test("placement does not substitute device time when server time cannot be loade
     offline ? route.abort("failed") : route.continue(),
   );
   await page.goto("/#placement/zh-1");
+  await page
+    .getByRole("button", { name: "Start placement", exact: true })
+    .click();
   await expect(page.getByRole("alert")).toContainText(
     "Unable to connect. Check your connection and try again.",
   );
@@ -818,6 +821,11 @@ test("placement recovers an already marked result after the final response is lo
   ).toEqual(enrollments);
   await page
     .getByRole("button", { name: "Retake placement", exact: true })
+    .click();
+  await expect(page.locator(".placement-preparation")).toBeVisible();
+  expect(await countAttempts()).toHaveLength(1);
+  await page
+    .getByRole("button", { name: "Start placement", exact: true })
     .click();
   await expect(page.getByRole("timer")).toBeVisible();
   expect(await countAttempts()).toHaveLength(2);

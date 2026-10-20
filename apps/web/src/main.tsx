@@ -243,10 +243,10 @@ function App() {
       );
       break;
     case "lesson":
-      content = <LessonPage key={path} lessonId={id!} />;
+      content = <LessonPage key={`${user.id}:${path}`} lessonId={id!} />;
       break;
     case "placement":
-      content = <LessonPage key={path} courseId={id!} />;
+      content = <LessonPage key={`${user.id}:${path}`} courseId={id!} />;
       break;
     case "checkpoint":
       content = (

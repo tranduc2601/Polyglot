@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  PLACEMENT_PREVIEW_CHANGED: [
+    "Đề hoặc thời lượng đã thay đổi. Hãy tải lại và xem thông tin trước khi bắt đầu.",
+    "The placement or its duration changed. Refresh and review the details before starting.",
+    "入学测评内容或时长已更改。请刷新并查看信息后再开始。",
+  ],
   QUESTION_NOT_FOUND: [
     "Không tìm thấy câu hỏi luyện tập này. Hãy mở lại lượt luyện của bạn.",
     "This practice question is unavailable. Reopen your own practice attempt.",

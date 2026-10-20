@@ -291,11 +291,48 @@ test("course access: preserve existing access, allow verified advanced entry and
       headers: headers(foundationOwner),
       payload: { courseId: "en-everyday", goals: [] },
     });
+    const preflight = await app.inject({
+      method: "GET",
+      url: "/v1/courses/en-everyday/placement/preparation",
+      headers: headers(foundationOwner),
+    });
+    assert.equal(preflight.statusCode, 200, preflight.body);
+    assert.equal(preflight.headers["cache-control"], "private, no-store");
+    const preview = preflight.json().data.preview;
+    assert.equal(preflight.json().data.attempt, null);
+    assert.equal(preview.questionCount, 18);
+    assert.ok(preview.durationSeconds >= 2700);
+    assert.match(preview.id, /^[a-f0-9]{64}$/);
+    assert.deepEqual(Object.keys(preview).sort(), [
+      "courseId",
+      "durationSeconds",
+      "id",
+      "questionCount",
+      "retakeOf",
+      "timingPolicyRevision",
+    ]);
+    assert.equal(
+      (
+        await db.query("SELECT 1 FROM learning_attempts WHERE user_id=$1", [
+          foundationOwner,
+        ])
+      ).rows.length,
+      0,
+      "Reading placement details must not start a deadline or create an attempt",
+    );
+    const stalePreview = await app.inject({
+      method: "POST",
+      url: "/v1/placement",
+      headers: headers(foundationOwner),
+      payload: { courseId: "en-everyday", previewId: "0".repeat(64) },
+    });
+    assert.equal(stalePreview.statusCode, 409, stalePreview.body);
+    assert.equal(stalePreview.json().error.code, "PLACEMENT_PREVIEW_CHANGED");
     const foundationPlacement = await app.inject({
       method: "POST",
       url: "/v1/placement",
       headers: headers(foundationOwner),
-      payload: { courseId: "en-everyday" },
+      payload: { courseId: "en-everyday", previewId: preview.id },
     });
     assert.equal(foundationPlacement.statusCode, 201, foundationPlacement.body);
     const foundationSnapshot = (
@@ -327,6 +364,22 @@ test("course access: preserve existing access, allow verified advanced entry and
       Number(placementDeadline.seconds),
       foundationSnapshot.assessmentTiming!.durationSeconds,
     );
+    const resumedPreparation = (
+      await app.inject({
+        method: "GET",
+        url: "/v1/courses/en-everyday/placement/preparation",
+        headers: headers(foundationOwner),
+      })
+    ).json().data;
+    assert.equal(resumedPreparation.preview, null);
+    assert.equal(
+      resumedPreparation.attempt.id,
+      foundationPlacement.json().data.id,
+    );
+    assert.equal(
+      resumedPreparation.attempt.expiresAt,
+      foundationPlacement.json().data.expiresAt,
+    );
     assert.deepEqual(foundationPlacement.json().data.timing, {
       version: "placement-timing-v1",
       durationSeconds: foundationSnapshot.assessmentTiming!.durationSeconds,
@@ -342,6 +395,39 @@ test("course access: preserve existing access, allow verified advanced entry and
       },
     });
     assert.equal(foundationResult.statusCode, 200, foundationResult.body);
+    const previousPreparation = (
+      await app.inject({
+        method: "GET",
+        url: "/v1/courses/en-everyday/placement/preparation",
+        headers: headers(foundationOwner),
+      })
+    ).json().data;
+    assert.equal(
+      previousPreparation.attempt.result.attemptId,
+      foundationPlacement.json().data.id,
+    );
+    const retakePreparation = (
+      await app.inject({
+        method: "GET",
+        url: `/v1/courses/en-everyday/placement/preparation?retakeOf=${foundationPlacement.json().data.id}`,
+        headers: headers(foundationOwner),
+      })
+    ).json().data;
+    assert.equal(retakePreparation.attempt, null);
+    assert.equal(
+      retakePreparation.preview.retakeOf,
+      foundationPlacement.json().data.id,
+    );
+    assert.equal(
+      (
+        await db.query(
+          "SELECT 1 FROM learning_attempts WHERE user_id=$1 AND mode='placement'",
+          [foundationOwner],
+        )
+      ).rows.length,
+      1,
+      "Retake preview cannot start another timed attempt",
+    );
     const foundationEnrollment = (
       await scoped.enrollments({ ...principal, userId: foundationOwner })
     )[0]!;

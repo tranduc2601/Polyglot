@@ -105,6 +105,25 @@ export async function createLearningApp({
   const checkpointCourseParams = objectSchema({
     id: { type: "string", pattern: "^[a-z0-9-]{2,80}$" },
   });
+  app.get<{ Params: { id: string }; Querystring: { retakeOf?: string } }>(
+    "/v1/courses/:id/placement/preparation",
+    {
+      schema: {
+        params: checkpointCourseParams,
+        querystring: objectSchema(
+          { retakeOf: { type: "string", format: "uuid" } },
+          [],
+        ),
+      },
+    },
+    async (request) => ({
+      data: await repository.placementPreparation(
+        principalOf(request, secret),
+        request.params.id,
+        request.query.retakeOf,
+      ),
+    }),
+  );
   app.get<{ Params: { id: string; questionId: string } }>(
     "/v1/attempts/:id/practice-context/:questionId",
     {
@@ -344,7 +363,9 @@ export async function createLearningApp({
         ),
       }),
   );
-  app.post<{ Body: { courseId: string; retakeOf?: string } }>(
+  app.post<{
+    Body: { courseId: string; retakeOf?: string; previewId?: string };
+  }>(
     "/v1/placement",
     {
       schema: {
@@ -352,6 +373,7 @@ export async function createLearningApp({
           {
             courseId: stringSchema(80),
             retakeOf: { type: "string", format: "uuid" },
+            previewId: { type: "string", pattern: "^[a-f0-9]{64}$" },
           },
           ["courseId"],
         ),
@@ -363,6 +385,7 @@ export async function createLearningApp({
           principalOf(request, secret),
           request.body.courseId,
           request.body.retakeOf,
+          request.body.previewId,
         ),
       }),
   );

@@ -361,6 +361,146 @@ export async function createLearningRepository(
     }
     throw new AppError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học.");
   }
+  async function selectedPlacement(
+    tx: SqlClient,
+    principal: Principal,
+    courseId: string,
+    course: Course,
+  ) {
+    const release = await effectiveRelease(tx, courseId, principal.userId);
+    if (!release)
+      throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
+    const contentRows = (await releaseLessons(tx, release.id)).map(
+      (content) => ({ content }),
+    );
+    const legacyBank = contentRows
+      .flatMap(({ content }) =>
+        content.questions.map((question) =>
+          placementQuestion(content, question, principal.userId),
+        ),
+      )
+      .slice(0, 6);
+    const accessSchema = await hasCourseAccessSchema(tx);
+    const rich =
+      accessSchema ||
+      (course.level !== "Foundation" &&
+        contentRows.some((row) => row.content.unit));
+    const richRows = rich
+      ? (
+          await tx.query<{ content: ContentLesson }>(
+            "SELECT s.content FROM curriculum_heads h LEFT JOIN enrollments e ON e.course_id=h.course_id AND e.user_id=$2 JOIN curriculum_releases r ON r.id=COALESCE(e.release_id,h.release_id) AND r.sealed JOIN curriculum_release_lessons p ON p.release_id=r.id AND p.required JOIN lesson_revisions s ON s.lesson_id=p.lesson_id AND s.version=p.lesson_version JOIN courses c ON c.id=h.course_id JOIN languages l ON l.code=c.language WHERE c.language=$1 AND c.published=true AND l.state='published' AND r.course->>'level'<>'Foundation' AND s.content->'unit' IS NOT NULL ORDER BY (s.content->>'level')::integer,(s.content->>'position')::integer",
+            [course.language, principal.userId],
+          )
+        ).rows
+      : [];
+    const diagnostic = richRows.length
+      ? diagnosticBank(
+          richRows.map((row) => row.content),
+          principal.userId,
+        )
+      : null;
+    const bank = diagnostic?.questions ?? legacyBank;
+    if (!bank.length)
+      throw new AppError(
+        409,
+        "ASSESSMENT_UNAVAILABLE",
+        "Khóa học chưa có bài kiểm tra đầu vào.",
+      );
+    const snapshot = {
+      ...contentRows[0]!.content,
+      id: `placement-${courseId}`,
+      questions: bank,
+      ...(accessSchema
+        ? {
+            placementAccess: {
+              policy: courseEntryPolicy(
+                release.course,
+                release.id,
+                contentRows
+                  .map((r) => r.content)
+                  .filter((l) =>
+                    release.content.requiredLessonIds.includes(l.id),
+                  ),
+              ),
+              coveredDiagnosticLevels: diagnostic
+                ? [...new Set(Object.values(diagnostic.snapshot.levels))].sort(
+                    (a, b) => a - b,
+                  )
+                : [],
+            },
+          }
+        : {}),
+      ...(diagnostic
+        ? {
+            diagnostic: diagnostic.snapshot,
+            unit: undefined,
+            text: "",
+            vocabulary: [],
+            explanation: {},
+          }
+        : {
+            assessmentReading: {
+              questionPassages: Object.fromEntries(
+                contentRows.flatMap(({ content }) =>
+                  content.questions
+                    .filter((q) => legacyBank.some((b) => b.id === q.id))
+                    .map((q) => [q.id, content.id]),
+                ),
+              ),
+              passages: contentRows
+                .filter(({ content }) =>
+                  content.questions.some((q) =>
+                    legacyBank.some((b) => b.id === q.id),
+                  ),
+                )
+                .map(({ content }) => ({
+                  id: content.id,
+                  text: content.text,
+                  audioLocale: content.audioLocale,
+                })),
+            },
+          }),
+    };
+    let timing;
+    try {
+      timing = placementTiming(
+        bank,
+        snapshot.diagnostic ?? snapshot.assessmentReading!,
+        course.language,
+      );
+    } catch {
+      throw new AppError(
+        409,
+        "ASSESSMENT_UNAVAILABLE",
+        "Hãy kiểm tra lại nội dung và thời lượng bài đầu vào.",
+      );
+    }
+    return { ...snapshot, assessmentTiming: timing };
+  }
+  function placementPreview(
+    principal: Principal,
+    courseId: string,
+    snapshot: Awaited<ReturnType<typeof selectedPlacement>>,
+    retakeOf?: string,
+  ) {
+    return {
+      id: createHash("sha256")
+        .update(
+          JSON.stringify([
+            principal.userId,
+            courseId,
+            retakeOf ?? null,
+            snapshot,
+          ]),
+        )
+        .digest("hex"),
+      courseId,
+      retakeOf: retakeOf ?? null,
+      questionCount: snapshot.questions.length,
+      durationSeconds: snapshot.assessmentTiming.durationSeconds,
+      timingPolicyRevision: snapshot.assessmentTiming.version,
+    };
+  }
   return {
     async checkpointEligibility(
       principal: Principal,
@@ -703,10 +843,54 @@ export async function createLearningRepository(
         return attemptView(row);
       });
     },
+    async placementPreparation(
+      principal: Principal,
+      courseId: string,
+      retakeOf?: string,
+    ) {
+      const course = await getCourse(courseId);
+      return db.transaction(async (tx) => {
+        await ownedEnrollment(tx, principal.userId, courseId);
+        const active = await activeAttempt(principal, { courseId }, tx);
+        if (active) return { attempt: active, preview: null };
+        const completed = (
+          await tx.query<AttemptRow & { result: Grade }>(
+            `SELECT a.*,r.result FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id WHERE a.user_id=$1 AND a.course_id=$2 AND a.mode='placement' ORDER BY a.created_at DESC,a.id DESC LIMIT 1`,
+            [principal.userId, courseId],
+          )
+        ).rows[0];
+        if (completed && retakeOf !== completed.id)
+          return {
+            attempt: {
+              ...attemptView(completed),
+              state: "submitted" as const,
+              result: completed.result,
+            },
+            preview: null,
+          };
+        if (retakeOf && !completed)
+          throw new AppError(
+            409,
+            "RETAKE_UNAVAILABLE",
+            "Hãy hoàn tất đầu vào trước khi làm lại.",
+          );
+        const snapshot = await selectedPlacement(
+          tx,
+          principal,
+          courseId,
+          course,
+        );
+        return {
+          attempt: null,
+          preview: placementPreview(principal, courseId, snapshot, retakeOf),
+        };
+      });
+    },
     async issuePlacement(
       principal: Principal,
       courseId: string,
       retakeOf?: string,
+      previewId?: string,
     ) {
       const course = await getCourse(courseId);
       return db.transaction(async (tx) => {
@@ -729,118 +913,25 @@ export async function createLearningRepository(
             "RETAKE_UNAVAILABLE",
             "Complete a placement before retaking it.",
           );
-        const release = await effectiveRelease(tx, courseId, principal.userId);
-        if (!release)
-          throw new AppError(
-            404,
-            "COURSE_NOT_FOUND",
-            "Không tìm thấy khóa học.",
-          );
-        const contentRows = (await releaseLessons(tx, release.id)).map(
-          (content) => ({ content }),
+        const snapshot = await selectedPlacement(
+          tx,
+          principal,
+          courseId,
+          course,
         );
-        const legacyBank = contentRows
-          .flatMap(({ content }) =>
-            content.questions.map((question) =>
-              placementQuestion(content, question, principal.userId),
-            ),
-          )
-          .slice(0, 6);
-        const accessSchema = await hasCourseAccessSchema(tx);
-        const rich =
-          accessSchema ||
-          (course.level !== "Foundation" &&
-            contentRows.some((row) => row.content.unit));
-        const richRows = rich
-          ? (
-              await tx.query<{ content: ContentLesson }>(
-                "SELECT s.content FROM curriculum_heads h LEFT JOIN enrollments e ON e.course_id=h.course_id AND e.user_id=$2 JOIN curriculum_releases r ON r.id=COALESCE(e.release_id,h.release_id) AND r.sealed JOIN curriculum_release_lessons p ON p.release_id=r.id AND p.required JOIN lesson_revisions s ON s.lesson_id=p.lesson_id AND s.version=p.lesson_version JOIN courses c ON c.id=h.course_id JOIN languages l ON l.code=c.language WHERE c.language=$1 AND c.published=true AND l.state='published' AND r.course->>'level'<>'Foundation' AND s.content->'unit' IS NOT NULL ORDER BY (s.content->>'level')::integer,(s.content->>'position')::integer",
-                [course.language, principal.userId],
-              )
-            ).rows
-          : [];
-        const diagnostic = richRows.length
-          ? diagnosticBank(
-              richRows.map((row) => row.content),
-              principal.userId,
-            )
-          : null;
-        const bank = diagnostic?.questions ?? legacyBank;
-        if (!bank.length)
+        const timing = snapshot.assessmentTiming;
+        const preview = placementPreview(
+          principal,
+          courseId,
+          snapshot,
+          retakeOf,
+        );
+        if (previewId && previewId !== preview.id)
           throw new AppError(
             409,
-            "ASSESSMENT_UNAVAILABLE",
-            "Khóa học chưa có bài kiểm tra đầu vào.",
+            "PLACEMENT_PREVIEW_CHANGED",
+            "Đề hoặc thời lượng đã thay đổi. Hãy xem lại trước khi bắt đầu.",
           );
-        const snapshot = {
-          ...contentRows[0]!.content,
-          id: `placement-${courseId}`,
-          questions: bank,
-          ...(accessSchema
-            ? {
-                placementAccess: {
-                  policy: courseEntryPolicy(
-                    release.course,
-                    release.id,
-                    contentRows
-                      .map((r) => r.content)
-                      .filter((l) =>
-                        release.content.requiredLessonIds.includes(l.id),
-                      ),
-                  ),
-                  coveredDiagnosticLevels: diagnostic
-                    ? [
-                        ...new Set(Object.values(diagnostic.snapshot.levels)),
-                      ].sort((a, b) => a - b)
-                    : [],
-                },
-              }
-            : {}),
-          ...(diagnostic
-            ? {
-                diagnostic: diagnostic.snapshot,
-                unit: undefined,
-                text: "",
-                vocabulary: [],
-                explanation: {},
-              }
-            : {
-                assessmentReading: {
-                  questionPassages: Object.fromEntries(
-                    contentRows.flatMap(({ content }) =>
-                      content.questions
-                        .filter((q) => legacyBank.some((b) => b.id === q.id))
-                        .map((q) => [q.id, content.id]),
-                    ),
-                  ),
-                  passages: contentRows
-                    .filter(({ content }) =>
-                      content.questions.some((q) =>
-                        legacyBank.some((b) => b.id === q.id),
-                      ),
-                    )
-                    .map(({ content }) => ({
-                      id: content.id,
-                      text: content.text,
-                      audioLocale: content.audioLocale,
-                    })),
-                },
-              }),
-        };
-        let timing;
-        try {
-          timing = placementTiming(
-            bank,
-            snapshot.diagnostic ?? snapshot.assessmentReading!,
-            course.language,
-          );
-        } catch {
-          throw new AppError(
-            409,
-            "ASSESSMENT_UNAVAILABLE",
-            "Hãy kiểm tra lại nội dung và thời lượng bài đầu vào.",
-          );
-        }
         const row = (
           await tx.query<AttemptRow>(
             `WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS issued_at)
@@ -852,7 +943,7 @@ export async function createLearningRepository(
               courseId,
               snapshot.id,
               course.language,
-              JSON.stringify({ ...snapshot, assessmentTiming: timing }),
+              JSON.stringify(snapshot),
               timing.durationSeconds,
             ],
           )

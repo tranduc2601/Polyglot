@@ -21,6 +21,10 @@ import {
   type AttemptFormProps,
 } from "./assessment-workspace.js";
 import { assessmentCopy } from "./assessment-copy.js";
+import type {
+  PlacementPreparation,
+  PlacementPreview,
+} from "../../../packages/contracts/placement.js";
 export function LessonPage({
   lessonId,
   courseId,
@@ -45,6 +49,9 @@ export function LessonPage({
     } | null>(null),
     [recovering, setRecovering] = useState(true),
     [secondary, setSecondary] = useState("");
+  const [preparation, setPreparation] = useState<PlacementPreview | null>(null);
+  const placementRequest = useRef<AbortController | null>(null);
+  const placementRetake = useRef<string | undefined>(undefined);
   const enrollment = enrolled.data?.find(
     (e) => e.courseId === (courseId ?? state.data?.courseId),
   );
@@ -77,34 +84,102 @@ export function LessonPage({
       setBusy(false);
     }
   }
+  async function loadPlacement(signal: AbortSignal, retakeOf?: string) {
+    if (!courseId) return;
+    const loaded = await api<PlacementPreparation>(
+      `/courses/${encodeURIComponent(courseId)}/placement/preparation${retakeOf ? `?retakeOf=${encodeURIComponent(retakeOf)}` : ""}`,
+      "GET",
+      undefined,
+      signal,
+    );
+    if (signal.aborted) return;
+    placementRetake.current = retakeOf;
+    setPreparation(loaded.preview);
+    setAttempt(loaded.attempt);
+    setResult(loaded.attempt?.result ?? null);
+    setUnaccepted(false);
+  }
+  async function preparePlacement(retakeOf?: string) {
+    if (placementRequest.current || !courseId) return;
+    const controller = new AbortController();
+    placementRequest.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      await loadPlacement(controller.signal, retakeOf);
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e as Error);
+    } finally {
+      if (!controller.signal.aborted) {
+        placementRequest.current = null;
+        setBusy(false);
+      }
+    }
+  }
+  async function startPlacement() {
+    if (!preparation || placementRequest.current) return;
+    const controller = new AbortController();
+    placementRequest.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      const issued = await api<Attempt>(
+        "/placement",
+        "POST",
+        {
+          courseId,
+          previewId: preparation.id,
+          ...(preparation.retakeOf ? { retakeOf: preparation.retakeOf } : {}),
+        },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      setAttempt(issued);
+      setResult(issued.result ?? null);
+      setPreparation(null);
+      setUnaccepted(false);
+      refresh();
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e as Error);
+    } finally {
+      if (!controller.signal.aborted) {
+        placementRequest.current = null;
+        setBusy(false);
+      }
+    }
+  }
   useEffect(() => {
-    let cancelled = false;
+    const controller = new AbortController();
     setBusy(true);
     setRecovering(true);
     const request = courseId
-      ? api<Attempt>("/placement", "POST", { courseId })
+      ? loadPlacement(controller.signal).then(() => undefined)
       : api<Attempt | null>(
           `/attempts/active?lessonId=${encodeURIComponent(lessonId!)}`,
+          "GET",
+          undefined,
+          controller.signal,
         );
     request
       .then((value) => {
-        if (!cancelled) {
-          setAttempt(value);
+        if (!controller.signal.aborted && !courseId) {
+          setAttempt(value ?? null);
           setResult(value?.result ?? null);
           setUnaccepted(false);
         }
       })
       .catch((e) => {
-        if (!cancelled) setError(e);
+        if (!controller.signal.aborted) setError(e);
       })
       .finally(() => {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setBusy(false);
           setRecovering(false);
         }
       });
     return () => {
-      cancelled = true;
+      controller.abort();
+      placementRequest.current?.abort();
     };
   }, [courseId, lessonId]);
   return (
@@ -124,6 +199,37 @@ export function LessonPage({
               {t("backCourse")}
             </button>
           </PageHeader>
+          {!recovering && courseId && preparation && (
+            <section
+              className="card placement-preparation"
+              aria-label={assessmentCopy(locale).preparation}
+            >
+              <h2>{assessmentCopy(locale).preparation}</h2>
+              <p>
+                {assessmentCopy(locale).questions}: {preparation.questionCount}
+              </p>
+              <p>
+                {assessmentCopy(locale).duration}:{" "}
+                {Math.ceil(preparation.durationSeconds / 60)}{" "}
+                {assessmentCopy(locale).minutes}
+              </p>
+              <button
+                className="primary"
+                disabled={busy}
+                onClick={() => void startPlacement()}
+              >
+                {assessmentCopy(locale).start}
+              </button>
+            </section>
+          )}
+          {!recovering && courseId && error && (
+            <button
+              disabled={busy}
+              onClick={() => void preparePlacement(placementRetake.current)}
+            >
+              {t("retry")}
+            </button>
+          )}
           {!recovering && !assessment && (
             <LessonNavigation lesson={state.data} />
           )}
@@ -368,23 +474,7 @@ export function LessonPage({
               {courseId && attempt && (
                 <button
                   disabled={busy}
-                  onClick={async () => {
-                    setBusy(true);
-                    setError("");
-                    try {
-                      const issued = await api<Attempt>("/placement", "POST", {
-                        courseId,
-                        retakeOf: attempt.id,
-                      });
-                      setAttempt(issued);
-                      setResult(issued.result ?? null);
-                      setUnaccepted(false);
-                    } catch (e) {
-                      setError(e as Error);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  onClick={() => void preparePlacement(attempt.id)}
                 >
                   {assessmentCopy(locale).retake}
                 </button>

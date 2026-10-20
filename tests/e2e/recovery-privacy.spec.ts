@@ -76,6 +76,10 @@ test("placement survives reload and navigation with the same attempt, draft and 
     ).status(),
   ).toBe(201);
   await page.goto("/#placement/en-everyday");
+  await expect(page.locator(".placement-preparation")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Start placement", exact: true })
+    .click();
   await expect(
     page.getByRole("navigation", { name: "Question navigation", exact: true }),
   ).toBeVisible();

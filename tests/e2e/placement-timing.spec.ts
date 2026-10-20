@@ -1,21 +1,41 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { Attempt } from "../../packages/contracts/index.js";
 test.skip(!process.env.UNIT_FIXTURE, "Use isolated component fixture");
 async function setup(
   page: Page,
   duration: number,
   transit = 0,
   typing = false,
+  autoStart = true,
+  loseAcknowledgement = false,
 ) {
   let deadline = 0,
     revision = 0;
   let saved: Record<string, string> = {};
+  let issued: Attempt | null = null,
+    issues = 0;
   const id = "6fdbb317-dc18-4b15-b56f-8f5c7557d671";
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     let data: unknown = [];
     if (path.endsWith("/courses/test"))
       data = { id: "test", title: { en: "Placement" } };
+    if (path.endsWith("/courses/test/placement/preparation"))
+      data = {
+        attempt: issued,
+        preview: issued
+          ? null
+          : {
+              id: "a".repeat(64),
+              courseId: "test",
+              retakeOf: null,
+              questionCount: 1,
+              durationSeconds: 1800,
+              timingPolicyRevision: "placement-timing-v1",
+            },
+      };
     if (path.endsWith("/placement")) {
+      issues++;
       deadline = Date.now() + duration;
       data = {
         id,
@@ -33,6 +53,8 @@ async function setup(
           },
         ],
       };
+      issued = data as Attempt;
+      if (loseAcknowledgement && issues === 1) return route.abort("failed");
     }
     if (path.endsWith("/time")) {
       data = { serverTime: new Date().toISOString() };
@@ -61,8 +83,17 @@ async function setup(
     await route.fulfill({ json: { data } });
   });
   await page.goto("/?course=test");
-  await expect(page.getByRole("timer")).toBeVisible();
-  return { saved: () => saved, deadline: () => deadline };
+  await expect(page.locator(".placement-preparation")).toContainText(
+    "30 minutes",
+  );
+  expect(deadline).toBe(0);
+  if (autoStart) {
+    await page
+      .getByRole("button", { name: "Start placement", exact: true })
+      .click();
+    await expect(page.getByRole("timer")).toBeVisible();
+  }
+  return { saved: () => saved, deadline: () => deadline, issues: () => issues };
 }
 test("a final-second choice reaches the server without a trailing delay", async ({
   page,
@@ -126,4 +157,31 @@ test("changes rejected at expiry remain in the local draft and are reported besi
         ).answers.q,
     ),
   ).toBe("Alpha");
+});
+
+test("placement preparation does not consume time before the click and recovers an unacknowledged start without a new deadline", async ({
+  page,
+}) => {
+  const state = await setup(page, 60000, 0, false, false, true);
+  await expect(page.getByRole("timer")).toHaveCount(0);
+  expect(state.issues()).toBe(0);
+  await page.getByLabel("Fixture UI locale").selectOption("vi");
+  await expect(page.locator(".placement-preparation")).toContainText("30 phút");
+  await page.getByLabel("Fixture UI locale").selectOption("zh");
+  await expect(page.locator(".placement-preparation")).toContainText("30 分钟");
+  await page.getByLabel("Fixture UI locale").selectOption("en");
+  await page
+    .getByRole("button", { name: "Start placement", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  expect(state.issues()).toBe(1);
+  const deadline = state.deadline();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  expect(state.issues()).toBe(1);
+  expect(state.deadline()).toBe(deadline);
+  await page.reload();
+  await expect(page.getByRole("timer")).toBeVisible();
+  expect(state.issues()).toBe(1);
+  expect(state.deadline()).toBe(deadline);
 });
