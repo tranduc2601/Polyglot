@@ -194,3 +194,64 @@ test("invalid server capacity fails closed instead of producing an unbounded que
   for (const storedEvents of [Number.NaN, -1, 257, Number.POSITIVE_INFINITY])
     assert.throws(() => create({ ...options(), storedEvents }));
 });
+
+test("cleanup after a long suspension drops an out-of-window observation without throwing or fabricating time", async () => {
+  const create = await factory();
+  let now = 0,
+    serial = 10;
+  const box = create({
+    ...options(),
+    now: () => now,
+    uuid: () => id(serial++),
+  });
+  box.record("visible");
+  now = 26 * 60 * 60 * 1000;
+  assert.doesNotThrow(() => box.close());
+  assert.equal(box.peek().events.length, 1);
+  assert.equal(box.peek().reportedDroppedThrough, 1);
+});
+
+test("account cleanup removes all of that account's observation packets while keeping other accounts and answer drafts", async () => {
+  const module = await import("../apps/web/src/exam-outbox.js");
+  assert.equal(typeof module.discardAccountObservations, "function");
+  const saved = storage();
+  let serial = 10;
+  for (const ownerId of ["owner", "other"])
+    for (const resourceId of [id(1), id(3)])
+      module
+        .createExamOutbox({
+          ...options(saved),
+          ownerId,
+          resourceId,
+          now: () => 0,
+          uuid: () => id(serial++),
+        })
+        .record("visible");
+  saved.setItem("polyglot.draft.owner:attempt", "preserved-answer-draft");
+  module.discardAccountObservations(
+    {
+      ...saved,
+      get length() {
+        return saved.data.size;
+      },
+      key: (index: number) => [...saved.data.keys()][index] ?? null,
+    },
+    "owner",
+  );
+  assert.equal(
+    [...saved.data.keys()].filter((key) =>
+      key.startsWith("polyglot.exam-observation.owner."),
+    ).length,
+    0,
+  );
+  assert.equal(
+    [...saved.data.keys()].filter((key) =>
+      key.startsWith("polyglot.exam-observation.other."),
+    ).length,
+    2,
+  );
+  assert.equal(
+    saved.getItem("polyglot.draft.owner:attempt"),
+    "preserved-answer-draft",
+  );
+});

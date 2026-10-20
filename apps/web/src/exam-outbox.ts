@@ -38,6 +38,23 @@ export const examOutboxPrefix = (
 ) =>
   `polyglot.exam-observation.${encodeURIComponent(ownerId)}.${prefix}.${resourceId}.`;
 
+export function discardAccountObservations(
+  storage: Storage & Pick<globalThis.Storage, "length" | "key">,
+  ownerId: string,
+) {
+  const prefix = `polyglot.exam-observation.${encodeURIComponent(ownerId)}.`;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key?.startsWith(prefix)) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    /* Storage can be disabled without affecting accepted answers. */
+  }
+}
+
 export function createExamOutbox(options: Options) {
   if (
     !Number.isInteger(options.storedEvents) ||
@@ -169,7 +186,7 @@ export function createExamOutbox(options: Options) {
   }
   function record(kind: ObservationKind, questionId?: string) {
     if (sealed) return;
-    const elapsedMs = Math.max(0, Math.floor(now() - anchor));
+    const elapsedMs = Math.floor(now() - anchor);
     const event = {
       eventId: uuid(),
       sequence: Math.min(nextSequence, 1000000),
@@ -177,12 +194,19 @@ export function createExamOutbox(options: Options) {
       elapsedMs,
       ...(questionId === undefined ? {} : { questionId }),
     };
-    if (!validObservationBatch(packet([event]), questionIds))
+    if (
+      !validObservationBatch(
+        packet([{ ...event, elapsedMs: lastElapsed }]),
+        questionIds,
+      )
+    )
       throw Error("Invalid observation event");
     nextSequence = Math.min(1000001, nextSequence + 1);
     if (
       spent >= budget ||
       event.sequence === 1000000 ||
+      !Number.isInteger(elapsedMs) ||
+      elapsedMs > 86400000 ||
       elapsedMs < lastElapsed
     )
       dropped = Math.min(1000000, dropped + 1);

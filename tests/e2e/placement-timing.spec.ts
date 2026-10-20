@@ -169,6 +169,99 @@ test("leaving fullscreen keeps the server deadline and draft while offering an e
     page.getByRole("button", { name: "Alpha", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+
+test("native observation lifecycle flushes private event IDs before grading without recording answers or blur", async ({
+  page,
+}) => {
+  const batches: {
+    sessionEpoch: string;
+    events: {
+      eventId: string;
+      sequence: number;
+      kind: string;
+      elapsedMs: number;
+    }[];
+  }[] = [];
+  await setup(page, 60000, 0, false, false);
+  await page.route(
+    "**/api/v1/attempts/*/observation-session",
+    async (route) => {
+      const body = route.request().postDataJSON();
+      await route.fulfill({
+        json: {
+          data: {
+            resourceId: "6fdbb317-dc18-4b15-b56f-8f5c7557d671",
+            sessionEpoch: body.sessionEpoch,
+            storedEvents: 0,
+          },
+        },
+      });
+    },
+  );
+  await page.route("**/api/v1/attempts/*/observations", async (route) => {
+    const batch = route.request().postDataJSON();
+    batches.push(batch);
+    await route.fulfill({
+      json: {
+        data: {
+          sessionEpoch: batch.sessionEpoch,
+          acknowledged: batch.events.map(
+            (event: { sequence: number }) => event.sequence,
+          ),
+        },
+      },
+    });
+  });
+  await page.route("**/api/v1/attempts/*/submit", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          attemptId: "6fdbb317-dc18-4b15-b56f-8f5c7557d671",
+          score: 100,
+          correct: 1,
+          total: 1,
+          feedback: [],
+          assisted: false,
+        },
+      },
+    }),
+  );
+  await page
+    .getByRole("button", { name: "Start placement", exact: true })
+    .click();
+  await expect.poll(() => batches.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Alpha", exact: true }).click();
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event("blur"));
+    document.dispatchEvent(new Event("blur"));
+    Date.now = () => 4102444800000;
+  });
+  await page.evaluate(() => document.exitFullscreen());
+  await page
+    .getByRole("button", { name: "Return to fullscreen", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await expect(page.locator(".result-card")).toContainText("100%");
+  const events = [
+    ...new Map(
+      batches
+        .flatMap((batch) => batch.events)
+        .map((event) => [event.eventId, event]),
+    ).values(),
+  ];
+  expect(events.map((event) => event.kind)).toEqual(
+    expect.arrayContaining([
+      "visible",
+      "question-enter",
+      "fullscreen-exit",
+      "session-end",
+    ]),
+  );
+  expect(events.filter((event) => event.kind === "hidden")).toHaveLength(0);
+  expect(events.every((event) => event.elapsedMs < 60000)).toBe(true);
+  expect(JSON.stringify(batches)).not.toContain("Alpha");
+  expect(JSON.stringify(batches)).not.toContain("clipboard");
+});
 test("a final-second choice reaches the server without a trailing delay", async ({
   page,
 }) => {

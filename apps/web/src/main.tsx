@@ -335,6 +335,7 @@ function App() {
               onClick={() =>
                 void api("/auth/logout", "POST", {})
                   .then(() => {
+                    window.dispatchEvent(new Event("polyglot.account-leaving"));
                     account.current = null;
                     setUser(null);
                     go("home");

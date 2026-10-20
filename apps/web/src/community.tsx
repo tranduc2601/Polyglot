@@ -341,6 +341,7 @@ export function Practice() {
         match.mode === "ranked" &&
         !match.yourSubmitted && (
           <AttemptForm
+            observationPrefix="matches"
             attempt={{
               id: match.id,
               language: match.language,

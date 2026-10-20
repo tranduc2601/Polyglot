@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
+import { useExamObservation } from "./use-exam-observation.js";
 import type {
   Lesson,
   Attempt,
@@ -518,8 +519,15 @@ function LessonAttemptForm({
   draftKey,
   onSubmit,
   onCancel,
+  observationPrefix,
 }: AttemptFormProps) {
   const { t, locale } = useApp();
+  const observation = useExamObservation({
+    resourceId: attempt.id,
+    questionIds: attempt.questions.map((q) => q.id),
+    enabled: attempt.mode === "exam",
+    prefix: observationPrefix,
+  });
   const formNode = useRef<HTMLFormElement>(null);
   useEffect(() => {
     focusLessonSection(formNode.current);
@@ -576,13 +584,17 @@ function LessonAttemptForm({
       data-lesson-section
       tabIndex={-1}
       className="card attempt-card"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         if (composing) return;
         setBusy(true);
         setError("");
+        await observation.finish();
         onSubmit(answers)
-          .catch((e) => setError(e))
+          .catch((e) => {
+            observation.resume();
+            setError(e);
+          })
           .finally(() => setBusy(false));
       }}
     >
@@ -599,7 +611,10 @@ function LessonAttemptForm({
         </Badge>
       </div>
       {attempt.questions.map((q, i) => (
-        <fieldset key={q.id}>
+        <fieldset
+          key={q.id}
+          onFocusCapture={() => observation.setQuestion(q.id)}
+        >
           <legend>
             <span>{String(i + 1).padStart(2, "0")}</span>
             {q.prompt}

@@ -10,6 +10,7 @@ import { ChineseInput } from "./chinese-input.js";
 import { usePlacementState } from "./placement-state.js";
 import { AssessmentPassageView } from "./assessment-passage.js";
 import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
+import { useExamObservation } from "./use-exam-observation.js";
 
 export type AttemptFormProps = {
   attempt: Attempt;
@@ -19,6 +20,7 @@ export type AttemptFormProps = {
   onCancel: () => Promise<void>;
   onFinish?: (unacceptedChanges?: boolean) => Promise<void>;
   renderAssistance?: (question: Question) => ReactNode;
+  observationPrefix?: "attempts" | "matches";
 };
 export function AssessmentWorkspace({
   attempt,
@@ -28,6 +30,7 @@ export function AssessmentWorkspace({
   onCancel,
   onFinish,
   renderAssistance,
+  observationPrefix,
 }: AttemptFormProps) {
   const { t, locale } = useApp(),
     c = assessmentCopy(locale),
@@ -37,6 +40,13 @@ export function AssessmentWorkspace({
     [composing, setComposing] = useState(false);
   const [error, setError] = useState<DisplayError>("");
   const state = usePlacementState(attempt, draftKey, busy);
+  const observation = useExamObservation({
+    resourceId: attempt.id,
+    questionIds: attempt.questions.map((q) => q.id),
+    questionId: attempt.questions[index]?.id,
+    enabled: attempt.mode !== "practice",
+    prefix: observationPrefix,
+  });
   const alive = useRef(true),
     finished = useRef(false);
   const finishRef = useRef(onFinish);
@@ -54,9 +64,11 @@ export function AssessmentWorkspace({
     setError("");
     try {
       await state.settle();
+      await observation.finish();
       await finishRef.current(state.hasUnaccepted());
       state.clearDraft();
     } catch (error) {
+      observation.resume();
       if (alive.current) {
         setError(error as Error);
         finished.current = false;
@@ -143,9 +155,11 @@ export function AssessmentWorkspace({
             setBusy(true);
             setError("");
             try {
+              await observation.finish();
               await onSubmit(state.answers);
               state.clearDraft(true);
             } catch (error) {
+              observation.resume();
               if (!alive.current) return;
               if (
                 error instanceof ApiError &&
