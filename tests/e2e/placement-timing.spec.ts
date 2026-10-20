@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { Attempt } from "../../packages/contracts/index.js";
+import type { ObservationBatch } from "../../packages/contracts/exam-observation.js";
 test.skip(!process.env.UNIT_FIXTURE, "Use isolated component fixture");
 async function setup(
   page: Page,
@@ -292,6 +293,219 @@ test("native observation lifecycle flushes private event IDs before grading with
   expect(JSON.stringify(batches)).not.toContain("Alpha");
   expect(JSON.stringify(batches)).not.toContain("clipboard");
 });
+test("lost observation acknowledgement survives reload with unchanged event identities while grading remains independent of the old writer lease", async ({
+  page,
+}) => {
+  const state = await setup(page, 60000, 0, false, false);
+  const batches: ObservationBatch[] = [];
+  const stored = new Map<string, string>();
+  let writer = "",
+    conflicts = 0;
+  await page.route(
+    "**/api/v1/attempts/*/observation-session",
+    async (route) => {
+      const epoch = route.request().postDataJSON().sessionEpoch as string;
+      if (writer && writer !== epoch) {
+        conflicts++;
+        return route.fulfill({
+          status: 409,
+          json: {
+            error: {
+              code: "OBSERVATION_WRITER_BUSY",
+              message: "Another writer holds the lease.",
+            },
+          },
+        });
+      }
+      writer = epoch;
+      return route.fulfill({
+        json: {
+          data: {
+            resourceId: "6fdbb317-dc18-4b15-b56f-8f5c7557d671",
+            sessionEpoch: epoch,
+            storedEvents: stored.size,
+          },
+        },
+      });
+    },
+  );
+  await page.route("**/api/v1/attempts/*/observations", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        status: 503,
+        json: {
+          error: {
+            code: "OBSERVATIONS_UNAVAILABLE",
+            message: "Summary unavailable",
+          },
+        },
+      });
+    const batch = route.request().postDataJSON() as ObservationBatch;
+    batches.push(batch);
+    for (const event of batch.events) {
+      if (stored.has(event.eventId))
+        expect(stored.get(event.eventId)).toBe(JSON.stringify(event));
+      stored.set(event.eventId, JSON.stringify(event));
+    }
+    if (batches.length === 1) return route.abort("failed");
+    return route.fulfill({
+      json: {
+        data: {
+          sessionEpoch: batch.sessionEpoch,
+          acknowledged: batch.events.map((event) => event.sequence),
+        },
+      },
+    });
+  });
+  await page.route("**/api/v1/attempts/*/submit", (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          attemptId: "6fdbb317-dc18-4b15-b56f-8f5c7557d671",
+          score: 100,
+          correct: 1,
+          total: 1,
+          feedback: [],
+          assisted: false,
+        },
+      },
+    }),
+  );
+  await page
+    .getByRole("button", { name: "Start placement", exact: true })
+    .click();
+  await expect.poll(() => batches.length).toBe(1);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          Object.keys(localStorage).filter((key) =>
+            key.startsWith("polyglot.exam-observation.one."),
+          ).length,
+      ),
+    )
+    .toBe(1);
+  const original = structuredClone(batches[0]!);
+  const deadline = state.deadline();
+  await page.reload();
+  await expect.poll(() => batches.length).toBe(2);
+  const replayed = batches[1]!;
+  expect(replayed.sessionEpoch).toBe(original.sessionEpoch);
+  expect(replayed.events.slice(0, original.events.length)).toEqual(
+    original.events,
+  );
+  expect(
+    replayed.events
+      .slice(original.events.length)
+      .every((event) => ["hidden", "fullscreen-exit"].includes(event.kind)),
+  ).toBe(true);
+  expect(stored.size).toBe(replayed.events.length);
+  await expect.poll(() => conflicts).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          Object.keys(localStorage).filter((key) =>
+            key.startsWith("polyglot.exam-observation.one."),
+          ).length,
+      ),
+    )
+    .toBe(0);
+  expect(state.issues()).toBe(1);
+  expect(state.deadline()).toBe(deadline);
+  await page
+    .getByRole("button", { name: "Return to fullscreen", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Alpha", exact: true }).click();
+  await expect.poll(() => state.saved().q).toBe("Alpha");
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await expect(page.locator(".result-card")).toContainText("100%");
+  expect(JSON.stringify(batches)).not.toContain("Alpha");
+});
+
+test("two real browser pages share one observation writer without blocking either page answers", async ({
+  page,
+  context,
+}) => {
+  const peer = await context.newPage();
+  const first = await setup(page, 60000, 0, false, false);
+  const second = await setup(peer, 60000, 0, false, false);
+  let writer = "",
+    conflicts = 0;
+  const writingEpochs = new Set<string>();
+  const savedEvents = new Map<string, string>();
+  for (const target of [page, peer]) {
+    await target.route(
+      "**/api/v1/attempts/*/observation-session",
+      async (route) => {
+        const epoch = route.request().postDataJSON().sessionEpoch as string;
+        if (writer && writer !== epoch) {
+          conflicts++;
+          return route.fulfill({
+            status: 409,
+            json: {
+              error: {
+                code: "OBSERVATION_WRITER_BUSY",
+                message: "Another writer holds the lease.",
+              },
+            },
+          });
+        }
+        writer = epoch;
+        return route.fulfill({
+          json: {
+            data: {
+              resourceId: "6fdbb317-dc18-4b15-b56f-8f5c7557d671",
+              sessionEpoch: epoch,
+              storedEvents: savedEvents.size,
+            },
+          },
+        });
+      },
+    );
+    await target.route("**/api/v1/attempts/*/observations", async (route) => {
+      const batch = route.request().postDataJSON() as ObservationBatch;
+      writingEpochs.add(batch.sessionEpoch);
+      for (const event of batch.events) {
+        if (savedEvents.has(event.eventId))
+          expect(savedEvents.get(event.eventId)).toBe(JSON.stringify(event));
+        savedEvents.set(event.eventId, JSON.stringify(event));
+      }
+      return route.fulfill({
+        json: {
+          data: {
+            sessionEpoch: batch.sessionEpoch,
+            acknowledged: batch.events.map((event) => event.sequence),
+          },
+        },
+      });
+    });
+  }
+  await page.bringToFront();
+  await page
+    .getByRole("button", { name: "Start placement", exact: true })
+    .click();
+  await expect.poll(() => writingEpochs.size).toBe(1);
+  await peer.bringToFront();
+  await peer
+    .getByRole("button", { name: "Start placement", exact: true })
+    .click();
+  await expect.poll(() => conflicts).toBeGreaterThan(0);
+  await peer.getByRole("button", { name: "Beta", exact: true }).click();
+  await expect.poll(() => second.saved().q).toBe("Beta");
+  await page.bringToFront();
+  const returnButton = page.getByRole("button", {
+    name: "Return to fullscreen",
+    exact: true,
+  });
+  if (await returnButton.isVisible()) await returnButton.click();
+  await page.getByRole("button", { name: "Alpha", exact: true }).click();
+  await expect.poll(() => first.saved().q).toBe("Alpha");
+  expect(writingEpochs.size).toBe(1);
+  expect([...savedEvents.values()].join("")).not.toContain("Alpha");
+  expect([...savedEvents.values()].join("")).not.toContain("Beta");
+});
+
 test("a final-second choice reaches the server without a trailing delay", async ({
   page,
 }) => {
