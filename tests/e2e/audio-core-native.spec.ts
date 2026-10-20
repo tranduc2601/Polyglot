@@ -1,8 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { randomUUID, createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { lessons } from "../../apps/learning/content.js";
-import { curriculumCourses } from "../../apps/learning/curriculum/index.js";
+import { courses, lessons } from "../../apps/learning/content.js";
 import { findAudioSample } from "../../packages/contracts/audio.js";
 
 test.skip(
@@ -17,8 +16,31 @@ test("complete core audio catalog covers frozen input and discloses corrected Ma
   const input = JSON.parse(
     readFileSync("scripts/audio-input.json", "utf8"),
   ) as { id: string; language: string; text: string }[];
-  expect(input).toHaveLength(3267);
+  const scope = JSON.parse(
+    readFileSync("docs/curriculum-audio-scope-evidence.json", "utf8"),
+  );
+  const reviewBytes = readFileSync(
+    "scripts/audio/curriculum-lexicon-review.json",
+  );
+  expect(createHash("sha256").update(reviewBytes).digest("hex")).toBe(
+    scope.reviewSha256,
+  );
+  const review = JSON.parse(reviewBytes.toString("utf8"));
+  expect(
+    createHash("sha256")
+      .update(readFileSync("scripts/audio-input.json"))
+      .digest("hex"),
+  ).toBe(review.inputSnapshotSha256);
+  expect(input).toHaveLength(5751);
+  expect(input.length).toBe(scope.inputSources);
   expect(manifest.assets.length).toBe(input.length);
+  expect(
+    manifest.assets.map(({ id, language, text }: (typeof input)[number]) => ({
+      id,
+      language,
+      text,
+    })),
+  ).toEqual(input);
   for (const entry of input)
     expect(
       findAudioSample(manifest, entry.text, entry.language),
@@ -38,7 +60,21 @@ test("complete core audio catalog covers frozen input and discloses corrected Ma
   const chinese = manifest.assets.filter(
     (item: { language: string }) => item.language === "zh",
   );
-  expect(chinese).toHaveLength(1847);
+  expect(chinese).toHaveLength(3620);
+  const scoped = new Map<string, { id: string; textSha256: string }>(
+    review.sources.map((entry: { id: string; textSha256: string }) => [
+      entry.id,
+      entry,
+    ]),
+  );
+  expect(scoped.size).toBe(24);
+  for (const entry of scoped.values()) {
+    const source = input.find((item) => item.id === entry.id);
+    expect(source?.language).toBe("zh");
+    expect(createHash("sha256").update(source!.text).digest("hex")).toBe(
+      entry.textSha256,
+    );
+  }
   for (const item of chinese) {
     expect(item.voice).toBe("qwen-serena");
     expect(item.provenance.pipeline).toMatchObject({
@@ -52,7 +88,9 @@ test("complete core audio catalog covers frozen input and discloses corrected Ma
     expect(item.provenance.dictionarySha256).toBe(
       item.id === "zh-9-09-vocabulary-11"
         ? configuration.mfa.contextDictionarySha256
-        : configuration.mfa.dictionarySha256,
+        : scoped.has(item.id)
+          ? scope.scopedDictionarySha256
+          : configuration.mfa.dictionarySha256,
     );
   }
   const detailed = (id: string) => {
@@ -112,16 +150,15 @@ test("complete core audio catalog covers frozen input and discloses corrected Ma
     expect(detailed(id).provenance.pipeline.contextSha256).toBe(contextSha256);
 });
 
-const capstones = curriculumCourses.map(
-  (course) =>
-    lessons.filter((lesson) => lesson.courseId === course.id).at(-1)!.id,
-);
+const boundaries = courses.flatMap((course) => {
+  const units = lessons.filter((lesson) => lesson.courseId === course.id);
+  return [units[0]!.id, units.at(-1)!.id];
+});
 const cases = [
-  ...capstones.map((id) => ({ id, target: "reading" })),
-  ...["zh-6-01", "zh-8-07", "zh-9-06", "zh-9-07"].map((id) => ({
-    id,
-    target: "reading",
-  })),
+  ...boundaries.map((id) => ({ id, target: "reading" })),
+  ...["zh-6-01", "zh-8-07", "zh-9-06", "zh-9-07"]
+    .filter((id) => !boundaries.includes(id))
+    .map((id) => ({ id, target: "reading" })),
   { id: "zh-9-07", target: "speaking" },
   { id: "zh-9-10", target: "pronunciation" },
   { id: "zh-9-10", target: "speaking" },
@@ -176,9 +213,16 @@ for (const { id, target } of cases) {
     expect(asset).not.toBeNull();
     const audio = sample.locator("audio");
     await expect(audio).toHaveAttribute("src", asset!.src);
+    const fetched = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === asset!.src,
+      { timeout: 15000 },
+    );
     await sample
       .getByRole("button", { name: "Listen to sample", exact: true })
       .click();
+    const response = await fetched;
+    expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("audio/wav");
     await expect
       .poll(() =>
         audio.evaluate((element) => (element as HTMLAudioElement).currentTime),
