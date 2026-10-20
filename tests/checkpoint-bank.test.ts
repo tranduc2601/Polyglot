@@ -27,6 +27,7 @@ for (const courseId of [
   "zh-5",
   "zh-6",
   "zh-7",
+  "zh-8",
 ]) {
   test(`checkpoint bank: ${courseId} has twenty source-bound pairs covering real course units`, async () => {
     const path = `apps/learning/checkpoint-banks/${courseId}.json`;
