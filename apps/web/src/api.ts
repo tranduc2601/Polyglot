@@ -53,7 +53,8 @@ export async function api<T>(
     );
   if (
     method !== "GET" &&
-    /^\/(?:attempts|placement|matchmaking|matches)(?:\/|$)/.test(path)
+    (/^\/(?:attempts|placement|matchmaking|matches)(?:\/|$)/.test(path) ||
+      /^\/courses\/[^/]+\/checkpoint\/attempts$/.test(path))
   )
     window.dispatchEvent(new Event("polyglot.assessment-change"));
   return payload.data;

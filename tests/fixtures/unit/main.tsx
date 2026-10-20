@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { AppContext } from "../../../apps/web/src/context.js";
 import { LessonPage } from "../../../apps/web/src/lesson.js";
+import { CourseCheckpointPage } from "../../../apps/web/src/course-checkpoint.js";
 import { History, Dashboard } from "../../../apps/web/src/study.js";
 import { translator } from "../../../apps/web/src/i18n.js";
 import type { Locale, User } from "../../../packages/contracts/index.js";
@@ -61,7 +62,11 @@ function Fixture() {
       </label>
       <output aria-label="Fixture destination">{destination}</output>
       <button onClick={() => setRevision((n) => n + 1)}>Fixture refresh</button>
-      {new URLSearchParams(window.location.search).get("view") === "history" ? (
+      {new URLSearchParams(window.location.search).get("view") ===
+      "checkpoint" ? (
+        <CourseCheckpointPage courseId="test" />
+      ) : new URLSearchParams(window.location.search).get("view") ===
+        "history" ? (
         <History />
       ) : new URLSearchParams(window.location.search).get("view") ===
         "daily" ? (

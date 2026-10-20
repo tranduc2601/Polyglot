@@ -20,6 +20,7 @@ import { ProductFeedbackForm } from "./product-feedback.js";
 import { CourseCurriculum } from "./course-curriculum.js";
 import { curriculumCopy } from "./curriculum-copy.js";
 import type { CurriculumRelease } from "../../../packages/contracts/curriculum-release.js";
+import { checkpointCopy } from "./checkpoint-copy.js";
 type DashboardData = {
   enrollments: Enrollment[];
   completed: number;
@@ -321,6 +322,11 @@ export function CoursePage({ id }: { id: string }) {
                     enrollment={e}
                     lessons={state.data.lessons}
                   />
+                  {state.data.checkpointAvailable && (
+                    <button onClick={() => go(`checkpoint/${id}`)}>
+                      {checkpointCopy(locale).title}
+                    </button>
+                  )}
                 </section>
               )}
               {!e ? (

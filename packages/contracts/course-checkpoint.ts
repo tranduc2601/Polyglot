@@ -103,6 +103,13 @@ export interface CheckpointEvidence {
   skills: CheckpointScore["skills"];
 }
 
+export interface CheckpointSkillProfile {
+  courseId: string;
+  formal: CheckpointEvidence | null;
+  assisted: CheckpointEvidence | null;
+  history: CheckpointEvidence[];
+}
+
 export interface CheckpointPreview {
   id: string;
   retakeOf: string | null;

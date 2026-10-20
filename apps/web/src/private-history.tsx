@@ -8,6 +8,7 @@ import { PageHeader, LoadState, Empty, Badge, Alert } from "./ui.js";
 import { unitCopy } from "./unit-copy.js";
 import { FeedbackDetails } from "./work-feedback.js";
 import type { SpeakingFeedback } from "../../../packages/contracts/speaking-feedback.js";
+import { checkpointCopy } from "./checkpoint-copy.js";
 
 const labels = {
   en: {
@@ -69,6 +70,7 @@ type AttemptHistory = {
   mode: string;
   result: Grade;
   createdAt: string;
+  scope?: "course-checkpoint";
 };
 type WorkSummary = Omit<ProductiveWork, "text" | "checks">;
 
@@ -137,12 +139,21 @@ function AccountHistory() {
                       <Badge>{item.language.toUpperCase()}</Badge>
                       <strong>{text(item.title, locale)}</strong>
                       <small>
-                        {item.mode === "placement"
-                          ? t("placement")
-                          : item.mode === "exam"
-                            ? t("exam")
-                            : copy.practiceAttempt}
+                        {item.scope === "course-checkpoint"
+                          ? checkpointCopy(locale).title
+                          : item.mode === "placement"
+                            ? t("placement")
+                            : item.mode === "exam"
+                              ? t("exam")
+                              : copy.practiceAttempt}
                       </small>
+                      {item.scope === "course-checkpoint" && (
+                        <button
+                          onClick={() => go(`checkpoint/${item.courseId}`)}
+                        >
+                          {checkpointCopy(locale).result}
+                        </button>
+                      )}
                     </td>
                     <td>{item.result.score}%</td>
                     <td>{new Date(item.createdAt).toLocaleString(locale)}</td>

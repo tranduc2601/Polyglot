@@ -27,6 +27,7 @@ import { AppContext } from "./context.js";
 import { Alert } from "./ui.js";
 import { Dashboard, Catalog, CoursePage, History, Settings } from "./study.js";
 import { LessonPage } from "./lesson.js";
+import { CourseCheckpointPage } from "./course-checkpoint.js";
 import { Practice, Rankings } from "./community.js";
 import { Library } from "./library.js";
 import { Workshop } from "./workshop.js";
@@ -246,6 +247,11 @@ function App() {
       break;
     case "placement":
       content = <LessonPage key={path} courseId={id!} />;
+      break;
+    case "checkpoint":
+      content = (
+        <CourseCheckpointPage key={`${user.id}:${id}`} courseId={id!} />
+      );
       break;
     case "practice":
       content = <Practice />;

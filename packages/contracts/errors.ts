@@ -1,6 +1,76 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  CHECKPOINTS_UNAVAILABLE: [
+    "Tạm dừng mở đề mới. Bạn vẫn có thể tiếp tục bài đang làm và xem kết quả đã lưu.",
+    "New checkpoints are paused. You can still continue existing work and view saved results.",
+    "暂时无法开始新测评。你仍可继续已有答题并查看已保存的结果。",
+  ],
+  CHECKPOINT_UNAVAILABLE: [
+    "Chưa thể mở kiểm tra của giáo trình này. Hãy quay về khóa học và tải lại.",
+    "This curriculum's checkpoint is unavailable. Return to the course and refresh.",
+    "此课程版本的测评暂不可用。请返回课程并刷新。",
+  ],
+  CHECKPOINT_BANK_UNAVAILABLE: [
+    "Chưa có đề phù hợp với giáo trình của bạn. Tiến độ đã lưu vẫn được giữ nguyên.",
+    "No checkpoint matches your enrolled curriculum yet. Your saved progress is preserved.",
+    "暂无适合你所登记课程版本的试题。已有学习进度仍然保留。",
+  ],
+  CHECKPOINT_MEDIA_UNAVAILABLE: [
+    "Chưa tải được đầy đủ âm thanh. Hãy thử lại trước khi bắt đầu kiểm tra.",
+    "The complete listening audio is unavailable. Retry before starting the checkpoint.",
+    "暂时无法加载完整听力音频。请重试后再开始测评。",
+  ],
+  CHECKPOINT_TARGET_UNAVAILABLE: [
+    "Chưa thể cấp quyền vào khóa tiếp theo. Hãy thử lại cùng lượt nộp bài.",
+    "Next-course access could not be saved. Retry the same submission.",
+    "暂时无法保存下一课程的学习权限。请重试同一次提交。",
+  ],
+  CHECKPOINT_INELIGIBLE: [
+    "Hãy hoàn thành đủ bài bắt buộc trước khi mở kiểm tra cuối khóa.",
+    "Complete the required number of lessons before opening the course checkpoint.",
+    "请先完成所需数量的必修课时，再参加课程测评。",
+  ],
+  CHECKPOINT_ACTIVE: [
+    "Hãy tiếp tục hoặc kết thúc lượt kiểm tra đang có trước khi mở lượt mới.",
+    "Continue or end your unfinished checkpoint before opening another.",
+    "请先继续或结束尚未完成的测评，再开始新的测评。",
+  ],
+  CHECKPOINT_RETAKE_REQUIRED: [
+    "Đã có lượt kiểm tra mới hơn. Hãy tải lại kết quả gần nhất trước khi làm lại.",
+    "A newer checkpoint exists. Refresh your latest result before retaking it.",
+    "已有更新的测评记录。请先刷新最近结果再重新测评。",
+  ],
+  CHECKPOINT_PREVIEW_CHANGED: [
+    "Đề hoặc thời lượng đã thay đổi. Hãy tải lại và xem thông tin trước khi bắt đầu.",
+    "The form or duration changed. Refresh and review the details before starting.",
+    "试题或答题时长已变化。请刷新并确认信息后再开始。",
+  ],
+  CHECKPOINT_TOO_MANY_REQUESTS: [
+    "Bạn vừa mở nhiều yêu cầu kiểm tra. Hãy chờ một phút rồi thử lại.",
+    "You opened several checkpoint requests. Wait a minute and retry.",
+    "你刚刚发送了多次测评请求。请等待一分钟后重试。",
+  ],
+  CURRICULUM_CHANGED: [
+    "Giáo trình đã thay đổi. Hãy quay về khóa học và tải lại thông tin kiểm tra.",
+    "Your curriculum changed. Return to the course and refresh the checkpoint details.",
+    "你的课程版本已变化。请返回课程并刷新测评信息。",
+  ],
+  INVALID_CHECKPOINT_ANSWER: [
+    "Hãy chọn một đáp án có sẵn trong lượt kiểm tra này rồi thử lại.",
+    "Choose one of this checkpoint's offered answers and retry.",
+    "请选择本次测评提供的选项后重试。",
+  ],
+  CHECKPOINT_SNAPSHOT_INVALID: [
+    "Chưa thể chấm lượt kiểm tra này. Bài đã lưu vẫn được giữ; hãy thử lại sau.",
+    "This checkpoint cannot be graded right now. Your saved work is retained; retry shortly.",
+    "暂时无法评分。已保存的答题仍然保留，请稍后重试。",
+  ],
+  CHECKPOINT_RESULT_MISSING: [
+    "Chưa tải được kết quả. Hãy thử lại cùng lượt kiểm tra.",
+    "The result could not be loaded. Retry the same checkpoint.",
+    "暂时无法加载结果。请重试同一次测评。",
+  ],
   CURRICULUM_RESPONSE_INTERRUPTED: [
     "Chưa nhận được phản hồi. Bạn có thể thử lại hoặc đóng để kiểm tra trạng thái mới nhất.",
     "The response was interrupted. Retry safely or close to check the latest status.",

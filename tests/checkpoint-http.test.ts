@@ -240,6 +240,17 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     assert.ok(
       pausedEligibility.json().data.blockers.includes("assessment-paused"),
     );
+    assert.equal(
+      (
+        await paused.inject({
+          method: "GET",
+          url: "/v1/courses/en-everyday",
+          headers: headers(),
+        })
+      ).json().data.checkpointAvailable,
+      true,
+      "Paused migrated nodes keep the learner recovery entry visible",
+    );
     const snapshot = (
       await db.query<{ content: { form: CheckpointForm } }>(
         "SELECT content FROM learning_attempts WHERE id=$1",

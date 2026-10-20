@@ -471,9 +471,7 @@ export async function createLearningRepository(
       ).rows.map((r) => ({
         ...r.content,
         checkpointAvailable: Boolean(
-          checkpointOptions.enabled &&
-          checkpoints &&
-          courses.some((course) => course.id === r.content.id),
+          checkpoints && courses.some((course) => course.id === r.content.id),
         ),
       }));
     },
@@ -486,9 +484,7 @@ export async function createLearningRepository(
       return {
         ...release.course,
         checkpointAvailable: Boolean(
-          checkpointOptions.enabled &&
-          checkpoints &&
-          courses.some((course) => course.id === id),
+          checkpoints && courses.some((course) => course.id === id),
         ),
         releaseId: release.id,
         release: release.content,

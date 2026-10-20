@@ -488,6 +488,61 @@
 .local-recordings audio {
   width: 100%;
 }
+.checkpoint-facts,
+.checkpoint-skills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 24px;
+  margin: 16px 0;
+}
+.checkpoint-facts > div,
+.checkpoint-skills > div {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.checkpoint-facts dd,
+.checkpoint-skills dd {
+  margin: 6px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.checkpoint-score {
+  font-size: clamp(2rem, 6vw, 4rem);
+  line-height: 1.1;
+  margin: 16px 0;
+}
+.checkpoint-result .action-row,
+.checkpoint-remediation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.checkpoint-remediation h3 {
+  flex-basis: 100%;
+}
+.assessment-reading audio {
+  max-width: 100%;
+  width: 100%;
+}
+.checkpoint-profile,
+.checkpoint-review,
+.checkpoint-preparation {
+  margin: 20px 0;
+}
+.checkpoint-review article {
+  margin: 20px 0;
+}
+@media (max-width: 520px) {
+  .checkpoint-facts,
+  .checkpoint-skills {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .checkpoint-result .action-row button,
+  .checkpoint-remediation button {
+    width: 100%;
+  }
+}
 .record-consent {
   display: flex;
   flex-direction: row;
