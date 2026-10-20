@@ -9,6 +9,7 @@ import { withFoundationWriting } from "./curriculum/foundation-writing.js";
 import { withPhoneticAnnotations } from "./curriculum/phonetic-annotations.js";
 import { withCurriculumProvenance } from "./curriculum/provenance.js";
 import { curriculumExpansionLessons } from "./curriculum/expansion/index.js";
+import { withEditorialClarification } from "./curriculum/editorial-clarifications.js";
 import { publicQuestion } from "../../packages/contracts/index.js";
 import type { DiagnosticSnapshot } from "./diagnostic.js";
 
@@ -419,10 +420,13 @@ export const writingLessons: ContentLesson[] = [
 export const annotatedLessons: ContentLesson[] = writingLessons.map(
   withPhoneticAnnotations,
 );
-export const lessons: ContentLesson[] = [
+export const preEditorialLessons: ContentLesson[] = [
   ...annotatedLessons.map(withCurriculumProvenance),
   ...curriculumExpansionLessons,
 ];
+export const lessons: ContentLesson[] = preEditorialLessons.map(
+  withEditorialClarification,
+);
 for (const course of courses)
   course.lessonCount = lessons.filter(
     (lesson) => lesson.courseId === course.id,

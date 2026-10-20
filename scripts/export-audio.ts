@@ -51,5 +51,5 @@ try {
   if (existsSync(temporary)) unlinkSync(temporary);
 }
 console.log(
-  `Exported ${catalog.length} audio texts to ${destination}; retained ${retained.length} published sources`,
+  `Exported ${catalog.length} audio texts to ${destination}; retained ${retained.length} source records`,
 );

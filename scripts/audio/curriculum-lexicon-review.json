@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "status": "author-checked-primary-lexicon-acoustic-validation-pending",
   "scope": "Only these exact new source texts use this supplement. Existing base and rare-character dictionaries remain unchanged. Acoustic phones are model symbols, not learner-facing IPA. No independent human review or score calibration is claimed.",
-  "inputSnapshotSha256": "db2be7d1e5f5a48273c209a1f1dc62ec9a3466dfe37782447ecdda4e05a6f0f7",
+  "inputSnapshotSha256": "dbf6d953f43e76ab9a5cf0240672e2f6126e2717fae63d2ddc31dc3124f6b7ad",
   "baseDictionarySha256": "decc806248c1ff59f87ad103c84794a68f5621ce2c8d4197010e3733c71b864e",
   "nativeDictionarySha256": "0881d4e338e26509d022992cb5b897ead24a176448f534481238cb3a7fe949f0",
   "attribution": [
@@ -434,6 +434,13 @@
       "characters": [
         "匙",
         "钥"
+      ]
+    },
+    {
+      "id": "zh-8-20--1d85fd70f75f05cda0011793f9a955b3a19794d031818e93dfcf3a27f09b18ac",
+      "textSha256": "d5ea859dae22a34ebaea3db57922d890f08122d3dcb3d064743598a87b0c1dd1",
+      "characters": [
+        "咨"
       ]
     }
   ]

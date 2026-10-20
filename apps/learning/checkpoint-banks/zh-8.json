@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "courseId": "zh-8",
-  "revision": "p08-zh-8-items-1",
+  "revision": "p08-zh-8-items-2",
   "blueprintRevision": "p08-source-pairs-1",
   "provenance": "AI-SYNTHESIZED",
   "reviewStatus": "author-checked",
@@ -540,7 +540,7 @@
     },
     {
       "lessonId": "zh-8-20",
-      "sourceSha256": "2109285df4b1bbc46fe7214eb8d93c2ac83da6a7d5c6164fb8864fa5fe5cabb3",
+      "sourceSha256": "013283c46303eb49dd204c72d7ac6bb978eb78501aa471b80338446d65b56ca2",
       "reading": {
         "prompt": "讨论共同支持取得资料，为什么不能写成已一致同意三晚延时？",
         "options": [

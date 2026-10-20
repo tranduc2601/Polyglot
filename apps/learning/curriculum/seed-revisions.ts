@@ -5,12 +5,14 @@ import {
   foundationLessons,
   writingLessons,
   annotatedLessons,
+  preEditorialLessons,
 } from "../content.js";
 import { withPhoneticAnnotations } from "./phonetic-annotations.js";
 import { curriculumLessons } from "./index.js";
 import { withWritingProgression } from "./writing-progression.js";
 import { withFoundationWriting } from "./foundation-writing.js";
 import { withCurriculumProvenance } from "./provenance.js";
+import { withEditorialClarification } from "./editorial-clarifications.js";
 
 export const seededLessonRevisions = [
   ...[
@@ -36,4 +38,8 @@ export const seededLessonRevisions = [
     before,
     after: withCurriculumProvenance(before),
   })),
+  ...preEditorialLessons.flatMap((before) => {
+    const after = withEditorialClarification(before);
+    return before === after ? [] : [{ before, after }];
+  }),
 ];

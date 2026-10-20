@@ -13,6 +13,66 @@ from unittest.mock import patch
 SCRIPT=Path(__file__).parents[1]/'prepare-qwen-audio.py'
 
 class QwenCatalogTests(unittest.TestCase):
+    def test_native_deadline_exit_replaces_only_the_dead_worker_and_advances_the_bounded_candidate(self):
+        module=self.module();events=[]
+        entry={'id':'source-part-0','language':'zh','text':'在公园门口见。'}
+        class Process:
+            def poll(self):return 124
+        class Dead:
+            process=Process()
+            def write_wave(self,entry,voice,path,*,start_variant):
+                events.append(('dead',start_variant))
+                raise ValueError(f"Native audio worker exited while generating {entry['id']} (exit 124): deadline")
+            def close(self):events.append(('close',124))
+        class Replacement:
+            def __init__(self,*args):events.append(('replacement',None))
+            def write_wave(self,entry,voice,path,*,start_variant):
+                events.append(('fresh',start_variant))
+                return {'provenance':{'seed':42},'verified-by-provider':True}
+        workers={'zh':Dead(),'en':object()};english=workers['en']
+        config={'qwen':{'model':'model','python':'python','quantLibraries':'quant','speaker':'serena'}}
+        with patch.object(module.base,'QwenTtsWorker',Replacement):
+            result=module.qwen_wave(entry,config,workers,Path('output.wav'))
+        self.assertEqual(result['provenance']['seed'],42)
+        self.assertIs(workers['en'],english)
+        self.assertEqual(events,[('dead',0),('close',124),('replacement',None),('fresh',1)])
+
+    def test_native_recovery_never_retries_signal_errors_live_workers_or_exhausted_candidates(self):
+        module=self.module()
+        entry={'id':'source-part-0','language':'zh','text':'在公园门口见。'}
+        error=f"Native audio worker exited while generating {entry['id']} (exit 124): deadline"
+        for message,code,start in [('Invalid native signal',124,0),(error,None,0),(error,124,1)]:
+            with self.subTest(message=message,code=code,start=start):
+                class Process:
+                    def poll(self):return code
+                class Worker:
+                    process=Process()
+                    def write_wave(self,*args,**kwargs):raise ValueError(message)
+                    def close(self):raise AssertionError('Do not close a worker without the matching terminal recovery condition')
+                workers={'zh':Worker()}
+                with patch.object(module.base,'QwenTtsWorker',side_effect=AssertionError('No retry permitted')):
+                    with self.assertRaisesRegex(ValueError,'signal|deadline'):
+                        module.qwen_wave(entry,{},workers,Path('output.wav'),start_variant=start)
+
+    def test_replacement_failure_is_terminal_instead_of_restarting_indefinitely(self):
+        module=self.module();closed=[]
+        entry={'id':'source-part-0','language':'zh','text':'在公园门口见。'}
+        class Process:
+            def poll(self):return 124
+        class Dead:
+            process=Process()
+            def write_wave(self,entry,*args,**kwargs):
+                raise ValueError(f"Native audio worker exited while generating {entry['id']} (exit 124): deadline")
+            def close(self):closed.append(self)
+        original=Dead();replacement=Dead();workers={'zh':original}
+        config={'qwen':{'model':'model','python':'python','quantLibraries':'quant','speaker':'serena'}}
+        with patch.object(module.base,'QwenTtsWorker',return_value=replacement) as start:
+            with self.assertRaisesRegex(ValueError,'exit 124'):
+                module.qwen_wave(entry,config,workers,Path('output.wav'))
+        self.assertEqual(start.call_count,1)
+        self.assertEqual(closed,[original])
+        self.assertIs(workers['zh'],replacement)
+
     def test_completed_source_metadata_is_released_before_final_publication(self):
         module=self.module();base=module.base
         class Wave(dict):pass
@@ -197,7 +257,7 @@ class QwenCatalogTests(unittest.TestCase):
         from audio.native_duration import digest,aligned_tokens
         import hashlib
         class Worker:
-            def write_wave(self,entry,voice,path):
+            def write_wave(self,entry,voice,path,*,start_variant=0):
                 with wave.open(str(path),'wb') as wav:
                     wav.setparams((1,2,22050,0,'NONE','not compressed'))
                     wav.writeframes(array('h',[1000]*512).tobytes())

@@ -141,6 +141,27 @@ def native_fragment(entry, config, cache, workers, verify_only):
     return base.cached_native_chunk(workers['en'],entry,base.CONFIG['voices']['en'],cache)
 
 
+def qwen_wave(entry, config, workers, path, *, start_variant=0):
+    def start_worker():
+        q=config['qwen']
+        return base.QwenTtsWorker(Path(q['model']),Path(q['python']),Path(q['quantLibraries']),q['speaker'])
+    if 'zh' not in workers:workers['zh']=start_worker()
+    worker=workers['zh']
+    try:
+        return worker.write_wave(entry,{},path,start_variant=start_variant)
+    except ValueError as error:
+        if (not str(error).startswith(f"Native audio worker exited while generating {entry['id']} (exit 124):")
+                or worker.process.poll()!=124
+                or start_variant+1>=len(qwen_worker.generation_candidates(entry))):
+            raise
+        worker.close()
+        del workers['zh']
+        print(json.dumps({'event':'native-deadline-retry','sourceId':entry['id'],
+                          'exit':124,'nextCandidate':start_variant+1}),file=sys.stderr,flush=True)
+        workers['zh']=start_worker()
+        return workers['zh'].write_wave(entry,{},path,start_variant=start_variant+1)
+
+
 def run_mfa(jobs, dictionary, digest, config, folder):
     mfa=config['mfa'];folder.mkdir(parents=True,exist_ok=True)
     base.write_json(folder/'jobs.json',jobs)
@@ -204,9 +225,7 @@ def align_pending(pending, config, output, workers, force=False):
                         shutil.copyfile(part['file'],archive/'original.wav')
                         base.write_json(archive/'wave.json',part['wave'])
                         shutil.copyfile(raw,archive/'alignment.raw.json')
-                        if 'zh' not in workers:
-                            q=config['qwen'];workers['zh']=base.QwenTtsWorker(Path(q['model']),Path(q['python']),Path(q['quantLibraries']),q['speaker'])
-                        wave=workers['zh'].write_wave(entry,{},Path(part['file']),start_variant=variant+1)
+                        wave=qwen_wave(entry,config,workers,Path(part['file']),start_variant=variant+1)
                         for alias in parts:alias['wave']=wave
                         base.write_json(Path(part['file']).with_suffix('.wave.json'),{'settings':part['settings'],'wave':wave})
                         result=run_mfa([job(key)],group['dictionary'],digest,config,
@@ -265,9 +284,7 @@ def prepare(entries, output, config, verify_only=False):
                     except (OSError,ValueError,KeyError,TypeError):pass
                     if asset is None:
                         if verify_only:raise ValueError('Missing or corrupt Qwen chunk: '+fragment['id'])
-                        if 'zh' not in workers:
-                            q=config['qwen'];workers['zh']=base.QwenTtsWorker(Path(q['model']),Path(q['python']),Path(q['quantLibraries']),q['speaker'])
-                        asset=workers['zh'].write_wave(fragment,{},file)
+                        asset=qwen_wave(fragment,config,workers,file)
                         base.write_json(metadata,{'settings':chunk_settings,'wave':asset})
                     alignment_path=folder/(key+'.alignment.json')
                     part.update(file=str(file),wave=asset,chunkKey=key,settings=chunk_settings,alignmentPath=alignment_path,sourceId=fragment['id'])

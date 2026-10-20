@@ -153,7 +153,7 @@ test("the export command merges retained and frozen sources atomically in a priv
         (item) => item.text === lessons[0]!.text && item.id !== retained[0]!.id,
       ),
     );
-    assert.match(stdout, /retained 1 published sources/u);
+    assert.match(stdout, /retained 1 source records/u);
     assert.deepEqual(
       await readFile(realInput),
       before,

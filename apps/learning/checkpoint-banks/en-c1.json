@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "courseId": "en-c1",
-  "revision": "p08-en-c1-items-1",
+  "revision": "p08-en-c1-items-2",
   "blueprintRevision": "p08-source-pairs-1",
   "provenance": "AI-SYNTHESIZED",
   "reviewStatus": "author-checked",
@@ -120,7 +120,7 @@
     },
     {
       "lessonId": "en-c1-05",
-      "sourceSha256": "9a35f85dcac582b46f2570d895aa98eee51d8f5d212eb46f36e284b6e176bdc1",
+      "sourceSha256": "596f2a699ff038e83f97aebc03a9442697b076b56c4ac03e6af0ebb91c624148",
       "reading": {
         "prompt": "What could the committee acknowledge without claiming to know whether a covered venue would have saved the event?",
         "options": [

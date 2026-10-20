@@ -31,7 +31,7 @@ test("complete core audio catalog covers frozen input and discloses corrected Ma
       .update(readFileSync("scripts/audio-input.json"))
       .digest("hex"),
   ).toBe(review.inputSnapshotSha256);
-  expect(input).toHaveLength(5751);
+  expect(input).toHaveLength(5753);
   expect(input.length).toBe(scope.inputSources);
   expect(manifest.assets.length).toBe(input.length);
   expect(
@@ -60,14 +60,14 @@ test("complete core audio catalog covers frozen input and discloses corrected Ma
   const chinese = manifest.assets.filter(
     (item: { language: string }) => item.language === "zh",
   );
-  expect(chinese).toHaveLength(3620);
+  expect(chinese).toHaveLength(3621);
   const scoped = new Map<string, { id: string; textSha256: string }>(
     review.sources.map((entry: { id: string; textSha256: string }) => [
       entry.id,
       entry,
     ]),
   );
-  expect(scoped.size).toBe(24);
+  expect(scoped.size).toBe(25);
   for (const entry of scoped.values()) {
     const source = input.find((item) => item.id === entry.id);
     expect(source?.language).toBe("zh");
@@ -156,7 +156,7 @@ const boundaries = courses.flatMap((course) => {
 });
 const cases = [
   ...boundaries.map((id) => ({ id, target: "reading" })),
-  ...["zh-6-01", "zh-8-07", "zh-9-06", "zh-9-07"]
+  ...["en-c1-05", "zh-6-01", "zh-8-07", "zh-9-06", "zh-9-07"]
     .filter((id) => !boundaries.includes(id))
     .map((id) => ({ id, target: "reading" })),
   { id: "zh-9-07", target: "speaking" },

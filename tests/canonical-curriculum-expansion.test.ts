@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { courses, lessons, writingLessons } from "../apps/learning/content.js";
+import {
+  courses,
+  lessons,
+  writingLessons,
+  preEditorialLessons,
+} from "../apps/learning/content.js";
 import { withPhoneticAnnotations } from "../apps/learning/curriculum/phonetic-annotations.js";
 import { seededLessonRevisions } from "../apps/learning/curriculum/seed-revisions.js";
 import { validateCurriculumRelease } from "../apps/learning/curriculum-releases.js";
@@ -67,7 +72,7 @@ test("the canonical curriculum contains seventeen twenty-unit courses and all 17
   }
 });
 
-test("provenance enrichment retains every original lesson's exact learning content and immutable revision chain", () => {
+test("the provenance stage retains every original lesson's exact learning content and immutable revision chain before explicit editorial successors", () => {
   assert.equal(
     writingLessons.length,
     169,
@@ -75,7 +80,7 @@ test("provenance enrichment retains every original lesson's exact learning conte
   );
   for (const source of writingLessons) {
     const before = withPhoneticAnnotations(source);
-    const after = lessons.find((l) => l.id === before.id)!;
+    const after = preEditorialLessons.find((l) => l.id === before.id)!;
     assert.ok(after.provenance, before.id);
     assert.deepEqual(after.provenance.reviewedLocales, ["vi", "en", "zh"]);
     assert.equal(after.provenance.kind, "AI-SYNTHESIZED");
