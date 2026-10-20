@@ -1,0 +1,550 @@
+{
+  "schemaVersion": 1,
+  "courseId": "en-a2",
+  "revision": "p08-en-a2-items-1",
+  "blueprintRevision": "p08-source-pairs-1",
+  "provenance": "AI-SYNTHESIZED",
+  "reviewStatus": "author-checked",
+  "entries": [
+    {
+      "lessonId": "en-a2-01",
+      "sourceSha256": "ab266ff72daba90b1a8061c88eb42a485f9ab9fac715f80c8c0e54d7773c1806",
+      "reading": {
+        "prompt": "Which task belonged to Sam at the garden?",
+        "options": [
+          "Planting flowers",
+          "Collecting bottles",
+          "Washing benches",
+          "Buying sandwiches"
+        ],
+        "answer": "Washing benches",
+        "feedback": "Sam washed benches; the other jobs belonged to other members.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. When was the photograph taken?",
+        "options": [
+          "Before the group left",
+          "After arriving home",
+          "Before the group arrived",
+          "At the shop while buying lunch"
+        ],
+        "answer": "Before the group left",
+        "feedback": "They took a photo before leaving the garden.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-02",
+      "sourceSha256": "f8358916e6dfa152c96073cb0445946e16dd1d3ddde0286f4dba948bdac2cf5c",
+      "reading": {
+        "prompt": "Which activities were happening at the same time before the power problem?",
+        "options": [
+          "Mai was cooking while Ben was painting.",
+          "Mai was painting while Ben was cooking.",
+          "Sam was telling a story while Maya was cooking.",
+          "Linh was testing music while Mai was moving chairs."
+        ],
+        "answer": "Mai was painting while Ben was cooking.",
+        "feedback": "Mai was painting a sign while Ben was cooking in the kitchen.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. How did Sam help when there was no electric light?",
+        "options": [
+          "He opened the oven.",
+          "He called the guests.",
+          "He painted a new sign.",
+          "He found a flashlight in his bag."
+        ],
+        "answer": "He found a flashlight in his bag.",
+        "feedback": "Sam found a flashlight, which helped the group during the interruption.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a2-03",
+      "sourceSha256": "6611eff3ae8e7c27eaf045e198934c0a1766b45900eed0759931786ea7128e3a",
+      "reading": {
+        "prompt": "What can Linh do immediately to meet a new need?",
+        "options": [
+          "Call Rosa",
+          "Buy all the tickets again",
+          "Cancel the guided visit",
+          "Change the museum opening time"
+        ],
+        "answer": "Call Rosa",
+        "feedback": "When the group needs someone to call Rosa, Linh offers to call her now.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which area is the first stop inside the museum?",
+        "options": [
+          "The food room",
+          "The room about trains",
+          "The room about space",
+          "The museum garden"
+        ],
+        "answer": "The room about space",
+        "feedback": "Maya says they are going to see the room about space first.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-04",
+      "sourceSha256": "bebceff48a3065ea2ccccbdecd74f840538b14d0e81b257070b38a718a9defa5",
+      "reading": {
+        "prompt": "Which feature of Hill Lodge is an advantage over River House?",
+        "options": [
+          "It costs less.",
+          "It is closer to the station.",
+          "It has smaller rooms.",
+          "It has larger rooms and a quieter garden."
+        ],
+        "answer": "It has larger rooms and a quieter garden.",
+        "feedback": "Hill Lodge offers larger rooms and a quieter garden, but costs more.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What kind of breakfast does Rosa value less than a quiet room?",
+        "options": [
+          "A late breakfast",
+          "A large breakfast",
+          "An early breakfast",
+          "A cheap breakfast"
+        ],
+        "answer": "A large breakfast",
+        "feedback": "Rosa says a quiet room is more important than a large breakfast.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a2-05",
+      "sourceSha256": "59d30855c3cc8c47879075b6321ecccda428c78b4c00b26deb00615b13268033",
+      "reading": {
+        "prompt": "Which statement describes a finished task in Sam's current film project?",
+        "options": [
+          "He has filmed every scene.",
+          "He has shown it at school.",
+          "He has written the story.",
+          "He has finished the film."
+        ],
+        "answer": "He has written the story.",
+        "feedback": "Sam has already written the story but has not filmed the new film yet.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What did Sam film with his sister last summer?",
+        "options": [
+          "Their neighborhood",
+          "The science museum",
+          "The garden event",
+          "The school kitchen"
+        ],
+        "answer": "Their neighborhood",
+        "feedback": "The film made last summer showed their neighborhood.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a2-06",
+      "sourceSha256": "56c323516aee84f11e16da0bd275dc7a45169ec820a458cf5b79d754df1f6f76",
+      "reading": {
+        "prompt": "Which responsibility still applies when a member leaves the workshop?",
+        "options": [
+          "Buy a new cutting machine",
+          "Finish every poster",
+          "Bring paper next time",
+          "Return the tools to the shelf"
+        ],
+        "answer": "Return the tools to the shelf",
+        "feedback": "Members have to return tools before leaving; finishing a poster that day is optional.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What is provided by the club so members need not bring their own?",
+        "options": ["Computers", "Paper", "Lunch", "Large models"],
+        "answer": "Paper",
+        "feedback": "The club provides paper.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-07",
+      "sourceSha256": "a61fa8aacc29e51537f4263ed4697553b998008d08b82dd1f47b7d738666b604",
+      "reading": {
+        "prompt": "How do the numbers of guests, sandwiches and chairs compare before extra chairs arrive?",
+        "options": [
+          "Enough chairs, not enough sandwiches",
+          "Too many chairs, exactly enough sandwiches",
+          "Not enough chairs, more sandwiches than guests",
+          "Exactly enough chairs, not enough sandwiches"
+        ],
+        "answer": "Not enough chairs, more sandwiches than guests",
+        "feedback": "There are 18 guests, 12 chairs and 20 sandwiches: chairs are short but sandwiches exceed guest count.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which supplies should be saved for another event?",
+        "options": [
+          "Extra paper cups",
+          "All the chairs",
+          "The remaining juice",
+          "The screen"
+        ],
+        "answer": "Extra paper cups",
+        "feedback": "There are too many paper cups, so extra ones can be saved.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-08",
+      "sourceSha256": "da5ac20a034e1c8fe6f701fe584aeac61470f7090e1c8fcd660331e5a0c770b4",
+      "reading": {
+        "prompt": "Which action checks the new travel plan before Rosa ends the call?",
+        "options": [
+          "She changes the date to Wednesday.",
+          "She cancels the return train.",
+          "She says she will arrive after lunch.",
+          "She repeats the day, time and location."
+        ],
+        "answer": "She repeats the day, time and location.",
+        "feedback": "She repeats the day, time and location for the clerk to confirm.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. What day is Rosa's appointment?",
+        "options": ["Monday", "Tuesday", "Saturday", "Sunday"],
+        "answer": "Tuesday",
+        "feedback": "The appointment remains on Tuesday when the time is changed.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a2-09",
+      "sourceSha256": "eaeb59bdc3ab81b01bdf3d57dcc67a3fcfe49af59a2d7b1064df213c0434d64b",
+      "reading": {
+        "prompt": "Which bag still needs to be collected at the end?",
+        "options": [
+          "Linh's bag with a yellow flower",
+          "Alex's black bag",
+          "The unnamed blue bag",
+          "The bag with the English notebook"
+        ],
+        "answer": "The unnamed blue bag",
+        "feedback": "Alex and Linh collect their bags, while the blue bag remains in the office.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. How does Mai find a way to contact Alex?",
+        "options": [
+          "She uses the number on the sign-in sheet.",
+          "She reads his number aloud in a public message.",
+          "She finds his address inside the blue bag.",
+          "She asks every guest to open their bag."
+        ],
+        "answer": "She uses the number on the sign-in sheet.",
+        "feedback": "Mai finds Alex's number on the sign-in sheet and calls him.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a2-10",
+      "sourceSha256": "c99c746fd29d4ba116b159dcd2bf8e682bb5e96698dedd9ba67ba5341e2f2363",
+      "reading": {
+        "prompt": "What must happen before Linh accepts the offered afternoon arrangement?",
+        "options": [
+          "She must buy a computer.",
+          "She must check with the group.",
+          "She must bring more than six people.",
+          "She must book a different library."
+        ],
+        "answer": "She must check with the group.",
+        "feedback": "Linh says she will check with the group before accepting the alternative.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which two methods can be used to request a room?",
+        "options": [
+          "Phone and text message",
+          "Cash payment and email",
+          "A poster and a sign-in sheet",
+          "A paper form and the library website"
+        ],
+        "answer": "A paper form and the library website",
+        "feedback": "The clerk offers completing a form or using the website.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-11",
+      "sourceSha256": "08938a06f6a4e569dd3dbd79c9c4b06f7f3ab5f82af933fcc4963a15df682e1f",
+      "reading": {
+        "prompt": "Which resource is explicitly not requested in the update email?",
+        "options": [
+          "A computer",
+          "Chairs for the group",
+          "A writing board",
+          "Information about the entrance"
+        ],
+        "answer": "A computer",
+        "feedback": "Linh says the group does not need a computer, but would like a board.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. How long is the requested room use?",
+        "options": ["Thirty minutes", "Two hours", "One hour", "Three hours"],
+        "answer": "One hour",
+        "feedback": "The group would like the room from two to three, for one hour.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-12",
+      "sourceSha256": "898ffff0e0d712862a4283ada71d24491693452db1877f50d6681c39c92245e4",
+      "reading": {
+        "prompt": "Which preparation is already completed for the coming book exchange?",
+        "options": [
+          "The event report",
+          "The final poster",
+          "The visitors book choices",
+          "The room booking"
+        ],
+        "answer": "The room booking",
+        "feedback": "Maya has already confirmed the booking; the poster is unfinished.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. At what time will Linh and two volunteers begin arranging tables?",
+        "options": ["At eight", "At nine", "At ten", "At twelve"],
+        "answer": "At nine",
+        "feedback": "Linh is meeting two volunteers at nine to arrange tables.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-13",
+      "sourceSha256": "b37f5b55704f67e136e2d33cd1b28d6d66560443d52a4a46b5456bb7912e64b1",
+      "reading": {
+        "prompt": "What would be an inaccurate claim based only on the information available?",
+        "options": [
+          "The headphones have not arrived by Thursday.",
+          "The label has been created.",
+          "The parcel has definitely been lost.",
+          "The agent has promised a status update."
+        ],
+        "answer": "The parcel has definitely been lost.",
+        "feedback": "No departure or loss is confirmed by the tracking page; calling the parcel definitely lost goes beyond the evidence.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which event makes a backup plan useful?",
+        "options": [
+          "A speaking class on Saturday",
+          "A museum trip on Friday",
+          "A reading group on Thursday",
+          "A train journey on Wednesday"
+        ],
+        "answer": "A speaking class on Saturday",
+        "feedback": "The learner has a speaking class on Saturday and may need to borrow headphones.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-14",
+      "sourceSha256": "7b3b76c9a07d24619e860b94bd54a14a64231e2b7ef3d0472a66448428124cd7",
+      "reading": {
+        "prompt": "Which change in location explains the new usual journey?",
+        "options": [
+          "Moving farther from college",
+          "Moving near the college",
+          "Moving to a town with no buses",
+          "Moving back into the parents' house"
+        ],
+        "answer": "Moving near the college",
+        "feedback": "After moving near the college, the learner usually walks instead of taking the old bus journey.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. How much shorter is the new usual journey than the old one?",
+        "options": [
+          "Five minutes",
+          "Ten minutes",
+          "Thirty minutes",
+          "Fifteen minutes"
+        ],
+        "answer": "Fifteen minutes",
+        "feedback": "The old bus trip took about 30 minutes and the current walk takes 15, a 15-minute difference.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a2-15",
+      "sourceSha256": "caf8e6f70375e60dbb22e72c757426d9c67f5e2c14ca9df6c25bb0ac8964664c",
+      "reading": {
+        "prompt": "Starting with the lamp off, what sequence chooses medium brightness?",
+        "options": [
+          "Hold twice for two seconds each.",
+          "Press briefly once, then hold.",
+          "Press briefly once, then briefly again.",
+          "Press briefly four times."
+        ],
+        "answer": "Press briefly once, then briefly again.",
+        "feedback": "The first short press turns the lamp on at low; the next short press selects medium.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What does Sam use the selected medium setting for?",
+        "options": [
+          "Reading his notes",
+          "Showing a film",
+          "Drawing the instruction card",
+          "Lighting the whole building"
+        ],
+        "answer": "Reading his notes",
+        "feedback": "Sam selects medium brightness for reading his notes.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-16",
+      "sourceSha256": "292585b829e34d8f91d0f966f99e2bcaf26e5d648c1e87b0ccc85e61fe69de43",
+      "reading": {
+        "prompt": "What is the latest platform arrival permitted for the eleven o'clock train?",
+        "options": [
+          "Ten forty-five",
+          "Ten fifty-five",
+          "Eleven exactly",
+          "Eleven five"
+        ],
+        "answer": "Ten fifty-five",
+        "feedback": "Passengers must reach the platform five minutes before departure, so 10:55 is the latest permitted arrival.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which pair gives the original arrival and original connecting departure?",
+        "options": [
+          "Ten thirty-five and eleven",
+          "Ten ten and ten forty-five",
+          "Nine ten and ten twenty-five",
+          "Ten ten and ten twenty-five"
+        ],
+        "answer": "Ten ten and ten twenty-five",
+        "feedback": "The first train was originally due at 10:10 and the connection leaves at 10:25.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-17",
+      "sourceSha256": "9a2633093c1d9d45d208b95dc661348ba7f4e45835114d9aac491008810b85bc",
+      "reading": {
+        "prompt": "Which request gives the teacher enough information to identify the actual difficulty?",
+        "options": [
+          "I do not understand anything.",
+          "Please repeat every lesson.",
+          "Why does I have waited here for two hours use for rather than since?",
+          "What should I study someday?"
+        ],
+        "answer": "Why does I have waited here for two hours use for rather than since?",
+        "feedback": "The specific request quotes the sentence, contrasts the choices and identifies the time-phrase problem.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What does the learner already understand before asking about the time words?",
+        "options": [
+          "The action of waiting",
+          "Every use of since",
+          "The answer to the next question",
+          "The teacher whole lesson plan"
+        ],
+        "answer": "The action of waiting",
+        "feedback": "The learner explicitly says the waiting action is understood; the difficulty is the time phrase.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-18",
+      "sourceSha256": "90413a09307f608c53e83edf053ebf47505de278a0761d9ec01d9f153196368b",
+      "reading": {
+        "prompt": "Which fact satisfies the promise after the incomplete file is corrected?",
+        "options": [
+          "The complete notes arrive at five fifty-five.",
+          "Any file arrives before midnight.",
+          "The slides are finished at seven.",
+          "One unfinished paragraph arrives at five forty-five."
+        ],
+        "answer": "The complete notes arrive at five fifty-five.",
+        "feedback": "The full file arrives before six, meeting both completeness and deadline conditions.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Why is the missing final paragraph needed for the check?",
+        "options": [
+          "It contains the room booking.",
+          "It names every club member.",
+          "It changes the presentation date.",
+          "It allows the checker to see how the ideas connect."
+        ],
+        "answer": "It allows the checker to see how the ideas connect.",
+        "feedback": "The checker needs complete notes to check connections between ideas.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-a2-19",
+      "sourceSha256": "beaa912b3d6d63d70cbadd0a38082173e2d38b8c6e39dd2d4dd5461cb15d3129",
+      "reading": {
+        "prompt": "Which pair of claims is supported by the review cards?",
+        "options": [
+          "All visits to B are slow; A always has no wait.",
+          "One B visit involved a long wait; A's old reviews describe friendly staff.",
+          "B is cheaper; A has the most recent reviews.",
+          "Every detail in the cards is independently verified."
+        ],
+        "answer": "One B visit involved a long wait; A's old reviews describe friendly staff.",
+        "feedback": "The cards support bounded reports about the described visits, not universal waiting-time conclusions.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What positive point is reported by one recent reviewer of Service B?",
+        "options": [
+          "The service was free.",
+          "The waiting area was empty.",
+          "Staff explained the repair clearly.",
+          "Every appointment started immediately."
+        ],
+        "answer": "Staff explained the repair clearly.",
+        "feedback": "One recent customer says the staff explained the repair clearly.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-a2-20",
+      "sourceSha256": "2f434047c35a80a34c0747f39b91952fb16ea983fd9f171694880a3cf3dd9c9b",
+      "reading": {
+        "prompt": "How much more than Kim's budget does the listed train journey cost?",
+        "options": [
+          "Two dollars",
+          "Four dollars",
+          "Six dollars",
+          "Eight dollars"
+        ],
+        "answer": "Two dollars",
+        "feedback": "The train costs 10 dollars and Kim's limit is 8, so it exceeds the limit by 2 dollars.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. When does the bus reach the station, before the walk to the venue?",
+        "options": [
+          "At eight",
+          "At nine thirty",
+          "At nine thirty-five",
+          "At nine ten"
+        ],
+        "answer": "At nine ten",
+        "feedback": "The bus reaches the station at 9:10; the ten-minute walk then reaches the venue at about 9:20.",
+        "objectiveIndex": 0
+      }
+    }
+  ]
+}
