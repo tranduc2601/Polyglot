@@ -408,7 +408,7 @@ test("checkpoint assisted practice binds each question to its owned attempt and 
 }) => {
   const state = await setup(page);
   await page
-    .getByLabel("Assessment mode", { exact: true })
+    .getByRole("combobox", { name: "Assessment mode", exact: true })
     .selectOption("practice");
   await expect(page.locator(".checkpoint-preparation")).toContainText(
     "99 minutes",
