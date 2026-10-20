@@ -21,11 +21,25 @@ test("native ranked review traverses Gateway real Identity and Community without
   assert.equal(target.hostname, "127.0.0.1");
   assert.equal(target.port, "5449");
   assert.match(target.pathname, /^\/coreqa_p08_race_[a-f0-9]{12}$/);
-  const communityDb = await openDatabase({
-    name: "ranked-review-network",
+  const bootstrap = await openDatabase({
+    name: "ranked-review-schema-bootstrap",
     postgresUrl: target.href,
   });
-  await communityDb.exec("CREATE SCHEMA identity_fixture");
+  try {
+    await bootstrap.exec("CREATE SCHEMA identity_fixture");
+    await bootstrap.exec("CREATE SCHEMA ranked_community_fixture");
+  } finally {
+    await bootstrap.close();
+  }
+  const communityTarget = new URL(target);
+  communityTarget.searchParams.set(
+    "options",
+    "-csearch_path=ranked_community_fixture",
+  );
+  const communityDb = await openDatabase({
+    name: "ranked-review-network",
+    postgresUrl: communityTarget.href,
+  });
   const identityTarget = new URL(target);
   identityTarget.searchParams.set("options", "-csearch_path=identity_fixture");
   const identityDb = await openDatabase({
