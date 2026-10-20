@@ -1,0 +1,510 @@
+{
+  "schemaVersion": 1,
+  "courseId": "en-everyday",
+  "revision": "p08-en-everyday-items-1",
+  "blueprintRevision": "p08-source-pairs-1",
+  "provenance": "AI-SYNTHESIZED",
+  "reviewStatus": "author-checked",
+  "entries": [
+    {
+      "lessonId": "en-introductions",
+      "sourceSha256": "89ed59c3a26385ab0bad4f6dc34477a9a7b4fbde8631ecf4408728e56bc363dc",
+      "reading": {
+        "prompt": "Which sentence says what Lan does?",
+        "options": [
+          "My name is Lan.",
+          "Hello.",
+          "I am a student.",
+          "Good morning."
+        ],
+        "answer": "I am a student.",
+        "feedback": "Lan says I am a student. This tells us the person's role.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What name do you hear?",
+        "options": ["Kim", "Lan", "Sam", "May"],
+        "answer": "Lan",
+        "feedback": "The voice says My name is Lan.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-greetings",
+      "sourceSha256": "a6ca73f059cd4b8295fee4248c410bec3b60251267146e063c9ea6a4aa742b6a",
+      "reading": {
+        "prompt": "Which phrase is used when meeting someone?",
+        "options": [
+          "Open your book.",
+          "Nice to meet you.",
+          "It is six dollars.",
+          "I cannot swim."
+        ],
+        "answer": "Nice to meet you.",
+        "feedback": "Nice to meet you is the greeting used when meeting someone.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What does the question ask about?",
+        "options": ["A day", "A place", "A price", "A name"],
+        "answer": "A name",
+        "feedback": "What is your name asks about a name.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-routine",
+      "sourceSha256": "526f3e578cc847ffcdb909dd961451e7e6c35d82c0960b2bf39f96dc5c6c4aa7",
+      "reading": {
+        "prompt": "Which pair matches the daily plan?",
+        "options": [
+          "English in the morning; a book at night",
+          "A book in the morning; English at night",
+          "English at night; no reading",
+          "A book before waking up; English at night"
+        ],
+        "answer": "English in the morning; a book at night",
+        "feedback": "The text puts English study in the morning and book reading at night.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. At what time does the person wake up?",
+        "options": ["At six", "At nine", "At seven", "At ten"],
+        "answer": "At seven",
+        "feedback": "The person says I wake up at seven.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-questions",
+      "sourceSha256": "d7a9c95b721da0be9e757434671238f50e36b0d0b5e82a963cac668e75f2e5fe",
+      "reading": {
+        "prompt": "Which sentence gives a home city?",
+        "options": [
+          "What do you study?",
+          "I study English.",
+          "Where do you live?",
+          "I live in Hanoi."
+        ],
+        "answer": "I live in Hanoi.",
+        "feedback": "I live in Hanoi gives the city where the person lives.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which subject does the person study?",
+        "options": ["Chinese", "English", "Math", "Art"],
+        "answer": "English",
+        "feedback": "The person says I study English.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-everyday-05",
+      "sourceSha256": "f67de6f39cd7ac6e26f91cffd0e7787d0f4c2903ea679dcefd7d4129b939e143",
+      "reading": {
+        "prompt": "Which number belongs on the contact card?",
+        "options": ["5921", "5219", "5291", "9251"],
+        "answer": "5291",
+        "feedback": "The four digits are five, two, nine, one: 5291.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What is said after the teacher reads the digits?",
+        "options": ["Yes", "No", "Goodbye", "Please wait"],
+        "answer": "Yes",
+        "feedback": "The learner says yes after the teacher reads the same number back.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-06",
+      "sourceSha256": "05f2fdcd1e4ba31cd158af52ec182c976aacb42d17acebd98623fe42666ab96e",
+      "reading": {
+        "prompt": "Which group is on the table before the pens move?",
+        "options": [
+          "Two books and one pen",
+          "One book and two pens",
+          "Two books and two pens",
+          "One book and one pen"
+        ],
+        "answer": "One book and two pens",
+        "feedback": "At first the table has one book and two pens.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Why are two pens needed?",
+        "options": [
+          "To open the book",
+          "To draw the table",
+          "To give both pens to Sam",
+          "To write both names"
+        ],
+        "answer": "To write both names",
+        "feedback": "Both learners need a pen for their own name.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-everyday-07",
+      "sourceSha256": "6dd6dbeb082e713deb85b4b546a44e9658f0f53ffa90a168a77132ce8b2c0021",
+      "reading": {
+        "prompt": "Which letters make the name on the card?",
+        "options": ["K, A, M", "T, I, M", "K, I, M", "K, I, M, I"],
+        "answer": "K, I, M",
+        "feedback": "The learner checks K, I, M and writes Kim.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Who says yes after the letters are checked?",
+        "options": ["The new student", "The teacher", "Sam", "A shopkeeper"],
+        "answer": "The new student",
+        "feedback": "The new student confirms that K, I, M is right.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-08",
+      "sourceSha256": "2a3145b7fb0dfc822e3818bed8a2daa9e301828497ba8be5a9fcd0081927e4aa",
+      "reading": {
+        "prompt": "What is inside the bag that belongs to the person?",
+        "options": [
+          "A red jacket",
+          "A pencil case",
+          "A cup of water",
+          "An English book"
+        ],
+        "answer": "An English book",
+        "feedback": "The person identifies the blue bag and says the English book is inside.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which statement about the red bag is right?",
+        "options": [
+          "It belongs to the person speaking.",
+          "It does not belong to the person speaking.",
+          "It is the only bag by the door.",
+          "It is the same bag as the blue one."
+        ],
+        "answer": "It does not belong to the person speaking.",
+        "feedback": "The person says no to the red bag and identifies the blue one as their bag.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-09",
+      "sourceSha256": "f23dadd22230dad64ce5d738a58a1b56052ee1e295f944b54430d216e02d0705",
+      "reading": {
+        "prompt": "What happens before the class begins?",
+        "options": [
+          "Two students wait together.",
+          "The teacher starts at nine.",
+          "Everyone goes home.",
+          "The students leave for lunch."
+        ],
+        "answer": "Two students wait together.",
+        "feedback": "The learner waits and another student waits too; the class starts at nine fifteen.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. When does the person arrive?",
+        "options": ["At nine fifteen", "At ten", "At nine", "At eight fifteen"],
+        "answer": "At nine",
+        "feedback": "The learner arrives at nine, before the class starts at nine fifteen.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-everyday-10",
+      "sourceSha256": "56252cab2f39138031ddee4f9a4611e87dfb249d21601967227686ddc2a091ce",
+      "reading": {
+        "prompt": "Which days have reading with Kim and writing short words?",
+        "options": [
+          "Tuesday and Wednesday",
+          "Monday and Friday",
+          "Wednesday and Tuesday",
+          "Friday and Wednesday"
+        ],
+        "answer": "Monday and Friday",
+        "feedback": "Reading with Kim is on Monday, and writing short words is on Friday.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. How long are notes read on the free day?",
+        "options": [
+          "Three minutes",
+          "Fifteen minutes",
+          "Twenty minutes",
+          "Ten minutes"
+        ],
+        "answer": "Ten minutes",
+        "feedback": "On Tuesday the learner reads notes at home for ten minutes.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-everyday-11",
+      "sourceSha256": "538836e42823ad5ad8a809a5f573dc7e7c09316e4c4f695db7e4458ee71ce71a",
+      "reading": {
+        "prompt": "Which food does the person choose today?",
+        "options": [
+          "Rice and eggs",
+          "Noodles and eggs",
+          "Noodles only",
+          "Rice and bread"
+        ],
+        "answer": "Rice and eggs",
+        "feedback": "Today the learner chooses rice and eggs.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Do the two people choose the same food and drink?",
+        "options": [
+          "The same food only",
+          "The same food and drink",
+          "The same drink only",
+          "Neither the same food nor the same drink"
+        ],
+        "answer": "The same drink only",
+        "feedback": "Their food is different, but both have water.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-12",
+      "sourceSha256": "45b9c9eee5611d1a40133fac0abd2eb78ec7e1436c62d30116cd322c6ebe383f",
+      "reading": {
+        "prompt": "How much does just the pencil cost?",
+        "options": [
+          "Six dollars",
+          "Eight dollars",
+          "Ten dollars",
+          "Two dollars"
+        ],
+        "answer": "Two dollars",
+        "feedback": "The pencil costs two dollars. Six dollars is the notebook price.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. How much money is given to the shopkeeper?",
+        "options": [
+          "Eight dollars",
+          "Ten dollars",
+          "Six dollars",
+          "Two dollars"
+        ],
+        "answer": "Ten dollars",
+        "feedback": "The shopper gives ten dollars and receives two dollars back.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-13",
+      "sourceSha256": "7eb38a971f4c24cfa365e977bcb60627df0895c43d7883639788228c02728885",
+      "reading": {
+        "prompt": "Which object is put by the window for the teacher?",
+        "options": ["A table", "A book", "A chair", "The door"],
+        "answer": "A chair",
+        "feedback": "One chair is moved by the window for the teacher.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What is done before answering Kim about the number?",
+        "options": [
+          "The chairs are counted.",
+          "The window is opened.",
+          "Four chairs are bought.",
+          "A table is moved outside."
+        ],
+        "answer": "The chairs are counted.",
+        "feedback": "The learner counts the chairs before saying that there are three.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-14",
+      "sourceSha256": "5f8b2383f7426470664fdbf09b61ad4c955b7c68a1072300cd32af7d40285527",
+      "reading": {
+        "prompt": "What should Sam do before writing his name?",
+        "options": [
+          "Close page two",
+          "Write the teacher name",
+          "Put the book away",
+          "Open the book to page two"
+        ],
+        "answer": "Open the book to page two",
+        "feedback": "Sam has written first with his book closed; opening the book comes first.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which page is used for the name?",
+        "options": ["Page one", "Page two", "Page three", "Page ten"],
+        "answer": "Page two",
+        "feedback": "The instructions say to open page two and then write the name there.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-15",
+      "sourceSha256": "3137f0264914f9be414423c8cca8dfb240c9a4520b30b837e297098d4fa97d17",
+      "reading": {
+        "prompt": "What does the text say about Kim?",
+        "options": [
+          "Kim cannot swim.",
+          "Kim makes the club picture.",
+          "Kim can swim.",
+          "Kim cannot join the trip."
+        ],
+        "answer": "Kim can swim.",
+        "feedback": "The text says Sam can swim, and Kim can swim too.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Does every person have to swim at the pool?",
+        "options": [
+          "No; the teacher offers games by the pool.",
+          "Yes; no other activity is allowed.",
+          "Yes; the teacher says everyone can swim.",
+          "No; the club cancels the pool day."
+        ],
+        "answer": "No; the teacher offers games by the pool.",
+        "feedback": "The learner cannot swim yet, so the teacher offers games by the pool.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-16",
+      "sourceSha256": "20f8a1872acdf02fb6a2056e611787b5a02a111a11b3e554f61f6f89ddb97b0c",
+      "reading": {
+        "prompt": "Which item is across the room?",
+        "options": [
+          "A green jacket",
+          "A red shirt",
+          "A green shirt",
+          "A red jacket"
+        ],
+        "answer": "A red jacket",
+        "feedback": "The distant item is a red jacket on a high shelf.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Why is this used for the shirt?",
+        "options": [
+          "It is on the high shelf.",
+          "It is beside the person speaking.",
+          "It is across the room.",
+          "It belongs to Kim."
+        ],
+        "answer": "It is beside the person speaking.",
+        "feedback": "The shirt is nearby, so the person says this shirt.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-everyday-17",
+      "sourceSha256": "e17c07c56fdacfacadbdf3197487a5da43600e27551b707d07ce5c45487201be",
+      "reading": {
+        "prompt": "Why does Kim not need the same cup of water?",
+        "options": [
+          "Her water bottle is full.",
+          "She is not at the club.",
+          "There is no water.",
+          "The teacher has no cup."
+        ],
+        "answer": "Her water bottle is full.",
+        "feedback": "Kim has a full bottle and does not need a cup of water.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What is said after the cup is given?",
+        "options": [
+          "Please say it again.",
+          "Is this your bag?",
+          "Thank you.",
+          "How much is it?"
+        ],
+        "answer": "Thank you.",
+        "feedback": "The learner says thank you after receiving the cup.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-18",
+      "sourceSha256": "abe891020423d7ab90a5ea817e335f0d94ae65bb15adade82e12bb3f53982389",
+      "reading": {
+        "prompt": "What does the person do before going into the room?",
+        "options": [
+          "Asks Sam to open a book",
+          "Starts the class",
+          "Writes a new notice",
+          "Reads the notice"
+        ],
+        "answer": "Reads the notice",
+        "feedback": "The learner reads the notice before entering the classroom.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Who is outside when the class time is shared?",
+        "options": ["Kim", "Sam", "The teacher", "The shopkeeper"],
+        "answer": "Sam",
+        "feedback": "Sam is outside, and the learner tells him that class starts at ten.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-everyday-19",
+      "sourceSha256": "39f868d3985358ffb23e4439fe6e2fceebb411748f4580a6d66659dd8194913f",
+      "reading": {
+        "prompt": "Which idea does the reply to Kim correct?",
+        "options": [
+          "That the meeting is at nine",
+          "That the meeting is inside the library",
+          "That there is no library door",
+          "That the meeting is at a bus station"
+        ],
+        "answer": "That the meeting is inside the library",
+        "feedback": "Kim asks whether the meeting is inside; the reply specifies outside by the door.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which two details does Kim say together?",
+        "options": [
+          "Nine and inside the library",
+          "Ten and the classroom door",
+          "Ten and the library door",
+          "Nine and the bus station"
+        ],
+        "answer": "Ten and the library door",
+        "feedback": "Kim repeats At ten, by the library door to confirm both details.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-everyday-20",
+      "sourceSha256": "29d592536ec4d4c2b96fd4517c911e83e89682b2ab60ec7ec97c57d6c50ca2f6",
+      "reading": {
+        "prompt": "Who does Lan speak to at the station?",
+        "options": [
+          "A ticket seller",
+          "An English teacher",
+          "Kim",
+          "A bus driver at school"
+        ],
+        "answer": "A ticket seller",
+        "feedback": "Lan makes her request to the ticket seller.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which part of the request is checked with Lan?",
+        "options": [
+          "The ticket price",
+          "The school name",
+          "The bus departure time",
+          "The number of tickets"
+        ],
+        "answer": "The number of tickets",
+        "feedback": "The seller asks One ticket, and Lan confirms yes, one ticket.",
+        "objectiveIndex": 1
+      }
+    }
+  ]
+}
