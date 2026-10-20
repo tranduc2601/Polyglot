@@ -94,6 +94,24 @@ const digestAnswers = (answers: Record<string, string>) =>
       ),
     )
     .digest("hex");
+function requireOfferedChoices(
+  questions: ContentLesson["questions"],
+  answers: Record<string, string>,
+) {
+  if (
+    questions.some(
+      (q) =>
+        q.type === "choice" &&
+        answers[q.id]?.trim() &&
+        !q.options?.includes(answers[q.id]!),
+    )
+  )
+    throw new AppError(
+      400,
+      "INVALID_ANSWER",
+      "Hãy chọn một đáp án được cung cấp.",
+    );
+}
 const attemptView = (row: AttemptRow) => ({
   id: row.id,
   language: row.language,
@@ -922,6 +940,7 @@ export async function createLearningRepository(
             "ANSWER_CONFLICT",
             "Đáp án đã thay đổi trên thiết bị khác. Tải lại lượt kiểm tra để tiếp tục.",
           );
+        requireOfferedChoices(row.content.questions, answers);
         const updated = (
           await tx.query<Pick<AttemptRow, "saved_answers" | "answer_revision">>(
             `WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS accepted_at)
@@ -1020,11 +1039,17 @@ export async function createLearningRepository(
             "UNKNOWN_ANSWER",
             "Đáp án không thuộc lượt bài này.",
           );
+        if (!deadlineOnly) requireOfferedChoices(questions, answers);
         const feedback = questions.map((question) => ({
           questionId: question.id,
           correct:
-            normalizeAnswer(answers[question.id] ?? "") ===
-            normalizeAnswer(question.answer),
+            question.type === "choice"
+              ? !!answers[question.id]?.trim() &&
+                question.options?.includes(answers[question.id]!) === true &&
+                answers[question.id] === question.answer
+              : !!question.answer.trim() &&
+                normalizeAnswer(answers[question.id] ?? "") ===
+                  normalizeAnswer(question.answer),
           ...(attempt.mode === "practice"
             ? { explanation: question.feedback }
             : {}),

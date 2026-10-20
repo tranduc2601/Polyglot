@@ -243,7 +243,10 @@ for (const scenario of [
   test(`placement samples authored passages and opens ${scenario.courseId} with graded history and private work`, async () => {
     const capstone = lessons.find((item) => item.id === scenario.capstoneId);
     assert.ok(capstone, `${scenario.courseId} is missing from the catalog`);
-    const db = await openDatabase({ name: "diagnostic-" + scenario.language }),
+    const db = await openDatabase({
+        name: "diagnostic-" + scenario.language,
+        postgresUrl: process.env.CORE_DIAGNOSTIC_TEST_URL,
+      }),
       secret = "diagnostic-fixture-test-secret";
     const app = await createLearningApp({
       db,
@@ -305,12 +308,18 @@ for (const scenario of [
         ),
       );
       const answers = Object.fromEntries(
-        attempt.questions.map((question: { id: string }) => [
-          question.id,
-          questionLevels.get(question.id)! <= scenario.level
-            ? bank.find((item) => item.id === question.id)!.answer
-            : "__incorrect_higher_band__",
-        ]),
+        attempt.questions.map((question: { id: string }) => {
+          const source = bank.find((item) => item.id === question.id)!;
+          assert.ok(source);
+          return [
+            question.id,
+            questionLevels.get(question.id)! <= scenario.level
+              ? source.answer
+              : source.type === "choice"
+                ? source.options!.find((option) => option !== source.answer)!
+                : "__incorrect_higher_band__",
+          ];
+        }),
       );
       const grade = await app.inject({
         method: "POST",

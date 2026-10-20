@@ -157,6 +157,31 @@ test("course access: preserve existing access, allow verified advanced entry and
     ).rows[0]!.content;
     assert.equal(snapshot.placementAccess!.policy.courseId, "en-c2");
     assert.equal(snapshot.placementAccess!.policy.minimumLevel, 6);
+    const offered = snapshot.questions.find((q) => q.type === "choice")!;
+    const unoffered = { [offered.id]: offered.answer + "!!!" };
+    assert.ok(!offered.options!.includes(unoffered[offered.id]!));
+    const invalidChoice = await app.inject({
+      method: "POST",
+      url: `/v1/attempts/${placement.id}/submit`,
+      headers: headers(),
+      payload: { answers: unoffered },
+    });
+    assert.equal(
+      invalidChoice.statusCode,
+      400,
+      "An unoffered punctuation alias cannot be accepted as a correct placement option",
+    );
+    assert.equal(
+      (
+        await app.inject({
+          method: "PUT",
+          url: `/v1/attempts/${placement.id}/answers`,
+          headers: headers(),
+          payload: { answers: unoffered, expectedRevision: 0 },
+        })
+      ).statusCode,
+      400,
+    );
     const failed = await app.inject({
       method: "POST",
       url: `/v1/attempts/${placement.id}/submit`,
@@ -679,6 +704,43 @@ test("course access: preserve existing access, allow verified advanced entry and
       )!.placementLevel,
       9,
     );
+    for (const mode of ["practice", "exam"] as const) {
+      const issued = await app.inject({
+        method: "POST",
+        url: "/v1/attempts",
+        headers: headers(),
+        payload: { lessonId: lesson.id, mode },
+      });
+      assert.equal(issued.statusCode, 201, issued.body);
+      const attemptId = issued.json().data.id;
+      const toy = (
+        await db.query<{ content: ContentLesson }>(
+          "SELECT content FROM learning_attempts WHERE id=$1",
+          [attemptId],
+        )
+      ).rows[0]!.content;
+      const choice = toy.questions.find((q) => q.type === "choice")!;
+      // Test-only issued snapshot isolates two offered answers whose punctuation changes meaning.
+      toy.questions = [
+        { ...choice, options: ["Yes.", "Yes?", "No.", "No?"], answer: "Yes." },
+      ];
+      await db.query("UPDATE learning_attempts SET content=$2 WHERE id=$1", [
+        attemptId,
+        JSON.stringify(toy),
+      ]);
+      const result = await app.inject({
+        method: "POST",
+        url: `/v1/attempts/${attemptId}/submit`,
+        headers: headers(),
+        payload: { answers: { [choice.id]: "Yes?" } },
+      });
+      assert.equal(result.statusCode, 200, result.body);
+      assert.equal(
+        result.json().data.correct,
+        0,
+        "Two offered punctuation variants must remain distinct in both practice and exam grading",
+      );
+    }
   } finally {
     await app?.close();
     await before.close();
