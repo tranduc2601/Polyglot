@@ -13,6 +13,7 @@ interface Subject {
   scope: "placement" | "lesson-exam" | "course-checkpoint" | "ranked";
   questionIds: string[];
   answeredIds: string[];
+  answeredIdsKnown?: boolean;
   issuedAt: Date;
   expiresAt: Date;
   closed: boolean;
@@ -38,6 +39,20 @@ const fail = (code: string, status = 409): never => {
 };
 const eventHash = (e: ExamObservation) =>
   hash([e.eventId, e.sequence, e.kind, e.elapsedMs, e.questionId ?? null]);
+const answerQuality = (
+  subject: Subject,
+  summary: ReturnType<typeof summarizeObservations>,
+) =>
+  subject.answeredIdsKnown === false
+    ? {
+        ...summary,
+        quality: "partial" as const,
+        meanAnswerMs: null,
+        flags: [
+          ...new Set([...summary.flags, "missing-accepted-answers"]),
+        ].sort(),
+      }
+    : summary;
 const now = async (tx: SqlClient) =>
   new Date(
     (await tx.query<{ stamp: Date }>("SELECT clock_timestamp() AS stamp"))
@@ -340,10 +355,9 @@ export async function createObservationStore(
         if (row && row.source_hash !== sourceHash)
           return fail("OBSERVATION_CONTEXT_CHANGED");
         if (!row)
-          return summarizeObservations(
-            subject.questionIds,
-            subject.answeredIds,
-            [],
+          return answerQuality(
+            subject,
+            summarizeObservations(subject.questionIds, subject.answeredIds, []),
           );
         const stamp = await now(tx);
         const epochs = (
@@ -362,31 +376,35 @@ export async function createObservationStore(
             [id, ownerId],
           )
         ).rows;
-        return summarizeObservations(
-          subject.questionIds,
-          subject.answeredIds,
-          epochs.map((epoch) => ({
-            sessionEpoch: epoch.session_epoch,
-            windowMs: Math.max(
-              0,
-              Math.floor(
-                Math.min(
-                  +stamp,
-                  +epoch.lease_until,
-                  +subject.expiresAt,
-                  epoch.ended_at ? +epoch.ended_at : Infinity,
-                ) - +epoch.started_at,
+        return answerQuality(
+          subject,
+          summarizeObservations(
+            subject.questionIds,
+            subject.answeredIds,
+            epochs.map((epoch) => ({
+              sessionEpoch: epoch.session_epoch,
+              windowMs: Math.max(
+                0,
+                Math.floor(
+                  Math.min(
+                    +stamp,
+                    +epoch.lease_until,
+                    +subject.expiresAt,
+                    epoch.ended_at ? +epoch.ended_at : Infinity,
+                  ) - +epoch.started_at,
+                ),
               ),
-            ),
-            events: events
-              .filter((e) => e.session_epoch === epoch.session_epoch)
-              .map((e) => e.payload),
-            clockClamped: events.some(
-              (e) => e.session_epoch === epoch.session_epoch && e.clock_clamped,
-            ),
-            droppedEvents: epoch.reported_dropped,
-            takeover: epoch.takeover,
-          })),
+              events: events
+                .filter((e) => e.session_epoch === epoch.session_epoch)
+                .map((e) => e.payload),
+              clockClamped: events.some(
+                (e) =>
+                  e.session_epoch === epoch.session_epoch && e.clock_clamped,
+              ),
+              droppedEvents: epoch.reported_dropped,
+              takeover: epoch.takeover,
+            })),
+          ),
         );
       });
     },

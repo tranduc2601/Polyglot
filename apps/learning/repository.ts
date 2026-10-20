@@ -1159,6 +1159,22 @@ export async function createLearningRepository(
           "UPDATE learning_attempts SET submitted_at=now(),payload_hash=$2 WHERE id=$1",
           [id, payloadHash],
         );
+        if (
+          (
+            await tx.query(
+              "SELECT 1 FROM schema_migrations WHERE version='learning-011'",
+            )
+          ).rows.length
+        )
+          await tx.query(
+            "UPDATE learning_attempts SET observation_answered_ids=$2 WHERE id=$1",
+            [
+              id,
+              JSON.stringify(
+                questions.filter((q) => answers[q.id]?.trim()).map((q) => q.id),
+              ),
+            ],
+          );
         await tx.query(
           "INSERT INTO learning_results(attempt_id,user_id,result) VALUES ($1,$2,$3)",
           [id, principal.userId, JSON.stringify(result)],

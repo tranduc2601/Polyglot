@@ -11,16 +11,20 @@ import {
 } from "../../packages/runtime/http.js";
 import { createCommunityRepository } from "./repository.js";
 import type { RankingPreferenceInput } from "../../packages/contracts/ranking.js";
+import { createCommunityObservations } from "./exam-observations.js";
+import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
 export async function createCommunityApp({
   db,
   secret,
   services,
   authorize,
+  examObservations = { enabled: process.env.EXAM_OBSERVATIONS_ENABLED === "1" },
 }: {
   db: Database;
   secret: string;
   services?: Record<string, string>;
   authorize?: PrincipalValidator;
+  examObservations?: { enabled: boolean };
 }) {
   const r = await createCommunityRepository(db),
     app = createService("community", db);
@@ -34,6 +38,19 @@ export async function createCommunityApp({
     app,
     secret,
     authorize ?? identityValidator(secret, services?.identity),
+  );
+  const observationSchema =
+    examObservations.enabled ||
+    (
+      await db.query(
+        "SELECT 1 FROM schema_migrations WHERE version='community-004'",
+      )
+    ).rows.length > 0;
+  registerObservationRoutes(
+    app,
+    secret,
+    "/v1/matches",
+    observationSchema ? await createCommunityObservations(db) : null,
   );
   app.get("/v1/rankings/preferences", async (req) => ({
     data: await r.readRankingPreference(principalOf(req, secret)),

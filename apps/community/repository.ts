@@ -510,10 +510,22 @@ export async function createCommunityRepository(db: Database) {
         );
         const updated = await ownedMatch(tx, p, id);
         if (updated.ready_a && updated.ready_b) {
-          await tx.query(
-            "UPDATE matches SET state='active',deadline=now()+interval '10 minutes' WHERE id=$1",
-            [id],
-          );
+          if (
+            (
+              await tx.query(
+                "SELECT 1 FROM schema_migrations WHERE version='community-004'",
+              )
+            ).rows.length
+          )
+            await tx.query(
+              "WITH stamp AS (SELECT clock_timestamp() AS at) UPDATE matches SET state='active',exam_started_at=stamp.at,deadline=stamp.at+interval '10 minutes' FROM stamp WHERE id=$1",
+              [id],
+            );
+          else
+            await tx.query(
+              "UPDATE matches SET state='active',deadline=now()+interval '10 minutes' WHERE id=$1",
+              [id],
+            );
           await tx.query(
             "UPDATE queue_tickets SET state='accepted' WHERE match_id=$1",
             [id],
@@ -599,6 +611,25 @@ export async function createCommunityRepository(db: Database) {
           "INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,$3,$4)",
           [id, p.userId, score, digest],
         );
+        if (
+          (
+            await tx.query(
+              "SELECT 1 FROM schema_migrations WHERE version='community-004'",
+            )
+          ).rows.length
+        )
+          await tx.query(
+            "UPDATE match_submissions SET observation_answered_ids=$3 WHERE match_id=$1 AND user_id=$2",
+            [
+              id,
+              p.userId,
+              JSON.stringify(
+                m.questions
+                  .filter((q) => answers[q.id]?.trim())
+                  .map((q) => q.id),
+              ),
+            ],
+          );
         await settle(tx, m);
         return { score, submitted: true };
       });

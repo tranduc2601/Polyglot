@@ -30,6 +30,8 @@ import type {
 import type { Course } from "../../packages/contracts/index.js";
 import type { ContentLesson } from "./content.js";
 import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
+import { createLearningObservations } from "./exam-observations.js";
+import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
 
 export async function createLearningApp({
   db,
@@ -39,12 +41,14 @@ export async function createLearningApp({
   courseCheckpoints = {
     enabled: process.env.COURSE_CHECKPOINTS_ENABLED === "1",
   },
+  examObservations = { enabled: process.env.EXAM_OBSERVATIONS_ENABLED === "1" },
 }: {
   db: Database;
   secret: string;
   services?: Record<string, string>;
   authorize?: PrincipalValidator;
   courseCheckpoints?: { enabled: boolean; publicRoot?: string };
+  examObservations?: { enabled: boolean };
 }) {
   const repository = await createLearningRepository(db, courseCheckpoints);
   const work = await createProductiveWorkRepository(db);
@@ -53,6 +57,19 @@ export async function createLearningApp({
     app,
     secret,
     authorize ?? identityValidator(secret, services?.identity),
+  );
+  const observationSchema =
+    examObservations.enabled ||
+    (
+      await db.query(
+        "SELECT 1 FROM schema_migrations WHERE version='learning-011'",
+      )
+    ).rows.length > 0;
+  registerObservationRoutes(
+    app,
+    secret,
+    "/v1/attempts",
+    observationSchema ? await createLearningObservations(db) : null,
   );
   const goals = { type: "array", maxItems: 8, items: stringSchema(40) };
   app.get<{
