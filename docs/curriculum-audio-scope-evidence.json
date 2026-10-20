@@ -64,5 +64,51 @@
     "reviewedCharactersUnchanged": 11,
     "reviewedScopePrevious": 24,
     "reviewedScopeCurrent": 25
+  },
+  "latestGenerationObservation": {
+    "checkedAt": "2026-10-20T06:36:40.139681+00:00",
+    "status": "attempt3-running-after-one-owned-rejected-candidate-repair",
+    "attempt2": {
+      "nativeExit": 1,
+      "finishedAt": "2026-10-20T06:26:44.827917Z",
+      "seconds": 8761.701774700006,
+      "sourcePosition": 4538,
+      "pendingAcousticChunks": 71,
+      "cause": "Native MFA exported64jobs but strict conversion rejected one extra terminal label;63rawresults independently pass exact mapping.",
+      "failedSourceId": "zh-3-17-example-1-2",
+      "failedText": "看见有球拍，不等于办完手续。",
+      "rejectedSeed": 41,
+      "rejectedDurationSeconds": 16.24,
+      "rejectedWaveSha256": "abdd324115a1b6973a52238e845faf5e1f6e879210aa3bac830e6c098893e223"
+    },
+    "singleSourceRecovery": {
+      "nativeExit": 0,
+      "seconds": 102.11619020000217,
+      "candidateSeed": 42,
+      "candidateDurationSeconds": 2.32,
+      "candidateWaveSha256": "b4ca5b262e5c3a600a84d646a00cbeb767bfab070bb0658781716464d1273c44",
+      "actualMaintainedNativePipelinePassed": true,
+      "actualVerifyOnlyPassed": true,
+      "privateReport": ".data/task5-probes/p07-label-retry-pipeline/report.json",
+      "rejectPreserved": true,
+      "onlyFourVerifiedChunkCacheFilesImported": true,
+      "pipelineWorkerAndIdentityUnchanged": true
+    },
+    "attempt3": {
+      "producerPid": 25448,
+      "producerBirth": "2026-10-20T06:35:35.952450Z",
+      "managerPid": 25504,
+      "managerBirth": "2026-10-20T06:35:35.738152Z",
+      "session": 44357,
+      "sourcePosition": 150,
+      "inputSources": 5753,
+      "nativeExit": null,
+      "inputSha256": "dbf6d953f43e76ab9a5cf0240672e2f6126e2717fae63d2ddc31dc3124f6b7ad",
+      "configSha256": "e8ce8fe2e2b562b7c2910374313c28238779d490a5986c7897cbc26b3ceb1977",
+      "preparerSha256": "5a56539a5cb9add6a668d92918e4c74218fba300e56b8af9c519fc5dbd700a9a"
+    },
+    "publicManifestUnchangedSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+    "full5753CatalogValidated": false,
+    "nativeCanonicalDatabaseIntegrationPerformed": false
   }
 }
