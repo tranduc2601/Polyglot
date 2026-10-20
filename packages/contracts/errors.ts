@@ -1,6 +1,21 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  EXAM_FULLSCREEN_UNSUPPORTED: [
+    "Trình duyệt này chưa hỗ trợ toàn màn hình cho bài thi. Hãy dùng trình duyệt hoặc thiết bị có hỗ trợ; bạn vẫn có thể luyện tập.",
+    "This browser cannot display the exam fullscreen. Use a supported browser or device; practice remains available.",
+    "此浏览器不支持测评全屏。请使用支持的浏览器或设备；你仍可进行练习。",
+  ],
+  EXAM_FULLSCREEN_REFUSED: [
+    "Chưa được phép mở toàn màn hình. Hãy cho phép rồi thử lại.",
+    "Fullscreen was not allowed. Allow it and try again.",
+    "未获准进入全屏。请允许后重试。",
+  ],
+  EXAM_FULLSCREEN_INTERRUPTED: [
+    "Hãy quay lại toàn màn hình trước khi bắt đầu bài thi.",
+    "Return to fullscreen before starting the exam.",
+    "请恢复全屏后再开始测评。",
+  ],
   PLACEMENT_PREVIEW_CHANGED: [
     "Đề hoặc thời lượng đã thay đổi. Hãy tải lại và xem thông tin trước khi bắt đầu.",
     "The placement or its duration changed. Refresh and review the details before starting.",

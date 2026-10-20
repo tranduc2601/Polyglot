@@ -5,6 +5,7 @@ import { openDatabase } from "../packages/runtime/database.js";
 import { signAssertion } from "../packages/runtime/security.js";
 import { createLearningApp } from "../apps/learning/app.js";
 import { createLearningRepository } from "../apps/learning/repository.js";
+import { createLearningObservations } from "../apps/learning/exam-observations.js";
 import { createTutorApp } from "../apps/tutor/app.js";
 import { lessons, type ContentLesson } from "../apps/learning/content.js";
 import type { CheckpointForm } from "../apps/learning/checkpoint-form.js";
@@ -223,6 +224,26 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
       previewId: ready.preview.id,
       mode: "exam",
     };
+    const receiptUrl = `/v1/courses/en-everyday/checkpoint/receipts/${input.requestId}`;
+    const beforeReceipt = await enabled.inject({
+      url: receiptUrl,
+      headers: headers(),
+    });
+    assert.equal(
+      beforeReceipt.statusCode,
+      200,
+      "Unknown issuance must be recoverable without a POST that starts a deadline",
+    );
+    assert.equal(beforeReceipt.json().data, null);
+    assert.equal(
+      (
+        await db.query(
+          "SELECT 1 FROM checkpoint_issue_receipts WHERE request_id=$1",
+          [input.requestId],
+        )
+      ).rows.length,
+      0,
+    );
     assert.equal(
       (
         await enabled.inject({
@@ -242,6 +263,51 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     });
     assert.equal(issued.statusCode, 201);
     const attempt = issued.json().data;
+    const observations = await createLearningObservations(db);
+    assert.equal(
+      (
+        await observations.claim(
+          { userId: owner, role: "learner", sessionId: randomUUID() },
+          attempt.id,
+          randomUUID(),
+        )
+      ).scope,
+      "course-checkpoint",
+    );
+    const migratedObservation = await paused.inject({
+      url: `/v1/attempts/${attempt.id}/observations`,
+      headers: headers(),
+    });
+    assert.equal(
+      migratedObservation.statusCode,
+      200,
+      "A paused node discovers observation schema installed after startup",
+    );
+    const receipt = await enabled.inject({
+      url: receiptUrl,
+      headers: headers(),
+    });
+    assert.equal(receipt.statusCode, 200);
+    assert.equal(receipt.headers["cache-control"], "private, no-store");
+    assert.deepEqual(receipt.json().data, attempt);
+    assert.equal(
+      (
+        await enabled.inject({
+          url: receiptUrl,
+          headers: headers(randomUUID()),
+        })
+      ).json().data,
+      null,
+    );
+    assert.equal(
+      (
+        await enabled.inject({
+          url: receiptUrl.replace("en-everyday", "en-c2"),
+          headers: headers(),
+        })
+      ).json().data,
+      null,
+    );
     const formalHelp = await ask();
     assert.equal(formalHelp.statusCode, 403, formalHelp.body);
     assert.equal(formalHelp.json().error.code, "EXAM_NO_HINTS");
@@ -375,6 +441,21 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     assert.equal(submitted.statusCode, 200);
     const result = submitted.json().data;
     assert.equal(result.score, 70);
+    const timing = await observations.summary(
+      { userId: owner, role: "learner", sessionId: randomUUID() },
+      attempt.id,
+    );
+    assert.equal(timing.meanAnswerMs, null);
+    assert.ok(timing.flags.includes("incomplete-answered-timing"));
+    assert.ok(
+      !timing.flags.includes("missing-accepted-answers"),
+      "Actual checkpoint submitted answers remain authoritative",
+    );
+    assert.deepEqual(
+      (await paused.inject({ url: receiptUrl, headers: headers() })).json().data
+        .result,
+      result,
+    );
     assert.equal(result.checkpoint.grant.targetCourseId, "en-a1");
     assert.deepEqual(
       (

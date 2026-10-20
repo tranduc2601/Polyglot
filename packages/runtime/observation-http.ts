@@ -11,11 +11,14 @@ export function registerObservationRoutes(
   app: FastifyInstance,
   secret: string,
   prefix: "/v1/attempts" | "/v1/matches",
-  store: Awaited<ReturnType<typeof createObservationStore>> | null,
+  resolveStore: () => Promise<Awaited<
+    ReturnType<typeof createObservationStore>
+  > | null>,
 ) {
   const uuid = { type: "string", format: "uuid" };
   const params = objectSchema({ id: uuid });
-  const available = () => {
+  const available = async () => {
+    const store = await resolveStore();
     if (!store)
       throw new AppError(
         503,
@@ -39,7 +42,9 @@ export function registerObservationRoutes(
       schema: { params, body: objectSchema({ sessionEpoch: uuid }) },
     },
     async (request) => ({
-      data: await available().claim(
+      data: await (
+        await available()
+      ).claim(
         principalOf(request, secret),
         request.params.id,
         request.body.sessionEpoch,
@@ -90,11 +95,9 @@ export function registerObservationRoutes(
       },
     },
     async (request) => ({
-      data: await available().append(
-        principalOf(request, secret),
-        request.params.id,
-        request.body,
-      ),
+      data: await (
+        await available()
+      ).append(principalOf(request, secret), request.params.id, request.body),
     }),
   );
   app.get<{ Params: { id: string }; Querystring: { ownerId?: string } }>(
@@ -103,7 +106,9 @@ export function registerObservationRoutes(
       schema: { params, querystring: objectSchema({ ownerId: uuid }, []) },
     },
     async (request) => ({
-      data: await available().summary(
+      data: await (
+        await available()
+      ).summary(
         principalOf(request, secret),
         request.params.id,
         request.query.ownerId,

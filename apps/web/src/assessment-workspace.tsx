@@ -9,6 +9,7 @@ import { assessmentCopy } from "./assessment-copy.js";
 import { ChineseInput } from "./chinese-input.js";
 import { usePlacementState } from "./placement-state.js";
 import { AssessmentPassageView } from "./assessment-passage.js";
+import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
 
 export type AttemptFormProps = {
   attempt: Attempt;
@@ -76,6 +77,10 @@ export function AssessmentWorkspace({
   ).length;
   return (
     <div className="assessment-workspace">
+      <ExamFullscreenNotice
+        required={attempt.mode !== "practice"}
+        locale={locale}
+      />
       {attempt.mode === "practice" && renderAssistance?.(q)}
       <div className="assessment-header">
         <div className="assessment-toolbar">

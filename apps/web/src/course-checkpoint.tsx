@@ -29,6 +29,7 @@ import {
 import { text } from "./i18n.js";
 import { AudioSample } from "./audio-sample.js";
 import { assessmentCopy } from "./assessment-copy.js";
+import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 
 export function CourseCheckpointPage({ courseId }: { courseId: string }) {
@@ -112,7 +113,16 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
       let recovered: CheckpointAttempt | null = null;
       if (pending) {
         try {
-          recovered = await issue(pending, controller.signal);
+          recovered = await api<CheckpointAttempt | null>(
+            `${path}/checkpoint/receipts/${encodeURIComponent(pending.requestId)}`,
+            "GET",
+            undefined,
+            controller.signal,
+          );
+          if (recovered && !controller.signal.aborted && mounted.current) {
+            clearPending();
+            setPreparing(false);
+          }
         } catch (e) {
           if (controller.signal.aborted) return;
           if (
@@ -202,6 +212,19 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
     setError("");
     const controller = new AbortController();
     requests.current.add(controller);
+    if ((pending?.mode ?? mode) === "exam") {
+      try {
+        await requestExamFullscreen();
+        if (controller.signal.aborted) return;
+      } catch (error) {
+        if (!controller.signal.aborted && mounted.current)
+          setError(error as Error);
+        requests.current.delete(controller);
+        action.current = false;
+        if (mounted.current) setBusy(false);
+        return;
+      }
+    }
     const input = pending ?? {
       requestId: crypto.randomUUID(),
       releaseId: ready!.releaseId,

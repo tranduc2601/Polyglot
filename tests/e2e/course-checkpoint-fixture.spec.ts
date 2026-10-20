@@ -74,6 +74,8 @@ async function setup(page: Page, loseFirstAcknowledgement = false) {
         (data as CheckpointReadiness).preview!.assisted = true;
     } else if (path.endsWith("/skill-profile")) data = profile;
     else if (path === "/attempts/active") data = active;
+    else if (path.includes("/checkpoint/receipts/"))
+      data = receipts.get(path.split("/").at(-1)!) ?? null;
     else if (path.endsWith("/checkpoint/attempts")) {
       const input = request.postDataJSON() as IssueCheckpoint;
       posts.push(input);
@@ -360,7 +362,7 @@ test("checkpoint UI: preflight, listening-only exam, failed result and exact-sou
   ).toBe(true);
 });
 
-test("checkpoint UI: lost start acknowledgement replays the same persisted request after reload", async ({
+test("checkpoint UI: lost start acknowledgement recovers the persisted receipt without another issue POST after reload", async ({
   page,
 }) => {
   const state = await setup(page, true);
@@ -369,8 +371,8 @@ test("checkpoint UI: lost start acknowledgement replays the same persisted reque
   const id = state.posts[0]!.requestId;
   await page.reload();
   await expect(page.getByRole("timer")).toBeVisible();
-  expect(state.posts).toHaveLength(2);
-  expect(state.posts[1]!.requestId).toBe(id);
+  expect(state.posts).toHaveLength(1);
+  expect(state.posts[0]!.requestId).toBe(id);
   expect(state.active()!.id).toBe("22222222-2222-4222-8222-000000000001");
   const before = await page.getByRole("timer").innerText();
   await page.evaluate(() => {

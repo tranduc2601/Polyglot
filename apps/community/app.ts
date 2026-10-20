@@ -46,12 +46,22 @@ export async function createCommunityApp({
         "SELECT 1 FROM schema_migrations WHERE version='community-004'",
       )
     ).rows.length > 0;
-  registerObservationRoutes(
-    app,
-    secret,
-    "/v1/matches",
-    observationSchema ? await createCommunityObservations(db) : null,
-  );
+  let observationStore = observationSchema
+    ? createCommunityObservations(db)
+    : undefined;
+  if (observationStore) await observationStore;
+  registerObservationRoutes(app, secret, "/v1/matches", async () => {
+    if (
+      !observationStore &&
+      (
+        await db.query(
+          "SELECT 1 FROM schema_migrations WHERE version='community-004'",
+        )
+      ).rows.length
+    )
+      observationStore ??= createCommunityObservations(db);
+    return observationStore ?? null;
+  });
   app.get("/v1/rankings/preferences", async (req) => ({
     data: await r.readRankingPreference(principalOf(req, secret)),
   }));

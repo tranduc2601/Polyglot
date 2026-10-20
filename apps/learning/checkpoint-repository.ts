@@ -333,6 +333,28 @@ export async function createCourseCheckpointRepository(
     };
   }
   return {
+    async issueReceipt(
+      principal: Principal,
+      courseId: string,
+      requestId: string,
+    ) {
+      return db.transaction(async (tx) => {
+        const receipt = (
+          await tx.query<{ attempt_id: string }>(
+            `SELECT r.attempt_id FROM checkpoint_issue_receipts r
+           JOIN learning_attempts a ON a.id=r.attempt_id AND a.user_id=r.user_id
+           WHERE r.user_id=$1 AND r.request_id=$2 AND a.course_id=$3`,
+            [principal.userId, requestId, courseId],
+          )
+        ).rows[0];
+        return receipt
+          ? view(
+              tx,
+              await ownedAttempt(tx, principal, receipt.attempt_id, false),
+            )
+          : null;
+      });
+    },
     async eligibility(
       principal: Principal,
       courseId: string,

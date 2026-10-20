@@ -14,6 +14,7 @@ async function setup(
   let saved: Record<string, string> = {};
   let issued: Attempt | null = null,
     issues = 0;
+  const issuedInFullscreen: boolean[] = [];
   const id = "6fdbb317-dc18-4b15-b56f-8f5c7557d671";
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -36,6 +37,11 @@ async function setup(
       };
     if (path.endsWith("/placement")) {
       issues++;
+      issuedInFullscreen.push(
+        await page.evaluate(
+          () => document.fullscreenElement === document.documentElement,
+        ),
+      );
       deadline = Date.now() + duration;
       data = {
         id,
@@ -93,8 +99,76 @@ async function setup(
       .click();
     await expect(page.getByRole("timer")).toBeVisible();
   }
-  return { saved: () => saved, deadline: () => deadline, issues: () => issues };
+  return {
+    saved: () => saved,
+    deadline: () => deadline,
+    issues: () => issues,
+    issuedInFullscreen,
+  };
 }
+
+test("native fullscreen precedes placement issue and unsupported browsers never start the exam clock", async ({
+  page,
+}) => {
+  const state = await setup(page, 60000, 0, false, false);
+  await page
+    .getByRole("button", { name: "Start placement", exact: true })
+    .click();
+  await expect(page.getByRole("timer")).toBeVisible();
+  expect(state.issuedInFullscreen).toEqual([true]);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.fullscreenElement === document.documentElement,
+      ),
+    )
+    .toBe(true);
+});
+
+test("unsupported fullscreen keeps placement preparation available without issuing an attempt", async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(document, "fullscreenEnabled", {
+      configurable: true,
+      get: () => false,
+    }),
+  );
+  const state = await setup(page, 60000, 0, false, false);
+  await page
+    .getByRole("button", { name: "Start placement", exact: true })
+    .click();
+  await expect(page.getByRole("alert")).toContainText("supported browser");
+  expect(state.issues()).toBe(0);
+  expect(state.deadline()).toBe(0);
+  await expect(page.locator(".placement-preparation")).toBeVisible();
+});
+
+test("leaving fullscreen keeps the server deadline and draft while offering an explicit return", async ({
+  page,
+}) => {
+  const state = await setup(page, 60000);
+  await page.getByRole("button", { name: "Alpha", exact: true }).click();
+  await expect.poll(() => state.saved().q).toBe("Alpha");
+  const deadline = state.deadline();
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(page.getByRole("alert")).toContainText("timer continues");
+  await page
+    .getByRole("button", { name: "Return to fullscreen", exact: true })
+    .click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.fullscreenElement === document.documentElement,
+      ),
+    )
+    .toBe(true);
+  expect(state.deadline()).toBe(deadline);
+  expect(state.issues()).toBe(1);
+  await expect(
+    page.getByRole("button", { name: "Alpha", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
 test("a final-second choice reaches the server without a trailing delay", async ({
   page,
 }) => {

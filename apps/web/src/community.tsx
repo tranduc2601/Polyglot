@@ -18,6 +18,7 @@ import type {
   RankingDisplayMode,
 } from "../../../packages/contracts/ranking.js";
 import { rankingCopy } from "./ranking-copy.js";
+import { requestExamFullscreen } from "./exam-fullscreen.js";
 type Match = {
   id: string;
   mode: string;
@@ -113,6 +114,9 @@ export function Practice() {
     setBusy(true);
     setError("");
     try {
+      if (path.endsWith("/ready") && state?.match?.mode === "ranked")
+        await requestExamFullscreen();
+      if (!mounted.current) return;
       await api(path, "POST", body);
       await poll();
     } catch (e) {

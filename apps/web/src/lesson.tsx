@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { requestExamFullscreen } from "./exam-fullscreen.js";
+import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
 import type {
   Lesson,
   Attempt,
@@ -69,19 +71,33 @@ export function LessonPage({
     );
   }, [error, result]);
   async function start(mode: "practice" | "exam") {
+    if (placementRequest.current) return;
+    const controller = new AbortController();
+    placementRequest.current = controller;
     setBusy(true);
     setError("");
     try {
+      if (mode === "exam") await requestExamFullscreen();
+      if (controller.signal.aborted) return;
       setResult(null);
-      const issued = await api<Attempt>("/attempts", "POST", {
-        lessonId,
-        mode,
-      });
+      const issued = await api<Attempt>(
+        "/attempts",
+        "POST",
+        {
+          lessonId,
+          mode,
+        },
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
       setAttempt(issued);
     } catch (e) {
-      setError(e as Error);
+      if (!controller.signal.aborted) setError(e as Error);
     } finally {
-      setBusy(false);
+      if (!controller.signal.aborted) {
+        placementRequest.current = null;
+        setBusy(false);
+      }
     }
   }
   async function loadPlacement(signal: AbortSignal, retakeOf?: string) {
@@ -123,6 +139,8 @@ export function LessonPage({
     setBusy(true);
     setError("");
     try {
+      await requestExamFullscreen();
+      if (controller.signal.aborted) return;
       const issued = await api<Attempt>(
         "/placement",
         "POST",
@@ -568,6 +586,10 @@ function LessonAttemptForm({
           .finally(() => setBusy(false));
       }}
     >
+      <ExamFullscreenNotice
+        required={attempt.mode === "exam"}
+        locale={locale}
+      />
       <div className="attempt-heading">
         <h2>{t(attempt.mode === "exam" ? "exam" : "lessonPractice")}</h2>
         <Badge>

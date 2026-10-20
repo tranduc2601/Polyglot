@@ -65,12 +65,22 @@ export async function createLearningApp({
         "SELECT 1 FROM schema_migrations WHERE version='learning-011'",
       )
     ).rows.length > 0;
-  registerObservationRoutes(
-    app,
-    secret,
-    "/v1/attempts",
-    observationSchema ? await createLearningObservations(db) : null,
-  );
+  let observationStore = observationSchema
+    ? createLearningObservations(db)
+    : undefined;
+  if (observationStore) await observationStore;
+  registerObservationRoutes(app, secret, "/v1/attempts", async () => {
+    if (
+      !observationStore &&
+      (
+        await db.query(
+          "SELECT 1 FROM schema_migrations WHERE version='learning-011'",
+        )
+      ).rows.length
+    )
+      observationStore ??= createLearningObservations(db);
+    return observationStore ?? null;
+  });
   const goals = { type: "array", maxItems: 8, items: stringSchema(40) };
   app.get<{
     Querystring: {
@@ -194,6 +204,24 @@ export async function createLearningApp({
         principalOf(request, secret),
         request.params.id,
         request.query.mode,
+      ),
+    }),
+  );
+  app.get<{ Params: { id: string; requestId: string } }>(
+    "/v1/courses/:id/checkpoint/receipts/:requestId",
+    {
+      schema: {
+        params: objectSchema({
+          id: stringSchema(80),
+          requestId: { type: "string", format: "uuid" },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await repository.checkpointIssueReceipt(
+        principalOf(request, secret),
+        request.params.id,
+        request.params.requestId,
       ),
     }),
   );

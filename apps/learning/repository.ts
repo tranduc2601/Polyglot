@@ -502,6 +502,17 @@ export async function createLearningRepository(
     };
   }
   return {
+    async checkpointIssueReceipt(
+      principal: Principal,
+      courseId: string,
+      requestId: string,
+    ) {
+      return (await requireCheckpoints()).issueReceipt(
+        principal,
+        courseId,
+        requestId,
+      );
+    },
     async checkpointEligibility(
       principal: Principal,
       courseId: string,
