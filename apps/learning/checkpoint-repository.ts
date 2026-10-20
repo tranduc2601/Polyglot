@@ -147,6 +147,11 @@ async function view(
         courseId: row.course_id,
         language: row.language,
         mode: row.mode,
+        state: row.cancelled_at
+          ? "cancelled"
+          : row.submitted_at
+            ? "submitted"
+            : "open",
         expiresAt: new Date(row.expires_at).toISOString(),
         savedAnswers: row.saved_answers,
         answerRevision: row.answer_revision,
@@ -182,7 +187,7 @@ function checkedScore(row: CheckpointRow, answers: Record<string, string>) {
 
 export async function createCourseCheckpointRepository(
   db: Database,
-  options: { publicRoot?: string } = {},
+  options: { publicRoot?: string; issuanceEnabled?: boolean } = {},
 ) {
   await migrateCourseCheckpoints(db);
   async function prepare(
@@ -331,6 +336,7 @@ export async function createCourseCheckpointRepository(
       if (context.enrollment.placement_level === null)
         blockers.push("placement-required");
       if (active) blockers.push("active-attempt");
+      if (options.issuanceEnabled === false) blockers.push("assessment-paused");
       const prepared = !blockers.length
         ? await prepare(db, principal, context, mode)
         : null;
@@ -415,6 +421,12 @@ export async function createCourseCheckpointRepository(
           await recordReceipt(tx, principal, input, payloadHash, active.id);
           return view(tx, active);
         }
+        if (options.issuanceEnabled === false)
+          throw new AppError(
+            503,
+            "CHECKPOINTS_UNAVAILABLE",
+            "Chưa thể mở lượt kiểm tra mới. Lượt đang làm và kết quả của bạn vẫn được lưu.",
+          );
         if (
           !checkpointEligibility(context.release, enrollment.completed_lessons)
             .eligible
@@ -466,6 +478,9 @@ export async function createCourseCheckpointRepository(
     async active(principal: Principal, courseId: string) {
       const row = await activeRow(db, principal, courseId);
       return row ? view(db, row) : null;
+    },
+    async get(principal: Principal, id: string) {
+      return view(db, await ownedAttempt(db, principal, id, false));
     },
     async hasAttempt(principal: Principal, id: string) {
       return (

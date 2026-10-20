@@ -29,6 +29,7 @@ import type {
   Enrollment,
   Grade,
   Course,
+  Attempt,
 } from "../../packages/contracts/index.js";
 import {
   courses,
@@ -43,6 +44,8 @@ import { placementQuestion } from "./placement-choices.js";
 import { validWritingTasks } from "../../packages/contracts/learning-unit.js";
 import { validPhoneticAnnotations } from "./phonetics.js";
 import { ownedEnrollment, type EnrollmentRow } from "./enrollment-state.js";
+import { createCourseCheckpointRepository } from "./checkpoint-repository.js";
+import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
 
 interface AttemptRow {
   id: string;
@@ -56,6 +59,7 @@ interface AttemptRow {
   saved_answers: Record<string, string>;
   answer_revision: number;
   submitted_at: Date | null;
+  cancelled_at: Date | null;
   payload_hash: string | null;
 }
 const viewEnrollment = (row: EnrollmentRow): Enrollment => ({
@@ -120,7 +124,12 @@ const attemptView = (row: AttemptRow) => ({
     : {}),
 });
 
-export async function createLearningRepository(db: Database) {
+export async function createLearningRepository(
+  db: Database,
+  checkpointOptions: { enabled: boolean; publicRoot?: string } = {
+    enabled: false,
+  },
+) {
   await db.migrate(
     "learning-001",
     `
@@ -220,6 +229,34 @@ export async function createLearningRepository(db: Database) {
       ]);
     }
   });
+  let checkpointEngine:
+    ReturnType<typeof createCourseCheckpointRepository> | undefined;
+  async function checkpointRepository() {
+    if (checkpointEngine) return checkpointEngine;
+    const present =
+      checkpointOptions.enabled ||
+      (
+        await db.query(
+          "SELECT 1 FROM schema_migrations WHERE version='learning-010'",
+        )
+      ).rows.length > 0;
+    if (!present) return null;
+    return (checkpointEngine ??= createCourseCheckpointRepository(db, {
+      publicRoot: checkpointOptions.publicRoot,
+      issuanceEnabled: checkpointOptions.enabled,
+    }));
+  }
+  async function requireCheckpoints() {
+    const engine = await checkpointRepository();
+    if (!engine)
+      throw new AppError(
+        503,
+        "CHECKPOINTS_UNAVAILABLE",
+        "Chưa thể mở bài kiểm tra cuối khóa. Hãy thử lại sau.",
+      );
+    return engine;
+  }
+  await checkpointRepository();
   async function getCourse(id: string) {
     const row = (
       await db.query<{ content: Course }>(
@@ -233,9 +270,22 @@ export async function createLearningRepository(db: Database) {
   }
   async function activeAttempt(
     principal: Principal,
-    input: { lessonId?: string; courseId?: string },
+    input: {
+      lessonId?: string;
+      courseId?: string;
+      scope?: "course-checkpoint";
+    },
     tx: SqlClient = db,
   ) {
+    if (input.scope === "course-checkpoint") {
+      if (!input.courseId || input.lessonId)
+        throw new AppError(
+          400,
+          "INVALID_INPUT",
+          "Hãy chọn đúng khóa học của lượt kiểm tra.",
+        );
+      return (await requireCheckpoints()).active(principal, input.courseId);
+    }
     const row = (
       await tx.query<AttemptRow>(
         "SELECT * FROM learning_attempts WHERE user_id=$1 AND submitted_at IS NULL AND cancelled_at IS NULL AND ((expires_at>now() AND $2::text IS NOT NULL AND lesson_id=$2 AND mode<>'placement') OR ($3::text IS NOT NULL AND course_id=$3 AND mode='placement')) ORDER BY created_at DESC,id DESC LIMIT 1",
@@ -276,6 +326,61 @@ export async function createLearningRepository(db: Database) {
     throw new AppError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học.");
   }
   return {
+    async checkpointEligibility(
+      principal: Principal,
+      courseId: string,
+      mode?: "exam" | "practice",
+    ) {
+      return (await requireCheckpoints()).eligibility(
+        principal,
+        courseId,
+        mode,
+      );
+    },
+    async issueCheckpoint(
+      principal: Principal,
+      courseId: string,
+      input: IssueCheckpoint,
+    ) {
+      return (await requireCheckpoints()).issue(principal, courseId, input);
+    },
+    async checkpointSkillProfile(principal: Principal, courseId: string) {
+      return (await requireCheckpoints()).skillProfile(principal, courseId);
+    },
+    async attempt(principal: Principal, id: string): Promise<Attempt> {
+      const checkpoints = await checkpointRepository();
+      if (checkpoints && (await checkpoints.hasAttempt(principal, id)))
+        return checkpoints.get(principal, id);
+      const row = (
+        await db.query<AttemptRow>(
+          "SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2",
+          [id, principal.userId],
+        )
+      ).rows[0];
+      if (!row)
+        throw new AppError(
+          404,
+          "ATTEMPT_NOT_FOUND",
+          "Không tìm thấy lượt bài.",
+        );
+      const result = row.submitted_at
+        ? (
+            await db.query<{ result: Grade }>(
+              "SELECT result FROM learning_results WHERE attempt_id=$1",
+              [id],
+            )
+          ).rows[0]?.result
+        : undefined;
+      return {
+        ...attemptView(row),
+        state: row.cancelled_at
+          ? "cancelled"
+          : row.submitted_at
+            ? "submitted"
+            : "open",
+        ...(result ? { result } : {}),
+      };
+    },
     curriculumUpgradePreview(principal: Principal, id: string) {
       return curriculumUpgradePreview(db, principal, id);
     },
@@ -352,6 +457,7 @@ export async function createLearningRepository(db: Database) {
       return publishCurriculumRelease(db, principal, courseId, command);
     },
     async catalog(principal?: Principal) {
+      const checkpoints = await checkpointRepository();
       return (
         await db.query<{ content: Course }>(
           `
@@ -362,15 +468,28 @@ export async function createLearningRepository(db: Database) {
         WHERE c.published AND l.state='published' ORDER BY c.id`,
           [principal?.userId ?? null],
         )
-      ).rows.map((r) => r.content);
+      ).rows.map((r) => ({
+        ...r.content,
+        checkpointAvailable: Boolean(
+          checkpointOptions.enabled &&
+          checkpoints &&
+          courses.some((course) => course.id === r.content.id),
+        ),
+      }));
     },
     async course(id: string, principal?: Principal) {
+      const checkpoints = await checkpointRepository();
       const release = await effectiveRelease(db, id, principal?.userId);
       if (!release)
         throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
       const units = await releaseLessons(db, release.id);
       return {
         ...release.course,
+        checkpointAvailable: Boolean(
+          checkpointOptions.enabled &&
+          checkpoints &&
+          courses.some((course) => course.id === id),
+        ),
         releaseId: release.id,
         release: release.content,
         lessons: units.map((lesson) => ({
@@ -652,6 +771,14 @@ export async function createLearningRepository(db: Database) {
       answers: Record<string, string>,
       expectedRevision: number,
     ) {
+      const checkpoints = await checkpointRepository();
+      if (checkpoints && (await checkpoints.hasAttempt(principal, id)))
+        return checkpoints.saveAnswers(
+          principal,
+          id,
+          answers,
+          expectedRevision,
+        );
       return db.transaction(async (tx) => {
         const row = (
           await tx.query<AttemptRow & { cancelled_at: Date | null }>(
@@ -726,6 +853,9 @@ export async function createLearningRepository(db: Database) {
       answers: Record<string, string>,
       deadlineOnly = false,
     ): Promise<Grade> {
+      const checkpoints = await checkpointRepository();
+      if (checkpoints && (await checkpoints.hasAttempt(principal, id)))
+        return checkpoints.submit(principal, id, answers, deadlineOnly);
       return db.transaction(async (tx) => {
         const attempt = (
           await tx.query<AttemptRow>(
@@ -982,8 +1112,12 @@ export async function createLearningRepository(db: Database) {
           created_at: Date;
           course_id: string;
           language: string;
+          checkpoint_title: Course["title"] | null;
         }>(
-          `SELECT a.id,a.mode,a.content,a.course_id,a.language,r.result,r.created_at FROM learning_results r JOIN learning_attempts a ON a.id=r.attempt_id WHERE r.user_id=$1 ORDER BY r.created_at DESC LIMIT 50`,
+          `SELECT a.id,a.mode,a.content,a.course_id,a.language,r.result,r.created_at,cr.course->'title' AS checkpoint_title
+           FROM learning_results r JOIN learning_attempts a ON a.id=r.attempt_id
+           LEFT JOIN curriculum_releases cr ON cr.id=(r.result#>>'{checkpoint,releaseId}')::uuid
+           WHERE r.user_id=$1 ORDER BY r.created_at DESC,a.id DESC LIMIT 50`,
           [principal.userId],
         )
       ).rows;
@@ -991,8 +1125,17 @@ export async function createLearningRepository(db: Database) {
         id: row.id,
         courseId: row.course_id,
         language: row.language,
-        title: row.content.title,
-        lessonVersion: row.content.version,
+        ...(row.result.checkpoint
+          ? {
+              scope: "course-checkpoint" as const,
+              title: row.checkpoint_title ?? {
+                vi: "Kiểm tra cuối khóa",
+                en: "Course checkpoint",
+                zh: "课程测评",
+              },
+              releaseId: row.result.checkpoint.releaseId,
+            }
+          : { title: row.content.title, lessonVersion: row.content.version }),
         mode: row.mode,
         result: row.result,
         createdAt: new Date(row.created_at).toISOString(),
@@ -1063,6 +1206,9 @@ export async function createLearningRepository(db: Database) {
       );
     },
     async cancelAttempt(principal: Principal, id: string) {
+      const checkpoints = await checkpointRepository();
+      if (checkpoints && (await checkpoints.hasAttempt(principal, id)))
+        return checkpoints.cancel(principal, id);
       const row = (
         await db.query(
           "UPDATE learning_attempts SET cancelled_at=COALESCE(cancelled_at,now()) WHERE id=$1 AND user_id=$2 AND submitted_at IS NULL RETURNING id",

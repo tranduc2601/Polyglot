@@ -33,6 +33,7 @@ export interface Course {
   level: string;
   lessonCount: number;
   script: string;
+  checkpointAvailable?: boolean;
 }
 export interface LessonSummary {
   id: string;
@@ -118,6 +119,7 @@ interface AttemptBase {
   savedAnswers?: Record<string, string>;
   answerRevision?: number;
   result?: Grade;
+  state?: "open" | "submitted" | "cancelled";
 }
 
 export type CheckpointAttempt = AttemptBase & {
@@ -126,6 +128,7 @@ export type CheckpointAttempt = AttemptBase & {
   lessonId?: never;
   mode: "exam" | "practice";
   checkpoint: CheckpointAttemptMetadata;
+  state: "open" | "submitted" | "cancelled";
 };
 
 export type Attempt =

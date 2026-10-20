@@ -536,6 +536,43 @@ test("checkpoint repository: real embedded ownership, immutable issue receipts a
         );
       },
     );
+    await t.test(
+      "pausing new issuance keeps durable replay, active autosave, settlement and skill history available",
+      async () => {
+        const p = await makeLearner();
+        const input = await prepare(p);
+        const active = await checkpoints.issue(p, courseId, input);
+        const paused = await createCourseCheckpointRepository(db, {
+          publicRoot: media.root,
+          issuanceEnabled: false,
+        });
+        const before = await paused.eligibility(p, courseId);
+        assert.ok(before.blockers.includes("assessment-paused"));
+        assert.equal(before.activeAttemptId, active.id);
+        assert.deepEqual(await paused.issue(p, courseId, input), active);
+        await paused.saveAnswers(p, active.id, await answers(active.id, 14), 0);
+        assert.equal(
+          (await paused.submit(p, active.id, await answers(active.id, 14)))
+            .score,
+          70,
+        );
+        const after = await paused.eligibility(p, courseId);
+        assert.equal(after.preview, null);
+        assert.ok(after.blockers.includes("assessment-paused"));
+        await assert.rejects(
+          paused.issue(p, courseId, {
+            ...input,
+            requestId: randomUUID(),
+            retakeOf: active.id,
+          }),
+          errorCode("CHECKPOINTS_UNAVAILABLE"),
+        );
+        assert.equal(
+          (await paused.skillProfile(p, courseId)).formal!.attemptId,
+          active.id,
+        );
+      },
+    );
   } finally {
     await db.close();
     await cleanupCheckpointMedia(media.root);

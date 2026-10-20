@@ -29,19 +29,24 @@ import type {
 } from "../../packages/contracts/curriculum-release.js";
 import type { Course } from "../../packages/contracts/index.js";
 import type { ContentLesson } from "./content.js";
+import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
 
 export async function createLearningApp({
   db,
   secret,
   services,
   authorize,
+  courseCheckpoints = {
+    enabled: process.env.COURSE_CHECKPOINTS_ENABLED === "1",
+  },
 }: {
   db: Database;
   secret: string;
   services?: Record<string, string>;
   authorize?: PrincipalValidator;
+  courseCheckpoints?: { enabled: boolean; publicRoot?: string };
 }) {
-  const repository = await createLearningRepository(db);
+  const repository = await createLearningRepository(db, courseCheckpoints);
   const work = await createProductiveWorkRepository(db);
   const app = createService("learning", db);
   authorizeRequests(
@@ -50,12 +55,22 @@ export async function createLearningApp({
     authorize ?? identityValidator(secret, services?.identity),
   );
   const goals = { type: "array", maxItems: 8, items: stringSchema(40) };
-  app.get<{ Querystring: { lessonId?: string; courseId?: string } }>(
+  app.get<{
+    Querystring: {
+      lessonId?: string;
+      courseId?: string;
+      scope?: "course-checkpoint";
+    };
+  }>(
     "/v1/attempts/active",
     {
       schema: {
         querystring: objectSchema(
-          { lessonId: stringSchema(80), courseId: stringSchema(80) },
+          {
+            lessonId: stringSchema(80),
+            courseId: stringSchema(80),
+            scope: { type: "string", enum: ["course-checkpoint"] },
+          },
           [],
         ),
       },
@@ -69,7 +84,7 @@ export async function createLearningApp({
   );
   app.addHook("onSend", async (request, reply, payload) => {
     if (
-      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments)(?:\/|$)/.test(
+      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|dashboard|study-plan|learning-policy|work|time)(?:[/?]|$)/.test(
         request.url,
       )
     )
@@ -87,6 +102,89 @@ export async function createLearningApp({
       request.headers.authorization ? principalOf(request, secret) : undefined,
     ),
   }));
+  const checkpointCourseParams = objectSchema({
+    id: { type: "string", pattern: "^[a-z0-9-]{2,80}$" },
+  });
+  app.get<{
+    Params: { id: string };
+    Querystring: { mode?: "exam" | "practice" };
+  }>(
+    "/v1/courses/:id/checkpoint/eligibility",
+    {
+      schema: {
+        params: checkpointCourseParams,
+        querystring: objectSchema(
+          { mode: { type: "string", enum: ["exam", "practice"] } },
+          [],
+        ),
+      },
+    },
+    async (request) => ({
+      data: await repository.checkpointEligibility(
+        principalOf(request, secret),
+        request.params.id,
+        request.query.mode,
+      ),
+    }),
+  );
+  app.post<{ Params: { id: string }; Body: IssueCheckpoint }>(
+    "/v1/courses/:id/checkpoint/attempts",
+    {
+      schema: {
+        params: checkpointCourseParams,
+        body: objectSchema(
+          {
+            requestId: { type: "string", format: "uuid" },
+            releaseId: { type: "string", format: "uuid" },
+            previewId: { type: "string", pattern: "^[a-f0-9]{64}$" },
+            retakeOf: { type: "string", format: "uuid" },
+            mode: { type: "string", enum: ["exam", "practice"] },
+          },
+          ["requestId", "releaseId", "previewId"],
+        ),
+      },
+    },
+    async (request, reply) =>
+      reply
+        .status(201)
+        .send({
+          data: await repository.issueCheckpoint(
+            principalOf(request, secret),
+            request.params.id,
+            request.body,
+          ),
+        }),
+  );
+  app.get<{ Params: { id: string } }>(
+    "/v1/courses/:id/skill-profile",
+    {
+      schema: {
+        params: checkpointCourseParams,
+        querystring: objectSchema({}, []),
+      },
+    },
+    async (request) => ({
+      data: await repository.checkpointSkillProfile(
+        principalOf(request, secret),
+        request.params.id,
+      ),
+    }),
+  );
+  app.get<{ Params: { id: string } }>(
+    "/v1/attempts/:id",
+    {
+      schema: {
+        params: objectSchema({ id: { type: "string", format: "uuid" } }),
+        querystring: objectSchema({}, []),
+      },
+    },
+    async (request) => ({
+      data: await repository.attempt(
+        principalOf(request, secret),
+        request.params.id,
+      ),
+    }),
+  );
   app.get<{ Params: { id: string } }>("/v1/lessons/:id", async (request) => ({
     data: await repository.lesson(
       request.params.id,

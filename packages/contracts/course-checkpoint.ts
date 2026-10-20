@@ -118,6 +118,9 @@ export interface CheckpointReadiness extends CheckpointEligibility {
   activeAttemptId: string | null;
   preview: CheckpointPreview | null;
   blockers: (
-    "placement-required" | "active-attempt" | "insufficient-completions"
+    | "placement-required"
+    | "active-attempt"
+    | "insufficient-completions"
+    | "assessment-paused"
   )[];
 }
