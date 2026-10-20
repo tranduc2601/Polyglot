@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-10-20T01:12:32.147401+00:00",
+  "status": "source-input-and-scoped-lexicon-ready-not-synthesized",
+  "canonicalCourses": 17,
+  "canonicalLessons": 340,
+  "inputSources": 5751,
+  "retainedSources": 3267,
+  "newSources": 2484,
+  "inputSha256": "db2be7d1e5f5a48273c209a1f1dc62ec9a3466dfe37782447ecdda4e05a6f0f7",
+  "publishedManifestUnchangedSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+  "reviewedCharacters": 11,
+  "reviewedExactSources": 24,
+  "reviewFile": "scripts/audio/curriculum-lexicon-review.json",
+  "reviewSha256": "0055fd4b0d19f52fc087db4fdce9e200a0b92e5088f7149afaed913c4c2739b0",
+  "scopedDictionarySha256": "1c3377e58d4102b2598899efbb5a3ebd161bd6de7c6989d2642ccb7ce4a73c83",
+  "baseConfigUnchangedSha256": "0050d3b9725be3ac222a5a2d22ed5338f8d9be26aa5c53da1c27e13842f838da",
+  "scopedConfigSha256": "ee350999bab8a5e8e2617dced4328c2111ac298ba641cd586479e9dc0402740f",
+  "planning": {
+    "qwenChunks": 7943,
+    "nativeChunks": 2142,
+    "missingLabels": 0,
+    "sourceFailures": 0
+  },
+  "verification": {
+    "typescriptSourceCheckpoint": "bc24a5ba:264passed0failed0skipped",
+    "updatedInputCatalogTests": "5passed0failed",
+    "pythonAudioTests": {
+      "run": 76,
+      "failed": 0,
+      "skipped": 7,
+      "note": "Native opt-in cases not established by these unit tests; actual staged synthesis/alignment still pending"
+    },
+    "scopedSelectorAndCompilerTests": "9passed0failed",
+    "retainedDictionarySelectionChecks": 3267,
+    "oldVoicePipelineIdentityUnchanged": true
+  },
+  "reproduction": "Use scripts/compile-curriculum-dictionary.py with the pinned base config, review file, complete scripts/audio-input.json, pinned native MFA dictionary, separate dictionary output and separate output-config. Existing base files are never overwritten.",
+  "limitations": [
+    "Primary-source/author phonetic check; no independent human pronunciation or pedagogical calibration claimed.",
+    "Planning success does not prove acoustic alignment, transcript fidelity, voice quality, or public publication.",
+    "No new audio producer or main database migration has run for this checkpoint."
+  ]
+}

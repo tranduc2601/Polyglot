@@ -38,6 +38,19 @@ def dictionary_for(entry, config):
         if not mfa.get('contextDictionary') or not mfa.get('contextDictionarySha256'):
             raise ValueError('Missing source-scoped 反诘 dictionary')
         return mfa['contextDictionary'],mfa['contextDictionarySha256']
+    scopes=mfa.get('sourceDictionaries',{})
+    if not isinstance(scopes,dict):raise ValueError('Invalid reviewed source dictionary map')
+    if entry['id'] in scopes:
+        review=scopes[entry['id']]
+        if not isinstance(review,dict) or entry.get('language')!='zh':
+            raise ValueError('Reviewed Mandarin dictionary requires a Mandarin source')
+        path,digest=review.get('dictionary'),review.get('dictionarySha256')
+        if (not isinstance(path,str) or not path.strip() or not isinstance(digest,str)
+                or len(digest)!=64 or any(c not in '0123456789abcdef' for c in digest)):
+            raise ValueError('Invalid reviewed source dictionary metadata')
+        if review.get('textSha256')!=hashlib.sha256(entry['text'].encode('utf8')).hexdigest():
+            raise ValueError('Scoped dictionary review does not match source text')
+        return path,digest
     return mfa['dictionary'],mfa['dictionarySha256']
 
 

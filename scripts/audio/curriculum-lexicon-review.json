@@ -1,0 +1,440 @@
+{
+  "schemaVersion": 1,
+  "status": "author-checked-primary-lexicon-acoustic-validation-pending",
+  "scope": "Only these exact new source texts use this supplement. Existing base and rare-character dictionaries remain unchanged. Acoustic phones are model symbols, not learner-facing IPA. No independent human review or score calibration is claimed.",
+  "inputSnapshotSha256": "db2be7d1e5f5a48273c209a1f1dc62ec9a3466dfe37782447ecdda4e05a6f0f7",
+  "baseDictionarySha256": "decc806248c1ff59f87ad103c84794a68f5621ce2c8d4197010e3733c71b864e",
+  "nativeDictionarySha256": "0881d4e338e26509d022992cb5b897ead24a176448f534481238cb3a7fe949f0",
+  "attribution": [
+    {
+      "title": "Mandarin (China) MFA dictionary v3.0.0",
+      "authors": "Michael McAuliffe and Morgan Sonderegger, 2024",
+      "url": "https://mfa-models.readthedocs.io/en/latest/dictionary/Mandarin/Mandarin%20%28China%29%20MFA%20dictionary%20v3_0_0.html",
+      "license": "CC BY 4.0",
+      "changes": "Eleven character entries derived from exact native word-phone slices; 洇 uses the corroborated homophone 因."
+    },
+    {
+      "title": "Unicode Unihan 17.0.0 reading data",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/Unihan.zip",
+      "sha256": "f7a48b2b545acfaa77b2d607ae28747404ce02baefee16396c5d2d7a8ef34b5e",
+      "licenseUrl": "https://www.unicode.org/license.txt",
+      "use": "kMandarin corroborates the selected character readings; 洇 and 因 are both yīn. Not a national pronunciation standard."
+    },
+    {
+      "title": "MOE Concised Mandarin dictionary: 鑰匙",
+      "url": "https://dict.concised.moe.edu.tw/dictView.jsp?ID=41195&la=0&powerMode=0",
+      "use": "Confirms yào shi with neutral final syllable; the noun is not spoon chí."
+    },
+    {
+      "title": "MOE Concised Mandarin dictionary: 懲罰",
+      "url": "https://dict.concised.moe.edu.tw/dictView.jsp?ID=32429&la=0&powerMode=0",
+      "use": "Corroborates chéng fá; the lower-probability third-tone native variant is not selected."
+    }
+  ],
+  "additions": [
+    {
+      "character": "匙",
+      "reading": "shi",
+      "phones": [
+        "ʂ",
+        "ʐ̩˩"
+      ],
+      "basis": {
+        "word": "钥匙",
+        "phones": [
+          "j",
+          "aw˥˩",
+          "ʂ",
+          "ʐ̩˩"
+        ],
+        "start": 2,
+        "end": 4
+      }
+    },
+    {
+      "character": "咨",
+      "reading": "zī",
+      "phones": [
+        "ts",
+        "z̩˥"
+      ],
+      "basis": {
+        "word": "咨询",
+        "phones": [
+          "ts",
+          "z̩˥",
+          "ɕ",
+          "y˧˥",
+          "n"
+        ],
+        "start": 0,
+        "end": 2
+      }
+    },
+    {
+      "character": "惩",
+      "reading": "chéng",
+      "phones": [
+        "ʈʂʰ",
+        "o˧˥",
+        "ŋ"
+      ],
+      "basis": {
+        "word": "惩罚",
+        "phones": [
+          "ʈʂʰ",
+          "o˧˥",
+          "ŋ",
+          "f",
+          "a˧˥"
+        ],
+        "start": 0,
+        "end": 3
+      }
+    },
+    {
+      "character": "抚",
+      "reading": "fǔ",
+      "phones": [
+        "f",
+        "u˨˩˦"
+      ],
+      "basis": {
+        "word": "安抚",
+        "phones": [
+          "ʔ",
+          "a˥",
+          "n",
+          "f",
+          "u˨˩˦"
+        ],
+        "start": 3,
+        "end": 5
+      }
+    },
+    {
+      "character": "摧",
+      "reading": "cuī",
+      "phones": [
+        "tsʰ",
+        "w",
+        "ej˥"
+      ],
+      "basis": {
+        "word": "摧毁",
+        "phones": [
+          "tsʰ",
+          "w",
+          "ej˥",
+          "xʷ",
+          "ej˨˩˦"
+        ],
+        "start": 0,
+        "end": 3
+      }
+    },
+    {
+      "character": "洇",
+      "reading": "yīn",
+      "phones": [
+        "i˥",
+        "n"
+      ],
+      "basis": {
+        "word": "因",
+        "phones": [
+          "i˥",
+          "n"
+        ],
+        "start": 0,
+        "end": 2,
+        "homophone": true,
+        "sourceReading": "yīn"
+      }
+    },
+    {
+      "character": "浆",
+      "reading": "jiāng",
+      "phones": [
+        "tɕ",
+        "a˥",
+        "ŋ"
+      ],
+      "basis": {
+        "word": "豆浆",
+        "phones": [
+          "t",
+          "ow˥˩",
+          "tɕ",
+          "a˥",
+          "ŋ"
+        ],
+        "start": 2,
+        "end": 5
+      }
+    },
+    {
+      "character": "盲",
+      "reading": "máng",
+      "phones": [
+        "m",
+        "a˧˥",
+        "ŋ"
+      ],
+      "basis": {
+        "word": "盲目",
+        "phones": [
+          "m",
+          "a˧˥",
+          "ŋ",
+          "m",
+          "u˥˩"
+        ],
+        "start": 0,
+        "end": 3
+      }
+    },
+    {
+      "character": "衍",
+      "reading": "yǎn",
+      "phones": [
+        "j",
+        "e˨˩˦",
+        "n"
+      ],
+      "basis": {
+        "word": "敷衍",
+        "phones": [
+          "f",
+          "u˥",
+          "j",
+          "e˨˩˦",
+          "n"
+        ],
+        "start": 2,
+        "end": 5
+      }
+    },
+    {
+      "character": "逻",
+      "reading": "luó",
+      "phones": [
+        "l",
+        "w",
+        "o˧˥"
+      ],
+      "basis": {
+        "word": "逻辑",
+        "phones": [
+          "l",
+          "w",
+          "o˧˥",
+          "tɕ",
+          "i˧˥"
+        ],
+        "start": 0,
+        "end": 3
+      }
+    },
+    {
+      "character": "钥",
+      "reading": "yào",
+      "phones": [
+        "j",
+        "aw˥˩"
+      ],
+      "basis": {
+        "word": "钥匙",
+        "phones": [
+          "j",
+          "aw˥˩",
+          "ʂ",
+          "ʐ̩˩"
+        ],
+        "start": 0,
+        "end": 2
+      }
+    }
+  ],
+  "sources": [
+    {
+      "id": "zh-2-12",
+      "textSha256": "b636aff08fa657fcc4b2fefca7d96ae522049943585d5d46d97372ce72de1af1",
+      "characters": [
+        "匙",
+        "钥"
+      ]
+    },
+    {
+      "id": "zh-2-12-vocabulary-9",
+      "textSha256": "6d132744a95cf3949f3ce1bef02a521aa4cee217e4e18033f96014e9f3e4ac00",
+      "characters": [
+        "匙",
+        "钥"
+      ]
+    },
+    {
+      "id": "zh-2-12-example-2-2",
+      "textSha256": "1a91e41628b3fe96022fc8b3b63c7543e34df8ad451ad3605defb81ce56218e7",
+      "characters": [
+        "匙",
+        "钥"
+      ]
+    },
+    {
+      "id": "zh-2-12-speaking-model",
+      "textSha256": "052027c70a1db169d55cd9cf9a19e38503e0ca80c2e4452a35b33e77ba94fffa",
+      "characters": [
+        "匙",
+        "钥"
+      ]
+    },
+    {
+      "id": "zh-4-15-example-2-1",
+      "textSha256": "2fab9953cc7486c57dceb77c7f54580948ec527d3ea82581f7a0c7f5dd1cd031",
+      "characters": [
+        "盲"
+      ]
+    },
+    {
+      "id": "zh-4-15-speaking-model",
+      "textSha256": "6e502f224a6e66eb25aeead7901d43b3bccf5cecab43d88127e1b1ca6d15e448",
+      "characters": [
+        "盲"
+      ]
+    },
+    {
+      "id": "zh-5-13",
+      "textSha256": "f80afbdb113e4196afccc0ddfbfb19bd4920e90b54a32e17de29f73b899785f0",
+      "characters": [
+        "浆"
+      ]
+    },
+    {
+      "id": "zh-6-11-writing-extended-model",
+      "textSha256": "49f8b3b502edd6d36933b17d27f1b92824d4431221ae1b2e40d85d71d4a49bb5",
+      "characters": [
+        "逻"
+      ]
+    },
+    {
+      "id": "zh-6-14",
+      "textSha256": "8275dcf4c57427d5fc40f6258a6cdfbd59f97be8b6f7c38e9e72967822f6c2dc",
+      "characters": [
+        "洇"
+      ]
+    },
+    {
+      "id": "zh-6-14-vocabulary-2",
+      "textSha256": "ba8754f8bcbd074d339106048fa968d168dd4b7ecba8f62ad9cb32b7b3a4a9c9",
+      "characters": [
+        "洇"
+      ]
+    },
+    {
+      "id": "zh-7-15",
+      "textSha256": "58869cd28cdff81f75b6c0ba0a98bb02e9eec9fc657d96998eb6cf612ec76a7f",
+      "characters": [
+        "盲"
+      ]
+    },
+    {
+      "id": "zh-7-15-vocabulary-8",
+      "textSha256": "c6df086b49a1aaed0636e0310d1bcd1add18dcd2769979906e0ce05b83527770",
+      "characters": [
+        "盲"
+      ]
+    },
+    {
+      "id": "zh-7-15-speaking-model",
+      "textSha256": "2883807aea8430d4d087b58a35ebf3302cb4d70adfe7b6b8da9c7fc451a1272e",
+      "characters": [
+        "盲"
+      ]
+    },
+    {
+      "id": "zh-8-11",
+      "textSha256": "d2ebe0fc5937132cbf6fc54293d3b7a403759dd02e87aa99d334aed4471fb04a",
+      "characters": [
+        "匙",
+        "逻",
+        "钥"
+      ]
+    },
+    {
+      "id": "zh-8-11-writing-extended-model",
+      "textSha256": "b4727d0753f111f525ee4f8d4700544e00dae1808a1c2082c8521babb5c7f4d5",
+      "characters": [
+        "匙",
+        "钥"
+      ]
+    },
+    {
+      "id": "zh-8-11-speaking-model",
+      "textSha256": "4d2944e9caadcee0e4ebb098cfd5f29fce561c87024ed955e76722fab87e04c4",
+      "characters": [
+        "匙",
+        "钥"
+      ]
+    },
+    {
+      "id": "zh-8-17",
+      "textSha256": "c141626e4cc58182710743157c22aa9a4bc7ee0fbae40ba86544891cdecc1d98",
+      "characters": [
+        "抚"
+      ]
+    },
+    {
+      "id": "zh-8-17-vocabulary-2",
+      "textSha256": "8585ac1d1cbd75fae30ee8adfdc48a898b3cb2c368cd0a842106ee460fd82011",
+      "characters": [
+        "抚"
+      ]
+    },
+    {
+      "id": "zh-8-19-speaking-model",
+      "textSha256": "21d5bcade2abd6509079e0997cd94a8934b14a28d75a8a3e25614c87d2627541",
+      "characters": [
+        "衍"
+      ]
+    },
+    {
+      "id": "zh-8-20",
+      "textSha256": "393e2c9d6d30d21212dac177d8fe398d2b0b086a1b1f4f44723b62de5bf0c0bc",
+      "characters": [
+        "咨"
+      ]
+    },
+    {
+      "id": "zh-9-17",
+      "textSha256": "993ae19f466a54f1f0b292af9eb2d881018e97ee7a2060b6041cf719b667fcdf",
+      "characters": [
+        "摧"
+      ]
+    },
+    {
+      "id": "zh-9-18",
+      "textSha256": "c0022ec402ff5abd18c427950a2cae559a0dd412c2f3af12e1a21936a9f5ea62",
+      "characters": [
+        "匙",
+        "惩",
+        "钥"
+      ]
+    },
+    {
+      "id": "zh-9-18-vocabulary-12",
+      "textSha256": "94a013568a30668d4bb04041f3f610b84c82bc824973d6ba619205aab9e728e3",
+      "characters": [
+        "惩"
+      ]
+    },
+    {
+      "id": "zh-9-18-writing-extended-model",
+      "textSha256": "b2593d36cf670db7b79d101e4e0f8f7400177eb3ce188381d2b13908751e26bd",
+      "characters": [
+        "匙",
+        "钥"
+      ]
+    }
+  ]
+}
