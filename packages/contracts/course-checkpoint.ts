@@ -61,3 +61,63 @@ export interface CheckpointTiming {
   listeningSeconds: number;
   listeningPasses: 2;
 }
+
+export interface IssueCheckpoint {
+  requestId: string;
+  releaseId: string;
+  previewId: string;
+  retakeOf?: string;
+  mode?: "exam" | "practice";
+}
+
+export interface CourseAccessGrant {
+  targetCourseId: string;
+  sourceCourseId: string;
+  sourceAttemptId: string | null;
+  sourceKind: "legacy" | "checkpoint" | "placement";
+  policyRevision: string;
+  createdAt: string;
+}
+
+export interface CheckpointOutcome extends CheckpointAttemptMetadata {
+  meetsThreshold: boolean;
+  assessedAt: string;
+  skills: CheckpointScore["skills"];
+  grant: CourseAccessGrant | null;
+  remediation: {
+    lessonId: string;
+    lessonVersion: number;
+    skill: "reading" | "listening";
+    objectiveIndex: number;
+  }[];
+}
+
+export interface CheckpointEvidence {
+  attemptId: string;
+  releaseId: string;
+  bankRevision: string;
+  blueprintRevision: string;
+  policyRevision: string;
+  assessedAt: string;
+  assisted: boolean;
+  skills: CheckpointScore["skills"];
+}
+
+export interface CheckpointPreview {
+  id: string;
+  retakeOf: string | null;
+  durationSeconds: number;
+  timingPolicyRevision: CheckpointTiming["version"];
+  passPolicy: typeof CHECKPOINT_PASS_POLICY;
+  targetCourseId: string | null;
+  formIndex: number;
+  assisted: boolean;
+}
+
+export interface CheckpointReadiness extends CheckpointEligibility {
+  activeAttemptId: string | null;
+  preview: CheckpointPreview | null;
+  blockers: (
+    "placement-required" | "active-attempt" | "insufficient-completions"
+  )[];
+}

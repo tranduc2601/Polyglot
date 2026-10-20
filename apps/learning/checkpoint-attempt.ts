@@ -49,6 +49,7 @@ export function checkpointAttemptView(
     expiresAt: string;
     savedAnswers: Record<string, string>;
     answerRevision: number;
+    mode?: "exam" | "practice";
   },
   snapshot: CheckpointSnapshot,
 ): CheckpointAttempt {
@@ -81,7 +82,7 @@ export function checkpointAttemptView(
     courseId: row.courseId,
     language: row.language,
     scope: "course-checkpoint",
-    mode: "exam",
+    mode: row.mode ?? "exam",
     expiresAt: row.expiresAt,
     checkpoint: {
       releaseId: form.releaseId,

@@ -115,6 +115,23 @@ test("checkpoint migration: preserve legacy records and enforce owned, immutable
       );
     const checkpoint = randomUUID();
     await t.test(
+      "checkpoint answers cannot claim a saved revision without a server acceptance timestamp",
+      async () => {
+        await assert.rejects(
+          db.query(
+            "INSERT INTO learning_attempts(id,user_id,course_id,lesson_id,language,mode,content,expires_at,scope,checkpoint_release_id,saved_answers,answer_revision) VALUES($1,$2,'en-everyday',NULL,'en','exam',$3,now()+interval '1 minute','course-checkpoint',$4,$5,1)",
+            [
+              randomUUID(),
+              randomUUID(),
+              JSON.stringify(snapshot),
+              releaseId,
+              JSON.stringify({ question: "answer" }),
+            ],
+          ),
+        );
+      },
+    );
+    await t.test(
       "checkpoint has a real release and null lesson; malformed scopes and receipt ownership fail closed",
       async () => {
         await insert(checkpoint);

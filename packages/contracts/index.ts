@@ -2,6 +2,7 @@ import type { LearningUnit } from "./learning-unit.js";
 import type {
   CheckpointAttemptMetadata,
   CheckpointListeningAudio,
+  CheckpointOutcome,
 } from "./course-checkpoint.js";
 export type Locale = "vi" | "en" | "zh";
 export type ThemeMode = "light" | "dark" | "system";
@@ -123,7 +124,7 @@ export type CheckpointAttempt = AttemptBase & {
   scope: "course-checkpoint";
   courseId: string;
   lessonId?: never;
-  mode: "exam";
+  mode: "exam" | "practice";
   checkpoint: CheckpointAttemptMetadata;
 };
 
@@ -142,6 +143,7 @@ export interface Grade {
   feedback: { questionId: string; correct: boolean; explanation?: string }[];
   assisted: boolean;
   outcome?: "deadline";
+  checkpoint?: CheckpointOutcome;
 }
 export interface Ticket {
   id: string;

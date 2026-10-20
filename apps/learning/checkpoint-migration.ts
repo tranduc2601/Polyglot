@@ -15,10 +15,15 @@ export async function migrateCourseCheckpoints(db: Database) {
       FOR EACH ROW EXECUTE FUNCTION infer_legacy_attempt_scope();
     ALTER TABLE learning_attempts ALTER COLUMN lesson_id DROP NOT NULL;
     ALTER TABLE learning_attempts ADD COLUMN checkpoint_release_id UUID;
+    ALTER TABLE learning_attempts ADD COLUMN answers_saved_at TIMESTAMPTZ;
+    ALTER TABLE learning_attempts ADD COLUMN submitted_answers JSONB;
     ALTER TABLE learning_attempts ADD CONSTRAINT checkpoint_release_course_fk
       FOREIGN KEY(checkpoint_release_id,course_id) REFERENCES curriculum_releases(id,course_id);
     ALTER TABLE learning_attempts ADD CONSTRAINT checkpoint_scope_valid CHECK(
       (scope='course-checkpoint' AND lesson_id IS NULL AND checkpoint_release_id IS NOT NULL
+        AND jsonb_typeof(saved_answers)='object'
+        AND ((answer_revision=0 AND saved_answers='{}'::jsonb AND answers_saved_at IS NULL)
+          OR (answer_revision>0 AND answers_saved_at IS NOT NULL AND answers_saved_at<=expires_at))
         AND mode IN ('exam','practice') AND content->>'kind' IS NOT DISTINCT FROM 'course-checkpoint'
         AND content#>>'{form,releaseId}' IS NOT DISTINCT FROM checkpoint_release_id::text
         AND content#>>'{form,courseId}' IS NOT DISTINCT FROM course_id)
@@ -69,6 +74,8 @@ export async function migrateCourseCheckpoints(db: Database) {
       FOR EACH ROW EXECUTE FUNCTION protect_checkpoint_record();
     CREATE FUNCTION protect_checkpoint_attempt() RETURNS trigger LANGUAGE plpgsql AS $$
     BEGIN
+      IF OLD.scope='course-checkpoint' AND (OLD.submitted_at IS NOT NULL OR OLD.cancelled_at IS NOT NULL)
+        AND NEW IS DISTINCT FROM OLD THEN RAISE EXCEPTION 'Closed checkpoint state is immutable'; END IF;
       IF OLD.scope='course-checkpoint' AND
         ROW(NEW.id,NEW.user_id,NEW.course_id,NEW.lesson_id,NEW.language,NEW.mode,NEW.content,NEW.scope,NEW.checkpoint_release_id,NEW.expires_at,NEW.created_at)
         IS DISTINCT FROM
@@ -78,6 +85,19 @@ export async function migrateCourseCheckpoints(db: Database) {
     END $$;
     CREATE TRIGGER immutable_checkpoint_attempt BEFORE UPDATE ON learning_attempts
       FOR EACH ROW EXECUTE FUNCTION protect_checkpoint_attempt();
+    CREATE FUNCTION protect_checkpoint_result() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF EXISTS(SELECT 1 FROM learning_attempts WHERE id=OLD.attempt_id AND scope='course-checkpoint')
+      THEN RAISE EXCEPTION 'Checkpoint results are immutable'; END IF;
+      IF TG_OP='UPDATE' THEN
+        IF EXISTS(SELECT 1 FROM learning_attempts WHERE id=NEW.attempt_id AND scope='course-checkpoint')
+        THEN RAISE EXCEPTION 'Checkpoint results are immutable'; END IF;
+        RETURN NEW;
+      END IF;
+      RETURN OLD;
+    END $$;
+    CREATE TRIGGER immutable_checkpoint_result BEFORE UPDATE OR DELETE ON learning_results
+      FOR EACH ROW EXECUTE FUNCTION protect_checkpoint_result();
   `,
   );
 }

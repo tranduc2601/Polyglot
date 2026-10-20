@@ -153,3 +153,13 @@ test("checkpoint attempt: missing listening assets and mismatched course binding
   ];
   assert.throws(() => checkpointAttemptView(row, snapshot));
 });
+
+test("checkpoint attempt: an assisted practice scope remains explicitly practice in its public view", async () => {
+  const { createCheckpointSnapshot, checkpointAttemptView } =
+    await import("../apps/learning/checkpoint-attempt.js");
+  const view = checkpointAttemptView(
+    { ...row, mode: "practice" },
+    createCheckpointSnapshot(form, manifest),
+  );
+  assert.equal(view.mode, "practice");
+});
