@@ -214,4 +214,26 @@ export function registerObservationRoutes(
       ).reviews.queue(principalOf(request, secret)),
     }),
   );
+  app.post<{
+    Body: { limit: number; after?: { resourceId: string; ownerId: string } };
+  }>(
+    queuePath + "/retention",
+    {
+      bodyLimit: 1024,
+      schema: {
+        body: objectSchema(
+          {
+            limit: { type: "integer", minimum: 1, maximum: 20 },
+            after: objectSchema({ resourceId: uuid, ownerId: uuid }),
+          },
+          ["limit"],
+        ),
+      },
+    },
+    async (request) => ({
+      data: await (
+        await available()
+      ).retire(principalOf(request, secret), request.body),
+    }),
+  );
 }

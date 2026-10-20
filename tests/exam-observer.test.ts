@@ -153,6 +153,26 @@ test("idle lease renewal stays within the event budget rather than storing a hea
   observer.dispose(true);
 });
 
+test("a retention refusal after a lease was acquired clears the current local packet and stops new claims", async () => {
+  const create = await factory();
+  const f = fixture();
+  const observer = create(f.options);
+  await observer.start();
+  assert.ok(f.data.size > 0);
+  f.options.transport.append = async () => {
+    throw Object.assign(new Error("Raw record retired"), {
+      code: "OBSERVATION_RETAINED",
+    });
+  };
+  f.setNow(60000);
+  await assert.rejects(observer.tick());
+  const claims = f.claims();
+  await observer.tick();
+  assert.equal(f.claims(), claims);
+  assert.equal(f.data.size, 0);
+  observer.dispose(true);
+});
+
 test("disposal during claim cannot recreate account storage or attach a late observer", async () => {
   const create = await factory();
   const f = fixture();
@@ -215,4 +235,26 @@ test("logout while an older epoch is being replayed cannot recreate the discarde
   });
   await started;
   assert.equal(f.data.size, 0);
+});
+
+test("retired raw telemetry stops lease retries and discards packets that can no longer be accepted", async () => {
+  const create = await factory();
+  const f = fixture();
+  let claims = 0;
+  f.options.transport.claim = async () => {
+    claims++;
+    throw Object.assign(new Error("Retired observation record"), {
+      code: "OBSERVATION_RETAINED",
+    });
+  };
+  const observer = create(f.options);
+  await assert.rejects(observer.start());
+  await observer.tick();
+  await observer.tick();
+  assert.equal(
+    claims,
+    1,
+    "A retired record cannot keep polling or re-create raw events",
+  );
+  observer.dispose(true);
 });

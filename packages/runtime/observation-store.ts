@@ -99,6 +99,126 @@ export async function createObservationStore(
     );
   `,
   );
+  await db.migrate(
+    options.migrationVersion + "-retention-001",
+    `
+    CREATE TABLE exam_observation_retained_summaries (
+      resource_id UUID NOT NULL,user_id UUID NOT NULL,source_hash TEXT NOT NULL,summary JSONB NOT NULL,
+      retained_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),retained_by UUID NOT NULL,policy TEXT NOT NULL CHECK(policy='raw-90-days-v1'),
+      PRIMARY KEY(resource_id,user_id),FOREIGN KEY(resource_id,user_id) REFERENCES exam_observation_subjects(resource_id,user_id)
+    );
+    CREATE FUNCTION immutable_retained_observation_summary() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN RAISE EXCEPTION 'Retained observation summaries are immutable'; END $$;
+    CREATE TRIGGER immutable_retained_observation BEFORE UPDATE OR DELETE ON exam_observation_retained_summaries
+      FOR EACH ROW EXECUTE FUNCTION immutable_retained_observation_summary();
+  `,
+  );
+  type Summary = ReturnType<typeof summarizeObservations> & {
+    rawRetained: boolean;
+    retainedAt: string | null;
+  };
+  async function retained(
+    tx: SqlClient,
+    id: string,
+    ownerId: string,
+    sourceHash: string,
+  ) {
+    const row = (
+      await tx.query<{
+        source_hash: string;
+        summary: Summary;
+        retained_at: Date;
+      }>(
+        "SELECT * FROM exam_observation_retained_summaries WHERE resource_id=$1 AND user_id=$2",
+        [id, ownerId],
+      )
+    ).rows[0];
+    if (row && row.source_hash !== sourceHash)
+      return fail("OBSERVATION_CONTEXT_CHANGED");
+    return row;
+  }
+  async function readSummary(
+    tx: SqlClient,
+    subject: Subject,
+    id: string,
+    ownerId: string,
+    sourceHash: string,
+  ): Promise<Summary> {
+    const row = (
+      await tx.query<StoredSubject>(
+        "SELECT * FROM exam_observation_subjects WHERE resource_id=$1 AND user_id=$2 FOR SHARE",
+        [id, ownerId],
+      )
+    ).rows[0];
+    if (row && row.source_hash !== sourceHash)
+      return fail("OBSERVATION_CONTEXT_CHANGED");
+    const archived = await retained(tx, id, ownerId, sourceHash);
+    if (archived)
+      return {
+        ...archived.summary,
+        rawRetained: false,
+        retainedAt: new Date(archived.retained_at).toISOString(),
+      };
+    if (!row)
+      return {
+        ...answerQuality(
+          subject,
+          summarizeObservations(subject.questionIds, subject.answeredIds, []),
+        ),
+        rawRetained: true,
+        retainedAt: null,
+      };
+    const stamp = await now(tx);
+    const epochs = (
+      await tx.query<Epoch>(
+        "SELECT * FROM exam_observation_epochs WHERE resource_id=$1 AND user_id=$2 ORDER BY started_at,session_epoch",
+        [id, ownerId],
+      )
+    ).rows;
+    const events = (
+      await tx.query<{
+        session_epoch: string;
+        payload: ExamObservation;
+        clock_clamped: boolean;
+      }>(
+        "SELECT session_epoch,payload,clock_clamped FROM exam_observation_events WHERE resource_id=$1 AND user_id=$2 ORDER BY session_epoch,sequence",
+        [id, ownerId],
+      )
+    ).rows;
+    return {
+      ...answerQuality(
+        subject,
+        summarizeObservations(
+          subject.questionIds,
+          subject.answeredIds,
+          epochs.map((epoch) => ({
+            sessionEpoch: epoch.session_epoch,
+            windowMs: Math.max(
+              0,
+              Math.floor(
+                Math.min(
+                  +stamp,
+                  +epoch.lease_until,
+                  +subject.expiresAt,
+                  epoch.ended_at ? +epoch.ended_at : Infinity,
+                ) - +epoch.started_at,
+              ),
+            ),
+            events: events
+              .filter((e) => e.session_epoch === epoch.session_epoch)
+              .map((e) => e.payload),
+            clockClamped: events.some(
+              (e) => e.session_epoch === epoch.session_epoch && e.clock_clamped,
+            ),
+            droppedEvents: epoch.reported_dropped,
+            takeover: epoch.takeover,
+          })),
+        ),
+      ),
+      rawRetained: true,
+      retainedAt: null,
+    };
+  }
   async function source(tx: SqlClient, p: Principal, id: string) {
     if (!uuid.test(id)) return fail("ATTEMPT_NOT_FOUND", 404);
     const subject = await options.loadSubject(tx, p, id);
@@ -182,6 +302,8 @@ export async function createObservationStore(
         );
         const row = await locked(tx, p, id, sourceHash),
           stamp = await now(tx);
+        if (await retained(tx, id, p.userId, sourceHash))
+          return fail("OBSERVATION_RETAINED");
         const current = row.current_epoch
           ? await getEpoch(tx, p, id, row.current_epoch)
           : undefined;
@@ -252,6 +374,8 @@ export async function createObservationStore(
         const batch: ObservationBatch = input,
           row = await locked(tx, p, id, sourceHash),
           stamp = await now(tx);
+        if (await retained(tx, id, p.userId, sourceHash))
+          return fail("OBSERVATION_RETAINED");
         const epoch = await getEpoch(tx, p, id, batch.sessionEpoch);
         if (!epoch) return fail("OBSERVATION_EPOCH_ENDED");
         const unique = new Map<number, ExamObservation>(),
@@ -363,67 +487,127 @@ export async function createObservationStore(
       return db.transaction(async (tx) => {
         const owner = { ...p, userId: ownerId, role: "learner" as const };
         const { subject, sourceHash } = await source(tx, owner, id);
-        const row = (
-          await tx.query<StoredSubject>(
-            "SELECT * FROM exam_observation_subjects WHERE resource_id=$1 AND user_id=$2 FOR SHARE",
-            [id, ownerId],
-          )
-        ).rows[0];
-        if (row && row.source_hash !== sourceHash)
-          return fail("OBSERVATION_CONTEXT_CHANGED");
-        if (!row)
-          return answerQuality(
-            subject,
-            summarizeObservations(subject.questionIds, subject.answeredIds, []),
-          );
-        const stamp = await now(tx);
-        const epochs = (
-          await tx.query<Epoch>(
-            "SELECT * FROM exam_observation_epochs WHERE resource_id=$1 AND user_id=$2 ORDER BY started_at,session_epoch",
-            [id, ownerId],
-          )
-        ).rows;
-        const events = (
-          await tx.query<{
-            session_epoch: string;
-            payload: ExamObservation;
-            clock_clamped: boolean;
-          }>(
-            "SELECT session_epoch,payload,clock_clamped FROM exam_observation_events WHERE resource_id=$1 AND user_id=$2 ORDER BY session_epoch,sequence",
-            [id, ownerId],
-          )
-        ).rows;
-        return answerQuality(
-          subject,
-          summarizeObservations(
-            subject.questionIds,
-            subject.answeredIds,
-            epochs.map((epoch) => ({
-              sessionEpoch: epoch.session_epoch,
-              windowMs: Math.max(
-                0,
-                Math.floor(
-                  Math.min(
-                    +stamp,
-                    +epoch.lease_until,
-                    +subject.expiresAt,
-                    epoch.ended_at ? +epoch.ended_at : Infinity,
-                  ) - +epoch.started_at,
-                ),
-              ),
-              events: events
-                .filter((e) => e.session_epoch === epoch.session_epoch)
-                .map((e) => e.payload),
-              clockClamped: events.some(
-                (e) =>
-                  e.session_epoch === epoch.session_epoch && e.clock_clamped,
-              ),
-              droppedEvents: epoch.reported_dropped,
-              takeover: epoch.takeover,
-            })),
-          ),
-        );
+        return readSummary(tx, subject, id, ownerId, sourceHash);
       });
+    },
+    async retire(
+      p: Principal,
+      input: { limit: number; after?: { resourceId: string; ownerId: string } },
+    ) {
+      if (p.role !== "admin") return fail("FORBIDDEN", 403);
+      if (
+        !Number.isInteger(input.limit) ||
+        input.limit < 1 ||
+        input.limit > 20 ||
+        (input.after &&
+          (!uuid.test(input.after.resourceId) ||
+            !uuid.test(input.after.ownerId)))
+      )
+        return fail("INVALID_INPUT", 400);
+      const cutoff = (
+        await db.query<{ cutoff: Date }>(
+          "SELECT clock_timestamp()-interval '90 days' AS cutoff",
+        )
+      ).rows[0]!.cutoff;
+      const candidates = (
+        await db.query<{ resource_id: string; user_id: string }>(
+          `
+        SELECT s.resource_id,s.user_id FROM exam_observation_subjects s
+        WHERE NOT EXISTS(SELECT 1 FROM exam_observation_retained_summaries r WHERE r.resource_id=s.resource_id AND r.user_id=s.user_id)
+        AND EXISTS(SELECT 1 FROM exam_observation_epochs e WHERE e.resource_id=s.resource_id AND e.user_id=s.user_id AND e.started_at<$1)
+        AND ($2::uuid IS NULL OR (s.resource_id,s.user_id)>($2::uuid,$3::uuid))
+        ORDER BY s.resource_id,s.user_id LIMIT $4`,
+          [
+            cutoff,
+            input.after?.resourceId ?? null,
+            input.after?.ownerId ?? null,
+            input.limit + 1,
+          ],
+        )
+      ).rows;
+      const page = candidates.slice(0, input.limit);
+      let retiredCount = 0;
+      const hasReviews = !!(
+        await db.query<{ name: string | null }>(
+          "SELECT to_regclass('exam_observation_reviews') AS name",
+        )
+      ).rows[0]!.name;
+      for (const candidate of page) {
+        const retiredOne = await db.transaction(async (tx) => {
+          const owner = {
+            ...p,
+            userId: candidate.user_id,
+            role: "learner" as const,
+          };
+          const { subject, sourceHash } = await source(
+            tx,
+            owner,
+            candidate.resource_id,
+          );
+          if (!subject.closed || +subject.expiresAt >= +cutoff) return false;
+          await locked(tx, owner, candidate.resource_id, sourceHash);
+          if (
+            await retained(
+              tx,
+              candidate.resource_id,
+              candidate.user_id,
+              sourceHash,
+            )
+          )
+            return false;
+          if (hasReviews) {
+            const review = (
+              await tx.query<{ state: string }>(
+                "SELECT state FROM exam_observation_reviews WHERE resource_id=$1 AND user_id=$2 FOR SHARE",
+                [candidate.resource_id, candidate.user_id],
+              )
+            ).rows[0];
+            if (review && ["open", "appealed"].includes(review.state))
+              return false;
+          }
+          const summary = await readSummary(
+            tx,
+            subject,
+            candidate.resource_id,
+            candidate.user_id,
+            sourceHash,
+          );
+          await tx.query(
+            "INSERT INTO exam_observation_retained_summaries(resource_id,user_id,source_hash,summary,retained_by,policy) VALUES($1,$2,$3,$4,$5,'raw-90-days-v1')",
+            [
+              candidate.resource_id,
+              candidate.user_id,
+              sourceHash,
+              JSON.stringify(summary),
+              p.userId,
+            ],
+          );
+          await tx.query(
+            "DELETE FROM exam_observation_events WHERE resource_id=$1 AND user_id=$2",
+            [candidate.resource_id, candidate.user_id],
+          );
+          await tx.query(
+            "DELETE FROM exam_observation_epochs WHERE resource_id=$1 AND user_id=$2",
+            [candidate.resource_id, candidate.user_id],
+          );
+          await tx.query(
+            "UPDATE exam_observation_subjects SET current_epoch=NULL WHERE resource_id=$1 AND user_id=$2",
+            [candidate.resource_id, candidate.user_id],
+          );
+          return true;
+        });
+        if (retiredOne) retiredCount++;
+      }
+      const last = page.at(-1);
+      return {
+        examined: page.length,
+        retired: retiredCount,
+        held: page.length - retiredCount,
+        nextCursor:
+          candidates.length > input.limit && last
+            ? { resourceId: last.resource_id, ownerId: last.user_id }
+            : null,
+      };
     },
   };
 }

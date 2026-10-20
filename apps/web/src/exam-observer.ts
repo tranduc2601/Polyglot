@@ -110,6 +110,7 @@ export function createExamObserver(options: Options) {
           [
             "ATTEMPT_NOT_FOUND",
             "OBSERVATION_CLOSED",
+            "OBSERVATION_RETAINED",
             "OBSERVATION_EPOCH_ENDED",
           ].includes(code(error))
         )
@@ -176,6 +177,7 @@ export function createExamObserver(options: Options) {
       await drain(box, signal());
     })()
       .catch((error) => {
+        if (code(error) === "OBSERVATION_RETAINED") box?.clear();
         if (["OBSERVATION_EPOCH_ENDED"].includes(code(error))) {
           box?.close();
           box = null;
@@ -183,6 +185,7 @@ export function createExamObserver(options: Options) {
         } else if (
           [
             "OBSERVATIONS_UNAVAILABLE",
+            "OBSERVATION_RETAINED",
             "OBSERVATION_CLOSED",
             "ATTEMPT_NOT_FOUND",
             "UNAUTHORIZED",
