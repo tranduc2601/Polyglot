@@ -1,6 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { GlobalAssistant } from "./global-assistant.js";
+import { discardAccountObservations } from "./exam-outbox.js";
+import { discardAccountReviewRequests } from "./exam-review-pending.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 import {
   BookOpen,
@@ -335,7 +337,12 @@ function App() {
               onClick={() =>
                 void api("/auth/logout", "POST", {})
                   .then(() => {
+                    if (account.current?.id !== user.id) return;
                     window.dispatchEvent(new Event("polyglot.account-leaving"));
+                    try {
+                      discardAccountObservations(localStorage, user.id);
+                      discardAccountReviewRequests(localStorage, user.id);
+                    } catch {}
                     account.current = null;
                     setUser(null);
                     go("home");

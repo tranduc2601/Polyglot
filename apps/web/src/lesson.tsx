@@ -3,6 +3,7 @@ import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
+import { ExamReviewPanel } from "./exam-review.js";
 import type {
   Lesson,
   Attempt,
@@ -459,6 +460,9 @@ export function LessonPage({
                 <p>{assessmentCopy(locale).deadlineResult}</p>
               )}
               <h2>{result.score}%</h2>
+              {attempt?.mode !== "practice" && (
+                <ExamReviewPanel resourceId={result.attemptId} />
+              )}
               {attempt?.mode !== "practice" && (
                 <ExamObservationSummary
                   key={`${user.id}:${result.attemptId}`}

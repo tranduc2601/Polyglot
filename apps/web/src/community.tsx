@@ -20,6 +20,7 @@ import type {
 import { rankingCopy } from "./ranking-copy.js";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
+import { ExamReviewPanel } from "./exam-review.js";
 type Match = {
   id: string;
   mode: string;
@@ -334,6 +335,9 @@ export function Practice() {
                   {r.user_id === user.id ? user.name : "PARTNER"}: {r.score}%
                 </p>
               ))}
+              {match.mode === "ranked" && match.yourSubmitted && (
+                <ExamReviewPanel resourceId={match.id} prefix="matches" />
+              )}
               {match.mode === "ranked" && match.yourSubmitted && (
                 <ExamObservationSummary
                   key={`${user.id}:${match.id}`}

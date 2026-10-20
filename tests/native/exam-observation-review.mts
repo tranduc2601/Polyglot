@@ -12,6 +12,246 @@ import { createLearningRepository } from "../../apps/learning/repository.js";
 import { createLearningObservations } from "../../apps/learning/exam-observations.js";
 import { publishFixtureCurriculum } from "../fixtures/curriculum-head.js";
 import { lessons } from "../../apps/learning/content.js";
+import { createIdentityApp } from "../../apps/identity/app.js";
+import { createCommunityApp } from "../../apps/community/app.js";
+import { createGatewayApp } from "../../apps/gateway/app.js";
+
+test("native ranked review traverses Gateway real Identity and Community without changing results", async () => {
+  const target = new URL(process.env.CHECKPOINT_NATIVE_TEST_URL!);
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.port, "5449");
+  assert.match(target.pathname, /^\/coreqa_p08_race_[a-f0-9]{12}$/);
+  const communityDb = await openDatabase({
+    name: "ranked-review-network",
+    postgresUrl: target.href,
+  });
+  await communityDb.exec("CREATE SCHEMA identity_fixture");
+  const identityTarget = new URL(target);
+  identityTarget.searchParams.set("options", "-csearch_path=identity_fixture");
+  const identityDb = await openDatabase({
+    name: "ranked-review-identity",
+    postgresUrl: identityTarget.href,
+  });
+  const secret = "ranked-review-network-fixture-secret";
+  const identity = await createIdentityApp({ db: identityDb, secret });
+  const identityUrl = await identity.listen({ host: "127.0.0.1", port: 0 });
+  const community = await createCommunityApp({
+    db: communityDb,
+    secret,
+    services: { identity: identityUrl },
+    examObservations: { enabled: true },
+  });
+  const communityUrl = await community.listen({ host: "127.0.0.1", port: 0 });
+  const origin = "http://localhost:5173";
+  const gateway = createGatewayApp({
+    secret,
+    origin,
+    services: { identity: identityUrl, community: communityUrl },
+  });
+  const request = (cookie: string, path: string, payload?: object) =>
+    gateway.inject({
+      method: payload === undefined ? "GET" : "POST",
+      url: `/api/v1${path}`,
+      headers: { cookie, origin, "accept-language": "en" },
+      ...(payload === undefined ? {} : { payload }),
+    });
+  try {
+    const accounts: { id: string; cookie: string }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const response = await gateway.inject({
+        method: "POST",
+        url: "/api/v1/auth/register",
+        headers: { origin },
+        payload: {
+          name: `Review learner ${i}`,
+          email: `ranked-review-${i}@example.invalid`,
+          password: "private-fixture-password",
+          dateOfBirth: "2000-01-01",
+        },
+      });
+      assert.equal(response.statusCode, 201);
+      accounts.push({
+        id: response.json().data.user.id,
+        cookie: String(response.headers["set-cookie"]).split(";")[0]!,
+      });
+    }
+    const [owner, peer, admin] = accounts as [
+      (typeof accounts)[number],
+      (typeof accounts)[number],
+      (typeof accounts)[number],
+    ];
+    await identityDb.query("UPDATE users SET role='admin' WHERE id=$1", [
+      admin.id,
+    ]);
+    for (const account of [owner, peer])
+      assert.equal(
+        (
+          await request(account.cookie, "/matchmaking", {
+            mode: "ranked",
+            language: "zh",
+          })
+        ).statusCode,
+        200,
+      );
+    const current = await request(owner.cookie, "/matchmaking");
+    assert.equal(current.statusCode, 200);
+    const matchId = current.json().data.match.id as string;
+    for (const account of [owner, peer])
+      assert.equal(
+        (await request(account.cookie, `/matches/${matchId}/ready`, {}))
+          .statusCode,
+        200,
+      );
+    const sessionEpoch = randomUUID();
+    assert.equal(
+      (
+        await request(owner.cookie, `/matches/${matchId}/observation-session`, {
+          sessionEpoch,
+        })
+      ).statusCode,
+      200,
+    );
+    assert.equal(
+      (
+        await request(owner.cookie, `/matches/${matchId}/observations`, {
+          sessionEpoch,
+          reportedDroppedThrough: 0,
+          events: [
+            {
+              eventId: randomUUID(),
+              sequence: 1,
+              kind: "visible",
+              elapsedMs: 0,
+            },
+          ],
+        })
+      ).statusCode,
+      200,
+    );
+    const score = await request(owner.cookie, `/matches/${matchId}/submit`, {
+      answers: {},
+    });
+    assert.equal(score.statusCode, 200);
+    const preserved = async () => ({
+      submissions: (
+        await communityDb.query(
+          "SELECT * FROM match_submissions ORDER BY match_id,user_id",
+        )
+      ).rows,
+      results: (
+        await communityDb.query(
+          "SELECT * FROM ranked_results ORDER BY match_id,user_id",
+        )
+      ).rows,
+      restrictions: (
+        await communityDb.query("SELECT * FROM restrictions ORDER BY id")
+      ).rows,
+      moderation: (
+        await communityDb.query("SELECT * FROM moderation_audit ORDER BY id")
+      ).rows,
+    });
+    const before = await preserved();
+    const open = {
+      requestId: randomUUID(),
+      ownerId: owner.id,
+      note: "Please explain this incomplete timing estimate.",
+    };
+    const casePath = `/matches/${matchId}/observation-review`;
+    const opened = await request(admin.cookie, casePath, open);
+    assert.equal(opened.statusCode, 200, opened.body);
+    assert.equal(opened.json().data.case.revision, 1);
+    assert.deepEqual(
+      (await request(admin.cookie, casePath, open)).json(),
+      opened.json(),
+    );
+    assert.equal(
+      (await request(peer.cookie, `${casePath}?ownerId=${owner.id}`))
+        .statusCode,
+      403,
+    );
+    assert.equal(
+      (await request(owner.cookie, "/admin/ranked-observation-reviews"))
+        .statusCode,
+      403,
+    );
+    const explain = {
+      requestId: randomUUID(),
+      expectedRevision: 1,
+      action: "explain",
+      note: "My permission dialog interrupted the browser.",
+    };
+    const explained = await request(
+      owner.cookie,
+      `${casePath}/actions`,
+      explain,
+    );
+    assert.equal(explained.statusCode, 200, explained.body);
+    assert.equal(explained.json().data.case.state, "appealed");
+    assert.deepEqual(
+      (await request(owner.cookie, `${casePath}/actions`, explain)).json(),
+      explained.json(),
+    );
+    const queue = await request(
+      admin.cookie,
+      "/admin/ranked-observation-reviews",
+    );
+    assert.equal(queue.statusCode, 200, queue.body);
+    assert.equal(queue.headers["cache-control"], "no-store");
+    assert.equal(queue.json().data.length, 1);
+    assert.equal(queue.json().data[0].summary, undefined);
+    const closed = await request(admin.cookie, `${casePath}/actions`, {
+      requestId: randomUUID(),
+      ownerId: owner.id,
+      expectedRevision: 2,
+      action: "clarify",
+      note: "Explanation recorded; assessment result remains unchanged.",
+    });
+    assert.equal(closed.statusCode, 200, closed.body);
+    const history = await request(owner.cookie, casePath);
+    assert.equal(history.statusCode, 200);
+    assert.equal(history.json().data.actions.length, 3);
+    assert.equal(history.headers["cache-control"], "no-store");
+    const retention = await request(
+      admin.cookie,
+      "/admin/ranked-observation-reviews/retention",
+      { limit: 20 },
+    );
+    assert.equal(retention.statusCode, 200, retention.body);
+    assert.equal(
+      retention.json().data.retired,
+      0,
+      "A fresh match is not eligible for old-raw-data retirement",
+    );
+    assert.deepEqual(await preserved(), before);
+    assert.deepEqual(
+      (
+        await request(owner.cookie, `/matches/${matchId}/submit`, {
+          answers: {},
+        })
+      ).json(),
+      score.json(),
+    );
+    assert.equal(
+      (
+        await communityDb.query(
+          "SELECT 1 FROM schema_migrations WHERE version LIKE 'learning-%'",
+        )
+      ).rows.length,
+      0,
+    );
+    assert.equal(
+      (await request(owner.cookie, "/auth/logout", {})).statusCode,
+      200,
+    );
+    assert.equal((await request(owner.cookie, casePath)).statusCode, 401);
+  } finally {
+    await gateway.close();
+    await community.close();
+    await identity.close();
+    await identityDb.close();
+    await communityDb.close();
+  }
+});
 
 test("native manual observation review preserves ownership immutable retries appeal and grade independence", async () => {
   const module =
@@ -263,6 +503,11 @@ test("native manual observation review preserves ownership immutable retries app
         headers: headers(admin),
       });
       assert.equal(queue.statusCode, 200);
+      assert.equal(
+        queue.json().data[0].summary,
+        undefined,
+        "The bounded admin queue returns metadata; detailed per-question snapshots belong to the selected case only",
+      );
       assert.equal(queue.headers["cache-control"], "private, no-store");
       assert.equal(
         (

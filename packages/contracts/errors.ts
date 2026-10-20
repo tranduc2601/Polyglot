@@ -1,6 +1,51 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  OBSERVATIONS_UNAVAILABLE: [
+    "Thống kê phiên học chưa sẵn sàng. Hãy thử lại sau.",
+    "Session statistics are unavailable. Try again later.",
+    "暂时无法查看学习计时统计。请稍后重试。",
+  ],
+  OBSERVATION_CONTEXT_CHANGED: [
+    "Thông tin không còn khớp lượt bài đã lưu. Hãy tải lại hồ sơ.",
+    "The record no longer matches the saved examination. Refresh the record.",
+    "此记录与已保存的测评不匹配。请刷新记录。",
+  ],
+  OBSERVATION_RETAINED: [
+    "Chi tiết phiên đã hết thời hạn lưu; thống kê tổng hợp vẫn được giữ.",
+    "Detailed session records have expired; the timing summary is retained.",
+    "会话详细记录已过保存期限，计时汇总仍会保留。",
+  ],
+  REVIEW_REQUIRES_CLOSED: [
+    "Chỉ có thể rà soát sau khi lượt bài đã kết thúc.",
+    "The examination must end before a review can be opened.",
+    "答题结束后才能发起复核。",
+  ],
+  REVIEW_UNAVAILABLE: [
+    "Chưa có dữ liệu để mở hồ sơ rà soát này.",
+    "No session record is available for this review.",
+    "暂无可用于此复核的会话记录。",
+  ],
+  REVIEW_ALREADY_EXISTS: [
+    "Hồ sơ rà soát đã tồn tại. Hãy tải lại để xem nội dung mới nhất.",
+    "A review already exists. Refresh to see the latest record.",
+    "复核记录已存在。请刷新以查看最新内容。",
+  ],
+  REVIEW_CHANGED: [
+    "Hồ sơ vừa được cập nhật. Hãy đọc nội dung mới trước khi gửi lại.",
+    "The review was updated. Read the latest entries before sending again.",
+    "复核记录已更新。请先阅读最新内容，再重新提交。",
+  ],
+  REVIEW_NOT_FOUND: [
+    "Không tìm thấy hồ sơ rà soát này.",
+    "This review is unavailable.",
+    "找不到此复核记录。",
+  ],
+  REVIEW_LIMIT: [
+    "Hồ sơ đã đạt giới hạn lượt trao đổi. Nội dung trước đó vẫn được giữ để quản trị viên xem lại.",
+    "This record has reached its exchange limit. Previous entries remain available for staff review.",
+    "此记录已达到交流次数上限。管理员仍可查看之前的内容。",
+  ],
   EXAM_FULLSCREEN_UNSUPPORTED: [
     "Trình duyệt này chưa hỗ trợ toàn màn hình cho bài thi. Hãy dùng trình duyệt hoặc thiết bị có hỗ trợ; bạn vẫn có thể luyện tập.",
     "This browser cannot display the exam fullscreen. Use a supported browser or device; practice remains available.",

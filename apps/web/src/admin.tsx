@@ -12,6 +12,8 @@ import {
 import { text } from "./i18n.js";
 import { AdminProductFeedback, feedbackCopy } from "./product-feedback.js";
 import { AdminCurriculum } from "./admin-curriculum.js";
+import { AdminObservationReviews } from "./admin-exam-reviews.js";
+import { observationReviewCopy } from "../../../packages/contracts/exam-observation-review.js";
 import { curriculumCopy } from "./curriculum-copy.js";
 import type {
   Course,
@@ -129,6 +131,13 @@ export function Admin() {
         {user.role === "admin" && (
           <>
             <button
+              type="button"
+              className={tab === "exam-reviews" ? "selected" : ""}
+              onClick={() => setTab("exam-reviews")}
+            >
+              {observationReviewCopy(locale).queue}
+            </button>
+            <button
               className={tab === "feedback" ? "selected" : ""}
               onClick={() => setTab("feedback")}
             >
@@ -144,6 +153,9 @@ export function Admin() {
         )}
       </div>
       <Alert>{error}</Alert>
+      {user.role === "admin" && tab === "exam-reviews" && (
+        <AdminObservationReviews key={user.id} />
+      )}
       {tab === "curriculum" && (
         <>
           <LoadState {...courses} />

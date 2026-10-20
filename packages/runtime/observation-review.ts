@@ -308,10 +308,17 @@ export async function createObservationReviewStore(
     async queue(p: Principal) {
       if (p.role !== "admin") return fail("FORBIDDEN", 403);
       return (
-        await db.query<CaseRow>(
-          "SELECT * FROM exam_observation_reviews ORDER BY updated_at DESC,resource_id,user_id LIMIT 50",
+        await db.query<Omit<CaseRow, "summary" | "source_hash">>(
+          "SELECT resource_id,user_id,state,revision,created_at,updated_at FROM exam_observation_reviews ORDER BY updated_at DESC,resource_id,user_id LIMIT 50",
         )
-      ).rows.map(view);
+      ).rows.map((row) => ({
+        resourceId: row.resource_id,
+        ownerId: row.user_id,
+        state: row.state,
+        revision: row.revision,
+        createdAt: new Date(row.created_at).toISOString(),
+        updatedAt: new Date(row.updated_at).toISOString(),
+      }));
     },
   };
 }

@@ -18,6 +18,11 @@ async function setup(
   const id = "6fdbb317-dc18-4b15-b56f-8f5c7557d671";
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (
+      path.endsWith("/observation-review") &&
+      route.request().method() === "GET"
+    )
+      return route.fulfill({ json: { data: null } });
     if (path.endsWith("/observations") && route.request().method() === "GET")
       return route.fulfill({
         status: 503,

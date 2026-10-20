@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import { AppContext } from "../../../apps/web/src/context.js";
 import { LessonPage } from "../../../apps/web/src/lesson.js";
 import { CourseCheckpointPage } from "../../../apps/web/src/course-checkpoint.js";
+import { ExamReviewPanel } from "../../../apps/web/src/exam-review.js";
+import { AdminObservationReviews } from "../../../apps/web/src/admin-exam-reviews.js";
 import { History, Dashboard, CoursePage } from "../../../apps/web/src/study.js";
 import { translator } from "../../../apps/web/src/i18n.js";
 import type { Locale, User } from "../../../packages/contracts/index.js";
@@ -18,7 +20,10 @@ function Fixture() {
     id: owner,
     name: owner,
     email: `${owner}@example.invalid`,
-    role: "learner",
+    role:
+      new URLSearchParams(window.location.search).get("view") === "review-admin"
+        ? "admin"
+        : "learner",
     uiLocale: locale,
     timezone: "Asia/Saigon",
     ageAssurance: "unverified",
@@ -63,7 +68,17 @@ function Fixture() {
       <output aria-label="Fixture destination">{destination}</output>
       <button onClick={() => setRevision((n) => n + 1)}>Fixture refresh</button>
       {new URLSearchParams(window.location.search).get("view") ===
-      "checkpoint" ? (
+      "review-admin" ? (
+        <AdminObservationReviews />
+      ) : new URLSearchParams(window.location.search).get("view") ===
+        "review" ? (
+        <ExamReviewPanel
+          resourceId={new URLSearchParams(window.location.search).get(
+            "resourceId",
+          )!}
+        />
+      ) : new URLSearchParams(window.location.search).get("view") ===
+        "checkpoint" ? (
         <CourseCheckpointPage courseId="test" />
       ) : new URLSearchParams(window.location.search).get("view") ===
         "course" ? (

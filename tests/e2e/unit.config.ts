@@ -7,6 +7,7 @@ export default defineConfig({
   ),
   testMatch: [
     "placement-timing.spec.ts",
+    "exam-observation.spec.ts",
     "course-checkpoint-fixture.spec.ts",
     "unit-work.spec.ts",
     "private-history.spec.ts",

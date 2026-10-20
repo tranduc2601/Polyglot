@@ -30,6 +30,9 @@ test("observation heartbeats do not trigger assessment/Tutor policy reloads whil
       "/attempts/id/observations",
       "/attempts/id/observation-session",
       "/matches/id/observations",
+      "/attempts/id/observation-review",
+      "/attempts/id/observation-review/actions",
+      "/matches/id/observation-review/actions",
     ])
       await api(path, "POST", {});
     assert.equal(

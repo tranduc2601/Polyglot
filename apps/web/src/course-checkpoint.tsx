@@ -31,6 +31,7 @@ import { AudioSample } from "./audio-sample.js";
 import { assessmentCopy } from "./assessment-copy.js";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
+import { ExamReviewPanel } from "./exam-review.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 
 export function CourseCheckpointPage({ courseId }: { courseId: string }) {
@@ -381,6 +382,9 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
                 onPractice={() => nextPreparation("practice")}
                 onRemediate={setRemediation}
               />
+              {attempt.mode !== "practice" && (
+                <ExamReviewPanel resourceId={attempt.id} />
+              )}
               {attempt.mode !== "practice" && (
                 <ExamObservationSummary
                   key={`${user.id}:${attempt.id}`}

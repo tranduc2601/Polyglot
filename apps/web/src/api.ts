@@ -53,7 +53,9 @@ export async function api<T>(
     );
   if (
     method !== "GET" &&
-    !/\/(?:observations|observation-session)$/.test(path.split("?")[0]!) &&
+    !/\/(?:observations|observation-session|observation-review(?:\/actions)?)$/.test(
+      path.split("?")[0]!,
+    ) &&
     (/^\/(?:attempts|placement|matchmaking|matches)(?:\/|$)/.test(path) ||
       /^\/courses\/[^/]+\/checkpoint\/attempts$/.test(path))
   )

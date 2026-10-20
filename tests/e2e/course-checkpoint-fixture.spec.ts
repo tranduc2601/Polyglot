@@ -57,6 +57,8 @@ async function setup(page: Page, loseFirstAcknowledgement = false) {
     const request = route.request(),
       url = new URL(request.url()),
       path = url.pathname.replace("/api/v1", "");
+    if (path.endsWith("/observation-review") && request.method() === "GET")
+      return route.fulfill({ json: { data: null } });
     if (path.endsWith("/observations") && request.method() === "GET")
       return route.fulfill({
         status: 503,
