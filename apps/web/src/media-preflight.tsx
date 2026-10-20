@@ -71,6 +71,7 @@ const words = {
     remember: "Don't remind me again today",
     cancel: "Cancel",
     checking: "Checking voice and video availability",
+    retry: "Try again",
   },
   vi: {
     title: "Thoại và video",
@@ -119,6 +120,7 @@ const words = {
     remember: "Không nhắc lại hôm nay",
     cancel: "Huỷ",
     checking: "Đang kiểm tra thoại và video",
+    retry: "Thử lại",
   },
   zh: {
     title: "语音与视频",
@@ -167,6 +169,7 @@ const words = {
     remember: "今天不再提醒",
     cancel: "取消",
     checking: "正在检查语音和视频是否可用",
+    retry: "重试",
   },
 } as const;
 type Room = { id: string; state: string };
@@ -536,6 +539,7 @@ export const MediaPreflight = forwardRef<
     } catch (e) {
       if (!alive.current) return false;
       stopAll();
+      setAvailable(false);
       failure(e, "MEDIA_UNAVAILABLE");
       return true;
     }
@@ -750,6 +754,25 @@ export const MediaPreflight = forwardRef<
         <span role="status">{status}</span>
       </div>
       <Alert>{error}</Alert>
+      {available === false && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void readPreferences()
+              .then(() => {
+                if (alive.current) setError("");
+              })
+              .catch((e) => failure(e, "MEDIA_UNAVAILABLE"))
+              .finally(() => {
+                if (alive.current) setBusy(false);
+              });
+          }}
+        >
+          {copy.retry}
+        </button>
+      )}
       {available === null && <p role="status">{copy.checking}</p>}
       <div className="action-row">
         <button

@@ -14,6 +14,7 @@ async function setup(
   { saved = false, staleDay = false, holdAck = false } = {},
 ) {
   const state = {
+    mediaUnavailable: false,
     queuePosts: 0,
     prefPosts: [] as { owner: string; body: any }[],
     acks: [] as any[],
@@ -81,6 +82,13 @@ async function setup(
       preferences: { ...DEFAULT_MEDIA_PREFERENCES },
     };
     if (path === "/media/preferences") {
+      if (state.mediaUnavailable)
+        return route.fulfill({
+          status: 503,
+          json: {
+            error: { code: "MEDIA_UNAVAILABLE", message: "Unavailable" },
+          },
+        });
       if (request.method() === "PATCH") {
         const body = request.postDataJSON();
         state.prefPosts.push({ owner, body });
@@ -337,6 +345,51 @@ test("changed server day keeps confirmation open without silently acknowledging 
     "2026-10-22",
   ]);
   await page.getByRole("button", { name: "Turn off devices" }).click();
+});
+
+test("optional media outage stops capture and retry restores controls without reopening devices", async ({
+  page,
+}) => {
+  const state = await setup(page);
+  await page
+    .getByRole("button", { name: "Turn on microphone", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Turn off microphone", exact: true }),
+  ).toBeEnabled();
+  const writesBefore = state.prefPosts.length;
+  const callsBefore = await page.evaluate(
+    () => (window as any).mediaAudit.calls,
+  );
+  state.mediaUnavailable = true;
+  await page
+    .getByRole("button", { name: translator("en")("queue"), exact: true })
+    .click();
+  await expect.poll(() => state.queuePosts).toBe(1);
+  await expect(
+    page.getByRole("button", { name: "Try again", exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        (window as any).mediaAudit.streams.every((s: MediaStream) =>
+          s.getTracks().every((t) => t.readyState === "ended"),
+        ),
+      ),
+    )
+    .toBe(true);
+  state.mediaUnavailable = false;
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Try again", exact: true }),
+  ).not.toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Turn on microphone", exact: true }),
+  ).toBeEnabled();
+  expect(await page.evaluate(() => (window as any).mediaAudit.calls)).toBe(
+    callsBefore,
+  );
+  expect(state.prefPosts.length).toBe(writesBefore);
 });
 
 test("device denial leaves track indicators off and all three UI locales fit320px", async ({
