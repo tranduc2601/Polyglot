@@ -4,6 +4,8 @@ import { randomUUID } from "node:crypto";
 import { openDatabase } from "../packages/runtime/database.js";
 import { signAssertion } from "../packages/runtime/security.js";
 import { createLearningApp } from "../apps/learning/app.js";
+import { createLearningRepository } from "../apps/learning/repository.js";
+import { createTutorApp } from "../apps/tutor/app.js";
 import { lessons, type ContentLesson } from "../apps/learning/content.js";
 import type { CheckpointForm } from "../apps/learning/checkpoint-form.js";
 import { publishFixtureCurriculum } from "./fixtures/curriculum-head.js";
@@ -13,7 +15,17 @@ import {
 } from "./fixtures/checkpoint-media.js";
 
 test("checkpoint HTTP: gated activation, authenticated scoped protocol and recovery through an updated paused node", async () => {
-  const db = await openDatabase({ name: "checkpoint-http-source" });
+  const postgresUrl = process.env.CHECKPOINT_NATIVE_TEST_URL;
+  if (postgresUrl) {
+    const target = new URL(postgresUrl);
+    assert.equal(target.hostname, "127.0.0.1");
+    assert.equal(target.port, "5449");
+    assert.match(target.pathname, /^\/coreqa_p08_race_[a-f0-9]{12}$/);
+  }
+  const db = await openDatabase({
+    name: "checkpoint-http-source",
+    postgresUrl,
+  });
   const units = lessons.filter((l) => l.courseId === "en-everyday");
   const media = await checkpointMediaFixture(units);
   const secret = "checkpoint-http-fixture-secret-32chars";
@@ -30,6 +42,7 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     });
   const paused = await start(false);
   let enabled: Awaited<ReturnType<typeof start>> | undefined;
+  let tutor: Awaited<ReturnType<typeof createTutorApp>> | undefined;
   try {
     const releaseId = await publishFixtureCurriculum(db, "en-everyday", units);
     assert.equal(
@@ -111,6 +124,67 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     );
 
     enabled = await start(true);
+    const repository = await createLearningRepository(db);
+    let providerCalls = 0;
+    let duringInference: (() => Promise<void>) | undefined;
+    const scopedLesson = units[0]!;
+    tutor = await createTutorApp({
+      db,
+      secret,
+      authorize: async (p) => p,
+      context: {
+        examActive: (p) => repository.activeExam(p),
+        lesson: async (id, principal, version) => {
+          assert.ok(
+            principal && version,
+            "Checkpoint assistance must request an owned exact version",
+          );
+          return repository.ownedLessonVersion(principal, id, version);
+        },
+      },
+      provider: {
+        kind: "local",
+        shouldCall: () => true,
+        answer: async ({ lesson }) => {
+          providerCalls++;
+          assert.equal(lesson.id, scopedLesson.id);
+          assert.equal(lesson.version, scopedLesson.version);
+          await duringInference?.();
+          return "I agrees with am in the source sentence.";
+        },
+      },
+    });
+    const scope = {
+      kind: "lesson",
+      lessonId: scopedLesson.id,
+      version: scopedLesson.version,
+    };
+    const helpInput = {
+      scope,
+      requestId: randomUUID(),
+      locale: "en",
+      question: "Why is am used after I in the sentence?",
+    };
+    const ask = (input = helpInput, userId = owner) =>
+      tutor!.inject({
+        method: "POST",
+        url: "/v1/tutor/chat",
+        headers: headers(userId),
+        payload: input,
+      });
+    const ordinaryHelp = await ask();
+    assert.equal(ordinaryHelp.statusCode, 200, ordinaryHelp.body);
+    assert.equal(providerCalls, 1);
+    assert.equal(
+      (await ask({ ...helpInput, requestId: randomUUID() }, randomUUID()))
+        .statusCode,
+      403,
+    );
+    assert.equal(
+      providerCalls,
+      1,
+      "Another account cannot borrow the owned source context",
+    );
     const getEligibility = () =>
       enabled!.inject({
         method: "GET",
@@ -164,6 +238,21 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     });
     assert.equal(issued.statusCode, 201);
     const attempt = issued.json().data;
+    const formalHelp = await ask();
+    assert.equal(formalHelp.statusCode, 403, formalHelp.body);
+    assert.equal(formalHelp.json().error.code, "EXAM_NO_HINTS");
+    assert.equal(
+      providerCalls,
+      1,
+      "Even a stored answer replay is forbidden while a checkpoint exam is active",
+    );
+    const formalHistory = await tutor.inject({
+      method: "POST",
+      url: "/v1/tutor/threads/resolve",
+      headers: headers(),
+      payload: { scope },
+    });
+    assert.equal(formalHistory.statusCode, 403);
     assert.equal(attempt.scope, "course-checkpoint");
     assert.equal(attempt.questions.length, 20);
     assert.ok(!("lessonId" in attempt));
@@ -339,7 +428,89 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
       ).json().data.examActive,
       false,
     );
+    const raceInput = { ...helpInput, requestId: randomUUID() };
+    let raceAttemptId: string | undefined;
+    duringInference = async () => {
+      const next = (await getEligibility()).json().data;
+      const issuedDuringHelp = await enabled!.inject({
+        method: "POST",
+        url: "/v1/courses/en-everyday/checkpoint/attempts",
+        headers: headers(),
+        payload: {
+          requestId: randomUUID(),
+          releaseId,
+          previewId: next.preview.id,
+          retakeOf: next.preview.retakeOf,
+        },
+      });
+      assert.equal(issuedDuringHelp.statusCode, 201, issuedDuringHelp.body);
+      raceAttemptId = issuedDuringHelp.json().data.id;
+    };
+    const withheld = await ask(raceInput);
+    assert.equal(withheld.statusCode, 403, withheld.body);
+    assert.equal(withheld.json().error.code, "EXAM_NO_HINTS");
+    assert.equal(providerCalls, 2);
+    assert.equal(
+      (
+        await db.query(
+          "SELECT 1 FROM assistant_messages WHERE user_id=$1 AND request_id=$2",
+          [owner, raceInput.requestId],
+        )
+      ).rows.length,
+      0,
+      "An exam starting during inference must prevent response and history publication",
+    );
+    assert.ok(raceAttemptId);
+    await enabled.inject({
+      method: "POST",
+      url: `/v1/attempts/${raceAttemptId}/cancel`,
+      headers: headers(),
+      payload: {},
+    });
+    duringInference = undefined;
+    const practiceReady = (
+      await enabled.inject({
+        method: "GET",
+        url: "/v1/courses/en-everyday/checkpoint/eligibility?mode=practice",
+        headers: headers(),
+      })
+    ).json().data;
+    const practiceIssued = await enabled.inject({
+      method: "POST",
+      url: "/v1/courses/en-everyday/checkpoint/attempts",
+      headers: headers(),
+      payload: {
+        mode: "practice",
+        requestId: randomUUID(),
+        releaseId,
+        previewId: practiceReady.preview.id,
+        retakeOf: practiceReady.preview.retakeOf,
+      },
+    });
+    assert.equal(practiceIssued.statusCode, 201, practiceIssued.body);
+    const practice = practiceIssued.json().data;
+    assert.equal(practice.mode, "practice");
+    assert.equal(practice.practiceSources.length, 20);
+    assert.ok(!("practiceSources" in attempt));
+    for (const source of practice.practiceSources)
+      assert.deepEqual(Object.keys(source).sort(), [
+        "lessonId",
+        "lessonVersion",
+        "questionId",
+      ]);
+    const assistedSource = practice.practiceSources.find(
+      (s: { lessonId: string }) => s.lessonId === scopedLesson.id,
+    );
+    assert.equal(assistedSource.lessonVersion, scopedLesson.version);
+    const practiceHelp = await ask({ ...helpInput, requestId: randomUUID() });
+    assert.equal(practiceHelp.statusCode, 200, practiceHelp.body);
+    assert.equal(
+      providerCalls,
+      3,
+      "Assisted practice keeps owned exact-version lesson help available",
+    );
   } finally {
+    if (tutor) await tutor.close();
     if (enabled) await enabled.close();
     await paused.close();
     await db.close();

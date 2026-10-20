@@ -20,10 +20,20 @@ const principal = (userId = randomUUID()): Principal => ({
 const errorCode = (code: string) => (error: unknown) =>
   error instanceof AppError && error.code === code;
 
-test("checkpoint repository: real embedded ownership, immutable issue receipts and atomic scoring/grants/evidence", async (t) => {
+test("checkpoint repository: SQL ownership, immutable issue receipts and atomic scoring/grants/evidence", async (t) => {
   const { createCourseCheckpointRepository } =
     await import("../apps/learning/checkpoint-repository.js");
-  const db = await openDatabase({ name: "checkpoint-repository-source" });
+  const postgresUrl = process.env.CHECKPOINT_NATIVE_TEST_URL;
+  if (postgresUrl) {
+    const target = new URL(postgresUrl);
+    assert.equal(target.hostname, "127.0.0.1");
+    assert.equal(target.port, "5449");
+    assert.match(target.pathname, /^\/coreqa_p08_race_[a-f0-9]{12}$/);
+  }
+  const db = await openDatabase({
+    name: "checkpoint-repository-source",
+    postgresUrl,
+  });
   const units = lessons.filter((l) => l.courseId === "en-everyday");
   const media = await checkpointMediaFixture(units);
   try {
@@ -490,6 +500,144 @@ test("checkpoint repository: real embedded ownership, immutable issue receipts a
             )
           ).rows.length,
           0,
+        );
+      },
+    );
+    await t.test(
+      "native row-lock wait cannot accept late answers, while a timely accepted save survives a late commit",
+      async (t) => {
+        if (db.mode !== "postgres")
+          return t.skip(
+            "Real PostgreSQL row-lock and independent transaction clocks required",
+          );
+        const snapshot = (
+          await db.query<{
+            content: {
+              form: CheckpointForm;
+              timing: { durationSeconds: number };
+            };
+          }>("SELECT content FROM learning_attempts WHERE id=$1", [first.id])
+        ).rows[0]!.content;
+        const createNearDeadline = async () => {
+          const p = await makeLearner(),
+            id = randomUUID();
+          await db.query(
+            `WITH stamp AS MATERIALIZED (SELECT clock_timestamp()+interval '400 milliseconds' AS deadline)
+            INSERT INTO learning_attempts(id,user_id,course_id,lesson_id,language,mode,content,expires_at,created_at,scope,checkpoint_release_id)
+            SELECT $1,$2,$3,NULL,'en','exam',$4,stamp.deadline,stamp.deadline-$5*interval '1 second','course-checkpoint',$6 FROM stamp`,
+            [
+              id,
+              p.userId,
+              courseId,
+              JSON.stringify(snapshot),
+              snapshot.timing.durationSeconds,
+              releaseId,
+            ],
+          );
+          return { p, id };
+        };
+        const late = await createNearDeadline();
+        let locked!: () => void, saving!: () => void;
+        const rowLocked = new Promise<void>((resolve) => {
+          locked = resolve;
+        });
+        const saveStarted = new Promise<void>((resolve) => {
+          saving = resolve;
+        });
+        const blocked = db.transaction(async (tx) => {
+          await tx.query(
+            "SELECT id FROM learning_attempts WHERE id=$1 FOR UPDATE",
+            [late.id],
+          );
+          locked();
+          await saveStarted;
+          await tx.query("SELECT pg_sleep(0.5)");
+        });
+        await rowLocked;
+        const delayed = await createCourseCheckpointRepository(
+          {
+            ...db,
+            transaction: (work) =>
+              db.transaction((tx) =>
+                work({
+                  exec: tx.exec,
+                  query: async <T>(sql: string, parameters?: unknown[]) => {
+                    if (
+                      sql.includes("FROM learning_attempts") &&
+                      sql.includes("FOR UPDATE")
+                    )
+                      saving();
+                    return tx.query<T>(sql, parameters);
+                  },
+                }),
+              ),
+          },
+          { publicRoot: media.root },
+        );
+        const rejected = assert.rejects(
+          delayed.saveAnswers(late.p, late.id, await answers(late.id, 20), 0),
+          errorCode("ATTEMPT_EXPIRED"),
+        );
+        await Promise.all([blocked, rejected]);
+        const untouched = (
+          await db.query(
+            "SELECT answer_revision,answers_saved_at FROM learning_attempts WHERE id=$1",
+            [late.id],
+          )
+        ).rows[0]!;
+        assert.equal(untouched.answer_revision, 0);
+        assert.equal(untouched.answers_saved_at, null);
+        assert.equal(
+          (
+            await checkpoints.submit(
+              late.p,
+              late.id,
+              await answers(late.id, 20),
+              true,
+            )
+          ).score,
+          0,
+        );
+
+        const timely = await createNearDeadline();
+        const slowCommit = await createCourseCheckpointRepository(
+          {
+            ...db,
+            transaction: (work) =>
+              db.transaction((tx) =>
+                work({
+                  exec: tx.exec,
+                  query: async <T>(sql: string, parameters?: unknown[]) => {
+                    const result = await tx.query<T>(sql, parameters);
+                    if (
+                      sql.includes(
+                        "UPDATE learning_attempts a SET saved_answers",
+                      )
+                    )
+                      await tx.query("SELECT pg_sleep(0.5)");
+                    return result;
+                  },
+                }),
+              ),
+          },
+          { publicRoot: media.root },
+        );
+        await slowCommit.saveAnswers(
+          timely.p,
+          timely.id,
+          await answers(timely.id, 14),
+          0,
+        );
+        const stamp = (
+          await db.query<{ timely: boolean; expired: boolean }>(
+            "SELECT answers_saved_at<=expires_at AS timely,expires_at<clock_timestamp() AS expired FROM learning_attempts WHERE id=$1",
+            [timely.id],
+          )
+        ).rows[0]!;
+        assert.deepEqual(stamp, { timely: true, expired: true });
+        assert.equal(
+          (await checkpoints.submit(timely.p, timely.id, {}, true)).score,
+          70,
         );
       },
     );
