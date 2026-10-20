@@ -1,0 +1,570 @@
+{
+  "schemaVersion": 1,
+  "courseId": "en-b2",
+  "revision": "p08-en-b2-items-1",
+  "blueprintRevision": "p08-source-pairs-1",
+  "provenance": "AI-SYNTHESIZED",
+  "reviewStatus": "author-checked",
+  "entries": [
+    {
+      "lessonId": "en-b2-01",
+      "sourceSha256": "812fb4f9e9225bb4f8ebc0ef7ba13a38289092223214798f28ecc010ffed2e2e",
+      "reading": {
+        "prompt": "Which pair of records would help distinguish predictable access from new problems at the desk?",
+        "options": [
+          "Only the number of website visits",
+          "Only positive comments from group-booking users",
+          "Help requests and unused reservations",
+          "Every visitor phone model"
+        ],
+        "answer": "Help requests and unused reservations",
+        "feedback": "The continuation plan records help requests and unused reservations to examine support workload and access.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. What alternative is available to someone who cannot reserve online?",
+        "options": [
+          "Ask a librarian to make the booking",
+          "Buy a smartphone before entering",
+          "Wait until online bookings are abolished",
+          "Use only rooms outside the library"
+        ],
+        "answer": "Ask a librarian to make the booking",
+        "feedback": "A librarian can book a room, and the signs explain that online access is not compulsory.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-02",
+      "sourceSha256": "d090b1ddf3e3e6a857599f1479c22a09d489a4c3030d531ba06353fe6f757212",
+      "reading": {
+        "prompt": "Why will the bicycle trial log requests it cannot fulfil?",
+        "options": [
+          "To count every rejected request as a completed delivery",
+          "To learn whether demand for larger items warrants reconsidering a van",
+          "To prove no resident needs a heavy tool",
+          "To remove the need to discuss volunteer capacity"
+        ],
+        "answer": "To learn whether demand for larger items warrants reconsidering a van",
+        "feedback": "Unmet requests can reveal larger-item demand and inform a better cost/capacity decision about a van.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which winter-trial explanation is still uncertain rather than established?",
+        "options": [
+          "Announcements appeared in an online chat.",
+          "Few people attended.",
+          "The group offered Saturday collections.",
+          "Saturday mornings may have been inconvenient for residents."
+        ],
+        "answer": "Saturday mornings may have been inconvenient for residents.",
+        "feedback": "The group might have discovered a timing problem by asking residents; the text does not establish that cause.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b2-03",
+      "sourceSha256": "0f994e8323dbacb1bbb854963341dbc9d954b2a87975ab51f7d8f14c182a8790",
+      "reading": {
+        "prompt": "What prevents the earlier photograph from settling the maker's identity by itself?",
+        "options": [
+          "The photograph must have been taken after the donation.",
+          "No family member has ever discussed it.",
+          "It shows a similar box, not a proven identification of this object.",
+          "The curator has forbidden comparisons."
+        ],
+        "answer": "It shows a similar box, not a proven identification of this object.",
+        "feedback": "The photograph provides context but does not establish that its box is the museum object.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What will visitors be able to see beside the object in the revised display?",
+        "options": [
+          "The photograph and attributed family account with their limits",
+          "A newly discovered signed merchant letter",
+          "Only the unchanged original definite label",
+          "A statement that all questions have been resolved"
+        ],
+        "answer": "The photograph and attributed family account with their limits",
+        "feedback": "The team plans to present both sources and their limits, allowing visitors to compare them.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-04",
+      "sourceSha256": "58d584e6e422aa22b28fb642a2dbe8a03b73d72580c3200fdbf14cae24a64b61",
+      "reading": {
+        "prompt": "What comparison helped verify the restored file before presentation?",
+        "options": [
+          "Its title against the most confident colleague's opinion",
+          "The local laptop time against an unverified guess",
+          "The empty email location against an unrelated presentation",
+          "The recovered slides against the corrected printed handouts"
+        ],
+        "answer": "The recovered slides against the corrected printed handouts",
+        "feedback": "The team restored the backup and checked its slides against the handouts.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which future change directly addresses uncertainty about who edits a file?",
+        "options": [
+          "Delete every previous draft",
+          "Stop using a shared editing account",
+          "Make confident speakers responsible for all files",
+          "Use the same name for every version"
+        ],
+        "answer": "Stop using a shared editing account",
+        "feedback": "Individual editing accounts, rather than a shared one, can make later attribution clearer.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b2-05",
+      "sourceSha256": "8ccf977199ed69b9179845226b1a463f0567d8dd1334d4c6545b57e8dc3b488c",
+      "reading": {
+        "prompt": "Which expectation remained after the tutor added written and chat routes into discussion?",
+        "options": [
+          "Students could ignore everyone else's ideas.",
+          "Only live speech would count as participation.",
+          "Contributions still needed to engage with other people's ideas.",
+          "Prepared examples would automatically count as memorised answers."
+        ],
+        "answer": "Contributions still needed to engage with other people's ideas.",
+        "feedback": "The redesigned seminar still requires engagement with others, rather than unrelated messages.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. What accommodation problem did several students report?",
+        "options": [
+          "They shared homes and lacked a quiet room.",
+          "They all lived too far from campus transport.",
+          "They had no classroom tutor assigned.",
+          "They could not receive questions in advance."
+        ],
+        "answer": "They shared homes and lacked a quiet room.",
+        "feedback": "Several participants shared accommodation and could not find a quiet room.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-06",
+      "sourceSha256": "a6274f3eeab7c1837f63deede285b7139c18020ab64955f1bc83885e54dfa80a",
+      "reading": {
+        "prompt": "Which denominator matches the revised claim that most respondents reported improved focus?",
+        "options": [
+          "All sixty invited employees",
+          "Only the twenty-nine reporting focus",
+          "Only staff who did not answer",
+          "The thirty-eight people who completed the survey"
+        ],
+        "answer": "The thirty-eight people who completed the survey",
+        "feedback": "The claim is about respondents:29 of 38 reported improved focus, not every invited employee.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which unmeasured possibility could make shorter Fridays redistribute hours rather than reduce them?",
+        "options": [
+          "Staff recorded too many completed tasks.",
+          "Some staff might have worked later on other days.",
+          "Every employee certainly took longer holidays.",
+          "All non-respondents certainly opposed the trial."
+        ],
+        "answer": "Some staff might have worked later on other days.",
+        "feedback": "The survey did not ask whether people compensated by working later on other days.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b2-07",
+      "sourceSha256": "743821b7d1f0e1c73d56072675e5e192919e8e21506eaed556ffbb4398184629",
+      "reading": {
+        "prompt": "Which measure connects the trial to meaningful access rather than income alone?",
+        "options": [
+          "Count only fees from current paying members",
+          "Assume payment demonstrates commitment",
+          "Review participation, maintenance costs and unmet requests together",
+          "Treat supported memberships as having no cost"
+        ],
+        "answer": "Review participation, maintenance costs and unmet requests together",
+        "feedback": "Mina proposes considering service maintenance and actual participation barriers, including unmet requests.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Who should receive private access to a support-request process?",
+        "options": [
+          "Residents who need help with membership costs",
+          "Only committee members who already pay",
+          "Every person watching a public room discussion",
+          "Only former visitors with a car"
+        ],
+        "answer": "Residents who need help with membership costs",
+        "feedback": "Mina wants people to request supported membership privately, without publicly explaining their situation.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-08",
+      "sourceSha256": "76571a5e94e6fa3f0ca65f85cce04c0c44c1ef30a37dd00888e85fcfe3f4d0c5",
+      "reading": {
+        "prompt": "Which set of concessions describes the final hotel agreement?",
+        "options": [
+          "No microphones, earlier access and no written total",
+          "Two microphones at nine, with all early access retained",
+          "One microphone at nine thirty and extra early access",
+          "Two microphones used thirty minutes later, with early access removed"
+        ],
+        "answer": "Two microphones used thirty minutes later, with early access removed",
+        "feedback": "The final agreement retains two microphones, delays their use and removes early access.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which detail makes the microphone charge more than a simple equipment rental issue?",
+        "options": [
+          "The hotel requires every trainer to own a microphone.",
+          "A technician is needed and is not normally there that early.",
+          "The room can never be entered after nine.",
+          "The trainers have rejected all microphones."
+        ],
+        "answer": "A technician is needed and is not normally there that early.",
+        "feedback": "The coordinator explains the staffing constraint behind early equipment use.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b2-09",
+      "sourceSha256": "028003f893b1cfa43423644e528a49512e209991d6044ead7f1663703a1c15f1",
+      "reading": {
+        "prompt": "Which statement preserves agreement between the visitor guide and access report?",
+        "options": [
+          "The access group denies that any path was improved.",
+          "Higher launch traffic proves all bus approaches are accessible.",
+          "Both can welcome improved path features while access from transport remains difficult.",
+          "The two sources studied every resident by the same method."
+        ],
+        "answer": "Both can welcome improved path features while access from transport remains difficult.",
+        "feedback": "The access group welcomes path and lighting improvements while identifying wider-journey barriers.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What kind of evidence supports the access group's account?",
+        "options": [
+          "Interviews with twelve relevant residents and visits at different times",
+          "A single tourism launch headline only",
+          "A census of every visitor throughout the year",
+          "A controlled trial proving the renovation caused all changes"
+        ],
+        "answer": "Interviews with twelve relevant residents and visits at different times",
+        "feedback": "The group interviewed twelve people using mobility aids and visited the area at different times.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-10",
+      "sourceSha256": "6588442d073be698b9a8d0303618243a66e8a89bb585b00875e618827a5b1712",
+      "reading": {
+        "prompt": "Why does electricity per booked hour not directly identify each room user efficiency?",
+        "options": [
+          "Booked hours cover every unbooked activity exactly.",
+          "All electricity is used only by study-room lights.",
+          "The meter excludes every entrance and shared appliance.",
+          "The meter includes baseline equipment and activity outside booked hours."
+        ],
+        "answer": "The meter includes baseline equipment and activity outside booked hours.",
+        "feedback": "Entrance lighting, a refrigerator and between-booking equipment enter the numerator but are not fully represented by booked room-hours.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. How large was the fall in the two monthly electricity totals?",
+        "options": [
+          "One hundred kilowatt-hours",
+          "Three hundred kilowatt-hours",
+          "Four hundred kilowatt-hours",
+          "Nine hundred kilowatt-hours"
+        ],
+        "answer": "Three hundred kilowatt-hours",
+        "feedback": "The total fell from 1,200 to 900 kilowatt-hours, a decrease of 300.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-11",
+      "sourceSha256": "8418eac36ba4a12a768fda44f7cd8cceb3643d9ed8dd90011c22390b5a245eb6",
+      "reading": {
+        "prompt": "Which responsibility belongs to facilities before the evening pilot begins?",
+        "options": [
+          "Guaranteeing permanent demand from the whole college",
+          "Removing every need for staff cover",
+          "Confirming safe occupancy and any cleaning-time adjustment",
+          "Deciding that all non-attenders lack interest"
+        ],
+        "answer": "Confirming safe occupancy and any cleaning-time adjustment",
+        "feedback": "The facilities manager must confirm occupancy and arrange cleaning changes before the pilot.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. What sign-in arrangement avoids requiring a new online account?",
+        "options": [
+          "Signing in at the desk",
+          "Installing a compulsory phone app",
+          "Registering only through a new private website",
+          "Submitting a permanent membership subscription"
+        ],
+        "answer": "Signing in at the desk",
+        "feedback": "The proposal allows students to sign in at the desk rather than create a separate online booking account.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-12",
+      "sourceSha256": "658fed4bf495327a19a75af115bcb291d7720a30f75f8ad4cc3c4d4d4b5a1333",
+      "reading": {
+        "prompt": "Which statement should both the committee note and public invitation avoid, despite their different register?",
+        "options": [
+          "Prospective learners need clear timing information.",
+          "The pilot depends on agreed responsibilities.",
+          "Practical performance should be checked separately from attendance.",
+          "The pilot is guaranteed to improve every learner."
+        ],
+        "answer": "The pilot is guaranteed to improve every learner.",
+        "feedback": "Neither communication promises guaranteed improvement; adapting register must preserve evidential limits.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which arrangement uses the six available volunteer hours without leaving preparation outside the limit?",
+        "options": [
+          "Two three-hour classes plus unpaid preparation",
+          "Two ninety-minute groups and three hours of shared preparation",
+          "Six hours online and extra room setup time",
+          "One ninety-minute group plus six preparation hours"
+        ],
+        "answer": "Two ninety-minute groups and three hours of shared preparation",
+        "feedback": "The two groups total three teaching hours, with another three reserved for preparation.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-13",
+      "sourceSha256": "5ddd6ca97ee655e26dc2593f5f837fa3b4e27633f7aa5d87fa6d877b0ad9b2c3",
+      "reading": {
+        "prompt": "Even after buying its adapter, why is the Mini not a confirmed compliant option?",
+        "options": [
+          "Its catalogue says it has a cable input.",
+          "The adapter is included free and works with every laptop.",
+          "The total exceeds the limit, cable input is absent and adapter compatibility is untested.",
+          "It weighs more than the Go and cannot run on batteries."
+        ],
+        "answer": "The total exceeds the limit, cable input is absent and adapter compatibility is untested.",
+        "feedback": "The 90-dollar Mini plus a 35-dollar adapter costs 125 dollars, above the 120-dollar limit; a wireless workaround does not establish cable compatibility or tested software.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which statement about the Go reflects a supplier specification rather than independent classroom proof?",
+        "options": [
+          "It is specified for five hours at classroom volume, but actual speech clarity still needs testing.",
+          "It has been independently proved clear in every noisy classroom.",
+          "The supplier guarantees it will never need charging.",
+          "The review of strong bass establishes speech clarity."
+        ],
+        "answer": "It is specified for five hours at classroom volume, but actual speech clarity still needs testing.",
+        "feedback": "The stated five-hour period is promising, but neither supplier provides an independent noisy-room speech test.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b2-14",
+      "sourceSha256": "2d6e1df5a6fb04fb6beca375fdd2252152b4f57ebdee9fa2c11633d899e35559",
+      "reading": {
+        "prompt": "Which field does Leo ultimately need to change while retaining the confirmed schedule?",
+        "options": [
+          "Report deadline only",
+          "Online link only",
+          "Meeting start time only",
+          "Location only"
+        ],
+        "answer": "Location only",
+        "feedback": "Sara keeps the start time at two o'clock, online link and Wednesday-noon deadline, changing the room to Room Two.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which source is authoritative about building-room availability rather than the team meeting decision?",
+        "options": [
+          "The participant forwarding New meeting time",
+          "The building assistant",
+          "Any email with the newest subject line",
+          "The remote participant appointment reminder"
+        ],
+        "answer": "The building assistant",
+        "feedback": "The assistant controls information about available rooms; Sara remains responsible for the meeting plan.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-15",
+      "sourceSha256": "3d4a32217c4790e8ae772dcd7252bf79b7c11b40b26162f86e6f53a5a4a5d213",
+      "reading": {
+        "prompt": "Which pair correctly distinguishes the final-score gap from the difference in gains?",
+        "options": [
+          "Two-point final gap and six-point gain difference",
+          "Eight-point final gap and six-point gain difference",
+          "Six-point final gap and two-point gain difference",
+          "Six-point final gap and eight-point gain difference"
+        ],
+        "answer": "Six-point final gap and two-point gain difference",
+        "feedback": "Final averages of 72 and 66 differ by 6; gains of 8 and 6 differ by 2.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which combination is proposed to make a later comparison stronger?",
+        "options": [
+          "More consistent outside-practice records and fair allocation among willing learners",
+          "Treat missing outcomes as zero and ignore outside practice",
+          "Use different tests for the two groups and omit absences",
+          "Keep self-selection but claim every person gains two extra points"
+        ],
+        "answer": "More consistent outside-practice records and fair allocation among willing learners",
+        "feedback": "The next stage proposes better outside-practice records and fair allocation while reporting missing outcomes.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-b2-16",
+      "sourceSha256": "a9f8959917bb2410dcb2d34966745e426fa29cad18de77f8e7be0618b5f6f394",
+      "reading": {
+        "prompt": "What would be lost by presenting only hourly rates without the opening-hour change?",
+        "options": [
+          "The claim that all readers are unique",
+          "Proof that the campaign caused the change",
+          "The arithmetic that all percentage averages equal combined growth",
+          "The possibility that extra East opening time provided useful additional access"
+        ],
+        "answer": "The possibility that extra East opening time provided useful additional access",
+        "feedback": "Unchanged visits per hour do not make the added opening hours or total visits unimportant.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What is the actual combined change across both rooms?",
+        "options": [
+          "Three hundred to three hundred and sixty visits",
+          "Three hundred to three hundred and fifty visits",
+          "Three hundred and fifty to three hundred visits",
+          "Two hundred to two hundred and twenty unique readers"
+        ],
+        "answer": "Three hundred to three hundred and fifty visits",
+        "feedback": "Combined totals increase from 300 to 350 visits; this is not a count of unique people.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-17",
+      "sourceSha256": "4e7b9a9068d069688c0eb52124e8d817e5f16a97c8734baa45c7e611460a5ba7",
+      "reading": {
+        "prompt": "Which distinction should be maintained before the manager approves the proposed refund?",
+        "options": [
+          "A polite apology itself establishes that money has been paid.",
+          "Useful earlier classes remove every missing-session issue.",
+          "An assignment review can be confirmed while the refund decision remains pending.",
+          "The administrator can guarantee any refund without permission."
+        ],
+        "answer": "An assignment review can be confirmed while the refund decision remains pending.",
+        "feedback": "The administrator can confirm assignment review and a manager decision deadline without promising unauthorized money.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which documents make Daniel's complaint checkable?",
+        "options": [
+          "Course reference, payment confirmation and the unanswered assignment email",
+          "Only an anonymous statement that lessons were bad",
+          "A receipt for an unrelated course and a new opinion survey",
+          "Only the an unrelated course invitation"
+        ],
+        "answer": "Course reference, payment confirmation and the unanswered assignment email",
+        "feedback": "Daniel supplies the course reference, proof of payment and unanswered assignment email.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-18",
+      "sourceSha256": "3591165f319d7a05cbb211772c4c17d24aecf1b80e9a4ce6637beacac4db3d74",
+      "reading": {
+        "prompt": "Which follow-up can separate supported progress from independent task performance?",
+        "options": [
+          "Count account registrations as demonstrated learning",
+          "Give unlimited hints and treat every completion as unassisted",
+          "Remove explanations in familiar languages from all practice",
+          "Keep assisted practice distinct from a later attempt without hints"
+        ],
+        "answer": "Keep assisted practice distinct from a later attempt without hints",
+        "feedback": "The proposed follow-up separates assisted practice and a later task completed without hints.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What common extreme do the speakers both avoid?",
+        "options": [
+          "Allowing learners to report an unclear explanation",
+          "Replacing all teacher contact with technology",
+          "Keeping target-language tasks visible",
+          "Testing checked hints before broader use"
+        ],
+        "answer": "Replacing all teacher contact with technology",
+        "feedback": "Neither speaker says that technology should replace all teacher contact.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-19",
+      "sourceSha256": "e876cdbbb9070fe53a1d20fdea09e5bacc31946f4f9125b826a22de1166151d5",
+      "reading": {
+        "prompt": "Which briefing combines the latest transfer counts consistently?",
+        "options": [
+          "Forty sent, thirty-four restored by retry and six still missing",
+          "Forty sent, two available and thirty-eight missing",
+          "Forty sent, thirty-six now available and four still outstanding",
+          "Thirty-four sent, forty completed and six failed"
+        ],
+        "answer": "Forty sent, thirty-six now available and four still outstanding",
+        "feedback": "Initially 34 of 40 completed; retry restored 2, giving 36 available and 4 remaining.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which commitment is due at ten twenty, rather than a guaranteed repair?",
+        "options": [
+          "A progress update identifying unresolved files",
+          "A guarantee that every transfer is already fixed",
+          "An admission that the new tool is proven responsible",
+          "A cancellation of all teacher preparation"
+        ],
+        "answer": "A progress update identifying unresolved files",
+        "feedback": "The coordinator asks for an update at 10:20, not a guarantee of resolution by then.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-b2-20",
+      "sourceSha256": "ff848ece72ae2c52c703e9ab39bb61431af5a1d971e66943563821aa9060eed3",
+      "reading": {
+        "prompt": "Which interpretation explains the priority decision without inventing a rule that smaller groups always win?",
+        "options": [
+          "Conversation has no learning value.",
+          "The most popular request must always be rejected.",
+          "The pack and group requests are guaranteed to be twenty separate people.",
+          "The selected pair fits both resource limits and the agreed purpose of removing current access barriers."
+        ],
+        "answer": "The selected pair fits both resource limits and the agreed purpose of removing current access barriers.",
+        "feedback": "The recommendation follows the stated access purpose within 160 dollars and 3 hours; it does not dismiss conversation or prefer smaller groups by rule.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What already-available option matters when evaluating the additional conversation request?",
+        "options": [
+          "Every applicant already owns printed packs.",
+          "Conversation applicants can attend a regular weekday session.",
+          "Morning applicants can all attend the evening sessions.",
+          "Every pack applicant has reliable home internet."
+        ],
+        "answer": "Conversation applicants can attend a regular weekday session.",
+        "feedback": "The forms report that conversation applicants already have a usable weekday session, while the other requests describe access barriers.",
+        "objectiveIndex": 0
+      }
+    }
+  ]
+}
