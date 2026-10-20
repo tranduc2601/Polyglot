@@ -101,12 +101,13 @@ async function preview(
   const active = (
     await client.query<{
       id: string;
-      lesson_id: string;
+      lesson_id: string | null;
+      checkpoint_kind: string | null;
       mode: string;
       expires_at: Date;
     }>(
       `
-    SELECT id,lesson_id,mode,expires_at FROM learning_attempts WHERE user_id=$1 AND course_id=$2
+    SELECT id,lesson_id,mode,expires_at,content->>'kind' AS checkpoint_kind FROM learning_attempts WHERE user_id=$1 AND course_id=$2
     AND submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>now() ORDER BY created_at DESC,id LIMIT 20`,
       [principal.userId, e.course_id],
     )
@@ -157,7 +158,15 @@ async function preview(
     retiredLessonIds: retired,
     activeAttempts: active.map((a) => ({
       id: a.id,
-      lessonId: a.lesson_id,
+      ...(a.checkpoint_kind === "course-checkpoint"
+        ? { scope: "course-checkpoint" as const, courseId: e.course_id }
+        : {
+            lessonId: a.lesson_id!,
+            scope:
+              a.mode === "placement"
+                ? ("placement" as const)
+                : ("lesson" as const),
+          }),
       mode: a.mode,
       expiresAt: new Date(a.expires_at).toISOString(),
     })),

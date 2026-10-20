@@ -68,12 +68,14 @@ export interface CurriculumUpgradePreview {
   needsReviewLessonIds: string[];
   newRequiredLessonIds: string[];
   retiredLessonIds: string[];
-  activeAttempts: {
+  activeAttempts: ({
     id: string;
-    lessonId: string;
     mode: string;
     expiresAt: string;
-  }[];
+  } & (
+    | { scope: "course-checkpoint"; courseId: string; lessonId?: never }
+    | { scope?: "lesson" | "placement"; lessonId: string; courseId?: string }
+  ))[];
   canUpgrade: boolean;
   reason: "current" | "rollback" | "unavailable" | "active-attempt" | null;
   serverTime: string;

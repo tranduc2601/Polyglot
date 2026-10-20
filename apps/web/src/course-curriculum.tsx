@@ -286,9 +286,11 @@ function UpgradePanel({
                     onClick={() => {
                       const a = preview.activeAttempts[0]!;
                       go(
-                        a.mode === "placement"
-                          ? `placement/${enrollment.courseId}`
-                          : `lesson/${a.lessonId}`,
+                        a.scope === "course-checkpoint"
+                          ? `checkpoint/${a.courseId}`
+                          : a.mode === "placement"
+                            ? `placement/${enrollment.courseId}`
+                            : `lesson/${a.lessonId}`,
                       );
                     }}
                   >

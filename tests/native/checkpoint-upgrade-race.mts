@@ -150,6 +150,20 @@ test("native PostgreSQL: checkpoint submit and curriculum upgrade share a course
       targetReleaseId: secondRelease,
       expectedEnrollmentRevision: 1,
     };
+    const blockedPreview = await upgrading.curriculumUpgradePreview(
+      owner,
+      enrollment.id,
+    );
+    assert.equal(blockedPreview.canUpgrade, false);
+    const pendingCheckpoint = blockedPreview.activeAttempts.find(
+      (a) => a.id === attempt.id,
+    )!;
+    assert.equal(pendingCheckpoint.scope, "course-checkpoint");
+    assert.equal(pendingCheckpoint.courseId, "en-everyday");
+    assert.ok(
+      !("lessonId" in pendingCheckpoint),
+      "Upgrade navigation must not expose a fake lesson/null target for checkpoints",
+    );
     phase = "race";
     const upgrade = upgrading.upgradeCurriculum(owner, enrollment.id, command);
     pending.push(upgrade);
