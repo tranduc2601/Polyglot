@@ -49,7 +49,10 @@ export function usePlacementState(
   draftKey: string,
   closed: boolean,
 ) {
-  const key = `polyglot.placement.${draftKey}`;
+  const key =
+    attempt.scope === "course-checkpoint"
+      ? `polyglot.course-checkpoint.${draftKey}.${attempt.checkpoint.releaseId}`
+      : `polyglot.placement.${draftKey}`;
   const [initial] = useState(() => restore(attempt, key));
   const [answers, setAnswers] = useState<Answers>(initial.answers);
   const [saved, setSaved] = useState<Saved>(initial.saved);
@@ -233,7 +236,7 @@ export function usePlacementState(
     requests.current.add(controller);
     try {
       const current = await api<Attempt | null>(
-        `/attempts/active?courseId=${encodeURIComponent(attempt.courseId!)}`,
+        `/attempts/active?courseId=${encodeURIComponent(attempt.courseId!)}${attempt.scope === "course-checkpoint" ? "&scope=course-checkpoint" : ""}`,
         "GET",
         undefined,
         controller.signal,

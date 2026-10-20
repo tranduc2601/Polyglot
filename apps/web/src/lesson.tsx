@@ -397,7 +397,8 @@ export function LessonPage({
   );
 }
 export function AttemptForm(props: AttemptFormProps) {
-  return props.attempt.mode === "placement" ? (
+  return props.attempt.mode === "placement" ||
+    props.attempt.scope === "course-checkpoint" ? (
     <AssessmentWorkspace key={props.draftKey} {...props} />
   ) : (
     <LessonAttemptForm {...props} />

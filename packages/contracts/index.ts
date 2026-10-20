@@ -1,4 +1,8 @@
 import type { LearningUnit } from "./learning-unit.js";
+import type {
+  CheckpointAttemptMetadata,
+  CheckpointListeningAudio,
+} from "./course-checkpoint.js";
 export type Locale = "vi" | "en" | "zh";
 export type ThemeMode = "light" | "dark" | "system";
 export interface UserPreferences {
@@ -86,19 +90,50 @@ export interface Enrollment {
     Record<Skill, { score?: number; status: "assessed" | "unassessed" }>
   >;
 }
-export interface Attempt {
+export type AssessmentPassage =
+  | {
+      id: string;
+      text: string;
+      audioLocale: string;
+      kind?: "reading";
+      audio?: never;
+    }
+  | {
+      id: string;
+      text?: never;
+      audioLocale: string;
+      kind: "listening";
+      audio: CheckpointListeningAudio;
+    };
+
+interface AttemptBase {
   id: string;
   courseId?: string;
-  lessonId: string;
   language?: string;
   mode: "practice" | "exam" | "placement";
   questions: Question[];
-  passages?: { id: string; text: string; audioLocale: string }[];
+  passages?: AssessmentPassage[];
   expiresAt: string;
   savedAnswers?: Record<string, string>;
   answerRevision?: number;
   result?: Grade;
 }
+
+export type CheckpointAttempt = AttemptBase & {
+  scope: "course-checkpoint";
+  courseId: string;
+  lessonId?: never;
+  mode: "exam";
+  checkpoint: CheckpointAttemptMetadata;
+};
+
+export type Attempt =
+  | CheckpointAttempt
+  | (AttemptBase & {
+      scope?: "lesson" | "placement";
+      lessonId: string;
+      checkpoint?: never;
+    });
 export interface Grade {
   attemptId: string;
   score: number;

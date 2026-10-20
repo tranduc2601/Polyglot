@@ -7,6 +7,7 @@ import { unitCopy } from "./unit-copy.js";
 import { assessmentCopy } from "./assessment-copy.js";
 import { ChineseInput } from "./chinese-input.js";
 import { usePlacementState } from "./placement-state.js";
+import { AssessmentPassageView } from "./assessment-passage.js";
 
 export type AttemptFormProps = {
   attempt: Attempt;
@@ -120,15 +121,11 @@ export function AssessmentWorkspace({
         </button>
       )}
       <div className="assessment-columns">
-        <section
-          className="card assessment-reading"
-          aria-label={unit.assessmentReading}
-        >
-          <h2>{unit.assessmentReading}</h2>
-          <p className="target-text" lang={passage?.audioLocale}>
-            {passage?.text ?? ""}
-          </p>
-        </section>
+        <AssessmentPassageView
+          passage={passage}
+          readingLabel={unit.assessmentReading}
+          listeningLabel={unit.assessmentListening}
+        />
         <ValidatedForm
           className="card attempt-card"
           onSubmit={async (event) => {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { publicQuestion } from "../../packages/contracts/index.js";
 import { findAudioSample } from "../../packages/contracts/audio.js";
 import type { CurriculumRelease } from "../../packages/contracts/curriculum-release.js";
+import { CHECKPOINT_PASS_POLICY } from "../../packages/contracts/course-checkpoint.js";
 import type { ContentLesson, ContentQuestion } from "./content.js";
 import {
   validateCheckpointBank,
@@ -16,6 +17,7 @@ export interface CheckpointForm {
   blueprintRevision: string;
   formIndex: number;
   formKey: string;
+  passPolicy: typeof CHECKPOINT_PASS_POLICY;
   questions: ContentQuestion[];
   sources: {
     questionId: string;
@@ -77,6 +79,7 @@ export function buildCheckpointForm(
     blueprintRevision: bank.blueprintRevision,
     formIndex,
     formKey: digest([release.id, bankContentSha256, formIndex, seed]),
+    passPolicy: { ...CHECKPOINT_PASS_POLICY },
     questions: [],
     sources: [],
   };
@@ -140,6 +143,7 @@ export function publicCheckpointForm(form: CheckpointForm, manifest: unknown) {
     };
   });
   return {
+    passPolicy: { ...form.passPolicy },
     questions: form.questions.map((question) => ({
       ...publicQuestion(question),
       options: [...question.options!],

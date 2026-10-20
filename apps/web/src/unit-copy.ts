@@ -2,6 +2,7 @@ import type { Locale } from "../../../packages/contracts/index.js";
 const copy = {
   en: {
     assessmentReading: "Assessment reading",
+    assessmentListening: "Assessment listening",
     passage: "Passage",
     objectives: "Learning objectives",
     translation: "Reading translation",
@@ -46,6 +47,7 @@ const copy = {
   },
   vi: {
     assessmentReading: "Bài đọc của lượt kiểm tra",
+    assessmentListening: "Bài nghe của lượt kiểm tra",
     passage: "Bài đọc",
     objectives: "Mục tiêu bài học",
     translation: "Bản dịch bài đọc",
@@ -91,6 +93,7 @@ const copy = {
   },
   zh: {
     assessmentReading: "测评阅读材料",
+    assessmentListening: "测评听力材料",
     passage: "阅读材料",
     objectives: "学习目标",
     translation: "阅读译文",

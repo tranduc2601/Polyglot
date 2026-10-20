@@ -284,7 +284,16 @@ test("checkpoint projection: choice keys, feedback, model text and listening tra
     "public-projection",
   );
   const view = publicCheckpointForm(form, manifestFixture());
-  assert.deepEqual(Object.keys(view).sort(), ["passages", "questions"]);
+  assert.deepEqual(Object.keys(view).sort(), [
+    "passPolicy",
+    "passages",
+    "questions",
+  ]);
+  assert.deepEqual(view.passPolicy, {
+    version: "course-readiness-v1",
+    minimumScore: 70,
+    weighting: "equal-question",
+  });
   for (const question of view.questions) {
     assert.deepEqual(Object.keys(question).sort(), [
       "id",
