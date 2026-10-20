@@ -13,7 +13,7 @@ function authored() {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
-for (const courseId of ["en-a1", "en-a2", "zh-1"]) {
+for (const courseId of ["en-a1", "en-a2", "zh-1", "zh-2"]) {
   test(`checkpoint bank: ${courseId} has twenty source-bound pairs covering real course units`, async () => {
     const path = `apps/learning/checkpoint-banks/${courseId}.json`;
     assert.ok(
