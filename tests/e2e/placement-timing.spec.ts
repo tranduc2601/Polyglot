@@ -18,6 +18,13 @@ async function setup(
   const id = "6fdbb317-dc18-4b15-b56f-8f5c7557d671";
   await page.route("**/api/v1/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/observations") && route.request().method() === "GET")
+      return route.fulfill({
+        status: 503,
+        json: {
+          error: { code: "OBSERVATIONS_UNAVAILABLE", message: "Unavailable" },
+        },
+      });
     let data: unknown = [];
     if (path.endsWith("/courses/test"))
       data = { id: "test", title: { en: "Placement" } };
@@ -199,6 +206,24 @@ test("native observation lifecycle flushes private event IDs before grading with
     },
   );
   await page.route("**/api/v1/attempts/*/observations", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        json: {
+          data: {
+            assurance: "client-reported",
+            quality: "partial",
+            questions: [{ questionId: "q", activeMs: 500, reliable: false }],
+            activeVisibleMs: 500,
+            observedWallMs: 1000,
+            hiddenEpisodes: 0,
+            fullscreenExits: 1,
+            eventCount: 7,
+            droppedEvents: 0,
+            meanAnswerMs: null,
+            flags: ["incomplete-answered-timing"],
+          },
+        },
+      });
     const batch = route.request().postDataJSON();
     batches.push(batch);
     await route.fulfill({

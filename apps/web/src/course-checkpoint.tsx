@@ -30,6 +30,7 @@ import { text } from "./i18n.js";
 import { AudioSample } from "./audio-sample.js";
 import { assessmentCopy } from "./assessment-copy.js";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
+import { ExamObservationSummary } from "./exam-observation-summary.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 
 export function CourseCheckpointPage({ courseId }: { courseId: string }) {
@@ -380,6 +381,12 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
                 onPractice={() => nextPreparation("practice")}
                 onRemediate={setRemediation}
               />
+              {attempt.mode !== "practice" && (
+                <ExamObservationSummary
+                  key={`${user.id}:${attempt.id}`}
+                  resourceId={attempt.id}
+                />
+              )}
             </div>
           ) : (
             ready && (

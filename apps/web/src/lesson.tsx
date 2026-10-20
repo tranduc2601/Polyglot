@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
+import { ExamObservationSummary } from "./exam-observation-summary.js";
 import type {
   Lesson,
   Attempt,
@@ -458,6 +459,12 @@ export function LessonPage({
                 <p>{assessmentCopy(locale).deadlineResult}</p>
               )}
               <h2>{result.score}%</h2>
+              {attempt?.mode !== "practice" && (
+                <ExamObservationSummary
+                  key={`${user.id}:${result.attemptId}`}
+                  resourceId={result.attemptId}
+                />
+              )}
               {attempt?.mode === "placement" &&
                 (unaccepted ||
                   (() => {

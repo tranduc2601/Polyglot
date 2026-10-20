@@ -57,6 +57,13 @@ async function setup(page: Page, loseFirstAcknowledgement = false) {
     const request = route.request(),
       url = new URL(request.url()),
       path = url.pathname.replace("/api/v1", "");
+    if (path.endsWith("/observations") && request.method() === "GET")
+      return route.fulfill({
+        status: 503,
+        json: {
+          error: { code: "OBSERVATIONS_UNAVAILABLE", message: "Unavailable" },
+        },
+      });
     let data: unknown = [];
     if (path === "/time") data = { serverTime: new Date().toISOString() };
     else if (path === "/courses/test")
