@@ -664,7 +664,7 @@ test("a long clip retains all segment feedback and remaining-segment access acro
     write(36, "data");
     view.setUint32(40, bytes.byteLength - 44, true);
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("polyglot.local-speaking", 1);
+      const request = indexedDB.open("polyglot.local-speaking");
       request.onsuccess = () => {
         const db = request.result,
           tx = db.transaction("clips", "readwrite");

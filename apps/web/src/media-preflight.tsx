@@ -10,6 +10,13 @@ import { useApp } from "./context.js";
 import { api, ApiError } from "./api.js";
 import { Alert } from "./ui.js";
 import {
+  deleteRoomRecording,
+  listRoomRecordings,
+  saveRoomRecording,
+  RecordingStorageError,
+} from "./local-recordings.js";
+import { recordingCopy } from "./recording-copy.js";
+import {
   DEFAULT_MEDIA_PREFERENCES,
   validMediaPreferences,
   type MediaPreferences,
@@ -72,6 +79,9 @@ const words = {
     cancel: "Cancel",
     checking: "Checking voice and video availability",
     retry: "Try again",
+    save: "Save in this browser",
+    history: "Saved practice recordings",
+    more: "Load more recordings",
   },
   vi: {
     title: "Thoại và video",
@@ -121,6 +131,9 @@ const words = {
     cancel: "Huỷ",
     checking: "Đang kiểm tra thoại và video",
     retry: "Thử lại",
+    save: "Lưu trong trình duyệt này",
+    history: "Bản ghi luyện tập đã lưu",
+    more: "Xem thêm bản ghi",
   },
   zh: {
     title: "语音与视频",
@@ -170,6 +183,9 @@ const words = {
     cancel: "取消",
     checking: "正在检查语音和视频是否可用",
     retry: "重试",
+    save: "保存在当前浏览器",
+    history: "已保存的练习录制",
+    more: "加载更多录制",
   },
 } as const;
 type Room = { id: string; state: string };
@@ -288,6 +304,15 @@ export const MediaPreflight = forwardRef<
     [kind, setKind] = useState<"audio" | "video">("audio"),
     [clip, setClip] = useState<PendingRoomClip | null>(null),
     [clipUrl, setClipUrl] = useState("");
+  const [history, setHistory] = useState<PendingRoomClip[]>([]),
+    [historyUrls, setHistoryUrls] = useState<
+      { clip: PendingRoomClip; url: string }[]
+    >([]),
+    [moreHistory, setMoreHistory] = useState(false),
+    [storageBusy, setStorageBusy] = useState(false),
+    [storageError, setStorageError] = useState("");
+  const storageAbort = useRef(new AbortController()),
+    historyGeneration = useRef(0);
   const [warning, setWarning] = useState<Warning | null>(null),
     [remember, setRemember] = useState(false),
     [warningBusy, setWarningBusy] = useState(false);
@@ -326,6 +351,7 @@ export const MediaPreflight = forwardRef<
     setError(value instanceof ApiError ? value : new ApiError(409, code, code));
   }
   function releaseLocal() {
+    storageAbort.current.abort();
     recorder.current?.dispose();
     recorder.current = null;
     recordRequest.current = null;
@@ -333,6 +359,7 @@ export const MediaPreflight = forwardRef<
     captureOwner.current?.stop();
     remoteTracks.current = [];
     if (alive.current) {
+      setStorageBusy(false);
       setClip(null);
       setRecordPhase("idle");
       setRemote(null);
@@ -461,6 +488,116 @@ export const MediaPreflight = forwardRef<
     setClipUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [clip, user.id, room?.id]);
+  async function refreshHistory(append = false) {
+    const id = roomRef.current?.id;
+    if (!id) return;
+    const generation = ++historyGeneration.current;
+    const before = append ? history.at(-1) : undefined;
+    setStorageBusy(true);
+    try {
+      const items = await listRoomRecordings(user.id, id, before);
+      if (
+        alive.current &&
+        historyGeneration.current === generation &&
+        roomRef.current?.id === id
+      ) {
+        setHistory((previous) => (append ? [...previous, ...items] : items));
+        setMoreHistory(items.length === 20);
+        setStorageError("");
+      }
+    } catch {
+      if (alive.current && historyGeneration.current === generation)
+        setStorageError(recordingCopy(locale).failed);
+    } finally {
+      if (alive.current && historyGeneration.current === generation)
+        setStorageBusy(false);
+    }
+  }
+  useEffect(() => {
+    setHistory([]);
+    setMoreHistory(false);
+    setStorageError("");
+    setStorageBusy(false);
+    if (room?.id) void refreshHistory();
+    return () => {
+      historyGeneration.current++;
+      storageAbort.current.abort();
+    };
+  }, [room?.id]);
+  useEffect(() => {
+    const entries = history
+      .filter((item) => item.owner === user.id && item.roomId === room?.id)
+      .map((item) => ({ clip: item, url: URL.createObjectURL(item.blob) }));
+    setHistoryUrls(entries);
+    return () => {
+      for (const item of entries) URL.revokeObjectURL(item.url);
+    };
+  }, [history, user.id, room?.id]);
+  async function persistClip() {
+    if (
+      !clip ||
+      storageBusy ||
+      clip.owner !== user.id ||
+      clip.roomId !== roomRef.current?.id
+    )
+      return;
+    storageAbort.current.abort();
+    const controller = new AbortController();
+    storageAbort.current = controller;
+    setStorageBusy(true);
+    setStorageError("");
+    try {
+      await saveRoomRecording(
+        clip,
+        AbortSignal.any([controller.signal, pageAbort.current.signal]),
+      );
+      if (
+        !alive.current ||
+        controller.signal.aborted ||
+        roomRef.current?.id !== clip.roomId
+      )
+        return;
+      recorder.current?.discard();
+      setClip(null);
+      await refreshHistory();
+    } catch (e) {
+      if (alive.current && !controller.signal.aborted) {
+        const text = recordingCopy(locale);
+        setStorageError(
+          e instanceof RecordingStorageError && e.code === "QUOTA"
+            ? text.quota
+            : text.storage,
+        );
+      }
+    } finally {
+      if (alive.current && !controller.signal.aborted) setStorageBusy(false);
+    }
+  }
+  async function removeSavedClip(item: PendingRoomClip) {
+    if (
+      storageBusy ||
+      item.owner !== user.id ||
+      item.roomId !== roomRef.current?.id
+    )
+      return;
+    const generation = historyGeneration.current;
+    setStorageBusy(true);
+    try {
+      await deleteRoomRecording(user.id, item.roomId, item.id);
+      if (
+        alive.current &&
+        historyGeneration.current === generation &&
+        roomRef.current?.id === item.roomId
+      )
+        await refreshHistory();
+    } catch {
+      if (alive.current && historyGeneration.current === generation)
+        setStorageError(recordingCopy(locale).failed);
+    } finally {
+      if (alive.current && roomRef.current?.id === item.roomId)
+        setStorageBusy(false);
+    }
+  }
   async function choose(
     camera: boolean,
     microphone: boolean,
@@ -586,6 +723,8 @@ export const MediaPreflight = forwardRef<
     )
       return;
     recorder.current?.revoke();
+    storageAbort.current.abort();
+    if (alive.current) setStorageBusy(false);
     if (alive.current) setClip(null);
   }
   async function connect() {
@@ -754,6 +893,7 @@ export const MediaPreflight = forwardRef<
         <span role="status">{status}</span>
       </div>
       <Alert>{error}</Alert>
+      <Alert>{storageError}</Alert>
       {available === false && (
         <button
           type="button"
@@ -985,6 +1125,13 @@ export const MediaPreflight = forwardRef<
                 <audio controls src={clipUrl} />
               )}
               <div className="action-row">
+                <button
+                  type="button"
+                  disabled={storageBusy}
+                  onClick={() => void persistClip()}
+                >
+                  {copy.save}
+                </button>
                 <a
                   className="button"
                   href={clipUrl}
@@ -995,6 +1142,8 @@ export const MediaPreflight = forwardRef<
                 <button
                   type="button"
                   onClick={() => {
+                    storageAbort.current.abort();
+                    setStorageBusy(false);
                     recorder.current?.discard();
                     setClip(null);
                   }}
@@ -1004,6 +1153,62 @@ export const MediaPreflight = forwardRef<
               </div>
             </div>
           )}
+        {room?.id && (
+          <section aria-label={copy.history}>
+            <h4>{copy.history}</h4>
+            {historyUrls
+              .filter(
+                (item) =>
+                  item.clip.owner === user.id && item.clip.roomId === room.id,
+              )
+              .map(({ clip: item, url }) => (
+                <div className="practice-media-clip" key={item.id}>
+                  <time dateTime={item.createdAt}>
+                    {new Date(item.createdAt).toLocaleString(locale)}
+                  </time>
+                  {item.kind === "video" ? (
+                    <video controls preload="metadata" src={url} />
+                  ) : (
+                    <audio controls preload="metadata" src={url} />
+                  )}
+                  <div className="action-row">
+                    <a
+                      className="button"
+                      href={url}
+                      download={`practice-${item.id}.${item.blob.type.includes("mp4") ? "mp4" : item.blob.type.includes("ogg") ? "ogg" : "webm"}`}
+                    >
+                      {copy.download}
+                    </a>
+                    <button
+                      type="button"
+                      disabled={storageBusy}
+                      onClick={() => void removeSavedClip(item)}
+                    >
+                      {recordingCopy(locale).remove}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            {moreHistory && (
+              <button
+                type="button"
+                disabled={storageBusy}
+                onClick={() => void refreshHistory(true)}
+              >
+                {copy.more}
+              </button>
+            )}
+            {storageError && (
+              <button
+                type="button"
+                disabled={storageBusy}
+                onClick={() => void refreshHistory()}
+              >
+                {copy.retry}
+              </button>
+            )}
+          </section>
+        )}
       </div>
       {warning && (
         <dialog

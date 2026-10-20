@@ -54,5 +54,34 @@ for (const [locale, camera, microphone] of [
       /WebRTC|Gateway|TURN|IndexedDB|TODO|CAM OFF · MIC OFF · NO RECORDING/,
     );
     assert.doesNotMatch(html, /aria-pressed="true"/);
+    const roomHtml = renderToStaticMarkup(
+      createElement(
+        AppContext.Provider,
+        {
+          value: {
+            user,
+            locale,
+            t: translator(locale),
+            updateUser: () => {},
+            go: () => {},
+            refresh: () => {},
+            revision: 0,
+          },
+        },
+        createElement(module.MediaPreflight, {
+          room: { id: "22222222-2222-4222-8222-222222222222", state: "active" },
+        }),
+      ),
+    );
+    const historyTitle = {
+      en: "Saved practice recordings",
+      vi: "Bản ghi luyện tập đã lưu",
+      zh: "已保存的练习录制",
+    }[locale];
+    assert.ok(roomHtml.includes(historyTitle));
+    assert.doesNotMatch(
+      roomHtml,
+      /download=|Save in this browser|Lưu trong trình duyệt này|保存在当前浏览器/,
+    );
   });
 }
