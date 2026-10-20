@@ -15,14 +15,24 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
 base=importlib.import_module('prepare-audio')
 from audio.acoustic_alignment import normalization_plan,build_fragment_acoustic_alignment
-from audio.alignment import source_units
+from audio.alignment import source_units,source_chunks
 from audio import qwen_worker
 from audio.quality import verify_edge_voice
 
 
 def plan_entry(entry):
     parts=[]
-    for segment in base.aligned_segments(entry, max_units=40):
+    segments=base.aligned_segments(entry, max_units=40)
+    if (entry['id']=='zh-4-16' and hashlib.sha256(entry['text'].encode()).hexdigest()==
+            '6f39fc8a7b6aff196557e047caf9006f5b8a37d08f9929c76709f50a9e51e30f'):
+        rejected={'04bccf2d0a963e0c5a8a36dd0de7b17883167a9b9f39eca0522ce8ac5aa08ca0',
+                  '31b3e07bbb58ba80105bafb0f08cdfbebcadb9beea8480900786cae01feabba3'}
+        if any(sum(hashlib.sha256(s['text'].encode()).hexdigest()==digest for s in segments)!=1 for digest in rejected):
+            raise ValueError('Reviewed PDF boundary no longer matches its source plan')
+        segments=[{**segment,'text':chunk} for segment in segments
+                  for chunk in ([segment['text'][:1],*source_chunks(segment['text'][1:],20,protected_phrases=base.CONTEXT_PHRASES)]
+                    if hashlib.sha256(segment['text'].encode()).hexdigest() in rejected else [segment['text']])]
+    for segment in segments:
         kind='gap' if not source_units(segment['text']) else 'qwen' if segment['language']=='zh' else 'native'
         part={**segment,'kind':kind}
         if kind=='qwen': part['spokenText']=normalization_plan(segment['text'].strip())[0]
