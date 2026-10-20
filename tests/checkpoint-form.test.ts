@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { lessons } from "../apps/learning/content.js";
+import { courses, lessons } from "../apps/learning/content.js";
 import type { CurriculumRelease } from "../packages/contracts/curriculum-release.js";
 import type { CheckpointBank } from "../apps/learning/checkpoint-bank.js";
 import { createHash } from "node:crypto";
@@ -26,6 +26,58 @@ const release: CurriculumRelease = {
   status: "published",
   validationPolicy: "curriculum-v1",
 };
+
+test("checkpoint forms: all seventeen authored courses produce complementary source-bound forms, including advanced multilingual objectives", async () => {
+  const { buildCheckpointForm } =
+    await import("../apps/learning/checkpoint-form.js");
+  assert.equal(courses.length, 17);
+  const allQuestionIds = new Set<string>();
+  for (const course of courses) {
+    const authored: CheckpointBank = JSON.parse(
+      readFileSync(`apps/learning/checkpoint-banks/${course.id}.json`, "utf8"),
+    );
+    const source = lessons.filter((lesson) => lesson.courseId === course.id);
+    const pinned: CurriculumRelease = {
+      ...release,
+      courseId: course.id,
+      requiredLessonIds: source.map((lesson) => lesson.id),
+    };
+    const forms = [0, 1].map((index) =>
+      buildCheckpointForm(authored, pinned, source, index, "one-issued-pair"),
+    );
+    for (const form of forms) {
+      assert.equal(form.questions.length, 20, course.id);
+      assert.equal(form.sources.length, 20, course.id);
+      for (const skill of ["reading", "listening"])
+        assert.equal(
+          form.questions.filter((q) => q.skill === skill).length,
+          10,
+        );
+      for (const bound of form.sources) {
+        const lesson = source.find((l) => l.id === bound.lessonId)!;
+        const question = form.questions.find((q) => q.id === bound.questionId)!;
+        const item = authored.entries.find((e) => e.lessonId === lesson.id)![
+          bound.kind
+        ];
+        assert.equal(bound.lessonVersion, lesson.version);
+        assert.equal(bound.text, lesson.text);
+        assert.equal(bound.audioLocale, lesson.audioLocale);
+        assert.equal(question.prompt, item.prompt);
+        assert.equal(question.answer, item.answer);
+        assert.ok(question.options!.includes(question.answer));
+        assert.ok(!allQuestionIds.has(question.id));
+        allQuestionIds.add(question.id);
+      }
+    }
+    for (const lesson of source) {
+      const kinds = forms.flatMap((form) =>
+        form.sources.filter((s) => s.lessonId === lesson.id).map((s) => s.kind),
+      );
+      assert.deepEqual(kinds.sort(), ["listening", "reading"], lesson.id);
+    }
+  }
+  assert.equal(allQuestionIds.size, 680);
+});
 
 test("checkpoint forms: two real item forms cover every required unit with ten reading and ten listening questions each", async () => {
   const { buildCheckpointForm } =
