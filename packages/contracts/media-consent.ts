@@ -23,6 +23,8 @@ export const MEDIA_LIMITS = {
   devicesPerDay: 8,
   recordingSeconds: 120,
   recordingBytes: 32 * 1024 * 1024,
+  recordingRequestSeconds: 30,
+  recordingRequestsPerAccount: 8,
 } as const;
 
 export type MediaSignal = {

@@ -5,11 +5,384 @@ import { setTimeout as delay } from "node:timers/promises";
 import { openDatabase } from "../../packages/runtime/database.js";
 import { createCommunityRepository } from "../../apps/community/repository.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
-import { MEDIA_LIMITS } from "../../packages/contracts/media-consent.js";
+import {
+  MEDIA_LIMITS,
+  recordingGrantIsCurrent,
+} from "../../packages/contracts/media-consent.js";
 import { createIdentityApp } from "../../apps/identity/app.js";
 import { createCommunityApp } from "../../apps/community/app.js";
 import { createGatewayApp } from "../../apps/gateway/app.js";
 import { signAssertion } from "../../packages/runtime/security.js";
+
+test("native recording consent requires current two-party approval and cannot replay authorization after revoke", async () => {
+  const target = new URL(process.env.CHECKPOINT_NATIVE_TEST_URL!);
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.port, "5449");
+  assert.match(target.pathname, /^\/coreqa_p08_race_[a-f0-9]{12}$/);
+  const bootstrap = await openDatabase({
+    name: "recording-bootstrap",
+    postgresUrl: target.href,
+  });
+  await bootstrap.exec("CREATE SCHEMA room_recording_fixture");
+  await bootstrap.close();
+  target.searchParams.set("options", "-csearch_path=room_recording_fixture");
+  const db = await openDatabase({
+    name: "recording-native",
+    postgresUrl: target.href,
+  });
+  const a: Principal = {
+      userId: randomUUID(),
+      sessionId: randomUUID(),
+      role: "learner",
+    },
+    b: Principal = { ...a, userId: randomUUID(), sessionId: randomUUID() };
+  const code = (expected: string) => (error: unknown) =>
+    error instanceof AppError && error.code === expected;
+  try {
+    const r = await createCommunityRepository(db);
+    const { createCommunityRoomMediaStore } =
+      await import("../../apps/community/room-media.js");
+    const media = await createCommunityRoomMediaStore(db);
+    assert.equal(
+      typeof media.requestRecording,
+      "function",
+      "Recording needs actual current two-party server transitions, not a preference or daily acknowledgement",
+    );
+    for (const p of [a, b])
+      await r.enqueue(p, { mode: "ranked", language: "en" });
+    const historical = (await r.current(a)).match!.id;
+    for (const p of [a, b]) await r.ready(p, historical);
+    for (const p of [a, b]) await r.submit(p, historical, {});
+    const history = async () => ({
+      grades: (
+        await db.query(
+          "SELECT * FROM match_submissions ORDER BY match_id,user_id",
+        )
+      ).rows,
+      ranks: (
+        await db.query("SELECT * FROM ranked_results ORDER BY match_id,user_id")
+      ).rows,
+    });
+    const before = await history();
+    assert.equal(before.grades.length, 2);
+    assert.equal(before.ranks.length, 2);
+    for (const p of [a, b])
+      await r.enqueue(p, { mode: "practice", language: "en" });
+    const room = (await r.current(a)).match!.id;
+    for (const p of [a, b]) await r.ready(p, room);
+    let ea = randomUUID(),
+      eb = randomUUID();
+    await media.claim(a, room, ea);
+    await media.claim(b, room, eb);
+    const base = (await media.state(a, room, ea)).consentRevision;
+    const ra = {
+        requestId: randomUUID(),
+        kind: "audio" as const,
+        expectedRevision: base,
+      },
+      rb = {
+        requestId: randomUUID(),
+        kind: "video" as const,
+        expectedRevision: base,
+      };
+    const race = await Promise.allSettled([
+      media.requestRecording(a, room, ea, ra),
+      media.requestRecording(b, room, eb, rb),
+    ]);
+    assert.equal(race.filter((x) => x.status === "fulfilled").length, 1);
+    assert.equal(
+      race.filter(
+        (x) =>
+          x.status === "rejected" &&
+          ["MEDIA_RECORDING_BUSY", "MEDIA_CONSENT_CHANGED"].some((n) =>
+            code(n)(x.reason),
+          ),
+      ).length,
+      1,
+    );
+    const winner = race.find((x) => x.status === "fulfilled")!;
+    assert.equal(winner.status, "fulfilled");
+    const requested = winner.value,
+      own = requested.requesterId === a.userId ? a : b,
+      peer = own === a ? b : a;
+    const epoch = (p: Principal) => (p === a ? ea : eb),
+      original = own === a ? ra : rb;
+    assert.equal(requested.state, "requested");
+    assert.equal(requested.participants.filter((p) => p.allowed).length, 1);
+    assert.equal(
+      recordingGrantIsCurrent(
+        requested,
+        await media.state(own, room, epoch(own)),
+      ),
+      false,
+    );
+    assert.deepEqual(
+      await media.requestRecording(own, room, epoch(own), original),
+      requested,
+    );
+    await assert.rejects(
+      media.requestRecording(own, room, epoch(own), {
+        ...original,
+        kind: original.kind === "audio" ? "video" : "audio",
+      }),
+      code("IDEMPOTENCY_CONFLICT"),
+    );
+    await assert.rejects(
+      media.startRecording(own, room, epoch(own), {
+        requestId: requested.requestId,
+        expectedRevision: requested.revision,
+      }),
+      code("MEDIA_CONSENT_PENDING"),
+    );
+    const decision = {
+      requestId: requested.requestId,
+      expectedRevision: requested.revision,
+      allow: true,
+    };
+    await assert.rejects(
+      media.decideRecording(own, room, epoch(own), decision),
+      code("MEDIA_RECORDING_NOT_PEER"),
+    );
+    await assert.rejects(
+      media.decideRecording(peer, room, epoch(peer), {
+        ...decision,
+        expectedRevision: requested.revision + 1,
+      }),
+      code("MEDIA_CONSENT_CHANGED"),
+    );
+    const approved = await media.decideRecording(
+      peer,
+      room,
+      epoch(peer),
+      decision,
+    );
+    assert.equal(approved.state, "approved");
+    assert.equal(approved.expiresAt, requested.expiresAt);
+    assert.deepEqual(
+      await media.decideRecording(peer, room, epoch(peer), decision),
+      approved,
+    );
+    await assert.rejects(
+      media.decideRecording(peer, room, epoch(peer), {
+        ...decision,
+        allow: false,
+      }),
+      code("IDEMPOTENCY_CONFLICT"),
+    );
+    const start = {
+      requestId: requested.requestId,
+      expectedRevision: approved.revision,
+    };
+    await assert.rejects(
+      media.startRecording(peer, room, epoch(peer), start),
+      code("MEDIA_RECORDING_NOT_REQUESTER"),
+    );
+    const recording = await media.startRecording(own, room, epoch(own), start);
+    assert.equal(recording.state, "recording");
+    assert.equal(
+      recordingGrantIsCurrent(
+        recording,
+        await media.state(own, room, epoch(own)),
+      ),
+      true,
+    );
+    assert.deepEqual(
+      await media.startRecording(own, room, epoch(own), start),
+      recording,
+    );
+    const stopped = await media.stopRecording(peer, room, epoch(peer), {
+      requestId: requested.requestId,
+    });
+    assert.equal(stopped.state, "stopped");
+    assert.deepEqual(
+      await media.stopRecording(peer, room, epoch(peer), {
+        requestId: requested.requestId,
+      }),
+      stopped,
+    );
+    await assert.rejects(
+      media.startRecording(own, room, epoch(own), start),
+      code("MEDIA_CONSENT_ENDED"),
+    );
+    assert.equal(
+      (await media.decideRecording(peer, room, epoch(peer), decision)).state,
+      "stopped",
+      "Decision replay cannot revive revoked approval",
+    );
+    const make = async (p = a, kind: "audio" | "video" = "audio") =>
+      media.requestRecording(p, room, epoch(p), {
+        requestId: randomUUID(),
+        kind,
+        expectedRevision: (await media.state(p, room, epoch(p)))
+          .consentRevision,
+      });
+    const second = await make();
+    const yes = await media.decideRecording(b, room, eb, {
+      requestId: second.requestId,
+      expectedRevision: second.revision,
+      allow: true,
+    });
+    await media.closeSession(b, room, eb);
+    eb = randomUUID();
+    await media.claim(b, room, eb);
+    assert.equal((await media.state(a, room, ea)).recording?.state, "stopped");
+    await assert.rejects(
+      media.startRecording(a, room, ea, {
+        requestId: second.requestId,
+        expectedRevision: yes.revision,
+      }),
+      code("MEDIA_CONSENT_ENDED"),
+    );
+    const expiring = await make();
+    await db.query(
+      "UPDATE community_room_recording_requests SET expires_at=clock_timestamp()+interval '150 milliseconds' WHERE room_id=$1 AND request_id=$2",
+      [room, expiring.requestId],
+    );
+    await delay(180);
+    await assert.rejects(
+      media.decideRecording(b, room, eb, {
+        requestId: expiring.requestId,
+        expectedRevision: expiring.revision,
+        allow: true,
+      }),
+      code("MEDIA_CONSENT_ENDED"),
+    );
+    assert.equal((await media.state(a, room, ea)).recording?.state, "stopped");
+    const competing = await make();
+    const both = await Promise.allSettled([
+      media.decideRecording(b, room, eb, {
+        requestId: competing.requestId,
+        expectedRevision: competing.revision,
+        allow: true,
+      }),
+      media.stopRecording(a, room, ea, { requestId: competing.requestId }),
+    ]);
+    assert.equal(both[1]!.status, "fulfilled");
+    assert.equal((await media.state(a, room, ea)).recording?.state, "stopped");
+    const usages = async (p: Principal) =>
+      Number(
+        (
+          await db.query<{ count: string }>(
+            "SELECT count(*)::text count FROM community_room_recording_requests WHERE room_id=$1 AND requester_id=$2",
+            [room, p.userId],
+          )
+        ).rows[0]!.count,
+      );
+    while ((await usages(a)) < 8) {
+      const item = await make();
+      await media.stopRecording(a, room, ea, { requestId: item.requestId });
+    }
+    await assert.rejects(make(), code("MEDIA_RECORDING_LIMIT"));
+    const peerRequest = await make(b, "video");
+    assert.equal(
+      peerRequest.state,
+      "requested",
+      "Other member retains their own request quota",
+    );
+    const peerYes = await media.decideRecording(a, room, ea, {
+      requestId: peerRequest.requestId,
+      expectedRevision: peerRequest.revision,
+      allow: true,
+    });
+    const peerRecording = await media.startRecording(b, room, eb, {
+      requestId: peerRequest.requestId,
+      expectedRevision: peerYes.revision,
+    });
+    assert.equal(peerRecording.state, "recording");
+    assert.equal(
+      (
+        await media.stopRecording(a, room, ea, {
+          requestId: peerRequest.requestId,
+        })
+      ).state,
+      "stopped",
+      "Creation quota cannot block withdrawal",
+    );
+    const deniedRequest = await make(b);
+    const denied = await media.decideRecording(a, room, ea, {
+      requestId: deniedRequest.requestId,
+      expectedRevision: deniedRequest.revision,
+      allow: false,
+    });
+    assert.equal(denied.state, "denied");
+    await assert.rejects(
+      media.startRecording(b, room, eb, {
+        requestId: deniedRequest.requestId,
+        expectedRevision: denied.revision,
+      }),
+      code("MEDIA_CONSENT_ENDED"),
+    );
+    const racingRequest = await make(b);
+    const racingYes = await media.decideRecording(a, room, ea, {
+      requestId: racingRequest.requestId,
+      expectedRevision: racingRequest.revision,
+      allow: true,
+    });
+    const startAndRevoke = await Promise.allSettled([
+      media.startRecording(b, room, eb, {
+        requestId: racingRequest.requestId,
+        expectedRevision: racingYes.revision,
+      }),
+      media.stopRecording(a, room, ea, { requestId: racingRequest.requestId }),
+    ]);
+    assert.equal(startAndRevoke[1]!.status, "fulfilled");
+    assert.equal(
+      (await media.state(b, room, eb)).recording?.state,
+      "stopped",
+      "Final revoke wins whether Start was authorized before or after it",
+    );
+    await assert.rejects(
+      media.startRecording(b, room, eb, {
+        requestId: racingRequest.requestId,
+        expectedRevision: racingYes.revision,
+      }),
+      code("MEDIA_CONSENT_ENDED"),
+    );
+    const leaseRequest = await make(b);
+    const leaseYes = await media.decideRecording(a, room, ea, {
+      requestId: leaseRequest.requestId,
+      expectedRevision: leaseRequest.revision,
+      allow: true,
+    });
+    await db.query(
+      "UPDATE community_room_media_sessions SET lease_until=clock_timestamp()-interval '1 second' WHERE room_id=$1 AND user_id=$2",
+      [room, a.userId],
+    );
+    assert.equal((await media.state(b, room, eb)).recording?.state, "stopped");
+    await assert.rejects(
+      media.startRecording(b, room, eb, {
+        requestId: leaseRequest.requestId,
+        expectedRevision: leaseYes.revision,
+      }),
+      code("MEDIA_CONSENT_ENDED"),
+    );
+    assert.equal(
+      (
+        await media.stopRecording(b, room, eb, {
+          requestId: leaseRequest.requestId,
+        })
+      ).state,
+      "stopped",
+    );
+    ea = randomUUID();
+    await media.claim(a, room, ea);
+    await assert.rejects(
+      media.requestRecording(a, room, ea, {
+        requestId: randomUUID(),
+        kind: "audio",
+        expectedRevision: 0,
+      }),
+      code("MEDIA_CONSENT_CHANGED"),
+    );
+    assert.deepEqual(
+      await history(),
+      before,
+      "Consent transitions must not change actual grades or rankings",
+    );
+  } finally {
+    await db.close();
+  }
+});
 
 test("native room media HTTP traverses real Gateway Identity membership and revocation", async () => {
   const target = new URL(process.env.CHECKPOINT_NATIVE_TEST_URL!);

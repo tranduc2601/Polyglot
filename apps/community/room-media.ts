@@ -4,7 +4,9 @@ import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
   MEDIA_LIMITS,
   validMediaSignal,
+  recordingGrantIsCurrent,
   type MediaSignal,
+  type RoomRecordingGrant,
 } from "../../packages/contracts/media-consent.js";
 
 type Match = {
@@ -31,6 +33,20 @@ type Receipt = {
   sequence: number;
   received_at: Date;
   expires_at: Date;
+};
+type Recording = {
+  room_id: string;
+  request_id: string;
+  requester_id: string;
+  kind: "audio" | "video";
+  base_revision: number;
+  revision: number;
+  state: RoomRecordingGrant["state"];
+  participants: RoomRecordingGrant["participants"];
+  expires_at: Date;
+  decision_base_revision: number | null;
+  decision_allowed: boolean | null;
+  start_base_revision: number | null;
 };
 const fail = (code: string, status = 409): never => {
   throw new AppError(status, code, "Room media is unavailable.");
@@ -79,6 +95,14 @@ export async function createCommunityRoomMediaStore(db: Database) {
     CREATE INDEX community_room_media_signal_read ON community_room_media_signals(room_id,recipient_id,recipient_epoch,sequence);
     CREATE INDEX community_room_media_signal_expiry ON community_room_media_signals(room_id,expires_at,sequence);
     CREATE TABLE community_room_media_signal_receipts(room_id UUID NOT NULL,sender_id UUID NOT NULL,sender_epoch UUID NOT NULL,request_id UUID NOT NULL,payload_hash TEXT NOT NULL CHECK(length(payload_hash)=64),sequence INTEGER NOT NULL,received_at TIMESTAMPTZ NOT NULL,expires_at TIMESTAMPTZ NOT NULL,PRIMARY KEY(room_id,sender_id,sender_epoch,request_id),FOREIGN KEY(room_id,sender_id,sender_epoch) REFERENCES community_room_media_epochs(room_id,user_id,session_epoch));
+  `,
+  );
+  await db.migrate(
+    "community-media-recording-001",
+    `
+    CREATE TABLE community_room_recording_requests(room_id UUID NOT NULL REFERENCES community_room_media(room_id),request_id UUID NOT NULL,requester_id UUID NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('audio','video')),base_revision INTEGER NOT NULL CHECK(base_revision>0),revision INTEGER NOT NULL CHECK(revision>0),state TEXT NOT NULL CHECK(state IN ('requested','approved','recording','denied','stopped')),participants JSONB NOT NULL CHECK(jsonb_typeof(participants)='array' AND jsonb_array_length(participants)=2),expires_at TIMESTAMPTZ NOT NULL,created_at TIMESTAMPTZ NOT NULL,decision_base_revision INTEGER,decision_allowed BOOLEAN,start_base_revision INTEGER,PRIMARY KEY(room_id,request_id));
+    CREATE INDEX community_room_recording_latest ON community_room_recording_requests(room_id,revision DESC);
+    CREATE INDEX community_room_recording_requester ON community_room_recording_requests(room_id,requester_id);
   `,
   );
   async function locked<T>(
@@ -167,13 +191,91 @@ export async function createCommunityRoomMediaStore(db: Database) {
     context.match.user_a === uuid(p.userId)
       ? context.match.user_b
       : context.match.user_a;
-  async function invalidate(tx: SqlClient, context: Context) {
+  async function advanceRevision(tx: SqlClient, context: Context) {
     context.control.consent_revision = (
       await tx.query<{ consent_revision: number }>(
         "UPDATE community_room_media SET consent_revision=consent_revision+1 WHERE room_id=$1 RETURNING consent_revision",
         [context.match.id],
       )
     ).rows[0]!.consent_revision;
+    return context.control.consent_revision;
+  }
+  async function invalidate(tx: SqlClient, context: Context) {
+    await tx.query(
+      "UPDATE community_room_recording_requests SET state='stopped' WHERE room_id=$1 AND state IN ('requested','approved','recording')",
+      [context.match.id],
+    );
+    await advanceRevision(tx, context);
+  }
+  async function recordingRow(
+    tx: SqlClient,
+    context: Context,
+    requestId?: string,
+  ) {
+    return (
+      await tx.query<Recording>(
+        `SELECT * FROM community_room_recording_requests WHERE room_id=$1 ${requestId ? "AND request_id=$2" : ""} ORDER BY revision DESC LIMIT 1`,
+        requestId ? [context.match.id, uuid(requestId)] : [context.match.id],
+      )
+    ).rows[0];
+  }
+  async function recordingView(
+    tx: SqlClient,
+    context: Context,
+    row: Recording,
+  ): Promise<RoomRecordingGrant> {
+    let state = row.state;
+    if (["requested", "approved", "recording"].includes(state)) {
+      const sessions = await Promise.all(
+        row.participants.map((peer) =>
+          session(tx, context.match.id, peer.userId),
+        ),
+      );
+      if (
+        row.revision !== context.control.consent_revision ||
+        +row.expires_at <= +context.at ||
+        sessions.some(
+          (current, i) =>
+            !active(current, context.at) ||
+            current!.session_epoch !== row.participants[i]!.sessionEpoch,
+        )
+      )
+        state = "stopped";
+    }
+    return {
+      roomId: row.room_id,
+      requestId: row.request_id,
+      requesterId: row.requester_id,
+      kind: row.kind,
+      revision: row.revision,
+      state,
+      participants: row.participants,
+      expiresAt: row.expires_at.toISOString(),
+    };
+  }
+  function revision(value: number) {
+    if (!Number.isSafeInteger(value) || value < 1 || value >= 2147483647)
+      return fail("MEDIA_CONSENT_CHANGED");
+  }
+  async function recordingFor(
+    tx: SqlClient,
+    p: Principal,
+    context: Context,
+    epoch: string,
+    requestId: string,
+  ) {
+    const own = await owned(tx, p, context, epoch);
+    const row = await recordingRow(tx, context, requestId);
+    if (!row) return fail("MEDIA_RECORDING_NOT_FOUND", 404);
+    if (
+      !row.participants.some(
+        (peer) =>
+          peer.userId === own.user_id &&
+          peer.sessionEpoch === own.session_epoch,
+      )
+    )
+      return fail("MEDIA_CONSENT_ENDED");
+    return row;
   }
   async function view(
     tx: SqlClient,
@@ -191,6 +293,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
             leaseUntil: peer.lease_until.toISOString(),
           }
         : null;
+    const latest = await recordingRow(tx, context);
     return {
       roomId: context.match.id,
       ownerId: own.user_id,
@@ -212,6 +315,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
             ]
           : []),
       ],
+      recording: latest ? await recordingView(tx, context, latest) : null,
     };
   }
   const receiptView = (receipt: Receipt) => ({
@@ -220,6 +324,255 @@ export async function createCommunityRoomMediaStore(db: Database) {
     expiresAt: receipt.expires_at.toISOString(),
   });
   return {
+    async requestRecording(
+      p: Principal,
+      roomId: string,
+      sessionEpoch: string,
+      input: {
+        requestId: string;
+        kind: "audio" | "video";
+        expectedRevision: number;
+      },
+    ) {
+      const requestId = uuid(input.requestId);
+      revision(input.expectedRevision);
+      if (input.kind !== "audio" && input.kind !== "video")
+        return fail("INVALID_INPUT", 400);
+      return locked(p, roomId, async (tx, context) => {
+        const own = await owned(tx, p, context, sessionEpoch),
+          peer = await session(tx, context.match.id, peerId(context, p));
+        if (!peer || !active(peer, context.at))
+          return fail("MEDIA_PEER_CHANGED");
+        const participants = [
+          {
+            userId: own.user_id,
+            sessionEpoch: own.session_epoch,
+            allowed: true,
+          },
+          {
+            userId: peer.user_id,
+            sessionEpoch: peer.session_epoch,
+            allowed: false,
+          },
+        ];
+        const prior = await recordingRow(tx, context, requestId);
+        if (prior) {
+          if (
+            prior.requester_id !== own.user_id ||
+            prior.kind !== input.kind ||
+            prior.base_revision !== input.expectedRevision ||
+            !participants.every((p) =>
+              prior.participants.some(
+                (old) =>
+                  old.userId === p.userId &&
+                  old.sessionEpoch === p.sessionEpoch,
+              ),
+            )
+          )
+            return fail("IDEMPOTENCY_CONFLICT");
+          return recordingView(tx, context, prior);
+        }
+        if (input.expectedRevision !== context.control.consent_revision)
+          return fail("MEDIA_CONSENT_CHANGED");
+        const latest = await recordingRow(tx, context);
+        if (
+          latest &&
+          ["requested", "approved", "recording"].includes(
+            (await recordingView(tx, context, latest)).state,
+          )
+        )
+          return fail("MEDIA_RECORDING_BUSY");
+        const count = Number(
+          (
+            await tx.query<{ count: string }>(
+              "SELECT count(*)::text count FROM community_room_recording_requests WHERE room_id=$1 AND requester_id=$2",
+              [context.match.id, p.userId],
+            )
+          ).rows[0]!.count,
+        );
+        if (count >= MEDIA_LIMITS.recordingRequestsPerAccount)
+          return fail("MEDIA_RECORDING_LIMIT", 429);
+        await tx.query(
+          "UPDATE community_room_recording_requests SET state='stopped' WHERE room_id=$1 AND state IN ('requested','approved','recording')",
+          [context.match.id],
+        );
+        const current = await advanceRevision(tx, context);
+        const row = (
+          await tx.query<Recording>(
+            "INSERT INTO community_room_recording_requests(room_id,request_id,requester_id,kind,base_revision,revision,state,participants,expires_at,created_at) VALUES($1,$2,$3,$4,$5,$6,'requested',$7,$8,$9) RETURNING *",
+            [
+              context.match.id,
+              requestId,
+              p.userId,
+              input.kind,
+              input.expectedRevision,
+              current,
+              JSON.stringify(participants),
+              new Date(
+                Math.min(
+                  +context.match.deadline,
+                  +context.at + MEDIA_LIMITS.recordingRequestSeconds * 1000,
+                ),
+              ),
+              context.at,
+            ],
+          )
+        ).rows[0]!;
+        return recordingView(tx, context, row);
+      });
+    },
+    async decideRecording(
+      p: Principal,
+      roomId: string,
+      sessionEpoch: string,
+      input: { requestId: string; expectedRevision: number; allow: boolean },
+    ) {
+      uuid(input.requestId);
+      revision(input.expectedRevision);
+      if (typeof input.allow !== "boolean") return fail("INVALID_INPUT", 400);
+      return locked(p, roomId, async (tx, context) => {
+        const row = await recordingFor(
+          tx,
+          p,
+          context,
+          sessionEpoch,
+          input.requestId,
+        );
+        if (row.requester_id === uuid(p.userId))
+          return fail("MEDIA_RECORDING_NOT_PEER", 403);
+        if (row.decision_base_revision !== null) {
+          if (
+            row.decision_base_revision !== input.expectedRevision ||
+            row.decision_allowed !== input.allow
+          )
+            return fail("IDEMPOTENCY_CONFLICT");
+          return recordingView(tx, context, row);
+        }
+        if (
+          (await recordingView(tx, context, row)).state === "stopped" ||
+          row.state === "denied"
+        )
+          return fail("MEDIA_CONSENT_ENDED");
+        if (
+          row.state !== "requested" ||
+          row.revision !== input.expectedRevision ||
+          input.expectedRevision !== context.control.consent_revision
+        )
+          return fail("MEDIA_CONSENT_CHANGED");
+        const participants = row.participants.map((peer) => ({
+          ...peer,
+          allowed: peer.userId === uuid(p.userId) ? input.allow : peer.allowed,
+        }));
+        const current = await advanceRevision(tx, context);
+        const updated = (
+          await tx.query<Recording>(
+            "UPDATE community_room_recording_requests SET state=$3,revision=$4,participants=$5,decision_base_revision=$6,decision_allowed=$7 WHERE room_id=$1 AND request_id=$2 RETURNING *",
+            [
+              context.match.id,
+              row.request_id,
+              input.allow ? "approved" : "denied",
+              current,
+              JSON.stringify(participants),
+              input.expectedRevision,
+              input.allow,
+            ],
+          )
+        ).rows[0]!;
+        return recordingView(tx, context, updated);
+      });
+    },
+    async startRecording(
+      p: Principal,
+      roomId: string,
+      sessionEpoch: string,
+      input: { requestId: string; expectedRevision: number },
+    ) {
+      uuid(input.requestId);
+      revision(input.expectedRevision);
+      return locked(p, roomId, async (tx, context) => {
+        const row = await recordingFor(
+          tx,
+          p,
+          context,
+          sessionEpoch,
+          input.requestId,
+        );
+        if (row.requester_id !== uuid(p.userId))
+          return fail("MEDIA_RECORDING_NOT_REQUESTER", 403);
+        const grant = await recordingView(tx, context, row);
+        if (grant.state === "stopped" || grant.state === "denied")
+          return fail("MEDIA_CONSENT_ENDED");
+        if (grant.state === "requested") return fail("MEDIA_CONSENT_PENDING");
+        if (
+          !recordingGrantIsCurrent(
+            grant,
+            await view(
+              tx,
+              p,
+              context,
+              await owned(tx, p, context, sessionEpoch),
+            ),
+          )
+        )
+          return fail("MEDIA_CONSENT_ENDED");
+        if (row.start_base_revision !== null) {
+          if (row.start_base_revision !== input.expectedRevision)
+            return fail("IDEMPOTENCY_CONFLICT");
+          return grant;
+        }
+        if (
+          row.revision !== input.expectedRevision ||
+          input.expectedRevision !== context.control.consent_revision
+        )
+          return fail("MEDIA_CONSENT_CHANGED");
+        const current = await advanceRevision(tx, context);
+        const updated = (
+          await tx.query<Recording>(
+            "UPDATE community_room_recording_requests SET state='recording',revision=$3,start_base_revision=$4,expires_at=$5 WHERE room_id=$1 AND request_id=$2 RETURNING *",
+            [
+              context.match.id,
+              row.request_id,
+              current,
+              input.expectedRevision,
+              new Date(
+                Math.min(
+                  +context.match.deadline,
+                  +context.at + MEDIA_LIMITS.recordingSeconds * 1000,
+                ),
+              ),
+            ],
+          )
+        ).rows[0]!;
+        return recordingView(tx, context, updated);
+      });
+    },
+    async stopRecording(
+      p: Principal,
+      roomId: string,
+      sessionEpoch: string,
+      input: { requestId: string },
+    ) {
+      uuid(input.requestId);
+      return locked(p, roomId, async (tx, context) => {
+        const row = await recordingFor(
+          tx,
+          p,
+          context,
+          sessionEpoch,
+          input.requestId,
+        );
+        if (row.state === "stopped" || row.state === "denied")
+          return recordingView(tx, context, row);
+        const current = await advanceRevision(tx, context);
+        const updated = (
+          await tx.query<Recording>(
+            "UPDATE community_room_recording_requests SET state='stopped',revision=$3 WHERE room_id=$1 AND request_id=$2 RETURNING *",
+            [context.match.id, row.request_id, current],
+          )
+        ).rows[0]!;
+        return recordingView(tx, context, updated);
+      });
+    },
     async claim(p: Principal, roomId: string, sessionEpoch: string) {
       const epoch = uuid(sessionEpoch);
       return locked(p, roomId, async (tx, context) => {
