@@ -67,6 +67,29 @@ class ReviewedBoundaryTests(unittest.TestCase):
             self.assertEqual([p['text'] for p in pipeline.plan_entry(entry)],
                              [p['text'] for p in pipeline.base.aligned_segments(entry, max_units=40)], asset['id'])
 
+    def test_actual_rejected_writing_and_speaking_boundaries_preserve_text_and_keep_unaffected_parts(self):
+        entries = json.loads((ROOT / 'scripts/audio-input.json').read_text(encoding='utf-8'))
+        reviewed = {
+            'zh-4-16-writing-extended-model': {
+                '，范围选全部页面。这会另外生成文件，不是只把名字改成',
+                '，也不应该覆盖原稿。打开新文件后要检查两页和表格是否完整。如果右边截掉，',
+            },
+            'zh-4-16-speaking-model': {'。改名字不会改变格式。新文件能打开也要看表格有没有截掉，有问题回原稿调版式再导出。'},
+        }
+        for source_id, rejected in reviewed.items():
+            entry = next(e for e in entries if e['id'] == source_id)
+            original = pipeline.base.aligned_segments(entry, max_units=40)
+            expected = [text for p in original for text in
+                        ([p['text'][:1],*pipeline.source_chunks(p['text'][1:],20,protected_phrases=pipeline.base.CONTEXT_PHRASES)]
+                         if p['text'] in rejected else [p['text']])]
+            parts = pipeline.plan_entry(entry)
+            self.assertEqual([p['text'] for p in parts], expected, source_id)
+            self.assertEqual(''.join(p['text'] for p in parts), entry['text'])
+            self.assertFalse(rejected.intersection(p['text'] for p in parts))
+            for altered in [dict(entry, id='not-reviewed'),dict(entry,text=entry['text']+'新')]:
+                self.assertEqual([p['text'] for p in pipeline.plan_entry(altered)],
+                                 [p['text'] for p in pipeline.base.aligned_segments(altered,max_units=40)])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -23,10 +23,19 @@ from audio.quality import verify_edge_voice
 def plan_entry(entry):
     parts=[]
     segments=base.aligned_segments(entry, max_units=40)
-    if (entry['id']=='zh-4-16' and hashlib.sha256(entry['text'].encode()).hexdigest()==
-            '6f39fc8a7b6aff196557e047caf9006f5b8a37d08f9929c76709f50a9e51e30f'):
-        rejected={'04bccf2d0a963e0c5a8a36dd0de7b17883167a9b9f39eca0522ce8ac5aa08ca0',
-                  '31b3e07bbb58ba80105bafb0f08cdfbebcadb9beea8480900786cae01feabba3'}
+    reviews={
+        'zh-4-16':('6f39fc8a7b6aff196557e047caf9006f5b8a37d08f9929c76709f50a9e51e30f',{
+            '04bccf2d0a963e0c5a8a36dd0de7b17883167a9b9f39eca0522ce8ac5aa08ca0',
+            '31b3e07bbb58ba80105bafb0f08cdfbebcadb9beea8480900786cae01feabba3'}),
+        'zh-4-16-writing-extended-model':('87f75ca509befe63188d1a05b8deecd434f2328441c841ce47ae5d043fd9cc77',{
+            'caa180ff2d297e87048e6443e2414f289864b82172b612be59eb681b68158e23',
+            '8e9a0d83ae41256060e442add6caf8b8493d550daf083926e959d65d4c3bf433'}),
+        'zh-4-16-speaking-model':('984f531690d1c3086eb9eda20f9961d67fa95ee1a46fdcba09e3bbae542e697a',{
+            'f2ab81a2a823fdd4c494a6b955c9cdcf97b06c14f32c470a76bf041444e832c2'}),
+    }
+    review=reviews.get(entry['id'])
+    if (review and entry['language']=='zh' and hashlib.sha256(entry['text'].encode()).hexdigest()==review[0]):
+        rejected=review[1]
         if any(sum(hashlib.sha256(s['text'].encode()).hexdigest()==digest for s in segments)!=1 for digest in rejected):
             raise ValueError('Reviewed PDF boundary no longer matches its source plan')
         segments=[{**segment,'text':chunk} for segment in segments
