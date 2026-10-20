@@ -258,6 +258,59 @@ test("course access: preserve existing access, allow verified advanced entry and
       ).json().data.access.state,
       "granted",
     );
+    const foundationOwner = randomUUID();
+    await app.inject({
+      method: "POST",
+      url: "/v1/enrollments",
+      headers: headers(foundationOwner),
+      payload: { courseId: "en-everyday", goals: [] },
+    });
+    const foundationPlacement = await app.inject({
+      method: "POST",
+      url: "/v1/placement",
+      headers: headers(foundationOwner),
+      payload: { courseId: "en-everyday" },
+    });
+    assert.equal(foundationPlacement.statusCode, 201, foundationPlacement.body);
+    const foundationSnapshot = (
+      await db.query<{ content: ContentLesson }>(
+        "SELECT content FROM learning_attempts WHERE id=$1",
+        [foundationPlacement.json().data.id],
+      )
+    ).rows[0]!.content;
+    assert.deepEqual(
+      foundationSnapshot.placementAccess?.coveredDiagnosticLevels,
+      [1, 2, 3, 4, 5, 6],
+      "Choosing Foundation must still detect advanced language ability",
+    );
+    const foundationResult = await app.inject({
+      method: "POST",
+      url: `/v1/attempts/${foundationPlacement.json().data.id}/submit`,
+      headers: headers(foundationOwner),
+      payload: {
+        answers: Object.fromEntries(
+          foundationSnapshot.questions.map((q) => [q.id, q.answer]),
+        ),
+      },
+    });
+    assert.equal(foundationResult.statusCode, 200, foundationResult.body);
+    const foundationEnrollment = (
+      await scoped.enrollments({ ...principal, userId: foundationOwner })
+    )[0]!;
+    assert.equal(foundationEnrollment.placementLevel, 6);
+    const foundationCourse = (
+      await app.inject({
+        method: "GET",
+        url: "/v1/courses/en-everyday",
+        headers: headers(foundationOwner),
+      })
+    ).json().data;
+    assert.equal(foundationCourse.access.state, "granted");
+    assert.equal(
+      foundationCourse.access.recommendedCourseId,
+      "en-c2",
+      "A learner who chose Foundation must be directed to their demonstrated level",
+    );
   } finally {
     await app?.close();
     await before.close();

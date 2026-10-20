@@ -325,6 +325,16 @@ export function CoursePage({ id }: { id: string }) {
                     enrollment={e}
                     lessons={state.data.lessons}
                   />
+                  {accessAllowed && state.data.access?.recommendedCourseId && (
+                    <button
+                      className="primary"
+                      onClick={() =>
+                        go(`courses/${state.data!.access!.recommendedCourseId}`)
+                      }
+                    >
+                      {checkpointCopy(locale).suggested}
+                    </button>
+                  )}
                   {accessAllowed && state.data.checkpointAvailable && (
                     <button onClick={() => go(`checkpoint/${id}`)}>
                       {checkpointCopy(locale).title}

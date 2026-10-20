@@ -67,14 +67,20 @@ export async function courseAccessState(
   if (!row)
     throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
   const recommended =
-    !row.granted && row.placement_level !== null
+    row.placement_level !== null
       ? ((
           await client.query<{ id: string }>(
             `SELECT c.id FROM courses c JOIN languages l ON l.code=c.language JOIN curriculum_heads h ON h.course_id=c.id JOIN curriculum_releases r ON r.id=h.release_id AND r.sealed
      JOIN LATERAL (SELECT min((v.content->>'level')::integer) AS minimum_level FROM curriculum_release_lessons p JOIN lesson_revisions v ON v.lesson_id=p.lesson_id AND v.version=p.lesson_version WHERE p.release_id=r.id AND p.required) b ON b.minimum_level IS NOT NULL
-     WHERE c.language=$1 AND c.id<>$2 AND c.published AND l.state='published' AND b.minimum_level<=$3
+     WHERE c.language=$1 AND c.id<>$2 AND c.published AND l.state='published' AND b.minimum_level<=$3 AND (NOT $4::boolean OR b.minimum_level>$5)
      ORDER BY b.minimum_level DESC,(r.course->>'level'='Foundation'),c.id LIMIT 1`,
-            [row.language, courseId, row.placement_level],
+            [
+              row.language,
+              courseId,
+              row.placement_level,
+              row.granted,
+              row.minimum_level,
+            ],
           )
         ).rows[0]?.id ?? null)
       : null;

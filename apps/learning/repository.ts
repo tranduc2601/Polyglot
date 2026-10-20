@@ -700,9 +700,11 @@ export async function createLearningRepository(
             ),
           )
           .slice(0, 6);
+        const accessSchema = await hasCourseAccessSchema(tx);
         const rich =
-          course.level !== "Foundation" &&
-          contentRows.some((row) => row.content.unit);
+          accessSchema ||
+          (course.level !== "Foundation" &&
+            contentRows.some((row) => row.content.unit));
         const richRows = rich
           ? (
               await tx.query<{ content: ContentLesson }>(
@@ -711,7 +713,7 @@ export async function createLearningRepository(
               )
             ).rows
           : [];
-        const diagnostic = rich
+        const diagnostic = richRows.length
           ? diagnosticBank(
               richRows.map((row) => row.content),
               principal.userId,
@@ -728,7 +730,7 @@ export async function createLearningRepository(
           ...contentRows[0]!.content,
           id: `placement-${courseId}`,
           questions: bank,
-          ...((await hasCourseAccessSchema(tx))
+          ...(accessSchema
             ? {
                 placementAccess: {
                   policy: courseEntryPolicy(
