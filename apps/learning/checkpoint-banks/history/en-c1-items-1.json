@@ -1,0 +1,570 @@
+{
+  "schemaVersion": 1,
+  "courseId": "en-c1",
+  "revision": "p08-en-c1-items-1",
+  "blueprintRevision": "p08-source-pairs-1",
+  "provenance": "AI-SYNTHESIZED",
+  "reviewStatus": "author-checked",
+  "entries": [
+    {
+      "lessonId": "en-c1-01",
+      "sourceSha256": "0b3e7412156b31f9cf225066cbfbfb05051293af7f810946f872ebefce00d944",
+      "reading": {
+        "prompt": "Which evaluation design responds to both the promising use figures and the representation concern?",
+        "options": [
+          "Survey only the most frequent digital borrowers again",
+          "Remove printed books before asking why people declined",
+          "Retain printed access, broaden recruitment and report use and satisfaction separately",
+          "Treat all nonparticipants as opposed to enlarged text"
+        ],
+        "answer": "Retain printed access, broaden recruitment and report use and satisfaction separately",
+        "feedback": "A broader supported pilot can investigate barriers and distinguish use from satisfaction without prematurely reducing print provision.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What interpretation of nonparticipation does Noor explicitly reject?",
+        "options": [
+          "Absence necessarily expresses resistance rather than a possible practical barrier",
+          "Nonparticipants may have missed the survey",
+          "Reliable devices can affect volunteering",
+          "Digital features can benefit some existing print readers"
+        ],
+        "answer": "Absence necessarily expresses resistance rather than a possible practical barrier",
+        "feedback": "Noor objects to treating absence as resistance when access barriers or missing survey contact may explain it.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-02",
+      "sourceSha256": "829a4e5d3494bd0fa75f8628b61140b1edd6526eca1163e507e5fdc57b63fdb4",
+      "reading": {
+        "prompt": "Which comparison would unfairly favour a preferred arrangement by definition?",
+        "options": [
+          "Compare access to help and focused work under each option",
+          "Count only visible office contact as successful coordination",
+          "Check whether new members' unanswered questions decline",
+          "Record the attendance burden alongside collective benefits"
+        ],
+        "answer": "Count only visible office contact as successful coordination",
+        "feedback": "A metric equating successful coordination with visible office contact builds the office preference into the criterion.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which package does Arun offer as an alternative rather than no coordination at all?",
+        "options": [
+          "No common availability and no support for newcomers",
+          "Compulsory client meetings every day",
+          "Removal of every shared question channel",
+          "Scheduled team overlap, a question channel and an induction partnership"
+        ],
+        "answer": "Scheduled team overlap, a question channel and an induction partnership",
+        "feedback": "Arun accepts coordination needs and proposes specific alternative mechanisms.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-03",
+      "sourceSha256": "b86298c1c53c29e128deeff611ba1e8b7b498b29f42736df876e66707ba1d757",
+      "reading": {
+        "prompt": "Which pair of observations can both hold without showing that the evening alone reached new audiences?",
+        "options": [
+          "Weekly visits fell while daily visits doubled.",
+          "Every later visitor was independently confirmed as new.",
+          "Weekly visits rose to two hundred while visits per open day stayed at fifty.",
+          "Weekly visits stayed at one hundred and fifty on four open days."
+        ],
+        "answer": "Weekly visits rose to two hundred while visits per open day stayed at fifty.",
+        "feedback": "The comparison is 150 over 3 days and 200 over 4: weekly totals rise while the daily average remains 50.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which simultaneous change provides another possible reason for increased attendance?",
+        "options": [
+          "A temporary exhibition began during the experiment week.",
+          "The museum had removed its entire collection.",
+          "Every visitor received a compulsory new identity card.",
+          "The museum had closed all daytime sessions."
+        ],
+        "answer": "A temporary exhibition began during the experiment week.",
+        "feedback": "A temporary exhibition began that week, so extra evening access is not the only possible influence.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-04",
+      "sourceSha256": "ad476f257ee20dd568a0726a9d5026246f24b40fabab172b51de23bd19676bbb",
+      "reading": {
+        "prompt": "Which test of the revised public explanation goes beyond merely shortening technical vocabulary?",
+        "options": [
+          "Ask whether readers remember every appendix term",
+          "Remove the expected benefit so only uncertainty remains",
+          "Promise access in every weather to avoid confusion",
+          "Check that readers can identify the benefit, limit and responsible upkeep party"
+        ],
+        "answer": "Check that readers can identify the benefit, limit and responsible upkeep party",
+        "feedback": "The panel needs a usable explanation preserving the benefit, consequential conditions and operational responsibility.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. How extensive is the benefit promised by Leila's actual estimate?",
+        "options": [
+          "Complete usability in all weather",
+          "A moderate expected improvement under drainage and maintenance assumptions",
+          "A guarantee that maintenance will never be needed",
+          "A statement that no benefit is possible"
+        ],
+        "answer": "A moderate expected improvement under drainage and maintenance assumptions",
+        "feedback": "The estimate is moderate and conditional, not an all-weather guarantee.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-05",
+      "sourceSha256": "9a35f85dcac582b46f2570d895aa98eee51d8f5d212eb46f36e284b6e176bdc1",
+      "reading": {
+        "prompt": "What could the committee acknowledge without claiming to know whether a covered venue would have saved the event?",
+        "options": [
+          "It had checked and secured an alternative that nobody wanted.",
+          "Every attendee had been told before travelling.",
+          "It failed to check the discussed alternative and informed the public too late.",
+          "The weather proved every organizational choice unavoidable."
+        ],
+        "answer": "It failed to check the discussed alternative and informed the public too late.",
+        "feedback": "The review supports the omitted availability check and communication delay, not the untested success of an alternative.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which promise would be more checkable than a guarantee that nothing similar will ever happen again?",
+        "options": [
+          "Name a decision contact and set a future notification deadline",
+          "Guarantee that severe rain will never recur",
+          "Demand that every visitor forgive the committee",
+          "Offer regret without any specific action"
+        ],
+        "answer": "Name a decision contact and set a future notification deadline",
+        "feedback": "Named responsibilities and a notification deadline are observable process commitments; weather and forgiveness cannot be guaranteed.",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "en-c1-06",
+      "sourceSha256": "ba0dd259f320243e826083857e41fee97b2f0258690864f09c05984091012413",
+      "reading": {
+        "prompt": "If connection reliability is chosen as the first trial purpose, which remaining cost must still be disclosed?",
+        "options": [
+          "The extension has permanently solved the outlying-area problem.",
+          "Both options can be fully provided with the same limited staff.",
+          "No traveler will have to make any booking.",
+          "Some late-shift travelers still face the shuttle booking requirement."
+        ],
+        "answer": "Some late-shift travelers still face the shuttle booking requirement.",
+        "feedback": "Prioritizing coordinated connections leaves a booking burden for some travelers; that cost does not disappear.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which difference gives coordinated shuttles a geographic advantage over the proposed extension?",
+        "options": [
+          "The extension already reaches every neighborhood.",
+          "The shuttle reaches an outlying neighborhood the extended bus would still miss.",
+          "The shuttle avoids every possible delay without a trial.",
+          "Only the extension serves the outlying area."
+        ],
+        "answer": "The shuttle reaches an outlying neighborhood the extended bus would still miss.",
+        "feedback": "Kofi says the existing shuttle reaches the neighborhood the extension would not cover.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-07",
+      "sourceSha256": "2bec9ee9e5ef38d172ca23d505d72ceaf9c0e23ec084be4d57d0b2e382f850d2",
+      "reading": {
+        "prompt": "What information would allow the two value frames to be tested against practical commitments?",
+        "options": [
+          "Only a vote on which metaphor sounds stronger",
+          "A rule that every unpaid activity counts as waste",
+          "Comparable operating plans covering repairs, coordination and displaced uses",
+          "A declaration that removing metaphors removes every value judgment"
+        ],
+        "answer": "Comparable operating plans covering repairs, coordination and displaced uses",
+        "feedback": "Operating plans can reveal whether each use can be sustained and what existing activity would be displaced.",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "Listen. Which concession appears in Grace's workshop editorial?",
+        "options": [
+          "Some current informal meetings would need another location.",
+          "No repairs would ever be necessary.",
+          "The building has no existing use of any kind.",
+          "Community meetings have already been permanently funded."
+        ],
+        "answer": "Some current informal meetings would need another location.",
+        "feedback": "Grace acknowledges that informal meetings would have to move, despite the dead-space framing.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-08",
+      "sourceSha256": "83412b523dd97205f0d934ad08e0553eb72fccc1cd3dd7b220208fb2ebaeb4e9",
+      "reading": {
+        "prompt": "What additional claim would wrongly extend Arlo task result into an outcome not measured there?",
+        "options": [
+          "The unfamiliar images may affect performance.",
+          "The task showed little immediate accuracy change after reading.",
+          "There was no opportunity to ask questions.",
+          "Learners must therefore have felt no more engaged after reading."
+        ],
+        "answer": "Learners must therefore have felt no more engaged after reading.",
+        "feedback": "A scored identification task does not establish whether engagement or reported confidence changed.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What opportunity do several interviewees in Signe report value?",
+        "options": [
+          "A guaranteed perfect score in every identification task",
+          "Discussing uncertain observations with an instructor",
+          "Avoiding every need to identify plants",
+          "Receiving proof that confidence equals accuracy"
+        ],
+        "answer": "Discussing uncertain observations with an instructor",
+        "feedback": "Several participants valued being able to discuss uncertain observations during the guided walk.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-09",
+      "sourceSha256": "275dcf259a1a5b129f0370aa903a98ecec569140a173ab5dd1e7cfb6244452ca",
+      "reading": {
+        "prompt": "Which proposed event would fit the mediator's limited trial rather than an exaggerated version of Leon's request?",
+        "options": [
+          "Amplified late-night entertainment without notice",
+          "Any performance whenever its organizer arrives",
+          "An unamplified daytime event under a published application process",
+          "A permanent ban on every gathering including quiet poetry"
+        ],
+        "answer": "An unamplified daytime event under a published application process",
+        "feedback": "The tentative trial concerns unamplified daytime events with notice and a procedure, subject to unresolved conditions.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What example shows that Amira position is not opposition to every gathering?",
+        "options": [
+          "She attended a small daytime poetry reading.",
+          "She asked for unrestricted amplified concerts.",
+          "She agreed that no quiet alternative is needed.",
+          "She opposed all public use before the consultation."
+        ],
+        "answer": "She attended a small daytime poetry reading.",
+        "feedback": "Amira has attended a small poetry reading; her concerns involve predictability, volume and quiet access.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-10",
+      "sourceSha256": "04e5e2bd1d7251b43be62359193269ad85c0000a1109834770a0e182019aa88b",
+      "reading": {
+        "prompt": "Which next-step summary preserves the dependency rather than turning cooperation into full approval?",
+        "options": [
+          "The family has approved all online captions because it welcomes scanning.",
+          "The opening can proceed on any date regardless of selection.",
+          "The image list is unnecessary once the archive offers support.",
+          "Send the complete list first, confirm selection, and retain separate approval of final online captions."
+        ],
+        "answer": "Send the complete list first, confirm selection, and retain separate approval of final online captions.",
+        "feedback": "Selection depends on the list, while online use remains subject to final-caption approval.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What personal content makes Daria request caption changes before online use?",
+        "options": [
+          "Every object in the archive collection",
+          "Details about living relatives",
+          "Only the date of the next exhibition",
+          "Unrelated comments about train schedules"
+        ],
+        "answer": "Details about living relatives",
+        "feedback": "Some captions contain personal details about living relatives, so Daria requests changes and final review.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-11",
+      "sourceSha256": "36c04e5a299f33960b972aa20a90d361c2d4cdeb9161805f98308db82cfa8a85",
+      "reading": {
+        "prompt": "Which revision could answer Ivo's contextual concern while retaining Rhea's focus on ordinary experience?",
+        "options": [
+          "Replace the documentary with a complete engineering planning report",
+          "Declare the director intention proof that no viewer can disagree",
+          "Add a brief indication of the future reopening without removing the worker-focused account",
+          "Remove every interview and retain only the empty platform"
+        ],
+        "answer": "Add a brief indication of the future reopening without removing the worker-focused account",
+        "feedback": "A short future indication could contextualize temporary departure without turning the film into an administrative report.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which people are followed by the documentary, beyond its repeated platform images?",
+        "options": [
+          "Cleaners, commuters and a café owner",
+          "Only engineers approving a full rebuilding contract",
+          "Only the director and the critic debating taste",
+          "A museum curator and plant-identification volunteers"
+        ],
+        "answer": "Cleaners, commuters and a café owner",
+        "feedback": "The film follows cleaners, commuters and a café owner during the final week.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-12",
+      "sourceSha256": "d4b062d2ea29e29feffc33492a037999793171ae6f4f9122b2282de9c3e6de60",
+      "reading": {
+        "prompt": "Which review plan addresses both the participation promise and Omar resource concern?",
+        "options": [
+          "Celebrate only the busiest evening",
+          "Treat first-time self-reports as proof of sustained return",
+          "Ignore daytime provision because evenings sound like an addition",
+          "Track repeat versus first visits, volunteer availability and displaced daytime support"
+        ],
+        "answer": "Track repeat versus first visits, volunteer availability and displaced daytime support",
+        "feedback": "The proposed continuation should assess use, staffing reliability and the service displaced by shared coordinator hours.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which duties are initially assumed to be covered by volunteers?",
+        "options": [
+          "All public funding decisions",
+          "Arranging seating and cleaning up",
+          "Replacing the paid coordinator permanently",
+          "Providing every daytime assistance hour"
+        ],
+        "answer": "Arranging seating and cleaning up",
+        "feedback": "Nia's plan assumes volunteers will arrange seating and clean up; reliable availability remains a condition.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-13",
+      "sourceSha256": "d92a4e7341c7e202ee1ad5f6ff92e1195649db28ea810a9772c082250c04cd52",
+      "reading": {
+        "prompt": "Which numerical account preserves assignment and follow-up as different populations?",
+        "options": [
+          "All sixty-four returned, with thirty-two in each follow-up group.",
+          "Twenty-eight and thirty-one were the original assigned groups.",
+          "Sixty-four were assigned initially; fifty-nine returned after two weeks.",
+          "Five missing participants were all known to have scored zero."
+        ],
+        "answer": "Sixty-four were assigned initially; fifty-nine returned after two weeks.",
+        "feedback": "There were 32 + 32 initial assignments, then 28 + 31 follow-ups; five outcomes are not explained.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What does the two-point difference between fourteen and twelve actually compare?",
+        "options": [
+          "The returning groups' average scores on the two-week task",
+          "Every individual improvement from a reported baseline score",
+          "Children and professional gardeners in a representative census",
+          "Guaranteed gains for each adult who sees any picture"
+        ],
+        "answer": "The returning groups' average scores on the two-week task",
+        "feedback": "Fourteen and twelve are follow-up averages among returning groups, not each person's score change.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-14",
+      "sourceSha256": "8fe9c5b3fab688246670810e4016ad05893f2037a02b70259c21893c99f77240",
+      "reading": {
+        "prompt": "Why cannot a named owner beside a checklist item alone certify a usable launch schedule?",
+        "options": [
+          "Naming an owner automatically approves every fee.",
+          "Omar has refused all coordination responsibility.",
+          "Nadia has promised indefinite support after Tuesday.",
+          "Some listed owners have not accepted the new deadlines, and required conditions remain unresolved."
+        ],
+        "answer": "Some listed owners have not accepted the new deadlines, and required conditions remain unresolved.",
+        "feedback": "Ownership labels do not establish deadline acceptance or completion of access, fee and trainer dependencies.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What remains the status of the alternative room Omar proposes checking?",
+        "options": [
+          "A booking already confirmed to all participants",
+          "A possibility awaiting verification",
+          "A room whose accessibility has already been guaranteed",
+          "An authorization to publish immediately"
+        ],
+        "answer": "A possibility awaiting verification",
+        "feedback": "Checking an alternative is a suggestion, not a confirmed booking or completed fallback.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-15",
+      "sourceSha256": "7268b9ef1f5f312221655eb30eef92cb7462bcba2bf2ec514ade7858af73e396",
+      "reading": {
+        "prompt": "What practical error could follow the translated registration sentence even if it reads fluently?",
+        "options": [
+          "A recipient would necessarily reject every translation.",
+          "The office would have approved all language directions.",
+          "A user might stop checking after sending instead of waiting for office receipt and confirmation.",
+          "The form would automatically be received because its name is translated."
+        ],
+        "answer": "A user might stop checking after sending instead of waiting for office receipt and confirmation.",
+        "feedback": "The mistranslation substitutes sending for receiving and turns a not-yet-confirmed stage into confirmation.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What do the reviewers' criteria actually allow acceptable to mean?",
+        "options": [
+          "Adequate for the intended routine-notice task, without every word being flawless",
+          "Perfect in every subject and language direction",
+          "Every consequential error has been prevented forever",
+          "All translated sentences have been independently verified by every user"
+        ],
+        "answer": "Adequate for the intended routine-notice task, without every word being flawless",
+        "feedback": "The task-based joint classification is about intended routine use, not universal word-perfect accuracy.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-16",
+      "sourceSha256": "c662e32044a6426b332b55e0c5891e1ec78ec2db09f4cca2e1de923facf54217",
+      "reading": {
+        "prompt": "Which statement distinguishes transaction count from both average value and total trading?",
+        "options": [
+          "More transactions proves more unique customers and higher total receipts.",
+          "A lower mean proves every individual product price fell by the same amount.",
+          "The card dataset already includes all cash purchases.",
+          "Card transactions rose while their mean value fell; neither uniquely counts shoppers or covers cash."
+        ],
+        "answer": "Card transactions rose while their mean value fell; neither uniquely counts shoppers or covers cash.",
+        "feedback": "The count and value concern recorded card activity only; repetition by one shopper and missing cash prevent the broader inference.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which explanation from the stock coordinator can coexist with the discount explanation?",
+        "options": [
+          "Every shop product became more expensive.",
+          "Unavailable expensive ranges changed the product mix and postponed larger orders.",
+          "The transaction count actually fell to zero.",
+          "All buyers permanently abandoned the cooperative."
+        ],
+        "answer": "Unavailable expensive ranges changed the product mix and postponed larger orders.",
+        "feedback": "Missing higher-priced ranges could reduce transaction value alongside discounts; their contribution is not quantified.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-17",
+      "sourceSha256": "91208074f62b2f80d07345adaa4ab45c22e200be7e313a56d7fdbe495f8c4b68",
+      "reading": {
+        "prompt": "Which argument makes the coordinator's recommendation a reasoned priority rather than a direct deduction from counts?",
+        "options": [
+          "Seventy bookings automatically require seventy per cent of all evenings forever.",
+          "Twelve signatories are proven to be every unserved resident.",
+          "A broader range of usable opportunities is valued, while schedule displacement is acknowledged and reviewed.",
+          "Calling the booking record objective removes every value choice."
+        ],
+        "answer": "A broader range of usable opportunities is valued, while schedule displacement is acknowledged and reviewed.",
+        "feedback": "The allocation rests on explicit access values linked to evidence, costs and a trial, not a formula from bookings or signatures.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Before introducing quiet evenings, what opportunity should current groups receive?",
+        "options": [
+          "See proposed dates and discuss conflicts",
+          "Lose their bookings without any notice",
+          "Be told their social activities have no value",
+          "Approve every request without resource limits"
+        ],
+        "answer": "See proposed dates and discuss conflicts",
+        "feedback": "Current groups should see dates and have a route to discuss conflicts before their schedules change.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-18",
+      "sourceSha256": "b56a3110af57358abcd7282efd13a2ab8e933b126731cead9ba51f91749c4725",
+      "reading": {
+        "prompt": "How does the alternative handle someone arriving after the first planned pause?",
+        "options": [
+          "Guarantees immediate entry at any moment",
+          "Cancels the presentation for that person alone",
+          "Blames the person's motive without checking constraints",
+          "Uses existing catch-up material and asks about a later session"
+        ],
+        "answer": "Uses existing catch-up material and asks about a later session",
+        "feedback": "The alternative has a boundary: arrival after the pause leads to catch-up material and a later-session inquiry.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Under what staffing circumstances is the initial two-evening trial proposed?",
+        "options": [
+          "Assuming a new volunteer is always available without checking",
+          "On evenings when support is already scheduled",
+          "Only after dismissing the facilitator's attention concern",
+          "With no seats near an entrance and no room-layout check"
+        ],
+        "answer": "On evenings when support is already scheduled",
+        "feedback": "The learner narrows the trial to two evenings with support already scheduled, acknowledging staffing constraints.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-19",
+      "sourceSha256": "ff32ce81242587e78cc0e8571f3a4d264196d90c09b99c0c65148b8742ee16e3",
+      "reading": {
+        "prompt": "Which sentence preserves both Mina's contribution and the scale of her impact evidence?",
+        "options": [
+          "She independently led the entire programme and measured benefits for everyone.",
+          "She attended two sessions and wrote all materials without checking.",
+          "She co-facilitated two of six sessions and has one learner comment on the clearer sheet.",
+          "She proved a quantified rise in participation across the community."
+        ],
+        "answer": "She co-facilitated two of six sessions and has one learner comment on the clearer sheet.",
+        "feedback": "The notes support a shared contribution and one learner report, not sole leadership or measured general impact.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. Which question makes further study relevant to Mina's reflection?",
+        "options": [
+          "How to check explanations systematically rather than rely only on her own sense of clarity",
+          "How to replace the team biography with an invented individual achievement",
+          "How to claim every learner improved without an evaluation",
+          "How to remove all concrete activity from the statement"
+        ],
+        "answer": "How to check explanations systematically rather than rely only on her own sense of clarity",
+        "feedback": "Mina wants systematic ways to check explanations, linked to an actual unclear sentence she helped revise.",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "en-c1-20",
+      "sourceSha256": "0af371cc6ac599c380d4ce53de46bac8c3e910bf46772fa5d8dc144bb70f78a4",
+      "reading": {
+        "prompt": "Why is little extra cost not established by the repair log even though it reports specific hours?",
+        "options": [
+          "Maintenance declined while loans fell.",
+          "Volunteer enthusiasm is a measurement of every duty.",
+          "The log covers all spending and proves total resource sufficiency.",
+          "Maintenance rose, other duties are outside the log and the causes of the increase are not isolated."
+        ],
+        "answer": "Maintenance rose, other duties are outside the log and the causes of the increase are not isolated.",
+        "feedback": "The log raises a repair-capacity question but cannot supply a complete cost or causal account.",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "Listen. What change is deliberately not included immediately in the proposed six-week extension?",
+        "options": [
+          "Recording actual use",
+          "Adding stock",
+          "Testing a covered alternative collection slot",
+          "Inviting borrowers and registered non-borrowers to relevant surveys"
+        ],
+        "answer": "Adding stock",
+        "feedback": "The manager proposes extending the pilot without immediately adding stock.",
+        "objectiveIndex": 0
+      }
+    }
+  ]
+}
