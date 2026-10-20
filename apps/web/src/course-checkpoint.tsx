@@ -28,6 +28,7 @@ import {
 import { text } from "./i18n.js";
 import { AudioSample } from "./audio-sample.js";
 import { assessmentCopy } from "./assessment-copy.js";
+import { StudyAssistant } from "./lesson-assistant.js";
 
 export function CourseCheckpointPage({ courseId }: { courseId: string }) {
   const { user } = useApp();
@@ -395,6 +396,20 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
           )}
         </>
       )}
+      {!remediation && (
+        <StudyAssistant
+          key={`${attempt?.id ?? "preparation"}:${attempt?.state ?? "ready"}`}
+          scope={{
+            kind: "course",
+            courseId,
+            releaseId:
+              attempt?.checkpoint.releaseId ?? ready?.releaseId ?? "current",
+          }}
+          locale={locale}
+          explanation={locale}
+          locked={!!open && attempt?.mode === "exam"}
+        />
+      )}
     </>
   );
 }
@@ -473,6 +488,19 @@ function CheckpointRemediation({
               ))}
             </article>
           ))}
+          <StudyAssistant
+            key={`${user.id}:${lesson.id}:${lesson.version}`}
+            scope={{
+              kind: "lesson",
+              lessonId: lesson.id,
+              version: lesson.version,
+            }}
+            lessonMode
+            locale={locale}
+            explanation={
+              explanation === "en" || explanation === "zh" ? explanation : "vi"
+            }
+          />
         </>
       )}
       <button onClick={onClose}>{c.close}</button>

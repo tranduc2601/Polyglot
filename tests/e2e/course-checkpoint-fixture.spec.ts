@@ -24,6 +24,7 @@ async function setup(page: Page, loseFirstAcknowledgement = false) {
     last: CheckpointAttempt | null = null;
   const receipts = new Map<string, CheckpointAttempt>();
   const posts: IssueCheckpoint[] = [];
+  const helpRequests: { scope: unknown; locale?: string }[] = [];
   const profile: CheckpointSkillProfile = {
     courseId: "test",
     formal: null,
@@ -249,12 +250,25 @@ async function setup(page: Page, loseFirstAcknowledgement = false) {
           teachingPoints: [],
         },
       };
-    else if (path === "/learning-policy")
+    else if (path === "/tutor/threads/resolve") {
+      helpRequests.push(request.postDataJSON());
+      data = { threadId: null, messages: [] };
+    } else if (path === "/tutor/chat") {
+      helpRequests.push(request.postDataJSON());
+      data = {
+        threadId: "fixture-thread",
+        messageId: "fixture-message",
+        answer: "student là người học.",
+        source: "curriculum",
+        liveAI: false,
+        scopeRevision: "lesson:source-unit:3",
+      };
+    } else if (path === "/learning-policy")
       data = { examActive: active?.mode === "exam" };
     await route.fulfill({ json: { data } });
   });
   await page.goto("/?view=checkpoint");
-  return { posts, active: () => active };
+  return { posts, helpRequests, active: () => active };
 }
 
 test("checkpoint UI: preflight, listening-only exam, failed result and exact-source remediation at320px", async ({
@@ -269,6 +283,16 @@ test("checkpoint UI: preflight, listening-only exam, failed result and exact-sou
     .getByRole("button", { name: "Start checkpoint", exact: true })
     .click();
   await expect(page.getByRole("timer")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Study assistant", exact: true })
+    .click();
+  await expect(
+    page.getByRole("dialog", { name: "Study assistant" }),
+  ).toContainText("Help is locked");
+  expect(state.helpRequests).toHaveLength(0);
+  await page
+    .getByRole("button", { name: "Close assistant", exact: true })
+    .click();
   await page
     .getByRole("button", { name: "A broken lift", exact: true })
     .click();
@@ -293,6 +317,41 @@ test("checkpoint UI: preflight, listening-only exam, failed result and exact-sou
   await expect(page.locator(".checkpoint-review")).toContainText(
     "Phân biệt mốc thời gian",
   );
+  await expect(page.locator(".assistant-bubble")).toHaveCount(1);
+  await page
+    .getByRole("button", { name: "Lesson assistant", exact: true })
+    .click();
+  await expect
+    .poll(() => state.helpRequests[0]?.scope)
+    .toEqual({
+      kind: "lesson",
+      lessonId: "source-unit",
+      version: 3,
+    });
+  await page.getByLabel("Your question", { exact: true }).fill("student");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(page.getByRole("log")).toContainText("student là người học.");
+  expect(state.helpRequests.at(-1)).toMatchObject({
+    scope: { kind: "lesson", lessonId: "source-unit", version: 3 },
+    locale: "vi",
+  });
+  await page
+    .getByRole("button", { name: "Close assistant", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Close review", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Study assistant", exact: true })
+    .click();
+  await expect
+    .poll(() => state.helpRequests.at(-1)?.scope)
+    .toEqual({
+      kind: "course",
+      courseId: "test",
+      releaseId: "11111111-1111-4111-8111-111111111111",
+    });
+  await page
+    .getByRole("button", { name: "Close assistant", exact: true })
+    .click();
   expect(state.posts).toHaveLength(1);
   expect(
     await page.evaluate(

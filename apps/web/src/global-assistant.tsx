@@ -60,6 +60,7 @@ export function GlobalAssistant({
       });
     return () => controller.abort();
   }, [page, id]);
+  if (page === "checkpoint") return null;
   return (
     <StudyAssistant
       scope={scope}
