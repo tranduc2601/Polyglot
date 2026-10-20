@@ -18,6 +18,7 @@ for (const courseId of [
   "en-a2",
   "en-b1",
   "en-b2",
+  "en-c1",
   "zh-1",
   "zh-2",
   "zh-3",
