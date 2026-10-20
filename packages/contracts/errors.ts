@@ -1,6 +1,46 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  MEDIA_CONSENT_CHANGED: [
+    "Quyền ghi đã thay đổi. Hãy xem lại yêu cầu hiện tại.",
+    "Recording consent changed. Review the current request.",
+    "录制授权已改变，请查看当前请求。",
+  ],
+  MEDIA_CONSENT_ENDED: [
+    "Sự đồng ý ghi đã hết hiệu lực. Cần xin phép lại trước khi ghi.",
+    "Recording consent is no longer valid. Ask again before recording.",
+    "录制授权已失效，录制前需要重新征求同意。",
+  ],
+  MEDIA_CONSENT_PENDING: [
+    "Hãy đợi bạn luyện tập đồng ý trước khi bắt đầu ghi.",
+    "Wait for your partner's consent before starting the recording.",
+    "请等待练习伙伴同意后再开始录制。",
+  ],
+  MEDIA_RECORDING_BUSY: [
+    "Phòng đang có một yêu cầu ghi. Hãy xử lý yêu cầu đó trước.",
+    "This room already has a recording request. Resolve it first.",
+    "此房间已有录制请求，请先处理该请求。",
+  ],
+  MEDIA_RECORDING_LIMIT: [
+    "Bạn đã dùng hết lượt xin phép ghi trong phòng này.",
+    "You have used all recording requests for this room.",
+    "您已用完此房间的录制请求次数。",
+  ],
+  MEDIA_RECORDING_NOT_FOUND: [
+    "Không tìm thấy yêu cầu ghi này.",
+    "This recording request was not found.",
+    "找不到此录制请求。",
+  ],
+  MEDIA_RECORDING_NOT_PEER: [
+    "Chỉ bạn luyện tập mới có thể trả lời yêu cầu ghi của bạn.",
+    "Only your partner can answer your recording request.",
+    "只有练习伙伴可以回复您的录制请求。",
+  ],
+  MEDIA_RECORDING_NOT_REQUESTER: [
+    "Chỉ người xin phép ghi mới có thể bắt đầu bản ghi này.",
+    "Only the person who requested consent can start this recording.",
+    "只有发起授权请求的人可以开始此次录制。",
+  ],
   MEDIA_ROOM_NOT_ACTIVE: [
     "Cả hai cần sẵn sàng trước khi kết nối cuộc gọi.",
     "Both participants must be ready before connecting a call.",

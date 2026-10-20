@@ -84,6 +84,40 @@ test("media settings reads and acknowledgement share admission while blocked wor
         },
       ],
       ["GET", `/signals?sessionEpoch=${randomUUID()}&after=0`, undefined],
+      [
+        "POST",
+        "/recordings/request",
+        {
+          sessionEpoch: randomUUID(),
+          requestId: randomUUID(),
+          expectedRevision: 1,
+          kind: "audio",
+        },
+      ],
+      [
+        "POST",
+        "/recordings/decision",
+        {
+          sessionEpoch: randomUUID(),
+          requestId: randomUUID(),
+          expectedRevision: 1,
+          allow: false,
+        },
+      ],
+      [
+        "POST",
+        "/recordings/start",
+        {
+          sessionEpoch: randomUUID(),
+          requestId: randomUUID(),
+          expectedRevision: 1,
+        },
+      ],
+      [
+        "POST",
+        "/recordings/stop",
+        { sessionEpoch: randomUUID(), requestId: randomUUID() },
+      ],
     ] as const) {
       const roomBusy = await app.inject({
         method,

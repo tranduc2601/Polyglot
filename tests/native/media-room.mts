@@ -555,6 +555,144 @@ test("native room media HTTP traverses real Gateway Identity membership and revo
     assert.equal(incoming.json().data.items.length, 1);
     assert.deepEqual(incoming.json().data.items[0].signal, offer);
     assert.equal(incoming.headers["cache-control"], "no-store");
+    const recordingBody = {
+      sessionEpoch: epochA,
+      requestId: randomUUID(),
+      kind: "audio",
+      expectedRevision: state.json().data.consentRevision,
+    };
+    const requested = await call(
+      a.cookie,
+      `${path}/recordings/request`,
+      "POST",
+      recordingBody,
+    );
+    assert.equal(
+      requested.statusCode,
+      200,
+      "Real recording consent needs authenticated HTTP routes: " +
+        requested.body,
+    );
+    assert.equal(requested.json().data.state, "requested");
+    const decisionBody = {
+      sessionEpoch: epochB,
+      requestId: recordingBody.requestId,
+      expectedRevision: requested.json().data.revision,
+      allow: true,
+    };
+    assert.equal(
+      (
+        await call(a.cookie, `${path}/recordings/start`, "POST", {
+          sessionEpoch: epochA,
+          requestId: recordingBody.requestId,
+          expectedRevision: requested.json().data.revision,
+        })
+      ).json().error.code,
+      "MEDIA_CONSENT_PENDING",
+    );
+    assert.equal(
+      (
+        await call(a.cookie, `${path}/recordings/decision`, "POST", {
+          ...decisionBody,
+          sessionEpoch: epochA,
+        })
+      ).statusCode,
+      403,
+    );
+    assert.equal(
+      (
+        await call(b.cookie, `${path}/recordings/decision`, "POST", {
+          ...decisionBody,
+          allow: "true",
+        })
+      ).statusCode,
+      400,
+      "A coerced string must not become recording consent",
+    );
+    assert.equal(
+      (
+        await call(b.cookie, `${path}/recordings/decision`, "POST", {
+          ...decisionBody,
+          expectedRevision: String(decisionBody.expectedRevision),
+        })
+      ).statusCode,
+      400,
+    );
+    assert.equal(
+      (
+        await call(b.cookie, `${path}/recordings/decision`, "POST", {
+          ...decisionBody,
+          participants: [a.id, b.id],
+        })
+      ).statusCode,
+      400,
+    );
+    const approved = await call(
+      b.cookie,
+      `${path}/recordings/decision`,
+      "POST",
+      decisionBody,
+    );
+    assert.equal(approved.statusCode, 200, approved.body);
+    assert.equal(approved.json().data.state, "approved");
+    const startBody = {
+      sessionEpoch: epochA,
+      requestId: recordingBody.requestId,
+      expectedRevision: approved.json().data.revision,
+    };
+    const recording = await call(
+      a.cookie,
+      `${path}/recordings/start`,
+      "POST",
+      startBody,
+    );
+    assert.equal(recording.statusCode, 200, recording.body);
+    assert.equal(recording.json().data.state, "recording");
+    assert.deepEqual(
+      (
+        await call(a.cookie, `${path}/recordings/start`, "POST", startBody)
+      ).json().data,
+      recording.json().data,
+    );
+    assert.equal(
+      (
+        await call(foreign.cookie, `${path}/recordings/stop`, "POST", {
+          sessionEpoch: epochA,
+          requestId: recordingBody.requestId,
+        })
+      ).statusCode,
+      404,
+    );
+    const revoked = await call(b.cookie, `${path}/recordings/stop`, "POST", {
+      sessionEpoch: epochB,
+      requestId: recordingBody.requestId,
+    });
+    assert.equal(revoked.statusCode, 200, revoked.body);
+    assert.equal(revoked.json().data.state, "stopped");
+    const oldStart = await call(
+      a.cookie,
+      `${path}/recordings/start`,
+      "POST",
+      startBody,
+      "vi",
+    );
+    assert.equal(oldStart.statusCode, 409);
+    assert.equal(oldStart.json().error.code, "MEDIA_CONSENT_ENDED");
+    assert.match(oldStart.json().error.message, /ghi|đồng ý/i);
+    assert.equal(
+      (await call(a.cookie, `${path}/session?sessionEpoch=${epochA}`)).json()
+        .data.recording.state,
+      "stopped",
+    );
+    assert.equal(
+      (
+        await call(a.cookie, `${path}/recordings/request`, "POST", {
+          ...recordingBody,
+          kind: "x".repeat(2048),
+        })
+      ).statusCode,
+      413,
+    );
     assert.equal(
       (
         await call(a.cookie, `${path}/signals?sessionEpoch=${epochA}&after=0`)

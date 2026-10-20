@@ -402,6 +402,123 @@ export function registerCommunityMediaRoutes(
   );
   const params = objectSchema({ id: uuidSchema });
   const sessionBody = objectSchema({ sessionEpoch: uuidSchema });
+  const recordingFields = { sessionEpoch: uuidSchema, requestId: uuidSchema };
+  const revisionSchema = { type: "integer", minimum: 1, maximum: 2147483646 };
+  const checkRevision = async (request: {
+    body?: { expectedRevision?: unknown };
+  }) => {
+    if (!Number.isInteger(request.body?.expectedRevision))
+      return fail("INVALID_INPUT", 400);
+  };
+  type RecordingCommand = {
+    sessionEpoch: string;
+    requestId: string;
+    expectedRevision: number;
+  };
+  app.post<{
+    Params: { id: string };
+    Body: RecordingCommand & { kind: "audio" | "video" };
+  }>(
+    "/v1/rooms/:id/media/recordings/request",
+    {
+      bodyLimit: 1024,
+      preValidation: checkRevision,
+      schema: {
+        params,
+        body: objectSchema({
+          ...recordingFields,
+          expectedRevision: revisionSchema,
+          kind: { type: "string", enum: ["audio", "video"] },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await run(request, (store, p) =>
+        store.room.requestRecording(
+          p,
+          request.params.id,
+          request.body.sessionEpoch,
+          request.body,
+        ),
+      ),
+    }),
+  );
+  app.post<{
+    Params: { id: string };
+    Body: RecordingCommand & { allow: boolean };
+  }>(
+    "/v1/rooms/:id/media/recordings/decision",
+    {
+      bodyLimit: 1024,
+      preValidation: async (request) => {
+        await checkRevision(request);
+        if (typeof request.body?.allow !== "boolean")
+          return fail("INVALID_INPUT", 400);
+      },
+      schema: {
+        params,
+        body: objectSchema({
+          ...recordingFields,
+          expectedRevision: revisionSchema,
+          allow: { type: "boolean" },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await run(request, (store, p) =>
+        store.room.decideRecording(
+          p,
+          request.params.id,
+          request.body.sessionEpoch,
+          request.body,
+        ),
+      ),
+    }),
+  );
+  app.post<{ Params: { id: string }; Body: RecordingCommand }>(
+    "/v1/rooms/:id/media/recordings/start",
+    {
+      bodyLimit: 1024,
+      preValidation: checkRevision,
+      schema: {
+        params,
+        body: objectSchema({
+          ...recordingFields,
+          expectedRevision: revisionSchema,
+        }),
+      },
+    },
+    async (request) => ({
+      data: await run(request, (store, p) =>
+        store.room.startRecording(
+          p,
+          request.params.id,
+          request.body.sessionEpoch,
+          request.body,
+        ),
+      ),
+    }),
+  );
+  app.post<{
+    Params: { id: string };
+    Body: { sessionEpoch: string; requestId: string };
+  }>(
+    "/v1/rooms/:id/media/recordings/stop",
+    {
+      bodyLimit: 1024,
+      schema: { params, body: objectSchema(recordingFields) },
+    },
+    async (request) => ({
+      data: await run(request, (store, p) =>
+        store.room.stopRecording(
+          p,
+          request.params.id,
+          request.body.sessionEpoch,
+          request.body,
+        ),
+      ),
+    }),
+  );
   app.post<{ Params: { id: string }; Body: { sessionEpoch: string } }>(
     "/v1/rooms/:id/media/session",
     { bodyLimit: 1024, schema: { params, body: sessionBody } },
