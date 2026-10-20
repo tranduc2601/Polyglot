@@ -12,6 +12,8 @@ export default defineConfig({
     "unit-work.spec.ts",
     "private-history.spec.ts",
     "daily-study-plan.spec.ts",
+    "media-native-transport.spec.ts",
+    "media-preflight.spec.ts",
   ],
   workers: 1,
   timeout: 30000,

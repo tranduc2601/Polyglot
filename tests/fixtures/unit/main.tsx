@@ -6,6 +6,7 @@ import { CourseCheckpointPage } from "../../../apps/web/src/course-checkpoint.js
 import { ExamReviewPanel } from "../../../apps/web/src/exam-review.js";
 import { AdminObservationReviews } from "../../../apps/web/src/admin-exam-reviews.js";
 import { History, Dashboard, CoursePage } from "../../../apps/web/src/study.js";
+import { Practice } from "../../../apps/web/src/community.js";
 import { translator } from "../../../apps/web/src/i18n.js";
 import type { Locale, User } from "../../../packages/contracts/index.js";
 import "../../../apps/web/src/style.css";
@@ -16,8 +17,15 @@ function Fixture() {
     [owner, setOwner] = useState("one"),
     [destination, setDestination] = useState(""),
     [revision, setRevision] = useState(0);
+  const [practiceRemoved, setPracticeRemoved] = useState(false);
+  const practice =
+    new URLSearchParams(window.location.search).get("view") === "practice";
   const user: User = {
-    id: owner,
+    id: practice
+      ? owner === "one"
+        ? "11111111-1111-4111-8111-111111111111"
+        : "22222222-2222-4222-8222-222222222222"
+      : owner,
     name: owner,
     email: `${owner}@example.invalid`,
     role:
@@ -67,8 +75,15 @@ function Fixture() {
       </label>
       <output aria-label="Fixture destination">{destination}</output>
       <button onClick={() => setRevision((n) => n + 1)}>Fixture refresh</button>
-      {new URLSearchParams(window.location.search).get("view") ===
-      "review-admin" ? (
+      {practice ? (
+        <>
+          <button onClick={() => setPracticeRemoved(true)}>
+            Unmount practice fixture
+          </button>
+          {!practiceRemoved && <Practice key={user.id} />}
+        </>
+      ) : new URLSearchParams(window.location.search).get("view") ===
+        "review-admin" ? (
         <AdminObservationReviews />
       ) : new URLSearchParams(window.location.search).get("view") ===
         "review" ? (

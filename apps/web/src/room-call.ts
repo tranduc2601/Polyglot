@@ -472,8 +472,17 @@ export function createRoomCall(options: Options) {
       stream: MediaStream | null,
       receive: { audio: boolean; video: boolean },
     ) {
-      if (!permitted()) return;
+      if (closed) return;
+      if (
+        typeof receive.audio !== "boolean" ||
+        typeof receive.video !== "boolean"
+      ) {
+        fail("INVALID_INPUT");
+        return;
+      }
       desired = { stream, ...receive };
+      if (!started || !authority) return;
+      if (!permitted()) return;
       await peer?.publish(stream, receive);
     },
     close,

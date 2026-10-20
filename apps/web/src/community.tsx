@@ -21,6 +21,7 @@ import { rankingCopy } from "./ranking-copy.js";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
 import { ExamReviewPanel } from "./exam-review.js";
+import { MediaPreflight, type PracticeMediaHandle } from "./media-preflight.js";
 type Match = {
   id: string;
   mode: string;
@@ -51,6 +52,7 @@ export function Practice() {
     [reporting, setReporting] = useState(false),
     [notice, setNotice] = useState("");
   const polling = useRef<AbortController | null>(null),
+    media = useRef<PracticeMediaHandle | null>(null),
     messageComposing = useRef(false),
     generation = useRef(0),
     mounted = useRef(false),
@@ -115,9 +117,27 @@ export function Practice() {
     polling.current?.abort();
     setBusy(true);
     setError("");
+    if (path.endsWith("/leave") || path === "/blocks") media.current?.stop();
     try {
-      if (path.endsWith("/ready") && state?.match?.mode === "ranked")
+      let enteredForReady = false;
+      if (path.endsWith("/ready") && state?.match?.mode === "ranked") {
+        const alreadyFullscreen =
+          document.fullscreenElement === document.documentElement;
         await requestExamFullscreen();
+        enteredForReady = !alreadyFullscreen;
+      }
+      if (
+        (path === "/matchmaking" || path.endsWith("/ready")) &&
+        media.current &&
+        !(await media.current.beforeMatch())
+      ) {
+        if (
+          enteredForReady &&
+          document.fullscreenElement === document.documentElement
+        )
+          await document.exitFullscreen?.().catch(() => {});
+        return;
+      }
       if (!mounted.current) return;
       await api(path, "POST", body);
       await poll();
@@ -140,7 +160,7 @@ export function Practice() {
       )}
       <div className="practice-layout">
         <section className="card">
-          <span className="eyebrow">01 / FIND A PARTNER</span>
+          <span className="eyebrow">{t("queue")}</span>
           <label>
             {t("language")}
             <select
@@ -205,9 +225,9 @@ export function Practice() {
         </section>
         <section className="card room-card">
           <div className="room-heading">
-            <Badge>{match?.language.toUpperCase() ?? "TEXT"}</Badge>
-            <span>CAM OFF · MIC OFF · NO RECORDING</span>
+            <Badge>{match?.language.toUpperCase() ?? t("message")}</Badge>
           </div>
+          <MediaPreflight key={user.id} ref={media} room={match} />
           {!match ? (
             <Empty>{t("waiting")}</Empty>
           ) : (
@@ -241,8 +261,14 @@ export function Practice() {
                         key={m.id}
                       >
                         <small>
-                          {m.userId === user.id ? user.name : "PARTNER"} ·{" "}
-                          {new Date(m.createdAt).toLocaleTimeString()}
+                          {m.userId === user.id
+                            ? user.name
+                            : locale === "vi"
+                              ? "Bạn luyện tập"
+                              : locale === "zh"
+                                ? "练习伙伴"
+                                : "Partner"}{" "}
+                          · {new Date(m.createdAt).toLocaleTimeString()}
                         </small>
                         <p>{m.text}</p>
                       </div>

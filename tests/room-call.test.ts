@@ -750,3 +750,30 @@ test("successful lease heartbeat does not reset a connected call indicator to co
   assert.equal(f.states.at(-1), "connected");
   f.call.close();
 });
+
+test("local preview choices before or during explicit claim wait do not publish or close the call", async () => {
+  let f: Awaited<ReturnType<typeof fixture>>,
+    resolve!: (value: unknown) => void;
+  f = await fixture({
+    request: async (path) =>
+      path.endsWith("/close")
+        ? { closed: true }
+        : new Promise((r) => {
+            resolve = r;
+          }),
+  });
+  await f.call.publish(null, { audio: true, video: false });
+  assert.equal(f.stopped(), 0);
+  assert.equal(f.requests.length, 0);
+  assert.equal(f.peers.length, 0);
+  const starting = f.call.start();
+  await turn();
+  await f.call.publish(null, { audio: false, video: true });
+  assert.equal(f.stopped(), 0);
+  assert.equal(f.peers.length, 0);
+  resolve(f.session());
+  await starting;
+  assert.equal(f.peers.length, 1);
+  assert.equal(f.stopped(), 0);
+  f.call.close();
+});

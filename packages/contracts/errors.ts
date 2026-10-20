@@ -1,6 +1,46 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  MEDIA_CONNECTION_FAILED: [
+    "Không thể kết nối cuộc gọi. Hãy thử lại.",
+    "Unable to connect the call. Try again.",
+    "无法连接通话，请重试。",
+  ],
+  MEDIA_SIGNAL_INVALID: [
+    "Kết nối đã thay đổi. Hãy kết nối lại.",
+    "The connection changed. Connect again.",
+    "连接已改变，请重新连接。",
+  ],
+  MEDIA_CAPTURE_UNAVAILABLE: [
+    "Không thể mở thiết bị. Hãy kiểm tra quyền camera và mic rồi thử lại.",
+    "Unable to open devices. Check camera and microphone permissions and try again.",
+    "无法打开设备。请检查摄像头和麦克风权限后重试。",
+  ],
+  MEDIA_CAPTURE_INCOMPLETE: [
+    "Thiết bị đã ngừng hoạt động. Hãy kiểm tra rồi bật lại.",
+    "A device stopped working. Check it and turn it on again.",
+    "设备已停止工作，请检查后重新开启。",
+  ],
+  MEDIA_RECORDING_FAILED: [
+    "Không thể hoàn tất bản ghi. Hãy xin phép và thử lại.",
+    "Unable to finish the recording. Ask for consent and try again.",
+    "无法完成录制，请重新征求同意后重试。",
+  ],
+  MEDIA_RECORDING_UNAVAILABLE: [
+    "Chưa thể ghi theo lựa chọn này trên trình duyệt của bạn.",
+    "This recording option is unavailable in your browser.",
+    "您的浏览器暂时无法使用此录制选项。",
+  ],
+  MEDIA_RECORDING_EMPTY: [
+    "Bản ghi chưa có dữ liệu. Hãy kiểm tra thiết bị rồi thử lại.",
+    "The recording has no data. Check your devices and try again.",
+    "录制中没有数据，请检查设备后重试。",
+  ],
+  MEDIA_RECORDING_TOO_LARGE: [
+    "Bản ghi vượt giới hạn 32 MiB. Hãy ghi một đoạn ngắn hơn.",
+    "The recording exceeds 32 MiB. Record a shorter clip.",
+    "录制超过32 MiB，请录制更短的片段。",
+  ],
   MEDIA_CONSENT_CHANGED: [
     "Quyền ghi đã thay đổi. Hãy xem lại yêu cầu hiện tại.",
     "Recording consent changed. Review the current request.",

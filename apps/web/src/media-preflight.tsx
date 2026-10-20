@@ -1,0 +1,1032 @@
+import React, {
+  forwardRef,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import { useApp } from "./context.js";
+import { api, ApiError } from "./api.js";
+import { Alert } from "./ui.js";
+import {
+  DEFAULT_MEDIA_PREFERENCES,
+  validMediaPreferences,
+  type MediaPreferences,
+} from "../../../packages/contracts/media-consent.js";
+import { createRoomCapture, type RoomCaptureState } from "./room-capture.js";
+import {
+  createRoomCall,
+  type RoomMediaSession,
+  type RoomRecordingCommand,
+} from "./room-call.js";
+import { createRoomRecorder, type PendingRoomClip } from "./room-recorder.js";
+import { prepareRoomRecordingGraph } from "./room-recording-graph.js";
+
+const words = {
+  en: {
+    title: "Voice and video",
+    cameraOn: "Turn on camera",
+    cameraOff: "Turn off camera",
+    micOn: "Turn on microphone",
+    micOff: "Turn off microphone",
+    cameraInactive: "Camera off",
+    micInactive: "Microphone off",
+    cameraActive: "Camera on",
+    micActive: "Microphone on",
+    listen: "Listen to partner",
+    receive: "Show partner's camera",
+    saved: "Use saved device choices",
+    stopDevices: "Turn off devices",
+    connect: "Connect call",
+    disconnect: "End call",
+    idle: "Not connected",
+    waiting: "Waiting for partner",
+    connecting: "Connecting",
+    connected: "In call",
+    ended: "Call ended",
+    local: "Your preview",
+    remote: "Your partner",
+    recordOff: "Recording off",
+    permitted: "Recording permitted",
+    recording: "Recording",
+    starting: "Preparing recording",
+    stopping: "Finishing recording",
+    audio: "Audio",
+    video: "Video",
+    request: "Ask to record",
+    pending: "Waiting for recording consent",
+    incoming: "Your partner wants to record",
+    allow: "Allow recording",
+    deny: "Decline recording",
+    start: "Start recording",
+    stop: "Stop recording",
+    withdraw: "Withdraw consent",
+    download: "Download recording",
+    discard: "Discard recording",
+    play: "Play media",
+    warning: "Your camera or microphone is on",
+    turnOff: "Turn off and continue",
+    keep: "Keep on and continue",
+    remember: "Don't remind me again today",
+    cancel: "Cancel",
+    checking: "Checking voice and video availability",
+  },
+  vi: {
+    title: "Thoại và video",
+    cameraOn: "Bật camera",
+    cameraOff: "Tắt camera",
+    micOn: "Bật mic",
+    micOff: "Tắt mic",
+    cameraInactive: "Camera đang tắt",
+    micInactive: "Mic đang tắt",
+    cameraActive: "Camera đang bật",
+    micActive: "Mic đang bật",
+    listen: "Nghe bạn luyện tập",
+    receive: "Xem camera của bạn luyện tập",
+    saved: "Dùng lựa chọn thiết bị đã lưu",
+    stopDevices: "Tắt thiết bị",
+    connect: "Kết nối cuộc gọi",
+    disconnect: "Kết thúc cuộc gọi",
+    idle: "Chưa kết nối",
+    waiting: "Đang chờ bạn luyện tập",
+    connecting: "Đang kết nối",
+    connected: "Đang gọi",
+    ended: "Cuộc gọi đã kết thúc",
+    local: "Xem trước của bạn",
+    remote: "Bạn luyện tập",
+    recordOff: "Chưa ghi",
+    permitted: "Đã đồng ý ghi",
+    recording: "Đang ghi",
+    starting: "Đang chuẩn bị ghi",
+    stopping: "Đang hoàn tất bản ghi",
+    audio: "Âm thanh",
+    video: "Video",
+    request: "Xin phép ghi",
+    pending: "Đang chờ đồng ý ghi",
+    incoming: "Bạn luyện tập muốn ghi lại",
+    allow: "Đồng ý ghi",
+    deny: "Không đồng ý ghi",
+    start: "Bắt đầu ghi",
+    stop: "Dừng ghi",
+    withdraw: "Rút đồng ý",
+    download: "Tải bản ghi",
+    discard: "Bỏ bản ghi",
+    play: "Phát",
+    warning: "Camera hoặc mic của bạn đang bật",
+    turnOff: "Tắt và tiếp tục",
+    keep: "Giữ bật và tiếp tục",
+    remember: "Không nhắc lại hôm nay",
+    cancel: "Huỷ",
+    checking: "Đang kiểm tra thoại và video",
+  },
+  zh: {
+    title: "语音与视频",
+    cameraOn: "开启摄像头",
+    cameraOff: "关闭摄像头",
+    micOn: "开启麦克风",
+    micOff: "关闭麦克风",
+    cameraInactive: "摄像头已关闭",
+    micInactive: "麦克风已关闭",
+    cameraActive: "摄像头已开启",
+    micActive: "麦克风已开启",
+    listen: "收听练习伙伴",
+    receive: "显示练习伙伴的摄像头",
+    saved: "使用已保存的设备选项",
+    stopDevices: "关闭设备",
+    connect: "连接通话",
+    disconnect: "结束通话",
+    idle: "尚未连接",
+    waiting: "等待练习伙伴",
+    connecting: "正在连接",
+    connected: "通话中",
+    ended: "通话已结束",
+    local: "您的预览",
+    remote: "练习伙伴",
+    recordOff: "未在录制",
+    permitted: "已允许录制",
+    recording: "正在录制",
+    starting: "正在准备录制",
+    stopping: "正在完成录制",
+    audio: "音频",
+    video: "视频",
+    request: "请求录制",
+    pending: "等待录制授权",
+    incoming: "练习伙伴希望录制",
+    allow: "同意录制",
+    deny: "拒绝录制",
+    start: "开始录制",
+    stop: "停止录制",
+    withdraw: "撤回同意",
+    download: "下载录制",
+    discard: "丢弃录制",
+    play: "播放",
+    warning: "您的摄像头或麦克风已开启",
+    turnOff: "关闭并继续",
+    keep: "保持开启并继续",
+    remember: "今天不再提醒",
+    cancel: "取消",
+    checking: "正在检查语音和视频是否可用",
+  },
+} as const;
+type Room = { id: string; state: string };
+type Warning = {
+  day: string;
+  timezone: string;
+  serverTime: string;
+  expiresAt: string;
+  suppressed: boolean;
+};
+type Preferences = {
+  preferences: MediaPreferences;
+  revision: number;
+  warning: Warning;
+};
+export interface PracticeMediaHandle {
+  beforeMatch: () => Promise<boolean>;
+  stop: () => void;
+}
+const initial: RoomCaptureState = {
+  stream: null,
+  camera: false,
+  microphone: false,
+  pending: false,
+};
+const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+function deviceFor(owner: string) {
+  const key = `polyglot.media.device:${owner}`;
+  try {
+    const prior = localStorage.getItem(key);
+    if (prior && uuid.test(prior)) return prior;
+    const next = crypto.randomUUID();
+    localStorage.setItem(key, next);
+    return next;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+function Preview({
+  stream,
+  title,
+  muted,
+  play,
+}: {
+  stream: MediaStream | null;
+  title: string;
+  muted: boolean;
+  play: string;
+}) {
+  const ref = useRef<HTMLVideoElement>(null),
+    [blocked, setBlocked] = useState(false);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    element.srcObject = stream;
+    let alive = true;
+    setBlocked(false);
+    if (stream)
+      void element.play().catch(() => {
+        if (alive) setBlocked(true);
+      });
+    return () => {
+      alive = false;
+      element.pause();
+      element.srcObject = null;
+    };
+  }, [stream]);
+  return (
+    <figure className="practice-media-preview">
+      <figcaption>{title}</figcaption>
+      {stream ? (
+        <video
+          ref={ref}
+          autoPlay
+          playsInline
+          muted={muted}
+          aria-label={title}
+        />
+      ) : (
+        <div className="practice-media-placeholder">{title}</div>
+      )}
+      {blocked && (
+        <button
+          type="button"
+          onClick={() => {
+            void ref.current
+              ?.play()
+              .then(() => setBlocked(false))
+              .catch(() => {});
+          }}
+        >
+          {play}
+        </button>
+      )}
+    </figure>
+  );
+}
+export const MediaPreflight = forwardRef<
+  PracticeMediaHandle,
+  { room: Room | null | undefined }
+>(function MediaPreflight({ room }, ref) {
+  const { user, locale } = useApp(),
+    copy = words[locale],
+    heading = useId(),
+    warningHeading = useId();
+  const [capture, setCapture] = useState(initial),
+    [available, setAvailable] = useState<boolean | null>(null),
+    [savedRevision, setSavedRevision] = useState(0),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState<Error | string>("");
+  const [receive, setReceive] = useState({ audio: false, video: false }),
+    [phase, setPhase] = useState("idle"),
+    [session, setSession] = useState<RoomMediaSession | null>(null),
+    [remote, setRemote] = useState<MediaStream | null>(null);
+  const [recordPhase, setRecordPhase] = useState("idle"),
+    [kind, setKind] = useState<"audio" | "video">("audio"),
+    [clip, setClip] = useState<PendingRoomClip | null>(null),
+    [clipUrl, setClipUrl] = useState("");
+  const [warning, setWarning] = useState<Warning | null>(null),
+    [remember, setRemember] = useState(false),
+    [warningBusy, setWarningBusy] = useState(false);
+  const alive = useRef(false),
+    pageAbort = useRef(new AbortController()),
+    device = useRef(""),
+    settingsLock = useRef(false),
+    roomRef = useRef(room),
+    previousRoom = useRef<Room | null | undefined>(room),
+    receiveRef = useRef(receive),
+    remoteTracks = useRef<MediaStreamTrack[]>([]);
+  roomRef.current = room;
+  receiveRef.current = receive;
+  const captureOwner = useRef<ReturnType<typeof createRoomCapture> | null>(
+      null,
+    ),
+    call = useRef<ReturnType<typeof createRoomCall> | null>(null),
+    recorder = useRef<ReturnType<typeof createRoomRecorder> | null>(null),
+    recordState = useRef("idle"),
+    recordRequest = useRef<string | null>(null),
+    suppressLocalRevoke = useRef(false);
+  const preferences = useRef<Preferences | null>(null),
+    prompt = useRef<{
+      promise: Promise<boolean>;
+      resolve: (value: boolean) => void;
+    } | null>(null),
+    dialog = useRef<HTMLDialogElement>(null);
+  function failure(value: unknown, fallback = "MEDIA_CONNECTION_FAILED") {
+    if (!alive.current) return;
+    const code =
+      value instanceof ApiError
+        ? value.code
+        : value instanceof Error && /^MEDIA_[A-Z_]+$/.test(value.message)
+          ? value.message
+          : fallback;
+    setError(value instanceof ApiError ? value : new ApiError(409, code, code));
+  }
+  function releaseLocal() {
+    recorder.current?.dispose();
+    recorder.current = null;
+    recordRequest.current = null;
+    recordState.current = "idle";
+    captureOwner.current?.stop();
+    remoteTracks.current = [];
+    if (alive.current) {
+      setClip(null);
+      setRecordPhase("idle");
+      setRemote(null);
+      setSession(null);
+    }
+  }
+  function stopAll() {
+    const owned = call.current;
+    call.current = null;
+    owned?.close();
+    releaseLocal();
+    if (alive.current) setPhase("closed");
+  }
+  async function readPreferences() {
+    const data = await api<Preferences>(
+      `/media/preferences?deviceId=${device.current}`,
+      "GET",
+      undefined,
+      AbortSignal.any([pageAbort.current.signal, AbortSignal.timeout(5000)]),
+    );
+    if (
+      !validMediaPreferences(data?.preferences) ||
+      !Number.isSafeInteger(data.revision) ||
+      data.revision < 0 ||
+      typeof data.warning?.suppressed !== "boolean" ||
+      typeof data.warning.day !== "string" ||
+      typeof data.warning.timezone !== "string"
+    )
+      throw new ApiError(503, "MEDIA_UNAVAILABLE", "Unavailable");
+    if (!alive.current) throw new DOMException("Aborted", "AbortError");
+    preferences.current = data;
+    setSavedRevision(data.revision);
+    setAvailable(true);
+    return data;
+  }
+  async function saveChoices(next: MediaPreferences) {
+    const prior = preferences.current;
+    if (!prior) return;
+    try {
+      const saved = await api<{
+        preferences: MediaPreferences;
+        revision: number;
+      }>(
+        "/media/preferences",
+        "PATCH",
+        {
+          requestId: crypto.randomUUID(),
+          expectedRevision: prior.revision,
+          preferences: next,
+        },
+        AbortSignal.any([pageAbort.current.signal, AbortSignal.timeout(5000)]),
+      );
+      if (alive.current) {
+        preferences.current = { ...prior, ...saved };
+        setSavedRevision(saved.revision);
+      }
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "MEDIA_PREFERENCES_CHANGED")
+        await readPreferences().catch(() => {});
+      throw e;
+    }
+  }
+  function publish() {
+    const owner = call.current;
+    if (owner)
+      void owner
+        .publish(
+          captureOwner.current?.snapshot().stream ?? null,
+          receiveRef.current,
+        )
+        .catch(failure);
+  }
+  useEffect(() => {
+    alive.current = true;
+    pageAbort.current = new AbortController();
+    device.current = deviceFor(user.id);
+    captureOwner.current = createRoomCapture((state) => {
+      if (alive.current) {
+        setCapture(state);
+        publish();
+      }
+    });
+    void readPreferences().catch((e) => {
+      if (alive.current && !pageAbort.current.signal.aborted) {
+        setAvailable(false);
+        failure(e, "MEDIA_UNAVAILABLE");
+      }
+    });
+    return () => {
+      alive.current = false;
+      pageAbort.current.abort();
+      prompt.current?.resolve(false);
+      prompt.current = null;
+      call.current?.close();
+      call.current = null;
+      recorder.current?.dispose();
+      recorder.current = null;
+      captureOwner.current?.dispose();
+      captureOwner.current = null;
+    };
+  }, [user.id]);
+  useEffect(() => {
+    const previous = previousRoom.current;
+    if (
+      previous?.id &&
+      (previous.id !== room?.id ||
+        (previous.state === "active" && room?.state !== "active"))
+    )
+      stopAll();
+    previousRoom.current = room;
+  }, [room?.id, room?.state]);
+  useEffect(() => {
+    if (!warning) return;
+    const element = dialog.current;
+    if (element && !element.open) element.showModal();
+    return () => {
+      element?.close();
+    };
+  }, [warning]);
+  useEffect(() => {
+    if (!clip || clip.owner !== user.id || clip.roomId !== room?.id) {
+      setClipUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(clip.blob);
+    setClipUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [clip, user.id, room?.id]);
+  async function choose(
+    camera: boolean,
+    microphone: boolean,
+    choices?: MediaPreferences,
+  ) {
+    if (settingsLock.current || available !== true) return;
+    settingsLock.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const acquired = await captureOwner.current?.choose({
+        camera,
+        microphone,
+      });
+      if (!alive.current || ((camera || microphone) && !acquired)) return;
+      if (choices) {
+        receiveRef.current = { audio: false, video: choices.receiveCamera };
+        setReceive(receiveRef.current);
+        publish();
+      }
+      const actual = captureOwner.current?.snapshot() ?? initial;
+      await saveChoices({
+        ...(preferences.current?.preferences ?? DEFAULT_MEDIA_PREFERENCES),
+        sendCamera: actual.camera,
+        microphone: actual.microphone,
+        ...(choices ? { receiveCamera: choices.receiveCamera } : {}),
+      });
+    } catch (e) {
+      failure(e, "MEDIA_CAPTURE_UNAVAILABLE");
+    } finally {
+      settingsLock.current = false;
+      if (alive.current) setBusy(false);
+    }
+  }
+  async function changeReceive(next: typeof receive) {
+    if (settingsLock.current || available !== true) return;
+    settingsLock.current = true;
+    setBusy(true);
+    receiveRef.current = next;
+    setReceive(next);
+    publish();
+    try {
+      await saveChoices({
+        ...(preferences.current?.preferences ?? DEFAULT_MEDIA_PREFERENCES),
+        receiveCamera: next.video,
+      });
+    } catch (e) {
+      failure(e);
+    } finally {
+      settingsLock.current = false;
+      if (alive.current) setBusy(false);
+    }
+  }
+  function resolveWarning(value: boolean) {
+    prompt.current?.resolve(value);
+    prompt.current = null;
+    setWarning(null);
+    setRemember(false);
+  }
+  async function beforeMatch() {
+    const state = captureOwner.current?.snapshot();
+    if (state?.pending) captureOwner.current?.stop();
+    if (!state?.camera && !state?.microphone) return true;
+    if (prompt.current) return prompt.current.promise;
+    try {
+      const data = await readPreferences();
+      if (data.warning.suppressed) return true;
+      let resolve!: (value: boolean) => void;
+      const promise = new Promise<boolean>((done) => {
+        resolve = done;
+      });
+      prompt.current = { promise, resolve };
+      setRemember(false);
+      setWarning(data.warning);
+      return promise;
+    } catch (e) {
+      if (!alive.current) return false;
+      stopAll();
+      failure(e, "MEDIA_UNAVAILABLE");
+      return true;
+    }
+  }
+  useImperativeHandle(ref, () => ({ beforeMatch, stop: stopAll }));
+  async function confirmWarning(keep: boolean) {
+    if (!warning || warningBusy) return;
+    setWarningBusy(true);
+    if (!keep) captureOwner.current?.stop();
+    try {
+      if (remember)
+        await api(
+          "/media/warning-ack",
+          "POST",
+          {
+            deviceId: device.current,
+            expectedDay: warning.day,
+            expectedTimezone: warning.timezone,
+          },
+          AbortSignal.any([
+            pageAbort.current.signal,
+            AbortSignal.timeout(5000),
+          ]),
+        );
+      resolveWarning(true);
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "MEDIA_DAY_CHANGED") {
+        try {
+          setWarning((await readPreferences()).warning);
+          setRemember(false);
+        } catch (next) {
+          failure(next);
+        }
+      } else failure(e);
+    } finally {
+      if (alive.current) setWarningBusy(false);
+    }
+  }
+  function revoke(requestId: string) {
+    if (
+      suppressLocalRevoke.current ||
+      recordRequest.current !== requestId ||
+      recordState.current === "idle"
+    )
+      return;
+    recorder.current?.revoke();
+    if (alive.current) setClip(null);
+  }
+  async function connect() {
+    if (
+      call.current ||
+      roomRef.current?.state !== "active" ||
+      available !== true
+    )
+      return;
+    setError("");
+    const id = roomRef.current.id;
+    const owner = createRoomCall({
+      ownerId: user.id,
+      roomId: id,
+      request: api,
+      onSession: (next) => {
+        if (!alive.current || roomRef.current?.id !== id) return;
+        setSession(next);
+        if (recordState.current === "recording") {
+          const active = owner.recordingAuthority();
+          if (active) recorder.current?.refresh(active);
+          else recorder.current?.revoke();
+        }
+      },
+      onRemoteTracks: (tracks) => {
+        if (!alive.current || roomRef.current?.id !== id) return;
+        remoteTracks.current = tracks;
+        setRemote(tracks.length ? new MediaStream(tracks) : null);
+      },
+      onState: (value) => {
+        if (alive.current) setPhase(value);
+      },
+      onError: failure,
+      onStop: () => {
+        if (call.current === owner) call.current = null;
+        releaseLocal();
+      },
+      onRecordingRevoke: revoke,
+    });
+    call.current = owner;
+    await owner.start();
+    if (call.current === owner) publish();
+  }
+  async function command(input: RoomRecordingCommand) {
+    if (!call.current || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await call.current.recordingCommand(input, pageAbort.current.signal);
+    } catch (e) {
+      failure(e);
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  }
+  async function requestRecording() {
+    if (!session || !call.current || clip) return;
+    await command({
+      action: "request",
+      requestId: crypto.randomUUID(),
+      expectedRevision: session.consentRevision,
+      kind,
+    });
+  }
+  async function startRecording() {
+    const owner = call.current,
+      grant = session?.recording,
+      id = roomRef.current?.id;
+    if (
+      !owner ||
+      !grant ||
+      !id ||
+      grant.requesterId !== user.id ||
+      grant.state !== "approved" ||
+      recordState.current !== "idle" ||
+      clip
+    )
+      return;
+    recorder.current?.dispose();
+    recordRequest.current = grant.requestId;
+    setError("");
+    const current = createRoomRecorder({
+      ownerId: user.id,
+      roomId: id,
+      authorize: (signal) =>
+        owner.authorizeRecording(grant.requestId, grant.revision, signal),
+      prepare: (recordKind, signal) =>
+        prepareRoomRecordingGraph(
+          recordKind,
+          [
+            captureOwner.current?.snapshot().stream ?? null,
+            remoteTracks.current.length
+              ? new MediaStream(remoteTracks.current)
+              : null,
+          ],
+          signal,
+        ),
+      onState: (value) => {
+        recordState.current = value;
+        if (alive.current) {
+          setRecordPhase(value);
+          if (value === "ready") setClip(current.pending());
+        }
+      },
+      onError: (error) => {
+        failure(error);
+        if (error.message !== "MEDIA_CONSENT_ENDED" && call.current === owner) {
+          owner.notifyRecordingRevoke(grant.requestId);
+          void owner
+            .recordingCommand(
+              { action: "stop", requestId: grant.requestId },
+              pageAbort.current.signal,
+            )
+            .catch(() => {});
+        }
+      },
+    });
+    recorder.current = current;
+    await current.start();
+  }
+  function stopRecording(keep: boolean) {
+    const owner = call.current,
+      requestId = session?.recording?.requestId;
+    if (!owner || !requestId) return;
+    if (keep) {
+      recorder.current?.stop();
+      suppressLocalRevoke.current = true;
+      try {
+        owner.notifyRecordingRevoke(requestId);
+      } finally {
+        suppressLocalRevoke.current = false;
+      }
+    } else {
+      recorder.current?.revoke();
+      owner.notifyRecordingRevoke(requestId);
+    }
+    void owner
+      .recordingCommand({ action: "stop", requestId }, pageAbort.current.signal)
+      .catch(failure);
+  }
+  const grant = session?.recording,
+    ownRequest = grant?.requesterId === user.id,
+    activeRequest =
+      grant && ["requested", "approved", "recording"].includes(grant.state),
+    inCall = [
+      "connecting",
+      "connected",
+      "waiting",
+      "disconnected",
+      "new",
+    ].includes(phase);
+  const status =
+    phase === "connected"
+      ? copy.connected
+      : phase === "waiting"
+        ? copy.waiting
+        : phase === "connecting" || phase === "new"
+          ? copy.connecting
+          : phase === "idle"
+            ? copy.idle
+            : copy.ended;
+  return (
+    <section className="practice-media" aria-labelledby={heading}>
+      <div className="practice-media-heading">
+        <h3 id={heading}>{copy.title}</h3>
+        <span role="status">{status}</span>
+      </div>
+      <Alert>{error}</Alert>
+      {available === null && <p role="status">{copy.checking}</p>}
+      <div className="action-row">
+        <button
+          type="button"
+          aria-pressed={capture.camera}
+          disabled={available !== true || busy || capture.pending}
+          onClick={() => void choose(!capture.camera, capture.microphone)}
+        >
+          {capture.camera ? copy.cameraOff : copy.cameraOn}
+        </button>
+        <button
+          type="button"
+          aria-pressed={capture.microphone}
+          disabled={available !== true || busy || capture.pending}
+          onClick={() => void choose(capture.camera, !capture.microphone)}
+        >
+          {capture.microphone ? copy.micOff : copy.micOn}
+        </button>
+        {savedRevision > 0 && (
+          <button
+            type="button"
+            disabled={busy || capture.pending}
+            onClick={() => {
+              const stored = preferences.current?.preferences;
+              if (stored)
+                void choose(stored.sendCamera, stored.microphone, stored);
+            }}
+          >
+            {copy.saved}
+          </button>
+        )}
+        {(capture.camera || capture.microphone || capture.pending) && (
+          <button type="button" onClick={stopAll}>
+            {copy.stopDevices}
+          </button>
+        )}
+      </div>
+      <div className="practice-media-indicators" role="status">
+        <span>{capture.camera ? copy.cameraActive : copy.cameraInactive}</span>
+        <span>{capture.microphone ? copy.micActive : copy.micInactive}</span>
+        <span>
+          {recordPhase === "recording"
+            ? copy.recording
+            : recordPhase === "starting"
+              ? copy.starting
+              : recordPhase === "stopping"
+                ? copy.stopping
+                : copy.recordOff}
+        </span>
+      </div>
+      <div className="practice-media-choices">
+        <label>
+          <input
+            type="checkbox"
+            checked={receive.audio}
+            disabled={available !== true || busy}
+            onChange={(e) =>
+              void changeReceive({ ...receive, audio: e.target.checked })
+            }
+          />
+          {copy.listen}
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={receive.video}
+            disabled={available !== true || busy}
+            onChange={(e) =>
+              void changeReceive({ ...receive, video: e.target.checked })
+            }
+          />
+          {copy.receive}
+        </label>
+      </div>
+      {(capture.stream || remote) && (
+        <div className="practice-media-previews">
+          <Preview
+            stream={capture.stream}
+            title={copy.local}
+            muted
+            play={copy.play}
+          />
+          <Preview
+            stream={remote}
+            title={copy.remote}
+            muted={!receive.audio}
+            play={copy.play}
+          />
+        </div>
+      )}
+      <div className="action-row">
+        {inCall ? (
+          <button type="button" onClick={stopAll}>
+            {copy.disconnect}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="primary"
+            disabled={available !== true || room?.state !== "active"}
+            onClick={() => void connect()}
+          >
+            {copy.connect}
+          </button>
+        )}
+      </div>
+      <div className="practice-media-recording">
+        {activeRequest ? (
+          <>
+            <p>
+              {grant.state === "requested"
+                ? ownRequest
+                  ? copy.pending
+                  : copy.incoming
+                : grant.state === "recording"
+                  ? ownRequest && recordPhase === "recording"
+                    ? copy.recording
+                    : copy.permitted
+                  : ownRequest
+                    ? copy.start
+                    : copy.allow}{" "}
+              · {grant.kind === "audio" ? copy.audio : copy.video}
+            </p>
+            <div className="action-row">
+              {grant.state === "requested" && !ownRequest && (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void command({
+                        action: "decision",
+                        requestId: grant.requestId,
+                        expectedRevision: grant.revision,
+                        allow: true,
+                      })
+                    }
+                  >
+                    {copy.allow}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void command({
+                        action: "decision",
+                        requestId: grant.requestId,
+                        expectedRevision: grant.revision,
+                        allow: false,
+                      })
+                    }
+                  >
+                    {copy.deny}
+                  </button>
+                </>
+              )}
+              {grant.state === "approved" && ownRequest && (
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || recordPhase !== "idle" || !!clip}
+                  onClick={() => void startRecording()}
+                >
+                  {copy.start}
+                </button>
+              )}
+              {ownRequest && recordPhase === "recording" ? (
+                <button type="button" onClick={() => stopRecording(true)}>
+                  {copy.stop}
+                </button>
+              ) : (
+                <button type="button" onClick={() => stopRecording(false)}>
+                  {copy.withdraw}
+                </button>
+              )}
+            </div>
+          </>
+        ) : (
+          <div className="action-row">
+            <label>
+              {copy.request}
+              <select
+                aria-label={copy.request}
+                value={kind}
+                onChange={(e) => setKind(e.target.value as "audio" | "video")}
+              >
+                <option value="audio">{copy.audio}</option>
+                <option value="video">{copy.video}</option>
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={
+                !session?.peer || busy || !!clip || recordPhase !== "idle"
+              }
+              onClick={() => void requestRecording()}
+            >
+              {copy.request}
+            </button>
+          </div>
+        )}
+        {clip &&
+          clipUrl &&
+          clip.owner === user.id &&
+          clip.roomId === room?.id && (
+            <div className="practice-media-clip">
+              {clip.kind === "video" ? (
+                <video controls src={clipUrl} />
+              ) : (
+                <audio controls src={clipUrl} />
+              )}
+              <div className="action-row">
+                <a
+                  className="button"
+                  href={clipUrl}
+                  download={`practice-${clip.id}.${clip.blob.type.includes("mp4") ? "mp4" : clip.blob.type.includes("ogg") ? "ogg" : "webm"}`}
+                >
+                  {copy.download}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    recorder.current?.discard();
+                    setClip(null);
+                  }}
+                >
+                  {copy.discard}
+                </button>
+              </div>
+            </div>
+          )}
+      </div>
+      {warning && (
+        <dialog
+          ref={dialog}
+          className="practice-media-warning"
+          aria-labelledby={warningHeading}
+          onCancel={(event) => {
+            event.preventDefault();
+            resolveWarning(false);
+          }}
+        >
+          <h3 id={warningHeading}>{copy.warning}</h3>
+          <label>
+            <input
+              type="checkbox"
+              checked={remember}
+              disabled={warningBusy}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            {copy.remember}
+          </label>
+          <div className="action-row">
+            <button
+              type="button"
+              disabled={warningBusy}
+              onClick={() => void confirmWarning(false)}
+            >
+              {copy.turnOff}
+            </button>
+            <button
+              type="button"
+              disabled={warningBusy}
+              onClick={() => void confirmWarning(true)}
+            >
+              {copy.keep}
+            </button>
+            <button
+              type="button"
+              disabled={warningBusy}
+              onClick={() => resolveWarning(false)}
+            >
+              {copy.cancel}
+            </button>
+          </div>
+        </dialog>
+      )}
+    </section>
+  );
+});
