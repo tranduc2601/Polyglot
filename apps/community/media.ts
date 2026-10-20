@@ -12,8 +12,11 @@ import {
   DEFAULT_MEDIA_PREFERENCES,
   MEDIA_LIMITS,
   validMediaPreferences,
+  validMediaSignal,
+  type MediaSignal,
   type MediaPreferences,
 } from "../../packages/contracts/media-consent.js";
+import { createCommunityRoomMediaStore } from "./room-media.js";
 
 export interface CommunityMediaOptions {
   enabled: boolean;
@@ -45,6 +48,7 @@ export async function createCommunityMediaStore(
     CREATE INDEX community_media_commands_window ON community_media_commands(user_id,created_at);
   `,
   );
+  const room = await createCommunityRoomMediaStore(db);
   const accountLock = async (tx: SqlClient, p: Principal) => {
     if (db.mode === "postgres")
       await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
@@ -120,6 +124,7 @@ export async function createCommunityMediaStore(
     };
   }
   return {
+    room,
     async preferences(p: Principal, deviceId: string) {
       if (!uuid.test(deviceId)) return fail("INVALID_INPUT", 400);
       const timezone = await zone(p);
@@ -309,7 +314,10 @@ export function registerCommunityMediaRoutes(
     );
   }
   app.addHook("onSend", async (request, reply, payload) => {
-    if (request.url.startsWith("/v1/media/"))
+    if (
+      request.url.startsWith("/v1/media/") ||
+      /^\/v1\/rooms\/[^/?]+\/media(?:\/|\?)/.test(request.url)
+    )
       reply.header("cache-control", "private, no-store");
     if (throttled.has(request)) reply.header("retry-after", "1");
     return payload;
@@ -391,5 +399,93 @@ export function registerCommunityMediaRoutes(
         ),
       };
     },
+  );
+  const params = objectSchema({ id: uuidSchema });
+  const sessionBody = objectSchema({ sessionEpoch: uuidSchema });
+  app.post<{ Params: { id: string }; Body: { sessionEpoch: string } }>(
+    "/v1/rooms/:id/media/session",
+    { bodyLimit: 1024, schema: { params, body: sessionBody } },
+    async (request) => ({
+      data: await run(request, (store, p) =>
+        store.room.claim(p, request.params.id, request.body.sessionEpoch),
+      ),
+    }),
+  );
+  app.get<{ Params: { id: string }; Querystring: { sessionEpoch: string } }>(
+    "/v1/rooms/:id/media/session",
+    { schema: { params, querystring: sessionBody } },
+    async (request) => ({
+      data: await run(request, (store, p) =>
+        store.room.state(p, request.params.id, request.query.sessionEpoch),
+      ),
+    }),
+  );
+  app.post<{ Params: { id: string }; Body: { sessionEpoch: string } }>(
+    "/v1/rooms/:id/media/session/close",
+    { bodyLimit: 1024, schema: { params, body: sessionBody } },
+    async (request) => ({
+      data: await run(request, (store, p) =>
+        store.room.closeSession(
+          p,
+          request.params.id,
+          request.body.sessionEpoch,
+        ),
+      ),
+    }),
+  );
+  app.post<{
+    Params: { id: string };
+    Body: { sessionEpoch: string; signal: MediaSignal };
+  }>(
+    "/v1/rooms/:id/media/signals",
+    {
+      bodyLimit: 128 * 1024,
+      preValidation: async (request) => {
+        if (!validMediaSignal(request.body?.signal))
+          return fail("INVALID_INPUT", 400);
+      },
+      schema: {
+        params,
+        body: objectSchema({
+          sessionEpoch: uuidSchema,
+          signal: { type: "object" },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await run(request, (store, p) =>
+        store.room.signal(
+          p,
+          request.params.id,
+          request.body.sessionEpoch,
+          request.body.signal,
+        ),
+      ),
+    }),
+  );
+  app.get<{
+    Params: { id: string };
+    Querystring: { sessionEpoch: string; after: number };
+  }>(
+    "/v1/rooms/:id/media/signals",
+    {
+      schema: {
+        params,
+        querystring: objectSchema({
+          sessionEpoch: uuidSchema,
+          after: { type: "integer", minimum: 0, maximum: 1000000 },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await run(request, (store, p) =>
+        store.room.signals(
+          p,
+          request.params.id,
+          request.query.sessionEpoch,
+          request.query.after,
+        ),
+      ),
+    }),
   );
 }

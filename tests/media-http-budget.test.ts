@@ -66,6 +66,40 @@ test("media settings reads and acknowledgement share admission while blocked wor
     assert.equal(busy.json().error.code, "MEDIA_BUSY");
     assert.equal(busy.headers["retry-after"], "1");
     assert.equal(acknowledgements, 0);
+    for (const [method, url, payload] of [
+      ["POST", "/session", { sessionEpoch: randomUUID() }],
+      ["GET", `/session?sessionEpoch=${randomUUID()}`, undefined],
+      ["POST", "/session/close", { sessionEpoch: randomUUID() }],
+      [
+        "POST",
+        "/signals",
+        {
+          sessionEpoch: randomUUID(),
+          signal: {
+            requestId: randomUUID(),
+            toSessionEpoch: randomUUID(),
+            kind: "candidate",
+            data: { candidate: "" },
+          },
+        },
+      ],
+      ["GET", `/signals?sessionEpoch=${randomUUID()}&after=0`, undefined],
+    ] as const) {
+      const roomBusy = await app.inject({
+        method,
+        url: `/v1/rooms/${randomUUID()}/media${url}`,
+        headers,
+        ...(payload === undefined ? {} : { payload }),
+      });
+      assert.equal(
+        roomBusy.statusCode,
+        429,
+        "Room operations must share the two held preference-read slots",
+      );
+      assert.equal(roomBusy.json().error.code, "MEDIA_BUSY");
+      assert.equal(roomBusy.headers["retry-after"], "1");
+      assert.equal(roomBusy.headers["cache-control"], "private, no-store");
+    }
     const grade = await app.inject({
       method: "POST",
       url: `/v1/attempts/${randomUUID()}/submit`,

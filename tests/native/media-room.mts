@@ -6,6 +6,402 @@ import { openDatabase } from "../../packages/runtime/database.js";
 import { createCommunityRepository } from "../../apps/community/repository.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { MEDIA_LIMITS } from "../../packages/contracts/media-consent.js";
+import { createIdentityApp } from "../../apps/identity/app.js";
+import { createCommunityApp } from "../../apps/community/app.js";
+import { createGatewayApp } from "../../apps/gateway/app.js";
+import { signAssertion } from "../../packages/runtime/security.js";
+
+test("native room media HTTP traverses real Gateway Identity membership and revocation", async () => {
+  const target = new URL(process.env.CHECKPOINT_NATIVE_TEST_URL!);
+  assert.equal(target.hostname, "127.0.0.1");
+  assert.equal(target.port, "5449");
+  assert.match(target.pathname, /^\/coreqa_p08_race_[a-f0-9]{12}$/);
+  const setup = await openDatabase({
+    name: "room-http-bootstrap",
+    postgresUrl: target.href,
+  });
+  await setup.exec(
+    "CREATE SCHEMA room_http_identity; CREATE SCHEMA room_http_community",
+  );
+  await setup.close();
+  const identityTarget = new URL(target),
+    communityTarget = new URL(target);
+  identityTarget.searchParams.set(
+    "options",
+    "-csearch_path=room_http_identity",
+  );
+  communityTarget.searchParams.set(
+    "options",
+    "-csearch_path=room_http_community",
+  );
+  const identityDb = await openDatabase({
+    name: "room-http-identity",
+    postgresUrl: identityTarget.href,
+  });
+  const communityDb = await openDatabase({
+    name: "room-http-community",
+    postgresUrl: communityTarget.href,
+  });
+  const secret = "room-media-real-http-fixture-secret",
+    origin = "http://localhost:5173";
+  const identity = await createIdentityApp({ db: identityDb, secret });
+  const identityUrl = await identity.listen({ host: "127.0.0.1", port: 0 });
+  const community = await createCommunityApp({
+    db: communityDb,
+    secret,
+    services: { identity: identityUrl },
+    examObservations: { enabled: false },
+    media: { enabled: true },
+  });
+  const communityUrl = await community.listen({ host: "127.0.0.1", port: 0 });
+  const gateway = createGatewayApp({
+    secret,
+    origin,
+    services: { identity: identityUrl, community: communityUrl },
+  });
+  const call = (
+    cookie: string,
+    path: string,
+    method: "GET" | "POST" = "GET",
+    payload?: object,
+    locale = "en",
+  ) =>
+    gateway.inject({
+      method,
+      url: `/api/v1${path}`,
+      headers: { cookie, origin, "accept-language": locale },
+      ...(payload === undefined ? {} : { payload }),
+    });
+  try {
+    const accounts: { id: string; cookie: string; principal: Principal }[] = [];
+    for (let i = 0; i < 3; i++) {
+      const response = await gateway.inject({
+        method: "POST",
+        url: "/api/v1/auth/register",
+        headers: { origin },
+        payload: {
+          name: `Room member ${i}`,
+          email: `room-http-${i}@example.invalid`,
+          password: "private-room-fixture-password",
+          dateOfBirth: "2000-01-01",
+        },
+      });
+      assert.equal(response.statusCode, 201, response.body);
+      const cookie = String(response.headers["set-cookie"]).split(";")[0]!;
+      const inspected = await identity.inject({
+        method: "POST",
+        url: "/v1/auth/session",
+        headers: { "x-internal-key": secret },
+        payload: { token: cookie.slice("polyglot_session=".length) },
+      });
+      assert.equal(inspected.statusCode, 200);
+      accounts.push({
+        id: response.json().data.user.id,
+        cookie,
+        principal: inspected.json().data.principal,
+      });
+    }
+    const [a, b, foreign] = accounts as [
+      (typeof accounts)[number],
+      (typeof accounts)[number],
+      (typeof accounts)[number],
+    ];
+    for (const member of [a, b])
+      assert.equal(
+        (
+          await call(member.cookie, "/matchmaking", "POST", {
+            mode: "practice",
+            language: "en",
+          })
+        ).statusCode,
+        200,
+      );
+    const room = (await call(a.cookie, "/matchmaking")).json().data.match
+      .id as string;
+    const path = `/rooms/${room}/media`,
+      epochA = randomUUID(),
+      epochB = randomUUID();
+    for (const member of [a, b])
+      assert.equal(
+        (await call(member.cookie, `/matches/${room}/ready`, "POST", {}))
+          .statusCode,
+        200,
+      );
+    const claim = await call(a.cookie, `${path}/session`, "POST", {
+      sessionEpoch: epochA,
+    });
+    assert.equal(
+      claim.statusCode,
+      200,
+      "The room media session must be implemented through authenticated Gateway and Community HTTP: " +
+        claim.body,
+    );
+    assert.equal(claim.json().data.ownerId, a.id);
+    assert.equal(claim.json().data.sessionEpoch, epochA);
+    assert.equal(claim.headers["cache-control"], "no-store");
+    assert.equal(
+      (
+        await call(b.cookie, `${path}/session`, "POST", {
+          sessionEpoch: epochB,
+        })
+      ).statusCode,
+      200,
+    );
+    const state = await call(
+      a.cookie,
+      `${path}/session?sessionEpoch=${epochA}`,
+    );
+    assert.equal(state.statusCode, 200, state.body);
+    assert.equal(state.json().data.peer.sessionEpoch, epochB);
+    assert.equal(state.json().data.peer.userId, b.id);
+    const offer = {
+      requestId: randomUUID(),
+      toSessionEpoch: epochB,
+      kind: "offer",
+      data: { type: "offer", sdp: "v=0\r\ns=private-http-offer\r\n" },
+    };
+    const receipt = await call(a.cookie, `${path}/signals`, "POST", {
+      sessionEpoch: epochA,
+      signal: offer,
+    });
+    assert.equal(receipt.statusCode, 200, receipt.body);
+    assert.deepEqual(
+      (
+        await call(a.cookie, `${path}/signals`, "POST", {
+          sessionEpoch: epochA,
+          signal: offer,
+        })
+      ).json().data,
+      receipt.json().data,
+    );
+    const incoming = await call(
+      b.cookie,
+      `${path}/signals?sessionEpoch=${epochB}&after=0`,
+    );
+    assert.equal(incoming.statusCode, 200, incoming.body);
+    assert.equal(incoming.json().data.items.length, 1);
+    assert.deepEqual(incoming.json().data.items[0].signal, offer);
+    assert.equal(incoming.headers["cache-control"], "no-store");
+    assert.equal(
+      (
+        await call(a.cookie, `${path}/signals?sessionEpoch=${epochA}&after=0`)
+      ).json().data.items.length,
+      0,
+    );
+    const invalid = [
+      {
+        sessionEpoch: epochA,
+        signal: { ...offer, data: { ...offer.data, type: "answer" } },
+      },
+      {
+        sessionEpoch: epochA,
+        signal: {
+          ...offer,
+          kind: "candidate",
+          data: { candidate: "", sdpMLineIndex: "0" },
+        },
+      },
+      { sessionEpoch: epochA, signal: { ...offer, userId: b.id } },
+      { sessionEpoch: epochA, signal: offer, userId: a.id },
+      {
+        sessionEpoch: epochA,
+        signal: {
+          ...offer,
+          data: {
+            type: "offer",
+            sdp: "v=0" + "中".repeat(MEDIA_LIMITS.sdpBytes / 3),
+          },
+        },
+      },
+    ];
+    for (const body of invalid)
+      assert.equal(
+        (await call(a.cookie, `${path}/signals`, "POST", body)).statusCode,
+        400,
+      );
+    assert.equal(
+      (
+        await call(a.cookie, `${path}/session`, "POST", {
+          sessionEpoch: epochA,
+          serverTime: "2099-01-01",
+        })
+      ).statusCode,
+      400,
+    );
+    assert.equal(
+      (
+        await call(
+          a.cookie,
+          `${path}/signals?sessionEpoch=${epochA}&after=0&userId=${b.id}`,
+        )
+      ).statusCode,
+      400,
+    );
+    for (const cursor of ["-1", "1.5", "1000001", "junk"])
+      assert.equal(
+        (
+          await call(
+            a.cookie,
+            `${path}/signals?sessionEpoch=${epochA}&after=${cursor}`,
+          )
+        ).statusCode,
+        400,
+      );
+    assert.equal(
+      (
+        await call(a.cookie, `${path}/signals`, "POST", {
+          sessionEpoch: epochA,
+          signal: {
+            ...offer,
+            data: { type: "offer", sdp: "v=0" + "x".repeat(300000) },
+          },
+        })
+      ).statusCode,
+      413,
+    );
+    assert.equal(
+      (
+        await call(foreign.cookie, `${path}/session`, "POST", {
+          sessionEpoch: randomUUID(),
+        })
+      ).statusCode,
+      404,
+    );
+    await identityDb.query("UPDATE users SET role='admin' WHERE id=$1", [
+      foreign.id,
+    ]);
+    assert.equal(
+      (await call(foreign.cookie, `${path}/session?sessionEpoch=${epochA}`))
+        .statusCode,
+      404,
+      "Admin role does not bypass room membership",
+    );
+    const stalePeer = await call(
+      a.cookie,
+      `${path}/signals`,
+      "POST",
+      {
+        sessionEpoch: epochA,
+        signal: {
+          ...offer,
+          requestId: randomUUID(),
+          toSessionEpoch: randomUUID(),
+        },
+      },
+      "vi",
+    );
+    assert.equal(stalePeer.statusCode, 409);
+    assert.equal(stalePeer.json().error.code, "MEDIA_PEER_CHANGED");
+    assert.match(stalePeer.json().error.message, /kết nối|phiên|bạn/i);
+    const otherSession = await gateway.inject({
+      method: "POST",
+      url: "/api/v1/auth/login",
+      headers: { origin },
+      payload: {
+        email: "room-http-0@example.invalid",
+        password: "private-room-fixture-password",
+      },
+    });
+    assert.equal(otherSession.statusCode, 200);
+    const otherCookie = String(otherSession.headers["set-cookie"]).split(
+      ";",
+    )[0]!;
+    assert.equal(
+      (await call(otherCookie, `${path}/session?sessionEpoch=${epochA}`)).json()
+        .error.code,
+      "MEDIA_SESSION_ENDED",
+    );
+    assert.equal(
+      (
+        await call(otherCookie, `${path}/session`, "POST", {
+          sessionEpoch: randomUUID(),
+        })
+      ).json().error.code,
+      "MEDIA_WRITER_BUSY",
+    );
+    assert.equal(
+      (await call(a.cookie, "/auth/logout", "POST", {})).statusCode,
+      200,
+    );
+    assert.equal(
+      (await call(a.cookie, `${path}/signals?sessionEpoch=${epochA}&after=0`))
+        .statusCode,
+      401,
+    );
+    const oldAssertion = await community.inject({
+      url: `/v1${path}/session?sessionEpoch=${epochA}`,
+      headers: {
+        authorization: `Bearer ${signAssertion(a.principal, secret)}`,
+      },
+    });
+    assert.equal(
+      oldAssertion.statusCode,
+      401,
+      "Previously signed assertion still requires current actual Identity authority",
+    );
+    assert.equal(
+      (
+        await call(b.cookie, `${path}/session/close`, "POST", {
+          sessionEpoch: epochB,
+        })
+      ).statusCode,
+      200,
+    );
+    assert.equal(
+      (
+        await call(b.cookie, `${path}/session/close`, "POST", {
+          sessionEpoch: epochB,
+        })
+      ).statusCode,
+      200,
+    );
+    assert.equal(
+      (
+        await call(b.cookie, `${path}/signals?sessionEpoch=${epochB}&after=0`)
+      ).json().error.code,
+      "MEDIA_SESSION_ENDED",
+    );
+    const paused = await createCommunityApp({
+      db: communityDb,
+      secret,
+      services: { identity: identityUrl },
+      examObservations: { enabled: false },
+      media: { enabled: false },
+    });
+    try {
+      const off = await paused.inject({
+        method: "POST",
+        url: `/v1${path}/session`,
+        headers: {
+          authorization: `Bearer ${signAssertion(b.principal, secret)}`,
+        },
+        payload: { sessionEpoch: randomUUID() },
+      });
+      assert.equal(
+        off.statusCode,
+        503,
+        "Pausing media denies room routes even after their tables exist",
+      );
+      assert.equal(off.json().error.code, "MEDIA_UNAVAILABLE");
+    } finally {
+      await paused.close();
+    }
+    assert.equal(
+      (
+        await communityDb.query(
+          "SELECT 1 FROM schema_migrations WHERE version='community-004' OR version LIKE 'learning-%'",
+        )
+      ).rows.length,
+      0,
+    );
+  } finally {
+    await gateway.close();
+    await community.close();
+    await identity.close();
+    await communityDb.close();
+    await identityDb.close();
+  }
+});
 
 test("native room media leases and directed signals preserve membership epochs retry budgets and actual match results", async (t) => {
   const module = await import("../../apps/community/room-media.js").catch(

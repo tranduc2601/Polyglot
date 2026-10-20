@@ -1,6 +1,41 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  MEDIA_ROOM_NOT_ACTIVE: [
+    "Cả hai cần sẵn sàng trước khi kết nối cuộc gọi.",
+    "Both participants must be ready before connecting a call.",
+    "双方准备好后才能连接通话。",
+  ],
+  MEDIA_ROOM_CLOSED: [
+    "Phòng luyện tập đã kết thúc. Hãy ghép một lượt mới.",
+    "This practice room has ended. Find a new partner.",
+    "此练习房间已结束，请重新匹配。",
+  ],
+  MEDIA_SESSION_ENDED: [
+    "Phiên kết nối đã kết thúc. Hãy kết nối lại.",
+    "Your media session has ended. Connect again.",
+    "您的通话会话已结束，请重新连接。",
+  ],
+  MEDIA_WRITER_BUSY: [
+    "Tài khoản đang kết nối phòng này ở cửa sổ khác. Hãy ngắt kết nối ở đó trước.",
+    "Your account is connected to this room in another window. Disconnect there first.",
+    "您的账户已在另一个窗口连接此房间，请先在那里断开连接。",
+  ],
+  MEDIA_SESSION_LIMIT: [
+    "Đã đạt giới hạn kết nối lại của phòng này. Hãy ghép một lượt mới.",
+    "This room has reached its reconnect limit. Find a new partner.",
+    "此房间已达到重新连接次数上限，请重新匹配。",
+  ],
+  MEDIA_PEER_CHANGED: [
+    "Kết nối của bạn luyện tập đã thay đổi. Hãy kết nối lại.",
+    "Your partner's connection changed. Connect again.",
+    "练习伙伴的连接已改变，请重新连接。",
+  ],
+  MEDIA_SIGNAL_LIMIT: [
+    "Đã đạt giới hạn kết nối của phiên này. Hãy ngắt rồi kết nối lại.",
+    "This session reached its signaling limit. Disconnect and connect again.",
+    "此会话已达到连接信令上限，请断开后重新连接。",
+  ],
   MEDIA_BUSY: [
     "Kết nối luyện tập đang bận. Hãy thử lại sau ít giây.",
     "Practice media is busy. Try again shortly.",
