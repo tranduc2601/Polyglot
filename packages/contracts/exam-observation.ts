@@ -2,6 +2,7 @@ export const OBSERVATION_LIMITS = Object.freeze({
   maxBatchBytes: 16 * 1024,
   maxBatchEvents: 20,
   maxAttemptEvents: 256,
+  maxAttemptEpochs: 16,
   maxReportedDropped: 1_000_000,
   leaseSeconds: 30,
   flushIntervalMs: 10_000,
@@ -35,6 +36,7 @@ export interface ObservationEpoch {
   events: ExamObservation[];
   droppedEvents: number;
   takeover: boolean;
+  clockClamped?: boolean;
 }
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const kinds = new Set<ObservationKind>([
@@ -146,6 +148,7 @@ export function summarizeObservations(
     droppedEvents += epoch.droppedEvents;
     if (epoch.droppedEvents) flags.add("dropped-events");
     if (epoch.takeover) flags.add("writer-takeover");
+    if (epoch.clockClamped) flags.add("clock-clamped");
     const ordered = new Map<number, ExamObservation>();
     for (const event of epoch.events) {
       if (
