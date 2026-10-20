@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
+import { validMediaIceConfiguration } from "../../packages/contracts/media-ice.js";
 import { setTimeout as delay } from "node:timers/promises";
 import { openDatabase } from "../../packages/runtime/database.js";
 import { createCommunityRepository } from "../../apps/community/repository.js";
@@ -428,7 +429,17 @@ test("native room media HTTP traverses real Gateway Identity membership and revo
     secret,
     services: { identity: identityUrl },
     examObservations: { enabled: false },
-    media: { enabled: true },
+    media: {
+      enabled: true,
+      ice: {
+        urls: [
+          "stun:stun.example.invalid:3478",
+          "turns:turn.example.invalid:443?transport=tcp",
+        ],
+        transportPolicy: "all",
+        turnSecret: "native-fixture-turn-secret-not-a-provider",
+      },
+    },
   });
   const communityUrl = await community.listen({ host: "127.0.0.1", port: 0 });
   const gateway = createGatewayApp({
@@ -516,6 +527,41 @@ test("native room media HTTP traverses real Gateway Identity membership and revo
     assert.equal(claim.json().data.ownerId, a.id);
     assert.equal(claim.json().data.sessionEpoch, epochA);
     assert.equal(claim.headers["cache-control"], "no-store");
+    const ice = claim.json().data.ice;
+    assert.equal(
+      validMediaIceConfiguration(ice, claim.json().data.serverTime),
+      true,
+    );
+    assert.deepEqual(
+      ice.iceServers.map((s: { urls: string[] }) => s.urls[0]),
+      [
+        "stun:stun.example.invalid:3478",
+        "turns:turn.example.invalid:443?transport=tcp",
+      ],
+    );
+    const issued = ice.iceServers[1];
+    assert.equal(
+      issued.credential,
+      createHmac("sha1", "native-fixture-turn-secret-not-a-provider")
+        .update(issued.username)
+        .digest("base64"),
+    );
+    for (const privateValue of [
+      a.id,
+      room,
+      epochA,
+      "native-fixture-turn-secret-not-a-provider",
+    ])
+      assert.ok(!JSON.stringify(ice).includes(privateValue));
+    assert.equal(
+      (
+        await call(a.cookie, `${path}/session`, "POST", {
+          sessionEpoch: epochA,
+          iceServers: [{ urls: "stun:attacker.invalid" }],
+        })
+      ).statusCode,
+      400,
+    );
     assert.equal(
       (
         await call(b.cookie, `${path}/session`, "POST", {
@@ -838,6 +884,7 @@ test("native room media HTTP traverses real Gateway Identity membership and revo
       clientStopped = 0;
     const clientErrors: string[] = [];
     let receiptDone!: () => void;
+    let peerIce: RTCConfiguration | undefined;
     const closeReceipt = new Promise<void>((resolve) => {
       receiptDone = resolve;
     });
@@ -861,12 +908,15 @@ test("native room media HTTP traverses real Gateway Identity membership and revo
         if (route.endsWith("/session/close")) receiptDone();
         return response.json().data;
       },
-      peerFactory: () => ({
-        revokeRecording: () => false,
-        publish: async () => {},
-        receive: async () => {},
-        close: () => {},
-      }),
+      peerFactory: (options) => {
+        peerIce = options.configuration;
+        return {
+          revokeRecording: () => false,
+          publish: async () => {},
+          receive: async () => {},
+          close: () => {},
+        };
+      },
       onSession: (value) => {
         liveSession = value;
       },
@@ -880,6 +930,11 @@ test("native room media HTTP traverses real Gateway Identity membership and revo
     try {
       await client.start();
       assert.ok(liveSession);
+      assert.deepEqual(
+        peerIce?.iceServers?.map((s) => s.urls),
+        ice.iceServers.map((s: { urls: string[] }) => s.urls),
+      );
+      assert.ok(peerIce?.iceServers?.[1]?.credential);
       const requestId = randomUUID();
       const requested = await client.recordingCommand({
         action: "request",

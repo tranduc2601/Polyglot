@@ -192,6 +192,45 @@ test("call stays idle until explicit Start and close immediately ends tracks aut
   assert.equal(f.peers.length, 1);
 });
 
+test("owned server ICE configuration reaches the peer and invalid configuration cannot create it", async () => {
+  let f: Awaited<ReturnType<typeof fixture>>;
+  const ice = {
+    iceServers: [
+      {
+        urls: ["turns:turn.example.invalid:443?transport=tcp"],
+        username: "1790001200:0123456789abcdef0123456789abcdef",
+        credential: "c2FmZS1maXh0dXJlLWNyZWRlbnRpYWw=",
+      },
+    ],
+    iceTransportPolicy: "relay",
+    expiresAt: new Date(1790000000000 + 1200000).toISOString(),
+  };
+  f = await fixture({
+    request: async (path) =>
+      path.includes("signals?")
+        ? { items: [], nextCursor: 0 }
+        : {
+            ...f.session(),
+            ice,
+          },
+  });
+  await f.call.start();
+  assert.deepEqual(f.peers[0]?.options.configuration, {
+    iceServers: ice.iceServers,
+    iceTransportPolicy: "relay",
+  });
+  f.call.close();
+  f = await fixture({
+    request: async () => ({
+      ...f.session(),
+      ice: { ...ice, expiresAt: f.session().serverTime },
+    }),
+  });
+  await f.call.start();
+  assert.equal(f.peers.length, 0);
+  assert.equal(f.stopped(), 1);
+});
+
 test("failed renewal cannot extend authority and browser wall-clock tricks do not keep call alive", async () => {
   let f: Awaited<ReturnType<typeof fixture>>;
   let claims = 0;

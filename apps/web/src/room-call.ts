@@ -7,6 +7,10 @@ import {
   type MediaSignal,
 } from "../../../packages/contracts/media-consent.js";
 import { createRoomPeer } from "./room-peer.js";
+import {
+  validMediaIceConfiguration,
+  type MediaIceConfiguration,
+} from "../../../packages/contracts/media-ice.js";
 import type { RecordingAuthority } from "./room-recorder.js";
 export type RoomRecordingCommand = { requestId: string } & (
   | { action: "request"; expectedRevision: number; kind: "audio" | "video" }
@@ -20,6 +24,7 @@ export interface RoomMediaSession extends CurrentRoomMedia {
   polite: boolean;
   peer: { userId: string; sessionEpoch: string; leaseUntil: string } | null;
   recording: RoomRecordingGrant | null;
+  ice?: MediaIceConfiguration;
 }
 type Clock = {
   now: () => number;
@@ -177,6 +182,11 @@ export function createRoomCall(options: Options) {
       until = Date.parse(value.leaseUntil);
     if (!Number.isFinite(stamp) || !Number.isFinite(until) || until <= stamp)
       throw new Error("MEDIA_SESSION_ENDED");
+    if (
+      value.ice !== undefined &&
+      !validMediaIceConfiguration(value.ice, value.serverTime)
+    )
+      throw new Error("MEDIA_CONNECTION_FAILED");
     const other = value.peer;
     if (
       other !== null &&
@@ -260,7 +270,12 @@ export function createRoomCall(options: Options) {
         sessionEpoch: epoch,
         peerEpoch: next.peer.sessionEpoch,
         polite: next.polite,
-        configuration: options.configuration,
+        configuration: next.ice
+          ? structuredClone({
+              iceServers: next.ice.iceServers,
+              iceTransportPolicy: next.ice.iceTransportPolicy,
+            })
+          : options.configuration,
         send,
         onRemoteTracks: (tracks) => {
           if (permitted()) options.onRemoteTracks(tracks);

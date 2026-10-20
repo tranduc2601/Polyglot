@@ -10,6 +10,7 @@ import {
   stringSchema,
 } from "../../packages/runtime/http.js";
 import { createCommunityRepository } from "./repository.js";
+import { mediaIceOptionsFromEnv } from "./media-ice.js";
 import type { RankingPreferenceInput } from "../../packages/contracts/ranking.js";
 import { createCommunityObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
@@ -34,6 +35,9 @@ export async function createCommunityApp({
   examObservations?: { enabled: boolean };
   media?: CommunityMediaOptions;
 }) {
+  const ice = media.enabled
+    ? (media.ice ?? mediaIceOptionsFromEnv())
+    : undefined;
   const r = await createCommunityRepository(db),
     app = createService("community", db);
   const uuid = { type: "string", format: "uuid" };
@@ -54,7 +58,7 @@ export async function createCommunityApp({
     secret,
     authorize ?? identityValidator(secret, services?.identity),
   );
-  registerCommunityMediaRoutes(app, secret, async () => mediaStore);
+  registerCommunityMediaRoutes(app, secret, async () => mediaStore, ice);
   const observationSchema =
     examObservations.enabled ||
     (

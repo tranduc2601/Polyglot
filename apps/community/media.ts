@@ -17,10 +17,12 @@ import {
   type MediaPreferences,
 } from "../../packages/contracts/media-consent.js";
 import { createCommunityRoomMediaStore } from "./room-media.js";
+import { createMediaIceIssuer, type MediaIceOptions } from "./media-ice.js";
 
 export interface CommunityMediaOptions {
   enabled: boolean;
   timezoneFor?: (principal: Principal) => Promise<string>;
+  ice?: MediaIceOptions;
 }
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const fail = (code: string, status = 409): never => {
@@ -293,7 +295,9 @@ export function registerCommunityMediaRoutes(
   resolveStore: () => Promise<Awaited<
     ReturnType<typeof createCommunityMediaStore>
   > | null>,
+  ice?: MediaIceOptions,
 ) {
+  const issueIce = createMediaIceIssuer(ice);
   const uuidSchema = { type: "string", format: "uuid" };
   const available = async () =>
     (await resolveStore()) ?? fail("MEDIA_UNAVAILABLE", 503);
@@ -523,18 +527,44 @@ export function registerCommunityMediaRoutes(
     "/v1/rooms/:id/media/session",
     { bodyLimit: 1024, schema: { params, body: sessionBody } },
     async (request) => ({
-      data: await run(request, (store, p) =>
-        store.room.claim(p, request.params.id, request.body.sessionEpoch),
-      ),
+      data: await run(request, async (store, p) => {
+        const state = await store.room.claim(
+          p,
+          request.params.id,
+          request.body.sessionEpoch,
+        );
+        return {
+          ...state,
+          ice: issueIce({
+            userId: p.userId,
+            roomId: request.params.id,
+            sessionEpoch: request.body.sessionEpoch,
+            serverTime: state.serverTime,
+          }),
+        };
+      }),
     }),
   );
   app.get<{ Params: { id: string }; Querystring: { sessionEpoch: string } }>(
     "/v1/rooms/:id/media/session",
     { schema: { params, querystring: sessionBody } },
     async (request) => ({
-      data: await run(request, (store, p) =>
-        store.room.state(p, request.params.id, request.query.sessionEpoch),
-      ),
+      data: await run(request, async (store, p) => {
+        const state = await store.room.state(
+          p,
+          request.params.id,
+          request.query.sessionEpoch,
+        );
+        return {
+          ...state,
+          ice: issueIce({
+            userId: p.userId,
+            roomId: request.params.id,
+            sessionEpoch: request.query.sessionEpoch,
+            serverTime: state.serverTime,
+          }),
+        };
+      }),
     }),
   );
   app.post<{ Params: { id: string }; Body: { sessionEpoch: string } }>(

@@ -40,6 +40,36 @@ Trước nhiều instance phải: tách secret theo service/audience hoặc work
 
 ## Trình duyệt
 
+### Cấu hình ICE cho phòng luyện tập (P10)
+
+Phần media vẫn có cổng nghiệm thu riêng; cấu hình dưới đây không chứng minh
+TURN, thiết bị hoặc kết nối qua hai mạng đã hoạt động. Community đọc cấu hình
+khi khởi động và chỉ khi `COMMUNITY_MEDIA_ENABLED=1`:
+
+| Biến của Community | Giá trị |
+|---|---|
+| `COMMUNITY_MEDIA_ICE_URLS` | JSON array tối đa8 URL `stun:`, `stuns:`, `turn:` hoặc `turns:` đã được người vận hành cấp; mặc định `[]` |
+| `COMMUNITY_MEDIA_ICE_POLICY` | `all` mặc định; `relay` đòi ít nhất một URL TURN |
+| `COMMUNITY_MEDIA_TURN_SECRET` | Khóa32–256 ký tự, dùng chung với TURN hỗ trợ coturn REST `use-auth-secret`; bắt buộc nếu cấu hình TURN |
+
+Không đưa khóa này vào biến `VITE_*`, mã trình duyệt hoặc log. Cấu hình sai làm
+Community từ chối khởi động với lỗi tổng quát; media tắt thì bỏ qua cấu hình ICE.
+Không có máy chủ STUN công cộng được tự thêm. Người dùng không gửi URL/policy
+trong API. Chỉ phiên đã được Identity và quyền thành viên phòng hiện tại xác nhận
+mới nhận cấu hình qua session response `no-store`; trình duyệt chỉ tạo kết nối sau
+thao tác Connect. Mặc định hiện tại không mở dịch vụ mạng bên ngoài.
+
+Thông tin TURN tạm dùng username hết hạn20phút tính từ thời gian DB và mật khẩu
+HMAC-SHA1/Base64 theo [coturn TURN REST API](https://github.com/coturn/coturn/wiki/turnserver).
+Suffix username được băm theo tài khoản/phòng/epoch; không gửi các ID gốc hay khóa
+gốc cho trình duyệt. Phòng hiện kết thúc sau10phút; nếu tăng thời gian phòng cần
+kiểm tra lại vòng đời thông tin TURN. Token tạm đã cấp không phải ACL thu hồi tức
+thì tại TURN khi rời phòng. Giới hạn băng thông/allocation, đồng bộ đồng hồ TURN,
+HTTPS của web và thử hai mạng/relay thực vẫn cần được cấu hình và xác minh riêng.
+Không lưu token TURN vào DB, local storage hay lịch sử bản ghi.
+
+### Kiểm thử trình duyệt
+
 Trong lượt kiểm tra lại ngày03/10, chạy browser E2E nhiều worker đồng thời với suite PGlite đã làm Vite Windows thoát mã3221226505. Chưa xác định được nguyên nhân hoặc có kết luận sửa bug native. Lượt6browserworkers sau chạy riêng không làm Vite thoát; cấu hình mặc định mới giới hạn2browserworkers (CI1) và giữ2service-testworkers, chạy các nhóm kiểm chứng theo lượt. Full browser suite19/19 đạt ở native và Docker. Đây là giảm áp lực trên máy local, không phải benchmark tải hay bằng chứng loại bỏ mọi native crash. Nếu gặp lại, giữ log runner và dùng Docker8088 để kiểm tra độc lập; không xóa dữ liệu để khắc phục.
 
 Một lượt full suite trên Windows Node 24.16.0 đã abort native ở V8/WASM trong lúc nhiều worker PGlite/Docker chạy song song. Chưa chứng minh nguyên nhân; upstream có [báo cáo native crash khi khởi tạo PGlite đồng thời](https://github.com/electric-sql/pglite/issues/1053). Giới hạn test worker ở 2 và khởi tạo embedded domain lần lượt; các lượt giới hạn worker sau đạt 21/21, 22/22 rồi 30/30 sau sửa review. Đây là giảm áp lực/giảm tái hiện, không tuyên bố sửa bug upstream. PostgreSQL thật không dùng WASM backend và kiểm tra riêng vẫn đạt.
