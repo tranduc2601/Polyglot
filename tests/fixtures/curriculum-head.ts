@@ -9,6 +9,7 @@ export async function publishFixtureCurriculum(
   db: Database,
   courseId: string,
   units: ContentLesson[],
+  validationPolicy: CurriculumRelease["validationPolicy"] = "legacy-preserved",
 ) {
   return db.transaction(async (tx) => {
     const course = (
@@ -38,7 +39,7 @@ export async function publishFixtureCurriculum(
       },
       blueprintRef: "test-only",
       status: "published",
-      validationPolicy: "legacy-preserved",
+      validationPolicy,
     };
     await tx.query(
       "INSERT INTO curriculum_releases(id,course_id,revision,content,course) VALUES($1,$2,$3,$4,$5)",

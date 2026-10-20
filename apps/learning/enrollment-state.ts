@@ -1,5 +1,5 @@
 import type { Enrollment } from "../../packages/contracts/index.js";
-import type { SqlClient } from "../../packages/runtime/database.js";
+import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import { enrollmentReleaseSelect } from "./curriculum-releases.js";
 
@@ -18,6 +18,18 @@ export interface EnrollmentRow {
   skill_profile: Enrollment["skillProfile"];
   release_id: string;
   required_lesson_ids: string[];
+}
+
+export async function lockCourseLifecycle(
+  client: SqlClient,
+  mode: Database["mode"],
+  userId: string,
+  courseId: string,
+) {
+  if (mode === "postgres")
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+      JSON.stringify(["learning-course", userId, courseId]),
+    ]);
 }
 
 export async function ownedEnrollment(

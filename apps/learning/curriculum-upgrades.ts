@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { lockCourseLifecycle } from "./enrollment-state.js";
 import type {
   CurriculumRelease,
   CurriculumUpgradePreview,
@@ -276,6 +277,7 @@ export async function upgradeCurriculum(
       return previous.result;
     }
     const initial = await owned(tx, principal, enrollmentId);
+    await lockCourseLifecycle(tx, db.mode, principal.userId, initial.course_id);
     // Match submission's attempt-before-enrollment lock order; issuing holds only the enrollment.
     await tx.query(
       `SELECT id FROM learning_attempts WHERE user_id=$1 AND course_id=$2

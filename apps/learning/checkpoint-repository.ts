@@ -13,7 +13,11 @@ import type {
   CourseAccessGrant,
 } from "../../packages/contracts/course-checkpoint.js";
 import type { CurriculumRelease } from "../../packages/contracts/curriculum-release.js";
-import { ownedEnrollment, type EnrollmentRow } from "./enrollment-state.js";
+import {
+  ownedEnrollment,
+  lockCourseLifecycle,
+  type EnrollmentRow,
+} from "./enrollment-state.js";
 import { releaseLessons } from "./curriculum-releases.js";
 import { checkpointEligibility } from "./course-checkpoint.js";
 import { loadCheckpointBank } from "./checkpoint-bank-registry.js";
@@ -367,6 +371,7 @@ export async function createCourseCheckpointRepository(
         mode,
       ]);
       return db.transaction(async (tx) => {
+        await lockCourseLifecycle(tx, db.mode, principal.userId, courseId);
         const replay = await replayReceipt(
           tx,
           principal,
@@ -572,6 +577,12 @@ export async function createCourseCheckpointRepository(
     ): Promise<Grade> {
       return db.transaction(async (tx) => {
         const identity = await ownedAttempt(tx, principal, id, false);
+        await lockCourseLifecycle(
+          tx,
+          db.mode,
+          principal.userId,
+          identity.course_id,
+        );
         await ownedEnrollment(tx, principal.userId, identity.course_id, true);
         const row = await ownedAttempt(tx, principal, id);
         if (row.cancelled_at)
