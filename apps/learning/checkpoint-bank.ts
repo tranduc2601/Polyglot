@@ -93,7 +93,7 @@ export function validateCheckpointBank(
   const byId = new Map(lessons.map((lesson) => [lesson.id, lesson]));
   const seen = new Set<string>();
   if (
-    lessons.length < 20 ||
+    lessons.length === 0 ||
     lessons.length > 300 ||
     byId.size !== lessons.length ||
     bank.entries.length !== lessons.length
