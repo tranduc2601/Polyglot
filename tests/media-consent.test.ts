@@ -2,6 +2,48 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
+test("recording peer control is bounded stop-only and scoped to exact current epochs", async () => {
+  const c = await contracts();
+  assert.equal(typeof c.recordingRevokeMessage, "function");
+  assert.equal(typeof c.parseRecordingRevoke, "function");
+  const request = randomUUID(),
+    sender = randomUUID(),
+    target = randomUUID();
+  const wire = c.recordingRevokeMessage(request, sender, target);
+  assert.equal(typeof wire, "string");
+  assert.equal(c.parseRecordingRevoke(wire, target, sender), request);
+  for (const value of [
+    null,
+    new ArrayBuffer(10),
+    "not-json",
+    "[1]",
+    JSON.stringify({
+      type: "recording-start",
+      requestId: request,
+      fromSessionEpoch: sender,
+      toSessionEpoch: target,
+    }),
+    JSON.stringify({
+      type: "recording-revoke",
+      requestId: request,
+      fromSessionEpoch: sender,
+      toSessionEpoch: target,
+      allowed: true,
+    }),
+    " ".repeat(513),
+    JSON.stringify({
+      type: "recording-revoke",
+      requestId: "bad",
+      fromSessionEpoch: sender,
+      toSessionEpoch: target,
+    }),
+  ])
+    assert.equal(c.parseRecordingRevoke(value, target, sender), null);
+  assert.equal(c.parseRecordingRevoke(wire, randomUUID(), sender), null);
+  assert.equal(c.parseRecordingRevoke(wire, target, randomUUID()), null);
+  assert.equal(c.recordingRevokeMessage("invalid", sender, target), null);
+});
+
 async function contracts() {
   const module = await import("../packages/contracts/media-consent.js").catch(
     () => null,

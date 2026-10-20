@@ -25,6 +25,8 @@ export const MEDIA_LIMITS = {
   recordingBytes: 32 * 1024 * 1024,
   recordingRequestSeconds: 30,
   recordingRequestsPerAccount: 8,
+  recordingControlBytes: 512,
+  recordingControlsPerConnection: 32,
 } as const;
 
 export type MediaSignal = {
@@ -71,6 +73,55 @@ const keys = (value: Record<string, unknown>, allowed: string[]) =>
 const identifier = (value: unknown): value is string =>
   typeof value === "string" && uuid.test(value);
 const bytes = (value: string) => new TextEncoder().encode(value).length;
+
+export function recordingRevokeMessage(
+  requestId: string,
+  fromSessionEpoch: string,
+  toSessionEpoch: string,
+): string | null {
+  if (![requestId, fromSessionEpoch, toSessionEpoch].every(identifier))
+    return null;
+  return JSON.stringify({
+    type: "recording-revoke",
+    requestId: requestId.toLowerCase(),
+    fromSessionEpoch: fromSessionEpoch.toLowerCase(),
+    toSessionEpoch: toSessionEpoch.toLowerCase(),
+  });
+}
+export function parseRecordingRevoke(
+  value: unknown,
+  ownEpoch: string,
+  peerEpoch: string,
+): string | null {
+  if (
+    typeof value !== "string" ||
+    value.length > MEDIA_LIMITS.recordingControlBytes ||
+    bytes(value) > MEDIA_LIMITS.recordingControlBytes
+  )
+    return null;
+  try {
+    const message: unknown = JSON.parse(value);
+    if (
+      !record(message) ||
+      !keys(message, [
+        "type",
+        "requestId",
+        "fromSessionEpoch",
+        "toSessionEpoch",
+      ]) ||
+      message.type !== "recording-revoke" ||
+      !identifier(message.requestId) ||
+      !identifier(message.fromSessionEpoch) ||
+      !identifier(message.toSessionEpoch) ||
+      message.fromSessionEpoch.toLowerCase() !== peerEpoch.toLowerCase() ||
+      message.toSessionEpoch.toLowerCase() !== ownEpoch.toLowerCase()
+    )
+      return null;
+    return message.requestId.toLowerCase();
+  } catch {
+    return null;
+  }
+}
 
 export function validMediaPreferences(
   value: unknown,

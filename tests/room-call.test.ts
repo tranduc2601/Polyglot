@@ -68,9 +68,11 @@ async function fixture(
       closed: number;
       published: number;
       received: unknown[];
+      revoked: string[];
     }[] = [];
   let stopped = 0,
     hasPeer = options.peer !== false;
+  const revoked: string[] = [];
   const at = () => new Date(1790000000000 + clock.time).toISOString();
   const session = () => ({
     roomId: room,
@@ -116,6 +118,7 @@ async function fixture(
         closed: 0,
         published: 0,
         received: [] as unknown[],
+        revoked: [] as string[],
       };
       peers.push(row);
       return {
@@ -128,18 +131,24 @@ async function fixture(
         receive: async (value) => {
           row.received.push(value);
         },
+        revokeRecording: (requestId: string) => {
+          row.revoked.push(requestId);
+          return true;
+        },
       };
     },
     onSession: (value) => sessions.push(value),
     onRemoteTracks: () => {},
     onState: () => {},
     onError: (error) => errors.push(error),
+    onRecordingRevoke: (requestId) => revoked.push(requestId),
     onStop: () => {
       stopped++;
     },
   });
   return {
     call,
+    revoked,
     clock,
     requests,
     errors,
@@ -707,4 +716,26 @@ test("benign consent conflict keeps call alive while actual401 immediately close
     assert.equal(f.stopped(), status === 401 ? 1 : 0);
     f.call.close();
   }
+});
+
+test("recording revoke stops local owner synchronously and sends scoped peer control without HTTP wait", async () => {
+  const f = await fixture();
+  await f.call.start();
+  const requestId = randomUUID(),
+    before = f.requests.length;
+  assert.equal(f.call.notifyRecordingRevoke(requestId), true);
+  assert.deepEqual(f.revoked, [requestId]);
+  assert.deepEqual(f.peers[0]!.revoked, [requestId]);
+  assert.equal(
+    f.requests.length,
+    before,
+    "Recording Stop persistence is separate from immediate local/peer Stop",
+  );
+  const remoteId = randomUUID();
+  f.peers[0]!.options.onRecordingRevoke?.(remoteId);
+  assert.deepEqual(f.revoked, [requestId, remoteId]);
+  assert.equal(f.call.notifyRecordingRevoke("invalid"), false);
+  f.call.close();
+  f.peers[0]!.options.onRecordingRevoke?.(randomUUID());
+  assert.deepEqual(f.revoked, [requestId, remoteId]);
 });

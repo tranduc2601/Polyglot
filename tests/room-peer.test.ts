@@ -8,6 +8,13 @@ import {
 } from "../packages/contracts/media-consent.js";
 
 class Peer {
+  channels: { label: string; options: RTCDataChannelInit; channel: Channel }[] =
+    [];
+  createDataChannel(label: string, options: RTCDataChannelInit) {
+    const channel = new Channel();
+    this.channels.push({ label, options, channel });
+    return channel;
+  }
   signalingState: RTCSignalingState = "stable";
   connectionState: RTCPeerConnectionState = "new";
   localDescription: RTCSessionDescriptionInit | null = null;
@@ -75,6 +82,20 @@ class Peer {
     this.signalingState = "closed";
   }
 }
+class Channel {
+  readyState: RTCDataChannelState = "open";
+  bufferedAmount = 0;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  sent: string[] = [];
+  closed = 0;
+  send(data: string) {
+    this.sent.push(data);
+  }
+  close() {
+    this.closed++;
+    this.readyState = "closed";
+  }
+}
 class Track extends EventTarget {
   readyState: MediaStreamTrackState = "live";
   stops = 0;
@@ -90,6 +111,7 @@ const load = () => import("../apps/web/src/room-peer.js").catch(() => null);
 async function fixture(
   polite = false,
   send?: (signal: MediaSignal) => Promise<void>,
+  onRecordingRevoke?: (requestId: string) => void,
 ) {
   const module = await load();
   assert.equal(
@@ -108,6 +130,7 @@ async function fixture(
       sessionEpoch: own,
       peerEpoch: peer,
       polite,
+      onRecordingRevoke,
       send: async (s) => {
         sent.push(s);
         await send?.(s);
@@ -420,4 +443,97 @@ test("remote track replacement retains at most one owned track per kind", async 
   assert.deepEqual(f.remote.at(-1), [next]);
   f.client.close();
   assert.equal(next.stops, 1);
+});
+
+test("peer revoke control carries only exact scoped Stop and cannot grant recording", async () => {
+  const stopped: string[] = [],
+    f = await fixture(false, undefined, (id) => stopped.push(id)),
+    requestId = randomUUID();
+  assert.equal(
+    typeof f.client.revokeRecording,
+    "function",
+    "Peer needs an immediate stop-only control independent of server polling",
+  );
+  assert.equal(f.pc.channels.length, 1);
+  const { channel, options } = f.pc.channels[0]!;
+  assert.deepEqual(options, {
+    negotiated: true,
+    id: 0,
+    ordered: true,
+    maxPacketLifeTime: 1000,
+  });
+  assert.equal(f.client.revokeRecording(requestId), true);
+  assert.equal(channel.sent.length, 1);
+  assert.deepEqual(JSON.parse(channel.sent[0]!), {
+    type: "recording-revoke",
+    requestId,
+    fromSessionEpoch: f.own,
+    toSessionEpoch: f.peer,
+  });
+  const wire = JSON.stringify({
+    type: "recording-revoke",
+    requestId,
+    fromSessionEpoch: f.peer,
+    toSessionEpoch: f.own,
+  });
+  channel.onmessage?.({ data: wire });
+  channel.onmessage?.({ data: wire });
+  assert.deepEqual(stopped, [requestId]);
+  for (const data of [
+    "broken",
+    new ArrayBuffer(2),
+    JSON.stringify({
+      type: "recording-start",
+      requestId,
+      fromSessionEpoch: f.peer,
+      toSessionEpoch: f.own,
+    }),
+    JSON.stringify({
+      type: "recording-revoke",
+      requestId: randomUUID(),
+      fromSessionEpoch: randomUUID(),
+      toSessionEpoch: f.own,
+    }),
+  ])
+    channel.onmessage?.({ data });
+  assert.deepEqual(stopped, [requestId]);
+  assert.equal(f.pc.closed, 0);
+  f.client.close();
+  assert.equal(channel.closed, 1);
+  assert.equal(channel.onmessage, null);
+  assert.equal(f.client.revokeRecording(randomUUID()), false);
+});
+
+test("optional revoke channel failure falls back without disconnecting practice or accumulating unbounded controls", async () => {
+  const received: string[] = [],
+    f = await fixture(false, undefined, (id) => received.push(id)),
+    channel = f.pc.channels[0]!.channel;
+  channel.readyState = "connecting";
+  assert.equal(f.client.revokeRecording(randomUUID()), false);
+  channel.readyState = "open";
+  assert.equal(f.client.revokeRecording("invalid"), false);
+  for (let i = 0; i < 32; i++) {
+    assert.equal(f.client.revokeRecording(randomUUID()), true);
+    channel.onmessage?.({
+      data: JSON.stringify({
+        type: "recording-revoke",
+        requestId: randomUUID(),
+        fromSessionEpoch: f.peer,
+        toSessionEpoch: f.own,
+      }),
+    });
+  }
+  assert.equal(f.client.revokeRecording(randomUUID()), false);
+  channel.onmessage?.({
+    data: JSON.stringify({
+      type: "recording-revoke",
+      requestId: randomUUID(),
+      fromSessionEpoch: f.peer,
+      toSessionEpoch: f.own,
+    }),
+  });
+  assert.equal(received.length, 32);
+  assert.equal(channel.sent.length, 32);
+  assert.equal(f.pc.closed, 0);
+  f.client.close();
 });

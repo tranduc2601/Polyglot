@@ -862,6 +862,7 @@ test("native room media HTTP traverses real Gateway Identity membership and revo
         return response.json().data;
       },
       peerFactory: () => ({
+        revokeRecording: () => false,
         publish: async () => {},
         receive: async () => {},
         close: () => {},

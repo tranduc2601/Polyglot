@@ -44,6 +44,7 @@ type Options = {
   onState: (value: string) => void;
   onError: (error: Error) => void;
   onStop: () => void;
+  onRecordingRevoke?: (requestId: string) => void;
 };
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const object = (value: unknown): value is Record<string, unknown> =>
@@ -267,6 +268,9 @@ export function createRoomCall(options: Options) {
           if (!closed) options.onState(state);
         },
         onError: () => fail(),
+        onRecordingRevoke: (requestId) => {
+          if (permitted()) options.onRecordingRevoke?.(requestId);
+        },
       });
       void peer
         .publish(desired.stream, { audio: desired.audio, video: desired.video })
@@ -412,6 +416,11 @@ export function createRoomCall(options: Options) {
     sessionEpoch: epoch,
     recordingCommand,
     recordingAuthority,
+    notifyRecordingRevoke(requestId: string) {
+      if (!uuid.test(requestId) || !permitted()) return false;
+      options.onRecordingRevoke?.(requestId);
+      return peer?.revokeRecording(requestId) ?? false;
+    },
     async authorizeRecording(
       requestId: string,
       expectedRevision: number,

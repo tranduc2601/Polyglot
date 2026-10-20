@@ -1,6 +1,8 @@
 import {
   MEDIA_LIMITS,
   validMediaSignal,
+  recordingRevokeMessage,
+  parseRecordingRevoke,
   type MediaSignal,
 } from "../../../packages/contracts/media-consent.js";
 
@@ -13,6 +15,7 @@ type Options = {
   onRemoteTracks: (tracks: MediaStreamTrack[]) => void;
   onState: (state: RTCPeerConnectionState) => void;
   onError: (error: Error) => void;
+  onRecordingRevoke?: (requestId: string) => void;
 };
 type Publish = { stream: MediaStream | null; audio: boolean; video: boolean };
 export function createRoomPeer(
@@ -34,6 +37,62 @@ export function createRoomPeer(
     received = new Map<string, string>();
   const audio = pc.addTransceiver("audio", { direction: "inactive" }),
     video = pc.addTransceiver("video", { direction: "inactive" });
+  let control: RTCDataChannel | null = null,
+    controlSent = 0,
+    controlReceived = 0;
+  const revoked = new Set<string>();
+  if (options.onRecordingRevoke)
+    try {
+      control = pc.createDataChannel("room-recording-control", {
+        negotiated: true,
+        id: 0,
+        ordered: true,
+        maxPacketLifeTime: 1000,
+      });
+      control.onmessage = (event) => {
+        if (
+          closed ||
+          controlReceived >= MEDIA_LIMITS.recordingControlsPerConnection
+        )
+          return;
+        controlReceived++;
+        const requestId = parseRecordingRevoke(
+          event.data,
+          options.sessionEpoch,
+          options.peerEpoch,
+        );
+        if (!requestId || revoked.has(requestId)) return;
+        revoked.add(requestId);
+        options.onRecordingRevoke?.(requestId);
+      };
+    } catch {
+      control = null;
+    }
+  function revokeRecording(requestId: string) {
+    const wire = recordingRevokeMessage(
+      requestId,
+      options.sessionEpoch,
+      options.peerEpoch,
+    );
+    if (
+      closed ||
+      !wire ||
+      !control ||
+      control.readyState !== "open" ||
+      controlSent >= MEDIA_LIMITS.recordingControlsPerConnection ||
+      control.bufferedAmount >
+        MEDIA_LIMITS.recordingControlBytes *
+          MEDIA_LIMITS.recordingControlsPerConnection
+    )
+      return false;
+    try {
+      control.send(wire);
+      controlSent++;
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function project() {
     if (!closed)
       options.onRemoteTracks(
@@ -53,6 +112,12 @@ export function createRoomPeer(
     closed = true;
     early.length = 0;
     received.clear();
+    revoked.clear();
+    if (control) {
+      control.onmessage = null;
+      control.close();
+      control = null;
+    }
     pc.onnegotiationneeded = null;
     pc.onicecandidate = null;
     pc.ontrack = null;
@@ -265,5 +330,5 @@ export function createRoomPeer(
       });
     return publishing;
   }
-  return { publish, receive, close };
+  return { publish, receive, close, revokeRecording };
 }
