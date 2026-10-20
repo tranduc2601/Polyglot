@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { setImmediate as turn } from "node:timers/promises";
 import type { MediaSignal } from "../packages/contracts/media-consent.js";
+import type { RoomRecordingGrant } from "../packages/contracts/media-consent.js";
 
 class Clock {
   time = 0;
@@ -37,7 +38,12 @@ const load = () => import("../apps/web/src/room-call.js").catch(() => null);
 async function fixture(
   options: {
     peer?: boolean;
-    request?: (path: string, method: string, body: unknown) => Promise<unknown>;
+    request?: (
+      path: string,
+      method: string,
+      body: unknown,
+      signal: AbortSignal,
+    ) => Promise<unknown>;
   } = {},
 ) {
   const module = await load();
@@ -95,9 +101,9 @@ async function fixture(
     roomId: room,
     sessionEpoch: epoch,
     clock,
-    request: async (path, method, body) => {
+    request: async (path, method, body, signal) => {
       requests.push({ path, method, body });
-      if (options.request) return options.request(path, method, body);
+      if (options.request) return options.request(path, method, body, signal);
       return path.includes("signals?")
         ? { items: [], nextCursor: 0, serverTime: at() }
         : path.endsWith("/close")
@@ -462,5 +468,243 @@ test("session identity overposting and cursor jumps are refused before publicati
     await f.clock.advance(1000);
     assert.equal(f.stopped(), 1);
     assert.equal(f.peers.length, kind === "owner" ? 0 : 1);
+  }
+});
+
+test("explicit recording Start reads current server state before exposing exact owned recording authority", async () => {
+  let f: Awaited<ReturnType<typeof fixture>>,
+    grant: RoomRecordingGrant,
+    written = false;
+  f = await fixture({
+    request: async (path, method, body) => {
+      if (path.includes("/recordings/start")) {
+        written = true;
+        assert.deepEqual(body, {
+          sessionEpoch: f.epoch,
+          requestId: grant.requestId,
+          expectedRevision: 4,
+        });
+        return grant;
+      }
+      if (path.endsWith("/close")) return { closed: true };
+      if (path.includes("signals?")) return { items: [], nextCursor: 0 };
+      return written
+        ? { ...f.session(), consentRevision: 5, recording: grant }
+        : f.session();
+    },
+  });
+  grant = {
+    roomId: f.room,
+    requestId: randomUUID(),
+    requesterId: f.owner,
+    kind: "audio",
+    revision: 5,
+    state: "recording",
+    participants: [
+      { userId: f.owner, sessionEpoch: f.epoch, allowed: true },
+      { userId: f.peerId, sessionEpoch: f.peerEpoch, allowed: true },
+    ],
+    expiresAt: new Date(
+      Date.parse(f.session().serverTime) + 120000,
+    ).toISOString(),
+  };
+  await f.call.start();
+  assert.equal(f.call.recordingAuthority(), null);
+  const authority = await f.call.authorizeRecording(
+    grant.requestId,
+    4,
+    new AbortController().signal,
+  );
+  assert.equal(authority.grant.requestId, grant.requestId);
+  assert.equal(authority.current.consentRevision, 5);
+  assert.equal(authority.authorityUntil, 15000);
+  assert.equal(authority.observedAt, 0);
+  assert.ok(f.requests.at(-1)?.path.includes("/session?sessionEpoch="));
+  assert.equal(f.call.recordingAuthority()?.grant.state, "recording");
+  assert.equal(f.stopped(), 0);
+  f.call.close();
+});
+
+test("replayed positive Start receipt is refused after fresh server revocation or another request", async () => {
+  for (const mode of ["stopped", "changed"]) {
+    let f: Awaited<ReturnType<typeof fixture>>,
+      grant: RoomRecordingGrant,
+      written = false;
+    f = await fixture({
+      request: async (path) => {
+        if (path.includes("/recordings/start")) {
+          written = true;
+          return grant;
+        }
+        if (path.endsWith("/close")) return { closed: true };
+        return written
+          ? {
+              ...f.session(),
+              consentRevision: 6,
+              recording: {
+                ...grant,
+                revision: 6,
+                state: mode === "stopped" ? "stopped" : "recording",
+                requestId: mode === "changed" ? randomUUID() : grant.requestId,
+              },
+            }
+          : f.session();
+      },
+    });
+    grant = {
+      roomId: f.room,
+      requestId: randomUUID(),
+      requesterId: f.owner,
+      kind: "audio",
+      revision: 5,
+      state: "recording",
+      participants: [
+        { userId: f.owner, sessionEpoch: f.epoch, allowed: true },
+        { userId: f.peerId, sessionEpoch: f.peerEpoch, allowed: true },
+      ],
+      expiresAt: new Date(
+        Date.parse(f.session().serverTime) + 120000,
+      ).toISOString(),
+    };
+    await f.call.start();
+    await assert.rejects(
+      f.call.authorizeRecording(
+        grant.requestId,
+        4,
+        new AbortController().signal,
+      ),
+      /MEDIA_CONSENT_ENDED/,
+    );
+    assert.equal(
+      f.stopped(),
+      0,
+      "Consent disagreement is not itself a call disconnect",
+    );
+    f.call.close();
+  }
+});
+
+test("recording command serializes owned work and never accepts caller session override", async () => {
+  const f = await fixture();
+  await f.call.start();
+  await assert.rejects(
+    f.call.recordingCommand({
+      action: "decision",
+      requestId: randomUUID(),
+      expectedRevision: 3,
+      allow: "true" as unknown as boolean,
+    }),
+    /INVALID_INPUT/,
+  );
+  await assert.rejects(
+    f.call.recordingCommand({
+      action: "stop",
+      requestId: randomUUID(),
+      sessionEpoch: randomUUID(),
+    } as never),
+    /INVALID_INPUT/,
+  );
+  await assert.rejects(
+    f.call.recordingCommand({
+      action: "request",
+      requestId: randomUUID(),
+      expectedRevision: "3" as unknown as number,
+      kind: "audio",
+    }),
+    /INVALID_INPUT/,
+  );
+  assert.equal(
+    f.requests.filter((r) => r.path.includes("/recordings/")).length,
+    0,
+  );
+  f.call.close();
+});
+
+test("expired old lease cannot be extended by fresh session read after recording command", async () => {
+  let f: Awaited<ReturnType<typeof fixture>>,
+    resolve!: (v: unknown) => void,
+    reading = false;
+  f = await fixture({
+    request: async (path) => {
+      if (path.endsWith("/recordings/stop")) {
+        reading = true;
+        return { state: "stopped" };
+      }
+      if (path.endsWith("/close")) return { closed: true };
+      if (reading)
+        return new Promise((r) => {
+          resolve = r;
+        });
+      return f.session();
+    },
+  });
+  await f.call.start();
+  const pending = f.call.recordingCommand({
+    action: "stop",
+    requestId: randomUUID(),
+  });
+  await turn();
+  f.clock.time = 16000;
+  resolve(f.session());
+  await assert.rejects(pending, /MEDIA_SESSION_ENDED/);
+  assert.equal(f.stopped(), 1);
+});
+
+test("pending command admits one operation and cancellation releases it without disconnecting practice", async () => {
+  let f: Awaited<ReturnType<typeof fixture>>,
+    posts = 0;
+  f = await fixture({
+    request: async (path, _method, _body, signal) => {
+      if (path.includes("/recordings/")) {
+        posts++;
+        return new Promise((_, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), {
+            once: true,
+          });
+        });
+      }
+      if (path.endsWith("/close")) return { closed: true };
+      return f.session();
+    },
+  });
+  await f.call.start();
+  const controller = new AbortController(),
+    command = { action: "stop" as const, requestId: randomUUID() };
+  const pending = f.call.recordingCommand(command, controller.signal);
+  await turn();
+  await assert.rejects(f.call.recordingCommand(command), /MEDIA_BUSY/);
+  assert.equal(posts, 1);
+  controller.abort();
+  await assert.rejects(pending);
+  assert.equal(f.stopped(), 0);
+  const nextController = new AbortController(),
+    next = f.call.recordingCommand(command, nextController.signal);
+  await turn();
+  assert.equal(posts, 2);
+  nextController.abort();
+  await assert.rejects(next);
+  f.call.close();
+});
+
+test("benign consent conflict keeps call alive while actual401 immediately closes it", async () => {
+  for (const status of [409, 401]) {
+    let f: Awaited<ReturnType<typeof fixture>>;
+    f = await fixture({
+      request: async (path) => {
+        if (path.includes("/recordings/")) throw { status };
+        if (path.endsWith("/close")) return { closed: true };
+        return f.session();
+      },
+    });
+    await f.call.start();
+    await assert.rejects(
+      f.call.recordingCommand({
+        action: "start",
+        requestId: randomUUID(),
+        expectedRevision: 4,
+      }),
+    );
+    assert.equal(f.stopped(), status === 401 ? 1 : 0);
+    f.call.close();
   }
 });

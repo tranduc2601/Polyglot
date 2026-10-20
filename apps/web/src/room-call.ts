@@ -1,11 +1,19 @@
 import {
   MEDIA_LIMITS,
   validMediaSignal,
+  recordingGrantIsCurrent,
   type CurrentRoomMedia,
   type RoomRecordingGrant,
   type MediaSignal,
 } from "../../../packages/contracts/media-consent.js";
 import { createRoomPeer } from "./room-peer.js";
+import type { RecordingAuthority } from "./room-recorder.js";
+export type RoomRecordingCommand = { requestId: string } & (
+  | { action: "request"; expectedRevision: number; kind: "audio" | "video" }
+  | { action: "decision"; expectedRevision: number; allow: boolean }
+  | { action: "start"; expectedRevision: number }
+  | { action: "stop" }
+);
 export interface RoomMediaSession extends CurrentRoomMedia {
   sessionEpoch: string;
   leaseUntil: string;
@@ -68,6 +76,8 @@ export function createRoomCall(options: Options) {
     authority = 0,
     guard: unknown,
     cursor = 0;
+  let observedAt = 0,
+    recordingBusy = false;
   let current: RoomMediaSession | null = null,
     peer: ReturnType<typeof createRoomPeer> | null = null;
   let desired = {
@@ -91,14 +101,17 @@ export function createRoomCall(options: Options) {
     method = "GET",
     body?: unknown,
     detached = false,
+    external?: AbortSignal,
   ) {
     return options.request(
       base + path,
       method,
       body,
-      detached
-        ? AbortSignal.timeout(5000)
-        : AbortSignal.any([lifetime.signal, AbortSignal.timeout(5000)]),
+      AbortSignal.any([
+        ...(detached ? [] : [lifetime.signal]),
+        ...(external ? [external] : []),
+        AbortSignal.timeout(5000),
+      ]),
     );
   }
   function closeReceipt() {
@@ -237,6 +250,7 @@ export function createRoomCall(options: Options) {
       permitted();
     }, authority - clock.now());
     current = next;
+    observedAt = requestStart;
     options.onSession(next);
     if (closed) return;
     if (!peer && next.peer) {
@@ -317,8 +331,101 @@ export function createRoomCall(options: Options) {
         void poll();
       }, 1000);
   }
+  function recordingAuthority(): RecordingAuthority | null {
+    if (
+      !permitted() ||
+      !current ||
+      !current.recording ||
+      current.recording.state !== "recording" ||
+      !recordingGrantIsCurrent(current.recording, current)
+    )
+      return null;
+    return structuredClone({
+      grant: current.recording,
+      current,
+      observedAt,
+      authorityUntil: authority,
+    });
+  }
+  async function recordingCommand(
+    command: RoomRecordingCommand,
+    signal?: AbortSignal,
+  ): Promise<RoomMediaSession> {
+    const action = command.action;
+    const allowed = [
+      "action",
+      "requestId",
+      ...(action === "stop" ? [] : ["expectedRevision"]),
+      ...(action === "request"
+        ? ["kind"]
+        : action === "decision"
+          ? ["allow"]
+          : []),
+    ];
+    if (
+      !["request", "decision", "start", "stop"].includes(action) ||
+      !uuid.test(command.requestId) ||
+      Object.keys(command).some((key) => !allowed.includes(key)) ||
+      (action !== "stop" &&
+        (!Number.isSafeInteger(command.expectedRevision) ||
+          command.expectedRevision < 1)) ||
+      (action === "request" && !["audio", "video"].includes(command.kind)) ||
+      (action === "decision" && typeof command.allow !== "boolean")
+    )
+      throw new Error("INVALID_INPUT");
+    if (!permitted()) throw new Error("MEDIA_SESSION_ENDED");
+    if (recordingBusy) throw new Error("MEDIA_BUSY");
+    recordingBusy = true;
+    try {
+      signal?.throwIfAborted();
+      const { action: _, ...body } = command;
+      await request(
+        `/recordings/${action}`,
+        "POST",
+        { ...body, sessionEpoch: epoch },
+        false,
+        signal,
+      );
+      if (!permitted()) throw new Error("MEDIA_SESSION_ENDED");
+      const stamp = clock.now(),
+        fresh = await request(
+          `/session?sessionEpoch=${epoch}`,
+          "GET",
+          undefined,
+          false,
+          signal,
+        );
+      signal?.throwIfAborted();
+      if (!permitted()) throw new Error("MEDIA_SESSION_ENDED");
+      accept(fresh, stamp);
+      if (!permitted() || !current) throw new Error("MEDIA_SESSION_ENDED");
+      return structuredClone(current);
+    } catch (error) {
+      if (object(error) && Number(error.status) === 401)
+        fail("MEDIA_SESSION_ENDED");
+      throw error;
+    } finally {
+      recordingBusy = false;
+    }
+  }
   return {
     sessionEpoch: epoch,
+    recordingCommand,
+    recordingAuthority,
+    async authorizeRecording(
+      requestId: string,
+      expectedRevision: number,
+      signal: AbortSignal,
+    ): Promise<RecordingAuthority> {
+      await recordingCommand(
+        { action: "start", requestId, expectedRevision },
+        signal,
+      );
+      const active = recordingAuthority();
+      if (!active || active.grant.requestId !== requestId)
+        throw new Error("MEDIA_CONSENT_ENDED");
+      return active;
+    },
     async start() {
       if (started || closed) return;
       if (

@@ -13,6 +13,10 @@ import { createIdentityApp } from "../../apps/identity/app.js";
 import { createCommunityApp } from "../../apps/community/app.js";
 import { createGatewayApp } from "../../apps/gateway/app.js";
 import { signAssertion } from "../../packages/runtime/security.js";
+import {
+  createRoomCall,
+  type RoomMediaSession,
+} from "../../apps/web/src/room-call.js";
 
 test("native recording consent requires current two-party approval and cannot replay authorization after revoke", async () => {
   const target = new URL(process.env.CHECKPOINT_NATIVE_TEST_URL!);
@@ -830,6 +834,120 @@ test("native room media HTTP traverses real Gateway Identity membership and revo
       ).json().error.code,
       "MEDIA_WRITER_BUSY",
     );
+    let liveSession: RoomMediaSession | null = null,
+      clientStopped = 0;
+    const clientErrors: string[] = [];
+    let receiptDone!: () => void;
+    const closeReceipt = new Promise<void>((resolve) => {
+      receiptDone = resolve;
+    });
+    const client = createRoomCall({
+      ownerId: a.id,
+      roomId: room,
+      sessionEpoch: epochA,
+      request: async (route, method, body) => {
+        const response = await call(
+          a.cookie,
+          route,
+          method as "GET" | "POST",
+          body as object | undefined,
+        );
+        if (response.statusCode >= 400) {
+          const error = Object.assign(new Error(response.json().error.code), {
+            status: response.statusCode,
+          });
+          throw error;
+        }
+        if (route.endsWith("/session/close")) receiptDone();
+        return response.json().data;
+      },
+      peerFactory: () => ({
+        publish: async () => {},
+        receive: async () => {},
+        close: () => {},
+      }),
+      onSession: (value) => {
+        liveSession = value;
+      },
+      onState: () => {},
+      onRemoteTracks: () => {},
+      onError: (error) => clientErrors.push(error.message),
+      onStop: () => {
+        clientStopped++;
+      },
+    });
+    try {
+      await client.start();
+      assert.ok(liveSession);
+      const requestId = randomUUID();
+      const requested = await client.recordingCommand({
+        action: "request",
+        requestId,
+        expectedRevision: (liveSession as RoomMediaSession).consentRevision,
+        kind: "audio",
+      });
+      assert.equal(requested.recording?.state, "requested");
+      const approved = await call(
+        b.cookie,
+        `${path}/recordings/decision`,
+        "POST",
+        {
+          sessionEpoch: epochB,
+          requestId,
+          expectedRevision: requested.recording!.revision,
+          allow: true,
+        },
+      );
+      assert.equal(approved.statusCode, 200, approved.body);
+      const permission = await client.authorizeRecording(
+        requestId,
+        approved.json().data.revision,
+        new AbortController().signal,
+      );
+      assert.equal(permission.grant.state, "recording");
+      assert.equal(permission.current.ownerId, a.id);
+      assert.equal(permission.grant.requestId, requestId);
+      assert.equal(
+        recordingGrantIsCurrent(permission.grant, permission.current),
+        true,
+        "Browser call adapter accepts only actual fresh Identity/Gateway/Community recording state",
+      );
+      const withdrawn = await call(
+        b.cookie,
+        `${path}/recordings/stop`,
+        "POST",
+        { sessionEpoch: epochB, requestId },
+      );
+      assert.equal(withdrawn.statusCode, 200);
+      await client.recordingCommand({ action: "stop", requestId });
+      assert.equal(client.recordingAuthority(), null);
+      await assert.rejects(
+        client.authorizeRecording(
+          requestId,
+          approved.json().data.revision,
+          new AbortController().signal,
+        ),
+        (error) =>
+          error instanceof Error && error.message === "MEDIA_CONSENT_ENDED",
+      );
+      assert.equal(
+        clientStopped,
+        0,
+        "Benign real recording revocation409 does not disconnect practice",
+      );
+      assert.deepEqual(clientErrors, []);
+    } finally {
+      client.close();
+      await Promise.race([
+        closeReceipt,
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(Error("Missing actual owned close receipt")),
+            1500,
+          ),
+        ),
+      ]);
+    }
     assert.equal(
       (await call(a.cookie, "/auth/logout", "POST", {})).statusCode,
       200,
