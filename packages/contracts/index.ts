@@ -118,6 +118,7 @@ interface AttemptBase {
   questions: Question[];
   passages?: AssessmentPassage[];
   expiresAt: string;
+  timing?: { version: string; durationSeconds: number };
   savedAnswers?: Record<string, string>;
   answerRevision?: number;
   result?: Grade;

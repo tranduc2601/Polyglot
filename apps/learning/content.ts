@@ -13,6 +13,7 @@ import { withEditorialClarification } from "./curriculum/editorial-clarification
 import { publicQuestion } from "../../packages/contracts/index.js";
 import type { DiagnosticSnapshot } from "./diagnostic.js";
 import type { CourseEntryPolicy } from "./course-access.js";
+import type { PlacementTiming } from "./placement-timing.js";
 
 export interface ContentQuestion extends Question {
   answer: string;
@@ -28,6 +29,7 @@ export interface ContentLesson extends Omit<Lesson, "questions"> {
     attribution?: string;
   };
   diagnostic?: DiagnosticSnapshot;
+  assessmentTiming?: PlacementTiming;
   placementAccess?: {
     policy: CourseEntryPolicy;
     coveredDiagnosticLevels: number[];
@@ -440,6 +442,8 @@ export function publicLesson(lesson: ContentLesson): Lesson {
   const {
     diagnostic: _diagnostic,
     assessmentReading: _assessmentReading,
+    assessmentTiming: _assessmentTiming,
+    placementAccess: _placementAccess,
     ...content
   } = lesson;
   return {

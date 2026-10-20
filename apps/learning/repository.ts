@@ -39,6 +39,7 @@ import {
   type ContentLesson,
 } from "./content.js";
 import { diagnosticBank, diagnosticLevel } from "./diagnostic.js";
+import { placementTiming } from "./placement-timing.js";
 import { studyPlan } from "./study-plan.js";
 import { placementQuestion } from "./placement-choices.js";
 import { validWritingTasks } from "../../packages/contracts/learning-unit.js";
@@ -127,6 +128,14 @@ const attemptView = (row: AttemptRow) => ({
         }
       : {}),
   expiresAt: new Date(row.expires_at).toISOString(),
+  ...(row.mode === "placement" && row.content.assessmentTiming
+    ? {
+        timing: {
+          version: row.content.assessmentTiming.version,
+          durationSeconds: row.content.assessmentTiming.durationSeconds,
+        },
+      }
+    : {}),
   ...(row.mode === "placement"
     ? { savedAnswers: row.saved_answers, answerRevision: row.answer_revision }
     : {}),
@@ -800,17 +809,33 @@ export async function createLearningRepository(
                 },
               }),
         };
+        let timing;
+        try {
+          timing = placementTiming(
+            bank,
+            snapshot.diagnostic ?? snapshot.assessmentReading!,
+            course.language,
+          );
+        } catch {
+          throw new AppError(
+            409,
+            "ASSESSMENT_UNAVAILABLE",
+            "Hãy kiểm tra lại nội dung và thời lượng bài đầu vào.",
+          );
+        }
         const row = (
           await tx.query<AttemptRow>(
-            `INSERT INTO learning_attempts(id,user_id,course_id,lesson_id,language,mode,content,expires_at)
-        VALUES ($1,$2,$3,$4,$5,'placement',$6,now()+interval '30 minutes') RETURNING *`,
+            `WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS issued_at)
+        INSERT INTO learning_attempts(id,user_id,course_id,lesson_id,language,mode,content,created_at,expires_at)
+        SELECT $1,$2,$3,$4,$5,'placement',$6,stamp.issued_at,stamp.issued_at+$7*interval '1 second' FROM stamp RETURNING *`,
             [
               randomUUID(),
               principal.userId,
               courseId,
               snapshot.id,
               course.language,
-              JSON.stringify(snapshot),
+              JSON.stringify({ ...snapshot, assessmentTiming: timing }),
+              timing.durationSeconds,
             ],
           )
         ).rows[0]!;

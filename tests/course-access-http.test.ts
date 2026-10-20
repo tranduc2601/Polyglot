@@ -283,6 +283,28 @@ test("course access: preserve existing access, allow verified advanced entry and
       [1, 2, 3, 4, 5, 6],
       "Choosing Foundation must still detect advanced language ability",
     );
+    const placementDeadline = (
+      await db.query<{ seconds: string }>(
+        "SELECT extract(epoch FROM expires_at-created_at) AS seconds FROM learning_attempts WHERE id=$1",
+        [foundationPlacement.json().data.id],
+      )
+    ).rows[0]!;
+    assert.ok(
+      Number(placementDeadline.seconds) >= 2700,
+      "The full English diagnostic must not retain the six-question fixed30minute budget",
+    );
+    assert.equal(
+      foundationSnapshot.assessmentTiming?.version,
+      "placement-timing-v1",
+    );
+    assert.equal(
+      Number(placementDeadline.seconds),
+      foundationSnapshot.assessmentTiming!.durationSeconds,
+    );
+    assert.deepEqual(foundationPlacement.json().data.timing, {
+      version: "placement-timing-v1",
+      durationSeconds: foundationSnapshot.assessmentTiming!.durationSeconds,
+    });
     const foundationResult = await app.inject({
       method: "POST",
       url: `/v1/attempts/${foundationPlacement.json().data.id}/submit`,
@@ -580,6 +602,83 @@ test("course access: preserve existing access, allow verified advanced entry and
     });
     assert.equal(retryTransfer.statusCode, 200, retryTransfer.body);
     assert.equal(retryTransfer.json().data.state, "granted");
+    for (const course of courses.filter(
+      (c) => c.language === "zh" && c.level !== "Foundation",
+    ))
+      await publishFixtureCurriculum(
+        db,
+        course.id,
+        lessons.filter((l) => l.courseId === course.id),
+      );
+    const chineseOwner = randomUUID();
+    await app.inject({
+      method: "POST",
+      url: "/v1/enrollments",
+      headers: headers(chineseOwner),
+      payload: { courseId: "zh-foundations", goals: [] },
+    });
+    const chinesePlacement = await app.inject({
+      method: "POST",
+      url: "/v1/placement",
+      headers: headers(chineseOwner),
+      payload: { courseId: "zh-foundations" },
+    });
+    assert.equal(chinesePlacement.statusCode, 201, chinesePlacement.body);
+    const chinese = (
+      await db.query<{ content: ContentLesson }>(
+        "SELECT content FROM learning_attempts WHERE id=$1",
+        [chinesePlacement.json().data.id],
+      )
+    ).rows[0]!.content;
+    assert.deepEqual(
+      chinese.placementAccess!.coveredDiagnosticLevels,
+      [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    );
+    assert.ok(
+      chinese.assessmentTiming!.durationSeconds >= 3600,
+      "The Chinese full-language diagnostic needs its own actual reading/IME budget",
+    );
+    const chineseResult = await app.inject({
+      method: "POST",
+      url: `/v1/attempts/${chinesePlacement.json().data.id}/submit`,
+      headers: headers(chineseOwner),
+      payload: {
+        answers: Object.fromEntries(
+          chinese.questions.map((q) => [q.id, q.answer]),
+        ),
+      },
+    });
+    assert.equal(chineseResult.statusCode, 200, chineseResult.body);
+    assert.equal(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/v1/courses/zh-foundations",
+          headers: headers(chineseOwner),
+        })
+      ).json().data.access.recommendedCourseId,
+      "zh-9",
+    );
+    await app.inject({
+      method: "POST",
+      url: "/v1/enrollments",
+      headers: headers(chineseOwner),
+      payload: { courseId: "zh-9", goals: [] },
+    });
+    const chineseReuse = await app.inject({
+      method: "POST",
+      url: "/v1/courses/zh-9/placement-access",
+      headers: headers(chineseOwner),
+      payload: { attemptId: chinesePlacement.json().data.id },
+    });
+    assert.equal(chineseReuse.statusCode, 200, chineseReuse.body);
+    assert.equal(chineseReuse.json().data.state, "granted");
+    assert.equal(
+      (await scoped.enrollments({ ...principal, userId: chineseOwner })).find(
+        (e) => e.courseId === "zh-9",
+      )!.placementLevel,
+      9,
+    );
   } finally {
     await app?.close();
     await before.close();
