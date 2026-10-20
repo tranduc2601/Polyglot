@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { openDatabase } from "../packages/runtime/database.js";
 import { signAssertion, type Principal } from "../packages/runtime/security.js";
 import { createCommunityRepository } from "../apps/community/repository.js";
-import { createLearningRepository } from "../apps/learning/repository.js";
+import { createLegacyLearningRepository as createLearningRepository } from "./fixtures/legacy-curriculum.js";
 import { lessons } from "../apps/learning/content.js";
 
 const person = (): Principal => ({
@@ -205,7 +205,8 @@ test("review: repeated issue recovers one owned immutable attempt and concurrent
 });
 test("review: captured internal assertions are rejected immediately after logout and role refresh or disable", async () => {
   const { createIdentityApp } = await import("../apps/identity/app.js");
-  const { createLearningApp } = await import("../apps/learning/app.js");
+  const { createLegacyLearningApp: createLearningApp } =
+    await import("./fixtures/legacy-curriculum.js");
   const identityDb = await openDatabase({ name: "review-identity" }),
     learningDb = await openDatabase({ name: "review-revoked-learning" }),
     secret = "review-internal-secret";

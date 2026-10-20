@@ -213,7 +213,7 @@ export async function migrateCurriculumReleases(db: Database) {
   );
 }
 
-// Run before seed additions as well as after a fresh installation's initial seed.
+// Preserve only published data that existed before seeding new drafts.
 export async function preserveExistingCurricula(tx: SqlClient) {
   const rows = (
     await tx.query<{ id: string; content: Course }>(

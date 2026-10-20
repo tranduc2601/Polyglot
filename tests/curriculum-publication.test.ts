@@ -9,6 +9,11 @@ test("curriculum publication: admin validates twenty complete units and real med
   const db = await openDatabase({ name: "curriculum-publication" });
   try {
     const repo = await createLearningRepository(db);
+    assert.equal(
+      (await repo.catalog()).length,
+      0,
+      "fresh seeds remain drafts before real publication",
+    );
     const publish = (repo as any).publishCurriculumRelease;
     assert.equal(
       typeof publish,
@@ -84,6 +89,12 @@ test("curriculum publication: admin validates twenty complete units and real med
     ]);
     assert.deepEqual(a, b);
     assert.equal(a.release.requiredLessonIds.length, 20);
+    assert.equal(a.release.validationPolicy, "curriculum-v1");
+    assert.equal(
+      (await repo.catalog()).length,
+      1,
+      "only the explicitly validated recorded course becomes public",
+    );
     assert.equal(a.headRevision, 1);
     assert.match(a.release.audioManifestSha256, /^[a-f0-9]{64}$/);
     assert.equal((await repo.course(course.id)).lessons.length, 20);

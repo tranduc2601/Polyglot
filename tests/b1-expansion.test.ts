@@ -9,7 +9,7 @@ import { validPhoneticAnnotations } from "../apps/learning/phonetics.js";
 import { validWritingTasks } from "../packages/contracts/learning-unit.js";
 import { productiveLength } from "../packages/contracts/productive-work.js";
 import { validateCurriculumRelease } from "../apps/learning/curriculum-releases.js";
-import { verifyCurriculumAudio } from "../apps/learning/curriculum-media.js";
+import { verifyMissingCurriculumAudio } from "./helpers/curriculum-media.js";
 
 test("eight B1 additions support connected practical explanations, source comparisons and extended production", () => {
   assert.equal(additions.length, 8);
@@ -19,7 +19,7 @@ test("eight B1 additions support connected practical explanations, source compar
   );
   const seen = new Set(
     [
-      ...lessons,
+      ...lessons.filter((l) => !additions.some((a) => a.id === l.id)),
       ...foundationExpansionLessons,
       ...a1ExpansionLessons,
       ...a2ExpansionLessons,
@@ -83,17 +83,10 @@ test("eight B1 additions support connected practical explanations, source compar
 
 test("the B1 authoring candidate reaches twenty complete units while new media and publication remain gated", async () => {
   assert.equal(additions.length, 8);
-  assert.ok(additions.every((l) => !lessons.some((live) => live.id === l.id)));
-  const original = lessons
-    .filter((l) => l.courseId === "en-b1")
-    .map((l) => ({
-      ...l,
-      provenance: {
-        kind: "AI-SYNTHESIZED" as const,
-        revision: "p07-a1-author-check-1",
-        reviewedLocales: ["vi", "en", "zh"],
-      },
-    }));
+  assert.ok(additions.every((l) => lessons.some((live) => live.id === l.id)));
+  const original = lessons.filter(
+    (l) => l.courseId === "en-b1" && l.position <= 12,
+  );
   const units = [...original, ...additions];
   assert.deepEqual(
     validateCurriculumRelease({
@@ -113,6 +106,6 @@ test("the B1 authoring candidate reaches twenty complete units while new media a
     }),
     [],
   );
-  const media = await verifyCurriculumAudio(additions);
+  const media = await verifyMissingCurriculumAudio(additions);
   assert.ok(additions.every((l) => !media.ready[l.id]));
 });

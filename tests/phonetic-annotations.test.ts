@@ -4,14 +4,15 @@ import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
 import { lessons } from "../apps/learning/content.js";
 import { openDatabase } from "../packages/runtime/database.js";
-import { createLearningApp } from "../apps/learning/app.js";
+import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
 import { signAssertion } from "../packages/runtime/security.js";
 import {
   validPhoneticAnnotations,
   phoneticSourceRevision,
 } from "../apps/learning/phonetics.js";
 import { writingLessons } from "../apps/learning/content.js";
-import { createLearningRepository } from "../apps/learning/repository.js";
+import { curriculumExpansionLessons } from "../apps/learning/curriculum/expansion/index.js";
+import { createLegacyLearningRepository as createLearningRepository } from "./fixtures/legacy-curriculum.js";
 import { createCommunityApp } from "../apps/community/app.js";
 
 test("every published pronunciation item has complete, source-bound word annotations without changing audio text", () => {
@@ -20,8 +21,10 @@ test("every published pronunciation item has complete, source-bound word annotat
       validPhoneticAnnotations(lesson.unit!, lesson.audioLocale),
       lesson.id,
     );
-    const before = writingLessons.find((l) => l.id === lesson.id)!;
-    assert.equal(lesson.version, before.version + 1);
+    const original = writingLessons.find((l) => l.id === lesson.id);
+    const before =
+      original ?? curriculumExpansionLessons.find((l) => l.id === lesson.id)!;
+    assert.equal(lesson.version, before.version + (original ? 2 : 0));
     assert.equal(lesson.text, before.text);
     assert.deepEqual(lesson.questions, before.questions);
     assert.deepEqual(lesson.unit!.tasks, before.unit!.tasks);

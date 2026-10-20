@@ -5,13 +5,14 @@ import { lessons } from "../apps/learning/content.js";
 import Fastify from "fastify";
 import { lessonSchema } from "../apps/learning/schemas.js";
 import { openDatabase } from "../packages/runtime/database.js";
-import { createLearningRepository } from "../apps/learning/repository.js";
+import { createLegacyLearningRepository as createLearningRepository } from "./fixtures/legacy-curriculum.js";
+import { createLearningRepository as createFreshLearningRepository } from "../apps/learning/repository.js";
 import { productiveLength } from "../packages/contracts/productive-work.js";
 import { workFeedback } from "../packages/runtime/work-feedback.js";
 import type { LearningUnit } from "../packages/contracts/learning-unit.js";
 import { randomUUID } from "node:crypto";
 import { signAssertion } from "../packages/runtime/security.js";
-import { createLearningApp } from "../apps/learning/app.js";
+import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
 import { createProductiveWorkRepository } from "../apps/learning/productive-work.js";
 import { lessons as originalEnglish } from "../apps/learning/curriculum/en-a1.js";
 
@@ -653,7 +654,7 @@ test("writing counts NFC graphemes and target feedback measures copies without g
 test("new installations retain prior curriculum revisions alongside current writing targets", async () => {
   const db = await openDatabase({ name: "writing-revision-history" });
   try {
-    await createLearningRepository(db);
+    await createFreshLearningRepository(db);
     const revisions = (
       await db.query<{
         lesson_id: string;
@@ -665,11 +666,11 @@ test("new installations retain prior curriculum revisions alongside current writ
     ).rows;
     assert.deepEqual(
       revisions.filter((r) => r.lesson_id === "en-a1-01").map((r) => r.version),
-      [1, 2, 3],
+      [1, 2, 3, 4],
     );
     assert.deepEqual(
       revisions.filter((r) => r.lesson_id === "zh-1-01").map((r) => r.version),
-      [1, 2, 3, 4],
+      [1, 2, 3, 4, 5],
     );
     const previous = revisions.find(
       (r) => r.lesson_id === "en-a1-01" && r.version === 1,

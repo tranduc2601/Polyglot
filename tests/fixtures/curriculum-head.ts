@@ -67,6 +67,7 @@ export async function publishFixtureCurriculum(
       "INSERT INTO curriculum_heads(course_id,release_id) VALUES($1,$2) ON CONFLICT(course_id) DO UPDATE SET release_id=EXCLUDED.release_id,revision=curriculum_heads.revision+1",
       [courseId, id],
     );
+    await tx.query("UPDATE courses SET published=true WHERE id=$1", [courseId]);
     return id;
   });
 }

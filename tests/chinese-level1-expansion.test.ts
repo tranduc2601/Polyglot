@@ -9,7 +9,7 @@ import { validPhoneticAnnotations } from "../apps/learning/phonetics.js";
 import { validWritingTasks } from "../packages/contracts/learning-unit.js";
 import { productiveLength } from "../packages/contracts/productive-work.js";
 import { validateCurriculumRelease } from "../apps/learning/curriculum-releases.js";
-import { verifyCurriculumAudio } from "../apps/learning/curriculum-media.js";
+import { verifyMissingCurriculumAudio } from "./helpers/curriculum-media.js";
 import { lessonSchema } from "../apps/learning/schemas.js";
 
 test("Chinese1 adds ten contextual daily-life units with accurate short practice, complete pinyin and source-bound questions", async () => {
@@ -18,7 +18,10 @@ test("Chinese1 adds ten contextual daily-life units with accurate short practice
     Array.from({ length: 10 }, (_, i) => `zh-1-${i + 11}`),
   );
   const seen = new Set(
-    [...lessons, ...chineseFoundationExpansionLessons].map((l) => l.text),
+    [
+      ...lessons.filter((l) => !additions.some((a) => a.id === l.id)),
+      ...chineseFoundationExpansionLessons,
+    ].map((l) => l.text),
   );
   for (const lesson of additions) {
     assert.equal(lesson.courseId, "zh-1");
@@ -96,7 +99,7 @@ test("Chinese1 adds ten contextual daily-life units with accurate short practice
   }
 });
 
-test("Chinese1 candidates meet strict editor schema and twenty-unit structure while all newly recorded models remain gated", async () => {
+test("Chinese1 candidates meet strict editor schema and twenty-unit structure while absent media prevents publication", async () => {
   const app = Fastify({ ajv: { customOptions: { removeAdditional: false } } });
   app.post("/draft", { schema: { body: lessonSchema } }, async () => ({
     accepted: true,
@@ -113,16 +116,9 @@ test("Chinese1 candidates meet strict editor schema and twenty-unit structure wh
   } finally {
     await app.close();
   }
-  const originals = lessons
-    .filter((l) => l.courseId === "zh-1")
-    .map((l) => ({
-      ...l,
-      provenance: {
-        kind: "AI-SYNTHESIZED" as const,
-        revision: "p07-zh-1-author-check-1",
-        reviewedLocales: ["vi", "en", "zh"],
-      },
-    }));
+  const originals = lessons.filter(
+    (l) => l.courseId === "zh-1" && l.position <= 10,
+  );
   const units = [...originals, ...additions];
   assert.equal(units.length, 20);
   assert.deepEqual(
@@ -143,9 +139,9 @@ test("Chinese1 candidates meet strict editor schema and twenty-unit structure wh
     }),
     [],
   );
-  const media = await verifyCurriculumAudio(additions);
+  const media = await verifyMissingCurriculumAudio(additions);
   assert.ok(additions.every((l) => !media.ready[l.id]));
   assert.ok(
-    additions.every((l) => !lessons.some((current) => current.id === l.id)),
+    additions.every((l) => lessons.some((current) => current.id === l.id)),
   );
 });

@@ -7,7 +7,7 @@ import { validPhoneticAnnotations } from "../apps/learning/phonetics.js";
 import { validWritingTasks } from "../packages/contracts/learning-unit.js";
 import { productiveLength } from "../packages/contracts/productive-work.js";
 import { validateCurriculumRelease } from "../apps/learning/curriculum-releases.js";
-import { verifyCurriculumAudio } from "../apps/learning/curriculum-media.js";
+import { verifyMissingCurriculumAudio } from "./helpers/curriculum-media.js";
 
 test("eight A1 additions extend clarification, prices, plans and messages with distinct full contextual practice", () => {
   assert.equal(additions.length, 8);
@@ -16,9 +16,10 @@ test("eight A1 additions extend clarification, prices, plans and messages with d
     Array.from({ length: 8 }, (_, i) => `en-a1-${i + 13}`),
   );
   const seen = new Set(
-    [...lessons, ...foundationExpansionLessons].map((l) =>
-      l.text.normalize("NFKC").toLowerCase(),
-    ),
+    [
+      ...lessons.filter((l) => !additions.some((a) => a.id === l.id)),
+      ...foundationExpansionLessons,
+    ].map((l) => l.text.normalize("NFKC").toLowerCase()),
   );
   for (const lesson of additions) {
     const normalized = lesson.text.normalize("NFKC").toLowerCase();
@@ -65,17 +66,10 @@ test("eight A1 additions extend clarification, prices, plans and messages with d
 
 test("the A1 authoring candidate reaches twenty complete units while new media and publication remain gated", async () => {
   assert.equal(additions.length, 8);
-  assert.ok(additions.every((l) => !lessons.some((live) => live.id === l.id)));
-  const original = lessons
-    .filter((l) => l.courseId === "en-a1")
-    .map((l) => ({
-      ...l,
-      provenance: {
-        kind: "AI-SYNTHESIZED" as const,
-        revision: "p07-a1-author-check-1",
-        reviewedLocales: ["vi", "en", "zh"],
-      },
-    }));
+  assert.ok(additions.every((l) => lessons.some((live) => live.id === l.id)));
+  const original = lessons.filter(
+    (l) => l.courseId === "en-a1" && l.position <= 12,
+  );
   const units = [...original, ...additions];
   assert.deepEqual(
     validateCurriculumRelease({
@@ -95,6 +89,6 @@ test("the A1 authoring candidate reaches twenty complete units while new media a
     }),
     [],
   );
-  const media = await verifyCurriculumAudio(additions);
+  const media = await verifyMissingCurriculumAudio(additions);
   assert.ok(additions.every((l) => !media.ready[l.id]));
 });

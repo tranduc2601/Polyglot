@@ -13,7 +13,7 @@ import { validPhoneticAnnotations } from "../apps/learning/phonetics.js";
 import { validWritingTasks } from "../packages/contracts/learning-unit.js";
 import { productiveLength } from "../packages/contracts/productive-work.js";
 import { validateCurriculumRelease } from "../apps/learning/curriculum-releases.js";
-import { verifyCurriculumAudio } from "../apps/learning/curriculum-media.js";
+import { verifyMissingCurriculumAudio } from "./helpers/curriculum-media.js";
 import { lessonSchema } from "../apps/learning/schemas.js";
 
 test("Chinese5 adds ten contextual units with short practice, optional paragraphs, complete pinyin and source-bound questions", async () => {
@@ -23,7 +23,7 @@ test("Chinese5 adds ten contextual units with short practice, optional paragraph
   );
   const seen = new Set(
     [
-      ...lessons,
+      ...lessons.filter((l) => !additions.some((a) => a.id === l.id)),
       ...chineseFoundationExpansionLessons,
       ...chineseLevel1ExpansionLessons,
       ...chineseLevel2ExpansionLessons,
@@ -132,7 +132,7 @@ test("Chinese5 adds ten contextual units with short practice, optional paragraph
   }
 });
 
-test("Chinese5 candidates meet strict editor schema and twenty-unit structure while all newly recorded models remain gated", async () => {
+test("Chinese5 candidates meet strict editor schema and twenty-unit structure while absent media prevents publication", async () => {
   const app = Fastify({ ajv: { customOptions: { removeAdditional: false } } });
   app.post("/draft", { schema: { body: lessonSchema } }, async () => ({
     accepted: true,
@@ -149,16 +149,9 @@ test("Chinese5 candidates meet strict editor schema and twenty-unit structure wh
   } finally {
     await app.close();
   }
-  const originals = lessons
-    .filter((l) => l.courseId === "zh-5")
-    .map((l) => ({
-      ...l,
-      provenance: {
-        kind: "AI-SYNTHESIZED" as const,
-        revision: "p07-zh-5-author-check-1",
-        reviewedLocales: ["vi", "en", "zh"],
-      },
-    }));
+  const originals = lessons.filter(
+    (l) => l.courseId === "zh-5" && l.position <= 10,
+  );
   const units = [...originals, ...additions];
   assert.equal(units.length, 20);
   assert.deepEqual(
@@ -179,9 +172,9 @@ test("Chinese5 candidates meet strict editor schema and twenty-unit structure wh
     }),
     [],
   );
-  const media = await verifyCurriculumAudio(additions);
+  const media = await verifyMissingCurriculumAudio(additions);
   assert.ok(additions.every((l) => !media.ready[l.id]));
   assert.ok(
-    additions.every((l) => !lessons.some((current) => current.id === l.id)),
+    additions.every((l) => lessons.some((current) => current.id === l.id)),
   );
 });

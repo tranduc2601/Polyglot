@@ -7,11 +7,12 @@ import * as second from "../apps/learning/curriculum/zh-2.js";
 import * as third from "../apps/learning/curriculum/zh-3.js";
 import {
   lessons as canonicalLessons,
+  annotatedLessons,
   type ContentLesson,
 } from "../apps/learning/content.js";
 import { openDatabase } from "../packages/runtime/database.js";
-import { createLearningApp } from "../apps/learning/app.js";
-import { createLearningRepository } from "../apps/learning/repository.js";
+import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
+import { createLegacyLearningRepository as createLearningRepository } from "./fixtures/legacy-curriculum.js";
 import { signAssertion } from "../packages/runtime/security.js";
 
 test("Chinese1 reading renditions preserve dialogue, demonstratives and completed negation", () => {
@@ -245,12 +246,16 @@ test("seed translation release upgrades untouched v1 once while preserving work,
     ).rows;
     assert.deepEqual(
       revisions.map((r) => r.version),
-      [1, 2, 3, 4],
+      [1, 2, 3, 4, 5],
     );
     assert.deepEqual(revisions[0]!.content, original);
     assert.deepEqual(revisions[1]!.content, foundation.lessons[1]!);
     assert.deepEqual(
       revisions[3]!.content,
+      annotatedLessons.find((lesson) => lesson.id === original.id),
+    );
+    assert.deepEqual(
+      revisions[4]!.content,
       canonicalLessons.find((lesson) => lesson.id === original.id),
     );
     const history = (

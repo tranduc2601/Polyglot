@@ -8,7 +8,7 @@ import { validPhoneticAnnotations } from "../apps/learning/phonetics.js";
 import { validWritingTasks } from "../packages/contracts/learning-unit.js";
 import { productiveLength } from "../packages/contracts/productive-work.js";
 import { validateCurriculumRelease } from "../apps/learning/curriculum-releases.js";
-import { verifyCurriculumAudio } from "../apps/learning/curriculum-media.js";
+import { verifyMissingCurriculumAudio } from "./helpers/curriculum-media.js";
 import { lessonSchema } from "../apps/learning/schemas.js";
 
 test("Chinese foundations adds seventeen contextual units with character-sized practice, bound pinyin and usable questions", async () => {
@@ -19,7 +19,11 @@ test("Chinese foundations adds seventeen contextual units with character-sized p
       (_, i) => `zh-foundations-${String(i + 4).padStart(2, "0")}`,
     ),
   );
-  const seen = new Set(lessons.map((l) => l.text));
+  const seen = new Set(
+    lessons
+      .filter((l) => !additions.some((a) => a.id === l.id))
+      .map((l) => l.text),
+  );
   for (const lesson of additions) {
     assert.equal(lesson.courseId, "zh-foundations");
     assert.equal(lesson.audioLocale, "zh-CN");
@@ -134,16 +138,9 @@ test("Chinese candidates meet the strict editor schema and a twenty-unit release
   } finally {
     await app.close();
   }
-  const original = lessons
-    .filter((l) => l.courseId === "zh-foundations")
-    .map((l) => ({
-      ...l,
-      provenance: {
-        kind: "AI-SYNTHESIZED" as const,
-        revision: "p07-foundation-author-check-1",
-        reviewedLocales: ["vi", "en", "zh"],
-      },
-    }));
+  const original = lessons.filter(
+    (l) => l.courseId === "zh-foundations" && l.position <= 3,
+  );
   const units = [...original, ...additions];
   assert.equal(units.length, 20);
   assert.deepEqual(
@@ -167,9 +164,9 @@ test("Chinese candidates meet the strict editor schema and a twenty-unit release
     }),
     [],
   );
-  const media = await verifyCurriculumAudio(additions);
+  const media = await verifyMissingCurriculumAudio(additions);
   assert.ok(additions.every((l) => !media.ready[l.id]));
   assert.ok(
-    additions.every((l) => !lessons.some((current) => current.id === l.id)),
+    additions.every((l) => lessons.some((current) => current.id === l.id)),
   );
 });

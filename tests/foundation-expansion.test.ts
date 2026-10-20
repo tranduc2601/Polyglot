@@ -6,7 +6,7 @@ import { validPhoneticAnnotations } from "../apps/learning/phonetics.js";
 import { validWritingTasks } from "../packages/contracts/learning-unit.js";
 import { productiveLength } from "../packages/contracts/productive-work.js";
 import { validateCurriculumRelease } from "../apps/learning/curriculum-releases.js";
-import { verifyCurriculumAudio } from "../apps/learning/curriculum-media.js";
+import { verifyMissingCurriculumAudio } from "./helpers/curriculum-media.js";
 
 test("English foundation expansion authors sixteen distinct contextual units with feasible short practice and aligned phonetics", () => {
   assert.equal(additions.length, 16);
@@ -18,7 +18,9 @@ test("English foundation expansion authors sixteen distinct contextual units wit
     ),
   );
   const existing = new Set(
-    lessons.map((l) => l.text.normalize("NFKC").toLowerCase()),
+    lessons
+      .filter((l) => !additions.some((a) => a.id === l.id))
+      .map((l) => l.text.normalize("NFKC").toLowerCase()),
   );
   const unique = new Set<string>();
   for (const lesson of additions) {
@@ -76,21 +78,14 @@ test("English foundation expansion authors sixteen distinct contextual units wit
   }
 });
 
-test("the draft foundation forms twenty structurally complete units but remains outside the published catalog until its audio is ready", async () => {
+test("the canonical foundation has twenty structurally complete units and missing media still prevents publication", async () => {
   assert.equal(additions.length, 16);
   assert.ok(
-    additions.every((l) => !lessons.some((active) => active.id === l.id)),
+    additions.every((l) => lessons.some((active) => active.id === l.id)),
   );
-  const original = lessons
-    .filter((l) => l.courseId === "en-everyday")
-    .map((l) => ({
-      ...l,
-      provenance: {
-        kind: "AI-SYNTHESIZED" as const,
-        revision: "p07-foundation-author-check-1",
-        reviewedLocales: ["vi", "en", "zh"],
-      },
-    }));
+  const original = lessons.filter(
+    (l) => l.courseId === "en-everyday" && l.position <= 4,
+  );
   const units = [...original, ...additions];
   const issues = validateCurriculumRelease({
     course: {
@@ -111,9 +106,9 @@ test("the draft foundation forms twenty structurally complete units but remains 
     audioReady: () => true,
   });
   assert.deepEqual(issues, []);
-  const media = await verifyCurriculumAudio(additions);
+  const media = await verifyMissingCurriculumAudio(additions);
   assert.ok(
     additions.every((l) => !media.ready[l.id]),
-    "New original passages need recordings before publication",
+    "An absent media catalog must prevent publication even after the source is integrated",
   );
 });

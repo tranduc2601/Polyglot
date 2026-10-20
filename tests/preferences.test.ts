@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { openDatabase } from "../packages/runtime/database.js";
 import { signAssertion } from "../packages/runtime/security.js";
-import { createLearningApp } from "../apps/learning/app.js";
+import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
 
 test("learning: simultaneous independent preference changes preserve both fields and ownership", async () => {
   const db = await openDatabase({ name: "partial-preferences" });

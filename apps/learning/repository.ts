@@ -199,7 +199,7 @@ export async function createLearningRepository(db: Database) {
     }
     for (const course of courses)
       await tx.query(
-        "INSERT INTO courses(id,language,content) VALUES ($1,$2,$3) ON CONFLICT(id) DO NOTHING",
+        "INSERT INTO courses(id,language,content,published) VALUES ($1,$2,$3,false) ON CONFLICT(id) DO NOTHING",
         [course.id, course.language, JSON.stringify(course)],
       );
     for (const lesson of lessons)
@@ -234,7 +234,6 @@ export async function createLearningRepository(db: Database) {
         JSON.stringify(after),
       ]);
     }
-    await preserveExistingCurricula(tx);
   });
   async function getCourse(id: string) {
     const row = (

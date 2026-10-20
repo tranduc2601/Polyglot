@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { openDatabase } from "../packages/runtime/database.js";
-import { createLearningApp } from "../apps/learning/app.js";
+import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
 import { signAssertion } from "../packages/runtime/security.js";
 
 test("curriculum upgrade HTTP: preview and history are private; clients cannot submit credit lists or stale invalid revisions", async () => {

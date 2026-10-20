@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { courses, lessons } from "../apps/learning/content.js";
-import { createLearningApp } from "../apps/learning/app.js";
+import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
 import { openDatabase } from "../packages/runtime/database.js";
 import { signAssertion } from "../packages/runtime/security.js";
-import { createLearningRepository } from "../apps/learning/repository.js";
+import { createLegacyLearningRepository as createLearningRepository } from "./fixtures/legacy-curriculum.js";
 test("complete authored courses are additive and retain the seven original published lessons", () => {
   assert.deepEqual(
     lessons.slice(0, 7).map((lesson) => lesson.id),
@@ -22,8 +22,8 @@ test("complete authored courses are additive and retain the seven original publi
   for (const id of ["en-a1", "en-a2", "en-b1", "en-b2", "en-c1", "en-c2"]) {
     const course = courses.find((item) => item.id === id);
     assert.ok(course, `${id} not integrated`);
-    assert.equal(course.lessonCount, 12);
-    assert.equal(lessons.filter((item) => item.courseId === id).length, 12);
+    assert.equal(course.lessonCount, 20);
+    assert.equal(lessons.filter((item) => item.courseId === id).length, 20);
   }
   for (const id of [
     "zh-1",
@@ -36,15 +36,15 @@ test("complete authored courses are additive and retain the seven original publi
     "zh-8",
     "zh-9",
   ]) {
-    assert.equal(courses.find((item) => item.id === id)?.lessonCount, 10);
-    assert.equal(lessons.filter((item) => item.courseId === id).length, 10);
+    assert.equal(courses.find((item) => item.id === id)?.lessonCount, 20);
+    assert.equal(lessons.filter((item) => item.courseId === id).length, 20);
   }
   assert.equal(
     new Set(lessons.map((lesson) => lesson.id)).size,
     lessons.length,
   );
 });
-test("rich units seed immutable revisions, course summaries stay small, and exam reading has the actual passage without teaching models", async () => {
+test("legacy snapshots retain immutable revisions and small summaries, and exam passages omit teaching models", async () => {
   const db = await openDatabase({ name: "curriculum-integration" }),
     secret = "curriculum-integration-test-secret";
   const app = await createLearningApp({

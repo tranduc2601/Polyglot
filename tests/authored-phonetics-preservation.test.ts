@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lessons, writingLessons } from "../apps/learning/content.js";
+import {
+  lessons,
+  writingLessons,
+  annotatedLessons,
+} from "../apps/learning/content.js";
 import { c2ExpansionLessons } from "../apps/learning/curriculum/expansion/en-c2.js";
 import { chineseLevel9ExpansionLessons } from "../apps/learning/curriculum/expansion/zh-9.js";
 import { withPhoneticAnnotations } from "../apps/learning/curriculum/phonetic-annotations.js";
@@ -36,10 +40,10 @@ test("legacy enrichment remains byte-equivalent while a mixed lesson keeps its v
   for (const before of writingLessons)
     assert.deepEqual(
       withPhoneticAnnotations(before),
-      lessons.find((l) => l.id === before.id),
+      annotatedLessons.find((l) => l.id === before.id),
     );
   const before = writingLessons.find((l) => l.unit!.pronunciation.length > 1)!;
-  const current = lessons.find((l) => l.id === before.id)!;
+  const current = annotatedLessons.find((l) => l.id === before.id)!;
   const draft = structuredClone(before);
   const authored = structuredClone(current.unit!.pronunciation[0]!);
   assert.equal(authored.text, "student");

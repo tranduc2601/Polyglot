@@ -7,6 +7,8 @@ import { curriculumCourses, curriculumLessons } from "./curriculum/index.js";
 import { withWritingProgression } from "./curriculum/writing-progression.js";
 import { withFoundationWriting } from "./curriculum/foundation-writing.js";
 import { withPhoneticAnnotations } from "./curriculum/phonetic-annotations.js";
+import { withCurriculumProvenance } from "./curriculum/provenance.js";
+import { curriculumExpansionLessons } from "./curriculum/expansion/index.js";
 import { publicQuestion } from "../../packages/contracts/index.js";
 import type { DiagnosticSnapshot } from "./diagnostic.js";
 
@@ -409,14 +411,22 @@ export const foundationLessons: ContentLesson[] = [
     ),
   },
 ];
-courses.push(...curriculumCourses);
+courses.push(...curriculumCourses.map((course) => ({ ...course })));
 export const writingLessons: ContentLesson[] = [
   ...foundationLessons.map(withFoundationWriting),
   ...curriculumLessons.map(withWritingProgression),
 ];
-export const lessons: ContentLesson[] = writingLessons.map(
+export const annotatedLessons: ContentLesson[] = writingLessons.map(
   withPhoneticAnnotations,
 );
+export const lessons: ContentLesson[] = [
+  ...annotatedLessons.map(withCurriculumProvenance),
+  ...curriculumExpansionLessons,
+];
+for (const course of courses)
+  course.lessonCount = lessons.filter(
+    (lesson) => lesson.courseId === course.id,
+  ).length;
 export function publicLesson(lesson: ContentLesson): Lesson {
   const {
     diagnostic: _diagnostic,

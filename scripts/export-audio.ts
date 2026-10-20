@@ -1,41 +1,55 @@
-import { writeFileSync } from "node:fs";
+import {
+  closeSync,
+  existsSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { lessons } from "../apps/learning/content.js";
+import { buildAudioCatalog } from "./audio-catalog.js";
+import type { ContentLesson } from "../apps/learning/content.js";
 
-const items = lessons.flatMap((lesson) => [
-  {
-    id: lesson.id,
-    language: lesson.audioLocale.startsWith("zh") ? "zh" : "en",
-    text: lesson.text,
-  },
-  ...lesson.vocabulary.map((word, i) => ({
-    id: `${lesson.id}-vocabulary-${i + 1}`,
-    language: lesson.audioLocale.startsWith("zh") ? "zh" : "en",
-    text: word.term,
-  })),
-  ...(lesson.unit?.pronunciation ?? []).map((item, i) => ({
-    id: `${lesson.id}-pronunciation-${i + 1}`,
-    language: lesson.audioLocale.startsWith("zh") ? "zh" : "en",
-    text: item.text,
-  })),
-  ...(lesson.unit?.teachingPoints ?? []).flatMap((point, i) =>
-    point.examples.map((example, j) => ({
-      id: `${lesson.id}-example-${i + 1}-${j + 1}`,
-      language: lesson.audioLocale.startsWith("zh") ? "zh" : "en",
-      text: example.text,
-    })),
-  ),
-  ...(lesson.unit?.tasks ?? []).map((task) => ({
-    id: `${task.id}-model`,
-    language: lesson.audioLocale.startsWith("zh") ? "zh" : "en",
-    text: task.model,
-  })),
-]);
-items.push({ id: "zh-tones-ma", language: "zh", text: "妈。麻。马。骂。" });
-const unique = [
-  ...new Map(
-    items.map((item) => [`${item.language}:${item.text}`, item]),
-  ).values(),
-];
-const destination = process.argv[2] ?? "scripts/audio-input.json";
-writeFileSync(destination, JSON.stringify(unique, null, 2) + "\n");
-console.log(`Exported ${unique.length} audio texts to ${destination}`);
+const args = process.argv.slice(2);
+const destination =
+  args[0] && !args[0].startsWith("--")
+    ? args.shift()!
+    : "scripts/audio-input.json";
+let retainedPath = existsSync(destination) ? destination : undefined;
+let historicalPath: string | undefined;
+for (let i = 0; i < args.length; i += 2) {
+  if (!["--retain", "--history"].includes(args[i]!) || !args[i + 1])
+    throw Error(
+      "Usage: export-audio.ts [destination] [--retain catalog.json] [--history published-lessons.json]",
+    );
+  if (args[i] === "--retain") retainedPath = args[i + 1];
+  else historicalPath = args[i + 1];
+}
+function readCatalog(path: string) {
+  if (statSync(path).size > 32 * 1024 * 1024)
+    throw Error(`Audio catalog file is too large: ${path}`);
+  return JSON.parse(readFileSync(path, "utf8").replace(/^\uFEFF/u, ""));
+}
+const retained = retainedPath ? readCatalog(retainedPath) : [];
+const historical = historicalPath
+  ? (readCatalog(historicalPath) as ContentLesson[])
+  : [];
+if (!Array.isArray(historical))
+  throw Error("Historical published lessons must be an array");
+const catalog = buildAudioCatalog(lessons, retained, historical);
+const temporary = `${destination}.${process.pid}.tmp`;
+let descriptor: number | null = openSync(temporary, "wx");
+try {
+  writeFileSync(descriptor, JSON.stringify(catalog, null, 2) + "\n");
+  closeSync(descriptor);
+  descriptor = null;
+  renameSync(temporary, destination);
+} finally {
+  if (descriptor !== null) closeSync(descriptor);
+  if (existsSync(temporary)) unlinkSync(temporary);
+}
+console.log(
+  `Exported ${catalog.length} audio texts to ${destination}; retained ${retained.length} published sources`,
+);

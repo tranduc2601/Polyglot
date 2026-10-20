@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { openDatabase } from "../packages/runtime/database.js";
-import { createLearningApp } from "../apps/learning/app.js";
+import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
 import { lessons } from "../apps/learning/content.js";
 import { signAssertion } from "../packages/runtime/security.js";
 
@@ -71,7 +71,10 @@ test("curriculum HTTP: editors inspect versions and save provenance; only admini
       method: "POST",
       url: "/v1/admin/courses/en-a1/releases",
       headers: headers("admin"),
-      payload: command,
+      payload: {
+        ...command,
+        requiredLessonIds: command.requiredLessonIds.slice(0, 19),
+      },
     });
     assert.equal(incomplete.statusCode, 409);
     assert.equal(incomplete.json().error.code, "CURRICULUM_INCOMPLETE");

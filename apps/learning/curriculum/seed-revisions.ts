@@ -1,11 +1,16 @@
 import { initialLessons, lessons } from "./zh-1.js";
 import { initialLessons as secondInitial, lessons as second } from "./zh-2.js";
 import { initialLessons as thirdInitial, lessons as third } from "./zh-3.js";
-import { foundationLessons, writingLessons } from "../content.js";
+import {
+  foundationLessons,
+  writingLessons,
+  annotatedLessons,
+} from "../content.js";
 import { withPhoneticAnnotations } from "./phonetic-annotations.js";
 import { curriculumLessons } from "./index.js";
 import { withWritingProgression } from "./writing-progression.js";
 import { withFoundationWriting } from "./foundation-writing.js";
+import { withCurriculumProvenance } from "./provenance.js";
 
 export const seededLessonRevisions = [
   ...[
@@ -26,5 +31,9 @@ export const seededLessonRevisions = [
   ...writingLessons.map((before) => ({
     before,
     after: withPhoneticAnnotations(before),
+  })),
+  ...annotatedLessons.map((before) => ({
+    before,
+    after: withCurriculumProvenance(before),
   })),
 ];
