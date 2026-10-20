@@ -53,3 +53,11 @@ export interface CheckpointListeningAudio {
   sha256: string;
   durationSeconds: number;
 }
+
+export interface CheckpointTiming {
+  version: "checkpoint-timing-v1";
+  durationSeconds: number;
+  readingUnits: number;
+  listeningSeconds: number;
+  listeningPasses: 2;
+}
