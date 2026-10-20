@@ -1,0 +1,505 @@
+{
+  "schemaVersion": 1,
+  "courseId": "zh-1",
+  "revision": "p08-zh-1-items-1",
+  "blueprintRevision": "p08-source-pairs-1",
+  "provenance": "AI-SYNTHESIZED",
+  "reviewStatus": "author-checked",
+  "entries": [
+    {
+      "lessonId": "zh-1-01",
+      "sourceSha256": "4a0aa5dcf2b5756d46d02a87fc78becdadd46ea1c6e12420f380ffaed3987f60",
+      "reading": {
+        "prompt": "安怎样称呼刚认识的老师？",
+        "options": ["王老师", "林老师", "李老师", "安老师"],
+        "answer": "李老师",
+        "feedback": "安说你好，李老师，用姓加老师称呼对方。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，最后两人怎样结束对话？",
+        "options": [
+          "说下次见和再见",
+          "说开始上课",
+          "一起问价格",
+          "一起说对不起"
+        ],
+        "answer": "说下次见和再见",
+        "feedback": "老师说下次见，安回答再见。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-1-02",
+      "sourceSha256": "1e0ee6919d1e0cb4867f9435702b3dda9c845d5b54b566e4ba1ca688182a139d",
+      "reading": {
+        "prompt": "日和目不是同一个字，应比较哪里？",
+        "options": ["外面的颜色", "里面的横画", "卡片的价格", "字旁边的号码"],
+        "answer": "里面的横画",
+        "feedback": "老师指出日和目里面的横画不同，不能只看外框。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，安准备按什么顺序练习？",
+        "options": [
+          "先写，再猜意思",
+          "先查价格，再读",
+          "先闭眼，再画",
+          "先看，再写"
+        ],
+        "answer": "先看，再写",
+        "feedback": "安最后说我先看，再写。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-03",
+      "sourceSha256": "6ead4f6b9a01cb71d06004a8597e2eedc3a432786a78eaab300fead378e25d5c",
+      "reading": {
+        "prompt": "哪句话同时符合安和林的身份？",
+        "options": [
+          "他们都是老师。",
+          "他们都不是学生。",
+          "他们都是李老师的学生。",
+          "他们都是小雨的老师。"
+        ],
+        "answer": "他们都是李老师的学生。",
+        "feedback": "林说我们都是李老师的学生。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，林学习的语言是哪一组？",
+        "options": ["英语和中文", "中文和法语", "英语和法语", "只学中文"],
+        "answer": "英语和中文",
+        "feedback": "林说我学习英语，也学习中文。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-1-04",
+      "sourceSha256": "3f1d1b5a578b2f3f5fb3551b7bb4a30335add24adcf0111f4a87106487b99373",
+      "reading": {
+        "prompt": "哪一组人物和物品对应正确？",
+        "options": [
+          "弟弟有白色手机，妈妈有桌上的书。",
+          "安有白色手机，弟弟有猫。",
+          "姐姐有书，爸爸有白色手机。",
+          "妈妈有白色手机，弟弟有桌上的书。"
+        ],
+        "answer": "妈妈有白色手机，弟弟有桌上的书。",
+        "feedback": "手机是妈妈的，弟弟的书在桌上。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，猫叫什么名字？",
+        "options": ["小明", "小白", "小雨", "小林"],
+        "answer": "小白",
+        "feedback": "安说家里的猫叫小白。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-05",
+      "sourceSha256": "cf426df6f026b4d5fe1d9d0ca22a0e6d371ff87b0096602c42a68b1dc73b9c8d",
+      "reading": {
+        "prompt": "哪一组符合明天下午的安排？",
+        "options": [
+          "两点去图书馆，三点回家。",
+          "三点见朋友，五点上课。",
+          "两点见朋友，三点去图书馆。",
+          "九点见朋友，两点回家。"
+        ],
+        "answer": "两点见朋友，三点去图书馆。",
+        "feedback": "安下午两点和朋友见面，三点去图书馆，五点回家。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，今天之后的那一天是星期几？",
+        "options": ["星期日", "星期六", "星期五", "星期一"],
+        "answer": "星期日",
+        "feedback": "今天是星期六，因此明天是星期日。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-06",
+      "sourceSha256": "bc0e757da23a42aec26be81c4bb1514799578cc47401a5a71b19fa07bfb839d1",
+      "reading": {
+        "prompt": "从图书馆去对面的店，可以去哪家店？",
+        "options": ["食堂", "书店", "手机店", "花店"],
+        "answer": "书店",
+        "feedback": "书店在图书馆对面。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，桌下和桌上分别有什么？",
+        "options": [
+          "桌下有书，桌上有包。",
+          "桌下有椅子，桌上有杯子。",
+          "桌下有猫，桌上有书。",
+          "桌下有包，桌上有书。"
+        ],
+        "answer": "桌下有包，桌上有书。",
+        "feedback": "桌子下面只有一个包；书在桌上、手机下面。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-07",
+      "sourceSha256": "a5e2a7566dd1ae969c974511df30509c1697ec82dc47f6e33200d97f7bf6d52f",
+      "reading": {
+        "prompt": "哪句话正确说明安这两天去学校的情况？",
+        "options": [
+          "昨天和今天都去了。",
+          "昨天去了，今天不去。",
+          "昨天没去，今天也不去。",
+          "昨天没去，今天一定去。"
+        ],
+        "answer": "昨天没去，今天也不去。",
+        "feedback": "昨天没有去，今天也没有课所以不去。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，哪一种饮料会影响安晚上的睡眠？",
+        "options": ["咖啡", "茶", "水", "牛奶"],
+        "answer": "咖啡",
+        "feedback": "安说明晚上喝咖啡会睡不好。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-1-08",
+      "sourceSha256": "a108cfd561f1e3399c023fd7b248f67e3b498420624df45c3e7a54d5efd9665b",
+      "reading": {
+        "prompt": "哪一组完整写出了林的食物？",
+        "options": [
+          "一碗面和一杯水",
+          "一份米饭和两盘青菜",
+          "两碗面和一盘青菜",
+          "两份米饭和一盘青菜"
+        ],
+        "answer": "两份米饭和一盘青菜",
+        "feedback": "林要两份米饭，还有一盘青菜。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，服务员同意什么付款方式？",
+        "options": [
+          "只能现金付款",
+          "用手机扫码付款",
+          "必须刷银行卡",
+          "必须先到银行"
+        ],
+        "answer": "用手机扫码付款",
+        "feedback": "服务员说可以用手机付款，请在这里扫。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-09",
+      "sourceSha256": "6da19565d0a16d899b51a81cd2df04a1ea123d4c6c969c7b4199fc3915a0285d",
+      "reading": {
+        "prompt": "车站和银行的关系是怎样的？",
+        "options": [
+          "车站在银行里面。",
+          "车站在银行后面。",
+          "车站在银行对面。",
+          "车站就是银行。"
+        ],
+        "answer": "车站在银行对面。",
+        "feedback": "路人说明车站在右边、银行对面。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，如果不坐公共汽车，怎样去也很近？",
+        "options": ["走路", "坐飞机", "坐船", "坐火车"],
+        "answer": "走路",
+        "feedback": "路人说可以坐公共汽车，可是走路也很近。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-10",
+      "sourceSha256": "7494f29b89f082af993531f393538dfd26cb975636b7484c541833a28a922f51",
+      "reading": {
+        "prompt": "哪一组符合安平日的下午安排？",
+        "options": [
+          "三点去图书馆，五点回家。",
+          "三点回家，五点去学校。",
+          "两点去公园，三点吃早饭。",
+          "五点去学校，七点去图书馆。"
+        ],
+        "answer": "三点去图书馆，五点回家。",
+        "feedback": "平日下午三点看书，五点回家。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，安晚上会怎样练中文？",
+        "options": [
+          "总是去公园",
+          "从不听录音",
+          "只看学校照片",
+          "有时写汉字，有时听录音"
+        ],
+        "answer": "有时写汉字，有时听录音",
+        "feedback": "安说晚上有时候写汉字，有时候听录音。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-11",
+      "sourceSha256": "9c3adffee0bc930e4dc3922c6fa377ddf65b19c84d524e56df7b0686bae296e8",
+      "reading": {
+        "prompt": "哪句话最能说明最后的活动计划？",
+        "options": [
+          "不管下雨都先去公园。",
+          "先在图书馆看书，雨停后再考虑公园。",
+          "先去公园，再等雨停。",
+          "取消看书，只在家里等。"
+        ],
+        "answer": "先在图书馆看书，雨停后再考虑公园。",
+        "feedback": "老师建议先看书，雨停以后再去公园。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，老师是在两人到达前还是到达后才被看见的？",
+        "options": [
+          "出门前在安家里",
+          "去公园后在路上",
+          "到了图书馆以后",
+          "回家以后"
+        ],
+        "answer": "到了图书馆以后",
+        "feedback": "安到了图书馆才发现老师也在那里。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-12",
+      "sourceSha256": "be19192fef4816120e3fb627eae742849d19a1dfb66e49ec56a5fe6025c5b70c",
+      "reading": {
+        "prompt": "如果保留听对的开头和结尾，中间应写哪一组？",
+        "options": ["二五六七", "二五八七", "一三八零", "九零一二"],
+        "answer": "二五六七",
+        "feedback": "安读的中间组是二五六七，只需纠正六被误听成八的问题。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，安说现在一样了，是把什么作比较？",
+        "options": [
+          "两人的姓名",
+          "两个教室的号码",
+          "两人的书包",
+          "小林复述的号码和卡片号码"
+        ],
+        "answer": "小林复述的号码和卡片号码",
+        "feedback": "安说现在和卡上的一样了，确认复述与卡片相符。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-1-13",
+      "sourceSha256": "ee5e225b9236a235f227b94b310c5dad3be7f29749ee5e97c58157042eb1f518",
+      "reading": {
+        "prompt": "如果安只点头、不追问，会缺少哪项见面信息？",
+        "options": ["去哪里", "什么时候", "和谁说话", "用什么语言"],
+        "answer": "什么时候",
+        "feedback": "安只听清门口，没有听清时间，所以需要追问。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，小林确认对以前，安先做了什么？",
+        "options": [
+          "改了教室号码",
+          "把门关上",
+          "重复时间和地点",
+          "直接离开教室"
+        ],
+        "answer": "重复时间和地点",
+        "feedback": "安复述时间和地点后，小林确认对。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-1-14",
+      "sourceSha256": "42b31978d7b3e7a25c9443ab7ea50af077967f6e68e05cb0129f4329b62a1b30",
+      "reading": {
+        "prompt": "哪一组同时符合两人的用餐选择？",
+        "options": [
+          "两个人都点了汤。",
+          "两个人都点了面条。",
+          "安点青菜，小林只喝水。",
+          "小林点面条，安不点汤。"
+        ],
+        "answer": "两个人都点了汤。",
+        "feedback": "小林点一碗汤，安也点了一碗汤。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，小林改变选择是因为哪项信息？",
+        "options": ["汤太贵", "食堂关门", "安不吃鸡蛋", "今天没有面条"],
+        "answer": "今天没有面条",
+        "feedback": "小林想吃面条，但当天没有，所以改点米饭、青菜和汤。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-15",
+      "sourceSha256": "cf6fd41dc3c8f9894913fdfc3a8109153d20434a556a7f4bc1cf1f04b2fd7b48",
+      "reading": {
+        "prompt": "哪句话能最好地区分安要的外套和第一次拿的外套？",
+        "options": [
+          "两件都是红色的。",
+          "两件都是蓝色，但大小不同。",
+          "第一件小，第二件大。",
+          "两件都没有名字。"
+        ],
+        "answer": "两件都是蓝色，但大小不同。",
+        "feedback": "安要蓝色小号，第一次拿的蓝色外套太大。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，安和小林最后的情况怎样？",
+        "options": [
+          "只有小林找到了外套。",
+          "两个人都还在找。",
+          "两个人都找对了，可以回家。",
+          "安拿走了小林的红色外套。"
+        ],
+        "answer": "两个人都找对了，可以回家。",
+        "feedback": "小林最后说现在我们都找对了，可以回家了。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-1-16",
+      "sourceSha256": "488cac8ff53498a7f2539138654fe1118af42b0b9a48286e9911f5756bbab5e8",
+      "reading": {
+        "prompt": "把明天的计划用于今天，哪一步可能避免再上楼取杯子？",
+        "options": [
+          "下楼前检查书包和要带的东西。",
+          "出门后再想课程。",
+          "让小林先回家。",
+          "不带书和本子。"
+        ],
+        "answer": "下楼前检查书包和要带的东西。",
+        "feedback": "安忘拿水杯后提出先检查书包，再下楼，以避免忘物。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，今天出门之前，哪些东西已经放进书包？",
+        "options": ["外套和帽子", "水杯和手机", "杯子和雨伞", "书和本子"],
+        "answer": "书和本子",
+        "feedback": "安先把书和本子放进书包，但水杯还在桌上。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-17",
+      "sourceSha256": "1428e988f85863125e70cdf141d4dc2391afdecf0866724e00997a0e0f34219b",
+      "reading": {
+        "prompt": "哪一组行动符合新通知，也解决缺笔的问题？",
+        "options": [
+          "去一楼，不用带书。",
+          "去二楼，但谁都不带笔。",
+          "去二楼，安分给小林一支笔。",
+          "去一楼，向老师要两本书。"
+        ],
+        "answer": "去二楼，安分给小林一支笔。",
+        "feedback": "新通知改在二楼，安又可以提供一支笔给小林。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，安首先把通知里的哪些信息记下？",
+        "options": ["全部同学的名字", "时间和地点", "公告板的颜色", "笔的价格"],
+        "answer": "时间和地点",
+        "feedback": "安读完先把时间和地点记在本子上。",
+        "objectiveIndex": 0
+      }
+    },
+    {
+      "lessonId": "zh-1-18",
+      "sourceSha256": "462910a998beb00ae719baeb1578976d0d86c0815e876bbc075f82a5bd3c51c2",
+      "reading": {
+        "prompt": "小林最后只拿两个杯子，可以避免什么？",
+        "options": [
+          "拿来不需要的多余杯子",
+          "少于规定总数",
+          "把每桌改成三个杯子",
+          "取消整个练习"
+        ],
+        "answer": "拿来不需要的多余杯子",
+        "feedback": "已有四个，总共需要六个，再拿两个就够了。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，哪种数量关系符合分配要求？",
+        "options": [
+          "六张桌子，每桌三个杯子。",
+          "三个人，每人四个杯子。",
+          "四张桌子，每桌两个杯子。",
+          "三张桌子，每桌两个杯子。"
+        ],
+        "answer": "三张桌子，每桌两个杯子。",
+        "feedback": "课文说三张桌子，每张要放两个杯子。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-1-19",
+      "sourceSha256": "b06de0aea70b0ab77103f9f3bb85af0d298df1cc7cccf06fa8fe97d0ae47585f",
+      "reading": {
+        "prompt": "哪句话正确介绍王明和安的关系？",
+        "options": [
+          "王明是安的老师。",
+          "王明是安的朋友。",
+          "王明是安的弟弟。",
+          "王明是安的学生。"
+        ],
+        "answer": "王明是安的朋友。",
+        "feedback": "安介绍这是王明，我的朋友。",
+        "objectiveIndex": 0
+      },
+      "listening": {
+        "prompt": "听录音，两点见面后的两个活动按什么顺序进行？",
+        "options": [
+          "先上课，再去公园",
+          "先回家，再去图书馆",
+          "先去图书馆，再回来上课",
+          "先吃饭，再去车站"
+        ],
+        "answer": "先去图书馆，再回来上课",
+        "feedback": "下午门口见面后先一起去图书馆，再回来上课。",
+        "objectiveIndex": 1
+      }
+    },
+    {
+      "lessonId": "zh-1-20",
+      "sourceSha256": "461d352bef2a0b766fcf72e04638d0214e63c6bb2081aab022ded2cd4b829977",
+      "reading": {
+        "prompt": "哪一种准备能让安按消息带齐东西？",
+        "options": [
+          "带自己的水，再借小林一顶帽子。",
+          "只带水，不带帽子。",
+          "只借帽子，不带水。",
+          "带两顶帽子，不带水。"
+        ],
+        "answer": "带自己的水，再借小林一顶帽子。",
+        "feedback": "消息要求水和帽子；安有水，需要小林提供一顶帽子。",
+        "objectiveIndex": 1
+      },
+      "listening": {
+        "prompt": "听录音，安回复里的谢谢主要回应哪件事？",
+        "options": [
+          "小林改了见面时间",
+          "小林替安买了水",
+          "小林取消去公园",
+          "小林同意给安一顶帽子"
+        ],
+        "answer": "小林同意给安一顶帽子",
+        "feedback": "安问帽子后小林答应给她一顶，安在确认收到消息时道谢。",
+        "objectiveIndex": 1
+      }
+    }
+  ]
+}
