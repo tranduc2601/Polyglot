@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import type { LightMyRequestResponse } from "fastify";
 import { openDatabase } from "../packages/runtime/database.js";
 import { signAssertion } from "../packages/runtime/security.js";
 import { createLearningApp } from "../apps/learning/app.js";
@@ -705,7 +706,7 @@ test("course access: preserve existing access, allow verified advanced entry and
       9,
     );
     for (const mode of ["practice", "exam"] as const) {
-      const issued = await app.inject({
+      const issued: LightMyRequestResponse = await app.inject({
         method: "POST",
         url: "/v1/attempts",
         headers: headers(),
@@ -728,7 +729,7 @@ test("course access: preserve existing access, allow verified advanced entry and
         attemptId,
         JSON.stringify(toy),
       ]);
-      const result = await app.inject({
+      const result: LightMyRequestResponse = await app.inject({
         method: "POST",
         url: `/v1/attempts/${attemptId}/submit`,
         headers: headers(),
