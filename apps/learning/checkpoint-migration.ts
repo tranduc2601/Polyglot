@@ -6,6 +6,13 @@ export async function migrateCourseCheckpoints(db: Database) {
     `
     ALTER TABLE learning_attempts ADD COLUMN scope TEXT NOT NULL DEFAULT 'lesson';
     UPDATE learning_attempts SET scope='placement' WHERE mode='placement';
+    CREATE FUNCTION infer_legacy_attempt_scope() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF NEW.mode='placement' AND NEW.scope='lesson' THEN NEW.scope='placement'; END IF;
+      RETURN NEW;
+    END $$;
+    CREATE TRIGGER legacy_attempt_scope BEFORE INSERT ON learning_attempts
+      FOR EACH ROW EXECUTE FUNCTION infer_legacy_attempt_scope();
     ALTER TABLE learning_attempts ALTER COLUMN lesson_id DROP NOT NULL;
     ALTER TABLE learning_attempts ADD COLUMN checkpoint_release_id UUID;
     ALTER TABLE learning_attempts ADD CONSTRAINT checkpoint_release_course_fk

@@ -70,6 +70,24 @@ test("checkpoint migration: preserve legacy records and enforce owned, immutable
         );
       },
     );
+    await t.test(
+      "legacy placement writers keep working after the additive scope migration",
+      async () => {
+        const id = randomUUID();
+        await db.query(
+          "INSERT INTO learning_attempts(id,user_id,course_id,lesson_id,language,mode,content,expires_at) VALUES($1,$2,'en-everyday','placement-en-everyday','en','placement',$3,now()+interval '1 minute')",
+          [id, owner, JSON.stringify(units[0])],
+        );
+        assert.equal(
+          (
+            await db.query("SELECT scope FROM learning_attempts WHERE id=$1", [
+              id,
+            ])
+          ).rows[0]!.scope,
+          "placement",
+        );
+      },
+    );
     const snapshot = {
       kind: "course-checkpoint",
       form: { releaseId, courseId: "en-everyday" },
