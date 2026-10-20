@@ -642,6 +642,65 @@ test("checkpoint repository: SQL ownership, immutable issue receipts and atomic 
       },
     );
     await t.test(
+      "native initial placement cannot autosave after the deadline even if the earlier expiry read was valid",
+      async (t) => {
+        if (db.mode !== "postgres")
+          return t.skip(
+            "Actual PostgreSQL transaction clock boundary required",
+          );
+        const p = principal();
+        await legacy.enroll(p, { courseId, goals: [] });
+        const placement = await legacy.issuePlacement(p, courseId);
+        const frozen = (
+          await db.query<{
+            content: { questions: { id: string; answer: string }[] };
+          }>("SELECT content FROM learning_attempts WHERE id=$1", [
+            placement.id,
+          ])
+        ).rows[0]!.content;
+        const delayedPlacement = await createLearningRepository({
+          ...db,
+          transaction: (work) =>
+            db.transaction((tx) =>
+              work({
+                exec: tx.exec,
+                query: async <T>(sql: string, parameters?: unknown[]) => {
+                  const result = await tx.query<T>(sql, parameters);
+                  if (
+                    sql.startsWith(
+                      "SELECT expires_at>clock_timestamp() AS valid",
+                    )
+                  )
+                    await tx.query("SELECT pg_sleep(0.5)");
+                  return result;
+                },
+              }),
+            ),
+        });
+        await db.query(
+          "UPDATE learning_attempts SET expires_at=clock_timestamp()+interval '400 milliseconds' WHERE id=$1",
+          [placement.id],
+        );
+        await assert.rejects(
+          delayedPlacement.savePlacementAnswers(
+            p,
+            placement.id,
+            { [frozen.questions[0]!.id]: frozen.questions[0]!.answer },
+            0,
+          ),
+          errorCode("ATTEMPT_EXPIRED"),
+        );
+        const saved = (
+          await db.query(
+            "SELECT answer_revision,saved_answers FROM learning_attempts WHERE id=$1",
+            [placement.id],
+          )
+        ).rows[0]!;
+        assert.equal(saved.answer_revision, 0);
+        assert.deepEqual(saved.saved_answers, {});
+      },
+    );
+    await t.test(
       "late deadline recovery credits the actual saved-work day instead of manufacturing a current streak day",
       async () => {
         const p = await makeLearner();

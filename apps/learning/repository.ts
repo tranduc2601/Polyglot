@@ -867,10 +867,16 @@ export async function createLearningRepository(
             "UNKNOWN_ANSWER",
             "Đáp án không thuộc lượt bài này.",
           );
-        const view = () => ({
+        const view = async () => ({
           answers: row.saved_answers,
           revision: row.answer_revision,
-          serverTime: new Date().toISOString(),
+          serverTime: new Date(
+            (
+              await tx.query<{ server_time: Date }>(
+                "SELECT clock_timestamp() AS server_time",
+              )
+            ).rows[0]!.server_time,
+          ).toISOString(),
         });
         if (
           row.answer_revision === expectedRevision + 1 &&
@@ -891,12 +897,18 @@ export async function createLearningRepository(
             "ANSWER_CONFLICT",
             "Đáp án đã thay đổi trên thiết bị khác. Tải lại lượt kiểm tra để tiếp tục.",
           );
-        await tx.query(
-          "UPDATE learning_attempts SET saved_answers=$2,answer_revision=answer_revision+1 WHERE id=$1",
-          [id, JSON.stringify(answers)],
-        );
-        row.saved_answers = answers;
-        row.answer_revision++;
+        const updated = (
+          await tx.query<Pick<AttemptRow, "saved_answers" | "answer_revision">>(
+            `WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS accepted_at)
+           UPDATE learning_attempts a SET saved_answers=$2,answer_revision=answer_revision+1
+           FROM stamp WHERE a.id=$1 AND a.expires_at>stamp.accepted_at RETURNING a.saved_answers,a.answer_revision`,
+            [id, JSON.stringify(answers)],
+          )
+        ).rows[0];
+        if (!updated)
+          throw new AppError(409, "ATTEMPT_EXPIRED", "Lượt bài đã hết hạn.");
+        row.saved_answers = updated.saved_answers;
+        row.answer_revision = updated.answer_revision;
         return view();
       });
     },
