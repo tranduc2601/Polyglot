@@ -116,6 +116,11 @@ export interface CourseAccessState {
   minimumLevel: number;
   placementLevel: number | null;
   recommendedCourseId: string | null;
+  reusablePlacement?: {
+    attemptId: string;
+    sourceCourseId: string;
+    assessedAt: string;
+  };
 }
 
 export interface CheckpointPreview {

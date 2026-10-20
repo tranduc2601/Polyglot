@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  PLACEMENT_REUSE_UNAVAILABLE: [
+    "Kết quả đầu vào chưa thể dùng lại. Hãy hoàn tất lượt đang mở rồi tải lại hoặc kiểm tra đầu vào.",
+    "This placement cannot be reused. Finish any open placement, then refresh or take a placement.",
+    "暂时无法使用此入学测评结果。请先完成未结束的测评，再刷新或重新测评。",
+  ],
   COURSE_ACCESS_REQUIRED: [
     "Hãy kiểm tra đầu vào ở trình độ phù hợp hoặc hoàn thành kiểm tra của khóa trước để mở bài học.",
     "Complete the appropriate placement or pass the preceding course checkpoint to open these lessons.",

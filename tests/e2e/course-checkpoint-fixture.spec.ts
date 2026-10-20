@@ -467,3 +467,90 @@ test("checkpoint assisted practice changes exact lesson scope with the selected 
     "student là người học.",
   );
 });
+
+test("course entry offers explicit dated placement reuse without another assessment or copying lesson completions", async ({
+  page,
+}) => {
+  let granted = false;
+  const posts: { path: string; body: unknown }[] = [];
+  const sourceId = "33333333-3333-4333-8333-333333333333";
+  await page.route("**/api/v1/**", async (route) => {
+    const request = route.request(),
+      path = new URL(request.url()).pathname.replace("/api/v1", "");
+    if (request.method() !== "GET")
+      posts.push({ path, body: request.postDataJSON() });
+    let data: unknown = [];
+    if (path === "/courses/test/placement-access") {
+      granted = true;
+      data = { state: "granted" };
+    } else if (path === "/courses/test")
+      data = {
+        id: "test",
+        language: "en",
+        level: "C2",
+        title: { en: "Advanced English" },
+        description: { en: "Advanced reading" },
+        lessons: [
+          {
+            id: "advanced-reading",
+            title: { en: "Advanced reading lesson" },
+            level: 6,
+            skill: "reading",
+            position: 1,
+            minutes: 10,
+            version: 1,
+          },
+        ],
+        access: {
+          state: granted ? "granted" : "placement-required",
+          minimumLevel: 6,
+          placementLevel: granted ? 6 : null,
+          recommendedCourseId: null,
+          ...(!granted
+            ? {
+                reusablePlacement: {
+                  attemptId: sourceId,
+                  sourceCourseId: "foundation",
+                  assessedAt: "2026-10-19T06:00:00.000Z",
+                },
+              }
+            : {}),
+        },
+      };
+    else if (path === "/enrollments")
+      data = [
+        {
+          id: "enrollment",
+          courseId: "test",
+          language: "en",
+          goals: ["reading"],
+          explanationLocale: "vi",
+          showPinyin: false,
+          placementLevel: granted ? 6 : null,
+          completedLessons: [],
+          skillProfile: {},
+        },
+      ];
+    await route.fulfill({ json: { data } });
+  });
+  await page.goto("/?view=course");
+  const lesson = page.getByRole("button", {
+    name: "Advanced reading lesson",
+    exact: true,
+  });
+  await expect(lesson).toBeDisabled();
+  const reuse = page.getByRole("button", { name: /Use previous placement/ });
+  await expect(reuse.locator("time")).toHaveAttribute(
+    "dateTime",
+    "2026-10-19T06:00:00.000Z",
+  );
+  await reuse.click();
+  await expect(lesson).toBeEnabled();
+  expect(posts).toEqual([
+    { path: "/courses/test/placement-access", body: { attemptId: sourceId } },
+  ]);
+  await expect(
+    page.getByRole("button", { name: /Use previous placement/ }),
+  ).toHaveCount(0);
+  await expect(page.locator(".course-overview")).toContainText("0");
+});

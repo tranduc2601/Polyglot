@@ -311,6 +311,275 @@ test("course access: preserve existing access, allow verified advanced entry and
       "en-c2",
       "A learner who chose Foundation must be directed to their demonstrated level",
     );
+    await app.inject({
+      method: "POST",
+      url: "/v1/enrollments",
+      headers: headers(foundationOwner),
+      payload: { courseId: "en-c2", goals: ["reading"] },
+    });
+    const transferOffer = (
+      await app.inject({
+        method: "GET",
+        url: "/v1/courses/en-c2",
+        headers: headers(foundationOwner),
+      })
+    ).json().data.access;
+    assert.equal(transferOffer.state, "placement-required");
+    assert.equal(
+      transferOffer.reusablePlacement?.attemptId,
+      foundationPlacement.json().data.id,
+      "Offer the latest owned same-language diagnostic instead of forcing another complete placement",
+    );
+    const transfer = () =>
+      app!.inject({
+        method: "POST",
+        url: "/v1/courses/en-c2/placement-access",
+        headers: headers(foundationOwner),
+        payload: { attemptId: foundationPlacement.json().data.id },
+      });
+    const [reused, parallelReuse] = await Promise.all([transfer(), transfer()]);
+    assert.equal(reused.statusCode, 200, reused.body);
+    assert.equal(parallelReuse.statusCode, 200, parallelReuse.body);
+    assert.equal(reused.json().data.state, "granted");
+    assert.equal((await transfer()).json().data.state, "granted");
+    const transferred = (
+      await scoped.enrollments({ ...principal, userId: foundationOwner })
+    ).find((e) => e.courseId === "en-c2")!;
+    assert.equal(transferred.placementLevel, 6);
+    assert.deepEqual(transferred.completedLessons, []);
+    assert.deepEqual(transferred.goals, ["reading"]);
+    assert.deepEqual(transferred.skillProfile.speaking, {
+      status: "unassessed",
+    });
+    assert.equal(
+      (
+        await db.query(
+          "SELECT 1 FROM learning_attempts WHERE user_id=$1 AND course_id='en-c2'",
+          [foundationOwner],
+        )
+      ).rows.length,
+      0,
+      "Reusing placement must not invent a new assessment attempt",
+    );
+    assert.equal(
+      (
+        await db.query("SELECT 1 FROM daily_credits WHERE user_id=$1", [
+          foundationOwner,
+        ])
+      ).rows.length,
+      0,
+      "Access transfer cannot create a streak day",
+    );
+    assert.equal(
+      (
+        await app.inject({
+          method: "GET",
+          url: `/v1/lessons/${lesson.id}`,
+          headers: headers(foundationOwner),
+        })
+      ).statusCode,
+      200,
+    );
+    const transferredGrants = (
+      await db.query(
+        "SELECT source_course_id,source_attempt_id,policy_revision FROM course_access_grants WHERE user_id=$1 AND target_course_id='en-c2'",
+        [foundationOwner],
+      )
+    ).rows;
+    assert.deepEqual(transferredGrants, [
+      {
+        source_course_id: "en-everyday",
+        source_attempt_id: foundationPlacement.json().data.id,
+        policy_revision: "course-entry-transfer-v1",
+      },
+    ]);
+    const stranger = randomUUID();
+    await app.inject({
+      method: "POST",
+      url: "/v1/enrollments",
+      headers: headers(stranger),
+      payload: { courseId: "en-c2", goals: [] },
+    });
+    const foreignEvidence = await app.inject({
+      method: "POST",
+      url: "/v1/courses/en-c2/placement-access",
+      headers: headers(stranger),
+      payload: { attemptId: foundationPlacement.json().data.id },
+    });
+    assert.equal(foreignEvidence.statusCode, 409);
+    assert.equal(
+      (
+        await db.query("SELECT 1 FROM course_access_grants WHERE user_id=$1", [
+          stranger,
+        ])
+      ).rows.length,
+      0,
+    );
+
+    await app.inject({
+      method: "POST",
+      url: "/v1/enrollments",
+      headers: headers(foundationOwner),
+      payload: { courseId: "en-c1", goals: [] },
+    });
+    const activeTarget = (
+      await app.inject({
+        method: "POST",
+        url: "/v1/placement",
+        headers: headers(foundationOwner),
+        payload: { courseId: "en-c1" },
+      })
+    ).json().data;
+    const useOldResult = () =>
+      app!.inject({
+        method: "POST",
+        url: "/v1/courses/en-c1/placement-access",
+        headers: headers(foundationOwner),
+        payload: { attemptId: foundationPlacement.json().data.id },
+      });
+    assert.equal(
+      (await useOldResult()).statusCode,
+      409,
+      "Cannot replace a target course placement while it is unsettled",
+    );
+    await app.inject({
+      method: "POST",
+      url: `/v1/attempts/${activeTarget.id}/cancel`,
+      headers: headers(foundationOwner),
+      payload: {},
+    });
+    const laterPlacement = (
+      await app.inject({
+        method: "POST",
+        url: "/v1/placement",
+        headers: headers(foundationOwner),
+        payload: {
+          courseId: "en-everyday",
+          retakeOf: foundationPlacement.json().data.id,
+        },
+      })
+    ).json().data;
+    assert.equal(
+      (
+        await app.inject({
+          method: "POST",
+          url: `/v1/attempts/${laterPlacement.id}/submit`,
+          headers: headers(foundationOwner),
+          payload: { answers: {} },
+        })
+      ).statusCode,
+      200,
+    );
+    assert.equal(
+      (await useOldResult()).statusCode,
+      409,
+      "Older high result is not reusable after a later low diagnostic",
+    );
+    assert.equal(
+      (
+        await app.inject({
+          method: "GET",
+          url: "/v1/courses/en-c2",
+          headers: headers(foundationOwner),
+        })
+      ).json().data.access.state,
+      "granted",
+      "Later failure never revokes existing earned access",
+    );
+    await publishFixtureCurriculum(
+      db,
+      "zh-foundations",
+      lessons.filter((l) => l.courseId === "zh-foundations"),
+    );
+    await app.inject({
+      method: "POST",
+      url: "/v1/enrollments",
+      headers: headers(foundationOwner),
+      payload: { courseId: "zh-foundations", goals: [] },
+    });
+    assert.equal(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/v1/courses/zh-foundations/placement-access",
+          headers: headers(foundationOwner),
+          payload: { attemptId: foundationPlacement.json().data.id },
+        })
+      ).statusCode,
+      409,
+      "English assessment cannot grant Chinese access",
+    );
+    await app.inject({
+      method: "POST",
+      url: "/v1/enrollments",
+      headers: headers(),
+      payload: { courseId: "en-c1", goals: [] },
+    });
+    await db.query("UPDATE courses SET published=false WHERE id='en-c1'");
+    const unpublished = await app.inject({
+      method: "POST",
+      url: "/v1/courses/en-c1/placement-access",
+      headers: headers(),
+      payload: { attemptId: retake.id },
+    });
+    assert.equal(
+      unpublished.statusCode,
+      404,
+      "An owned valid diagnostic cannot open an unpublished course",
+    );
+    assert.equal(
+      (
+        await db.query(
+          "SELECT 1 FROM course_access_grants WHERE user_id=$1 AND target_course_id='en-c1'",
+          [owner],
+        )
+      ).rows.length,
+      0,
+    );
+    await db.query("UPDATE courses SET published=true WHERE id='en-c1'");
+    await db.exec(
+      "CREATE FUNCTION fixture_reject_access_transfer() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.policy_revision='course-entry-transfer-v1' THEN RAISE EXCEPTION 'fixture access transfer failure'; END IF; RETURN NEW; END $$; CREATE TRIGGER fixture_reject_access_transfer BEFORE INSERT ON course_access_grants FOR EACH ROW EXECUTE FUNCTION fixture_reject_access_transfer()",
+    );
+    try {
+      const failedTransfer = await app.inject({
+        method: "POST",
+        url: "/v1/courses/en-c1/placement-access",
+        headers: headers(),
+        payload: { attemptId: retake.id },
+      });
+      assert.equal(failedTransfer.statusCode, 500);
+      assert.equal(
+        (
+          await db.query(
+            "SELECT placement_level FROM enrollments WHERE user_id=$1 AND course_id='en-c1'",
+            [owner],
+          )
+        ).rows[0]!.placement_level,
+        null,
+        "Downstream grant failure must roll back the reused placement profile",
+      );
+      assert.equal(
+        (
+          await db.query(
+            "SELECT 1 FROM course_access_grants WHERE user_id=$1 AND target_course_id='en-c1'",
+            [owner],
+          )
+        ).rows.length,
+        0,
+      );
+    } finally {
+      await db.exec(
+        "DROP TRIGGER fixture_reject_access_transfer ON course_access_grants; DROP FUNCTION fixture_reject_access_transfer()",
+      );
+    }
+    const retryTransfer = await app.inject({
+      method: "POST",
+      url: "/v1/courses/en-c1/placement-access",
+      headers: headers(),
+      payload: { attemptId: retake.id },
+    });
+    assert.equal(retryTransfer.statusCode, 200, retryTransfer.body);
+    assert.equal(retryTransfer.json().data.state, "granted");
   } finally {
     await app?.close();
     await before.close();

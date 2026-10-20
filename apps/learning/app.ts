@@ -105,6 +105,22 @@ export async function createLearningApp({
   const checkpointCourseParams = objectSchema({
     id: { type: "string", pattern: "^[a-z0-9-]{2,80}$" },
   });
+  app.post<{ Params: { id: string }; Body: { attemptId: string } }>(
+    "/v1/courses/:id/placement-access",
+    {
+      schema: {
+        params: checkpointCourseParams,
+        body: objectSchema({ attemptId: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (request) => ({
+      data: await repository.reusePlacementAccess(
+        principalOf(request, secret),
+        request.params.id,
+        request.body.attemptId,
+      ),
+    }),
+  );
   app.get<{
     Params: { id: string };
     Querystring: { mode?: "exam" | "practice" };
@@ -145,15 +161,13 @@ export async function createLearningApp({
       },
     },
     async (request, reply) =>
-      reply
-        .status(201)
-        .send({
-          data: await repository.issueCheckpoint(
-            principalOf(request, secret),
-            request.params.id,
-            request.body,
-          ),
-        }),
+      reply.status(201).send({
+        data: await repository.issueCheckpoint(
+          principalOf(request, secret),
+          request.params.id,
+          request.body,
+        ),
+      }),
   );
   app.get<{ Params: { id: string } }>(
     "/v1/courses/:id/skill-profile",

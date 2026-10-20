@@ -51,6 +51,7 @@ import {
   hasCourseAccessSchema,
   requireCourseAccess,
   courseAccessState,
+  reusePlacementAccess,
 } from "./course-access.js";
 import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
 
@@ -354,6 +355,13 @@ export async function createLearningRepository(
     },
     async checkpointSkillProfile(principal: Principal, courseId: string) {
       return (await requireCheckpoints()).skillProfile(principal, courseId);
+    },
+    reusePlacementAccess(
+      principal: Principal,
+      courseId: string,
+      attemptId: string,
+    ) {
+      return reusePlacementAccess(db, principal, courseId, attemptId);
     },
     async attempt(principal: Principal, id: string): Promise<Attempt> {
       const checkpoints = await checkpointRepository();

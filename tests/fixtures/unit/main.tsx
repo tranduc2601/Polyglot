@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { AppContext } from "../../../apps/web/src/context.js";
 import { LessonPage } from "../../../apps/web/src/lesson.js";
 import { CourseCheckpointPage } from "../../../apps/web/src/course-checkpoint.js";
-import { History, Dashboard } from "../../../apps/web/src/study.js";
+import { History, Dashboard, CoursePage } from "../../../apps/web/src/study.js";
 import { translator } from "../../../apps/web/src/i18n.js";
 import type { Locale, User } from "../../../packages/contracts/index.js";
 import "../../../apps/web/src/style.css";
@@ -65,6 +65,9 @@ function Fixture() {
       {new URLSearchParams(window.location.search).get("view") ===
       "checkpoint" ? (
         <CourseCheckpointPage courseId="test" />
+      ) : new URLSearchParams(window.location.search).get("view") ===
+        "course" ? (
+        <CoursePage key={owner} id="test" />
       ) : new URLSearchParams(window.location.search).get("view") ===
         "history" ? (
         <History />

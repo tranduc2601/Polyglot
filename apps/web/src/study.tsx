@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   Course,
   Lesson,
@@ -245,6 +245,36 @@ export function CoursePage({ id }: { id: string }) {
     [savingPhonetics, setSavingPhonetics] = useState(false),
     [error, setError] = useState<DisplayError>("");
   const e = enrolled.data?.find((e) => e.courseId === id);
+  const [reusingPlacement, setReusingPlacement] = useState(false);
+  const reuseRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => reuseRequest.current?.abort(), []);
+  async function reusePlacement() {
+    const source = state.data?.access?.reusablePlacement;
+    if (!source || reuseRequest.current) return;
+    const controller = new AbortController();
+    reuseRequest.current = controller;
+    setReusingPlacement(true);
+    setError("");
+    try {
+      await api(
+        `/courses/${encodeURIComponent(id)}/placement-access`,
+        "POST",
+        { attemptId: source.attemptId },
+        controller.signal,
+      );
+      if (!controller.signal.aborted) refresh();
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setError(error as Error);
+        refresh();
+      }
+    } finally {
+      if (!controller.signal.aborted) {
+        reuseRequest.current = null;
+        setReusingPlacement(false);
+      }
+    }
+  }
   const accessAllowed =
     !state.data?.access || state.data.access.state === "granted";
   const c = learnerCopy(locale);
@@ -386,10 +416,29 @@ export function CoursePage({ id }: { id: string }) {
                   </p>
                   <button
                     className="primary"
+                    disabled={reusingPlacement}
                     onClick={() => go(`placement/${id}`)}
                   >
                     {t("placement")}
                   </button>
+                  {state.data.access?.reusablePlacement && (
+                    <button
+                      disabled={reusingPlacement}
+                      onClick={() => void reusePlacement()}
+                    >
+                      {checkpointCopy(locale).reusePlacement}
+                      {" · "}
+                      <time
+                        dateTime={
+                          state.data.access.reusablePlacement.assessedAt
+                        }
+                      >
+                        {new Date(
+                          state.data.access.reusablePlacement.assessedAt,
+                        ).toLocaleDateString(locale)}
+                      </time>
+                    </button>
+                  )}
                   {state.data.access?.recommendedCourseId && (
                     <button
                       onClick={() =>
