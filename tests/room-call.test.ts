@@ -73,6 +73,7 @@ async function fixture(
   let stopped = 0,
     hasPeer = options.peer !== false;
   const revoked: string[] = [];
+  const states: string[] = [];
   const at = () => new Date(1790000000000 + clock.time).toISOString();
   const session = () => ({
     roomId: room,
@@ -139,7 +140,7 @@ async function fixture(
     },
     onSession: (value) => sessions.push(value),
     onRemoteTracks: () => {},
-    onState: () => {},
+    onState: (state) => states.push(state),
     onError: (error) => errors.push(error),
     onRecordingRevoke: (requestId) => revoked.push(requestId),
     onStop: () => {
@@ -149,6 +150,7 @@ async function fixture(
   return {
     call,
     revoked,
+    states,
     clock,
     requests,
     errors,
@@ -738,4 +740,13 @@ test("recording revoke stops local owner synchronously and sends scoped peer con
   f.call.close();
   f.peers[0]!.options.onRecordingRevoke?.(randomUUID());
   assert.deepEqual(f.revoked, [requestId, remoteId]);
+});
+
+test("successful lease heartbeat does not reset a connected call indicator to connecting", async () => {
+  const f = await fixture();
+  await f.call.start();
+  f.peers[0]!.options.onState("connected");
+  await f.clock.advance(5000);
+  assert.equal(f.states.at(-1), "connected");
+  f.call.close();
 });

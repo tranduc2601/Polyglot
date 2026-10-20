@@ -255,6 +255,7 @@ export function createRoomCall(options: Options) {
     options.onSession(next);
     if (closed) return;
     if (!peer && next.peer) {
+      options.onState("connecting");
       peer = (options.peerFactory ?? createRoomPeer)({
         sessionEpoch: epoch,
         peerEpoch: next.peer.sessionEpoch,
@@ -276,7 +277,7 @@ export function createRoomCall(options: Options) {
         .publish(desired.stream, { audio: desired.audio, video: desired.video })
         .catch(() => fail());
     }
-    options.onState(peer ? "connecting" : "waiting");
+    if (!peer) options.onState("waiting");
   }
   async function renew() {
     if (!permitted()) return;
