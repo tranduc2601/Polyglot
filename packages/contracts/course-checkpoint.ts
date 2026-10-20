@@ -37,6 +37,15 @@ export interface CheckpointAttemptMetadata {
   bankContentSha256: string;
   formIndex: number;
   passPolicy: typeof CHECKPOINT_PASS_POLICY;
+  progressionRevision: string;
+  targetCourseId: string | null;
+}
+
+export interface CheckpointProgression {
+  revision: string;
+  sourceCourseId: string;
+  language: string;
+  targetCourseId: string | null;
 }
 
 export interface CheckpointListeningAudio {

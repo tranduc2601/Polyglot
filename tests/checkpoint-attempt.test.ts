@@ -72,6 +72,8 @@ test("checkpoint attempt: explicit scope binds its course/release/policy without
     bankContentSha256: form.bankContentSha256,
     formIndex: form.formIndex,
     passPolicy: form.passPolicy,
+    progressionRevision: "course-progression-v1",
+    targetCourseId: "en-a1",
   });
 });
 

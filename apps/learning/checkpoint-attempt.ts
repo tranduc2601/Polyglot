@@ -4,6 +4,8 @@ import {
   type CheckpointAttempt,
 } from "../../packages/contracts/index.js";
 import type { CheckpointListeningAudio } from "../../packages/contracts/course-checkpoint.js";
+import type { CheckpointProgression } from "../../packages/contracts/course-checkpoint.js";
+import { checkpointProgression } from "./checkpoint-progression.js";
 import {
   publicCheckpointForm,
   type CheckpointForm,
@@ -14,6 +16,7 @@ export interface CheckpointSnapshot {
   kind: "course-checkpoint";
   form: CheckpointForm;
   audio: Record<string, CheckpointListeningAudio>;
+  progression: CheckpointProgression;
 }
 
 export function createCheckpointSnapshot(
@@ -21,10 +24,13 @@ export function createCheckpointSnapshot(
   manifest: unknown,
 ): CheckpointSnapshot {
   scoreCheckpoint(form, {}, false);
+  const progression = checkpointProgression(form.courseId);
+  if (!progression) throw new Error("Checkpoint progression is not configured");
   const view = publicCheckpointForm(form, manifest);
   return {
     kind: "course-checkpoint",
     form: structuredClone(form),
+    progression,
     audio: Object.fromEntries(
       view.passages.flatMap((passage) =>
         passage.kind === "listening"
@@ -47,7 +53,12 @@ export function checkpointAttemptView(
   snapshot: CheckpointSnapshot,
 ): CheckpointAttempt {
   const { form } = snapshot;
-  if (snapshot.kind !== "course-checkpoint" || row.courseId !== form.courseId)
+  if (
+    snapshot.kind !== "course-checkpoint" ||
+    row.courseId !== form.courseId ||
+    snapshot.progression.sourceCourseId !== form.courseId ||
+    snapshot.progression.language !== row.language
+  )
     throw new Error("Checkpoint attempt course binding does not match");
   const passages: AssessmentPassage[] = form.sources.map((source) => {
     const base = { id: source.questionId, audioLocale: source.audioLocale };
@@ -79,6 +90,8 @@ export function checkpointAttemptView(
       bankContentSha256: form.bankContentSha256,
       formIndex: form.formIndex,
       passPolicy: { ...form.passPolicy },
+      progressionRevision: snapshot.progression.revision,
+      targetCourseId: snapshot.progression.targetCourseId,
     },
     questions: form.questions.map((q) => ({
       ...publicQuestion(q),
