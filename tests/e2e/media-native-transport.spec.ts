@@ -180,6 +180,84 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
           ]),
         );
     }
+    for (const [page, frequency] of [
+      [a, 440],
+      [b, 997],
+    ] as const) {
+      await page.evaluate(async (frequency) => {
+        const s = (window as any).nativeRoom;
+        const playback = document.createElement("audio");
+        s.remotePlayback = playback;
+        playback.volume = 0;
+        playback.srcObject = new MediaStream(
+          s
+            .remote()
+            .filter((track: MediaStreamTrack) => track.kind === "audio"),
+        );
+        document.body.append(playback);
+        await playback.play();
+        const context = new AudioContext(),
+          oscillator = context.createOscillator(),
+          gain = context.createGain(),
+          destination = context.createMediaStreamDestination();
+        s.calibration = { context, oscillator, destination };
+        await context.resume();
+        if (context.state !== "running")
+          throw Error("Calibration source suspended");
+        oscillator.frequency.value = frequency;
+        gain.gain.value = 0.2;
+        oscillator.connect(gain);
+        gain.connect(destination);
+        oscillator.start();
+        const sender = s.pc
+          .getSenders()
+          .find((sender: RTCRtpSender) => sender.track?.kind === "audio");
+        if (!sender) throw Error("No negotiated native audio sender");
+        await sender.replaceTrack(destination.stream.getAudioTracks()[0]);
+      }, frequency);
+    }
+    await a.waitForTimeout(500);
+    const contributors = await a.evaluate(async () => {
+      const path =
+        "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/tests/fixtures/media/recorded-audio.ts";
+      const { measureRecordedAudio } = (await import(
+        path
+      )) as typeof import("../fixtures/media/recorded-audio.js");
+      const s = (window as any).nativeRoom;
+      const remote = new MediaStream(
+        s.remote().filter((track: MediaStreamTrack) => track.kind === "audio"),
+      );
+      const reports = await measureRecordedAudio(
+        [s.calibration.destination.stream, remote],
+        s.calibration.context,
+        [440, 997, 677],
+      );
+      return {
+        reports,
+        inputStates: [
+          ...s.calibration.destination.stream.getTracks(),
+          ...remote.getTracks(),
+        ].map((track) => track.readyState),
+      };
+    });
+    console.info(
+      JSON.stringify({ nativeRtpRecordedContributors: contributors }),
+    );
+    expect(contributors.inputStates).toEqual(["live", "live"]);
+    expect(contributors.reports).toHaveLength(3);
+    for (const report of contributors.reports)
+      expect(report.bytes).toBeGreaterThan(0);
+    const [both, local, remote] = contributors.reports.map(
+      (report) => report.amplitudes,
+    );
+    for (const amplitude of both!.slice(0, 2))
+      expect(amplitude).toBeGreaterThan(0.02);
+    expect(local![0]).toBeGreaterThan(0.04);
+    expect(local![1]).toBeLessThan(0.005);
+    expect(remote![0]).toBeLessThan(0.005);
+    expect(remote![1]).toBeGreaterThan(0.04);
+    for (const amplitudes of [both!, local!, remote!])
+      expect(amplitudes[2]).toBeLessThan(0.005);
     for (const [from, to] of [
       [a, b],
       [b, a],
@@ -216,6 +294,14 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
           remote = s.remote();
         s.client.close();
         s.capture.dispose();
+        s.remotePlayback.pause();
+        s.remotePlayback.srcObject = null;
+        s.remotePlayback.remove();
+        s.calibration.oscillator.stop();
+        s.calibration.destination.stream
+          .getTracks()
+          .forEach((track: MediaStreamTrack) => track.stop());
+        void s.calibration.context.close();
         return {
           connection: s.pc.connectionState,
           local: local.map((t: MediaStreamTrack) => t.readyState),
@@ -237,7 +323,42 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
           const stats = await s.pc.getStats();
           return {
             connection: s.pc.connectionState,
+            signaling: s.pc.signalingState,
+            iceConnection: s.pc.iceConnectionState,
+            iceGathering: s.pc.iceGatheringState,
+            descriptions: [s.pc.localDescription, s.pc.remoteDescription].map(
+              (description: RTCSessionDescription | null) =>
+                description && {
+                  type: description.type,
+                  media: description.sdp
+                    .split("\r\n")
+                    .filter((line) =>
+                      /^(m=|a=(mid:|sendrecv|recvonly|sendonly|inactive))/.test(
+                        line,
+                      ),
+                    ),
+                  candidateCount: (
+                    description.sdp.match(/^a=candidate:/gm) ?? []
+                  ).length,
+                  iceUfragCount: (
+                    description.sdp.match(/^a=ice-ufrag:/gm) ?? []
+                  ).length,
+                },
+            ),
             pendingSignaling: s.outbox.length,
+            calibration: s.calibration && {
+              time: s.calibration.context.currentTime,
+              state: s.calibration.context.state,
+            },
+            audioSources: [...stats.values()]
+              .filter(
+                (r: any) => r.type === "media-source" && r.kind === "audio",
+              )
+              .map((r: any) => ({
+                level: r.audioLevel,
+                energy: r.totalAudioEnergy,
+                duration: r.totalSamplesDuration,
+              })),
             receivedRevokeCount: s.revokes.length,
             sctp: s.pc.sctp?.state,
             transceivers: s.pc
@@ -268,16 +389,34 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
                 bytesSent: r.bytesSent,
                 framesDecoded: r.framesDecoded,
                 framesEncoded: r.framesEncoded,
+                totalAudioEnergy: r.totalAudioEnergy,
+                totalSamplesDuration: r.totalSamplesDuration,
+                concealedSamples: r.concealedSamples,
               })),
           };
         })
         .catch(() => null);
       console.log(JSON.stringify({ nativeMediaDiagnostic: diagnostic }));
       await page
-        .evaluate(() => {
+        .evaluate(async () => {
           const s = (window as any).nativeRoom;
           s?.client.close();
           s?.capture.dispose();
+          if (s?.remotePlayback) {
+            s.remotePlayback.pause();
+            s.remotePlayback.srcObject = null;
+            s.remotePlayback.remove();
+          }
+          if (s?.calibration) {
+            try {
+              s.calibration.oscillator.stop();
+            } catch {}
+            s.calibration.destination.stream
+              .getTracks()
+              .forEach((track: MediaStreamTrack) => track.stop());
+            if (s.calibration.context.state !== "closed")
+              await s.calibration.context.close();
+          }
         })
         .catch(() => {});
       await page.close();
