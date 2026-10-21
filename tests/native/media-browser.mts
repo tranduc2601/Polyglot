@@ -132,6 +132,7 @@ async function observe(page: Page) {
       captures: [
         ...s.streams.flatMap((stream: MediaStream) => stream.getTracks()),
         ...s.originalAudio,
+        ...s.originalVideo,
       ].map((t: MediaStreamTrack) => t.readyState),
       peers: s.peers.map((pc: RTCPeerConnection) => pc.connectionState),
       recorders: s.recorders.map((r: MediaRecorder) => r.state),
@@ -148,6 +149,22 @@ async function prepare(page: Page, frequency: 440 | 997) {
       `window.nativeMediaCalibrationFrequency=${frequency};\n` +
       readFileSync("tests/fixtures/media/audit.js", "utf8"),
   });
+}
+
+async function recordSourceWindow(page: Page) {
+  const start = await page.evaluate(
+    () => (window as any).mediaAudit.calibrations.at(-1).context.currentTime,
+  );
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (window as any).mediaAudit.calibrations.at(-1).context.currentTime,
+        ),
+      { timeout: 5000 },
+    )
+    .toBeGreaterThanOrEqual(start + 1.2);
 }
 
 test(
@@ -441,21 +458,7 @@ test(
         )
       ).rows[0];
       assert.ok(recordingScope);
-      const sourceClock = await a.evaluate(
-        () =>
-          (window as any).mediaAudit.calibrations.at(-1).context.currentTime,
-      );
-      await expect
-        .poll(
-          () =>
-            a.evaluate(
-              () =>
-                (window as any).mediaAudit.calibrations.at(-1).context
-                  .currentTime,
-            ),
-          { timeout: 5000 },
-        )
-        .toBeGreaterThanOrEqual(sourceClock + 1.2);
+      await recordSourceWindow(a);
       await a
         .getByRole("button", { name: "Stop recording", exact: true })
         .click();
@@ -579,21 +582,123 @@ test(
         .poll(async () => (await observe(a)).recorders)
         .toEqual(["inactive", "recording"]);
       assert.match((await observe(a)).mimeTypes[1], /^video\//);
+      const videoScope = (
+        await communityDb.query<{
+          request_id: string;
+          requester_id: string;
+          revision: number;
+        }>(
+          "SELECT request_id,requester_id,revision FROM community_room_recording_requests WHERE room_id=$1 AND state='recording'",
+          [roomId],
+        )
+      ).rows[0];
+      assert.ok(videoScope);
+      stage = "video-save";
+      await recordSourceWindow(a);
+      await a
+        .getByRole("button", { name: "Stop recording", exact: true })
+        .click();
+      await expect(
+        a.getByRole("button", { name: "Save in this browser", exact: true }),
+      ).toBeVisible();
+      await a
+        .getByRole("button", { name: "Save in this browser", exact: true })
+        .click();
+      await expect(historyA.locator("video")).toHaveCount(1);
+      await expect(historyB.locator("video")).toHaveCount(0);
+      await expect(historyA.locator("audio")).toHaveCount(1);
+      const savedVideo = await a.evaluate(
+        async ({ owner, roomId }) => {
+          const storePath =
+            "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/local-recordings.ts";
+          const store = (await import(
+            storePath
+          )) as typeof import("../../apps/web/src/local-recordings.js");
+          const items = await store.listRoomRecordings(owner, roomId);
+          const video = items.find((item) => item.kind === "video");
+          if (items.length !== 2 || !video)
+            throw Error("Missing owned UI-saved audio/video clips");
+          const measurementPath =
+            "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/tests/fixtures/media/recorded-video.ts";
+          const { analyzeRecordedVideo } = (await import(
+            measurementPath
+          )) as typeof import("../fixtures/media/recorded-video.js");
+          return {
+            owner: video.owner,
+            roomId: video.roomId,
+            requestId: video.requestId,
+            revision: video.consentRevision,
+            measured: await analyzeRecordedVideo(video.blob, 2),
+          };
+        },
+        { owner: users[0]!.id, roomId },
+      );
+      assert.equal(savedVideo.owner, users[0]!.id);
+      assert.equal(savedVideo.roomId, roomId);
+      assert.equal(savedVideo.requestId, videoScope.request_id);
+      assert.equal(savedVideo.revision, videoScope.revision);
+      assert.equal(savedVideo.owner, videoScope.requester_id);
+      assert.ok(savedVideo.measured.bytes > 0);
+      assert.deepEqual(savedVideo.measured.dimensions, [1280, 720]);
+      assert.ok(savedVideo.measured.frameTime >= 0.3);
+      const expectedPixels = [
+        [237, 38, 56],
+        [38, 77, 228],
+        [17, 24, 39],
+        [17, 24, 39],
+      ];
+      for (let sample = 0; sample < expectedPixels.length; sample++)
+        for (let channel = 0; channel < 3; channel++)
+          assert.ok(
+            Math.abs(
+              savedVideo.measured.samples[sample]![channel]! -
+                expectedPixels[sample]![channel]!,
+            ) < 25,
+            `UI-saved video sample${sample}/channel${channel} must preserve both participants and aspect boxing`,
+          );
+      console.info(
+        JSON.stringify({ authenticatedRoomRecordedVideo: savedVideo }),
+      );
+      await a.screenshot({
+        path: resolve(artifacts, "saved-video-a.png"),
+        fullPage: true,
+      });
+      stage = "third-consent";
+      await a
+        .getByRole("button", { name: "Ask to record", exact: true })
+        .click();
+      await expect(
+        b.getByRole("button", { name: "Allow recording", exact: true }),
+      ).toBeVisible({ timeout: 12000 });
+      await b
+        .getByRole("button", { name: "Allow recording", exact: true })
+        .click();
+      await expect(
+        a.getByRole("button", { name: "Start recording", exact: true }),
+      ).toBeEnabled({ timeout: 12000 });
+      await a
+        .getByRole("button", { name: "Start recording", exact: true })
+        .click();
+      await expect
+        .poll(async () => (await observe(a)).recorders)
+        .toEqual(["inactive", "inactive", "recording"]);
+      assert.match((await observe(a)).mimeTypes[2], /^video\//);
       stage = "peer-revoke";
       await a.waitForTimeout(600);
       await expect
-        .poll(async () => (await observe(a)).recorderBytes[1])
+        .poll(async () => (await observe(a)).recorderBytes[2])
         .toBeGreaterThan(0);
       await b
         .getByRole("button", { name: "Withdraw consent", exact: true })
         .click();
       await expect
         .poll(async () => (await observe(a)).recorders, { timeout: 3000 })
-        .toEqual(["inactive", "inactive"]);
+        .toEqual(["inactive", "inactive", "inactive"]);
       await expect(
         a.getByRole("button", { name: "Save in this browser", exact: true }),
       ).toHaveCount(0);
       await expect(historyA.locator("audio")).toHaveCount(1);
+      await expect(historyA.locator("video")).toHaveCount(1);
       assert.deepEqual(
         (
           await communityDb.query(
@@ -605,8 +710,15 @@ test(
       stage = "delete";
       await historyA
         .getByRole("button", { name: "Delete recording", exact: true })
+        .first()
         .click();
-      await expect(historyA.locator("audio")).toHaveCount(0);
+      await expect(
+        historyA.getByRole("button", { name: "Delete recording", exact: true }),
+      ).toHaveCount(1);
+      await historyA
+        .getByRole("button", { name: "Delete recording", exact: true })
+        .click();
+      await expect(historyA.locator("audio,video")).toHaveCount(0);
       stage = "leave";
       await a.getByRole("button", { name: "Leave room", exact: true }).click();
       for (const page of pages)
@@ -627,6 +739,7 @@ test(
         const contexts = await page.evaluate(async () => {
           const s = (window as any).mediaAudit;
           for (const source of s.calibrations) {
+            clearInterval(source.videoTimer);
             source.oscillator.stop();
             await source.context.close();
           }
@@ -656,6 +769,7 @@ test(
             fakeDevices: true,
             noRequestMocks: true,
             syntheticAudioCalibrationHz: [440, 997],
+            syntheticVideoCalibration: ["red320x180", "blue180x320"],
             rankedRowsUnchangedBeforeLeave: true,
             sourceScope: "actual-Practice-not-full-login-app",
             audioAfter: after,

@@ -8,6 +8,7 @@
     ready: false,
     calibrations: [],
     originalAudio: [],
+    originalVideo: [],
   };
   window.mediaAudit = audit;
   const capture = navigator.mediaDevices.getUserMedia.bind(
@@ -21,6 +22,7 @@
         oscillator = context.createOscillator(),
         gain = context.createGain(),
         destination = context.createMediaStreamDestination();
+      let videoTimer;
       try {
         await context.resume();
         if (context.state !== "running")
@@ -36,8 +38,33 @@
           track.stop();
         }
         stream.addTrack(destination.stream.getAudioTracks()[0]);
-        audit.calibrations.push({ context, oscillator, destination });
+        if (stream.getVideoTracks().length) {
+          const canvas = document.createElement("canvas");
+          canvas.width = frequency === 440 ? 320 : 180;
+          canvas.height = frequency === 440 ? 180 : 320;
+          const drawing = canvas.getContext("2d");
+          drawing.fillStyle = frequency === 440 ? "#ed2638" : "#264de4";
+          drawing.fillRect(0, 0, canvas.width, canvas.height);
+          const videoTrack = canvas.captureStream(20).getVideoTracks()[0];
+          videoTimer = setInterval(() => {
+            drawing.fillRect(0, 0, canvas.width, canvas.height);
+            videoTrack.requestFrame?.();
+          }, 50);
+          for (const track of stream.getVideoTracks()) {
+            audit.originalVideo.push(track);
+            stream.removeTrack(track);
+            track.stop();
+          }
+          stream.addTrack(videoTrack);
+        }
+        audit.calibrations.push({
+          context,
+          oscillator,
+          destination,
+          videoTimer,
+        });
       } catch (error) {
+        clearInterval(videoTimer);
         stream.getTracks().forEach((track) => track.stop());
         destination.stream.getTracks().forEach((track) => track.stop());
         await context.close();
