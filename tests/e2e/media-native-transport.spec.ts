@@ -180,41 +180,63 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
           ]),
         );
     }
-    for (const [page, frequency] of [
-      [a, 440],
-      [b, 997],
+    for (const [page, frequency, width, height, color] of [
+      [a, 440, 320, 180, "#ed2638"],
+      [b, 997, 180, 320, "#264de4"],
     ] as const) {
-      await page.evaluate(async (frequency) => {
-        const s = (window as any).nativeRoom;
-        const playback = document.createElement("audio");
-        s.remotePlayback = playback;
-        playback.volume = 0;
-        playback.srcObject = new MediaStream(
-          s
-            .remote()
-            .filter((track: MediaStreamTrack) => track.kind === "audio"),
-        );
-        document.body.append(playback);
-        await playback.play();
-        const context = new AudioContext(),
-          oscillator = context.createOscillator(),
-          gain = context.createGain(),
-          destination = context.createMediaStreamDestination();
-        s.calibration = { context, oscillator, destination };
-        await context.resume();
-        if (context.state !== "running")
-          throw Error("Calibration source suspended");
-        oscillator.frequency.value = frequency;
-        gain.gain.value = 0.2;
-        oscillator.connect(gain);
-        gain.connect(destination);
-        oscillator.start();
-        const sender = s.pc
-          .getSenders()
-          .find((sender: RTCRtpSender) => sender.track?.kind === "audio");
-        if (!sender) throw Error("No negotiated native audio sender");
-        await sender.replaceTrack(destination.stream.getAudioTracks()[0]);
-      }, frequency);
+      await page.evaluate(
+        async ({ frequency, width, height, color }) => {
+          const s = (window as any).nativeRoom;
+          const playback = document.createElement("audio");
+          s.remotePlayback = playback;
+          playback.volume = 0;
+          playback.srcObject = new MediaStream(
+            s
+              .remote()
+              .filter((track: MediaStreamTrack) => track.kind === "audio"),
+          );
+          document.body.append(playback);
+          await playback.play();
+          const context = new AudioContext(),
+            oscillator = context.createOscillator(),
+            gain = context.createGain(),
+            destination = context.createMediaStreamDestination();
+          s.calibration = { context, oscillator, destination };
+          await context.resume();
+          if (context.state !== "running")
+            throw Error("Calibration source suspended");
+          oscillator.frequency.value = frequency;
+          gain.gain.value = 0.2;
+          oscillator.connect(gain);
+          gain.connect(destination);
+          oscillator.start();
+          const sender = s.pc
+            .getSenders()
+            .find((sender: RTCRtpSender) => sender.track?.kind === "audio");
+          if (!sender) throw Error("No negotiated native audio sender");
+          await sender.replaceTrack(destination.stream.getAudioTracks()[0]);
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const drawing = canvas.getContext("2d")!;
+          drawing.fillStyle = color;
+          drawing.fillRect(0, 0, width, height);
+          const video = canvas.captureStream(20);
+          const videoTimer = setInterval(() => {
+            drawing.fillRect(0, 0, width, height);
+            (
+              video.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack
+            ).requestFrame();
+          }, 50);
+          Object.assign(s.calibration, { canvas, video, videoTimer });
+          const videoSender = s.pc
+            .getSenders()
+            .find((sender: RTCRtpSender) => sender.track?.kind === "video");
+          if (!videoSender) throw Error("No negotiated native video sender");
+          await videoSender.replaceTrack(video.getVideoTracks()[0]);
+        },
+        { frequency, width, height, color },
+      );
     }
     await a.waitForTimeout(500);
     const contributors = await a.evaluate(async () => {
@@ -258,6 +280,44 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
     expect(remote![1]).toBeGreaterThan(0.04);
     for (const amplitudes of [both!, local!, remote!])
       expect(amplitudes[2]).toBeLessThan(0.005);
+    const videoContributors = await a.evaluate(async () => {
+      const path =
+        "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/tests/fixtures/media/recorded-video.ts";
+      const { measureRecordedVideo } = (await import(
+        path
+      )) as typeof import("../fixtures/media/recorded-video.js");
+      const s = (window as any).nativeRoom;
+      const remote = new MediaStream(
+        s.remote().filter((track: MediaStreamTrack) => track.kind === "video"),
+      );
+      return measureRecordedVideo([s.calibration.video, remote]);
+    });
+    console.info(
+      JSON.stringify({ nativeRtpRecordedVideoContributors: videoContributors }),
+    );
+    expect(videoContributors.previewsPreserved).toBe(true);
+    expect(videoContributors.reports).toHaveLength(2);
+    for (const report of videoContributors.reports) {
+      expect(report.bytes).toBeGreaterThan(0);
+      expect(report.dimensions).toEqual([1280, 720]);
+      expect(report.frameTime).toBeGreaterThanOrEqual(0.3);
+    }
+    const red = [237, 38, 56],
+      blue = [38, 77, 228],
+      background = [17, 24, 39];
+    const expectedVideo = [
+      [red, blue, background, background],
+      [blue, background, background],
+    ];
+    for (let i = 0; i < expectedVideo.length; i++)
+      for (let j = 0; j < expectedVideo[i]!.length; j++)
+        for (let channel = 0; channel < 3; channel++)
+          expect(
+            Math.abs(
+              videoContributors.reports[i]!.samples[j]![channel]! -
+                expectedVideo[i]![j]![channel]!,
+            ),
+          ).toBeLessThan(25);
     for (const [from, to] of [
       [a, b],
       [b, a],
@@ -288,7 +348,7 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
       ).toEqual([requestId]);
     }
     for (const page of [a, b]) {
-      const ended = await page.evaluate(() => {
+      const ended = await page.evaluate(async () => {
         const s = (window as any).nativeRoom,
           local = s.local.getTracks(),
           remote = s.remote();
@@ -301,18 +361,29 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
         s.calibration.destination.stream
           .getTracks()
           .forEach((track: MediaStreamTrack) => track.stop());
-        void s.calibration.context.close();
+        s.calibration.video
+          .getTracks()
+          .forEach((track: MediaStreamTrack) => track.stop());
+        clearInterval(s.calibration.videoTimer);
+        await s.calibration.context.close();
         return {
           connection: s.pc.connectionState,
           local: local.map((t: MediaStreamTrack) => t.readyState),
           remote: remote.map((t: MediaStreamTrack) => t.readyState),
           owned: s.capture.snapshot().stream,
+          calibrationTracks: [
+            ...s.calibration.destination.stream.getTracks(),
+            ...s.calibration.video.getTracks(),
+          ].map((track) => track.readyState),
+          calibrationContext: s.calibration.context.state,
         };
       });
       expect(ended.connection).toBe("closed");
       expect(ended.local).toEqual(["ended", "ended"]);
       expect(ended.remote).toEqual(["ended", "ended"]);
       expect(ended.owned).toBeNull();
+      expect(ended.calibrationTracks).toEqual(["ended", "ended"]);
+      expect(ended.calibrationContext).toBe("closed");
     }
   } finally {
     for (const page of [a, b]) {
@@ -408,11 +479,15 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
             s.remotePlayback.remove();
           }
           if (s?.calibration) {
+            clearInterval(s.calibration.videoTimer);
             try {
               s.calibration.oscillator.stop();
             } catch {}
             s.calibration.destination.stream
               .getTracks()
+              .forEach((track: MediaStreamTrack) => track.stop());
+            s.calibration.video
+              ?.getTracks()
               .forEach((track: MediaStreamTrack) => track.stop());
             if (s.calibration.context.state !== "closed")
               await s.calibration.context.close();

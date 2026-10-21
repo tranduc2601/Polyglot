@@ -432,14 +432,13 @@ test("native recorded video preserves both distinct participant images and aspec
   await page.goto("/native-video-layout-fixture");
   await page.evaluate(async () => {
     const path =
-      "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/room-recording-graph.ts";
-    const { prepareRoomRecordingGraph } = (await import(
+      "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/tests/fixtures/media/recorded-video.ts";
+    const { measureRecordedVideo } = (await import(
       path
-    )) as typeof import("../../apps/web/src/room-recording-graph.js");
+    )) as typeof import("../fixtures/media/recorded-video.js");
     document.querySelector("button")!.onclick = () => {
       (window as any).videoLayoutResult = (async () => {
-        const inputs: MediaStream[] = [],
-          reports = [];
+        const inputs: MediaStream[] = [];
         try {
           for (const [width, height, color] of [
             [320, 180, "#ed2638"],
@@ -453,101 +452,7 @@ test("native recorded video preserves both distinct participant images and aspec
             drawing.fillRect(0, 0, width, height);
             inputs.push(canvas.captureStream(20));
           }
-          for (const sources of [inputs, [inputs[1]!]]) {
-            const graph = await prepareRoomRecordingGraph(
-                "video",
-                sources,
-                new AbortController().signal,
-              ),
-              recorder = new MediaRecorder(graph.stream),
-              chunks: Blob[] = [];
-            let stop: ReturnType<typeof setTimeout> | undefined,
-              deadline: ReturnType<typeof setTimeout> | undefined;
-            try {
-              await new Promise<void>((resolve, reject) => {
-                recorder.ondataavailable = (event) => {
-                  if (event.data.size) chunks.push(event.data);
-                };
-                recorder.onstop = () => resolve();
-                recorder.onerror = () =>
-                  reject(new Error("Video codec failed"));
-                deadline = setTimeout(
-                  () => reject(new Error("Video recording deadline")),
-                  5000,
-                );
-                recorder.start(250);
-                stop = setTimeout(() => recorder.stop(), 1200);
-              });
-              const blob = new Blob(chunks, { type: recorder.mimeType }),
-                url = URL.createObjectURL(blob),
-                video = document.createElement("video");
-              video.muted = true;
-              video.playsInline = true;
-              try {
-                await new Promise<void>((resolve, reject) => {
-                  const timer = setTimeout(
-                    () => reject(new Error("Video frame decode deadline")),
-                    5000,
-                  );
-                  video.onseeked = () => {
-                    clearTimeout(timer);
-                    resolve();
-                  };
-                  video.onloadeddata = () => {
-                    video.currentTime = 0.3;
-                  };
-                  video.onerror = () => {
-                    clearTimeout(timer);
-                    reject(new Error("Video frame decode failed"));
-                  };
-                  video.src = url;
-                });
-                const canvas = document.createElement("canvas");
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                const drawing = canvas.getContext("2d")!;
-                drawing.drawImage(video, 0, 0);
-                const pixel = (x: number, y: number) =>
-                  Array.from(drawing.getImageData(x, y, 1, 1).data).slice(0, 3);
-                reports.push({
-                  bytes: blob.size,
-                  dimensions: [video.videoWidth, video.videoHeight],
-                  frameTime: video.currentTime,
-                  samples:
-                    sources.length === 2
-                      ? [
-                          pixel(320, 360),
-                          pixel(960, 360),
-                          pixel(320, 40),
-                          pixel(660, 360),
-                        ]
-                      : [pixel(640, 360), pixel(320, 360), pixel(1180, 360)],
-                });
-              } finally {
-                video.onloadeddata = null;
-                video.onseeked = null;
-                video.onerror = null;
-                video.pause();
-                video.removeAttribute("src");
-                video.load();
-                URL.revokeObjectURL(url);
-              }
-            } finally {
-              clearTimeout(stop);
-              clearTimeout(deadline);
-              recorder.ondataavailable = null;
-              recorder.onstop = null;
-              recorder.onerror = null;
-              if (recorder.state !== "inactive") recorder.stop();
-              graph.release();
-            }
-          }
-          return {
-            reports,
-            previewsPreserved: inputs.every((s) =>
-              s.getTracks().every((t) => t.readyState === "live"),
-            ),
-          };
+          return await measureRecordedVideo(inputs);
         } finally {
           for (const input of inputs)
             input.getTracks().forEach((track) => track.stop());
