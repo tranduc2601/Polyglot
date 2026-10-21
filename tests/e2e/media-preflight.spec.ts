@@ -418,6 +418,11 @@ test("device denial leaves track indicators off and all three UI locales fit320p
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true);
+    await page
+      .locator(".practice-media")
+      .screenshot({
+        path: test.info().outputPath(`media-preflight-${locale}-320.png`),
+      });
   }
   expect(await page.evaluate(() => (window as any).mediaAudit.recorders)).toBe(
     0,

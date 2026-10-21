@@ -860,8 +860,11 @@ td:first-child {
 .practice-media-choices label,
 .practice-media-warning label {
   display: flex;
+  flex-direction: row;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
+  margin: 0;
 }
 .practice-media input[type="checkbox"],
 .practice-media-warning input[type="checkbox"] {
