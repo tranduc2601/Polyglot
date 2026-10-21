@@ -192,8 +192,10 @@ export function Practice() {
               {t("exam")}
             </button>
           </div>
-          {state?.ticket &&
-          ["queued", "offered", "accepted"].includes(state.ticket.state) ? (
+          {match?.state === "active" ? (
+            <p>{t("active")}</p>
+          ) : state?.ticket &&
+            ["queued", "offered", "accepted"].includes(state.ticket.state) ? (
             <>
               <p>
                 {state.ticket.state === "queued" ? t("waiting") : t("offered")}

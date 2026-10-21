@@ -323,10 +323,20 @@ test(
           .getByRole("button", { name: "I am ready", exact: true })
           .click();
       }
-      for (const page of pages)
+      for (const page of pages) {
         await expect(
           page.getByRole("heading", { name: "Room is active", exact: true }),
         ).toBeVisible({ timeout: 12000 });
+        await expect(
+          page.getByText(
+            "A partner is available. Confirm before the offer expires.",
+            { exact: true },
+          ),
+        ).toHaveCount(0);
+        await expect(
+          page.getByRole("button", { name: "Stop attempt", exact: true }),
+        ).toHaveCount(0);
+      }
       const matchA = await a.request.get(`${origin}/api/v1/matchmaking`),
         matchB = await b.request.get(`${origin}/api/v1/matchmaking`);
       const roomId = (await matchA.json()).data.match.id;
