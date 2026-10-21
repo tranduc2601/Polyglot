@@ -501,3 +501,165 @@ test("native recorded audio contains both distinguishable inputs with single-inp
     expect(amplitudes[2]).toBeLessThan(0.005);
   console.info(JSON.stringify({ nativeRecordedMix: reports }));
 });
+
+test("native recorded video preserves both distinct participant images and aspect ratios with a single-input control", async ({
+  page,
+}) => {
+  await page.route("**/native-video-layout-fixture", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<!doctype html><button>Measure recorded video</button>",
+    }),
+  );
+  await page.goto("/native-video-layout-fixture");
+  await page.evaluate(async () => {
+    const path =
+      "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/room-recording-graph.ts";
+    const { prepareRoomRecordingGraph } = (await import(
+      path
+    )) as typeof import("../../apps/web/src/room-recording-graph.js");
+    document.querySelector("button")!.onclick = () => {
+      (window as any).videoLayoutResult = (async () => {
+        const inputs: MediaStream[] = [],
+          reports = [];
+        try {
+          for (const [width, height, color] of [
+            [320, 180, "#ed2638"],
+            [180, 320, "#264de4"],
+          ] as const) {
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const drawing = canvas.getContext("2d")!;
+            drawing.fillStyle = color;
+            drawing.fillRect(0, 0, width, height);
+            inputs.push(canvas.captureStream(20));
+          }
+          for (const sources of [inputs, [inputs[1]!]]) {
+            const graph = await prepareRoomRecordingGraph(
+                "video",
+                sources,
+                new AbortController().signal,
+              ),
+              recorder = new MediaRecorder(graph.stream),
+              chunks: Blob[] = [];
+            let stop: ReturnType<typeof setTimeout> | undefined,
+              deadline: ReturnType<typeof setTimeout> | undefined;
+            try {
+              await new Promise<void>((resolve, reject) => {
+                recorder.ondataavailable = (event) => {
+                  if (event.data.size) chunks.push(event.data);
+                };
+                recorder.onstop = () => resolve();
+                recorder.onerror = () =>
+                  reject(new Error("Video codec failed"));
+                deadline = setTimeout(
+                  () => reject(new Error("Video recording deadline")),
+                  5000,
+                );
+                recorder.start(250);
+                stop = setTimeout(() => recorder.stop(), 1200);
+              });
+              const blob = new Blob(chunks, { type: recorder.mimeType }),
+                url = URL.createObjectURL(blob),
+                video = document.createElement("video");
+              video.muted = true;
+              video.playsInline = true;
+              try {
+                await new Promise<void>((resolve, reject) => {
+                  const timer = setTimeout(
+                    () => reject(new Error("Video frame decode deadline")),
+                    5000,
+                  );
+                  video.onseeked = () => {
+                    clearTimeout(timer);
+                    resolve();
+                  };
+                  video.onloadeddata = () => {
+                    video.currentTime = 0.3;
+                  };
+                  video.onerror = () => {
+                    clearTimeout(timer);
+                    reject(new Error("Video frame decode failed"));
+                  };
+                  video.src = url;
+                });
+                const canvas = document.createElement("canvas");
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const drawing = canvas.getContext("2d")!;
+                drawing.drawImage(video, 0, 0);
+                const pixel = (x: number, y: number) =>
+                  Array.from(drawing.getImageData(x, y, 1, 1).data).slice(0, 3);
+                reports.push({
+                  bytes: blob.size,
+                  dimensions: [video.videoWidth, video.videoHeight],
+                  frameTime: video.currentTime,
+                  samples:
+                    sources.length === 2
+                      ? [
+                          pixel(320, 360),
+                          pixel(960, 360),
+                          pixel(320, 40),
+                          pixel(660, 360),
+                        ]
+                      : [pixel(640, 360), pixel(320, 360), pixel(1180, 360)],
+                });
+              } finally {
+                video.onloadeddata = null;
+                video.onseeked = null;
+                video.onerror = null;
+                video.pause();
+                video.removeAttribute("src");
+                video.load();
+                URL.revokeObjectURL(url);
+              }
+            } finally {
+              clearTimeout(stop);
+              clearTimeout(deadline);
+              recorder.ondataavailable = null;
+              recorder.onstop = null;
+              recorder.onerror = null;
+              if (recorder.state !== "inactive") recorder.stop();
+              graph.release();
+            }
+          }
+          return {
+            reports,
+            previewsPreserved: inputs.every((s) =>
+              s.getTracks().every((t) => t.readyState === "live"),
+            ),
+          };
+        } finally {
+          for (const input of inputs)
+            input.getTracks().forEach((track) => track.stop());
+        }
+      })();
+    };
+  });
+  await page.getByRole("button", { name: "Measure recorded video" }).click();
+  const result = await page.evaluate(() => (window as any).videoLayoutResult);
+  expect(result.previewsPreserved).toBe(true);
+  expect(result.reports).toHaveLength(2);
+  for (const report of result.reports) {
+    expect(report.bytes).toBeGreaterThan(0);
+    expect(report.dimensions).toEqual([1280, 720]);
+    expect(report.frameTime).toBeGreaterThanOrEqual(0.3);
+  }
+  const red = [237, 38, 56],
+    blue = [38, 77, 228],
+    background = [17, 24, 39],
+    expected = [
+      [red, blue, background, background],
+      [blue, background, background],
+    ];
+  for (let i = 0; i < expected.length; i++)
+    for (let j = 0; j < expected[i]!.length; j++)
+      for (let channel = 0; channel < 3; channel++)
+        expect(
+          Math.abs(
+            result.reports[i].samples[j][channel] - expected[i]![j]![channel]!,
+          ),
+        ).toBeLessThan(25);
+  console.info(JSON.stringify({ nativeRecordedVideoLayout: result }));
+});
