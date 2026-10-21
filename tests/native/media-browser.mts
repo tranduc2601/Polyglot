@@ -24,6 +24,10 @@ import { createCommunityApp } from "../../apps/community/app.js";
 import { createGatewayApp } from "../../apps/gateway/app.js";
 
 function audioSnapshot() {
+  const owner = JSON.parse(
+    readFileSync(".data/task5-probes/p07-qwen-catalog-owner.json", "utf8"),
+  );
+  assert.equal(owner.attempt, 10);
   const value = JSON.parse(
     execFileSync(
       "python",
@@ -31,7 +35,9 @@ function audioSnapshot() {
       { encoding: "utf8", windowsHide: true },
     ),
   );
-  assert.equal(value.attempt, 9);
+  assert.equal(value.attempt, owner.attempt);
+  assert.equal(value.producer.pid, owner.pid);
+  assert.equal(value.manager.pid, owner.manager.pid);
   if (value.producer.live || value.manager.live) {
     assert.equal(value.producer.live, true);
     assert.equal(value.manager.live, true);
@@ -40,16 +46,22 @@ function audioSnapshot() {
   } else {
     const terminal = JSON.parse(
       readFileSync(
-        ".data/task5-probes/p07-qwen-catalog-attempt9-exit.json",
+        ".data/task5-probes/p07-qwen-catalog-attempt10-exit.json",
         "utf8",
       ),
     );
+    assert.equal(owner.status, "complete");
+    assert.equal(terminal.attempt, owner.attempt);
+    assert.equal(terminal.pid, owner.pid);
+    assert.equal(terminal.createdAtUtc, owner.createdAtUtc);
+    assert.equal(terminal.manager.pid, owner.manager.pid);
+    assert.equal(terminal.manager.createdAtUtc, owner.manager.createdAtUtc);
     assert.equal(terminal.nativeExit, 0);
     assert.equal(value.nativeExit, 0);
   }
   return {
     producerPid: value.producer.pid,
-    producerBorn: value.producer.createdAtUtc,
+    producerBorn: owner.createdAtUtc,
     live: value.producer.live,
     sourcePosition: value.sourcePosition,
     publicUnchanged: value.publicManifestUnchanged,
