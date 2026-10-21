@@ -15,6 +15,7 @@ export default defineConfig({
     "media-native-transport.spec.ts",
     "media-preflight.spec.ts",
     "local-room-recordings.spec.ts",
+    "media-native-recording.spec.ts",
   ],
   workers: 1,
   timeout: 30000,

@@ -1,0 +1,356 @@
+import { test, expect, type Page } from "@playwright/test";
+
+test.skip(
+  !process.env.UNIT_FIXTURE,
+  "Native codec/composition fixture with fake devices and controlled authorization; actual room HTTP consent and physical devices are separate gates",
+);
+
+async function setup(page: Page, kind: "audio" | "video") {
+  await page.route("**/native-recording-fixture", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><title>Native recording fixture</title><button id="start">Start recording</button>',
+    }),
+  );
+  await page.goto("/native-recording-fixture");
+  await page.evaluate(async (kind) => {
+    const recorderPath =
+      "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/room-recorder.ts";
+    const graphPath =
+      "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/room-recording-graph.ts";
+    const capturePath =
+      "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/room-capture.ts";
+    const { createRoomRecorder } = (await import(
+      recorderPath
+    )) as typeof import("../../apps/web/src/room-recorder.js");
+    const { prepareRoomRecordingGraph } = (await import(
+      graphPath
+    )) as typeof import("../../apps/web/src/room-recording-graph.js");
+    const { createRoomCapture } = (await import(
+      capturePath
+    )) as typeof import("../../apps/web/src/room-capture.js");
+    const captures = [createRoomCapture(() => {}), createRoomCapture(() => {})];
+    const inputs: MediaStream[] = [];
+    try {
+      for (const capture of captures) {
+        const stream = await capture.choose({
+          camera: kind === "video",
+          microphone: true,
+        });
+        if (!stream) throw new Error("Native fake capture unavailable");
+        inputs.push(stream);
+      }
+      const owner = crypto.randomUUID(),
+        peer = crypto.randomUUID(),
+        roomId = crypto.randomUUID(),
+        requestId = crypto.randomUUID();
+      const participants = [
+        { userId: owner, sessionEpoch: crypto.randomUUID() },
+        { userId: peer, sessionEpoch: crypto.randomUUID() },
+      ];
+      const state = {
+        owner,
+        peer,
+        roomId,
+        requestId,
+        captures,
+        inputs,
+        output: null as MediaStream | null,
+        phase: "idle",
+        errors: [] as string[],
+        recorder: null as ReturnType<typeof createRoomRecorder> | null,
+      };
+      const recorder = createRoomRecorder({
+        ownerId: owner,
+        roomId,
+        authorize: async () => {
+          const stamp = performance.now();
+          return {
+            observedAt: stamp,
+            authorityUntil: stamp + 15000,
+            current: {
+              roomId,
+              ownerId: owner,
+              state: "active",
+              consentRevision: 7,
+              participants,
+              serverTime: "2026-10-21T00:00:00.000Z",
+            },
+            grant: {
+              roomId,
+              requestId,
+              requesterId: owner,
+              kind,
+              revision: 7,
+              state: "recording",
+              participants: participants.map((p) => ({ ...p, allowed: true })),
+              expiresAt: "2026-10-21T00:02:00.000Z",
+            },
+          };
+        },
+        prepare: async (recordKind, signal) => {
+          const graph = await prepareRoomRecordingGraph(
+            recordKind,
+            inputs,
+            signal,
+          );
+          state.output = graph.stream;
+          return graph;
+        },
+        onState: (value) => {
+          state.phase = value;
+        },
+        onError: (error) => state.errors.push(error.message),
+      });
+      state.recorder = recorder;
+      Object.assign(window, { nativeRecording: state });
+      document.getElementById("start")!.onclick = () => {
+        void recorder.start();
+      };
+    } catch (e) {
+      for (const capture of captures) capture.dispose();
+      throw e;
+    }
+  }, kind);
+  expect(
+    await page.evaluate(() => {
+      const s = (window as any).nativeRecording;
+      return {
+        phase: s.phase,
+        output: s.output,
+        pending: s.recorder.pending(),
+        errors: s.errors,
+      };
+    }),
+  ).toEqual({ phase: "idle", output: null, pending: null, errors: [] });
+  await page
+    .getByRole("button", { name: "Start recording", exact: true })
+    .click();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const s = (window as any).nativeRecording;
+        return { phase: s.phase, errors: s.errors };
+      }),
+    )
+    .toEqual({ phase: "recording", errors: [] });
+}
+async function dispose(page: Page) {
+  return page
+    .evaluate(() => {
+      const s = (window as any).nativeRecording;
+      if (!s) return null;
+      const tracks = s.inputs.flatMap((stream: MediaStream) =>
+        stream.getTracks(),
+      );
+      s.recorder.dispose();
+      for (const capture of s.captures) capture.dispose();
+      return tracks.map((track: MediaStreamTrack) => track.readyState);
+    })
+    .catch(() => null);
+}
+
+for (const kind of ["audio", "video"] as const) {
+  test(`native ${kind} recording produces decodable bytes preserves previews and saves only explicitly`, async ({
+    page,
+  }) => {
+    try {
+      await setup(page, kind);
+      await page.waitForTimeout(1200);
+      await page.evaluate(() =>
+        (window as any).nativeRecording.recorder.stop(),
+      );
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const s = (window as any).nativeRecording;
+            return { phase: s.phase, errors: s.errors };
+          }),
+        )
+        .toEqual({ phase: "ready", errors: [] });
+      const report = await page.evaluate(async (kind) => {
+        const s = (window as any).nativeRecording;
+        const clip = s.recorder.pending();
+        if (!clip) throw new Error("Missing native recording bytes");
+        const data = await clip.blob.arrayBuffer();
+        const hash = async (buffer: ArrayBuffer) =>
+          Array.from(
+            new Uint8Array(await crypto.subtle.digest("SHA-256", buffer)),
+            (n) => n.toString(16).padStart(2, "0"),
+          ).join("");
+        let decoded:
+          | { duration: number; samples: number; rate: number }
+          | { width: number; height: number };
+        if (kind === "audio") {
+          const context = new AudioContext();
+          try {
+            const audio = await context.decodeAudioData(data.slice(0));
+            decoded = {
+              duration: audio.duration,
+              samples: audio.length,
+              rate: audio.sampleRate,
+            };
+          } finally {
+            await context.close();
+          }
+        } else {
+          const video = document.createElement("video"),
+            url = URL.createObjectURL(clip.blob);
+          video.muted = true;
+          video.playsInline = true;
+          try {
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(
+                () => reject(new Error("Recorded video decode deadline")),
+                5000,
+              );
+              video.onloadeddata = () => {
+                clearTimeout(timer);
+                resolve();
+              };
+              video.onerror = () => {
+                clearTimeout(timer);
+                reject(new Error("Recorded video could not decode"));
+              };
+              video.src = url;
+            });
+            decoded = { width: video.videoWidth, height: video.videoHeight };
+          } finally {
+            video.onloadeddata = null;
+            video.onerror = null;
+            video.pause();
+            video.removeAttribute("src");
+            video.load();
+            URL.revokeObjectURL(url);
+          }
+        }
+        const autoPersisted = (await indexedDB.databases()).some(
+          (db) => db.name === "polyglot.local-speaking",
+        );
+        const storagePath =
+          "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/local-recordings.ts";
+        const storage = (await import(
+          storagePath
+        )) as typeof import("../../apps/web/src/local-recordings.js");
+        const before = await storage.listRoomRecordings(s.owner, s.roomId);
+        await storage.saveRoomRecording(clip);
+        const saved = await storage.listRoomRecordings(s.owner, s.roomId);
+        const other = await storage.listRoomRecordings(s.peer, s.roomId);
+        const savedHash = await hash(await saved[0]!.blob.arrayBuffer());
+        const scope = {
+          owner: saved[0]!.owner === s.owner,
+          room: saved[0]!.roomId === s.roomId,
+          request: saved[0]!.requestId === s.requestId,
+          revision: saved[0]!.consentRevision,
+        };
+        await storage.deleteRoomRecording(s.owner, s.roomId, clip.id);
+        const afterDelete = (
+          await storage.listRoomRecordings(s.owner, s.roomId)
+        ).length;
+        return {
+          kind: clip.kind,
+          mime: clip.blob.type,
+          bytes: clip.blob.size,
+          duration: clip.durationSeconds,
+          decoded,
+          autoPersisted,
+          before: before.length,
+          saved: saved.length,
+          other: other.length,
+          hash: await hash(data),
+          savedHash,
+          afterDelete,
+          scope,
+          outputs: s.output
+            .getTracks()
+            .map((track: MediaStreamTrack) => track.readyState),
+          previews: s.inputs
+            .flatMap((stream: MediaStream) => stream.getTracks())
+            .map((track: MediaStreamTrack) => track.readyState),
+          errors: s.errors,
+        };
+      }, kind);
+      expect(report.kind).toBe(kind);
+      expect(report.mime.startsWith(`${kind}/`)).toBe(true);
+      expect(report.bytes).toBeGreaterThan(0);
+      expect(report.duration).toBeGreaterThan(0.5);
+      expect(report.duration).toBeLessThanOrEqual(120);
+      if (kind === "audio") {
+        expect(
+          (report.decoded as { duration: number }).duration,
+        ).toBeGreaterThan(0.5);
+        expect((report.decoded as { samples: number }).samples).toBeGreaterThan(
+          0,
+        );
+      } else expect(report.decoded).toEqual({ width: 1280, height: 720 });
+      expect(report.autoPersisted).toBe(false);
+      expect(report.before).toBe(0);
+      expect(report.saved).toBe(1);
+      expect(report.afterDelete).toBe(0);
+      expect(report.other).toBe(0);
+      expect(report.savedHash).toBe(report.hash);
+      expect(report.scope).toEqual({
+        owner: true,
+        room: true,
+        request: true,
+        revision: 7,
+      });
+      expect(report.outputs).toHaveLength(kind === "audio" ? 1 : 2);
+      expect(report.previews).toHaveLength(kind === "audio" ? 2 : 4);
+      expect(report.outputs.every((state: string) => state === "ended")).toBe(
+        true,
+      );
+      expect(report.previews.every((state: string) => state === "live")).toBe(
+        true,
+      );
+      expect(report.errors).toEqual([]);
+      const ended = await dispose(page);
+      expect(ended?.every((state: string) => state === "ended")).toBe(true);
+    } finally {
+      await dispose(page);
+    }
+  });
+}
+
+test("native recording revoke stops output and discards unsaved bytes without persisting or ending preview ownership", async ({
+  page,
+}) => {
+  try {
+    await setup(page, "audio");
+    await page.waitForTimeout(600);
+    await page.evaluate(() =>
+      (window as any).nativeRecording.recorder.revoke(),
+    );
+    await page.waitForTimeout(200);
+    const result = await page.evaluate(async () => {
+      const s = (window as any).nativeRecording;
+      return {
+        phase: s.phase,
+        pending: s.recorder.pending(),
+        errors: s.errors,
+        stored: (await indexedDB.databases()).some(
+          (db) => db.name === "polyglot.local-speaking",
+        ),
+        outputs: s.output
+          .getTracks()
+          .map((track: MediaStreamTrack) => track.readyState),
+        previews: s.inputs
+          .flatMap((stream: MediaStream) => stream.getTracks())
+          .map((track: MediaStreamTrack) => track.readyState),
+      };
+    });
+    expect(result.phase).toBe("idle");
+    expect(result.pending).toBeNull();
+    expect(result.errors).toEqual(["MEDIA_CONSENT_ENDED"]);
+    expect(result.stored).toBe(false);
+    expect(result.outputs).toHaveLength(1);
+    expect(result.outputs.every((state: string) => state === "ended")).toBe(
+      true,
+    );
+    expect(result.previews).toEqual(["live", "live"]);
+    const ended = await dispose(page);
+    expect(ended).toEqual(["ended", "ended"]);
+  } finally {
+    await dispose(page);
+  }
+});
