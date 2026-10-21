@@ -39,6 +39,7 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
           peerUrl
         )) as typeof import("../../apps/web/src/room-peer.js");
         const outbox: MediaSignal[] = [],
+          revokes: string[] = [],
           errors: string[] = [],
           states: string[] = [];
         let remote: MediaStreamTrack[] = [];
@@ -59,6 +60,7 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
             },
             onState: (state) => states.push(state),
             onError: (error) => errors.push(error.message),
+            onRecordingRevoke: (requestId) => revokes.push(requestId),
           },
           pc,
         );
@@ -66,6 +68,7 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
         Object.assign(window, {
           nativeRoom: {
             outbox,
+            revokes,
             errors,
             states,
             pc,
@@ -177,6 +180,35 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
           ]),
         );
     }
+    for (const [from, to] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const requestId = randomUUID();
+      await expect
+        .poll(() =>
+          from.evaluate(
+            (requestId) =>
+              (window as any).nativeRoom.client.revokeRecording(requestId),
+            requestId,
+          ),
+        )
+        .toBe(true);
+      await expect
+        .poll(() => to.evaluate(() => (window as any).nativeRoom.revokes))
+        .toEqual([requestId]);
+      expect(
+        await from.evaluate(
+          (requestId) =>
+            (window as any).nativeRoom.client.revokeRecording(requestId),
+          requestId,
+        ),
+      ).toBe(true);
+      await to.waitForTimeout(100);
+      expect(
+        await to.evaluate(() => (window as any).nativeRoom.revokes),
+      ).toEqual([requestId]);
+    }
     for (const page of [a, b]) {
       const ended = await page.evaluate(() => {
         const s = (window as any).nativeRoom,
@@ -206,6 +238,8 @@ test("native two-page peers negotiate simultaneous offers exchange live media an
           return {
             connection: s.pc.connectionState,
             pendingSignaling: s.outbox.length,
+            receivedRevokeCount: s.revokes.length,
+            sctp: s.pc.sctp?.state,
             transceivers: s.pc
               .getTransceivers()
               .map((t: RTCRtpTransceiver) => ({
