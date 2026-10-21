@@ -470,7 +470,7 @@ test("a conflicting server draft is shown without erasing the local draft; rebas
   await panel.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(input).toHaveValue("保留我自己的新文章。");
   await panel
-    .getByRole("button", { name: "Load server copy", exact: true })
+    .getByRole("button", { name: "Load saved account version", exact: true })
     .click();
   await expect(
     panel.getByText("其他设备的文章。", { exact: true }),

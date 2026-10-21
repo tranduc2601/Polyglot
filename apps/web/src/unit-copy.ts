@@ -28,11 +28,11 @@ const copy = {
     unsaved: "Unsaved changes kept in this browser",
     pending: "The save outcome is unknown. Retry before editing.",
     retrySave: "Retry the same save",
-    serverCopy: "Load server copy",
+    serverCopy: "Load saved account version",
     keepMine: "Continue with my draft",
-    useServer: "Use server copy",
+    useServer: "Use saved account version",
     conflict:
-      "Another device has saved a different version. Your draft is preserved; compare the server copy before continuing.",
+      "Another device saved a different version to your account. Your draft is preserved; compare both versions before continuing.",
     localFailure:
       "Browser storage is unavailable. Download your text or save to your account before leaving.",
     loadFailure: "Could not load saved work. Retry before saving.",
@@ -41,7 +41,7 @@ const copy = {
     previous: "My work on previous lesson versions",
     revision: "Saved revision",
     private: "Private practice saved to your account",
-    emptyServer: "No saved server copy",
+    emptyServer: "No version saved to your account",
     localSpeaking:
       "Use these notes to rehearse the speaking task. Recording and pronunciation assessment have separate controls.",
   },
@@ -74,11 +74,11 @@ const copy = {
     pending:
       "Chưa biết yêu cầu lưu đã hoàn tất chưa. Hãy thử lại trước khi sửa.",
     retrySave: "Thử lại cùng yêu cầu lưu",
-    serverCopy: "Tải bản trên server",
+    serverCopy: "Tải bản đã lưu vào tài khoản",
     keepMine: "Tiếp tục với bản nháp của tôi",
-    useServer: "Dùng bản trên server",
+    useServer: "Dùng bản đã lưu vào tài khoản",
     conflict:
-      "Thiết bị khác đã lưu một bản khác. Bản nháp của bạn được giữ; hãy so sánh bản trên server trước khi tiếp tục.",
+      "Thiết bị khác đã lưu một bản khác vào tài khoản. Bản nháp của bạn được giữ; hãy so sánh hai bản trước khi tiếp tục.",
     localFailure:
       "Không lưu được trong trình duyệt. Hãy tải bài xuống hoặc lưu vào tài khoản trước khi rời trang.",
     loadFailure: "Chưa tải được bài đã lưu. Hãy thử lại trước khi lưu tiếp.",
@@ -87,7 +87,7 @@ const copy = {
     previous: "Bài của tôi ở phiên bản giáo trình trước",
     revision: "Lần lưu",
     private: "Bài luyện riêng tư lưu vào tài khoản",
-    emptyServer: "Chưa có bản lưu trên server",
+    emptyServer: "Chưa có bản lưu vào tài khoản",
     localSpeaking:
       "Dùng ghi chú để tập nói theo nhiệm vụ. Thu âm và chấm phát âm có điều khiển riêng.",
   },
@@ -119,17 +119,18 @@ const copy = {
     unsaved: "未提交的修改保存在当前浏览器",
     pending: "保存结果尚不确定，请先重试再修改。",
     retrySave: "重试同一保存请求",
-    serverCopy: "加载服务器副本",
+    serverCopy: "加载账户中已保存的版本",
     keepMine: "继续使用我的草稿",
-    useServer: "使用服务器副本",
-    conflict: "其他设备已保存不同版本。你的草稿仍保留，请先对比服务器副本。",
+    useServer: "使用账户中已保存的版本",
+    conflict:
+      "其他设备已将不同版本保存到账户。你的草稿仍保留，请先比较两个版本。",
     localFailure: "浏览器存储不可用，离开前请下载文字或保存到账号。",
     loadFailure: "无法加载已保存的练习，请重试后再保存。",
     neutral: "自评不提供能力分数。未勾选的标准表示仍需练习的部分。",
     previous: "旧课时版本中的个人练习",
     revision: "保存修订",
     private: "保存到账号的私人练习",
-    emptyServer: "服务器尚无副本",
+    emptyServer: "账户中尚无已保存的版本",
     localSpeaking: "按照任务用笔记练习口语，录音和发音评估使用独立控制。",
   },
 };
