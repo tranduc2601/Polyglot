@@ -354,3 +354,150 @@ test("native recording revoke stops output and discards unsaved bytes without pe
     await dispose(page);
   }
 });
+
+test("native recorded audio contains both distinguishable inputs with single-input negative controls", async ({
+  page,
+}) => {
+  await page.route("**/native-mix-fixture", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><button id="start">Measure recorded mix</button>',
+    }),
+  );
+  await page.goto("/native-mix-fixture");
+  await page.evaluate(async () => {
+    const path =
+      "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/room-recording-graph.ts";
+    const { prepareRoomRecordingGraph } = (await import(
+      path
+    )) as typeof import("../../apps/web/src/room-recording-graph.js");
+    document.getElementById("start")!.onclick = () => {
+      (window as any).mixResult = (async () => {
+        const context = new AudioContext(),
+          oscillators: OscillatorNode[] = [],
+          inputs: MediaStream[] = [],
+          frequencies = [440, 997, 677];
+        try {
+          await context.resume();
+          if (context.state !== "running") throw new Error("Source suspended");
+          for (const frequency of frequencies.slice(0, 2)) {
+            const oscillator = context.createOscillator(),
+              gain = context.createGain(),
+              destination = context.createMediaStreamDestination();
+            oscillator.frequency.value = frequency;
+            gain.gain.value = 0.2;
+            oscillator.connect(gain);
+            gain.connect(destination);
+            oscillator.start();
+            oscillators.push(oscillator);
+            inputs.push(destination.stream);
+          }
+          const reports = [];
+          for (const sources of [inputs, [inputs[0]!], [inputs[1]!]]) {
+            const graph = await prepareRoomRecordingGraph(
+              "audio",
+              sources,
+              new AbortController().signal,
+            );
+            const recorder = new MediaRecorder(graph.stream),
+              chunks: Blob[] = [];
+            let stop: ReturnType<typeof setTimeout> | undefined,
+              deadline: ReturnType<typeof setTimeout> | undefined;
+            try {
+              await new Promise<void>((resolve, reject) => {
+                recorder.ondataavailable = (event) => {
+                  if (event.data.size) chunks.push(event.data);
+                };
+                recorder.onstop = () => resolve();
+                recorder.onerror = () => reject(new Error("Codec failed"));
+                deadline = setTimeout(
+                  () => reject(new Error("Native mix deadline")),
+                  5000,
+                );
+                recorder.start(250);
+                const sourceStart = context.currentTime;
+                function stopAfterAudio() {
+                  if (context.currentTime - sourceStart >= 1.2) recorder.stop();
+                  else stop = setTimeout(stopAfterAudio, 25);
+                }
+                stop = setTimeout(stopAfterAudio, 25);
+              });
+              const blob = new Blob(chunks, { type: recorder.mimeType });
+              const audio = await context.decodeAudioData(
+                  await blob.arrayBuffer(),
+                ),
+                samples = audio.getChannelData(0),
+                start = Math.round(audio.sampleRate * 0.2),
+                length = Math.min(
+                  Math.round(audio.sampleRate * 0.5),
+                  samples.length - start,
+                );
+              if (length < audio.sampleRate * 0.3)
+                throw new Error(
+                  `Insufficient decoded audio: ${JSON.stringify({
+                    samples: audio.length,
+                    rate: audio.sampleRate,
+                    duration: audio.duration,
+                    sourceTime: context.currentTime,
+                    sourceState: context.state,
+                    bytes: blob.size,
+                    tracks: graph.stream.getTracks().map((t) => t.readyState),
+                  })}`,
+                );
+              const amplitudes = frequencies.map((frequency) => {
+                let real = 0,
+                  imaginary = 0,
+                  weights = 0;
+                for (let i = 0; i < length; i++) {
+                  const window =
+                      0.5 * (1 - Math.cos((2 * Math.PI * i) / (length - 1))),
+                    phase = (2 * Math.PI * frequency * i) / audio.sampleRate,
+                    sample = samples[start + i]! * window;
+                  real += sample * Math.cos(phase);
+                  imaginary += sample * Math.sin(phase);
+                  weights += window;
+                }
+                return (2 * Math.hypot(real, imaginary)) / weights;
+              });
+              reports.push({
+                bytes: blob.size,
+                duration: audio.duration,
+                amplitudes,
+              });
+            } finally {
+              clearTimeout(stop);
+              clearTimeout(deadline);
+              recorder.ondataavailable = null;
+              recorder.onstop = null;
+              recorder.onerror = null;
+              if (recorder.state !== "inactive") recorder.stop();
+              graph.release();
+            }
+          }
+          return reports;
+        } finally {
+          for (const oscillator of oscillators) oscillator.stop();
+          for (const input of inputs)
+            input.getTracks().forEach((track) => track.stop());
+          await context.close();
+        }
+      })();
+    };
+  });
+  await page.getByRole("button", { name: "Measure recorded mix" }).click();
+  const reports = await page.evaluate(() => (window as any).mixResult);
+  expect(reports).toHaveLength(3);
+  for (const report of reports) expect(report.bytes).toBeGreaterThan(0);
+  const [both, first, second] = reports.map(
+    (report: { amplitudes: number[] }) => report.amplitudes,
+  );
+  for (const amplitude of both.slice(0, 2))
+    expect(amplitude).toBeGreaterThan(0.02);
+  expect(first[0]).toBeGreaterThan(0.04);
+  expect(first[1]).toBeLessThan(0.005);
+  expect(second[0]).toBeLessThan(0.005);
+  expect(second[1]).toBeGreaterThan(0.04);
+  for (const amplitudes of [both, first, second])
+    expect(amplitudes[2]).toBeLessThan(0.005);
+  console.info(JSON.stringify({ nativeRecordedMix: reports }));
+});
