@@ -129,9 +129,10 @@ async function observe(page: Page) {
       );
     }
     return {
-      captures: s.streams
-        .flatMap((stream: MediaStream) => stream.getTracks())
-        .map((t: MediaStreamTrack) => t.readyState),
+      captures: [
+        ...s.streams.flatMap((stream: MediaStream) => stream.getTracks()),
+        ...s.originalAudio,
+      ].map((t: MediaStreamTrack) => t.readyState),
       peers: s.peers.map((pc: RTCPeerConnection) => pc.connectionState),
       recorders: s.recorders.map((r: MediaRecorder) => r.state),
       mimeTypes: s.recorders.map((r: MediaRecorder) => r.mimeType),
@@ -141,8 +142,12 @@ async function observe(page: Page) {
     };
   });
 }
-async function prepare(page: Page) {
-  await page.addInitScript({ path: resolve("tests/fixtures/media/audit.js") });
+async function prepare(page: Page, frequency: 440 | 997) {
+  await page.addInitScript({
+    content:
+      `window.nativeMediaCalibrationFrequency=${frequency};\n` +
+      readFileSync("tests/fixtures/media/audit.js", "utf8"),
+  });
 }
 
 test(
@@ -193,6 +198,20 @@ test(
         webPort = await freePort(),
         origin = `http://127.0.0.1:${webPort}`;
       const identity = await createIdentityApp({ db: identityDb, secret });
+      const identityRegistrationTimings: { status: number; ms: number }[] = [];
+      const registrationStarts = new WeakMap<object, number>();
+      identity.addHook("onRequest", async (request) => {
+        if (request.url === "/v1/auth/register")
+          registrationStarts.set(request, performance.now());
+      });
+      identity.addHook("onResponse", async (request, reply) => {
+        const started = registrationStarts.get(request);
+        if (started !== undefined)
+          identityRegistrationTimings.push({
+            status: reply.statusCode,
+            ms: performance.now() - started,
+          });
+      });
       apps.push(identity);
       const identityUrl = await identity.listen({ host: "127.0.0.1", port: 0 });
       const community = await createCommunityApp({
@@ -273,12 +292,12 @@ test(
         assert.equal(
           register.status(),
           201,
-          "Real Gateway registration failed",
+          `Real Gateway registration failed: ${JSON.stringify({ identityRegistrationTimings, errorCode: register.status() === 201 ? null : (await register.json().catch(() => null))?.error?.code })}`,
         );
         users.push((await register.json()).data.user);
         const page = await context.newPage();
         pages.push(page);
-        await prepare(page);
+        await prepare(page, users.length === 1 ? 440 : 997);
         await page.goto(origin);
         assert.equal(
           await page.evaluate(() => (window as any).mediaAudit?.ready),
@@ -422,7 +441,21 @@ test(
         )
       ).rows[0];
       assert.ok(recordingScope);
-      await a.waitForTimeout(1200);
+      const sourceClock = await a.evaluate(
+        () =>
+          (window as any).mediaAudit.calibrations.at(-1).context.currentTime,
+      );
+      await expect
+        .poll(
+          () =>
+            a.evaluate(
+              () =>
+                (window as any).mediaAudit.calibrations.at(-1).context
+                  .currentTime,
+            ),
+          { timeout: 5000 },
+        )
+        .toBeGreaterThanOrEqual(sourceClock + 1.2);
       await a
         .getByRole("button", { name: "Stop recording", exact: true })
         .click();
@@ -462,12 +495,29 @@ test(
           const saved = await store.listRoomRecordings(owner, roomId);
           if (saved.length !== 1) throw Error("Missing owned UI-saved clip");
           const item = saved[0]!;
+          const measurementPath =
+            "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/tests/fixtures/media/recorded-audio.ts";
+          const { analyzeRecordedAudio } = (await import(
+            measurementPath
+          )) as typeof import("../fixtures/media/recorded-audio.js");
+          const context = new AudioContext();
+          let measured;
+          try {
+            measured = await analyzeRecordedAudio(
+              item.blob,
+              context,
+              [440, 997, 677],
+            );
+          } finally {
+            await context.close();
+          }
           return {
             owner: item.owner,
             roomId: item.roomId,
             requestId: item.requestId,
             revision: item.consentRevision,
             bytes: item.blob.size,
+            measured,
           };
         },
         { owner: users[0]!.id, roomId },
@@ -485,6 +535,21 @@ test(
       assert.equal(clip.owner, users[0]!.id);
       assert.equal(clip.roomId, roomId);
       assert.ok(clip.bytes > 0);
+      console.info(
+        JSON.stringify({ authenticatedRoomRecordedAudio: clip.measured }),
+      );
+      assert.ok(
+        clip.measured.amplitudes[0]! > 0.02,
+        "UI-saved clip must contain accountA440Hz",
+      );
+      assert.ok(
+        clip.measured.amplitudes[1]! > 0.02,
+        "UI-saved clip must contain accountB997Hz via native RTP",
+      );
+      assert.ok(
+        clip.measured.amplitudes[2]! < 0.005,
+        "UI-saved clip must exclude neither-input677Hz",
+      );
       assert.equal(clip.requestId, recordingScope.request_id);
       assert.equal(clip.revision, recordingScope.revision);
       assert.equal(clip.owner, recordingScope.requester_id);
@@ -558,6 +623,17 @@ test(
             { timeout: 12000 },
           )
           .toEqual({ tracks: true, peers: true, recorders: true });
+      for (const page of pages) {
+        const contexts = await page.evaluate(async () => {
+          const s = (window as any).mediaAudit;
+          for (const source of s.calibrations) {
+            source.oscillator.stop();
+            await source.context.close();
+          }
+          return s.calibrations.map((source: any) => source.context.state);
+        });
+        assert.deepEqual(contexts, ["closed"]);
+      }
       await a.screenshot({
         path: resolve(artifacts, "learner-a.png"),
         fullPage: true,
@@ -579,6 +655,7 @@ test(
             realPostgres: true,
             fakeDevices: true,
             noRequestMocks: true,
+            syntheticAudioCalibrationHz: [440, 997],
             rankedRowsUnchangedBeforeLeave: true,
             sourceScope: "actual-Practice-not-full-login-app",
             audioAfter: after,
