@@ -193,7 +193,10 @@ for (const { id, target } of cases) {
     let sample = page.locator(".reading-card .audio-sample");
     let expectedText = lesson.text;
     if (target === "speaking") {
-      const section = page.locator(".productive-task").nth(1);
+      const section = page.getByRole("region", {
+        name: "Speaking practice",
+        exact: true,
+      });
       await section.locator("details").first().locator("summary").click();
       sample = section.locator(".audio-sample");
       expectedText = lesson.unit!.tasks.find(
