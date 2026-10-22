@@ -29,7 +29,7 @@ import {
 } from "./checkpoint-media.js";
 import { scoreCheckpoint } from "./checkpoint-score.js";
 import { migrateCourseCheckpoints } from "./checkpoint-migration.js";
-import { requireCourseAccess } from "./course-access.js";
+import { requireCourseAccess, entryAssessmentRequired } from "./course-access.js";
 import { publicLesson, type ContentLesson } from "./content.js";
 import { publicQuestion } from "../../packages/contracts/index.js";
 import type { CheckpointPracticeContext } from "../../packages/contracts/assistant.js";
@@ -368,7 +368,9 @@ export async function createCourseCheckpointRepository(
       const active = await activeRow(db, principal, courseId);
       const blockers: CheckpointReadiness["blockers"] = [];
       if (!eligibility.eligible) blockers.push("insufficient-completions");
-      if (context.enrollment.placement_level === null)
+      if (await entryAssessmentRequired(
+        db, principal.userId, courseId, context.enrollment.placement_level,
+      ))
         blockers.push("placement-required");
       if (active) blockers.push("active-attempt");
       if (options.issuanceEnabled === false) blockers.push("assessment-paused");
@@ -472,7 +474,9 @@ export async function createCourseCheckpointRepository(
             "CHECKPOINT_INELIGIBLE",
             "Hãy hoàn thành đủ bài học bắt buộc trước khi kiểm tra.",
           );
-        if (enrollment.placement_level === null)
+        if (await entryAssessmentRequired(
+          tx, principal.userId, courseId, enrollment.placement_level,
+        ))
           throw new AppError(
             409,
             "PLACEMENT_REQUIRED",

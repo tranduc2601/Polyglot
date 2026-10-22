@@ -60,7 +60,7 @@ export async function studyPlan(
           'minutes',(s.content->>'minutes')::int,'position',(s.content->>'position')::int,
           'version',s.version) AS next
         FROM pinned s WHERE s.enrollment_id=e.id
-          AND e.placement_level IS NOT NULL AND (s.content->>'level')::int>=e.placement_level
+          AND (s.content->>'level')::int>=COALESCE(e.placement_level,bounds.level)
           AND NOT e.completed_lessons ? s.id
         ORDER BY (s.content->>'position')::int,s.id LIMIT 1
       ) unit ON true
@@ -93,16 +93,14 @@ export async function studyPlan(
         [userId],
       )
     ).rows;
-    const accessible = (await hasCourseAccessSchema(tx))
-      ? new Set(
-          (
-            await tx.query<{ target_course_id: string }>(
-              "SELECT target_course_id FROM course_access_grants WHERE user_id=$1",
-              [userId],
-            )
-          ).rows.map((r) => r.target_course_id),
-        )
+    const grants = (await hasCourseAccessSchema(tx))
+      ? (await tx.query<{ target_course_id: string; source_kind: string }>(
+          "SELECT target_course_id,source_kind FROM course_access_grants WHERE user_id=$1",
+          [userId],
+        )).rows
       : null;
+    const accessible = grants && new Set(grants.map((r) => r.target_course_id));
+    const earned = new Set(grants?.filter((r) => r.source_kind === "checkpoint").map((r) => r.target_course_id));
     const available = enrolled.length
       ? (
           await tx.query<{
@@ -134,7 +132,7 @@ export async function studyPlan(
       enrollmentLimit: 20,
       enrollments: enrolled.map((e) => {
         const blocked = accessible !== null && !accessible.has(e.course_id);
-        const placement = e.placement_level;
+        const placement = e.placement_level ?? (earned.has(e.course_id) ? e.level : null);
         const course =
           placement === null
             ? undefined
@@ -155,7 +153,7 @@ export async function studyPlan(
           courseId: e.course_id,
           language: e.language,
           title: e.title,
-          placementLevel: placement,
+          placementLevel: e.placement_level,
           goals: e.goals,
           practice: blocked ? [] : e.practice,
           weakSkills: (["reading", "typing"] as const)

@@ -432,7 +432,7 @@ export function CoursePage({ id }: { id: string }) {
                     {t("enroll")}
                   </button>
                 </div>
-              ) : e.placementLevel === null || !accessAllowed ? (
+              ) : (state.data.access?.entryAssessmentRequired ?? e.placementLevel === null) || !accessAllowed ? (
                 <div className="card placement-card">
                   <h2>{t("placement")}</h2>
                   <p>

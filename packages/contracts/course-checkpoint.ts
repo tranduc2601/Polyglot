@@ -115,6 +115,7 @@ export interface CourseAccessState {
     "enrollment-required" | "placement-required" | "level-required" | "granted";
   minimumLevel: number;
   placementLevel: number | null;
+  entryAssessmentRequired?: boolean;
   recommendedCourseId: string | null;
   reusablePlacement?: {
     attemptId: string;

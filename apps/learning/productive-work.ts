@@ -11,7 +11,7 @@ import {
 import type { ContentLesson } from "./content.js";
 import type { LearningUnit } from "../../packages/contracts/learning-unit.js";
 import { validateWritingPractice } from "./writing-practice.js";
-import { requireCourseAccess } from "./course-access.js";
+import { requireCourseAccess, entryAssessmentRequired } from "./course-access.js";
 
 type Task = LearningUnit["tasks"][number];
 interface WorkRow {
@@ -194,7 +194,9 @@ export async function createProductiveWorkRepository(db: Database) {
             "Hãy chọn khóa học trước.",
           );
         await requireCourseAccess(tx, principal, lesson.content.courseId);
-        if (enrollment.placement_level === null)
+        if (await entryAssessmentRequired(
+          tx, principal.userId, lesson.content.courseId, enrollment.placement_level,
+        ))
           throw new AppError(
             409,
             "PLACEMENT_REQUIRED",

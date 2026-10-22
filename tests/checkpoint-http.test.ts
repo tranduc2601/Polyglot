@@ -461,6 +461,34 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
       result,
     );
     assert.equal(result.checkpoint.grant.targetCourseId, "en-a1");
+    const nextUnits = lessons.filter((lesson) => lesson.courseId === "en-a1");
+    await publishFixtureCurriculum(db, "en-a1", nextUnits);
+    assert.equal((await enabled.inject({
+      method: "POST", url: "/v1/enrollments", headers: headers(),
+      payload: { courseId: "en-a1", goals: [] },
+    })).statusCode, 201);
+    const entered = await enabled.inject({
+      method: "POST", url: "/v1/attempts", headers: headers(),
+      payload: { lessonId: nextUnits[0]!.id, mode: "practice" },
+    });
+    assert.equal(entered.statusCode, 201, "Earned course entry must permit lessons without another placement");
+    await enabled.inject({ method: "POST", url: `/v1/attempts/${entered.json().data.id}/cancel`, headers: headers(), payload: {} });
+    const entryCourse = (await enabled.inject({ url: "/v1/courses/en-a1", headers: headers() })).json().data;
+    assert.equal(entryCourse.access.entryAssessmentRequired, false);
+    assert.equal(entryCourse.access.placementLevel, null, "Earned access must not invent placement evidence");
+    assert.equal((await repository.course("en-a1")).access?.entryAssessmentRequired, true);
+    const nextPlan = (await enabled.inject({ url: "/v1/study-plan", headers: headers() })).json().data.enrollments.find((e: {courseId: string}) => e.courseId === "en-a1");
+    assert.equal(nextPlan.status, "ready");
+    assert.equal(nextPlan.next.id, nextUnits[0]!.id);
+    assert.equal(nextPlan.placementLevel, null);
+    const nextReadiness = (await enabled.inject({ url: "/v1/courses/en-a1/checkpoint/eligibility", headers: headers() })).json().data;
+    assert.ok(!nextReadiness.blockers.includes("placement-required"));
+    const nextTask = nextUnits[0]!.unit!.tasks.find((task) => task.kind === "writing")!;
+    const work = await enabled.inject({
+      method: "POST", url: "/v1/work", headers: headers(),
+      payload: { requestId: randomUUID(), lessonId: nextUnits[0]!.id, lessonVersion: nextUnits[0]!.version, taskId: nextTask.id, expectedRevision: 0, text: nextTask.model, checks: [], action: "save" },
+    });
+    assert.equal(work.statusCode, 200, "Earned entry must also permit owned productive work");
     assert.deepEqual(
       (
         await paused.inject({

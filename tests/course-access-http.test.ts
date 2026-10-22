@@ -19,6 +19,7 @@ test("course access: preserve existing access, allow verified advanced entry and
     postgresUrl: process.env.CHECKPOINT_NATIVE_TEST_URL,
   });
   const secret = "course-access-fixture-secret-32characters";
+  const legacyUnplaced = randomUUID();
   const old = randomUUID(),
     owner = randomUUID();
   const headers = (userId = owner) => ({
@@ -49,6 +50,10 @@ test("course access: preserve existing access, allow verified advanced entry and
       ).statusCode,
       201,
     );
+    assert.equal((await before.inject({
+      method: "POST", url: "/v1/enrollments", headers: headers(legacyUnplaced),
+      payload: { courseId: "en-c2", goals: [] },
+    })).statusCode, 201);
     await db.query(
       "UPDATE enrollments SET placement_level=1 WHERE user_id=$1",
       [old],
@@ -60,6 +65,13 @@ test("course access: preserve existing access, allow verified advanced entry and
       courseCheckpoints: { enabled: true },
     });
     const lesson = lessons.find((l) => l.courseId === "en-c2")!;
+    const stillUnplaced = await app.inject({
+      method: "POST", url: "/v1/attempts", headers: headers(legacyUnplaced),
+      payload: { lessonId: lesson.id, mode: "practice" },
+    });
+    assert.equal(stillUnplaced.statusCode, 409, "Legacy access without assessment must retain its original placement prerequisite");
+    assert.equal(stillUnplaced.json().error.code, "PLACEMENT_REQUIRED");
+    assert.equal((await app.inject({url: "/v1/courses/en-c2", headers: headers(legacyUnplaced)})).json().data.access.entryAssessmentRequired, true);
     assert.equal(
       (
         await app.inject({

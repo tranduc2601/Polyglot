@@ -20,6 +20,22 @@ export async function hasCourseAccessSchema(client: SqlClient) {
   );
 }
 
+export async function entryAssessmentRequired(
+  client: SqlClient,
+  userId: string | undefined,
+  courseId: string,
+  placementLevel: number | null,
+) {
+  if (placementLevel !== null) return false;
+  if (!userId) return true;
+  return !(await hasCourseAccessSchema(client)) || !(
+    await client.query(
+      "SELECT 1 FROM course_access_grants WHERE user_id=$1 AND target_course_id=$2 AND source_kind='checkpoint'",
+      [userId, courseId],
+    )
+  ).rows.length;
+}
+
 export async function requireCourseAccess(
   client: SqlClient,
   principal: Pick<Principal, "userId" | "role"> | undefined,
@@ -111,6 +127,9 @@ export async function courseAccessState(
           : "level-required",
     minimumLevel: row.minimum_level,
     placementLevel: row.placement_level,
+    entryAssessmentRequired: await entryAssessmentRequired(
+      client, userId, courseId, row.placement_level,
+    ),
     recommendedCourseId: recommended,
     ...(reusable ? { reusablePlacement: reusable.public } : {}),
   };

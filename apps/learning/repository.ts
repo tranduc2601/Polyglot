@@ -52,6 +52,7 @@ import {
   hasCourseAccessSchema,
   requireCourseAccess,
   courseAccessState,
+  entryAssessmentRequired,
   reusePlacementAccess,
 } from "./course-access.js";
 import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
@@ -821,7 +822,9 @@ export async function createLearningRepository(
         principal.userId,
         lesson.courseId,
       );
-      if (enrollment.placement_level === null)
+      if (await entryAssessmentRequired(
+        db, principal.userId, lesson.courseId, enrollment.placement_level,
+      ))
         throw new AppError(
           409,
           "PLACEMENT_REQUIRED",
