@@ -37,7 +37,12 @@ for (const [courseId, lessonId] of [
     const source = lessons.find((l) => l.id === lessonId)!;
     const response = await page.request.get(`/api/v1/lessons/${source.id}`);
     expect(response.status()).toBe(200);
-    expect((await response.json()).data.version).toBe(2);
+    const released = (await response.json()).data;
+    expect(released.version).toBe(source.version);
+    expect(released.text).toBe(source.text);
+    expect(released.unit.readingTranslation).toEqual(
+      source.unit!.readingTranslation,
+    );
     await page.goto(`/#lesson/${source.id}`);
     await expect(page.locator(".reading-card .target-text")).toHaveText(
       source.text,
