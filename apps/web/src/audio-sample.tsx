@@ -88,15 +88,22 @@ export function AudioSample({
   const current = alignment ? activeAudioToken(alignment, seconds) : -1;
   useEffect(() => {
     const region = reader.current;
-    const marker = region?.querySelector<HTMLElement>('[data-current="true"]');
-    if (!region || !marker || current < 0) return;
-    const area = region.getBoundingClientRect(),
-      word = marker.getBoundingClientRect();
-    const top = area.top + region.clientTop,
-      bottom = top + region.clientHeight;
-    if (word.top < top || word.bottom > bottom)
-      region.scrollTop +=
-        word.top - top - (region.clientHeight - word.height) / 2;
+    if (!region || current < 0) return;
+    const follow = () => {
+      const marker = region.querySelector<HTMLElement>('[data-current="true"]');
+      if (!marker) return;
+      const area = region.getBoundingClientRect(),
+        word = marker.getBoundingClientRect();
+      const top = area.top + region.clientTop,
+        bottom = top + region.clientHeight;
+      if (word.top < top || word.bottom > bottom)
+        region.scrollTop +=
+          word.top - top - (region.clientHeight - word.height) / 2;
+    };
+    follow();
+    const resize = new ResizeObserver(follow);
+    resize.observe(region);
+    return () => resize.disconnect();
   }, [current, alignment]);
   useEffect(() => {
     let active = true;
