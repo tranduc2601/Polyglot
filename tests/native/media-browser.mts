@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer as portServer } from "node:net";
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -59,12 +59,30 @@ function audioSnapshot() {
     assert.equal(terminal.nativeExit, 0);
     assert.equal(value.nativeExit, 0);
   }
+  const manifestSha256 = createHash("sha256")
+    .update(readFileSync("apps/web/public/audio/manifest.json"))
+    .digest("hex");
+  let expectedManifest = owner.publishedManifestBefore;
+  if (owner.status === "complete") {
+    const publication = JSON.parse(
+      readFileSync("docs/curriculum-native-publication-evidence.json", "utf8"),
+    );
+    assert.equal(publication.audio.publisherNativeExit, 0);
+    assert.equal(publication.audio.publicEqualsStage, true);
+    assert.equal(
+      publication.audio.oldManifestPreservedSha256,
+      owner.publishedManifestBefore,
+    );
+    expectedManifest = publication.audio.manifestSha256;
+  }
+  assert.equal(manifestSha256, expectedManifest);
   return {
     producerPid: value.producer.pid,
     producerBorn: owner.createdAtUtc,
     live: value.producer.live,
     sourcePosition: value.sourcePosition,
-    publicUnchanged: value.publicManifestUnchanged,
+    publicUnchanged: manifestSha256 === expectedManifest,
+    manifestSha256,
   };
 }
 async function headroom() {
@@ -759,6 +777,7 @@ test(
       assert.equal(after.producerPid, audioBefore.producerPid);
       assert.equal(after.producerBorn, audioBefore.producerBorn);
       assert.equal(after.publicUnchanged, true);
+      assert.equal(after.manifestSha256, audioBefore.manifestSha256);
       console.info(
         JSON.stringify({
           nativeBrowserResult: {
