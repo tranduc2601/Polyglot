@@ -20,6 +20,7 @@ import type {
   Locale,
   User,
   ThemeMode,
+  PresentationMode,
   UserPreferences,
 } from "../../../packages/contracts/index.js";
 import { api, ApiError, type DisplayError } from "./api.js";
@@ -35,6 +36,7 @@ import { Library } from "./library.js";
 import { Workshop } from "./workshop.js";
 import { Admin } from "./admin.js";
 import { ThemePicker } from "./theme-picker.js";
+import { PresentationPicker } from "./presentation-picker.js";
 import {
   isThemeMode,
   readActiveTheme,
@@ -42,7 +44,17 @@ import {
   rememberTheme,
   paintTheme,
 } from "./theme.js";
+import {
+  isPresentationMode,
+  readActivePresentationMode,
+  readPresentationMode,
+  rememberPresentationMode,
+  paintPresentationMode,
+} from "./presentation.js";
+import { CinematicScene } from "./cinematic-scene.js";
+import { initSmoothScroll, destroySmoothScroll } from "./smooth-scroll.js";
 import "./style.css";
+import "./cinematic.css";
 const navigation: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
   ["courses", "courses", BookOpen],
@@ -74,6 +86,8 @@ function App() {
     [revision, setRevision] = useState(0),
     [error, setError] = useState<DisplayError>("");
   const [themeMode, setThemeMode] = useState<ThemeMode>(readActiveTheme),
+    [presentationMode, setPresentationMode] =
+      useState<PresentationMode>(readActivePresentationMode),
     [pendingPreferences, setPendingPreferences] = useState(0);
   const preferenceWrites = useRef<Promise<void>>(Promise.resolve()),
     account = useRef(user);
@@ -87,6 +101,14 @@ function App() {
     setThemeMode(next);
     paintTheme(next, matchMedia("(prefers-color-scheme: dark)").matches);
     rememberTheme(user?.id ?? null, next);
+
+    const nextPresentation =
+      user && isPresentationMode(user.presentationMode)
+        ? user.presentationMode
+        : readPresentationMode(user?.id ?? null);
+    setPresentationMode(nextPresentation);
+    paintPresentationMode(nextPresentation);
+    rememberPresentationMode(user?.id ?? null, nextPresentation);
   }, [user?.id, booting]);
   useLayoutEffect(() => {
     if (booting) return;
@@ -96,6 +118,18 @@ function App() {
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, [themeMode, booting]);
+  useLayoutEffect(() => {
+    if (booting) return;
+    paintPresentationMode(presentationMode);
+    if (presentationMode === "cinematic") {
+      const cleanupScroll = initSmoothScroll();
+      return () => {
+        cleanupScroll();
+      };
+    } else {
+      destroySmoothScroll();
+    }
+  }, [presentationMode, booting]);
   const go = (next: string) => {
     location.hash = next;
     setPath(next);
@@ -169,6 +203,21 @@ function App() {
     setThemeMode(next);
     rememberTheme(userId, next);
   }
+  async function changePresentationMode(next: PresentationMode) {
+    if (!isPresentationMode(next)) return;
+    const userId = user?.id ?? null;
+    if (userId) {
+      try {
+        await savePreferences({ presentationMode: next });
+      } catch (e) {
+        if (account.current?.id === userId) setError(e as Error);
+        return;
+      }
+      if (account.current?.id !== userId) return;
+    }
+    setPresentationMode(next);
+    rememberPresentationMode(userId, next);
+  }
   const localePicker = (
     <label className="locale-picker">
       <span>VI / EN / 中文</span>
@@ -188,6 +237,9 @@ function App() {
   if (!user)
     return (
       <div className="auth-layout">
+        {presentationMode === "cinematic" && (
+          <CinematicScene variant="home" />
+        )}
         <div className="auth-story">
           <a className="wordmark" href="#home">
             polyglot<span>●</span>
@@ -210,6 +262,12 @@ function App() {
             locale={locale}
             mode={themeMode}
             onChange={changeTheme}
+            disabled={pendingPreferences > 0}
+          />
+          <PresentationPicker
+            locale={locale}
+            mode={presentationMode}
+            onChange={changePresentationMode}
             disabled={pendingPreferences > 0}
           />
           <Auth
@@ -297,11 +355,24 @@ function App() {
         revision,
         themeMode,
         changeTheme,
+        presentationMode,
+        changePresentationMode,
         preferencesBusy: pendingPreferences > 0,
         savePreferences,
       }}
     >
       <div className="app-shell">
+        {presentationMode === "cinematic" && (
+          <CinematicScene
+            variant={
+              page === "courses"
+                ? "catalog"
+                : page === "course"
+                  ? "course"
+                  : "home"
+            }
+          />
+        )}
         <aside className="sidebar">
           <a className="wordmark" href="#home">
             polyglot<span>●</span>
@@ -363,6 +434,12 @@ function App() {
                 locale={locale}
                 mode={themeMode}
                 onChange={changeTheme}
+                disabled={pendingPreferences > 0}
+              />
+              <PresentationPicker
+                locale={locale}
+                mode={presentationMode}
+                onChange={changePresentationMode}
                 disabled={pendingPreferences > 0}
               />
             </div>

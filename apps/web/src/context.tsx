@@ -3,6 +3,7 @@ import type {
   Locale,
   User,
   ThemeMode,
+  PresentationMode,
   UserPreferences,
 } from "../../../packages/contracts/index.js";
 import type { CopyKey } from "./i18n.js";
@@ -16,6 +17,8 @@ export type AppContextValue = {
   revision: number;
   themeMode?: ThemeMode;
   changeTheme?: (value: ThemeMode) => Promise<void>;
+  presentationMode?: PresentationMode;
+  changePresentationMode?: (value: PresentationMode) => Promise<void>;
   preferencesBusy?: boolean;
   savePreferences?: (value: UserPreferences) => Promise<void>;
 };

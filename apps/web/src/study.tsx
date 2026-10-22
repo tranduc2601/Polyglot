@@ -16,6 +16,7 @@ import { CourseProgress } from "./course-progress.js";
 import { learnerCopy } from "./learner-copy.js";
 import { studyDays } from "./study-calendar.js";
 import { ThemePicker } from "./theme-picker.js";
+import { PresentationPicker } from "./presentation-picker.js";
 import { ProductFeedbackForm } from "./product-feedback.js";
 import { CourseCurriculum } from "./course-curriculum.js";
 import { curriculumCopy } from "./curriculum-copy.js";
@@ -32,7 +33,7 @@ type DashboardData = {
   serverTime: string;
 };
 export function Dashboard() {
-  const { t, locale, user, go, revision } = useApp();
+  const { t, locale, user, go, revision, presentationMode } = useApp();
   const state = useData<DashboardData>("/dashboard", revision),
     catalog = useData<Course[]>("/courses");
   const review = useData<
@@ -49,6 +50,27 @@ export function Dashboard() {
         title={t("welcome")}
         description={`${user.name}, ${t("intro")}`}
       />
+      {presentationMode === "cinematic" && (
+        <div className="cinematic-hero-banner">
+          <div className="cinematic-hero-badge">
+            <span>● 3D Language Atlas Active</span>
+          </div>
+          <h2>
+            {locale === "vi"
+              ? "Không gian Ngôn ngữ Không gian & Chuyển động Mượt mà"
+              : locale === "zh"
+                ? "3D 语言图谱与流畅动效空间"
+                : "3D Spatial Language Atlas & Fluid Motion"}
+          </h2>
+          <p>
+            {locale === "vi"
+              ? "Trải nghiệm học đa ngôn ngữ Tiếng Việt, English và 中文 với mô phỏng không gian 3D, chiều sâu vật lý và chuyển động quán tính mượt mà."
+              : locale === "zh"
+                ? "在沉浸式三维语言星系中探索越南语、英语与中文，享受丝滑惯性滚动与动态空间透视。"
+                : "Explore Vietnamese, English, and Chinese through an immersive 3D spatial language atlas with fluid momentum scrolling and reactive depth."}
+          </p>
+        </div>
+      )}
       <LoadState {...state} />
       <DailyStudyPlan />
       {state.data && (
@@ -564,6 +586,8 @@ export function Settings() {
     locale,
     themeMode,
     changeTheme,
+    presentationMode,
+    changePresentationMode,
     preferencesBusy,
     savePreferences,
   } = useApp();
@@ -581,6 +605,14 @@ export function Settings() {
             locale={locale}
             mode={themeMode}
             onChange={changeTheme}
+            disabled={preferencesBusy}
+          />
+        )}
+        {presentationMode && changePresentationMode && (
+          <PresentationPicker
+            locale={locale}
+            mode={presentationMode}
+            onChange={changePresentationMode}
             disabled={preferencesBusy}
           />
         )}

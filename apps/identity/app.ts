@@ -9,7 +9,7 @@ import {
 } from "../../packages/runtime/http.js";
 import { AppError } from "../../packages/runtime/security.js";
 import { createIdentityRepository } from "./repository.js";
-import type { ThemeMode } from "../../packages/contracts/index.js";
+import type { ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
 
 export async function createIdentityApp({
@@ -124,6 +124,7 @@ export async function createIdentityApp({
       timezone?: string;
       dateOfBirth?: string;
       themeMode?: ThemeMode;
+      presentationMode?: PresentationMode;
     };
   }>(
     "/v1/me/preferences",
@@ -134,6 +135,10 @@ export async function createIdentityApp({
             {
               uiLocale: { type: "string", enum: ["vi", "en", "zh"] },
               themeMode: { type: "string", enum: ["light", "dark", "system"] },
+              presentationMode: {
+                type: "string",
+                enum: ["basic", "cinematic"],
+              },
               timezone: stringSchema(80),
               dateOfBirth: {
                 type: "string",

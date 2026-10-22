@@ -1,0 +1,442 @@
+import React, { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { detectWebGLSupport } from "./presentation.js";
+
+interface CinematicSceneProps {
+  variant?: "home" | "catalog" | "course" | "general";
+  interactive?: boolean;
+}
+
+export function CinematicScene({
+  variant = "home",
+  interactive = true,
+}: CinematicSceneProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [contextLost, setContextLost] = useState(false);
+  const [supported, setSupported] = useState(true);
+
+  useEffect(() => {
+    if (!detectWebGLSupport()) {
+      setSupported(false);
+      return;
+    }
+
+    const container = containerRef.current;
+    if (!container) return;
+
+    // Respect user's reduced-motion preference
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+
+    // Setup Three.js scene
+    const scene = new THREE.Scene();
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+
+    const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
+    camera.position.z = 18;
+
+    let renderer: THREE.WebGLRenderer | null = null;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true,
+        powerPreference: "high-performance",
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(width, height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      container.appendChild(renderer.domElement);
+    } catch {
+      setSupported(false);
+      return;
+    }
+
+    const domElement = renderer.domElement;
+    domElement.style.width = "100%";
+    domElement.style.height = "100%";
+    domElement.style.position = "absolute";
+    domElement.style.top = "0";
+    domElement.style.left = "0";
+    domElement.style.pointerEvents = "none";
+
+    // Lighting setup (Studio / Blender aesthetic lighting)
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0x60a5fa, 1.8);
+    keyLight.position.set(10, 15, 12);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.PointLight(0x34d399, 2.5, 50);
+    rimLight.position.set(-12, -8, 8);
+    scene.add(rimLight);
+
+    const accentLight = new THREE.PointLight(0xf59e0b, 1.5, 40);
+    accentLight.position.set(8, -10, -5);
+    scene.add(accentLight);
+
+    // Root Group
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // Central Polyglot Core (Geometric Language Core)
+    const coreGeometry = new THREE.IcosahedronGeometry(2.4, 1);
+    const coreMaterial = new THREE.MeshPhysicalMaterial({
+      color: 0x1e293b,
+      emissive: 0x0f172a,
+      roughness: 0.15,
+      metalness: 0.85,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.1,
+      wireframe: false,
+    });
+    const coreMesh = new THREE.Mesh(coreGeometry, coreMaterial);
+    rootGroup.add(coreMesh);
+
+    // Outer Wireframe Cage (Precision 3D structure)
+    const cageGeometry = new THREE.IcosahedronGeometry(2.8, 2);
+    const cageMaterial = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.25,
+    });
+    const cageMesh = new THREE.Mesh(cageGeometry, cageMaterial);
+    rootGroup.add(cageMesh);
+
+    // Orbital Language Rings
+    const ringGroup = new THREE.Group();
+    rootGroup.add(ringGroup);
+
+    const ringRadii = [3.8, 4.8, 5.8];
+    const ringColors = [0x38bdf8, 0x34d399, 0xf59e0b];
+    const ringMeshes: THREE.Line[] = [];
+
+    ringRadii.forEach((radius, idx) => {
+      const ringGeo = new THREE.BufferGeometry();
+      const points: THREE.Vector3[] = [];
+      const segments = 64;
+      for (let i = 0; i <= segments; i++) {
+        const theta = (i / segments) * Math.PI * 2;
+        points.push(new THREE.Vector3(Math.cos(theta) * radius, 0, Math.sin(theta) * radius));
+      }
+      ringGeo.setFromPoints(points);
+      const ringMat = new THREE.LineBasicMaterial({
+        color: ringColors[idx],
+        transparent: true,
+        opacity: 0.35 - idx * 0.08,
+      });
+      const ringMesh = new THREE.Line(ringGeo, ringMat);
+      ringMesh.rotation.x = (idx * Math.PI) / 4 + 0.3;
+      ringMesh.rotation.y = (idx * Math.PI) / 6;
+      ringGroup.add(ringMesh);
+      ringMeshes.push(ringMesh);
+    });
+
+    // Language Glyph Texture Generation (Canvas-based crisp glyph textures)
+    const glyphs = [
+      // Tiếng Việt
+      { char: "Á", sub: "vi" },
+      { char: "Tiếng", sub: "vi" },
+      { char: "Học", sub: "vi" },
+      { char: "Trí", sub: "vi" },
+      // English
+      { char: "A", sub: "en" },
+      { char: "Word", sub: "en" },
+      { char: "Voice", sub: "en" },
+      { char: "Flow", sub: "en" },
+      // Chinese
+      { char: "学", sub: "zh" },
+      { char: "言", sub: "zh" },
+      { char: "语", sub: "zh" },
+      { char: "智", sub: "zh" },
+    ];
+
+    const glyphNodes: {
+      mesh: THREE.Mesh;
+      basePos: THREE.Vector3;
+      speed: number;
+      orbitRadius: number;
+      orbitAngle: number;
+      verticalPhase: number;
+    }[] = [];
+
+    glyphs.forEach((item, index) => {
+      // Render text on high-res canvas
+      const canvas = document.createElement("canvas");
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.clearRect(0, 0, 256, 256);
+
+        // Glass card background
+        ctx.fillStyle = "rgba(15, 23, 42, 0.75)";
+        ctx.beginPath();
+        ctx.roundRect(16, 16, 224, 224, 24);
+        ctx.fill();
+
+        // Border glow
+        ctx.strokeStyle =
+          item.sub === "vi"
+            ? "rgba(52, 211, 153, 0.8)"
+            : item.sub === "zh"
+              ? "rgba(245, 158, 11, 0.8)"
+              : "rgba(56, 189, 248, 0.8)";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.roundRect(16, 16, 224, 224, 24);
+        ctx.stroke();
+
+        // Main Glyph Text
+        ctx.fillStyle = "#ffffff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = item.char.length > 2 ? "bold 56px sans-serif" : "bold 84px sans-serif";
+        ctx.fillText(item.char, 128, 116);
+
+        // Subtitle tag (vi / en / zh)
+        ctx.fillStyle = "rgba(203, 213, 225, 0.8)";
+        ctx.font = "bold 24px monospace";
+        ctx.fillText(item.sub.toUpperCase(), 128, 185);
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.generateMipmaps = true;
+
+      const cardGeo = new THREE.PlaneGeometry(1.6, 1.6);
+      const cardMat = new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        side: THREE.DoubleSide,
+      });
+
+      const cardMesh = new THREE.Mesh(cardGeo, cardMat);
+
+      // Distribute in 3D sphere / torus shell
+      const orbitRadius = 4.5 + (index % 3) * 1.6;
+      const angle = (index / glyphs.length) * Math.PI * 2;
+      const yOffset = ((index % 5) - 2) * 1.2;
+
+      const pos = new THREE.Vector3(
+        Math.cos(angle) * orbitRadius,
+        yOffset,
+        Math.sin(angle) * orbitRadius,
+      );
+      cardMesh.position.copy(pos);
+
+      rootGroup.add(cardMesh);
+      glyphNodes.push({
+        mesh: cardMesh,
+        basePos: pos,
+        speed: 0.003 + (index % 3) * 0.002,
+        orbitRadius,
+        orbitAngle: angle,
+        verticalPhase: index * 0.5,
+      });
+    });
+
+    // Particle Constellation (Space depth field)
+    const particleCount = 200;
+    const particleGeometry = new THREE.BufferGeometry();
+    const particlePositions = new Float32Array(particleCount * 3);
+    const particleColors = new Float32Array(particleCount * 3);
+
+    const pColorChoices = [
+      new THREE.Color(0x38bdf8),
+      new THREE.Color(0x34d399),
+      new THREE.Color(0xf59e0b),
+      new THREE.Color(0xffffff),
+    ];
+
+    for (let i = 0; i < particleCount; i++) {
+      const i3 = i * 3;
+      particlePositions[i3] = (Math.random() - 0.5) * 40;
+      particlePositions[i3 + 1] = (Math.random() - 0.5) * 30;
+      particlePositions[i3 + 2] = (Math.random() - 0.5) * 30;
+
+      const color = pColorChoices[i % pColorChoices.length]!;
+      particleColors[i3] = color.r;
+      particleColors[i3 + 1] = color.g;
+      particleColors[i3 + 2] = color.b;
+    }
+
+    particleGeometry.setAttribute(
+      "position",
+      new THREE.BufferAttribute(particlePositions, 3),
+    );
+    particleGeometry.setAttribute("color", new THREE.BufferAttribute(particleColors, 3));
+
+    const particleMaterial = new THREE.PointsMaterial({
+      size: 0.12,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.65,
+    });
+    const particleSystem = new THREE.Points(particleGeometry, particleMaterial);
+    scene.add(particleSystem);
+
+    // Mouse Parallax & Physics
+    let targetMouseX = 0;
+    let targetMouseY = 0;
+    let mouseX = 0;
+    let mouseY = 0;
+
+    const handlePointerMove = (e: MouseEvent) => {
+      if (!interactive) return;
+      targetMouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+      targetMouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+    };
+
+    window.addEventListener("mousemove", handlePointerMove, { passive: true });
+
+    // Handle Resize
+    const handleResize = () => {
+      if (!container || !renderer) return;
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+
+    const resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(container);
+
+    // WebGL Context Loss Handling
+    const handleContextLost = (e: Event) => {
+      e.preventDefault();
+      setContextLost(true);
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+    };
+
+    const handleContextRestored = () => {
+      setContextLost(false);
+      handleResize();
+    };
+
+    domElement.addEventListener("webglcontextlost", handleContextLost, false);
+    domElement.addEventListener("webglcontextrestored", handleContextRestored, false);
+
+    // Animation Loop
+    let animFrameId: number | null = null;
+    let clock = new THREE.Clock();
+
+    const animate = () => {
+      if (prefersReducedMotion) {
+        // Render one static frame
+        renderer?.render(scene, camera);
+        return;
+      }
+
+      const elapsedTime = clock.getElapsedTime();
+
+      // Smooth mouse follow (damped physics)
+      mouseX += (targetMouseX - mouseX) * 0.05;
+      mouseY += (targetMouseY - mouseY) * 0.05;
+
+      rootGroup.rotation.y = elapsedTime * 0.15 + mouseX * 0.4;
+      rootGroup.rotation.x = mouseY * 0.25;
+
+      coreMesh.rotation.y = -elapsedTime * 0.3;
+      coreMesh.rotation.z = elapsedTime * 0.15;
+      cageMesh.rotation.y = elapsedTime * 0.2;
+
+      // Animate rings
+      ringMeshes.forEach((ring, i) => {
+        ring.rotation.z = elapsedTime * (0.1 + i * 0.05);
+      });
+
+      // Animate glyph nodes to orbit smoothly and always face camera (billboard)
+      glyphNodes.forEach((node) => {
+        node.orbitAngle += node.speed;
+        node.mesh.position.x = Math.cos(node.orbitAngle) * node.orbitRadius;
+        node.mesh.position.z = Math.sin(node.orbitAngle) * node.orbitRadius;
+        node.mesh.position.y =
+          node.basePos.y + Math.sin(elapsedTime * 1.5 + node.verticalPhase) * 0.3;
+
+        // Face the camera
+        node.mesh.quaternion.copy(camera.quaternion);
+      });
+
+      // Subtle particle drift
+      particleSystem.rotation.y = elapsedTime * 0.02;
+
+      renderer?.render(scene, camera);
+      animFrameId = requestAnimationFrame(animate);
+    };
+
+    // Tab visibility handling (pause when hidden)
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (animFrameId) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+      } else {
+        if (!animFrameId && !prefersReducedMotion) {
+          clock.start();
+          animFrameId = requestAnimationFrame(animate);
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    animFrameId = requestAnimationFrame(animate);
+
+    // Cleanup function
+    return () => {
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      window.removeEventListener("mousemove", handlePointerMove);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      resizeObserver.disconnect();
+
+      domElement.removeEventListener("webglcontextlost", handleContextLost);
+      domElement.removeEventListener("webglcontextrestored", handleContextRestored);
+
+      // Dispose Geometries and Materials
+      coreGeometry.dispose();
+      coreMaterial.dispose();
+      cageGeometry.dispose();
+      cageMaterial.dispose();
+      particleGeometry.dispose();
+      particleMaterial.dispose();
+
+      glyphNodes.forEach((node) => {
+        node.mesh.geometry.dispose();
+        if (Array.isArray(node.mesh.material)) {
+          node.mesh.material.forEach((m) => m.dispose());
+        } else {
+          node.mesh.material.dispose();
+        }
+      });
+
+      if (renderer) {
+        renderer.dispose();
+        if (renderer.domElement.parentElement) {
+          renderer.domElement.parentElement.removeChild(renderer.domElement);
+        }
+      }
+    };
+  }, [variant, interactive]);
+
+  if (!supported || contextLost) {
+    return (
+      <div className="cinematic-fallback-banner" role="status">
+        <span>3D Scene Fallback: Hệ thống đang hiển thị giao diện phẳng tương thích.</span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className={`cinematic-scene-container variant-${variant}`}
+      aria-hidden="true"
+    />
+  );
+}

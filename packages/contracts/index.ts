@@ -7,11 +7,13 @@ import type {
 } from "./course-checkpoint.js";
 export type Locale = "vi" | "en" | "zh";
 export type ThemeMode = "light" | "dark" | "system";
+export type PresentationMode = "basic" | "cinematic";
 export interface UserPreferences {
   uiLocale?: Locale;
   timezone?: string;
   dateOfBirth?: string;
   themeMode?: ThemeMode;
+  presentationMode?: PresentationMode;
 }
 export type Skill =
   "reading" | "listening" | "speaking" | "typing" | "handwriting";
@@ -25,6 +27,7 @@ export interface User {
   ageAssurance: "unverified" | "verified";
   dateOfBirth: string | null;
   themeMode?: ThemeMode;
+  presentationMode?: PresentationMode;
 }
 export interface Course {
   id: string;
