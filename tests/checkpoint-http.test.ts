@@ -27,6 +27,10 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     name: "checkpoint-http-source",
     postgresUrl,
   });
+  const tutorDb = await openDatabase({
+    name: "checkpoint-http-tutor-source",
+    postgresUrl,
+  });
   const units = lessons.filter((l) => l.courseId === "en-everyday");
   const media = await checkpointMediaFixture(units);
   const secret = "checkpoint-http-fixture-secret-32chars";
@@ -131,7 +135,7 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     let duringInference: (() => Promise<void>) | undefined;
     const scopedLesson = units[0]!;
     tutor = await createTutorApp({
-      db,
+      db: tutorDb,
       secret,
       authorize: async (p) => p,
       context: {
@@ -537,7 +541,7 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     assert.equal(providerCalls, 2);
     assert.equal(
       (
-        await db.query(
+        await tutorDb.query(
           "SELECT 1 FROM assistant_messages WHERE user_id=$1 AND request_id=$2",
           [owner, raceInput.requestId],
         )
@@ -739,7 +743,7 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     assert.equal(providerCalls, 5);
     assert.equal(
       (
-        await db.query(
+        await tutorDb.query(
           "SELECT 1 FROM assistant_messages WHERE user_id=$1 AND request_id=$2",
           [owner, questionRaceId],
         )
@@ -782,6 +786,7 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     if (tutor) await tutor.close();
     if (enabled) await enabled.close();
     await paused.close();
+    await tutorDb.close();
     await db.close();
     await cleanupCheckpointMedia(media.root);
   }
