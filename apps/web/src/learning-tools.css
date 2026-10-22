@@ -160,10 +160,31 @@
 }
 
 .course-language-picker {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--surface-soft);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
   margin: 0 0 24px;
+}
+.course-language-picker button {
+  height: 32px !important;
+  padding: 0 16px !important;
+  border-radius: 9999px !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.course-language-picker button:hover {
+  color: var(--text) !important;
+  background: rgba(0, 0, 0, 0.04) !important;
 }
 
 .assessment-header {

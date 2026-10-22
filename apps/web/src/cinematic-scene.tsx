@@ -294,6 +294,13 @@ export function CinematicScene({
 
     window.addEventListener("mousemove", handlePointerMove, { passive: true });
 
+    // Scroll Parallax (Camera glide on scroll)
+    let scrollY = 0;
+    const handleScroll = () => {
+      scrollY = window.scrollY || document.documentElement.scrollTop;
+    };
+    window.addEventListener("scroll", handleScroll, { passive: true });
+
     // Handle Resize
     const handleResize = () => {
       if (!container || !renderer) return;
@@ -338,6 +345,10 @@ export function CinematicScene({
       // Smooth mouse follow (damped physics)
       mouseX += (targetMouseX - mouseX) * 0.05;
       mouseY += (targetMouseY - mouseY) * 0.05;
+
+      // Scroll camera glide through 3D space
+      const targetCamZ = 18 + Math.min(scrollY * 0.006, 6);
+      camera.position.z += (targetCamZ - camera.position.z) * 0.05;
 
       rootGroup.rotation.y = elapsedTime * 0.15 + mouseX * 0.4;
       rootGroup.rotation.x = mouseY * 0.25;
@@ -392,6 +403,7 @@ export function CinematicScene({
     return () => {
       if (animFrameId) cancelAnimationFrame(animFrameId);
       window.removeEventListener("mousemove", handlePointerMove);
+      window.removeEventListener("scroll", handleScroll);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       resizeObserver.disconnect();
 

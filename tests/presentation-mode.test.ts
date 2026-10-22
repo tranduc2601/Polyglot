@@ -11,6 +11,7 @@ import {
   detectWebGLSupport,
   paintPresentationMode,
 } from "../apps/web/src/presentation.js";
+import { initSpatialTilt, destroySpatialTilt } from "../apps/web/src/spatial-tilt.js";
 
 test("presentation helper resolves valid modes and sanitizes unknown values", () => {
   assert.equal(isPresentationMode("basic"), true);
@@ -149,4 +150,10 @@ test("presentation mode helpers handle non-browser and DOM environments safely",
   assert.equal(detectWebGLSupport(), false);
   // paintPresentationMode doesn't throw in headless/non-DOM environment
   assert.doesNotThrow(() => paintPresentationMode("cinematic"));
+  // Spatial tilt safely initializes and destroys in non-browser or mock environments
+  assert.doesNotThrow(() => {
+    const cleanup = initSpatialTilt();
+    cleanup();
+    destroySpatialTilt();
+  });
 });

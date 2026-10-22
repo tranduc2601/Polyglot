@@ -14,10 +14,20 @@ import {
 
 type LanguageFocus = "overview" | "vi" | "en" | "zh" | "explode";
 
-export function SpatialLanguageHub() {
+export interface SpatialLanguageHubProps {
+  initialFocus?: LanguageFocus;
+  isModal?: boolean;
+  onClose?: () => void;
+}
+
+export function SpatialLanguageHub({
+  initialFocus = "overview",
+  isModal = false,
+  onClose,
+}: SpatialLanguageHubProps = {}) {
   const { locale } = useApp();
   const canvasContainerRef = useRef<HTMLDivElement>(null);
-  const [activeFocus, setActiveFocus] = useState<LanguageFocus>("overview");
+  const [activeFocus, setActiveFocus] = useState<LanguageFocus>(initialFocus);
   const [autoRotate, setAutoRotate] = useState(true);
   const [explodeRatio, setExplodeRatio] = useState(0.4);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
@@ -402,7 +412,7 @@ export function SpatialLanguageHub() {
   };
 
   return (
-    <div className="spatial-hub-wrapper">
+    <div className={`spatial-hub-wrapper ${isModal ? "spatial-hub-modal-mode" : ""}`}>
       {/* Top Bar Navigation */}
       <div className="spatial-hub-header">
         <div className="hub-title-block">

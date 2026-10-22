@@ -54,6 +54,8 @@ import {
 } from "./presentation.js";
 import { CinematicScene } from "./cinematic-scene.js";
 import { initSmoothScroll, destroySmoothScroll } from "./smooth-scroll.js";
+import { initSpatialTilt, destroySpatialTilt } from "./spatial-tilt.js";
+import { SpatialPortalButton } from "./spatial-portal.js";
 import "./style.css";
 import "./cinematic.css";
 const navigation: [string, CopyKey, typeof House][] = [
@@ -124,11 +126,14 @@ function App() {
     paintPresentationMode(presentationMode);
     if (presentationMode === "cinematic") {
       const cleanupScroll = initSmoothScroll();
+      const cleanupTilt = initSpatialTilt();
       return () => {
         cleanupScroll();
+        cleanupTilt();
       };
     } else {
       destroySmoothScroll();
+      destroySpatialTilt();
     }
   }, [presentationMode, booting]);
   const go = (next: string) => {
@@ -446,6 +451,7 @@ function App() {
                 onChange={changePresentationMode}
                 disabled={pendingPreferences > 0}
               />
+              <SpatialPortalButton />
             </div>
           </header>
           <main>
