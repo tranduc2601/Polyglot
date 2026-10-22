@@ -1,9 +1,20 @@
 import React, { useState, useEffect } from "react";
-import { Sparkle, Cube, X } from "@phosphor-icons/react";
+import { Cube, X } from "@phosphor-icons/react";
 import { SpatialLanguageHub } from "./spatial-language-hub.js";
 import { useApp } from "./context.js";
+import { spatialAudio } from "./spatial-audio.js";
 
-export function SpatialPortalButton() {
+export interface SpatialPortalButtonProps {
+  label?: string;
+  className?: string;
+  variant?: "pill" | "hero";
+}
+
+export function SpatialPortalButton({
+  label,
+  className,
+  variant = "pill",
+}: SpatialPortalButtonProps = {}) {
   const { presentationMode, locale } = useApp();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -20,27 +31,48 @@ export function SpatialPortalButton() {
   // Only available in Cinematic 3D presentation mode
   if (presentationMode !== "cinematic") return null;
 
-  const label =
+  const defaultLabel =
     locale === "vi"
       ? "3D Studio"
       : locale === "zh"
         ? "3D 空间工坊"
         : "3D Studio";
 
+  const displayLabel = label || defaultLabel;
+
+  const handleOpen = () => {
+    spatialAudio.playClickSound();
+    setIsOpen(true);
+  };
+
   return (
     <>
-      <button
-        type="button"
-        className="spatial-portal-btn picker-control"
-        onClick={() => setIsOpen(true)}
-        aria-label={label}
-        title={label}
-      >
-        <span className="picker-label">
-          <Cube size={15} weight="bold" className="picker-icon" color="#38bdf8" />
-          <span className="picker-text">{label}</span>
-        </span>
-      </button>
+      {variant === "hero" ? (
+        <button
+          type="button"
+          className={`spatial-portal-hero-btn ${className || ""}`}
+          onClick={handleOpen}
+          aria-label={displayLabel}
+          title={displayLabel}
+        >
+          <Cube size={18} weight="bold" color="#38bdf8" />
+          <span>{displayLabel}</span>
+          <span className="portal-arrow">↗</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={`spatial-portal-btn picker-control ${className || ""}`}
+          onClick={handleOpen}
+          aria-label={displayLabel}
+          title={displayLabel}
+        >
+          <span className="picker-label">
+            <Cube size={15} weight="bold" className="picker-icon" color="#38bdf8" />
+            <span className="picker-text">{displayLabel}</span>
+          </span>
+        </button>
+      )}
 
       {isOpen && (
         <div
@@ -54,6 +86,7 @@ export function SpatialPortalButton() {
         >
           <div className="spatial-modal-content">
             <button
+              type="button"
               className="spatial-modal-close"
               onClick={() => setIsOpen(false)}
               aria-label="Đóng 3D Studio"

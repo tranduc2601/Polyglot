@@ -1,10 +1,13 @@
 # Examination observations: measured support and limits
 
-This record describes P09 source and isolated verification as of 2026-10-20.
-It does not approve canonical QA activation or launch. P07 audio publication and
-preservation, P08 integration, remaining P09 checks and the final review still gate
-acceptance. Browser statistics are estimates; the server does not attest which
-other applications or devices a learner used.
+The verification matrix below records isolated checks from 2026-10-20. As of
+2026-10-23, P07 publication and P08 canonical acceptance are complete under their
+own evidence; they do not activate or accept P09. P09 backend revalidation,
+guarded migrations, canonical integration and the final review remain open.
+The user owns the current frontend at http://localhost:5173; preserve its work.
+See backend-frontend-handoff.md for the connection and current API contract.
+Browser statistics are estimates; the server does not attest which other
+applications or devices a learner used.
 
 ## Verified environments
 
@@ -80,7 +83,7 @@ limit or guarantee against unrelated workloads saturating the pool. See
 | Actual OS Chinese/Vietnamese IME composition during an exam                                 | Unverified            | Native IME input without early save, lost draft or timer reset                                                 |
 | Android and iOS hardware                                                                    | Unverified            | Actual capability/preflight and practice behavior on supported devices                                         |
 | Safari, Firefox and other desktop engines                                                   | Unverified            | Engine-specific runs; user-agent emulation is insufficient                                                     |
-| Canonical 20 unit courses, live Gateway/Identity browser flow, real historical preservation | Pending P07/P08 gates | Fresh pre-seed backup and table baseline, publication, exact history comparison and actual product browser run |
+| P09 on canonical 20 unit courses, live Gateway/Identity flow, historical preservation | Pending P09 activation | P07/P08 have their own closed evidence; fresh observation migration backups, original-column preservation and actual P09 integration are still required |
 
 Do not present unverified engines as supported or unsupported from their name
 alone. Runtime preflight determines whether a formal start is currently possible;

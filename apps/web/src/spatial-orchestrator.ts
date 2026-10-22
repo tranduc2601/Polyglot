@@ -46,10 +46,24 @@ let onScrollHandler: (() => void) | null = null;
 function applyViewport3DStyles() {
   if (!isRunning) return;
 
-  // Damped interpolation for ultra-smooth movement
-  state.currentMouseX += (state.targetMouseX - state.currentMouseX) * 0.08;
-  state.currentMouseY += (state.targetMouseY - state.currentMouseY) * 0.08;
-  state.dampedVelocity += (state.scrollVelocity - state.dampedVelocity) * 0.12;
+  const dx = state.targetMouseX - state.currentMouseX;
+  const dy = state.targetMouseY - state.currentMouseY;
+  const dv = state.scrollVelocity - state.dampedVelocity;
+
+  // If movements are negligible, stop loop to save CPU/GPU and prevent freezing
+  if (
+    Math.abs(dx) < 0.0005 &&
+    Math.abs(dy) < 0.0005 &&
+    Math.abs(dv) < 0.01 &&
+    Math.abs(state.scrollVelocity) < 0.01
+  ) {
+    state.rafId = null;
+    return;
+  }
+
+  state.currentMouseX += dx * 0.08;
+  state.currentMouseY += dy * 0.08;
+  state.dampedVelocity += dv * 0.12;
 
   // Clamp velocity effect to reasonable limits
   const clampedVel = Math.max(-25, Math.min(25, state.dampedVelocity));
@@ -57,22 +71,28 @@ function applyViewport3DStyles() {
   const root = document.documentElement;
 
   // Global mouse position (normalized -1 to 1 and in pixels)
-  root.style.setProperty("--viewport-tilt-x", (state.currentMouseY * -1.8).toFixed(3) + "deg");
-  root.style.setProperty("--viewport-tilt-y", (state.currentMouseX * 2.2).toFixed(3) + "deg");
+  root.style.setProperty("--viewport-tilt-x", (state.currentMouseY * -1.2).toFixed(2) + "deg");
+  root.style.setProperty("--viewport-tilt-y", (state.currentMouseX * 1.5).toFixed(2) + "deg");
 
   // Scroll dynamics across the entire UI
-  root.style.setProperty("--scroll-velocity", clampedVel.toFixed(2));
-  root.style.setProperty("--scroll-pitch", (clampedVel * -0.06).toFixed(3) + "deg");
-  root.style.setProperty("--scroll-skew", (clampedVel * 0.02).toFixed(3) + "deg");
-  root.style.setProperty("--scroll-compression", (Math.abs(clampedVel) * -0.5).toFixed(1) + "px");
+  root.style.setProperty("--scroll-velocity", clampedVel.toFixed(1));
+  root.style.setProperty("--scroll-pitch", (clampedVel * -0.04).toFixed(2) + "deg");
+  root.style.setProperty("--scroll-compression", (Math.abs(clampedVel) * -0.3).toFixed(1) + "px");
 
   // Decay scroll velocity when user stops scrolling
-  state.scrollVelocity *= 0.88;
+  state.scrollVelocity *= 0.85;
   if (Math.abs(state.scrollVelocity) < 0.01) {
     state.scrollVelocity = 0;
   }
 
   state.rafId = requestAnimationFrame(applyViewport3DStyles);
+}
+
+function wakeOrchestrator() {
+  if (!isRunning) return;
+  if (state.rafId === null) {
+    state.rafId = requestAnimationFrame(applyViewport3DStyles);
+  }
 }
 
 /**
@@ -99,12 +119,14 @@ function triggerSpatialClickImpulse(e: MouseEvent) {
     }),
   );
 
-  // Apply quick tactile recoil to the workspace
+  // Apply quick tactile recoil to the workspace asynchronously without forced reflow
   if (workspace) {
     workspace.classList.remove("spatial-recoil");
-    // Force DOM reflow to retrigger animation
-    void workspace.offsetWidth;
-    workspace.classList.add("spatial-recoil");
+    requestAnimationFrame(() => {
+      if (workspace) {
+        workspace.classList.add("spatial-recoil");
+      }
+    });
 
     if (state.recoilTimer) clearTimeout(state.recoilTimer);
     state.recoilTimer = setTimeout(() => {
@@ -160,6 +182,7 @@ export function initSpatialOrchestrator(): () => void {
     const root = document.documentElement;
     root.style.setProperty("--mouse-px-x", `${e.clientX}px`);
     root.style.setProperty("--mouse-px-y", `${e.clientY}px`);
+    wakeOrchestrator();
   };
   window.addEventListener("mousemove", onMouseMoveHandler, { passive: true });
 
@@ -177,6 +200,7 @@ export function initSpatialOrchestrator(): () => void {
         target.closest(".picker-control"))
     ) {
       triggerSpatialClickImpulse(e);
+      wakeOrchestrator();
     }
   };
   window.addEventListener("click", onClickHandler, { passive: true });
@@ -187,6 +211,7 @@ export function initSpatialOrchestrator(): () => void {
     lenis.on("scroll", (e: any) => {
       if (typeof e.velocity === "number") {
         state.scrollVelocity = e.velocity * 1.5;
+        wakeOrchestrator();
       }
     });
   } else {
@@ -195,6 +220,7 @@ export function initSpatialOrchestrator(): () => void {
       const delta = currentScrollY - state.lastScrollY;
       state.scrollVelocity = delta * 0.8;
       state.lastScrollY = currentScrollY;
+      wakeOrchestrator();
     };
     window.addEventListener("scroll", onScrollHandler, { passive: true });
   }

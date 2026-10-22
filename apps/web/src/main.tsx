@@ -61,6 +61,7 @@ import {
 } from "./spatial-orchestrator.js";
 import { SpatialPortalButton } from "./spatial-portal.js";
 import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
+import { SpatialDock } from "./spatial-dock.js";
 import "./style.css";
 import "./cinematic.css";
 const navigation: [string, CopyKey, typeof House][] = [
@@ -357,6 +358,22 @@ function App() {
     default:
       content = <Dashboard />;
   }
+  const handleLogout = () => {
+    void api("/auth/logout", "POST", {})
+      .then(() => {
+        if (account.current?.id !== user.id) return;
+        window.dispatchEvent(new Event("polyglot.account-leaving"));
+        try {
+          discardAccountObservations(localStorage, user.id);
+          discardAccountReviewRequests(localStorage, user.id);
+        } catch {}
+        account.current = null;
+        setUser(null);
+        go("home");
+      })
+      .catch((e) => setError(e));
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -424,21 +441,7 @@ function App() {
             <button
               className="icon-button"
               aria-label={t("logout")}
-              onClick={() =>
-                void api("/auth/logout", "POST", {})
-                  .then(() => {
-                    if (account.current?.id !== user.id) return;
-                    window.dispatchEvent(new Event("polyglot.account-leaving"));
-                    try {
-                      discardAccountObservations(localStorage, user.id);
-                      discardAccountReviewRequests(localStorage, user.id);
-                    } catch {}
-                    account.current = null;
-                    setUser(null);
-                    go("home");
-                  })
-                  .catch((e) => setError(e))
-              }
+              onClick={handleLogout}
             >
               <SignOut size={20} weight="bold" />
             </button>
@@ -476,6 +479,12 @@ function App() {
             locale={locale}
           />
         </div>
+        <SpatialDock
+          page={page || "home"}
+          go={go}
+          user={user}
+          onLogout={handleLogout}
+        />
       </div>
     </AppContext.Provider>
   );
