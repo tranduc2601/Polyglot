@@ -280,6 +280,9 @@ export function CinematicScene({
     const particleSystem = new THREE.Points(particleGeometry, particleMaterial);
     scene.add(particleSystem);
 
+    const particleBasePositions = new Float32Array(particlePositions);
+    const particleVelocities = new Float32Array(particleCount * 3);
+
     // Mouse Parallax & Physics
     let targetMouseX = 0;
     let targetMouseY = 0;
@@ -301,13 +304,23 @@ export function CinematicScene({
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
 
-    // Whole-UI Click Spatial Impulse (Core & Camera shockwave)
+    // Whole-UI Click Spatial Impulse (Core & Camera shockwave + Particle bloom)
     const onSpatialImpulse = (e: Event) => {
       const custom = e as CustomEvent<{ x: number; y: number; intensity: number }>;
       if (!custom.detail) return;
-      coreMesh.scale.set(1.18, 1.18, 1.18);
-      cageMesh.scale.set(1.22, 1.22, 1.22);
+      coreMesh.scale.set(1.2, 1.2, 1.2);
+      cageMesh.scale.set(1.25, 1.25, 1.25);
       camera.position.z -= 0.65;
+
+      // Particle stellar bloom burst
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+        const angle = Math.random() * Math.PI * 2;
+        const speed = (0.25 + Math.random() * 0.75) * 2.2;
+        particleVelocities[i3] = (particleVelocities[i3] || 0) + Math.cos(angle) * speed;
+        particleVelocities[i3 + 1] = (particleVelocities[i3 + 1] || 0) + Math.sin(angle) * speed;
+        particleVelocities[i3 + 2] = (particleVelocities[i3 + 2] || 0) + (Math.random() - 0.5) * speed;
+      }
     };
     window.addEventListener("polyglot:spatial-impulse", onSpatialImpulse);
 
@@ -387,6 +400,53 @@ export function CinematicScene({
         // Face the camera
         node.mesh.quaternion.copy(camera.quaternion);
       });
+
+      // Interactive 3D Fluid Particle Physics (Mouse Repulsion & Curl Swirl)
+      const posAttr = particleGeometry.attributes.position as THREE.BufferAttribute;
+      const posArray = posAttr.array as Float32Array;
+
+      const mouseWorldX = mouseX * 14;
+      const mouseWorldY = -mouseY * 9;
+
+      for (let i = 0; i < particleCount; i++) {
+        const i3 = i * 3;
+        const px = posArray[i3]!;
+        const py = posArray[i3 + 1]!;
+        const pz = posArray[i3 + 2]!;
+
+        const bx = particleBasePositions[i3]!;
+        const by = particleBasePositions[i3 + 1]!;
+        const bz = particleBasePositions[i3 + 2]!;
+
+        const dx = px - mouseWorldX;
+        const dy = py - mouseWorldY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < 48 && distSq > 0.04) {
+          const force = ((48 - distSq) / 48) * 0.18;
+          const angle = Math.atan2(dy, dx);
+          particleVelocities[i3] = (particleVelocities[i3] || 0) + Math.cos(angle) * force;
+          particleVelocities[i3 + 1] = (particleVelocities[i3 + 1] || 0) + Math.sin(angle) * force;
+          // Curl vortex
+          particleVelocities[i3] = (particleVelocities[i3] || 0) - Math.sin(angle) * force * 0.6;
+          particleVelocities[i3 + 1] = (particleVelocities[i3 + 1] || 0) + Math.cos(angle) * force * 0.6;
+        }
+
+        // Return spring
+        particleVelocities[i3] = (particleVelocities[i3] || 0) + (bx - px) * 0.025;
+        particleVelocities[i3 + 1] = (particleVelocities[i3 + 1] || 0) + (by - py) * 0.025;
+        particleVelocities[i3 + 2] = (particleVelocities[i3 + 2] || 0) + (bz - pz) * 0.025;
+
+        // Damping
+        particleVelocities[i3] = (particleVelocities[i3] || 0) * 0.92;
+        particleVelocities[i3 + 1] = (particleVelocities[i3 + 1] || 0) * 0.92;
+        particleVelocities[i3 + 2] = (particleVelocities[i3 + 2] || 0) * 0.92;
+
+        posArray[i3] = px + particleVelocities[i3]!;
+        posArray[i3 + 1] = py + particleVelocities[i3 + 1]!;
+        posArray[i3 + 2] = pz + particleVelocities[i3 + 2]!;
+      }
+      posAttr.needsUpdate = true;
 
       // Subtle particle drift
       particleSystem.rotation.y = elapsedTime * 0.02;

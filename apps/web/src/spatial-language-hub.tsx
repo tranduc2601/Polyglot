@@ -11,6 +11,7 @@ import {
   Planet,
   Lightbulb,
 } from "@phosphor-icons/react";
+import { spatialAudio } from "./spatial-audio.js";
 
 type LanguageFocus = "overview" | "vi" | "en" | "zh" | "explode";
 
@@ -361,6 +362,14 @@ export function SpatialLanguageHub({
   // Handle focus switching
   const handleFocusChange = (focus: LanguageFocus) => {
     setActiveFocus(focus);
+    if (focus === "vi") {
+      spatialAudio.playToneContour("sắc");
+    } else if (focus === "zh" || focus === "explode") {
+      spatialAudio.playRadicalSnapSound(0.5);
+    } else {
+      spatialAudio.playClickSound();
+    }
+
     const refs = sceneRefs.current;
     if (!refs) return;
 
@@ -408,6 +417,7 @@ export function SpatialLanguageHub({
   };
 
   const toggleCardFlip = (id: string) => {
+    spatialAudio.playClickSound();
     setFlippedCards((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
@@ -483,6 +493,34 @@ export function SpatialLanguageHub({
           <p className="hud-meaning">{selectedNode.meaning}</p>
           <small className="hud-detail">{selectedNode.detail}</small>
 
+          {activeFocus === "vi" && (
+            <div className="tone-audition-box">
+              <span className="audition-label">Âm vang cao độ F0 (Web Audio):</span>
+              <div className="tone-pill-row">
+                {[
+                  { name: "Ngang", key: "ngang", pitch: "33" },
+                  { name: "Sắc", key: "sắc", pitch: "35→45" },
+                  { name: "Huyền", key: "huyền", pitch: "21" },
+                  { name: "Hỏi", key: "hỏi", pitch: "313" },
+                  { name: "Ngã", key: "ngã", pitch: "35~" },
+                  { name: "Nặng", key: "nặng", pitch: "21." },
+                ].map((tone) => (
+                  <button
+                    key={tone.key}
+                    type="button"
+                    className="tone-audition-pill"
+                    onClick={() => spatialAudio.playToneContour(tone.key)}
+                    title={`Nghe cao độ thanh ${tone.name}`}
+                  >
+                    <SpeakerHigh size={12} weight="bold" />
+                    <span>{tone.name}</span>
+                    <small>{tone.pitch}</small>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {activeFocus === "zh" && (
             <div className="explode-slider-box">
               <label htmlFor="explode-range">
@@ -496,7 +534,11 @@ export function SpatialLanguageHub({
                 max="1"
                 step="0.05"
                 value={explodeRatio}
-                onChange={(e) => setExplodeRatio(parseFloat(e.target.value))}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value);
+                  setExplodeRatio(v);
+                  spatialAudio.playRadicalSnapSound(v);
+                }}
               />
             </div>
           )}

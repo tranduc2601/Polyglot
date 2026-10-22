@@ -60,6 +60,7 @@ import {
   destroySpatialOrchestrator,
 } from "./spatial-orchestrator.js";
 import { SpatialPortalButton } from "./spatial-portal.js";
+import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
 import "./style.css";
 import "./cinematic.css";
 const navigation: [string, CopyKey, typeof House][] = [
@@ -461,6 +462,7 @@ function App() {
                 disabled={pendingPreferences > 0}
               />
               <SpatialPortalButton />
+              <SpatialAudioToggle />
             </div>
           </header>
           <main>

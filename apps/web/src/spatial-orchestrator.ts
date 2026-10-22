@@ -8,6 +8,7 @@
  */
 
 import { getActiveLenis } from "./smooth-scroll.js";
+import { spatialAudio } from "./spatial-audio.js";
 
 interface SpatialOrchestratorState {
   rafId: number | null;
@@ -110,6 +111,10 @@ function triggerSpatialClickImpulse(e: MouseEvent) {
       workspace.classList.remove("spatial-recoil");
     }, 280);
   }
+
+  // Play synthesized physical micro-haptics
+  spatialAudio.playClickSound();
+  spatialAudio.playShockwaveSound();
 
   // Create an expanding 3D shockwave ripple ring at click origin
   createShockwaveRing(e.clientX, e.clientY);

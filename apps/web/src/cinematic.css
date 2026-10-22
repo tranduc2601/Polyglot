@@ -283,6 +283,41 @@ html[data-theme="dark"][data-presentation-mode="cinematic"] .card {
     0 16px 36px -8px rgba(0, 0, 0, 0.5);
 }
 
+/* Holographic Iridescent Edge Highlights on Cinematic Cards */
+html[data-presentation-mode="cinematic"] .card::before,
+html[data-presentation-mode="cinematic"] .course-card::before,
+html[data-presentation-mode="cinematic"] .stat-card::before,
+html[data-presentation-mode="cinematic"] .unit-card::before,
+html[data-presentation-mode="cinematic"] .lesson-card::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(56, 189, 248, 0.35) 0%,
+    rgba(168, 85, 247, 0.25) 35%,
+    rgba(236, 72, 153, 0.2) 65%,
+    rgba(56, 189, 248, 0.35) 100%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.3;
+  transition: opacity 0.3s ease, filter 0.3s ease;
+}
+
+html[data-presentation-mode="cinematic"] .card:hover::before,
+html[data-presentation-mode="cinematic"] .course-card:hover::before,
+html[data-presentation-mode="cinematic"] .stat-card:hover::before,
+html[data-presentation-mode="cinematic"] .unit-card:hover::before,
+html[data-presentation-mode="cinematic"] .lesson-card:hover::before {
+  opacity: 0.85;
+  filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.3));
+}
+
 /* Multi-layer Parallax Depth inside Cards */
 html[data-presentation-mode="cinematic"] .card .badge,
 html[data-presentation-mode="cinematic"] .course-card .badge {
@@ -416,6 +451,27 @@ html[data-theme="light"][data-presentation-mode="cinematic"] button.primary {
   background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(2, 132, 199, 0.35) 100%) !important;
   border-color: #38bdf8 !important;
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.35) !important;
+}
+
+.spatial-audio-btn {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+
+.spatial-audio-btn.active {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.1) 0%, rgba(2, 132, 199, 0.15) 100%) !important;
+  border-color: rgba(56, 189, 248, 0.35) !important;
+}
+
+.spatial-audio-btn.muted {
+  opacity: 0.65;
+  border-style: dashed !important;
+}
+
+.spatial-audio-btn:hover {
+  opacity: 1;
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25) !important;
 }
 
 /* Spatial Lesson 3D Inspector Trigger */
@@ -688,6 +744,64 @@ html[data-presentation-mode="basic"] .spatial-lesson-trigger-bar {
   color: #94a3b8;
   line-height: 1.35;
   display: block;
+}
+
+.tone-audition-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audition-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  letter-spacing: 0.02em;
+}
+
+.tone-pill-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.tone-audition-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  padding: 4px 6px !important;
+  height: 28px !important;
+  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #f1f5f9 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transform: none !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.tone-audition-pill:hover {
+  background: rgba(56, 189, 248, 0.18) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  color: #38bdf8 !important;
+  transform: translateY(-1px) !important;
+}
+
+.tone-audition-pill:active {
+  transform: scale(0.96) !important;
+  background: rgba(56, 189, 248, 0.28) !important;
+}
+
+.tone-audition-pill small {
+  font-size: 9px;
+  opacity: 0.7;
+  font-family: monospace;
 }
 
 .explode-slider-box {
