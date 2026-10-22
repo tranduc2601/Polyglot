@@ -13,6 +13,7 @@ import {
 import type {
   Lesson,
   Locale,
+  Question,
   Enrollment,
 } from "../../packages/contracts/index.js";
 import type { StudyPlan } from "../../packages/contracts/study-plan.js";
@@ -181,6 +182,7 @@ export async function createTutorApp(options: {
     locale: Locale,
     signal: AbortSignal,
     deadline: number,
+    practiceQuestion?: Pick<Question, "prompt" | "options">,
   ) {
     let answer = curriculumAnswer(lesson, question, locale),
       source = "curriculum",
@@ -192,6 +194,7 @@ export async function createTutorApp(options: {
         lesson,
         question: question,
         locale: locale,
+        practiceQuestion,
       }) ??
         true)
     ) {
@@ -207,6 +210,7 @@ export async function createTutorApp(options: {
           question: question,
           locale: locale,
           signal,
+          practiceQuestion,
         });
         source = provider.grounded
           ? "ai_selected_curriculum"
@@ -234,7 +238,7 @@ export async function createTutorApp(options: {
       fallback:
         !!provider &&
         !liveAI &&
-        (provider.shouldCall?.({ lesson, question, locale }) ?? true),
+        (provider.shouldCall?.({ lesson, question, locale, practiceQuestion }) ?? true),
     };
   }
   const historyGeneration = async (userId: string, tx: SqlClient = db) =>

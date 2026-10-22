@@ -117,6 +117,7 @@ export async function registerGlobalAssistant(
       locale: Locale,
       signal: AbortSignal,
       deadline: number,
+      practiceQuestion?: Pick<Question, "prompt" | "options">,
     ): Promise<{ answer: string; source: string; liveAI: boolean }>;
     answerDocument(
       input: DocumentQuestion,
@@ -525,15 +526,6 @@ export async function registerGlobalAssistant(
                 [p.userId, scopeKey],
               )
             ).rows.map((row) => row.question);
-            const contextualQuestion = resolved.practiceQuestion
-              ? JSON.stringify({
-                  practiceQuestion: {
-                    prompt: resolved.practiceQuestion.prompt,
-                    options: resolved.practiceQuestion.options ?? [],
-                  },
-                  learnerQuestion: input.question.trim(),
-                })
-              : input.question.trim();
             const followup =
               resolved.lesson && !resolved.practiceQuestion
                 ? threadFollowup(
@@ -569,10 +561,14 @@ export async function registerGlobalAssistant(
               resolved.lesson && !prepared
                 ? await deps.answerLesson(
                     resolved.lesson,
-                    contextualQuestion,
+                    input.question.trim(),
                     input.locale,
                     signal,
                     deadline,
+                    resolved.practiceQuestion ? {
+                      prompt: resolved.practiceQuestion.prompt,
+                      options: resolved.practiceQuestion.options ?? [],
+                    } : undefined,
                   )
                 : {
                     answer: prepared,

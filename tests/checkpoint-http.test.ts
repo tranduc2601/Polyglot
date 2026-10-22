@@ -132,6 +132,7 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     const repository = await createLearningRepository(db);
     let providerCalls = 0;
     let lastProviderQuestion = "";
+    let lastPracticeQuestion: unknown;
     let duringInference: (() => Promise<void>) | undefined;
     const scopedLesson = units[0]!;
     tutor = await createTutorApp({
@@ -153,9 +154,10 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
       provider: {
         kind: "local",
         shouldCall: () => true,
-        answer: async ({ lesson, question }) => {
+        answer: async ({ lesson, question, ...input }) => {
           providerCalls++;
           lastProviderQuestion = question;
+          lastPracticeQuestion = (input as {practiceQuestion?: unknown}).practiceQuestion;
           assert.equal(lesson.id, scopedLesson.id);
           assert.equal(lesson.version, scopedLesson.version);
           await duringInference?.();
@@ -657,12 +659,11 @@ test("checkpoint HTTP: gated activation, authenticated scoped protocol and recov
     });
     assert.equal(questionHelp.statusCode, 200, questionHelp.body);
     assert.equal(providerCalls, 4);
-    assert.ok(lastProviderQuestion.includes(exact.question.prompt));
-    assert.ok(
-      exact.question.options.every((option: string) =>
-        lastProviderQuestion.includes(option),
-      ),
-    );
+    assert.equal(lastProviderQuestion, "Explain this question without giving the answer.");
+    assert.deepEqual(lastPracticeQuestion, {
+      prompt: exact.question.prompt,
+      options: exact.question.options,
+    });
     assert.match(
       questionHelp.json().data.scopeRevision,
       /^checkpoint-practice:/,
