@@ -167,6 +167,7 @@ for (const [courseId, lessonId, level] of [
     await expect(
       writing.getByRole("status").filter({ hasText: "Submitted" }),
     ).toBeVisible();
+    await writing.locator(".work-review > summary").click();
     await writing
       .getByRole("button", { name: "Save self-review", exact: true })
       .click();
@@ -192,7 +193,9 @@ for (const [courseId, lessonId, level] of [
       ),
     ).toBe(true);
     await expect(writing).toHaveCount(0);
-    await expect(page.getByText(task.model, { exact: true })).toHaveCount(0);
+    await expect(
+      page.locator(".productive-grid, .work-feedback, .phonetic-word"),
+    ).toHaveCount(0);
     for (const q of source.questions) {
       if (q.type === "choice")
         await page
@@ -210,7 +213,12 @@ for (const [courseId, lessonId, level] of [
     });
     await expect(portfolio).toContainText(source.title.en!);
     await expect(portfolio).toContainText("Self-reviewed");
-    await expect(portfolio).not.toContainText("100%");
+    await expect(
+      portfolio.getByRole("columnheader", { name: "Result", exact: true }),
+    ).toHaveCount(0);
+    await expect(portfolio.getByTestId("writing-target-match")).toHaveText(
+      "Typed text match: 100%",
+    );
     const history = (await (await page.request.get("/api/v1/history")).json())
       .data;
     expect(
@@ -222,7 +230,15 @@ for (const [courseId, lessonId, level] of [
     const owner = (
       await (await page.request.get("/api/v1/work/history")).json()
     ).data;
+    expect(owner).toHaveLength(1);
     expect(owner[0].text).toBeUndefined();
     expect(owner[0].checks).toBeUndefined();
+    expect(owner[0].score).toBeUndefined();
+    expect(owner[0].result).toBeUndefined();
+    expect(owner[0].feedback.targetMatch).toEqual({
+      percent: 100,
+      exact: true,
+      metric: "nfc-grapheme-edit-v1",
+    });
   });
 }
