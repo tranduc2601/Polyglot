@@ -461,6 +461,21 @@ test("checkpoint assisted practice binds each question to its owned attempt and 
   await expect(page.getByRole("log")).not.toContainText(
     "student là người học.",
   );
+  await page.getByRole("button", { name: "Close assistant", exact: true }).click();
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  const heading = page.locator(".checkpoint-result h2");
+  await expect(heading).toHaveText("Assisted practice");
+  for (const width of [320, 375, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await heading.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const box = element.getBoundingClientRect();
+      return [...range.getClientRects()].every(
+        (line) => line.left >= box.left - 1 && line.right <= box.right + 1,
+      );
+    })).toBe(true);
+  }
 });
 
 test("course entry offers explicit dated placement reuse without another assessment or copying lesson completions", async ({
