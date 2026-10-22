@@ -604,22 +604,24 @@ export function Settings() {
       <section className="card settings-card">
         <h3>{user.name}</h3>
         <p>{user.email}</p>
-        {themeMode && changeTheme && (
-          <ThemePicker
-            locale={locale}
-            mode={themeMode}
-            onChange={changeTheme}
-            disabled={preferencesBusy}
-          />
-        )}
-        {presentationMode && changePresentationMode && (
-          <PresentationPicker
-            locale={locale}
-            mode={presentationMode}
-            onChange={changePresentationMode}
-            disabled={preferencesBusy}
-          />
-        )}
+        <div className="settings-pickers">
+          {themeMode && changeTheme && (
+            <ThemePicker
+              locale={locale}
+              mode={themeMode}
+              onChange={changeTheme}
+              disabled={preferencesBusy}
+            />
+          )}
+          {presentationMode && changePresentationMode && (
+            <PresentationPicker
+              locale={locale}
+              mode={presentationMode}
+              onChange={changePresentationMode}
+              disabled={preferencesBusy}
+            />
+          )}
+        </div>
         <h3>{t("timezone")}</h3>
         <p>Asia/Saigon</p>
         <h3>{t("ageNotice")}</h3>
@@ -658,20 +660,25 @@ export function Settings() {
               required
             />
           </label>
-          <button disabled={saving}>{saving ? t("loading") : t("save")}</button>
+          <div className="action-row">
+            <button className="primary" disabled={saving}>
+              {saving ? t("loading") : t("save")}
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                void api("/tutor/history", "DELETE")
+                  .then(() => {
+                    window.dispatchEvent(new Event("polyglot.clear-assistant"));
+                    setMessage(t("clearTutor"));
+                  })
+                  .catch((e) => setMessage(e))
+              }
+            >
+              {t("clearTutor")}
+            </button>
+          </div>
         </form>
-        <button
-          onClick={() =>
-            void api("/tutor/history", "DELETE")
-              .then(() => {
-                window.dispatchEvent(new Event("polyglot.clear-assistant"));
-                setMessage(t("clearTutor"));
-              })
-              .catch((e) => setMessage(e))
-          }
-        >
-          {t("clearTutor")}
-        </button>
         <Alert>{message}</Alert>
       </section>
       <ProductFeedbackForm key={user.id} />

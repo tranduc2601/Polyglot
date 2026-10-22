@@ -266,19 +266,21 @@ function App() {
           <small>ENGLISH / 中文 — FOUNDATION</small>
         </div>
         <div className="auth-panel">
-          {localePicker}
-          <ThemePicker
-            locale={locale}
-            mode={themeMode}
-            onChange={changeTheme}
-            disabled={pendingPreferences > 0}
-          />
-          <PresentationPicker
-            locale={locale}
-            mode={presentationMode}
-            onChange={changePresentationMode}
-            disabled={pendingPreferences > 0}
-          />
+          <div className="auth-panel-controls header-controls">
+            {localePicker}
+            <ThemePicker
+              locale={locale}
+              mode={themeMode}
+              onChange={changeTheme}
+              disabled={pendingPreferences > 0}
+            />
+            <PresentationPicker
+              locale={locale}
+              mode={presentationMode}
+              onChange={changePresentationMode}
+              disabled={pendingPreferences > 0}
+            />
+          </div>
           <Auth
             locale={locale}
             onUser={(u) => {

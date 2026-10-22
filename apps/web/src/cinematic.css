@@ -335,6 +335,48 @@ html[data-theme="light"][data-presentation-mode="cinematic"] button.primary {
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.35) !important;
 }
 
+/* Spatial Lesson 3D Inspector Trigger */
+.spatial-lesson-trigger-bar {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+}
+
+.spatial-pill-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  height: 36px !important;
+  padding: 0 16px !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(56, 189, 248, 0.4) !important;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.1) 0%, rgba(2, 132, 199, 0.18) 100%) !important;
+  color: var(--text) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  box-shadow: 0 2px 6px rgba(56, 189, 248, 0.15) !important;
+}
+
+.spatial-pill-btn:hover {
+  border-color: #38bdf8 !important;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2) 0%, rgba(2, 132, 199, 0.3) 100%) !important;
+  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3) !important;
+  transform: translateY(-1px) !important;
+}
+
+.spatial-pill-btn:active {
+  transform: translateY(2px) !important;
+}
+
+/* Basic mode hides spatial triggers */
+html[data-presentation-mode="basic"] .spatial-lesson-trigger-bar {
+  display: none !important;
+}
+
 /* Ambient Language Atlas Hero Banner */
 .cinematic-hero-banner {
   position: relative;

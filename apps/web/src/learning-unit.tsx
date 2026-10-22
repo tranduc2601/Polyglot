@@ -8,6 +8,8 @@ import { useState } from "react";
 import { writingCopy } from "./writing-copy.js";
 import { PhoneticText } from "./phonetic-text.js";
 import { lessonSourceTitle } from "./lesson-sources.js";
+import { Cube, X } from "@phosphor-icons/react";
+import { SpatialLanguageHub } from "./spatial-language-hub.js";
 
 function WritingChoices(props: {
   lesson: Lesson;
@@ -80,9 +82,10 @@ export function LearningUnitView({
   showPhonetics?: boolean;
   language: string;
 }) {
-  const { locale, user } = useApp(),
+  const { locale, user, presentationMode } = useApp(),
     copy = unitCopy(locale),
     unit = lesson.unit;
+  const [spatialFocus, setSpatialFocus] = useState<"vi" | "en" | "zh" | null>(null);
   if (!unit) return null;
   const shortWriting = unit.tasks.filter(
     (task) =>
@@ -165,6 +168,34 @@ export function LearningUnitView({
             />
           </article>
         ))}
+        {presentationMode === "cinematic" && (
+          <div className="spatial-lesson-trigger-bar">
+            <button
+              type="button"
+              className="spatial-pill-btn"
+              onClick={() =>
+                setSpatialFocus(
+                  language === "zh" ? "zh" : language === "vi" ? "vi" : "en",
+                )
+              }
+            >
+              <Cube size={16} weight="bold" color="#38bdf8" />
+              <span>
+                {language === "zh"
+                  ? locale === "vi"
+                    ? "Tách bộ thủ 3D Hán tự"
+                    : "3D Hanzi Radical Exploder"
+                  : language === "vi"
+                    ? locale === "vi"
+                      ? "Mô phỏng 3D Cung bậc Thanh điệu"
+                      : "3D Tone Contour Constellation"
+                    : locale === "vi"
+                      ? "Khảo sát 3D Trọng âm Ngữ âm"
+                      : "3D Phonetic Stress Chamber"}
+              </span>
+            </button>
+          </div>
+        )}
       </section>
       <div className="productive-grid">
         {shortWriting.length > 0 && (
@@ -214,6 +245,32 @@ export function LearningUnitView({
           </ul>
         </details>
       </section>
+      {spatialFocus && (
+        <div
+          className="spatial-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="3D Spatial Studio"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSpatialFocus(null);
+          }}
+        >
+          <div className="spatial-modal-content">
+            <button
+              className="spatial-modal-close"
+              onClick={() => setSpatialFocus(null)}
+              aria-label="Đóng 3D Studio"
+            >
+              <X size={20} weight="bold" />
+            </button>
+            <SpatialLanguageHub
+              initialFocus={spatialFocus}
+              isModal
+              onClose={() => setSpatialFocus(null)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
