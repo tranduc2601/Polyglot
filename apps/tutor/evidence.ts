@@ -2,8 +2,11 @@ import type { Lesson, Locale } from "../../packages/contracts/index.js";
 import { foundationEvidence } from "./foundations.js";
 
 const normalise = (value: string) => value.normalize("NFKC").toLowerCase();
+const segmenter = new Intl.Segmenter("und", { granularity: "word" });
 const words = (value: string): string[] =>
-  normalise(value).match(/[\p{L}\p{N}]+/gu) ?? [];
+  [...segmenter.segment(normalise(value))]
+    .filter((item) => item.isWordLike)
+    .map((item) => item.segment);
 const common = new Set(
   "what why how does do is are am can could would should the a an to of in for with me i you my your explain mean means please tell help english chinese vietnamese example difference between tôi mình bạn là có của cho với này gì sao không nào giải thích trong bài học".split(
     " ",
@@ -76,6 +79,11 @@ export function tutorEvidence(
   const context = tutorContext(lesson, locale);
   const query = normalise(question),
     anchors = quoted(question);
+  const lexical =
+    !!directTeachingQuestion(lesson, question) ||
+    /\b(?:mean|means|meaning|definition|translate|pronounce|pronunciation)\b|nghĩa|là gì|dịch|phát âm|cách đọc|什么意思|什么含义|释义|词义|怎么读|读音|发音/u.test(
+      query,
+    );
   const explicitTerms = context.vocabulary.filter((item) => {
     const term = normalise(item.term);
     return /[\u4e00-\u9fff]/u.test(term)
@@ -83,6 +91,7 @@ export function tutorEvidence(
       : words(question).includes(term);
   });
   if (
+    lexical &&
     explicitTerms.length &&
     ((anchors.length &&
       anchors.every((anchor) =>
@@ -105,7 +114,7 @@ export function tutorEvidence(
     ),
   ];
   const candidates = [
-    ...context.vocabulary.map((item) => ({
+    ...(lexical ? context.vocabulary : []).map((item) => ({
       text: `${item.term}${item.pinyin ? ` (${item.pinyin})` : ""} — ${item.meaning}`,
       term: item.term,
       priority: 3,
