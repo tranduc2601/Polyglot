@@ -507,9 +507,8 @@ test(
         fullPage: true,
       });
       const clip = await a.evaluate(
-        async ({ owner, roomId }) => {
-          const path =
-            "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/local-recordings.ts";
+        async ({ owner, roomId, sourceRoot }) => {
+          const path = sourceRoot + "/apps/web/src/local-recordings.ts";
           const store = (await import(
             path
           )) as typeof import("../../apps/web/src/local-recordings.js");
@@ -517,7 +516,7 @@ test(
           if (saved.length !== 1) throw Error("Missing owned UI-saved clip");
           const item = saved[0]!;
           const measurementPath =
-            "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/tests/fixtures/media/recorded-audio.ts";
+            sourceRoot + "/tests/fixtures/media/recorded-audio.ts";
           const { analyzeRecordedAudio } = (await import(
             measurementPath
           )) as typeof import("../fixtures/media/recorded-audio.js");
@@ -541,7 +540,11 @@ test(
             measured,
           };
         },
-        { owner: users[0]!.id, roomId },
+        {
+          owner: users[0]!.id,
+          roomId,
+          sourceRoot: "/@fs/" + process.cwd().replaceAll("\\", "/"),
+        },
       );
       const persisted = (
         await communityDb.query<{
@@ -626,9 +629,8 @@ test(
       await expect(historyB.locator("video")).toHaveCount(0);
       await expect(historyA.locator("audio")).toHaveCount(1);
       const savedVideo = await a.evaluate(
-        async ({ owner, roomId }) => {
-          const storePath =
-            "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/apps/web/src/local-recordings.ts";
+        async ({ owner, roomId, sourceRoot }) => {
+          const storePath = sourceRoot + "/apps/web/src/local-recordings.ts";
           const store = (await import(
             storePath
           )) as typeof import("../../apps/web/src/local-recordings.js");
@@ -637,7 +639,7 @@ test(
           if (items.length !== 2 || !video)
             throw Error("Missing owned UI-saved audio/video clips");
           const measurementPath =
-            "/@fs/D:/Desktop/t-i-2/outputs/polyglot-platform/tests/fixtures/media/recorded-video.ts";
+            sourceRoot + "/tests/fixtures/media/recorded-video.ts";
           const { analyzeRecordedVideo } = (await import(
             measurementPath
           )) as typeof import("../fixtures/media/recorded-video.js");
@@ -649,7 +651,11 @@ test(
             measured: await analyzeRecordedVideo(video.blob, 2),
           };
         },
-        { owner: users[0]!.id, roomId },
+        {
+          owner: users[0]!.id,
+          roomId,
+          sourceRoot: "/@fs/" + process.cwd().replaceAll("\\", "/"),
+        },
       );
       assert.equal(savedVideo.owner, users[0]!.id);
       assert.equal(savedVideo.roomId, roomId);
