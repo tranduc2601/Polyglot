@@ -55,6 +55,10 @@ import {
 import { CinematicScene } from "./cinematic-scene.js";
 import { initSmoothScroll, destroySmoothScroll } from "./smooth-scroll.js";
 import { initSpatialTilt, destroySpatialTilt } from "./spatial-tilt.js";
+import {
+  initSpatialOrchestrator,
+  destroySpatialOrchestrator,
+} from "./spatial-orchestrator.js";
 import { SpatialPortalButton } from "./spatial-portal.js";
 import "./style.css";
 import "./cinematic.css";
@@ -127,13 +131,16 @@ function App() {
     if (presentationMode === "cinematic") {
       const cleanupScroll = initSmoothScroll();
       const cleanupTilt = initSpatialTilt();
+      const cleanupOrchestrator = initSpatialOrchestrator();
       return () => {
         cleanupScroll();
         cleanupTilt();
+        cleanupOrchestrator();
       };
     } else {
       destroySmoothScroll();
       destroySpatialTilt();
+      destroySpatialOrchestrator();
     }
   }, [presentationMode, booting]);
   const go = (next: string) => {

@@ -301,6 +301,16 @@ export function CinematicScene({
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
 
+    // Whole-UI Click Spatial Impulse (Core & Camera shockwave)
+    const onSpatialImpulse = (e: Event) => {
+      const custom = e as CustomEvent<{ x: number; y: number; intensity: number }>;
+      if (!custom.detail) return;
+      coreMesh.scale.set(1.18, 1.18, 1.18);
+      cageMesh.scale.set(1.22, 1.22, 1.22);
+      camera.position.z -= 0.65;
+    };
+    window.addEventListener("polyglot:spatial-impulse", onSpatialImpulse);
+
     // Handle Resize
     const handleResize = () => {
       if (!container || !renderer) return;
@@ -353,6 +363,10 @@ export function CinematicScene({
       rootGroup.rotation.y = elapsedTime * 0.15 + mouseX * 0.4;
       rootGroup.rotation.x = mouseY * 0.25;
 
+      // Smooth recovery from click impulse
+      coreMesh.scale.lerp(new THREE.Vector3(1, 1, 1), 0.08);
+      cageMesh.scale.lerp(new THREE.Vector3(1, 1, 1), 0.08);
+
       coreMesh.rotation.y = -elapsedTime * 0.3;
       coreMesh.rotation.z = elapsedTime * 0.15;
       cageMesh.rotation.y = elapsedTime * 0.2;
@@ -404,6 +418,7 @@ export function CinematicScene({
       if (animFrameId) cancelAnimationFrame(animFrameId);
       window.removeEventListener("mousemove", handlePointerMove);
       window.removeEventListener("scroll", handleScroll);
+      window.removeEventListener("polyglot:spatial-impulse", onSpatialImpulse);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       resizeObserver.disconnect();
 

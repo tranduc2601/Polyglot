@@ -1,0 +1,259 @@
+/**
+ * Polyglot Platform - Whole-Interface 3D Spatial Motion Orchestrator
+ * Coordinates viewport-wide 3D perspective, velocity-based pitch/skew on scroll,
+ * global holographic cursor diorama tilting, and click impulse shockwaves across
+ * the entire UI in Cinematic 3D mode.
+ *
+ * Zero-overhead in Basic mode (all listeners detached, styles reset).
+ */
+
+import { getActiveLenis } from "./smooth-scroll.js";
+
+interface SpatialOrchestratorState {
+  rafId: number | null;
+  targetMouseX: number; // -1 to 1
+  targetMouseY: number; // -1 to 1
+  currentMouseX: number;
+  currentMouseY: number;
+  scrollVelocity: number;
+  dampedVelocity: number;
+  lastScrollY: number;
+  isRecoyling: boolean;
+  recoilTimer: ReturnType<typeof setTimeout> | null;
+}
+
+let state: SpatialOrchestratorState = {
+  rafId: null,
+  targetMouseX: 0,
+  targetMouseY: 0,
+  currentMouseX: 0,
+  currentMouseY: 0,
+  scrollVelocity: 0,
+  dampedVelocity: 0,
+  lastScrollY: 0,
+  isRecoyling: false,
+  recoilTimer: null,
+};
+
+let isRunning = false;
+
+// Event handlers
+let onMouseMoveHandler: ((e: MouseEvent) => void) | null = null;
+let onClickHandler: ((e: MouseEvent) => void) | null = null;
+let onScrollHandler: (() => void) | null = null;
+
+function applyViewport3DStyles() {
+  if (!isRunning) return;
+
+  // Damped interpolation for ultra-smooth movement
+  state.currentMouseX += (state.targetMouseX - state.currentMouseX) * 0.08;
+  state.currentMouseY += (state.targetMouseY - state.currentMouseY) * 0.08;
+  state.dampedVelocity += (state.scrollVelocity - state.dampedVelocity) * 0.12;
+
+  // Clamp velocity effect to reasonable limits
+  const clampedVel = Math.max(-25, Math.min(25, state.dampedVelocity));
+
+  const root = document.documentElement;
+
+  // Global mouse position (normalized -1 to 1 and in pixels)
+  root.style.setProperty("--viewport-tilt-x", (state.currentMouseY * -1.8).toFixed(3) + "deg");
+  root.style.setProperty("--viewport-tilt-y", (state.currentMouseX * 2.2).toFixed(3) + "deg");
+
+  // Scroll dynamics across the entire UI
+  root.style.setProperty("--scroll-velocity", clampedVel.toFixed(2));
+  root.style.setProperty("--scroll-pitch", (clampedVel * -0.06).toFixed(3) + "deg");
+  root.style.setProperty("--scroll-skew", (clampedVel * 0.02).toFixed(3) + "deg");
+  root.style.setProperty("--scroll-compression", (Math.abs(clampedVel) * -0.5).toFixed(1) + "px");
+
+  // Decay scroll velocity when user stops scrolling
+  state.scrollVelocity *= 0.88;
+  if (Math.abs(state.scrollVelocity) < 0.01) {
+    state.scrollVelocity = 0;
+  }
+
+  state.rafId = requestAnimationFrame(applyViewport3DStyles);
+}
+
+/**
+ * Trigger an interactive 3D spatial recoil and optical ripple from click coordinates
+ */
+function triggerSpatialClickImpulse(e: MouseEvent) {
+  const root = document.documentElement;
+  const workspace = document.querySelector(".workspace") as HTMLElement | null;
+
+  // Send coordinates of click to root for ambient lighting focus
+  const xPercent = ((e.clientX / window.innerWidth) * 100).toFixed(1);
+  const yPercent = ((e.clientY / window.innerHeight) * 100).toFixed(1);
+  root.style.setProperty("--last-click-x", `${xPercent}%`);
+  root.style.setProperty("--last-click-y", `${yPercent}%`);
+
+  // Dispatch custom spatial event for WebGL background reaction
+  window.dispatchEvent(
+    new CustomEvent("polyglot:spatial-impulse", {
+      detail: {
+        x: (e.clientX / window.innerWidth - 0.5) * 2,
+        y: (e.clientY / window.innerHeight - 0.5) * 2,
+        intensity: 1.0,
+      },
+    }),
+  );
+
+  // Apply quick tactile recoil to the workspace
+  if (workspace) {
+    workspace.classList.remove("spatial-recoil");
+    // Force DOM reflow to retrigger animation
+    void workspace.offsetWidth;
+    workspace.classList.add("spatial-recoil");
+
+    if (state.recoilTimer) clearTimeout(state.recoilTimer);
+    state.recoilTimer = setTimeout(() => {
+      workspace.classList.remove("spatial-recoil");
+    }, 280);
+  }
+
+  // Create an expanding 3D shockwave ripple ring at click origin
+  createShockwaveRing(e.clientX, e.clientY);
+}
+
+function createShockwaveRing(clientX: number, clientY: number) {
+  const ripple = document.createElement("div");
+  ripple.className = "spatial-shockwave-ring";
+  ripple.style.left = `${clientX}px`;
+  ripple.style.top = `${clientY}px`;
+  ripple.setAttribute("aria-hidden", "true");
+  document.body.appendChild(ripple);
+
+  // Remove after animation completes
+  setTimeout(() => {
+    ripple.remove();
+  }, 650);
+}
+
+/**
+ * Initialize Whole-Interface 3D Spatial Choreography
+ */
+export function initSpatialOrchestrator(): () => void {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return () => {};
+  }
+
+  // Respect reduced motion
+  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (prefersReduced) {
+    destroySpatialOrchestrator();
+    return () => {};
+  }
+
+  destroySpatialOrchestrator();
+  isRunning = true;
+
+  // Pointer movement listener
+  onMouseMoveHandler = (e: MouseEvent) => {
+    state.targetMouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+    state.targetMouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+
+    const root = document.documentElement;
+    root.style.setProperty("--mouse-px-x", `${e.clientX}px`);
+    root.style.setProperty("--mouse-px-y", `${e.clientY}px`);
+  };
+  window.addEventListener("mousemove", onMouseMoveHandler, { passive: true });
+
+  // Whole-UI Click impulse listener
+  onClickHandler = (e: MouseEvent) => {
+    // Only trigger on interactive controls or content
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.closest("button") ||
+        target.closest("a") ||
+        target.closest(".card") ||
+        target.closest(".course-card") ||
+        target.closest(".nav-item") ||
+        target.closest(".picker-control"))
+    ) {
+      triggerSpatialClickImpulse(e);
+    }
+  };
+  window.addEventListener("click", onClickHandler, { passive: true });
+
+  // Scroll listener (connects with Lenis if active, fallback to native scroll)
+  const lenis = getActiveLenis();
+  if (lenis) {
+    lenis.on("scroll", (e: any) => {
+      if (typeof e.velocity === "number") {
+        state.scrollVelocity = e.velocity * 1.5;
+      }
+    });
+  } else {
+    onScrollHandler = () => {
+      const currentScrollY = window.scrollY || document.documentElement.scrollTop;
+      const delta = currentScrollY - state.lastScrollY;
+      state.scrollVelocity = delta * 0.8;
+      state.lastScrollY = currentScrollY;
+    };
+    window.addEventListener("scroll", onScrollHandler, { passive: true });
+  }
+
+  // Start RAF loop for smooth interpolation
+  state.rafId = requestAnimationFrame(applyViewport3DStyles);
+
+  return destroySpatialOrchestrator;
+}
+
+/**
+ * Destroy and cleanly reset all 3D styles (Basic mode)
+ */
+export function destroySpatialOrchestrator() {
+  if (typeof window === "undefined" || typeof document === "undefined") return;
+
+  isRunning = false;
+
+  if (state.rafId !== null) {
+    cancelAnimationFrame(state.rafId);
+    state.rafId = null;
+  }
+
+  if (state.recoilTimer) {
+    clearTimeout(state.recoilTimer);
+    state.recoilTimer = null;
+  }
+
+  if (onMouseMoveHandler) {
+    window.removeEventListener("mousemove", onMouseMoveHandler);
+    onMouseMoveHandler = null;
+  }
+
+  if (onClickHandler) {
+    window.removeEventListener("click", onClickHandler);
+    onClickHandler = null;
+  }
+
+  if (onScrollHandler) {
+    window.removeEventListener("scroll", onScrollHandler);
+    onScrollHandler = null;
+  }
+
+  // Clean up any remaining shockwave elements
+  const shockwaves = document.querySelectorAll(".spatial-shockwave-ring");
+  for (const s of Array.from(shockwaves)) {
+    s.remove();
+  }
+
+  // Reset CSS custom properties on root
+  if (typeof document !== "undefined") {
+    const root = document.documentElement;
+    root.style.removeProperty("--viewport-tilt-x");
+    root.style.removeProperty("--viewport-tilt-y");
+    root.style.removeProperty("--scroll-velocity");
+    root.style.removeProperty("--scroll-pitch");
+    root.style.removeProperty("--scroll-skew");
+    root.style.removeProperty("--scroll-compression");
+    root.style.removeProperty("--mouse-px-x");
+    root.style.removeProperty("--mouse-px-y");
+    root.style.removeProperty("--last-click-x");
+    root.style.removeProperty("--last-click-y");
+
+    const workspace = document.querySelector(".workspace");
+    if (workspace) workspace.classList.remove("spatial-recoil");
+  }
+}

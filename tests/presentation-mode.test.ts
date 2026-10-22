@@ -12,6 +12,10 @@ import {
   paintPresentationMode,
 } from "../apps/web/src/presentation.js";
 import { initSpatialTilt, destroySpatialTilt } from "../apps/web/src/spatial-tilt.js";
+import {
+  initSpatialOrchestrator,
+  destroySpatialOrchestrator,
+} from "../apps/web/src/spatial-orchestrator.js";
 
 test("presentation helper resolves valid modes and sanitizes unknown values", () => {
   assert.equal(isPresentationMode("basic"), true);
@@ -155,5 +159,11 @@ test("presentation mode helpers handle non-browser and DOM environments safely",
     const cleanup = initSpatialTilt();
     cleanup();
     destroySpatialTilt();
+  });
+  // Spatial orchestrator safely initializes and destroys in non-browser or mock environments
+  assert.doesNotThrow(() => {
+    const cleanup = initSpatialOrchestrator();
+    cleanup();
+    destroySpatialOrchestrator();
   });
 });
