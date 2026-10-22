@@ -1,0 +1,612 @@
+import React, { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { useApp } from "./context.js";
+import {
+  Sparkle,
+  ArrowsClockwise,
+  Cube,
+  Eye,
+  SpeakerHigh,
+  Compass,
+  Planet,
+  Lightbulb,
+} from "@phosphor-icons/react";
+
+type LanguageFocus = "overview" | "vi" | "en" | "zh" | "explode";
+
+export function SpatialLanguageHub() {
+  const { locale } = useApp();
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
+  const [activeFocus, setActiveFocus] = useState<LanguageFocus>("overview");
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [explodeRatio, setExplodeRatio] = useState(0.4);
+  const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
+  const [selectedNode, setSelectedNode] = useState<{
+    title: string;
+    ipa: string;
+    meaning: string;
+    lang: "vi" | "en" | "zh";
+    detail: string;
+  }>({
+    title: "Tiếng Việt",
+    ipa: "/tiəŋ˧˦ viət̚˧˨/",
+    meaning: "Ngôn ngữ đơn lập, thanh điệu 6 cung bậc phong phú",
+    lang: "vi",
+    detail: "Âm điệu du dương với hệ thống 5 dấu thanh và nguyên âm đa dạng.",
+  });
+
+  const sceneRefs = useRef<{
+    scene: THREE.Scene;
+    camera: THREE.PerspectiveCamera;
+    renderer: THREE.WebGLRenderer;
+    rootGroup: THREE.Group;
+    radicalGroup: THREE.Group;
+    radicalMeshes: THREE.Mesh[];
+    toneGroup: THREE.Group;
+    toneMeshes: THREE.Mesh[];
+    targetCamPos: THREE.Vector3;
+    targetLookAt: THREE.Vector3;
+    animFrame: number | null;
+  } | null>(null);
+
+  useEffect(() => {
+    const container = canvasContainerRef.current;
+    if (!container) return;
+
+    const width = container.clientWidth || 800;
+    const height = 360;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+    camera.position.set(0, 4, 16);
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: "high-performance",
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(width, height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.2;
+      container.appendChild(renderer.domElement);
+    } catch {
+      return;
+    }
+
+    const domElement = renderer.domElement;
+    domElement.style.width = "100%";
+    domElement.style.height = "100%";
+    domElement.style.borderRadius = "16px";
+    domElement.style.cursor = "grab";
+
+    // Lighting (Studio 3-point light)
+    const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+    scene.add(ambient);
+
+    const keyLight = new THREE.DirectionalLight(0x38bdf8, 2.0);
+    keyLight.position.set(8, 12, 10);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.PointLight(0x34d399, 1.8, 30);
+    fillLight.position.set(-8, -4, 6);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.PointLight(0xf59e0b, 1.5, 30);
+    rimLight.position.set(6, -8, -6);
+    scene.add(rimLight);
+
+    // Root Group
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    // Floor Perspective Grid
+    const grid = new THREE.GridHelper(24, 24, 0x38bdf8, 0x1e293b);
+    grid.position.y = -3.5;
+    (grid.material as THREE.Material).transparent = true;
+    (grid.material as THREE.Material).opacity = 0.25;
+    scene.add(grid);
+
+    // Central Polyglot Sphere Core
+    const coreGeo = new THREE.IcosahedronGeometry(2.0, 2);
+    const coreMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0f172a,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.25,
+      roughness: 0.2,
+      metalness: 0.8,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.1,
+    });
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    rootGroup.add(coreMesh);
+
+    // Outer wire cage
+    const cageGeo = new THREE.IcosahedronGeometry(2.35, 1);
+    const cageMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.35,
+    });
+    const cageMesh = new THREE.Mesh(cageGeo, cageMat);
+    rootGroup.add(cageMesh);
+
+    // 1. Vietnamese Tone Nodes (Ring of 5 tones)
+    const toneGroup = new THREE.Group();
+    toneGroup.position.set(-5.5, 0.5, 0);
+    rootGroup.add(toneGroup);
+
+    const tones = [
+      { name: "Sắc (´)", pitch: "35 → 45", color: 0x34d399, pos: [0, 1.8, 0] },
+      { name: "Huyền (`)", pitch: "21", color: 0x10b981, pos: [-1.6, 0.6, 0] },
+      { name: "Hỏi (ˀ)", pitch: "313", color: 0x06b6d4, pos: [-1.0, -1.4, 0] },
+      { name: "Ngã (~)", pitch: "35 glottal", color: 0x38bdf8, pos: [1.0, -1.4, 0] },
+      { name: "Nặng (.)", pitch: "21 drop", color: 0x0284c7, pos: [1.6, 0.6, 0] },
+    ];
+
+    const toneMeshes: THREE.Mesh[] = [];
+    tones.forEach((tone) => {
+      const geo = new THREE.OctahedronGeometry(0.45, 0);
+      const mat = new THREE.MeshStandardMaterial({
+        color: tone.color,
+        emissive: tone.color,
+        emissiveIntensity: 0.3,
+        roughness: 0.3,
+        metalness: 0.7,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(tone.pos[0]!, tone.pos[1]!, tone.pos[2]!);
+      toneGroup.add(mesh);
+      toneMeshes.push(mesh);
+    });
+
+    // 2. Chinese 3D Radical Exploder (Exploded Hanzi CAD model)
+    const radicalGroup = new THREE.Group();
+    radicalGroup.position.set(5.5, 0.5, 0);
+    rootGroup.add(radicalGroup);
+
+    // Three depth layers for Hanzi "语" (Speech + Five + Mouth)
+    const radicalLayers = [
+      { label: "讠(Ngôn)", zOffset: -1.2, color: 0xf59e0b, w: 1.2, h: 2.2 },
+      { label: "五 (Ngũ)", zOffset: 0.0, color: 0xfbbf24, w: 1.4, h: 1.1 },
+      { label: "口 (Khẩu)", zOffset: 1.2, color: 0xfdba74, w: 1.3, h: 1.1 },
+    ];
+
+    const radicalMeshes: THREE.Mesh[] = [];
+    radicalLayers.forEach((layer, idx) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+        ctx.beginPath();
+        ctx.roundRect(8, 8, 112, 112, 16);
+        ctx.fill();
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 44px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(layer.label.split(" ")[0]!, 64, 64);
+      }
+      const texture = new THREE.CanvasTexture(canvas);
+      const geo = new THREE.BoxGeometry(layer.w, layer.h, 0.15);
+      const mat = new THREE.MeshStandardMaterial({
+        map: texture,
+        color: 0xffffff,
+        roughness: 0.3,
+        metalness: 0.5,
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(idx === 0 ? -1.0 : 0.8, idx === 1 ? 0.7 : -0.6, layer.zOffset);
+      radicalGroup.add(mesh);
+      radicalMeshes.push(mesh);
+    });
+
+    // Orbital dust ring
+    const ringGeo = new THREE.TorusGeometry(8.5, 0.04, 16, 100);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.4,
+    });
+    const orbitRing = new THREE.Mesh(ringGeo, ringMat);
+    orbitRing.rotation.x = Math.PI / 2.3;
+    rootGroup.add(orbitRing);
+
+    // Mouse Drag Interaction
+    let isDragging = false;
+    let prevMouseX = 0;
+    let prevMouseY = 0;
+
+    const onMouseDown = (e: MouseEvent) => {
+      isDragging = true;
+      prevMouseX = e.clientX;
+      prevMouseY = e.clientY;
+      domElement.style.cursor = "grabbing";
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (!isDragging) return;
+      const deltaX = e.clientX - prevMouseX;
+      const deltaY = e.clientY - prevMouseY;
+      prevMouseX = e.clientX;
+      prevMouseY = e.clientY;
+
+      rootGroup.rotation.y += deltaX * 0.01;
+      rootGroup.rotation.x += deltaY * 0.01;
+    };
+
+    const onMouseUp = () => {
+      isDragging = false;
+      domElement.style.cursor = "grab";
+    };
+
+    domElement.addEventListener("mousedown", onMouseDown);
+    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mouseup", onMouseUp);
+
+    // Camera Targets
+    const targetCamPos = new THREE.Vector3(0, 4, 16);
+    const targetLookAt = new THREE.Vector3(0, 0, 0);
+    const currentLookAt = new THREE.Vector3(0, 0, 0);
+
+    sceneRefs.current = {
+      scene,
+      camera,
+      renderer,
+      rootGroup,
+      radicalGroup,
+      radicalMeshes,
+      toneGroup,
+      toneMeshes,
+      targetCamPos,
+      targetLookAt,
+      animFrame: null,
+    };
+
+    // Animation Loop
+    let clock = new THREE.Clock();
+
+    const animate = () => {
+      const elapsed = clock.getElapsedTime();
+
+      // Auto-rotation if not actively dragged
+      if (autoRotate && !isDragging) {
+        rootGroup.rotation.y += 0.004;
+        coreMesh.rotation.y = -elapsed * 0.2;
+        cageMesh.rotation.y = elapsed * 0.15;
+      }
+
+      // Animate tone nodes gently
+      toneMeshes.forEach((mesh, i) => {
+        mesh.rotation.x = elapsed + i;
+        mesh.rotation.y = elapsed * 0.8 + i;
+        mesh.position.y += Math.sin(elapsed * 2 + i) * 0.002;
+      });
+
+      // Animate radical explosion distance based on explodeRatio
+      radicalMeshes.forEach((mesh, idx) => {
+        const baseZ = idx === 0 ? -1.2 : idx === 1 ? 0.0 : 1.2;
+        mesh.position.z = THREE.MathUtils.lerp(
+          mesh.position.z,
+          baseZ * (1 + explodeRatio * 2.5),
+          0.08,
+        );
+      });
+
+      // Smooth camera interpolation
+      camera.position.lerp(targetCamPos, 0.05);
+      currentLookAt.lerp(targetLookAt, 0.05);
+      camera.lookAt(currentLookAt);
+
+      renderer.render(scene, camera);
+      sceneRefs.current!.animFrame = requestAnimationFrame(animate);
+    };
+
+    sceneRefs.current.animFrame = requestAnimationFrame(animate);
+
+    // Resize Handler
+    const handleResize = () => {
+      if (!container || !renderer) return;
+      const w = container.clientWidth || 800;
+      const h = 360;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener("resize", handleResize);
+
+    return () => {
+      if (sceneRefs.current?.animFrame) {
+        cancelAnimationFrame(sceneRefs.current.animFrame);
+      }
+      domElement.removeEventListener("mousedown", onMouseDown);
+      window.removeEventListener("mousemove", onMouseMove);
+      window.removeEventListener("mouseup", onMouseUp);
+      window.removeEventListener("resize", handleResize);
+
+      coreGeo.dispose();
+      coreMat.dispose();
+      cageGeo.dispose();
+      cageMat.dispose();
+      ringGeo.dispose();
+      ringMat.dispose();
+      grid.geometry.dispose();
+
+      renderer.dispose();
+      if (domElement.parentElement) {
+        domElement.parentElement.removeChild(domElement);
+      }
+    };
+  }, [autoRotate, explodeRatio]);
+
+  // Handle focus switching
+  const handleFocusChange = (focus: LanguageFocus) => {
+    setActiveFocus(focus);
+    const refs = sceneRefs.current;
+    if (!refs) return;
+
+    if (focus === "overview") {
+      refs.targetCamPos.set(0, 4, 16);
+      refs.targetLookAt.set(0, 0, 0);
+      setSelectedNode({
+        title: "Language Atlas 3D",
+        ipa: "/'pɒliɡlɒt/",
+        meaning: "Không gian kết nối đa ngữ: Tiếng Việt • English • 中文",
+        lang: "vi",
+        detail: "Tương tác ba chiều với thanh điệu, cấu trúc câu và phép phân tích bộ thủ Hán tự.",
+      });
+    } else if (focus === "vi") {
+      refs.targetCamPos.set(-5.5, 2.0, 7.5);
+      refs.targetLookAt.set(-5.5, 0.5, 0);
+      setSelectedNode({
+        title: "Thanh điệu Tiếng Việt (6 Cung Bậc)",
+        ipa: "[a] [á] [à] [ả] [ã] [ạ]",
+        meaning: "Hệ thống thanh điệu âm vực cao - trầm tạo giai điệu cho tiếng nói",
+        lang: "vi",
+        detail: "Mỗi thanh điệu mang đường cong cao độ (F0 contour) đặc thù biểu thị ý nghĩa độc lập.",
+      });
+    } else if (focus === "en") {
+      refs.targetCamPos.set(0, 2.0, 7.5);
+      refs.targetLookAt.set(0, 0, 0);
+      setSelectedNode({
+        title: "English Linguistic Core",
+        ipa: "/ˈɪŋɡlɪʃ ˈsɪntæks/",
+        meaning: "Stress-timed rhythm, Germanic roots, and Greek-Latin prefixes",
+        lang: "en",
+        detail: "Vowel reduction (Schwa /ə/) and connected speech assimilation in real dialogue.",
+      });
+    } else if (focus === "zh" || focus === "explode") {
+      refs.targetCamPos.set(5.5, 2.0, 7.5);
+      refs.targetLookAt.set(5.5, 0.5, 0);
+      setSelectedNode({
+        title: "Hán tự 3D: Bộ Ngôn 讠+ Ngũ 五 + Khẩu 口 = Ngữ 语",
+        ipa: "/y˧˥/ (yǔ)",
+        meaning: "Phân rã không gian 3 chiều của cấu trúc chữ hình thanh",
+        lang: "zh",
+        detail: "Bộ Ngôn chỉ ý nghĩa (lời nói), Ngũ chỉ âm đọc, Khẩu diễn tả cơ quan phát âm.",
+      });
+    }
+  };
+
+  const toggleCardFlip = (id: string) => {
+    setFlippedCards((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  return (
+    <div className="spatial-hub-wrapper">
+      {/* Top Bar Navigation */}
+      <div className="spatial-hub-header">
+        <div className="hub-title-block">
+          <div className="hub-badge">
+            <Sparkle size={13} weight="fill" />
+            <span>3D SPATIAL LAB (BLENDER / CAD VIEW)</span>
+          </div>
+          <h3>
+            {locale === "vi"
+              ? "Trạm Nghiên cứu Ngôn ngữ Không gian 3D"
+              : locale === "zh"
+                ? "3D 空间语言实验室"
+                : "3D Spatial Language Hub"}
+          </h3>
+        </div>
+
+        {/* Viewport Control Buttons */}
+        <div className="hub-controls-bar">
+          <button
+            type="button"
+            className={`hub-btn ${activeFocus === "overview" ? "active" : ""}`}
+            onClick={() => handleFocusChange("overview")}
+          >
+            <Planet size={15} weight="bold" />
+            <span>{locale === "vi" ? "Toàn cảnh" : locale === "zh" ? "全景" : "Atlas"}</span>
+          </button>
+          <button
+            type="button"
+            className={`hub-btn ${activeFocus === "vi" ? "active" : ""}`}
+            onClick={() => handleFocusChange("vi")}
+          >
+            <span>🇻🇳 {locale === "vi" ? "Thanh điệu" : "Vietnamese"}</span>
+          </button>
+          <button
+            type="button"
+            className={`hub-btn ${activeFocus === "en" ? "active" : ""}`}
+            onClick={() => handleFocusChange("en")}
+          >
+            <span>🇬🇧 {locale === "vi" ? "Ngữ âm" : "English"}</span>
+          </button>
+          <button
+            type="button"
+            className={`hub-btn ${activeFocus === "zh" ? "active" : ""}`}
+            onClick={() => handleFocusChange("zh")}
+          >
+            <span>🇨🇳 {locale === "vi" ? "Tách Hán tự" : "Hanzi 3D"}</span>
+          </button>
+          <button
+            type="button"
+            className={`hub-btn icon-only ${autoRotate ? "active" : ""}`}
+            onClick={() => setAutoRotate(!autoRotate)}
+            title="Bật/Tắt tự xoay"
+          >
+            <ArrowsClockwise size={15} weight="bold" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main 3D Canvas Stage */}
+      <div className="spatial-canvas-stage" ref={canvasContainerRef}>
+        {/* Floating Inspector HUD overlay */}
+        <div className="spatial-hud-card">
+          <div className="hud-card-header">
+            <span className="hud-tag">{selectedNode.lang.toUpperCase()}</span>
+            <h4>{selectedNode.title}</h4>
+          </div>
+          <p className="hud-ipa">{selectedNode.ipa}</p>
+          <p className="hud-meaning">{selectedNode.meaning}</p>
+          <small className="hud-detail">{selectedNode.detail}</small>
+
+          {activeFocus === "zh" && (
+            <div className="explode-slider-box">
+              <label htmlFor="explode-range">
+                <span>Khoảng cách tách nét 3D:</span>
+                <strong>{Math.round(explodeRatio * 100)}%</strong>
+              </label>
+              <input
+                id="explode-range"
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={explodeRatio}
+                onChange={(e) => setExplodeRatio(parseFloat(e.target.value))}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Canvas instruction badge */}
+        <div className="canvas-instruction-pill">
+          <Compass size={14} weight="bold" />
+          <span>Kéo chuột để xoay 3D • Cuộn để phóng to</span>
+        </div>
+      </div>
+
+      {/* Interactive 3D Flip Flashcards Row */}
+      <div className="spatial-flashcards-grid">
+        {/* Flashcard 1: Tiếng Việt */}
+        <div
+          className={`flip-card-3d ${flippedCards["card-vi"] ? "flipped" : ""}`}
+          onClick={() => toggleCardFlip("card-vi")}
+          role="button"
+          tabIndex={0}
+          aria-label="Thẻ lật 3D Tiếng Việt"
+        >
+          <div className="flip-card-inner">
+            <div className="flip-card-front">
+              <span className="card-lang-badge vi-badge">🇻🇳 TIẾNG VIỆT</span>
+              <div className="glyph-3d-symbol">Trí</div>
+              <h5>Trí tuệ</h5>
+              <p className="card-phonetic">/ʈi˧˦ twê˧˨/</p>
+              <div className="flip-prompt">
+                <Eye size={14} />
+                <span>Nhấn để lật 3D xem ngữ nghĩa</span>
+              </div>
+            </div>
+            <div className="flip-card-back">
+              <span className="card-lang-badge vi-badge">PHÂN TÍCH THANH ĐIỆU</span>
+              <p className="card-definition">
+                <strong>Trí</strong>: Thanh sắc (cao độ 35). Khả năng hiểu biết sâu rộng.
+              </p>
+              <div className="tone-contour-visual">
+                <span className="tone-bar bar-low" />
+                <span className="tone-bar bar-mid" />
+                <span className="tone-bar bar-high" />
+              </div>
+              <small className="example-sentence">
+                "Học một ngày đàng, học một sàng trí khôn."
+              </small>
+            </div>
+          </div>
+        </div>
+
+        {/* Flashcard 2: English */}
+        <div
+          className={`flip-card-3d ${flippedCards["card-en"] ? "flipped" : ""}`}
+          onClick={() => toggleCardFlip("card-en")}
+          role="button"
+          tabIndex={0}
+          aria-label="Thẻ lật 3D English"
+        >
+          <div className="flip-card-inner">
+            <div className="flip-card-front">
+              <span className="card-lang-badge en-badge">🇬🇧 ENGLISH</span>
+              <div className="glyph-3d-symbol">Break</div>
+              <h5>Breakthrough</h5>
+              <p className="card-phonetic">/ˈbreɪkˌθruː/</p>
+              <div className="flip-prompt">
+                <Eye size={14} />
+                <span>Nhấn để lật 3D xem nguồn gốc</span>
+              </div>
+            </div>
+            <div className="flip-card-back">
+              <span className="card-lang-badge en-badge">ETYMOLOGY & ROOTS</span>
+              <p className="card-definition">
+                Compound of <em>break</em> (OE brecan) + <em>through</em> (OE þurh).
+              </p>
+              <div className="tone-contour-visual">
+                <span className="tone-bar bar-stress" />
+                <span className="tone-bar bar-unstress" />
+              </div>
+              <small className="example-sentence">
+                "A significant breakthrough in spatial language models."
+              </small>
+            </div>
+          </div>
+        </div>
+
+        {/* Flashcard 3: Chinese */}
+        <div
+          className={`flip-card-3d ${flippedCards["card-zh"] ? "flipped" : ""}`}
+          onClick={() => toggleCardFlip("card-zh")}
+          role="button"
+          tabIndex={0}
+          aria-label="Thẻ lật 3D 中文"
+        >
+          <div className="flip-card-inner">
+            <div className="flip-card-front">
+              <span className="card-lang-badge zh-badge">🇨🇳 中文</span>
+              <div className="glyph-3d-symbol">语</div>
+              <h5>语言 (Ngữ ngôn)</h5>
+              <p className="card-phonetic">yǔ yán</p>
+              <div className="flip-prompt">
+                <Eye size={14} />
+                <span>Nhấn để lật 3D xem cấu trúc bộ thủ</span>
+              </div>
+            </div>
+            <div className="flip-card-back">
+              <span className="card-lang-badge zh-badge">BỘ THỦ HÌNH THANH</span>
+              <p className="card-definition">
+                <strong>语</strong>: Gồm bộ <em>Ngôn 讠</em> (ý niệm lời nói) kết hợp chữ <em>Ngô 吾</em> (ngũ 五 + khẩu 口).
+              </p>
+              <div className="tone-contour-visual">
+                <span className="tone-bar bar-zh3" />
+                <span className="tone-bar bar-zh2" />
+              </div>
+              <small className="example-sentence">
+                "学一门语言，打开一扇世界的窗。"
+              </small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

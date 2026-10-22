@@ -17,6 +17,7 @@ import { learnerCopy } from "./learner-copy.js";
 import { studyDays } from "./study-calendar.js";
 import { ThemePicker } from "./theme-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
+import { SpatialLanguageHub } from "./spatial-language-hub.js";
 import { ProductFeedbackForm } from "./product-feedback.js";
 import { CourseCurriculum } from "./course-curriculum.js";
 import { curriculumCopy } from "./curriculum-copy.js";
@@ -51,25 +52,28 @@ export function Dashboard() {
         description={`${user.name}, ${t("intro")}`}
       />
       {presentationMode === "cinematic" && (
-        <div className="cinematic-hero-banner">
-          <div className="cinematic-hero-badge">
-            <span>● 3D Language Atlas Active</span>
+        <>
+          <div className="cinematic-hero-banner">
+            <div className="cinematic-hero-badge">
+              <span>● 3D Language Atlas Active</span>
+            </div>
+            <h2>
+              {locale === "vi"
+                ? "Không gian Ngôn ngữ 3D & Thao tác Tương tác Không chiều"
+                : locale === "zh"
+                  ? "3D 空间语言图谱与三维交互"
+                  : "3D Spatial Language Atlas & Interactive Exploration"}
+            </h2>
+            <p>
+              {locale === "vi"
+                ? "Trải nghiệm học đa ngôn ngữ Tiếng Việt, English và 中文 với mô phỏng không gian 3D, thanh điệu 6 cung bậc, phân rã bộ thủ Hán tự và chuyển động quán tính mượt mà."
+                : locale === "zh"
+                  ? "在沉浸式三维语言星系中探索越南语、英语与中文，实时旋转视角、三维拆解汉字部首并体验惯性滑动。"
+                  : "Explore Vietnamese, English, and Chinese in a true 3D spatial language hub: orbit camera, deconstruct Hanzi radicals, and explore phonetics."}
+            </p>
           </div>
-          <h2>
-            {locale === "vi"
-              ? "Không gian Ngôn ngữ Không gian & Chuyển động Mượt mà"
-              : locale === "zh"
-                ? "3D 语言图谱与流畅动效空间"
-                : "3D Spatial Language Atlas & Fluid Motion"}
-          </h2>
-          <p>
-            {locale === "vi"
-              ? "Trải nghiệm học đa ngôn ngữ Tiếng Việt, English và 中文 với mô phỏng không gian 3D, chiều sâu vật lý và chuyển động quán tính mượt mà."
-              : locale === "zh"
-                ? "在沉浸式三维语言星系中探索越南语、英语与中文，享受丝滑惯性滚动与动态空间透视。"
-                : "Explore Vietnamese, English, and Chinese through an immersive 3D spatial language atlas with fluid momentum scrolling and reactive depth."}
-          </p>
-        </div>
+          <SpatialLanguageHub />
+        </>
       )}
       <LoadState {...state} />
       <DailyStudyPlan />

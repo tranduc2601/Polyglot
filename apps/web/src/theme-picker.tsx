@@ -1,5 +1,8 @@
+import React from "react";
 import type { Locale, ThemeMode } from "../../../packages/contracts/index.js";
 import { translator } from "./i18n.js";
+import { Sun, Moon, Desktop } from "@phosphor-icons/react";
+
 export function ThemePicker({
   locale,
   mode,
@@ -12,9 +15,14 @@ export function ThemePicker({
   disabled?: boolean;
 }) {
   const t = translator(locale);
+  const Icon = mode === "dark" ? Moon : mode === "light" ? Sun : Desktop;
+
   return (
-    <label className="theme-picker" aria-busy={disabled}>
-      <span>{t("appearance")}</span>
+    <label className="theme-picker picker-control" aria-busy={disabled}>
+      <span className="picker-label">
+        <Icon size={14} weight="bold" className="picker-icon" />
+        <span className="picker-text">{t("appearance")}</span>
+      </span>
       <select
         data-theme-picker
         aria-label={t("appearance")}

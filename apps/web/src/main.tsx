@@ -15,6 +15,7 @@ import {
   Gear,
   SquaresFour,
   SignOut,
+  Globe,
 } from "@phosphor-icons/react";
 import type {
   Locale,
@@ -219,8 +220,11 @@ function App() {
     rememberPresentationMode(userId, next);
   }
   const localePicker = (
-    <label className="locale-picker">
-      <span>VI / EN / 中文</span>
+    <label className="locale-picker picker-control">
+      <span className="picker-label">
+        <Globe size={14} weight="bold" className="picker-icon" />
+        <span className="picker-text">VI / EN / 中文</span>
+      </span>
       <select
         aria-label="Ngôn ngữ giao diện"
         value={locale}

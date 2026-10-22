@@ -245,9 +245,393 @@ html[data-presentation-mode="cinematic"] .nav-item:active:not(:disabled) {
 }
 
 /* --------------------------------------------------------------------------
+   Spatial 3D Language Hub & Interactive Viewport
+   -------------------------------------------------------------------------- */
+.spatial-hub-wrapper {
+  position: relative;
+  border-radius: 20px;
+  padding: 24px 28px;
+  margin: 24px 0 32px;
+  background: var(--surface);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 16px 36px -10px rgba(2, 132, 199, 0.18);
+  transition: all 0.3s ease;
+}
+
+[data-theme="dark"] .spatial-hub-wrapper {
+  background: rgba(15, 23, 42, 0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: rgba(56, 189, 248, 0.25);
+  box-shadow: 
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 24px 48px -12px rgba(0, 0, 0, 0.5);
+}
+
+.spatial-hub-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.hub-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hub-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #0284c7;
+  text-transform: uppercase;
+}
+
+[data-theme="dark"] .hub-badge {
+  color: #38bdf8;
+}
+
+.hub-title-block h3 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+  letter-spacing: -0.02em;
+}
+
+.hub-controls-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  padding: 4px;
+}
+
+.hub-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: none;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  line-height: 1;
+}
+
+.hub-btn:hover {
+  color: var(--text);
+  background: rgba(148, 163, 184, 0.15);
+}
+
+.hub-btn.active {
+  background: var(--surface);
+  color: #0284c7;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] .hub-btn.active {
+  background: #1e293b;
+  color: #38bdf8;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.hub-btn.icon-only {
+  width: 32px;
+  padding: 0;
+  justify-content: center;
+}
+
+/* 3D Canvas Stage */
+.spatial-canvas-stage {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #090d16 0%, #030712 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.spatial-hud-card {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  max-width: 320px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #f8fafc;
+  z-index: 5;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+}
+
+.hud-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.hud-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #38bdf8;
+  letter-spacing: 0.05em;
+}
+
+.hud-card-header h4 {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.hud-ipa {
+  font-family: monospace;
+  font-size: 13px;
+  color: #38bdf8;
+  margin: 2px 0 6px;
+}
+
+.hud-meaning {
+  font-size: 12px;
+  color: #cbd5e1;
+  line-height: 1.4;
+  margin: 0 0 4px;
+}
+
+.hud-detail {
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.35;
+  display: block;
+}
+
+.explode-slider-box {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.explode-slider-box label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #e2e8f0;
+  margin: 0;
+}
+
+.explode-slider-box input[type="range"] {
+  width: 100%;
+  accent-color: #f59e0b;
+  cursor: pointer;
+}
+
+.canvas-instruction-pill {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: rgba(15, 23, 42, 0.7);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+/* 3D Flip Flashcards Grid */
+.spatial-flashcards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin-top: 22px;
+}
+
+@media (max-width: 900px) {
+  .spatial-flashcards-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.flip-card-3d {
+  perspective: 1200px;
+  height: 220px;
+  cursor: pointer;
+  outline: none;
+}
+
+.flip-card-3d:focus-visible .flip-card-inner {
+  box-shadow: 0 0 0 3px #38bdf8;
+}
+
+.flip-card-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.3s ease;
+  border-radius: 16px;
+}
+
+.flip-card-3d.flipped .flip-card-inner {
+  transform: rotateY(180deg);
+}
+
+.flip-card-front,
+.flip-card-back {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: 16px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.15);
+}
+
+.flip-card-front {
+  background: var(--surface);
+  color: var(--text);
+}
+
+[data-theme="dark"] .flip-card-front {
+  background: rgba(30, 41, 59, 0.7);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.flip-card-back {
+  transform: rotateY(180deg);
+  background: #0f172a;
+  color: #f8fafc;
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+.card-lang-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.glyph-3d-symbol {
+  font-size: 38px;
+  font-weight: 800;
+  color: #0284c7;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+[data-theme="dark"] .glyph-3d-symbol {
+  color: #38bdf8;
+}
+
+.flip-card-front h5 {
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.card-phonetic {
+  font-family: monospace;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 2px 0 0;
+}
+
+.flip-prompt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #0284c7;
+  font-weight: 600;
+}
+
+[data-theme="dark"] .flip-prompt {
+  color: #38bdf8;
+}
+
+.card-definition {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #e2e8f0;
+  margin: 8px 0;
+}
+
+.tone-contour-visual {
+  display: flex;
+  gap: 6px;
+  height: 24px;
+  align-items: flex-end;
+  margin: 8px 0;
+}
+
+.tone-bar {
+  width: 14px;
+  border-radius: 3px;
+  background: #38bdf8;
+}
+
+.bar-low { height: 8px; }
+.bar-mid { height: 16px; }
+.bar-high { height: 24px; background: #34d399; }
+.bar-stress { height: 24px; width: 22px; background: #f59e0b; }
+.bar-unstress { height: 10px; width: 14px; background: #64748b; }
+.bar-zh3 { height: 20px; width: 16px; background: #f59e0b; }
+.bar-zh2 { height: 14px; width: 16px; background: #38bdf8; }
+
+.example-sentence {
+  font-size: 11px;
+  font-style: italic;
+  color: #94a3b8;
+  line-height: 1.35;
+}
+
+/* --------------------------------------------------------------------------
    Basic Mode - Minimalist, Pure, Lightweight
    -------------------------------------------------------------------------- */
-html[data-presentation-mode="basic"] .cinematic-scene-container {
+html[data-presentation-mode="basic"] .cinematic-scene-container,
+html[data-presentation-mode="basic"] .spatial-hub-wrapper,
+html[data-presentation-mode="basic"] .cinematic-hero-banner {
   display: none !important;
 }
 
@@ -263,7 +647,8 @@ html[data-presentation-mode="basic"] * {
   html[data-presentation-mode="cinematic"] .course-card,
   html[data-presentation-mode="cinematic"] .stat-card,
   html[data-presentation-mode="cinematic"] .unit-card,
-  html[data-presentation-mode="cinematic"] .lesson-card {
+  html[data-presentation-mode="cinematic"] .lesson-card,
+  .flip-card-inner {
     transition: none !important;
     transform: none !important;
   }
