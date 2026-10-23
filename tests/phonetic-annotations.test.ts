@@ -2,7 +2,8 @@ import { seedLegacyLearning } from "./fixtures/legacy-learning.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID, createHash } from "node:crypto";
-import { lessons } from "../apps/learning/content.js";
+import { lessons, preEditorialLessons } from "../apps/learning/content.js";
+import { withEditorialClarification } from "../apps/learning/curriculum/editorial-clarifications.js";
 import { openDatabase } from "../packages/runtime/database.js";
 import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
 import { signAssertion } from "../packages/runtime/security.js";
@@ -24,8 +25,12 @@ test("every published pronunciation item has complete, source-bound word annotat
     const original = writingLessons.find((l) => l.id === lesson.id);
     const before =
       original ?? curriculumExpansionLessons.find((l) => l.id === lesson.id)!;
-    assert.equal(lesson.version, before.version + (original ? 2 : 0));
-    assert.equal(lesson.text, before.text);
+    const annotated = preEditorialLessons.find(
+      (item) => item.id === lesson.id,
+    )!;
+    assert.equal(annotated.version, before.version + (original ? 2 : 0));
+    assert.equal(annotated.text, before.text);
+    assert.deepEqual(lesson, withEditorialClarification(annotated));
     assert.deepEqual(lesson.questions, before.questions);
     assert.deepEqual(lesson.unit!.tasks, before.unit!.tasks);
     assert.deepEqual(
