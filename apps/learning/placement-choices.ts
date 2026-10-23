@@ -29,7 +29,9 @@ export function placementQuestion(
   const extra = options.get(JSON.stringify([lesson.id, question.id]));
   const choices = [...question.options];
   if (
-    extra?.sourceHash === sourceHash &&
+    extra &&
+    (extra.sourceHash === sourceHash ||
+      extra.successorSourceHashes?.includes(sourceHash)) &&
     choices.length === 3 &&
     !choices.includes(extra.option)
   )

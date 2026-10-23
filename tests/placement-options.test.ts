@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lessons, type ContentLesson } from "../apps/learning/content.js";
+import {
+  lessons,
+  preEditorialLessons,
+  type ContentLesson,
+} from "../apps/learning/content.js";
 import { diagnosticBank } from "../apps/learning/diagnostic.js";
 import { placementQuestion } from "../apps/learning/placement-choices.js";
 import authored from "../apps/learning/placement-options.json" with { type: "json" };
@@ -90,4 +94,46 @@ test("placement keeps an administrator's choices when the source has changed", (
   )!;
   assert.deepEqual([...q.options!].sort(), ["Approved", "Declined"]);
   assert.equal(q.answer, "Approved");
+});
+
+test("editorial placement retains both exact source bindings while unrelated source edits cannot reuse a distractor", () => {
+  const original = preEditorialLessons.find((l) => l.id === "en-c1-05")!;
+  const revised = lessons.find((l) => l.id === original.id)!;
+  const binding = authored.find((item) => item.lessonId === original.id)!;
+  assert.equal(
+    binding.sourceHash,
+    "9bf027b87da4e80a648ab56715f5bd4b959d5120e5c0d74ab2f184e690898fc4",
+  );
+  assert.notEqual(original.text, revised.text);
+  for (const lesson of [original, revised]) {
+    const saved = structuredClone(lesson);
+    const question = lesson.questions.find((q) => q.id === binding.questionId)!;
+    const prepared = placementQuestion(lesson, question, "editorial-bindings");
+    assert.equal(prepared.options?.length, 4, `version ${lesson.version}`);
+    assert.ok(prepared.options.includes(binding.option));
+    assert.equal(prepared.answer, question.answer);
+    assert.deepEqual(
+      lesson,
+      saved,
+      "Pinned source and questions stay immutable",
+    );
+  }
+  for (const field of ["text", "prompt", "options", "answer"] as const) {
+    const changed = structuredClone(revised);
+    const question = changed.questions.find(
+      (q) => q.id === binding.questionId,
+    )!;
+    if (field === "text") changed.text += " An unrelated administrator edit.";
+    else if (field === "options") question.options![0] += " revised";
+    else if (field === "answer")
+      question.answer = question.options!.find((v) => v !== question.answer)!;
+    else question.prompt += " Revised question.";
+    assert.notDeepEqual(changed, revised, `${field}: the fixture must change`);
+    const prepared = placementQuestion(changed, question, "edited-binding");
+    assert.deepEqual(
+      [...prepared.options!].sort(),
+      [...question.options!].sort(),
+      `${field}: an unreviewed source must retain its own choices`,
+    );
+  }
 });

@@ -465,6 +465,9 @@
     "lessonId": "en-c1-05",
     "questionId": "en-c1-05-q1",
     "sourceHash": "9bf027b87da4e80a648ab56715f5bd4b959d5120e5c0d74ab2f184e690898fc4",
+    "successorSourceHashes": [
+      "127d880114be6f14f01b99973787c7118c9ab7830feb39c98e14974468a58a77"
+    ],
     "option": "The organiser checked and rejected every backup venue",
     "rationale": "Source B establishes an unchecked backup and late notice, not a completed exhaustive search."
   },

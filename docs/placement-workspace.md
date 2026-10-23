@@ -34,6 +34,11 @@ ID, prompt, original choices, correct answer and passage. Administrator changes
 that alter this evidence keep their own choices. Existing issued snapshots and
 published lesson content remain unchanged.
 
+The C1 festival clarification retains the original source hash and explicitly
+lists the reviewed successor hash. Both exact passages retain the same fourth
+choice and answer. Further passage, question, answer or option changes still
+invalidate that binding; no source-hash check is bypassed for editorial content.
+
 Ordering varies by learner and question, so the added option is not always D.
 The original correct answer stays unchanged and never appears as a key in the
 issued DTO. Tests check all 176 source bindings, normalised uniqueness, the four
