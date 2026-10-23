@@ -1,10 +1,12 @@
 # Examination observations: measured support and limits
 
-The verification matrix below records isolated checks from 2026-10-20. As of
+The verification matrix below includes isolated checks from 2026-10-20. As of
 2026-10-23, P07 publication and P08 canonical acceptance are complete under their
 own evidence; they do not accept P09. Separate owned QA backend revalidation,
-guarded migrations and canonical HTTP integration have passed; the native
-browser/device gate and final review remain open. See
+guarded migrations and canonical HTTP integration have passed. Current Basic
+frontend source635e70cb also passed the original headless application assertions
+for English/Chinese, after repairing the test witness. Physical/device/Cinematic
+acceptance and final review remain open. See
 `exam-observation-current-native-evidence.json` for those bounded results.
 The user owns the current frontend at http://localhost:5173; preserve its work.
 See backend-frontend-handoff.md for the connection and current API contract.
@@ -85,8 +87,14 @@ disabled focus emulation, minimize/restore requests and freeze/resume. It waited
 250ms before each snapshot; visibility stayed visible even when focus became
 false. See `exam-observation-headless-capability-evidence.json`. This probe did
 not load the application or audio assets and does not certify publication,
-physical desktop actions or other engines. The previous failing hidden-witness
-precondition remains unfulfilled; no assertion was weakened to make P09 pass.
+physical desktop actions or other engines. A subsequent loopback HTTP-reload
+fixture did produce a trusted native hidden event: synchronous storage retained
+it while console and exposed async bindings lost it during document destruction.
+The corrected independent witness enabled both application cases to pass all20
+original assertions and16original expect statements, with an extra initial-witness
+precondition. See `p09-current-frontend-evidence.json`. Old failed proofs remain
+historical failures; no visibility property or event was faked and no assertion
+was weakened. This certifies the tested headless application paths only.
 
 | Scenario                                                                                    | Current status        | Required acceptance evidence                                                                                   |
 | ------------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -94,7 +102,7 @@ precondition remains unfulfilled; no assertion was weakened to make P09 pass.
 | Actual OS Chinese/Vietnamese IME composition during an exam                                 | Unverified            | Native IME input without early save, lost draft or timer reset                                                 |
 | Android and iOS hardware                                                                    | Unverified            | Actual capability/preflight and practice behavior on supported devices                                         |
 | Safari, Firefox and other desktop engines                                                   | Unverified            | Engine-specific runs; user-agent emulation is insufficient                                                     |
-| P09 on canonical 20 unit courses, live Gateway/Identity flow, historical preservation | Separate QA HTTP passed; browser gate incomplete | Real HTTP covers17courses and4other scopes; backups and pre-migration original-column preservation are recorded. Later legitimate quota changes and ephemeral rate retention are qualified in `tutor-natural-help-evidence.json`. No current-FE or physical-device acceptance follows. |
+| P09 on canonical 20 unit courses, live Gateway/Identity flow, historical preservation | Canonical HTTP and source635e70cb Basic headless application paths passed; physical gate open | HTTP covers17courses and4other scopes; new UI runs cover EN1280px/ZH320px. Accepted-answer recovery, server clock, writer conflict and actual native observations are verified. Durable data retention was rechecked with the existing quota/rate qualifications. No physical mobile, latest concurrent FE or Cinematic acceptance follows. |
 
 Do not present unverified engines as supported or unsupported from their name
 alone. Runtime preflight determines whether a formal start is currently possible;
