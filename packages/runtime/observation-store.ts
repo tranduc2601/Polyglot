@@ -7,6 +7,7 @@ import {
   validObservationBatch,
   type ExamObservation,
   type ObservationBatch,
+  type ObservationAppendAck,
 } from "../contracts/exam-observation.js";
 
 interface Subject {
@@ -68,6 +69,11 @@ export async function createObservationStore(
       principal: Principal,
       resourceId: string,
     ): Promise<Subject>;
+    afterAppend?(
+      tx: SqlClient,
+      principal: Principal,
+      resourceId: string,
+    ): Promise<Pick<ObservationAppendAck, "integrity" | "result">>;
   },
 ) {
   if (!/^[a-z][a-z0-9-]{1,79}$/.test(options.migrationVersion))
@@ -418,7 +424,7 @@ export async function createObservationStore(
           !newEvents.length &&
           batch.reportedDroppedThrough <= epoch.reported_dropped
         )
-          return ack;
+          return { ...ack, ...(await options.afterAppend?.(tx, p, id)) };
         if (subject.closed || +stamp >= +subject.expiresAt)
           return fail("OBSERVATION_CLOSED");
         if (
@@ -478,7 +484,7 @@ export async function createObservationStore(
           "UPDATE exam_observation_subjects SET event_count=event_count+$3 WHERE resource_id=$1 AND user_id=$2",
           [id, p.userId, newEvents.length],
         );
-        return ack;
+        return { ...ack, ...(await options.afterAppend?.(tx, p, id)) };
       });
     },
     async summary(p: Principal, id: string, ownerId = p.userId) {

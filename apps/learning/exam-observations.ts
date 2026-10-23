@@ -4,6 +4,7 @@ import { createObservationStore } from "../../packages/runtime/observation-store
 import type { ContentLesson } from "./content.js";
 import type { CheckpointSnapshot } from "./checkpoint-attempt.js";
 import { createObservationReviewStore } from "../../packages/runtime/observation-review.js";
+import { finalizePlacementIntegrity } from "./placement-integrity.js";
 
 export async function createLearningObservations(db: Database) {
   await db.migrate(
@@ -28,7 +29,7 @@ export async function createLearningObservations(db: Database) {
           submitted_answers?: Record<string, string> | null;
           observation_answered_ids: string[] | null;
         }>(
-          "SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR SHARE",
+          "SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
           [id, p.userId],
         )
       ).rows[0];
@@ -74,6 +75,8 @@ export async function createLearningObservations(db: Database) {
         closed: !!row.submitted_at || !!row.cancelled_at,
       };
     },
+    afterAppend: (tx, principal, id) =>
+      finalizePlacementIntegrity(tx, principal, id),
   });
   return {
     ...observations,

@@ -56,6 +56,13 @@ import {
   reusePlacementAccess,
 } from "./course-access.js";
 import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
+import {
+  finalizePlacementIntegrity,
+  initialPlacementIntegrity,
+  migratePlacementIntegrity,
+  placementReview,
+} from "./placement-integrity.js";
+import type { ExamIntegrity } from "../../packages/contracts/index.js";
 
 interface AttemptRow {
   id: string;
@@ -71,6 +78,7 @@ interface AttemptRow {
   submitted_at: Date | null;
   cancelled_at: Date | null;
   payload_hash: string | null;
+  exam_integrity: ExamIntegrity | null;
 }
 const viewEnrollment = (row: EnrollmentRow): Enrollment => ({
   curriculumRevision: row.curriculum_revision,
@@ -119,6 +127,9 @@ const attemptView = (row: AttemptRow) => ({
   courseId: row.course_id,
   lessonId: row.lesson_id,
   mode: row.mode,
+  ...(row.mode === "placement" && (row.exam_integrity || !row.submitted_at)
+    ? { integrity: row.exam_integrity ?? initialPlacementIntegrity() }
+    : {}),
   questions: publicLesson(row.content).questions.map((question) => ({
     ...question,
     ...(row.content.diagnostic || row.content.assessmentReading
@@ -215,6 +226,7 @@ export async function createLearningRepository(
   );
   await migrateCurriculumReleases(db);
   await migrateCurriculumUpgrades(db);
+  await migratePlacementIntegrity(db);
   await db.transaction(preserveExistingCurricula);
   await db.transaction(async (tx) => {
     for (const [code, name, state] of [
@@ -822,9 +834,14 @@ export async function createLearningRepository(
         principal.userId,
         lesson.courseId,
       );
-      if (await entryAssessmentRequired(
-        db, principal.userId, lesson.courseId, enrollment.placement_level,
-      ))
+      if (
+        await entryAssessmentRequired(
+          db,
+          principal.userId,
+          lesson.courseId,
+          enrollment.placement_level,
+        )
+      )
         throw new AppError(
           409,
           "PLACEMENT_REQUIRED",
@@ -1106,6 +1123,13 @@ export async function createLearningRepository(
         }
         const payloadHash = digestAnswers(answers);
         if (attempt.submitted_at) {
+          const existing = (
+            await tx.query<{ result: Grade }>(
+              "SELECT result FROM learning_results WHERE attempt_id=$1",
+              [id],
+            )
+          ).rows[0]!.result;
+          if (existing.integrity?.terminationReason) return existing;
           if (!deadlineOnly && attempt.payload_hash !== payloadHash)
             throw new AppError(
               409,
@@ -1168,6 +1192,13 @@ export async function createLearningRepository(
           feedback,
           assisted: attempt.mode === "practice",
           ...(deadlineOnly ? { outcome: "deadline" as const } : {}),
+          ...(attempt.mode === "placement"
+            ? {
+                integrity:
+                  attempt.exam_integrity ?? initialPlacementIntegrity(),
+                review: placementReview(attempt.content, answers),
+              }
+            : {}),
         };
         await tx.query(
           "UPDATE learning_attempts SET submitted_at=now(),payload_hash=$2 WHERE id=$1",
@@ -1457,10 +1488,29 @@ export async function createLearningRepository(
         ).rows.length > 0
       );
     },
+    async abandonPlacement(principal: Principal, id: string) {
+      return db.transaction(
+        async (tx) =>
+          (await finalizePlacementIntegrity(tx, principal, id, "abandoned"))
+            .result!,
+      );
+    },
     async cancelAttempt(principal: Principal, id: string) {
       const checkpoints = await checkpointRepository();
       if (checkpoints && (await checkpoints.hasAttempt(principal, id)))
         return checkpoints.cancel(principal, id);
+      const owned = (
+        await db.query<{ mode: string }>(
+          "SELECT mode FROM learning_attempts WHERE id=$1 AND user_id=$2",
+          [id, principal.userId],
+        )
+      ).rows[0];
+      if (owned?.mode === "placement") {
+        await db.transaction((tx) =>
+          finalizePlacementIntegrity(tx, principal, id, "abandoned"),
+        );
+        return { cancelled: true };
+      }
       const row = (
         await db.query(
           "UPDATE learning_attempts SET cancelled_at=COALESCE(cancelled_at,now()) WHERE id=$1 AND user_id=$2 AND submitted_at IS NULL RETURNING id",

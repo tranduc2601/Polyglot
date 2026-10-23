@@ -126,6 +126,14 @@ interface AttemptBase {
   answerRevision?: number;
   result?: Grade;
   state?: "open" | "submitted" | "cancelled";
+  integrity?: ExamIntegrity;
+}
+
+export interface ExamIntegrity {
+  policyRevision: "tab-switch-stop-v1";
+  tabSwitchCount: number;
+  tabSwitchLimit: 3;
+  terminationReason?: "tab-switch-limit" | "abandoned";
 }
 
 export type CheckpointAttempt = AttemptBase & {
@@ -151,7 +159,14 @@ export interface Grade {
   total: number;
   feedback: { questionId: string; correct: boolean; explanation?: string }[];
   assisted: boolean;
-  outcome?: "deadline";
+  outcome?: "deadline" | "tab-switch-limit" | "abandoned";
+  integrity?: ExamIntegrity;
+  review?: (Question & {
+    correctOption: string;
+    selectedOption: string | null;
+    correct: boolean;
+    explanation: string;
+  })[];
   checkpoint?: CheckpointOutcome;
 }
 export interface Ticket {

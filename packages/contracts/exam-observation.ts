@@ -1,3 +1,12 @@
+import type { ExamIntegrity, Grade } from "./index.js";
+
+export interface ObservationAppendAck {
+  sessionEpoch: string;
+  acknowledged: number[];
+  integrity?: ExamIntegrity;
+  result?: Grade;
+}
+
 export const OBSERVATION_LIMITS = Object.freeze({
   maxBatchBytes: 16 * 1024,
   maxBatchEvents: 20,
