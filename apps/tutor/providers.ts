@@ -31,12 +31,9 @@ function practiceExplanation({ question, practiceQuestion }: TutorQuestion) {
       /\s+và (?:cho|lấy)(?: tôi| em| mình)? (?:một )?ví dụ[.!?]*$/iu,
       "",
     );
-  return (
+  const explainsExercise =
     !!practiceQuestion &&
     !/["“‘«]|\b(?:mean|means|meaning|definition|translate|pronounce|pronunciation)\b|nghĩa|là gì|dịch|phát âm|cách đọc|什么意思|怎么读|发音/iu.test(
-      request,
-    ) &&
-    !/\b(?:and|also|then)\b|\s+và\s+|rồi|đồng thời|同时|另外|顺便/iu.test(
       request,
     ) &&
     /\b(?:this|current|practice) (?:question|exercise|sentence)\b|câu hỏi này|câu này|bài tập này|bài này|这道题|这题|本题|这个问题|这句话|这段话/iu.test(
@@ -44,13 +41,20 @@ function practiceExplanation({ question, practiceQuestion }: TutorQuestion) {
     ) &&
     /\b(?:explain|help|stuck|confused|understand)\b|chưa hiểu|không hiểu|giải thích|hướng dẫn|giúp|看不懂|不明白|解释|讲解/iu.test(
       request,
-    )
-  );
+    );
+  if (!explainsExercise) return;
+  return /\b(?:and|also|then)\b|\s+và\s+|rồi|đồng thời|同时|另外|顺便/iu.test(
+    request,
+  )
+    ? "mixed"
+    : "exercise";
 }
 
 function coachingEvidence(input: TutorQuestion) {
   const { lesson, question, locale, practiceQuestion } = input;
-  if (practiceExplanation(input)) {
+  const intent = practiceExplanation(input);
+  if (intent === "mixed") return [];
+  if (intent === "exercise") {
     const source = {
       ...lesson,
       text: [
@@ -102,7 +106,7 @@ export function ollamaProvider(config?: {
       signal?.throwIfAborted();
       const input = { lesson, question, locale, practiceQuestion };
       const evidence = coachingEvidence(input);
-      const explainPractice = practiceExplanation(input);
+      const explainPractice = practiceExplanation(input) === "exercise";
       const teaching =
         explainPractice && lesson.audioLocale.split("-")[0] !== locale
           ? (tutorContext(lesson, locale).unit?.teachingPoints.map(

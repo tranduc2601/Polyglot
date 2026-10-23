@@ -263,6 +263,17 @@ test("current-exercise context preserves an explicit word request and never turn
     false,
     "Mixed requests cannot borrow the exercise as proof for an unrelated request",
   );
+  assert.equal(
+    provider.shouldCall!({
+      lesson,
+      question:
+        "I am stuck on this question, and tell me the weather in Paris.",
+      locale: "en",
+      practiceQuestion,
+    }),
+    false,
+    "Mixed learner self-reference cannot fall back to the I am grammar evidence",
+  );
   selection = [];
   assert.equal(
     await provider.answer({
