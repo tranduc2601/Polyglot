@@ -565,6 +565,21 @@ export async function createLearningRepository(
         questionId,
       );
     },
+    async placementAnswerReview(principal: Principal, id: string) {
+      const row = (await db.query<AttemptRow & {result: Grade | null}>(
+        "SELECT a.*,r.result FROM learning_attempts a LEFT JOIN learning_results r ON r.attempt_id=a.id WHERE a.id=$1 AND a.user_id=$2", [id, principal.userId],
+      )).rows[0];
+      if (!row) throw new AppError(404,"ATTEMPT_NOT_FOUND","Attempt not found.");
+      if (row.mode !== "placement" || !row.submitted_at || !row.result)
+        throw new AppError(409,"ATTEMPT_NOT_FINISHED","Finish this placement before reviewing its answers.");
+      if (row.result.review) return row.result.review;
+      const known = digestAnswers(row.saved_answers) === row.payload_hash;
+      return placementReview(row.content, known ? row.saved_answers : {}).map(question => ({
+        ...question,
+        correct: row.result!.feedback.find(item => item.questionId === question.id)?.correct ?? false,
+        selectionKnown: known,
+      }));
+    },
     async attempt(principal: Principal, id: string): Promise<Attempt> {
       const checkpoints = await checkpointRepository();
       if (checkpoints && (await checkpoints.hasAttempt(principal, id)))

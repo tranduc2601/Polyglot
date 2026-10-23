@@ -164,6 +164,7 @@ export interface Grade {
   review?: (Question & {
     correctOption: string;
     selectedOption: string | null;
+    selectionKnown?: boolean;
     correct: boolean;
     explanation: string;
   })[];

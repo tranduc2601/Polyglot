@@ -5,7 +5,7 @@ import { useExamObservation } from "./use-exam-observation.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
 import { ExamReviewPanel } from "./exam-review.js";
 import { installExamSession, flushExamEvents } from "./exam-session.js";
-import { AssessmentResultReview } from "./assessment-result.js";
+import { OwnedAssessmentResultReview } from "./assessment-result.js";
 import { examFeedbackCopy } from "./exam-feedback-copy.js";
 import { readingParagraphs } from "./assessment-passage.js";
 import type {
@@ -511,8 +511,8 @@ export function LessonPage({
               <p>
                 {result.correct} / {result.total}
               </p>
-              <AssessmentResultReview result={result} locale={locale} />
-              {!result.review?.length && result.feedback.map((f) => (
+              {attempt?.mode === "placement" && <OwnedAssessmentResultReview result={result} locale={locale} />}
+              {attempt?.mode !== "placement" && !result.review?.length && result.feedback.map((f) => (
                 <p key={f.questionId}>
                   <Badge>{t(f.correct ? "correct" : "incorrect")}</Badge>{" "}
                   {f.explanation ??

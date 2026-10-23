@@ -509,6 +509,11 @@ export async function createLearningApp({
   app.get("/v1/study-plan", async (request) => ({
     data: await repository.studyPlan(principalOf(request, secret)),
   }));
+  app.get<{ Params: { id: string } }>(
+    "/v1/attempts/:id/answer-review",
+    {schema:{params:objectSchema({id:{type:"string",format:"uuid"}})}},
+    async request => ({data:await repository.placementAnswerReview(principalOf(request,secret),request.params.id)}),
+  );
   app.post<{ Params: { id: string }; Body: Record<string, never> }>(
     "/v1/attempts/:id/abandon",
     {

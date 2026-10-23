@@ -388,3 +388,20 @@ test("voluntary placement abandonment persists zero when observation collection 
     await db.close();
   }
 });
+test('older completed placement exposes its frozen key without rewriting the stored grade',async()=>{
+ const db=await openDatabase({name:'legacy-placement-answer-review'}),secret='legacy-final-review-test-secret';
+ const app=await createLegacyLearningApp({db,secret,authorize:async p=>p});
+ const owner=randomUUID(),headers={authorization:`Bearer ${signAssertion({userId:owner,sessionId:randomUUID(),role:'learner'},secret)}`};
+ try{
+  await app.inject({method:'POST',url:'/v1/enrollments',headers,payload:{courseId:'en-a1',goals:[]}});
+  const attempt=(await app.inject({method:'POST',url:'/v1/placement',headers,payload:{courseId:'en-a1'}})).json().data;
+  assert.equal((await app.inject({method:'GET',url:`/v1/attempts/${attempt.id}/answer-review`,headers})).statusCode,409);
+  const content=(await db.query<{content:ContentLesson}>('SELECT content FROM learning_attempts WHERE id=$1',[attempt.id])).rows[0]!.content;
+  const submitted=(await app.inject({method:'POST',url:`/v1/attempts/${attempt.id}/submit`,headers,payload:{answers:{}}})).json().data;
+  const {review,...legacy}=submitted;await db.query('UPDATE learning_results SET result=$2 WHERE attempt_id=$1',[attempt.id,JSON.stringify(legacy)]);
+  const response=await app.inject({method:'GET',url:`/v1/attempts/${attempt.id}/answer-review`,headers});assert.equal(response.statusCode,200);
+  assert.equal(response.json().data.length,content.questions.length);assert.equal(response.json().data[0].correctOption,content.questions[0]!.answer);
+  assert.deepEqual((await db.query('SELECT result FROM learning_results WHERE attempt_id=$1',[attempt.id])).rows[0]!.result,legacy);
+  const stranger={authorization:`Bearer ${signAssertion({userId:randomUUID(),sessionId:randomUUID(),role:'learner'},secret)}`};assert.equal((await app.inject({method:'GET',url:`/v1/attempts/${attempt.id}/answer-review`,headers:stranger})).statusCode,404);
+ }finally{await app.close();await db.close();}
+});
