@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "node scripts/dev.mjs",
+    "dev:lan": "tsx scripts/dev-lan.ts",
     "test": "tsx --test --test-concurrency=2 tests/**/*.test.ts",
     "typecheck": "tsc --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
     "build": "vite build --config apps/web/vite.config.ts",
