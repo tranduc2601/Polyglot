@@ -4,6 +4,8 @@ The user authorized P10 verification on separate private QA while P09 stays open
 
 This is a source contract, checked against `apps/community/media.ts`, `apps/community/media-ice.ts` and `packages/contracts/media-consent.ts`. Runtime evidence and its limits are recorded separately in `media-current-native-evidence.json`.
 
+The subsequent full Basic application integration is recorded in [media-full-app-qa-evidence.json](media-full-app-qa-evidence.json): one passed native browser test with synthetic capture sources, real login/navigation and five backend services on separate QA. This does not close physical hardware, TURN or P09 acceptance.
+
 ## Gateway requests
 
 Use the existing authenticated `/api` proxy and mutation-origin handling. Routes below include the Gateway prefix. UUID identifiers and exact object schemas are required; successful responses use `{data: ...}`.
