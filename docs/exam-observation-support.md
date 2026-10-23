@@ -2,8 +2,10 @@
 
 The verification matrix below records isolated checks from 2026-10-20. As of
 2026-10-23, P07 publication and P08 canonical acceptance are complete under their
-own evidence; they do not activate or accept P09. P09 backend revalidation,
-guarded migrations, canonical integration and the final review remain open.
+own evidence; they do not accept P09. Separate owned QA backend revalidation,
+guarded migrations and canonical HTTP integration have passed; the native
+browser/device gate and final review remain open. See
+`exam-observation-current-native-evidence.json` for those bounded results.
 The user owns the current frontend at http://localhost:5173; preserve its work.
 See backend-frontend-handoff.md for the connection and current API contract.
 Browser statistics are estimates; the server does not attest which other
@@ -83,7 +85,7 @@ limit or guarantee against unrelated workloads saturating the pool. See
 | Actual OS Chinese/Vietnamese IME composition during an exam                                 | Unverified            | Native IME input without early save, lost draft or timer reset                                                 |
 | Android and iOS hardware                                                                    | Unverified            | Actual capability/preflight and practice behavior on supported devices                                         |
 | Safari, Firefox and other desktop engines                                                   | Unverified            | Engine-specific runs; user-agent emulation is insufficient                                                     |
-| P09 on canonical 20 unit courses, live Gateway/Identity flow, historical preservation | Pending P09 activation | P07/P08 have their own closed evidence; fresh observation migration backups, original-column preservation and actual P09 integration are still required |
+| P09 on canonical 20 unit courses, live Gateway/Identity flow, historical preservation | Separate QA HTTP passed; browser gate incomplete | Real HTTP covers17courses and4other scopes; backups and pre-migration original-column preservation are recorded. Later legitimate quota changes and ephemeral rate retention are qualified in `tutor-natural-help-evidence.json`. No current-FE or physical-device acceptance follows. |
 
 Do not present unverified engines as supported or unsupported from their name
 alone. Runtime preflight determines whether a formal start is currently possible;

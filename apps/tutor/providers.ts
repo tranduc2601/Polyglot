@@ -218,7 +218,16 @@ export function ollamaProvider(config?: {
         !selected.includes(localizedGuidance)
       )
         selected.unshift(localizedGuidance);
-      return selected.join("\n\n");
+      return [...new Set(selected)]
+        .filter(
+          (text) =>
+            !selected.some(
+              (other) =>
+                other.length > text.length &&
+                `\n${other}\n`.includes(`\n${text}\n`),
+            ),
+        )
+        .join("\n\n");
     },
   };
 }

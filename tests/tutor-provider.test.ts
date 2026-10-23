@@ -125,6 +125,121 @@ test("ordinary stuck requests retrieve the owned exercise instead of treating le
     });
 });
 
+test("local tutor does not repeat a complete explanation already contained in another selected teaching block", async (t) => {
+  const lesson = publicLesson(lessons.find((l) => l.id === "zh-greetings")!);
+  const input = {
+    lesson,
+    question: "我看不懂这个问题，可以一步一步解释吗？",
+    locale: "zh" as const,
+    practiceQuestion: {
+      prompt: "这段话先做什么，再说名字？",
+      options: [
+        "先问候，再介绍自己。",
+        "先问价格，再说名字。",
+        "先说再见，再问候。",
+        "先说时间，再问地点。",
+      ],
+    },
+  };
+  const explanation = tutorContext(lesson, "zh").explanation;
+  let expected = "";
+  let reverse = false;
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: unknown, options?: RequestInit) => {
+      const payload = JSON.parse(
+        JSON.parse(options!.body as string).messages[1].content,
+      );
+      const evidence: string[] = payload.evidence;
+      const short = evidence.indexOf(explanation);
+      const full = evidence.findIndex(
+        (text) =>
+          text !== explanation && text.split("\n").includes(explanation),
+      );
+      assert.ok(
+        short >= 0 && full >= 0,
+        "Real Chinese curriculum supplies overlapping teaching evidence",
+      );
+      expected = evidence[full]!;
+      return new Response(
+        JSON.stringify({
+          done: true,
+          done_reason: "stop",
+          message: {
+            content: JSON.stringify({
+              evidence: reverse ? [short, full] : [full, short],
+            }),
+          },
+        }),
+      );
+    },
+  );
+  const provider = ollamaProvider({
+    url: "http://127.0.0.1:11435",
+    model: "qwen3:4b-instruct",
+  })!;
+  for (reverse of [false, true]) {
+    const answer = await provider.answer(input);
+    assert.equal(
+      answer,
+      expected,
+      "Keep the full exact authored block once, regardless of model selection order",
+    );
+    assert.equal(answer.split(explanation).length - 1, 1);
+  }
+});
+
+test("local tutor preserves a selected phrase when it is only part of another evidence line", async (t) => {
+  const source = publicLesson(lessons.find((l) => l.id === "zh-greetings")!);
+  const phrase = "“你好”是问候语。“我叫……”用来介绍名字。";
+  const lesson = {
+    ...source,
+    explanation: { ...source.explanation, zh: phrase },
+  };
+  let expected = "";
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: unknown, options?: RequestInit) => {
+      const payload = JSON.parse(
+        JSON.parse(options!.body as string).messages[1].content,
+      );
+      const evidence: string[] = payload.evidence;
+      const short = evidence.indexOf(phrase);
+      const full = evidence.findIndex((text) => text.startsWith("理解用法\n"));
+      assert.ok(short >= 0 && full >= 0);
+      expected = `${evidence[full]}\n\n${phrase}`;
+      return new Response(
+        JSON.stringify({
+          done: true,
+          done_reason: "stop",
+          message: { content: JSON.stringify({ evidence: [full, short] }) },
+        }),
+      );
+    },
+  );
+  const provider = ollamaProvider({
+    url: "http://127.0.0.1:11435",
+    model: "qwen3:4b-instruct",
+  })!;
+  const answer = await provider.answer({
+    lesson,
+    question: "我看不懂这个问题，可以一步一步解释吗？",
+    locale: "zh",
+    practiceQuestion: {
+      prompt: "这段话先做什么，再说名字？",
+      options: [
+        "先问候，再介绍自己。",
+        "先问价格，再说名字。",
+        "先说再见，再问候。",
+        "先说时间，再问地点。",
+      ],
+    },
+  });
+  assert.equal(answer, expected);
+});
+
 test("practice metadata stays separate from learner intent and cannot make unrelated questions answerable", async () => {
   const lesson = publicLesson(lessons.find((l) => l.id === "en-a1-20")!);
   const practiceQuestion = {
