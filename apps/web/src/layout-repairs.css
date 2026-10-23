@@ -1,0 +1,126 @@
+/* Content controls grow with translated labels instead of overflowing fixed rows. */
+main button {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 38px;
+  height: auto;
+  padding-block: 9px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+main :is(.card, fieldset, legend),
+main :is(.dashboard-grid, .course-detail-grid, .practice-layout, .admin-grid, .workshop-grid) > *,
+main :is(.course-row, .review-row, .lesson-row) > div {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.attempt-card legend {
+  white-space: normal;
+}
+
+.answer-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 12px;
+}
+
+.attempt-card .answer {
+  min-width: 0;
+  min-height: 48px;
+  height: auto;
+  padding: 12px 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.assessment-columns .answer {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  align-items: start;
+  justify-content: start;
+  gap: 12px;
+  text-align: left;
+}
+
+.assessment-columns .answer > span:last-child {
+  min-width: 0;
+}
+
+.choice-letter {
+  width: 30px;
+  line-height: 1;
+}
+
+.attempt-card fieldset > input,
+.attempt-card fieldset > .pinyin-input > input {
+  width: 100%;
+  max-width: 100%;
+}
+
+.course-detail-grid > div > .card {
+  margin-bottom: 20px;
+}
+
+:is(.course-overview, .placement-card) > button {
+  margin: 6px 8px 6px 0;
+}
+
+.lesson-row {
+  height: auto;
+  min-height: 76px;
+  line-height: 1.5;
+}
+
+.lesson-row :is(h3, small) {
+  margin-block: 4px;
+}
+
+.lesson-row > :is(.lesson-number, .badge) {
+  flex-shrink: 0;
+}
+
+.lesson-row > .lesson-number {
+  white-space: nowrap;
+}
+
+main .tabs {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+main .tabs button {
+  height: auto !important;
+  padding-block: 8px !important;
+}
+
+@media (max-width: 520px) {
+  .assessment-columns .attempt-card {
+    padding: 16px;
+  }
+
+  .assessment-columns .attempt-card fieldset {
+    padding-inline: 10px;
+  }
+
+  .lesson-row {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 6px 12px;
+    padding-inline: 10px;
+  }
+
+  .lesson-row > .lesson-number {
+    grid-row: 1 / span 2;
+    white-space: nowrap;
+  }
+
+  .lesson-row > .badge {
+    grid-column: 2;
+    justify-self: start;
+    margin-left: 0;
+  }
+}

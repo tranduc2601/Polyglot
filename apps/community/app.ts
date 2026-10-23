@@ -179,6 +179,13 @@ export async function createCommunityApp({
     }),
   );
   app.post<{ Params: { id: string } }>(
+    "/v1/rooms/:id/skip",
+    { schema: params },
+    async (req) => ({
+      data: await r.skip(principalOf(req, secret), req.params.id),
+    }),
+  );
+  app.post<{ Params: { id: string } }>(
     "/v1/rooms/:id/leave",
     { schema: params },
     async (req) => ({

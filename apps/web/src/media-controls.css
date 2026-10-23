@@ -1,3 +1,5 @@
+@import "./room-captions.css";
+
 .practice-media-control-row {
   display: flex;
   flex-wrap: wrap;
@@ -12,7 +14,8 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-width: 70px;
+  width: 44px;
+  min-width: 44px;
   min-height: 44px;
   margin: 0;
   padding: 8px 10px;
@@ -24,10 +27,6 @@
 }
 .practice-media .practice-media-utility {
   min-width: 44px;
-}
-.practice-media-toggle > span {
-  font-size: 12px;
-  font-weight: 600;
 }
 .practice-media .practice-media-toggle[aria-pressed="true"],
 .practice-media .practice-media-toggle:has(input:checked) {
@@ -70,4 +69,93 @@
   margin-top: 12px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.practice-layout.practice-room-active {
+  grid-template-columns: minmax(0, 1fr);
+}
+.practice-room-active .practice-queue-card[hidden] {
+  display: none;
+}
+.practice-room-active .room-card {
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.practice-media.practice-media-room {
+  margin-block: 12px;
+  padding: clamp(12px, 2vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.practice-media-room .practice-media-previews {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(8px, 1.5vw, 20px);
+}
+.practice-media-room .practice-media-preview video,
+.practice-media-room .practice-media-placeholder {
+  aspect-ratio: 4 / 3;
+}
+.practice-media-room .practice-media-control-row {
+  justify-content: center;
+  gap: 10px;
+  padding-block: 8px;
+}
+.practice-media .practice-room-end {
+  color: var(--danger);
+  border-color: currentColor;
+}
+.practice-chat-card {
+  min-width: 0;
+  padding: clamp(12px, 2vw, 24px);
+  margin-block: 20px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.practice-chat-card h3 {
+  margin: 0;
+}
+.practice-chat-card .messages {
+  height: clamp(160px, 24vh, 260px);
+  margin-block: 16px;
+}
+.practice-chat-card .message-compose {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.practice-chat-card .message-compose > * {
+  min-width: 0;
+}
+.practice-chat-card .message-compose .pinyin-input > input {
+  width: 100%;
+  min-width: 0;
+}
+.practice-media-recording > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+  list-style: none;
+  cursor: pointer;
+}
+.practice-media-recording > summary::-webkit-details-marker {
+  display: none;
+}
+.practice-media-recording > summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.practice-media-recording[open] > summary {
+  margin-bottom: 12px;
 }

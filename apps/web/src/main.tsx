@@ -69,6 +69,7 @@ import "./style.css";
 import "./cinematic.css";
 import "./exam-focus.css";
 import "./media-controls.css";
+import "./layout-repairs.css";
 const navigation: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
   ["courses", "courses", BookOpen],

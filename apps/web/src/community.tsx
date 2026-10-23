@@ -22,6 +22,10 @@ import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
 import { ExamReviewPanel } from "./exam-review.js";
 import { MediaPreflight, type PracticeMediaHandle } from "./media-preflight.js";
+import { SkipForwardIcon as SkipForward } from "@phosphor-icons/react/dist/icons/SkipForward";
+import { PhoneDisconnectIcon as PhoneDisconnect } from "@phosphor-icons/react/dist/icons/PhoneDisconnect";
+import { FlagIcon as Flag } from "@phosphor-icons/react/dist/icons/Flag";
+import { ProhibitIcon as Prohibit } from "@phosphor-icons/react/dist/icons/Prohibit";
 type Match = {
   id: string;
   mode: string;
@@ -52,11 +56,26 @@ export function Practice() {
     [reporting, setReporting] = useState(false),
     [notice, setNotice] = useState("");
   const polling = useRef<AbortController | null>(null),
+    sending = useRef<AbortController | null>(null),
+    chatRoom = useRef<string | null>(null),
+    chatGeneration = useRef(0),
     media = useRef<PracticeMediaHandle | null>(null),
     messageComposing = useRef(false),
     generation = useRef(0),
     mounted = useRef(false),
     mutating = useRef(false);
+  function clearChat(nextRoom: string | null = null) {
+    ++chatGeneration.current;
+    sending.current?.abort();
+    sending.current = null;
+    chatRoom.current = nextRoom;
+    messageComposing.current = false;
+    setMessages([]);
+    setMessage("");
+    setReporting(false);
+    setReason("");
+    if (!mutating.current) setBusy(false);
+  }
   async function poll() {
     polling.current?.abort();
     const controller = new AbortController(),
@@ -90,6 +109,8 @@ export function Practice() {
       !controller.signal.aborted &&
       current === generation.current
     ) {
+      const nextRoom = queue.match?.state === "active" ? queue.match.id : null;
+      if (chatRoom.current !== nextRoom) clearChat(nextRoom);
       setMessages(nextMessages);
       setState(queue);
     }
@@ -107,6 +128,8 @@ export function Practice() {
       mounted.current = false;
       ++generation.current;
       polling.current?.abort();
+      sending.current?.abort();
+      ++chatGeneration.current;
       clearInterval(interval);
     };
   }, []);
@@ -117,7 +140,13 @@ export function Practice() {
     polling.current?.abort();
     setBusy(true);
     setError("");
-    if (path.endsWith("/leave") || path === "/blocks") media.current?.stop();
+    if (path.endsWith("/leave") || path.endsWith("/skip") || path === "/blocks") {
+      media.current?.stop();
+      clearChat();
+      setState((previous) => previous?.match ? {
+        ...previous, match: { ...previous.match, state: "finished" },
+      } : previous);
+    }
     try {
       let enteredForReady = false;
       if (path.endsWith("/ready") && state?.match?.mode === "ranked") {
@@ -142,13 +171,41 @@ export function Practice() {
       await api(path, "POST", body);
       await poll();
     } catch (e) {
-      setError(e as Error);
+      if (mounted.current) setError(e as Error);
     } finally {
       mutating.current = false;
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   }
   const match = state?.match;
+  const roomActive = match?.state === "active";
+  const roomBusy = busy && !sending.current;
+  const roomCopy = {
+    en: { skip: "Skip partner", end: "End session", chat: "Room chat" },
+    vi: { skip: "Bỏ qua bạn luyện tập", end: "Kết thúc phiên", chat: "Trò chuyện trong phòng" },
+    zh: { skip: "跳过练习伙伴", end: "结束练习", chat: "房间聊天" },
+  }[locale];
+  const safetyActions = match ? <>
+    <button type="button" className="practice-media-utility" disabled={roomBusy}
+      aria-label={t("report")} title={t("report")} aria-pressed={reporting} onClick={() => setReporting(!reporting)}>
+      <Flag aria-hidden size={22} />
+    </button>
+    <button type="button" className="practice-media-utility" disabled={roomBusy}
+      aria-label={t("block")} title={t("block")} onClick={() => void act("/blocks", { targetId: match.partnerId })}>
+      <Prohibit aria-hidden size={22} />
+    </button>
+  </> : undefined;
+  const roomActions = roomActive ? <>
+    {match.mode === "practice" && <button type="button" className="practice-media-utility" disabled={roomBusy}
+      aria-label={roomCopy.skip} title={roomCopy.skip} onClick={() => void act(`/rooms/${match.id}/skip`)}>
+      <SkipForward aria-hidden size={22} />
+    </button>}
+    <button type="button" className="practice-media-utility practice-room-end" disabled={roomBusy}
+      aria-label={roomCopy.end} title={roomCopy.end} onClick={() => void act(`/rooms/${match.id}/leave`)}>
+      <PhoneDisconnect aria-hidden size={22} />
+    </button>
+    {safetyActions}
+  </> : undefined;
   return (
     <>
       <PageHeader title={t("practice")} />
@@ -158,8 +215,8 @@ export function Practice() {
           {notice}
         </div>
       )}
-      <div className="practice-layout">
-        <section className="card">
+      <div className={`practice-layout${roomActive ? " practice-room-active" : ""}`}>
+        <section className="card practice-queue-card" hidden={roomActive}>
           <span className="eyebrow">{t("queue")}</span>
           <label>
             {t("language")}
@@ -229,7 +286,7 @@ export function Practice() {
           <div className="room-heading">
             <Badge>{match?.language.toUpperCase() ?? t("message")}</Badge>
           </div>
-          <MediaPreflight key={user.id} ref={media} room={match} waiting={!!state?.ticket && ["queued", "offered", "accepted"].includes(state.ticket.state)} />
+          <MediaPreflight key={user.id} ref={media} room={match} actions={roomActions} waiting={!!state?.ticket && ["queued", "offered", "accepted"].includes(state.ticket.state)} />
           {!match ? (
             <Empty>{t("waiting")}</Empty>
           ) : (
@@ -253,7 +310,8 @@ export function Practice() {
                 </button>
               )}
               {match.state === "active" && (
-                <>
+                <section className="practice-chat-card" aria-label={roomCopy.chat} key={match.id}>
+                  <h3>{roomCopy.chat}</h3>
                   <div className="messages" role="log" aria-live="polite">
                     {messages.map((m) => (
                       <div
@@ -280,22 +338,34 @@ export function Practice() {
                     className="message-compose"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      if (!message.trim() || messageComposing.current) return;
+                      if (!message.trim() || messageComposing.current || busy || mutating.current || chatRoom.current !== match.id) return;
                       const text = message;
+                      const controller = new AbortController(), current = chatGeneration.current;
+                      sending.current?.abort();
+                      sending.current = controller;
                       setBusy(true);
                       api(`/rooms/${match.id}/messages`, "POST", {
                         clientId: crypto.randomUUID(),
                         text,
-                      })
+                      }, controller.signal)
                         .then(() => {
+                          if (!mounted.current || controller.signal.aborted || current !== chatGeneration.current) return;
                           setMessage("");
                           return poll();
                         })
-                        .catch((e) => setError(e))
-                        .finally(() => setBusy(false));
+                        .catch((e) => {
+                          if (mounted.current && !controller.signal.aborted && current === chatGeneration.current) setError(e);
+                        })
+                        .finally(() => {
+                          if (mounted.current && current === chatGeneration.current) {
+                            sending.current = null;
+                            setBusy(false);
+                          }
+                        });
                     }}
                   >
                     <ChineseInput
+                      key={match.id}
                       enabled={match.language === "zh"}
                       locale={locale}
                       onCompositionStart={() => {
@@ -313,23 +383,12 @@ export function Practice() {
                       {t("send")}
                     </button>
                   </ValidatedForm>
-                </>
+                </section>
               )}
-              <div className="action-row">
-                <button onClick={() => void act(`/rooms/${match.id}/leave`)}>
-                  {t("leave")}
-                </button>
-                <button onClick={() => setReporting(!reporting)}>
-                  {t("report")}
-                </button>
-                <button
-                  onClick={() =>
-                    void act("/blocks", { targetId: match.partnerId })
-                  }
-                >
-                  {t("block")}
-                </button>
-              </div>
+              {!roomActive && <div className="action-row practice-room-safety">
+                {match.state === "offered" && <button disabled={busy} onClick={() => void act(`/rooms/${match.id}/leave`)}>{t("leave")}</button>}
+                {safetyActions}
+              </div>}
               {reporting && (
                 <ValidatedForm
                   onSubmit={(e) => {

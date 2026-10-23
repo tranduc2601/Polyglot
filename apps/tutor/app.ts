@@ -30,6 +30,11 @@ import { randomUUID, createHash } from "node:crypto";
 import { curriculumAnswer } from "./evidence.js";
 import { localSpeechProvider, type SpeechProvider } from "./local-speech.js";
 import { registerSpeaking } from "./speaking.js";
+import {
+  registerRoomCaptions,
+  communityCaptionAccess,
+} from "./room-captions.js";
+import { localCaptionTranslator } from "./caption-translation.js";
 import { registerGlobalAssistant } from "./global-assistant.js";
 import type { DocumentQuestion } from "./document-provider.js";
 import type { CheckpointPracticeContext } from "../../packages/contracts/assistant.js";
@@ -238,7 +243,13 @@ export async function createTutorApp(options: {
       fallback:
         !!provider &&
         !liveAI &&
-        (provider.shouldCall?.({ lesson, question, locale, practiceQuestion }) ?? true),
+        (provider.shouldCall?.({
+          lesson,
+          question,
+          locale,
+          practiceQuestion,
+        }) ??
+          true),
     };
   }
   const historyGeneration = async (userId: string, tx: SqlClient = db) =>
@@ -331,10 +342,17 @@ export async function createTutorApp(options: {
     resource: library.assistantContext,
     run: (p, work, signal) => scheduler.run(p.userId, work, { signal }),
   });
+  const speechProvider = options.speechProvider ?? localSpeechProvider();
+  registerRoomCaptions(app, {
+    secret,
+    access: communityCaptionAccess(options.services?.community, secret),
+    speech: speechProvider,
+    translate: localCaptionTranslator(),
+  });
   const speaking = await registerSpeaking(app, {
     db,
     secret,
-    provider: options.speechProvider ?? localSpeechProvider(),
+    provider: speechProvider,
     lesson: context.lesson,
     allowHelp,
   });

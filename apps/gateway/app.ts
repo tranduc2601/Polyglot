@@ -66,12 +66,16 @@ export function createGatewayApp(options: {
         method,
         signal: AbortSignal.any([
           AbortSignal.timeout(
-            service === "tutor" &&
+            (service === "tutor" &&
               [
                 "/v1/tutor/help",
                 "/v1/tutor/chat",
                 "/v1/tutor/speaking",
-              ].includes(path.split("?")[0]!)
+              ].includes(path.split("?")[0]!)) ||
+              (service === "tutor" &&
+                /^\/v1\/tutor\/rooms\/[^/]+\/captions\/(?:audio|translate)$/.test(
+                  path.split("?")[0]!,
+                ))
               ? 30000
               : 5000,
           ),

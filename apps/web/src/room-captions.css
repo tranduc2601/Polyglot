@@ -1,0 +1,8 @@
+.practice-media .practice-caption { min-width: 0; padding: 10px 12px; border-radius: 0 0 12px 12px; background: #111; color: #fff; text-align: center; overflow-wrap: anywhere; }
+.practice-caption p { margin: 0; white-space: pre-wrap; color: inherit; }
+.practice-caption .practice-caption-translation { margin-top: 6px; color: #d7edc5; }
+.practice-caption-settings { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
+.practice-caption-settings > label { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.practice-caption-settings .practice-caption-consent { flex-basis: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.practice-caption-settings input[type="checkbox"] { width: 18px; min-width: 18px; margin: 0; }
+.practice-caption-settings p { width: 100%; margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
