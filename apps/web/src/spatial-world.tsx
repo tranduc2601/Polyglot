@@ -24,6 +24,7 @@ import {
   Planet,
   Atom,
   Waveform,
+  GlobeHemisphereWest,
 } from "@phosphor-icons/react";
 import { Auth } from "./auth-form.js";
 import { ThemePicker } from "./theme-picker.js";
@@ -960,23 +961,66 @@ export function SpatialWorld({
         </div>
       </header>
 
-      {/* Floating 3D Navigation Waypoints at Bottom */}
-      <div className="spatial-bottom-hud" onClick={(e) => e.stopPropagation()}>
-        <div className="spatial-scroll-hint">
-          <CaretDoubleDown size={14} weight="bold" className="hint-arrow" />
-          <span>CUỘN HOẶC CHẠM HÀNH TINH ĐỂ DU HÀNH 3D</span>
-          <div className="spatial-progress-track">
-            <div
-              className="spatial-progress-bar"
-              style={{
-                width: `${Math.round(
-                  (activeStation / (STATIONS.length - 1)) * 100,
-                )}%`,
-              }}
+      {/* Liquid Glass Bottom Orbit Dock */}
+      <nav className="spatial-dock" aria-label="Celestial Orbit Dock" onClick={(e) => e.stopPropagation()}>
+        <div className="spatial-dock-glass">
+          <button
+            type="button"
+            className="spatial-dock-brand"
+            onClick={() => flyToStation(0)}
+            title="Thái Dương Hệ"
+            aria-label="Thái Dương Hệ"
+          >
+            <Planet size={20} weight="fill" className="brand-icon" />
+          </button>
+
+          <div className="spatial-dock-separator" />
+
+          <div className="spatial-dock-items" role="menubar">
+            {STATIONS.map((station, idx) => {
+              const isActive = activeStation === idx;
+              const IconComponent =
+                idx === 0
+                  ? Atom
+                  : idx === 1
+                    ? GlobeHemisphereWest
+                    : idx === 2
+                      ? Waveform
+                      : idx === 3
+                        ? TreeStructure
+                        : Sparkle;
+              return (
+                <button
+                  key={station.id}
+                  type="button"
+                  role="menuitem"
+                  className={`spatial-dock-btn ${isActive ? "active" : ""}`}
+                  onClick={() => flyToStation(idx)}
+                  title={station.title}
+                  aria-label={station.title}
+                  aria-current={isActive ? "page" : undefined}
+                >
+                  <IconComponent
+                    size={20}
+                    weight={isActive ? "fill" : "bold"}
+                    className="spatial-dock-icon"
+                  />
+                  <span className="spatial-dock-tooltip">{station.title}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="spatial-dock-separator" />
+
+          <div className="spatial-dock-profile">
+            <SpatialAudioToggle
+              presentationMode={presentationMode}
+              locale={locale}
             />
           </div>
         </div>
-      </div>
+      </nav>
 
       {/* 
         ========================================================================
