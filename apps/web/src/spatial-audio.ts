@@ -21,8 +21,11 @@ class SpatialAudioEngine {
   }
 
   private ensureContext(): AudioContext | null {
-    if (typeof window === "undefined") return null;
+    if (typeof window === "undefined" || typeof document === "undefined") return null;
     if (this.muted) return null;
+    if (document.documentElement.getAttribute("data-presentation-mode") === "basic") {
+      return null;
+    }
 
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;

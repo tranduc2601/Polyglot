@@ -54,37 +54,17 @@ export function Dashboard() {
       />
       {presentationMode === "cinematic" && (
         <section className="card spatial-hero-card">
-          <div className="spatial-hero-content">
-            <div className="spatial-hero-header">
-              <div className="spatial-status-pill">
-                <span className="spatial-live-pulse" />
-                <span>
-                  {locale === "vi"
-                    ? "Vũ trụ 3D Đang hoạt động"
-                    : locale === "zh"
-                      ? "3D 空间语言图谱运行中"
-                      : "3D Universe Active"}
-                </span>
-              </div>
-              <SpatialPortalButton
-                variant="hero"
-                label={
-                  locale === "vi"
-                    ? "Mở 3D Studio Toàn Cảnh"
-                    : locale === "zh"
-                      ? "开启全屏 3D 工坊"
-                      : "Launch 3D Studio"
-                }
-              />
+          <div className="spatial-hero-header">
+            <div className="spatial-status-pill">
+              <span className="dot" />
+              <span>3D SPATIAL WORKSPACE ACTIVE</span>
             </div>
-            <p className="spatial-hero-desc">
-              {locale === "vi"
-                ? "Khám phá không gian ba chiều đa ngôn ngữ: xoay góc nhìn, kiểm tra cao độ thanh điệu F0 tiếng Việt và phân rã bộ thủ Hán tự thời gian thực."
-                : locale === "zh"
-                  ? "沉浸式三维语言星系：实时旋转视角、试听越南语声调与动态拆解汉字部首。"
-                  : "Immersive 3D language universe: orbit perspective, audition Vietnamese F0 pitch contours, and explore Hanzi radical structures."}
-            </p>
+            <SpatialPortalButton variant="hero" label="Mở 3D Studio" />
           </div>
+          <h3>Không gian học ngôn ngữ ba chiều</h3>
+          <p>
+            Tương tác đa giác quan với thanh âm F0, kiến trúc bộ thủ CAD 3D và lộ trình bài học không gian.
+          </p>
         </section>
       )}
       <LoadState {...state} />

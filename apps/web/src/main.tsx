@@ -62,6 +62,8 @@ import {
 import { SpatialPortalButton } from "./spatial-portal.js";
 import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
 import { SpatialDock } from "./spatial-dock.js";
+import { SpatialWorld } from "./spatial-world.js";
+import { Auth } from "./auth-form.js";
 import "./style.css";
 import "./cinematic.css";
 const navigation: [string, CopyKey, typeof House][] = [
@@ -252,12 +254,33 @@ function App() {
     </label>
   );
   if (booting) return <div className="boot">{t("loading")}</div>;
-  if (!user)
+  if (!user) {
+    if (presentationMode === "cinematic") {
+      return (
+        <SpatialWorld
+          locale={locale}
+          changeLocale={changeLocale}
+          themeMode={themeMode}
+          changeTheme={changeTheme}
+          presentationMode={presentationMode}
+          changePresentationMode={changePresentationMode}
+          pendingPreferences={pendingPreferences}
+          onUser={(u) => {
+            account.current = u;
+            setUser(u);
+            setLocale(
+              ["vi", "en", "zh"].includes(u.uiLocale)
+                ? (u.uiLocale as Locale)
+                : "en",
+            );
+            go("home");
+          }}
+        />
+      );
+    }
+
     return (
       <div className="auth-layout">
-        {presentationMode === "cinematic" && (
-          <CinematicScene variant="home" />
-        )}
         <div className="auth-story">
           <a className="wordmark" href="#home">
             polyglot<span>●</span>
@@ -312,6 +335,7 @@ function App() {
         </div>
       </div>
     );
+  }
   const [page, id] = path.split("/");
   let content: React.ReactNode;
   switch (page) {
@@ -487,135 +511,6 @@ function App() {
         />
       </div>
     </AppContext.Provider>
-  );
-}
-function Auth({
-  locale,
-  onUser,
-}: {
-  locale: Locale;
-  onUser: (u: User) => void;
-}) {
-  const t = translator(locale);
-  const [register, setRegister] = useState(false),
-    [name, setName] = useState(""),
-    [email, setEmail] = useState(""),
-    [password, setPassword] = useState(""),
-    [dateOfBirth, setDateOfBirth] = useState(""),
-    [error, setError] = useState<DisplayError>(""),
-    [busy, setBusy] = useState(false);
-  return (
-    <div className="auth-form">
-      <span className="eyebrow">START WHERE YOU ARE</span>
-      <h2>{t(register ? "createAccount" : "login")}</h2>
-      <div className="tabs">
-        <button
-          className={!register ? "selected" : ""}
-          onClick={() => setRegister(false)}
-        >
-          {t("login")}
-        </button>
-        <button
-          className={register ? "selected" : ""}
-          onClick={() => setRegister(true)}
-        >
-          {t("createAccount")}
-        </button>
-      </div>
-      <form
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (busy) return;
-          const invalid =
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-            email.trim().length > 254
-              ? "INVALID_EMAIL"
-              : password.length < 10 || password.length > 256
-                ? "INVALID_PASSWORD"
-                : register && (!name.trim() || name.trim().length > 80)
-                  ? "INVALID_NAME"
-                  : register && !isValidBirthDate(dateOfBirth)
-                    ? "INVALID_BIRTH_DATE"
-                    : null;
-          if (invalid) {
-            setError(new ApiError(400, invalid, invalid));
-            return;
-          }
-          setBusy(true);
-          setError("");
-          api<{ user: User }>(
-            register ? "/auth/register" : "/auth/login",
-            "POST",
-            register
-              ? {
-                  name,
-                  email: email.trim(),
-                  password,
-                  uiLocale: locale,
-                  dateOfBirth,
-                }
-              : { email: email.trim(), password },
-          )
-            .then((r) => onUser(r.user))
-            .catch((e) => setError(e))
-            .finally(() => setBusy(false));
-        }}
-      >
-        {register && (
-          <label>
-            {t("name")}
-            <input
-              autoComplete="name"
-              required
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-        )}
-        <label>
-          {t("email")}
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label>
-          {t("password")}
-          <input
-            type="password"
-            autoComplete={register ? "new-password" : "current-password"}
-            required
-            minLength={10}
-            maxLength={256}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {register && (
-          <label>
-            {t("dateOfBirth")}
-            <input
-              type="date"
-              required
-              min="1900-01-01"
-              max={new Date().toISOString().slice(0, 10)}
-              value={dateOfBirth}
-              onChange={(e) => setDateOfBirth(e.target.value)}
-            />
-          </label>
-        )}
-        <Alert locale={locale}>{error}</Alert>
-        <button className="primary" disabled={busy}>
-          {busy ? t("loading") : t(register ? "register" : "login")}
-        </button>
-      </form>
-      <p className="muted">{t("ageNotice")}</p>
-    </div>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

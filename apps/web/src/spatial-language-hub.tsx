@@ -40,11 +40,19 @@ export function SpatialLanguageHub({
     detail: string;
   }>({
     title: "Tiếng Việt",
-    ipa: "/tiəŋ˧˦ viət̚˧˨/",
+    ipa: "/tieŋ³⁵ viət²¹/",
     meaning: "Ngôn ngữ đơn lập, thanh điệu 6 cung bậc phong phú",
     lang: "vi",
     detail: "Âm điệu du dương với hệ thống 5 dấu thanh và nguyên âm đa dạng.",
   });
+
+  const hubStateRef = useRef({
+    autoRotate,
+    explodeRatio,
+  });
+  hubStateRef.current = { autoRotate, explodeRatio };
+
+  const handleFocusChangeRef = useRef<(focus: LanguageFocus) => void>(() => {});
 
   const sceneRefs = useRef<{
     scene: THREE.Scene;
@@ -151,11 +159,11 @@ export function SpatialLanguageHub({
     rootGroup.add(toneGroup);
 
     const tones = [
-      { name: "Sắc (´)", pitch: "35 → 45", color: 0x34d399, pos: [0, 1.8, 0] },
-      { name: "Huyền (`)", pitch: "21", color: 0x10b981, pos: [-1.6, 0.6, 0] },
-      { name: "Hỏi (ˀ)", pitch: "313", color: 0x06b6d4, pos: [-1.0, -1.4, 0] },
-      { name: "Ngã (~)", pitch: "35 glottal", color: 0x38bdf8, pos: [1.0, -1.4, 0] },
-      { name: "Nặng (.)", pitch: "21 drop", color: 0x0284c7, pos: [1.6, 0.6, 0] },
+      { name: "Sắc (á)", pitch: "35 → 45", color: 0x34d399, pos: [0, 1.8, 0] },
+      { name: "Huyền (à)", pitch: "21", color: 0x10b981, pos: [-1.6, 0.6, 0] },
+      { name: "Hỏi (ả)", pitch: "313", color: 0x06b6d4, pos: [-1.0, -1.4, 0] },
+      { name: "Ngã (ã)", pitch: "35", color: 0x38bdf8, pos: [1.0, -1.4, 0] },
+      { name: "Nặng (ạ)", pitch: "21.", color: 0x0284c7, pos: [1.6, 0.6, 0] },
     ];
 
     const toneMeshes: THREE.Mesh[] = [];
@@ -181,9 +189,9 @@ export function SpatialLanguageHub({
 
     // Three depth layers for Hanzi "语" (Speech + Five + Mouth)
     const radicalLayers = [
-      { label: "讠(Ngôn)", zOffset: -1.2, color: 0xf59e0b, w: 1.2, h: 2.2 },
-      { label: "五 (Ngũ)", zOffset: 0.0, color: 0xfbbf24, w: 1.4, h: 1.1 },
-      { label: "口 (Khẩu)", zOffset: 1.2, color: 0xfdba74, w: 1.3, h: 1.1 },
+      { glyph: "讠", label: "Bộ Ngôn (Lời nói)", zOffset: -1.2, color: 0xf59e0b, w: 1.2, h: 2.2 },
+      { glyph: "五", label: "Chữ Ngũ (Số 5 / Âm)", zOffset: 0.0, color: 0xfbbf24, w: 1.4, h: 1.1 },
+      { glyph: "口", label: "Bộ Khẩu (Cái miệng)", zOffset: 1.2, color: 0xfdba74, w: 1.3, h: 1.1 },
     ];
 
     const radicalMeshes: THREE.Mesh[] = [];
@@ -202,10 +210,10 @@ export function SpatialLanguageHub({
         ctx.stroke();
 
         ctx.fillStyle = "#ffffff";
-        ctx.font = "bold 44px sans-serif";
+        ctx.font = 'bold 54px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(layer.label.split(" ")[0]!, 64, 64);
+        ctx.fillText(layer.glyph, 64, 64);
       }
       const texture = new THREE.CanvasTexture(canvas);
       const geo = new THREE.BoxGeometry(layer.w, layer.h, 0.15);
@@ -232,13 +240,15 @@ export function SpatialLanguageHub({
     orbitRing.rotation.x = Math.PI / 2.3;
     rootGroup.add(orbitRing);
 
-    // Mouse Drag Interaction
+    // Mouse & Touch Drag Interaction
     let isDragging = false;
     let prevMouseX = 0;
     let prevMouseY = 0;
+    let dragDistance = 0;
 
     const onMouseDown = (e: MouseEvent) => {
       isDragging = true;
+      dragDistance = 0;
       prevMouseX = e.clientX;
       prevMouseY = e.clientY;
       domElement.style.cursor = "grabbing";
@@ -248,6 +258,7 @@ export function SpatialLanguageHub({
       if (!isDragging) return;
       const deltaX = e.clientX - prevMouseX;
       const deltaY = e.clientY - prevMouseY;
+      dragDistance += Math.abs(deltaX) + Math.abs(deltaY);
       prevMouseX = e.clientX;
       prevMouseY = e.clientY;
 
@@ -260,9 +271,67 @@ export function SpatialLanguageHub({
       domElement.style.cursor = "grab";
     };
 
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 1 && e.touches[0]) {
+        isDragging = true;
+        dragDistance = 0;
+        prevMouseX = e.touches[0].clientX;
+        prevMouseY = e.touches[0].clientY;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!isDragging || e.touches.length !== 1 || !e.touches[0]) return;
+      const deltaX = e.touches[0].clientX - prevMouseX;
+      const deltaY = e.touches[0].clientY - prevMouseY;
+      dragDistance += Math.abs(deltaX) + Math.abs(deltaY);
+      prevMouseX = e.touches[0].clientX;
+      prevMouseY = e.touches[0].clientY;
+
+      rootGroup.rotation.y += deltaX * 0.01;
+      rootGroup.rotation.x += deltaY * 0.01;
+    };
+
+    const onTouchEnd = () => {
+      isDragging = false;
+    };
+
+    // Raycaster selection on click/tap
+    const raycaster = new THREE.Raycaster();
+    const mouseCoord = new THREE.Vector2();
+
+    const onCanvasClick = (e: MouseEvent) => {
+      // If user dragged more than 5px, treat as rotation, not a click
+      if (dragDistance > 5) return;
+      const rect = domElement.getBoundingClientRect();
+      mouseCoord.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseCoord.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouseCoord, camera);
+      const toneIntersects = raycaster.intersectObjects(toneMeshes);
+      if (toneIntersects.length > 0) {
+        handleFocusChangeRef.current("vi");
+        return;
+      }
+      const radicalIntersects = raycaster.intersectObjects(radicalMeshes);
+      if (radicalIntersects.length > 0) {
+        handleFocusChangeRef.current("zh");
+        return;
+      }
+      const coreIntersects = raycaster.intersectObject(coreMesh);
+      if (coreIntersects.length > 0) {
+        handleFocusChangeRef.current("overview");
+        return;
+      }
+    };
+
     domElement.addEventListener("mousedown", onMouseDown);
     window.addEventListener("mousemove", onMouseMove);
     window.addEventListener("mouseup", onMouseUp);
+    domElement.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchend", onTouchEnd);
+    domElement.addEventListener("click", onCanvasClick);
 
     // Camera Targets
     const targetCamPos = new THREE.Vector3(0, 4, 16);
@@ -290,7 +359,7 @@ export function SpatialLanguageHub({
       const elapsed = clock.getElapsedTime();
 
       // Auto-rotation if not actively dragged
-      if (autoRotate && !isDragging) {
+      if (hubStateRef.current.autoRotate && !isDragging) {
         rootGroup.rotation.y += 0.004;
         coreMesh.rotation.y = -elapsed * 0.2;
         cageMesh.rotation.y = elapsed * 0.15;
@@ -308,7 +377,7 @@ export function SpatialLanguageHub({
         const baseZ = idx === 0 ? -1.2 : idx === 1 ? 0.0 : 1.2;
         mesh.position.z = THREE.MathUtils.lerp(
           mesh.position.z,
-          baseZ * (1 + explodeRatio * 2.5),
+          baseZ * (1 + hubStateRef.current.explodeRatio * 2.5),
           0.08,
         );
       });
@@ -342,6 +411,10 @@ export function SpatialLanguageHub({
       domElement.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
+      domElement.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      domElement.removeEventListener("click", onCanvasClick);
       window.removeEventListener("resize", handleResize);
 
       coreGeo.dispose();
@@ -352,12 +425,30 @@ export function SpatialLanguageHub({
       ringMat.dispose();
       grid.geometry.dispose();
 
+      radicalMeshes.forEach((mesh) => {
+        mesh.geometry.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else {
+          mesh.material.dispose();
+        }
+      });
+
+      toneMeshes.forEach((mesh) => {
+        mesh.geometry.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else {
+          mesh.material.dispose();
+        }
+      });
+
       renderer.dispose();
       if (domElement.parentElement) {
         domElement.parentElement.removeChild(domElement);
       }
     };
-  }, [autoRotate, explodeRatio]);
+  }, []);
 
   // Handle focus switching
   const handleFocusChange = (focus: LanguageFocus) => {
@@ -415,6 +506,7 @@ export function SpatialLanguageHub({
       });
     }
   };
+  handleFocusChangeRef.current = handleFocusChange;
 
   const toggleCardFlip = (id: string) => {
     spatialAudio.playClickSound();

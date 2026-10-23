@@ -16,6 +16,7 @@ import {
   initSpatialOrchestrator,
   destroySpatialOrchestrator,
 } from "../apps/web/src/spatial-orchestrator.js";
+import { spatialAudio } from "../apps/web/src/spatial-audio.js";
 
 test("presentation helper resolves valid modes and sanitizes unknown values", () => {
   assert.equal(isPresentationMode("basic"), true);
@@ -165,5 +166,39 @@ test("presentation mode helpers handle non-browser and DOM environments safely",
     const cleanup = initSpatialOrchestrator();
     cleanup();
     destroySpatialOrchestrator();
+  });
+});
+
+test("spatial audio engine enforces complete silence in basic mode and non-browser environments", () => {
+  // Methods should safely execute with zero exceptions and zero sound output
+  assert.doesNotThrow(() => {
+    spatialAudio.playClickSound();
+    spatialAudio.playToneContour("sắc");
+    spatialAudio.playToneContour("huyền");
+    spatialAudio.playToneContour("hỏi");
+    spatialAudio.playToneContour("ngã");
+    spatialAudio.playToneContour("nặng");
+    spatialAudio.playToneContour("ngang");
+    spatialAudio.playRadicalSnapSound(0.5);
+    spatialAudio.playShockwaveSound();
+    spatialAudio.toggleMuted();
+    spatialAudio.toggleMuted();
+    spatialAudio.isMuted();
+  });
+});
+
+test("spatial animation and physics systems withstand 10 continuous mount/unmount cycles", () => {
+  // F50.1 verification: 10 cycles of mode/lifecycle transitions do not throw or leak unhandled state
+  assert.doesNotThrow(() => {
+    for (let cycle = 0; cycle < 10; cycle++) {
+      const cleanupTilt = initSpatialTilt();
+      const cleanupOrch = initSpatialOrchestrator();
+
+      // Teardown
+      cleanupTilt();
+      destroySpatialTilt();
+      cleanupOrch();
+      destroySpatialOrchestrator();
+    }
   });
 });

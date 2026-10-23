@@ -1,10 +1,19 @@
-import React, { useState } from "react";
+import React, { useState, useContext } from "react";
 import { SpeakerHigh, SpeakerSlash } from "@phosphor-icons/react";
+import type { Locale, PresentationMode } from "../../../packages/contracts/index.js";
 import { spatialAudio } from "./spatial-audio.js";
-import { useApp } from "./context.js";
+import { AppContext } from "./context.js";
 
-export function SpatialAudioToggle() {
-  const { presentationMode, locale } = useApp();
+export function SpatialAudioToggle({
+  presentationMode: propMode,
+  locale: propLocale,
+}: {
+  presentationMode?: PresentationMode;
+  locale?: Locale;
+} = {}) {
+  const app = useContext(AppContext);
+  const presentationMode = propMode ?? app?.presentationMode ?? "cinematic";
+  const locale = propLocale ?? app?.locale ?? "vi";
   const [muted, setMuted] = useState(() => spatialAudio.isMuted());
 
   if (presentationMode !== "cinematic") return null;

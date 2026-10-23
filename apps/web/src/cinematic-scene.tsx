@@ -217,15 +217,15 @@ export function CinematicScene({
 
       const cardMesh = new THREE.Mesh(cardGeo, cardMat);
 
-      // Distribute in 3D sphere / torus shell
-      const orbitRadius = 4.5 + (index % 3) * 1.6;
+      // Distribute in 3D sphere / torus shell disciplined behind focal plane
+      const orbitRadius = 3.6 + (index % 3) * 1.2;
       const angle = (index / glyphs.length) * Math.PI * 2;
-      const yOffset = ((index % 5) - 2) * 1.2;
+      const yOffset = ((index % 5) - 2) * 1.0;
 
       const pos = new THREE.Vector3(
         Math.cos(angle) * orbitRadius,
         yOffset,
-        Math.sin(angle) * orbitRadius,
+        -1.5 - Math.abs(Math.sin(angle) * orbitRadius * 0.5),
       );
       cardMesh.position.copy(pos);
 
@@ -369,9 +369,77 @@ export function CinematicScene({
       mouseX += (targetMouseX - mouseX) * 0.05;
       mouseY += (targetMouseY - mouseY) * 0.05;
 
-      // Scroll camera glide through 3D space
-      const targetCamZ = 18 + Math.min(scrollY * 0.006, 6);
-      camera.position.z += (targetCamZ - camera.position.z) * 0.05;
+      // 4-Chapter Scrollytelling Camera and Core Orchestration
+      const docHeight = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      const scrollProgress = Math.min(1, Math.max(0, scrollY / docHeight));
+      const isMobile = window.innerWidth <= 820;
+
+      let targetCamX = 0;
+      let targetCamY = 0;
+      let targetCamZ = 18;
+      let targetRootX = 0;
+      let targetRootY = 0;
+      let targetRootZ = isMobile ? -4.0 : 0;
+      let targetCoreScale = isMobile ? 0.75 : 1.0;
+
+      if (variant === "home") {
+        if (scrollProgress < 0.25) {
+          // Chapter 1: Exploration (Hero)
+          targetCamX = isMobile ? 0 : 0.5;
+          targetCamY = 0;
+          targetCamZ = isMobile ? 20 : 18;
+          targetRootX = isMobile ? 0 : 0.8;
+          targetRootY = 0;
+          targetRootZ = isMobile ? -4.5 : -1.0;
+          targetCoreScale = isMobile ? 0.7 : 1.0;
+        } else if (scrollProgress < 0.55) {
+          // Chapter 2: Interactive Showcase
+          const t = (scrollProgress - 0.25) / 0.3;
+          targetCamX = THREE.MathUtils.lerp(isMobile ? 0 : 0.5, isMobile ? 0 : 2.5, t);
+          targetCamY = THREE.MathUtils.lerp(0, -1.5, t);
+          targetCamZ = THREE.MathUtils.lerp(isMobile ? 20 : 18, 15, t);
+          targetRootX = THREE.MathUtils.lerp(isMobile ? 0 : 0.8, isMobile ? 0 : 3.0, t);
+          targetRootY = THREE.MathUtils.lerp(0, -1.2, t);
+          targetRootZ = THREE.MathUtils.lerp(isMobile ? -4.5 : -1.0, -3.0, t);
+          targetCoreScale = THREE.MathUtils.lerp(isMobile ? 0.7 : 1.0, 0.75, t);
+        } else if (scrollProgress < 0.8) {
+          // Chapter 3: Journey / Odyssey Roadmap
+          const t = (scrollProgress - 0.55) / 0.25;
+          targetCamX = THREE.MathUtils.lerp(isMobile ? 0 : 2.5, isMobile ? 0 : -3.0, t);
+          targetCamY = THREE.MathUtils.lerp(-1.5, 1.0, t);
+          targetCamZ = THREE.MathUtils.lerp(15, 16.5, t);
+          targetRootX = THREE.MathUtils.lerp(isMobile ? 0 : 3.0, isMobile ? 0 : -3.2, t);
+          targetRootY = THREE.MathUtils.lerp(-1.2, 0.8, t);
+          targetRootZ = THREE.MathUtils.lerp(-3.0, -4.0, t);
+          targetCoreScale = THREE.MathUtils.lerp(0.75, 0.85, t);
+        } else {
+          // Chapter 4: Gateway / Auth Station (Push core deep into background)
+          const t = (scrollProgress - 0.8) / 0.2;
+          targetCamX = THREE.MathUtils.lerp(isMobile ? 0 : -3.0, 0, t);
+          targetCamY = THREE.MathUtils.lerp(1.0, -0.5, t);
+          targetCamZ = THREE.MathUtils.lerp(16.5, 18.5, t);
+          targetRootX = THREE.MathUtils.lerp(isMobile ? 0 : -3.2, 0, t);
+          targetRootY = THREE.MathUtils.lerp(0.8, -1.0, t);
+          targetRootZ = THREE.MathUtils.lerp(-4.0, -9.0, t);
+          targetCoreScale = THREE.MathUtils.lerp(0.85, 0.7, t);
+        }
+      }
+
+      // Smooth camera interpolation
+      camera.position.x += (targetCamX - camera.position.x) * 0.06;
+      camera.position.y += (targetCamY - camera.position.y) * 0.06;
+      camera.position.z += (targetCamZ - camera.position.z) * 0.06;
+
+      // Smooth rootGroup position & scale
+      rootGroup.position.x += (targetRootX - rootGroup.position.x) * 0.06;
+      rootGroup.position.y += (targetRootY - rootGroup.position.y) * 0.06;
+      rootGroup.position.z += (targetRootZ - rootGroup.position.z) * 0.06;
+      rootGroup.scale.setScalar(
+        rootGroup.scale.x + (targetCoreScale - rootGroup.scale.x) * 0.06,
+      );
 
       rootGroup.rotation.y = elapsedTime * 0.15 + mouseX * 0.4;
       rootGroup.rotation.x = mouseY * 0.25;
@@ -389,13 +457,29 @@ export function CinematicScene({
         ring.rotation.z = elapsedTime * (0.1 + i * 0.05);
       });
 
-      // Animate glyph nodes to orbit smoothly and always face camera (billboard)
+      // Animate glyph nodes to orbit smoothly and always stay behind focal plane
+      const responsiveGlyphScale = isMobile ? 0.6 : 1.0;
       glyphNodes.forEach((node) => {
         node.orbitAngle += node.speed;
-        node.mesh.position.x = Math.cos(node.orbitAngle) * node.orbitRadius;
-        node.mesh.position.z = Math.sin(node.orbitAngle) * node.orbitRadius;
+        const radius = node.orbitRadius * responsiveGlyphScale;
+        node.mesh.position.x = Math.cos(node.orbitAngle) * radius;
+        // Keep z strictly negative (behind core and camera focal plane)
+        node.mesh.position.z = -1.5 - Math.abs(Math.sin(node.orbitAngle) * radius * 0.6);
         node.mesh.position.y =
-          node.basePos.y + Math.sin(elapsedTime * 1.5 + node.verticalPhase) * 0.3;
+          node.basePos.y * responsiveGlyphScale +
+          Math.sin(elapsedTime * 1.5 + node.verticalPhase) * 0.25;
+
+        // In Chapter 4 (Gateway), fade glyph cards so they never clash with form
+        if (Array.isArray(node.mesh.material)) {
+          node.mesh.material.forEach((m) => {
+            (m as THREE.Material).opacity = Math.max(0.12, 0.85 - scrollProgress * 0.6);
+          });
+        } else {
+          (node.mesh.material as THREE.Material).opacity = Math.max(
+            0.12,
+            0.85 - scrollProgress * 0.6,
+          );
+        }
 
         // Face the camera
         node.mesh.quaternion.copy(camera.quaternion);

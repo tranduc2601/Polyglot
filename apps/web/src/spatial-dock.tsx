@@ -10,6 +10,7 @@ import {
   Gear,
   SquaresFour,
   SignOut,
+  Planet,
 } from "@phosphor-icons/react";
 import type { User } from "../../../packages/contracts/index.js";
 import { useApp } from "./context.js";
@@ -52,7 +53,7 @@ export function SpatialDock({ page, go, user, onLogout }: SpatialDockProps) {
           title="Polyglot 3D Space"
           aria-label="Polyglot 3D Home"
         >
-          <span className="spatial-brand-glyph">🪐</span>
+          <Planet size={20} weight="fill" className="spatial-dock-icon brand-icon" />
         </button>
 
         <div className="spatial-dock-separator" />
@@ -81,7 +82,6 @@ export function SpatialDock({ page, go, user, onLogout }: SpatialDockProps) {
                   className="spatial-dock-icon"
                 />
                 <span className="spatial-dock-tooltip">{textLabel}</span>
-                {isActive && <span className="spatial-dock-active-glow" />}
               </button>
             );
           })}
@@ -105,7 +105,6 @@ export function SpatialDock({ page, go, user, onLogout }: SpatialDockProps) {
                 className="spatial-dock-icon"
               />
               <span className="spatial-dock-tooltip">{t("admin")}</span>
-              {page === "admin" && <span className="spatial-dock-active-glow" />}
             </button>
           )}
         </div>

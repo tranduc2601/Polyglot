@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Cube, X } from "@phosphor-icons/react";
 import { SpatialLanguageHub } from "./spatial-language-hub.js";
 import { useApp } from "./context.js";
@@ -17,6 +17,9 @@ export function SpatialPortalButton({
 }: SpatialPortalButtonProps = {}) {
   const { presentationMode, locale } = useApp();
   const [isOpen, setIsOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
@@ -26,6 +29,25 @@ export function SpatialPortalButton({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (isOpen) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = "hidden";
+      document.documentElement.dataset.spatialModal = "true";
+      wasOpenRef.current = true;
+      closeBtnRef.current?.focus();
+      return () => {
+        document.body.style.overflow = prevOverflow;
+        delete document.documentElement.dataset.spatialModal;
+      };
+    } else if (wasOpenRef.current) {
+      delete document.documentElement.dataset.spatialModal;
+      wasOpenRef.current = false;
+      triggerRef.current?.focus();
+    }
   }, [isOpen]);
 
   // Only available in Cinematic 3D presentation mode
@@ -49,6 +71,7 @@ export function SpatialPortalButton({
     <>
       {variant === "hero" ? (
         <button
+          ref={triggerRef}
           type="button"
           className={`spatial-portal-hero-btn ${className || ""}`}
           onClick={handleOpen}
@@ -61,6 +84,7 @@ export function SpatialPortalButton({
         </button>
       ) : (
         <button
+          ref={triggerRef}
           type="button"
           className={`spatial-portal-btn picker-control ${className || ""}`}
           onClick={handleOpen}
@@ -86,6 +110,7 @@ export function SpatialPortalButton({
         >
           <div className="spatial-modal-content">
             <button
+              ref={closeBtnRef}
               type="button"
               className="spatial-modal-close"
               onClick={() => setIsOpen(false)}

@@ -1,0 +1,169 @@
+import React, { useState } from "react";
+import type { Locale, User } from "../../../packages/contracts/index.js";
+import { isValidBirthDate } from "../../../packages/contracts/age.js";
+import { api, ApiError, type DisplayError } from "./api.js";
+import { translator } from "./i18n.js";
+import { Alert } from "./ui.js";
+
+// Preserve user input draft across Basic/Cinematic presentation switches (F20.4)
+let authDraft = {
+  register: false,
+  name: "",
+  email: "",
+  password: "",
+  dateOfBirth: "",
+};
+
+export function Auth({
+  locale,
+  onUser,
+}: {
+  locale: Locale;
+  onUser: (u: User) => void;
+}) {
+  const t = translator(locale);
+  const [register, setRegister] = useState(authDraft.register);
+  const [name, setName] = useState(authDraft.name);
+  const [email, setEmail] = useState(authDraft.email);
+  const [password, setPassword] = useState(authDraft.password);
+  const [dateOfBirth, setDateOfBirth] = useState(authDraft.dateOfBirth);
+  const [error, setError] = useState<DisplayError>("");
+  const [busy, setBusy] = useState(false);
+
+  const updateField = <K extends keyof typeof authDraft>(
+    key: K,
+    val: (typeof authDraft)[K],
+  ) => {
+    authDraft[key] = val;
+    if (key === "register") setRegister(val as boolean);
+    if (key === "name") setName(val as string);
+    if (key === "email") setEmail(val as string);
+    if (key === "password") setPassword(val as string);
+    if (key === "dateOfBirth") setDateOfBirth(val as string);
+  };
+
+  return (
+    <div className="auth-form">
+      <span className="eyebrow">START WHERE YOU ARE</span>
+      <h2>{t(register ? "createAccount" : "login")}</h2>
+      <div className="tabs">
+        <button
+          type="button"
+          className={!register ? "selected" : ""}
+          onClick={() => updateField("register", false)}
+        >
+          {t("login")}
+        </button>
+        <button
+          type="button"
+          className={register ? "selected" : ""}
+          onClick={() => updateField("register", true)}
+        >
+          {t("createAccount")}
+        </button>
+      </div>
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (busy) return;
+          const invalid =
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+            email.trim().length > 254
+              ? "INVALID_EMAIL"
+              : password.length < 10 || password.length > 256
+                ? "INVALID_PASSWORD"
+                : register && (!name.trim() || name.trim().length > 80)
+                  ? "INVALID_NAME"
+                  : register && !isValidBirthDate(dateOfBirth)
+                    ? "INVALID_BIRTH_DATE"
+                    : null;
+          if (invalid) {
+            setError(new ApiError(400, invalid, invalid));
+            return;
+          }
+          setBusy(true);
+          setError("");
+          api<{ user: User }>(
+            register ? "/auth/register" : "/auth/login",
+            "POST",
+            register
+              ? {
+                  name,
+                  email: email.trim(),
+                  password,
+                  uiLocale: locale,
+                  dateOfBirth,
+                }
+              : { email: email.trim(), password },
+          )
+            .then((r) => {
+              authDraft = {
+                register: false,
+                name: "",
+                email: "",
+                password: "",
+                dateOfBirth: "",
+              };
+              onUser(r.user);
+            })
+            .catch((err) => setError(err))
+            .finally(() => setBusy(false));
+        }}
+      >
+        {register && (
+          <label>
+            {t("name")}
+            <input
+              autoComplete="name"
+              required
+              maxLength={80}
+              value={name}
+              onChange={(e) => updateField("name", e.target.value)}
+            />
+          </label>
+        )}
+        <label>
+          {t("email")}
+          <input
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => updateField("email", e.target.value)}
+          />
+        </label>
+        <label>
+          {t("password")}
+          <input
+            type="password"
+            autoComplete={register ? "new-password" : "current-password"}
+            required
+            minLength={10}
+            maxLength={256}
+            value={password}
+            onChange={(e) => updateField("password", e.target.value)}
+          />
+        </label>
+        {register && (
+          <label>
+            {t("dateOfBirth")}
+            <input
+              type="date"
+              required
+              min="1900-01-01"
+              max={new Date().toISOString().slice(0, 10)}
+              value={dateOfBirth}
+              onChange={(e) => updateField("dateOfBirth", e.target.value)}
+            />
+          </label>
+        )}
+        <Alert locale={locale}>{error}</Alert>
+        <button type="submit" className="primary" disabled={busy}>
+          {busy ? t("loading") : t(register ? "register" : "login")}
+        </button>
+      </form>
+      <p className="muted">{t("ageNotice")}</p>
+    </div>
+  );
+}
