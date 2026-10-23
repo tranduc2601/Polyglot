@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Attempt, Question } from "../../../packages/contracts/index.js";
+import type { Attempt, Question, Grade } from "../../../packages/contracts/index.js";
 import { ApiError, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { Alert, ValidatedForm } from "./ui.js";
@@ -11,6 +11,7 @@ import { usePlacementState } from "./placement-state.js";
 import { AssessmentPassageView } from "./assessment-passage.js";
 import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
+import { examFeedbackCopy } from "./exam-feedback-copy.js";
 
 export type AttemptFormProps = {
   attempt: Attempt;
@@ -21,6 +22,7 @@ export type AttemptFormProps = {
   onFinish?: (unacceptedChanges?: boolean) => Promise<void>;
   renderAssistance?: (question: Question) => ReactNode;
   observationPrefix?: "attempts" | "matches";
+  onResult?: (grade: Grade) => void;
 };
 export function AssessmentWorkspace({
   attempt,
@@ -31,6 +33,7 @@ export function AssessmentWorkspace({
   onFinish,
   renderAssistance,
   observationPrefix,
+  onResult,
 }: AttemptFormProps) {
   const { t, locale } = useApp(),
     c = assessmentCopy(locale),
@@ -39,6 +42,12 @@ export function AssessmentWorkspace({
     [busy, setBusy] = useState(false),
     [composing, setComposing] = useState(false);
   const [error, setError] = useState<DisplayError>("");
+  const [fullscreen, setFullscreen] = useState(() => typeof document !== "undefined" && document.fullscreenElement === document.documentElement);
+  useEffect(() => {
+    const update = () => setFullscreen(document.fullscreenElement === document.documentElement);
+    document.addEventListener("fullscreenchange",update);
+    return () => document.removeEventListener("fullscreenchange",update);
+  }, []);
   const state = usePlacementState(attempt, draftKey, busy);
   const observation = useExamObservation({
     resourceId: attempt.id,
@@ -46,6 +55,8 @@ export function AssessmentWorkspace({
     questionId: attempt.questions[index]?.id,
     enabled: attempt.mode !== "practice",
     prefix: observationPrefix,
+    initialIntegrity: attempt.integrity,
+    onResult,
   });
   const alive = useRef(true),
     finished = useRef(false);
@@ -64,7 +75,7 @@ export function AssessmentWorkspace({
     setError("");
     try {
       await state.settle();
-      await observation.finish();
+      await observation.finish(attempt.mode === "placement");
       await finishRef.current(state.hasUnaccepted());
       state.clearDraft();
     } catch (error) {
@@ -83,7 +94,8 @@ export function AssessmentWorkspace({
   const q = attempt.questions[index]!;
   const passage = attempt.passages?.find((p) => p.id === q.passageId);
   const disabled =
-    busy || state.left === null || state.left === 0 || state.conflict;
+    busy || state.left === null || state.left === 0 || state.conflict ||
+    (attempt.mode === "placement" && (!fullscreen || !observation.ready));
   const answered = Object.values(state.answers).filter((value) =>
     value.trim(),
   ).length;
@@ -95,6 +107,11 @@ export function AssessmentWorkspace({
       />
       {attempt.mode === "practice" && renderAssistance?.(q)}
       <div className="assessment-header">
+        {attempt.mode === "placement" && <div className="exam-integrity-status" role="status">
+          <span>{examFeedbackCopy(locale).switches}: <strong>{observation.integrity?.tabSwitchCount ?? attempt.integrity?.tabSwitchCount ?? 0} / 3</strong></span>
+          <small>{examFeedbackCopy(locale).policy}</small>
+          {!observation.ready && <span>{examFeedbackCopy(locale).monitor}</span>}
+        </div>}
         <div className="assessment-toolbar">
           <span>
             {c.answered}{" "}
@@ -136,6 +153,8 @@ export function AssessmentWorkspace({
         </nav>
       </div>
       <Alert>{state.clockError}</Alert>
+      <Alert>{observation.error}</Alert>
+      {observation.error && <button type="button" onClick={() => void observation.retry()?.catch(()=>{})}>{t("retry")}</button>}
       {state.clockError && (
         <button type="button" onClick={state.retry}>
           {t("retry")}
@@ -155,7 +174,7 @@ export function AssessmentWorkspace({
             setBusy(true);
             setError("");
             try {
-              await observation.finish();
+              await observation.finish(attempt.mode === "placement");
               await onSubmit(state.answers);
               state.clearDraft(true);
             } catch (error) {
@@ -332,7 +351,7 @@ export function AssessmentWorkspace({
                 }
               }}
             >
-              {t("cancel")}
+              {attempt.mode === "placement" ? examFeedbackCopy(locale).leave : t("cancel")}
             </button>
           </div>
         </ValidatedForm>

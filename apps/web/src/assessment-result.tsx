@@ -1,0 +1,22 @@
+import React from 'react';
+import type {Grade, Locale} from '../../../packages/contracts/index.js';
+import {examFeedbackCopy} from './exam-feedback-copy.js';
+
+export function AssessmentResultReview({result,locale}:{result: Grade;locale:Locale}) {
+ const c=examFeedbackCopy(locale);
+ if (!result.review?.length) return null;
+ return <section className="assessment-result-review" aria-label={c.review}>
+   <h3>{c.review}</h3>
+   <ol>{result.review.map((question,index)=><li key={question.id}>
+     <h4>{index+1}. {question.prompt}</h4>
+     <p className={question.correct?'review-verdict correct':'review-verdict missed'}>{question.correct?c.right:c.missed}</p>
+     {question.options?.length?<ul className="review-options">{question.options.map((option,i)=><li key={option} className={option===question.correctOption?`review-option correct-answer ${question.correct?'correct':'missed'}`:'review-option'}>
+       <span aria-hidden="true">{String.fromCharCode(65+i)}.</span> {option}
+       {option===question.correctOption&&<strong>{c.correct}</strong>}
+       {option===question.selectedOption&&<small>{c.selected}</small>}
+     </li>)}</ul>:<p className={`correct-answer ${question.correct?'correct':'missed'}`}>{c.correct}: {question.correctOption}</p>}
+     {!question.selectedOption&&<p>{c.unanswered}</p>}
+     {question.explanation&&<p>{question.explanation}</p>}
+   </li>)}</ol>
+ </section>;
+}

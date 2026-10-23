@@ -4,6 +4,10 @@ import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
 import { ExamReviewPanel } from "./exam-review.js";
+import { installExamSession, flushExamEvents } from "./exam-session.js";
+import { AssessmentResultReview } from "./assessment-result.js";
+import { examFeedbackCopy } from "./exam-feedback-copy.js";
+import { readingParagraphs } from "./assessment-passage.js";
 import type {
   Lesson,
   Attempt,
@@ -37,7 +41,7 @@ export function LessonPage({
   lessonId?: string;
   courseId?: string;
 }) {
-  const { t, locale, go, refresh, revision, user } = useApp();
+  const { t, locale, go, refresh, revision, user, setExamMode } = useApp();
   const state = useData<Lesson>(
     lessonId ? `/lessons/${lessonId}` : `/courses/${courseId}`,
   );
@@ -66,6 +70,24 @@ export function LessonPage({
       ? phoneticChoice!.value
       : (enrollment?.showPhonetics ?? enrollment?.showPinyin ?? false);
   const assessment = !!courseId || attempt?.mode === "exam";
+  const examActive = !!attempt && attempt.mode === "placement" && !result;
+  const leaveHandler = useRef<() => Promise<boolean>>(async () => false);
+  leaveHandler.current = async () => {
+    if (!attempt || !window.confirm(examFeedbackCopy(locale).confirm)) return false;
+    await flushExamEvents(attempt.id);
+    const grade = await api<Grade>(`/attempts/${attempt.id}/abandon`, "POST", {});
+    setResult(grade);
+    refresh();
+    return true;
+  };
+  useEffect(() => {
+    if (!examActive || !attempt) return;
+    setExamMode?.(true);
+    const release = installExamSession({id:attempt.id,leave:()=>leaveHandler.current()});
+    const warn = (event: BeforeUnloadEvent) => {event.preventDefault();event.returnValue = "";};
+    window.addEventListener("beforeunload", warn);
+    return () => {release();setExamMode?.(false);window.removeEventListener("beforeunload", warn);};
+  }, [examActive, attempt?.id, setExamMode]);
   const resultNode = useRef<HTMLElement>(null),
     errorNode = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -234,6 +256,7 @@ export function LessonPage({
                 {Math.ceil(preparation.durationSeconds / 60)}{" "}
                 {assessmentCopy(locale).minutes}
               </p>
+              <p className="exam-policy">{examFeedbackCopy(locale).policy}</p>
               <button
                 className="primary"
                 disabled={busy}
@@ -404,9 +427,7 @@ export function LessonPage({
                       <h3>
                         {unitCopy(locale).passage} {i + 1}
                       </h3>
-                      <p className="target-text" lang={passage.audioLocale}>
-                        {passage.text}
-                      </p>
+                      {readingParagraphs(passage.text ?? "").map((line,index)=><p className="target-text" lang={passage.audioLocale} key={index}>{line}</p>)}
                     </article>
                   ))}
                 </section>
@@ -416,6 +437,7 @@ export function LessonPage({
                 attempt={attempt}
                 targetLanguage={enrollment?.language}
                 draftKey={`${user.id}:${attempt.id}`}
+                onResult={(grade) => {setResult(grade);refresh();}}
                 onFinish={async (unacceptedChanges) => {
                   const grade = await api<Grade>(
                     `/attempts/${attempt.id}/finish`,
@@ -439,6 +461,7 @@ export function LessonPage({
                   refresh();
                 }}
                 onCancel={async () => {
+                  if (attempt.mode === "placement") {await leaveHandler.current();return;}
                   await api(`/attempts/${attempt.id}/cancel`, "POST", {});
                   setAttempt(null);
                   go(`courses/${courseId ?? state.data!.courseId}`);
@@ -459,6 +482,9 @@ export function LessonPage({
               {result.outcome === "deadline" && (
                 <p>{assessmentCopy(locale).deadlineResult}</p>
               )}
+              {result.outcome === "tab-switch-limit" && <p role="alert">{examFeedbackCopy(locale).stopped}</p>}
+              {result.outcome === "abandoned" && <p>{examFeedbackCopy(locale).abandoned}</p>}
+              {result.integrity && <p>{examFeedbackCopy(locale).switches}: <strong>{result.integrity.tabSwitchCount} / 3</strong></p>}
               <h2>{result.score}%</h2>
               {attempt?.mode !== "practice" && (
                 <ExamReviewPanel resourceId={result.attemptId} />
@@ -485,7 +511,8 @@ export function LessonPage({
               <p>
                 {result.correct} / {result.total}
               </p>
-              {result.feedback.map((f) => (
+              <AssessmentResultReview result={result} locale={locale} />
+              {!result.review?.length && result.feedback.map((f) => (
                 <p key={f.questionId}>
                   <Badge>{t(f.correct ? "correct" : "incorrect")}</Badge>{" "}
                   {f.explanation ??

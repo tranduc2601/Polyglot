@@ -155,7 +155,14 @@ function AccountHistory() {
                         </button>
                       )}
                     </td>
-                    <td>{item.result.score}%</td>
+                    <td>
+                      {item.result.score}%
+                      {item.result.integrity && <small className="history-integrity">
+                        {locale === "vi" ? "Chuyển tab" : locale === "zh" ? "切换标签页" : "Tab switches"}: {item.result.integrity.tabSwitchCount} / 3
+                      </small>}
+                      {item.result.outcome === "tab-switch-limit" && <small>{locale === "vi" ? "Dừng do chuyển tab" : locale === "zh" ? "切换标签页超限" : "Tab limit reached"}</small>}
+                      {item.result.outcome === "abandoned" && <small>{locale === "vi" ? "Rời bài giữa chừng" : locale === "zh" ? "中途离开" : "Left before finishing"}</small>}
+                    </td>
                     <td>{new Date(item.createdAt).toLocaleString(locale)}</td>
                   </tr>
                 ))}

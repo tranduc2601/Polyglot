@@ -2,7 +2,7 @@ import type { Locale } from "../../../packages/contracts/index.js";
 const copy = {
   en: {
     fullscreenExit:
-      "Return to fullscreen. Your answers are kept and the timer continues.",
+      "Return to fullscreen to answer questions. Your answers are kept and the timer continues.",
     fullscreenReturn: "Return to fullscreen",
     preparation: "Before you start",
     duration: "Time available",
@@ -37,7 +37,7 @@ const copy = {
   },
   vi: {
     fullscreenExit:
-      "Hãy quay lại toàn màn hình. Bài làm được giữ và đồng hồ vẫn chạy.",
+      "Quay lại toàn màn hình để tiếp tục trả lời. Bài làm được giữ và đồng hồ vẫn chạy.",
     fullscreenReturn: "Quay lại toàn màn hình",
     preparation: "Trước khi bắt đầu",
     duration: "Thời gian làm bài",
@@ -71,7 +71,7 @@ const copy = {
       "Chưa giữ được bản nháp trong trình duyệt. Giữ trang mở đến khi đáp án được lưu.",
   },
   zh: {
-    fullscreenExit: "请恢复全屏。答题内容会保留，计时仍在继续。",
+    fullscreenExit: "请恢复全屏后继续答题。答题内容会保留，计时仍在继续。",
     fullscreenReturn: "恢复全屏",
     preparation: "开始之前",
     duration: "答题时长",

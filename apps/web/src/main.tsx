@@ -64,8 +64,11 @@ import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
 import { SpatialDock } from "./spatial-dock.js";
 import { SpatialWorld } from "./spatial-world.js";
 import { Auth } from "./auth-form.js";
+import { leaveActiveExam } from "./exam-session.js";
 import "./style.css";
 import "./cinematic.css";
+import "./exam-focus.css";
+import "./media-controls.css";
 const navigation: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
   ["courses", "courses", BookOpen],
@@ -77,6 +80,7 @@ const navigation: [string, CopyKey, typeof House][] = [
   ["settings", "settings", Gear],
 ];
 function App() {
+  const [examMode, setExamMode] = useState(false);
   const [locale, setLocale] = useState<Locale>(() => {
     let saved: string | null = null;
     try {
@@ -147,10 +151,17 @@ function App() {
       destroySpatialOrchestrator();
     }
   }, [presentationMode, booting]);
+  const routeRef = useRef(path);
+  routeRef.current = path;
   const go = (next: string) => {
+    if (next === routeRef.current) return;
+    void leaveActiveExam().then((allowed) => {
+      if (!allowed) return;
+      routeRef.current = next;
     location.hash = next;
     setPath(next);
     window.scrollTo(0, 0);
+    }).catch(setError);
   };
   const refresh = () => setRevision((n) => n + 1);
   useEffect(() => {
@@ -166,7 +177,12 @@ function App() {
       })
       .catch(() => {})
       .finally(() => setBooting(false));
-    const change = () => setPath(location.hash.slice(1) || "home");
+    const change = () => {
+      const next = location.hash.slice(1) || "home";
+      if (next === routeRef.current) return;
+      history.replaceState(null, "", `${location.pathname}${location.search}#${routeRef.current}`);
+      go(next);
+    };
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
@@ -413,6 +429,7 @@ function App() {
         go,
         refresh,
         revision,
+        setExamMode,
         themeMode,
         changeTheme,
         presentationMode,
@@ -421,8 +438,8 @@ function App() {
         savePreferences,
       }}
     >
-      <div className="app-shell">
-        {presentationMode === "cinematic" && (
+      <div className={examMode ? "app-shell exam-focus" : "app-shell"}>
+        {!examMode && presentationMode === "cinematic" && (
           <CinematicScene
             variant={
               page === "courses"
@@ -497,18 +514,18 @@ function App() {
             {content}
           </main>
           <footer className="app-footer">polyglot</footer>
-          <GlobalAssistant
+          {!examMode && <GlobalAssistant
             key={`${user.id}:${path}`}
             path={path}
             locale={locale}
-          />
+          />}
         </div>
-        <SpatialDock
+        {!examMode && <SpatialDock
           page={page || "home"}
           go={go}
           user={user}
           onLogout={handleLogout}
-        />
+        />}
       </div>
     </AppContext.Provider>
   );

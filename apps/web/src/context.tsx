@@ -21,6 +21,7 @@ export type AppContextValue = {
   changePresentationMode?: (value: PresentationMode) => Promise<void>;
   preferencesBusy?: boolean;
   savePreferences?: (value: UserPreferences) => Promise<void>;
+  setExamMode?: (active: boolean) => void;
 };
 export const AppContext = createContext<AppContextValue | null>(null);
 export const useApp = () => useContext(AppContext)!;

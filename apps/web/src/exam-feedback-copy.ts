@@ -1,0 +1,7 @@
+import type {Locale} from '../../../packages/contracts/index.js';
+const copy = {
+ vi: {switches:'Chuyển tab',policy:'Chuyển tab 3 lần sẽ kết thúc bài và nhận điểm 0.',leave:'Rời bài kiểm tra',confirm:'Rời bài sẽ kết thúc lượt kiểm tra với điểm 0. Bạn muốn rời bài?',stopped:'Bài đã kết thúc vì chuyển tab đủ 3 lần. Điểm của lượt này là 0.',abandoned:'Bạn đã rời bài giữa chừng. Điểm của lượt này là 0.',monitor:'Đang đồng bộ giám sát bài thi…',review:'Đáp án và giải thích',correct:'Đáp án đúng',selected:'Bạn đã chọn',unanswered:'Chưa trả lời',missed:'Sai / chưa trả lời',right:'Trả lời đúng'},
+ en: {switches:'Tab switches',policy:'Switching tabs 3 times ends this attempt with a score of 0.',leave:'Leave exam',confirm:'Leaving ends this attempt with a score of 0. Leave now?',stopped:'This attempt ended after 3 tab switches. Its score is 0.',abandoned:'You left this attempt before finishing. Its score is 0.',monitor:'Synchronizing exam monitoring…',review:'Answers and explanations',correct:'Correct answer',selected:'Your answer',unanswered:'Unanswered',missed:'Incorrect / unanswered',right:'Answered correctly'},
+ zh: {switches:'切换标签页',policy:'切换标签页3次将结束本次考试，得分为0。',leave:'离开考试',confirm:'离开将结束本次考试，得分为0。是否离开？',stopped:'已切换标签页3次，本次考试结束，得分为0。',abandoned:'你已中途离开本次考试，得分为0。',monitor:'正在同步考试监测…',review:'答案与解析',correct:'正确答案',selected:'你的答案',unanswered:'未作答',missed:'错误／未作答',right:'回答正确'}
+};
+export const examFeedbackCopy = (locale: Locale) => copy[locale];

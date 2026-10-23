@@ -1,0 +1,26 @@
+.app-shell.exam-focus { display:block; }
+.exam-focus > .sidebar, .exam-focus .topbar, .exam-focus .app-footer { display:none; }
+.exam-focus .workspace { margin:0; width:100%; max-width:none; padding:0; }
+.exam-focus main { max-width:1280px; margin-inline:auto; padding:24px; }
+.exam-focus .page-header button { display:none; }
+.exam-focus .assessment-workspace { max-width:1200px; margin-inline:auto; }
+.assessment-reading .assessment-passage-body { max-width:70ch; line-height:1.8; }
+.assessment-passage-body p + p { margin-top:1em; }
+.exam-integrity-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; padding:12px 0; }
+.exam-integrity-status small { flex:1 1 260px; }
+.exam-integrity-status strong { font-variant-numeric:tabular-nums; }
+.assessment-result-review > ol { padding-left:24px; }
+.assessment-result-review > ol > li { padding:16px 0; border-bottom:1px solid var(--border, #64746b); }
+.review-options { list-style:none; padding:0; display:grid; gap:8px; }
+.review-option { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px; border:1px solid var(--border, #64746b); border-radius:8px; }
+.review-option strong, .review-option small { margin-left:auto; }
+.correct-answer.correct, .review-verdict.correct { color:#256c3f; background:#e5f4e9; border-color:#538562; }
+.correct-answer.missed, .review-verdict.missed { color:#a12828; background:#fff0ef; border-color:#c9847d; }
+.review-verdict { display:inline-block; padding:4px 10px; border-radius:4px; }
+.correct-answer:not(li) { padding:12px; border:1px solid; }
+.exam-focus .exam-fullscreen-notice { position:sticky; z-index:5; top:0; padding:16px; border:2px solid #b77525; }
+@media(max-width:600px) {
+ .exam-focus main { padding:12px; }
+ .exam-focus .assessment-columns { grid-template-columns:minmax(0,1fr); }
+ .review-option strong, .review-option small { margin-left:0; }
+}

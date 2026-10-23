@@ -1,6 +1,12 @@
 import React from "react";
 import type { AssessmentPassage } from "../../../packages/contracts/index.js";
 
+export function readingParagraphs(text: string) {
+  return text.replace(/\r\n?/g, "\n")
+    .replace(/\s+(?=[\p{L}][\p{L}\p{M}'’-]{0,24}(?: [\p{L}][\p{L}\p{M}'’-]{0,20})?[:：]\s*\S)/gu, "\n")
+    .split(/\n+/).map(line => line.trim()).filter(Boolean);
+}
+
 export function AssessmentPassageView({
   passage,
   readingLabel,
@@ -24,9 +30,10 @@ export function AssessmentPassageView({
           aria-label={label}
         />
       ) : (
-        <p className="target-text" lang={passage?.audioLocale}>
-          {passage?.text ?? ""}
-        </p>
+        <div className="assessment-passage-body" lang={passage?.audioLocale}>
+          {readingParagraphs(passage?.text ?? "").map((line, index) =>
+            <p className="target-text" key={index}>{line}</p>)}
+        </div>
       )}
     </section>
   );

@@ -20,6 +20,8 @@ interface Options {
     claim(epoch: string, signal: AbortSignal): Promise<unknown>;
     append(batch: ObservationBatch, signal: AbortSignal): Promise<unknown>;
   };
+  onUpdate?: (value: unknown) => void;
+  onError?: (error: unknown) => void;
   now?: () => number;
   uuid?: () => string;
 }
@@ -57,7 +59,8 @@ export function createExamObserver(options: Options) {
       JSON.stringify(result.acknowledged) !==
         JSON.stringify(batch.events.map((e) => e.sequence))
     )
-      throw Error("Invalid observation acknowledgement");
+      throw Object.assign(Error("Invalid observation acknowledgement"), {code:"OBSERVATION_INVALID_ACK"});
+    if (!disposed) options.onUpdate?.(result);
   }
   async function drain(
     targetBox: ReturnType<typeof createExamOutbox>,
@@ -125,6 +128,7 @@ export function createExamObserver(options: Options) {
     if (next !== visible) {
       visible = next;
       box.record(visible ? "visible" : "hidden");
+      void tick().catch(() => {});
     }
   };
   const fullscreenChange = () => {
@@ -154,7 +158,8 @@ export function createExamObserver(options: Options) {
         !("storedEvents" in lease) ||
         typeof lease.storedEvents !== "number"
       )
-        throw Error("Invalid observation lease");
+        throw Object.assign(Error("Invalid observation lease"), {code:"OBSERVATION_INVALID_ACK"});
+      options.onUpdate?.(lease);
       if (!box) {
         box = createExamOutbox({
           ...options,
@@ -192,10 +197,11 @@ export function createExamObserver(options: Options) {
             "UNAUTHORIZED",
             "FORBIDDEN",
             "OBSERVATION_LIMIT",
-          ].includes(code(error)) ||
-          !code(error)
+            "OBSERVATION_INVALID_ACK",
+          ].includes(code(error))
         )
           halted = true;
+        if (!disposed) options.onError?.(error);
         throw error;
       })
       .finally(() => {
@@ -227,7 +233,7 @@ export function createExamObserver(options: Options) {
     async finish(budgetMs = 800) {
       closing = true;
       box?.close();
-      if (!box || disposed || halted) return;
+      if (!box || disposed || halted) return !box?.pendingCount;
       const budget = new AbortController();
       const timeout = setTimeout(
         () => budget.abort(),
@@ -245,6 +251,7 @@ export function createExamObserver(options: Options) {
         clearTimeout(timeout);
         budget.abort();
       }
+      return box.pendingCount === 0;
     },
     resume() {
       if (disposed) return;
