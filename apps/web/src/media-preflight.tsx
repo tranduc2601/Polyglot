@@ -29,6 +29,16 @@ import {
 } from "./room-call.js";
 import { createRoomRecorder, type PendingRoomClip } from "./room-recorder.js";
 import { prepareRoomRecordingGraph } from "./room-recording-graph.js";
+import { FloppyDiskIcon as FloppyDisk } from "@phosphor-icons/react/dist/icons/FloppyDisk";
+import { HeadphonesIcon as Headphones } from "@phosphor-icons/react/dist/icons/Headphones";
+import { MicrophoneIcon as Microphone } from "@phosphor-icons/react/dist/icons/Microphone";
+import { MicrophoneSlashIcon as MicrophoneSlash } from "@phosphor-icons/react/dist/icons/MicrophoneSlash";
+import { MonitorPlayIcon as MonitorPlay } from "@phosphor-icons/react/dist/icons/MonitorPlay";
+import { PowerIcon as Power } from "@phosphor-icons/react/dist/icons/Power";
+import { VideoCameraIcon as VideoCamera } from "@phosphor-icons/react/dist/icons/VideoCamera";
+import { VideoCameraSlashIcon as VideoCameraSlash } from "@phosphor-icons/react/dist/icons/VideoCameraSlash";
+import { startMicrophoneMeter } from "./microphone-meter.js";
+import { mediaCallStatus } from "./media-status.js";
 
 const words = {
   en: {
@@ -82,6 +92,12 @@ const words = {
     save: "Save in this browser",
     history: "Saved practice recordings",
     more: "Load more recordings",
+    on: "On",
+    off: "Off",
+    signal: "Microphone input level",
+    signalDetected: "Signal detected",
+    signalQuiet: "No signal yet",
+    signalUnavailable: "Signal meter unavailable",
   },
   vi: {
     title: "Thoại và video",
@@ -134,6 +150,12 @@ const words = {
     save: "Lưu trong trình duyệt này",
     history: "Bản ghi luyện tập đã lưu",
     more: "Xem thêm bản ghi",
+    on: "Bật",
+    off: "Tắt",
+    signal: "Mức tín hiệu mic",
+    signalDetected: "Có tín hiệu",
+    signalQuiet: "Chưa có tín hiệu",
+    signalUnavailable: "Chưa đo được tín hiệu",
   },
   zh: {
     title: "语音与视频",
@@ -186,6 +208,12 @@ const words = {
     save: "保存在当前浏览器",
     history: "已保存的练习录制",
     more: "加载更多录制",
+    on: "开",
+    off: "关",
+    signal: "麦克风输入电平",
+    signalDetected: "检测到信号",
+    signalQuiet: "尚无信号",
+    signalUnavailable: "无法测量信号",
   },
 } as const;
 type Room = { id: string; state: string };
@@ -283,10 +311,27 @@ function Preview({
     </figure>
   );
 }
+function MicrophoneSignal({ stream, active, copy }: {
+  stream: MediaStream | null;
+  active: boolean;
+  copy: (typeof words)[keyof typeof words];
+}) {
+  const [level, setLevel] = useState<number | null>(null);
+  useEffect(() => {
+    setLevel(null);
+    if (active && stream) return startMicrophoneMeter(stream, setLevel);
+  }, [stream, active]);
+  if (!active) return null;
+  const status = level === null ? copy.signalUnavailable : level > 0.005 ? copy.signalDetected : copy.signalQuiet;
+  return <div className="practice-microphone-signal">
+    <meter min={0} max={1} value={Math.sqrt(level ?? 0)} aria-label={copy.signal} aria-valuetext={status} />
+    <span>{status}</span>
+  </div>;
+}
 export const MediaPreflight = forwardRef<
   PracticeMediaHandle,
-  { room: Room | null | undefined }
->(function MediaPreflight({ room }, ref) {
+  { room: Room | null | undefined; waiting?: boolean }
+>(function MediaPreflight({ room, waiting = false }, ref) {
   const { user, locale } = useApp(),
     copy = words[locale],
     heading = useId(),
@@ -324,6 +369,7 @@ export const MediaPreflight = forwardRef<
     previousRoom = useRef<Room | null | undefined>(room),
     receiveRef = useRef(receive),
     remoteTracks = useRef<MediaStreamTrack[]>([]);
+  const everConnected = useRef(false);
   roomRef.current = room;
   receiveRef.current = receive;
   const captureOwner = useRef<ReturnType<typeof createRoomCapture> | null>(
@@ -371,7 +417,7 @@ export const MediaPreflight = forwardRef<
     call.current = null;
     owned?.close();
     releaseLocal();
-    if (alive.current) setPhase("closed");
+    if (alive.current) setPhase(everConnected.current ? "closed" : "idle");
   }
   async function readPreferences() {
     const data = await api<Preferences>(
@@ -469,6 +515,10 @@ export const MediaPreflight = forwardRef<
         (previous.state === "active" && room?.state !== "active"))
     )
       stopAll();
+    if (previous?.id !== room?.id) {
+      everConnected.current = false;
+      setPhase("idle");
+    }
     previousRoom.current = room;
   }, [room?.id, room?.state]);
   useEffect(() => {
@@ -755,6 +805,7 @@ export const MediaPreflight = forwardRef<
         setRemote(tracks.length ? new MediaStream(tracks) : null);
       },
       onState: (value) => {
+        if (value === "connected") everConnected.current = true;
         if (alive.current) setPhase(value);
       },
       onError: failure,
@@ -876,16 +927,7 @@ export const MediaPreflight = forwardRef<
       "disconnected",
       "new",
     ].includes(phase);
-  const status =
-    phase === "connected"
-      ? copy.connected
-      : phase === "waiting"
-        ? copy.waiting
-        : phase === "connecting" || phase === "new"
-          ? copy.connecting
-          : phase === "idle"
-            ? copy.idle
-            : copy.ended;
+  const status = copy[mediaCallStatus(phase, everConnected.current, room?.state, waiting)];
   return (
     <section className="practice-media" aria-labelledby={heading}>
       <div className="practice-media-heading">
@@ -914,26 +956,51 @@ export const MediaPreflight = forwardRef<
         </button>
       )}
       {available === null && <p role="status">{copy.checking}</p>}
-      <div className="action-row">
+      <div className="practice-media-control-row">
         <button
           type="button"
+          className="practice-media-toggle"
+          aria-label={capture.camera ? copy.cameraOff : copy.cameraOn}
+          title={capture.camera ? copy.cameraOff : copy.cameraOn}
           aria-pressed={capture.camera}
           disabled={available !== true || busy || capture.pending}
           onClick={() => void choose(!capture.camera, capture.microphone)}
         >
-          {capture.camera ? copy.cameraOff : copy.cameraOn}
+          {capture.camera ? <VideoCamera aria-hidden size={22} /> : <VideoCameraSlash aria-hidden size={22} />}
+          <span aria-hidden>{capture.camera ? copy.on : copy.off}</span>
         </button>
         <button
           type="button"
+          className="practice-media-toggle"
+          aria-label={capture.microphone ? copy.micOff : copy.micOn}
+          title={capture.microphone ? copy.micOff : copy.micOn}
           aria-pressed={capture.microphone}
           disabled={available !== true || busy || capture.pending}
           onClick={() => void choose(capture.camera, !capture.microphone)}
         >
-          {capture.microphone ? copy.micOff : copy.micOn}
+          {capture.microphone ? <Microphone aria-hidden size={22} /> : <MicrophoneSlash aria-hidden size={22} />}
+          <span aria-hidden>{capture.microphone ? copy.on : copy.off}</span>
         </button>
+        <label className="practice-media-toggle" title={copy.listen}>
+          <input type="checkbox" aria-label={copy.listen} checked={receive.audio}
+            disabled={available !== true || busy}
+            onChange={(e) => void changeReceive({ ...receive, audio: e.target.checked })} />
+          <Headphones aria-hidden size={22} />
+          <span aria-hidden>{receive.audio ? copy.on : copy.off}</span>
+        </label>
+        <label className="practice-media-toggle" title={copy.receive}>
+          <input type="checkbox" aria-label={copy.receive} checked={receive.video}
+            disabled={available !== true || busy}
+            onChange={(e) => void changeReceive({ ...receive, video: e.target.checked })} />
+          <MonitorPlay aria-hidden size={22} />
+          <span aria-hidden>{receive.video ? copy.on : copy.off}</span>
+        </label>
         {savedRevision > 0 && (
           <button
             type="button"
+            className="practice-media-utility"
+            aria-label={copy.saved}
+            title={copy.saved}
             disabled={busy || capture.pending}
             onClick={() => {
               const stored = preferences.current?.preferences;
@@ -941,18 +1008,17 @@ export const MediaPreflight = forwardRef<
                 void choose(stored.sendCamera, stored.microphone, stored);
             }}
           >
-            {copy.saved}
+            <FloppyDisk aria-hidden size={22} />
           </button>
         )}
         {(capture.camera || capture.microphone || capture.pending) && (
-          <button type="button" onClick={stopAll}>
-            {copy.stopDevices}
+          <button type="button" className="practice-media-utility" aria-label={copy.stopDevices} title={copy.stopDevices} onClick={stopAll}>
+            <Power aria-hidden size={22} />
           </button>
         )}
       </div>
+      <MicrophoneSignal stream={capture.stream} active={capture.microphone} copy={copy} />
       <div className="practice-media-indicators" role="status">
-        <span>{capture.camera ? copy.cameraActive : copy.cameraInactive}</span>
-        <span>{capture.microphone ? copy.micActive : copy.micInactive}</span>
         <span>
           {recordPhase === "recording"
             ? copy.recording
@@ -962,30 +1028,6 @@ export const MediaPreflight = forwardRef<
                 ? copy.stopping
                 : copy.recordOff}
         </span>
-      </div>
-      <div className="practice-media-choices">
-        <label>
-          <input
-            type="checkbox"
-            checked={receive.audio}
-            disabled={available !== true || busy}
-            onChange={(e) =>
-              void changeReceive({ ...receive, audio: e.target.checked })
-            }
-          />
-          {copy.listen}
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={receive.video}
-            disabled={available !== true || busy}
-            onChange={(e) =>
-              void changeReceive({ ...receive, video: e.target.checked })
-            }
-          />
-          {copy.receive}
-        </label>
       </div>
       {(capture.stream || remote) && (
         <div className="practice-media-previews">
@@ -1221,15 +1263,6 @@ export const MediaPreflight = forwardRef<
           }}
         >
           <h3 id={warningHeading}>{copy.warning}</h3>
-          <label>
-            <input
-              type="checkbox"
-              checked={remember}
-              disabled={warningBusy}
-              onChange={(e) => setRemember(e.target.checked)}
-            />
-            {copy.remember}
-          </label>
           <div className="action-row">
             <button
               type="button"
@@ -1253,6 +1286,15 @@ export const MediaPreflight = forwardRef<
               {copy.cancel}
             </button>
           </div>
+          <label className="practice-media-remember">
+            <input
+              type="checkbox"
+              checked={remember}
+              disabled={warningBusy}
+              onChange={(e) => setRemember(e.target.checked)}
+            />
+            {copy.remember}
+          </label>
         </dialog>
       )}
     </section>

@@ -1,0 +1,73 @@
+.practice-media-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.practice-media .practice-media-toggle,
+.practice-media .practice-media-utility {
+  position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 70px;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+  cursor: pointer;
+}
+.practice-media .practice-media-utility {
+  min-width: 44px;
+}
+.practice-media-toggle > span {
+  font-size: 12px;
+  font-weight: 600;
+}
+.practice-media .practice-media-toggle[aria-pressed="true"],
+.practice-media .practice-media-toggle:has(input:checked) {
+  color: var(--accent-text);
+  background: var(--sage);
+  border-color: var(--accent-border);
+  box-shadow: inset 0 -3px var(--accent-border);
+}
+.practice-media .practice-media-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.practice-media-toggle:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+.practice-media-toggle:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.practice-microphone-signal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.practice-microphone-signal meter {
+  width: 124px;
+  height: 14px;
+  accent-color: var(--progress);
+}
+.practice-microphone-signal meter::-webkit-meter-optimum-value {
+  background: var(--progress);
+}
+.practice-media-warning .practice-media-remember {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}

@@ -229,7 +229,7 @@ export function Practice() {
           <div className="room-heading">
             <Badge>{match?.language.toUpperCase() ?? t("message")}</Badge>
           </div>
-          <MediaPreflight key={user.id} ref={media} room={match} />
+          <MediaPreflight key={user.id} ref={media} room={match} waiting={!!state?.ticket && ["queued", "offered", "accepted"].includes(state.ticket.state)} />
           {!match ? (
             <Empty>{t("waiting")}</Empty>
           ) : (
