@@ -22,7 +22,7 @@ applications or devices a learner used.
 | Native PostgreSQL18, new isolated fixture databases                                      | One writer lease, event replay/deduplication/quota, owner/admin authorization, saved answers and grade independence, immutable review history, pending review retention hold and delayed-write tombstone | Store, adapter, review and retention evidence JSON files; fresh databases, not historical canonical QA data                                                                 |
 | Gateway handler and real loopback HTTP Identity/Community, native PostgreSQL 18          | Real registration, sessions, identity validation, ranked observations/review routing, learner explanation/admin decision/replay, revoked-session 401; grade/ranking/restrictions unchanged               | Review evidence network run 1/1; separate service schemas in a new database, not deployed browser end-to-end                                                                |
 
-Every bounded browser run checks at least 4GiB available physical memory and 6GiB
+Every bounded application browser run checks at least 4GiB available physical memory and 6GiB
 available commit before launching, uses the installed browser and a unique
 validated task-owned output directory, and verifies the sole audio producer's
 identity before and after. A refused resource check is not a passing test.
@@ -78,6 +78,15 @@ limit or guarantee against unrelated workloads saturating the pool. See
 `exam-observation-load-evidence.json` for measured checks and boundaries.
 
 ## Remaining verification
+
+A separate about:blank capability probe on installed headless Chrome156.0.8078.47
+observed no visibility events across five CDP paths: second-tab foreground,
+disabled focus emulation, minimize/restore requests and freeze/resume. It waited
+250ms before each snapshot; visibility stayed visible even when focus became
+false. See `exam-observation-headless-capability-evidence.json`. This probe did
+not load the application or audio assets and does not certify publication,
+physical desktop actions or other engines. The previous failing hidden-witness
+precondition remains unfulfilled; no assertion was weakened to make P09 pass.
 
 | Scenario                                                                                    | Current status        | Required acceptance evidence                                                                                   |
 | ------------------------------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------- |
