@@ -424,7 +424,7 @@ export function CoursePage({ id }: { id: string }) {
                     {t("enroll")}
                   </button>
                 </div>
-              ) : (state.data.access?.entryAssessmentRequired ?? e.placementLevel === null) || !accessAllowed ? (
+              ) : (
                 <div className="card placement-card">
                   <h2>{t("placement")}</h2>
                   <p>
@@ -467,7 +467,7 @@ export function CoursePage({ id }: { id: string }) {
                     </button>
                   )}
                 </div>
-              ) : null}
+              )}
               {!!optionalLessons.length && (
                 <h2>{curriculum.requiredHeading}</h2>
               )}
