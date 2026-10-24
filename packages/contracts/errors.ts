@@ -771,6 +771,11 @@ const messages: Record<string, readonly [string, string, string]> = {
     "Wait a little before requesting more help.",
     "请稍后再请求辅导。",
   ],
+  HELP_AI_UNAVAILABLE: [
+    "Chưa nhận được câu trả lời đáng tin cậy. Hãy thử lại sau hoặc xem hướng dẫn trong bài.",
+    "A reliable answer was not returned. Try again later or check the lesson guidance.",
+    "暂未收到可靠答复。请稍后重试，或查看课程讲解。",
+  ],
   HELP_AI_LIMIT: [
     "Trợ giúp AI tạm thời chưa sẵn sàng. Bạn vẫn có thể học và dùng hướng dẫn trong bài.",
     "AI help is temporarily unavailable. You can continue studying with the lesson guidance.",

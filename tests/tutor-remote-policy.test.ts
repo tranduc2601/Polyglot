@@ -38,9 +38,12 @@ test("remote tutor serves complete authored answers without a paid-provider requ
     calls++;
     return new Response(
       JSON.stringify({
+        status: "completed",
         output: [
           {
             type: "message",
+            role: "assistant",
+            status: "completed",
             content: [
               { type: "output_text", text: "An unnecessary remote answer" },
             ],
@@ -110,9 +113,12 @@ test("remote tutor remains available for natural and compound requests not compl
       assert.equal(body.max_output_tokens, 500);
       return new Response(
         JSON.stringify({
+          status: "completed",
           output: [
             {
               type: "message",
+              role: "assistant",
+              status: "completed",
               content: [
                 {
                   type: "output_text",

@@ -31,7 +31,14 @@ function response(text = "A short explanation.") {
   return new Response(
     JSON.stringify({
       status: "completed",
-      output: [{ type: "message", content: [{ type: "output_text", text }] }],
+      output: [
+        {
+          type: "message",
+          role: "assistant",
+          status: "completed",
+          content: [{ type: "output_text", text }],
+        },
+      ],
     }),
   );
 }

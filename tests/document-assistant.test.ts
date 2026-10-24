@@ -96,6 +96,8 @@ test("remote document tutoring uses Responses text.format and rejects incomplete
         output: [
           {
             type: "message",
+            role: "assistant",
+            status: "completed",
             content: [
               {
                 type: "output_text",

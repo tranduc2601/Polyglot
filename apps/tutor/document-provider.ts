@@ -1,3 +1,8 @@
+import {
+  readProviderResponse,
+  completedResponseText,
+  unavailableAnswer,
+} from "./provider-response.js";
 import type { Locale } from "../../packages/contracts/index.js";
 
 export interface DocumentQuestion {
@@ -117,7 +122,12 @@ export const localDocumentAnswer =
     return parse(body.message?.content?.trim() ?? "", input);
   };
 export const remoteDocumentAnswer =
-  (key: string, model: string, beforeRequest?: (signal: AbortSignal) => Promise<void>) => async (input: DocumentQuestion) => {
+  (
+    key: string,
+    model: string,
+    beforeRequest?: (signal: AbortSignal) => Promise<void>,
+  ) =>
+  async (input: DocumentQuestion) => {
     const prepared = request(input);
     const signal = input.signal
       ? AbortSignal.any([input.signal, AbortSignal.timeout(2500)])
@@ -125,48 +135,38 @@ export const remoteDocumentAnswer =
     signal.throwIfAborted();
     await beforeRequest?.(signal);
     signal.throwIfAborted();
-    const response = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      redirect: "error",
-      signal,
-      headers: {
-        authorization: `Bearer ${key}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        model,
-        store: false,
-        max_output_tokens: 350,
-        instructions: instructions(input.locale),
-        input: JSON.stringify(prepared.data),
-        text: {
-          format: {
-            type: "json_schema",
-            name: "document_answer",
-            strict: true,
-            schema: prepared.schema,
+    const body = await readProviderResponse(
+      () =>
+        fetch("https://api.openai.com/v1/responses", {
+          method: "POST",
+          redirect: "error",
+          signal,
+          headers: {
+            authorization: `Bearer ${key}`,
+            "content-type": "application/json",
           },
-        },
-      }),
-    });
-    if (!response.ok) throw new Error("Document provider unavailable");
-    const body = (await response.json()) as {
-      status?: string;
-      output?: { type: string; content?: { type: string; text?: string }[] }[];
-    };
-    if (body.status !== "completed")
-      throw new Error("Document response invalid");
-    const content =
-      body.output
-        ?.filter((item) => item.type === "message")
-        .flatMap((item) => item.content ?? []) ?? [];
-    if (content.some((item) => item.type === "refusal")) return;
-    return parse(
-      content
-        .filter((item) => item.type === "output_text")
-        .map((item) => item.text ?? "")
-        .join("\n")
-        .trim(),
-      input,
+          body: JSON.stringify({
+            model,
+            store: false,
+            max_output_tokens: 350,
+            instructions: instructions(input.locale),
+            input: JSON.stringify(prepared.data),
+            text: {
+              format: {
+                type: "json_schema",
+                name: "document_answer",
+                strict: true,
+                schema: prepared.schema,
+              },
+            },
+          }),
+        }),
+      signal,
     );
+    const text = completedResponseText(body, 14000);
+    try {
+      return text === undefined ? undefined : parse(text, input);
+    } catch {
+      throw unavailableAnswer();
+    }
   };

@@ -1,3 +1,8 @@
+import {
+  readProviderResponse,
+  completedResponseText,
+  unavailableAnswer,
+} from "./provider-response.js";
 import type {
   Lesson,
   Locale,
@@ -262,46 +267,37 @@ export function openAIProvider(config?: {
       requestSignal.throwIfAborted();
       await config?.beforeRequest?.(requestSignal);
       requestSignal.throwIfAborted();
-      const response = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST",
-        signal: requestSignal,
-        headers: {
-          authorization: `Bearer ${key}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify({
-          model,
-          store: false,
-          max_output_tokens: 500,
-          instructions: tutorInstructions(locale),
-          input: JSON.stringify({
-            lesson: tutorContext(lesson, locale),
-            question,
-            practiceQuestion,
-            responseLanguage: {
-              vi: "Vietnamese",
-              en: "English",
-              zh: "Chinese",
-            }[locale],
+      const data = await readProviderResponse(
+        () =>
+          fetch("https://api.openai.com/v1/responses", {
+            method: "POST",
+            signal: requestSignal,
+            redirect: "error",
+            headers: {
+              authorization: `Bearer ${key}`,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              model,
+              store: false,
+              max_output_tokens: 500,
+              instructions: tutorInstructions(locale),
+              input: JSON.stringify({
+                lesson: tutorContext(lesson, locale),
+                question,
+                practiceQuestion,
+                responseLanguage: {
+                  vi: "Vietnamese",
+                  en: "English",
+                  zh: "Chinese",
+                }[locale],
+              }),
+            }),
           }),
-        }),
-      });
-      if (!response.ok) throw new Error("AI provider unavailable");
-      const data = (await response.json()) as {
-        output?: {
-          type: string;
-          content?: { type: string; text?: string }[];
-        }[];
-      };
-      const answer = data.output
-        ?.filter((item) => item.type === "message")
-        .flatMap((item) => item.content ?? [])
-        .filter((item) => item.type === "output_text")
-        .map((item) => item.text ?? "")
-        .join("\n")
-        .trim();
-      if (!answer || answer.length > 12000)
-        throw new Error("AI response invalid");
+        requestSignal,
+      );
+      const answer = completedResponseText(data);
+      if (!answer) throw unavailableAnswer();
       return answer;
     },
   };

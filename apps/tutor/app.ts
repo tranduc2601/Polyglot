@@ -1,3 +1,4 @@
+import { unavailableAnswer } from "./provider-response.js";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import type { Principal } from "../../packages/runtime/security.js";
 import { signAssertion, AppError } from "../../packages/runtime/security.js";
@@ -19,10 +20,7 @@ import type {
 import type { StudyPlan } from "../../packages/contracts/study-plan.js";
 import type { AssistantCourseContext } from "./scoped-guides.js";
 import { FairScheduler } from "./scheduler.js";
-import {
-  assessPronunciation,
-  type TutorProvider,
-} from "./providers.js";
+import { assessPronunciation, type TutorProvider } from "./providers.js";
 import { createTutorProvider } from "./tutor-provider.js";
 import { createLibrary } from "./library.js";
 import { randomUUID, createHash } from "node:crypto";
@@ -195,17 +193,17 @@ export async function createTutorApp(options: {
     let answer = curriculumAnswer(lesson, question, locale),
       source = "curriculum",
       liveAI = false;
+    const needsProvider =
+      provider?.shouldCall?.({ lesson, question, locale, practiceQuestion }) ??
+      !!provider;
     if (
-      provider &&
-      Date.now() >= openUntil &&
-      (provider.shouldCall?.({
-        lesson,
-        question: question,
-        locale: locale,
-        practiceQuestion,
-      }) ??
-        true)
-    ) {
+      !answer &&
+      needsProvider &&
+      provider?.kind === "remote" &&
+      Date.now() < openUntil
+    )
+      throw unavailableAnswer();
+    if (provider && Date.now() >= openUntil && needsProvider) {
       if (deadline - Date.now() < 500)
         throw new AppError(
           503,
@@ -234,6 +232,7 @@ export async function createTutorApp(options: {
         } else {
           failures++;
           if (failures >= 3) openUntil = Date.now() + 30000;
+          if (!answer && provider.kind === "remote") throw unavailableAnswer();
         }
       }
     }
@@ -247,16 +246,7 @@ export async function createTutorApp(options: {
       answer,
       source,
       liveAI,
-      fallback:
-        !!provider &&
-        !liveAI &&
-        (provider.shouldCall?.({
-          lesson,
-          question,
-          locale,
-          practiceQuestion,
-        }) ??
-          true),
+      fallback: needsProvider && !liveAI,
     };
   }
   const historyGeneration = async (userId: string, tx: SqlClient = db) =>
@@ -319,7 +309,8 @@ export async function createTutorApp(options: {
         return result;
       } catch (error) {
         alive(input.signal);
-        if (error instanceof AppError && error.code === "HELP_AI_LIMIT") throw error;
+        if (error instanceof AppError && error.code === "HELP_AI_LIMIT")
+          throw error;
         failures++;
         if (failures >= 3) openUntil = Date.now() + 30000;
         throw new AppError(
@@ -351,7 +342,8 @@ export async function createTutorApp(options: {
     run: (p, work, signal) => scheduler.run(p.userId, work, { signal }),
   });
   const speechProvider = options.speechProvider ?? localSpeechProvider();
-  const captions = options.captionProviders ?? (await createCaptionProviders(db));
+  const captions =
+    options.captionProviders ?? (await createCaptionProviders(db));
   registerRoomCaptions(app, {
     secret,
     access: communityCaptionAccess(options.services?.community, secret),
