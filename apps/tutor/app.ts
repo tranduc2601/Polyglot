@@ -34,7 +34,10 @@ import {
   registerRoomCaptions,
   communityCaptionAccess,
 } from "./room-captions.js";
-import { localCaptionTranslator } from "./caption-translation.js";
+import {
+  createCaptionProviders,
+  type CaptionProviders,
+} from "./caption-providers.js";
 import { registerGlobalAssistant } from "./global-assistant.js";
 import type { DocumentQuestion } from "./document-provider.js";
 import type { CheckpointPracticeContext } from "../../packages/contracts/assistant.js";
@@ -57,6 +60,7 @@ export async function createTutorApp(options: {
   authorize?: PrincipalValidator;
   requestBudgetMs?: number;
   speechProvider?: SpeechProvider;
+  captionProviders?: CaptionProviders;
 }) {
   const { db, secret } = options;
   const app = createService("tutor", db);
@@ -343,11 +347,12 @@ export async function createTutorApp(options: {
     run: (p, work, signal) => scheduler.run(p.userId, work, { signal }),
   });
   const speechProvider = options.speechProvider ?? localSpeechProvider();
+  const captions = options.captionProviders ?? (await createCaptionProviders(db));
   registerRoomCaptions(app, {
     secret,
     access: communityCaptionAccess(options.services?.community, secret),
-    speech: speechProvider,
-    translate: localCaptionTranslator(),
+    speech: captions.speech,
+    translate: captions.translate,
   });
   const speaking = await registerSpeaking(app, {
     db,

@@ -110,6 +110,8 @@ Rules/curated audio/explanation/review là path mặc định. Theo chỉ đạo
 
 Global/user active-job cap, bounded queue/deadline, fair scheduler, separate foreground/background; timeout, circuit breaker, retry transient với jitter có budget và idempotency. Shared cache chỉ content revision/locale/hint đã duyệt; personal answers owner-scoped. Retrieval chỉ nội dung có quyền, downloaded documents là dữ liệu không phải instructions. Không cho model tự gọi admin/tool mutation.
 
+Room CC hiện có [adapter ASR/dịch từ xa tùy chọn](production-captions.md), mặc định tắt và độc lập với provider Tutor/luyện nói. Khi được cấu hình rõ ràng, bảng Tutor `tutor_caption_usage` giữ tổng đơn vị theo UTC server, admission nguyên tử dùng chung giữa process, không reset khi khởi động lại. Đây là trần request/giây audio theo ngày, không phải trần tiền. Queue/circuit và trạng thái room/consent còn trong process; sticky ownership hoặc shared state và ngân sách tiền vẫn là điều kiện trước khi mở rộng production.
+
 When unavailable: curated explanation hiển thị nguồn rõ, remote AI disabled/error có trạng thái; không fake AI. Provider adapter có live tests opt-in cần credentials, không ghi log raw. Baseline tutor có 3.5s budget từ lúc bắt đầu handler, queued job hết hạn bị loại, provider nhận AbortSignal và không khởi chạy khi còn dưới 500ms; không ghi history sau deadline. Gateway 5s cộng auth lookup tạo cửa sổ điều phối local, chưa phải SLO. Hủy request không đảm bảo nhà cung cấp hoàn tiền phần đã xử lý. Speech evaluation pending theo version là thiết kế đích; lỗi không mất bài. Benchmarks latency p50/p95, token/audio cost, hallucination/false-correction và device cohorts riêng, chưa mặc định đạt.
 
 ## 10. Matchmaking, room, ranking

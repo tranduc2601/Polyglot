@@ -292,7 +292,7 @@ export function registerRoomCaptions(
       const consent = live(id, p.userId, value, input.epoch);
       if (input.sequence <= consent.sequence)
         throw fail(409, "CAPTION_SEQUENCE");
-      validateWav(input.wav);
+      validateCaptionWav(input.wav);
       if (!options.speech) throw fail(503, "CAPTIONS_UNAVAILABLE");
       rate(p.userId, "audio", 15);
       const disconnect = new AbortController();
@@ -321,6 +321,12 @@ export function registerRoomCaptions(
                 signal,
               });
             } catch (error) {
+              if (
+                error instanceof AppError &&
+                error.status === 429 &&
+                error.code === "CAPTIONS_RATE_LIMIT"
+              )
+                throw fail(429, "CAPTIONS_RATE_LIMIT");
               if (
                 error instanceof AppError &&
                 error.status === 422 &&
@@ -411,7 +417,13 @@ export function registerRoomCaptions(
                   targetLanguage: target,
                   signal,
                 });
-              } catch {
+              } catch (error) {
+                if (
+                  error instanceof AppError &&
+                  error.status === 429 &&
+                  error.code === "CAPTIONS_RATE_LIMIT"
+                )
+                  throw fail(429, "CAPTIONS_RATE_LIMIT");
                 throw fail(503, "CAPTIONS_UNAVAILABLE");
               }
               await access(p, id);
@@ -443,7 +455,9 @@ export function registerRoomCaptions(
   );
 }
 
-function validateWav(encoded: string) {
+export function validateCaptionWav(encoded: string) {
+  if (typeof encoded !== "string" || encoded.length > 256060)
+    throw fail(400, "CAPTION_AUDIO_INVALID");
   const b = Buffer.from(encoded, "base64");
   if (
     b.toString("base64") !== encoded ||
@@ -464,4 +478,5 @@ function validateWav(encoded: string) {
     (b.length - 44) % 2 !== 0
   )
     throw fail(400, "CAPTION_AUDIO_INVALID");
+  return (b.length - 44) / 32000;
 }
