@@ -253,6 +253,9 @@ test("P00 unplaced learners see prerequisite errors beside the action without re
 test("catalog separates course languages, counts lessons correctly and keeps the choice on reload", async ({
   page,
 }) => {
+  const catalog = (await (await page.request.get("/api/v1/courses")).json()).data;
+  const english = catalog.filter((c: { language: string }) => c.language === "en");
+  const chinese = catalog.filter((c: { language: string }) => c.language === "zh");
   await page.goto("/#courses");
   const languages = page.getByRole("group", {
     name: "Course language",
@@ -262,29 +265,27 @@ test("catalog separates course languages, counts lessons correctly and keeps the
   await expect(
     languages.getByRole("button", { name: "English", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".course-card")).toHaveCount(7);
+  await expect(page.locator(".course-card")).toHaveCount(english.length);
   await expect(page.locator(".course-card").first()).toContainText(
-    "12 lessons",
+    `${english[0].lessonCount} lessons`,
   );
+  await expect(page.locator(".course-card").first()).not.toContainText("Twelve connected units");
   await expect(page.locator("main")).not.toContainText("lessons completed");
   await languages
     .getByRole("button", { name: "Mandarin Chinese", exact: true })
     .click();
-  await expect(page.locator(".course-card")).toHaveCount(10);
+  await expect(page.locator(".course-card")).toHaveCount(chinese.length);
   await page.reload();
   await expect(
     languages.getByRole("button", { name: "Mandarin Chinese", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".course-card")).toHaveCount(10);
+  await expect(page.locator(".course-card")).toHaveCount(chinese.length);
 });
 
 test("a lesson has reachable contents and prominent consented recording, including on mobile", async ({
   page,
 }) => {
-  await page.request.post("/api/v1/enrollments", {
-    headers: { origin: process.env.E2E_BASE_URL! },
-    data: { courseId: "zh-1", goals: ["conversation"] },
-  });
+  await prepareLessonActions(page, "zh-1");
   await page.goto("/#lesson/zh-1-01");
   const contents = page.getByRole("navigation", {
     name: "Lesson contents",
@@ -340,17 +341,17 @@ test("a lesson has reachable contents and prominent consented recording, includi
 test("course and dashboard show completed versus total rather than opening-page credit", async ({
   page,
 }) => {
-  await page.request.post("/api/v1/enrollments", {
-    headers: { origin: process.env.E2E_BASE_URL! },
-    data: { courseId: "en-a1", goals: ["reading"] },
-  });
+  await prepareLessonActions(page, "en-a1");
+  const course = (await (await page.request.get("/api/v1/courses/en-a1")).json()).data;
+  const total = String(course.release.requiredLessonIds.length);
+  expect(Number(total)).toBeGreaterThan(0);
   await page.goto("/#courses/en-a1");
   const progress = page.getByRole("progressbar", {
     name: "Course progress",
     exact: true,
   });
   await expect(progress).toHaveAttribute("value", "0");
-  await expect(progress).toHaveAttribute("max", "12");
+  await expect(progress).toHaveAttribute("max", total);
   await page.goto("/#lesson/en-a1-01");
   await expect(page.locator(".reading-card")).toBeVisible();
   await page.goto("/#courses/en-a1");
@@ -358,8 +359,30 @@ test("course and dashboard show completed versus total rather than opening-page 
   await page.goto("/#home");
   await expect(
     page.getByRole("progressbar", { name: "Course progress", exact: true }),
-  ).toHaveAttribute("max", "12");
-  await expect(page.locator(".continue-card")).toContainText("0 / 12");
+  ).toHaveAttribute("max", total);
+  await expect(page.locator(".continue-card")).toContainText(`0 / ${total}`);
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  const issued = await page.request.post("/api/v1/attempts", { headers, data: { lessonId: course.release.requiredLessonIds[0], mode: "practice" } });
+  expect(issued.status()).toBe(201);
+  const attempt = (await issued.json()).data;
+  const me = (await (await page.request.get("/api/v1/me")).json()).data;
+  const snapshot = await learningDb(async db => (await db.query("SELECT content FROM learning_attempts WHERE id=$1 AND user_id=$2", [attempt.id, me.id])).rows[0].content);
+  const submitted = await page.request.post(`/api/v1/attempts/${attempt.id}/submit`, {
+    headers, data: { answers: Object.fromEntries(snapshot.questions.map((q: { id: string; answer: string }) => [q.id, q.answer])) },
+  });
+  expect(submitted.status()).toBe(200);
+  const enrolledChinese = await page.request.post("/api/v1/enrollments", { headers, data: { courseId: "zh-1", goals: [] } });
+  expect(enrolledChinese.status()).toBe(201);
+  const chineseCourse = (await (await page.request.get("/api/v1/courses/zh-1")).json()).data;
+  await page.reload();
+  const englishRow = page.locator(".continue-card .course-row").filter({ has: page.getByRole("heading", { name: course.title.en, exact: true }) });
+  const chineseRow = page.locator(".continue-card .course-row").filter({ has: page.getByRole("heading", { name: chineseCourse.title.en, exact: true }) });
+  await expect(englishRow.getByRole("progressbar")).toHaveAttribute("value", "1");
+  await expect(englishRow).toContainText(`1 / ${total}`);
+  await expect(chineseRow.getByRole("progressbar")).toHaveAttribute("value", "0");
+  await page.goto("/#courses/en-a1");
+  await expect(progress).toHaveAttribute("value", "1");
+  await expect(page.locator(".course-overview")).toContainText(`Remaining lessons: ${Number(total) - 1}`);
 });
 
 for (const courseId of ["en-a1", "zh-1"]) {
@@ -377,6 +400,8 @@ for (const courseId of ["en-a1", "zh-1"]) {
     });
     const attempt = (await response.json()).data;
     await page.goto(`/#placement/${courseId}`);
+    await page.getByRole("button", { name: "Return to fullscreen", exact: true }).click();
+    await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
     const navigation = page.getByRole("navigation", {
       name: "Question navigation",
       exact: true,
@@ -434,6 +459,8 @@ for (const courseId of ["en-a1", "zh-1"]) {
       page.getByRole("button", { name: first.options[0], exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await page.setViewportSize({ width: 320, height: 812 });
+    const returnToFullscreen = page.getByRole("button", { name: "Return to fullscreen", exact: true });
+    if (await returnToFullscreen.isVisible()) await returnToFullscreen.click();
     await expect(timer).toBeInViewport();
     const narrowReading = await readings.boundingBox();
     const narrowQuestion = await page.locator(".attempt-card").boundingBox();

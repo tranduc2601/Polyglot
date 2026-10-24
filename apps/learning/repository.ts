@@ -23,6 +23,7 @@ import type {
   RollbackCurriculumRelease,
 } from "../../packages/contracts/curriculum-release.js";
 import { seededLessonRevisions } from "./curriculum/seed-revisions.js";
+import { courseDescription } from "./course-description.js";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import type {
@@ -703,6 +704,7 @@ export async function createLearningRepository(
         )
       ).rows.map((r) => ({
         ...r.content,
+        description: courseDescription(r.content),
         checkpointAvailable: Boolean(
           checkpoints && courses.some((course) => course.id === r.content.id),
         ),
@@ -716,6 +718,7 @@ export async function createLearningRepository(
       const units = await releaseLessons(db, release.id);
       return {
         ...release.course,
+        description: courseDescription(release.course),
         access: await courseAccessState(db, principal?.userId, id),
         checkpointAvailable: Boolean(
           checkpoints && courses.some((course) => course.id === id),
