@@ -20,11 +20,10 @@ import type { StudyPlan } from "../../packages/contracts/study-plan.js";
 import type { AssistantCourseContext } from "./scoped-guides.js";
 import { FairScheduler } from "./scheduler.js";
 import {
-  openAIProvider,
-  ollamaProvider,
   assessPronunciation,
   type TutorProvider,
 } from "./providers.js";
+import { createTutorProvider } from "./tutor-provider.js";
 import { createLibrary } from "./library.js";
 import { randomUUID, createHash } from "node:crypto";
 import { curriculumAnswer } from "./evidence.js";
@@ -69,7 +68,7 @@ export async function createTutorApp(options: {
     secret,
     options.authorize ?? identityValidator(secret, options.services?.identity),
   );
-  const provider = options.provider ?? ollamaProvider() ?? openAIProvider();
+  const provider = options.provider ?? (await createTutorProvider(db));
   const scheduler = new FairScheduler(provider?.kind === "local" ? 1 : 2, 4);
   const library = await createLibrary(db);
   let failures = 0,
@@ -228,10 +227,14 @@ export async function createTutorApp(options: {
             : "remote_ai";
         liveAI = true;
         failures = 0;
-      } catch {
+      } catch (error) {
         alive(signal);
-        failures++;
-        if (failures >= 3) openUntil = Date.now() + 30000;
+        if (error instanceof AppError && error.code === "HELP_AI_LIMIT") {
+          if (!answer) throw error;
+        } else {
+          failures++;
+          if (failures >= 3) openUntil = Date.now() + 30000;
+        }
       }
     }
     if (!answer)
@@ -314,8 +317,9 @@ export async function createTutorApp(options: {
         const result = await provider.answerDocument(input);
         failures = 0;
         return result;
-      } catch {
+      } catch (error) {
         alive(input.signal);
+        if (error instanceof AppError && error.code === "HELP_AI_LIMIT") throw error;
         failures++;
         if (failures >= 3) openUntil = Date.now() + 30000;
         throw new AppError(

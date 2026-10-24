@@ -242,21 +242,29 @@ export interface TutorProvider {
     },
   ): Promise<string>;
 }
-export function openAIProvider(): TutorProvider | undefined {
-  const key = process.env.OPENAI_API_KEY,
-    model = process.env.OPENAI_MODEL;
+export function openAIProvider(config?: {
+  key: string;
+  model: string;
+  beforeRequest?: (signal: AbortSignal) => Promise<void>;
+}): TutorProvider | undefined {
+  const key = config?.key ?? process.env.OPENAI_API_KEY,
+    model = config?.model ?? process.env.OPENAI_MODEL;
   if (!key || !model) return;
   return {
     kind: "remote",
-    answerDocument: remoteDocumentAnswer(key, model),
+    answerDocument: remoteDocumentAnswer(key, model, config?.beforeRequest),
     shouldCall: ({ lesson, question, locale }) =>
       !curriculumAnswer(lesson, question, locale),
     async answer({ lesson, question, locale, signal, practiceQuestion }) {
+      const requestSignal = signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(2500)])
+        : AbortSignal.timeout(2500);
+      requestSignal.throwIfAborted();
+      await config?.beforeRequest?.(requestSignal);
+      requestSignal.throwIfAborted();
       const response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
-        signal: signal
-          ? AbortSignal.any([signal, AbortSignal.timeout(2500)])
-          : AbortSignal.timeout(2500),
+        signal: requestSignal,
         headers: {
           authorization: `Bearer ${key}`,
           "content-type": "application/json",

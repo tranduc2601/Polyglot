@@ -25,8 +25,7 @@ async function compatible() {
 
 export async function startLocalTutor(env, registerChild) {
   if (
-    env.TUTOR_PROVIDER ||
-    env.OPENAI_MODEL ||
+    env.TUTOR_PROVIDER !== "ollama" ||
     process.argv.includes("--no-tutor-model")
   )
     return;

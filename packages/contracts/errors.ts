@@ -771,6 +771,11 @@ const messages: Record<string, readonly [string, string, string]> = {
     "Wait a little before requesting more help.",
     "请稍后再请求辅导。",
   ],
+  HELP_AI_LIMIT: [
+    "Trợ giúp AI tạm thời chưa sẵn sàng. Bạn vẫn có thể học và dùng hướng dẫn trong bài.",
+    "AI help is temporarily unavailable. You can continue studying with the lesson guidance.",
+    "AI辅导暂不可用。你仍可继续学习并查看课程讲解。",
+  ],
   SPEECH_UNAVAILABLE: [
     "Dịch vụ chấm phát âm chưa sẵn sàng. Bản thu không được lưu.",
     "Speech assessment is unavailable. Your recording is not saved.",

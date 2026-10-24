@@ -50,6 +50,8 @@ services:
       <<: *environment
       PORT: 4104
       TUTOR_DATABASE_URL: postgresql://tutor:${LOCAL_DB_PASSWORD}@postgres:5432/tutor
+      TUTOR_PROVIDER: ${TUTOR_PROVIDER:-none}
+      TUTOR_MAX_REMOTE_REQUESTS_PER_DAY: ${TUTOR_MAX_REMOTE_REQUESTS_PER_DAY:-0}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       AZURE_SPEECH_KEY: ${AZURE_SPEECH_KEY:-}

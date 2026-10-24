@@ -117,14 +117,18 @@ export const localDocumentAnswer =
     return parse(body.message?.content?.trim() ?? "", input);
   };
 export const remoteDocumentAnswer =
-  (key: string, model: string) => async (input: DocumentQuestion) => {
+  (key: string, model: string, beforeRequest?: (signal: AbortSignal) => Promise<void>) => async (input: DocumentQuestion) => {
     const prepared = request(input);
+    const signal = input.signal
+      ? AbortSignal.any([input.signal, AbortSignal.timeout(2500)])
+      : AbortSignal.timeout(2500);
+    signal.throwIfAborted();
+    await beforeRequest?.(signal);
+    signal.throwIfAborted();
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       redirect: "error",
-      signal: input.signal
-        ? AbortSignal.any([input.signal, AbortSignal.timeout(2500)])
-        : AbortSignal.timeout(2500),
+      signal,
       headers: {
         authorization: `Bearer ${key}`,
         "content-type": "application/json",

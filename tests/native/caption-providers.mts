@@ -96,6 +96,7 @@ try {
     connectionTimeoutMillis: 5000,
   });
   const originalFetch = globalThis.fetch;
+  const cancel = new AbortController();
   let calls = 0;
   try {
     const providers = await createCaptionProviders(db, {
@@ -116,7 +117,6 @@ try {
       calls++;
       return new Response("unexpected transport");
     };
-    const cancel = new AbortController();
     const pending = providers.translate!({
       text: "Hello",
       sourceLanguage: "en",
@@ -165,9 +165,10 @@ try {
       reservedUnitsRetained: 2,
     };
   } finally {
-    globalThis.fetch = originalFetch;
+    cancel.abort();
     await locker.end();
     await db.close();
+    globalThis.fetch = originalFetch;
   }
   const after = (
     await admin.query("SELECT datname,oid FROM pg_database ORDER BY datname")
