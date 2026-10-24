@@ -781,10 +781,15 @@ const messages: Record<string, readonly [string, string, string]> = {
     "AI help is temporarily unavailable. You can continue studying with the lesson guidance.",
     "AI辅导暂不可用。你仍可继续学习并查看课程讲解。",
   ],
+  SPEECH_PROCESSOR_CHANGED: [
+    "Dịch vụ nhận dạng đã thay đổi. Hãy mở lại bài và xác nhận lại trước khi gửi.",
+    "Speech processing has changed. Reopen the lesson and confirm before sending.",
+    "语音处理服务已更改。请重新打开课程并确认后再发送。",
+  ],
   SPEECH_LIMIT: [
-    "Chấm phát âm tạm thời chưa sẵn sàng. Bạn vẫn có thể nghe mẫu và luyện nói.",
-    "Pronunciation assessment is temporarily unavailable. You can still listen and practice speaking.",
-    "发音评估暂不可用。你仍可听示范并练习口语。",
+    "Phản hồi luyện nói tạm thời chưa sẵn sàng. Bạn vẫn có thể nghe mẫu và luyện nói.",
+    "Speaking feedback is temporarily unavailable. You can still listen and practice speaking.",
+    "口语反馈暂不可用。你仍可听示范并练习口语。",
   ],
   SPEECH_AUDIO_INVALID: [
     "Bản thu chưa hợp lệ. Hãy thu đoạn ngắn từ nửa giây đến 30 giây rồi thử lại.",
@@ -792,9 +797,9 @@ const messages: Record<string, readonly [string, string, string]> = {
     "录音无效。请录制半秒至30秒的片段后重试。",
   ],
   SPEECH_UNAVAILABLE: [
-    "Dịch vụ chấm phát âm chưa sẵn sàng. Bản thu không được lưu.",
-    "Speech assessment is unavailable. Your recording is not saved.",
-    "发音评估暂不可用，录音不会保存。",
+    "Phản hồi luyện nói chưa sẵn sàng. Bạn vẫn có thể nghe mẫu và tiếp tục luyện nói.",
+    "Speaking feedback is unavailable. You can still listen to the sample and practise.",
+    "口语反馈暂不可用。你仍可听示范并继续练习。",
   ],
   SPEECH_UNCERTAIN: [
     "Chưa nhận được phản hồi tin cậy. Hãy thu đoạn ngắn, rõ tiếng, nghe mẫu và thử lại.",

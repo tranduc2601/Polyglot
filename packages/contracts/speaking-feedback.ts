@@ -6,6 +6,7 @@ export interface SpeakingCommand {
   lessonVersion: number;
   taskId: string;
   consent: true;
+  processor?: "local" | "openai";
   wav: string;
   mode: "free" | "sample";
   sampleIndex: number;

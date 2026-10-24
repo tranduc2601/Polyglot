@@ -17,6 +17,8 @@ import { AudioSample } from "./audio-sample.js";
 const copy = {
   en: {
     mode: "Speaking mode",
+    remoteConsent:
+      "Send this recording to OpenAI for speech recognition. My account will keep the transcript and feedback.",
     consent:
       "Send this recording to the study server for speech recognition. The audio is processed without being saved there; the transcript and feedback are saved to my account.",
     free: "My own response",
@@ -39,6 +41,8 @@ const copy = {
   },
   vi: {
     mode: "Cách luyện nói",
+    remoteConsent:
+      "Gửi bản thu này đến OpenAI để nhận dạng giọng nói. Tài khoản của tôi sẽ lưu bản chữ và nhận xét.",
     consent:
       "Gửi bản thu này tới máy chủ học tập để nhận dạng. Âm thanh được xử lý, không lưu tại máy chủ; bản chữ và nhận xét được lưu vào tài khoản của tôi.",
     free: "Nói theo ý của tôi",
@@ -61,6 +65,8 @@ const copy = {
   },
   zh: {
     mode: "口语练习方式",
+    remoteConsent:
+      "将此录音发送给OpenAI进行语音识别。我的账户将保存文字和反馈。",
     consent:
       "将本录音发送到学习服务器进行语音识别。服务器只处理音频，不保存音频；文字和反馈会保存到我的账户。",
     free: "自主作答",
@@ -227,6 +233,7 @@ export function SpeakingResult({
 }
 export function RecordingFeedback({
   clip,
+  processor,
   lesson,
   taskId,
   results = [],
@@ -235,6 +242,7 @@ export function RecordingFeedback({
   onTranscript,
 }: {
   clip: LocalRecording;
+  processor?: SpeakingCommand["processor"];
   lesson: Lesson;
   taskId: string;
   results?: SpeakingFeedback[];
@@ -266,6 +274,11 @@ export function RecordingFeedback({
       controller.current?.abort();
     };
   }, []);
+  useEffect(() => {
+    setConsent(false);
+    pending.current = null;
+    controller.current?.abort();
+  }, [processor]);
   async function analyze() {
     if (!consent || working.current || !task) return;
     working.current = true;
@@ -285,6 +298,7 @@ export function RecordingFeedback({
           taskId,
           wav,
           consent: true,
+          ...(processor ? { processor } : {}),
           mode,
           sampleIndex,
           segmentStartSeconds: startSeconds,
@@ -321,7 +335,7 @@ export function RecordingFeedback({
               disabled={busy}
               onChange={(e) => setConsent(e.target.checked)}
             />{" "}
-            {c.consent}
+            {processor === "openai" ? c.remoteConsent : c.consent}
           </label>
           {clip.durationSeconds > 30 && (
             <label>

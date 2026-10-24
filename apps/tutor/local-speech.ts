@@ -4,11 +4,15 @@ import { resolve, join } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { AppError } from "../../packages/runtime/security.js";
 
-export type SpeechProvider = (input: {
+export type SpeechProvider = ((input: {
   wav: string;
   language: string;
   signal: AbortSignal;
-}) => Promise<{ transcript: string; engine: string; durationSeconds: number }>;
+}) => Promise<{
+  transcript: string;
+  engine: string;
+  durationSeconds: number;
+}>) & { processor?: "local" | "openai" };
 const hashes: Record<string, string> = {
   "sherpa-onnx-whisper-base/base-encoder.int8.onnx":
     "0b8fb1304b6109976038efff5ace81720e00386f3ff6b54ee8c75291ca0a1e11",
@@ -19,10 +23,14 @@ const hashes: Record<string, string> = {
   "silero_vad.onnx":
     "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
 };
-export function localSpeechProvider(): SpeechProvider | undefined {
-  if (process.env.SPEECH_LOCAL !== "1") return;
+export function localSpeechProvider(config?: {
+  python?: string;
+}): SpeechProvider | undefined {
+  if (!config && process.env.SPEECH_LOCAL !== "1") return;
   const python =
-    process.env.SPEECH_PYTHON ?? resolve(".data/tools/audio-python/python.exe");
+    config?.python ??
+    process.env.SPEECH_PYTHON ??
+    resolve(".data/tools/audio-python/python.exe");
   const models = resolve(".data/speech-models"),
     worker = resolve("scripts/transcribe-speech.py");
   if (!existsSync(python) || !existsSync(worker)) return;

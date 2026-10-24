@@ -61,6 +61,7 @@ export async function registerSpeaking(
             lessonVersion: { type: "integer", minimum: 1, maximum: 10000 },
             taskId: stringSchema(100),
             consent: { type: "boolean", const: true },
+            processor: { type: "string", enum: ["local", "openai"] },
             wav: stringSchema(1280060),
             mode: { type: "string", enum: ["free", "sample"] },
             sampleIndex: { type: "integer", minimum: 0, maximum: 100 },
@@ -143,6 +144,7 @@ export async function registerSpeaking(
                   input.wav,
                   input.mode,
                   input.sampleIndex,
+                  ...(input.processor ? [input.processor] : []),
                   ...(input.segmentStartSeconds
                     ? [input.segmentStartSeconds]
                     : []),
@@ -168,6 +170,18 @@ export async function registerSpeaking(
               await options.allowHelp(p, signal);
               return { data: prior.response };
             }
+            if (
+              options.provider &&
+              ((options.provider.processor === "openai" &&
+                input.processor !== "openai") ||
+                (input.processor &&
+                  input.processor !== (options.provider.processor ?? "local")))
+            )
+              throw new AppError(
+                409,
+                "SPEECH_PROCESSOR_CHANGED",
+                "Speech processing changed. Reopen the lesson and confirm before sending.",
+              );
             if (!options.provider)
               throw new AppError(
                 503,

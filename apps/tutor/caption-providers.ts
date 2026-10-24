@@ -1,3 +1,8 @@
+import {
+  transcriptionModels,
+  fetchTranscription,
+  transcriptionResult,
+} from "./transcription.js";
 import type { Database } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import type { CaptionTranslator } from "./caption-translation.js";
@@ -10,12 +15,6 @@ export type CaptionProviders = {
 };
 type Config = { key: string; model: string; limit: number };
 const languages = new Set(["en", "zh", "vi"]);
-const speechModels = new Set([
-  "whisper-1",
-  "gpt-4o-transcribe",
-  "gpt-4o-mini-transcribe",
-  "gpt-4o-mini-transcribe-2025-12-15",
-]);
 
 function config(
   env: Record<string, string | undefined>,
@@ -42,7 +41,7 @@ function config(
     !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}$/.test(model)
   )
     throw new Error(`Incomplete caption ${kind} configuration`);
-  if (kind === "SPEECH" && !speechModels.has(model))
+  if (kind === "SPEECH" && !transcriptionModels.has(model))
     throw new Error("Unsupported caption speech model");
   return { key, model, limit };
 }
@@ -151,47 +150,15 @@ export async function createCaptionProviders(
         throw new Error("Invalid caption language");
       const durationSeconds = validateCaptionWav(input.wav);
       const signal = AbortSignal.any([input.signal, AbortSignal.timeout(5000)]);
-      const body = new FormData();
-      body.set("model", speech.model);
-      body.set("language", input.language);
-      body.set("response_format", "json");
-      body.set(
-        "file",
-        new Blob([Buffer.from(input.wav, "base64")], { type: "audio/wav" }),
-        "caption.wav",
-      );
       const result = await request(
         "speech",
         Math.ceil(durationSeconds),
         speech.limit,
         signal,
-        () =>
-          fetch("https://api.openai.com/v1/audio/transcriptions", {
-            method: "POST",
-            redirect: "error",
-            signal,
-            headers: { authorization: `Bearer ${speech.key}` },
-            body,
-          }),
+        () => fetchTranscription(speech, input, signal, "caption.wav"),
       );
-      if (
-        !result ||
-        typeof result.text !== "string" ||
-        result.text.length > 2000
-      )
-        throw new Error("Invalid caption transcription");
-      if (!result.text.trim())
-        throw new AppError(
-          422,
-          "SPEECH_UNCERTAIN",
-          "No clear speech was recognized.",
-        );
       signal.throwIfAborted();
-      return {
-        transcript: result.text.trim(),
-        engine: "openai-transcription",
-        durationSeconds,
-      };
+      return transcriptionResult(result, durationSeconds);
     };
   if (translation)
     providers.translate = async (input) => {

@@ -53,6 +53,9 @@ export function LocalSpeaking({
     [feedback, setFeedback] = useState<SpeakingFeedback[]>([]),
     [feedbackFailed, setFeedbackFailed] = useState(false),
     [recognitionAvailable, setRecognitionAvailable] = useState(false),
+    [recognitionProvider, setRecognitionProvider] = useState<
+      "local" | "openai" | null
+    >(null),
     [stage, setStage] = useState<Stage>("idle"),
     [seconds, setSeconds] = useState(0),
     [clips, setClips] = useState<LocalRecording[]>([]),
@@ -124,15 +127,17 @@ export function LocalSpeaking({
     void refresh();
     const controller = new AbortController();
     feedbackController.current = controller;
-    void api<{ speech: { recognitionAvailable?: boolean } }>(
-      "/capabilities",
-      "GET",
-      undefined,
-      controller.signal,
-    )
+    void api<{
+      speech: {
+        recognitionAvailable?: boolean;
+        recognitionProvider?: "local" | "openai" | null;
+      };
+    }>("/capabilities", "GET", undefined, controller.signal)
       .then((data) => {
-        if (alive.current)
+        if (alive.current) {
           setRecognitionAvailable(!!data.speech.recognitionAvailable);
+          setRecognitionProvider(data.speech.recognitionProvider ?? null);
+        }
       })
       .catch(() => {});
     void loadFeedback(controller.signal);
@@ -390,6 +395,7 @@ export function LocalSpeaking({
               clip={clip}
               lesson={lesson}
               taskId={taskId}
+              processor={recognitionProvider ?? undefined}
               results={feedback.filter((item) => item.clipId === clip.id)}
               explanation={explanation}
               onTranscript={onTranscript}

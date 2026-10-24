@@ -29,7 +29,8 @@ import { createTutorProvider } from "./tutor-provider.js";
 import { createLibrary } from "./library.js";
 import { randomUUID, createHash } from "node:crypto";
 import { curriculumAnswer } from "./evidence.js";
-import { localSpeechProvider, type SpeechProvider } from "./local-speech.js";
+import type { SpeechProvider } from "./local-speech.js";
+import { createSpeakingProvider } from "./speaking-provider.js";
 import { registerSpeaking } from "./speaking.js";
 import {
   registerRoomCaptions,
@@ -348,7 +349,8 @@ export async function createTutorApp(options: {
   });
   const pronunciation =
     options.pronunciationProvider ?? (await createPronunciationProvider(db));
-  const speechProvider = options.speechProvider ?? localSpeechProvider();
+  const speechProvider =
+    options.speechProvider ?? (await createSpeakingProvider(db));
   const captions =
     options.captionProviders ?? (await createCaptionProviders(db));
   registerRoomCaptions(app, {
@@ -377,6 +379,7 @@ export async function createTutorApp(options: {
         },
         speech: {
           recognitionAvailable: speaking.available,
+          recognitionProvider: speechProvider?.processor ?? null,
           available: !!pronunciation,
           locales: ["en-US", "zh-CN"],
           calibrated: false,
