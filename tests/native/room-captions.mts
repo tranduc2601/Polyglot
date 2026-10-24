@@ -42,9 +42,9 @@ tone.connect(destination);tone.start();void oscillatorContext.resume();
 window.getUserMediaCalls=0; navigator.mediaDevices.getUserMedia=async()=>{window.getUserMediaCalls++;throw Error('Unexpected device acquisition');};
 window.captureContexts=[];window.AudioContext=class extends native{constructor(...args){super(...args);window.captureContexts.push(this);}};
 window.captureTrack=destination.stream.getAudioTracks()[0];
-function Fixture(){const [roomId,setRoom]=useState('room-a'),[active,setActive]=useState(true),[microphone,setMicrophone]=useState(true);
-window.captionFixture={setRoom,setActive,setMicrophone};
-const result=useRoomCaptions({roomId,active,stream:destination.stream,microphone,ownerId:'owner',locale:'en'});
+function Fixture(){const [roomId,setRoom]=useState('room-a'),[active,setActive]=useState(true),[microphone,setMicrophone]=useState(true),[locale,setLocale]=useState('en');
+window.captionFixture={setRoom,setActive,setMicrophone,setLocale};
+const result=useRoomCaptions({roomId,active,stream:destination.stream,microphone,ownerId:'owner',locale});
 return <section className="practice-media"><div id="controls">{result.button}{result.settings}</div><div id="local">{result.localCaption}</div><div id="remote">{result.remoteCaption}</div></section>;
 }createRoot(document.getElementById('root')).render(<Fixture/>);`);
 const origin=process.env.CAPTION_FIXTURE_ORIGIN??'http://127.0.0.1:5199';
@@ -73,6 +73,13 @@ try {
  });
  async function reset(){requests=[];captions=[];translationDelay=0;updateCaptions=false;polls=0;maxTranslations=0;translating=0;serverOffset=0;await page.goto(origin+'/__room_caption_fixture');await expect(page.getByRole('button',{name:'Live captions'})).toBeVisible();}
  async function enable(){await page.getByRole('button',{name:'Live captions'}).click();}
+ for(const locale of ['vi','en','zh'])await check(`${locale}: caption controls retain explicit consent without implementation commentary`,async()=>{
+  await reset();await enable();await page.evaluate(value=>(window as any).captionFixture.setLocale(value),locale);
+  const settings=page.locator('.practice-caption-settings');
+  await expect(settings).toBeVisible();await expect(settings.getByRole('checkbox')).not.toBeChecked();
+  await expect(settings.getByRole('combobox')).toHaveCount(2);
+  await expect(settings).not.toContainText(/4-second|4 giây|每4秒|PCM|Whisper|Ollama/);
+ });
  await check('default off, explicit voice consent, actual worklet WAV, revoke preserves capture track',async()=>{
   await reset();await page.waitForTimeout(200);assert.equal(requests.length,0);
   await enable();await expect(page.getByRole('checkbox')).not.toBeChecked();

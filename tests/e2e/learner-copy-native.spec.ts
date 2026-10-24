@@ -1,10 +1,43 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import pg from "pg";
 import { translator } from "../../apps/web/src/i18n.js";
 
 test.skip(!process.env.LEARNER_NATIVE_QA, "Requires the owned native QA stack");
+
+async function prepareCourse(page: Page, userId: string, courseId: string) {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  const enrolled = await page.request.post("/api/v1/enrollments", {
+    headers, data: { courseId, goals: ["reading"] },
+  });
+  expect(enrolled.status()).toBe(201);
+  const issued = await page.request.post("/api/v1/placement", { headers, data: { courseId } });
+  expect(issued.status()).toBe(201);
+  const attempt = (await issued.json()).data;
+  const env = JSON.parse((await readFile(".data/core-qa-env.json", "utf8")).replace(/^\uFEFF/, ""));
+  const url = new URL(env.LEARNING_DATABASE_URL);
+  if (url.hostname !== "127.0.0.1" || url.port !== "5449" || url.pathname !== "/coreqa_learning_6e5f768403" || url.username !== "coreqa_learning_6e5f768403")
+    throw new Error("Not the owned QA Learning database");
+  const db = new pg.Client({ connectionString: url.href });
+  await db.connect();
+  let answers: Record<string, string>;
+  try {
+    await db.query("BEGIN READ ONLY");
+    const rows = (await db.query("SELECT content FROM learning_attempts WHERE id=$1 AND user_id=$2", [attempt.id, userId])).rows;
+    expect(rows).toHaveLength(1);
+    expect(rows[0].content.questions.length).toBeGreaterThan(0);
+    answers = Object.fromEntries(rows[0].content.questions.map((q: { id: string; answer: string }) => [q.id, q.answer]));
+    await db.query("COMMIT");
+  } finally { await db.end(); }
+  const submitted = await page.request.post(`/api/v1/attempts/${attempt.id}/submit`, { headers, data: { answers } });
+  expect(submitted.status()).toBe(200);
+  const course = await page.request.get(`/api/v1/courses/${courseId}`);
+  expect(course.status()).toBe(200);
+  const data = (await course.json()).data;
+  expect(data.lessons.length).toBeGreaterThan(0);
+  return data as { lessons: { id: string }[] };
+}
 
 async function promoteFreshQaUser(id: string, email: string) {
   const env = JSON.parse(
@@ -54,28 +87,8 @@ for (const locale of ["vi", "en", "zh"] as const) {
     });
     expect(register.status()).toBe(201);
     const user = (await register.json()).data.user;
-    expect(
-      (
-        await page.request.post("/api/v1/enrollments", {
-          headers,
-          data: { courseId: "en-a1", goals: ["reading"] },
-        })
-      ).status(),
-    ).toBe(201);
-    const issued = await page.request.post("/api/v1/placement", {
-      headers,
-      data: { courseId: "en-a1" },
-    });
-    expect(issued.status()).toBe(201);
-    const attempt = (await issued.json()).data;
-    expect(
-      (
-        await page.request.post(`/api/v1/attempts/${attempt.id}/submit`, {
-          headers,
-          data: { answers: {} },
-        })
-      ).status(),
-    ).toBe(200);
+    const english = await prepareCourse(page, user.id, "en-a1");
+    const chinese = await prepareCourse(page, user.id, "zh-1");
     const history = await page.request.get("/api/v1/history");
     expect(history.status()).toBe(200);
     expect((await history.json()).data.length).toBeGreaterThan(0);
@@ -120,11 +133,14 @@ for (const locale of ["vi", "en", "zh"] as const) {
       }
       await capture(route!);
     }
-    await page.goto("/#lesson/zh-1-01");
-    await expect(page.locator(".reading-card .target-text")).toBeVisible();
-    await capture("lesson/zh-1-01");
+    for (const course of [english, chinese]) {
+      const lessonId = course.lessons[0]!.id;
+      await page.goto(`/#lesson/${lessonId}`);
+      await expect(page.locator(".reading-card .target-text").first()).toBeVisible();
+      await capture(`lesson/${lessonId}`);
+    }
     await page.goto("/#courses/en-a1");
-    await expect(page.locator(".lesson-row")).toHaveCount(12);
+    await expect(page.locator(".lesson-row")).toHaveCount(english.lessons.length);
     await capture("courses/en-a1");
     await promoteFreshQaUser(user.id, email);
     const me = await page.request.get("/api/v1/me");

@@ -7,9 +7,9 @@ type Language = "en" | "zh" | "vi";
 type Caption = { id: string; speakerId: string; epoch: string; text: string; sourceLanguage: Language; createdAt: string };
 type Snapshot = { serverTime: string; state: { enabled: boolean; epoch: string | null; sourceLanguage: Language }; captions: Caption[]; available: { recognition: boolean; translation: boolean } };
 const words = {
-  vi: { cc: "Phụ đề trực tiếp", consent: "Cho phép tạo phụ đề từ giọng nói của tôi trong phiên này", spoken: "Tôi đang nói", translate: "Dịch sang", off: "Không dịch", waiting: "Đang chờ lời nói được đồng ý chia sẻ", unavailable: "Dịch vụ phụ đề/dịch chưa sẵn sàng", busy: "Đang xử lý phụ đề", overload: "Phụ đề đang bận; một đoạn âm thanh đã được bỏ qua", hint: "Âm thanh được xử lý theo từng đoạn 4 giây. Bản dịch có thể sai; không lưu lịch sử phụ đề.", unsupported: "Trình duyệt chưa xử lý được âm thanh phụ đề", working: "Đang dịch…" },
-  en: { cc: "Live captions", consent: "Allow captions from my voice for this session", spoken: "I am speaking", translate: "Translate into", off: "No translation", waiting: "Waiting for consented speech", unavailable: "Caption/translation service unavailable", busy: "Processing captions", overload: "Captions are busy; an audio segment was dropped", hint: "Audio is processed in 4-second segments. Translations can be wrong; caption history is not saved.", unsupported: "Browser cannot process caption audio", working: "Translating…" },
-  zh: { cc: "实时字幕", consent: "允许在本次会话中从我的语音生成字幕", spoken: "我正在说", translate: "翻译成", off: "不翻译", waiting: "等待获得同意的语音", unavailable: "字幕或翻译服务暂不可用", busy: "正在处理字幕", overload: "字幕繁忙，已跳过一段音频", hint: "每4秒处理一段音频。翻译可能有误；不会保存字幕历史。", unsupported: "浏览器无法处理字幕音频", working: "正在翻译…" },
+  vi: { cc: "Phụ đề trực tiếp", consent: "Cho phép tạo phụ đề từ giọng nói của tôi trong phiên này", spoken: "Tôi đang nói", translate: "Dịch sang", off: "Không dịch", waiting: "Đang chờ lời nói được đồng ý chia sẻ", unavailable: "Dịch vụ phụ đề/dịch chưa sẵn sàng", busy: "Đang xử lý phụ đề", overload: "Phụ đề đang bận; một đoạn âm thanh đã được bỏ qua", unsupported: "Trình duyệt chưa xử lý được âm thanh phụ đề", working: "Đang dịch…" },
+  en: { cc: "Live captions", consent: "Allow captions from my voice for this session", spoken: "I am speaking", translate: "Translate into", off: "No translation", waiting: "Waiting for consented speech", unavailable: "Caption/translation service unavailable", busy: "Processing captions", overload: "Captions are busy; an audio segment was dropped", unsupported: "Browser cannot process caption audio", working: "Translating…" },
+  zh: { cc: "实时字幕", consent: "允许在本次会话中从我的语音生成字幕", spoken: "我正在说", translate: "翻译成", off: "不翻译", waiting: "等待获得同意的语音", unavailable: "字幕或翻译服务暂不可用", busy: "正在处理字幕", overload: "字幕繁忙，已跳过一段音频", unsupported: "浏览器无法处理字幕音频", working: "正在翻译…" },
 };
 export function useRoomCaptions({ roomId, active, stream, microphone, ownerId, locale }: {
   roomId?: string; active: boolean; stream: MediaStream | null; microphone: boolean; ownerId: string; locale: Language;
@@ -118,7 +118,7 @@ export function useRoomCaptions({ roomId, active, stream, microphone, ownerId, l
       <label className="practice-caption-consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{copy.consent}</label>
       <label>{copy.spoken}<select aria-label={copy.spoken} value={sourceLanguage} onChange={(e) => setSource(e.target.value as Language)}><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select></label>
       <label>{copy.translate}<select aria-label={copy.translate} value={target} onChange={(e) => setTarget(e.target.value as Language | "")}><option value="">{copy.off}</option><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select></label>
-      <p>{copy.hint}</p><p role="status">{status}</p>
+      <p role="status">{status}</p>
     </div>,
   };
 }
