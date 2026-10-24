@@ -781,6 +781,16 @@ const messages: Record<string, readonly [string, string, string]> = {
     "AI help is temporarily unavailable. You can continue studying with the lesson guidance.",
     "AI辅导暂不可用。你仍可继续学习并查看课程讲解。",
   ],
+  SPEECH_LIMIT: [
+    "Chấm phát âm tạm thời chưa sẵn sàng. Bạn vẫn có thể nghe mẫu và luyện nói.",
+    "Pronunciation assessment is temporarily unavailable. You can still listen and practice speaking.",
+    "发音评估暂不可用。你仍可听示范并练习口语。",
+  ],
+  SPEECH_AUDIO_INVALID: [
+    "Bản thu chưa hợp lệ. Hãy thu đoạn ngắn từ nửa giây đến 30 giây rồi thử lại.",
+    "The recording is invalid. Record between half a second and 30 seconds, then try again.",
+    "录音无效。请录制半秒至30秒的片段后重试。",
+  ],
   SPEECH_UNAVAILABLE: [
     "Dịch vụ chấm phát âm chưa sẵn sàng. Bản thu không được lưu.",
     "Speech assessment is unavailable. Your recording is not saved.",

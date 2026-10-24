@@ -20,7 +20,11 @@ import type {
 import type { StudyPlan } from "../../packages/contracts/study-plan.js";
 import type { AssistantCourseContext } from "./scoped-guides.js";
 import { FairScheduler } from "./scheduler.js";
-import { assessPronunciation, type TutorProvider } from "./providers.js";
+import type { TutorProvider } from "./providers.js";
+import {
+  createPronunciationProvider,
+  type PronunciationProvider,
+} from "./pronunciation-provider.js";
 import { createTutorProvider } from "./tutor-provider.js";
 import { createLibrary } from "./library.js";
 import { randomUUID, createHash } from "node:crypto";
@@ -58,6 +62,7 @@ export async function createTutorApp(options: {
   requestBudgetMs?: number;
   speechProvider?: SpeechProvider;
   captionProviders?: CaptionProviders;
+  pronunciationProvider?: PronunciationProvider;
 }) {
   const { db, secret } = options;
   const app = createService("tutor", db);
@@ -341,6 +346,8 @@ export async function createTutorApp(options: {
     resource: library.assistantContext,
     run: (p, work, signal) => scheduler.run(p.userId, work, { signal }),
   });
+  const pronunciation =
+    options.pronunciationProvider ?? (await createPronunciationProvider(db));
   const speechProvider = options.speechProvider ?? localSpeechProvider();
   const captions =
     options.captionProviders ?? (await createCaptionProviders(db));
@@ -370,8 +377,7 @@ export async function createTutorApp(options: {
         },
         speech: {
           recognitionAvailable: speaking.available,
-          available:
-            !!process.env.AZURE_SPEECH_KEY && !!process.env.AZURE_SPEECH_REGION,
+          available: !!pronunciation,
           locales: ["en-US", "zh-CN"],
           calibrated: false,
         },
@@ -534,49 +540,65 @@ export async function createTutorApp(options: {
     });
     return { data: { deleted: true } };
   });
-  app.post<{ Body: { lessonId: string; wav: string } }>(
+  app.post<{ Body: { lessonId: string; wav: string; consent: true } }>(
     "/v1/tutor/pronunciation",
     {
       bodyLimit: 1400000,
       schema: {
         body: objectSchema({
           lessonId: stringSchema(80),
-          wav: stringSchema(1300000),
+          wav: stringSchema(1280060),
+          consent: { type: "boolean", const: true },
         }),
       },
     },
-    async (req) => {
-      const p = principalOf(req, secret);
-      const signal = AbortSignal.timeout(options.requestBudgetMs ?? 3500);
-      await allowHelp(p, signal);
-      if (!process.env.AZURE_SPEECH_KEY || !process.env.AZURE_SPEECH_REGION)
-        throw new AppError(
-          503,
-          "SPEECH_UNAVAILABLE",
-          "Chưa cấu hình dịch vụ chấm phát âm. Bản thu không được gửi hoặc lưu.",
-        );
-      const lesson = await context.lesson(req.body.lessonId, p);
+    async (req, reply) => {
+      const p = principalOf(req, secret),
+        disconnected = new AbortController();
+      const close = () => {
+        if (!reply.raw.writableEnded) disconnected.abort();
+      };
+      req.raw.once("aborted", close);
+      reply.raw.once("close", close);
+      const signal = AbortSignal.any([
+        disconnected.signal,
+        AbortSignal.timeout(options.requestBudgetMs ?? 3500),
+      ]);
       try {
         const data = await scheduler.run(
           p.userId,
-          () =>
-            assessPronunciation({
+          async () => {
+            await allowHelp(p, signal);
+            if (!pronunciation)
+              throw new AppError(
+                503,
+                "SPEECH_UNAVAILABLE",
+                "Pronunciation assessment is unavailable.",
+              );
+            const lesson = await context.lesson(req.body.lessonId, p);
+            await consumeRate(p);
+            const result = await pronunciation({
               wav: req.body.wav,
               reference: lesson.text,
               locale: lesson.audioLocale,
               signal,
-            }),
+            });
+            await allowHelp(p, signal);
+            return result;
+          },
           { signal },
         );
-        await allowHelp(p, signal);
         return { data };
       } catch (error) {
         if (error instanceof AppError) throw error;
         throw new AppError(
           503,
           "SPEECH_UNCERTAIN",
-          "Không có kết quả chấm đáng tin cậy. Hãy nghe mẫu và thử lại.",
+          "No reliable pronunciation result was returned.",
         );
+      } finally {
+        req.raw.off("aborted", close);
+        reply.raw.off("close", close);
       }
     },
   );

@@ -1,3 +1,5 @@
+import { pcm16WavDuration } from "../../packages/runtime/pcm-wav.js";
+import { AppError } from "../../packages/runtime/security.js";
 import {
   readProviderResponse,
   completedResponseText,
@@ -302,41 +304,44 @@ export function openAIProvider(config?: {
     },
   };
 }
-export async function assessPronunciation(input: {
-  wav: string;
-  reference: string;
-  locale: string;
-  signal?: AbortSignal;
-}) {
-  const key = process.env.AZURE_SPEECH_KEY,
-    region = process.env.AZURE_SPEECH_REGION;
-  if (!key || !region || !/^[a-z0-9-]{3,40}$/.test(region))
+export async function assessPronunciation(
+  input: {
+    wav: string;
+    reference: string;
+    locale: string;
+    signal?: AbortSignal;
+  },
+  config?: {
+    key: string;
+    region: string;
+    beforeRequest?: (seconds: number, signal: AbortSignal) => Promise<void>;
+  },
+) {
+  const key = config?.key ?? process.env.AZURE_SPEECH_KEY,
+    region = config?.region ?? process.env.AZURE_SPEECH_REGION;
+  if (!key || !region || !/^[a-z][a-z0-9-]{2,39}$/.test(region))
     throw new Error("Pronunciation provider not configured");
-  if (!["en-US", "zh-CN"].includes(input.locale))
-    throw new Error("Locale not supported by this adapter");
-  const wav = Buffer.from(input.wav, "base64");
-  if (
-    wav.length > 960000 ||
-    wav.length < 44 ||
-    wav.toString("ascii", 0, 4) !== "RIFF" ||
-    wav.toString("ascii", 8, 12) !== "WAVE"
-  )
-    throw new Error("Invalid WAV");
-  let position = 12,
-    format = false;
-  while (position + 8 <= wav.length) {
-    const kind = wav.toString("ascii", position, position + 4),
-      size = wav.readUInt32LE(position + 4);
-    if (position + 8 + size > wav.length) throw new Error("Invalid WAV chunk");
-    if (kind === "fmt " && size >= 16)
-      format =
-        wav.readUInt16LE(position + 8) === 1 &&
-        wav.readUInt16LE(position + 10) === 1 &&
-        wav.readUInt32LE(position + 12) === 16000 &&
-        wav.readUInt16LE(position + 22) === 16;
-    position += 8 + size + (size % 2);
+  const signal = input.signal
+    ? AbortSignal.any([input.signal, AbortSignal.timeout(3500)])
+    : AbortSignal.timeout(3500);
+  signal.throwIfAborted();
+  let seconds: number;
+  try {
+    if (
+      !["en-US", "zh-CN"].includes(input.locale) ||
+      !input.reference.trim() ||
+      input.reference.length > 16000
+    )
+      throw new Error("Invalid pronunciation input");
+    seconds = pcm16WavDuration(input.wav, 30);
+  } catch {
+    throw new AppError(
+      400,
+      "SPEECH_AUDIO_INVALID",
+      "Use a short PCM16 mono16k recording and supported lesson.",
+    );
   }
-  if (!format) throw new Error("Use PCM16 mono 16000Hz WAV");
+  const wav = Buffer.from(input.wav, "base64");
   const assessment = Buffer.from(
     JSON.stringify({
       ReferenceText: input.reference,
@@ -346,36 +351,53 @@ export async function assessPronunciation(input: {
       EnableMiscue: true,
     }),
   ).toString("base64");
-  const url = `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${input.locale}&format=detailed`;
-  const response = await fetch(url, {
-    method: "POST",
-    signal: input.signal
-      ? AbortSignal.any([input.signal, AbortSignal.timeout(3500)])
-      : AbortSignal.timeout(3500),
-    headers: {
-      "Ocp-Apim-Subscription-Key": key,
-      "Pronunciation-Assessment": assessment,
-      "content-type": "audio/wav; codecs=audio/pcm; samplerate=16000",
-    },
-    body: wav,
-  });
-  if (!response.ok) throw new Error("Speech provider unavailable");
-  const result = (await response.json()) as {
-    RecognitionStatus?: string;
-    NBest?: {
-      PronunciationAssessment?: { PronScore?: number };
-      Words?: unknown[];
-    }[];
-  };
-  if (
-    result.RecognitionStatus !== "Success" ||
-    typeof result.NBest?.[0]?.PronunciationAssessment?.PronScore !== "number"
-  )
-    throw new Error("Speech assessment uncertain");
-  return {
-    provider: "azure",
-    score: result.NBest[0]!.PronunciationAssessment!.PronScore,
-    words: result.NBest[0]!.Words ?? [],
-    requiresHumanCalibration: true,
-  };
+  await config?.beforeRequest?.(seconds, signal);
+  signal.throwIfAborted();
+  try {
+    const result = (await readProviderResponse(
+      () =>
+        fetch(
+          `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${input.locale}&format=detailed`,
+          {
+            method: "POST",
+            redirect: "error",
+            signal,
+            headers: {
+              "Ocp-Apim-Subscription-Key": key,
+              "Pronunciation-Assessment": assessment,
+              "content-type": "audio/wav; codecs=audio/pcm; samplerate=16000",
+            },
+            body: wav,
+          },
+        ),
+      signal,
+    )) as {
+      RecognitionStatus?: string;
+      NBest?: { PronScore?: number; Words?: unknown[] }[];
+    };
+    const best = Array.isArray(result?.NBest) ? result.NBest[0] : undefined;
+    if (
+      result?.RecognitionStatus !== "Success" ||
+      !best ||
+      typeof best.PronScore !== "number" ||
+      !Number.isFinite(best.PronScore) ||
+      best.PronScore < 0 ||
+      best.PronScore > 100 ||
+      (best.Words !== undefined &&
+        (!Array.isArray(best.Words) || best.Words.length > 1000))
+    )
+      throw new Error("Speech assessment uncertain");
+    return {
+      provider: "azure",
+      score: best.PronScore,
+      words: best.Words ?? [],
+      requiresHumanCalibration: true,
+    };
+  } catch {
+    throw new AppError(
+      503,
+      "SPEECH_UNCERTAIN",
+      "No reliable pronunciation result was returned.",
+    );
+  }
 }

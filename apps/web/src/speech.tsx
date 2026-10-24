@@ -125,6 +125,7 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
             return api<{ score: number }>(`/tutor/pronunciation`, "POST", {
               lessonId,
               wav,
+              consent: true,
             });
           })
           .then((result) => {
