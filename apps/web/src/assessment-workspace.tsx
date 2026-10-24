@@ -75,7 +75,7 @@ export function AssessmentWorkspace({
     setError("");
     try {
       await state.settle();
-      await observation.finish(attempt.mode === "placement");
+      await observation.finish(attempt.mode === "placement" && state.left !== 0);
       await finishRef.current(state.hasUnaccepted());
       state.clearDraft();
     } catch (error) {

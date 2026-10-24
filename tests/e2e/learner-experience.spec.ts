@@ -4,6 +4,28 @@ import { readFile } from "node:fs/promises";
 import pg from "pg";
 import type { Page } from "@playwright/test";
 
+async function resumePlacementFullscreen(page: Page) {
+  const control = page.getByRole("button", { name: "Return to fullscreen", exact: true });
+  if (!(await page.evaluate(() => document.fullscreenElement === document.documentElement))) {
+    await expect(control).toBeVisible();
+    await control.click();
+  }
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
+}
+
+async function reloadPlacement(page: Page) {
+  const prior = await page.evaluate(() => performance.timeOrigin);
+  const acceptReload = async (dialog: import("@playwright/test").Dialog) => {
+    expect(dialog.type()).toBe("beforeunload");
+    await dialog.accept();
+  };
+  page.once("dialog", acceptReload);
+  try {
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => performance.timeOrigin)).not.toBe(prior);
+  } finally { page.off("dialog", acceptReload); }
+}
+
 async function prepareLessonActions(page: Page, courseId: string) {
   const headers = { origin: process.env.E2E_BASE_URL! };
   expect(
@@ -506,6 +528,7 @@ test("placement autosaves, resumes the same deadline despite client wall-clock c
     Date.now = () => 4102444800000;
   });
   await page.goto("/#placement/en-a1");
+  await resumePlacementFullscreen(page);
   const q = attempt.questions[0];
   await page.getByRole("button", { name: q.options[0], exact: true }).click();
   await expect(
@@ -521,7 +544,8 @@ test("placement autosaves, resumes the same deadline despite client wall-clock c
   expect(accepted.savedAnswers[q.id]).toBe(q.options[0]);
   expect(accepted.answerRevision).toBe(1);
   expect(accepted.expiresAt).toBe(expiresAt);
-  await page.reload();
+  await reloadPlacement(page);
+  await resumePlacementFullscreen(page);
   await expect(
     page.getByRole("button", { name: q.options[0], exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -576,6 +600,7 @@ for (const keepDraft of [false, true]) {
     page,
     context,
   }) => {
+    test.setTimeout(70000);
     const headers = { origin: process.env.E2E_BASE_URL! };
     await page.request.post("/api/v1/enrollments", {
       headers,
@@ -591,15 +616,20 @@ for (const keepDraft of [false, true]) {
     ).data;
     const q = attempt.questions[0];
     await page.goto("/#placement/en-a1");
+    await resumePlacementFullscreen(page);
     const other = await context.newPage();
     await other.goto("/#placement/en-a1");
-    await expect(
-      other.getByRole("button", { name: q.options[0], exact: true }),
-    ).toBeEnabled();
+    await expect(other.getByRole("timer")).toContainText(/\d+:\d{2}/);
+    await page.bringToFront();
+    await resumePlacementFullscreen(page);
     await page.getByRole("button", { name: q.options[0], exact: true }).click();
     await expect(
       page.getByRole("status").filter({ hasText: /^Answers saved$/ }),
     ).toBeVisible();
+    await page.close();
+    await other.bringToFront();
+    await resumePlacementFullscreen(other);
+    await expect(other.getByRole("button", { name: q.options[1], exact: true })).toBeEnabled({ timeout: 45000 });
     await other
       .getByRole("button", { name: q.options[1], exact: true })
       .click();
@@ -670,6 +700,7 @@ test("placement retries a lost acknowledgement without duplicating the accepted 
     },
   );
   await page.goto("/#placement/en-a1");
+  await resumePlacementFullscreen(page);
   await page.getByRole("button", { name: q.options[0], exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Unable to connect. Check your connection and try again.",
@@ -688,6 +719,27 @@ test("placement retries a lost acknowledgement without duplicating the accepted 
   ).data;
   expect(saved.answerRevision).toBe(1);
   expect(saved.savedAnswers[q.id]).toBe(q.options[0]);
+});
+
+test("voluntary placement submission still requires acknowledgement of exam observations", async ({ page }) => {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  expect((await page.request.post("/api/v1/enrollments", { headers, data: { courseId: "en-a1", goals: [] } })).status()).toBe(201);
+  const issued = await page.request.post("/api/v1/placement", { headers, data: { courseId: "en-a1" } });
+  expect(issued.status()).toBe(201);
+  const attempt = (await issued.json()).data;
+  await page.goto("/#placement/en-a1");
+  await resumePlacementFullscreen(page);
+  const submit = page.getByRole("button", { name: "Submit", exact: true });
+  await expect(submit).toBeEnabled();
+  let submitted = 0;
+  page.on("request", request => { if (new URL(request.url()).pathname.endsWith(`/attempts/${attempt.id}/submit`)) submitted++; });
+  await page.route(`**/api/v1/attempts/${attempt.id}/observations`, route => route.request().method() === "POST" ? route.abort("failed") : route.continue());
+  await submit.click();
+  await expect(page.getByRole("alert")).toContainText("Unable to connect.");
+  expect(submitted).toBe(0);
+  const current = (await (await page.request.get(`/api/v1/attempts/${attempt.id}`)).json()).data;
+  expect(current.result).toBeUndefined();
+  expect(Date.parse(current.expiresAt)).toBeGreaterThan(Date.now());
 });
 
 test("placement does not substitute device time when server time cannot be loaded", async ({
@@ -764,6 +816,25 @@ for (const courseId of ["en-everyday", "zh-foundations"]) {
   });
 }
 
+test("placement deadline grades the stored answers without waiting for the closed monitoring channel", async ({ page }) => {
+  const headers = { origin: process.env.E2E_BASE_URL! };
+  expect((await page.request.post("/api/v1/enrollments", { headers, data: { courseId: "en-a1", goals: [] } })).status()).toBe(201);
+  const issued = await page.request.post("/api/v1/placement", { headers, data: { courseId: "en-a1" } });
+  expect(issued.status()).toBe(201);
+  const attempt = (await issued.json()).data;
+  await learningDb(db => db.query("UPDATE learning_attempts SET expires_at=clock_timestamp()+interval '8 seconds' WHERE id=$1", [attempt.id]));
+  await page.goto("/#placement/en-a1");
+  await resumePlacementFullscreen(page);
+  const option = attempt.questions[0].options[0];
+  await page.getByRole("button", { name: option, exact: true }).click();
+  await expect(page.getByRole("status").filter({ hasText: /^Answers saved$/ })).toBeVisible();
+  await expect(page.getByText("Time is up. Your saved answers have been marked.", { exact: true })).toBeVisible({ timeout: 15000 });
+  const rows = await learningDb(db => db.query("SELECT result FROM learning_results WHERE attempt_id=$1", [attempt.id]));
+  expect(rows.rows).toHaveLength(1);
+  expect(rows.rows[0].result.outcome).toBe("deadline");
+  expect(rows.rows[0].result.total).toBe(attempt.questions.length);
+});
+
 test("placement recovers an already marked result after the final response is lost", async ({
   page,
 }) => {
@@ -798,8 +869,8 @@ test("placement recovers an already marked result after the final response is lo
   const recover = page.getByRole("button", { name: "Get result", exact: true });
   await expect(recover).toBeVisible({ timeout: 10000 });
   await expect(page.locator("fieldset .answer").first()).toBeDisabled();
-  // Recover a server-committed result by refreshing after its response was lost.
-  await page.reload();
+  expect(lost).toBe(true);
+  await reloadPlacement(page);
   await expect(
     page.getByText("Time is up. Your saved answers have been marked.", {
       exact: true,
@@ -838,7 +909,7 @@ test("placement recovers an already marked result after the final response is lo
           )
         ).rows,
     );
-  await page.reload();
+  await reloadPlacement(page);
   await expect(page.locator(".result-card h2")).toHaveText(
     `${recovered.result.score}%`,
   );
@@ -895,7 +966,7 @@ test("reloading an expired pending placement marks the original attempt without 
   ).data;
   expect(pending.id).toBe(attempt.id);
   offline = false;
-  await page.reload();
+  await reloadPlacement(page);
   await expect(
     page.getByText("Time is up. Your saved answers have been marked.", {
       exact: true,
@@ -937,6 +1008,7 @@ test("a placement draft stays with its account when a different learner signs in
     route.abort("failed"),
   );
   await page.goto("/#placement/en-a1");
+  await resumePlacementFullscreen(page);
   await page
     .getByRole("button", { name: first.questions[0].options[0], exact: true })
     .click();
@@ -962,7 +1034,8 @@ test("a placement draft stays with its account when a different learner signs in
     headers,
     data: { courseId: "en-a1", goals: [] },
   });
-  await page.reload();
+  await reloadPlacement(page);
+  await page.getByRole("button", { name: "Start placement", exact: true }).click();
   await expect(
     page.getByRole("navigation", { name: "Question navigation", exact: true }),
   ).toBeVisible();
