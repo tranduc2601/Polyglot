@@ -249,6 +249,8 @@ export function openAIProvider(): TutorProvider | undefined {
   return {
     kind: "remote",
     answerDocument: remoteDocumentAnswer(key, model),
+    shouldCall: ({ lesson, question, locale }) =>
+      !curriculumAnswer(lesson, question, locale),
     async answer({ lesson, question, locale, signal, practiceQuestion }) {
       const response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",

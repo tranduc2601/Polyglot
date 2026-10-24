@@ -106,7 +106,7 @@ Drawing local Pointer Events, normalized coordinates/stroke order, draft resize/
 
 ## 9. AI, tải và privacy
 
-Rules/curated audio/explanation/review là path mặc định. Model có thể xử lý local nếu benchmark/device phù hợp; worker, download-on-demand và fallback máy yếu. Provider key chỉ server; tutor nhận lesson version + question + ngữ cảnh tối thiểu. Quote môn học giữ nguyên; answer locale theo ngôn ngữ hỏi/preferences.
+Rules/curated audio/explanation/review là path mặc định. Theo chỉ đạo24/10/2026, production không phụ thuộc model trên máy cá nhân; không yêu cầu học viên cài hoặc tải model. AI là adapter backend tùy chọn, chỉ gọi khi dữ liệu biên tập/quy tắc chưa đáp ứng và người học yêu cầu hoặc đồng ý xử lý âm thanh. Provider key chỉ server; tutor nhận lesson version + question + ngữ cảnh tối thiểu. Quote môn học giữ nguyên; answer locale theo ngôn ngữ hỏi/preferences. [Ranh giới, hiện trạng và kế hoạch production](plans/2026-10-24-production-ai-boundaries.md) phân biệt giới hạn một process đang có với budget/quota toàn cụm và adapter CC production chưa triển khai.
 
 Global/user active-job cap, bounded queue/deadline, fair scheduler, separate foreground/background; timeout, circuit breaker, retry transient với jitter có budget và idempotency. Shared cache chỉ content revision/locale/hint đã duyệt; personal answers owner-scoped. Retrieval chỉ nội dung có quyền, downloaded documents là dữ liệu không phải instructions. Không cho model tự gọi admin/tool mutation.
 
