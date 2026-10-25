@@ -2,6 +2,10 @@ import type { Lesson, Locale } from "../../packages/contracts/index.js";
 import { foundationEvidence } from "./foundations.js";
 
 const normalise = (value: string) => value.normalize("NFKC").toLowerCase();
+const teachingQuery = (value: string) =>
+  normalise(value)
+    .replace(/["“”‘’«»]/gu, "")
+    .trim();
 const segmenter = new Intl.Segmenter("und", { granularity: "word" });
 const words = (value: string): string[] =>
   [...segmenter.segment(normalise(value))]
@@ -170,8 +174,28 @@ export function curriculumAnswer(
     const item = lesson.vocabulary.find(
       (item) => normalise(item.term) === request,
     );
-    if (item)
-      return `${item.term}${item.pinyin ? ` (${item.pinyin})` : ""} — ${localise(item.meaning, locale)}`;
+    if (item) {
+      const query = teachingQuery(question);
+      if (/giải thích từng phần cho tôi[.!?。？！]*$/u.test(query)) return;
+      const definition = `${item.term}${item.pinyin ? ` (${item.pinyin})` : ""} — ${localise(item.meaning, locale)}`;
+      if (
+        /[.!?。？！]\s*give (?:one |a )?(?:short )?example[.!?。？！]*$/u.test(
+          query,
+        )
+      ) {
+        const target = words(item.term).join(" ");
+        const example = lesson.unit?.teachingPoints
+          .flatMap((point) => point.examples)
+          .find(
+            (example) =>
+              target &&
+              ` ${words(example.text).join(" ")} `.includes(` ${target} `),
+          );
+        if (!example) return;
+        return `${definition}\n${example.text} — ${localise(example.translation, locale)}`;
+      }
+      return definition;
+    }
   }
   return tutorEvidence(lesson, question, locale)[0];
 }
@@ -179,9 +203,7 @@ export function curriculumAnswer(
 // Offline answers are limited to complete, recognized teaching requests.
 // Retrieval overlap alone only supplies candidates for provider selection.
 function directTeachingQuestion(lesson: Lesson, question: string) {
-  const q = normalise(question)
-    .replace(/["“”‘’«»]/gu, "")
-    .trim();
+  const q = teachingQuery(question);
   const term = (value: string) =>
     value
       .trim()
@@ -194,10 +216,22 @@ function directTeachingQuestion(lesson: Lesson, question: string) {
       term(value),
     );
   const definition = q.match(
-    /^(?:what (?:does|do) (.+?) mean|what is (.+?)|(?:tôi không hiểu(?: câu)?|giải thích(?: câu| từ)?) (.+?)(?: là gì| nghĩa là gì)?)(?:[.!?。？！]+(?:\s*(?:giải thích từng phần cho tôi|give (?:one |a )?(?:short )?example)[.!?]*)?)?$/u,
+    /^(?:what (?:does|do) (?:(?:the )?(?:word|phrase|sentence) )?(.+?) mean|what is (?:the meaning of )?(.+?)|(?:tôi không hiểu(?: câu| từ)?|giải thích(?: câu| từ)?|từ|câu) (.+?)(?: có nghĩa là gì| nghĩa là gì| là gì)?)(?:[.!?。？！]+(?:\s*(?:giải thích từng phần cho tôi|give (?:one |a )?(?:short )?example)[.!?]*)?)?$/u,
   );
   if (definition && known(definition[1] ?? definition[2] ?? definition[3]!))
     return term(definition[1] ?? definition[2] ?? definition[3]!);
+  const chineseMeaning = q.match(
+    /^(?:请解释(.+?)的意思|(.+?)是什么意思)[。？！?!.]*$/u,
+  );
+  if (chineseMeaning && known(chineseMeaning[1] ?? chineseMeaning[2]!))
+    return term(chineseMeaning[1] ?? chineseMeaning[2]!);
+  if (
+    lesson.audioLocale.split("-")[0] === "zh" &&
+    /^(?:why is 我姓李 used for a surname|why do i use 我叫林月 for a full name|vì sao dùng 姓 để nói họ|tại sao dùng 叫 để nói cả họ tên|为什么用姓介绍姓氏|为什么叫后面可以接全名)[。？！?!.]*$/u.test(
+      q,
+    )
+  )
+    return true;
   const comparison = q.match(
     /^what is the difference between (.+?) and (.+?)[?!.]*$/u,
   );

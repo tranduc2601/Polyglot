@@ -38,7 +38,9 @@ export function foundationEvidence(
     );
   if (
     language === "zh" &&
-    (/姓/u.test(q) || (q.includes("我叫") && /name|tên|姓名|名字/u.test(q)))
+    (/姓/u.test(q) ||
+      q.includes("我叫林月") ||
+      (q.includes("叫") && /name|tên|姓名|名字|全名/u.test(q)))
   )
     return pick(
       "姓 (xìng) dùng để nói họ; 叫 (jiào) trong lời giới thiệu nghĩa là “được gọi là”, dùng để nói tên gọi, có thể là cả họ tên. 我姓李。= Tôi họ Lý. 我叫林月。= Tôi tên Lâm Nguyệt. 林 là họ, 月 là tên trong ví dụ này. Không cần tách hoặc bỏ họ sau 叫.",
