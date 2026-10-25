@@ -104,9 +104,15 @@ function App() {
     [presentationMode, setPresentationMode] =
       useState<PresentationMode>(readActivePresentationMode),
     [pendingPreferences, setPendingPreferences] = useState(0);
-  const preferenceWrites = useRef<Promise<void>>(Promise.resolve()),
+  const preferenceSession = useRef({ controller: new AbortController(), writes: Promise.resolve() }),
     account = useRef(user);
   account.current = user;
+  useLayoutEffect(() => {
+    const session = { controller: new AbortController(), writes: Promise.resolve() };
+    preferenceSession.current = session;
+    setPendingPreferences(0);
+    return () => session.controller.abort();
+  }, [user?.id]);
   useLayoutEffect(() => {
     if (booting) return;
     const next =
@@ -195,43 +201,46 @@ function App() {
   async function savePreferences(patch: UserPreferences) {
     if (!user) return;
     const userId = user.id;
+    const session = preferenceSession.current;
     setPendingPreferences((n) => n + 1);
-    const operation = preferenceWrites.current.then(async () => {
-      if (account.current?.id !== userId) return;
-      const updated = await api<User>("/me/preferences", "PATCH", patch);
-      if (account.current?.id === userId) {
+    const operation = session.writes.then(async () => {
+      if (account.current?.id !== userId || preferenceSession.current !== session) return;
+      const updated = await api<User>("/me/preferences", "PATCH", patch, session.controller.signal);
+      if (account.current?.id === userId && preferenceSession.current === session) {
         account.current = updated;
         setUser(updated);
       }
     });
-    preferenceWrites.current = operation.catch(() => {});
+    session.writes = operation.catch(() => {});
     try {
       await operation;
     } finally {
-      setPendingPreferences((n) => Math.max(0, n - 1));
+      if (preferenceSession.current === session) setPendingPreferences((n) => Math.max(0, n - 1));
     }
   }
   async function changeLocale(next: Locale) {
     setLocale(next);
     if (!user) return;
     const userId = user.id;
+    const session = preferenceSession.current;
     try {
       await savePreferences({ uiLocale: next });
     } catch (e) {
-      if (account.current?.id === userId) setError(e as Error);
+      if (account.current?.id === userId && preferenceSession.current === session) setError(e as Error);
     }
   }
   async function changeTheme(next: ThemeMode) {
     if (!isThemeMode(next)) return;
     const userId = user?.id ?? null;
+    const session = preferenceSession.current;
     if (userId) {
       try {
         await savePreferences({ themeMode: next });
       } catch (e) {
-        if (account.current?.id === userId) setError(e as Error);
+        if (account.current?.id === userId && preferenceSession.current === session) setError(e as Error);
         return;
       }
-      if (account.current?.id !== userId) return;
+      if (account.current?.id !== userId || preferenceSession.current !== session) return;
     }
     setThemeMode(next);
     rememberTheme(userId, next);
@@ -239,6 +248,7 @@ function App() {
   async function changePresentationMode(next: PresentationMode) {
     if (!isPresentationMode(next)) return;
     const userId = user?.id ?? null;
+    const session = preferenceSession.current;
     if (next === "basic") {
       const url = new URL(location.href);
       url.searchParams.set("view", "basic");
@@ -250,10 +260,10 @@ function App() {
       try {
         await savePreferences({ presentationMode: next });
       } catch (e) {
-        if (account.current?.id === userId) setError(e as Error);
+        if (account.current?.id === userId && preferenceSession.current === session) setError(e as Error);
         return;
       }
-      if (account.current?.id !== userId) return;
+      if (account.current?.id !== userId || preferenceSession.current !== session) return;
     }
     setPresentationMode(next);
     rememberPresentationMode(userId, next);
