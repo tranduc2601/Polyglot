@@ -514,11 +514,9 @@ export const ChineseInput = forwardRef<InputElement, ChineseInputProps>(
               1–5
             </button>
             {showHelp && <small className="muted">{labels.help}</small>}
-            {!engine && (
-              <small role="status">
-                {failed ? labels.failed : labels.loading}
-              </small>
-            )}
+            <small role="status" className="pinyin-status" data-reserve={labels.failed}>
+              <span>{engine ? "" : failed ? labels.failed : labels.loading}</span>
+            </small>
             {showHelp && (
               <a
                 className="pinyin-attribution"

@@ -75,6 +75,18 @@
   margin-top: 8px;
   font-size: 12px;
 }
+.pinyin-status {
+  display: grid;
+  flex-basis: 100%;
+}
+.pinyin-status::before {
+  content: attr(data-reserve);
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.pinyin-status > span {
+  grid-area: 1 / 1;
+}
 .pinyin-tones {
   padding: 4px 9px;
 }
