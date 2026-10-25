@@ -30,6 +30,7 @@
 .presentation-picker select {
   font-size: 0.82rem;
   padding: 0.25rem 0.6rem;
+  padding-block: 0;
   border-radius: 9999px;
   border: 1px solid var(--border, #cbd5e1);
   background: var(--surface, #ffffff);
