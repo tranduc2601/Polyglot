@@ -81,6 +81,7 @@ const navigation: [string, CopyKey, typeof House][] = [
 ];
 function App() {
   const [examMode, setExamMode] = useState(false);
+  const basicRecovery = new URLSearchParams(location.search).get("view") === "basic";
   const [locale, setLocale] = useState<Locale>(() => {
     let saved: string | null = null;
     try {
@@ -102,7 +103,7 @@ function App() {
     [error, setError] = useState<DisplayError>("");
   const [themeMode, setThemeMode] = useState<ThemeMode>(readActiveTheme),
     [presentationMode, setPresentationMode] =
-      useState<PresentationMode>(readActivePresentationMode),
+      useState<PresentationMode>(() => basicRecovery ? "basic" : readActivePresentationMode()),
     [pendingPreferences, setPendingPreferences] = useState(0);
   const preferenceSession = useRef({ controller: new AbortController(), writes: Promise.resolve() }),
     account = useRef(user);
@@ -124,7 +125,7 @@ function App() {
     rememberTheme(user?.id ?? null, next);
 
     const nextPresentation =
-      user && isPresentationMode(user.presentationMode)
+      basicRecovery ? "basic" : user && isPresentationMode(user.presentationMode)
         ? user.presentationMode
         : readPresentationMode(user?.id ?? null);
     setPresentationMode(nextPresentation);
@@ -264,6 +265,11 @@ function App() {
         return;
       }
       if (account.current?.id !== userId || preferenceSession.current !== session) return;
+    }
+    if (next === "cinematic" && basicRecovery) {
+      const url = new URL(location.href);
+      url.searchParams.delete("view");
+      history.replaceState(null, "", url);
     }
     setPresentationMode(next);
     rememberPresentationMode(userId, next);
