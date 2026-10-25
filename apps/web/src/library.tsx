@@ -32,6 +32,39 @@ export function Library() {
     revision,
   );
   const searching = useRef<AbortController | null>(null);
+  const downloads = useRef(new Set<AbortController>());
+  useEffect(
+    () => () => {
+      for (const controller of downloads.current) controller.abort();
+      downloads.current.clear();
+    },
+    [],
+  );
+  async function download(id: string) {
+    const controller = new AbortController();
+    downloads.current.add(controller);
+    try {
+      const data = await api<{ filename: string; content: string }>(
+        `/library/${id}/download`,
+        "GET",
+        undefined,
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(
+        new Blob([data.content], { type: "text/plain;charset=utf-8" }),
+      );
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = data.filename;
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      if (!controller.signal.aborted) setError(error as Error);
+    } finally {
+      downloads.current.delete(controller);
+    }
+  }
   async function search() {
     searching.current?.abort();
     const controller = new AbortController();
@@ -127,28 +160,7 @@ export function Library() {
         saved.data.map((r) => (
           <div className="saved-row" key={r.id}>
             <h3>{r.metadata.title}</h3>
-            <button
-              onClick={() =>
-                void api<{ filename: string; content: string }>(
-                  `/library/${r.id}/download`,
-                )
-                  .then((d) => {
-                    const url = URL.createObjectURL(
-                        new Blob([d.content], {
-                          type: "text/plain;charset=utf-8",
-                        }),
-                      ),
-                      anchor = document.createElement("a");
-                    anchor.href = url;
-                    anchor.download = d.filename;
-                    anchor.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  })
-                  .catch((e) => setError(e))
-              }
-            >
-              {t("download")}
-            </button>
+            <button onClick={() => void download(r.id)}>{t("download")}</button>
             <button
               onClick={() =>
                 void api(`/library/${r.id}`, "DELETE")
