@@ -1,5 +1,7 @@
 # Đối chiếu yêu cầu và điều kiện ra mắt
 
+> Snapshot nền tảng lịch sử. Các dòng bên dưới về 4+3 bài, TTS và media chưa kết nối không mô tả bản hiện tại. Ngày 25/10/2026, kiểm tra canonical xác nhận 17 khóa × 20 bài; tiến độ mới ở [follow-up](follow-up-progress.md), [kiểm chứng tiếp tục](backlog-continuation-2026-10-25.md) và [state hiện tại](../../project-state.md). N05 calibration, N12 thiết bị thật và N13 media/permission/TURN vẫn mở. Số lượng nội dung và kiểm thử local không thay thế nghiệm thu sư phạm hay điều kiện production.
+
 Mục tiêu lượt tự chủ: có kiến trúc chi tiết, source nền hoạt động và bắt đầu triển khai nhiều module. Điều kiện ra mắt người dùng yêu cầu vẫn là hoàn chỉnh phạm vi cam kết; các phần thiếu dưới đây không được âm thầm gọi là đã xong. “Đã kiểm tra” chỉ áp dụng cho bằng chứng liệt kê, không chuyển một đề xuất kỹ thuật thành lựa chọn sản phẩm đã được người dùng duyệt.
 
 | Nhóm yêu cầu | Hiện thực/bằng chứng hiện tại | Còn phải hoàn thành trước launch |
