@@ -9,7 +9,7 @@ import { assessmentCopy } from "./assessment-copy.js";
 import { ChineseInput } from "./chinese-input.js";
 import { usePlacementState } from "./placement-state.js";
 import { AssessmentPassageView } from "./assessment-passage.js";
-import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
+import { ExamFullscreenNotice, useExamFullscreen } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
 import { examFeedbackCopy } from "./exam-feedback-copy.js";
 
@@ -42,12 +42,7 @@ export function AssessmentWorkspace({
     [busy, setBusy] = useState(false),
     [composing, setComposing] = useState(false);
   const [error, setError] = useState<DisplayError>("");
-  const [fullscreen, setFullscreen] = useState(() => typeof document !== "undefined" && document.fullscreenElement === document.documentElement);
-  useEffect(() => {
-    const update = () => setFullscreen(document.fullscreenElement === document.documentElement);
-    document.addEventListener("fullscreenchange",update);
-    return () => document.removeEventListener("fullscreenchange",update);
-  }, []);
+  const fullscreen = useExamFullscreen();
   const state = usePlacementState(attempt, draftKey, busy);
   const observation = useExamObservation({
     resourceId: attempt.id,
@@ -95,7 +90,8 @@ export function AssessmentWorkspace({
   const passage = attempt.passages?.find((p) => p.id === q.passageId);
   const disabled =
     busy || state.left === null || state.left === 0 || state.conflict ||
-    (attempt.mode === "placement" && (!fullscreen || !observation.ready));
+    (attempt.mode !== "practice" && !fullscreen) ||
+    (attempt.mode === "placement" && !observation.ready);
   const answered = Object.values(state.answers).filter((value) =>
     value.trim(),
   ).length;

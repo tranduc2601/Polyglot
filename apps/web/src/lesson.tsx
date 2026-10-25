@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
-import { ExamFullscreenNotice } from "./exam-fullscreen-notice.js";
+import { ExamFullscreenNotice, useExamFullscreen } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
 import { ExamReviewPanel } from "./exam-review.js";
@@ -566,6 +566,7 @@ function LessonAttemptForm({
     enabled: attempt.mode === "exam",
     prefix: observationPrefix,
   });
+  const fullscreen = useExamFullscreen();
   const formNode = useRef<HTMLFormElement>(null);
   useEffect(() => {
     focusLessonSection(formNode.current);
@@ -615,6 +616,8 @@ function LessonAttemptForm({
       clearInterval(timer);
     };
   }, [attempt.id, attempt.expiresAt]);
+  const disabled = busy || left === 0 ||
+    (attempt.mode === "exam" && !fullscreen);
   return (
     <ValidatedForm
       ref={formNode}
@@ -624,7 +627,7 @@ function LessonAttemptForm({
       className="card attempt-card"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (composing) return;
+        if (disabled || composing) return;
         setBusy(true);
         setError("");
         await observation.finish();
@@ -651,6 +654,7 @@ function LessonAttemptForm({
       {attempt.questions.map((q, i) => (
         <fieldset
           key={q.id}
+          disabled={disabled}
           onFocusCapture={() => observation.setQuestion(q.id)}
         >
           <legend>
@@ -705,7 +709,7 @@ function LessonAttemptForm({
       ))}
       <Alert>{error}</Alert>
       <div className="action-row">
-        <button className="primary" disabled={busy || composing || left === 0}>
+        <button className="primary" disabled={disabled || composing}>
           {busy ? t("loading") : t("submit")}
         </button>
         <button

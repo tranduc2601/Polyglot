@@ -9,6 +9,16 @@ const isFullscreen = () =>
   typeof document !== "undefined" &&
   document.fullscreenElement === document.documentElement;
 
+export function useExamFullscreen() {
+  const [fullscreen, setFullscreen] = useState(isFullscreen);
+  useEffect(() => {
+    const update = () => setFullscreen(isFullscreen());
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+  return fullscreen;
+}
+
 export function ExamFullscreenNotice({
   required,
   locale,

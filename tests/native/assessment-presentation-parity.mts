@@ -173,6 +173,8 @@ try {
       const input = page.locator(
         '.assessment-workspace input[aria-label="Assessment draft"]',
       );
+      await expect(input).toBeDisabled();
+      await page.locator(".exam-fullscreen-notice button").click();
       await expect(input).toBeEnabled();
       const timer = page.locator(".assessment-timer strong");
       await expect(timer).toHaveText(/^[0-2]:\d{2}$/);
@@ -234,6 +236,9 @@ try {
       const revision = answerRevision;
       await page.reload();
       await expect(page.locator(".assessment-workspace")).toBeVisible();
+      const returnFullscreen = page.locator(".exam-fullscreen-notice button");
+      if (await returnFullscreen.isVisible()) await returnFullscreen.click();
+      await expect(input).toBeEnabled();
       await expect(input).toHaveValue(value);
       await expect(timer).toHaveText(/^[0-2]:\d{2}$/);
       assert.ok(
@@ -280,7 +285,8 @@ try {
         afterReloadSeconds: await seconds(),
         wallClockSkew: true,
         tutorRequests: tutorRequests.length,
-        realFullscreen: false,
+        realHeadlessFullscreen: true,
+        physicalF11: false,
       });
     } catch (error) {
       results.push({
