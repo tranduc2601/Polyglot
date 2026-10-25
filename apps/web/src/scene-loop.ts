@@ -40,7 +40,7 @@ export function createSceneLoop(
     "scroll",
   ] as const;
   inputs.forEach((event) =>
-    window.addEventListener(event, invalidate, { passive: true }),
+    window.addEventListener(event, invalidate, { passive: true, capture: true }),
   );
   invalidate();
   return {
@@ -51,7 +51,7 @@ export function createSceneLoop(
       observer.disconnect();
       motion.removeEventListener("change", refresh);
       document.removeEventListener("visibilitychange", refresh);
-      inputs.forEach((event) => window.removeEventListener(event, invalidate));
+      inputs.forEach((event) => window.removeEventListener(event, invalidate, true));
     },
   };
 }
