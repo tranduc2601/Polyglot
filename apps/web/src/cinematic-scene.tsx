@@ -575,11 +575,7 @@ export function CinematicScene({
   }, [variant, interactive]);
 
   if (!supported || contextLost) {
-    return (
-      <div className="cinematic-fallback-banner" role="status">
-        <span>3D Scene Fallback: Hệ thống đang hiển thị giao diện phẳng tương thích.</span>
-      </div>
-    );
+    return null;
   }
 
   return (
