@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
+import { disposeScene } from "./dispose-scene.js";
 import { CSS3DRenderer, CSS3DObject } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import type {
   Locale,
@@ -861,32 +862,11 @@ export function SpatialWorld({
       window.removeEventListener("touchmove", handleTouchMove);
       window.removeEventListener("resize", handleResize);
 
-      sunGeo.dispose();
-      sunMat.dispose();
-      coronaGeo.dispose();
-      coronaMat.dispose();
-      earthGeo.dispose();
-      earthMat.dispose();
-      earthTexture.dispose();
-      cloudsGeo.dispose();
-      cloudsMat.dispose();
-      moonGeo.dispose();
-      saturnGeo.dispose();
-      saturnMat.dispose();
-      saturnTexture.dispose();
-      ringGeo.dispose();
-      ringMat.dispose();
-      amberGeo.dispose();
-      amberMat.dispose();
-      stargateGeo1.dispose();
-      stargateMat1.dispose();
-      stargateGeo2.dispose();
-      stargateMat2.dispose();
-      starGeo.dispose();
-      starMat.dispose();
+      disposeScene(scene, [earthTexture, saturnTexture]);
 
       if (webglRenderer) {
         webglRenderer.dispose();
+        webglRenderer.forceContextLoss();
         if (webglRenderer.domElement.parentElement) {
           webglRenderer.domElement.parentElement.removeChild(webglRenderer.domElement);
         }
