@@ -152,14 +152,11 @@ export function StudyAssistant({
     return () => controller.abort();
   }, [open, scopeKey, publicMode, routeLocked, historyRevision]);
   useEffect(() => {
-    if (
-      open &&
-      !loading &&
-      !locked &&
-      !publicMode &&
-      scope &&
-      focusOnOpen.current
-    ) {
+    if (!open || !focusOnOpen.current) return;
+    if (publicMode || locked) {
+      focusOnOpen.current = false;
+      panel.current?.querySelector<HTMLButtonElement>("header button")?.focus();
+    } else if (!loading && scope) {
       focusOnOpen.current = false;
       field.current?.focus();
     }

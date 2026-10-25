@@ -214,12 +214,16 @@ try {
         await expect(
           page.locator('.question-navigation [aria-current="step"]'),
         ).toHaveText("1");
-        await page.locator(".assistant-bubble").last().click();
+        const bubble = page.locator(".assistant-bubble").last();
+        await bubble.focus();
+        await page.keyboard.press("Enter");
         const panel = page.locator(".assistant-panel");
         await expect(panel).toBeVisible();
         await expect(panel.locator("textarea")).toHaveCount(0);
-        await panel.locator("header button").click();
+        await expect(panel.locator("header button")).toBeFocused();
+        await page.keyboard.press("Escape");
         await expect(panel).toHaveCount(0);
+        await expect(bubble).toBeFocused();
       }
       await expect.poll(seconds).toBeLessThan(initial);
       assert.equal(recoveries, 1);

@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { chromium } from "@playwright/test";
+import { chromium, expect } from "@playwright/test";
 const out = resolve(process.argv[2] ?? ".data/public-assistant");
 mkdirSync(out, { recursive: true });
+const authenticated = process.env.ASSISTANT_AUTHENTICATED === "1";
 const browser = await chromium.launch({
   executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
   headless: true,
   args: ["--disable-gpu"],
 });
-const results: { mode: string; passed: boolean; error?: string }[] = [];
+const results: { mode: string; authenticated: boolean; passed: boolean; error?: string }[] = [];
 try {
   for (const mode of ["basic", "cinematic"]) {
     const context = await browser.newContext({ reducedMotion: "reduce" });
@@ -31,7 +32,37 @@ try {
     await context.route("**/api/v1/**", async (route) => {
       const url = new URL(route.request().url());
       calls.push(url.pathname + url.search);
-      if (url.pathname.endsWith("/me"))
+      if (authenticated && url.pathname.endsWith("/me"))
+        await route.fulfill({
+          json: {
+            data: {
+              id: "a0510000-0000-4000-8000-000000000001",
+              name: "Keyboard fixture",
+              email: "keyboard@example.invalid",
+              role: "learner",
+              uiLocale: "en",
+              timezone: "Asia/Saigon",
+              themeMode: "light",
+              presentationMode: mode,
+              ageAssurance: "unverified",
+              dateOfBirth: "2000-01-01",
+            },
+          },
+        });
+      else if (authenticated && url.pathname.endsWith("/tutor/threads/resolve"))
+        await route.fulfill({
+          json: { data: { threadId: null, messages: [] } },
+        });
+      else if (
+        authenticated &&
+        ["/learning-policy", "/matchmaking/policy"].some((path) =>
+          url.pathname.endsWith(path),
+        )
+      )
+        await route.fulfill({ json: { data: { examActive: false } } });
+      else if (authenticated && url.pathname.endsWith("/attempts/active"))
+        await route.fulfill({ json: { data: null } });
+      else if (url.pathname.endsWith("/me"))
         await route.fulfill({
           status: 401,
           json: { error: { code: "UNAUTHENTICATED", message: "Sign in" } },
@@ -63,44 +94,68 @@ try {
     page.on("pageerror", (error) => errors.push(error.message));
     try {
       await page.goto(
-        (process.env.DEFERRED_BASE_URL ?? "http://localhost:5173") + "/#home",
+        (process.env.DEFERRED_BASE_URL ?? "http://localhost:5173") +
+          (authenticated ? "/#settings" : "/#home"),
         { waitUntil: "networkidle" },
       );
       assert.equal(
         calls.filter((path) => path.includes("/tutor/")).length,
         0,
-        "opening a guest page must not request inference or help",
+        "opening a page must not request inference or help",
       );
       await page.locator(".assistant-bubble").waitFor({ timeout: 10000 });
       assert.equal(
         await page.locator(".assistant-bubble").count(),
         1,
-        "one public assistant on every guest presentation",
+        "one assistant on each presentation",
       );
-      await page
-        .getByRole("button", { name: "Study assistant", exact: true })
-        .click();
+      const bubble = page.getByRole("button", {
+        name: "Study assistant",
+        exact: true,
+      });
+      await bubble.focus();
+      await page.keyboard.press("Enter");
       const panel = page.getByRole("dialog", {
         name: "Study assistant",
         exact: true,
       });
-      await panel
-        .getByRole("button", { name: "Interface language", exact: true })
-        .click();
-      await panel
-        .locator(".assistant-answer")
-        .filter({ hasText: "Choose the interface language" })
-        .waitFor();
-      assert.equal(
-        await panel.getByRole("textbox").count(),
-        0,
-        "anonymous visitors receive allowlisted guides, not unrestricted model chat",
-      );
-      assert.deepEqual(
-        calls.filter((path) => path.includes("/tutor/")),
-        ["/api/v1/tutor/product-help?topic=language&locale=en"],
-      );
-      results.push({ mode, passed: true });
+      const focusTarget = authenticated
+        ? panel.locator("textarea")
+        : panel.locator("header button");
+      await expect(focusTarget).toBeFocused();
+      if (authenticated)
+        await focusTarget.fill("Unsent keyboard fixture draft");
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+      await expect(bubble).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(focusTarget).toBeFocused();
+      if (authenticated) {
+        await expect(focusTarget).toHaveValue("Unsent keyboard fixture draft");
+        assert.deepEqual(
+          calls.filter((path) => path.includes("/tutor/")),
+          ["/api/v1/tutor/threads/resolve", "/api/v1/tutor/threads/resolve"],
+        );
+      } else {
+        await panel
+          .getByRole("button", { name: "Interface language", exact: true })
+          .click();
+        await panel
+          .locator(".assistant-answer")
+          .filter({ hasText: "Choose the interface language" })
+          .waitFor();
+        assert.equal(
+          await panel.getByRole("textbox").count(),
+          0,
+          "anonymous visitors receive allowlisted guides, not unrestricted model chat",
+        );
+        assert.deepEqual(
+          calls.filter((path) => path.includes("/tutor/")),
+          ["/api/v1/tutor/product-help?topic=language&locale=en"],
+        );
+      }
+      assert.deepEqual(errors, []);
+      results.push({ mode, authenticated, passed: true });
     } catch (error) {
       writeFileSync(
         resolve(out, mode + "-main.js"),
@@ -128,7 +183,7 @@ try {
           2,
         ),
       );
-      results.push({ mode, passed: false, error: String(error) });
+      results.push({ mode, authenticated, passed: false, error: String(error) });
     } finally {
       await context.close();
       writeFileSync(
