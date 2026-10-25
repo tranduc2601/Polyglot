@@ -32,6 +32,12 @@ node scripts/backup-check.mjs
 
 Script xác minh Docker container thuộc project `polyglot-local`, dump riêng learning vào `backups/` (gitignored), phục hồi vào DB scratch có UUID, kiểm tra đúng target và các bảng/bản ghi, sau đó xóa đúng DB scratch và file tạm trong container. File dump local được giữ. Kiểm tra hiện chỉ chứng minh learning restore, không chứng minh disaster recovery toàn bộ hệ thống. Production cần dump/backup riêng cả bốn DB, lưu object store phiên bản và mã hóa, kiểm tra consistent point giữa domain, retention, quyền truy cập, RPO/RTO đã thống nhất. Không xóa volume Docker để “reset” dữ liệu người dùng.
 
+### Bản sao embedded local
+
+Bản sao thư mục PGlite phải giữ cả thư mục rỗng và file. Chỉ đối chiếu hash file không chứng minh bản backup khởi động được. Dùng snapshot nhất quán do engine hỗ trợ hoặc sao chép khi toàn bộ writer đã đóng; không sao chép trực tiếp DB đang chạy rồi coi đó là backup hợp lệ. Phục hồi vào thư mục mới, kiểm tra inventory file/thư mục và dữ liệu trước khi cần dùng backup thật.
+
+Ngày25/10 phát hiện bản sao trước khởi động thiếu14 thư mục rỗng mỗi domain và lỗi `pg_notify` khi mở. Bản gốc được giữ nguyên. Bản phục hồi riêng bổ sung cấu trúc thư mục từ cluster rỗng của cùng engine, không lấy file dữ liệu mới; cả54 bảng khớp hash từng dòng với snapshot khởi động. Sau khi đóng, bản phục hồi được sao chép và mở lại nguyên trạng cho cả4 domain. Đây là kiểm chứng phục hồi snapshot local, không chứng minh tính nhất quán liên miền của backup nóng, dữ liệu hiện tại, PostgreSQL production hay RPO/RTO. Evidence riêng tư nằm trong `polyglot-workspace/backlog-20261025`; không commit dump hoặc dữ liệu tài khoản.
+
 ## Migration, rollback và release
 
 Mỗi service áp dụng migration checksum dưới transaction/advisory lock trước readiness. Release theo expand→backfill→switch→contract; snapshot lượt bài và revision giữ nguyên khi bản mới xuất hiện. Schema migrations không rollback bằng sửa file cũ. Tạo backup đã restore thử trước thay đổi dữ liệu; giữ bản ứng dụng trước và kiểm tra khả năng đọc cả schema cũ/mới. Local language publication kiểm tra số bài và checklist có evidence của admin; đây là attestation thủ công, chưa tự chứng minh chất lượng audio/curriculum.
