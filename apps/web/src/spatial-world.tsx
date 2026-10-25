@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import * as THREE from "three";
 import { disposeScene } from "./dispose-scene.js";
+import { createSceneLoop } from "./scene-loop.js";
 import { CSS3DRenderer, CSS3DObject } from "three/examples/jsm/renderers/CSS3DRenderer.js";
 import type {
   Locale,
@@ -712,12 +713,16 @@ export function SpatialWorld({
     // =========================================================================
     // 13. 60FPS SMOOTH ANIMATION & INTERPOLATION LOOP
     // =========================================================================
-    let animFrame: number;
     const clock = new THREE.Clock();
 
-    const animate = () => {
-      const delta = clock.getDelta();
-      const elapsed = clock.getElapsedTime();
+    const animate = (reducedMotion: boolean) => {
+      const delta = reducedMotion ? 0 : clock.getDelta();
+      const elapsed = reducedMotion ? 0 : clock.getElapsedTime();
+      if (reducedMotion) {
+        stateRef.current.currentProgress = stateRef.current.targetProgress;
+        stateRef.current.mouseX = stateRef.current.targetMouseX;
+        stateRef.current.mouseY = stateRef.current.targetMouseY;
+      }
 
       // Smooth progress lerp
       stateRef.current.currentProgress +=
@@ -848,14 +853,13 @@ export function SpatialWorld({
       webglRenderer?.render(scene, camera);
       cssRenderer.render(scene, camera);
 
-      animFrame = requestAnimationFrame(animate);
     };
 
-    animFrame = requestAnimationFrame(animate);
+    const loop = createSceneLoop(cssRenderer.domElement, animate);
 
     // Cleanup on unmount
     return () => {
-      cancelAnimationFrame(animFrame);
+      loop.dispose();
       window.removeEventListener("mousemove", onPointerMove);
       window.removeEventListener("wheel", handleWheel);
       window.removeEventListener("touchstart", handleTouchStart);

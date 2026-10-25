@@ -15,6 +15,18 @@ const context = await browser.newContext({
   reducedMotion: "reduce",
 });
 const results: unknown[] = [];
+await context.addInitScript({
+  content: `
+window.__gpuObservers=[];
+const NativeObserver=window.IntersectionObserver;
+window.IntersectionObserver=class extends NativeObserver{
+ constructor(callback,options){super(callback,options);this.targets=new Set();window.__gpuObservers.push(this);}
+ observe(target){this.targets.add(target);super.observe(target);}
+ unobserve(target){this.targets.delete(target);super.unobserve(target);}
+ disconnect(){this.targets.clear();super.disconnect();}
+};
+`,
+});
 await context.addInitScript(() => {
   localStorage.setItem("polyglot.presentation.active", "cinematic");
   localStorage.setItem("polyglot.presentation.guest", "cinematic");
@@ -120,6 +132,16 @@ try {
           record.canvas.closest(".spatial-world-universe") && record.draws > 0,
       );
     });
+    assert.ok(
+      await page.evaluate(() =>
+        (window as any).__gpuObservers.some((observer: any) =>
+          [...observer.targets].some(
+            (target: any) => target.tagName === "CANVAS",
+          ),
+        ),
+      ),
+      "Rendered scene must register its visibility observer",
+    );
     const allocated = await page.evaluate((index) => {
       const record = (window as any).__sceneGpu[index];
       return Object.fromEntries(
@@ -146,6 +168,14 @@ try {
       const record = (window as any).__sceneGpu[index];
       return {
         draws: record.draws,
+        observedCanvases: (window as any).__gpuObservers.reduce(
+          (count: number, observer: any) =>
+            count +
+            [...observer.targets].filter(
+              (target: any) => target.tagName === "CANVAS",
+            ).length,
+          0,
+        ),
         contextLost: record.gl.isContextLost(),
         live: Object.fromEntries(
           Object.entries(record.live).map(([name, values]) => [
@@ -164,6 +194,11 @@ try {
       };
     }, tracked);
     results.push({ cycle: cycle + 1, allocated, ...snapshot });
+    assert.equal(
+      snapshot.observedCanvases,
+      0,
+      "Unmount must disconnect scene visibility observers",
+    );
     assert.equal(
       snapshot.live.Buffer,
       0,

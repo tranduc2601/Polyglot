@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { createSceneLoop } from "./scene-loop.js";
 import { detectWebGLSupport } from "./presentation.js";
 
 interface CinematicSceneProps {
@@ -25,9 +26,6 @@ export function CinematicScene({
     if (!container) return;
 
     // Respect user's reduced-motion preference
-    const prefersReducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
 
     // Setup Three.js scene
     const scene = new THREE.Scene();
@@ -332,6 +330,7 @@ export function CinematicScene({
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      loop.invalidate();
     };
 
     const resizeObserver = new ResizeObserver(handleResize);
@@ -340,8 +339,8 @@ export function CinematicScene({
     // WebGL Context Loss Handling
     const handleContextLost = (e: Event) => {
       e.preventDefault();
+      loop.dispose();
       setContextLost(true);
-      if (animFrameId) cancelAnimationFrame(animFrameId);
     };
 
     const handleContextRestored = () => {
@@ -353,17 +352,12 @@ export function CinematicScene({
     domElement.addEventListener("webglcontextrestored", handleContextRestored, false);
 
     // Animation Loop
-    let animFrameId: number | null = null;
     let clock = new THREE.Clock();
 
-    const animate = () => {
-      if (prefersReducedMotion) {
-        // Render one static frame
-        renderer?.render(scene, camera);
-        return;
-      }
+    const animate = (reducedMotion: boolean) => {
 
-      const elapsedTime = clock.getElapsedTime();
+      const elapsedTime = reducedMotion ? 0 : clock.getElapsedTime();
+      if (reducedMotion) { mouseX = targetMouseX; mouseY = targetMouseY; }
 
       // Smooth mouse follow (damped physics)
       mouseX += (targetMouseX - mouseX) * 0.05;
@@ -429,14 +423,14 @@ export function CinematicScene({
       }
 
       // Smooth camera interpolation
-      camera.position.x += (targetCamX - camera.position.x) * 0.06;
-      camera.position.y += (targetCamY - camera.position.y) * 0.06;
-      camera.position.z += (targetCamZ - camera.position.z) * 0.06;
+      camera.position.x += (targetCamX - camera.position.x) * (reducedMotion ? 1 : 0.06);
+      camera.position.y += (targetCamY - camera.position.y) * (reducedMotion ? 1 : 0.06);
+      camera.position.z += (targetCamZ - camera.position.z) * (reducedMotion ? 1 : 0.06);
 
       // Smooth rootGroup position & scale
-      rootGroup.position.x += (targetRootX - rootGroup.position.x) * 0.06;
-      rootGroup.position.y += (targetRootY - rootGroup.position.y) * 0.06;
-      rootGroup.position.z += (targetRootZ - rootGroup.position.z) * 0.06;
+      rootGroup.position.x += (targetRootX - rootGroup.position.x) * (reducedMotion ? 1 : 0.06);
+      rootGroup.position.y += (targetRootY - rootGroup.position.y) * (reducedMotion ? 1 : 0.06);
+      rootGroup.position.z += (targetRootZ - rootGroup.position.z) * (reducedMotion ? 1 : 0.06);
       rootGroup.scale.setScalar(
         rootGroup.scale.x + (targetCoreScale - rootGroup.scale.x) * 0.06,
       );
@@ -460,7 +454,7 @@ export function CinematicScene({
       // Animate glyph nodes to orbit smoothly and always stay behind focal plane
       const responsiveGlyphScale = isMobile ? 0.6 : 1.0;
       glyphNodes.forEach((node) => {
-        node.orbitAngle += node.speed;
+        if (!reducedMotion) node.orbitAngle += node.speed;
         const radius = node.orbitRadius * responsiveGlyphScale;
         node.mesh.position.x = Math.cos(node.orbitAngle) * radius;
         // Keep z strictly negative (behind core and camera focal plane)
@@ -536,34 +530,19 @@ export function CinematicScene({
       particleSystem.rotation.y = elapsedTime * 0.02;
 
       renderer?.render(scene, camera);
-      animFrameId = requestAnimationFrame(animate);
     };
 
     // Tab visibility handling (pause when hidden)
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        if (animFrameId) {
-          cancelAnimationFrame(animFrameId);
-          animFrameId = null;
-        }
-      } else {
-        if (!animFrameId && !prefersReducedMotion) {
-          clock.start();
-          animFrameId = requestAnimationFrame(animate);
-        }
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibilityChange);
 
-    animFrameId = requestAnimationFrame(animate);
+
+    const loop = createSceneLoop(domElement, animate);
 
     // Cleanup function
     return () => {
-      if (animFrameId) cancelAnimationFrame(animFrameId);
+      loop.dispose();
       window.removeEventListener("mousemove", handlePointerMove);
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("polyglot:spatial-impulse", onSpatialImpulse);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
       resizeObserver.disconnect();
 
       domElement.removeEventListener("webglcontextlost", handleContextLost);
