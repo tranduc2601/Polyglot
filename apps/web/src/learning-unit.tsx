@@ -9,7 +9,7 @@ import { writingCopy } from "./writing-copy.js";
 import { PhoneticText } from "./phonetic-text.js";
 import { lessonSourceTitle } from "./lesson-sources.js";
 import { Cube, X } from "@phosphor-icons/react";
-import { SpatialLanguageHub } from "./spatial-language-hub.js";
+import { SpatialLanguageHub } from "./deferred-scenes.js";
 
 function WritingChoices(props: {
   lesson: Lesson;

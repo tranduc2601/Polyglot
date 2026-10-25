@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Cube, X } from "@phosphor-icons/react";
-import { SpatialLanguageHub } from "./spatial-language-hub.js";
+import { SpatialLanguageHub } from "./deferred-scenes.js";
 import { useApp } from "./context.js";
 import { spatialAudio } from "./spatial-audio.js";
 
@@ -98,7 +99,7 @@ export function SpatialPortalButton({
         </button>
       )}
 
-      {isOpen && (
+      {isOpen && createPortal(
         <div
           className="spatial-modal-overlay"
           role="dialog"
@@ -120,7 +121,8 @@ export function SpatialPortalButton({
             </button>
             <SpatialLanguageHub isModal onClose={() => setIsOpen(false)} />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

@@ -24,9 +24,9 @@ import { ThemePicker } from "./theme-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
 import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
 import { SpatialPortalButton } from "./spatial-portal.js";
-import { SpatialLanguageHub } from "./spatial-language-hub.js";
+import { SpatialLanguageHub } from "./deferred-scenes.js";
 import { StudyAssistant } from "./lesson-assistant.js";
-import { CinematicScene } from "./cinematic-scene.js";
+import { CinematicScene } from "./deferred-scenes.js";
 import { getActiveLenis } from "./smooth-scroll.js";
 import { translator } from "./i18n.js";
 

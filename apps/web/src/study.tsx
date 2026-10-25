@@ -17,7 +17,7 @@ import { learnerCopy } from "./learner-copy.js";
 import { studyDays } from "./study-calendar.js";
 import { ThemePicker } from "./theme-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
-import { SpatialLanguageHub } from "./spatial-language-hub.js";
+import { SpatialLanguageHub } from "./deferred-scenes.js";
 import { SpatialPortalButton } from "./spatial-portal.js";
 import { ProductFeedbackForm } from "./product-feedback.js";
 import { CourseCurriculum } from "./course-curriculum.js";

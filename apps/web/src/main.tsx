@@ -52,7 +52,7 @@ import {
   rememberPresentationMode,
   paintPresentationMode,
 } from "./presentation.js";
-import { CinematicScene } from "./cinematic-scene.js";
+import { CinematicScene, SpatialWorld } from "./deferred-scenes.js";
 import { initSmoothScroll, destroySmoothScroll } from "./smooth-scroll.js";
 import { initSpatialTilt, destroySpatialTilt } from "./spatial-tilt.js";
 import {
@@ -62,7 +62,6 @@ import {
 import { SpatialPortalButton } from "./spatial-portal.js";
 import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
 import { SpatialDock } from "./spatial-dock.js";
-import { SpatialWorld } from "./spatial-world.js";
 import { Auth } from "./auth-form.js";
 import { leaveActiveExam } from "./exam-session.js";
 import "./style.css";
@@ -240,6 +239,13 @@ function App() {
   async function changePresentationMode(next: PresentationMode) {
     if (!isPresentationMode(next)) return;
     const userId = user?.id ?? null;
+    if (next === "basic") {
+      const url = new URL(location.href);
+      url.searchParams.set("view", "basic");
+      history.replaceState(null, "", url);
+      setPresentationMode(next);
+      rememberPresentationMode(userId, next);
+    }
     if (userId) {
       try {
         await savePreferences({ presentationMode: next });
@@ -274,6 +280,7 @@ function App() {
   if (!user) {
     if (presentationMode === "cinematic") {
       return (
+        <>
         <SpatialWorld
           locale={locale}
           changeLocale={changeLocale}
@@ -293,6 +300,8 @@ function App() {
             go("home");
           }}
         />
+        <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+        </>
       );
     }
 
