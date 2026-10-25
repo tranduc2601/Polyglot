@@ -97,6 +97,9 @@ function AccountHistory() {
   const visibleWork = work.data?.filter(
     (item) => !language || item.language === language,
   );
+  const visibleSpeaking = speaking.data?.filter(
+    (item) => !language || item.language === language,
+  );
   return (
     <>
       <PageHeader title={t("history")} />
@@ -253,9 +256,7 @@ function AccountHistory() {
             {copy.retry}
           </button>
         )}
-        {speaking.data
-          ?.filter((item) => !language || item.language === language)
-          .map((item) => (
+        {visibleSpeaking?.map((item) => (
             <article className="card" key={item.requestId}>
               <Badge>{item.language.toUpperCase()}</Badge>
               <time dateTime={item.createdAt}>
@@ -274,6 +275,9 @@ function AccountHistory() {
               </button>
             </article>
           ))}
+        {!speaking.loading && !speaking.error && visibleSpeaking?.length === 0 && (
+          <Empty>{copy.empty}</Empty>
+        )}
       </section>
     </>
   );
