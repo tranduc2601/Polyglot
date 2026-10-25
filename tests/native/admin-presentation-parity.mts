@@ -6,6 +6,32 @@ import { translator } from "../../apps/web/src/i18n.js";
 
 const base = process.env.ADMIN_PARITY_URL ?? "http://127.0.0.1:5190";
 assert.ok(["http://127.0.0.1:5189", "http://127.0.0.1:5190"].includes(base));
+const theme = process.env.ADMIN_PARITY_THEME ?? "light";
+assert.ok(["light", "dark"].includes(theme));
+const rgb = (value: string) => {
+  const channels = value
+    .match(/^rgba?\(([^)]+)\)$/)?.[1]
+    ?.split(",")
+    .map(Number);
+  assert.ok(
+    channels && channels.length >= 3 && channels.every(Number.isFinite),
+    value,
+  );
+  return [...channels.slice(0, 3), channels[3] ?? 1];
+};
+const luminance = (color: number[]) =>
+  color
+    .slice(0, 3)
+    .map((value) => {
+      const channel = value / 255;
+      return channel <= 0.04045
+        ? channel / 12.92
+        : ((channel + 0.055) / 1.055) ** 2.4;
+    })
+    .reduce(
+      (sum, channel, index) => sum + channel * [0.2126, 0.7152, 0.0722][index]!,
+      0,
+    );
 const out = resolve(process.argv[2]!);
 mkdirSync(out, { recursive: true });
 const results: Record<string, unknown>[] = [];
@@ -41,7 +67,7 @@ try {
           role,
           uiLocale: locale,
           timezone: "Asia/Saigon",
-          themeMode: "light",
+          themeMode: theme,
           presentationMode: "basic",
           ageAssurance: "unverified",
           dateOfBirth: "2000-01-01",
@@ -91,6 +117,13 @@ try {
         page.setDefaultTimeout(10000);
         page.on("pageerror", (error) => errors.push(error.message));
         const t = translator(locale);
+        const contrastSamples: {
+          mode: string;
+          text: string;
+          ratio: number;
+          background: string;
+          foreground: string;
+        }[] = [];
         try {
           await page.goto(base + "/#admin");
           const editors = page.locator("textarea.code-editor");
@@ -155,6 +188,86 @@ try {
               ),
               "Administrative controls must not overflow the page",
             );
+            const cards = await page
+              .locator(".admin-grid .card")
+              .evaluateAll((nodes) =>
+                nodes.map((node) => {
+                  const style = getComputedStyle(node);
+                  const ancestors: string[] = [];
+                  for (
+                    let parent = node.parentElement;
+                    parent;
+                    parent = parent.parentElement
+                  )
+                    ancestors.unshift(getComputedStyle(parent).backgroundColor);
+                  return {
+                    ancestors,
+                    background: style.backgroundColor,
+                    image: style.backgroundImage,
+                    text: [...node.querySelectorAll("h2,h3,label")].map(
+                      (text) => ({
+                        value: text.childNodes[0]?.textContent?.trim() ?? "",
+                        color: getComputedStyle(text).color,
+                      }),
+                    ),
+                  };
+                }),
+              );
+            assert.equal(cards.length, role === "learner" ? 0 : 2);
+            for (const card of cards) {
+              const stops =
+                card.image === "none"
+                  ? [card.background]
+                  : card.image.match(/rgba?\([^)]+\)/g);
+              assert.ok(stops?.length, card.image);
+              for (const text of card.text) {
+                const foreground = luminance(rgb(text.color));
+                let backdrop = [255, 255, 255];
+                for (const ancestor of card.ancestors) {
+                  const color = rgb(ancestor);
+                  backdrop = color
+                    .slice(0, 3)
+                    .map(
+                      (channel, index) =>
+                        channel * color[3]! +
+                        backdrop[index]! * (1 - color[3]!),
+                    );
+                }
+                const backgrounds = stops.map((stop) => {
+                  const color = rgb(stop);
+                  return luminance(
+                    color
+                      .slice(0, 3)
+                      .map(
+                        (channel, index) =>
+                          channel * color[3]! +
+                          backdrop[index]! * (1 - color[3]!),
+                      ),
+                  );
+                });
+                const minimum = Math.min(...backgrounds),
+                  maximum = Math.max(...backgrounds);
+                const background = Math.min(
+                  maximum,
+                  Math.max(minimum, foreground),
+                );
+                const ratio =
+                  (Math.max(foreground, background) + 0.05) /
+                  (Math.min(foreground, background) + 0.05);
+                contrastSamples.push({
+                  mode,
+                  text: text.value,
+                  ratio,
+                  background:
+                    card.image === "none" ? card.background : card.image,
+                  foreground: text.color,
+                });
+              }
+            }
+            assert.ok(
+              contrastSamples.every((sample) => sample.ratio >= 4.5),
+              "Administrative card text must retain sufficient estimated contrast",
+            );
             if (locale === "vi" && role === "admin")
               await page.screenshot({
                 path: resolve(out, `admin-${width}-${mode}.png`),
@@ -176,6 +289,8 @@ try {
             authoringMutations: 0,
             learnerRouteDenied: role === "learner",
             draftsRetained: role !== "learner",
+            theme,
+            contrastSamples,
           });
         } catch (error) {
           results.push({
@@ -184,6 +299,8 @@ try {
             width,
             passed: false,
             error: String(error),
+            theme,
+            contrastSamples,
             calls,
             writes,
             errors,

@@ -2725,3 +2725,18 @@ html[data-theme="light"] .gateway-assistant-wrapper {
     grid-template-columns: 1fr !important;
   }
 }
+
+html[data-theme="light"][data-presentation-mode="cinematic"] :is(
+  .card,
+  .course-card,
+  .stat-card,
+  .unit-card,
+  .lesson-card,
+  .dashboard-grid > section,
+  .settings-card,
+  .history-card,
+  .ranking-card
+) {
+  background: var(--glass) !important;
+  color: var(--text) !important;
+}
