@@ -76,7 +76,10 @@ export class FairScheduler {
       const job = this.pending.shift()!;
       this.active++;
       Promise.resolve()
-        .then(job.work)
+        .then(() => {
+          job.signal?.throwIfAborted();
+          return job.work();
+        })
         .then(job.resolve, job.reject)
         .finally(() => {
           job.cleanup();
