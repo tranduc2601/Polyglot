@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useContext } from "react";
+import React, { useState, useRef, useEffect, useContext, useId } from "react";
 import {
   House,
   BookOpen,
@@ -11,7 +11,6 @@ import {
   SquaresFour,
   SignOut,
   SignIn,
-  Moon,
   Sparkle,
 } from "@phosphor-icons/react";
 import type { User, Locale, PresentationMode } from "../../../packages/contracts/index.js";
@@ -56,6 +55,8 @@ export function SpatialDock({
   const presentationMode = propPresentationMode ?? app?.presentationMode ?? "cinematic";
   const [isOpen, setIsOpen] = useState(false);
   const widgetRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const menuLabel = locale === "vi" ? "Điều hướng không gian" : locale === "zh" ? "空间导航" : "Spatial navigation";
 
   function closeMenu() {
     if (widgetRef.current?.contains(document.activeElement))
@@ -99,15 +100,14 @@ export function SpatialDock({
     <nav
       ref={widgetRef}
       className={`celestial-moon-widget ${isOpen ? "open" : ""}`}
-      aria-label="Celestial Navigation Menu"
-      onMouseEnter={() => setIsOpen(true)}
-      onMouseLeave={() => closeMenu()}
+      aria-label={menuLabel}
     >
       {/* Floating Liquid-Glass Orbital Menu */}
       <div
         className={`celestial-moon-menu ${isOpen ? "active" : ""}`}
-        role="menu"
+        id={menuId}
         aria-hidden={!isOpen}
+        inert={!isOpen}
       >
         <div className="moon-menu-header">
           <Sparkle size={14} weight="fill" className="moon-header-sparkle" />
@@ -122,7 +122,6 @@ export function SpatialDock({
               <button
                 key={route}
                 type="button"
-                role="menuitem"
                 className={`moon-nav-item ${isActive ? "active" : ""}`}
                 onClick={() => {
                   spatialAudio.playClickSound();
@@ -145,7 +144,6 @@ export function SpatialDock({
           {user && user.role !== "learner" && (
             <button
               type="button"
-              role="menuitem"
               className={`moon-nav-item ${page === "admin" ? "active" : ""}`}
               onClick={() => {
                 spatialAudio.playClickSound();
@@ -209,13 +207,15 @@ export function SpatialDock({
               aria-label={t("login")}
             >
               <SignIn size={16} weight="bold" />
-              <span>{t("login")} / Đăng nhập</span>
+              <span>{t("login")}</span>
             </button>
           )}
         </div>
       </div>
 
-      {/* The Lunar Orb Button */}
+      <div className="spatial-control-pill" aria-label={menuLabel}>
+      <button type="button" onClick={() => { go("home"); closeMenu(); }} aria-label={t("home")} title={t("home")}><House size={19} weight="light" /></button>
+      <button type="button" onClick={() => { go("courses"); closeMenu(); }} aria-label={t("courses")} title={t("courses")}><BookOpen size={19} weight="light" /></button>
       <button
         type="button"
         className="celestial-moon-button"
@@ -224,19 +224,13 @@ export function SpatialDock({
           setIsOpen(!isOpen);
         }}
         aria-expanded={isOpen}
-        aria-label="Mở bảng điều hướng không gian Polyglot"
-        title="Bảng điều hướng không gian"
+        aria-controls={menuId}
+        aria-label={menuLabel}
+        title={menuLabel}
       >
-        <div className="moon-orb">
-          <div className="moon-crater crater-1" />
-          <div className="moon-crater crater-2" />
-          <div className="moon-crater crater-3" />
-          <div className="moon-crescent-shadow" />
-          <Moon size={22} weight="fill" className="moon-center-glyph" />
-        </div>
-        <span className="moon-pulse-halo" />
-        <span className="moon-tooltip">Menu</span>
+        <SquaresFour size={19} weight="light" /><span>Menu</span>
       </button>
+      </div>
     </nav>
   );
 }

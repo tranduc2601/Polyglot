@@ -21,11 +21,30 @@ export function SpatialPortalButton({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const wasOpenRef = useRef(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (presentationMode !== "cinematic") setIsOpen(false);
+  }, [presentationMode]);
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
         setIsOpen(false);
+      }
+      if (e.key === "Tab" && isOpen) {
+        const controls = Array.from(dialogRef.current?.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]',
+        ) ?? []).filter((element) => element.getClientRects().length > 0 && !element.closest('[inert]'));
+        const first = controls[0];
+        const last = controls.at(-1);
+        if (e.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !dialogRef.current?.contains(document.activeElement))) {
+          e.preventDefault();
+          first?.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKey);
@@ -37,16 +56,16 @@ export function SpatialPortalButton({
     if (isOpen) {
       const prevOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
-      document.documentElement.dataset.spatialModal = "true";
+      document.documentElement.setAttribute("data-3d-modal-open", "true");
       wasOpenRef.current = true;
       closeBtnRef.current?.focus();
       return () => {
         document.body.style.overflow = prevOverflow;
-        delete document.documentElement.dataset.spatialModal;
+        document.documentElement.removeAttribute("data-3d-modal-open");
       };
     } else if (wasOpenRef.current) {
-      delete document.documentElement.dataset.spatialModal;
       wasOpenRef.current = false;
+      document.documentElement.removeAttribute("data-3d-modal-open");
       triggerRef.current?.focus();
     }
   }, [isOpen]);
@@ -76,10 +95,12 @@ export function SpatialPortalButton({
           type="button"
           className={`spatial-portal-hero-btn ${className || ""}`}
           onClick={handleOpen}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
           aria-label={displayLabel}
           title={displayLabel}
         >
-          <Cube size={18} weight="bold" color="#38bdf8" />
+          <Cube size={18} weight="light" />
           <span>{displayLabel}</span>
           <span className="portal-arrow">↗</span>
         </button>
@@ -89,11 +110,13 @@ export function SpatialPortalButton({
           type="button"
           className={`spatial-portal-btn picker-control ${className || ""}`}
           onClick={handleOpen}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
           aria-label={displayLabel}
           title={displayLabel}
         >
           <span className="picker-label">
-            <Cube size={15} weight="bold" className="picker-icon" color="#38bdf8" />
+            <Cube size={15} weight="light" className="picker-icon" />
             <span className="picker-text">{displayLabel}</span>
           </span>
         </button>
@@ -109,13 +132,13 @@ export function SpatialPortalButton({
             if (e.target === e.currentTarget) setIsOpen(false);
           }}
         >
-          <div className="spatial-modal-content">
+          <div ref={dialogRef} className="spatial-modal-content">
             <button
               ref={closeBtnRef}
               type="button"
               className="spatial-modal-close"
               onClick={() => setIsOpen(false)}
-              aria-label="Đóng 3D Studio"
+              aria-label={locale === "vi" ? "Đóng 3D Studio" : locale === "zh" ? "关闭3D空间工坊" : "Close 3D Studio"}
             >
               <X size={20} weight="bold" />
             </button>

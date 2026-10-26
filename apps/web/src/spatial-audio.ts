@@ -11,6 +11,46 @@ class SpatialAudioEngine {
   private ctx: AudioContext | null = null;
   private muted: boolean = false;
   private volume: number = 0.18; // Soft, ambient, non-intrusive volume
+  private sources = new Set<OscillatorNode>();
+  private nodes = new Set<AudioNode>();
+  private onVisibility = () => {
+    if (document.hidden) this.closeContext();
+  };
+
+  public activate() {
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", this.onVisibility);
+  }
+
+  private closeContext() {
+    for (const source of this.sources) {
+      source.onended = null;
+      try { source.stop(); } catch {}
+    }
+    this.sources.clear();
+    this.nodes.forEach((node) => node.disconnect());
+    this.nodes.clear();
+    const ctx = this.ctx;
+    this.ctx = null;
+    if (ctx && ctx.state !== "closed") void ctx.close().catch(() => {});
+  }
+
+  public dispose() {
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", this.onVisibility);
+    this.closeContext();
+  }
+
+  private track(oscillator: OscillatorNode, ...nodes: AudioNode[]) {
+    this.sources.add(oscillator);
+    [oscillator, ...nodes].forEach((node) => this.nodes.add(node));
+    oscillator.onended = () => {
+      this.sources.delete(oscillator);
+      for (const node of [oscillator, ...nodes]) {
+        node.disconnect();
+        this.nodes.delete(node);
+      }
+      oscillator.onended = null;
+    };
+  }
 
   constructor() {
     if (typeof window !== "undefined") {
@@ -22,20 +62,20 @@ class SpatialAudioEngine {
 
   private ensureContext(): AudioContext | null {
     if (typeof window === "undefined" || typeof document === "undefined") return null;
-    if (this.muted) return null;
-    if (document.documentElement.getAttribute("data-presentation-mode") === "basic") {
+    if (this.muted || document.hidden || this.sources.size >= 24) return null;
+    if (document.documentElement.getAttribute("data-presentation-mode") !== "cinematic") {
       return null;
     }
 
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
-        this.ctx = new AudioCtx();
+        try { this.ctx = new AudioCtx(); } catch { return null; }
       }
     }
 
     if (this.ctx && this.ctx.state === "suspended") {
-      void this.ctx.resume();
+      void this.ctx.resume().catch(() => {});
     }
 
     return this.ctx;
@@ -47,9 +87,11 @@ class SpatialAudioEngine {
 
   public setMuted(mute: boolean) {
     this.muted = mute;
+    if (mute) this.closeContext();
     try {
       localStorage.setItem("polyglot.spatial-audio.muted", String(mute));
     } catch {}
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("polyglot:spatial-audio"));
   }
 
   public toggleMuted(): boolean {
@@ -78,6 +120,8 @@ class SpatialAudioEngine {
 
       osc.connect(gain);
       gain.connect(ctx.destination);
+
+      this.track(osc, gain);
 
       osc.start(now);
       osc.stop(now + 0.035);
@@ -112,6 +156,8 @@ class SpatialAudioEngine {
       filter.connect(gain);
       gain.connect(ctx.destination);
 
+      this.track(osc, filter, gain);
+
       osc.start(now);
       osc.stop(now + 0.28);
     } catch {}
@@ -139,6 +185,8 @@ class SpatialAudioEngine {
 
       osc.connect(gain);
       gain.connect(ctx.destination);
+
+      this.track(osc, gain);
 
       osc.start(now);
       osc.stop(now + 0.06);
@@ -205,6 +253,8 @@ class SpatialAudioEngine {
 
       osc.connect(gain);
       gain.connect(ctx.destination);
+
+      this.track(osc, gain);
 
       osc.start(now);
       osc.stop(now + (toneKey === "nặng" ? 0.18 : duration));

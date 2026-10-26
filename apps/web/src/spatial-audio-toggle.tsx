@@ -1,4 +1,4 @@
-import React, { useState, useContext } from "react";
+import React, { useState, useContext, useEffect } from "react";
 import { SpeakerHigh, SpeakerSlash } from "@phosphor-icons/react";
 import type { Locale, PresentationMode } from "../../../packages/contracts/index.js";
 import { spatialAudio } from "./spatial-audio.js";
@@ -15,6 +15,11 @@ export function SpatialAudioToggle({
   const presentationMode = propMode ?? app?.presentationMode ?? "cinematic";
   const locale = propLocale ?? app?.locale ?? "vi";
   const [muted, setMuted] = useState(() => spatialAudio.isMuted());
+  useEffect(() => {
+    const refresh = () => setMuted(spatialAudio.isMuted());
+    window.addEventListener("polyglot:spatial-audio", refresh);
+    return () => window.removeEventListener("polyglot:spatial-audio", refresh);
+  }, []);
 
   if (presentationMode !== "cinematic") return null;
 
@@ -52,13 +57,14 @@ export function SpatialAudioToggle({
       className={`spatial-audio-btn picker-control ${muted ? "muted" : "active"}`}
       onClick={toggle}
       aria-label={label}
+      aria-pressed={!muted}
       title={title}
     >
       <span className="picker-label">
         {muted ? (
-          <SpeakerSlash size={15} weight="bold" className="picker-icon" color="#94a3b8" />
+          <SpeakerSlash size={15} weight="light" className="picker-icon" />
         ) : (
-          <SpeakerHigh size={15} weight="bold" className="picker-icon" color="#38bdf8" />
+          <SpeakerHigh size={15} weight="light" className="picker-icon" />
         )}
         <span className="picker-text">{label}</span>
       </span>

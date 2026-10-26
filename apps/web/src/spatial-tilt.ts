@@ -69,7 +69,7 @@ class CardTiltInstance {
   private onMouseEnter() {
     this.isHovered = true;
     this.rect = this.element.getBoundingClientRect();
-    this.element.style.transition = "transform 100ms ease-out, box-shadow 100ms ease-out";
+    this.element.style.transition = "transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1)";
     if (this.glareElement) {
       this.glareElement.style.opacity = String(this.options.maxGlare);
     }
@@ -79,14 +79,14 @@ class CardTiltInstance {
     if (!this.isHovered || !this.rect) {
       this.rect = this.element.getBoundingClientRect();
     }
-    const rect = this.rect!;
+    const rect = this.element.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
 
-    const pctX = (x / rect.width - 0.5) * 2; // -1 to 1
-    const pctY = (y / rect.height - 0.5) * 2; // -1 to 1
+    const pctX = Math.max(-1, Math.min(1, (x / rect.width - 0.5) * 2));
+    const pctY = Math.max(-1, Math.min(1, (y / rect.height - 0.5) * 2));
 
     const tiltX = -pctY * this.options.maxTilt;
     const tiltY = pctX * this.options.maxTilt;
@@ -94,6 +94,7 @@ class CardTiltInstance {
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
 
     this.rafId = requestAnimationFrame(() => {
+      this.rafId = null;
       this.element.style.transform = `perspective(${this.options.perspective}px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale3d(${this.options.scale}, ${this.options.scale}, ${this.options.scale}) translateZ(8px)`;
 
       if (this.glareElement) {
@@ -118,7 +119,14 @@ class CardTiltInstance {
     }
   }
 
+  public retain() {
+    if (this.element.isConnected) return true;
+    this.destroy();
+    return false;
+  }
+
   public destroy() {
+    delete this.element.dataset.tiltAttached;
     if (this.rafId !== null) {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
@@ -141,6 +149,8 @@ class CardTiltInstance {
 let activeInstances: CardTiltInstance[] = [];
 let observer: MutationObserver | null = null;
 let isInitialized = false;
+let motionQuery: MediaQueryList | null = null;
+let refreshEnvironment: (() => void) | null = null;
 
 const TILT_SELECTORS = [
   ".card",
@@ -155,6 +165,8 @@ const TILT_SELECTORS = [
 ].join(", ");
 
 function attachCards() {
+  activeInstances = activeInstances.filter((instance) => instance.retain());
+  if (document.hidden || motionQuery?.matches) return;
   const cards = document.querySelectorAll<HTMLElement>(TILT_SELECTORS);
   for (const card of Array.from(cards)) {
     // Avoid double-attaching
@@ -174,15 +186,16 @@ function attachCards() {
 export function initSpatialTilt(): () => void {
   if (typeof window === "undefined") return () => {};
 
-  // Check if reduced motion is preferred
-  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (prefersReduced) {
-    destroySpatialTilt();
-    return () => {};
-  }
-
   destroySpatialTilt();
   isInitialized = true;
+  motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  refreshEnvironment = () => {
+    for (const instance of activeInstances) instance.destroy();
+    activeInstances = [];
+    if (!document.hidden && !motionQuery?.matches) attachCards();
+  };
+  motionQuery.addEventListener("change", refreshEnvironment);
+  document.addEventListener("visibilitychange", refreshEnvironment);
   attachCards();
 
   observer = new MutationObserver(() => {
@@ -202,6 +215,12 @@ export function initSpatialTilt(): () => void {
  */
 export function destroySpatialTilt() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
+  if (refreshEnvironment) {
+    motionQuery?.removeEventListener("change", refreshEnvironment);
+    document.removeEventListener("visibilitychange", refreshEnvironment);
+  }
+  refreshEnvironment = null;
+  motionQuery = null;
 
   if (observer) {
     observer.disconnect();

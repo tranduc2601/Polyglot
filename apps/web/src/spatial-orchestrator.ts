@@ -37,14 +37,23 @@ let state: SpatialOrchestratorState = {
 };
 
 let isRunning = false;
+let motionQuery: MediaQueryList | null = null;
+let refreshEnvironment: (() => void) | null = null;
+let removeLenisScroll: (() => void) | null = null;
+let recoilFrame: number | null = null;
+let lastFrameTime = 0;
+const rippleTimers = new Set<ReturnType<typeof setTimeout>>();
 
 // Event handlers
 let onMouseMoveHandler: ((e: MouseEvent) => void) | null = null;
 let onClickHandler: ((e: MouseEvent) => void) | null = null;
 let onScrollHandler: (() => void) | null = null;
 
-function applyViewport3DStyles() {
-  if (!isRunning) return;
+function applyViewport3DStyles(time: number) {
+  state.rafId = null;
+  if (!isRunning || document.hidden || motionQuery?.matches) return;
+  const dt = Math.min((time - (lastFrameTime || time - 16.67)) / 1000, 0.05);
+  lastFrameTime = time;
 
   const dx = state.targetMouseX - state.currentMouseX;
   const dy = state.targetMouseY - state.currentMouseY;
@@ -61,9 +70,9 @@ function applyViewport3DStyles() {
     return;
   }
 
-  state.currentMouseX += dx * 0.08;
-  state.currentMouseY += dy * 0.08;
-  state.dampedVelocity += dv * 0.12;
+  state.currentMouseX += dx * (1 - Math.exp(-5 * dt));
+  state.currentMouseY += dy * (1 - Math.exp(-5 * dt));
+  state.dampedVelocity += dv * (1 - Math.exp(-8 * dt));
 
   // Clamp velocity effect to reasonable limits
   const clampedVel = Math.max(-25, Math.min(25, state.dampedVelocity));
@@ -80,7 +89,7 @@ function applyViewport3DStyles() {
   root.style.setProperty("--scroll-compression", (Math.abs(clampedVel) * -0.3).toFixed(1) + "px");
 
   // Decay scroll velocity when user stops scrolling
-  state.scrollVelocity *= 0.85;
+  state.scrollVelocity *= Math.exp(-10 * dt);
   if (Math.abs(state.scrollVelocity) < 0.01) {
     state.scrollVelocity = 0;
   }
@@ -89,7 +98,7 @@ function applyViewport3DStyles() {
 }
 
 function wakeOrchestrator() {
-  if (!isRunning) return;
+  if (!isRunning || document.hidden || motionQuery?.matches) return;
   if (state.rafId === null) {
     state.rafId = requestAnimationFrame(applyViewport3DStyles);
   }
@@ -99,6 +108,7 @@ function wakeOrchestrator() {
  * Trigger an interactive 3D spatial recoil and optical ripple from click coordinates
  */
 function triggerSpatialClickImpulse(e: MouseEvent) {
+  if (!isRunning || document.hidden || motionQuery?.matches) return;
   const root = document.documentElement;
   const workspace = document.querySelector(".workspace") as HTMLElement | null;
 
@@ -122,8 +132,10 @@ function triggerSpatialClickImpulse(e: MouseEvent) {
   // Apply quick tactile recoil to the workspace asynchronously without forced reflow
   if (workspace) {
     workspace.classList.remove("spatial-recoil");
-    requestAnimationFrame(() => {
-      if (workspace) {
+    if (recoilFrame !== null) cancelAnimationFrame(recoilFrame);
+    recoilFrame = requestAnimationFrame(() => {
+      recoilFrame = null;
+      if (isRunning && !document.hidden && !motionQuery?.matches && workspace.isConnected) {
         workspace.classList.add("spatial-recoil");
       }
     });
@@ -151,9 +163,11 @@ function createShockwaveRing(clientX: number, clientY: number) {
   document.body.appendChild(ripple);
 
   // Remove after animation completes
-  setTimeout(() => {
+  const timer = setTimeout(() => {
     ripple.remove();
+    rippleTimers.delete(timer);
   }, 650);
+  rippleTimers.add(timer);
 }
 
 /**
@@ -164,18 +178,29 @@ export function initSpatialOrchestrator(): () => void {
     return () => {};
   }
 
-  // Respect reduced motion
-  const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (prefersReduced) {
-    destroySpatialOrchestrator();
-    return () => {};
-  }
-
   destroySpatialOrchestrator();
   isRunning = true;
+  spatialAudio.activate();
+  motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  state.lastScrollY = window.scrollY;
+  refreshEnvironment = () => {
+    if (state.rafId !== null) cancelAnimationFrame(state.rafId);
+    state.rafId = null;
+    lastFrameTime = 0;
+    if (motionQuery?.matches || document.hidden) {
+      state.targetMouseX = state.currentMouseX = 0;
+      state.targetMouseY = state.currentMouseY = 0;
+      state.scrollVelocity = state.dampedVelocity = 0;
+      for (const key of ["--viewport-tilt-x", "--viewport-tilt-y", "--scroll-pitch", "--scroll-compression", "--scroll-velocity"])
+        document.documentElement.style.removeProperty(key);
+    } else wakeOrchestrator();
+  };
+  motionQuery.addEventListener("change", refreshEnvironment);
+  document.addEventListener("visibilitychange", refreshEnvironment);
 
   // Pointer movement listener
   onMouseMoveHandler = (e: MouseEvent) => {
+    if (document.hidden || motionQuery?.matches) return;
     state.targetMouseX = (e.clientX / window.innerWidth - 0.5) * 2;
     state.targetMouseY = (e.clientY / window.innerHeight - 0.5) * 2;
 
@@ -208,7 +233,8 @@ export function initSpatialOrchestrator(): () => void {
   // Scroll listener (connects with Lenis if active, fallback to native scroll)
   const lenis = getActiveLenis();
   if (lenis) {
-    lenis.on("scroll", (e: any) => {
+    removeLenisScroll = lenis.on("scroll", (e) => {
+      if (document.hidden || motionQuery?.matches) return;
       if (typeof e.velocity === "number") {
         state.scrollVelocity = e.velocity * 1.5;
         wakeOrchestrator();
@@ -216,6 +242,7 @@ export function initSpatialOrchestrator(): () => void {
     });
   } else {
     onScrollHandler = () => {
+      if (document.hidden || motionQuery?.matches) return;
       const currentScrollY = window.scrollY || document.documentElement.scrollTop;
       const delta = currentScrollY - state.lastScrollY;
       state.scrollVelocity = delta * 0.8;
@@ -226,7 +253,7 @@ export function initSpatialOrchestrator(): () => void {
   }
 
   // Start RAF loop for smooth interpolation
-  state.rafId = requestAnimationFrame(applyViewport3DStyles);
+  wakeOrchestrator();
 
   return destroySpatialOrchestrator;
 }
@@ -238,6 +265,23 @@ export function destroySpatialOrchestrator() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
   isRunning = false;
+  spatialAudio.dispose();
+  if (refreshEnvironment) {
+    motionQuery?.removeEventListener("change", refreshEnvironment);
+    document.removeEventListener("visibilitychange", refreshEnvironment);
+  }
+  motionQuery = null;
+  refreshEnvironment = null;
+  removeLenisScroll?.();
+  removeLenisScroll = null;
+  if (recoilFrame !== null) cancelAnimationFrame(recoilFrame);
+  recoilFrame = null;
+  rippleTimers.forEach(clearTimeout);
+  rippleTimers.clear();
+  lastFrameTime = 0;
+  state.targetMouseX = state.currentMouseX = 0;
+  state.targetMouseY = state.currentMouseY = 0;
+  state.scrollVelocity = state.dampedVelocity = 0;
 
   if (state.rafId !== null) {
     cancelAnimationFrame(state.rafId);

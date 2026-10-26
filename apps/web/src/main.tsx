@@ -465,8 +465,10 @@ function App() {
       }}
     >
       <div className={examMode ? "app-shell exam-focus" : "app-shell"}>
-        {!examMode && presentationMode === "cinematic" && (
+        {presentationMode === "cinematic" && (
           <CinematicScene
+            interactive={!examMode}
+            staticMode={examMode}
             variant={
               page === "courses"
                 ? "catalog"

@@ -56,6 +56,10 @@ export function CinematicLanding({
   const scrollToChapter = (chapterId: string) => {
     const el = document.getElementById(chapterId);
     if (!el) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.scrollIntoView({ behavior: "instant" });
+      return;
+    }
     const lenis = getActiveLenis();
     if (lenis) {
       lenis.scrollTo(el, { duration: 1.15 });
@@ -282,14 +286,7 @@ export function CinematicLanding({
           </div>
 
           <div className="hero-cta-group">
-            <button
-              type="button"
-              className="primary cta-btn"
-              onClick={() => scrollToChapter("chapter-showcase")}
-            >
-              <span>{copy.ctaExplore}</span>
-              <ArrowDown size={18} weight="bold" />
-            </button>
+            <SpatialPortalButton variant="hero" label={copy.navShowcase} className="primary cta-btn" />
             <button
               type="button"
               className="secondary cta-btn"

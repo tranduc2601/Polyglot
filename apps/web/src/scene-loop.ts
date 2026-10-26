@@ -1,22 +1,27 @@
 export function createSceneLoop(
   canvas: HTMLElement,
-  render: (reducedMotion: boolean) => void,
+  render: (reducedMotion: boolean, deltaSeconds: number) => void,
+  options: { static?: boolean } = {},
 ) {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame: number | null = null;
   let disposed = false;
   let visible = true;
+  let lastTime: number | null = null;
   const cancel = () => {
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
+    lastTime = null;
   };
   const invalidate = () => {
     if (disposed || document.hidden || !visible || frame !== null) return;
-    frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame((time) => {
       frame = null;
       if (disposed || document.hidden || !visible) return;
-      render(motion.matches);
-      if (!motion.matches) invalidate();
+      const delta = lastTime === null ? 1 / 60 : Math.min(Math.max((time - lastTime) / 1000, 0), 0.05);
+      lastTime = time;
+      render(motion.matches || Boolean(options.static), delta);
+      if (!motion.matches && !options.static) invalidate();
     });
   };
   const refresh = () => {

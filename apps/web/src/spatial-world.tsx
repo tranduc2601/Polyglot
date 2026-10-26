@@ -1,40 +1,44 @@
-import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { disposeScene } from "./dispose-scene.js";
 import { createSceneLoop } from "./scene-loop.js";
-import { CSS3DRenderer, CSS3DObject } from "three/examples/jsm/renderers/CSS3DRenderer.js";
+import { createStarTexture, createStarMaterial, STAR_COLORS } from "./scene-particles.js";
 import type {
   Locale,
+  Course,
   User,
   ThemeMode,
   PresentationMode,
 } from "../../../packages/contracts/index.js";
 import {
   Sparkle,
-  Compass,
-  SpeakerHigh,
-  Cube,
-  ArrowDown,
-  ArrowRight,
-  ShieldCheck,
-  Lightning,
   Globe,
-  TreeStructure,
-  SoundcloudLogo,
-  CaretDoubleDown,
-  Planet,
-  Atom,
-  Waveform,
-  GlobeHemisphereWest,
+  X,
+  SignIn,
+  GraduationCap,
+  CaretRight,
+  ArrowsInSimple,
 } from "@phosphor-icons/react";
 import { Auth } from "./auth-form.js";
-import { ThemePicker } from "./theme-picker.js";
+import { api } from "./api.js";
 import { PresentationPicker } from "./presentation-picker.js";
 import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 import { spatialAudio } from "./spatial-audio.js";
 import { translator } from "./i18n.js";
+import { SpatialDock } from "./spatial-dock.js";
+import { SpatialLearningDeck } from "./spatial-learning-deck.js";
+import { AppContext } from "./context.js";
+import {
+  VIETNAM_BORDER_RINGS,
+  CHINA_BORDER_RINGS,
+  UK_BORDER_RINGS,
+  US_BORDER_RINGS,
+  WORLD_BORDER_SEGMENTS,
+} from "./geo-borders.js";
+
+const GLOBAL_FONT_STACK =
+  '"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
 
 export interface SpatialWorldProps {
   locale: Locale;
@@ -44,873 +48,1336 @@ export interface SpatialWorldProps {
   presentationMode: PresentationMode;
   changePresentationMode: (p: PresentationMode) => void;
   pendingPreferences: number;
-  onUser: (u: User) => void;
+  onUser?: (u: User) => void;
+  user?: User | null;
+  onNavigate?: (route: string) => void;
+  onLogout?: () => void;
 }
+
+export type LearningCountry = "vi" | "en" | "zh";
+
+// Helper to convert Spherical Latitude / Longitude to 3D Cartesian coordinates
+function latLngToVector3(lat: number, lng: number, radius: number): THREE.Vector3 {
+  const phi = (90 - lat) * (Math.PI / 180);
+  const theta = (lng + 180) * (Math.PI / 180);
+  return new THREE.Vector3(
+    -radius * Math.sin(phi) * Math.cos(theta),
+    radius * Math.cos(phi),
+    radius * Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+// Procedural Equirectangular High-Res Texture Generator for Photorealistic Earth
+function generatePhotorealisticEarthTextures(): {
+  colorMap: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+  roughnessMap: THREE.CanvasTexture;
+  cloudsMap: THREE.CanvasTexture;
+  nightMap: THREE.CanvasTexture;
+} {
+  const W = 2048;
+  const H = 1024;
+
+  const toX = (lng: number) => ((lng + 180) / 360) * W;
+  const toY = (lat: number) => ((90 - lat) / 180) * H;
+
+  // 1. Color Map
+  const colorCanvas = document.createElement("canvas");
+  colorCanvas.width = W;
+  colorCanvas.height = H;
+  const ctx = colorCanvas.getContext("2d")!;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+
+  // Deep ocean vertical depth gradient
+  const oceanGrad = ctx.createLinearGradient(0, 0, 0, H);
+  oceanGrad.addColorStop(0, "#010814");
+  oceanGrad.addColorStop(0.2, "#031733");
+  oceanGrad.addColorStop(0.5, "#05274d");
+  oceanGrad.addColorStop(0.8, "#031733");
+  oceanGrad.addColorStop(1, "#010814");
+  ctx.fillStyle = oceanGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Bump Map
+  const bumpCanvas = document.createElement("canvas");
+  bumpCanvas.width = W;
+  bumpCanvas.height = H;
+  const bumpCtx = bumpCanvas.getContext("2d")!;
+  bumpCtx.fillStyle = "#111111";
+  bumpCtx.fillRect(0, 0, W, H);
+
+  // 3. Roughness Map
+  const roughCanvas = document.createElement("canvas");
+  roughCanvas.width = W;
+  roughCanvas.height = H;
+  const roughCtx = roughCanvas.getContext("2d")!;
+  roughCtx.fillStyle = "#020202"; // Ocean is glossy
+
+  // 4. Clouds Map
+  const cloudCanvas = document.createElement("canvas");
+  cloudCanvas.width = W;
+  cloudCanvas.height = H;
+  const cloudCtx = cloudCanvas.getContext("2d")!;
+  cloudCtx.fillStyle = "#000000";
+  cloudCtx.fillRect(0, 0, W, H);
+
+  // 5. Night Lights Map
+  const nightCanvas = document.createElement("canvas");
+  nightCanvas.width = W;
+  nightCanvas.height = H;
+  const nightCtx = nightCanvas.getContext("2d")!;
+  nightCtx.fillStyle = "#000000";
+  nightCtx.fillRect(0, 0, W, H);
+
+  const drawMajorContinent = (
+    pts: [number, number][],
+    landColor: string,
+    bumpVal: number
+  ) => {
+    ctx.fillStyle = landColor;
+    ctx.beginPath();
+    pts.forEach(([lng, lat], i) => {
+      const x = toX(lng);
+      const y = toY(lat);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fill();
+
+    bumpCtx.fillStyle = `rgb(${bumpVal},${bumpVal},${bumpVal})`;
+    bumpCtx.beginPath();
+    pts.forEach(([lng, lat], i) => {
+      const x = toX(lng);
+      const y = toY(lat);
+      if (i === 0) bumpCtx.moveTo(x, y);
+      else bumpCtx.lineTo(x, y);
+    });
+    bumpCtx.closePath();
+    bumpCtx.fill();
+
+    roughCtx.fillStyle = "#c5c5c5";
+    roughCtx.beginPath();
+    pts.forEach(([lng, lat], i) => {
+      const x = toX(lng);
+      const y = toY(lat);
+      if (i === 0) roughCtx.moveTo(x, y);
+      else roughCtx.lineTo(x, y);
+    });
+    roughCtx.closePath();
+    roughCtx.fill();
+  };
+
+  // Eurasia & Africa
+  drawMajorContinent(
+    [
+      [-10, 36], [0, 42], [10, 44], [30, 46], [60, 50], [90, 55], [120, 50], [140, 40],
+      [130, 25], [110, 18], [100, 10], [80, 12], [60, 22], [45, 12], [40, -10],
+      [30, -32], [18, -34], [10, -5], [0, 5], [-16, 12], [-10, 36]
+    ],
+    "#223e20",
+    180
+  );
+
+  // Americas
+  drawMajorContinent(
+    [
+      [-165, 65], [-140, 68], [-100, 70], [-60, 50], [-70, 40], [-80, 25], [-75, 10],
+      [-50, -5], [-35, -10], [-40, -25], [-55, -45], [-70, -55], [-75, -40], [-80, -10],
+      [-90, 15], [-105, 20], [-120, 35], [-130, 50], [-165, 65]
+    ],
+    "#264223",
+    175
+  );
+
+  // Australia
+  drawMajorContinent(
+    [
+      [115, -22], [125, -14], [140, -12], [150, -22], [152, -35], [140, -38],
+      [130, -32], [115, -34], [115, -22]
+    ],
+    "#3a3b20",
+    160
+  );
+
+  // Vietnam S-Curve & Archipelago
+  drawMajorContinent(
+    [
+      [102, 22], [106, 23], [108, 21.5], [107, 18], [108.5, 15], [109.3, 12],
+      [108, 10.5], [105, 9.5], [104, 10.5], [105.5, 12], [105.5, 16], [103.5, 19], [102, 22]
+    ],
+    "#183d1c",
+    230
+  );
+
+  const drawCityGlow = (lng: number, lat: number, r: number, intensity = 1.0) => {
+    const x = toX(lng);
+    const y = toY(lat);
+    const rad = nightCtx.createRadialGradient(x, y, 0, x, y, r);
+    rad.addColorStop(0, `rgba(255, 235, 170, ${intensity})`);
+    rad.addColorStop(0.35, `rgba(255, 180, 60, ${intensity * 0.6})`);
+    rad.addColorStop(1, "rgba(255, 140, 0, 0)");
+    nightCtx.fillStyle = rad;
+    nightCtx.beginPath();
+    nightCtx.arc(x, y, r, 0, Math.PI * 2);
+    nightCtx.fill();
+  };
+
+  drawCityGlow(105.8, 21.0, 16, 1.0);  // Hanoi
+  drawCityGlow(106.7, 10.8, 18, 1.0);  // Ho Chi Minh City
+  drawCityGlow(108.2, 16.0, 12, 0.9);  // Da Nang
+  drawCityGlow(116.4, 39.9, 28, 1.0);  // Beijing
+  drawCityGlow(121.5, 31.2, 32, 1.0);  // Shanghai
+  drawCityGlow(114.1, 22.3, 24, 1.0);  // Hong Kong / Shenzhen
+  drawCityGlow(113.3, 23.1, 26, 1.0);  // Guangzhou
+  drawCityGlow(-0.12, 51.5, 26, 1.0);  // London
+  drawCityGlow(-74.0, 40.7, 30, 1.0);  // New York
+  drawCityGlow(-118.2, 34.0, 26, 1.0); // Los Angeles
+  drawCityGlow(139.7, 35.7, 36, 1.0);  // Tokyo
+
+  return {
+    colorMap: new THREE.CanvasTexture(colorCanvas),
+    bumpMap: new THREE.CanvasTexture(bumpCanvas),
+    roughnessMap: new THREE.CanvasTexture(roughCanvas),
+    cloudsMap: new THREE.CanvasTexture(cloudCanvas),
+    nightMap: new THREE.CanvasTexture(nightCanvas),
+  };
+}
+
+// 100% Authentic Flag of Vietnam (2:3 aspect ratio, precise five-pointed star)
+function createVietnamFlagCanvas(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = 768;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#da251d";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const cx = 384;
+  const cy = 256;
+  const R = 512 * 0.3;
+  const r = R * 0.381966;
+
+  ctx.fillStyle = "#ffff00";
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const angle = (i * Math.PI) / 5 - Math.PI / 2;
+    const rad = i % 2 === 0 ? R : r;
+    const x = cx + Math.cos(angle) * rad;
+    const y = cy + Math.sin(angle) * rad;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  return canvas;
+}
+
+// 100% Authentic Flag of the People's Republic of China (GB 12982-2004 standard)
+function createChinaFlagCanvas(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = 768;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#de2910";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  const u = 512 / 20;
+
+  const drawStar = (cx: number, cy: number, R: number, rot: number) => {
+    const r = R * 0.381966;
+    ctx.fillStyle = "#ffde00";
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const angle = (i * Math.PI) / 5 - Math.PI / 2 + rot;
+      const rad = i % 2 === 0 ? R : r;
+      const x = cx + Math.cos(angle) * rad;
+      const y = cy + Math.sin(angle) * rad;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fill();
+  };
+
+  const largeCx = 5 * u;
+  const largeCy = 5 * u;
+  drawStar(largeCx, largeCy, 3 * u, 0);
+
+  const smallStars = [
+    { x: 10 * u, y: 2 * u },
+    { x: 12 * u, y: 4 * u },
+    { x: 12 * u, y: 7 * u },
+    { x: 10 * u, y: 9 * u },
+  ];
+
+  smallStars.forEach((s) => {
+    const angle = Math.atan2(largeCy - s.y, largeCx - s.x) + Math.PI / 2;
+    drawStar(s.x, s.y, 1 * u, angle);
+  });
+
+  return canvas;
+}
+
+// 100% Authentic Flag of the United Kingdom (Union Jack, 1:2 aspect ratio)
+function createUKFlagCanvas(): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = 768;
+  canvas.height = 384;
+  const ctx = canvas.getContext("2d")!;
+  const w = canvas.width;
+  const h = canvas.height;
+
+  ctx.fillStyle = "#012169";
+  ctx.fillRect(0, 0, w, h);
+
+  // St Andrew's White Saltire
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = h / 5;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(w, h);
+  ctx.moveTo(w, 0);
+  ctx.lineTo(0, h);
+  ctx.stroke();
+
+  // St Patrick's Red Saltire with Quadrant Offsets
+  ctx.strokeStyle = "#c8102e";
+  ctx.lineWidth = h / 15;
+  const dX = (h / 30) * Math.sin(Math.atan2(h, w));
+  const dY = (h / 30) * Math.cos(Math.atan2(h, w));
+
+  ctx.beginPath();
+  ctx.moveTo(0 - dX, h - dY);
+  ctx.lineTo(w / 2 - dX, h / 2 - dY);
+  ctx.moveTo(w / 2 + dX, h / 2 - dY);
+  ctx.lineTo(w + dX, 0 - dY);
+  ctx.moveTo(0 + dX, 0 - dY);
+  ctx.lineTo(w / 2 + dX, h / 2 - dY);
+  ctx.moveTo(w / 2 - dX, h / 2 + dY);
+  ctx.lineTo(w - dX, h + dY);
+  ctx.stroke();
+
+  // St George's Central White Cross
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(w / 2 - h / 6, 0, h / 3, h);
+  ctx.fillRect(0, h / 2 - h / 6, w, h / 3);
+
+  // St George's Central Red Cross
+  ctx.fillStyle = "#c8102e";
+  ctx.fillRect(w / 2 - h / 10, 0, h / 5, h);
+  ctx.fillRect(0, h / 2 - h / 10, w, h / 5);
+
+  return canvas;
+}
+
+export const COUNTRIES_DATA = {
+  vi: {
+    name: "Việt Nam",
+    flagCode: "🇻🇳",
+    langName: "Tiếng Việt",
+    lat: 16.0,
+    lng: 108.0,
+    pinColor: 0xf59e0b,
+    hologramColor: 0xf59e0b,
+    headline: "6 Thanh điệu F0, Ngữ âm & Hệ chữ Quốc Ngữ",
+  },
+  en: {
+    name: "United Kingdom & Global",
+    flagCode: "🇬🇧",
+    langName: "English (Toàn cầu)",
+    lat: 54.0,
+    lng: -2.0,
+    pinColor: 0xf59e0b,
+    hologramColor: 0xf59e0b,
+    headline: "Khung tham chiếu Châu Âu CEFR A1 — C2",
+  },
+  zh: {
+    name: "Trung Quốc (中国)",
+    flagCode: "🇨🇳",
+    langName: "Trung Văn (中文)",
+    lat: 35.0,
+    lng: 104.0,
+    pinColor: 0xf59e0b,
+    hologramColor: 0xf59e0b,
+    headline: "Hán tự, Pinyin ngữ điệu & 214 Bộ thủ CAD 3D",
+  },
+};
 
 export function SpatialWorld({
   locale,
   changeLocale,
-  themeMode,
-  changeTheme,
+  themeMode: _themeMode,
+  changeTheme: _changeTheme,
   presentationMode,
   changePresentationMode,
   pendingPreferences,
   onUser,
+  user,
+  onNavigate,
+  onLogout,
 }: SpatialWorldProps) {
+  const app = useContext(AppContext);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [activeStation, setActiveStation] = useState(0);
-  const [activeTone, setActiveTone] = useState<string>("Sắc (á)");
-  const [cadExplosion, setCadExplosion] = useState(0.45);
-  const [activeStressMode, setActiveStressMode] = useState<"primary" | "secondary">("primary");
+  const globeInputRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const authDialogRef = useRef<HTMLDivElement>(null);
+  const invalidateScene = useRef(() => {});
+  const [activeCountry, setActiveCountry] = useState<LearningCountry>(app?.activeCourseLanguage === "zh" || app?.activeCourseLanguage === "vi" ? app.activeCourseLanguage : "en");
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [courseCapsuleOpen, setCourseCapsuleOpen] = useState(true);
+  const [webglError, setWebglError] = useState(false);
+  const [publishedCourses, setPublishedCourses] = useState<Course[] | null>(null);
+  const [catalogError, setCatalogError] = useState(false);
+  const [catalogRevision, setCatalogRevision] = useState(0);
 
-  // Portal mount nodes created imperatively for CSS3D objects
-  const [mounts, setMounts] = useState<{
-    sun: HTMLDivElement | null;
-    earth: HTMLDivElement | null;
-    saturn: HTMLDivElement | null;
-    amber: HTMLDivElement | null;
-    gateway: HTMLDivElement | null;
-  }>({ sun: null, earth: null, saturn: null, amber: null, gateway: null });
+  useEffect(() => {
+    if (!authModalOpen) return;
+    const dialog = authDialogRef.current;
+    if (!dialog) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]')).filter(node => node.getClientRects().length && !node.closest('[inert]'));
+    controls()[0]?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const siblings = Array.from(dialog.parentElement?.parentElement?.children ?? []).filter(node => node !== dialog.parentElement && node instanceof HTMLElement) as HTMLElement[];
+    const priorInert = siblings.map(node => node.inert);
+    siblings.forEach(node => { node.inert = true; });
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); setAuthModalOpen(false); }
+      if (event.key !== 'Tab') return;
+      const items = controls(), first = items[0], last = items.at(-1);
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }
+      else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) { event.preventDefault(); first?.focus(); }
+    };
+    document.addEventListener('keydown', keydown);
+    return () => {
+      document.removeEventListener('keydown', keydown);
+      document.body.style.overflow = overflow;
+      siblings.forEach((node, index) => { node.inert = priorInert[index]!; });
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [authModalOpen]);
 
-  // Dynamic values stored in refs for the 60fps RAF loop
-  const stateRef = useRef({
-    targetProgress: 0,
-    currentProgress: 0,
-    mouseX: 0,
-    mouseY: 0,
-    targetMouseX: 0,
-    targetMouseY: 0,
-    cadExplosion: 0.45,
-    activeTone: "Sắc (á)",
-  });
-  stateRef.current.cadExplosion = cadExplosion;
-  stateRef.current.activeTone = activeTone;
+  useEffect(() => {
+    const header = headerRef.current;
+    const container = containerRef.current;
+    if (!header || !container) return;
+    const update = () => container.style.setProperty("--spatial-header-height", `${header.getBoundingClientRect().height}px`);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    setPublishedCourses(null);
+    setCatalogError(false);
+    if (!user) return;
+    const controller = new AbortController();
+    api<Course[]>("/courses", "GET", undefined, controller.signal)
+      .then((courses) => {
+        if (!controller.signal.aborted) setPublishedCourses(courses);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCatalogError(true);
+      });
+    return () => controller.abort();
+  }, [user?.id, catalogRevision]);
 
   const t = translator(locale);
 
-  // 5 Primary Celestial Stations in the Polyglot Solar System
-  const STATIONS = [
-    {
-      id: "sun",
-      title: "01. Khởi Nguyên",
-      subtitle: "Ngôi Sao Tri Thức",
-      planetPos: new THREE.Vector3(0, 0, 0),
-      camPos: new THREE.Vector3(0, 80, 850),
-      lookAt: new THREE.Vector3(0, 0, 0),
-      hudPos: new THREE.Vector3(0, -240, 0),
-    },
-    {
-      id: "earth",
-      title: "02. Địa Cầu (VI)",
-      subtitle: "6 Thanh Điệu & Ngữ Âm F0",
-      planetPos: new THREE.Vector3(-440, -150, -1800),
-      camPos: new THREE.Vector3(-440, -80, -1000),
-      lookAt: new THREE.Vector3(-440, -150, -1800),
-      hudPos: new THREE.Vector3(-440, -380, -1800),
-    },
-    {
-      id: "saturn",
-      title: "03. Vành Đai (EN)",
-      subtitle: "Stress & Pitch Contours",
-      planetPos: new THREE.Vector3(480, -320, -3600),
-      camPos: new THREE.Vector3(480, -240, -2700),
-      lookAt: new THREE.Vector3(480, -320, -3600),
-      hudPos: new THREE.Vector3(480, -560, -3600),
-    },
-    {
-      id: "amber",
-      title: "04. Kim Tinh (ZH)",
-      subtitle: "214 Bộ Thủ CAD 3D",
-      planetPos: new THREE.Vector3(-380, -500, -5400),
-      camPos: new THREE.Vector3(-380, -420, -4500),
-      lookAt: new THREE.Vector3(-380, -500, -5400),
-      hudPos: new THREE.Vector3(-380, -740, -5400),
-    },
-    {
-      id: "gateway",
-      title: "05. Trạm Vũ Trụ",
-      subtitle: "Cổng Học Viên",
-      planetPos: new THREE.Vector3(0, -750, -7200),
-      camPos: new THREE.Vector3(0, -750, -6250),
-      lookAt: new THREE.Vector3(0, -750, -7200),
-      hudPos: new THREE.Vector3(0, -750, -7200),
-    },
-  ];
+  // Smooth rotation state with 360-degree tumbling via Quaternions
+  const stateRef = useRef({
+    activeCountry: "en" as LearningCountry,
+    targetCamDist: 430,
+    currentCamDist: 430,
+    isInteracting: false,
+    prevPointerX: 0,
+    prevPointerY: 0,
+    dragDistance: 0,
+    pinHeightOffset: 0,
+  });
+  stateRef.current.activeCountry = activeCountry;
+  useEffect(() => invalidateScene.current(), [activeCountry]);
 
-  const flyToStation = (index: number) => {
-    setActiveStation(index);
-    const target = index / (STATIONS.length - 1);
-    stateRef.current.targetProgress = target;
-    spatialAudio.playClickSound();
+  // Rotation controller reference for smooth orientation updates
+  const rotationControl = useRef<{
+    setTargetOrientation: (q: THREE.Quaternion, dist?: number) => void;
+    addDeltaRotation: (deltaX: number, deltaY: number) => void;
+  }>({
+    setTargetOrientation: () => {},
+    addDeltaRotation: () => {},
+  });
+
+  const selectCountry = (c: LearningCountry) => {
+    setActiveCountry(c);
+    app?.setActiveCourseLanguage?.(c);
+    setCourseCapsuleOpen(true);
+    stateRef.current.pinHeightOffset = 50;
+    spatialAudio.playShockwaveSound();
+
+    const data = COUNTRIES_DATA[c];
+    // Calculate normal vector of selected country
+    const countryNormal = latLngToVector3(data.lat, data.lng, 1.0).normalize();
+    // Target rotation brings this normal to face camera (0, 0, 1)
+    const targetQ = new THREE.Quaternion().setFromUnitVectors(
+      countryNormal,
+      new THREE.Vector3(0, 0, 1)
+    );
+    rotationControl.current.setTargetOrientation(targetQ, 400);
   };
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    const input = globeInputRef.current;
+    if (!container || !input) return;
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
+    let disposed = false;
 
-    // 1. Perspective Camera
+    // 1. Scene & Camera Setup
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(50, width / height, 1, 14000);
-    camera.position.copy(STATIONS[0]!.camPos);
+    const camera = new THREE.PerspectiveCamera(45, width / height, 1, 10000);
+    camera.position.set(0, 0, stateRef.current.targetCamDist);
+    camera.lookAt(0, 0, 0);
 
     // 2. WebGL Renderer
-    let webglRenderer: THREE.WebGLRenderer | null = null;
+    let renderer: THREE.WebGLRenderer | null = null;
     try {
-      webglRenderer = new THREE.WebGLRenderer({
+      renderer = new THREE.WebGLRenderer({
         alpha: true,
         antialias: true,
         powerPreference: "high-performance",
       });
-      webglRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
-      webglRenderer.setSize(width, height);
-      webglRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-      webglRenderer.toneMappingExposure = 1.2;
-      webglRenderer.domElement.style.position = "absolute";
-      webglRenderer.domElement.style.top = "0";
-      webglRenderer.domElement.style.left = "0";
-      webglRenderer.domElement.style.width = "100%";
-      webglRenderer.domElement.style.height = "100%";
-      webglRenderer.domElement.style.zIndex = "1";
-      webglRenderer.domElement.style.pointerEvents = "auto";
-      container.appendChild(webglRenderer.domElement);
-    } catch (err) {
-      console.warn("WebGL not supported:", err);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+    } catch {
+      renderer?.dispose();
+      renderer?.forceContextLoss();
+      setWebglError(true);
+      return;
     }
 
-    // 3. CSS3D Renderer for Floating Liquid Glass HUDs
-    const cssRenderer = new CSS3DRenderer();
-    cssRenderer.setSize(width, height);
-    cssRenderer.domElement.style.position = "absolute";
-    cssRenderer.domElement.style.top = "0";
-    cssRenderer.domElement.style.left = "0";
-    cssRenderer.domElement.style.width = "100%";
-    cssRenderer.domElement.style.height = "100%";
-    cssRenderer.domElement.style.zIndex = "2";
-    cssRenderer.domElement.style.pointerEvents = "none";
-    container.appendChild(cssRenderer.domElement);
+    const domElement = renderer.domElement;
+    domElement.style.width = "100%";
+    domElement.style.height = "100%";
+    domElement.style.position = "fixed";
+    domElement.style.inset = "0";
+    domElement.style.zIndex = "0";
+    domElement.style.pointerEvents = "none";
+    domElement.style.top = "0";
+    domElement.style.left = "0";
+    domElement.style.cursor = "grab";
 
-    // 4. Lighting Rig
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
-    scene.add(ambientLight);
-
-    // Central Sun light
-    const sunLight = new THREE.PointLight(0xffedd5, 3.8, 8000, 0.45);
-    sunLight.position.set(0, 0, 0);
+    // 3. Realistic Sunlight & Cosmic Lighting
+    const sunLight = new THREE.DirectionalLight(0xfff8ee, 2.8);
+    sunLight.position.set(400, 200, 300);
     scene.add(sunLight);
 
-    const keyLight = new THREE.DirectionalLight(0x38bdf8, 2.2);
-    keyLight.position.set(400, 600, 800);
-    scene.add(keyLight);
+    const cosmicRimLight = new THREE.DirectionalLight(0x38bdf8, 1.2);
+    cosmicRimLight.position.set(-400, -180, -320);
+    scene.add(cosmicRimLight);
 
-    const cyanRim = new THREE.PointLight(0x06b6d4, 2.8, 5000);
-    cyanRim.position.set(-500, -200, -1700);
-    scene.add(cyanRim);
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+    scene.add(ambientLight);
 
-    const amberRim = new THREE.PointLight(0xf59e0b, 2.8, 5000);
-    amberRim.position.set(500, -300, -3500);
-    scene.add(amberRim);
-
-    const purpleRim = new THREE.PointLight(0xa855f7, 3.2, 5000);
-    purpleRim.position.set(0, -700, -7000);
-    scene.add(purpleRim);
-
-    // 5. Starfield & Cosmic Corridor
-    const starCount = 1200;
+    // 4. Photorealistic Starfield
+    const starCount = 3800;
     const starGeo = new THREE.BufferGeometry();
     const starPos = new Float32Array(starCount * 3);
-    const starColors = new Float32Array(starCount * 3);
+    const starCol = new Float32Array(starCount * 3);
 
-    const palette = [
-      new THREE.Color(0x38bdf8),
-      new THREE.Color(0x34d399),
-      new THREE.Color(0xf59e0b),
-      new THREE.Color(0xa855f7),
-      new THREE.Color(0xe0f2fe),
-      new THREE.Color(0xfef08a),
-    ];
+    const palette = STAR_COLORS.map((color) => new THREE.Color(color));
 
     for (let i = 0; i < starCount; i++) {
       const i3 = i * 3;
-      starPos[i3] = (Math.random() - 0.5) * 4200;
-      starPos[i3 + 1] = Math.random() * -8200 + 800;
-      starPos[i3 + 2] = Math.random() * -8500 + 1200;
+      const r = 1800 + Math.random() * 2600;
+      const th = Math.random() * Math.PI * 2;
+      const ph = Math.acos(Math.random() * 2 - 1);
+      starPos[i3] = r * Math.sin(ph) * Math.cos(th);
+      starPos[i3 + 1] = r * Math.sin(ph) * Math.sin(th);
+      starPos[i3 + 2] = r * Math.cos(ph);
 
-      const c = palette[i % palette.length]!;
-      starColors[i3] = c.r;
-      starColors[i3 + 1] = c.g;
-      starColors[i3 + 2] = c.b;
+      const c = palette[Math.floor(Math.random() * palette.length)]!;
+      starCol[i3] = c.r;
+      starCol[i3 + 1] = c.g;
+      starCol[i3 + 2] = c.b;
     }
 
     starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-    starGeo.setAttribute("color", new THREE.BufferAttribute(starColors, 3));
+    starGeo.setAttribute("color", new THREE.BufferAttribute(starCol, 3));
+    const starTexture = createStarTexture();
+    const starMat = createStarMaterial(starTexture, 1.6, 0.88);
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
 
-    const starMat = new THREE.PointsMaterial({
-      size: 4.8,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.85,
+    // 5. Solid Photorealistic Earth Globe Group
+    const GLOBE_RADIUS = 160;
+    const globeGroup = new THREE.Group();
+    scene.add(globeGroup);
+
+    // Procedural Fallback Earth Textures
+    const { colorMap, bumpMap, roughnessMap, cloudsMap, nightMap } =
+      generatePhotorealisticEarthTextures();
+
+    // High-Resolution NASA Texture Loader
+    const textureLoader = new THREE.TextureLoader();
+
+    const colorTexture = textureLoader.load(
+      "/textures/earth-blue-marble.jpg",
+      (tex) => {
+        if (disposed) { tex.dispose(); return; }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        earthMat.needsUpdate = true;
+        invalidateScene.current();
+      },
+      undefined,
+      () => {
+        if (disposed) return;
+        earthMat.map = colorMap;
+        earthMat.needsUpdate = true;
+        invalidateScene.current();
+      }
+    );
+    colorTexture.colorSpace = THREE.SRGBColorSpace;
+
+    const bumpTexture = textureLoader.load(
+      "/textures/earth-topology.png",
+      (tex) => {
+        if (disposed) { tex.dispose(); return; }
+        earthMat.needsUpdate = true;
+        invalidateScene.current();
+      },
+      undefined,
+      () => {
+        if (disposed) return;
+        earthMat.bumpMap = bumpMap;
+        earthMat.needsUpdate = true;
+        invalidateScene.current();
+      }
+    );
+
+    const waterTexture = textureLoader.load(
+      "/textures/earth-water.png",
+      (tex) => {
+        if (disposed) { tex.dispose(); return; }
+        earthMat.needsUpdate = true;
+        invalidateScene.current();
+      },
+      undefined,
+      () => {
+        if (disposed) return;
+        earthMat.roughnessMap = roughnessMap;
+        earthMat.needsUpdate = true;
+        invalidateScene.current();
+      }
+    );
+
+    const nightTexture = textureLoader.load(
+      "/textures/earth-night.jpg",
+      (tex) => {
+        if (disposed) { tex.dispose(); return; }
+        earthMat.needsUpdate = true;
+        invalidateScene.current();
+      },
+      undefined,
+      () => {
+        if (disposed) return;
+        earthMat.emissiveMap = nightMap;
+        earthMat.needsUpdate = true;
+        invalidateScene.current();
+      }
+    );
+
+    const cloudsTexture = textureLoader.load(
+      "/textures/earth-clouds.png",
+      (tex) => {
+        if (disposed) { tex.dispose(); return; }
+        cloudMat.needsUpdate = true;
+        invalidateScene.current();
+      },
+      undefined,
+      () => {
+        if (disposed) return;
+        cloudMat.map = cloudsMap;
+        cloudMat.needsUpdate = true;
+        invalidateScene.current();
+      }
+    );
+
+    // High-Polygon Solid Earth Sphere
+    const earthGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 128, 96);
+    const earthMat = new THREE.MeshStandardMaterial({
+      map: colorTexture,
+      bumpMap: bumpTexture,
+      bumpScale: 2.2,
+      roughnessMap: waterTexture,
+      roughness: 0.85,
+      metalness: 0.05,
+      emissiveMap: nightTexture,
+      emissive: new THREE.Color(0xfff1c2),
+      emissiveIntensity: 0.85,
     });
-    const starSystem = new THREE.Points(starGeo, starMat);
-    scene.add(starSystem);
+    const earthMesh = new THREE.Mesh(earthGeo, earthMat);
+    globeGroup.add(earthMesh);
 
-    // =========================================================================
-    // 6. CELESTIAL BODY 1: CENTRAL SUN (Ngôi Sao Tri Thức)
-    // =========================================================================
-    const sunGroup = new THREE.Group();
-    sunGroup.position.copy(STATIONS[0]!.planetPos);
-    scene.add(sunGroup);
+    // Cartographic Graticule Grid
+    const graticuleGroup = new THREE.Group();
+    globeGroup.add(graticuleGroup);
 
-    // Sun core (radiant volumetric sphere)
-    const sunGeo = new THREE.SphereGeometry(140, 64, 64);
-    const sunMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffaa00,
-      emissive: 0xf59e0b,
-      emissiveIntensity: 0.95,
-      roughness: 0.15,
-      metalness: 0.1,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.1,
-    });
-    const sunMesh = new THREE.Mesh(sunGeo, sunMat);
-    sunMesh.userData = { stationIndex: 0 };
-    sunGroup.add(sunMesh);
+    // Parallels
+    for (let lat = -75; lat <= 75; lat += 15) {
+      const isEquator = lat === 0;
+      const isTropic = Math.abs(lat) === 23.5;
+      const radius = GLOBE_RADIUS * 1.0016;
+      const phi = (90 - lat) * (Math.PI / 180);
+      const y = radius * Math.cos(phi);
+      const ringRadius = radius * Math.sin(phi);
 
-    // Sun glowing corona
-    const coronaGeo = new THREE.SphereGeometry(158, 32, 32);
-    const coronaMat = new THREE.MeshBasicMaterial({
-      color: 0xfbbf24,
-      transparent: true,
-      opacity: 0.28,
-      blending: THREE.AdditiveBlending,
-      side: THREE.BackSide,
-    });
-    const coronaMesh = new THREE.Mesh(coronaGeo, coronaMat);
-    sunGroup.add(coronaMesh);
-
-    // Solar flare particle ring
-    const flareCount = 140;
-    const flareGeo = new THREE.BufferGeometry();
-    const flarePos = new Float32Array(flareCount * 3);
-    for (let i = 0; i < flareCount; i++) {
-      const angle = (i / flareCount) * Math.PI * 2;
-      const rad = 175 + Math.random() * 30;
-      flarePos[i * 3] = Math.cos(angle) * rad;
-      flarePos[i * 3 + 1] = (Math.random() - 0.5) * 40;
-      flarePos[i * 3 + 2] = Math.sin(angle) * rad;
-    }
-    flareGeo.setAttribute("position", new THREE.BufferAttribute(flarePos, 3));
-    const flareMat = new THREE.PointsMaterial({
-      size: 6.0,
-      color: 0xfef08a,
-      transparent: true,
-      opacity: 0.8,
-      blending: THREE.AdditiveBlending,
-    });
-    const flarePoints = new THREE.Points(flareGeo, flareMat);
-    sunGroup.add(flarePoints);
-
-    // Orbital ellipse paths for planets
-    const createOrbitLine = (radiusX: number, radiusZ: number, color: number, yOffset: number) => {
+      const segments = 96;
       const pts: THREE.Vector3[] = [];
-      const segments = 128;
       for (let i = 0; i <= segments; i++) {
         const theta = (i / segments) * Math.PI * 2;
-        pts.push(new THREE.Vector3(Math.cos(theta) * radiusX, yOffset, Math.sin(theta) * radiusZ));
+        pts.push(new THREE.Vector3(Math.cos(theta) * ringRadius, y, Math.sin(theta) * ringRadius));
       }
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: isEquator ? 0xfacc15 : isTropic ? 0x38bdf8 : 0x0284c7,
+        transparent: true,
+        opacity: isEquator ? 0.45 : isTropic ? 0.3 : 0.14,
+        depthWrite: false,
+      });
+      graticuleGroup.add(new THREE.Line(lineGeo, lineMat));
+    }
+
+    // Meridians
+    for (let lng = -180; lng < 180; lng += 30) {
+      const isPrime = lng === 0;
+      const radius = GLOBE_RADIUS * 1.0016;
+      const theta = (lng + 180) * (Math.PI / 180);
+      const segments = 64;
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i <= segments; i++) {
+        const phi = (i / segments) * Math.PI;
+        pts.push(
+          new THREE.Vector3(
+            -radius * Math.sin(phi) * Math.cos(theta),
+            radius * Math.cos(phi),
+            radius * Math.sin(phi) * Math.sin(theta)
+          )
+        );
+      }
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: isPrime ? 0x38bdf8 : 0x0284c7,
+        transparent: true,
+        opacity: isPrime ? 0.4 : 0.14,
+        depthWrite: false,
+      });
+      graticuleGroup.add(new THREE.Line(lineGeo, lineMat));
+    }
+
+    // Global Sovereign Country Borders for all 177 nations on Earth
+    const worldBorderPts: THREE.Vector3[] = [];
+    for (let i = 0; i < WORLD_BORDER_SEGMENTS.length; i += 4) {
+      const lng1 = WORLD_BORDER_SEGMENTS[i]!;
+      const lat1 = WORLD_BORDER_SEGMENTS[i + 1]!;
+      const lng2 = WORLD_BORDER_SEGMENTS[i + 2]!;
+      const lat2 = WORLD_BORDER_SEGMENTS[i + 3]!;
+      worldBorderPts.push(
+        latLngToVector3(lat1, lng1, GLOBE_RADIUS * 1.0025),
+        latLngToVector3(lat2, lng2, GLOBE_RADIUS * 1.0025)
+      );
+    }
+    const worldBorderGeo = new THREE.BufferGeometry().setFromPoints(worldBorderPts);
+    const worldBorderMat = new THREE.LineBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    });
+    const worldBorderMesh = new THREE.LineSegments(worldBorderGeo, worldBorderMat);
+    globeGroup.add(worldBorderMesh);
+
+    // Subtle Horizon Rim Limb Glow
+    const atmosphereGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.018, 96, 64);
+    const atmosphereMat = new THREE.ShaderMaterial({
+      vertexShader: `
+        varying vec3 vNormal;
+        varying vec3 vViewPosition;
+        void main() {
+          vNormal = normalize(normalMatrix * normal);
+          vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+          vViewPosition = -mvPosition.xyz;
+          gl_Position = projectionMatrix * mvPosition;
+        }
+      `,
+      fragmentShader: `
+        varying vec3 vNormal;
+        varying vec3 vViewPosition;
+        uniform vec3 color;
+        void main() {
+          vec3 normal = normalize(vNormal);
+          vec3 viewDir = normalize(vViewPosition);
+          float fresnel = pow(1.0 - max(dot(normal, viewDir), 0.0), 4.8);
+          gl_FragColor = vec4(color, fresnel * 0.9);
+        }
+      `,
+      uniforms: {
+        color: { value: new THREE.Color(0x38bdf8) },
+      },
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      transparent: true,
+      depthWrite: false,
+    });
+    const atmosphereMesh = new THREE.Mesh(atmosphereGeo, atmosphereMat);
+    globeGroup.add(atmosphereMesh);
+
+    // Volumetric Atmospheric Cloud Sphere
+    const cloudGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.008, 96, 64);
+    const cloudMat = new THREE.MeshStandardMaterial({
+      map: cloudsTexture,
+      transparent: true,
+      opacity: 0.62,
+      roughness: 0.9,
+      blending: THREE.NormalBlending,
+      depthWrite: false,
+    });
+    const cloudMesh = new THREE.Mesh(cloudGeo, cloudMat);
+    globeGroup.add(cloudMesh);
+
+    // Typographic Ocean & Reference Labels
+    const createGeoLabel = (text: string, lat: number, lng: number, color = "#94a3b8") => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 512;
+      canvas.height = 128;
+      const lCtx = canvas.getContext("2d")!;
+      lCtx.font = `bold 38px ${GLOBAL_FONT_STACK}`;
+      lCtx.textAlign = "center";
+      lCtx.textBaseline = "middle";
+      lCtx.fillStyle = color;
+      lCtx.fillText(text, 256, 64);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0.75, depthWrite: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(34, 8.5, 1);
+      const pos = latLngToVector3(lat, lng, GLOBE_RADIUS * 1.012);
+      sprite.position.copy(pos);
+      return sprite;
+    };
+
+    const labelsGroup = new THREE.Group();
+    globeGroup.add(labelsGroup);
+    labelsGroup.add(createGeoLabel("PACIFIC OCEAN", 0, -160, "rgba(56, 189, 248, 0.6)"));
+    labelsGroup.add(createGeoLabel("ATLANTIC OCEAN", 5, -30, "rgba(56, 189, 248, 0.6)"));
+    labelsGroup.add(createGeoLabel("INDIAN OCEAN", -15, 75, "rgba(56, 189, 248, 0.6)"));
+    labelsGroup.add(createGeoLabel("BIỂN ĐÔNG", 13.5, 114, "rgba(250, 204, 21, 0.95)"));
+    labelsGroup.add(createGeoLabel("VIỆT NAM", 16.5, 107.5, "rgba(250, 204, 21, 0.95)"));
+    labelsGroup.add(createGeoLabel("Q.Đ HOÀNG SA (VN)", 16.5, 112.2, "rgba(250, 204, 21, 0.95)"));
+    labelsGroup.add(createGeoLabel("Q.Đ TRƯỜNG SA (VN)", 9.5, 114.5, "rgba(250, 204, 21, 0.95)"));
+
+    // 6. Interactive 3D National Flagpoles & Waving National Flags
+    const pinsGroup = new THREE.Group();
+    globeGroup.add(pinsGroup);
+
+    // Country Territorial Boundaries
+    const boundariesGroup = new THREE.Group();
+    globeGroup.add(boundariesGroup);
+
+    const createCountryBorders = (rings: [number, number][][], color: number) => {
+      const pts: THREE.Vector3[] = [];
+      rings.forEach((ring) => {
+        for (let i = 0; i < ring.length; i++) {
+          const p1 = ring[i]!;
+          const p2 = ring[(i + 1) % ring.length]!;
+          pts.push(
+            latLngToVector3(p1[1], p1[0], GLOBE_RADIUS * 1.0035),
+            latLngToVector3(p2[1], p2[0], GLOBE_RADIUS * 1.0035)
+          );
+        }
+      });
       const geo = new THREE.BufferGeometry().setFromPoints(pts);
       const mat = new THREE.LineBasicMaterial({
         color,
+        linewidth: 1,
         transparent: true,
-        opacity: 0.28,
+        opacity: 0.95,
+        depthWrite: false,
       });
-      return new THREE.Line(geo, mat);
+      return new THREE.LineSegments(geo, mat);
     };
 
-    const orbit1 = createOrbitLine(700, 1800, 0x38bdf8, -100);
-    const orbit2 = createOrbitLine(1200, 3600, 0x34d399, -250);
-    const orbit3 = createOrbitLine(1700, 5400, 0xf59e0b, -400);
-    scene.add(orbit1, orbit2, orbit3);
+    const viBorderMesh = createCountryBorders(VIETNAM_BORDER_RINGS, 0xf59e0b);
+    boundariesGroup.add(viBorderMesh);
 
-    // =========================================================================
-    // 7. CELESTIAL BODY 2: EARTH - TIẾNG VIỆT (6 Thanh Điệu & Ngữ Âm Học)
-    // =========================================================================
-    const earthGroup = new THREE.Group();
-    earthGroup.position.copy(STATIONS[1]!.planetPos);
-    scene.add(earthGroup);
+    const zhBorderMesh = createCountryBorders(CHINA_BORDER_RINGS, 0xf59e0b);
+    boundariesGroup.add(zhBorderMesh);
 
-    // Procedural Earth surface texture using 2D canvas
-    const earthCanvas = document.createElement("canvas");
-    earthCanvas.width = 512;
-    earthCanvas.height = 256;
-    const earthCtx = earthCanvas.getContext("2d");
-    if (earthCtx) {
-      // Ocean base
-      earthCtx.fillStyle = "#0369a1";
-      earthCtx.fillRect(0, 0, 512, 256);
+    const ukBorderMesh = createCountryBorders(
+      [...UK_BORDER_RINGS, ...US_BORDER_RINGS],
+      0xf59e0b
+    );
+    boundariesGroup.add(ukBorderMesh);
 
-      // Continent landmass blobs (Emerald & Jade greens)
-      earthCtx.fillStyle = "#10b981";
-      earthCtx.beginPath();
-      earthCtx.ellipse(140, 100, 75, 55, 0.4, 0, Math.PI * 2);
-      earthCtx.fill();
-      earthCtx.beginPath();
-      earthCtx.ellipse(220, 150, 60, 45, -0.3, 0, Math.PI * 2);
-      earthCtx.fill();
-      earthCtx.beginPath();
-      earthCtx.ellipse(360, 95, 90, 60, 0.2, 0, Math.PI * 2);
-      earthCtx.fill();
-      earthCtx.beginPath();
-      earthCtx.ellipse(420, 160, 50, 40, 0.5, 0, Math.PI * 2);
-      earthCtx.fill();
+    const flagMeshes: {
+      country: LearningCountry;
+      root: THREE.Group;
+      pole: THREE.Mesh;
+      finial: THREE.Mesh;
+      pedestal: THREE.Mesh;
+      pulseRing: THREE.Mesh;
+      flagMesh: THREE.Mesh;
+      hitMesh: THREE.Mesh;
+      flagGeo: THREE.PlaneGeometry;
+      flagW: number;
+      flagH: number;
+      beam: THREE.Mesh;
+      basePos: THREE.Vector3;
+      normal: THREE.Vector3;
+    }[] = [];
 
-      // Atmospheric cloud wisps
-      earthCtx.fillStyle = "rgba(255, 255, 255, 0.35)";
-      earthCtx.beginPath();
-      earthCtx.ellipse(180, 70, 100, 22, -0.2, 0, Math.PI * 2);
-      earthCtx.fill();
-      earthCtx.beginPath();
-      earthCtx.ellipse(340, 180, 120, 26, 0.15, 0, Math.PI * 2);
-      earthCtx.fill();
-    }
-    const earthTexture = new THREE.CanvasTexture(earthCanvas);
+    // Pre-create authentic textures
+    const viFlagTex = new THREE.CanvasTexture(createVietnamFlagCanvas());
+    viFlagTex.colorSpace = THREE.SRGBColorSpace;
+    const zhFlagTex = new THREE.CanvasTexture(createChinaFlagCanvas());
+    zhFlagTex.colorSpace = THREE.SRGBColorSpace;
+    const ukFlagTex = new THREE.CanvasTexture(createUKFlagCanvas());
+    ukFlagTex.colorSpace = THREE.SRGBColorSpace;
 
-    const earthGeo = new THREE.SphereGeometry(95, 64, 64);
-    const earthMat = new THREE.MeshPhysicalMaterial({
-      map: earthTexture,
-      roughness: 0.3,
-      metalness: 0.15,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.15,
-    });
-    const earthMesh = new THREE.Mesh(earthGeo, earthMat);
-    earthMesh.userData = { stationIndex: 1 };
-    earthGroup.add(earthMesh);
+    (Object.entries(COUNTRIES_DATA) as [LearningCountry, (typeof COUNTRIES_DATA)["vi"]][]).forEach(
+      ([code, data]) => {
+        const countryGroup = new THREE.Group();
+        const basePos = latLngToVector3(data.lat, data.lng, GLOBE_RADIUS);
+        const normal = basePos.clone().normalize();
 
-    // Rotating cloud layer
-    const cloudsGeo = new THREE.SphereGeometry(99, 32, 32);
-    const cloudsMat = new THREE.MeshBasicMaterial({
-      color: 0xe0f2fe,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.15,
-    });
-    const cloudsMesh = new THREE.Mesh(cloudsGeo, cloudsMat);
-    earthGroup.add(cloudsMesh);
+        countryGroup.position.copy(basePos);
+        countryGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
 
-    // 6 Orbiting Tone Moons around Earth
-    const toneDefinitions = [
-      { name: "Ngang (a)", f0: "33", pitch: 220, color: 0x10b981, rad: 160, speed: 0.8, yAngle: 0.1 },
-      { name: "Huyền (à)", f0: "21", pitch: 190, color: 0x06b6d4, rad: 185, speed: 0.7, yAngle: 0.4 },
-      { name: "Sắc (á)", f0: "35", pitch: 280, color: 0xf59e0b, rad: 210, speed: 0.9, yAngle: -0.3 },
-      { name: "Hỏi (ả)", f0: "313", pitch: 210, color: 0x38bdf8, rad: 235, speed: 0.75, yAngle: 0.6 },
-      { name: "Ngã (ã)", f0: "35~", pitch: 290, color: 0x8b5cf6, rad: 260, speed: 0.85, yAngle: -0.5 },
-      { name: "Nặng (ạ)", f0: "21.", pitch: 175, color: 0xf43f5e, rad: 285, speed: 0.65, yAngle: 0.2 },
-    ];
+        // 1. Pedestal Mount
+        const pedGeo = new THREE.CylinderGeometry(2.4, 3.4, 2.2, 24);
+        pedGeo.translate(0, 1.1, 0);
+        const pedMat = new THREE.MeshStandardMaterial({
+          color: 0x94a3b8,
+          metalness: 0.9,
+          roughness: 0.2,
+        });
+        const pedMesh = new THREE.Mesh(pedGeo, pedMat);
+        pedMesh.userData = { country: code, type: "flag" };
+        countryGroup.add(pedMesh);
 
-    const toneMoons: { mesh: THREE.Mesh; def: (typeof toneDefinitions)[0] }[] = [];
-    const moonGeo = new THREE.SphereGeometry(13, 32, 32);
+        // 2. Glowing pulse beacon ring
+        const ringGeo = new THREE.RingGeometry(2.6, 4.4, 32);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: data.pinColor,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.5,
+        });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.rotation.x = -Math.PI / 2;
+        ringMesh.position.y = 0.2;
+        countryGroup.add(ringMesh);
 
-    toneDefinitions.forEach((def) => {
-      const mat = new THREE.MeshPhysicalMaterial({
-        color: def.color,
-        emissive: def.color,
-        emissiveIntensity: 0.6,
-        roughness: 0.2,
-        metalness: 0.8,
-        clearcoat: 1.0,
-      });
-      const moon = new THREE.Mesh(moonGeo, mat);
-      earthGroup.add(moon);
-      toneMoons.push({ mesh: moon, def });
-    });
+        // 3. Stainless Steel Flagpole
+        const mastHeight = 40;
+        const poleGeo = new THREE.CylinderGeometry(0.55, 0.75, mastHeight, 16);
+        poleGeo.translate(0, mastHeight / 2, 0);
+        const poleMat = new THREE.MeshStandardMaterial({
+          color: 0xf1f5f9,
+          metalness: 0.95,
+          roughness: 0.12,
+        });
+        const poleMesh = new THREE.Mesh(poleGeo, poleMat);
+        poleMesh.userData = { country: code, type: "flag" };
+        countryGroup.add(poleMesh);
 
-    // =========================================================================
-    // 8. CELESTIAL BODY 3: GAS GIANT / SATURN - ENGLISH (Pitch & Rhythm)
-    // =========================================================================
-    const saturnGroup = new THREE.Group();
-    saturnGroup.position.copy(STATIONS[2]!.planetPos);
-    scene.add(saturnGroup);
+        // 4. Golden Finial Ball
+        const finialGeo = new THREE.SphereGeometry(1.35, 24, 24);
+        finialGeo.translate(0, mastHeight + 0.6, 0);
+        const finialMat = new THREE.MeshPhysicalMaterial({
+          color: 0xfacc15,
+          emissive: 0xb45309,
+          emissiveIntensity: 0.45,
+          metalness: 0.9,
+          roughness: 0.1,
+          clearcoat: 1.0,
+        });
+        const finialMesh = new THREE.Mesh(finialGeo, finialMat);
+        finialMesh.userData = { country: code, type: "flag" };
+        countryGroup.add(finialMesh);
 
-    // Procedural banded atmosphere texture
-    const saturnCanvas = document.createElement("canvas");
-    saturnCanvas.width = 512;
-    saturnCanvas.height = 256;
-    const saturnCtx = saturnCanvas.getContext("2d");
-    if (saturnCtx) {
-      const grad = saturnCtx.createLinearGradient(0, 0, 0, 256);
-      grad.addColorStop(0.0, "#1e1b4b");
-      grad.addColorStop(0.2, "#0369a1");
-      grad.addColorStop(0.35, "#0284c7");
-      grad.addColorStop(0.5, "#38bdf8");
-      grad.addColorStop(0.65, "#0284c7");
-      grad.addColorStop(0.8, "#0ea5e9");
-      grad.addColorStop(1.0, "#1e1b4b");
-      saturnCtx.fillStyle = grad;
-      saturnCtx.fillRect(0, 0, 512, 256);
+        // 5. Authentic Waving National Flag Cloth Mesh
+        const flagW = code === "en" ? 30 : 27;
+        const flagH = code === "en" ? 15 : 18;
+        const flagGeo = new THREE.PlaneGeometry(flagW, flagH, 32, 20);
+        flagGeo.translate(flagW / 2, mastHeight - 1.2 - flagH / 2, 0);
 
-      // Subtle atmospheric streaks
-      saturnCtx.fillStyle = "rgba(255, 255, 255, 0.12)";
-      saturnCtx.fillRect(0, 70, 512, 16);
-      saturnCtx.fillRect(0, 140, 512, 24);
-      saturnCtx.fillRect(0, 190, 512, 12);
-    }
-    const saturnTexture = new THREE.CanvasTexture(saturnCanvas);
+        const flagTex = code === "vi" ? viFlagTex : code === "zh" ? zhFlagTex : ukFlagTex;
+        const flagMat = new THREE.MeshStandardMaterial({
+          map: flagTex,
+          roughness: 0.4,
+          metalness: 0.05,
+          side: THREE.DoubleSide,
+        });
+        const flagMesh = new THREE.Mesh(flagGeo, flagMat);
+        flagMesh.userData = { country: code, type: "flag" };
+        countryGroup.add(flagMesh);
 
-    const saturnGeo = new THREE.SphereGeometry(120, 64, 64);
-    const saturnMat = new THREE.MeshPhysicalMaterial({
-      map: saturnTexture,
-      roughness: 0.35,
-      metalness: 0.2,
-      clearcoat: 0.7,
-    });
-    const saturnMesh = new THREE.Mesh(saturnGeo, saturnMat);
-    saturnMesh.userData = { stationIndex: 2 };
-    saturnGroup.add(saturnMesh);
+        // 6. Ascending Light Beam
+        const beamGeo = new THREE.CylinderGeometry(10, 2.5, 80, 32, 1, true);
+        beamGeo.translate(0, 40, 0);
+        const beamMat = new THREE.MeshBasicMaterial({
+          color: data.hologramColor,
+          transparent: true,
+          opacity: 0.35,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+        });
+        const beamMesh = new THREE.Mesh(beamGeo, beamMat);
+        countryGroup.add(beamMesh);
 
-    // Majestic Saturnian Rings
-    const ringGeo = new THREE.RingGeometry(150, 260, 64);
-    const ringMat = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.75,
-      roughness: 0.4,
-      metalness: 0.6,
-    });
-    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
-    ringMesh.rotation.x = Math.PI / 2.7;
-    ringMesh.rotation.y = Math.PI / 9;
-    saturnGroup.add(ringMesh);
+        // 7. Generous Hit Cylinder for responsive click
+        const hitGeo = new THREE.CylinderGeometry(18, 18, mastHeight + 12, 16);
+        hitGeo.translate(flagW / 4, (mastHeight + 12) / 2, 0);
+        const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+        const hitMesh = new THREE.Mesh(hitGeo, hitMat);
+        hitMesh.userData = { country: code, type: "flag" };
+        countryGroup.add(hitMesh);
 
-    // 2 Orbiting Stress Moons (Primary & Secondary Stress)
-    const stressMoonGeo = new THREE.SphereGeometry(14, 32, 32);
-    const stressMoonMat1 = new THREE.MeshPhysicalMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.8,
-      metalness: 0.9,
-    });
-    const stressMoonMat2 = new THREE.MeshPhysicalMaterial({
-      color: 0xa855f7,
-      emissive: 0x7c3aed,
-      emissiveIntensity: 0.8,
-      metalness: 0.9,
-    });
-    const primaryStressMoon = new THREE.Mesh(stressMoonGeo, stressMoonMat1);
-    const secondaryStressMoon = new THREE.Mesh(stressMoonGeo, stressMoonMat2);
-    saturnGroup.add(primaryStressMoon, secondaryStressMoon);
-
-    // =========================================================================
-    // 9. CELESTIAL BODY 4: AMBER CRYSTALLINE PLANET - 中文 (CAD 3D Radicals)
-    // =========================================================================
-    const amberGroup = new THREE.Group();
-    amberGroup.position.copy(STATIONS[3]!.planetPos);
-    scene.add(amberGroup);
-
-    const amberGeo = new THREE.SphereGeometry(105, 64, 64);
-    const amberMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd97706,
-      emissive: 0xb45309,
-      emissiveIntensity: 0.35,
-      roughness: 0.22,
-      metalness: 0.82,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.12,
-    });
-    const amberMesh = new THREE.Mesh(amberGeo, amberMat);
-    amberMesh.userData = { stationIndex: 3 };
-    amberGroup.add(amberMesh);
-
-    // 3 Orbiting Volumetric CAD Radical Moonlets (讠, 五, 口)
-    const createRadicalMesh = (glyph: string, color: number) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 128;
-      canvas.height = 128;
-      const ctx = canvas.getContext("2d");
-      if (ctx) {
-        ctx.fillStyle = "rgba(15, 23, 42, 0.95)";
-        ctx.beginPath();
-        ctx.roundRect(8, 8, 112, 112, 20);
-        ctx.fill();
-        ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 6;
-        ctx.stroke();
-
-        ctx.fillStyle = "#ffffff";
-        ctx.font = 'bold 54px system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(glyph, 64, 64);
+        pinsGroup.add(countryGroup);
+        flagMeshes.push({
+          country: code,
+          root: countryGroup,
+          pole: poleMesh,
+          finial: finialMesh,
+          pedestal: pedMesh,
+          pulseRing: ringMesh,
+          flagMesh,
+          hitMesh,
+          flagGeo,
+          flagW,
+          flagH,
+          beam: beamMesh,
+          basePos,
+          normal,
+        });
       }
-      const tex = new THREE.CanvasTexture(canvas);
-      const boxGeo = new THREE.BoxGeometry(42, 42, 18);
-      const boxMat = new THREE.MeshStandardMaterial({
-        map: tex,
-        color: 0xffffff,
-        roughness: 0.25,
-        metalness: 0.7,
-      });
-      return new THREE.Mesh(boxGeo, boxMat);
+    );
+
+    // 7. Quaternion-Based 360-Degree Continuous Tumbling & Orientation
+    const targetQuaternion = new THREE.Quaternion();
+    const initialCountry = COUNTRIES_DATA[stateRef.current.activeCountry];
+    targetQuaternion.setFromUnitVectors(latLngToVector3(initialCountry.lat, initialCountry.lng, 1).normalize(), new THREE.Vector3(0, 0, 1));
+    globeGroup.quaternion.copy(targetQuaternion);
+
+    rotationControl.current.setTargetOrientation = (q: THREE.Quaternion, dist?: number) => {
+      targetQuaternion.copy(q);
+      if (dist) stateRef.current.targetCamDist = dist;
     };
 
-    const rad1 = createRadicalMesh("讠", 0xf59e0b);
-    const rad2 = createRadicalMesh("五", 0xfbbf24);
-    const rad3 = createRadicalMesh("口", 0xfdba74);
-    amberGroup.add(rad1, rad2, rad3);
-
-    // =========================================================================
-    // 10. CELESTIAL BODY 5: GATEWAY STARGATE (Trạm Vũ Trụ Học Viên)
-    // =========================================================================
-    const gatewayGroup = new THREE.Group();
-    gatewayGroup.position.copy(STATIONS[4]!.planetPos);
-    scene.add(gatewayGroup);
-
-    const stargateGeo1 = new THREE.TorusGeometry(320, 12, 16, 100);
-    const stargateMat1 = new THREE.MeshPhysicalMaterial({
-      color: 0x0284c7,
-      emissive: 0x38bdf8,
-      emissiveIntensity: 0.75,
-      metalness: 0.9,
-      roughness: 0.15,
-      clearcoat: 1.0,
-    });
-    const stargateHalo1 = new THREE.Mesh(stargateGeo1, stargateMat1);
-    gatewayGroup.add(stargateHalo1);
-
-    const stargateGeo2 = new THREE.TorusGeometry(350, 4, 16, 100);
-    const stargateMat2 = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.45,
-    });
-    const stargateHalo2 = new THREE.Mesh(stargateGeo2, stargateMat2);
-    gatewayGroup.add(stargateHalo2);
-
-    // =========================================================================
-    // 11. CSS3D PORTAL MOUNTS FOR FLOATING LIQUID GLASS HUDS
-    // =========================================================================
-    const computeScale = (w: number) =>
-      w < 480 ? 0.65 : w < 768 ? 0.8 : w < 1024 ? 0.92 : 1.0;
-    const initialScale = computeScale(width);
-
-    const createCssMount = (className: string, pos: THREE.Vector3) => {
-      const div = document.createElement("div");
-      div.className = `spatial-hud-mount ${className}`;
-      const obj = new CSS3DObject(div);
-      obj.position.copy(pos);
-      obj.scale.set(initialScale, initialScale, initialScale);
-      scene.add(obj);
-      return { div, obj };
+    rotationControl.current.addDeltaRotation = (deltaX: number, deltaY: number) => {
+      // Natural direct manipulation without inversion:
+      // Dragging right rotates right (positive yaw)
+      // Dragging down tilts down towards viewer (positive pitch)
+      const rotY = deltaX * 0.005;
+      const rotX = deltaY * 0.005;
+      const qY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+      const qX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), rotX);
+      const deltaQ = new THREE.Quaternion().multiplyQuaternions(qY, qX);
+      targetQuaternion.premultiply(deltaQ);
     };
 
-    const sunMount = createCssMount("sun-hud-mount", STATIONS[0]!.hudPos);
-    const earthMount = createCssMount("earth-hud-mount", STATIONS[1]!.hudPos);
-    const saturnMount = createCssMount("saturn-hud-mount", STATIONS[2]!.hudPos);
-    const amberMount = createCssMount("amber-hud-mount", STATIONS[3]!.hudPos);
-    const gatewayMount = createCssMount("gateway-hud-mount", STATIONS[4]!.hudPos);
-
-    setMounts({
-      sun: sunMount.div,
-      earth: earthMount.div,
-      saturn: saturnMount.div,
-      amber: amberMount.div,
-      gateway: gatewayMount.div,
-    });
-
-    // =========================================================================
-    // 12. INTERACTION: RAYCASTING ON PLANETS
-    // =========================================================================
+    // 8. Event Listeners for Smooth Tumbling, Drag & Click
     const raycaster = new THREE.Raycaster();
-    const mouseVector = new THREE.Vector2();
-    const interactiveMeshes = [sunMesh, earthMesh, saturnMesh, amberMesh, stargateHalo1];
+    const mouseCoord = new THREE.Vector2();
 
-    const onPointerMove = (e: MouseEvent) => {
-      stateRef.current.targetMouseX = (e.clientX / window.innerWidth - 0.5) * 2;
-      stateRef.current.targetMouseY = (e.clientY / window.innerHeight - 0.5) * 2;
-
-      // Raycast for hover cursor
-      mouseVector.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouseVector.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      raycaster.setFromCamera(mouseVector, camera);
-      const intersects = raycaster.intersectObjects(interactiveMeshes);
-      if (webglRenderer) {
-        webglRenderer.domElement.style.cursor = intersects.length > 0 ? "pointer" : "default";
-      }
+    const onPointerDown = (e: MouseEvent | TouchEvent) => {
+      stateRef.current.isInteracting = true;
+      stateRef.current.dragDistance = 0;
+      const clientX = "touches" in e && e.touches[0] ? e.touches[0].clientX : (e as MouseEvent).clientX;
+      const clientY = "touches" in e && e.touches[0] ? e.touches[0].clientY : (e as MouseEvent).clientY;
+      stateRef.current.prevPointerX = clientX;
+      stateRef.current.prevPointerY = clientY;
+      input.style.cursor = "grabbing";
     };
-    window.addEventListener("mousemove", onPointerMove, { passive: true });
 
-    // Click on planet to fly directly
-    const onCanvasClick = (e: MouseEvent) => {
-      mouseVector.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouseVector.y = -(e.clientY / window.innerHeight) * 2 + 1;
-      raycaster.setFromCamera(mouseVector, camera);
-      const intersects = raycaster.intersectObjects(interactiveMeshes);
-      if (intersects.length > 0 && intersects[0]?.object) {
-        const targetIdx = (intersects[0].object.userData as { stationIndex?: number })
-          ?.stationIndex;
-        if (typeof targetIdx === "number") {
-          flyToStation(targetIdx);
-          return;
+    const onPointerMove = (e: MouseEvent | TouchEvent) => {
+      if (!stateRef.current.isInteracting) return;
+      const clientX = "touches" in e && e.touches[0] ? e.touches[0].clientX : (e as MouseEvent).clientX;
+      const clientY = "touches" in e && e.touches[0] ? e.touches[0].clientY : (e as MouseEvent).clientY;
+      const deltaX = clientX - stateRef.current.prevPointerX;
+      const deltaY = clientY - stateRef.current.prevPointerY;
+      stateRef.current.dragDistance += Math.abs(deltaX) + Math.abs(deltaY);
+      stateRef.current.prevPointerX = clientX;
+      stateRef.current.prevPointerY = clientY;
+
+      // Unclamped 360-degree tumbling in both axes
+      rotationControl.current.addDeltaRotation(deltaX, deltaY);
+    };
+
+    const onPointerUp = () => {
+      stateRef.current.isInteracting = false;
+      input.style.cursor = "grab";
+    };
+
+    const updateInputBounds = () => {
+      const distance = stateRef.current.targetCamDist;
+      const diameter = (container.clientHeight || window.innerHeight) * (GLOBE_RADIUS + 40) / (Math.sqrt(distance * distance - GLOBE_RADIUS * GLOBE_RADIUS) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      input.style.width = `${diameter}px`;
+      input.style.height = `${diameter}px`;
+    };
+    updateInputBounds();
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      stateRef.current.targetCamDist = Math.max(
+        300,
+        Math.min(680, stateRef.current.targetCamDist + e.deltaY * 0.35)
+      );
+      updateInputBounds();
+    };
+
+    const onClick = (e: MouseEvent) => {
+      if (stateRef.current.dragDistance > 6) return;
+      const rect = domElement.getBoundingClientRect();
+      mouseCoord.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseCoord.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(mouseCoord, camera);
+
+      const clickableFlags = flagMeshes.flatMap((f) => [
+        f.flagMesh,
+        f.pole,
+        f.finial,
+        f.pedestal,
+        f.hitMesh,
+      ]);
+      const flagHits = raycaster.intersectObjects(clickableFlags);
+      const surface = raycaster.intersectObject(earthMesh)[0];
+      if (flagHits[0] && (!surface || flagHits[0].distance < surface.distance)) {
+        const country = flagHits[0]!.object.userData.country as LearningCountry;
+        if (country) {
+          selectCountry(country);
         }
       }
-
-      // Gravitational pulse shockwave
-      sunMesh.scale.set(1.15, 1.15, 1.15);
-      spatialAudio.playShockwaveSound();
     };
-    if (webglRenderer) {
-      webglRenderer.domElement.addEventListener("click", onCanvasClick);
-    }
 
-    // Wheel Scroll Travel along Trajectory
-    const handleWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const delta = e.deltaY * 0.00065;
-      stateRef.current.targetProgress = Math.max(
-        0,
-        Math.min(1, stateRef.current.targetProgress + delta),
-      );
-    };
-    window.addEventListener("wheel", handleWheel, { passive: false });
+    input.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("mousemove", onPointerMove);
+    window.addEventListener("mouseup", onPointerUp);
+    input.addEventListener("touchstart", onPointerDown, { passive: true });
+    window.addEventListener("touchmove", onPointerMove, { passive: true });
+    window.addEventListener("touchend", onPointerUp);
+    input.addEventListener("wheel", onWheel, { passive: false });
+    input.addEventListener("click", onClick);
 
-    // Touch Drag Travel for Mobile
-    let touchStartY = 0;
-    const handleTouchStart = (e: TouchEvent) => {
-      touchStartY = e.touches[0]?.clientY || 0;
-    };
-    const handleTouchMove = (e: TouchEvent) => {
-      const currentY = e.touches[0]?.clientY || 0;
-      const delta = (touchStartY - currentY) * 0.0014;
-      touchStartY = currentY;
-      stateRef.current.targetProgress = Math.max(
-        0,
-        Math.min(1, stateRef.current.targetProgress + delta),
-      );
-    };
-    window.addEventListener("touchstart", handleTouchStart, { passive: true });
-    window.addEventListener("touchmove", handleTouchMove, { passive: true });
+    // 9. 60fps Animation Loop
+    const clock = new THREE.Clock();
 
-    // Window Resize Handler
+    const animate = (reducedMotion: boolean, delta: number) => {
+      const elapsed = reducedMotion ? 0 : clock.getElapsedTime();
+      const damping = reducedMotion ? 1 : 1 - Math.exp(-5 * delta);
+
+      // Smooth camera zoom interpolation
+      stateRef.current.currentCamDist +=
+        (stateRef.current.targetCamDist - stateRef.current.currentCamDist) * damping;
+      camera.position.z = stateRef.current.currentCamDist;
+
+      // Smooth spherical orientation slerp (Zero gimbal lock, full 360 tumbling)
+      globeGroup.quaternion.slerp(targetQuaternion, damping);
+
+      // Subtle atmospheric cloud drift
+      cloudMesh.rotation.y = elapsed * 0.012;
+
+      // Pin Drop Spring Physics
+      if (reducedMotion) stateRef.current.pinHeightOffset = 0;
+      if (stateRef.current.pinHeightOffset > 0.05) {
+        stateRef.current.pinHeightOffset *= Math.exp(-7.7 * delta);
+      } else {
+        stateRef.current.pinHeightOffset = 0;
+      }
+
+      // Update flags, active country beam, and realistic cloth wind wave
+      flagMeshes.forEach((item) => {
+        const isActive = item.country === stateRef.current.activeCountry;
+        const offset = isActive ? stateRef.current.pinHeightOffset : 0;
+        item.root.position.copy(item.basePos).addScaledVector(item.normal, offset);
+        item.beam.visible = isActive;
+        if (isActive) {
+          item.beam.scale.set(
+            1 + Math.sin(elapsed * 4) * 0.08,
+            1,
+            1 + Math.sin(elapsed * 4) * 0.08
+          );
+          item.pulseRing.scale.setScalar(1 + Math.sin(elapsed * 3) * 0.15);
+          (item.pulseRing.material as THREE.MeshBasicMaterial).opacity =
+            0.6 + Math.sin(elapsed * 3) * 0.3;
+        } else {
+          item.pulseRing.scale.setScalar(1);
+          (item.pulseRing.material as THREE.MeshBasicMaterial).opacity = 0.35;
+        }
+
+        // Realistic cloth wave ripple in wind
+        const posAttr = item.flagGeo.attributes.position;
+        if (posAttr) {
+          const W = item.flagW;
+          const waveSpeed = 5.2;
+          const waveFreq = (3.2 * Math.PI) / W;
+          for (let i = 0; i < posAttr.count; i++) {
+            const x = posAttr.getX(i);
+            const u = Math.max(0, Math.min(1, x / W));
+            const wave1 = Math.sin(x * waveFreq - elapsed * waveSpeed) * (u * 2.8);
+            const wave2 = Math.sin(x * waveFreq * 2.1 - elapsed * (waveSpeed * 1.5)) * (u * 0.9);
+            const flutter = Math.cos(u * Math.PI * 4 - elapsed * 7.5) * (u * u * 0.5);
+            posAttr.setZ(i, wave1 + wave2 + flutter);
+          }
+          posAttr.needsUpdate = true;
+          item.flagGeo.computeVertexNormals();
+        }
+      });
+
+      // Territorial boundary illumination
+      const borderPulse = reducedMotion ? 0.95 : 0.85 + Math.sin(elapsed * 2) * 0.1;
+      const curCountry = stateRef.current.activeCountry;
+      viBorderMesh.visible = curCountry === "vi";
+      (viBorderMesh.material as THREE.LineBasicMaterial).opacity = borderPulse;
+      zhBorderMesh.visible = curCountry === "zh";
+      (zhBorderMesh.material as THREE.LineBasicMaterial).opacity = borderPulse;
+      ukBorderMesh.visible = curCountry === "en";
+      (ukBorderMesh.material as THREE.LineBasicMaterial).opacity = borderPulse;
+
+      renderer?.render(scene, camera);
+    };
+
+    const loop = createSceneLoop(domElement, animate);
+    invalidateScene.current = loop.invalidate;
+
     const handleResize = () => {
+      if (!container || !renderer) return;
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      webglRenderer?.setSize(w, h);
-      cssRenderer.setSize(w, h);
-
-      const s = computeScale(w);
-      [sunMount.obj, earthMount.obj, saturnMount.obj, amberMount.obj, gatewayMount.obj].forEach(
-        (obj) => obj.scale.set(s, s, s),
-      );
+      renderer.setSize(w, h);
+      updateInputBounds();
     };
     window.addEventListener("resize", handleResize);
-
-    // =========================================================================
-    // 13. 60FPS SMOOTH ANIMATION & INTERPOLATION LOOP
-    // =========================================================================
-    const clock = new THREE.Clock();
-
-    const animate = (reducedMotion: boolean) => {
-      const delta = reducedMotion ? 0 : clock.getDelta();
-      const elapsed = reducedMotion ? 0 : clock.getElapsedTime();
-      if (reducedMotion) {
-        stateRef.current.currentProgress = stateRef.current.targetProgress;
-        stateRef.current.mouseX = stateRef.current.targetMouseX;
-        stateRef.current.mouseY = stateRef.current.targetMouseY;
-      }
-
-      // Smooth progress lerp
-      stateRef.current.currentProgress +=
-        (stateRef.current.targetProgress - stateRef.current.currentProgress) * 0.08;
-      const p = stateRef.current.currentProgress;
-
-      // Update active station
-      const currentIdx = Math.round(p * (STATIONS.length - 1));
-      if (currentIdx !== activeStation) {
-        setActiveStation(currentIdx);
-      }
-
-      // Parallax lerp
-      stateRef.current.mouseX +=
-        (stateRef.current.targetMouseX - stateRef.current.mouseX) * 0.06;
-      stateRef.current.mouseY +=
-        (stateRef.current.targetMouseY - stateRef.current.mouseY) * 0.06;
-      const mx = stateRef.current.mouseX;
-      const my = stateRef.current.mouseY;
-
-      // Multi-segment Camera Spline Interpolation
-      const totalSegs = STATIONS.length - 1;
-      const segProg = p * totalSegs;
-      const segIdx = Math.min(Math.floor(segProg), totalSegs - 1);
-      const segT = segProg - segIdx;
-
-      const sA = STATIONS[segIdx]!;
-      const sB = STATIONS[segIdx + 1]!;
-
-      const camTargetPos = new THREE.Vector3().lerpVectors(sA.camPos, sB.camPos, segT);
-      const lookAtTarget = new THREE.Vector3().lerpVectors(sA.lookAt, sB.lookAt, segT);
-
-      // Camera position with smooth fluid parallax
-      camera.position.x = camTargetPos.x + mx * 55;
-      camera.position.y = camTargetPos.y - my * 35;
-      camera.position.z = camTargetPos.z;
-      camera.lookAt(lookAtTarget.x + mx * 18, lookAtTarget.y - my * 12, lookAtTarget.z);
-
-      // Smooth Distance-based HUD Fading (eliminates visual clutter)
-      const mountsList = [sunMount, earthMount, saturnMount, amberMount, gatewayMount];
-      mountsList.forEach((item, idx) => {
-        const stationP = idx / totalSegs;
-        const distP = Math.abs(p - stationP);
-        // Full opacity within 0.12, smoothly fades out by 0.28
-        const opacity = Math.max(0, Math.min(1, 1 - distP * 3.6));
-        item.div.style.opacity = opacity.toFixed(3);
-        const isVisible = opacity > 0.01;
-        item.div.style.visibility = isVisible ? "visible" : "hidden";
-        item.div.style.pointerEvents = opacity > 0.65 ? "auto" : "none";
-        item.obj.visible = isVisible;
-      });
-
-      // 3D Planetary Rotations & Dynamics
-      // 1. Sun
-      sunMesh.rotation.y = elapsed * 0.2;
-      coronaMesh.rotation.y = -elapsed * 0.15;
-      flarePoints.rotation.y = elapsed * 0.1;
-      sunMesh.scale.lerp(new THREE.Vector3(1, 1, 1), 0.08);
-
-      // 2. Earth & 6 Tone Moons
-      earthMesh.rotation.y = elapsed * 0.28;
-      cloudsMesh.rotation.y = elapsed * 0.35;
-
-      toneMoons.forEach(({ mesh, def }, idx) => {
-        const angle = elapsed * def.speed + (idx / toneMoons.length) * Math.PI * 2;
-        mesh.position.set(
-          Math.cos(angle) * def.rad,
-          Math.sin(angle * 1.5) * 35 + def.yAngle * 40,
-          Math.sin(angle) * def.rad,
-        );
-        mesh.rotation.y = elapsed * 1.5;
-
-        // Active tone pulse
-        if (stateRef.current.activeTone.includes(def.name.split(" ")[0]!)) {
-          mesh.scale.lerp(new THREE.Vector3(1.4, 1.4, 1.4), 0.12);
-        } else {
-          mesh.scale.lerp(new THREE.Vector3(1, 1, 1), 0.08);
-        }
-      });
-
-      // 3. Saturn & Rings & Stress Moons
-      saturnMesh.rotation.y = elapsed * 0.18;
-      ringMesh.rotation.z = elapsed * 0.05;
-
-      const stressAngle1 = elapsed * 0.9;
-      primaryStressMoon.position.set(
-        Math.cos(stressAngle1) * 300,
-        Math.sin(stressAngle1) * 60,
-        Math.sin(stressAngle1) * 300,
-      );
-      const stressAngle2 = elapsed * 0.6 + Math.PI;
-      secondaryStressMoon.position.set(
-        Math.cos(stressAngle2) * 340,
-        Math.sin(stressAngle2 * 1.2) * 50,
-        Math.sin(stressAngle2) * 340,
-      );
-
-      // 4. Amber Planet & 3 CAD Radical Moonlets
-      amberMesh.rotation.y = elapsed * 0.22;
-      const cadDist = 180 + stateRef.current.cadExplosion * 140;
-
-      rad1.position.set(
-        Math.cos(elapsed * 0.4) * cadDist,
-        Math.sin(elapsed * 0.6) * 30,
-        Math.sin(elapsed * 0.4) * cadDist,
-      );
-      rad1.rotation.y = elapsed * 0.5;
-
-      rad2.position.set(
-        Math.cos(elapsed * 0.4 + (Math.PI * 2) / 3) * cadDist,
-        Math.sin(elapsed * 0.6 + 1) * 30,
-        Math.sin(elapsed * 0.4 + (Math.PI * 2) / 3) * cadDist,
-      );
-      rad2.rotation.y = elapsed * 0.5;
-
-      rad3.position.set(
-        Math.cos(elapsed * 0.4 + (Math.PI * 4) / 3) * cadDist,
-        Math.sin(elapsed * 0.6 + 2) * 30,
-        Math.sin(elapsed * 0.4 + (Math.PI * 4) / 3) * cadDist,
-      );
-      rad3.rotation.y = elapsed * 0.5;
-
-      // 5. Gateway Stargate Halos
-      stargateHalo1.rotation.z = elapsed * 0.18;
-      stargateHalo2.rotation.z = -elapsed * 0.24;
-
-      // Render WebGL and CSS3D engines
-      webglRenderer?.render(scene, camera);
-      cssRenderer.render(scene, camera);
-
-    };
-
-    const loop = createSceneLoop(cssRenderer.domElement, animate);
-
-    // Cleanup on unmount
-    return () => {
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
       loop.dispose();
-      window.removeEventListener("mousemove", onPointerMove);
-      window.removeEventListener("wheel", handleWheel);
-      window.removeEventListener("touchstart", handleTouchStart);
-      window.removeEventListener("touchmove", handleTouchMove);
+      setWebglError(true);
+    };
+    domElement.addEventListener("webglcontextlost", handleContextLost);
+
+    return () => {
+      disposed = true;
+      invalidateScene.current = () => {};
+      domElement.removeEventListener("webglcontextlost", handleContextLost);
+      loop.dispose();
       window.removeEventListener("resize", handleResize);
-
-      disposeScene(scene, [earthTexture, saturnTexture]);
-
-      if (webglRenderer) {
-        webglRenderer.dispose();
-        webglRenderer.forceContextLoss();
-        if (webglRenderer.domElement.parentElement) {
-          webglRenderer.domElement.parentElement.removeChild(webglRenderer.domElement);
-        }
-      }
-      if (cssRenderer.domElement.parentElement) {
-        cssRenderer.domElement.parentElement.removeChild(cssRenderer.domElement);
+      input.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("mousemove", onPointerMove);
+      window.removeEventListener("mouseup", onPointerUp);
+      input.removeEventListener("touchstart", onPointerDown);
+      window.removeEventListener("touchmove", onPointerMove);
+      window.removeEventListener("touchend", onPointerUp);
+      input.removeEventListener("wheel", onWheel);
+      input.removeEventListener("click", onClick);
+      disposeScene(scene, [colorMap, bumpMap, roughnessMap, cloudsMap, nightMap,
+        colorTexture, bumpTexture, waterTexture, nightTexture, cloudsTexture, starTexture]);
+      renderer?.dispose();
+      renderer?.forceContextLoss();
+      if (domElement.parentElement) {
+        domElement.parentElement.removeChild(domElement);
       }
     };
   }, []);
 
+  const activeCountryData = COUNTRIES_DATA[activeCountry];
+  const languageCourses = publishedCourses?.filter((course) => course.language === activeCountry) ?? [];
+  const primaryCourse = languageCourses[0];
+  const copy = locale === "vi" ? {
+    recovery: "Không thể hiển thị 3D trên thiết bị này. Bạn vẫn có thể học bằng giao diện cơ bản.",
+    basic: "Chuyển sang giao diện cơ bản",
+    login: "Đăng nhập để xem các khóa học đã xuất bản.",
+    empty: "Chưa có khóa học được xuất bản cho ngôn ngữ này.",
+    error: "Chưa tải được danh sách khóa học.",
+    count: "bài học",
+  } : locale === "zh" ? {
+    recovery: "此设备无法显示3D。您仍然可以使用基本界面学习。",
+    basic: "切换到基本界面", login: "登录以查看已发布的课程。",
+    empty: "该语言暂无已发布的课程。", error: "暂时无法加载课程。", count: "课",
+  } : {
+    recovery: "3D is unavailable on this device. You can keep learning in Basic mode.",
+    basic: "Switch to Basic mode", login: "Sign in to see published courses.",
+    empty: "No published courses are available for this language yet.",
+    error: "Courses could not be loaded.", count: "lessons",
+  };
+
   return (
-    <div className="spatial-world-universe" ref={containerRef}>
-      {/* Top Floating Spatial HUD Header */}
-      <header className="spatial-hud-topbar" onClick={(e) => e.stopPropagation()}>
+    <div
+      ref={containerRef}
+      className="spatial-world-universe"
+      aria-label="3D Spatial Photorealistic Globe Universe"
+    >
+      <div ref={globeInputRef} className="spatial-globe-input" aria-hidden="true" />
+      {webglError && (
+        <section className="spatial-webgl-recovery" role="alert">
+          <p>{copy.recovery}</p>
+          <button type="button" onClick={() => {
+            const url = new URL(location.href);
+            url.searchParams.set("view", "basic");
+            location.assign(url);
+          }}>
+            {copy.basic}
+          </button>
+        </section>
+      )}
+      <header
+        ref={headerRef}
+        className="spatial-hud-topbar"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="spatial-hud-brand">
-          <span className="wordmark">
+          <a className="wordmark" href="#home">
             polyglot<span>●</span>
-          </span>
-          <span className="spatial-glint-badge">SOLAR 3D SYSTEM</span>
+          </a>
+          <span className="spatial-glint-badge">EARTH 3D</span>
         </div>
 
-        {/* 3D Waypoint Orbit Dock */}
-        <nav className="spatial-waypoint-dock" aria-label="3D Celestial Waypoints">
-          {STATIONS.map((station, idx) => (
-            <button
-              key={station.id}
-              type="button"
-              className={`waypoint-pill-btn ${activeStation === idx ? "active" : ""}`}
-              onClick={() => flyToStation(idx)}
-            >
-              <span>{station.title}</span>
-            </button>
-          ))}
-        </nav>
+        {/* Balanced Language Selection Pills on Topbar */}
+        <div className="spatial-country-pills" role="group" aria-label="Chọn ngôn ngữ học tập">
+          {(["en", "zh", "vi"] as LearningCountry[]).map((c) => {
+            const data = COUNTRIES_DATA[c];
+            const isSelected = activeCountry === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                aria-pressed={isSelected}
+                className={`country-pill-btn ${isSelected ? "active" : ""}`}
+                onClick={() => selectCountry(c)}
+              >
+                <span className="flag-icon">{data.flagCode}</span>
+                <span className="country-name">{c === "en" ? "English" : c === "zh" ? "中文" : "Tiếng Việt"}</span>
+              </button>
+            );
+          })}
+        </div>
 
         {/* Global Preference Controls */}
         <div className="spatial-hud-controls header-controls">
-          <label className="locale-picker" title="Ngôn ngữ giao diện">
+          <label className="locale-picker picker-control" title="Ngôn ngữ giao diện">
             <span className="picker-label">
-              <Globe size={15} weight="bold" />
+              <Globe size={15} weight="bold" className="picker-icon" />
+              <span className="picker-text">VI / EN / 中文</span>
             </span>
             <select
               aria-label="Ngôn ngữ giao diện"
@@ -924,13 +1391,6 @@ export function SpatialWorld({
             </select>
           </label>
 
-          <ThemePicker
-            locale={locale}
-            mode={themeMode}
-            onChange={changeTheme}
-            disabled={pendingPreferences > 0}
-          />
-
           <PresentationPicker
             locale={locale}
             mode={presentationMode}
@@ -942,284 +1402,200 @@ export function SpatialWorld({
             presentationMode={presentationMode}
             locale={locale}
           />
+
+          {user ? (
+            <div className="spatial-user-pill" title={`Đã đăng nhập: ${user.name}`}>
+              <span className="user-avatar-tag">{user.name.slice(0, 2).toUpperCase()}</span>
+              <span className="user-name-text">{user.name}</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="spatial-auth-toggle-btn"
+              onClick={() => setAuthModalOpen(true)}
+              title="Đăng nhập / Bắt đầu"
+              aria-label="Đăng nhập / Bắt đầu"
+            >
+              <SignIn size={16} weight="bold" />
+              <span>{t("login")}</span>
+            </button>
+          )}
         </div>
       </header>
 
-      {/* Liquid Glass Bottom Orbit Dock */}
-      <nav className="spatial-dock" aria-label="Celestial Orbit Dock" onClick={(e) => e.stopPropagation()}>
-        <div className="spatial-dock-glass">
-          <button
-            type="button"
-            className="spatial-dock-brand"
-            onClick={() => flyToStation(0)}
-            title="Thái Dương Hệ"
-            aria-label="Thái Dương Hệ"
-          >
-            <Planet size={20} weight="fill" className="brand-icon" />
-          </button>
-
-          <div className="spatial-dock-separator" />
-
-          <div className="spatial-dock-items" role="menubar">
-            {STATIONS.map((station, idx) => {
-              const isActive = activeStation === idx;
-              const IconComponent =
-                idx === 0
-                  ? Atom
-                  : idx === 1
-                    ? GlobeHemisphereWest
-                    : idx === 2
-                      ? Waveform
-                      : idx === 3
-                        ? TreeStructure
-                        : Sparkle;
-              return (
-                <button
-                  key={station.id}
-                  type="button"
-                  role="menuitem"
-                  className={`spatial-dock-btn ${isActive ? "active" : ""}`}
-                  onClick={() => flyToStation(idx)}
-                  title={station.title}
-                  aria-label={station.title}
-                  aria-current={isActive ? "page" : undefined}
-                >
-                  <IconComponent
-                    size={20}
-                    weight={isActive ? "fill" : "bold"}
-                    className="spatial-dock-icon"
-                  />
-                  <span className="spatial-dock-tooltip">{station.title}</span>
-                </button>
-              );
-            })}
+      {/* Interactive Language & Lesson Mission Capsule */}
+      {courseCapsuleOpen ? (
+        <aside
+          className="spatial-course-capsule"
+          role="region"
+          aria-label={`Khóa học và lộ trình ${activeCountryData.name}`}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="course-capsule-header">
+            <div className="capsule-title-group">
+              <span className="capsule-flag-badge">{activeCountryData.flagCode}</span>
+              <div>
+                <div className="capsule-lang-tag">{t("courses")}</div>
+                <h2 className="capsule-country-title">{activeCountryData.langName}</h2>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="capsule-collapse-btn"
+              onClick={() => setCourseCapsuleOpen(false)}
+              title="Thu gọn bảng bài học"
+              aria-label="Thu gọn bảng bài học"
+            >
+              <ArrowsInSimple size={18} weight="bold" />
+            </button>
           </div>
 
-          <div className="spatial-dock-separator" />
-
-          <div className="spatial-dock-profile">
-            <SpatialAudioToggle
-              presentationMode={presentationMode}
-              locale={locale}
+          <div className="capsule-headline-banner">
+            <Sparkle
+              size={16}
+              weight="fill"
+              color={
+                activeCountry === "vi"
+                  ? "#facc15"
+                  : activeCountry === "zh"
+                  ? "#f59e0b"
+                  : "#38bdf8"
+              }
             />
+            <span>{activeCountryData.headline}</span>
+          </div>
+
+          <SpatialLearningDeck key={`${user?.id ?? "guest"}:${activeCountry}`} userId={user?.id} language={activeCountry} locale={locale} course={primaryCourse} go={onNavigate ?? (() => {})} onAuth={() => setAuthModalOpen(true)} revision={app?.revision} />
+          {/* Catalog navigation remains secondary to the direct lesson. */}
+          <details className="spatial-course-options"><summary>{t("courses")}</summary>
+          {/* Structured Curriculum Levels List */}
+          <div className="capsule-levels-list" aria-busy={Boolean(user && !publishedCourses && !catalogError)}>
+            <div className="capsule-section-heading">{t("courses")}</div>
+            {!user ? <p>{copy.login}</p> : catalogError ? (
+              <div role="alert">
+                <p>{copy.error}</p>
+                <button type="button" onClick={() => setCatalogRevision((revision) => revision + 1)}>{t("retry")}</button>
+              </div>
+            ) : !publishedCourses ? <p role="status">{t("loading")}</p>
+              : !languageCourses.length ? <p>{copy.empty}</p> : null}
+            {languageCourses.map((lvl) => (
+              <button
+                key={lvl.id}
+                type="button"
+                className="capsule-level-card"
+                onClick={() => {
+                  if (!user) {
+                    setAuthModalOpen(true);
+                  } else {
+                    onNavigate?.(`courses/${lvl.id}`);
+                  }
+                }}
+              >
+                <div className="level-card-info">
+                  <strong>{lvl.title[locale] ?? lvl.title.en}</strong>
+                  <p>{lvl.description[locale] ?? lvl.description.en}</p>
+                </div>
+                <div className="level-card-meta">
+                  <span className="level-count-pill">{lvl.lessonCount} {copy.count}</span>
+                  <CaretRight size={15} weight="bold" />
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Quick Auxiliary Action */}
+          <div className="capsule-quick-actions">
+            <button
+              type="button"
+              className="capsule-quick-btn"
+              onClick={() => user ? onNavigate?.("courses") : setAuthModalOpen(true)}
+              title="Xem tất cả khóa học"
+            >
+              <GraduationCap size={16} weight="bold" />
+              <span>Tất Cả Khóa Học</span>
+            </button>
+          </div>
+          </details>
+        </aside>
+      ) : (
+        <button
+          type="button"
+          className="spatial-course-toggle-pill"
+          onClick={() => setCourseCapsuleOpen(true)}
+          title={`Mở lộ trình học ${activeCountryData.name}`}
+          aria-label={`Mở lộ trình học ${activeCountryData.name}`}
+        >
+          <span className="pill-flag">{activeCountryData.flagCode}</span>
+          <span className="pill-title">BÀI HỌC: {activeCountryData.langName.toUpperCase()}</span>
+          <span className="pill-indicator">
+            <Sparkle size={14} weight="fill" color="#38bdf8" />
+          </span>
+        </button>
+      )}
+
+      {/* Celestial Moon Widget at Bottom-Left Corner */}
+      <SpatialDock
+        page="home"
+        go={onNavigate ?? ((route) => { if (route !== "home") setAuthModalOpen(true); })}
+        user={user}
+        onLogout={onLogout}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        locale={locale}
+        presentationMode={presentationMode}
+      />
+
+      {/* Centered Liquid Glass Auth Modal for Guest Users */}
+      {authModalOpen && (
+        <div
+          className="spatial-auth-modal-overlay"
+          onClick={() => setAuthModalOpen(false)}
+        >
+          <div
+            ref={authDialogRef}
+            className="spatial-auth-modal-card"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cổng thành viên Polyglot"
+          >
+            <div className="auth-modal-header">
+              <div className="auth-modal-title-group">
+                <Sparkle size={20} weight="fill" className="text-cyan" />
+                <div>
+                  <h3>CỔNG THÀNH VIÊN POLYGLOT</h3>
+                  <small>Đăng nhập để lưu tiến độ và lộ trình học 3D</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="auth-modal-close-btn"
+                onClick={() => setAuthModalOpen(false)}
+                aria-label="Đóng cửa sổ"
+              >
+                <X size={18} weight="bold" />
+              </button>
+            </div>
+            <div className="auth-modal-body">
+              <Auth
+                locale={locale}
+                onUser={(u) => {
+                  setAuthModalOpen(false);
+                  onUser?.(u);
+                }}
+              />
+            </div>
           </div>
         </div>
-      </nav>
+      )}
 
-      {/* 
-        ========================================================================
-        PORTAL DOM TREES INTO CSS3D LIQUID GLASS HUDS (NON-CLUTTERED)
-        ========================================================================
-      */}
-
-      {/* 1. Station 1: The Central Sun HUD */}
-      {mounts.sun &&
-        createPortal(
-          <div
-            className="spatial-hud-tag sun-hud-tag"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="hud-badge accent-amber">
-              <Atom size={14} weight="bold" />
-              <span>HỆ MẶT TRỜI ĐA NGÔN NGỮ</span>
-            </div>
-            <h1 className="hud-title">Vũ Trụ Không Gian 3D</h1>
-            <p className="hud-desc">
-              Chạm vào bất kỳ hành tinh nào hoặc cuộn chuột để du hành qua Tiếng Việt, Tiếng Anh và Trung văn.
-            </p>
-            <div className="hud-action-row">
-              <button
-                type="button"
-                className="primary spatial-glow-btn"
-                onClick={() => flyToStation(1)}
-              >
-                <span>Đến Địa Cầu Tiếng Việt</span>
-                <ArrowDown size={16} weight="bold" />
-              </button>
-              <button
-                type="button"
-                className="secondary spatial-glass-btn"
-                onClick={() => flyToStation(4)}
-              >
-                <span>Cổng học viên</span>
-                <ArrowRight size={16} weight="bold" />
-              </button>
-            </div>
-          </div>,
-          mounts.sun,
-        )}
-
-      {/* 2. Station 2: Earth - Vietnamese Tone Lab HUD */}
-      {mounts.earth &&
-        createPortal(
-          <div
-            className="spatial-hud-tag earth-hud-tag"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="hud-badge accent-emerald">
-              <SpeakerHigh size={14} weight="bold" />
-              <span>ĐỊA CẦU TIẾNG VIỆT · 6 THANH ĐIỆU</span>
-            </div>
-            <h2 className="hud-title">Ngữ Điệu Cao Độ F0</h2>
-            <p className="hud-desc">
-              Bấm vào từng thanh điệu để kích hoạt sóng âm thực nghiệm (Web Audio) và làm bừng sáng mặt trăng tương ứng trong quỹ đạo 3D.
-            </p>
-
-            <div className="tones-pill-grid">
-              {[
-                { name: "Ngang (a)", f0: "33", ex: "Ba" },
-                { name: "Huyền (à)", f0: "21", ex: "Bà" },
-                { name: "Sắc (á)", f0: "35", ex: "Bá" },
-                { name: "Hỏi (ả)", f0: "313", ex: "Bả" },
-                { name: "Ngã (ã)", f0: "35~", ex: "Bã" },
-                { name: "Nặng (ạ)", f0: "21.", ex: "Bạ" },
-              ].map((tone) => (
-                <button
-                  key={tone.name}
-                  type="button"
-                  className={`tone-pill-btn ${activeTone === tone.name ? "selected" : ""}`}
-                  onClick={() => {
-                    setActiveTone(tone.name);
-                    spatialAudio.playToneContour(tone.name);
-                  }}
-                >
-                  <strong>{tone.name}</strong>
-                  <small>F0: {tone.f0} · {tone.ex}</small>
-                </button>
-              ))}
-            </div>
-          </div>,
-          mounts.earth,
-        )}
-
-      {/* 3. Station 3: Saturn Giant - English Acoustic HUD */}
-      {mounts.saturn &&
-        createPortal(
-          <div
-            className="spatial-hud-tag saturn-hud-tag"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="hud-badge accent-sky">
-              <Waveform size={14} weight="bold" />
-              <span>KHÍ KHỔNG LỒ VÀNH ĐAI · ENGLISH</span>
-            </div>
-            <h2 className="hud-title">Trọng Âm & Ngữ Điệu</h2>
-            <p className="hud-desc">
-              Khảo sát nhịp điệu trọng âm tiếng Anh và đường cong ngữ điệu qua hai vệ tinh quỹ đạo quanh vành đai khí.
-            </p>
-
-            <div className="stress-mode-row">
-              <button
-                type="button"
-                className={`stress-btn ${activeStressMode === "primary" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveStressMode("primary");
-                  spatialAudio.playToneContour("sắc");
-                }}
-              >
-                <strong>Primary Stress (ˈ)</strong>
-                <small>Nhấn chính · Cao độ bổng F0</small>
-              </button>
-              <button
-                type="button"
-                className={`stress-btn ${activeStressMode === "secondary" ? "active" : ""}`}
-                onClick={() => {
-                  setActiveStressMode("secondary");
-                  spatialAudio.playToneContour("ngang");
-                }}
-              >
-                <strong>Secondary Stress (ˌ)</strong>
-                <small>Nhấn phụ · Nhịp đệm âm tiết</small>
-              </button>
-            </div>
-          </div>,
-          mounts.saturn,
-        )}
-
-      {/* 4. Station 4: Amber Planet - Chinese CAD 3D HUD */}
-      {mounts.amber &&
-        createPortal(
-          <div
-            className="spatial-hud-tag amber-hud-tag"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="hud-badge accent-amber">
-              <TreeStructure size={14} weight="bold" />
-              <span>KIM TINH HÁN TỰ · 214 BỘ THỦ CAD</span>
-            </div>
-            <h2 className="hud-title">Giải Phẫu Hán Tự 3D</h2>
-            <p className="hud-desc">
-              Kéo thanh trượt để điều khiển khoảng cách phân rã 3 khối bộ thủ (语 = 讠+ 五 + 口) trong không gian ba chiều.
-            </p>
-
-            <div className="cad-slider-box">
-              <div className="cad-slider-header">
-                <span>Khoảng cách phân rã CAD:</span>
-                <strong>{Math.round(cadExplosion * 100)}%</strong>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.01"
-                value={cadExplosion}
-                onChange={(e) => {
-                  const val = parseFloat(e.target.value);
-                  setCadExplosion(val);
-                  spatialAudio.playRadicalSnapSound(val);
-                }}
-              />
-            </div>
-
-            <div className="cad-glyphs-row">
-              <div className="glyph-chip">
-                <strong>讠</strong>
-                <span>Bộ Ngôn (Lời nói)</span>
-              </div>
-              <div className="glyph-chip">
-                <strong>五</strong>
-                <span>Chữ Ngũ (Số 5 / Âm)</span>
-              </div>
-              <div className="glyph-chip">
-                <strong>口</strong>
-                <span>Bộ Khẩu (Miệng)</span>
-              </div>
-            </div>
-          </div>,
-          mounts.amber,
-        )}
-
-      {/* 5. Station 5: Gateway Stargate - Auth Station HUD */}
-      {mounts.gateway &&
-        createPortal(
-          <div
-            className="spatial-hud-tag gateway-hud-tag"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="hud-badge accent-sky">
-              <Sparkle size={14} weight="fill" />
-              <span>TRẠM VŨ TRỤ HỌC VIÊN</span>
-            </div>
-            <h2 className="hud-title">Cổng Gia Nhập Không Gian</h2>
-            <p className="hud-desc">
-              Đăng nhập hoặc đăng ký tài khoản để lưu giữ tiến độ, huy hiệu và bảng xếp hạng trên mọi thiết bị.
-            </p>
-
-            <div className="gateway-auth-wrapper">
-              <Auth locale={locale} onUser={onUser} />
-            </div>
-
-            <div className="gateway-assistant-wrapper">
-              <StudyAssistant
-                scope={{ kind: "product" }}
-                explanation={locale}
-                locale={locale}
-                publicMode
-              />
-            </div>
-          </div>,
-          mounts.gateway,
-        )}
+      {/* Assistant Bubble: Render ONLY when user is logged in, fixed bottom-right */}
+      {user && (
+        <StudyAssistant
+          scope={{ kind: "product" }}
+          explanation={locale}
+          locale={locale}
+        />
+      )}
     </div>
   );
 }

@@ -12,6 +12,8 @@ import {
   Lightbulb,
 } from "@phosphor-icons/react";
 import { spatialAudio } from "./spatial-audio.js";
+import { createSceneLoop } from "./scene-loop.js";
+import { disposeScene } from "./dispose-scene.js";
 
 type LanguageFocus = "overview" | "vi" | "en" | "zh" | "explode";
 
@@ -40,7 +42,7 @@ export function SpatialLanguageHub({
     detail: string;
   }>({
     title: "Tiếng Việt",
-    ipa: "/tieŋ³⁵ viət²¹/",
+    ipa: "/tiəŋ˧˦ viət̚˧˨/",
     meaning: "Ngôn ngữ đơn lập, thanh điệu 6 cung bậc phong phú",
     lang: "vi",
     detail: "Âm điệu du dương với hệ thống 5 dấu thanh và nguyên âm đa dạng.",
@@ -65,7 +67,7 @@ export function SpatialLanguageHub({
     toneMeshes: THREE.Mesh[];
     targetCamPos: THREE.Vector3;
     targetLookAt: THREE.Vector3;
-    animFrame: number | null;
+    invalidate: () => void;
   } | null>(null);
 
   useEffect(() => {
@@ -73,7 +75,7 @@ export function SpatialLanguageHub({
     if (!container) return;
 
     const width = container.clientWidth || 800;
-    const height = 360;
+    const height = window.innerWidth <= 900 ? 280 : 360;
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
@@ -86,7 +88,7 @@ export function SpatialLanguageHub({
         alpha: true,
         powerPreference: "high-performance",
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.2;
@@ -153,31 +155,36 @@ export function SpatialLanguageHub({
     const cageMesh = new THREE.Mesh(cageGeo, cageMat);
     rootGroup.add(cageMesh);
 
-    // 1. Vietnamese Tone Nodes (Ring of 5 tones)
+    // 1. Vietnamese Tone Nodes (6 Volumetric Crystal Orbs)
     const toneGroup = new THREE.Group();
     toneGroup.position.set(-5.5, 0.5, 0);
     rootGroup.add(toneGroup);
 
     const tones = [
-      { name: "Sắc (á)", pitch: "35 → 45", color: 0x34d399, pos: [0, 1.8, 0] },
-      { name: "Huyền (à)", pitch: "21", color: 0x10b981, pos: [-1.6, 0.6, 0] },
-      { name: "Hỏi (ả)", pitch: "313", color: 0x06b6d4, pos: [-1.0, -1.4, 0] },
-      { name: "Ngã (ã)", pitch: "35", color: 0x38bdf8, pos: [1.0, -1.4, 0] },
-      { name: "Nặng (ạ)", pitch: "21.", color: 0x0284c7, pos: [1.6, 0.6, 0] },
+      { name: "Ngang (-)", pitch: "33 level", color: 0x38bdf8, pos: [0, 1.9, 0] },
+      { name: "Sắc (´)", pitch: "35 rise", color: 0xf59e0b, pos: [1.65, 0.95, 0] },
+      { name: "Huyền (`)", pitch: "21 fall", color: 0x34d399, pos: [-1.65, 0.95, 0] },
+      { name: "Hỏi (ˀ)", pitch: "313 dip", color: 0xa855f7, pos: [-1.4, -1.3, 0] },
+      { name: "Ngã (~)", pitch: "35 glottal", color: 0xec4899, pos: [0, -1.8, 0] },
+      { name: "Nặng (.)", pitch: "21 drop", color: 0xef4444, pos: [1.4, -1.3, 0] },
     ];
 
     const toneMeshes: THREE.Mesh[] = [];
     tones.forEach((tone) => {
-      const geo = new THREE.OctahedronGeometry(0.45, 0);
-      const mat = new THREE.MeshStandardMaterial({
+      const geo = new THREE.IcosahedronGeometry(0.52, 1);
+      const mat = new THREE.MeshPhysicalMaterial({
         color: tone.color,
         emissive: tone.color,
-        emissiveIntensity: 0.3,
-        roughness: 0.3,
-        metalness: 0.7,
+        emissiveIntensity: 0.45,
+        roughness: 0.12,
+        metalness: 0.1,
+        transmission: 0.75,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.1,
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(tone.pos[0]!, tone.pos[1]!, tone.pos[2]!);
+      mesh.userData.baseY = mesh.position.y;
       toneGroup.add(mesh);
       toneMeshes.push(mesh);
     });
@@ -189,39 +196,54 @@ export function SpatialLanguageHub({
 
     // Three depth layers for Hanzi "语" (Speech + Five + Mouth)
     const radicalLayers = [
-      { glyph: "讠", label: "Bộ Ngôn (Lời nói)", zOffset: -1.2, color: 0xf59e0b, w: 1.2, h: 2.2 },
-      { glyph: "五", label: "Chữ Ngũ (Số 5 / Âm)", zOffset: 0.0, color: 0xfbbf24, w: 1.4, h: 1.1 },
-      { glyph: "口", label: "Bộ Khẩu (Cái miệng)", zOffset: 1.2, color: 0xfdba74, w: 1.3, h: 1.1 },
+      { label: "讠(Ngôn)", zOffset: -1.2, color: 0xf59e0b, w: 1.2, h: 2.2 },
+      { label: "五 (Ngũ)", zOffset: 0.0, color: 0xfbbf24, w: 1.4, h: 1.1 },
+      { label: "口 (Khẩu)", zOffset: 1.2, color: 0xfdba74, w: 1.3, h: 1.1 },
     ];
+
+    const FONT_STACK =
+      '"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
 
     const radicalMeshes: THREE.Mesh[] = [];
     radicalLayers.forEach((layer, idx) => {
       const canvas = document.createElement("canvas");
-      canvas.width = 128;
-      canvas.height = 128;
+      canvas.width = 512;
+      canvas.height = 512;
       const ctx = canvas.getContext("2d");
       if (ctx) {
-        ctx.fillStyle = "rgba(30, 41, 59, 0.9)";
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
         ctx.beginPath();
-        ctx.roundRect(8, 8, 112, 112, 16);
+        ctx.roundRect(24, 24, 464, 464, 56);
         ctx.fill();
+
         ctx.strokeStyle = "#f59e0b";
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 14;
         ctx.stroke();
 
         ctx.fillStyle = "#ffffff";
-        ctx.font = 'bold 54px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
+        ctx.font = `bold 180px ${FONT_STACK}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(layer.glyph, 64, 64);
+        ctx.fillText(layer.label.split(" ")[0]!, 256, 230);
+
+        ctx.fillStyle = "rgba(251, 191, 36, 0.9)";
+        ctx.font = `bold 46px ${FONT_STACK}`;
+        ctx.fillText(layer.label.split(" ")[1] || "", 256, 380);
       }
       const texture = new THREE.CanvasTexture(canvas);
-      const geo = new THREE.BoxGeometry(layer.w, layer.h, 0.15);
-      const mat = new THREE.MeshStandardMaterial({
+      texture.generateMipmaps = true;
+      // Realistic volumetric block: thickness 0.55 instead of razor-thin 0.15 sheet
+      const geo = new THREE.BoxGeometry(layer.w, layer.h, 0.55);
+      const mat = new THREE.MeshPhysicalMaterial({
         map: texture,
         color: 0xffffff,
-        roughness: 0.3,
-        metalness: 0.5,
+        roughness: 0.18,
+        metalness: 0.15,
+        transmission: 0.5,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.1,
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(idx === 0 ? -1.0 : 0.8, idx === 1 ? 0.7 : -0.6, layer.zOffset);
@@ -349,27 +371,28 @@ export function SpatialLanguageHub({
       toneMeshes,
       targetCamPos,
       targetLookAt,
-      animFrame: null,
+      invalidate: () => {},
     };
 
     // Animation Loop
     let clock = new THREE.Clock();
 
-    const animate = () => {
-      const elapsed = clock.getElapsedTime();
+    const animate = (reducedMotion: boolean, delta: number) => {
+      const elapsed = reducedMotion ? 0 : clock.getElapsedTime();
+      const damping = reducedMotion ? 1 : 1 - Math.exp(-5 * delta);
 
       // Auto-rotation if not actively dragged
-      if (hubStateRef.current.autoRotate && !isDragging) {
-        rootGroup.rotation.y += 0.004;
+      if (!reducedMotion && hubStateRef.current.autoRotate && !isDragging) {
+        rootGroup.rotation.y += 0.24 * delta;
         coreMesh.rotation.y = -elapsed * 0.2;
         cageMesh.rotation.y = elapsed * 0.15;
       }
 
       // Animate tone nodes gently
       toneMeshes.forEach((mesh, i) => {
-        mesh.rotation.x = elapsed + i;
-        mesh.rotation.y = elapsed * 0.8 + i;
-        mesh.position.y += Math.sin(elapsed * 2 + i) * 0.002;
+        mesh.rotation.x = reducedMotion ? 0 : elapsed + i;
+        mesh.rotation.y = reducedMotion ? 0 : elapsed * 0.8 + i;
+        mesh.position.y = mesh.userData.baseY + (reducedMotion ? 0 : Math.sin(elapsed * 2 + i) * 0.08);
       });
 
       // Animate radical explosion distance based on explodeRatio
@@ -378,36 +401,42 @@ export function SpatialLanguageHub({
         mesh.position.z = THREE.MathUtils.lerp(
           mesh.position.z,
           baseZ * (1 + hubStateRef.current.explodeRatio * 2.5),
-          0.08,
+          damping,
         );
       });
 
       // Smooth camera interpolation
-      camera.position.lerp(targetCamPos, 0.05);
-      currentLookAt.lerp(targetLookAt, 0.05);
+      camera.position.lerp(targetCamPos, damping);
+      currentLookAt.lerp(targetLookAt, damping);
       camera.lookAt(currentLookAt);
 
       renderer.render(scene, camera);
-      sceneRefs.current!.animFrame = requestAnimationFrame(animate);
     };
 
-    sceneRefs.current.animFrame = requestAnimationFrame(animate);
+    const loop = createSceneLoop(domElement, animate);
+    sceneRefs.current.invalidate = loop.invalidate;
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      loop.dispose();
+    };
+    domElement.addEventListener("webglcontextlost", onContextLost);
 
     // Resize Handler
     const handleResize = () => {
       if (!container || !renderer) return;
       const w = container.clientWidth || 800;
-      const h = 360;
+      const h = window.innerWidth <= 900 ? 280 : 360;
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      loop.invalidate();
     };
     window.addEventListener("resize", handleResize);
 
     return () => {
-      if (sceneRefs.current?.animFrame) {
-        cancelAnimationFrame(sceneRefs.current.animFrame);
-      }
+      loop.dispose();
+      sceneRefs.current = null;
+      domElement.removeEventListener("webglcontextlost", onContextLost);
       domElement.removeEventListener("mousedown", onMouseDown);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("mouseup", onMouseUp);
@@ -417,33 +446,9 @@ export function SpatialLanguageHub({
       domElement.removeEventListener("click", onCanvasClick);
       window.removeEventListener("resize", handleResize);
 
-      coreGeo.dispose();
-      coreMat.dispose();
-      cageGeo.dispose();
-      cageMat.dispose();
-      ringGeo.dispose();
-      ringMat.dispose();
-      grid.geometry.dispose();
-
-      radicalMeshes.forEach((mesh) => {
-        mesh.geometry.dispose();
-        if (Array.isArray(mesh.material)) {
-          mesh.material.forEach((m) => m.dispose());
-        } else {
-          mesh.material.dispose();
-        }
-      });
-
-      toneMeshes.forEach((mesh) => {
-        mesh.geometry.dispose();
-        if (Array.isArray(mesh.material)) {
-          mesh.material.forEach((m) => m.dispose());
-        } else {
-          mesh.material.dispose();
-        }
-      });
-
+      disposeScene(scene);
       renderer.dispose();
+      renderer.forceContextLoss();
       if (domElement.parentElement) {
         domElement.parentElement.removeChild(domElement);
       }
@@ -508,6 +513,10 @@ export function SpatialLanguageHub({
   };
   handleFocusChangeRef.current = handleFocusChange;
 
+  useEffect(() => {
+    sceneRefs.current?.invalidate();
+  }, [activeFocus, autoRotate, explodeRatio]);
+
   const toggleCardFlip = (id: string) => {
     spatialAudio.playClickSound();
     setFlippedCards((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -520,7 +529,7 @@ export function SpatialLanguageHub({
         <div className="hub-title-block">
           <div className="hub-badge">
             <Sparkle size={13} weight="fill" />
-            <span>3D SPATIAL LAB (BLENDER / CAD VIEW)</span>
+            <span>POLYGLOT · 3D LAB</span>
           </div>
           <h3>
             {locale === "vi"
@@ -532,7 +541,7 @@ export function SpatialLanguageHub({
         </div>
 
         {/* Viewport Control Buttons */}
-        <div className="hub-controls-bar">
+        <div className="hub-controls-bar spatial-control-pill" role="group" aria-label={locale === "vi" ? "Điều khiển 3D" : locale === "zh" ? "3D控制" : "3D controls"}>
           <button
             type="button"
             className={`hub-btn ${activeFocus === "overview" ? "active" : ""}`}
@@ -566,6 +575,8 @@ export function SpatialLanguageHub({
             type="button"
             className={`hub-btn icon-only ${autoRotate ? "active" : ""}`}
             onClick={() => setAutoRotate(!autoRotate)}
+            aria-pressed={autoRotate}
+            aria-label={locale === "vi" ? "Tự xoay" : locale === "zh" ? "自动旋转" : "Auto rotate"}
             title="Bật/Tắt tự xoay"
           >
             <ArrowsClockwise size={15} weight="bold" />
@@ -649,6 +660,9 @@ export function SpatialLanguageHub({
         <div
           className={`flip-card-3d ${flippedCards["card-vi"] ? "flipped" : ""}`}
           onClick={() => toggleCardFlip("card-vi")}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCardFlip("card-vi"); }
+          }}
           role="button"
           tabIndex={0}
           aria-label="Thẻ lật 3D Tiếng Việt"
@@ -685,6 +699,9 @@ export function SpatialLanguageHub({
         <div
           className={`flip-card-3d ${flippedCards["card-en"] ? "flipped" : ""}`}
           onClick={() => toggleCardFlip("card-en")}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCardFlip("card-en"); }
+          }}
           role="button"
           tabIndex={0}
           aria-label="Thẻ lật 3D English"
@@ -720,6 +737,9 @@ export function SpatialLanguageHub({
         <div
           className={`flip-card-3d ${flippedCards["card-zh"] ? "flipped" : ""}`}
           onClick={() => toggleCardFlip("card-zh")}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCardFlip("card-zh"); }
+          }}
           role="button"
           tabIndex={0}
           aria-label="Thẻ lật 3D 中文"
@@ -727,7 +747,7 @@ export function SpatialLanguageHub({
           <div className="flip-card-inner">
             <div className="flip-card-front">
               <span className="card-lang-badge zh-badge">🇨🇳 中文</span>
-              <div className="glyph-3d-symbol">语</div>
+              <div className="glyph-3d-symbol"><ruby>语<rt>yǔ</rt></ruby></div>
               <h5>语言 (Ngữ ngôn)</h5>
               <p className="card-phonetic">yǔ yán</p>
               <div className="flip-prompt">
