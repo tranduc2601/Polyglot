@@ -64,6 +64,7 @@ import {
   placementReview,
 } from "./placement-integrity.js";
 import type { ExamIntegrity } from "../../packages/contracts/index.js";
+import { installVaultLessons, supplementalLessons } from "./vault-lessons.js";
 
 interface AttemptRow {
   id: string;
@@ -278,6 +279,30 @@ export async function createLearningRepository(
       ]);
     }
   });
+  await installVaultLessons(db);
+  let vaultPublishedSignature: string | undefined;
+  let vaultInstallation: Promise<number> | undefined;
+  async function ensureVaultLessons() {
+    const signature = (
+      await db.query<{ id: string }>(
+        "SELECT c.id FROM courses c JOIN languages l ON l.code=c.language WHERE c.published AND l.state='published' ORDER BY c.id",
+      )
+    ).rows
+      .map((row) => row.id)
+      .join(",");
+    if (signature === vaultPublishedSignature) return;
+    if (vaultInstallation) {
+      await vaultInstallation;
+      return ensureVaultLessons();
+    }
+    vaultInstallation = installVaultLessons(db);
+    try {
+      await vaultInstallation;
+      vaultPublishedSignature = signature;
+    } finally {
+      vaultInstallation = undefined;
+    }
+  }
   let checkpointEngine:
     ReturnType<typeof createCourseCheckpointRepository> | undefined;
   async function checkpointRepository() {
@@ -307,6 +332,7 @@ export async function createLearningRepository(
   }
   await checkpointRepository();
   async function getCourse(id: string) {
+    await ensureVaultLessons();
     const row = (
       await db.query<{ content: Course }>(
         "SELECT c.content FROM courses c JOIN languages l ON l.code=c.language WHERE c.id=$1 AND c.published=true AND l.state='published'",
@@ -348,6 +374,7 @@ export async function createLearningRepository(
     principal?: Principal,
     client: SqlClient = db,
   ) {
+    if (client === db) await ensureVaultLessons();
     const lookup = (
       await client.query<{ course_id: string }>(
         "SELECT course_id FROM lessons WHERE id=$1",
@@ -372,6 +399,14 @@ export async function createLearningRepository(
         ).rows[0]?.content;
         if (lesson) return lesson;
       }
+      const supplemental = (
+        await client.query<{ content: ContentLesson }>(
+          `SELECT r.content FROM vault_course_lessons v JOIN lesson_revisions r ON r.lesson_id=v.lesson_id AND r.version=v.lesson_version
+         WHERE v.course_id=$1 AND v.lesson_id=$2`,
+          [lookup.course_id, id],
+        )
+      ).rows[0]?.content;
+      if (supplemental) return supplemental;
     }
     throw new AppError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học.");
   }
@@ -567,19 +602,31 @@ export async function createLearningRepository(
       );
     },
     async placementAnswerReview(principal: Principal, id: string) {
-      const row = (await db.query<AttemptRow & {result: Grade | null}>(
-        "SELECT a.*,r.result FROM learning_attempts a LEFT JOIN learning_results r ON r.attempt_id=a.id WHERE a.id=$1 AND a.user_id=$2", [id, principal.userId],
-      )).rows[0];
-      if (!row) throw new AppError(404,"ATTEMPT_NOT_FOUND","Attempt not found.");
+      const row = (
+        await db.query<AttemptRow & { result: Grade | null }>(
+          "SELECT a.*,r.result FROM learning_attempts a LEFT JOIN learning_results r ON r.attempt_id=a.id WHERE a.id=$1 AND a.user_id=$2",
+          [id, principal.userId],
+        )
+      ).rows[0];
+      if (!row)
+        throw new AppError(404, "ATTEMPT_NOT_FOUND", "Attempt not found.");
       if (row.mode !== "placement" || !row.submitted_at || !row.result)
-        throw new AppError(409,"ATTEMPT_NOT_FINISHED","Finish this placement before reviewing its answers.");
+        throw new AppError(
+          409,
+          "ATTEMPT_NOT_FINISHED",
+          "Finish this placement before reviewing its answers.",
+        );
       if (row.result.review) return row.result.review;
       const known = digestAnswers(row.saved_answers) === row.payload_hash;
-      return placementReview(row.content, known ? row.saved_answers : {}).map(question => ({
-        ...question,
-        correct: row.result!.feedback.find(item => item.questionId === question.id)?.correct ?? false,
-        selectionKnown: known,
-      }));
+      return placementReview(row.content, known ? row.saved_answers : {}).map(
+        (question) => ({
+          ...question,
+          correct:
+            row.result!.feedback.find((item) => item.questionId === question.id)
+              ?.correct ?? false,
+          selectionKnown: known,
+        }),
+      );
     },
     async attempt(principal: Principal, id: string): Promise<Attempt> {
       const checkpoints = await checkpointRepository();
@@ -711,11 +758,19 @@ export async function createLearningRepository(
       }));
     },
     async course(id: string, principal?: Principal) {
+      await ensureVaultLessons();
       const checkpoints = await checkpointRepository();
       const release = await effectiveRelease(db, id, principal?.userId);
       if (!release)
         throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
       const units = await releaseLessons(db, release.id);
+      const supplemental = await supplementalLessons(
+        db,
+        id,
+        1,
+        8,
+        principal?.userId,
+      );
       return {
         ...release.course,
         description: courseDescription(release.course),
@@ -725,6 +780,8 @@ export async function createLearningRepository(
         ),
         releaseId: release.id,
         release: release.content,
+        supplementalLessonCount: supplemental.total,
+        supplementalLessons: supplemental,
         lessons: units.map((lesson) => ({
           id: lesson.id,
           courseId: lesson.courseId,
@@ -740,11 +797,22 @@ export async function createLearningRepository(
     async lesson(id: string, principal?: Principal) {
       return publicLesson(await getLesson(id, principal));
     },
+    async supplementalLessons(
+      id: string,
+      principal?: Principal,
+      page = 1,
+      pageSize = 8,
+    ) {
+      await getCourse(id);
+      await requireCourseAccess(db, principal, id);
+      return supplementalLessons(db, id, page, pageSize, principal?.userId);
+    },
     async ownedLessonVersion(
       principal: Principal,
       id: string,
       version: number,
     ) {
+      await ensureVaultLessons();
       const ownerCourse = (
         await db.query<{ course_id: string }>(
           "SELECT content->>'courseId' AS course_id FROM lesson_revisions WHERE lesson_id=$1 AND version=$2",
@@ -763,7 +831,8 @@ export async function createLearningRepository(
              WHERE p.lesson_id=v.lesson_id AND p.lesson_version=v.version AND (
                p.release_id=e.release_id OR EXISTS (SELECT 1 FROM curriculum_upgrades u
                  WHERE u.enrollment_id=e.id AND u.user_id=$1 AND (u.from_release_id=p.release_id OR u.to_release_id=p.release_id))))
-           OR EXISTS (SELECT 1 FROM learning_attempts a WHERE a.user_id=$1 AND a.course_id=c.id
+            OR EXISTS (SELECT 1 FROM vault_course_lessons s WHERE s.course_id=c.id AND s.lesson_id=v.lesson_id AND s.lesson_version=v.version)
+            OR EXISTS (SELECT 1 FROM learning_attempts a WHERE a.user_id=$1 AND a.course_id=c.id
              AND a.lesson_id=v.lesson_id AND (a.content->>'version')::integer=v.version)
          ) LIMIT 1`,
           [principal.userId, id, version],
@@ -1311,7 +1380,20 @@ export async function createLearningRepository(
               [principal.userId, attempt.course_id, id, entry.policy.revision],
             );
         } else {
+          if (attempt.content.vaultSource && result.score >= 70) {
+            await tx.query(
+              `INSERT INTO vault_lesson_completions(user_id,lesson_id,lesson_version,attempt_id)
+              VALUES($1,$2,$3,$4) ON CONFLICT(user_id,lesson_id,lesson_version) DO NOTHING`,
+              [
+                principal.userId,
+                attempt.lesson_id,
+                attempt.content.version,
+                id,
+              ],
+            );
+          }
           if (
+            !attempt.content.vaultSource &&
             result.score >= 70 &&
             !enrollment.completed_lessons.includes(attempt.lesson_id)
           ) {

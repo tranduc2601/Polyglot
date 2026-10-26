@@ -11,7 +11,10 @@ import {
 import type { ContentLesson } from "./content.js";
 import type { LearningUnit } from "../../packages/contracts/learning-unit.js";
 import { validateWritingPractice } from "./writing-practice.js";
-import { requireCourseAccess, entryAssessmentRequired } from "./course-access.js";
+import {
+  requireCourseAccess,
+  entryAssessmentRequired,
+} from "./course-access.js";
 
 type Task = LearningUnit["tasks"][number];
 interface WorkRow {
@@ -194,9 +197,14 @@ export async function createProductiveWorkRepository(db: Database) {
             "Hãy chọn khóa học trước.",
           );
         await requireCourseAccess(tx, principal, lesson.content.courseId);
-        if (await entryAssessmentRequired(
-          tx, principal.userId, lesson.content.courseId, enrollment.placement_level,
-        ))
+        if (
+          await entryAssessmentRequired(
+            tx,
+            principal.userId,
+            lesson.content.courseId,
+            enrollment.placement_level,
+          )
+        )
           throw new AppError(
             409,
             "PLACEMENT_REQUIRED",
@@ -207,7 +215,9 @@ export async function createProductiveWorkRepository(db: Database) {
           !(
             await tx.query(
               `SELECT 1 FROM enrollments e JOIN curriculum_release_lessons p ON p.release_id=e.release_id
-           WHERE e.user_id=$1 AND e.course_id=$2 AND p.lesson_id=$3 AND p.lesson_version=$4`,
+           WHERE e.user_id=$1 AND e.course_id=$2 AND p.lesson_id=$3 AND p.lesson_version=$4
+           UNION ALL SELECT 1 FROM vault_course_lessons s JOIN enrollments e ON e.course_id=s.course_id
+           WHERE e.user_id=$1 AND s.course_id=$2 AND s.lesson_id=$3 AND s.lesson_version=$4`,
               [
                 principal.userId,
                 lesson.content.courseId,

@@ -1,4 +1,5 @@
 import type { LearningUnit } from "./learning-unit.js";
+import type { SupplementalLessonPage } from "./vault.js";
 import type {
   CheckpointAttemptMetadata,
   CheckpointListeningAudio,
@@ -30,6 +31,8 @@ export interface User {
   presentationMode?: PresentationMode;
 }
 export interface Course {
+  supplementalLessonCount?: number;
+  supplementalLessons?: SupplementalLessonPage;
   id: string;
   language: string;
   title: Record<string, string>;

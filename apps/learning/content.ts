@@ -36,6 +36,12 @@ export interface ContentLesson extends Omit<Lesson, "questions"> {
     coveredDiagnosticLevels: number[];
   };
   assessmentReading?: Pick<DiagnosticSnapshot, "questionPassages" | "passages">;
+  vaultSource?: {
+    sourcePath: string;
+    sourceHash: string;
+    resourceId: string;
+    originalUnit: string;
+  };
 }
 const localized = (vi: string, en: string, zh: string) => ({ vi, en, zh });
 export const courses: Course[] = [

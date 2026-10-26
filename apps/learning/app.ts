@@ -32,6 +32,7 @@ import type { ContentLesson } from "./content.js";
 import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
 import { createLearningObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
+import { registerVaultRoutes } from "./vault.js";
 
 export async function createLearningApp({
   db,
@@ -58,6 +59,7 @@ export async function createLearningApp({
     secret,
     authorize ?? identityValidator(secret, services?.identity),
   );
+  registerVaultRoutes(app, secret);
   const observationSchema =
     examObservations.enabled ||
     (
@@ -129,6 +131,33 @@ export async function createLearningApp({
       request.headers.authorization ? principalOf(request, secret) : undefined,
     ),
   }));
+  app.get<{
+    Params: { id: string };
+    Querystring: { page?: number; pageSize?: number };
+  }>(
+    "/v1/courses/:id/supplemental-lessons",
+    {
+      schema: {
+        querystring: objectSchema(
+          {
+            page: { type: "integer", minimum: 1, maximum: 100000 },
+            pageSize: { type: "integer", minimum: 1, maximum: 50 },
+          },
+          [],
+        ),
+      },
+    },
+    async (request) => ({
+      data: await repository.supplementalLessons(
+        request.params.id,
+        request.headers.authorization
+          ? principalOf(request, secret)
+          : undefined,
+        request.query.page,
+        request.query.pageSize,
+      ),
+    }),
+  );
   const checkpointCourseParams = objectSchema({
     id: { type: "string", pattern: "^[a-z0-9-]{2,80}$" },
   });
@@ -511,8 +540,17 @@ export async function createLearningApp({
   }));
   app.get<{ Params: { id: string } }>(
     "/v1/attempts/:id/answer-review",
-    {schema:{params:objectSchema({id:{type:"string",format:"uuid"}})}},
-    async request => ({data:await repository.placementAnswerReview(principalOf(request,secret),request.params.id)}),
+    {
+      schema: {
+        params: objectSchema({ id: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (request) => ({
+      data: await repository.placementAnswerReview(
+        principalOf(request, secret),
+        request.params.id,
+      ),
+    }),
   );
   app.post<{ Params: { id: string }; Body: Record<string, never> }>(
     "/v1/attempts/:id/abandon",

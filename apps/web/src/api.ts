@@ -1,4 +1,10 @@
 import { useEffect, useState } from "react";
+import type {
+  VaultQuery,
+  VaultPage,
+  VaultResourceDetail,
+  SupplementalLessonPage,
+} from "../../../packages/contracts/vault.js";
 export type DisplayError = string | Error;
 export class ApiError extends Error {
   constructor(
@@ -84,3 +90,40 @@ export function useData<T>(path: string, revision = 0) {
   }, [path, revision]);
   return { data, error, loading };
 }
+
+export function vaultQueryPath(query: VaultQuery = {}) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (
+      value === undefined ||
+      value === "" ||
+      (Array.isArray(value) && !value.length)
+    )
+      continue;
+    params.set(key, Array.isArray(value) ? value.join(",") : String(value));
+  }
+  return `/vault${params.size ? `?${params}` : ""}`;
+}
+export const searchVault = (query: VaultQuery = {}, signal?: AbortSignal) =>
+  api<VaultPage>(vaultQueryPath(query), "GET", undefined, signal);
+export const getVaultResource = (id: string, signal?: AbortSignal) =>
+  api<VaultResourceDetail>(
+    `/vault/${encodeURIComponent(id)}`,
+    "GET",
+    undefined,
+    signal,
+  );
+export const useVaultCatalog = (query: VaultQuery = {}, revision = 0) =>
+  useData<VaultPage>(vaultQueryPath(query), revision);
+export const getSupplementalLessons = (
+  courseId: string,
+  page = 1,
+  pageSize = 8,
+  signal?: AbortSignal,
+) =>
+  api<SupplementalLessonPage>(
+    `/courses/${encodeURIComponent(courseId)}/supplemental-lessons?page=${page}&pageSize=${pageSize}`,
+    "GET",
+    undefined,
+    signal,
+  );
