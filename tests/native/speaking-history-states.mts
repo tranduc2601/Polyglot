@@ -7,12 +7,22 @@ import { unitCopy } from "../../apps/web/src/unit-copy.js";
 
 const base = process.env.SPEAKING_HISTORY_URL ?? "http://127.0.0.1:5190";
 assert.ok(["http://127.0.0.1:5189", "http://127.0.0.1:5190"].includes(base));
+const guard = await (await fetch(base + "/__fixture_guard")).json();
+assert.equal(guard.fixtureOnly, true); assert.equal(guard.upstreamProxy, false);
+const scenarios = ["empty", "populated", "capped"].filter(value =>
+  !process.env.SPEAKING_HISTORY_CASE || value === process.env.SPEAKING_HISTORY_CASE);
+assert.ok(scenarios.length > 0);
 const out = resolve(process.argv[2]!);
 mkdirSync(out, { recursive: true });
 const emptyCopy = {
   en: "No matching items in these recent records.",
   vi: "Không có mục phù hợp trong các bản ghi gần đây này.",
   zh: "这些近期记录中暂无匹配项。",
+};
+const recentCopy = {
+  en: "Each list shows up to 50 recently saved items. Open the lesson to see your text and work on older lesson versions.",
+  vi: "Mỗi danh sách hiển thị tối đa 50 mục lưu gần đây. Mở bài học để xem nội dung của mình và bài luyện ở phiên bản bài học cũ.",
+  zh: "每个列表显示最多50条最近保存记录。打开课时可查看自己的文字及旧课时版本练习。",
 };
 const filterCopy = { en: "Learning language", vi: "Ngôn ngữ học", zh: "学习语言" };
 const retryCopy = { en: "Retry", vi: "Thử lại", zh: "重试" };
@@ -21,7 +31,7 @@ const browser = await chromium.launch({
 });
 const results: Record<string, unknown>[] = [];
 try {
-  for (const scenario of ["empty", "populated"])
+  for (const scenario of scenarios)
     for (const locale of ["vi", "en", "zh"] as const)
       for (const width of [375, 1280]) {
         const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
@@ -52,9 +62,12 @@ try {
             } }],
           },
         }));
+        const capped = Array.from({ length: 50 }, (_, index) => ({
+          ...records[index % 2]!, requestId: "fixture-cap-" + index, clipId: "fixture-cap-clip-" + index,
+        }));
         let release!: () => void, requested = false, first = true;
         const gate = new Promise<void>(done => { release = done; });
-        let phase = scenario === "empty" ? "empty" : "both", speakingReads = 0;
+        let phase = scenario === "capped" ? "capped" : scenario === "empty" ? "empty" : "both", speakingReads = 0;
         const unexpected: string[] = [], errors: string[] = [], writes: string[] = [];
         await context.route("**/*", async route => {
           const request = route.request(), url = new URL(request.url());
@@ -77,7 +90,8 @@ try {
               phase = "english";
               return route.fulfill({ status: 503, json: { error: { code: "SERVICE_UNAVAILABLE", message: "Fixture unavailable" } } });
             }
-            data = phase === "empty" ? [] : phase === "english" ? records.slice(0, 1) : records;
+            data = phase === "capped" ? capped : phase === "capped49" ? capped.slice(0, 49)
+              : phase === "empty" ? [] : phase === "english" ? records.slice(0, 1) : records;
           } else {
             unexpected.push(request.method() + " " + path);
             return route.fulfill({ status: 500, json: { error: { code: "UNEXPECTED_FIXTURE_REQUEST" } } });
@@ -96,6 +110,27 @@ try {
           assert.equal(await section.locator(".empty").count(), 0, "No empty message while loading");
           release();
           await expect(section.getByRole("status")).toHaveCount(0);
+          if (scenario === "capped") {
+            await expect(section.locator("article")).toHaveCount(50);
+            const notice = page.getByRole("alert").filter({ hasText: recentCopy[locale] });
+            if (locale === "vi" && width === 1280)
+              await page.screenshot({ path: resolve(out, "speaking-capped-1280.png") });
+            assert.equal(await notice.count(), 1, "Speaking-only capped history needs the recent50 warning");
+            for (const mode of ["cinematic", "basic"]) {
+              await page.locator("[data-presentation-picker]").first().selectOption(mode);
+              await expect(page.locator("html")).toHaveAttribute("data-presentation-mode", mode);
+              await expect(notice).toHaveCount(1);
+              await expect(section.locator("article")).toHaveCount(50);
+            }
+            phase = "capped49"; await page.reload();
+            await expect(section.locator("article")).toHaveCount(49);
+            assert.equal(await notice.count(), 0, "Below the history cap no truncation warning is implied");
+            assert.deepEqual(writes, ["/me/preferences", "/me/preferences"]);
+            assert.deepEqual(unexpected, []); assert.deepEqual(errors, []);
+            results.push({ scenario, locale, width, passed: true, speakingReads,
+              speakingOnlyCapNotice: true, belowCapNoticeAbsent: true, bothModes: true, aiGenerationCalls: 0 });
+            continue;
+          }
           if (scenario === "populated") {
             await expect(section.locator("article")).toHaveCount(2);
             assert.equal(await section.locator(".empty").count(), 0);
@@ -151,5 +186,5 @@ try {
 } finally { await browser.close(); }
 console.log(JSON.stringify({ cases: results.length, passed: results.filter(row => row.passed).length,
   failures: results.filter(row => !row.passed) }, null, 2));
-assert.equal(results.length, 12);
+assert.equal(results.length, scenarios.length * 3 * 2);
 assert.ok(results.every(row => row.passed));

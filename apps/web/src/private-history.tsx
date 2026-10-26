@@ -114,7 +114,7 @@ function AccountHistory() {
           <option value="zh">中文</option>
         </select>
       </label>
-      {(attempts.data?.length === 50 || work.data?.length === 50) && (
+      {(attempts.data?.length === 50 || work.data?.length === 50 || speaking.data?.length === 50) && (
         <Alert>{copy.recent}</Alert>
       )}
       <section aria-labelledby="attempt-history-title">
