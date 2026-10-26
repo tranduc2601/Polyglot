@@ -6,7 +6,7 @@ const quoted = (value) =>
     .replace(/^[ \t]*>[ \t]?/gm, "")
     .replace(/^"|"$/g, "")
     .trim();
-const localized = (value) => ({ vi: value, en: value, zh: value });
+const localized = (value, locale = "vi") => ({ [locale]: value });
 const vocabularySupplement = {
   "en-b1-02": [
     ["well-being", "sức khỏe thể chất và tinh thần"],
@@ -165,11 +165,19 @@ export function parsePackagedUnits(markdown, sourcePath, sourceHash) {
           ? {
               term: cells[0],
               pinyin: cells[1],
-              meaning: { vi: cells[3], en: cells[4] ?? cells[3], zh: cells[0] },
+              meaning: {
+                vi: cells[3],
+                ...(cells[4] ? { en: cells[4] } : {}),
+                zh: cells[0],
+              },
             }
           : {
               term: cells[0],
-              meaning: { vi: cells[2], en: cells[3], zh: cells[4] ?? cells[2] },
+              meaning: {
+                vi: cells[2],
+                en: cells[3],
+                ...(cells[4] ? { zh: cells[4] } : {}),
+              },
             },
       );
     }
@@ -233,8 +241,12 @@ export function parsePackagedUnits(markdown, sourcePath, sourceHash) {
     const title = {
       vi:
         /\*Tiếng Việt:\*\s*(.+)/.exec(titleBlock)?.[1]?.trim() ?? headingTitle,
-      en: /\*English:\*\s*(.+)/.exec(titleBlock)?.[1]?.trim() ?? headingTitle,
-      zh: /\*中文:\*\s*(.+)/.exec(titleBlock)?.[1]?.trim() ?? headingTitle,
+      ...(/\*English:\*\s*(.+)/.exec(titleBlock)?.[1]?.trim()
+        ? { en: /\*English:\*\s*(.+)/.exec(titleBlock)[1].trim() }
+        : {}),
+      ...(/\*中文:\*\s*(.+)/.exec(titleBlock)?.[1]?.trim()
+        ? { zh: /\*中文:\*\s*(.+)/.exec(titleBlock)[1].trim() }
+        : {}),
     };
     const band = chinese
       ? `HSK ${courseId.slice(3)}`
@@ -269,6 +281,7 @@ export function parsePackagedUnits(markdown, sourcePath, sourceHash) {
         title: localized("Ghi chú ngữ pháp từ học liệu"),
         explanation: localized(
           text(teaching.replace(/^###.+\n/, "")).slice(0, 5000),
+          "und",
         ),
         examples: [],
       });
@@ -279,6 +292,7 @@ export function parsePackagedUnits(markdown, sourcePath, sourceHash) {
         ...(vocabulary[0].pinyin ? { pinyin: vocabulary[0].pinyin } : {}),
         guide: localized(
           text(pronunciation.replace(/^###.+\n/, "")).slice(0, 4000),
+          "und",
         ),
       });
     const tasks = section(body, /productive|assessment.*tasks/i);
@@ -301,7 +315,10 @@ export function parsePackagedUnits(markdown, sourcePath, sourceHash) {
       learning.tasks.push({
         id: `${id}-${kind}`,
         kind,
-        prompt: localized(text(prompt)),
+        prompt: localized(
+          text(prompt),
+          /\*EN:\*\s*(.+)/.test(sourceTask) ? "en" : "vi",
+        ),
         model,
         minLength: 0,
         maxLength: 2000,

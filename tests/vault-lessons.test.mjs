@@ -12,6 +12,8 @@ test("packaged unit normalization preserves reading and vocabulary and exposes r
   assert.equal(first[0].vocabulary[0].term, "live");
   assert.equal(first[0].questions[0].answer, "Hanoi");
   assert.equal(first[0].questions[0].options.length, 4);
+  assert.equal(first[0].unit.objectives[0].en, undefined, 'Vietnamese scaffolding must not masquerade as an English translation');
+  assert.equal(first[0].explanation.zh, undefined, 'Vietnamese scaffolding must not masquerade as a Chinese translation');
   assert.deepEqual(
     first,
     parsePackagedUnits(markdown, "packaged.md", "a".repeat(64)),
