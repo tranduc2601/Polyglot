@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useRef, useEffect, useContext } from "react";
 import {
   House,
   BookOpen,
@@ -10,14 +10,17 @@ import {
   Gear,
   SquaresFour,
   SignOut,
-  Planet,
+  SignIn,
+  Moon,
+  Sparkle,
 } from "@phosphor-icons/react";
-import type { User } from "../../../packages/contracts/index.js";
-import { useApp } from "./context.js";
+import type { User, Locale, PresentationMode } from "../../../packages/contracts/index.js";
+import { AppContext } from "./context.js";
+import { translator } from "./i18n.js";
 import { spatialAudio } from "./spatial-audio.js";
 import type { CopyKey } from "./i18n.js";
 
-const navigation: [string, CopyKey, typeof House][] = [
+const navigationItems: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
   ["courses", "courses", BookOpen],
   ["practice", "practice", UsersThree],
@@ -31,35 +34,88 @@ const navigation: [string, CopyKey, typeof House][] = [
 export interface SpatialDockProps {
   page?: string;
   go: (route: string) => void;
-  user: User;
-  onLogout: () => void;
+  user?: User | null;
+  onLogout?: () => void;
+  onOpenAuth?: () => void;
+  locale?: Locale;
+  presentationMode?: PresentationMode;
 }
 
-export function SpatialDock({ page, go, user, onLogout }: SpatialDockProps) {
-  const { t, presentationMode } = useApp();
+export function SpatialDock({
+  page,
+  go,
+  user,
+  onLogout,
+  onOpenAuth,
+  locale: propLocale,
+  presentationMode: propPresentationMode,
+}: SpatialDockProps) {
+  const app = useContext(AppContext);
+  const locale = propLocale ?? app?.locale ?? "vi";
+  const t = app?.t ?? translator(locale);
+  const presentationMode = propPresentationMode ?? app?.presentationMode ?? "cinematic";
+  const [isOpen, setIsOpen] = useState(false);
+  const widgetRef = useRef<HTMLDivElement>(null);
+
+  function closeMenu() {
+    if (widgetRef.current?.contains(document.activeElement))
+      widgetRef.current.querySelector<HTMLButtonElement>(".celestial-moon-button")?.focus();
+    setIsOpen(false);
+  }
+
+
+  // Close when clicking outside
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        widgetRef.current &&
+        !widgetRef.current.contains(event.target as Node)
+      ) {
+        closeMenu();
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  // Close on Escape key
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        closeMenu();
+      }
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
 
   if (presentationMode !== "cinematic") return null;
 
   return (
-    <nav className="spatial-dock" aria-label="3D Spatial Navigation Dock">
-      <div className="spatial-dock-glass">
-        <button
-          type="button"
-          className="spatial-dock-brand"
-          onClick={() => {
-            spatialAudio.playClickSound();
-            go("home");
-          }}
-          title="Polyglot 3D Space"
-          aria-label="Polyglot 3D Home"
-        >
-          <Planet size={20} weight="fill" className="spatial-dock-icon brand-icon" />
-        </button>
+    <nav
+      ref={widgetRef}
+      className={`celestial-moon-widget ${isOpen ? "open" : ""}`}
+      aria-label="Celestial Navigation Menu"
+      onMouseEnter={() => setIsOpen(true)}
+      onMouseLeave={() => closeMenu()}
+    >
+      {/* Floating Liquid-Glass Orbital Menu */}
+      <div
+        className={`celestial-moon-menu ${isOpen ? "active" : ""}`}
+        role="menu"
+        aria-hidden={!isOpen}
+      >
+        <div className="moon-menu-header">
+          <Sparkle size={14} weight="fill" className="moon-header-sparkle" />
+          <span className="moon-menu-title">POLYGLOT UNIVERSE</span>
+        </div>
 
-        <div className="spatial-dock-separator" />
-
-        <div className="spatial-dock-items" role="menubar">
-          {navigation.map(([route, labelKey, Icon]) => {
+        <div className="moon-menu-items">
+          {navigationItems.map(([route, labelKey, Icon]) => {
             const isActive = page === route;
             const textLabel = t(labelKey);
             return (
@@ -67,73 +123,120 @@ export function SpatialDock({ page, go, user, onLogout }: SpatialDockProps) {
                 key={route}
                 type="button"
                 role="menuitem"
-                className={`spatial-dock-btn ${isActive ? "active" : ""}`}
+                className={`moon-nav-item ${isActive ? "active" : ""}`}
                 onClick={() => {
                   spatialAudio.playClickSound();
                   go(route);
+                  closeMenu();
                 }}
                 title={textLabel}
                 aria-label={textLabel}
                 aria-current={isActive ? "page" : undefined}
               >
-                <Icon
-                  size={20}
-                  weight={isActive ? "fill" : "bold"}
-                  className="spatial-dock-icon"
-                />
-                <span className="spatial-dock-tooltip">{textLabel}</span>
+                <span className="moon-item-icon">
+                  <Icon size={18} weight={isActive ? "fill" : "bold"} />
+                </span>
+                <span className="moon-item-label">{textLabel}</span>
+                {isActive && <span className="moon-item-active-dot" />}
               </button>
             );
           })}
 
-          {user.role !== "learner" && (
+          {user && user.role !== "learner" && (
             <button
               type="button"
               role="menuitem"
-              className={`spatial-dock-btn ${page === "admin" ? "active" : ""}`}
+              className={`moon-nav-item ${page === "admin" ? "active" : ""}`}
               onClick={() => {
                 spatialAudio.playClickSound();
                 go("admin");
+                closeMenu();
               }}
               title={t("admin")}
               aria-label={t("admin")}
               aria-current={page === "admin" ? "page" : undefined}
             >
-              <SquaresFour
-                size={20}
-                weight={page === "admin" ? "fill" : "bold"}
-                className="spatial-dock-icon"
-              />
-              <span className="spatial-dock-tooltip">{t("admin")}</span>
+              <span className="moon-item-icon">
+                <SquaresFour size={18} weight={page === "admin" ? "fill" : "bold"} />
+              </span>
+              <span className="moon-item-label">{t("admin")}</span>
+              {page === "admin" && <span className="moon-item-active-dot" />}
             </button>
           )}
         </div>
 
-        <div className="spatial-dock-separator" />
+        <div className="moon-menu-divider" />
 
-        <div className="spatial-dock-profile">
-          <div
-            className="spatial-dock-avatar"
-            title={`${user.name} (${user.role})`}
-            aria-label={`${user.name} (${user.role})`}
-          >
-            {user.name.slice(0, 1).toUpperCase()}
-          </div>
-          <button
-            type="button"
-            className="spatial-dock-btn spatial-dock-logout"
-            onClick={() => {
-              spatialAudio.playClickSound();
-              onLogout();
-            }}
-            title={t("logout")}
-            aria-label={t("logout")}
-          >
-            <SignOut size={18} weight="bold" />
-            <span className="spatial-dock-tooltip">{t("logout")}</span>
-          </button>
+        <div className="moon-menu-footer">
+          {user ? (
+            <div className="moon-user-row">
+              <div
+                className="spatial-dock-avatar"
+                title={`${user.name} (${user.role})`}
+                aria-label={`${user.name} (${user.role})`}
+              >
+                {user.name.slice(0, 1).toUpperCase()}
+              </div>
+              <div className="moon-user-info">
+                <strong className="moon-user-name">{user.name}</strong>
+                <span className="moon-user-role">{user.role}</span>
+              </div>
+              <button
+                type="button"
+                className="moon-auth-btn moon-logout-btn"
+                onClick={() => {
+                  spatialAudio.playClickSound();
+                  closeMenu();
+                  onLogout?.();
+                }}
+                title={t("logout")}
+                aria-label={t("logout")}
+              >
+                <SignOut size={16} weight="bold" />
+                <span>{t("logout")}</span>
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="moon-auth-btn moon-login-btn"
+              onClick={() => {
+                spatialAudio.playClickSound();
+                closeMenu();
+                onOpenAuth?.();
+              }}
+              title={t("login")}
+              aria-label={t("login")}
+            >
+              <SignIn size={16} weight="bold" />
+              <span>{t("login")} / Đăng nhập</span>
+            </button>
+          )}
         </div>
       </div>
+
+      {/* The Lunar Orb Button */}
+      <button
+        type="button"
+        className="celestial-moon-button"
+        onClick={() => {
+          spatialAudio.playClickSound();
+          setIsOpen(!isOpen);
+        }}
+        aria-expanded={isOpen}
+        aria-label="Mở bảng điều hướng không gian Polyglot"
+        title="Bảng điều hướng không gian"
+      >
+        <div className="moon-orb">
+          <div className="moon-crater crater-1" />
+          <div className="moon-crater crater-2" />
+          <div className="moon-crater crater-3" />
+          <div className="moon-crescent-shadow" />
+          <Moon size={22} weight="fill" className="moon-center-glyph" />
+        </div>
+        <span className="moon-pulse-halo" />
+        <span className="moon-tooltip">Menu</span>
+      </button>
     </nav>
   );
 }
