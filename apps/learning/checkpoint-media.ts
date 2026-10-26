@@ -25,7 +25,7 @@ async function boundedFile(path: string, maximum: number) {
   return bytes;
 }
 
-function pcmDuration(wav: Buffer) {
+export function pcmDuration(wav: Buffer) {
   if (
     wav.length < 44 ||
     wav.toString("ascii", 0, 4) !== "RIFF" ||

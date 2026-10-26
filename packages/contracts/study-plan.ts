@@ -1,4 +1,5 @@
 import type { Course, LessonSummary } from "./index.js";
+import type { PlacementRecommendation } from "./placement.js";
 
 export interface StudyPlanEnrollment {
   enrollmentId: string;
@@ -8,6 +9,7 @@ export interface StudyPlanEnrollment {
   placementLevel: number | null;
   goals: string[];
   weakSkills: { skill: "reading" | "typing"; score: number }[];
+  placementRecommendations?: PlacementRecommendation[];
   practice?: {
     lessonId: string;
     title: Course["title"];

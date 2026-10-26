@@ -1,11 +1,36 @@
 import type { LearningUnit } from "./learning-unit.js";
 import type { SupplementalLessonPage } from "./vault.js";
+import type { TargetCharacter, WritingWord } from "./writing-drills.js";
+import type {
+  FourSkillPlacement,
+  PlacementBreakdown,
+  PlacementRecommendation,
+} from "./placement.js";
 import type {
   CheckpointAttemptMetadata,
   CheckpointListeningAudio,
   CheckpointOutcome,
   CourseAccessState,
 } from "./course-checkpoint.js";
+
+export type { TargetCharacter, WritingWord } from "./writing-drills.js";
+export type {
+  FourSkillPlacement,
+  PlacementBreakdown,
+  PlacementRecommendation,
+} from "./placement.js";
+export type {
+  SupplementalLessonSummary,
+  SupplementalLessonPage,
+  VaultResource,
+  VaultResourceDetail,
+  VaultPage,
+  VaultQuery,
+  VaultCategory,
+  VaultLanguage,
+  VaultLevel,
+  VaultSkill,
+} from "./vault.js";
 export type Locale = "vi" | "en" | "zh";
 export type ThemeMode = "light" | "dark" | "system";
 export type PresentationMode = "basic" | "cinematic";
@@ -71,6 +96,8 @@ export function publicQuestion(question: Question): Question {
   };
 }
 export interface Lesson extends LessonSummary {
+  targetCharacters?: TargetCharacter[];
+  keyWordsForWriting?: WritingWord[];
   unit?: LearningUnit;
   version: number;
   text: string;
@@ -117,6 +144,7 @@ export type AssessmentPassage =
     };
 
 interface AttemptBase {
+  placement?: FourSkillPlacement;
   id: string;
   courseId?: string;
   language?: string;
@@ -156,6 +184,9 @@ export type Attempt =
       checkpoint?: never;
     });
 export interface Grade {
+  scoreBasis?: "objective-items-only";
+  skillBreakdown?: PlacementBreakdown;
+  recommendations?: PlacementRecommendation[];
   attemptId: string;
   score: number;
   correct: number;

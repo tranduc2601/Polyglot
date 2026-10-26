@@ -28,12 +28,15 @@ export async function entryAssessmentRequired(
 ) {
   if (placementLevel !== null) return false;
   if (!userId) return true;
-  return !(await hasCourseAccessSchema(client)) || !(
-    await client.query(
-      "SELECT 1 FROM course_access_grants WHERE user_id=$1 AND target_course_id=$2 AND source_kind='checkpoint'",
-      [userId, courseId],
-    )
-  ).rows.length;
+  return (
+    !(await hasCourseAccessSchema(client)) ||
+    !(
+      await client.query(
+        "SELECT 1 FROM course_access_grants WHERE user_id=$1 AND target_course_id=$2 AND source_kind='checkpoint'",
+        [userId, courseId],
+      )
+    ).rows.length
+  );
 }
 
 export async function requireCourseAccess(
@@ -128,7 +131,10 @@ export async function courseAccessState(
     minimumLevel: row.minimum_level,
     placementLevel: row.placement_level,
     entryAssessmentRequired: await entryAssessmentRequired(
-      client, userId, courseId, row.placement_level,
+      client,
+      userId,
+      courseId,
+      row.placement_level,
     ),
     recommendedCourseId: recommended,
     ...(reusable ? { reusablePlacement: reusable.public } : {}),
@@ -213,6 +219,10 @@ async function reusablePlacement(
           ),
         }
       : { status: "unassessed" };
+  }
+  if (row.content.fourSkills && row.result.skillBreakdown) {
+    const { fourSkillProfile } = await import("./placement-four-skills.js");
+    Object.assign(skillProfile, fourSkillProfile(row.result.skillBreakdown));
   }
   return {
     public: {

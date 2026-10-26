@@ -15,12 +15,15 @@ import { publicQuestion } from "../../packages/contracts/index.js";
 import type { DiagnosticSnapshot } from "./diagnostic.js";
 import type { CourseEntryPolicy } from "./course-access.js";
 import type { PlacementTiming } from "./placement-timing.js";
+import type { FourSkillSnapshot } from "./placement-four-skills.js";
+import { lessonWritingDrills } from './writing-drills.js';
 
 export interface ContentQuestion extends Question {
   answer: string;
   feedback: string;
 }
 export interface ContentLesson extends Omit<Lesson, "questions"> {
+  fourSkills?: FourSkillSnapshot;
   questions: ContentQuestion[];
   provenance?: {
     kind: "original" | "AI-SYNTHESIZED" | "licensed";
@@ -449,6 +452,7 @@ for (const course of courses) {
 }
 export function publicLesson(lesson: ContentLesson): Lesson {
   const {
+    fourSkills: _fourSkills,
     diagnostic: _diagnostic,
     assessmentReading: _assessmentReading,
     assessmentTiming: _assessmentTiming,
@@ -457,6 +461,7 @@ export function publicLesson(lesson: ContentLesson): Lesson {
   } = lesson;
   return {
     ...content,
+    ...lessonWritingDrills(lesson),
     questions: lesson.questions.map(publicQuestion),
   };
 }

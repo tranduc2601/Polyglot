@@ -62,6 +62,20 @@ try {
     const detail = await app.inject({ url: `/v1/lessons/${id}`, headers });
     assert.equal(detail.statusCode, 200, `${course.id}: detail`);
     assert.ok(detail.json().data.vocabulary.length);
+    assert.ok(detail.json().data.keyWordsForWriting.length);
+    assert.ok(Array.isArray(detail.json().data.targetCharacters));
+    if (course.language === "zh")
+      assert.ok(
+        detail
+          .json()
+          .data.targetCharacters.every(
+            (item: {
+              pinyin: string;
+              strokeCount: number;
+              meaning: { en: string };
+            }) => item.pinyin && item.strokeCount > 0 && item.meaning.en,
+          ),
+      );
     assert.ok(
       detail
         .json()

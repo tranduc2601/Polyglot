@@ -33,6 +33,15 @@ import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint
 import { createLearningObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
 import { registerVaultRoutes } from "./vault.js";
+import {
+  registerPlacementEvidence,
+  type PlacementPronunciation,
+} from "./placement-evidence.js";
+import {
+  localSpeechProvider,
+  type SpeechProvider,
+} from "../tutor/local-speech.js";
+import { createPlacementPronunciation } from "./placement-pronunciation.js";
 
 export async function createLearningApp({
   db,
@@ -43,6 +52,7 @@ export async function createLearningApp({
     enabled: process.env.COURSE_CHECKPOINTS_ENABLED === "1",
   },
   examObservations = { enabled: process.env.EXAM_OBSERVATIONS_ENABLED === "1" },
+  placement = { fourSkills: true },
 }: {
   db: Database;
   secret: string;
@@ -50,8 +60,17 @@ export async function createLearningApp({
   authorize?: PrincipalValidator;
   courseCheckpoints?: { enabled: boolean; publicRoot?: string };
   examObservations?: { enabled: boolean };
+  placement?: {
+    fourSkills?: boolean;
+    publicRoot?: string;
+    speech?: SpeechProvider;
+    pronunciation?: PlacementPronunciation;
+  };
 }) {
-  const repository = await createLearningRepository(db, courseCheckpoints);
+  const repository = await createLearningRepository(db, courseCheckpoints, {
+    ...placement,
+    publicRoot: placement.publicRoot ?? courseCheckpoints.publicRoot,
+  });
   const work = await createProductiveWorkRepository(db);
   const app = createService("learning", db);
   authorizeRequests(
@@ -60,6 +79,11 @@ export async function createLearningApp({
     authorize ?? identityValidator(secret, services?.identity),
   );
   registerVaultRoutes(app, secret);
+  registerPlacementEvidence(app, db, secret, {
+    speech: placement.speech ?? localSpeechProvider(),
+    pronunciation:
+      placement.pronunciation ?? (await createPlacementPronunciation(db)),
+  });
   const observationSchema =
     examObservations.enabled ||
     (

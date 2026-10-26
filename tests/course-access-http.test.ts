@@ -50,10 +50,17 @@ test("course access: preserve existing access, allow verified advanced entry and
       ).statusCode,
       201,
     );
-    assert.equal((await before.inject({
-      method: "POST", url: "/v1/enrollments", headers: headers(legacyUnplaced),
-      payload: { courseId: "en-c2", goals: [] },
-    })).statusCode, 201);
+    assert.equal(
+      (
+        await before.inject({
+          method: "POST",
+          url: "/v1/enrollments",
+          headers: headers(legacyUnplaced),
+          payload: { courseId: "en-c2", goals: [] },
+        })
+      ).statusCode,
+      201,
+    );
     await db.query(
       "UPDATE enrollments SET placement_level=1 WHERE user_id=$1",
       [old],
@@ -66,12 +73,26 @@ test("course access: preserve existing access, allow verified advanced entry and
     });
     const lesson = lessons.find((l) => l.courseId === "en-c2")!;
     const stillUnplaced = await app.inject({
-      method: "POST", url: "/v1/attempts", headers: headers(legacyUnplaced),
+      method: "POST",
+      url: "/v1/attempts",
+      headers: headers(legacyUnplaced),
       payload: { lessonId: lesson.id, mode: "practice" },
     });
-    assert.equal(stillUnplaced.statusCode, 409, "Legacy access without assessment must retain its original placement prerequisite");
+    assert.equal(
+      stillUnplaced.statusCode,
+      409,
+      "Legacy access without assessment must retain its original placement prerequisite",
+    );
     assert.equal(stillUnplaced.json().error.code, "PLACEMENT_REQUIRED");
-    assert.equal((await app.inject({url: "/v1/courses/en-c2", headers: headers(legacyUnplaced)})).json().data.access.entryAssessmentRequired, true);
+    assert.equal(
+      (
+        await app.inject({
+          url: "/v1/courses/en-c2",
+          headers: headers(legacyUnplaced),
+        })
+      ).json().data.access.entryAssessmentRequired,
+      true,
+    );
     assert.equal(
       (
         await app.inject({
@@ -312,13 +333,24 @@ test("course access: preserve existing access, allow verified advanced entry and
     assert.equal(preflight.headers["cache-control"], "private, no-store");
     const preview = preflight.json().data.preview;
     assert.equal(preflight.json().data.attempt, null);
-    assert.equal(preview.questionCount, 18);
+    assert.equal(preview.questionCount, 20);
+    assert.equal(preview.placement.version, "four-skills-v2");
+    assert.equal(preview.placement.sections[0].questionIds.length, 2);
+    assert.equal(
+      preview.placement.sections
+        .slice(1, 3)
+        .flatMap((section: { questionIds: string[] }) => section.questionIds)
+        .length,
+      18,
+      "the existing diagnostic coverage is preserved alongside listening",
+    );
     assert.ok(preview.durationSeconds >= 2700);
     assert.match(preview.id, /^[a-f0-9]{64}$/);
     assert.deepEqual(Object.keys(preview).sort(), [
       "courseId",
       "durationSeconds",
       "id",
+      "placement",
       "questionCount",
       "retakeOf",
       "timingPolicyRevision",
@@ -370,7 +402,7 @@ test("course access: preserve existing access, allow verified advanced entry and
     );
     assert.equal(
       foundationSnapshot.assessmentTiming?.version,
-      "placement-timing-v1",
+      "placement-timing-v2",
     );
     assert.equal(
       Number(placementDeadline.seconds),
@@ -393,7 +425,7 @@ test("course access: preserve existing access, allow verified advanced entry and
       foundationPlacement.json().data.expiresAt,
     );
     assert.deepEqual(foundationPlacement.json().data.timing, {
-      version: "placement-timing-v1",
+      version: "placement-timing-v2",
       durationSeconds: foundationSnapshot.assessmentTiming!.durationSeconds,
     });
     const foundationResult = await app.inject({

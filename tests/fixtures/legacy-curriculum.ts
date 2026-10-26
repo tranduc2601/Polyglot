@@ -25,7 +25,9 @@ async function installLegacyFixtures(db: Database) {
 }
 
 export async function createLegacyLearningRepository(db: Database) {
-  const repository = await createLearningRepository(db);
+  const repository = await createLearningRepository(db, undefined, {
+    fourSkills: false,
+  });
   await installLegacyFixtures(db);
   return repository;
 }
@@ -33,7 +35,10 @@ export async function createLegacyLearningRepository(db: Database) {
 export async function createLegacyLearningApp(
   options: Parameters<typeof createLearningApp>[0],
 ) {
-  const app = await createLearningApp(options);
+  const app = await createLearningApp({
+    ...options,
+    placement: { fourSkills: false, ...options.placement },
+  });
   try {
     await installLegacyFixtures(options.db);
     return app;

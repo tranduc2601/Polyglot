@@ -1,4 +1,9 @@
 import { useEffect, useState } from "react";
+import type { Attempt } from "../../../packages/contracts/index.js";
+import type {
+  PlacementEvidenceCommand,
+  PlacementEvidence,
+} from "../../../packages/contracts/placement.js";
 import type {
   VaultQuery,
   VaultPage,
@@ -123,6 +128,31 @@ export const getSupplementalLessons = (
 ) =>
   api<SupplementalLessonPage>(
     `/courses/${encodeURIComponent(courseId)}/supplemental-lessons?page=${page}&pageSize=${pageSize}`,
+    "GET",
+    undefined,
+    signal,
+  );
+
+export const startFourSkillPlacement = (
+  courseId: string,
+  options: { retakeOf?: string; previewId?: string } = {},
+  signal?: AbortSignal,
+) => api<Attempt>("/placement", "POST", { courseId, ...options }, signal);
+export const savePlacementEvidence = (
+  attemptId: string,
+  section: "speaking" | "handwriting",
+  command: PlacementEvidenceCommand,
+  signal?: AbortSignal,
+) =>
+  api<PlacementEvidence>(
+    `/attempts/${encodeURIComponent(attemptId)}/placement/${section}`,
+    "PUT",
+    command,
+    signal,
+  );
+export const getPlacementEvidence = (attemptId: string, signal?: AbortSignal) =>
+  api<Partial<Record<"speaking" | "handwriting", PlacementEvidence>>>(
+    `/attempts/${encodeURIComponent(attemptId)}/placement/evidence`,
     "GET",
     undefined,
     signal,

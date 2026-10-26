@@ -4,10 +4,14 @@ import {
   type ExamIntegrity,
   type Grade,
 } from "../../packages/contracts/index.js";
-import type { ExamObservation, ObservationAppendAck } from "../../packages/contracts/exam-observation.js";
+import type {
+  ExamObservation,
+  ObservationAppendAck,
+} from "../../packages/contracts/exam-observation.js";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { normalizeAnswer, type ContentLesson } from "./content.js";
+import { fourSkillOutcome } from "./placement-four-skills.js";
 
 export const initialPlacementIntegrity = (): ExamIntegrity => ({
   policyRevision: "tab-switch-stop-v1",
@@ -156,6 +160,7 @@ export async function finalizePlacementIntegrity(
     integrity,
     review: placementReview(row.content, row.saved_answers),
   };
+  Object.assign(result, fourSkillOutcome(row.content, result));
   const payloadHash = createHash("sha256")
     .update(
       JSON.stringify(

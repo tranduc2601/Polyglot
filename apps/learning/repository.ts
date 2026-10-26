@@ -65,6 +65,15 @@ import {
 } from "./placement-integrity.js";
 import type { ExamIntegrity } from "../../packages/contracts/index.js";
 import { installVaultLessons, supplementalLessons } from "./vault-lessons.js";
+import {
+  addFourSkillPlacement,
+  fourSkillOutcome,
+  fourSkillProfile,
+} from "./placement-four-skills.js";
+import {
+  migratePlacementEvidence,
+  readPlacementEvidence,
+} from "./placement-evidence.js";
 
 interface AttemptRow {
   id: string;
@@ -129,6 +138,9 @@ const attemptView = (row: AttemptRow) => ({
   courseId: row.course_id,
   lessonId: row.lesson_id,
   mode: row.mode,
+  ...(row.content.fourSkills
+    ? { placement: row.content.fourSkills.public }
+    : {}),
   ...(row.mode === "placement" && (row.exam_integrity || !row.submitted_at)
     ? { integrity: row.exam_integrity ?? initialPlacementIntegrity() }
     : {}),
@@ -136,8 +148,10 @@ const attemptView = (row: AttemptRow) => ({
     ...question,
     ...(row.content.diagnostic || row.content.assessmentReading
       ? {
-          passageId: (row.content.diagnostic ?? row.content.assessmentReading)!
-            .questionPassages[question.id],
+          passageId:
+            row.content.fourSkills?.questionPassages[question.id] ??
+            (row.content.diagnostic ?? row.content.assessmentReading)!
+              .questionPassages[question.id],
         }
       : row.content.unit
         ? { passageId: row.content.id }
@@ -145,8 +159,11 @@ const attemptView = (row: AttemptRow) => ({
   })),
   ...(row.content.diagnostic || row.content.assessmentReading
     ? {
-        passages: (row.content.diagnostic ?? row.content.assessmentReading)!
-          .passages,
+        passages: [
+          ...(row.content.fourSkills?.listeningPassages ?? []),
+          ...(row.content.diagnostic ?? row.content.assessmentReading)!
+            .passages,
+        ],
       }
     : row.content.unit
       ? {
@@ -177,6 +194,9 @@ export async function createLearningRepository(
   db: Database,
   checkpointOptions: { enabled: boolean; publicRoot?: string } = {
     enabled: false,
+  },
+  placementOptions: { fourSkills?: boolean; publicRoot?: string } = {
+    fourSkills: true,
   },
 ) {
   await db.migrate(
@@ -229,6 +249,7 @@ export async function createLearningRepository(
   await migrateCurriculumReleases(db);
   await migrateCurriculumUpgrades(db);
   await migratePlacementIntegrity(db);
+  await migratePlacementEvidence(db);
   await db.transaction(preserveExistingCurricula);
   await db.transaction(async (tx) => {
     for (const [code, name, state] of [
@@ -524,7 +545,25 @@ export async function createLearningRepository(
         "Hãy kiểm tra lại nội dung và thời lượng bài đầu vào.",
       );
     }
-    return { ...snapshot, assessmentTiming: timing };
+    const prepared = { ...snapshot, assessmentTiming: timing };
+    const result =
+      placementOptions.fourSkills === false
+        ? prepared
+        : await addFourSkillPlacement(
+            prepared,
+            course.language,
+            placementOptions.publicRoot,
+          );
+    if (
+      !result.assessmentTiming ||
+      result.assessmentTiming.durationSeconds > 14400
+    )
+      throw new AppError(
+        409,
+        "ASSESSMENT_UNAVAILABLE",
+        "Thời lượng đề vượt giới hạn.",
+      );
+    return result as typeof prepared;
   }
   function placementPreview(
     principal: Principal,
@@ -548,6 +587,7 @@ export async function createLearningRepository(
       questionCount: snapshot.questions.length,
       durationSeconds: snapshot.assessmentTiming.durationSeconds,
       timingPolicyRevision: snapshot.assessmentTiming.version,
+      ...(snapshot.fourSkills ? { placement: snapshot.fourSkills.public } : {}),
     };
   }
   return {
@@ -1287,6 +1327,16 @@ export async function createLearningRepository(
               }
             : {}),
         };
+        if (attempt.mode === "placement" && attempt.content.fourSkills) {
+          Object.assign(
+            result,
+            fourSkillOutcome(
+              attempt.content,
+              result,
+              await readPlacementEvidence(tx, principal.userId, id),
+            ),
+          );
+        }
         await tx.query(
           "UPDATE learning_attempts SET submitted_at=now(),payload_hash=$2 WHERE id=$1",
           [id, payloadHash],
@@ -1354,6 +1404,8 @@ export async function createLearningRepository(
                 }
               : { status: "unassessed" };
           }
+          if (result.skillBreakdown)
+            Object.assign(profile, fourSkillProfile(result.skillBreakdown));
           await tx.query(
             "UPDATE enrollments SET placement_level=$3,skill_profile=$4 WHERE user_id=$1 AND course_id=$2",
             [

@@ -94,13 +94,19 @@ export async function studyPlan(
       )
     ).rows;
     const grants = (await hasCourseAccessSchema(tx))
-      ? (await tx.query<{ target_course_id: string; source_kind: string }>(
-          "SELECT target_course_id,source_kind FROM course_access_grants WHERE user_id=$1",
-          [userId],
-        )).rows
+      ? (
+          await tx.query<{ target_course_id: string; source_kind: string }>(
+            "SELECT target_course_id,source_kind FROM course_access_grants WHERE user_id=$1",
+            [userId],
+          )
+        ).rows
       : null;
     const accessible = grants && new Set(grants.map((r) => r.target_course_id));
-    const earned = new Set(grants?.filter((r) => r.source_kind === "checkpoint").map((r) => r.target_course_id));
+    const earned = new Set(
+      grants
+        ?.filter((r) => r.source_kind === "checkpoint")
+        .map((r) => r.target_course_id),
+    );
     const available = enrolled.length
       ? (
           await tx.query<{
@@ -132,7 +138,8 @@ export async function studyPlan(
       enrollmentLimit: 20,
       enrollments: enrolled.map((e) => {
         const blocked = accessible !== null && !accessible.has(e.course_id);
-        const placement = e.placement_level ?? (earned.has(e.course_id) ? e.level : null);
+        const placement =
+          e.placement_level ?? (earned.has(e.course_id) ? e.level : null);
         const course =
           placement === null
             ? undefined
@@ -156,6 +163,26 @@ export async function studyPlan(
           placementLevel: e.placement_level,
           goals: e.goals,
           practice: blocked ? [] : e.practice,
+          placementRecommendations: (
+            ["listening", "reading", "typing", "speaking"] as const
+          )
+            .flatMap((skill) => {
+              const result = e.skill_profile[skill];
+              return result?.status === "assessed" &&
+                typeof result.score === "number" &&
+                Number.isFinite(result.score) &&
+                result.score >= 0 &&
+                result.score < 70
+                ? [
+                    {
+                      skill: skill === "typing" ? ("writing" as const) : skill,
+                      score: result.score,
+                      reason: "measured-weakness" as const,
+                    },
+                  ]
+                : [];
+            })
+            .sort((a, b) => a.score - b.score),
           weakSkills: (["reading", "typing"] as const)
             .flatMap((skill) => {
               const result = e.skill_profile[skill];

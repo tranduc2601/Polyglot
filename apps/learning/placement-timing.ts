@@ -2,7 +2,7 @@ import type { ContentQuestion } from "./content.js";
 import type { DiagnosticSnapshot } from "./diagnostic.js";
 
 export interface PlacementTiming {
-  version: "placement-timing-v1";
+  version: "placement-timing-v1" | "placement-timing-v2";
   durationSeconds: number;
   readingUnits: number;
   typingUnits: number;
