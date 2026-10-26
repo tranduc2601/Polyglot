@@ -70,6 +70,7 @@ export function registerPlacementEvidence(
   options: EvidenceOptions = {},
 ) {
   const scheduler = new FairScheduler(1, 4);
+  const recordingSlots = new Set<string>();
   const common = { requestId: { type: "string", format: "uuid" } };
   const skip = objectSchema({
     ...common,
@@ -142,6 +143,7 @@ export function registerPlacementEvidence(
         controller.signal,
         AbortSignal.timeout(18000),
       ]);
+      let ownsRecordingSlot = false;
       try {
         const work = async () => {
           const digest = createHash("sha256")
@@ -239,10 +241,38 @@ export function registerPlacementEvidence(
             }
           }
           const lease = randomUUID();
+          if (input.action === "record") {
+            if (recordingSlots.has(p.userId) || recordingSlots.size >= 5)
+              throw new AppError(
+                429,
+                "PLACEMENT_EVIDENCE_PENDING",
+                "Phần Nói đang được xử lý. Bạn có thể bỏ qua ngay.",
+              );
+            recordingSlots.add(p.userId);
+            ownsRecordingSlot = true;
+          }
           const admitted = await db.transaction(async (tx) => {
             const row = await owned(tx, true);
             const cached = await prior(tx);
             if (cached) return { row, cached };
+            const superseded = (
+              await tx.query(
+                `SELECT 1 FROM learning_placement_evidence_commands c JOIN learning_placement_evidence e ON e.attempt_id=c.attempt_id AND e.user_id=c.user_id
+               WHERE c.user_id=$1 AND c.request_id=$2 AND e.section=$3 AND e.evidence->>'requestId'<>c.request_id::text`,
+                [p.userId, input.requestId, section],
+              )
+            ).rows.length;
+            if (superseded) {
+              const receipt: PlacementEvidence = {
+                ...result,
+                reason: "superseded",
+              };
+              await tx.query(
+                "UPDATE learning_placement_evidence_commands SET result=$3,lease_until=NULL WHERE user_id=$1 AND request_id=$2",
+                [p.userId, input.requestId, JSON.stringify(receipt)],
+              );
+              return { row, cached: receipt };
+            }
             const claimed = await tx.query(
               `INSERT INTO learning_placement_evidence_commands(user_id,request_id,attempt_id,input_hash,result,lease_owner,lease_until)
             VALUES($1,$2,$3,$4,NULL,$5,clock_timestamp()+interval '90 seconds') ON CONFLICT(user_id,request_id) DO UPDATE SET
@@ -285,81 +315,98 @@ export function registerPlacementEvidence(
               },
             };
           else {
-            let durationSeconds: number;
-            try {
-              durationSeconds = pcm16WavDuration(input.wav, 30);
-            } catch {
-              throw new AppError(
-                400,
-                "SPEECH_AUDIO_INVALID",
-                "Cần WAV PCM16 mono 16kHz, tối đa 30 giây.",
-              );
-            }
-            result.recording = {
-              durationSeconds,
-              sha256: createHash("sha256")
-                .update(Buffer.from(input.wav, "base64"))
-                .digest("hex"),
-            };
-            result.reason = "assessment-provider-unavailable";
-            const reference =
-              row.content.fourSkills!.public.sections[3].referenceText;
-            if (options.speech) {
-              try {
-                const recognized = await options.speech({
-                  wav: input.wav,
-                  language: row.language,
-                  signal,
-                });
-                if (
-                  !recognized.transcript.trim() ||
-                  recognized.transcript.length > 2000 ||
-                  !recognized.engine.trim()
-                )
-                  throw Error("Invalid recognition");
-                result = {
-                  ...result,
-                  reason: "recognition-only",
-                  transcript: recognized.transcript,
-                  engine: recognized.engine,
-                  comparison: recognizedComparison(
-                    reference,
-                    recognized.transcript,
-                    row.language,
-                  ),
+            await scheduler.run(
+              p.userId,
+              async () => {
+                await owned(db);
+                const current = (
+                  await db.query<{ request_id: string }>(
+                    "SELECT evidence->>'requestId' AS request_id FROM learning_placement_evidence WHERE attempt_id=$1 AND user_id=$2 AND section=$3",
+                    [id, p.userId, section],
+                  )
+                ).rows[0];
+                if (current?.request_id !== input.requestId) {
+                  result.reason = "superseded";
+                  return;
+                }
+                let durationSeconds: number;
+                try {
+                  durationSeconds = pcm16WavDuration(input.wav, 30);
+                } catch {
+                  throw new AppError(
+                    400,
+                    "SPEECH_AUDIO_INVALID",
+                    "Cần WAV PCM16 mono 16kHz, tối đa 30 giây.",
+                  );
+                }
+                result.recording = {
+                  durationSeconds,
+                  sha256: createHash("sha256")
+                    .update(Buffer.from(input.wav, "base64"))
+                    .digest("hex"),
                 };
-              } catch {
                 result.reason = "assessment-provider-unavailable";
-              }
-            }
-            if (options.pronunciation) {
-              try {
-                const assessed = await options.pronunciation({
-                  wav: input.wav,
-                  reference,
-                  locale: row.language === "zh" ? "zh-CN" : "en-US",
-                  signal,
-                });
-                if (
-                  !Number.isFinite(assessed.score) ||
-                  assessed.score < 0 ||
-                  assessed.score > 100 ||
-                  !assessed.provider.trim()
-                )
-                  throw Error("Invalid acoustic assessment");
-                const { reason: _reason, ...observed } = result;
-                result = {
-                  ...observed,
-                  status: "assessed",
-                  score: assessed.score,
-                  assessedItems: 1,
-                  engine: assessed.provider,
-                  requiresHumanCalibration: true,
-                };
-              } catch {
-                result.reason = "assessment-provider-unavailable";
-              }
-            }
+                const reference =
+                  row.content.fourSkills!.public.sections[3].referenceText;
+                if (options.speech) {
+                  try {
+                    const recognized = await options.speech({
+                      wav: input.wav,
+                      language: row.language,
+                      signal,
+                    });
+                    if (
+                      !recognized.transcript.trim() ||
+                      recognized.transcript.length > 2000 ||
+                      !recognized.engine.trim()
+                    )
+                      throw Error("Invalid recognition");
+                    result = {
+                      ...result,
+                      reason: "recognition-only",
+                      transcript: recognized.transcript,
+                      engine: recognized.engine,
+                      comparison: recognizedComparison(
+                        reference,
+                        recognized.transcript,
+                        row.language,
+                      ),
+                    };
+                  } catch {
+                    result.reason = "assessment-provider-unavailable";
+                  }
+                }
+                if (options.pronunciation) {
+                  try {
+                    const assessed = await options.pronunciation({
+                      wav: input.wav,
+                      reference,
+                      locale: row.language === "zh" ? "zh-CN" : "en-US",
+                      signal,
+                    });
+                    if (
+                      !Number.isFinite(assessed.score) ||
+                      assessed.score < 0 ||
+                      assessed.score > 100 ||
+                      !assessed.provider.trim()
+                    )
+                      throw Error("Invalid acoustic assessment");
+                    const { reason: _reason, ...observed } = result;
+                    result = {
+                      ...observed,
+                      status: "assessed",
+                      score: assessed.score,
+                      assessedItems: 1,
+                      engine: assessed.provider,
+                      requiresHumanCalibration: true,
+                    };
+                  } catch {
+                    result.reason = "assessment-provider-unavailable";
+                  }
+                }
+              },
+              { signal },
+            );
           }
           signal.throwIfAborted();
           return db.transaction(async (tx) => {
@@ -399,13 +446,11 @@ export function registerPlacementEvidence(
             return result;
           });
         };
-        const data =
-          input.action === "record"
-            ? await scheduler.run(p.userId, work, { signal })
-            : await work();
+        const data = await work();
         reply.header("cache-control", "private, no-store");
         return { data };
       } finally {
+        if (ownsRecordingSlot) recordingSlots.delete(p.userId);
         reply.raw.removeListener("close", close);
       }
     },

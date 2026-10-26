@@ -261,6 +261,24 @@ test("speaking command reservations deduplicate across service instances; skip w
       429,
     );
     assert.equal(calls, 1);
+    const busy = await app.inject({
+      method: "PUT",
+      url,
+      headers,
+      payload: { ...payload, requestId: randomUUID() },
+    });
+    assert.equal(busy.statusCode, 429);
+    const stillPending = (
+      await app.inject({
+        url: `/v1/attempts/${attempt.id}/placement/evidence`,
+        headers,
+      })
+    ).json().data;
+    assert.equal(
+      stillPending.speaking.requestId,
+      payload.requestId,
+      "a rejected extra recording cannot replace the accepted pending evidence",
+    );
     const skipped = await peer.inject({
       method: "PUT",
       url,
@@ -349,6 +367,148 @@ test("speaking command reservations deduplicate across service instances; skip w
     release();
     await app.close();
     await peer.close();
+    await db.close();
+  }
+});
+
+test("a recording queued behind another account cannot overwrite its owner's later skip", async () => {
+  const db = await openDatabase({
+    name: `placement-queued-skip-${randomUUID()}`,
+  });
+  const secret = "fixture-queued-skip-key";
+  let release!: () => void,
+    entered!: () => void,
+    queued!: () => void,
+    calls = 0;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const started = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const received = new Promise<void>((resolve) => {
+    queued = resolve;
+  });
+  const queuedId = randomUUID();
+  const app = await createLearningApp({
+    db,
+    secret,
+    authorize: async (p) => p,
+    placement: {
+      pronunciation: async () => {
+        calls++;
+        entered();
+        await gate;
+        return {
+          score: 85,
+          provider: "fixture-acoustic",
+          requiresHumanCalibration: true,
+        };
+      },
+    },
+  });
+  app.addHook("preHandler", async (request) => {
+    if ((request.body as { requestId?: string })?.requestId === queuedId)
+      queued();
+  });
+  const actors = [0, 1].map(() => ({
+    authorization: `Bearer ${signAssertion({ userId: randomUUID(), sessionId: randomUUID(), role: "learner" }, secret)}`,
+  }));
+  try {
+    await publishFixtureCurriculum(
+      db,
+      "en-everyday",
+      lessons.filter((item) => item.courseId === "en-everyday"),
+    );
+    const urls: string[] = [];
+    for (const headers of actors) {
+      await app.inject({
+        method: "POST",
+        url: "/v1/enrollments",
+        headers,
+        payload: { courseId: "en-everyday", goals: [] },
+      });
+      const attempt = await app.inject({
+        method: "POST",
+        url: "/v1/placement",
+        headers,
+        payload: { courseId: "en-everyday" },
+      });
+      assert.equal(attempt.statusCode, 201);
+      urls.push(`/v1/attempts/${attempt.json().data.id}/placement/speaking`);
+    }
+    const record = (requestId: string) => ({
+      requestId,
+      action: "record",
+      consent: true,
+      wav: recordingFixture(),
+    });
+    const first = app
+      .inject({
+        method: "PUT",
+        url: urls[0]!,
+        headers: actors[0],
+        payload: record(randomUUID()),
+      })
+      .then((value) => value);
+    await started;
+    const second = app
+      .inject({
+        method: "PUT",
+        url: urls[1]!,
+        headers: actors[1],
+        payload: record(queuedId),
+      })
+      .then((value) => value);
+    await received;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const skipped = await app.inject({
+      method: "PUT",
+      url: urls[1]!,
+      headers: actors[1],
+      payload: {
+        requestId: randomUUID(),
+        action: "skip",
+        reason: "no-microphone",
+      },
+    });
+    assert.equal(skipped.statusCode, 200);
+    release();
+    assert.equal((await first).statusCode, 200);
+    const late = await second;
+    assert.equal(late.statusCode, 200);
+    assert.equal(late.json().data.reason, "superseded");
+    const saved = await app.inject({
+      url: urls[1]!.replace("/speaking", "/evidence"),
+      headers: actors[1],
+    });
+    assert.equal(saved.json().data.speaking.status, "skipped");
+    assert.equal(saved.json().data.speaking.score, null);
+    assert.equal(
+      calls,
+      1,
+      "superseded queued recording does not consume provider work",
+    );
+    await db.query(
+      "UPDATE learning_placement_evidence_commands SET result=NULL,lease_until=clock_timestamp()-interval '1 second' WHERE request_id=$1",
+      [queuedId],
+    );
+    const recovered = await app.inject({
+      method: "PUT",
+      url: urls[1]!,
+      headers: actors[1],
+      payload: record(queuedId),
+    });
+    assert.equal(recovered.statusCode, 200);
+    assert.equal(
+      recovered.json().data.reason,
+      "superseded",
+      "lease recovery cannot revive an older command after skip",
+    );
+    assert.equal(calls, 1);
+  } finally {
+    release();
+    await app.close();
     await db.close();
   }
 });
