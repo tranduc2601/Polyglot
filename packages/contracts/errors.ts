@@ -1,6 +1,13 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  MOCK_EXAM_NOT_FOUND: ['Không tìm thấy đề hoặc lượt thi của bạn.', 'This test or attempt was not found.', '未找到此试卷或你的练习。'],
+  MOCK_EXAM_UNAVAILABLE: ['Nguồn đề chưa sẵn sàng hoặc chưa có câu hỏi hoàn chỉnh.', 'The source is unavailable or has no complete questions yet.', '来源尚不可用或尚无完整题目。'],
+  MOCK_EXAM_STALE: ['Đề đã thay đổi. Hãy tải lại danh sách hoặc hoàn tất lượt đang làm.', 'The test changed. Reload the list or finish your active attempt.', '试卷已更新，请刷新列表或完成当前练习。'],
+  MOCK_ANSWER_CONFLICT: ['Có bản trả lời mới trên server. Hãy chọn bản muốn tiếp tục.', 'New answers exist on the server. Choose which version to continue.', '服务器上有更新的答案，请选择要继续使用的版本。'],
+  MOCK_SUBMIT_CONFLICT: ['Lượt thi đã được nộp với nội dung khác. Hãy mở kết quả đã lưu.', 'This attempt was submitted with different answers. Open the saved result.', '此练习已提交不同的答案，请打开已保存的结果。'],
+  MOCK_ATTEMPT_EXPIRED: ['Lượt thi đã kết thúc. Đáp án đến sau hạn không được tính.', 'This attempt ended. Answers arriving after the deadline are not counted.', '练习已结束，截止后收到的答案不计分。'],
+  MOCK_ATTEMPTS_BUSY: ['Bạn đang mở tám lượt thi. Hãy hoàn tất một lượt trước.', 'Eight attempts are active. Finish one before starting another.', '你有八个进行中的练习，请先完成其中一个。'],
   MEDIA_CONNECTION_FAILED: [
     "Không thể kết nối cuộc gọi. Hãy thử lại.",
     "Unable to connect the call. Try again.",

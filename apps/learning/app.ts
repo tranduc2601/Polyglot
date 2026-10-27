@@ -42,6 +42,7 @@ import {
   type SpeechProvider,
 } from "../tutor/local-speech.js";
 import { createPlacementPronunciation } from "./placement-pronunciation.js";
+import { registerTestbankRoutes } from "./testbank.js";
 
 export async function createLearningApp({
   db,
@@ -53,6 +54,7 @@ export async function createLearningApp({
   },
   examObservations = { enabled: process.env.EXAM_OBSERVATIONS_ENABLED === "1" },
   placement = { fourSkills: true },
+  testbank = {},
 }: {
   db: Database;
   secret: string;
@@ -66,6 +68,7 @@ export async function createLearningApp({
     speech?: SpeechProvider;
     pronunciation?: PlacementPronunciation;
   };
+  testbank?: { root?: string };
 }) {
   const repository = await createLearningRepository(db, courseCheckpoints, {
     ...placement,
@@ -79,6 +82,7 @@ export async function createLearningApp({
     authorize ?? identityValidator(secret, services?.identity),
   );
   registerVaultRoutes(app, secret);
+  await registerTestbankRoutes(app, db, secret, testbank);
   registerPlacementEvidence(app, db, secret, {
     speech: placement.speech ?? localSpeechProvider(),
     pronunciation:

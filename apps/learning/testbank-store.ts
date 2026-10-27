@@ -1,0 +1,195 @@
+import { readFile, stat } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { AppError } from "../../packages/runtime/security.js";
+import type {
+  MockExamQuestion,
+  MockExamSummary,
+  MockExamTask,
+  MockExamPassage,
+  MockExamQuery,
+  MockExamPage,
+} from "../../packages/contracts/testbank.js";
+
+export interface CompiledTestbankForm extends Omit<
+  MockExamSummary,
+  "questionCount" | "subjectiveTaskCount" | "warningCodes" | "passageKinds"
+> {
+  questions: (MockExamQuestion & {
+    correctOption: string;
+    rationale: string | null;
+  })[];
+  passages: MockExamPassage[];
+  subjectiveTasks: MockExamTask[];
+  solutionMarkdown: string;
+  issues: { code: string; line?: number; question?: string }[];
+}
+type Entry = Omit<MockExamSummary, "warningCodes"> & {
+  contentSha256: string;
+  issues: { code: string }[];
+};
+type Catalog = {
+  schemaVersion: 1;
+  revision: string;
+  sources: { sourcePath: string }[];
+  forms: Entry[];
+};
+const unavailable = () =>
+  new AppError(503, "MOCK_EXAM_UNAVAILABLE", "Ngân hàng đề chưa sẵn sàng.");
+const missing = () =>
+  new AppError(404, "MOCK_EXAM_NOT_FOUND", "Không tìm thấy đề thi.");
+const fold = (value: string) =>
+  value
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[đĐ]/g, "d")
+    .toLowerCase();
+export function mockExamSummary(
+  form: CompiledTestbankForm | Entry,
+): MockExamSummary {
+  return {
+    id: form.id,
+    revision: form.revision,
+    title: form.title,
+    language: form.language,
+    level: form.level,
+    status: form.status,
+    durationSeconds: form.durationSeconds,
+    timingBasis: form.timingBasis,
+    sourcePath: form.sourcePath,
+    sourceHash: form.sourceHash,
+    sourceStartLine: form.sourceStartLine,
+    sourceEndLine: form.sourceEndLine,
+    questionCount:
+      "questions" in form ? form.questions.length : form.questionCount,
+    subjectiveTaskCount:
+      "subjectiveTasks" in form
+        ? form.subjectiveTasks.length
+        : form.subjectiveTaskCount,
+    ...("declaredQuestionCount" in form
+      ? { declaredQuestionCount: form.declaredQuestionCount }
+      : {}),
+    passageKinds:
+      "passages" in form
+        ? [...new Set(form.passages.map((passage) => passage.kind))]
+        : form.passageKinds,
+    warningCodes: [...new Set(form.issues.map((issue) => issue.code))],
+    provenance: form.provenance,
+  };
+}
+export function createTestbankStore({
+  root = fileURLToPath(new URL("../../data/testbank/", import.meta.url)),
+} = {}) {
+  let pending: Promise<Catalog> | undefined;
+  async function catalog() {
+    pending ??= readFile(join(root, "index.json"), "utf8")
+      .then((text) => {
+        const value = JSON.parse(text) as Catalog;
+        if (
+          value.schemaVersion !== 1 ||
+          !/^[a-f0-9]{64}$/.test(value.revision) ||
+          !Array.isArray(value.forms) ||
+          !Array.isArray(value.sources) ||
+          value.forms.some(
+            (form) =>
+              !/^testbank-[a-f0-9]{24}$/.test(form.id) ||
+              !/^[a-f0-9]{64}$/.test(form.revision) ||
+              !Number.isSafeInteger(form.questionCount) ||
+              "questions" in form,
+          )
+        )
+          throw unavailable();
+        return value;
+      })
+      .catch(() => {
+        pending = undefined;
+        throw unavailable();
+      });
+    return pending;
+  }
+  return {
+    async search(query: MockExamQuery = {}): Promise<MockExamPage> {
+      const page = query.page ?? 1,
+        pageSize = query.pageSize ?? 20;
+      if (
+        !Number.isSafeInteger(page) ||
+        page < 1 ||
+        page > 100000 ||
+        !Number.isSafeInteger(pageSize) ||
+        pageSize < 1 ||
+        pageSize > 50 ||
+        (query.q?.length ?? 0) > 160 ||
+        (query.sourcePath?.length ?? 0) > 240 ||
+        (query.language &&
+          !["en", "zh", "vi", "trilingual"].includes(query.language))
+      )
+        throw new AppError(400, "INVALID_INPUT", "Bộ lọc không hợp lệ.");
+      const data = await catalog(),
+        terms = fold(query.q ?? "")
+          .split(/\s+/)
+          .filter(Boolean);
+      const all = data.forms.filter(
+        (form) =>
+          (!query.sourcePath || form.sourcePath === query.sourcePath) &&
+          (!query.language || form.language === query.language) &&
+          terms.every((term) =>
+            fold(
+              form.title + " " + form.sourcePath.replaceAll("-", " "),
+            ).includes(term),
+          ),
+      );
+      return {
+        revision: data.revision,
+        items: all
+          .slice((page - 1) * pageSize, page * pageSize)
+          .map(mockExamSummary),
+        total: all.length,
+        page,
+        pageSize,
+        hasNextPage: page * pageSize < all.length,
+        sourceCount: data.sources.length,
+      };
+    },
+    async summary(id: string) {
+      const item = (await catalog()).forms.find((form) => form.id === id);
+      if (!item) throw missing();
+      return mockExamSummary(item);
+    },
+    async get(id: string, revision: string): Promise<CompiledTestbankForm> {
+      const item = (await catalog()).forms.find((form) => form.id === id);
+      if (!item) throw missing();
+      if (item.revision !== revision)
+        throw new AppError(409, "MOCK_EXAM_STALE", "Đề đã được cập nhật.");
+      try {
+        const path = join(root, "forms", `${item.id}.${item.revision}.json`),
+          info = await stat(path);
+        if (!info.isFile() || info.size > 2 * 1024 * 1024) throw unavailable();
+        const bytes = await readFile(path);
+        if (
+          createHash("sha256").update(bytes).digest("hex") !==
+          item.contentSha256
+        )
+          throw unavailable();
+        const form = JSON.parse(bytes.toString("utf8")) as CompiledTestbankForm;
+        if (
+          form.id !== item.id ||
+          form.revision !== revision ||
+          form.questions.length > 256 ||
+          form.subjectiveTasks.length > 128 ||
+          form.questions.some(
+            (question) =>
+              !question.options.some(
+                (option) => option.id === question.correctOption,
+              ),
+          )
+        )
+          throw unavailable();
+        return form;
+      } catch (error) {
+        if (error instanceof AppError) throw error;
+        throw unavailable();
+      }
+    },
+  };
+}
