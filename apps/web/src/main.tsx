@@ -32,6 +32,7 @@ import { Alert } from "./ui.js";
 import { Dashboard, Catalog, CoursePage, History, Settings } from "./study.js";
 import { LessonPage } from "./lesson.js";
 import { CourseCheckpointPage } from "./course-checkpoint.js";
+import { MockExamCatalog, MockExamWorkspace } from "./mock-exams.js";
 import { Practice, Rankings } from "./community.js";
 import { Library } from "./library.js";
 import { Workshop } from "./workshop.js";
@@ -381,6 +382,12 @@ function App() {
   const [page, id] = path.split("/");
   let content: React.ReactNode;
   switch (page) {
+    case "mock-exams":
+      content = <MockExamCatalog key={`${user.id}:${id ?? "all"}`} sourcePath={id} />;
+      break;
+    case "mock-attempt":
+      content = <MockExamWorkspace key={`${user.id}:${id}`} id={id!} />;
+      break;
     case "courses":
       content = id ? (
         <CoursePage key={`${user.id}:${id}`} id={id} />

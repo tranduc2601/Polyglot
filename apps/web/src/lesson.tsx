@@ -257,6 +257,9 @@ export function LessonPage({
                 {assessmentCopy(locale).minutes}
               </p>
               <p className="exam-policy">{examFeedbackCopy(locale).policy}</p>
+              <button type="button" disabled={busy} onClick={() => go('mock-exams')}>
+                {locale === 'vi' ? 'Làm đề thi thử' : locale === 'zh' ? '开始模拟练习' : 'Practice Test'}
+              </button>
               <button
                 className="primary"
                 disabled={busy}
