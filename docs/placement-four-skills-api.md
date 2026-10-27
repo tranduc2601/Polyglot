@@ -6,6 +6,8 @@ New English/Chinese placements issued by `POST /api/v1/placement` default to `fo
 
 Preparation/resume: `GET /api/v1/courses/:id/placement/preparation` returns the existing `PlacementPreparation` with optional preview `placement` metadata. Merely reading it starts no attempt/deadline. The preview hash binds all questions/media/timing; stale previews409. Timing v2 preserves the existing text workload and adds two listening passes, question time and speaking time; unsupported budgets are rejected, never clipped. Existing saved-answer/submit/finish/abandon/observation endpoints remain authoritative. New items still fit the supported EN/ZH answer budget.
 
+An expired existing placement is settled through the existing owner-locked deadline path before preparation returns it. The response includes the same attempt ID/deadline, `state:'submitted'` and frozen `result` with `outcome:'deadline'`, using only server-saved answers. An active attempt remains open; reading preparation never starts or extends a clock, and a new retake still requires the explicit retake command. Render a returned result before mounting assessment/observation controls. This avoids attempting to claim an observation session for an already-expired attempt.
+
 Client functions in `apps/web/src/api.ts`: `startFourSkillPlacement(courseId, {retakeOf?,previewId?}, signal?)`; `savePlacementEvidence(attemptId, section, command, signal?)`; `getPlacementEvidence(attemptId, signal?)`. The caller keeps a stable UUID `requestId` when retrying an unchanged command. All evidence routes require the validated owner session and private/no-store responses.
 
 | Route | Input / output |

@@ -1,4 +1,5 @@
 import type { Database } from "../../packages/runtime/database.js";
+import { AppError } from "../../packages/runtime/security.js";
 import {
   createService,
   authorizeRequests,
@@ -200,13 +201,19 @@ export async function createLearningApp({
         ),
       },
     },
-    async (request) => ({
-      data: await repository.placementPreparation(
-        principalOf(request, secret),
-        request.params.id,
-        request.query.retakeOf,
-      ),
-    }),
+    async (request) => {
+      const principal = principalOf(request, secret);
+      const data = await repository.placementPreparation(principal, request.params.id, request.query.retakeOf);
+      if (data.attempt && !("result" in data.attempt && data.attempt.result)) {
+        try {
+          const result = await repository.submit(principal, data.attempt.id, {}, true);
+          return { data: { ...data, attempt: { ...data.attempt, state: "submitted" as const, result } } };
+        } catch (error) {
+          if (!(error instanceof AppError) || error.code !== "ATTEMPT_NOT_EXPIRED") throw error;
+        }
+      }
+      return { data };
+    },
   );
   app.get<{ Params: { id: string; questionId: string } }>(
     "/v1/attempts/:id/practice-context/:questionId",
