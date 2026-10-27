@@ -386,7 +386,7 @@ html[data-presentation-mode="cinematic"] .course-art {
 }
 
 /* Volumetric 3D Tactile Buttons in Cinematic Mode */
-html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day) {
+html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):not(.sino-vietnamese-tag) {
   position: relative;
   --btn-depth: rgba(0, 0, 0, 0.18);
   box-shadow: 
@@ -399,7 +399,7 @@ html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(
   transform: translateY(0);
 }
 
-html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):hover:not(:disabled) {
+html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):not(.sino-vietnamese-tag):hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
@@ -407,7 +407,7 @@ html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(
     0 14px 22px rgba(0, 0, 0, 0.12);
 }
 
-html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):active:not(:disabled) {
+html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):not(.sino-vietnamese-tag):active:not(:disabled) {
   transform: translateY(3px) !important;
   box-shadow: 
     inset 0 1px 0 rgba(0, 0, 0, 0.2),
@@ -3590,6 +3590,11 @@ html[data-theme="light"] .gateway-assistant-container {
 .level-card-info strong,
 .level-card-info p {
   overflow-wrap: anywhere;
+}
+
+html[data-presentation-mode="cinematic"] .workspace button.sino-vietnamese-tag {
+  transform: none !important;
+  transition: none !important;
 }
 
 .spatial-course-capsule button {
