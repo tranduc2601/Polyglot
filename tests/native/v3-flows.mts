@@ -35,6 +35,8 @@ try{
   page.on('dialog',dialog=>void dialog.accept());
    const snapshot=async(name:string)=>{
     await writeFile(resolve(out,'progress.json'),JSON.stringify({key,stage,snapshot:name,phase:'settling',at:new Date().toISOString()}));
+    await page.waitForFunction(()=>document.fonts.status==='loaded',undefined,{timeout:5000});
+    if(name==='vault-drawer')await page.waitForFunction(()=>{const panel=document.querySelector('.vault-drawer-panel');if(!panel)return false;const rect=panel.getBoundingClientRect();return rect.width>0&&rect.height>0&&rect.left>=-1&&rect.right<=innerWidth+1;},undefined,{timeout:5000});
     let previous='',stable=0,samples=0,layout:Awaited<ReturnType<typeof bounds>>|undefined;
     for(;samples<24;samples++){
      const check=await bounds(page,true),signature=check.scrollWidth+':'+check.geometry;

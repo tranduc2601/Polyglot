@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { chromium } from '@playwright/test';
+
+const base='http://localhost:5174',out=resolve('docs/v3-evidence/mock-exam-live');await mkdir(out,{recursive:true});
+const qa=JSON.parse(await readFile('../../polyglot-workspace/v3-20261027/qa-account.json','utf8'));
+const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+const errors:string[]=[];
+const failedResources:{url:string;status:number}[]=[];
+try{
+  const context=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+  await context.addCookies(qa.cookie.split('; ').map((pair:string)=>{const at=pair.indexOf('=');return {name:pair.slice(0,at),value:pair.slice(at+1),url:base,httpOnly:true,sameSite:'Lax' as const};}));
+  const preferences=await context.request.patch(base+'/api/v1/me/preferences',{headers:{origin:base},data:{presentationMode:'basic',uiLocale:'vi'}});assert.equal(preferences.status(),200);
+  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
+  page.on('response',response=>{if(response.status()>=400)failedResources.push({url:response.url(),status:response.status()});});
+  await page.goto(base+'/#mock-exams/'+encodeURIComponent('testbank-english-proficiency-20-tests.md'));
+  await page.locator('.mock-exam-catalog').waitFor({timeout:12000});
+  const first=page.locator('.mock-exam-card').filter({hasText:'Weekend Travel'});await first.getByRole('button',{name:'Làm đề thi thử',exact:true}).click();
+  await page.locator('.mock-exam-workspace').waitFor();const attemptId=new URL(page.url()).hash.split('/').at(-1)!;
+  await page.getByRole('radio',{name:/B.*6:30 AM/}).check();
+  await page.getByRole('button',{name:'Lưu bản nháp',exact:true}).click();
+  await page.getByTestId('mock-save-status').getByText('Đã lưu', {exact:true}).waitFor();
+  const before=(await(await context.request.get(base+'/api/v1/mock-attempts/'+attemptId)).json()).data;
+  assert.equal(before.answers[before.questions[0].id],'B');assert.equal(before.result,null);
+  assert.doesNotMatch(JSON.stringify(before),/"(?:correctOption|solutionMarkdown|rationale)"/);
+  await page.evaluate(()=>{Date.now=()=>0;});
+  const time=await page.getByTestId('mock-server-timer').innerText();
+  assert.match(time,/\d+:\d\d/);
+  const timerParts=time.split(':').map(Number),remaining=timerParts[0]!*60+timerParts[1]!;
+  const serverRemaining=(Date.parse(before.expiresAt)-Date.parse(before.serverTime))/1000;
+  assert.ok(remaining>=serverRemaining-5&&remaining<=serverRemaining+1,'Displayed timer must still track server deadline after Date.now is replaced');
+  await page.reload();await page.getByRole('radio',{name:/B.*6:30 AM/}).waitFor();assert.equal(await page.getByRole('radio',{name:/B.*6:30 AM/}).isChecked(),true);
+  const resumed=(await(await context.request.get(base+'/api/v1/mock-attempts/'+attemptId)).json()).data;assert.equal(resumed.id,before.id);assert.equal(resumed.expiresAt,before.expiresAt);
+  await page.screenshot({path:resolve(out,'attempt.png'),fullPage:true});
+  await page.getByRole('button',{name:'Nộp bài',exact:true}).click();
+  await page.locator('.mock-exam-result').waitFor();
+  const after=(await(await context.request.get(base+'/api/v1/mock-attempts/'+attemptId)).json()).data;
+  assert.equal(after.result.correct,1);assert.equal(after.result.total,8);assert.equal(after.result.score,13);assert.equal(after.result.questions[0].correctOption,'B');
+  assert.match(await page.locator('.mock-exam-result').innerText(),/6:30 AM/);
+  await page.screenshot({path:resolve(out,'result.png'),fullPage:true});
+  assert.deepEqual(errors,[],JSON.stringify(failedResources));
+  const result={at:new Date().toISOString(),passed:true,scope:'Actual main HTTP and browser; dedicated QA learner; no response fixture',attemptId,questions:8,correct:1,score:13,savedDraft:true,reloadKeepsDeadline:true,clientClockIgnored:true,keysOnlyAfterSubmission:true,consoleErrors:errors};
+  await writeFile(resolve(out,'result.json'),JSON.stringify(result,null,2)+'\n');console.log(JSON.stringify(result));
+}finally{await browser.close();}
