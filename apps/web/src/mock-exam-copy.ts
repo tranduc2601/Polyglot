@@ -1,6 +1,7 @@
 import type { Locale } from "../../../packages/contracts/index.js";
 const copy = {
   vi: {
+    stage:'Chặng',completeStage:'Hoàn tất chặng này',adaptivePractice:'Ngưỡng luyện tập chưa được hiệu chuẩn; có thể kết thúc sớm, không cấp chứng chỉ trình độ.',stageMoved:'Đã chuyển chặng. Câu trả lời chặng trước đã được khóa theo bản lưu server.',
     title: "Luyện thi từ Kho học liệu",
     intro:
       "Đề luyện tập do AI tổng hợp, chưa được hiệu chuẩn độc lập. Điểm trắc nghiệm không phải chứng chỉ trình độ.",
@@ -46,6 +47,7 @@ const copy = {
       "Trình duyệt không giữ được bản nháp cục bộ. Hãy lưu lên server trước khi rời trang.",
   },
   en: {
+    stage:'Stage',completeStage:'Complete this stage',adaptivePractice:'Uncalibrated practice thresholds may end the test early; no proficiency certificate is awarded.',stageMoved:'Stage changed. The previous stage is locked using its server-saved answers.',
     title: "Practice tests from the vault",
     intro:
       "AI-synthesized practice material without independent calibration. Objective scores are not proficiency certificates.",
@@ -92,6 +94,7 @@ const copy = {
       "This browser could not retain a local draft. Save to the server before leaving.",
   },
   zh: {
+    stage:'阶段',completeStage:'完成本阶段',adaptivePractice:'练习阈值未经校准，可能提前结束；不颁发语言能力证书。',stageMoved:'已切换阶段。上一阶段已按服务器保存的答案锁定。',
     title: "资料库模拟练习",
     intro: "这些练习由AI合成，尚未经过独立校准。客观题分数不代表语言能力证书。",
     practice: "开始模拟练习",

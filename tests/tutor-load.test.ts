@@ -37,6 +37,16 @@ test("failed questions count toward the server-owned rate limit and provider cir
       payload: { lessonId: "en-introductions", locale: "en", question },
     });
   try {
+    // Keep these assertions inside one server-owned minute, then explicitly cross its boundary.
+    await db.exec(`
+      CREATE SCHEMA fixture_clock;
+      CREATE TABLE fixture_clock.time_value(value TIMESTAMPTZ NOT NULL);
+      INSERT INTO fixture_clock.time_value VALUES('2000-01-01T00:00:59.999Z');
+      CREATE FUNCTION fixture_clock.clock_timestamp() RETURNS TIMESTAMPTZ LANGUAGE SQL VOLATILE
+        AS 'SELECT value FROM fixture_clock.time_value';
+      SET search_path TO fixture_clock,pg_catalog,public;
+    `);
+    assert.equal(new Date((await db.query<{value:Date}>('SELECT clock_timestamp() AS value')).rows[0]!.value).toISOString(),'2000-01-01T00:00:59.999Z');
     for (let i = 0; i < 4; i++) {
       const reply = await ask('What does "student" mean?');
       assert.equal(reply.statusCode, 200);
@@ -53,6 +63,10 @@ test("failed questions count toward the server-owned rate limit and provider cir
       (await db.query("SELECT id FROM tutor_history")).rows.length,
       4,
     );
+    assert.equal((await db.query('SELECT count FROM tutor_help_rate')).rows.length,1);
+    await db.query("UPDATE fixture_clock.time_value SET value='2000-01-01T00:01:00Z'");
+    assert.equal((await ask('What does "student" mean?')).statusCode,200);
+    assert.equal((await db.query('SELECT count FROM tutor_help_rate')).rows.length,2);
   } finally {
     await app.close();
     await db.close();

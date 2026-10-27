@@ -23,7 +23,7 @@ const solutionHeading = (value) =>
     value,
   );
 const modelHeading = (value) =>
-  /benchmark.*(?:essay|response)|model\s*(?:essay|writing|answer)|bài luận mẫu|bài nói mẫu|范文|参考范文/iu.test(
+  /benchmark.*(?:essay|response)|model\s*(?:essay|writing|answer|response)|bài luận mẫu|bài nói mẫu|范文|参考范文/iu.test(
     value,
   );
 function formHeading(value) {
@@ -358,6 +358,10 @@ function parseForm(
       issues.push({ code: "SOURCE_OUTLINE_INCOMPLETE", line: index + 1 });
       continue;
     }
+    if (!current && line && !/^---+$/.test(line) && ["writing", "speaking"].includes(sectionKind)) {
+      current = { sourceNumber: `task-${index}`, prompt: line, options: [], keys: new Set(), notes: [], section, sectionKind, line: index + 1 };
+      continue;
+    }
     if (current && line && !/^---+$/.test(line)) {
       if (current.options.length) current.options.at(-1).text += "\n" + line;
       else current.prompt += "\n" + line;
@@ -465,6 +469,9 @@ function parseForm(
       skill: item.sectionKind === "script" ? "text-script" : "reading",
     });
   }
+  const adaptiveComplete=declaredQuestionCount===100&&questions.length===100&&new Set(questions.map(question=>question.sourceNumber)).size===100&&questions.every(question=>Number.isInteger(+question.sourceNumber)&&+question.sourceNumber>=1&&+question.sourceNumber<=100);
+  if(adaptiveComplete){questions.sort((a,b)=>+a.sourceNumber-+b.sourceNumber);for(let index=issues.length-1;index>=0;index--)if(issues[index].code==='SOURCE_OUTLINE_INCOMPLETE')issues.splice(index,1);}
+  else if(declaredQuestionCount===100&&questions.length>=100)issues.push({code:'ADAPTIVE_ITEM_NUMBERS_INCOMPLETE'});
   if (
     declaredQuestionCount &&
     questions.length < declaredQuestionCount &&
@@ -499,6 +506,7 @@ function parseForm(
       "INCOMPLETE_ITEM",
       "CONFLICTING_KEY",
       "MISSING_KEY",
+      "ADAPTIVE_ITEM_NUMBERS_INCOMPLETE",
     ].includes(issue.code),
   );
   const form = {
@@ -521,6 +529,7 @@ function parseForm(
       : Math.min(10800, Math.max(600, questions.length * 90)),
     timingBasis: minutes ? "source" : "practice-policy-v1",
     ...(declaredQuestionCount ? { declaredQuestionCount } : {}),
+    ...(adaptiveComplete?{adaptive:{version:'three-stage-practice-v1',stages:[{questionCount:30,advanceCorrect:18},{questionCount:40,advanceCorrect:32},{questionCount:30,advanceCorrect:null}]},language:'trilingual',level:'A1-C2 / HSK1-9'}:{}),
     questions,
     passages: passages.filter((passage) =>
       [...questions, ...subjectiveTasks].some(
@@ -659,6 +668,7 @@ export async function buildTestbankIndex({ sourceRoot, outputRoot }) {
   };
   const path = join(outputRoot, "index.json"),
     temporary = path + "." + process.pid + ".tmp";
+  for(const source of sources)if(sha(await readFile(join(sourceRoot,source.sourcePath)))!==source.sha256)throw Error('Source changed during compilation: '+source.sourcePath);
   await writeFile(temporary, JSON.stringify(catalog) + "\n", { flag: "wx" });
   await rename(temporary, path);
   return {

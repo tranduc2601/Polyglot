@@ -10,6 +10,7 @@ export interface MockExamQuestion {
   passageId?: string;
   skill: "reading" | "text-script";
 }
+export interface MockAdaptivePlan {version:'three-stage-practice-v1';stages:{questionCount:number;advanceCorrect:number|null}[]}
 export interface MockExamTask {
   id: string;
   kind: "writing" | "speaking" | "written-response" | "ungraded-choice";
@@ -25,6 +26,7 @@ export interface MockExamPassage {
   text: string;
 }
 export interface MockExamSummary {
+  adaptive?:MockAdaptivePlan;
   id: string;
   revision: string;
   title: string;
@@ -84,6 +86,7 @@ export interface MockExamResult {
   solutionMarkdown: string;
 }
 export interface MockExamAttempt {
+  adaptive?:{currentStage:number;totalStages:number;maximumQuestions:number};
   id: string;
   scope: "mock-exam";
   form: MockExamSummary;
@@ -107,3 +110,4 @@ export interface SaveMockExam {
 export interface SubmitMockExam extends SaveMockExam {
   requestId: string;
 }
+export interface AdvanceMockStage {requestId:string;expectedStage:number;expectedRevision:number}

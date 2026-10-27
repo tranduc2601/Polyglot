@@ -2,6 +2,7 @@ import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
+import {validMockAdaptive} from './mock-adaptive.js';
 import { AppError } from "../../packages/runtime/security.js";
 import type {
   MockExamQuestion,
@@ -49,6 +50,7 @@ export function mockExamSummary(
   form: CompiledTestbankForm | Entry,
 ): MockExamSummary {
   return {
+    ...(form.adaptive?{adaptive:structuredClone(form.adaptive)}:{}),
     id: form.id,
     revision: form.revision,
     title: form.title,
@@ -174,6 +176,7 @@ export function createTestbankStore({
         const form = JSON.parse(bytes.toString("utf8")) as CompiledTestbankForm;
         if (
           form.id !== item.id ||
+          !validMockAdaptive(form) ||
           form.revision !== revision ||
           form.questions.length > 256 ||
           form.subjectiveTasks.length > 128 ||

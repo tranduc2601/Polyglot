@@ -326,6 +326,10 @@ export function registerCommunityMediaRoutes(
     if (throttled.has(request)) reply.header("retry-after", "1");
     return payload;
   });
+  app.get('/v1/media/capabilities', async request => {
+    principalOf(request, secret);
+    return { data: { enabled: (await resolveStore()) !== null } };
+  });
   app.get<{ Querystring: { deviceId: string } }>(
     "/v1/media/preferences",
     { schema: { querystring: objectSchema({ deviceId: uuidSchema }) } },

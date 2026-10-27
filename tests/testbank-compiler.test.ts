@@ -13,6 +13,27 @@ const parse = (text: string, sourcePath = "testbank-fixture-20-tests.md") => {
   return compiler.parseTestbankMarkdown!(text, { sourcePath });
 };
 
+test('the real English Test01 retains its standalone authored writing prompt as unassessed, separate from model solutions',async()=>{
+ const source=await readFile(resolve('tests/fixtures/english-test01-writing.md'),'utf8');
+ const form=parse(source,'testbank-english-proficiency-20-tests.md').forms[0]!;
+ assert.equal(form.questions.length,8);
+ assert.ok(form.subjectiveTasks.some(task=>task.kind==='writing'&&task.assessed===false&&task.prompt.includes('Write a short message (30–45 words) to Sarah')),'Authored standalone writing task must not disappear');
+ assert.doesNotMatch(JSON.stringify(form.subjectiveTasks),/Model Writing|Western Bus Station at 6:30 AM/);
+});
+
+test('standalone multi-paragraph speaking instructions survive while model and solution text stays private',()=>{
+ const form=parse('## Test 01: Oral practice\n### Part 1: Speaking\nDescribe your neighborhood.\nInclude two places and explain why you enjoy visiting them.\n### Model response\nPRIVATE ORAL MODEL\n### Answer Key\nPRIVATE RUBRIC\n').forms[0]!;
+ assert.equal(form.subjectiveTasks.length,1);assert.equal(form.subjectiveTasks[0]!.kind,'speaking');assert.match(form.subjectiveTasks[0]!.prompt,/Describe your neighborhood[\s\S]*Include two places/);assert.doesNotMatch(JSON.stringify(form.subjectiveTasks),/PRIVATE/);
+});
+
+test('only a fully authored numbered100-item source enables30/40/30adaptive stages; source order is normalized without inventing items',()=>{
+ const items=Array.from({length:100},(_,index)=>100-index).map(number=>`${number}. Authored item ${number}.\nA. first\nB. second\nC. third\nD. fourth\nKey: B | Source explanation ${number}.`).join('\n');
+ const form=parse('# Adaptive source\n*(Các câu từ Q16 đến Q30 là outline cũ).*\n'+items,'testbank-adaptive-placement-suite-100q.md').forms[0]!;
+ assert.equal(form.questions.length,100);assert.deepEqual(form.adaptive?.stages.map(stage=>stage.questionCount),[30,40,30]);
+ assert.deepEqual(form.questions.map(question=>Number(question.sourceNumber)),Array.from({length:100},(_,index)=>index+1));
+ assert.equal(form.status,'ready');assert.ok(form.questions.every(question=>question.rationale?.includes('Source explanation')));
+});
+
 test("Chinese decimal questions and bulleted English Items remain playable unassessed source tasks", () => {
   const chinese = parse(
     "## 第8套试卷：HSK 7–9\n### 第一部分：高级阅读\nA source passage containing sufficient context.\n**第 1.1 题（深层机理解析）：**\n解释这一机制。\n**第1.2题（对比分析）：**\n比较两种方法。\n### 第二部分：学术写作\n**写作任务（学术争鸣论文）：**\n撰写一篇学术论文。\n### 第五部分：标准答案与解析\n第1.1题：PRIVATE ANSWER\n",
@@ -93,7 +114,7 @@ test("testbank compiler supports decimal question labels and explicit per-item r
 
 test("testbank compiler never manufactures missing adaptive questions or keys for an outline", async () => {
   const source = await readFile(
-    "../../TaiLieu/testbank-adaptive-placement-suite-100q.md",
+    "tests/fixtures/adaptive-original-35.md",
     "utf8",
   );
   const result = parse(source, "testbank-adaptive-placement-suite-100q.md");

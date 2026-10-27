@@ -4,6 +4,7 @@ import {
   getMockAttempt,
   saveMockAnswers,
   submitMockExam,
+  advanceMockStage,
   type MockExamAttempt,
 } from "./mock-exam-api.js";
 
@@ -16,6 +17,8 @@ export function useMockExamState(id: string, userId: string) {
     [busy, setBusy] = useState(false),
     [conflict, setConflict] = useState<MockExamAttempt | null>(null),
     [localUnavailable, setLocalUnavailable] = useState(false);
+  const [stageMoved,setStageMoved]=useState(false);
+  const advanceIntent=useRef<{requestId:string;expectedStage:number;expectedRevision:number}|null>(null);
   const alive = useRef(false),
     controller = useRef<AbortController | null>(null),
     current = useRef<MockExamAttempt | null>(null),
@@ -33,7 +36,7 @@ export function useMockExamState(id: string, userId: string) {
     try {
       sessionStorage.setItem(
         storageKey,
-        JSON.stringify({ answers: draft.current, revision: version.current }),
+        JSON.stringify({ answers: draft.current, revision: version.current, stage: current.current?.adaptive?.currentStage ?? null }),
       );
     } catch {
       if (alive.current) setLocalUnavailable(true);
@@ -46,8 +49,16 @@ export function useMockExamState(id: string, userId: string) {
       if (alive.current) setLocalUnavailable(true);
     }
   }
+  function outdated(data: MockExamAttempt) {
+    return data.revision < version.current ||
+      (!!current.current?.result && !data.result) ||
+      (data.adaptive && current.current?.adaptive &&
+        data.adaptive.currentStage < current.current.adaptive.currentStage);
+  }
   function receive(data: MockExamAttempt) {
-    if (!alive.current) return;
+    if (!alive.current || outdated(data)) return;
+    const stageChanged=current.current?.adaptive&&data.adaptive&&current.current.adaptive.currentStage!==data.adaptive.currentStage;
+    if(stageChanged){draft.current=data.answers;version.current=data.revision;setAnswers(data.answers);ack.current=generation.current;setStatus('saved');setConflict(null);blocked.current=false;clearDraft();advanceIntent.current=null;setStageMoved(true);}
     current.current = data;
     setAttempt(data);
     anchor.current = {
@@ -74,7 +85,7 @@ export function useMockExamState(id: string, userId: string) {
   }
   async function sync() {
     const data = await getMockAttempt(id, controller.current?.signal);
-    if (!alive.current) return;
+    if (!alive.current || outdated(data)) return;
     if (!data.result && data.revision > version.current && !saving.current) {
       if (generation.current > ack.current) {
         blocked.current = true;
@@ -103,7 +114,8 @@ export function useMockExamState(id: string, userId: string) {
             "MOCK_ANSWER_CONFLICT",
             "Conflicting saved answers",
           );
-        const token = generation.current,
+      const stageAtSave=current.current?.adaptive?.currentStage;
+      const token = generation.current,
           snapshot = { ...draft.current };
         saving.current = true;
         setStatus("saving");
@@ -114,7 +126,8 @@ export function useMockExamState(id: string, userId: string) {
             controller.current?.signal,
           );
           if (!alive.current) return;
-          version.current = result.revision;
+        if(current.current?.adaptive?.currentStage!==stageAtSave)return;
+        version.current = result.revision;
           ack.current = token;
           setStatus(generation.current === token ? "saved" : "pending");
           setError(null);
@@ -183,6 +196,22 @@ export function useMockExamState(id: string, userId: string) {
       if (alive.current) setBusy(false);
     }
   }
+  async function advance(){
+    if(busy||current.current?.result||!current.current?.adaptive)return;
+    const intendedStage=current.current.adaptive.currentStage;
+    setBusy(true);setError(null);clearTimeout(saveTimer.current);
+    try{
+      await save();const attempt=current.current;if(!attempt?.adaptive||attempt.result)return;
+      if(attempt.adaptive.currentStage!==intendedStage)return;
+      if(advanceIntent.current &&
+        (advanceIntent.current.expectedStage!==intendedStage ||
+          advanceIntent.current.expectedRevision!==version.current))advanceIntent.current=null;
+      advanceIntent.current??={requestId:crypto.randomUUID(),expectedStage:attempt.adaptive.currentStage,expectedRevision:version.current};
+      const data=await advanceMockStage(id,advanceIntent.current,controller.current?.signal);
+      if(alive.current){advanceIntent.current=null;receive(data);}
+    }catch(cause){if(alive.current&&(cause as Error).name!=='AbortError'){setError(cause as Error);if((cause as ApiError).code==='MOCK_STAGE_CONFLICT')await sync().catch(error=>setError(error));}}
+    finally{if(alive.current)setBusy(false);}
+  }
   function resolveConflict(keep: boolean) {
     if (!conflict) return;
     version.current = conflict.revision;
@@ -220,6 +249,13 @@ export function useMockExamState(id: string, userId: string) {
               local.answers &&
               !Array.isArray(local.answers)
             ) {
+              const activeIds = new Set([...data.questions, ...data.subjectiveTasks].map(item => item.id));
+              const validStage = local.stage === undefined || local.stage === (data.adaptive?.currentStage ?? null);
+              const validAnswers = Object.entries(local.answers).every(([key,value]) => activeIds.has(key) && typeof value === 'string');
+              if (!validStage || !validAnswers) {
+                clearDraft();
+                if (data.adaptive) setStageMoved(true);
+              } else {
               draft.current = local.answers;
               if (
                 JSON.stringify(local.answers) !== JSON.stringify(data.answers)
@@ -230,6 +266,7 @@ export function useMockExamState(id: string, userId: string) {
                   blocked.current = true;
                   setConflict(data);
                 }
+              }
               }
             }
           } catch {
@@ -309,5 +346,6 @@ export function useMockExamState(id: string, userId: string) {
     submit,
     resolveConflict,
     retry: sync,
+    advance,stageMoved,
   };
 }

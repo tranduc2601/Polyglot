@@ -7,7 +7,9 @@ import type {
   SaveMockExam,
   SubmitMockExam,
   MockExamResult,
+  AdvanceMockStage,
 } from "../../../packages/contracts/testbank.js";
+export const advanceMockStage=(id:string,input:AdvanceMockStage,signal?:AbortSignal)=>api<MockExamAttempt>(`/mock-attempts/${encodeURIComponent(id)}/advance`,'POST',input,signal);
 export type {
   MockExamPage,
   MockExamQuery,

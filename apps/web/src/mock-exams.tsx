@@ -116,6 +116,7 @@ export function MockExamCatalog({
             <option value="en">English</option>
             <option value="zh">中文</option>
             <option value="vi">Tiếng Việt</option>
+            <option value="trilingual">EN · 中文 · VI</option>
           </select>
         </label>
         <button type="submit">{c.search}</button>
@@ -230,6 +231,7 @@ export function MockExamWorkspace({ id }: { id: string }) {
     item = items[index],
     passage = attempt?.passages.find((value) => value.id === item?.passageId);
   const time = `${Math.floor(state.left / 60)}:${String(state.left % 60).padStart(2, "0")}`;
+  useEffect(()=>setIndex(0),[attempt?.adaptive?.currentStage]);
   return (
     <div className="mock-exam-workspace" style={stack}>
       <PageHeader
@@ -254,6 +256,8 @@ export function MockExamWorkspace({ id }: { id: string }) {
               {c.clock}: <output data-testid="mock-server-timer">{time}</output>
             </strong>
             <p data-testid="mock-save-status">{c[state.status]}</p>
+            {attempt.adaptive&&<p data-testid="mock-adaptive-stage">{c.stage} {attempt.adaptive.currentStage}/{attempt.adaptive.totalStages} · {attempt.questions.length}/{attempt.adaptive.maximumQuestions} {c.questions}. {c.adaptivePractice}</p>}
+            {state.stageMoved&&<p role="status">{c.stageMoved}</p>}
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <button
                 disabled={state.busy || Boolean(state.conflict)}
@@ -264,9 +268,9 @@ export function MockExamWorkspace({ id }: { id: string }) {
               <button
                 className="primary"
                 disabled={state.busy || Boolean(state.conflict)}
-                onClick={() => void state.submit()}
+                onClick={() => void (attempt.adaptive?state.advance():state.submit())}
               >
-                {c.submit}
+                {attempt.adaptive?c.completeStage:c.submit}
               </button>
             </div>
           </section>

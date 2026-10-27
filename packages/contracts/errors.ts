@@ -1,6 +1,7 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  MOCK_STAGE_CONFLICT: ['Chặng thi hoặc bản lưu đã thay đổi. Hãy tải lại lượt thi.', 'The stage or saved answers changed. Reload this attempt.', '阶段或已保存答案已更新，请重新加载练习。'],
   MOCK_EXAM_NOT_FOUND: ['Không tìm thấy đề hoặc lượt thi của bạn.', 'This test or attempt was not found.', '未找到此试卷或你的练习。'],
   MOCK_EXAM_UNAVAILABLE: ['Nguồn đề chưa sẵn sàng hoặc chưa có câu hỏi hoàn chỉnh.', 'The source is unavailable or has no complete questions yet.', '来源尚不可用或尚无完整题目。'],
   MOCK_EXAM_STALE: ['Đề đã thay đổi. Hãy tải lại danh sách hoặc hoàn tất lượt đang làm.', 'The test changed. Reload the list or finish your active attempt.', '试卷已更新，请刷新列表或完成当前练习。'],

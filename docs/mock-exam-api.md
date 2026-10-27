@@ -6,7 +6,7 @@ All routes are authenticated under `/api/v1`; responses are `{data: ...}` and pr
 
 Run `node scripts/build-testbank-index.mjs` against read-only `../../TaiLieu`, then `node scripts/verify-testbank-output.mjs`. Output stays in ignored `data/testbank`: metadata-only `index.json`, checksum-bound immutable private form JSON. Reload Learning through the owned runtime's graceful control after compilation. Existing attempts retain their frozen source content even if the catalog changes.
 
-The measured corpus has245source files/4881form boundaries, including C2, HSK7–9 and VSTEP6. These are AI-synthesized source claims, not externally calibrated official examinations. Outlines and ambiguous keys are never fabricated. Current source `testbank-adaptive-placement-suite-100q.md` declares100questions but authors35; its imported form remains explicitly partial. Missing keys become unassessed tasks; conflicting keys are quarantined. Source listening transcripts without matching audio are labelled reading practice, not measured Listening.
+The measured corpus has245source files/4881form boundaries, including C2, HSK7–9 and VSTEP6. These are AI-synthesized source claims, not externally calibrated official examinations. Outlines and ambiguous keys are never fabricated. The original adaptive source had35authored questions; Antigravity QUEUE19/20 subsequently completed100actual numbered four-choice questions with rationales (current source SHA4aeffb4b6f851c4b18dccddc4c533994e7a8aac412a5e8a6b37097d1ebcbe8fd). Its original partial snapshot stays a regression fixture; new complete revisions enable server-gated adaptive practice. Missing keys in other source forms become unassessed tasks; conflicting keys are quarantined. Source listening transcripts without matching audio are labelled reading practice, not measured Listening.
 
 | Method/path | Input | Output |
 |---|---|---|
@@ -17,8 +17,11 @@ The measured corpus has245source files/4881form boundaries, including C2, HSK7�
 | GET `/mock-attempts/:id` | UUID | Owned snapshot, saved answers/revision, `serverTime`, `expiresAt`, `result:null` until finished |
 | PUT `/mock-attempts/:id/answers` | `{answers:Record<itemId,string>,expectedRevision:number}` | Saved answers/revision/serverTime; stale changed draft409 |
 | POST `/mock-attempts/:id/submit` | `{requestId:uuid,answers,expectedRevision}` | Frozen result with objective score, source keys/rationales and complete source solution |
+| POST `/mock-attempts/:id/advance` | `{requestId:uuid,expectedStage:1\|2\|3,expectedRevision}` | Adaptive attempt with the next stage or its frozen final result; uses server-saved answers only |
 
 Issuance commands persist `(userId,requestId,inputHash,attemptId)` and replay after acknowledgement loss. Submission idempotency is per attempt plus the normalized answer payload: same answers return the frozen result, changed answers409. The submit `requestId` is validated, but is not a global command identifier. UI must not describe it as such.
+
+Adaptive source100 runs30/40/30items. The first two source thresholds are18/30and32/40; below threshold ends the practice early. No CEFR/HSK/IRT certification is inferred. Only the active stage's questions/passages/answers are projected; future/earlier stage writes are rejected. Advance locks the owned attempt, compares the stage and saved revision, and persists its `(attemptId,requestId,inputHash)` receipt transactionally with progression or finalization. Reload/replay preserves the absolute deadline and frozen prior-stage answers. Expiry grades visited stages using the server-saved draft; unvisited questions do not become fabricated wrong answers. Adaptive clients use `/advance`; ordinary `/submit` remains unchanged for ordinary exams. Additive tables are migrated separately under `learning-mock-adaptive-001`, without editing applied migration001 or original attempts.
 
 ## Time, concurrency and limits
 
@@ -28,7 +31,7 @@ Keys, rationale and full source Markdown appear only in an owner's finished resu
 
 ## Web integration
 
-`apps/web/src/mock-exam-api.ts` exports `listMockExams`, `issueMockExam`, `getMockAttempt`, `saveMockAnswers`, `submitMockExam`, and `listMockAttempts` using the existing authenticated transport. See that file for exact TypeScript signatures and AbortSignal parameters.
+`apps/web/src/mock-exam-api.ts` exports `listMockExams`, `issueMockExam`, `getMockAttempt`, `saveMockAnswers`, `submitMockExam`, `advanceMockStage`, and `listMockAttempts` using the existing authenticated transport. See that file for exact TypeScript signatures and AbortSignal parameters.
 
 Routes: `#mock-exams[/encodedSourcePath]`, `#mock-attempt/:uuid`. Vault testbank drawers and Placement preparation expose Practice Test. The VI/EN/ZH workspace supports autosave, server acknowledgement, reload/resume, explicit local/server conflict recovery and post-submit review. No microphone starts automatically. Native browser and SQL fixtures are in `tests/native/mock-exam-live.mts`, `tests/mock-exam.test.ts`; corpus verification evidence is `docs/v3-evidence/testbank-corpus-check.json`.
 
