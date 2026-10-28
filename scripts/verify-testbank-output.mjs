@@ -81,7 +81,7 @@ const report = {
   problems,
 };
 await writeFile(
-  resolve(repo, "docs/v3-evidence/testbank-corpus-check.json"),
+  resolve(repo, process.env.V4_CERTIFICATION === "1" ? "docs/v4-evidence/testbank-corpus-check.json" : "docs/v3-evidence/testbank-corpus-check.json"),
   JSON.stringify(report, null, 2) + "\n",
 );
 console.log(

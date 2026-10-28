@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { Attempt } from "../../../packages/contracts/index.js";
+import type { SrsCard, SrsDeck, SrsReview } from "../../../packages/contracts/srs.js";
+import type { ClinicMistakes, ClinicResolution } from "../../../packages/contracts/mistake-clinic.js";
 import type {
   PlacementEvidenceCommand,
   PlacementEvidence,
@@ -79,6 +81,12 @@ export function useData<T>(path: string, revision = 0) {
     [loading, setLoading] = useState(true);
   useEffect(() => {
     const controller = new AbortController();
+    if (!path) {
+      setData(null);
+      setError("");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     api<T>(path, "GET", undefined, controller.signal)
@@ -157,3 +165,17 @@ export const getPlacementEvidence = (attemptId: string, signal?: AbortSignal) =>
     undefined,
     signal,
   );
+export function getSrsDeck(courseId?: string, limit = 12, signal?: AbortSignal) {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (courseId) query.set("courseId", courseId);
+  return api<SrsDeck>(`/srs/deck?${query}`, "GET", undefined, signal);
+}
+export const reviewSrsCard = (command: SrsReview, signal?: AbortSignal) =>
+  api<SrsCard>("/srs/review", "POST", command, signal);
+export function getClinicMistakes(language?: string, limit = 20, signal?: AbortSignal) {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (language) query.set("language", language);
+  return api<ClinicMistakes>(`/clinic/mistakes?${query}`, "GET", undefined, signal);
+}
+export const resolveClinicMistake = (id: string, signal?: AbortSignal) =>
+  api<ClinicResolution>(`/clinic/mistakes/${encodeURIComponent(id)}/resolve`, "POST", {}, signal);

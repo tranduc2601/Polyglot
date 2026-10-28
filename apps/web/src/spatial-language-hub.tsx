@@ -14,6 +14,7 @@ import {
 import { spatialAudio } from "./spatial-audio.js";
 import { createSceneLoop } from "./scene-loop.js";
 import { disposeScene } from "./dispose-scene.js";
+import { SpatialReviewActions } from "./spatial-review-actions.js";
 
 type LanguageFocus = "overview" | "vi" | "en" | "zh" | "explode";
 
@@ -28,7 +29,7 @@ export function SpatialLanguageHub({
   isModal = false,
   onClose,
 }: SpatialLanguageHubProps = {}) {
-  const { locale } = useApp();
+  const { locale, user, go } = useApp();
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const [activeFocus, setActiveFocus] = useState<LanguageFocus>(initialFocus);
   const [autoRotate, setAutoRotate] = useState(true);
@@ -524,6 +525,7 @@ export function SpatialLanguageHub({
 
   return (
     <div className={`spatial-hub-wrapper ${isModal ? "spatial-hub-modal-mode" : ""}`}>
+      <SpatialReviewActions userId={user?.id} locale={locale} go={go} onNavigate={onClose} />
       {/* Top Bar Navigation */}
       <div className="spatial-hub-header">
         <div className="hub-title-block">

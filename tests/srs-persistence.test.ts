@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
+import { openDatabase } from "../packages/runtime/database.js";
+import { signAssertion } from "../packages/runtime/security.js";
+import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
+
+test("persistent SRS uses pinned unlocked lessons, owner isolation, durable receipts and server scheduling", async () => {
+  const dataDir = resolve(".agent/v4-srs-fixtures", randomUUID());
+  let db = await openDatabase({ name: "srs", dataDir });
+  const secret = "v4-local-fixture-only", userId = randomUUID();
+  const headers = { authorization: `Bearer ${signAssertion({ userId, role: "learner", sessionId: randomUUID() }, secret)}` };
+  const stranger = { authorization: `Bearer ${signAssertion({ userId: randomUUID(), role: "learner", sessionId: randomUUID() }, secret)}` };
+  let app = await createLearningApp({ db, secret, authorize: async p => p });
+  const deck = () => app.inject({ url: "/v1/srs/deck?courseId=en-a1&limit=12", headers });
+  try {
+    assert.equal((await app.inject({ url: "/v1/srs/deck?courseId=en-a1" })).statusCode, 401);
+    const empty = await app.inject({ url: "/v1/srs/deck", headers });
+    assert.equal(empty.statusCode, 200);
+    assert.deepEqual(empty.json().data.items, []);
+    await app.inject({ method: "POST", url: "/v1/enrollments", headers, payload: { courseId: "en-a1", goals: [] } });
+    assert.deepEqual((await deck()).json().data.items, [], "Placement gate must not synthesize a lesson");
+    await db.query("UPDATE enrollments SET placement_level=1 WHERE user_id=$1", [userId]);
+    const response = await deck();
+    assert.equal(response.statusCode, 200);
+    const first = response.json().data;
+    assert.ok(first.items.length > 0 && first.items.length <= 12);
+    assert.ok(first.items.every((item: { lessonId: string }) => item.lessonId === "en-a1-01"));
+    const item = first.items[0];
+    assert.equal(item.reviewCount, 0);
+    const payload = { itemId: item.itemId, courseId: item.courseId, lessonId: item.lessonId, rating: "good", requestId: randomUUID() };
+    const submit = (body = payload, owner = headers) => app.inject({ method: "POST", url: "/v1/srs/review", headers: owner, payload: body });
+    assert.equal((await submit(payload, stranger)).statusCode, 409);
+    assert.equal((await submit({ ...payload, lessonId: "zh-tones" })).statusCode, 404);
+    const reviews = await Promise.all([submit(), submit(), submit()]);
+    assert.ok(reviews.every(result => result.statusCode === 200));
+    const good = reviews[0]!.json().data;
+    assert.equal(good.reviewCount, 1);
+    assert.equal(good.algorithm, "fsrs-lite-v1");
+    assert.equal(good.intervalDays, 3);
+    assert.ok(good.stability > 0 && good.difficulty >= 1 && good.difficulty <= 10);
+    assert.ok(Date.parse(good.dueAt) > Date.parse(first.serverTime));
+    for (const result of reviews) assert.deepEqual(result.json().data, good, "Replay must preserve every result field; JSONB object key ordering is irrelevant");
+    assert.equal((await submit({ ...payload, rating: "hard" })).statusCode, 409);
+    assert.equal((await submit({ ...payload, requestId: randomUUID() })).statusCode, 409, "A new command cannot review a future card");
+    assert.ok(!(await deck()).json().data.items.some((next: { itemId: string }) => next.itemId === item.itemId));
+    assert.equal((await app.inject({ url: "/v1/srs/deck?limit=101", headers })).statusCode, 400);
+    assert.equal((await app.inject({ url: "/v1/srs/deck?courseId=en-a1", headers: stranger })).statusCode, 409);
+    await app.close();
+    await db.close();
+    db = await openDatabase({ name: "srs", dataDir });
+    app = await createLearningApp({ db, secret, authorize: async p => p });
+    assert.deepEqual((await submit()).json().data, good, "Receipt survives process restart");
+    await db.query("UPDATE learning_srs_cards SET due_at=now()-interval '1 minute' WHERE user_id=$1", [userId]);
+    const hard = await submit({ ...payload, rating: "hard", requestId: randomUUID() });
+    assert.equal(hard.statusCode, 200);
+    assert.equal(hard.json().data.reviewCount, 2);
+    await db.query("UPDATE learning_srs_cards SET due_at=now()-interval '1 minute' WHERE user_id=$1", [userId]);
+    const again = await submit({ ...payload, rating: "again", requestId: randomUUID() });
+    assert.equal(again.statusCode, 200);
+    assert.equal(again.json().data.reviewCount, 3);
+    assert.ok(again.json().data.intervalDays < 1);
+    assert.ok(again.json().data.stability < hard.json().data.stability);
+    assert.equal((await db.query("SELECT * FROM activity_events WHERE user_id=$1", [userId])).rows.length, 0, "Self-rated review never awards Ranked/activity points");
+    await app.inject({ method: "POST", url: "/v1/attempts", headers, payload: { lessonId: "en-a1-01", mode: "practice" } });
+    const afterOpening = (await deck()).json().data;
+    assert.ok(afterOpening.items.every((card: { lessonId: string }) => card.lessonId === "en-a1-01"), "An opened attempt must not unlock other lessons through an uncorrelated subquery");
+    await app.inject({ method: "POST", url: "/v1/enrollments", headers, payload: { courseId: "zh-foundations", goals: [] } });
+    await db.query("UPDATE enrollments SET placement_level=1 WHERE user_id=$1 AND course_id='zh-foundations'", [userId]);
+    const chinese = await app.inject({ url: "/v1/srs/deck?courseId=zh-foundations&limit=100", headers });
+    assert.equal(chinese.statusCode, 200);
+    const chineseItems = chinese.json().data.items;
+    assert.ok(chineseItems.length);
+    const lesson = await app.inject({ url: `/v1/lessons/${chineseItems[0].lessonId}`, headers });
+    assert.ok(lesson.json().data.targetCharacters.length);
+    for (const character of lesson.json().data.targetCharacters) {
+      assert.ok(chineseItems.some((card: { term: string; pinyin: string }) => card.term === character.character && card.pinyin === character.pinyin), "Chinese deck retains real character/pinyin skill items, including polyphonic contexts");
+    }
+  } finally {
+    await app.close();
+    await db.close();
+  }
+});

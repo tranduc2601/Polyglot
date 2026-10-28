@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  SRS_NOT_DUE: ['Thẻ này đã được lên lịch ôn. Hãy tải lại bộ thẻ.', 'This card is scheduled for later. Reload your deck.', '此卡片已安排稍后复习，请重新加载卡组。'],
+  SRS_ITEM_NOT_FOUND: ['Thẻ không còn trong bài đã mở của bạn. Hãy tải lại bộ thẻ.', 'This card is no longer in your unlocked lessons. Reload the deck.', '此卡片已不在已解锁课程中，请重新加载卡组。'],
+  IDEMPOTENCY_CONFLICT: ['Yêu cầu này đã được dùng với nội dung khác. Hãy tải lại dữ liệu đã lưu.', 'This request was already used with different content. Reload the saved data.', '此请求已用于其他内容，请重新加载已保存的数据。'],
+  CLINIC_MISTAKE_NOT_FOUND: ['Không tìm thấy lỗi này trong bài đã nộp của bạn.', 'This mistake was not found in your submitted work.', '在你已提交的作业中未找到此错误。'],
+  MOCK_ATTEMPT_ACTIVE: ['Hãy nộp bài trước khi đối chiếu ý chính từ đáp án.', 'Submit this attempt before comparing reference keypoints.', '请先提交练习再对照参考要点。'],
   MOCK_STAGE_CONFLICT: ['Chặng thi hoặc bản lưu đã thay đổi. Hãy tải lại lượt thi.', 'The stage or saved answers changed. Reload this attempt.', '阶段或已保存答案已更新，请重新加载练习。'],
   MOCK_EXAM_NOT_FOUND: ['Không tìm thấy đề hoặc lượt thi của bạn.', 'This test or attempt was not found.', '未找到此试卷或你的练习。'],
   MOCK_EXAM_UNAVAILABLE: ['Nguồn đề chưa sẵn sàng hoặc chưa có câu hỏi hoàn chỉnh.', 'The source is unavailable or has no complete questions yet.', '来源尚不可用或尚无完整题目。'],

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';import {readFile,writeFile,mkdir} from 'node:fs/promises';import {resolve} from 'node:path';import {chromium} from '@playwright/test';
 import {mockExamCopy} from '../../apps/web/src/mock-exam-copy.js';import {bounds} from './v3-layout.mts';
 import {captureHttpErrors} from './v3-http.mts';
-const base='http://localhost:5174',out=resolve('docs/v3-evidence/adaptive-live');await mkdir(out,{recursive:true});
+const base='http://localhost:5174',out=resolve(process.env.V4_CERTIFICATION==='1'?'docs/v4-evidence/adaptive-live':'docs/v3-evidence/adaptive-live');await mkdir(out,{recursive:true});
 const qa=JSON.parse(await readFile('../../polyglot-workspace/v3-20261027/qa-account.json','utf8')),catalog=JSON.parse(await readFile('data/testbank/index.json','utf8')),entry=catalog.forms.find((form:any)=>form.sourcePath==='testbank-adaptive-placement-suite-100q.md'),source=JSON.parse(await readFile(`data/testbank/forms/${entry.id}.${entry.revision}.json`,'utf8'));
 assert.equal(source.questions.length,100);const keys=new Map(source.questions.map((question:any)=>[question.id,question.correctOption])),c=mockExamCopy('vi');
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});

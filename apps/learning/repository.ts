@@ -246,6 +246,7 @@ export async function createLearningRepository(
     "learning-007",
     "ALTER TABLE enrollments ADD COLUMN show_phonetics BOOLEAN;",
   );
+  await db.migrate("learning-lesson-answers-001", "ALTER TABLE learning_attempts ADD COLUMN lesson_submitted_answers JSONB;");
   await migrateCurriculumReleases(db);
   await migrateCurriculumUpgrades(db);
   await migratePlacementIntegrity(db);
@@ -1338,8 +1339,8 @@ export async function createLearningRepository(
           );
         }
         await tx.query(
-          "UPDATE learning_attempts SET submitted_at=now(),payload_hash=$2 WHERE id=$1",
-          [id, payloadHash],
+          "UPDATE learning_attempts SET submitted_at=now(),payload_hash=$2,lesson_submitted_answers=$3 WHERE id=$1",
+          [id, payloadHash, JSON.stringify(answers)],
         );
         if (
           (

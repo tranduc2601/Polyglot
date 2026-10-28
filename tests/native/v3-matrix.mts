@@ -3,7 +3,8 @@ import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve} from 'node:path';
 import {chromium,type Page} from '@playwright/test';
 
-const base='http://localhost:5174',out=resolve('docs/v3-evidence/e2e');await mkdir(out,{recursive:true});
+const v4=process.env.V4_CERTIFICATION==='1';
+const base='http://localhost:5174',out=resolve(v4?'docs/v4-evidence/e2e':'docs/v3-evidence/e2e');await mkdir(out,{recursive:true});
 const qa=JSON.parse(await readFile('../../polyglot-workspace/v3-20261027/qa-account.json','utf8'));
 const browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const reports:unknown[]=[];
@@ -19,7 +20,7 @@ try{
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));page.on('console',message=>{if(message.type()==='error')errors.push(message.text());});
   captureHttpErrors(page,httpErrors);
   const routes=[];
-  for(const route of ['home','courses','library','mock-exams','history','settings','practice','rankings','workshop']){
+  for(const route of ['home','courses','library','mock-exams','history','settings','practice','rankings','workshop',...(v4?['srs','clinic']:[])]){
    await page.goto(base+'/#'+route);
    await page.locator(mode==='cinematic'&&route==='home'?'.spatial-world-universe':'.app-shell').waitFor({timeout:30000});
    assert.equal(await page.locator('html').getAttribute('data-presentation-mode'),mode);

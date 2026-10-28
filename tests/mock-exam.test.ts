@@ -88,6 +88,28 @@ async function fixture(t: TestContext) {
   return { app, db, root, form, index, a, b, request, issue };
 }
 
+test("subjective rubric is owner-only after submission, durable on replay and available for legacy pinned attempts", async t => {
+  const f = await fixture(t), attempt = await f.issue();
+  const path = `/mock-attempts/${attempt.id}/rubric`;
+  await f.request(path, "GET", undefined, f.a, 409);
+  await f.request(path, "GET", undefined, f.b, 404);
+  const answers = { [attempt.questions[0].id]: "B", [attempt.subjectiveTasks[0].id]: "The source explicitly identifies beta as the second word." };
+  const command = { requestId: randomUUID(), answers, expectedRevision: 0 };
+  const result = await f.request(`/mock-attempts/${attempt.id}/submit`, "POST", command);
+  assert.equal(result.subjectiveFeedback?.length, 1, "Submission must evaluate every subjective task");
+  assert.equal(result.subjectiveFeedback[0].basis, "rubric-keypoint-match");
+  assert.equal(result.subjectiveFeedback[0].criteria.length, 4);
+  assert.equal(result.subjectiveFeedback[0].rankingEligible, false);
+  assert.equal(result.subjectiveFeedback[0].score, null);
+  assert.equal(result.score, 100, "Objective score still uses only the real multiple-choice key");
+  assert.equal(result.unassessedTasks, 1, "Rubric observations are not calibrated grading");
+  assert.deepEqual(await f.request(`/mock-attempts/${attempt.id}/submit`, "POST", command), result);
+  assert.deepEqual(await f.request(path), result.subjectiveFeedback);
+  await f.db.query("UPDATE learning_mock_attempts SET result=result-'subjectiveFeedback' WHERE id=$1", [attempt.id]);
+  await unlink(join(f.root, "forms", `${f.form.id}.${f.form.revision}.json`));
+  assert.deepEqual(await f.request(path), result.subjectiveFeedback, "Legacy feedback uses the pinned snapshot even if source is unavailable");
+});
+
 test("mock exam HTTP discovery/issue are authenticated and reveal no key, rationale or model before submission", async (t) => {
   const f = await fixture(t);
   await f.request("/mock-exams", "GET", undefined, null, 401);

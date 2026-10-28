@@ -44,6 +44,8 @@ import {
 } from "../tutor/local-speech.js";
 import { createPlacementPronunciation } from "./placement-pronunciation.js";
 import { registerTestbankRoutes } from "./testbank.js";
+import { registerSrsRoutes } from "./srs.js";
+import { registerMistakeClinicRoutes } from "./mistake-clinic.js";
 
 export async function createLearningApp({
   db,
@@ -84,6 +86,8 @@ export async function createLearningApp({
   );
   registerVaultRoutes(app, secret);
   await registerTestbankRoutes(app, db, secret, testbank);
+  await registerSrsRoutes(app, db, secret);
+  await registerMistakeClinicRoutes(app, db, secret);
   registerPlacementEvidence(app, db, secret, {
     speech: placement.speech ?? localSpeechProvider(),
     pronunciation:
@@ -142,7 +146,7 @@ export async function createLearningApp({
   );
   app.addHook("onSend", async (request, reply, payload) => {
     if (
-      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|dashboard|study-plan|learning-policy|work|time)(?:[/?]|$)/.test(
+      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|work|time)(?:[/?]|$)/.test(
         request.url,
       )
     )

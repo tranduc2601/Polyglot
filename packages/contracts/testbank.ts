@@ -1,3 +1,4 @@
+import type { MockRubricFeedback } from "./mock-rubric.js";
 export interface MockExamOption {
   id: string;
   text: string;
@@ -67,6 +68,7 @@ export interface MockExamPage {
   sourceCount: number;
 }
 export interface MockExamResult {
+  subjectiveFeedback?: MockRubricFeedback[];
   attemptId: string;
   formId: string;
   formRevision: string;

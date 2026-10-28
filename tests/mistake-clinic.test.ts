@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { openDatabase } from "../packages/runtime/database.js";
+import { signAssertion } from "../packages/runtime/security.js";
+import { createLegacyLearningApp as createLearningApp } from "./fixtures/legacy-curriculum.js";
+import type { ContentLesson } from "../apps/learning/content.js";
+
+test("clinic derives original owner answers from submitted lessons, mock exams and productive feedback and resolves durably", async () => {
+  const db = await openDatabase({ name: "clinic-fixture" });
+  const secret = "clinic-local-fixture", userId = randomUUID();
+  const header = (owner = userId) => ({ authorization: `Bearer ${signAssertion({ userId: owner, role: "learner", sessionId: randomUUID() }, secret)}` });
+  let app = await createLearningApp({ db, secret, authorize: async p => p });
+  const get = (owner = userId, query = "") => app.inject({ url: "/v1/clinic/mistakes" + query, headers: header(owner) });
+  try {
+    assert.equal((await get()).statusCode, 200);
+    assert.deepEqual((await get()).json().data.items, []);
+    assert.equal((await app.inject({ url: "/v1/clinic/mistakes" })).statusCode, 401);
+    await app.inject({ method: "POST", url: "/v1/enrollments", headers: header(), payload: { courseId: "en-a1", goals: [] } });
+    await db.query("UPDATE enrollments SET placement_level=1 WHERE user_id=$1", [userId]);
+    const issued = await app.inject({ method: "POST", url: "/v1/attempts", headers: header(), payload: { lessonId: "en-a1-01", mode: "practice" } });
+    const attemptId = issued.json().data.id;
+    const content = (await db.query<{ content: ContentLesson }>("SELECT content FROM learning_attempts WHERE id=$1", [attemptId])).rows[0]!.content;
+    const question = content.questions.find(question => question.type === "choice")!;
+    const wrong = question.options!.find(option => option !== question.answer)!;
+    assert.ok(wrong);
+    assert.equal((await get()).json().data.totalCount, 0, "An unsubmitted answer key must stay private");
+    const submitted = await app.inject({ method: "POST", url: `/v1/attempts/${attemptId}/submit`, headers: header(), payload: { answers: { [question.id]: wrong } } });
+    assert.equal(submitted.statusCode, 200);
+    const lessons = (await get()).json().data.items;
+    const mistake = lessons.find((item: { sourceItemId: string }) => item.sourceItemId === question.id);
+    assert.equal(mistake.prompt, question.prompt);
+    assert.equal(mistake.context.text,content.text,"A retry retains the pinned lesson text");
+    assert.deepEqual(mistake.options,question.options);
+    assert.equal(mistake.learnerAnswer, wrong);
+    assert.equal(mistake.answerKnown, true);
+    assert.equal(mistake.expectedAnswer, question.answer);
+    assert.equal(mistake.rationale, question.feedback);
+    assert.equal(mistake.sourceRoute, "lesson/en-a1-01");
+    assert.equal(mistake.retryRoute, `clinic/${mistake.id}`, "One tap must open this exact retry exercise, not an unrelated or nonexistent route");
+    const mockId = randomUUID(), mockQuestion = { id: "mq1", sourceNumber: "1", prompt: "According to the pinned passage, which is correct?", passageId:"pinned-passage", options: [{ id: "A", text: "Wrong mock" }, { id: "B", text: "Correct mock" }], skill: "reading", submittedOption: "A", correctOption: "B", correct: false, rationale: "Mock rationale" };
+    await db.query(`INSERT INTO learning_mock_attempts(id,user_id,form_id,form_revision,content,answers,expires_at,result,submitted_at)
+      VALUES($1,$2,'dummy-form','fixture',$3,$4,now(),$5,now())`, [mockId, userId, JSON.stringify({ language: "en",passages:[{id:"pinned-passage",kind:"reading",text:"Original pinned passage, retained after source replacement."}] }), JSON.stringify({ mq1: "A" }), JSON.stringify({ questions: [mockQuestion] })]);
+    const workId = randomUUID();
+    await db.query(`INSERT INTO learning_work(id,user_id,lesson_id,lesson_version,task_id,snapshot,text,status,revision)
+      VALUES($1,$2,'en-a1-01',1,'fixture-writing',$3,'I are a student.','submitted',1)`, [workId, userId, JSON.stringify({ language: "en", task: { prompt: { en: "Introduce yourself" }, kind: "writing" } })]);
+    await db.query("INSERT INTO learning_work_feedback(work_id,user_id,revision,feedback) VALUES($1,$2,1,$3)", [workId, userId, JSON.stringify({ model: "I am a student.", issues: [{ code: "be-verb", evidence: "I are", replacement: "I am", message: { en: "Use am with I" }, practice: { en: "Introduce yourself again" } }] })]);
+    const all = (await get()).json().data;
+    const mockMistake=all.items.find((item:{sourceType:string})=>item.sourceType==="mock");
+    assert.equal(mockMistake.context.text,"Original pinned passage, retained after source replacement.");
+    assert.deepEqual(mockMistake.options,["Wrong mock","Correct mock"]);
+    assert.ok(all.items.some((item: { sourceType: string; learnerAnswer: string; expectedAnswer: string }) => item.sourceType === "mock" && item.learnerAnswer === "Wrong mock" && item.expectedAnswer === "Correct mock"));
+    assert.ok(all.items.some((item: { sourceType: string; learnerAnswer: string; expectedAnswer: string }) => item.sourceType === "productive-work" && item.learnerAnswer === "I are" && item.expectedAnswer === "I am"));
+    assert.deepEqual((await get(randomUUID())).json().data.items, []);
+    assert.deepEqual((await get(userId, "?language=zh")).json().data.items, []);
+    const limited = (await get(userId, "?limit=1")).json().data;
+    assert.equal(limited.items.length, 1);
+    assert.equal(limited.totalCount, all.totalCount, "Count is independent of page limit");
+    const resolve = (owner = userId) => app.inject({ method: "POST", url: `/v1/clinic/mistakes/${mistake.id}/resolve`, headers: header(owner), payload: {} });
+    assert.equal((await resolve(randomUUID())).statusCode, 404);
+    const first = await resolve();
+    assert.equal(first.statusCode, 200);
+    assert.deepEqual((await resolve()).json().data, first.json().data);
+    assert.equal((await get()).json().data.totalCount, all.totalCount - 1);
+    await app.close();
+    app = await createLearningApp({ db, secret, authorize: async p => p });
+    assert.deepEqual((await resolve()).json().data, first.json().data);
+    assert.ok(!(await get()).json().data.items.some((item: { id: string }) => item.id === mistake.id));
+    assert.equal((await get(userId, "?limit=101")).statusCode, 400);
+  } finally { await app.close(); await db.close(); }
+});

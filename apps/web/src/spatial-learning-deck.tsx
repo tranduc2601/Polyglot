@@ -8,6 +8,7 @@ import type {
 import type { StudyPlan } from "../../../packages/contracts/study-plan.js";
 import { api } from "./api.js";
 import { AudioSample } from "./audio-sample.js";
+import { SpatialReviewActions } from "./spatial-review-actions.js";
 
 export function SpatialLearningDeck({
   userId,
@@ -124,6 +125,7 @@ export function SpatialLearningDeck({
     <section className="spatial-direct-deck" aria-label={c.title}>
       <span className="direct-deck-eyebrow">{c.title}</span>
       <h3>{title?.[locale] ?? title?.en ?? c.choose}</h3>
+      <SpatialReviewActions userId={userId} locale={locale} go={go} />
       {next && <p>{next.title[locale] ?? next.title.en}</p>}
       <button
         type="button"

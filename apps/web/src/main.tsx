@@ -33,6 +33,8 @@ import { Dashboard, Catalog, CoursePage, History, Settings } from "./study.js";
 import { LessonPage } from "./lesson.js";
 import { CourseCheckpointPage } from "./course-checkpoint.js";
 import { MockExamCatalog, MockExamWorkspace } from "./mock-exams.js";
+import { MistakeClinicPage } from "./mistake-clinic.js";
+import { DailyStudyPlan } from "./daily-study-plan.js";
 import { Practice, Rankings } from "./community.js";
 import { Library } from "./library.js";
 import { Workshop } from "./workshop.js";
@@ -382,6 +384,12 @@ function App() {
   const [page, id] = path.split("/");
   let content: React.ReactNode;
   switch (page) {
+    case "srs":
+      content = <DailyStudyPlan key={user.id} />;
+      break;
+    case "clinic":
+      content = <MistakeClinicPage key={`${user.id}:${id ?? "all"}`} id={id} />;
+      break;
     case "mock-exams":
       content = <MockExamCatalog key={`${user.id}:${id ?? "all"}`} sourcePath={id} />;
       break;

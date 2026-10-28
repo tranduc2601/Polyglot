@@ -6,10 +6,13 @@ import {
   listMockExams,
   listMockAttempts,
   issueMockExam,
+  getMockRubric,
   type MockExamPage,
 } from "./mock-exam-api.js";
 import { mockExamCopy } from "./mock-exam-copy.js";
 import { useMockExamState } from "./mock-exam-state.js";
+import { MockSubjectiveFeedback } from "./mock-subjective-feedback.js";
+import type { MockRubricFeedback } from "../../../packages/contracts/mock-rubric.js";
 
 const stack = {
   display: "grid",
@@ -221,6 +224,18 @@ export function MockExamWorkspace({ id }: { id: string }) {
   const [index, setIndex] = useState(0),
     attempt = state.attempt,
     result = attempt?.result;
+  const [legacyRubric, setLegacyRubric] = useState<MockRubricFeedback[] | null>(null);
+  const [rubricError, setRubricError] = useState<Error | null>(null);
+  useEffect(() => {
+    setLegacyRubric(null);
+    setRubricError(null);
+    if (!result || result.subjectiveFeedback || !attempt?.subjectiveTasks.length) return;
+    const controller = new AbortController();
+    getMockRubric(id, controller.signal).then(value => {
+      if (!controller.signal.aborted) setLegacyRubric(value);
+    }).catch(error => { if (!controller.signal.aborted) setRubricError(error); });
+    return () => controller.abort();
+  }, [id, result]);
   useEffect(() => {
     setExamMode?.(Boolean(attempt && !result));
     return () => setExamMode?.(false);
@@ -429,6 +444,8 @@ export function MockExamWorkspace({ id }: { id: string }) {
             <summary>{c.completeSource}</summary>
             <SafeMarkdown content={result.solutionMarkdown} locale={locale} />
           </details>
+          <Alert>{rubricError}</Alert>
+          {(result.subjectiveFeedback ?? legacyRubric)?.length ? <MockSubjectiveFeedback feedback={(result.subjectiveFeedback ?? legacyRubric)!} /> : null}
         </section>
       )}
     </div>

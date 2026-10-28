@@ -19,6 +19,7 @@ import {
   type CompiledTestbankForm,
 } from "./testbank-store.js";
 import {activeMockQuestions,gradedMockQuestions,visibleMockAnswers,mergeMockAnswers} from './mock-adaptive.js';
+import { evaluateMockSubjective } from "./mock-subjective-rubric.js";
 
 type Row = {
   progressStage?:number;
@@ -191,6 +192,7 @@ export async function createMockExamRepository(
       independentlyCalibrated: false,
       questions,
       solutionMarkdown: row.content.solutionMarkdown,
+      subjectiveFeedback: evaluateMockSubjective(row.content, answers),
     };
     row.answers = answers;
     row.result = result;
@@ -355,6 +357,13 @@ export async function createMockExamRepository(
           "Lượt thi đã kết thúc.",
         );
       return result;
+    },
+    async rubric(p: Principal, id: string) {
+      return db.transaction(async tx => {
+        const row = await owned(tx, p, id);
+        if (!row.result) throw new AppError(409, "MOCK_ATTEMPT_ACTIVE", "Submit the attempt before comparing reference points.");
+        return row.result.subjectiveFeedback ?? evaluateMockSubjective(row.content, row.answers);
+      });
     },
     async submit(p: Principal, id: string, command: SubmitMockExam) {
       return db.transaction(async (tx) => {
@@ -544,6 +553,9 @@ export async function registerTestbankRoutes(
       ),
     }),
   );
+  app.get<{ Params: { id: string } }>("/v1/mock-attempts/:id/rubric", { schema: { params: attemptParams } }, async request => ({
+    data: await repository.rubric(principalOf(request, secret), request.params.id),
+  }));
   app.get<{ Params: { id: string } }>(
     "/v1/mock-attempts/:id",
     { schema: { params: attemptParams } },

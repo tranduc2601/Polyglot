@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import type { MockRubricFeedback } from "../../../packages/contracts/mock-rubric.js";
 import type {
   MockExamPage,
   MockExamQuery,
@@ -45,6 +46,8 @@ export const getMockAttempt = (id: string, signal?: AbortSignal) =>
     undefined,
     signal,
   );
+export const getMockRubric = (id: string, signal?: AbortSignal) =>
+  api<MockRubricFeedback[]>(`/mock-attempts/${encodeURIComponent(id)}/rubric`, "GET", undefined, signal);
 export const saveMockAnswers = (
   id: string,
   input: SaveMockExam,
