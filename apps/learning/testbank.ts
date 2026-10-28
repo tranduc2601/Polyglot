@@ -20,6 +20,7 @@ import {
 } from "./testbank-store.js";
 import {activeMockQuestions,gradedMockQuestions,visibleMockAnswers,mergeMockAnswers} from './mock-adaptive.js';
 import { evaluateMockSubjective } from "./mock-subjective-rubric.js";
+import { migrateStreaks, recordStreakActivity } from "./streak.js";
 
 type Row = {
   progressStage?:number;
@@ -121,6 +122,7 @@ export async function createMockExamRepository(
   db: Database,
   store = createTestbankStore(),
 ) {
+  await migrateStreaks(db);
   await db.migrate(
     "learning-mock-exams-001",
     `
@@ -168,6 +170,7 @@ export async function createMockExamRepository(
     answers: Record<string, string>,
     reason: MockExamResult["reason"],
     now: Date,
+    principal?: Principal,
   ) {
     const questions = gradedMockQuestions(row).map((question) => ({
       ...publicQuestion(question),
@@ -207,6 +210,10 @@ export async function createMockExamRepository(
         now.toISOString(),
       ],
     );
+    const completeChoices = questions.every(question => question.submittedOption !== null);
+    const completeWriting = row.content.subjectiveTasks.every(task => !!answers[task.id]?.trim());
+    if (principal && reason === "submitted" && questions.length + row.content.subjectiveTasks.length > 0 && completeChoices && completeWriting)
+      await recordStreakActivity(tx, principal, "mock", row.id);
     return result;
   }
   async function expire(tx: SqlClient, row: Row, now: Date) {
@@ -393,7 +400,7 @@ export async function createMockExamRepository(
             "MOCK_ANSWER_CONFLICT",
             "Bản trả lời đã thay đổi.",
           );
-        return finish(tx, row, command.answers, "submitted", now);
+        return finish(tx, row, command.answers, "submitted", now, p);
       });
     },
     async advance(p:Principal,id:string,command:AdvanceMockStage){
@@ -408,7 +415,7 @@ export async function createMockExamRepository(
         if(command.expectedStage!==(row.progressStage??0)+1||command.expectedRevision!==row.answer_revision)throw new AppError(409,'MOCK_STAGE_CONFLICT','The active stage changed. Reload the attempt.');
         const stage=row.content.adaptive.stages[row.progressStage??0]!,questions=activeMockQuestions(row),correct=questions.filter(question=>row.answers[question.id]===question.correctOption).length;
         await tx.query('INSERT INTO learning_mock_stage_commands(attempt_id,request_id,input_hash) VALUES($1,$2,$3)',[id,command.requestId,hash]);
-        if(stage.advanceCorrect===null||correct<stage.advanceCorrect){await finish(tx,row,row.answers,'submitted',now);}
+        if(stage.advanceCorrect===null||correct<stage.advanceCorrect){await finish(tx,row,row.answers,'submitted',now,p);}
         else{
           row.progressStage=(row.progressStage??0)+1;row.answer_revision++;
           await tx.query('UPDATE learning_mock_progress SET stage=$2 WHERE attempt_id=$1',[id,row.progressStage]);

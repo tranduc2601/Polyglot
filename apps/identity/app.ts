@@ -23,7 +23,7 @@ export async function createIdentityApp({
   const app = createService("identity", db);
   authorizeRequests(app, secret, async (p) => {
     const user = await repository.current(p);
-    return { ...p, role: user.role };
+    return { ...p, role: user.role, ianaTimezone: user.timezone, timezoneRevision: user.timezoneRevision ?? 0 };
   });
   app.get("/v1/auth/assertion", async (request) => ({
     data: principalOf(request, secret),
@@ -122,6 +122,7 @@ export async function createIdentityApp({
     Body: {
       uiLocale?: string;
       timezone?: string;
+      ianaTimezone?: string;
       dateOfBirth?: string;
       themeMode?: ThemeMode;
       presentationMode?: PresentationMode;
@@ -140,6 +141,7 @@ export async function createIdentityApp({
                 enum: ["basic", "cinematic"],
               },
               timezone: stringSchema(80),
+              ianaTimezone: stringSchema(80),
               dateOfBirth: {
                 type: "string",
                 pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",

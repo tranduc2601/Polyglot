@@ -18,6 +18,7 @@ import {
 } from "../../packages/contracts/media-consent.js";
 import { createCommunityRoomMediaStore } from "./room-media.js";
 import { createMediaIceIssuer, type MediaIceOptions } from "./media-ice.js";
+import { freezeRoomSafety, migrateRoomSafety } from "./safety.js";
 
 export interface CommunityMediaOptions {
   enabled: boolean;
@@ -51,6 +52,7 @@ export async function createCommunityMediaStore(
   `,
   );
   const room = await createCommunityRoomMediaStore(db);
+  await migrateRoomSafety(db);
   const accountLock = async (tx: SqlClient, p: Principal) => {
     if (db.mode === "postgres")
       await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
@@ -186,6 +188,13 @@ export async function createCommunityMediaStore(
         const current = await preference(tx, p);
         if (current.revision !== input.expectedRevision)
           return fail("MEDIA_PREFERENCES_CHANGED");
+        const withdrawingCamera = (current.preferences.sendCamera && !choices.sendCamera) ||
+          (current.preferences.receiveCamera && !choices.receiveCamera);
+        if (withdrawingCamera) {
+          const matches = (await tx.query<{ id: string; user_a: string; user_b: string; state: string; mode: string }>(
+            "SELECT id,user_a,user_b,state,mode FROM matches WHERE (user_a=$1 OR user_b=$1) AND state IN ('offered','active') ORDER BY id FOR UPDATE", [p.userId])).rows;
+          for (const match of matches) await freezeRoomSafety(tx, match, p.userId, "camera_off");
+        }
         const count = Number(
           (
             await tx.query<{ count: string }>(
@@ -194,7 +203,7 @@ export async function createCommunityMediaStore(
             )
           ).rows[0]!.count,
         );
-        if (count >= 128) return fail("MEDIA_PREFERENCE_LIMIT", 429);
+        if (count >= 128 && !withdrawingCamera) return fail("MEDIA_PREFERENCE_LIMIT", 429);
         const saved = (
           await tx.query<PreferenceRow>(
             `INSERT INTO community_media_preferences(user_id,preferences,revision) VALUES($1,$2,1)

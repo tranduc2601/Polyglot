@@ -29,6 +29,7 @@ import {
 } from "./checkpoint-media.js";
 import { scoreCheckpoint } from "./checkpoint-score.js";
 import { migrateCourseCheckpoints } from "./checkpoint-migration.js";
+import { streakClock, recordStreakActivity } from "./streak.js";
 import { requireCourseAccess, entryAssessmentRequired } from "./course-access.js";
 import { publicLesson, type ContentLesson } from "./content.js";
 import { publicQuestion } from "../../packages/contracts/index.js";
@@ -52,6 +53,8 @@ interface CheckpointRow {
   saved_answers: Record<string, string>;
   answer_revision: number;
   answers_saved_at: Date | null;
+  streak_timezone: string | null;
+  streak_timezone_revision: number | null;
 }
 const hash = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -648,12 +651,13 @@ export async function createCourseCheckpointRepository(
             "ANSWER_CONFLICT",
             "Đáp án đã thay đổi trên thiết bị khác. Hãy so sánh trước khi tiếp tục.",
           );
+        const streakContext = await streakClock(tx, principal);
         const updated = (
           await tx.query<CheckpointRow>(
             `WITH stamp AS MATERIALIZED (SELECT clock_timestamp() AS accepted_at)
-           UPDATE learning_attempts a SET saved_answers=$2,answer_revision=answer_revision+1,answers_saved_at=stamp.accepted_at
+           UPDATE learning_attempts a SET saved_answers=$2,answer_revision=answer_revision+1,answers_saved_at=stamp.accepted_at,streak_timezone=$3,streak_timezone_revision=$4
            FROM stamp WHERE a.id=$1 AND a.expires_at>stamp.accepted_at RETURNING a.*`,
-            [id, JSON.stringify(answers)],
+            [id, JSON.stringify(answers), streakContext.timezone, streakContext.revision],
           )
         ).rows[0];
         if (!updated)
@@ -854,16 +858,8 @@ export async function createCourseCheckpointRepository(
           ],
         );
         if (score.correct > 0) {
-          await tx.query(
-            "INSERT INTO learner_timezones(user_id,timezone) VALUES($1,'Asia/Saigon') ON CONFLICT(user_id) DO NOTHING",
-            [principal.userId],
-          );
-          await tx.query(
-            `INSERT INTO daily_credits(user_id,day,activity_id)
-             SELECT $1,to_char($3::timestamptz AT TIME ZONE timezone,'YYYY-MM-DD'),$2 FROM learner_timezones WHERE user_id=$1
-             ON CONFLICT(user_id,day) DO NOTHING`,
-            [principal.userId, activityId, activityTime],
-          );
+          await recordStreakActivity(tx, principal, "checkpoint", id, { legacyActivityId: activityId,
+            acceptedAt: activityTime, ...(deadlineOnly && row.streak_timezone ? { acceptedTimezone: row.streak_timezone } : {}) });
         }
         return result;
       });

@@ -18,9 +18,9 @@ Kết quả triển khai phải là web + backend có lưu dữ liệu thật, c
 | Auth | Session opaque tại identity, access assertion HMAC ngắn hạn cho nội bộ | Browser chỉ có cookie HttpOnly; mỗi service kiểm tra chữ ký/expiry và hỏi identity về session/status/role hiện tại |
 | Tuổi | Người dùng tự khai ngày sinh; assurance riêng và không tự verified | Theo lựa chọn mới 03/10, xác minh phát triển sau thanh toán; không dùng làm cổng chặn đăng ký hiện tại |
 | Ghi lại buổi | Không ghi audio/video mặc định; transcript chỉ lưu khi đồng ý | User chưa trả lời phạm vi record; có thể bổ sung provider/retention |
-| Múi giờ | Streak local cố định Asia/Saigon; tài khoản lưu IANA nhưng chưa dùng cấp ngày | Chính sách timezone cá nhân/travel/offline là thiết kế đích chưa triển khai |
+| Múi giờ | V5A: UTC của server + IANA do Identity sở hữu, đổi tối đa một lần mỗi 720 giờ | Ngày hoạt động đã cấp giữ nguyên; context revision cũ không đảo lại timezone; offline/travel không tự tạo credit |
 | AI | Engine/rule và nội dung sẵn trước, provider ngoài theo cấu hình | Giảm chi phí, bài học vẫn dùng được khi provider lỗi |
-| Luật huỷ ghép | 3 lần huỷ/không ready offer / 10 phút → 1 phút cooldown | Hằng số local; cần config/policy và theo dõi false-positive trước launch |
+| Luật huỷ ghép | V5A: 3 lần huỷ/rời sớm trong 5 phút → cooldown 60/300/900 giây, lưu theo tài khoản và thiết bị đã ký | IP chỉ là bằng chứng; report/tắt camera ngắt cả hai phiên signaling và khóa cặp, không tự cấm tài khoản |
 | Mục tiêu tải | 1.000 user online; 100 API req/s, 20 AI job đồng thời để đo | Đây là planning budget, chưa phải tải đã đạt; report load test riêng |
 | RPO/RTO mục tiêu | 15 phút / 60 phút | Chỉ được công bố sau restore drill; hiện chưa đạt/đo |
 | Chưa có quyền dịch vụ | Provider disabled/fallback rõ ràng | Không mua dịch vụ, gửi email, publish hoặc dùng khóa của project khác |

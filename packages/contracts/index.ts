@@ -37,6 +37,7 @@ export type PresentationMode = "basic" | "cinematic";
 export interface UserPreferences {
   uiLocale?: Locale;
   timezone?: string;
+  ianaTimezone?: string;
   dateOfBirth?: string;
   themeMode?: ThemeMode;
   presentationMode?: PresentationMode;
@@ -50,6 +51,9 @@ export interface User {
   role: "learner" | "editor" | "admin";
   uiLocale: string;
   timezone: string;
+  ianaTimezone?: string;
+  timezoneRevision?: number;
+  timezoneChangeAllowedAt?: string | null;
   ageAssurance: "unverified" | "verified";
   dateOfBirth: string | null;
   themeMode?: ThemeMode;

@@ -88,6 +88,21 @@ async function fixture(t: TestContext) {
   return { app, db, root, form, index, a, b, request, issue };
 }
 
+for (const completed of ["choices", "writing"] as const) {
+  test(`mixed mock exam grants no streak when only ${completed} is completed`, async t => {
+    const f = await fixture(t), attempt = await f.issue();
+    assert.ok(attempt.questions.length && attempt.subjectiveTasks.length);
+    const answers = completed === "choices"
+      ? { [attempt.questions[0].id]: "B" }
+      : { [attempt.subjectiveTasks[0].id]: "The source identifies beta as the second word." };
+    await f.request(`/mock-attempts/${attempt.id}/submit`, "POST", {
+      requestId: randomUUID(), answers, expectedRevision: 0,
+    });
+    const events = await f.db.query("SELECT source_id FROM learning_streak_events WHERE user_id=$1 AND kind='mock'", [f.a.userId]);
+    assert.equal(events.rows.length, 0, "Every applicable exam section must be completed before streak credit");
+  });
+}
+
 test("subjective rubric is owner-only after submission, durable on replay and available for legacy pinned attempts", async t => {
   const f = await fixture(t), attempt = await f.issue();
   const path = `/mock-attempts/${attempt.id}/rubric`;
@@ -207,6 +222,10 @@ test("mock exam issuance, draft CAS and grading are durable and replay-safe with
   assert.equal(grade.questions[0].correctOption, "B");
   assert.match(grade.questions[0].rationale, /PRIVATE RATIONALE/);
   assert.equal(grade.independentlyCalibrated, false);
+  const streakEvents = (await f.db.query<{ source_id: string; timezone: string }>(
+    "SELECT source_id,timezone FROM learning_streak_events WHERE user_id=$1 AND kind='mock'", [f.a.userId])).rows;
+  assert.equal(streakEvents.length, 1, "Concurrent completed submissions grant one server-confirmed streak event");
+  assert.equal(streakEvents[0]!.source_id, attempt.id);
   const stored = await f.request("/mock-attempts/" + attempt.id);
   assert.deepEqual(stored.result, grade);
   assert.deepEqual(stored.answers, answers);

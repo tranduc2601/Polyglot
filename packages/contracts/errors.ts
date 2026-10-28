@@ -1,6 +1,11 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  TIMEZONE_CHANGE_COOLDOWN: ["Múi giờ chỉ được đổi một lần trong 30 ngày. Hãy chờ đến thời điểm cho phép.", "Timezone can change only once every30days. Wait until the allowed time.", "每30天只能更改一次时区，请等到允许的时间。"],
+  MATCHMAKING_COOLDOWN: ["Bạn đã huỷ hoặc rời sớm nhiều lần. Hãy chờ trước khi ghép lại.", "Repeated cancellations or early departures. Wait before joining again.", "多次取消或提前离开，请稍后再匹配。"],
+  RATE_LIMITED: ["Bạn gửi quá nhiều yêu cầu. Hãy chờ rồi thử lại.", "Too many requests. Wait before trying again.", "请求过于频繁，请稍后重试。"],
+  GATEWAY_BUSY: ["Hệ thống đang xử lý nhiều yêu cầu. Hãy chờ một chút.", "Many requests are being processed. Please wait briefly.", "系统正在处理较多请求，请稍候。"],
+  PAYLOAD_TOO_LARGE: ["Dữ liệu gửi lên vượt giới hạn. Hãy gửi đoạn ngắn hơn.", "The upload exceeds the size limit. Send a shorter recording or smaller request.", "上传数据超过大小限制，请缩短录音或减少请求内容。"],
   SRS_NOT_DUE: ['Thẻ này đã được lên lịch ôn. Hãy tải lại bộ thẻ.', 'This card is scheduled for later. Reload your deck.', '此卡片已安排稍后复习，请重新加载卡组。'],
   SRS_ITEM_NOT_FOUND: ['Thẻ không còn trong bài đã mở của bạn. Hãy tải lại bộ thẻ.', 'This card is no longer in your unlocked lessons. Reload the deck.', '此卡片已不在已解锁课程中，请重新加载卡组。'],
   IDEMPOTENCY_CONFLICT: ['Yêu cầu này đã được dùng với nội dung khác. Hãy tải lại dữ liệu đã lưu.', 'This request was already used with different content. Reload the saved data.', '此请求已用于其他内容，请重新加载已保存的数据。'],

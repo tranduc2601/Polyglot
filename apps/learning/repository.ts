@@ -190,6 +190,8 @@ const attemptView = (row: AttemptRow) => ({
     : {}),
 });
 
+import { migrateStreaks, recordStreakActivity, streakCalendar } from "./streak.js";
+
 export async function createLearningRepository(
   db: Database,
   checkpointOptions: { enabled: boolean; publicRoot?: string } = {
@@ -302,6 +304,9 @@ export async function createLearningRepository(
     }
   });
   await installVaultLessons(db);
+  await migrateStreaks(db);
+  await db.query("INSERT INTO learning_streak_accounts(user_id,timezone) SELECT user_id,timezone FROM learner_timezones ON CONFLICT(user_id) DO NOTHING");
+  await db.migrate("learning-streak-attempt-zone-v5a-001", "ALTER TABLE learning_attempts ADD COLUMN streak_timezone TEXT,ADD COLUMN streak_timezone_revision INTEGER");
   let vaultPublishedSignature: string | undefined;
   let vaultInstallation: Promise<number> | undefined;
   async function ensureVaultLessons() {
@@ -1493,17 +1498,8 @@ export async function createLearningRepository(
               "lesson",
             ],
           );
-          if (correct > 0) {
-            await tx.query(
-              "INSERT INTO learner_timezones(user_id,timezone) VALUES ($1,$2) ON CONFLICT(user_id) DO NOTHING",
-              [principal.userId, "Asia/Saigon"],
-            );
-            await tx.query(
-              `INSERT INTO daily_credits(user_id,day,activity_id) SELECT $1,to_char(now() AT TIME ZONE timezone,'YYYY-MM-DD'),$2
-              FROM learner_timezones WHERE user_id=$1 ON CONFLICT(user_id,day) DO NOTHING`,
-              [principal.userId, activityId],
-            );
-          }
+          if (result.score >= 70)
+            await recordStreakActivity(tx, principal, "lesson", id, { legacyActivityId: activityId });
         }
         return result;
       });
@@ -1590,25 +1586,7 @@ export async function createLearningRepository(
           [principal.userId],
         )
       ).rows[0]!.count;
-      const credits = (
-        await db.query<{ day: string }>(
-          "SELECT day FROM daily_credits WHERE user_id=$1 ORDER BY day DESC LIMIT 366",
-          [principal.userId],
-        )
-      ).rows.map((row) => row.day);
-      const today = (
-        await db.query<{ day: string }>(
-          "SELECT to_char(now() AT TIME ZONE 'Asia/Saigon','YYYY-MM-DD') AS day",
-        )
-      ).rows[0]!.day;
-      let cursor = new Date(`${today}T00:00:00Z`);
-      let streak = 0;
-      if (!credits.includes(today)) cursor.setUTCDate(cursor.getUTCDate() - 1);
-      for (const day of credits) {
-        if (day !== cursor.toISOString().slice(0, 10)) break;
-        streak++;
-        cursor.setUTCDate(cursor.getUTCDate() - 1);
-      }
+      const calendar = await streakCalendar(db, principal);
       const due = Number(
         (
           await db.query<{ count: string }>(
@@ -1624,11 +1602,11 @@ export async function createLearningRepository(
           0,
         ),
         studySessions: Number(activities),
-        streak,
+        streak: calendar.streak,
         dueReview: due,
-        activeDays: credits,
-        streakTimezone: "Asia/Saigon",
-        serverTime: new Date().toISOString(),
+        activeDays: calendar.days,
+        streakTimezone: calendar.timezone,
+        serverTime: calendar.serverTime,
       };
     },
     async activeExam(principal: Principal) {

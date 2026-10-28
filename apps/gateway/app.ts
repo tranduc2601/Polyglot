@@ -5,6 +5,10 @@ import {
   type Principal,
 } from "../../packages/runtime/security.js";
 import type { User } from "../../packages/contracts/index.js";
+import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
+import { installGatewayShield } from "./shield.js";
+import { gatewayFingerprint } from "./fingerprint.js";
+import type { FastifyRequest } from "fastify";
 
 export type ServiceUrls = Partial<
   Record<"identity" | "learning" | "community" | "tutor", string>
@@ -21,7 +25,20 @@ export function createGatewayApp(options: {
   secureCookies?: boolean;
 }) {
   const app = createService("gateway", undefined, 1400000);
+  const contexts = new WeakMap<FastifyRequest, ReturnType<typeof gatewayFingerprint>>();
+  app.addHook("onRequest", async (_request, reply) => {
+    contexts.set(_request, gatewayFingerprint(options.secret, _request.ip, _request.headers.cookie, options.secureCookies ?? false));
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
+    reply.header("cache-control", "no-store");
+  });
+  const shield = installGatewayShield(app);
   app.addHook("onSend", async (req, reply, payload) => {
+    const deviceCookie = contexts.get(req)?.setCookie;
+    if (deviceCookie) {
+      const cookies = reply.getHeader("set-cookie");
+      reply.removeHeader("set-cookie");
+      reply.header("set-cookie", [...(Array.isArray(cookies) ? cookies : cookies ? [String(cookies)] : []), deviceCookie]);
+    }
     if (req.url.startsWith("/api/v1/rankings"))
       reply.header("cache-control", "private, no-store");
     return payload;
@@ -53,6 +70,7 @@ export function createGatewayApp(options: {
     body?: unknown,
     headers: Record<string, string> = {},
     clientSignal?: AbortSignal,
+    request?: FastifyRequest,
   ) {
     const base = options.services[service];
     if (!base)
@@ -61,6 +79,7 @@ export function createGatewayApp(options: {
         "SERVICE_UNAVAILABLE",
         "Chức năng này chưa sẵn sàng.",
       );
+    const completed = request ? shield.begin(request) : () => {};
     try {
       const response = await fetch(`${base}${path}`, {
         method,
@@ -90,6 +109,7 @@ export function createGatewayApp(options: {
       });
       return {
         status: response.status,
+        retryAfter: response.headers.get("retry-after"),
         payload: (await response.json()) as RemoteResponse,
       };
     } catch {
@@ -98,15 +118,17 @@ export function createGatewayApp(options: {
         "SERVICE_UNAVAILABLE",
         "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
       );
-    }
+    } finally { completed(); }
   }
-  async function inspect(token: string) {
+  async function inspect(token: string, request: FastifyRequest) {
     const response = await call(
       "identity",
       "/v1/auth/session",
       "POST",
       { token },
       { "x-internal-key": options.secret },
+      undefined,
+      request,
     );
     if (response.status !== 200)
       throw new AppError(
@@ -134,7 +156,9 @@ export function createGatewayApp(options: {
   app.get("/api/v1/time", async () => ({
     data: { serverTime: new Date().toISOString() },
   }));
-  app.get("/api/v1/status", async () => {
+  app.get("/api/v1/status", async (request) => {
+    const completed = shield.begin(request);
+    try {
     const statuses = await Promise.all(
       Object.entries(options.services).map(async ([name, base]) => {
         try {
@@ -153,6 +177,7 @@ export function createGatewayApp(options: {
         serverTime: new Date().toISOString(),
       },
     };
+    } finally { completed(); }
   });
   app.all<{ Params: { "*": string } }>("/api/v1/*", async (request, reply) => {
     const path = request.url.slice("/api/v1".length);
@@ -172,12 +197,24 @@ export function createGatewayApp(options: {
         request.method,
         request.body,
         { "accept-language": localeHeader },
+        undefined,
+        request,
       );
+      if (response.status === 429 && response.retryAfter && /^\d{1,8}$/.test(response.retryAfter))
+        reply.header("retry-after", response.retryAfter);
       if (response.status < 300 && response.payload.data) {
         const data = response.payload.data as {
           user: User;
           sessionToken: string;
         };
+        try {
+          shield.user(request, reply, data.user.id);
+        } catch (error) {
+          const revoked = await call("identity", "/v1/auth/logout", "POST", { token: data.sessionToken }, {}, undefined, request);
+          if (revoked.status >= 300)
+            throw new AppError(503, "SERVICE_UNAVAILABLE", "Session cleanup is temporarily unavailable.");
+          throw error;
+        }
         reply.header(
           "set-cookie",
           `${cookieName}=${data.sessionToken}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${options.secureCookies ? "; Secure" : ""}`,
@@ -189,7 +226,15 @@ export function createGatewayApp(options: {
       return reply.status(response.status).send(response.payload);
     }
     if (pathname === "/auth/logout" && request.method === "POST") {
-      if (token) await call("identity", "/v1/auth/logout", "POST", { token });
+      if (token) {
+        try {
+          const { principal } = await inspect(token, request);
+          shield.user(request, reply, principal.userId);
+        } catch (error) {
+          if (!(error instanceof AppError && error.status === 401)) throw error;
+        }
+        await call("identity", "/v1/auth/logout", "POST", { token }, {}, undefined, request);
+      }
       reply.header(
         "set-cookie",
         `${cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${options.secureCookies ? "; Secure" : ""}`,
@@ -205,8 +250,10 @@ export function createGatewayApp(options: {
     if (!isPublic || (token && /^\/(courses|lessons)(?:\/|$)/.test(pathname))) {
       if (!token)
         throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
-      const { principal } = await inspect(token);
-      authorization = `Bearer ${signAssertion(principal, options.secret)}`;
+      const { principal } = await inspect(token, request);
+      shield.user(request, reply, principal.userId);
+      const context = contexts.get(request)!;
+      authorization = `Bearer ${signAssertion({ ...principal, deviceFingerprint: context.deviceFingerprint, ipFingerprint: context.ipFingerprint }, options.secret)}`;
     }
     let service: keyof ServiceUrls;
     if (
@@ -244,6 +291,7 @@ export function createGatewayApp(options: {
         request.body,
         headers,
         controller.signal,
+        request,
       );
       if (
         response.status === 429 &&
@@ -252,6 +300,8 @@ export function createGatewayApp(options: {
         )
       )
         reply.header("retry-after", "1");
+      if (response.status === 429 && response.retryAfter && /^\d{1,8}$/.test(response.retryAfter))
+        reply.header("retry-after", response.retryAfter);
       return reply.status(response.status).send(response.payload);
     } finally {
       reply.raw.removeListener("close", disconnected);

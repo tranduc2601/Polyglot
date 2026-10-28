@@ -19,6 +19,18 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
   });
   app.setErrorHandler((error, request, reply) => {
     const locale = requestLocale(request.headers["accept-language"]);
+    if (error instanceof AppError) {
+      if (error.status === 429 && error.details?.retryAfterSeconds)
+        reply.header("retry-after", String(error.details.retryAfterSeconds));
+      return reply.status(error.status).send({
+        error: {
+          code: error.code,
+          message: errorMessage(error.code, locale),
+          requestId: request.id,
+          ...error.details,
+        },
+      });
+    }
     if (
       error &&
       typeof error === "object" &&
@@ -27,16 +39,8 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
     )
       return reply.status(Number(error.statusCode)).send({
         error: {
-          code: "INVALID_INPUT",
-          message: errorMessage("INVALID_INPUT", locale),
-          requestId: request.id,
-        },
-      });
-    if (error instanceof AppError)
-      return reply.status(error.status).send({
-        error: {
-          code: error.code,
-          message: errorMessage(error.code, locale),
+          code: Number(error.statusCode) === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_INPUT",
+          message: errorMessage(Number(error.statusCode) === 413 ? "PAYLOAD_TOO_LARGE" : "INVALID_INPUT", locale),
           requestId: request.id,
         },
       });
@@ -166,7 +170,12 @@ export function identityValidator(
         "AUTHORITY_UNAVAILABLE",
         "Chưa xác minh được phiên đăng nhập.",
       );
-    return ((await response.json()) as { data: Principal }).data;
+    const validated = ((await response.json()) as { data: Principal }).data;
+    return {
+      ...validated,
+      ...(p.deviceFingerprint ? { deviceFingerprint: p.deviceFingerprint } : {}),
+      ...(p.ipFingerprint ? { ipFingerprint: p.ipFingerprint } : {}),
+    };
   };
 }
 export function principalOf(

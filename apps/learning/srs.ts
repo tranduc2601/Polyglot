@@ -8,11 +8,13 @@ import type { ContentLesson } from "./content.js";
 import { ownedEnrollment } from "./enrollment-state.js";
 import { entryAssessmentRequired, requireCourseAccess } from "./course-access.js";
 import { lessonWritingDrills } from "./writing-drills.js";
+import { migrateStreaks, recordStreakActivity } from "./streak.js";
 
 type Stored = { card: SrsCard; last_reviewed_at: Date };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export async function registerSrsRoutes(app: FastifyInstance, db: Database, secret: string) {
+  await migrateStreaks(db);
   await db.migrate("learning-srs-001", `
     CREATE TABLE learning_srs_accounts(user_id UUID PRIMARY KEY);
     CREATE TABLE learning_srs_cards(user_id UUID NOT NULL,item_id TEXT NOT NULL,course_id TEXT NOT NULL,
@@ -121,6 +123,7 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       [principal.userId, item.itemId, item.courseId, item.lessonId, JSON.stringify(card), card.dueAt, now.toISOString()]);
       await tx.query("INSERT INTO learning_srs_commands(user_id,request_id,payload_hash,result) VALUES($1,$2,$3,$4)",
         [principal.userId, input.requestId, fingerprint, JSON.stringify(card)]);
+      if (previous) await recordStreakActivity(tx, principal, "srs", input.requestId);
       return card;
     });
   }

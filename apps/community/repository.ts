@@ -8,6 +8,8 @@ import {
 } from "../learning/content.js";
 import { chineseRankedQuestions } from "./questions.js";
 import { publicQuestion } from "../../packages/contracts/index.js";
+import { migrateAntiChurn, matchmakingCooldown, requireMatchmakingAvailable, recordChurn } from "./anti-churn.js";
+import { migrateRoomSafety, freezeRoomSafety } from "./safety.js";
 import type {
   RankingPreferenceInput,
   RankingPreference,
@@ -134,6 +136,8 @@ export async function createCommunityRepository(db: Database) {
      CREATE TABLE purged_chat_usage(user_id UUID NOT NULL,created_at TIMESTAMPTZ NOT NULL);
      CREATE INDEX purged_chat_usage_user ON purged_chat_usage(user_id,created_at);`,
   );
+  await migrateAntiChurn(db);
+  await migrateRoomSafety(db);
   async function serialized<T>(
     work: (tx: SqlClient) => Promise<T>,
   ): Promise<T> {
@@ -172,7 +176,7 @@ export async function createCommunityRepository(db: Database) {
     return (
       (
         await tx.query(
-          "SELECT 1 FROM blocks WHERE (user_id=$1 AND target_id=$2) OR (user_id=$2 AND target_id=$1)",
+          "SELECT 1 FROM blocks WHERE (user_id=$1 AND target_id=$2) OR (user_id=$2 AND target_id=$1) UNION ALL SELECT 1 FROM match_safety_pairs WHERE user_low=LEAST($1::uuid,$2::uuid) AND user_high=GREATEST($1::uuid,$2::uuid)",
           [a, b],
         )
       ).rows.length > 0
@@ -234,20 +238,7 @@ export async function createCommunityRepository(db: Database) {
     }
   }
   async function strike(tx: SqlClient, userId: string) {
-    await tx.query("INSERT INTO cancellations(user_id) VALUES($1)", [userId]);
-    const n = Number(
-      (
-        await tx.query<{ n: string }>(
-          "SELECT count(*)::text AS n FROM cancellations WHERE user_id=$1 AND created_at>now()-interval '10 minutes'",
-          [userId],
-        )
-      ).rows[0]!.n,
-    );
-    if (n >= 3)
-      await tx.query(
-        "INSERT INTO cooldowns(user_id,until_at) VALUES($1,now()+interval '1 minute') ON CONFLICT(user_id) DO UPDATE SET until_at=EXCLUDED.until_at",
-        [userId],
-      );
+    await recordChurn(tx, userId);
   }
   async function cancelOffer(
     tx: SqlClient,
@@ -276,6 +267,9 @@ export async function createCommunityRepository(db: Database) {
   ) {
     if (m.state === "offered") return cancelOffer(tx, m, userId, penalty);
     if (m.state !== "active") return;
+    if (penalty && (reason === "skip" || (reason === "leave" &&
+        (await tx.query("SELECT 1 FROM matches WHERE id=$1 AND COALESCE(activated_at,created_at)>clock_timestamp()-interval '60 seconds'", [m.id])).rows.length)))
+      await strike(tx, userId);
     await purgePracticeMessages(tx, m);
     if (m.mode === "ranked") {
       for (const id of [m.user_a, m.user_b])
@@ -296,7 +290,6 @@ export async function createCommunityRepository(db: Database) {
         "UPDATE queue_tickets SET state='cancelled' WHERE match_id=$1",
         [m.id],
       );
-      if (reason === "skip" && penalty) await strike(tx, userId);
     }
   }
   async function settle(tx: SqlClient, m: Match, forfeiter?: string) {
@@ -353,12 +346,7 @@ export async function createCommunityRepository(db: Database) {
           ])
         ).rows[0] ?? null)
       : null;
-    const cooldown = (
-      await tx.query<{ until_at: Date }>(
-        "SELECT until_at FROM cooldowns WHERE user_id=$1 AND until_at>now()",
-        [p.userId],
-      )
-    ).rows[0];
+    const cooldown = await matchmakingCooldown(tx, p);
     return {
       ticket: publicTicket(ticket),
       match: match
@@ -370,6 +358,7 @@ export async function createCommunityRepository(db: Database) {
       cooldownUntil: cooldown
         ? new Date(cooldown.until_at).toISOString()
         : null,
+      cooldownReason: cooldown?.reason ?? null,
       serverTime: new Date().toISOString(),
     };
   }
@@ -391,15 +380,7 @@ export async function createCommunityRepository(db: Database) {
         "LANGUAGE_UNAVAILABLE",
         "Ngôn ngữ chưa có ngân hàng câu hỏi.",
       );
-    if (
-      (
-        await tx.query(
-          "SELECT 1 FROM cooldowns WHERE user_id=$1 AND until_at>now()",
-          [p.userId],
-        )
-      ).rows.length
-    )
-      throw new AppError(429, "QUEUE_COOLDOWN", "Hãy chờ trước khi ghép lại.");
+    await requireMatchmakingAvailable(tx, p);
     if (
       (
         await tx.query(
@@ -411,13 +392,13 @@ export async function createCommunityRepository(db: Database) {
       return state(tx, p);
     const ticket = (
       await tx.query<Ticket>(
-        "INSERT INTO queue_tickets(id,user_id,mode,language,state) VALUES($1,$2,$3,$4,'queued') RETURNING *",
-        [randomUUID(), p.userId, input.mode, input.language],
+        "INSERT INTO queue_tickets(id,user_id,mode,language,state,device_fingerprint,ip_fingerprint) VALUES($1,$2,$3,$4,'queued',$5,$6) RETURNING *",
+        [randomUUID(), p.userId, input.mode, input.language, p.deviceFingerprint ?? null, p.ipFingerprint ?? null],
       )
     ).rows[0]!;
     const candidates = (
       await tx.query<Ticket>(
-        "SELECT q.* FROM queue_tickets q WHERE q.user_id<>$1 AND q.mode=$2 AND q.state='queued' AND ($3::text IS NULL OR q.language IS NULL OR q.language=$3) AND NOT EXISTS(SELECT 1 FROM restrictions r WHERE r.user_id=q.user_id AND r.until_at>now()) ORDER BY q.created_at,q.id FOR UPDATE",
+        "SELECT q.* FROM queue_tickets q WHERE q.user_id<>$1 AND q.mode=$2 AND q.state='queued' AND ($3::text IS NULL OR q.language IS NULL OR q.language=$3) AND NOT EXISTS(SELECT 1 FROM restrictions r WHERE r.user_id=q.user_id AND r.until_at>now()) AND NOT EXISTS(SELECT 1 FROM matchmaking_device_cooldowns d WHERE d.device_fingerprint=q.device_fingerprint AND d.until_at>clock_timestamp()) ORDER BY q.created_at,q.id FOR UPDATE",
         [p.userId, input.mode, input.language],
       )
     ).rows;
@@ -471,6 +452,7 @@ export async function createCommunityRepository(db: Database) {
           )
         ).rows[0];
         if (!ticket) return { cancelled: true };
+        if (!ticket.match_id) await strike(tx, p.userId);
         if (ticket.match_id) {
           const m = await ownedMatch(tx, p, ticket.match_id);
           if (m.state === "active")
@@ -499,6 +481,7 @@ export async function createCommunityRepository(db: Database) {
         if (m.state === "active") return publicMatch(m);
         if (m.state !== "offered")
           throw new AppError(409, "OFFER_ENDED", "Lời mời đã kết thúc.");
+        await requireMatchmakingAvailable(tx, p);
         if (await isBlocked(tx, m.user_a, m.user_b))
           throw new AppError(409, "PARTNER_BLOCKED", "Không thể kết nối.");
         await tx.query(
@@ -515,12 +498,12 @@ export async function createCommunityRepository(db: Database) {
             ).rows.length
           )
             await tx.query(
-              "WITH stamp AS (SELECT clock_timestamp() AS at) UPDATE matches SET state='active',exam_started_at=stamp.at,deadline=stamp.at+interval '10 minutes' FROM stamp WHERE id=$1",
+              "WITH stamp AS (SELECT clock_timestamp() AS at) UPDATE matches SET state='active',activated_at=stamp.at,exam_started_at=stamp.at,deadline=stamp.at+interval '10 minutes' FROM stamp WHERE id=$1",
               [id],
             );
           else
             await tx.query(
-              "UPDATE matches SET state='active',deadline=now()+interval '10 minutes' WHERE id=$1",
+              "UPDATE matches SET state='active',activated_at=clock_timestamp(),deadline=clock_timestamp()+interval '10 minutes' WHERE id=$1",
               [id],
             );
           await tx.query(
@@ -804,6 +787,8 @@ export async function createCommunityRepository(db: Database) {
           "INSERT INTO reports(id,reporter,target_id,match_id,reason) VALUES($1,$2,$3,$4,$5)",
           [id, p.userId, input.targetId, input.matchId, input.reason],
         );
+        await freezeRoomSafety(tx, m, p.userId, "report");
+        await purgePracticeMessages(tx, m);
         return { id, state: "open" };
       });
     },

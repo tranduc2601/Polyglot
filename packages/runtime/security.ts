@@ -11,6 +11,10 @@ export interface Principal {
   userId: string;
   role: "learner" | "editor" | "admin";
   sessionId: string;
+  deviceFingerprint?: string;
+  ipFingerprint?: string;
+  ianaTimezone?: string;
+  timezoneRevision?: number;
 }
 const scrypt = promisify(scryptCallback);
 export function signAssertion(
@@ -55,13 +59,20 @@ export function verifyAssertion(
       claims.exp - claims.iat > 60 ||
       typeof claims.userId !== "string" ||
       typeof claims.sessionId !== "string" ||
-      !["learner", "editor", "admin"].includes(String(claims.role))
+      !["learner", "editor", "admin"].includes(String(claims.role)) ||
+      [claims.deviceFingerprint, claims.ipFingerprint].some(value => value !== undefined && (typeof value !== "string" || !/^[a-f0-9]{64}$/.test(value))) ||
+      (claims.ianaTimezone !== undefined && (typeof claims.ianaTimezone !== "string" || claims.ianaTimezone.length > 80)) ||
+      (claims.timezoneRevision !== undefined && (!Number.isSafeInteger(claims.timezoneRevision) || Number(claims.timezoneRevision) < 0))
     )
       return null;
     return {
       userId: claims.userId,
       sessionId: claims.sessionId,
       role: claims.role as Principal["role"],
+      ...(claims.deviceFingerprint ? { deviceFingerprint: claims.deviceFingerprint as string } : {}),
+      ...(claims.ipFingerprint ? { ipFingerprint: claims.ipFingerprint as string } : {}),
+      ...(claims.ianaTimezone ? { ianaTimezone: claims.ianaTimezone as string } : {}),
+      ...(claims.timezoneRevision !== undefined ? { timezoneRevision: claims.timezoneRevision as number } : {}),
     };
   } catch {
     return null;
@@ -90,6 +101,7 @@ export class AppError extends Error {
     public status: number,
     public code: string,
     message: string,
+    public details?: { cooldownUntil?: string; reason?: string; retryAfterSeconds?: number },
   ) {
     super(message);
   }

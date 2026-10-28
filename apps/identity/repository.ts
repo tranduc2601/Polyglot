@@ -10,6 +10,8 @@ import {
 import type { User, ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
 import { isValidBirthDate } from "../../packages/contracts/age.js";
 
+import { ianaTimezone } from "../../packages/runtime/iana-timezone.js";
+
 interface UserRow {
   id: string;
   name: string;
@@ -18,6 +20,8 @@ interface UserRow {
   role: User["role"];
   ui_locale: string;
   timezone: string;
+  timezone_changed_at: Date | null;
+  timezone_revision: number;
   age_assurance: User["ageAssurance"];
   date_of_birth: string | null;
   status: string;
@@ -31,6 +35,9 @@ const userView = (row: UserRow): User => ({
   role: row.role,
   uiLocale: row.ui_locale,
   timezone: row.timezone,
+  ianaTimezone: row.timezone,
+  timezoneRevision: row.timezone_revision,
+  timezoneChangeAllowedAt: row.timezone_changed_at ? new Date(+new Date(row.timezone_changed_at) + 30 * 86400000).toISOString() : null,
   ageAssurance: row.age_assurance,
   dateOfBirth: row.date_of_birth,
   themeMode: row.theme_mode,
@@ -72,6 +79,7 @@ export async function createIdentityRepository(db: Database) {
     "identity-006",
     "ALTER TABLE users ADD COLUMN presentation_mode TEXT NOT NULL DEFAULT 'basic' CHECK(presentation_mode IN ('basic','cinematic'));",
   );
+  await db.migrate("identity-timezone-v5a-001", "ALTER TABLE users ADD COLUMN timezone_changed_at TIMESTAMPTZ,ADD COLUMN timezone_revision INTEGER NOT NULL DEFAULT 0 CHECK(timezone_revision>=0)");
   async function createSession(user: User) {
     const sessionToken = randomBytes(32).toString("base64url");
     await db.query(
@@ -95,6 +103,8 @@ export async function createIdentityRepository(db: Database) {
         userId: row.id,
         role: row.role,
         sessionId: row.session_id,
+        ianaTimezone: row.timezone,
+        timezoneRevision: row.timezone_revision,
       } satisfies Principal,
     };
   }
@@ -247,6 +257,7 @@ export async function createIdentityRepository(db: Database) {
       input: {
         uiLocale?: string;
         timezone?: string;
+        ianaTimezone?: string;
         dateOfBirth?: string;
         themeMode?: ThemeMode;
         presentationMode?: PresentationMode;
@@ -258,27 +269,28 @@ export async function createIdentityRepository(db: Database) {
         !isValidBirthDate(input.dateOfBirth)
       )
         throw new AppError(400, "INVALID_BIRTH_DATE", "Ngày sinh chưa hợp lệ.");
-      if (input.timezone) {
-        try {
-          new Intl.DateTimeFormat("en", { timeZone: input.timezone });
-        } catch {
-          throw new AppError(400, "INVALID_TIMEZONE", "Múi giờ chưa hợp lệ.");
+      const requestedZone = input.ianaTimezone ?? input.timezone;
+      const zone = requestedZone === undefined ? undefined : ianaTimezone(requestedZone);
+      if (input.ianaTimezone !== undefined && input.timezone !== undefined && ianaTimezone(input.ianaTimezone) !== ianaTimezone(input.timezone))
+        throw new AppError(400, "INVALID_TIMEZONE", "Conflicting timezone fields.");
+      return db.transaction(async tx => {
+        const current = (await tx.query<UserRow>("SELECT * FROM users WHERE id=$1 FOR UPDATE", [principal.userId])).rows[0]!;
+        const changing = zone !== undefined && zone !== ianaTimezone(current.timezone);
+        if (changing) {
+          const window = (await tx.query<{ until_at: Date; seconds: number }>(`SELECT timezone_changed_at+interval '720 hours' AS until_at,
+            GREATEST(1,ceil(extract(epoch FROM timezone_changed_at+interval '720 hours'-clock_timestamp())))::int AS seconds
+            FROM users WHERE id=$1 AND timezone_changed_at+interval '720 hours'>clock_timestamp()`, [principal.userId])).rows[0];
+          if (window) throw new AppError(429, "TIMEZONE_CHANGE_COOLDOWN", "Timezone changes are limited to once every30days.", {
+            cooldownUntil: window.until_at.toISOString(), reason: "timezone_change_window", retryAfterSeconds: window.seconds,
+          });
         }
-      }
-      const row = (
-        await db.query<UserRow>(
-          "UPDATE users SET ui_locale=COALESCE($2,ui_locale),timezone=COALESCE($3,timezone),date_of_birth=COALESCE($4,date_of_birth),theme_mode=COALESCE($5,theme_mode),presentation_mode=COALESCE($6,presentation_mode) WHERE id=$1 RETURNING *",
-          [
-            principal.userId,
-            input.uiLocale ?? null,
-            input.timezone ?? null,
-            input.dateOfBirth ?? null,
-            input.themeMode ?? null,
-            input.presentationMode ?? null,
-          ],
-        )
-      ).rows[0]!;
-      return userView(row);
+        const row = (await tx.query<UserRow>(`UPDATE users SET ui_locale=COALESCE($2,ui_locale),
+          timezone_changed_at=CASE WHEN $7::boolean THEN clock_timestamp() ELSE timezone_changed_at END,
+          timezone_revision=timezone_revision+CASE WHEN $7::boolean THEN 1 ELSE 0 END,
+          timezone=COALESCE($3,timezone),date_of_birth=COALESCE($4,date_of_birth),theme_mode=COALESCE($5,theme_mode),presentation_mode=COALESCE($6,presentation_mode)
+          WHERE id=$1 RETURNING *`, [principal.userId, input.uiLocale ?? null, zone ?? null, input.dateOfBirth ?? null, input.themeMode ?? null, input.presentationMode ?? null, changing])).rows[0]!;
+        return userView(row);
+      });
     },
   };
 }

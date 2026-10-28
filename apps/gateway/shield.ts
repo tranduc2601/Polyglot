@@ -1,0 +1,130 @@
+import { Transform } from "node:stream";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { AppError } from "../../packages/runtime/security.js";
+
+type Group = "auth" | "heavy" | "media" | "ordinary";
+type Policy = { burst: number; perSecond: number };
+const policies: Record<Group, { ip: Policy; user: Policy; concurrent: number }> = {
+  auth: { ip: { burst: 20, perSecond: 1 / 3 }, user: { burst: 10, perSecond: 1 / 6 }, concurrent: 16 },
+  heavy: { ip: { burst: 120, perSecond: 2 }, user: { burst: 60, perSecond: 1 }, concurrent: 48 },
+  media: { ip: { burst: 48, perSecond: 0.8 }, user: { burst: 24, perSecond: 0.4 }, concurrent: 12 },
+  ordinary: { ip: { burst: 600, perSecond: 10 }, user: { burst: 300, perSecond: 5 }, concurrent: 192 },
+};
+export function gatewayGroup(url: string): Group {
+  let path: string;
+  try { path = new URL(decodeURIComponent(new URL(url, "http://gateway.invalid").pathname), "http://gateway.invalid").pathname; }
+  catch { path = url.split("?")[0]!; }
+  if (/^\/api\/v1\/auth(?:\/|$)/.test(path)) return "auth";
+  if (/^\/api\/v1\/(?:vault|mock-exams|mock-attempts)(?:\/|$)/.test(path)) return "heavy";
+  if (/^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|writing)$/.test(path) ||
+      /^\/api\/v1\/(?:media|tutor\/speaking)(?:\/|$)/.test(path) ||
+      /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/audio$/.test(path) ||
+      /\/observations(?:\/|$)/.test(path)) return "media";
+  return "ordinary";
+}
+export function gatewayBodyLimit(url: string) {
+  return gatewayGroup(url) === "media" ? 1_400_000 : 262_144;
+}
+
+// Process-local admission; deploy a shared edge quota before scaling Gateway replicas.
+export class TokenBuckets {
+  private readonly buckets = new Map<string, { at: number; policy: Policy }>();
+  private sweptAt = -Infinity;
+  constructor(private readonly capacity = 20_000) {}
+  take(key: string, policy: Policy, now = performance.now()): number {
+    let row = this.buckets.get(key);
+    if (!row) {
+      if (this.buckets.size >= this.capacity && now - this.sweptAt >= 1000) {
+        this.sweptAt = now;
+        for (const [id, value] of this.buckets)
+          if (now >= value.at)
+            this.buckets.delete(id);
+      }
+      if (this.buckets.size >= this.capacity) return 1;
+      row = { at: now, policy };
+      this.buckets.set(key, row);
+    }
+    const interval = 1000 / policy.perSecond;
+    const availableAt = row.at - (policy.burst - 1) * interval;
+    if (now < availableAt) return Math.max(1, Math.ceil((availableAt - now) / 1000));
+    row.at = Math.max(now, row.at) + interval;
+    return 0;
+  }
+}
+
+export function installGatewayShield(app: FastifyInstance) {
+  const buckets = new TokenBuckets();
+  const groups: Record<Group, number> = { auth: 0, heavy: 0, media: 0, ordinary: 0 };
+  const ips = new Map<string, number>(), users = new Map<string, number>();
+  const requests = new WeakMap<FastifyRequest, { group: Group; released: boolean; done: boolean; pending: number; user?: string }>();
+  let active = 0;
+  const deny = (reply: FastifyReply, wait: number, code = "RATE_LIMITED"): never => {
+    reply.header("retry-after", String(wait));
+    throw new AppError(429, code, "Please wait before trying again.");
+  };
+  const release = (request: FastifyRequest) => {
+    const state = requests.get(request);
+    if (!state || state.released || !state.done || state.pending) return;
+    state.released = true;
+    active--; groups[state.group]--;
+    const remaining = (ips.get(request.ip) ?? 1) - 1;
+    if (remaining) ips.set(request.ip, remaining); else ips.delete(request.ip);
+    if (state.user) {
+      const count = (users.get(state.user) ?? 1) - 1;
+      if (count) users.set(state.user, count); else users.delete(state.user);
+    }
+  };
+  const complete = (request: FastifyRequest) => {
+    const state = requests.get(request);
+    if (state) state.done = true;
+    release(request);
+  };
+  app.addHook("onRequest", async (request, reply) => {
+    const group = gatewayGroup(request.url), policy = policies[group];
+    const wait = buckets.take(`ip:${group}:${request.ip}`, policy.ip);
+    if (wait) deny(reply, wait);
+    const length = request.headers["content-length"];
+    if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > gatewayBodyLimit(request.url)))
+      throw new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds the route limit.");
+    if (request.headers["content-encoding"] && request.headers["content-encoding"] !== "identity")
+      throw new AppError(415, "INVALID_INPUT", "Compressed request bodies are not supported.");
+    if (active >= 256 || groups[group] >= policy.concurrent || (ips.get(request.ip) ?? 0) >= 64)
+      deny(reply, 1, "GATEWAY_BUSY");
+    active++; groups[group]++;
+    ips.set(request.ip, (ips.get(request.ip) ?? 0) + 1);
+    requests.set(request, { group, released: false, done: false, pending: 0 });
+    request.raw.once("aborted", () => complete(request));
+    reply.raw.once("close", () => complete(request));
+  });
+  app.addHook("preParsing", async (request, _reply, payload) => {
+    const limit = gatewayBodyLimit(request.url);
+    const bounded = new Transform({ transform(chunk: Buffer, _encoding, next) {
+      bounded.receivedEncodedLength += chunk.length;
+      if (bounded.receivedEncodedLength > limit)
+        next(new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds the route limit."));
+      else next(null, chunk);
+    } }) as Transform & { receivedEncodedLength: number };
+    bounded.receivedEncodedLength = 0;
+    payload.once("error", error => bounded.destroy(error));
+    return payload.pipe(bounded);
+  });
+  app.addHook("onResponse", async request => complete(request));
+  return {
+    begin(request: FastifyRequest) {
+      const state = requests.get(request);
+      if (!state || state.done || state.released)
+        throw new AppError(499, "CLIENT_DISCONNECTED", "The client disconnected.");
+      state.pending++;
+      return () => { state.pending--; release(request); };
+    },
+    user(request: FastifyRequest, reply: FastifyReply, userId: string) {
+      const state = requests.get(request);
+      if (!state || state.released) return;
+      const wait = buckets.take(`user:${state.group}:${userId}`, policies[state.group].user);
+      if (wait) deny(reply, wait);
+      if ((users.get(userId) ?? 0) >= 24) deny(reply, 1, "GATEWAY_BUSY");
+      state.user = userId;
+      users.set(userId, (users.get(userId) ?? 0) + 1);
+    },
+  };
+}
