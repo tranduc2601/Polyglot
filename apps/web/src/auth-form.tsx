@@ -43,12 +43,16 @@ export function Auth({
   };
 
   return (
-    <div className="auth-form">
-      <span className="eyebrow">START WHERE YOU ARE</span>
-      <h2>{t(register ? "createAccount" : "login")}</h2>
-      <div className="tabs">
+    <div className="auth-form auth-card-liquid">
+      <div className="auth-header">
+        <span className="eyebrow">START WHERE YOU ARE</span>
+        <h2>{t(register ? "createAccount" : "login")}</h2>
+      </div>
+      <div className="tabs auth-tabs-glass" role="tablist">
         <button
           type="button"
+          role="tab"
+          aria-selected={!register}
           className={!register ? "selected" : ""}
           onClick={() => updateField("register", false)}
         >
@@ -56,6 +60,8 @@ export function Auth({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={register}
           className={register ? "selected" : ""}
           onClick={() => updateField("register", true)}
         >
@@ -64,6 +70,7 @@ export function Auth({
       </div>
       <form
         noValidate
+        className="auth-liquid-form"
         onSubmit={(e) => {
           e.preventDefault();
           if (busy) return;
@@ -112,28 +119,36 @@ export function Auth({
         }}
       >
         {register && (
-          <label>
+          <label className="auth-field-label">
             {t("name")}
             <input
               autoComplete="name"
               required
               maxLength={80}
               value={name}
+              placeholder={
+                locale === "vi"
+                  ? "Ví dụ: Nguyễn Văn An"
+                  : locale === "zh"
+                    ? "例如：张伟"
+                    : "e.g. Alex Morgan"
+              }
               onChange={(e) => updateField("name", e.target.value)}
             />
           </label>
         )}
-        <label>
+        <label className="auth-field-label">
           {t("email")}
           <input
             type="email"
             autoComplete="email"
             required
             value={email}
+            placeholder={locale === "vi" ? "ten@vi-du.com" : "name@example.com"}
             onChange={(e) => updateField("email", e.target.value)}
           />
         </label>
-        <label>
+        <label className="auth-field-label">
           {t("password")}
           <input
             type="password"
@@ -142,11 +157,18 @@ export function Auth({
             minLength={10}
             maxLength={256}
             value={password}
+            placeholder={
+              locale === "vi"
+                ? "Tối thiểu 10 ký tự"
+                : locale === "zh"
+                  ? "至少10个字符"
+                  : "At least 10 characters"
+            }
             onChange={(e) => updateField("password", e.target.value)}
           />
         </label>
         {register && (
-          <label>
+          <label className="auth-field-label auth-dob-label">
             {t("dateOfBirth")}
             <input
               type="date"
@@ -158,12 +180,18 @@ export function Auth({
             />
           </label>
         )}
-        <Alert locale={locale}>{error}</Alert>
-        <button type="submit" className="primary" disabled={busy}>
+        <div className="auth-error-slot" aria-live="polite">
+          <Alert locale={locale}>{error}</Alert>
+        </div>
+        <button
+          type="submit"
+          className="primary auth-submit-btn"
+          disabled={busy}
+        >
           {busy ? t("loading") : t(register ? "register" : "login")}
         </button>
       </form>
-      <p className="muted">{t("ageNotice")}</p>
+      <p className="muted auth-age-notice">{t("ageNotice")}</p>
     </div>
   );
 }

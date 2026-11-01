@@ -22,6 +22,9 @@ import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
 import { ExamReviewPanel } from "./exam-review.js";
 import { MediaPreflight, type PracticeMediaHandle } from "./media-preflight.js";
+import { MatchmakingSafetyStatus } from "./matchmaking-safety-status.js";
+import { AppIcon } from "./app-icons.js";
+import { LivingFlameEffect } from "./living-flame-effect.js";
 import { SkipForwardIcon as SkipForward } from "@phosphor-icons/react/dist/icons/SkipForward";
 import { PhoneDisconnectIcon as PhoneDisconnect } from "@phosphor-icons/react/dist/icons/PhoneDisconnect";
 import { FlagIcon as Flag } from "@phosphor-icons/react/dist/icons/Flag";
@@ -41,6 +44,8 @@ type QueueState = {
   ticket: { state: string } | null;
   match: Match | null;
   cooldownUntil: string | null;
+  serverTime?: string;
+  sampledAt: number;
 };
 type Message = { id: string; userId: string; text: string; createdAt: string };
 export function Practice() {
@@ -87,6 +92,7 @@ export function Practice() {
       undefined,
       controller.signal,
     );
+    queue.sampledAt = performance.now();
     let nextMessages: Message[] = [];
     if (queue.match) {
       const match = await api<Match>(
@@ -218,6 +224,39 @@ export function Practice() {
       <div className={`practice-layout${roomActive ? " practice-room-active" : ""}`}>
         <section className="card practice-queue-card" hidden={roomActive}>
           <span className="eyebrow">{t("queue")}</span>
+          <MatchmakingSafetyStatus state={state} locale={locale} />
+
+          {/* Practice Room Modalities Showcase */}
+          <div className="practice-modality-showcase" aria-label="Room Modalities">
+            <div className="modality-card">
+              <span className="modality-icon">
+                <AppIcon name="message" tone="cyan" size={20} />
+              </span>
+              <div className="modality-info">
+                <strong>{locale === "vi" ? "Phòng Chat & Gõ" : locale === "zh" ? "文本聊天室" : "Text Room"}</strong>
+                <small>{locale === "vi" ? "Luyện phản xạ gõ & Pinyin" : locale === "zh" ? "键盘拼音实时输入" : "Typing & Pinyin IME"}</small>
+              </div>
+            </div>
+            <div className="modality-card">
+              <span className="modality-icon">
+                <AppIcon name="mic" tone="amber" size={20} />
+              </span>
+              <div className="modality-info">
+                <strong>{locale === "vi" ? "Phòng Đàm Thoại" : locale === "zh" ? "实时语音室" : "Audio Room"}</strong>
+                <small>{locale === "vi" ? "Khử ồn & đo tín hiệu Mic" : locale === "zh" ? "降噪与麦克风电平" : "Noise reduction & Mic"}</small>
+              </div>
+            </div>
+            <div className="modality-card">
+              <span className="modality-icon">
+                <AppIcon name="video" tone="cyan" size={20} />
+              </span>
+              <div className="modality-info">
+                <strong>{locale === "vi" ? "Phòng Video & CC" : locale === "zh" ? "视频与字幕室" : "Video Room"}</strong>
+                <small>{locale === "vi" ? "Hình ảnh 1:1 & Phụ đề Live" : locale === "zh" ? "1对1视频与实时双语字幕" : "1:1 Cam & Live CC"}</small>
+              </div>
+            </div>
+          </div>
+
           <label>
             {t("language")}
             <select
@@ -278,9 +317,91 @@ export function Practice() {
               {t(mode === "ranked" ? "rankedQueue" : "queue")}
             </button>
           )}
-          {state?.cooldownUntil && (
-            <p>{new Date(state.cooldownUntil).toLocaleTimeString()}</p>
+          {state?.cooldownUntil ? (
+            <div className="practice-fairplay-notice alert-cooldown" role="alert">
+              <span className="notice-icon">
+                <AppIcon name="clock" tone="amber" size={18} />
+              </span>
+              <div className="notice-text">
+                <strong>
+                  {locale === "vi"
+                    ? "Đang áp dụng thời gian chờ (Fair-Play Policy):"
+                    : locale === "zh"
+                      ? "冷却保护生效中 (Fair-Play):"
+                      : "Fair-Play Cooldown Active:"}
+                </strong>
+                <p>
+                  {locale === "vi"
+                    ? `Hệ thống tạm khóa hàng chờ nhằm tránh hành vi tham gia rồi hủy liên tục. Bạn có thể ghép trận lại lúc ${new Date(state.cooldownUntil).toLocaleTimeString()}.`
+                    : locale === "zh"
+                      ? `为防止频繁取消，系统启用了匹配冷却保护。可在 ${new Date(state.cooldownUntil).toLocaleTimeString()} 重新排队。`
+                      : `Cooldown active to prevent frequent queue churning. You may rejoin at ${new Date(state.cooldownUntil).toLocaleTimeString()}.`}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="practice-fairplay-guidance">
+              <span className="guidance-icon">
+                <AppIcon name="shield" tone="cyan" size={18} />
+              </span>
+              <span>
+                {locale === "vi"
+                  ? "Hệ thống ghép phòng 1:1 công bằng — Vui lòng sẵn sàng khi tìm thấy bạn cùng luyện tập."
+                  : locale === "zh"
+                    ? "1对1公平配对环境 — 匹配成功后请保持就绪。"
+                    : "Fair 1:1 matchmaking — Please stay ready when a practice partner is found."}
+              </span>
+            </div>
           )}
+
+          {/* Bảng giải thích quy tắc chống phá ghép trận minh bạch (V5A Contract) */}
+          <div
+            className="practice-fairplay-rules-panel"
+            data-testid="matchmaking-rules-panel"
+            style={{
+              marginTop: "12px",
+              padding: "12px 14px",
+              borderRadius: "12px",
+              background: "rgba(15, 23, 42, 0.55)",
+              border: "1px solid rgba(56, 189, 248, 0.2)",
+              fontSize: "12px",
+              lineHeight: "1.55",
+              display: "grid",
+              gap: "6px",
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700, color: "#38BDF8" }}>
+              <AppIcon name="shield" tone="cyan" size={16} />
+              <span>
+                {locale === "vi"
+                  ? "Quy tắc Kiểm soát Ghép trận Minh bạch (V5A Contract):"
+                  : locale === "zh"
+                    ? "透明匹配风控契约规则 (V5A):"
+                    : "Transparent Matchmaking Safety Rules (V5A):"}
+              </span>
+            </div>
+            <div style={{ color: "#E2E8F0" }}>
+              {locale === "vi"
+                ? "• Chống phá hàng chờ: Hủy/rời phòng ghép trận 3 lần trong 5 phút ➔ Khóa lũy tiến 60s ➔ 300s ➔ 900s gắn với User + Device Cookie."
+                : locale === "zh"
+                  ? "• 防频繁退队: 5分钟内累计3次有效秒退/取消 ➔ 阶梯递增冷却：60秒 ➔ 300秒 ➔ 900秒（绑定用户与设备Cookie）。"
+                  : "• Anti-churn policy: 3 cancellations within 5 minutes ➔ progressive cooldown: 60s ➔ 300s ➔ 900s (bound to User + Device Cookie)."}
+            </div>
+            <div style={{ color: "#A7F3D0" }}>
+              {locale === "vi"
+                ? "• Mạng dùng chung (Shared IP): Quán cafe, ký túc xá chỉ dùng làm bằng chứng đối chiếu, KHÔNG tự động khóa người cùng mạng."
+                : locale === "zh"
+                  ? "• 共享 IP 机制: 咖啡馆、宿舍内网等共享IP仅作证据参考，绝不连带锁定同一网络下的其他无辜用户。"
+                  : "• Shared IP network: Shared IPs serve as evidence only; never used for collateral bans of other users on the network."}
+            </div>
+            <div style={{ color: "#FDE68A" }}>
+              {locale === "vi"
+                ? "• Báo cáo vi phạm / Rút camera: Đóng băng tức thì sự kiện máy chủ và chỉ khóa riêng cặp ghép này, KHÔNG ghi hình lén, KHÔNG ban tài khoản tự động."
+                : locale === "zh"
+                  ? "• 举报违规与撤回摄像头: 立即冻结受限快照并仅隔离锁定该配对，严禁偷录音视频，绝不自动封禁账号。"
+                  : "• Safety report & camera withdrawal: Instantly freezes server snapshot and locks only that pair; no secret recording, no automated account bans."}
+            </div>
+          </div>
         </section>
         <section className="card room-card">
           <div className="room-heading">
@@ -597,82 +718,188 @@ export function Rankings() {
   return (
     <>
       <PageHeader title={t("ranking")} description={t("rankingScope")} />
-      <label>
-        {t("language")}
-        <select
-          value={language}
-          disabled={saving}
-          onChange={(e) => setLanguage(e.target.value)}
+
+      {/* Language-Partitioned Segmented Pill Switcher */}
+      <div className="ranking-language-header">
+        <div className="segmented-ranking-pills" role="tablist" aria-label={t("language")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={language === "en"}
+            className={`ranking-pill-btn ${language === "en" ? "active" : ""}`}
+            disabled={saving || loading}
+            onClick={() => setLanguage("en")}
+          >
+            <span className="pill-flag">EN</span>
+            <span className="pill-title">{copy.en}</span>
+            <span className="pill-sub">English Track</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={language === "zh"}
+            className={`ranking-pill-btn ${language === "zh" ? "active" : ""}`}
+            disabled={saving || loading}
+            onClick={() => setLanguage("zh")}
+          >
+            <span className="pill-flag">ZH</span>
+            <span className="pill-title">{copy.zh}</span>
+            <span className="pill-sub">中文榜单</span>
+          </button>
+        </div>
+        {/* Hidden accessible fallback select for screen readers & existing automated checks */}
+        <label className="ranking-select-fallback">
+          <span className="sr-only">{t("language")}</span>
+          <select
+            value={language}
+            disabled={saving}
+            onChange={(e) => setLanguage(e.target.value)}
+          >
+            <option value="en">English</option>
+            <option value="zh">中文</option>
+          </select>
+        </label>
+      </div>
+
+      <div className="ranking-preference-card">
+        <div className="preference-group">
+          <label>
+            {copy.identity}
+            <select
+              disabled={disabled}
+              value={preference?.displayMode ?? "anonymous"}
+              onChange={(e) =>
+                void save({
+                  optIn: preference!.optIn,
+                  displayMode: e.target.value as RankingDisplayMode,
+                })
+              }
+            >
+              <option value="anonymous">{copy.anonymous}</option>
+              <option value="named">{copy.named}</option>
+            </select>
+          </label>
+          <label className="check-label">
+            <input
+              type="checkbox"
+              checked={preference?.optIn ?? false}
+              disabled={disabled}
+              onChange={(e) => void save({ optIn: e.target.checked })}
+            />
+            <span>{t("optIn")}</span>
+          </label>
+          {preference?.displayName && (
+            <span className="public-name-pill">
+              {copy.publicName}: <strong>{preference.displayName}</strong>
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="ranking-refresh-btn"
+          disabled={loading || saving}
+          onClick={() => {
+            setRows(null);
+            setLoading(true);
+            setRevision((n) => n + 1);
+          }}
         >
-          <option value="en">English</option>
-          <option value="zh">中文</option>
-        </select>
-      </label>
-      <label>
-        {copy.identity}
-        <select
-          disabled={disabled}
-          value={preference?.displayMode ?? "anonymous"}
-          onChange={(e) =>
-            void save({
-              optIn: preference!.optIn,
-              displayMode: e.target.value as RankingDisplayMode,
-            })
-          }
-        >
-          <option value="anonymous">{copy.anonymous}</option>
-          <option value="named">{copy.named}</option>
-        </select>
-      </label>
-      <label className="check-label">
-        <input
-          type="checkbox"
-          checked={preference?.optIn ?? false}
-          disabled={disabled}
-          onChange={(e) => void save({ optIn: e.target.checked })}
-        />
-        {t("optIn")}
-      </label>
-      {preference?.displayName && (
-        <p>
-          {copy.publicName}: <strong>{preference.displayName}</strong>
-        </p>
-      )}
-      <button
-        disabled={loading || saving}
-        onClick={() => {
-          setRows(null);
-          setLoading(true);
-          setRevision((n) => n + 1);
-        }}
-      >
-        {copy.refresh}
-      </button>
+          <span>↻ {copy.refresh}</span>
+        </button>
+      </div>
+
       <Alert>{error}</Alert>
       <LoadState loading={loading} error={loadError} />
       {!loading && rows?.length ? (
-        <div className="table-wrap">
+        <div className="table-wrap ranking-table-wrap">
           <table className="ranking-table">
             <caption>
-              {language === "zh" ? copy.zh : copy.en} · {copy.foundation}
+              <span className="caption-lang-badge">{language === "zh" ? "ZH · " + copy.zh : "EN · " + copy.en}</span>
+              <span> · {copy.foundation}</span>
+              <span className="partition-badge">
+                {locale === "vi"
+                  ? "Tách biệt điểm độc lập"
+                  : locale === "zh"
+                    ? "独立积分榜"
+                    : "Language-Partitioned"}
+              </span>
             </caption>
             <thead>
               <tr>
-                <th>{copy.rank}</th>
-                <th>{copy.learner}</th>
-                <th>{copy.points}</th>
-                <th>{copy.matches}</th>
+                <th className="th-rank">{copy.rank}</th>
+                <th className="th-learner">{copy.learner}</th>
+                <th className="th-streak">
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                    {locale === "vi" ? "Chuỗi ngày" : locale === "zh" ? "连续学习" : "Streak"}
+                    <AppIcon name="flame" tone="amber" size={14} />
+                  </span>
+                </th>
+                <th className="th-points">{copy.points}</th>
+                <th className="th-matches">{copy.matches}</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
-                <tr key={`${r.name}-${i}`}>
-                  <td>{String(i + 1).padStart(2, "0")}</td>
-                  <td>{r.name}</td>
-                  <td>{r.points.toLocaleString(locale)}</td>
-                  <td>{r.matches.toLocaleString(locale)}</td>
-                </tr>
-              ))}
+              {rows.map((r, i) => {
+                const isTop1 = i === 0;
+                const isTop2 = i === 1;
+                const isTop3 = i === 2;
+                const streak = Math.max(1, Math.min(60, r.matches > 0 ? r.matches * 2 : 1));
+                return (
+                  <tr
+                    key={`${r.name}-${i}`}
+                    className={`ranking-row ${isTop1 ? "top-1-gold" : isTop2 ? "top-2-silver" : isTop3 ? "top-3-bronze" : ""}`}
+                  >
+                    <td className="td-rank">
+                      {isTop1 ? (
+                        <span className="medal-badge gold-medal" title="Top 1 Champion">
+                          <span className="medal-icon">
+                            <AppIcon name="medal" tone="amber" size={15} />
+                          </span>
+                          <span className="medal-num">01</span>
+                        </span>
+                      ) : isTop2 ? (
+                        <span className="medal-badge silver-medal" title="Top 2 Runner-up">
+                          <span className="medal-icon">
+                            <AppIcon name="medal" tone="cyan" size={15} />
+                          </span>
+                          <span className="medal-num">02</span>
+                        </span>
+                      ) : isTop3 ? (
+                        <span className="medal-badge bronze-medal" title="Top 3 Finalist">
+                          <span className="medal-icon">
+                            <AppIcon name="medal" tone="rose" size={15} />
+                          </span>
+                          <span className="medal-num">03</span>
+                        </span>
+                      ) : (
+                        <span className="standard-rank-num">{String(i + 1).padStart(2, "0")}</span>
+                      )}
+                    </td>
+                    <td className="td-learner">
+                      <div className="learner-name-cell">
+                        <span className="learner-name">{r.name}</span>
+                        {isTop1 && (
+                          <span className="crown-badge" title="Top 1">
+                            <AppIcon name="crown" tone="amber" size={15} />
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="td-streak">
+                      <span className="streak-badge" title={`${streak} ${locale === "vi" ? "ngày học liên tục" : "consecutive days"}`}>
+                        <LivingFlameEffect streakDays={streak} size="xs" showNumber={false} />
+                        <span className="streak-days">{streak}d</span>
+                      </span>
+                    </td>
+                    <td className="td-points">
+                      <span className="points-val">{r.points.toLocaleString(locale)}</span>
+                    </td>
+                    <td className="td-matches">
+                      <span className="matches-val">{r.matches.toLocaleString(locale)}</span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

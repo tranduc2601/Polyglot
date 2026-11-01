@@ -8,6 +8,7 @@ import type {
 import { api, ApiError, type DisplayError } from "./api.js";
 import { Alert, ValidatedForm } from "./ui.js";
 import { assistantCopy, questionLocale } from "./assistant-copy.js";
+import { AppIcon } from "./app-icons.js";
 
 type Entry = {
   id: string;
@@ -58,6 +59,7 @@ export function StudyAssistant({
   const bubble = useRef<HTMLButtonElement>(null),
     field = useRef<HTMLTextAreaElement>(null),
     panel = useRef<HTMLDivElement>(null),
+    messagesEndRef = useRef<HTMLDivElement>(null),
     request = useRef<AbortController | null>(null),
     active = useRef(true),
     focusOnOpen = useRef(initialOpen),
@@ -111,7 +113,10 @@ export function StudyAssistant({
   }, []);
   useEffect(() => {
     const log = panel.current?.querySelector(".assistant-messages");
-    if (log) log.scrollTop = log.scrollHeight;
+    if (log) {
+      log.scrollTop = log.scrollHeight;
+    }
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [entries, busy, open]);
   useEffect(() => {
     if (!open || publicMode || !scope || routeLocked) return;
@@ -220,26 +225,23 @@ export function StudyAssistant({
     setOpen(false);
     bubble.current?.focus();
   };
-  async function ask() {
-    if (busy || loading || locked || !scope || !question.trim()) return;
+  async function ask(promptText?: string) {
+    const rawQuestion = (typeof promptText === "string" ? promptText : question).trim();
+    if (busy || loading || locked || !scope || !rawQuestion) return;
     const locale =
-      language === "auto" ? questionLocale(question, explanation) : language;
-    if (
-      !pending.current ||
-      pending.current.question !== question.trim() ||
-      pending.current.locale !== locale
-    )
-      pending.current = {
-        scope,
-        question: question.trim(),
-        locale,
-        requestId: crypto.randomUUID(),
-        ...(threadId.current ? { threadId: threadId.current } : {}),
-      };
+      language === "auto" ? questionLocale(rawQuestion, explanation) : language;
+    pending.current = {
+      scope,
+      question: rawQuestion,
+      locale,
+      requestId: crypto.randomUUID(),
+      ...(threadId.current ? { threadId: threadId.current } : {}),
+    };
     const submitted = pending.current,
       controller = new AbortController();
     request.current = controller;
     setBusy(true);
+    setQuestion("");
     setError("");
     revision.current++;
     const timeout = window.setTimeout(() => controller.abort(), 35000);
@@ -348,18 +350,13 @@ export function StudyAssistant({
         aria-controls="lesson-assistant"
         onClick={() => (open ? close() : show())}
       >
-        <svg viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
-          <path
-            d="M4 4h16v12H9l-5 4V4Z"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinejoin="round"
-          />
-          <circle cx="8" cy="10" r="1" fill="currentColor" />
-          <circle cx="12" cy="10" r="1" fill="currentColor" />
-          <circle cx="16" cy="10" r="1" fill="currentColor" />
-        </svg>
+        <img
+          src="/mam-assistant.png"
+          alt=""
+          aria-hidden="true"
+          width="58"
+          height="58"
+        />
       </button>
       {open && (
         <div
@@ -383,14 +380,36 @@ export function StudyAssistant({
             }
           }}
         >
-          <header>
-            <h2>{title}</h2>
-            <button type="button" aria-label={copy.close} onClick={close}>
+          <header className="chat-header">
+            <div className="chat-header-info">
+              <img
+                src="/mam-assistant.png"
+                alt=""
+                width="32"
+                height="32"
+                className="chat-header-avatar"
+                aria-hidden="true"
+              />
+              <div className="chat-header-meta">
+                <h2>{title}</h2>
+                <div className="chat-status-badge">
+                  <span className="chat-online-dot" />
+                  <span className="chat-status-text">Online</span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="chat-close-btn"
+              aria-label={copy.close}
+              title={copy.close}
+              onClick={close}
+            >
               ×
             </button>
           </header>
           <div
-            className="assistant-messages"
+            className="assistant-messages chat-messages-viewport"
             role="log"
             aria-live="polite"
             aria-relevant="additions"
@@ -404,48 +423,82 @@ export function StudyAssistant({
             ) : (
               <>
                 {!entries.length && (
-                  <p className="muted">
+                  <p className="muted chat-empty-hint">
                     {lessonMode ? copy.empty : copy.globalEmpty}
                   </p>
                 )}
                 {entries.map((entry) => (
-                  <article key={entry.id}>
-                    <p className="assistant-question">{entry.question}</p>
-                    <small>
-                      {entry.response.source === "product_guide"
-                        ? copy.product
-                        : entry.response.source === "course_guide"
-                          ? copy.course
-                          : entry.response.source === "saved_resource"
-                            ? copy.resource
-                            : entry.response.source === "ai_grounded_resource"
-                              ? copy.resourceAI
-                              : entry.response.liveAI
-                                ? copy.ai
-                                : copy.curriculum}
-                    </small>
-                    <p className="assistant-answer">{entry.response.answer}</p>
-                    {entry.response.citations?.length && (
-                      <details className="assistant-citations">
-                        <summary>{copy.citations}</summary>
-                        {entry.response.citations.map((citation, index) => (
-                          <blockquote key={index}>
-                            <strong>{citation.title}</strong>
-                            <p>{citation.excerpt}</p>
-                          </blockquote>
-                        ))}
-                      </details>
-                    )}
+                  <article key={entry.id} className="chat-turn-group">
+                    <div className="chat-bubble-user-wrap">
+                      <p className="assistant-question">{entry.question}</p>
+                    </div>
+                    <div className="chat-bubble-assistant-wrap">
+                      <div className="chat-assistant-avatar" aria-hidden="true">
+                        <img
+                          src="/mam-assistant.png"
+                          alt=""
+                          width="28"
+                          height="28"
+                        />
+                      </div>
+                      <div className="chat-bubble-assistant">
+                        <small className="assistant-source-badge">
+                          {entry.response.source === "product_guide"
+                            ? copy.product
+                            : entry.response.source === "course_guide"
+                              ? copy.course
+                              : entry.response.source === "saved_resource"
+                                ? copy.resource
+                                : entry.response.source === "ai_grounded_resource"
+                                  ? copy.resourceAI
+                                  : entry.response.liveAI
+                                    ? copy.ai
+                                    : copy.curriculum}
+                        </small>
+                        <p className="assistant-answer">{entry.response.answer}</p>
+                        {entry.response.citations?.length && (
+                          <details className="assistant-citations">
+                            <summary>{copy.citations}</summary>
+                            {entry.response.citations.map((citation, index) => (
+                              <blockquote key={index}>
+                                <strong>{citation.title}</strong>
+                                <p>{citation.excerpt}</p>
+                              </blockquote>
+                            ))}
+                          </details>
+                        )}
+                      </div>
+                    </div>
                   </article>
                 ))}
                 {busy && (
-                  <>
-                    <p className="assistant-question">
-                      {pending.current?.question}
-                    </p>
-                    <p role="status">{copy.waiting}</p>
-                  </>
+                  <div className="chat-turn-group is-pending">
+                    <div className="chat-bubble-user-wrap">
+                      <p className="assistant-question">
+                        {pending.current?.question}
+                      </p>
+                    </div>
+                    <div className="chat-bubble-assistant-wrap">
+                      <div className="chat-assistant-avatar" aria-hidden="true">
+                        <img
+                          src="/mam-assistant.png"
+                          alt=""
+                          width="28"
+                          height="28"
+                        />
+                      </div>
+                      <div className="chat-bubble-assistant is-typing">
+                        <div className="typing-indicator" aria-label="Đang soạn câu trả lời...">
+                          <span className="typing-dot" />
+                          <span className="typing-dot" />
+                          <span className="typing-dot" />
+                        </div>
+                        <p role="status" className="typing-status-text">{copy.waiting}</p>
+                      </div>
+                    </div>
+                  </div>
                 )}
+                <div ref={messagesEndRef} className="chat-messages-bottom" />
               </>
             )}
           </div>
@@ -472,79 +525,116 @@ export function StudyAssistant({
             </div>
           ) : (
             !locked && (
-              <ValidatedForm
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  void ask();
-                }}
-              >
-                <label>
-                  {copy.language}
-                  <select
-                    value={language}
-                    onChange={(event) =>
-                      setLanguage(event.target.value as Locale | "auto")
-                    }
-                    disabled={busy}
-                  >
-                    <option value="auto">{copy.auto}</option>
-                    <option value="vi">Tiếng Việt</option>
-                    <option value="en">English</option>
-                    <option value="zh">中文</option>
-                  </select>
-                </label>
-                <label>
-                  {copy.question}
-                  <textarea
-                    ref={field}
-                    required
-                    maxLength={2000}
-                    rows={3}
-                    value={question}
-                    disabled={busy || loading || !scope}
-                    onChange={(event) => setQuestion(event.target.value)}
-                  />
-                </label>
-                <div className="action-row">
-                  <button
-                    className="primary"
-                    disabled={busy || loading || !scope}
-                  >
-                    {copy.send}
-                  </button>
-                  {error && pending.current && (
+              <div className="chat-bottom-dock">
+                <div className="chat-prompt-chips" role="group" aria-label="Gợi ý câu hỏi nhanh">
+                  {(locale === "vi"
+                    ? ["Giải thích ngữ pháp này", "Cho ví dụ tương tự", "Phân tích từ vựng"]
+                    : locale === "zh"
+                      ? ["解释这个语法", "给个相似例子", "拆解核心词汇"]
+                      : ["Explain this grammar", "Give similar examples", "Vocabulary breakdown"]
+                  ).map((chip, idx) => (
                     <button
+                      key={idx}
                       type="button"
-                      disabled={busy || loading}
-                      onClick={() => void ask()}
-                    >
-                      {copy.retry}
-                    </button>
-                  )}
-                  {threadId.current && (
-                    <button
-                      type="button"
-                      disabled={busy || loading}
-                      onClick={() => void clear()}
-                    >
-                      {copy.clear}
-                    </button>
-                  )}
-                  {busy && (
-                    <button
-                      type="button"
+                      className="chat-prompt-chip"
+                      disabled={busy || loading || !scope}
                       onClick={() => {
-                        const current = request.current;
-                        request.current = null;
-                        current?.abort();
-                        setBusy(false);
+                        setQuestion(chip);
+                        field.current?.focus();
                       }}
                     >
-                      {copy.cancel}
+                      {chip}
                     </button>
-                  )}
+                  ))}
                 </div>
-              </ValidatedForm>
+                <ValidatedForm
+                  className="chat-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void ask();
+                  }}
+                >
+                  <label className="chat-lang-label" title={copy.language}>
+                    {copy.language}
+                    <select
+                      value={language}
+                      onChange={(event) =>
+                        setLanguage(event.target.value as Locale | "auto")
+                      }
+                      disabled={busy}
+                    >
+                      <option value="auto">{copy.auto}</option>
+                      <option value="vi">Tiếng Việt</option>
+                      <option value="en">English</option>
+                      <option value="zh">中文</option>
+                    </select>
+                  </label>
+                  <label className="chat-field-label">
+                    {copy.question}
+                    <textarea
+                      ref={field}
+                      required
+                      maxLength={2000}
+                      rows={2}
+                      value={question}
+                      disabled={busy || loading || !scope}
+                      onChange={(event) => setQuestion(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter" && !event.shiftKey) {
+                          event.preventDefault();
+                          void ask();
+                        }
+                      }}
+                    />
+                  </label>
+                  <div className="action-row chat-action-row">
+                    <button
+                      className="primary chat-send-btn"
+                      disabled={busy || loading || !scope}
+                    >
+                      <AppIcon name="send" size={16} />
+                      {copy.send}
+                    </button>
+                    {error && pending.current && (
+                      <button
+                        type="button"
+                        className="chat-action-btn chat-retry-btn"
+                        disabled={busy || loading}
+                        onClick={() => void ask()}
+                      >
+                        <AppIcon name="rotate-ccw" size={14} />
+                        {copy.retry}
+                      </button>
+                    )}
+                    {threadId.current && (
+                      <button
+                        type="button"
+                        className="chat-action-btn chat-clear-btn"
+                        disabled={busy || loading}
+                        onClick={() => void clear()}
+                      >
+                        <AppIcon name="trash" size={14} />
+                        {copy.clear}
+                      </button>
+                    )}
+                    {busy && (
+                      <button
+                        type="button"
+                        className="chat-action-btn chat-cancel-btn"
+                        onClick={() => {
+                          const current = request.current;
+                          request.current = null;
+                          current?.abort();
+                          setBusy(false);
+                        }}
+                      >
+                        <AppIcon name="close" size={14} />
+                        {copy.cancel}
+                      </button>
+                    )}
+                  </div>
+                </ValidatedForm>
+              </div>
             )
           )}
         </div>

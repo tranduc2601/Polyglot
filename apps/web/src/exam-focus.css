@@ -1,26 +1,366 @@
-.app-shell.exam-focus { display:block; }
-.exam-focus > .sidebar, .exam-focus .topbar, .exam-focus .app-footer { display:none; }
-.exam-focus .workspace { margin:0; width:100%; max-width:none; padding:0; }
-.exam-focus main { max-width:1280px; margin-inline:auto; padding:24px; }
-.exam-focus .page-header button { display:none; }
-.exam-focus .assessment-workspace { max-width:1200px; margin-inline:auto; }
-.assessment-reading .assessment-passage-body { max-width:70ch; line-height:1.8; }
-.assessment-passage-body p + p { margin-top:1em; }
-.exam-integrity-status { display:flex; flex-wrap:wrap; align-items:center; gap:8px 24px; padding:12px 0; }
-.exam-integrity-status small { flex:1 1 260px; }
-.exam-integrity-status strong { font-variant-numeric:tabular-nums; }
-.assessment-result-review > ol { padding-left:24px; }
-.assessment-result-review > ol > li { padding:16px 0; border-bottom:1px solid var(--border, #64746b); }
-.review-options { list-style:none; padding:0; display:grid; gap:8px; }
-.review-option { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:12px; border:1px solid var(--border, #64746b); border-radius:8px; }
-.review-option strong, .review-option small { margin-left:auto; }
-.correct-answer.correct, .review-verdict.correct { color:#256c3f; background:#e5f4e9; border-color:#538562; }
-.correct-answer.missed, .review-verdict.missed { color:#a12828; background:#fff0ef; border-color:#c9847d; }
-.review-verdict { display:inline-block; padding:4px 10px; border-radius:4px; }
-.correct-answer:not(li) { padding:12px; border:1px solid; }
-.exam-focus .exam-fullscreen-notice { position:sticky; z-index:5; top:0; padding:16px; border:2px solid #b77525; }
-@media(max-width:600px) {
- .exam-focus main { padding:12px; }
- .exam-focus .assessment-columns { grid-template-columns:minmax(0,1fr); }
- .review-option strong, .review-option small { margin-left:0; }
+/* ==========================================================================
+   POLYGLOT PLATFORM - EXAM FOCUS & FULLSCREEN PROCTORING SYSTEM
+   Chuẩn hóa giao diện phòng thi tập trung, đồng hồ đếm ngược,
+   cảnh báo thời gian và kết quả thi theo Design Tokens WCAG AA.
+   ========================================================================== */
+
+.app-shell.exam-focus {
+  display: block;
 }
+
+.exam-focus > .sidebar,
+.exam-focus .topbar,
+.exam-focus .app-footer {
+  display: none;
+}
+
+.exam-focus .workspace {
+  margin: 0;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+
+.exam-focus main {
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: clamp(16px, 3vw, 32px);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.exam-focus .page-header button {
+  display: none;
+}
+
+.exam-focus .assessment-workspace {
+  max-width: 1200px;
+  margin-inline: auto;
+  min-width: 0;
+}
+
+/* Đoạn văn bài đọc thi */
+.assessment-reading .assessment-passage-body {
+  max-width: 72ch;
+  line-height: 1.8;
+  font-size: clamp(15px, 2vw, 17px);
+  color: var(--text);
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.assessment-passage-body p + p {
+  margin-top: 1.15em;
+}
+
+/* Thanh trạng thái trung thực bài thi (Integrity status) */
+.exam-integrity-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 10px);
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.exam-integrity-status small {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.exam-integrity-status strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+/* Đánh giá kết quả & Danh sách câu trả lời */
+.assessment-result-review > ol {
+  padding-left: 24px;
+  margin: 16px 0;
+}
+
+.assessment-result-review > ol > li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.review-options {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.review-option {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md, 8px);
+  background: var(--surface);
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.review-option strong,
+.review-option small {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Nhãn phán quyết & Đáp án đúng/sai (WCAG AA compliant) */
+.correct-answer.correct,
+.review-verdict.correct {
+  color: var(--success);
+  background: var(--success-bg);
+  border-color: var(--success-border);
+}
+
+.correct-answer.missed,
+.review-verdict.missed {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.review-verdict {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-xs, 4px);
+  border: 1px solid currentColor;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.correct-answer:not(li) {
+  padding: 12px 16px;
+  border: 1px solid;
+  border-radius: var(--radius-md, 8px);
+  margin-top: 8px;
+}
+
+/* Cảnh báo toàn màn hình (Sticky Fullscreen Notice) */
+.exam-focus .exam-fullscreen-notice {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  padding: 14px 20px;
+  border: 1px solid var(--warning-border);
+  border-left: 4px solid var(--warning);
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-radius: var(--radius-md, 10px);
+  box-shadow: var(--shadow-md);
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+@media (max-width: 600px) {
+  .exam-focus main {
+    padding: 12px;
+  }
+  .exam-focus .assessment-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .review-option strong,
+  .review-option small {
+    margin-left: 0;
+  }
+}
+
+/* ==========================================================================
+   QUEUE-15: MOCK EXAMS & ATTEMPTS (iOS 18 Liquid Glass & Exam Focus)
+   Deep Navy / Slate + Warm Amber (#F59E0B) + iOS Liquid Glass
+   ========================================================================== */
+
+/* Exam Focus Workspace for Mock Exams */
+.exam-focus .mock-exam-workspace {
+  max-width: 980px;
+  margin-inline: auto;
+  min-width: 0;
+  padding: clamp(16px, 3vw, 32px);
+}
+
+/* Control Deck & Server Timer Pill in Exam Focus */
+.exam-focus .mock-exam-workspace > section.card:first-of-type,
+.mock-exam-workspace section.card:has(output[data-testid="mock-server-timer"]) {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82) 0%, rgba(30, 41, 59, 0.68) 100%) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 16px !important;
+  padding: 18px 24px !important;
+  box-shadow: 0 8px 32px rgba(2, 6, 23, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+}
+
+.exam-focus output[data-testid="mock-server-timer"],
+output[data-testid="mock-server-timer"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  min-width: 84px !important;
+  padding: 4px 14px !important;
+  margin-left: 10px !important;
+  background: rgba(15, 23, 42, 0.88) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+  border-radius: 9999px !important;
+  color: #F59E0B !important;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  font-size: 1.15rem !important;
+  font-weight: 800 !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: 0.05em !important;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+  animation: mock-timer-pulse 2.5s infinite alternate !important;
+}
+
+@keyframes mock-timer-pulse {
+  0% {
+    box-shadow: 0 0 10px rgba(245, 158, 11, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    border-color: rgba(245, 158, 11, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    border-color: rgba(245, 158, 11, 0.65);
+  }
+}
+
+p[data-testid="mock-save-status"] {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #94A3B8 !important;
+  background: rgba(30, 41, 59, 0.60) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 6px !important;
+  padding: 4px 10px !important;
+  width: fit-content !important;
+  margin: 0 !important;
+}
+
+/* Bảng câu hỏi trắc nghiệm A/B/C/D trong Exam Focus */
+.mock-exam-workspace fieldset label {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 14px !important;
+  padding: 14px 18px !important;
+  border-radius: 12px !important;
+  background: rgba(15, 23, 42, 0.60) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  cursor: pointer !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  user-select: none !important;
+  margin-bottom: 4px !important;
+}
+
+.mock-exam-workspace fieldset label:hover {
+  background: rgba(30, 41, 59, 0.75) !important;
+  border-color: rgba(245, 158, 11, 0.40) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.30), 0 0 14px rgba(245, 158, 11, 0.15) !important;
+  transform: translateY(-1px) !important;
+}
+
+.mock-exam-workspace fieldset label:has(input[type="radio"]:checked) {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 42, 0.85) 100%) !important;
+  border-color: #F59E0B !important;
+  box-shadow: 0 0 0 1px #F59E0B, 0 6px 24px rgba(245, 158, 11, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+.mock-exam-workspace fieldset input[type="radio"] {
+  accent-color: #F59E0B !important;
+  width: 18px !important;
+  height: 18px !important;
+  cursor: pointer !important;
+  flex-shrink: 0 !important;
+}
+
+.mock-exam-workspace fieldset label span {
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  color: #E2E8F0 !important;
+  line-height: 1.5 !important;
+}
+
+.mock-exam-workspace fieldset label:has(input[type="radio"]:checked) span {
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+  text-shadow: 0 0 12px rgba(245, 158, 11, 0.30) !important;
+}
+
+/* ==========================================================================
+   QUEUE-25: ZERO-OVERFLOW (0px overflow) FOR 320px VIEWPORTS
+   Source Path, Tab, Stepper, Timer, Segmented Control Resiliency
+   ========================================================================== */
+
+/* 1. Mọi phần tử hiển thị đường dẫn nguồn */
+:is(sourcePath, .sourcePath, .source-path, code, .breadcrumb, .vault-source, [data-testid*="source"], .drawer-source-path, .vault-card-meta code, .review-resource-id) {
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  white-space: normal !important;
+  box-sizing: border-box !important;
+}
+
+/* 2. Mọi thanh Tab, Stepper và Timer ở viewport <= 420px */
+@media (max-width: 420px) {
+  :is([role="tablist"], .stepper, .timer, .exam-timer, .stage-pill, .segmented-control, .liquid-glass-stepper, .tabs, .auth-tabs-glass, .mode-switcher-segmented, .segmented-mode-switcher, output[data-testid="mock-server-timer"], .exam-integrity-status) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+  }
+
+  :is([role="tablist"], .stepper, .timer, .exam-timer, .stage-pill, .segmented-control, .liquid-glass-stepper, .tabs, .auth-tabs-glass, .mode-switcher-segmented, .segmented-mode-switcher) > :is([role="tab"], button, .stepper-step-pill, .skill-step-pill, a, span) {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    white-space: normal !important;
+    text-align: center !important;
+    word-break: break-word !important;
+    box-sizing: border-box !important;
+  }
+
+  :is([role="tab"]) {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    text-align: center !important;
+    word-break: break-word !important;
+    box-sizing: border-box !important;
+  }
+}
+
+

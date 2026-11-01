@@ -557,21 +557,21 @@ export function SpatialLanguageHub({
             className={`hub-btn ${activeFocus === "vi" ? "active" : ""}`}
             onClick={() => handleFocusChange("vi")}
           >
-            <span>🇻🇳 {locale === "vi" ? "Thanh điệu" : "Vietnamese"}</span>
+            <span>{locale === "vi" ? "Thanh điệu" : "Vietnamese"}</span>
           </button>
           <button
             type="button"
             className={`hub-btn ${activeFocus === "en" ? "active" : ""}`}
             onClick={() => handleFocusChange("en")}
           >
-            <span>🇬🇧 {locale === "vi" ? "Ngữ âm" : "English"}</span>
+            <span>{locale === "vi" ? "Ngữ âm" : "English"}</span>
           </button>
           <button
             type="button"
             className={`hub-btn ${activeFocus === "zh" ? "active" : ""}`}
             onClick={() => handleFocusChange("zh")}
           >
-            <span>🇨🇳 {locale === "vi" ? "Tách Hán tự" : "Hanzi 3D"}</span>
+            <span>{locale === "vi" ? "Tách Hán tự" : "Hanzi 3D"}</span>
           </button>
           <button
             type="button"
@@ -671,7 +671,7 @@ export function SpatialLanguageHub({
         >
           <div className="flip-card-inner">
             <div className="flip-card-front">
-              <span className="card-lang-badge vi-badge">🇻🇳 TIẾNG VIỆT</span>
+              <span className="card-lang-badge vi-badge">TIẾNG VIỆT</span>
               <div className="glyph-3d-symbol">Trí</div>
               <h5>Trí tuệ</h5>
               <p className="card-phonetic">/ʈi˧˦ twê˧˨/</p>
@@ -710,7 +710,7 @@ export function SpatialLanguageHub({
         >
           <div className="flip-card-inner">
             <div className="flip-card-front">
-              <span className="card-lang-badge en-badge">🇬🇧 ENGLISH</span>
+              <span className="card-lang-badge en-badge">ENGLISH</span>
               <div className="glyph-3d-symbol">Break</div>
               <h5>Breakthrough</h5>
               <p className="card-phonetic">/ˈbreɪkˌθruː/</p>
@@ -748,7 +748,7 @@ export function SpatialLanguageHub({
         >
           <div className="flip-card-inner">
             <div className="flip-card-front">
-              <span className="card-lang-badge zh-badge">🇨🇳 中文</span>
+              <span className="card-lang-badge zh-badge">中文</span>
               <div className="glyph-3d-symbol"><ruby>语<rt>yǔ</rt></ruby></div>
               <h5>语言 (Ngữ ngôn)</h5>
               <p className="card-phonetic">yǔ yán</p>

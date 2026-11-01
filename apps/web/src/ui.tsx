@@ -117,6 +117,6 @@ export function LoadState({
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;
 }
-export function Badge({ children }: { children: ReactNode }) {
-  return <span className="badge">{children}</span>;
+export function Badge({ children, className }: { children: ReactNode; className?: string }) {
+  return <span className={className ? `badge ${className}` : 'badge'}>{children}</span>;
 }

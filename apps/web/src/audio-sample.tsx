@@ -13,6 +13,12 @@ import {
   resolveAudioAsset,
   textDigest,
 } from "./audio-data.js";
+import {
+  SpeakerBadge,
+  parseDialogueTurns,
+  parseDialogueLine,
+  playDialogueSpeech,
+} from "./dialogue-speech.js";
 
 let catalog: Promise<unknown> | undefined;
 function loadCatalog() {
@@ -40,7 +46,31 @@ const SampleText = memo(function SampleText({
   alignment: AudioAlignment | null;
   current: number;
 }) {
-  if (!alignment) return <>{text}</>;
+  if (!alignment) {
+    const turns = parseDialogueTurns(text);
+    if (turns.length > 1) {
+      return (
+        <div className="dialogue-sample-list">
+          {turns.map((turn, i) => (
+            <div className="dialogue-turn-row" key={i}>
+              <SpeakerBadge speaker={turn.speaker} />
+              <span className="dialogue-turn-content">{turn.text}</span>
+            </div>
+          ))}
+        </div>
+      );
+    }
+    const singleMatch = parseDialogueLine(text);
+    if (singleMatch) {
+      return (
+        <div className="dialogue-turn-row">
+          <SpeakerBadge speaker={singleMatch.speaker} />
+          <span className="dialogue-turn-content">{singleMatch.text}</span>
+        </div>
+      );
+    }
+    return <>{text}</>;
+  }
   let offset = 0;
   const parts = alignment.tokens.map((token, index) => {
     const gap = text.slice(offset, token.startOffset);
@@ -83,7 +113,9 @@ export function AudioSample({
     [retry, setRetry] = useState(0),
     [seconds, setSeconds] = useState(0);
   const prepared = useRef<string | null>(null),
-    pending = useRef<AbortController | null>(null);
+    pending = useRef<AbortController | null>(null),
+    cancelTtsRef = useRef<(() => void) | null>(null);
+  const [ttsPlaying, setTtsPlaying] = useState(false);
   const sourceText = lesson.text.normalize("NFC").trim();
   const current = alignment ? activeAudioToken(alignment, seconds) : -1;
   useEffect(() => {
@@ -163,14 +195,41 @@ export function AudioSample({
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
   }, [playing]);
+  useEffect(() => {
+    return () => {
+      cancelTtsRef.current?.();
+      cancelTtsRef.current = null;
+    };
+  }, []);
   const sync = () => {
     if (audio.current) setSeconds(audio.current.currentTime);
   };
   async function play(restart = false) {
     const element = audio.current;
     if (!asset || !element || failed) {
-      catalog = undefined;
-      setRetry((value) => value + 1);
+      if (ttsPlaying) {
+        cancelTtsRef.current?.();
+        cancelTtsRef.current = null;
+        setTtsPlaying(false);
+        setPlaying(false);
+        return;
+      }
+      setTtsPlaying(true);
+      setPlaying(true);
+      cancelTtsRef.current = playDialogueSpeech(
+        sourceText,
+        lesson.audioLocale,
+        () => {
+          setTtsPlaying(false);
+          setPlaying(false);
+          cancelTtsRef.current = null;
+        },
+        () => {
+          setTtsPlaying(false);
+          setPlaying(false);
+          cancelTtsRef.current = null;
+        },
+      );
       return;
     }
     if (playing && !restart) {
@@ -256,9 +315,7 @@ export function AudioSample({
         >
           {loading || buffering
             ? t("loading")
-            : !asset || failed
-              ? t("retry")
-              : t(playing ? "stopAudio" : "listen")}
+            : t(playing || ttsPlaying ? "stopAudio" : "listen")}
         </button>
         {asset && (
           <>

@@ -46,7 +46,7 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
   return (
     <nav className="lesson-contents" aria-label={c.contents}>
       <strong>{c.contents}</strong>
-      <div>
+      <div className="lesson-nav-buttons">
         {entries.map(([id, label]) => (
           <button
             type="button"

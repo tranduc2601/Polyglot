@@ -31,6 +31,7 @@ export function MockSubjectiveFeedback({ feedback }: { feedback: MockRubricFeedb
       <blockquote style={{ margin: 0, whiteSpace: "pre-wrap" }}>{item.learnerAnswer}</blockquote>
       <p>{c.length}: {item.length.count} {c[item.length.unit]} — {item.length.minimum === null ? c.unknown : `${c.minimum}: ${item.length.minimum}`}</p>
       {item.referenceScope === "form-notes" && <p>{c.formNotes}</p>}
+      {item.referenceText && <details><summary>{({en: "Source reference", vi: "Nội dung tham chiếu từ nguồn", zh: "来源参考内容"})[locale]}</summary><p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{item.referenceText}</p></details>}
       <h4>{c.keypoints}</h4>
       {item.keypoints.length ? <ul>{item.keypoints.map(point => <li key={point.text}><strong>{point.text}</strong>: {point.matched ? c.matched : c.missing}</li>)}</ul> : <p>{c.noPoints}</p>}
       <fieldset style={{ minWidth: 0, border: 0, padding: 0, display: "grid", gap: 12 }}>

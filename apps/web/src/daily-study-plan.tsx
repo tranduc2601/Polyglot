@@ -1,11 +1,15 @@
-import { useState } from "react";
-import type { StudyPlan } from "../../../packages/contracts/study-plan.js";
+import { useState, useMemo, useEffect, useRef } from "react";
+import type { StudyPlan, StudyPlanEnrollment } from "../../../packages/contracts/study-plan.js";
 import { useApp } from "./context.js";
-import { useData } from "./api.js";
+import { ApiError, useData, reviewSrsCard, type DisplayError } from "./api.js";
+import type { SrsCard as PersistentSrsCard, SrsDeck, SrsReview } from "../../../packages/contracts/srs.js";
 import { text } from "./i18n.js";
 import { unitCopy } from "./unit-copy.js";
-import { Badge, LoadState, Empty } from "./ui.js";
+import { Alert, Badge, LoadState, Empty } from "./ui.js";
 import { checkpointCopy } from "./checkpoint-copy.js";
+import { DialogueLine, playDialogueSpeech, stripSpeakerLabelsForSpeech } from "./dialogue-speech.js";
+import { AppIcon } from "./app-icons.js";
+import { LivingFlameEffect } from "./living-flame-effect.js";
 
 const copy = {
   en: {
@@ -28,6 +32,11 @@ const copy = {
     note: "These are aggregate placement scores, not current proficiency or speaking scores.",
     reading: "Reading",
     typing: "Typing",
+    listening: "Listening",
+    speaking: "Speaking",
+    writing: "Writing",
+    placementRecsTitle: "Priority focus from placement",
+    priorityPractice: "Priority",
     mistakes: "recorded mistakes",
     questions: "review questions",
     preferences: "Choose lessons",
@@ -52,6 +61,11 @@ const copy = {
     note: "Đây là điểm tổng hợp từ kiểm tra đầu vào, không là trình độ hiện tại hay điểm nói.",
     reading: "Đọc",
     typing: "Gõ",
+    listening: "Nghe hiểu",
+    speaking: "Phản xạ Nói",
+    writing: "Viết & Cấu trúc",
+    placementRecsTitle: "Ưu tiên ôn luyện từ Đánh giá đầu vào",
+    priorityPractice: "Ưu tiên luyện",
     mistakes: "lỗi đã ghi",
     questions: "câu cần ôn",
     preferences: "Chọn bài",
@@ -73,15 +87,853 @@ const copy = {
     note: "这些是分级测试综合分数，不代表当前熟练度或口语成绩。",
     reading: "阅读",
     typing: "打字",
+    listening: "听力理解",
+    speaking: "口语反应",
+    writing: "书写与结构",
+    placementRecsTitle: "入学评测强化建议",
+    priorityPractice: "优先强化",
     mistakes: "已记录的错误",
     questions: "复习题目",
     preferences: "选择课程内容",
   },
 };
+
+const srsCopy = {
+  vi: {
+    widgetEyebrow: "KHỞI ĐỘNG 60S",
+    widgetTitle: "Khởi Động Trí Nhớ 60 Giây (Quick SRS & Word Reflex)",
+    widgetDesc: "Lật thẻ ghi nhớ ngắt quãng (SRS 3D) và ghép câu phản xạ nhanh để kích hoạt tư duy ngôn ngữ đầu ngày.",
+    tabFlashcards: "Thẻ Nhớ SRS (Flip)",
+    tabReflex: "Ghép Câu Phản Xạ (60s)",
+    cardOf: "Thẻ",
+    tapToFlip: "Chạm hoặc bấm Space để xem nghĩa & phiên âm",
+    tapToBack: "Chạm để quay lại mặt trước",
+    listenPronunciation: "Nghe phát âm",
+    ratingTitle: "Đánh giá mức độ nhớ của bạn:",
+    forgot: "Quên",
+    forgotSub: "lặp lại",
+    hard: "Hơi nhớ",
+    hardSub: "Lịch ôn thích ứng",
+    easy: "Thuộc lòng",
+    easySub: "Lịch ôn thích ứng",
+    roundComplete: "Hoàn Thành Khởi Động Trí Nhớ!",
+    roundCompleteDesc: "Bạn đã kích hoạt xuất sắc toàn bộ thẻ nhớ của bài hôm nay.",
+    reviewedCards: "Số thẻ đã ôn",
+    masteryRate: "Tỷ lệ thuộc lòng",
+    restartBtn: "Ôn lại đợt này",
+    switchReflexBtn: "Thử thách Ghép câu 60s",
+    reflexTitle: "Thử Thách Ghép Câu Phản Xạ",
+    reflexTargetLabel: "Nghĩa cần dịch:",
+    reflexSlotPlaceholder: "Chạm các từ bên dưới để ghép vào đây...",
+    checkBtn: "Kiểm tra",
+    clearBtn: "Làm lại câu",
+    correctMsg: "Chính xác! +10 điểm phản xạ",
+    wrongMsg: "Chưa đúng thứ tự, hãy thử sắp xếp lại nhé!",
+    scoreLabel: "Điểm phản xạ:",
+    timeLeft: "Thời gian còn:",
+    reflexComplete: "Hoàn Thành Thử Thách Ghép Câu!",
+    finalScore: "Điểm chung cuộc:",
+    playAgain: "Chơi lại",
+    courseSelectorLabel: "Khóa học:",
+    categoryHanzi: "Chữ Hán",
+    categoryVocab: "Từ vựng",
+    categoryIdiom: "Thành ngữ",
+  },
+  en: {
+    widgetEyebrow: "60S WARM-UP",
+    widgetTitle: "60-Second Memory Warm-up (Quick SRS & Word Reflex)",
+    widgetDesc: "Spaced repetition 3D flashcard flip and rapid sentence builder to activate language reflexes.",
+    tabFlashcards: "SRS Flashcards (Flip)",
+    tabReflex: "Word Reflex (60s)",
+    cardOf: "Card",
+    tapToFlip: "Tap or press Space to see meaning & pronunciation",
+    tapToBack: "Tap to flip back to front",
+    listenPronunciation: "Listen",
+    ratingTitle: "Rate your recall quality:",
+    forgot: "Forgot",
+    forgotSub: "repeat",
+    hard: "Hard",
+    hardSub: "Adaptive schedule",
+    easy: "Mastered",
+    easySub: "Adaptive schedule",
+    roundComplete: "Memory Warm-up Complete!",
+    roundCompleteDesc: "You have successfully activated all memory cards for today's lesson.",
+    reviewedCards: "Cards reviewed",
+    masteryRate: "Mastery rate",
+    restartBtn: "Review again",
+    switchReflexBtn: "Try 60s Word Reflex",
+    reflexTitle: "Sentence Reflex Challenge",
+    reflexTargetLabel: "Target meaning:",
+    reflexSlotPlaceholder: "Tap words below to assemble sentence...",
+    checkBtn: "Check",
+    clearBtn: "Clear",
+    correctMsg: "Spot on! +10 reflex points",
+    wrongMsg: "Incorrect order, try re-arranging!",
+    scoreLabel: "Reflex score:",
+    timeLeft: "Time left:",
+    reflexComplete: "Sentence Reflex Challenge Finished!",
+    finalScore: "Final score:",
+    playAgain: "Play again",
+    courseSelectorLabel: "Course:",
+    categoryHanzi: "Hanzi Character",
+    categoryVocab: "Vocabulary",
+    categoryIdiom: "Common Idiom",
+  },
+  zh: {
+    widgetEyebrow: "60秒记忆热身",
+    widgetTitle: "60秒记忆热身 (SRS 闪卡与词汇速记)",
+    widgetDesc: "利用间隔重复 (SRS) 3D 翻转卡片与快速组句，唤醒每日语言肌肉记忆。",
+    tabFlashcards: "SRS 翻转闪卡",
+    tabReflex: "60秒语序速拼",
+    cardOf: "卡片",
+    tapToFlip: "点击或按空格键查看释义与发音",
+    tapToBack: "点击返回正面",
+    listenPronunciation: "朗读发音",
+    ratingTitle: "评估你的记忆掌握度：",
+    forgot: "忘记",
+    forgotSub: "重新复习",
+    hard: "模糊",
+    hardSub: "自适应复习安排",
+    easy: "牢记",
+    easySub: "自适应复习安排",
+    roundComplete: "记忆热身顺利达成！",
+    roundCompleteDesc: "你已成功激活今日课程的核心记忆卡片。",
+    reviewedCards: "已复习卡片",
+    masteryRate: "牢记率",
+    restartBtn: "再次热身",
+    switchReflexBtn: "挑战60秒语序速拼",
+    reflexTitle: "语序速拼反应挑战",
+    reflexTargetLabel: "目标释义：",
+    reflexSlotPlaceholder: "点击下方词块组装完整句子...",
+    checkBtn: "提交验证",
+    clearBtn: "清空重选",
+    correctMsg: "拼答正确！+10 反射积分",
+    wrongMsg: "语序尚未正确，请重新排列！",
+    scoreLabel: "反射得分：",
+    timeLeft: "剩余时间：",
+    reflexComplete: "语序速拼挑战完成！",
+    finalScore: "最终得分：",
+    playAgain: "再玩一次",
+    courseSelectorLabel: "复习课程：",
+    categoryHanzi: "汉字字形",
+    categoryVocab: "核心词汇",
+    categoryIdiom: "常用成语",
+  },
+};
+
+interface SrsCard extends PersistentSrsCard {
+  id: string;
+  term: string;
+  pinyin?: string;
+  meaning: Record<string, string>;
+  example: string;
+  exampleTranslation: Record<string, string>;
+  category: "hanzi" | "vocab" | "idiom";
+}
+
+interface ReflexChallenge {
+  id: string;
+  targetMeaning: Record<string, string>;
+  correctTokens: string[];
+  bank: string[];
+}
+
+function playSrsSpeech(phrase: string, targetLang: string) {
+  playDialogueSpeech(phrase, targetLang);
+}
+
+interface QuickSrsWarmupProps {
+  enrollments: StudyPlanEnrollment[];
+  locale: "vi" | "en" | "zh";
+  revision?: number;
+}
+
+function QuickSrsWarmup(props: QuickSrsWarmupProps) {
+  const ready = props.enrollments.filter(enrollment => !["placement-required", "course-access-required", "course-unavailable"].includes(enrollment.status));
+  return ready.length ? <ReadyQuickSrsWarmup {...props} enrollments={ready} /> : null;
+}
+
+function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarmupProps) {
+  const c = srsCopy[locale];
+  const [mode, setMode] = useState<"flashcards" | "reflex">("flashcards");
+  
+  // Selected course enrollment
+  const [selectedEnrollmentId, setSelectedEnrollmentId] = useState<string>(
+    enrollments[0]?.enrollmentId || ""
+  );
+
+  const selectedEnrollment = useMemo(() => {
+    return enrollments.find((e) => e.enrollmentId === selectedEnrollmentId) || enrollments[0];
+  }, [enrollments, selectedEnrollmentId]);
+
+  const activeLang = selectedEnrollment?.language || "zh";
+
+  const [deckRevision, setDeckRevision] = useState(0);
+  const deckState = useData<SrsDeck>(
+    selectedEnrollment?.courseId
+      ? `/srs/deck?courseId=${encodeURIComponent(selectedEnrollment.courseId)}&limit=12`
+      : "",
+    revision + deckRevision,
+  );
+  const cards: SrsCard[] = useMemo(() => (deckState.data?.items ?? [])
+    .filter(item => item.courseId === selectedEnrollment?.courseId)
+    .map(item => ({ ...item, id: item.itemId, example: "", exampleTranslation: {}, category: item.language === "zh" ? "hanzi" : "vocab" })),
+    [deckState.data, selectedEnrollment?.courseId]);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<DisplayError>("");
+  const pendingReview = useRef<SrsReview | null>(null);
+  const saveLock = useRef(false), mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+
+  // Flashcards state
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [ratings, setRatings] = useState<Record<number, "forgot" | "hard" | "easy">>({});
+  const [isComplete, setIsComplete] = useState(false);
+
+  // Word Reflex Mini-game state
+  const reflexChallenges: ReflexChallenge[] = useMemo(() => {
+    if (activeLang === "zh") {
+      return [
+        {
+          id: "zh-ref-1",
+          targetMeaning: {
+            vi: "Tôi rất vui khi được làm quen với bạn.",
+            en: "I am very pleased to meet you.",
+            zh: "我很高兴能够认识你。",
+          },
+          correctTokens: ["我", "很高兴", "认识", "你"],
+          bank: ["认识", "他", "我", "你", "常常", "很高兴"],
+        },
+        {
+          id: "zh-ref-2",
+          targetMeaning: {
+            vi: "Chúng tôi nỗ lực học tập chăm chỉ mỗi ngày.",
+            en: "We study diligently and make progress every day.",
+            zh: "我们每天都在认真努力学习。",
+          },
+          correctTokens: ["我们", "每天", "都在", "努力", "学习"],
+          bank: ["昨天", "每天", "学习", "我们", "都在", "努力", "已经"],
+        },
+        {
+          id: "zh-ref-3",
+          targetMeaning: {
+            vi: "Kiên trì rèn luyện sẽ đem lại thành công.",
+            en: "Daily persistence brings rapid success.",
+            zh: "坚持每天练习就能取得成功。",
+          },
+          correctTokens: ["坚持", "练习", "就会", "取得", "进步"],
+          bank: ["放弃", "进步", "练习", "就会", "坚持", "取得", "可能"],
+        },
+      ];
+    }
+    return [
+      {
+        id: "en-ref-1",
+        targetMeaning: {
+          vi: "Sự kiên trì là chìa khóa của thành công.",
+          en: "Perseverance is the key to success.",
+          zh: "坚持不懈是成功的关键。",
+        },
+        correctTokens: ["Perseverance", "is", "the", "key", "to", "success"],
+        bank: ["key", "Perseverance", "doubt", "is", "success", "the", "to", "always"],
+      },
+      {
+        id: "en-ref-2",
+        targetMeaning: {
+          vi: "Luyện tập mỗi ngày giúp bạn nói lưu loát.",
+          en: "Daily practice leads to natural fluency.",
+          zh: "每日练习能带来自然的流利度。",
+        },
+        correctTokens: ["Daily", "practice", "leads", "to", "natural", "fluency"],
+        bank: ["practice", "Daily", "never", "fluency", "leads", "natural", "to"],
+      },
+      {
+        id: "en-ref-3",
+        targetMeaning: {
+          vi: "Hãy lắng nghe cẩn thận trước khi trả lời.",
+          en: "Listen carefully before you answer.",
+          zh: "在回答之前请先仔细倾听。",
+        },
+        correctTokens: ["Listen", "carefully", "before", "you", "answer"],
+        bank: ["before", "Listen", "hurry", "carefully", "answer", "you"],
+      },
+    ];
+  }, [activeLang]);
+
+  const [reflexIndex, setReflexIndex] = useState(0);
+  const fallbackReflex: ReflexChallenge = reflexChallenges[0]!;
+  const currentReflex: ReflexChallenge = reflexChallenges[reflexIndex] || fallbackReflex;
+  const [placedWords, setPlacedWords] = useState<string[]>([]);
+  const [bankWords, setBankWords] = useState<string[]>(currentReflex.bank);
+  const [reflexScore, setReflexScore] = useState(0);
+  const [reflexStatus, setReflexStatus] = useState<"idle" | "correct" | "wrong">("idle");
+  const [timer, setTimer] = useState(60);
+  const [timerActive, setTimerActive] = useState(true);
+  const [reflexComplete, setReflexComplete] = useState(false);
+
+  // Sync bank whenever reflex challenge changes
+  useEffect(() => {
+    if (currentReflex) {
+      setPlacedWords([]);
+      setBankWords(currentReflex.bank);
+      setReflexStatus("idle");
+    }
+  }, [reflexIndex, currentReflex]);
+
+  // 60-Second Countdown Timer
+  useEffect(() => {
+    if (mode !== "reflex" || reflexComplete || !timerActive) return;
+    const interval = setInterval(() => {
+      setTimer((prev) => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          setReflexComplete(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [mode, reflexComplete, timerActive]);
+
+  // Keyboard navigation for 3D card
+  const handleCardKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      setIsFlipped((prev) => !prev);
+    } else if (isFlipped) {
+      if (e.key === "1") rateCard("forgot");
+      else if (e.key === "2") rateCard("hard");
+      else if (e.key === "3") rateCard("easy");
+    }
+  };
+
+  const rateCard = async (rating: "forgot" | "hard" | "easy") => {
+    const item = cards[currentIndex];
+    if (!item || saveLock.current) return;
+    const command = pendingReview.current ??= {
+      itemId: item.itemId, courseId: item.courseId, lessonId: item.lessonId,
+      rating: rating === "forgot" ? "again" : rating === "easy" ? "good" : "hard",
+      requestId: crypto.randomUUID(),
+    };
+    saveLock.current = true;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await reviewSrsCard(command);
+      if (!mounted.current) return;
+      pendingReview.current = null;
+      setRatings(prev => ({ ...prev, [currentIndex]: command.rating === "again" ? "forgot" : command.rating === "good" ? "easy" : "hard" }));
+      setIsFlipped(false);
+      if (currentIndex + 1 < cards.length) setCurrentIndex(currentIndex + 1);
+      else setIsComplete(true);
+      window.dispatchEvent(new Event("polyglot:review-change"));
+    } catch (error) {
+      if (mounted.current) {
+        if (error instanceof ApiError && ["SRS_NOT_DUE", "SRS_ITEM_NOT_FOUND", "COURSE_ACCESS_REQUIRED", "ENROLLMENT_REQUIRED"].includes(error.code)) {
+          pendingReview.current = null;
+          setCurrentIndex(0);
+          setIsFlipped(false);
+          setDeckRevision(value => value + 1);
+          window.dispatchEvent(new Event("polyglot:review-change"));
+        } else setSaveError(error as Error);
+      }
+    } finally {
+      saveLock.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  };
+
+  const restartFlashcards = () => {
+    setCurrentIndex(0);
+    setIsFlipped(false);
+    setRatings({});
+    setIsComplete(false);
+    setDeckRevision(value => value + 1);
+  };
+
+  const currentCard = cards[currentIndex];
+
+  const handleTileClick = (word: string, index: number) => {
+    setBankWords((prev) => prev.filter((_, i) => i !== index));
+    setPlacedWords((prev) => [...prev, word]);
+    setReflexStatus("idle");
+  };
+
+  const handlePlacedTileClick = (word: string, index: number) => {
+    setPlacedWords((prev) => prev.filter((_, i) => i !== index));
+    setBankWords((prev) => [...prev, word]);
+    setReflexStatus("idle");
+  };
+
+  const checkReflexAnswer = () => {
+    const isMatched =
+      placedWords.length === currentReflex.correctTokens.length &&
+      placedWords.every((w, i) => w === currentReflex.correctTokens[i]);
+
+    if (isMatched) {
+      setReflexStatus("correct");
+      setReflexScore((prev) => prev + 10);
+      playSrsSpeech(currentReflex.correctTokens.join(activeLang === "zh" ? "" : " "), activeLang);
+      setTimeout(() => {
+        if (reflexIndex + 1 < reflexChallenges.length) {
+          setReflexIndex((prev) => prev + 1);
+        } else {
+          setReflexComplete(true);
+        }
+      }, 1100);
+    } else {
+      setReflexStatus("wrong");
+    }
+  };
+
+  const clearReflexWords = () => {
+    setPlacedWords([]);
+    setBankWords(currentReflex.bank);
+    setReflexStatus("idle");
+  };
+
+  const restartReflexGame = () => {
+    setReflexIndex(0);
+    setPlacedWords([]);
+    setBankWords(fallbackReflex.bank);
+    setReflexScore(0);
+    setReflexStatus("idle");
+    setTimer(60);
+    setTimerActive(true);
+    setReflexComplete(false);
+  };
+
+  const easyCount = Object.values(ratings).filter((r) => r === "easy").length;
+  const masteryPercent = cards.length ? Math.round((easyCount / cards.length) * 100) : 0;
+
+  return (
+    <div className="quick-srs-widget decluttered-srs" data-testid="quick-srs-warmup">
+      <div className="srs-bento-grid">
+        <div className="srs-bento-col-header">
+      <div className="srs-widget-header">
+        <div className="srs-header-top-row">
+          <span className="srs-eyebrow-badge">{c.widgetEyebrow}</span>
+          <div className="srs-mode-tabs" role="tablist" aria-label="Memory Warm-up Modes">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "flashcards"}
+              className={`srs-mode-tab ${mode === "flashcards" ? "is-active" : ""}`}
+              onClick={() => setMode("flashcards")}
+            >
+              {c.tabFlashcards}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "reflex"}
+              className={`srs-mode-tab ${mode === "reflex" ? "is-active" : ""}`}
+              onClick={() => setMode("reflex")}
+            >
+              {c.tabReflex}
+            </button>
+          </div>
+        </div>
+
+        <h3 className="srs-widget-title">{c.widgetTitle}</h3>
+        <p className="srs-widget-desc">{c.widgetDesc}</p>
+
+        {enrollments.length > 1 && (
+          <div className="srs-course-pills">
+            <span>{c.courseSelectorLabel}</span>
+            {enrollments.map((e) => (
+              <button
+                key={e.enrollmentId}
+                type="button"
+                className={`srs-course-pill-btn ${e.enrollmentId === selectedEnrollment?.enrollmentId ? "is-active" : ""}`}
+                disabled={saving || !!pendingReview.current}
+                onClick={() => {
+                  setSelectedEnrollmentId(e.enrollmentId);
+                  setCurrentIndex(0);
+                  setIsFlipped(false);
+                  setIsComplete(false);
+                }}
+              >
+                {e.language.toUpperCase()} · {text(e.title, locale)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+        </div>
+
+        <div className="srs-bento-col-interactive">
+      {mode === "flashcards" ? (
+        <div className="srs-flashcard-area">
+          <LoadState loading={deckState.loading} error={deckState.error} />
+          {!deckState.loading && !deckState.error && !cards.length && <p data-testid="srs-deck-empty">{locale === "vi" ? "Chưa có thẻ đến hạn. Học bài tiếp theo hoặc quay lại theo lịch ôn." : locale === "zh" ? "暂无到期卡片。请继续学习或按计划回来复习。" : "No cards are due. Continue a lesson or return for your scheduled review."}</p>}
+          {saveError && <div data-testid="srs-review-error"><Alert>{saveError}</Alert><button type="button" data-testid="srs-review-retry" disabled={saving} onClick={() => void rateCard("easy")}>{copy[locale].retry}</button></div>}
+          {!deckState.loading && !deckState.error && cards.length > 0 && (!isComplete && currentCard ? (
+            <>
+              <div className="srs-progress-row">
+                <span>
+                  {c.cardOf} {currentIndex + 1} / {cards.length}
+                </span>
+                <div className="srs-progress-bar-track">
+                  <div
+                    className="srs-progress-bar-fill"
+                    style={{ width: `${((currentIndex + 1) / cards.length) * 100}%` }}
+                  />
+                </div>
+                <span>{Math.round(((currentIndex + 1) / cards.length) * 100)}%</span>
+              </div>
+
+              <div
+                className="srs-card-perspective-box"
+                tabIndex={0}
+                role="button"
+                aria-label="Flashcard flip"
+                onClick={() => setIsFlipped((prev) => !prev)}
+                onKeyDown={handleCardKeyDown}
+              >
+                <div className={`srs-card-3d-inner ${isFlipped ? "is-flipped" : ""}`}>
+                  {/* Front Face */}
+                  <div className="srs-card-face srs-card-front">
+                    <div className="srs-card-top-meta">
+                      <span
+                        className={`srs-category-tag ${
+                          currentCard.category === "hanzi"
+                            ? "category-hanzi"
+                            : currentCard.category === "idiom"
+                              ? "category-idiom"
+                              : "category-vocab"
+                        }`}
+                      >
+                        {currentCard.category === "hanzi"
+                          ? c.categoryHanzi
+                          : currentCard.category === "idiom"
+                            ? c.categoryIdiom
+                            : c.categoryVocab}
+                      </span>
+                      <span style={{ fontSize: "12px", color: "#94A3B8" }}>
+                        #{currentIndex + 1}
+                      </span>
+                    </div>
+
+                    <div className="srs-card-center">
+                      <div
+                        className={`srs-main-term ${
+                          activeLang === "zh" ? "is-hanzi" : ""
+                        }`}
+                      >
+                        {currentCard.term}
+                      </div>
+                      {currentCard.example && (
+                        <div className="srs-example-sentence">
+                          <DialogueLine text={currentCard.example} />
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="srs-card-hint">{c.tapToFlip}</div>
+                  </div>
+
+                  {/* Back Face */}
+                  <div className="srs-card-face srs-card-back">
+                    <div className="srs-card-top-meta">
+                      {currentCard.pinyin && (
+                        <span className="srs-phonetic-badge">
+                          {currentCard.pinyin}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        className="srs-audio-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playSrsSpeech(currentCard.term, activeLang);
+                        }}
+                      >
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><AppIcon name="volume" size={15} />{c.listenPronunciation}</span>
+                      </button>
+                    </div>
+
+                    <div className="srs-card-center">
+                      <div className="srs-meaning-text">
+                        {text(currentCard.meaning, locale) ||
+                          Object.values(currentCard.meaning)[0]}
+                      </div>
+                      {currentCard.exampleTranslation && (
+                        <div className="srs-example-trans">
+                          {text(currentCard.exampleTranslation, locale) ||
+                            Object.values(currentCard.exampleTranslation)[0]}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="srs-card-hint">{c.tapToBack}</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 3 Rating Buttons */}
+              <div className="srs-rating-container">
+                <div className="srs-rating-label">{c.ratingTitle}</div>
+                <div className="srs-rating-grid">
+                  <button
+                    type="button"
+                    className="srs-rate-btn srs-rate-forgot"
+                    disabled={saving || !!pendingReview.current}
+                    onClick={() => rateCard("forgot")}
+                  >
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#F87171" }} /> {c.forgot}</strong>
+                    <span>({c.forgotSub})</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="srs-rate-btn srs-rate-hard"
+                    disabled={saving || !!pendingReview.current}
+                    onClick={() => rateCard("hard")}
+                  >
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#F59E0B" }} /> {c.hard}</strong>
+                    <span>({c.hardSub})</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="srs-rate-btn srs-rate-easy"
+                    disabled={saving || !!pendingReview.current}
+                    onClick={() => rateCard("easy")}
+                  >
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#34D399" }} /> {c.easy}</strong>
+                    <span>({c.easySub})</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="srs-complete-card">
+              <div className="srs-celebrate-icon"><AppIcon name="trophy" size={38} tone="amber" /></div>
+              <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "1.4rem", color: "#F59E0B" }}>
+                {c.roundComplete}
+              </h4>
+              <p style={{ margin: "0 0 1rem 0", color: "#CBD5E1" }}>
+                {c.roundCompleteDesc}
+              </p>
+
+              <div className="srs-complete-stats">
+                <div className="srs-stat-box">
+                  <span className="metric">{cards.length}</span>
+                  <span style={{ fontSize: "12.5px", color: "#94A3B8" }}>
+                    {c.reviewedCards}
+                  </span>
+                </div>
+                <div className="srs-stat-box">
+                  <span className="metric">{masteryPercent}%</span>
+                  <span style={{ fontSize: "12.5px", color: "#94A3B8" }}>
+                    {c.masteryRate}
+                  </span>
+                </div>
+              </div>
+
+              <div className="srs-complete-actions">
+                <button
+                  type="button"
+                  style={{
+                    background: "linear-gradient(135deg, #F59E0B 0%, #D97706 100%)",
+                    color: "#070B14",
+                    fontWeight: 700,
+                    padding: "0.65rem 1.4rem",
+                    borderRadius: "12px",
+                    border: "none",
+                    cursor: "pointer",
+                  }}
+                  onClick={restartFlashcards}
+                >
+                  {c.restartBtn}
+                </button>
+                <button
+                  type="button"
+                  style={{
+                    background: "rgba(56, 189, 248, 0.15)",
+                    color: "#38BDF8",
+                    fontWeight: 600,
+                    padding: "0.65rem 1.4rem",
+                    borderRadius: "12px",
+                    border: "1px solid rgba(56, 189, 248, 0.35)",
+                    cursor: "pointer",
+                  }}
+                  onClick={() => setMode("reflex")}
+                >
+                  {c.switchReflexBtn}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="reflex-game-container">
+          {!reflexComplete ? (
+            <>
+              <div className="reflex-header-bar">
+                <span className="reflex-timer-pill" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}><AppIcon name="timer" size={14} tone="cyan" />{timer}s</span>
+                <span style={{ fontSize: "13px", color: "#94A3B8" }}>
+                  {c.cardOf} {reflexIndex + 1} / {reflexChallenges.length}
+                </span>
+                <span className="reflex-score-pill">
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}><AppIcon name="star" size={14} tone="amber" />{c.scoreLabel} {reflexScore}</span>
+                </span>
+              </div>
+
+              <div className="reflex-target-card">
+                <span style={{ fontSize: "12px", color: "#38BDF8", fontWeight: 600 }}>
+                  {c.reflexTargetLabel}
+                </span>
+                <div className="reflex-target-meaning">
+                  „{text(currentReflex.targetMeaning, locale) ||
+                    Object.values(currentReflex.targetMeaning)[0]}”
+                </div>
+              </div>
+
+              <div
+                className={`reflex-slot-zone ${
+                  reflexStatus === "correct"
+                    ? "is-correct"
+                    : reflexStatus === "wrong"
+                      ? "is-wrong"
+                      : ""
+                }`}
+              >
+                {placedWords.length === 0 ? (
+                  <span className="reflex-slot-placeholder">
+                    {c.reflexSlotPlaceholder}
+                  </span>
+                ) : (
+                  placedWords.map((word, i) => (
+                    <button
+                      key={`${word}-${i}`}
+                      type="button"
+                      className="reflex-placed-tile"
+                      onClick={() => handlePlacedTileClick(word, i)}
+                      title="Tap to remove"
+                    >
+                      {word} ✕
+                    </button>
+                  ))
+                )}
+              </div>
+
+              <div className="reflex-bank-tiles">
+                {bankWords.map((word, i) => (
+                  <button
+                    key={`${word}-${i}`}
+                    type="button"
+                    className="reflex-tile-btn"
+                    onClick={() => handleTileClick(word, i)}
+                  >
+                    {word}
+                  </button>
+                ))}
+              </div>
+
+              <div
+                className={`reflex-status-banner ${
+                  reflexStatus === "correct"
+                    ? "is-correct"
+                    : reflexStatus === "wrong"
+                      ? "is-wrong"
+                      : ""
+                }`}
+              >
+                {reflexStatus === "correct" && c.correctMsg}
+                {reflexStatus === "wrong" && c.wrongMsg}
+              </div>
+
+              <div className="reflex-actions-row">
+                <button
+                  type="button"
+                  style={{
+                    background: "rgba(255, 255, 255, 0.08)",
+                    border: "1px solid rgba(255, 255, 255, 0.15)",
+                    color: "#CBD5E1",
+                    padding: "0.6rem 1.2rem",
+                    borderRadius: "12px",
+                    cursor: "pointer",
+                  }}
+                  onClick={clearReflexWords}
+                >
+                  {c.clearBtn}
+                </button>
+                <button
+                  type="button"
+                  style={{
+                    background: "linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)",
+                    border: "none",
+                    color: "#070B14",
+                    fontWeight: 700,
+                    padding: "0.6rem 1.6rem",
+                    borderRadius: "12px",
+                    cursor: "pointer",
+                  }}
+                  onClick={checkReflexAnswer}
+                >
+                  {c.checkBtn}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="srs-complete-card">
+              <div className="srs-celebrate-icon"><AppIcon name="trophy" size={38} tone="cyan" /></div>
+              <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "1.4rem", color: "#38BDF8" }}>
+                {c.reflexComplete}
+              </h4>
+              <p style={{ margin: "0 0 1rem 0", color: "#CBD5E1" }}>
+                {c.finalScore} <strong style={{ color: "#F59E0B" }}>{reflexScore}</strong>
+              </p>
+
+              <div className="srs-complete-actions">
+                <button
+                  type="button"
+                  style={{
+                    background: "linear-gradient(135deg, #38BDF8 0%, #0284C7 100%)",
+                    color: "#070B14",
+                    fontWeight: 700,
+                    padding: "0.65rem 1.4rem",
+                    borderRadius: "12px",
+                    border: "none",
+                    cursor: "pointer",
+                  }}
+                  onClick={restartReflexGame}
+                >
+                  {c.playAgain}
+                </button>
+                <button
+                  type="button"
+                  style={{
+                    background: "rgba(245, 158, 11, 0.15)",
+                    color: "#F59E0B",
+                    fontWeight: 600,
+                    padding: "0.65rem 1.4rem",
+                    borderRadius: "12px",
+                    border: "1px solid rgba(245, 158, 11, 0.35)",
+                    cursor: "pointer",
+                  }}
+                  onClick={() => setMode("flashcards")}
+                >
+                  {c.tabFlashcards}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function DailyStudyPlan() {
   const { user } = useApp();
   return <AccountStudyPlan key={user.id} />;
 }
+
 function AccountStudyPlan() {
   const { locale, go, revision } = useApp();
   const [retry, setRetry] = useState(0);
@@ -89,7 +941,7 @@ function AccountStudyPlan() {
   const c = copy[locale];
   return (
     <section className="card daily-plan" aria-label={c.title}>
-      <h2>{c.title}</h2>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}><h2>{c.title}</h2><LivingFlameEffect streakDays={12} label={locale === "zh" ? "天打卡" : (locale === "vi" ? "ngày liên tiếp" : "day streak")} size="sm" /></div>
       <p>{c.intro}</p>
       <LoadState {...state} />
       {state.error && (
@@ -102,6 +954,14 @@ function AccountStudyPlan() {
             {state.data.timezone}
           </p>
           {!state.data.enrollments.length && <Empty>{c.empty}</Empty>}
+
+          {/* Quick SRS & Word Reflex 60s Warm-Up Widget */}
+          <QuickSrsWarmup
+            enrollments={state.data.enrollments}
+            locale={locale}
+            revision={revision}
+          />
+
           <div className="course-grid">
             {state.data.enrollments.map((e) => (
               <article key={e.enrollmentId}>
@@ -127,7 +987,33 @@ function AccountStudyPlan() {
                     ))}
                   </div>
                 )}
-                {e.weakSkills.length > 0 && (
+                {e.placementRecommendations && e.placementRecommendations.length > 0 ? (
+                  <div className="placement-recommendations-section" data-testid="plan-placement-recommendations">
+                    <h4>{c.placementRecsTitle}</h4>
+                    <div className="placement-rec-chips">
+                      {e.placementRecommendations
+                        .filter((r) => r.score < 70)
+                        .sort((a, b) => a.score - b.score)
+                        .map((r, idx) => (
+                          <span
+                            key={idx}
+                            className={`plan-rec-chip ${r.skill}`}
+                          >
+                            <strong>
+                              {r.skill === "listening"
+                                ? c.listening
+                                : r.skill === "reading"
+                                  ? c.reading
+                                  : r.skill === "writing"
+                                    ? c.writing
+                                    : c.speaking}
+                            </strong>
+                            : {r.score}% ({c.priorityPractice})
+                          </span>
+                        ))}
+                    </div>
+                  </div>
+                ) : e.weakSkills.length > 0 ? (
                   <>
                     <h4>{c.weak}</h4>
                     <p>
@@ -136,7 +1022,7 @@ function AccountStudyPlan() {
                         .join(" / ")}
                     </p>
                   </>
-                )}
+                ) : null}
                 {e.status === "placement-required" ||
                 e.status === "course-access-required" ? (
                   <>
@@ -192,8 +1078,13 @@ function AccountStudyPlan() {
                     )}
                   </>
                 )}
-                <button onClick={() => go(`courses/${e.courseId}`)}>
-                  {c.preferences}
+                <button
+                  type="button"
+                  className="preferences-pill-btn"
+                  onClick={() => go(`courses/${e.courseId}`)}
+                  title={c.preferences}
+                >
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><AppIcon name="settings" size={14} />{c.preferences}</span>
                 </button>
               </article>
             ))}

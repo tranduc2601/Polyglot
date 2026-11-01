@@ -170,8 +170,8 @@ export function Admin() {
       {tab === "accounts" && (
         <>
           <LoadState {...accounts} />
-          <div className="table-wrap">
-            <table>
+          <div className="table-wrap admin-table-wrap">
+            <table className="admin-glass-table">
               <thead>
                 <tr>
                   <th>{t("name")}</th>
@@ -181,22 +181,26 @@ export function Admin() {
               </thead>
               <tbody>
                 {accounts.data?.map((account) => (
-                  <tr key={account.id}>
+                  <tr key={account.id} className="admin-table-row">
                     <td>
-                      {account.name}
-                      <small>
-                        {account.role} ·{" "}
-                        {t(
-                          account.status === "active"
-                            ? "accountActive"
-                            : "accountDisabled",
-                        )}
-                      </small>
+                      <div className="account-info-col">
+                        <strong className="account-user-name">{account.name}</strong>
+                        <small className="account-role-status">
+                          {account.role} ·{" "}
+                          {t(
+                            account.status === "active"
+                              ? "accountActive"
+                              : "accountDisabled",
+                          )}
+                        </small>
+                      </div>
                     </td>
-                    <td>{account.email}</td>
+                    <td className="account-email-cell">{account.email}</td>
                     <td>
                       {account.id !== user.id && (
                         <button
+                          type="button"
+                          className="admin-action-btn"
                           onClick={() =>
                             void mutate(
                               `/admin/accounts/${account.id}`,

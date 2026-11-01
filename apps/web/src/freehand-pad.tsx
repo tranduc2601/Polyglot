@@ -83,9 +83,38 @@ export function FreehandPad({
           setPreview([]);
         }}
       >
+        {/* Điền / Mễ tự cách guide grid for Hanzi writing */}
+        <g className="freehand-grid-guides" aria-hidden="true" style={{ pointerEvents: "none" }}>
+          {/* Cell 1: 0 to 160 */}
+          <path
+            d="M80 0V160M0 80H160M0 0L160 160M160 0L0 160"
+            fill="none"
+            stroke="var(--glyph-grid, #e2e5da)"
+            strokeWidth="0.6"
+            strokeDasharray="3 4"
+          />
+          {/* Cell 2: 160 to 320 */}
+          <path
+            d="M240 0V160M160 80H320M160 0L320 160M320 0L160 160"
+            fill="none"
+            stroke="var(--glyph-grid, #e2e5da)"
+            strokeWidth="0.6"
+            strokeDasharray="3 4"
+          />
+          {/* Center cell division line */}
+          <line
+            x1="160"
+            y1="0"
+            x2="160"
+            y2="160"
+            stroke="var(--border, #d8ded8)"
+            strokeWidth="1"
+            strokeDasharray="4 2"
+          />
+        </g>
         {[...strokes, ...(preview.length ? [preview] : [])].map(
           (stroke, index) => (
-            <path key={index} d={path(stroke)} />
+            <path key={index} d={path(stroke)} className="freehand-stroke" />
           ),
         )}
       </svg>

@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import { resolve, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { withoutInlineAnswer } from "../packages/contracts/testbank-privacy.mjs";
 
 const sha = (value) => createHash("sha256").update(value).digest("hex");
 const clean = (value) =>
@@ -23,7 +24,7 @@ const solutionHeading = (value) =>
     value,
   );
 const modelHeading = (value) =>
-  /benchmark.*(?:essay|response)|model\s*(?:essay|writing|answer|response)|bài luận mẫu|bài nói mẫu|范文|参考范文/iu.test(
+  /benchmark.*(?:essay|response)|candidate\s+model\s+defen[cs]e\s+response|exemplary\s+candidate\s+defen[cs]e\s+response|candidate\s+exemplary\s+response|model\s+candidate\s+viva\s+defen[cs]e|考生模范答辩陈述\s*\(exemplary\s+defen[cs]e\s+response\)|model\s*(?:essay|writing|answer|response)|bài luận mẫu|bài nói mẫu|范文|参考范文/iu.test(
     value,
   );
 function formHeading(value) {
@@ -72,22 +73,31 @@ function parseForm(
     candidates = [],
     passages = [];
   const keys = new Map(),
+    scopedKeys = { reading: new Map(), script: new Map() },
     notes = [],
     subjectiveTasks = [];
   let current,
     context = [],
     passageId,
     section = 0,
+    sectionNumber,
+    sharedKeySections,
     sectionKind = "reading",
     inSolutions = false,
+    inCandidateDefense = false,
+    inWritingRubric = false,
     modelDepth = 0,
-    solutionLabel;
+    solutionLabel,
+    keyKind,
+    keyDepth = 0;
+  const promptKeys = new Map();
+  const activeKeys = () => keyKind ? scopedKeys[keyKind] : keys;
   const addKey = (label, key, rationale = "") => {
     const n = number(label),
-      entry = keys.get(n) ?? { values: new Set(), notes: [] };
+      entry = activeKeys().get(n) ?? { values: new Set(), notes: [] };
     entry.values.add(key);
     if (rationale.trim()) entry.notes.push(clean(rationale));
-    keys.set(n, entry);
+    activeKeys().set(n, entry);
   };
   function flush() {
     if (current) candidates.push(current);
@@ -132,15 +142,62 @@ function parseForm(
         : null);
     if (head) {
       flush();
+      inCandidateDefense = false;
+      inWritingRubric = false;
       const depth = head[1].length,
         label = head[2];
+      if (
+        sectionKind === "writing" &&
+        !/prompt|task|đề\s*bài|写作/iu.test(label) &&
+        /(?:academic writing assessment matrix|scoring rubric|assessment rubric|evaluation rubric|quality criteria|tiêu chí (?:chấm điểm|đánh giá)|khung tiêu chí|băng điểm|bậc \d+|评分基准|评分标准)/iu.test(
+          label,
+        )
+      ) {
+        inWritingRubric = true;
+        continue;
+      }
+      if (inSolutions) {
+        if (keyDepth && depth <= keyDepth) { keyKind = undefined; keyDepth = 0; solutionLabel = undefined; }
+        const headingKey =
+          /^(?:Câu\s*hỏi|Question|Q)\s*0*(\d+(?:\.\d+)?)\s*[:：].*(?:đáp\s*án\s*đúng(?:\s+là)?|correct\s*answer(?:\s+is)?)\s*(?:Option\s+)?\[?\**([A-H])\**/iu.exec(
+            label,
+          );
+        if (headingKey) {
+          solutionLabel = number(headingKey[1]);
+          addKey(solutionLabel, headingKey[2].toUpperCase());
+          continue;
+        }
+        const headQ =
+          /^(?:Question|Câu(?: hỏi)?|Q)\s*0*(\d+(?:\.\d+)?)(?:\s+Analysis)?(?:\s*\((Reading|Listening|Đọc|Nghe|听|阅)\))?/iu.exec(
+            label,
+          );
+        if (headQ) {
+          solutionLabel = number(headQ[1]);
+          if (headQ[2]) {
+            keyKind = /listen|nghe|听/iu.test(headQ[2]) ? "script" : "reading";
+            keyDepth = depth;
+          }
+          continue;
+        }
+        if (
+          /\b(?:reading|listening)\b.*\b(?:key|answers?|explanations?|rationale|breakdown)\b/iu.test(label) ||
+          /(?:đọc\s*hiểu|nghe\s*hiểu|reading|listening)/iu.test(label) ||
+          /(?:阅读(?:理解)?|听力(?:理解)?)/u.test(label)
+        ) {
+          keyKind = /listen|nghe|听/iu.test(label) ? "script" : "reading";
+          keyDepth = depth;
+          solutionLabel = undefined;
+        }
+        const shared = /(?:analytical explanations|answer key).*section\s*(\d+)\s*(?:&|and)\s*section\s*(\d+)/iu.exec(label);
+        if (shared) sharedKeySections = [number(shared[1]), number(shared[2])];
+      }
       if (modelDepth && depth <= modelDepth) modelDepth = 0;
       if (solutionHeading(label)) {
         inSolutions = true;
         context = [];
         continue;
       }
-      if (modelHeading(label)) {
+      if (modelHeading(label) && !/^phần\s*2\s*[:：].*viết.*benchmark.*essay/iu.test(label)) {
         modelDepth = depth;
         context = [];
         continue;
@@ -153,9 +210,10 @@ function parseForm(
         context = [];
         passageId = undefined;
         section++;
+        sectionNumber = /^(?:section|part|phần)\s*(\d+)/iu.exec(label)?.[1];
         sectionKind = /listen|nghe|thính giác|听/iu.test(label)
           ? "script"
-          : /writ|viết|essay|写/iu.test(label)
+          : /writ|viết|essay|写|analytical problem & synthesis|phân tích (?:cơ chế & bài toán khoa học chuyên ngành|& giải mã cơ chế chuyên sâu)/iu.test(label)
             ? "writing"
             : /oral|speak|viva|nói|口语/iu.test(label)
               ? "speaking"
@@ -188,7 +246,40 @@ function parseForm(
       continue;
     }
     if (inSolutions) {
-      const value = line.replace(/^[-*]\s*/, "").replace(/^\*/, "");
+      const value = clean(line).replace(/^[-*•]\s*/, "");
+      if (
+        /^\**\s*(?:(?:đáp\s*án|phân\s*tích).*?(?:phần\s*\d+|section\s*\d+)|section\s*\d+.*?(?:reading|listening)|(?:reading|listening)\s+comprehension\s+key)\b/iu.test(
+          value,
+        ) &&
+        /(?:reading|listening|đọc|nghe|听|阅)/iu.test(value)
+      ) {
+        keyKind = /listen|nghe|听/iu.test(value) ? "script" : "reading";
+        solutionLabel = undefined;
+        continue;
+      }
+      const prefixScoped =
+        /^\**\s*(Reading|Listening|Đọc|Nghe)\s+(?:Question|Câu(?: hỏi)?|Q)\s*0*(\d+(?:\.\d+)?)\s*[:：]\s*(?:(?:Correct\s*(?:Answer|Option)|Đáp án(?: đúng)?|答案)\s*[:：]?\s*)?(?:Option\s+)?\[?([A-H])(?![\p{L}\p{N}_])\]?\s*(.*)$/iu.exec(
+          value,
+        );
+      if (prefixScoped) {
+        const targetKind = /listen|nghe/iu.test(prefixScoped[1]) ? "script" : "reading";
+        const qNum = number(prefixScoped[2]);
+        solutionLabel = qNum;
+        const entry = scopedKeys[targetKind].get(qNum) ?? { values: new Set(), notes: [] };
+        entry.values.add(prefixScoped[3].toUpperCase());
+        if (prefixScoped[4]?.trim()) entry.notes.push(clean(prefixScoped[4]));
+        scopedKeys[targetKind].set(qNum, entry);
+        continue;
+      }
+      const numberedCorrect =
+        /^0*(\d+(?:\.\d+)?)\s*[.)、]\s*(?:Correct\s*(?:Option|Answer)?|正确(?:选项|答案)|Đáp\s*án\s*(?:đúng)?)\s*[:：]?\s*(?:Option\s+)?\[?([A-H])(?![\p{L}\p{N}_])\]?[.)。]?\s*(.*)$/iu.exec(
+          value,
+        );
+      if (numberedCorrect) {
+        solutionLabel = number(numberedCorrect[1]);
+        addKey(solutionLabel, numberedCorrect[2].toUpperCase(), numberedCorrect[3]);
+        continue;
+      }
       const rowKeys = [
         ...value.matchAll(
           /(?:^|[|;]\s*)(?:Q\s*)?(\d+(?:\.\d+)?)\s*[:.)]\s*([A-H])(?![\p{L}\p{N}_])([^|]*)/giu,
@@ -209,19 +300,19 @@ function parseForm(
         !/^(?:Question|Câu(?: hỏi)?|Q)\s*\d+\s*[-–]\s*\d+/iu.test(value)
       ) {
         solutionLabel = number(labelled[1]);
-        if (!keys.has(solutionLabel))
-          keys.set(solutionLabel, { values: new Set(), notes: [] });
+        if (!activeKeys().has(solutionLabel))
+          activeKeys().set(solutionLabel, { values: new Set(), notes: [] });
         const correct =
-          /^(?:(?:Correct\s*(?:Answer|Option)|Đáp án(?: đúng)?|答案)\s*[:：]?\s*)?\[?([A-H])(?![\p{L}\p{N}_])\]?\s*(.*)/iu.exec(
+          /^(?:(?:Correct\s*(?:Answer|Option)|Đáp án(?: đúng)?|答案)\s*[:：]?\s*)?(?:Option\s+)?\[?([A-H])(?![\p{L}\p{N}_])\]?\s*(.*)/iu.exec(
             labelled[2],
           );
         if (correct)
           addKey(solutionLabel, correct[1].toUpperCase(), correct[2]);
-        else if (labelled[2]) keys.get(solutionLabel).notes.push(labelled[2]);
+        else if (labelled[2]) activeKeys().get(solutionLabel).notes.push(labelled[2]);
         continue;
       }
       const followingKey =
-        /^(?:Correct\s*(?:Answer|Option)|Đáp án(?: đúng)?|正确答案)\s*[:：]?\s*\[?([A-H])(?![\p{L}\p{N}_])\]?\s*[:：]?\s*(.*)/iu.exec(
+        /^(?:Correct\s*(?:Answer|Option)|Đáp án(?: đúng)?|正确答案)\s*[:：]?\s*(?:Option\s+)?\[?([A-H])(?![\p{L}\p{N}_])\]?\s*[:：]?\s*(.*)/iu.exec(
           value,
         );
       if (followingKey && solutionLabel) {
@@ -236,6 +327,16 @@ function parseForm(
         solutionLabel = number(explicit[1]);
         addKey(solutionLabel, explicit[2].toUpperCase(), explicit[3]);
         continue;
+      }
+      const promptContent =
+        /^(?:[-*•]\s*)?(?:\*\*|\*)?(?:Nội dung|Prompt|Question|Đề bài)(?:\*\*|\*)?\s*[:：]\s*(.*)$/iu.exec(
+          value,
+        );
+      if (promptContent && solutionLabel && activeKeys().has(solutionLabel)) {
+        const promptText = clean(promptContent[1]).replace(/^[*_~`"']+|[*_~`"']+$/g, "").trim();
+        if (promptText.length >= 10) {
+          promptKeys.set(promptText, activeKeys().get(solutionLabel));
+        }
       }
       for (const match of value.matchAll(
         /(?:^|[|;]\s*)(?:Q\s*)?(\d+(?:\.\d+)?)\s*[:.)]\s*([A-H])(?![\p{L}\p{N}_])([^|]*)/giu,
@@ -256,10 +357,54 @@ function parseForm(
           text: ranged[3],
         });
       else if (solutionLabel && value)
-        keys.get(solutionLabel).notes.push(value);
+        activeKeys().get(solutionLabel).notes.push(value);
       continue;
     }
     if (modelDepth) continue;
+    if (/^provenance\s*:\s*`?\[provenance:/iu.test(line)) continue;
+    if (
+      sectionKind === "writing" &&
+      /^(?:[-*]\s*)?\*{0,2}(?:tiêu chí (?:chấm điểm|đánh giá)(?:\s*\([^)]*\))?|assessment rubric|scoring rubric|evaluation rubric|quality criteria|khung tiêu chí|băng điểm|评分基准|评分标准)\s*[:：]\*{0,2}/iu.test(
+        line,
+      )
+    ) {
+      flush();
+      inWritingRubric = true;
+      continue;
+    }
+    if (inWritingRubric) {
+      if (/^(?:[-*]\s*)?(?:(?:writing\s+)?(?:task\s+)?prompt|task description|đề bài viết(?:\s+luận)?|写作任务)\s*[:：]/iu.test(line)) inWritingRubric = false;
+      else continue;
+    }
+    if (sectionKind === "speaking" && /^\d+[.)]\s*model band 5 candidate defen[cs]e strategy\s*[:：]/iu.test(line)) {
+      flush();
+      inCandidateDefense = true;
+      continue;
+    }
+    if (sectionKind === "speaking" && /^candidate discourse prompt\s*[:：]/iu.test(line)) {
+      flush();
+      inCandidateDefense = false;
+      current = { sourceNumber: `task-${index}`, prompt: line, options: [], keys: new Set(), notes: [], section, sectionKind, line: index + 1 };
+      continue;
+    }
+    if (sectionKind === "speaking" && /^(?:(?:lead\s+)?examiner\s+inquiry|examiner\s+(?:prompt\s+)?\d+|defen[cs]e\s+question\s+\d+)\s*[:：]/iu.test(line)) {
+      flush();
+      inCandidateDefense = false;
+      current = { sourceNumber: `task-${index}`, prompt: line, options: [], keys: new Set(), notes: [], section, sectionKind, line: index + 1 };
+      continue;
+    }
+    if (sectionKind === "speaking" && /^\*?(?:candidate\s+defen[cs]e|candidate\s+c2\s+academic\s+model\s+defen[cs]e|candidate\s+model\s+answer\s+\d+|candidate\s+response\s+\d+)\s*[:：]/iu.test(line)) {
+      flush();
+      inCandidateDefense = true;
+      continue;
+    }
+    if (inCandidateDefense) continue;
+    if (sectionKind === "writing" && /^\*(?:model solution & key analytical principles|model response & key points|lời giải mẫu & các luận điểm cốt lõi)\s*[:：]\*\s*$/iu.test(line)) {
+      flush();
+      modelDepth = 6;
+      context = [];
+      continue;
+    }
     const arrowIndex = line.indexOf("$\\rightarrow$"),
       arrowAnswer =
         arrowIndex >= 0 ? line.slice(arrowIndex + "$\\rightarrow$".length) : "";
@@ -275,10 +420,14 @@ function parseForm(
       continue;
     }
     if (
-      /^(?:[-*]\s*)?(?:writing task prompt|task description|examiner.*prompt|đề bài viết|写作任务)(?:\s*[（(][^）)]*[）)])?\s*[:：]/iu.test(
+      /^(?:[-*]\s*)?(?:(?:lead\s+)?examiner\s+inquiry|writing task prompt|task prompt|task description|examiner.*prompt|đề bài viết(?:\s+luận)?|写作任务)(?:\s*[（(][^）)]*[）)])?\s*[:：]/iu.test(
         line,
       )
     ) {
+      if (current && sectionKind === "writing" && /^hướng dẫn thực hiện\s*[:：]/iu.test(current.prompt) && /^đề bài viết\s+luận\s*[:：]/iu.test(line)) {
+        current.prompt += `\n${line}`;
+        continue;
+      }
       flush();
       current = {
         sourceNumber: `task-${index}`,
@@ -294,6 +443,7 @@ function parseForm(
     }
     const qLine = line
       .replace(/^[-*]\s+(?=Item\s+\d)/iu, "")
+      .replace(sectionKind === "script" ? /^Listening\s+(?=Question\s+\d)/iu : /$^/u, "")
       .replace(/^第\s*(\d+(?:\.\d+)?)\s*题/u, "$1");
     const q =
       /^(?:(?:Question|Item|Câu hỏi|Câu|题目|问题|Q)\s*)?(\d+(?:\.\d+)?)(?:\s*[（(][^）)]*[）)])?\s*(?:[.):：](?!\d)|[–—-])\s*(.*)$/iu.exec(
@@ -311,6 +461,7 @@ function parseForm(
         notes: [],
         passageId,
         section,
+        sectionNumber,
         sectionKind,
         line: index + 1,
       };
@@ -381,8 +532,17 @@ function parseForm(
     );
   const questions = [];
   for (const item of candidates) {
-    const answer = keys.get(item.sourceNumber);
-    if (frequency.get(item.sourceNumber) === 1 && answer)
+    const cleanItemPrompt = clean(item.prompt).replace(/^[*_~`"']+|[*_~`"']+$/g, "").trim();
+    const promptAnswer = promptKeys.get(cleanItemPrompt);
+    const scopedAnswer = scopedKeys[item.sectionKind]?.get(item.sourceNumber);
+    const scopedUnique = scopedAnswer && candidates.filter(other => other.sourceNumber === item.sourceNumber && other.sectionKind === item.sectionKind).length === 1;
+    const answer = promptAnswer ?? (scopedUnique ? scopedAnswer : keys.get(item.sourceNumber));
+    const sameNumber = candidates.filter(other => other.sourceNumber === item.sourceNumber);
+    const shared = sharedKeySections && sameNumber.length === 2 && sameNumber.every(other =>
+      other.sectionNumber && sharedKeySections.includes(number(other.sectionNumber)) && other.prompt === item.prompt &&
+      JSON.stringify(other.options.map(({ id, text }) => ({ id, text }))) === JSON.stringify(item.options.map(({ id, text }) => ({ id, text })))
+    ) && new Set(sameNumber.map(other => other.sectionNumber)).size === 2;
+    if ((promptAnswer || scopedUnique || frequency.get(item.sourceNumber) === 1 || shared) && answer)
       for (const key of answer.values) item.keys.add(key);
     const choices = item.options.map(({ id, text }) => ({
       id,
@@ -398,7 +558,7 @@ function parseForm(
               ? "writing"
               : "written-response",
         sourceNumber: item.sourceNumber,
-        prompt: item.prompt.trim(),
+        prompt: withoutInlineAnswer(item.prompt),
         ...(item.passageId ? { passageId: item.passageId } : {}),
         assessed: false,
       });
@@ -629,7 +789,11 @@ export async function buildTestbankIndex({ sourceRoot, outputRoot }) {
   if (!sources.length || !forms.length)
     throw Error("No source-backed testbank forms found");
   const revision = sha(
-    JSON.stringify(sources.map((source) => [source.sourcePath, source.sha256])),
+    JSON.stringify({
+      sources: sources.map((source) => [source.sourcePath, source.sha256]),
+      forms: forms.map((form) => [form.id, form.revision]),
+      issues,
+    }),
   );
   await mkdir(join(outputRoot, "forms"), { recursive: true });
   const summaries = [];

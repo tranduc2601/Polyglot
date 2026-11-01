@@ -33,6 +33,8 @@ import { Dashboard, Catalog, CoursePage, History, Settings } from "./study.js";
 import { LessonPage } from "./lesson.js";
 import { CourseCheckpointPage } from "./course-checkpoint.js";
 import { MockExamCatalog, MockExamWorkspace } from "./mock-exams.js";
+import { AppIcon } from "./app-icons.js";
+import { LivingFlameEffect } from "./living-flame-effect.js";
 import { MistakeClinicPage } from "./mistake-clinic.js";
 import { DailyStudyPlan } from "./daily-study-plan.js";
 import { Practice, Rankings } from "./community.js";
@@ -54,6 +56,7 @@ import {
   readPresentationMode,
   rememberPresentationMode,
   paintPresentationMode,
+  detectWebGLSupport,
 } from "./presentation.js";
 import { CinematicScene, SpatialWorld } from "./deferred-scenes.js";
 import { initSmoothScroll, destroySmoothScroll } from "./smooth-scroll.js";
@@ -104,10 +107,72 @@ function App() {
     [path, setPath] = useState(location.hash.slice(1) || "home"),
     [revision, setRevision] = useState(0),
     [error, setError] = useState<DisplayError>("");
-  const [themeMode, setThemeMode] = useState<ThemeMode>(readActiveTheme),
-    [presentationMode, setPresentationMode] =
-      useState<PresentationMode>(() => basicRecovery ? "basic" : readActivePresentationMode()),
-    [pendingPreferences, setPendingPreferences] = useState(0);
+  const [themeMode, setThemeMode] = useState<ThemeMode>(readActiveTheme);
+  const [presentationMode, setPresentationMode] = useState<PresentationMode>(
+    () => (basicRecovery ? "basic" : readActivePresentationMode()),
+  );
+  const [activeCourseLanguage, setActiveCourseLanguageState] = useState<string>(
+    () => {
+      try {
+        const saved = localStorage.getItem("polyglot.activeLanguage");
+        if (saved === "en" || saved === "zh") return saved;
+      } catch {}
+      return "en";
+    },
+  );
+  const [pendingPreferences, setPendingPreferences] = useState(0);
+
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem("polyglot.sidebar_open");
+      if (saved !== null) return saved === "true";
+    } catch {}
+    if (typeof window !== "undefined") {
+      return window.innerWidth >= 820;
+    }
+    return true;
+  });
+
+  const toggleSidebar = () => {
+    setIsSidebarOpen((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("polyglot.sidebar_open", String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const switchActiveCourseLanguage = (lang: string) => {
+    setActiveCourseLanguageState(lang);
+    try {
+      localStorage.setItem("polyglot.activeLanguage", lang);
+      if (user?.id) localStorage.setItem(`polyglot.catalog.${user.id}`, lang);
+    } catch {}
+    window.dispatchEvent(
+      new CustomEvent("polyglot.course-language-changed", {
+        detail: { language: lang },
+      }),
+    );
+  };
+
+  const [recoveryNotice, setRecoveryNotice] = useState<{
+    type: "info" | "warning";
+    text: string;
+  } | null>(() => {
+    if (basicRecovery) {
+      return {
+        type: "info",
+        text:
+          locale === "vi"
+            ? "Đang hiển thị chế độ Cơ bản (Basic) an toàn theo yêu cầu tham số đường dẫn."
+            : locale === "zh"
+              ? "已根据 URL 参数进入安全的基础模式 (Basic)。"
+              : "Safe Basic mode active via URL parameter.",
+      };
+    }
+    return null;
+  });
   const preferenceSession = useRef({ controller: new AbortController(), writes: Promise.resolve() }),
     account = useRef(user);
   account.current = user;
@@ -253,12 +318,40 @@ function App() {
     if (!isPresentationMode(next)) return;
     const userId = user?.id ?? null;
     const session = preferenceSession.current;
-    if (next === "basic") {
+    if (next === "cinematic") {
+      if (!detectWebGLSupport()) {
+        setRecoveryNotice({
+          type: "warning",
+          text:
+            locale === "vi"
+              ? "Trình duyệt hoặc thiết bị chưa hỗ trợ WebGL/3D. Hệ thống tự động duy trì chế độ Cơ bản (Basic)."
+              : locale === "zh"
+                ? "当前环境未检测到 WebGL/3D 硬件加速支持。已自动保留基础模式 (Basic)。"
+                : "WebGL/3D hardware acceleration is not supported. Retaining Basic mode.",
+        });
+        setPresentationMode("basic");
+        rememberPresentationMode(userId, "basic");
+        return;
+      }
+      if (basicRecovery) {
+        const url = new URL(location.href);
+        url.searchParams.delete("view");
+        history.replaceState(null, "", url);
+      }
+      setRecoveryNotice(null);
+    } else if (next === "basic") {
       const url = new URL(location.href);
       url.searchParams.set("view", "basic");
       history.replaceState(null, "", url);
-      setPresentationMode(next);
-      rememberPresentationMode(userId, next);
+      setRecoveryNotice({
+        type: "info",
+        text:
+          locale === "vi"
+            ? "Đã chuyển sang chế độ Cơ bản (2D). Tiến trình học và bài đang làm được bảo lưu."
+            : locale === "zh"
+              ? "已切换至极简基础模式 (2D)。学习进度与草稿已完整保留。"
+              : "Switched to Basic mode (2D). Learning progress and drafts are preserved.",
+      });
     }
     if (userId) {
       try {
@@ -269,19 +362,30 @@ function App() {
       }
       if (account.current?.id !== userId || preferenceSession.current !== session) return;
     }
-    if (next === "cinematic" && basicRecovery) {
-      const url = new URL(location.href);
-      url.searchParams.delete("view");
-      history.replaceState(null, "", url);
-    }
     setPresentationMode(next);
     rememberPresentationMode(userId, next);
   }
   const localePicker = (
-    <label className="locale-picker picker-control">
-      <span className="picker-label">
-        <Globe size={14} weight="bold" className="picker-icon" />
-        <span className="picker-text">VI / EN / 中文</span>
+    <label className="locale-picker picker-control" title="Ngôn ngữ giao diện">
+      <span className="picker-label" aria-hidden="true">
+        <span className="pill-dot dot-cyan" />
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className="picker-icon text-cyan"
+          aria-hidden="true"
+          style={{ flexShrink: 0, display: "block", pointerEvents: "none" }}
+        >
+          <circle cx="12" cy="12" r="10" />
+          <line x1="2" y1="12" x2="22" y2="12" />
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+        </svg>
       </span>
       <select
         aria-label="Ngôn ngữ giao diện"
@@ -358,6 +462,26 @@ function App() {
               disabled={pendingPreferences > 0}
             />
           </div>
+          {recoveryNotice && (
+            <div
+              className={`presentation-recovery-notice ${recoveryNotice.type === "warning" ? "notice-warning" : "notice-info"}`}
+              role="status"
+              style={{ margin: "8px 0 16px" }}
+            >
+              <span className="notice-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+                {recoveryNotice.type === "warning" ? <AppIcon name="warning" tone="amber" size={16} /> : <AppIcon name="info" tone="cyan" size={16} />}
+              </span>
+              <span className="notice-text">{recoveryNotice.text}</span>
+              <button
+                type="button"
+                className="notice-dismiss-btn"
+                aria-label="Đóng"
+                onClick={() => setRecoveryNotice(null)}
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <Auth
             locale={locale}
             onUser={(u) => {
@@ -371,13 +495,8 @@ function App() {
               go("home");
             }}
           />
-          <StudyAssistant
-            scope={{ kind: "product" }}
-            explanation={locale}
-            locale={locale}
-            publicMode
-          />
         </div>
+        <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
       </div>
     );
   }
@@ -455,6 +574,59 @@ function App() {
       .catch((e) => setError(e));
   };
 
+  if (presentationMode === "cinematic" && (page === "home" || !page)) {
+    return (
+      <AppContext.Provider
+        value={{
+          locale,
+          t,
+          user,
+          updateUser: (next) => {
+            if (account.current?.id === next.id) {
+              account.current = next;
+              setUser(next);
+            }
+          },
+          go,
+          refresh,
+          revision,
+          setExamMode,
+          themeMode,
+          changeTheme,
+          presentationMode,
+          changePresentationMode,
+          preferencesBusy: pendingPreferences > 0,
+          savePreferences,
+          activeCourseLanguage,
+          setActiveCourseLanguage: switchActiveCourseLanguage,
+        }}
+      >
+        <SpatialWorld
+          locale={locale}
+          changeLocale={changeLocale}
+          themeMode={themeMode}
+          changeTheme={changeTheme}
+          presentationMode={presentationMode}
+          changePresentationMode={changePresentationMode}
+          pendingPreferences={pendingPreferences}
+          user={user}
+          onNavigate={go}
+          onLogout={handleLogout}
+          onUser={(u) => {
+            account.current = u;
+            setUser(u);
+            setLocale(
+              ["vi", "en", "zh"].includes(u.uiLocale)
+                ? (u.uiLocale as Locale)
+                : "en",
+            );
+            go("home");
+          }}
+        />
+      </AppContext.Provider>
+    );
+  }
+
   return (
     <AppContext.Provider
       value={{
@@ -477,9 +649,14 @@ function App() {
         changePresentationMode,
         preferencesBusy: pendingPreferences > 0,
         savePreferences,
+        activeCourseLanguage,
+        setActiveCourseLanguage: switchActiveCourseLanguage,
       }}
     >
-      <div className={examMode ? "app-shell exam-focus" : "app-shell"}>
+      <div
+        className={examMode ? "app-shell exam-focus" : "app-shell"}
+        data-sidebar={isSidebarOpen ? "open" : "closed"}
+      >
         {presentationMode === "cinematic" && (
           <CinematicScene
             interactive={!examMode}
@@ -493,10 +670,24 @@ function App() {
             }
           />
         )}
-        <aside className="sidebar">
-          <a className="wordmark" href="#home">
-            polyglot<span>●</span>
-          </a>
+        <aside
+          className={`sidebar ${isSidebarOpen ? "is-open" : "is-closed"}`}
+          data-sidebar={isSidebarOpen ? "open" : "closed"}
+        >
+          <div className="sidebar-header-row">
+            <a className="wordmark" href="#home">
+              polyglot<span>●</span>
+            </a>
+            <button
+              type="button"
+              className="sidebar-close-btn icon-circle-button"
+              aria-label="Thu gọn thanh điều hướng"
+              title="Thu gọn thanh điều hướng (Sidebar)"
+              onClick={toggleSidebar}
+            >
+              <AppIcon name="panel-left-close" size={18} />
+            </button>
+          </div>
           <span className="nav-caption">STUDY SPACE</span>
           <nav>
             {navigation.map(([route, label, Icon]) => (
@@ -531,17 +722,59 @@ function App() {
             </button>
           </div>
         </aside>
-        <div className="workspace">
-          <header className="topbar">
-            <span>LEARN / PRACTICE / REMEMBER</span>
-            <div className="header-controls">
+        <div className="workspace" data-sidebar={isSidebarOpen ? "open" : "closed"}>
+          <header className="topbar dynamic-glass-bar" aria-label="iOS Dynamic Glass Bar">
+            <div className="glass-bar-left">
+              <button
+                type="button"
+                className="sidebar-toggle-btn icon-circle-button"
+                data-testid="sidebar-toggle-btn"
+                onClick={toggleSidebar}
+                aria-label={isSidebarOpen ? "Thu gọn thanh điều hướng" : "Mở rộng thanh điều hướng"}
+                title={isSidebarOpen ? "Thu gọn thanh điều hướng (Sidebar)" : "Mở rộng thanh điều hướng (Sidebar)"}
+                aria-expanded={isSidebarOpen}
+              >
+                <AppIcon name={isSidebarOpen ? "panel-left-close" : "panel-left-open"} size={20} />
+              </button>
+              {/* 1-Tap Course Pill: Chuyển đổi ngôn ngữ học trực tiếp 1 cú chạm */}
+              <div className="course-track-pill" role="group" aria-label="Ngôn ngữ khóa học">
+                <button
+                  type="button"
+                  className={`track-btn ${activeCourseLanguage === "en" ? "active" : ""}`}
+                  onClick={() => switchActiveCourseLanguage("en")}
+                  aria-pressed={activeCourseLanguage === "en"}
+                  title="Khóa Tiếng Anh (English Track)"
+                >
+                  <span className="track-flag">EN</span>
+                  <span className="track-label">English</span>
+                  {activeCourseLanguage === "en" && <span className="track-active-dot" />}
+                </button>
+                <button
+                  type="button"
+                  className={`track-btn ${activeCourseLanguage === "zh" ? "active" : ""}`}
+                  onClick={() => switchActiveCourseLanguage("zh")}
+                  aria-pressed={activeCourseLanguage === "zh"}
+                  title="Khóa Tiếng Trung (Chinese Track)"
+                >
+                  <span className="track-flag">ZH</span>
+                  <span className="track-label">中文</span>
+                  {activeCourseLanguage === "zh" && <span className="track-active-dot" />}
+                </button>
+              </div>
+              <div className="header-streak-indicator" style={{ display: "inline-flex", alignItems: "center", marginLeft: "10px" }} title="Chuỗi ngày học (Daily Streak)">
+                <LivingFlameEffect streakDays={12} size="xs" showNumber={true} />
+              </div>
+            </div>
+            <div className="glass-bar-controls header-controls">
               {localePicker}
-              <ThemePicker
-                locale={locale}
-                mode={themeMode}
-                onChange={changeTheme}
-                disabled={pendingPreferences > 0}
-              />
+              {presentationMode !== "cinematic" && (
+                <ThemePicker
+                  locale={locale}
+                  mode={themeMode}
+                  onChange={changeTheme}
+                  disabled={pendingPreferences > 0}
+                />
+              )}
               <PresentationPicker
                 locale={locale}
                 mode={presentationMode}
@@ -552,6 +785,25 @@ function App() {
               <SpatialAudioToggle />
             </div>
           </header>
+          {recoveryNotice && (
+            <div
+              className={`presentation-recovery-notice ${recoveryNotice.type === "warning" ? "notice-warning" : "notice-info"}`}
+              role="status"
+            >
+              <span className="notice-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+                {recoveryNotice.type === "warning" ? <AppIcon name="warning" tone="amber" size={16} /> : <AppIcon name="info" tone="cyan" size={16} />}
+              </span>
+              <span className="notice-text">{recoveryNotice.text}</span>
+              <button
+                type="button"
+                className="notice-dismiss-btn"
+                aria-label="Đóng"
+                onClick={() => setRecoveryNotice(null)}
+              >
+                ✕
+              </button>
+            </div>
+          )}
           <main>
             <Alert>{error}</Alert>
             {content}

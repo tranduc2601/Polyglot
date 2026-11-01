@@ -1,0 +1,173 @@
+/**
+ * Physics & Anti-Overflow Hardening Patch - QUEUE-38
+ * Eliminates all fixed width (>280px) and grid minmax (>260px) overflow hazards on 320px screens.
+ * Un-jails flex/grid items with min-width: 0 and overflow-wrap: anywhere.
+ */
+
+/* 1. Global Viewport Safety */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  max-width: 100vw;
+  overflow-x: clip;
+}
+
+/* 2. Fluid Clamping for Audited Fixed-Width / Minmax Overflow Hazards */
+/* [style.css:1182] GRID_MINMAX_OVERFLOW_320PX (Overflow: +48px on 320px screen) */
+.course-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)) !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+/* [style.css:1242] GRID_MINMAX_OVERFLOW_320PX (Overflow: +8px on 320px screen) */
+.course-detail-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)) !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+/* [layout-repairs.css:889] FIXED_WIDTH_OVERFLOW_320PX (Overflow: +208px on 320px screen) */
+.ranking-table {
+  max-width: 100% !important;
+  width: min(480px, 100%) !important;
+  min-width: 0 !important;
+}
+
+/* [layout-repairs.css:1484] GRID_MINMAX_OVERFLOW_320PX (Overflow: +8px on 320px screen) */
+.resource-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)) !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+/* [layout-repairs.css:3186] FIXED_WIDTH_OVERFLOW_320PX (Overflow: +268px on 320px screen) */
+.admin-glass-table {
+  max-width: 100% !important;
+  width: min(540px, 100%) !important;
+  min-width: 0 !important;
+}
+
+/* [learning-tools.css:843] GRID_MINMAX_OVERFLOW_320PX (Overflow: +48px on 320px screen) */
+.smart-vault-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)) !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+/* [cinematic.css:866] GRID_MINMAX_OVERFLOW_320PX (Overflow: +48px on 320px screen) */
+html[data-presentation-mode="cinematic"] .dashboard-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)) !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+/* [cinematic.css:1886] GRID_MINMAX_OVERFLOW_320PX (Overflow: +18px on 320px screen) */
+.journey-pillars-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)) !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+/* [cinematic.css:2337] FIXED_WIDTH_OVERFLOW_320PX (Overflow: +508px on 320px screen) */
+.spatial-3d-billboard {
+  max-width: 100% !important;
+  width: min(780px, 100%) !important;
+  min-width: 0 !important;
+}
+
+/* [cinematic.css:2937] FIXED_WIDTH_OVERFLOW_320PX (Overflow: +88px on 320px screen) */
+.spatial-lab-hud-capsule {
+  max-width: 100% !important;
+  width: min(360px, 100%) !important;
+  min-width: 0 !important;
+}
+
+/* [cinematic.css:3078] FIXED_WIDTH_OVERFLOW_320PX (Overflow: +168px on 320px screen) */
+.spatial-auth-drawer {
+  max-width: 100% !important;
+  width: min(440px, 100%) !important;
+  min-width: 0 !important;
+}
+
+/* [cinematic.css:3172] FIXED_WIDTH_OVERFLOW_320PX (Overflow: +108px on 320px screen) */
+.spatial-course-capsule {
+  max-width: 100% !important;
+  width: min(380px, 100%) !important;
+  min-width: 0 !important;
+}
+
+/* [cinematic.css:4445] FIXED_WIDTH_OVERFLOW_320PX (Overflow: +88px on 320px screen) */
+html .spatial-course-capsule {
+  max-width: 100% !important;
+  width: min(360px, 100%) !important;
+  min-width: 0 !important;
+}
+
+/* 3. Table Horizontal Scroll Container Hardening */
+:is(.ranking-table, .admin-glass-table) {
+  max-width: 100% !important;
+  width: 100% !important;
+}
+
+.table-responsive, :is(div, section):has(> :is(.ranking-table, .admin-glass-table)) {
+  max-width: 100vw !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* 4. Flex/Grid Item Shrink Normalization (Un-jailing min-width: auto) */
+:is(
+  .phonetic-visualizer,
+  .morpheme-inspector-dialog,
+  .enrollment-focus-selector,
+  .mistake-clinic-section,
+  .quick-srs-widget,
+  .guided-writing-progression-wrapper,
+  .bilingual-pane,
+  .clinic-four-steps-grid,
+  .radicals-grid,
+  .tone-contour-body-grid,
+  .vocal-tract-body-grid,
+  .english-intonation-grid,
+  .mnemonic-cards-grid,
+  .direct-action-deck
+) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+
+:is(
+  .phonetic-visualizer,
+  .morpheme-inspector-dialog,
+  .enrollment-focus-selector,
+  .mistake-clinic-section,
+  .quick-srs-widget,
+  .guided-writing-progression-wrapper,
+  .clinic-four-steps-grid,
+  .radicals-grid
+) > * {
+  min-width: 0 !important;
+}
+
+/* 5. Unbreakable String & Formula Hyphenation */
+:is(
+  .phonetic-annotation,
+  .phonetic-text,
+  .morpheme-explanation,
+  .radical-etymology-desc,
+  .example-translation,
+  .clinic-evidence-text,
+  .clinic-mnemonic-text,
+  .target-text,
+  .source-path,
+  .lesson-formula,
+  .step-desc
+) {
+  overflow-wrap: anywhere !important;
+  word-break: break-word !important;
+  white-space: normal !important;
+  min-width: 0 !important;
+}

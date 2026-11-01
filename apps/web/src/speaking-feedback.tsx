@@ -13,6 +13,31 @@ import { Alert } from "./ui.js";
 import { FeedbackDetails } from "./work-feedback.js";
 import { text } from "./i18n.js";
 import { AudioSample } from "./audio-sample.js";
+import { AppIcon } from "./app-icons.js";
+import { errorMessage } from "../../../packages/contracts/errors.js";
+import { isExamContext } from "./speaking-history-policy.js";
+import {
+  SagittalVocalTractVisualizer,
+  TonePitchContourVisualizer,
+} from "./phonetic-visualizers.js";
+
+function detectPhonemeId(text: string, language: string): string | undefined {
+  const lower = text.toLowerCase();
+  if (language.startsWith("zh")) {
+    if (/zh|ch|sh|\br\b|r[aeiou]/.test(lower)) return "zh_ch_sh_r";
+    if (/[jqx]/.test(lower)) return "j_q_x";
+    if (/[zcs]/.test(lower)) return "z_c_s";
+    if (/[gkh]/.test(lower)) return "g_k_h";
+    if (/[bpmf]/.test(lower)) return "b_p_m_f";
+  } else {
+    if (/th/.test(lower)) return "th_dental";
+    if (/sh|ch|ge\b|tion/.test(lower)) return "sh_postalveolar";
+    if (/\br|r\b|wr|rr/.test(lower)) return "r_rhotic";
+    if (/\bl|ll|le\b/.test(lower)) return "l_lateral";
+    if (/[fv]/.test(lower)) return "f_v_labiodental";
+  }
+  return undefined;
+}
 
 const copy = {
   en: {
@@ -112,20 +137,38 @@ export function SpeakingPreparation({
   const samples = speakingSamples(model, lesson.audioLocale.split("-")[0]!);
   return (
     <div className="speaking-preparation">
-      <label>
-        {c.mode}
-        <select
-          aria-label={c.mode}
-          value={mode}
-          disabled={disabled}
-          onChange={(e) => onMode(e.target.value as "free" | "sample")}
-        >
-          <option value="free">{c.free}</option>
-          <option value="sample">{c.sample}</option>
-        </select>
-      </label>
-      {mode === "sample" && (
-        <>
+      {/* 1. Reference Audio player - always positioned at the very top of speaking practice */}
+      {model && (
+        <div className="reference-audio-card">
+          <div className="ref-audio-header">
+            <span className="ref-audio-pill">
+              <span className="ref-icon">
+                <AppIcon name="headphones" tone="cyan" size={16} />
+              </span>
+              <span>{locale === "vi" ? "Nghe âm thanh mẫu" : locale === "zh" ? "标准示范发音" : "Reference Audio"}</span>
+            </span>
+          </div>
+          <AudioSample
+            lesson={{ text: model, audioLocale: lesson.audioLocale }}
+          />
+        </div>
+      )}
+
+      {/* Mode selection */}
+      <div className="speaking-mode-controls">
+        <label>
+          {c.mode}
+          <select
+            aria-label={c.mode}
+            value={mode}
+            disabled={disabled}
+            onChange={(e) => onMode(e.target.value as "free" | "sample")}
+          >
+            <option value="free">{c.free}</option>
+            <option value="sample">{c.sample}</option>
+          </select>
+        </label>
+        {mode === "sample" && (
           <label>
             {c.segment}
             <select
@@ -140,14 +183,46 @@ export function SpeakingPreparation({
               ))}
             </select>
           </label>
-          <p className="target-text" lang={lesson.audioLocale}>
-            {samples[sampleIndex]}
-          </p>
-          <AudioSample
-            lesson={{ text: model, audioLocale: lesson.audioLocale }}
-          />
-        </>
+        )}
+      </div>
+
+      {mode === "sample" && (
+        <p className="target-text speaking-sample-passage" lang={lesson.audioLocale}>
+          {samples[sampleIndex]}
+        </p>
       )}
+
+      {/* Interactive Sagittal Vocal Tract Visualizer & Tone Contour Visualizer */}
+      <details className="phonetic-visualizer-accordion" open>
+        <summary className="phonetic-visualizer-summary">
+          <span className="summary-icon">
+            <AppIcon name="mic" tone="amber" size={16} />
+          </span>
+          <span>
+            {locale === "vi"
+              ? "Sơ đồ khẩu hình động & Biểu đồ thanh điệu chuẩn"
+              : locale === "zh"
+                ? "动态口型剖面与标准声调语调图"
+                : "Interactive Vocal Tract & Tone Pitch Visualizers"}
+          </span>
+        </summary>
+        <div className="phonetic-visualizer-drawer-content">
+          <div className="visualizers-bento-grid">
+            <SagittalVocalTractVisualizer
+            language={lesson.audioLocale}
+            locale={locale}
+            initialPhonemeId={detectPhonemeId(
+              samples[sampleIndex] || model || "",
+              lesson.audioLocale,
+            )}
+          />
+          <TonePitchContourVisualizer
+            language={lesson.audioLocale}
+            locale={locale}
+          />
+          </div>
+        </div>
+      </details>
     </div>
   );
 }
@@ -169,28 +244,36 @@ export function SpeakingResult({
   return (
     <section className="speaking-result" aria-label={c.saved}>
       <h4>{c.transcript}</h4>
-      <p>
+      <p className="speaking-segment-time" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+        <AppIcon name="timer" size={13} tone="cyan" />
         {result.segmentStartSeconds ?? 0}–
         {Math.round((result.segmentStartSeconds ?? 0) + result.durationSeconds)}
         s
       </p>
-      <p className="target-text" lang={lesson.audioLocale}>
+      <p className="target-text speaking-transcript-text" lang={lesson.audioLocale}>
         {result.transcript}
       </p>
-      <p>{c.verify}</p>
+      <p className="speaking-verify-note">{c.verify}</p>
       {result.comparison && (
-        <>
+        <div className="speaking-comparison-card">
           <blockquote className="target-text" lang={lesson.audioLocale}>
             {result.sample}
           </blockquote>
-          <p>
-            <strong>{c.comparison}: </strong>
-            {result.comparison.matched} / {result.comparison.total}
-          </p>
-          {!!result.comparison.missing.length && (
+          <div className="speaking-comparison-metrics">
             <p>
+              <strong>{c.comparison}: </strong>
+              <span className="matched-score-badge">
+                {result.comparison.matched} / {result.comparison.total}
+              </span>
+            </p>
+            <span className="honest-evaluation-badge">
+              ✓ {locale === "vi" ? "Đánh giá âm học thực tế (không tạo điểm số ảo)" : locale === "zh" ? "真实声学识别（无虚假分数）" : "Authentic Acoustic Evaluation"}
+            </span>
+          </div>
+          {!!result.comparison.missing.length && (
+            <p className="comparison-detail missing-words">
               {c.missing}:{" "}
-              <strong>
+              <strong className="missing-words-list">
                 {result.comparison.missing.join(
                   result.language === "zh" ? "" : " ",
                 )}
@@ -198,34 +281,66 @@ export function SpeakingResult({
             </p>
           )}
           {!!result.comparison.extra.length && (
-            <p>
+            <p className="comparison-detail extra-words">
               {c.extra}:{" "}
-              {result.comparison.extra.join(
-                result.language === "zh" ? "" : " ",
-              )}
+              <span className="extra-words-list">
+                {result.comparison.extra.join(
+                  result.language === "zh" ? "" : " ",
+                )}
+              </span>
             </p>
           )}
-        </>
+        </div>
       )}
       <FeedbackDetails
         feedback={result.feedback}
         explanation={explanation ?? locale}
       />
-      {!!lesson.unit?.pronunciation.length && (
-        <details>
-          <summary>{c.coach}</summary>
-          {lesson.unit.pronunciation.slice(0, 5).map((item) => (
-            <p key={item.text}>
-              <strong className="target-text">{item.text}</strong>
-              {item.pinyin && <> · {item.pinyin}</>} —{" "}
-              {text(item.guide, explanation ?? locale)}
-            </p>
-          ))}
-        </details>
-      )}
+      <details className="articulation-coach-card" open>
+        <summary className="articulation-coach-summary">
+          <span className="coach-icon">
+            <AppIcon name="mic" tone="amber" size={16} />
+          </span>
+          <span>{c.coach}</span>
+        </summary>
+        {!!lesson.unit?.pronunciation?.length && (
+          <div className="coach-items-list">
+            {lesson.unit.pronunciation.slice(0, 5).map((item) => (
+              <p className="coach-tip-item" key={item.text}>
+                <strong className="target-text coach-phoneme">{item.text}</strong>
+                {item.pinyin && <span className="coach-pinyin"> · {item.pinyin}</span>}
+                {" — "}
+                <span className="coach-guide-text">{text(item.guide, explanation ?? locale)}</span>
+              </p>
+            ))}
+          </div>
+        )}
+        <div className="coach-visualizers-block">
+          <div className="visualizers-bento-grid">
+            <SagittalVocalTractVisualizer
+            language={lesson.audioLocale}
+            locale={locale}
+            initialPhonemeId={detectPhonemeId(
+              (result.comparison?.missing || []).join(" ") || result.transcript || "",
+              lesson.audioLocale,
+            )}
+          />
+          <TonePitchContourVisualizer
+            language={lesson.audioLocale}
+            locale={locale}
+          />
+          </div>
+        </div>
+      </details>
       {onTranscript && (
-        <button type="button" onClick={() => onTranscript(result.transcript)}>
-          {c.notes}
+        <button
+          type="button"
+          className="speaking-notes-btn"
+          onClick={() => onTranscript(result.transcript)}
+          style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+        >
+          <AppIcon name="pencil" size={14} tone="cyan" />
+          <span>{c.notes}</span>
         </button>
       )}
     </section>
@@ -281,6 +396,10 @@ export function RecordingFeedback({
   }, [processor]);
   async function analyze() {
     if (!consent || working.current || !task) return;
+    if (isExamContext()) {
+      setError(errorMessage("EXAM_NO_HINTS", locale));
+      return;
+    }
     working.current = true;
     setBusy(true);
     setError("");
@@ -315,7 +434,14 @@ export function RecordingFeedback({
       onResult(data);
     } catch (e) {
       if (alive.current && !current.signal.aborted) {
-        setError(e as Error);
+        if (
+          e instanceof ApiError &&
+          (e.status === 403 || e.code === "EXAM_NO_HINTS")
+        ) {
+          setError(errorMessage("EXAM_NO_HINTS", locale));
+        } else {
+          setError(e as Error);
+        }
         if (e instanceof ApiError && e.status >= 400 && e.status < 500)
           pending.current = null;
       }
@@ -393,12 +519,18 @@ export function RecordingFeedback({
               </p>
             </>
           )}
+          {isExamContext() && (
+            <p role="status" className="exam-no-hints-status">
+              {errorMessage("EXAM_NO_HINTS", locale)}
+            </p>
+          )}
           <div className="action-row">
             <button
               type="button"
               disabled={
                 !consent ||
                 busy ||
+                isExamContext() ||
                 results.some(
                   (item) =>
                     (item.segmentStartSeconds ?? 0) === startSeconds &&

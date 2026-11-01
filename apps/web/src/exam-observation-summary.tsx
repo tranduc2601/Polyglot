@@ -98,44 +98,46 @@ export function ObservationSummaryView({
       ? "—"
       : `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(ms / 1000)} ${c.second}`;
   return (
-    <section className="observation-summary" aria-label={c.title}>
-      <h3>
-        {c.title} · {c.estimate}
-      </h3>
-      {summary.quality === "partial" && <p role="status">{c.partial}</p>}
+    <section className="observation-summary observation-summary-glass" aria-label={c.title}>
+      <div className="observation-summary-header">
+        <h3>
+          {c.title} · {c.estimate}
+        </h3>
+      </div>
+      {summary.quality === "partial" && <p role="status" className="observation-partial-notice">{c.partial}</p>}
       <dl className="observation-metrics">
-        <div>
+        <div className="observation-metric-tile">
           <dt>{c.wall}</dt>
           <dd>
             {duration(summary.eventCount ? summary.observedWallMs : null)}
           </dd>
         </div>
-        <div>
+        <div className="observation-metric-tile">
           <dt>{c.active}</dt>
           <dd>
             {duration(summary.eventCount ? summary.activeVisibleMs : null)}
           </dd>
         </div>
-        <div>
+        <div className="observation-metric-tile">
           <dt>{c.mean}</dt>
           <dd>{duration(summary.meanAnswerMs)}</dd>
         </div>
-        <div>
+        <div className="observation-metric-tile">
           <dt>{c.hidden}</dt>
           <dd>{summary.eventCount ? summary.hiddenEpisodes : "—"}</dd>
         </div>
-        <div>
+        <div className="observation-metric-tile">
           <dt>{c.fullscreen}</dt>
           <dd>{summary.eventCount ? summary.fullscreenExits : "—"}</dd>
         </div>
       </dl>
       <ol className="observation-question-times">
         {summary.questions.map((question, index) => (
-          <li key={question.questionId}>
+          <li key={question.questionId} className="question-timing-item">
             <span>
               {c.question} {index + 1}
             </span>
-            <span>{duration(question.activeMs)}</span>
+            <span className="question-time-val">{duration(question.activeMs)}</span>
           </li>
         ))}
       </ol>

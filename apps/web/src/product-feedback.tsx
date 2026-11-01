@@ -10,6 +10,7 @@ import {
 import { api, ApiError, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { Alert, Badge, Empty, LoadState, ValidatedForm } from "./ui.js";
+import { AppIcon } from "./app-icons.js";
 
 export const feedbackCopy = (locale: Locale) =>
   ({
@@ -121,6 +122,21 @@ function remember(id: string, input: ProductFeedbackInput | null) {
   } catch {}
 }
 
+const renderCategoryIcon = (category: ProductFeedbackInput["category"]) => {
+  switch (category) {
+    case "bug":
+      return <AppIcon name="warning" tone="rose" size={14} />;
+    case "suggestion":
+      return <AppIcon name="lightbulb" tone="amber" size={14} />;
+    case "content":
+      return <AppIcon name="book-open" tone="cyan" size={14} />;
+    case "other":
+      return <AppIcon name="sparkles" tone="indigo" size={14} />;
+    default:
+      return <AppIcon name="message" tone="cyan" size={14} />;
+  }
+};
+
 function FeedbackRows({
   items,
   locale,
@@ -139,15 +155,20 @@ function FeedbackRows({
         items.map((item) => (
           <article className="feedback-item" key={item.id}>
             <div className="feedback-meta">
-              <strong>{copy.categories[item.category]}</strong>
-              <Badge>{copy.statuses[item.status]}</Badge>
+              <span className="feedback-category-badge">
+                <span className="category-emoji">{renderCategoryIcon(item.category)}</span>
+                <strong>{copy.categories[item.category]}</strong>
+              </span>
+              <Badge className={`feedback-status-pill status-${item.status}`}>
+                {copy.statuses[item.status]}
+              </Badge>
               <time dateTime={item.createdAt}>
                 {new Intl.DateTimeFormat(locale, {
                   dateStyle: "medium",
                 }).format(new Date(item.createdAt))}
               </time>
             </div>
-            <p>{item.message}</p>
+            <p className="feedback-message-text">{item.message}</p>
             {children?.(item)}
           </article>
         ))
@@ -269,6 +290,11 @@ export function ProductFeedbackForm() {
             maxLength={4000}
             disabled={busy}
           />
+          <div className="feedback-char-counter">
+            <span className={message.length > 3900 ? "near-limit" : ""}>
+              {message.length} / 4000
+            </span>
+          </div>
         </label>
         <button disabled={busy}>
           {busy ? t("loading") : retry ? copy.retry : copy.send}

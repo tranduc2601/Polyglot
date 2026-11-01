@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import HanziWriter, {
   type CharacterJson,
   type RenderTargetInitFunction,
 } from "hanzi-writer";
+import { hanziWriterColor, toSafeSixDigitHex } from "./handwriting-colors.js";
+export { toSafeSixDigitHex };
 import type { Locale } from "../../../packages/contracts/index.js";
 import {
   strokeDataUrl,
@@ -14,15 +16,38 @@ import {
 
 const SIZE = 320;
 const PADDING = 24;
-function writingColors() {
-  const style = getComputedStyle(document.documentElement);
+export function writingColors() {
+  const isDark =
+    typeof document !== "undefined" &&
+    (document.documentElement.getAttribute("data-theme") === "dark" ||
+      (!document.documentElement.getAttribute("data-theme") &&
+        window.matchMedia?.("(prefers-color-scheme: dark)").matches));
+
+  const fallbackStroke = isDark ? "#F8FAFC" : "#0F172A";
+  const fallbackOutline = isDark ? "#475569" : "#CBD5E1";
+  const fallbackDrawing = isDark ? "#F59E0B" : "#D97706";
+  const fallbackHighlight = isDark ? "#F59E0B" : "#D97706";
+  const fallbackRadical = isDark ? "#38BDF8" : "#0284C7";
+
+  const style =
+    typeof document !== "undefined"
+      ? getComputedStyle(document.documentElement)
+      : null;
   const color = (name: string, fallback: string) =>
-    style.getPropertyValue(name).trim() || fallback;
+    toSafeSixDigitHex(
+      style ? style.getPropertyValue(name).trim() || fallback : fallback,
+      fallback,
+    );
+
   return {
-    strokeColor: color("--glyph-stroke", "#22362e"),
-    outlineColor: color("--glyph-outline", "#cbd5ce"),
-    drawingColor: color("--glyph-drawing", "#176848"),
-    highlightColor: color("--glyph-hint", "#ca7950"),
+    strokeColor: color("--glyph-stroke", fallbackStroke),
+    outlineColor: color("--glyph-outline", fallbackOutline),
+    drawingColor: color("--glyph-drawing", fallbackDrawing),
+    highlightColor: color(
+      "--glyph-highlight",
+      color("--glyph-hint", fallbackHighlight),
+    ),
+    radicalColor: color("--glyph-radical", fallbackRadical),
   };
 }
 const suggestions = [
@@ -297,7 +322,7 @@ export function Handwriting({
   const [draft, setDraft] = useState<PracticeDraft | null>(null);
   const [storageUnavailable, setStorageUnavailable] = useState(false);
   const renderer = useRef<HTMLDivElement>(null);
-  const writer = useRef<HanziWriter | null>(null);
+  const writer = useRef<any>(null);
   const operation = useRef(0);
   const hintsRef = useRef(0);
   const draftRef = useRef<PracticeDraft | null>(null);
@@ -345,13 +370,18 @@ export function Handwriting({
     void loadStrokeData(character, controller.signal)
       .then(async (loaded) => {
         if (operation.current !== token || controller.signal.aborted) return;
-        const native = HanziWriter.create(target, character, {
+        const colors = writingColors();
+        const native = (HanziWriter as any).create(target, character, {
           width: SIZE,
           height: SIZE,
           padding: PADDING,
           showCharacter: true,
           showOutline: false,
-          ...writingColors(),
+          strokeColor: toSafeSixDigitHex(colors.strokeColor, "#0F172A"),
+          outlineColor: toSafeSixDigitHex(colors.outlineColor, "#CBD5E1"),
+          highlightColor: toSafeSixDigitHex(colors.highlightColor, "#D97706"),
+          drawingColor: toSafeSixDigitHex(colors.drawingColor, "#D97706"),
+          radicalColor: toSafeSixDigitHex(colors.radicalColor, "#0284C7"),
           strokeAnimationSpeed: 0.8,
           delayBetweenStrokes: 250,
           strokeFadeDuration: 100,
@@ -542,7 +572,7 @@ export function Handwriting({
       showHintAfterMisses: false,
       leniency: 1,
       quizStartStrokeNum: startStroke,
-      onMistake(stroke) {
+      onMistake(stroke: any) {
         if (operation.current !== token) return;
         const totalMistakes = previousMistakes + stroke.totalMistakes;
         setMistakes(totalMistakes);
@@ -551,7 +581,7 @@ export function Handwriting({
         setActiveStroke(stroke.strokeNum);
         setFeedback(stroke.isBackwards ? "backwards" : "mistake");
       },
-      onCorrectStroke(stroke) {
+      onCorrectStroke(stroke: any) {
         if (operation.current !== token) return;
         setCorrectStrokes(stroke.strokeNum + 1);
         setActiveStroke(
@@ -567,7 +597,7 @@ export function Handwriting({
           });
         setFeedback("correct");
       },
-      onComplete(summary) {
+      onComplete(summary: any) {
         if (operation.current !== token) return;
         const completed = practiceResult(
           character,
@@ -646,11 +676,14 @@ export function Handwriting({
         style={{
           position: "relative",
           width: "100%",
-          maxWidth: 360,
+          maxWidth: 320,
           aspectRatio: "1",
           margin: "16px auto",
-          border: "1px solid var(--control-border, #d8ded8)",
-          background: "var(--surface-soft, #fcfdf9)",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius-lg, 12px)",
+          background: "var(--surface-soft)",
+          boxShadow: "var(--shadow-xs)",
+          overflow: "hidden",
         }}
       >
         <div ref={renderer} style={{ position: "absolute", inset: 0 }} />
@@ -666,12 +699,24 @@ export function Handwriting({
             pointerEvents: "none",
           }}
         >
+          {/* Mễ tự cách (Mi-character grid: vertical, horizontal, diagonals) */}
           <path
             d="M160 0V320M0 160H320M0 0L320 320M320 0L0 320"
             fill="none"
-            stroke="var(--glyph-grid, #bcc8bc)"
-            strokeWidth="0.6"
+            stroke="var(--glyph-grid, #e2e5da)"
+            strokeWidth="0.8"
             strokeDasharray="4 5"
+          />
+          {/* Inner guide frame */}
+          <rect
+            x="16"
+            y="16"
+            width="288"
+            height="288"
+            fill="none"
+            stroke="var(--glyph-guide, #d8dfce)"
+            strokeWidth="0.5"
+            strokeDasharray="3 3"
           />
           {marker && (state === "animating" || state === "practice") && (
             <g>
@@ -681,7 +726,7 @@ export function Handwriting({
                 cy={marker.y}
                 r="10"
                 fill="var(--surface, #fffdf7)"
-                stroke="var(--glyph-hint, #b75535)"
+                stroke="var(--glyph-hint, #a7502d)"
                 strokeWidth="1.5"
               />
               <text
@@ -689,7 +734,7 @@ export function Handwriting({
                 y={marker.y}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill="var(--glyph-hint, #793c26)"
+                fill="var(--glyph-hint, #a7502d)"
                 fontSize="11"
                 fontWeight="700"
               >

@@ -4,6 +4,7 @@ import { Cube, X } from "@phosphor-icons/react";
 import { SpatialLanguageHub } from "./deferred-scenes.js";
 import { useApp } from "./context.js";
 import { spatialAudio } from "./spatial-audio.js";
+import { AppIcon } from "./app-icons.js";
 
 export interface SpatialPortalButtonProps {
   label?: string;
@@ -102,7 +103,9 @@ export function SpatialPortalButton({
         >
           <Cube size={18} weight="light" />
           <span>{displayLabel}</span>
-          <span className="portal-arrow">↗</span>
+          <span className="portal-arrow" style={{ display: "inline-flex", alignItems: "center" }}>
+            <AppIcon name="external-link" size={12} />
+          </span>
         </button>
       ) : (
         <button

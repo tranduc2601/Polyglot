@@ -24,19 +24,23 @@ export function ObservationReviewView({
 }) {
   const c = observationReviewCopy(locale);
   return (
-    <section className="observation-review" aria-label={c.title}>
-      <h3>{c.title}</h3>
-      <p role="status">{c[review.case.state]}</p>
+    <section className="observation-review observation-review-glass" aria-label={c.title}>
+      <div className="review-header">
+        <h3>{c.title}</h3>
+        <p role="status" className={`review-state-pill state-${review.case.state}`}>{c[review.case.state]}</p>
+      </div>
       <ol className="review-history">
         {review.actions.map((action) => (
-          <li key={action.revision}>
-            <strong>
-              {action.actorRole === "admin" ? c.admin : c.learner}
-            </strong>{" "}
-            <time dateTime={action.createdAt}>
-              {new Date(action.createdAt).toLocaleString(locale)}
-            </time>
-            <p>{action.note}</p>
+          <li key={action.revision} className="review-action-item">
+            <div className="action-meta">
+              <strong>
+                {action.actorRole === "admin" ? c.admin : c.learner}
+              </strong>{" "}
+              <time dateTime={action.createdAt}>
+                {new Date(action.createdAt).toLocaleString(locale)}
+              </time>
+            </div>
+            <p className="action-note">{action.note}</p>
           </li>
         ))}
       </ol>

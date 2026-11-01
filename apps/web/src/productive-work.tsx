@@ -20,6 +20,8 @@ import { LocalSpeaking } from "./local-speaking.js";
 import { ResponseFeedback } from "./work-feedback.js";
 import { WritingPad } from "./writing-pad.js";
 import { writingCopy } from "./writing-copy.js";
+import { GuidedWritingProgression } from "./guided-writing-progression.js";
+import { AppIcon } from "./app-icons.js";
 type Task = LearningUnit["tasks"][number];
 type Draft = {
   practice?: WritingPractice | null;
@@ -101,6 +103,7 @@ export function ProductiveTask({
     [compared, setCompared] = useState(false),
     [storageFailed, setStorageFailed] = useState(false),
     [composing, setComposing] = useState(false),
+    [writingStep, setWritingStep] = useState<1 | 2 | 3>(1),
     [error, setError] = useState<DisplayError>("");
   const alive = useRef(true),
     controllers = useRef(new Set<AbortController>());
@@ -317,28 +320,106 @@ export function ProductiveTask({
       )}
       <p>{text(task.prompt, explanation)}</p>
       {shortWriting && (
-        <label>
-          {writing.mode}
-          <select
-            aria-label={writing.mode}
-            value={practice.mode}
-            disabled={frozen || conflict || composing}
-            onChange={(event) =>
-              remember({
-                ...draft,
-                practice: {
-                  ...practice,
-                  mode: event.target.value as WritingPractice["mode"],
-                },
-                checks: [],
-              })
-            }
-          >
-            <option value="typing">{writing.typing}</option>
-            <option value="drawing">{writing.drawing}</option>
-            <option value="both">{writing.both}</option>
-          </select>
-        </label>
+        <div className="writing-mode-control-group">
+          <div className="segmented-writing-mode-bar" role="radiogroup" aria-label={writing.mode}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={practice.mode === "typing"}
+              className={`segmented-mode-btn ${practice.mode === "typing" ? "active" : ""}`}
+              disabled={frozen || conflict || composing}
+              onClick={() =>
+                remember({
+                  ...draft,
+                  practice: {
+                    ...practice,
+                    mode: "typing",
+                  },
+                  checks: [],
+                })
+              }
+            >
+              <span className="mode-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+                <AppIcon name="keyboard" tone="cyan" size={15} />
+              </span>
+              <span className="mode-label">{writing.typing}</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={practice.mode === "drawing"}
+              className={`segmented-mode-btn ${practice.mode === "drawing" ? "active" : ""}`}
+              disabled={frozen || conflict || composing}
+              onClick={() =>
+                remember({
+                  ...draft,
+                  practice: {
+                    ...practice,
+                    mode: "drawing",
+                  },
+                  checks: [],
+                })
+              }
+            >
+              <span className="mode-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+                <AppIcon name="pen" tone="amber" size={15} />
+              </span>
+              <span className="mode-label">{writing.drawing}</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={practice.mode === "both"}
+              className={`segmented-mode-btn ${practice.mode === "both" ? "active" : ""}`}
+              disabled={frozen || conflict || composing}
+              onClick={() =>
+                remember({
+                  ...draft,
+                  practice: {
+                    ...practice,
+                    mode: "both",
+                  },
+                  checks: [],
+                })
+              }
+            >
+              <span className="mode-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+                <AppIcon name="zap" tone="cyan" size={15} />
+              </span>
+              <span className="mode-label">{writing.both}</span>
+            </button>
+          </div>
+          <label className="mode-select-fallback">
+            <span className="visually-hidden">{writing.mode}</span>
+            <select
+              aria-label={writing.mode}
+              value={practice.mode}
+              disabled={frozen || conflict || composing}
+              onChange={(event) =>
+                remember({
+                  ...draft,
+                  practice: {
+                    ...practice,
+                    mode: event.target.value as WritingPractice["mode"],
+                  },
+                  checks: [],
+                })
+              }
+            >
+              <option value="typing">{writing.typing}</option>
+              <option value="drawing">{writing.drawing}</option>
+              <option value="both">{writing.both}</option>
+            </select>
+          </label>
+          <div className="competency-measure-badge" role="status" aria-live="polite">
+            <span className="competency-indicator-dot" aria-hidden="true" />
+            <span className="competency-measure-text">
+              {practice.mode === "typing" && writing.typingCompetency}
+              {practice.mode === "drawing" && writing.drawingCompetency}
+              {practice.mode === "both" && writing.bothCompetency}
+            </span>
+          </div>
+        </div>
       )}
       {task.kind === "speaking" && (
         <LocalSpeaking
@@ -351,6 +432,27 @@ export function ProductiveTask({
               ? undefined
               : (value) => remember({ ...draft, text: value, checks: [] })
           }
+        />
+      )}
+      {task.kind === "writing" && !shortWriting && (
+        <GuidedWritingProgression
+          lesson={lesson}
+          task={task}
+          explanation={explanation}
+          language={language}
+          locale={locale}
+          userId={user.id}
+          activeStep={writingStep}
+          onStepChange={setWritingStep}
+          onAdoptSentence={(sentenceText) => {
+            const separator = draft.text ? (language === "zh" ? "" : " ") : "";
+            remember({
+              ...draft,
+              text: draft.text + separator + sentenceText,
+              checks: [],
+            });
+            setWritingStep(3);
+          }}
         />
       )}
       {shortWriting ? (

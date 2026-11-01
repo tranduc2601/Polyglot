@@ -1,11 +1,224 @@
 @import "./room-captions.css";
 
+/* ==========================================================================
+   POLYGLOT PLATFORM - MEDIA CONTROLS & AUDIO PLAYER SYSTEM
+   Thiết kế chuẩn Design Tokens cho Audio/Video, WebRTC Room,
+   chống tràn transcript đa ngữ (En/Zh/Vi) trên màn hình hẹp 320px - 375px.
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1. Audio Sample Player & Multilingual Text Reader
+   -------------------------------------------------------------------------- */
+.audio-sample {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md, 16px);
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: var(--space-xl, 24px);
+  padding: clamp(14px, 2.5vw, 20px);
+  background: var(--card-bg, var(--surface));
+  border: 1px solid var(--card-border, var(--border));
+  border-radius: var(--card-radius, 14px);
+  box-shadow: var(--card-shadow, var(--shadow-xs));
+  box-sizing: border-box;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Khung hiển thị câu văn mục tiêu & Highlight từ vựng */
+.target-text.audio-sample-text {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  max-height: min(50vh, 22rem);
+  padding: 16px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border-subtle, var(--border));
+  border-radius: var(--radius-lg, 12px);
+  font-size: clamp(15px, 2.2vw, 18px);
+  line-height: 1.8;
+  color: var(--text);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.target-text.audio-sample-text:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Highlight từ đang phát âm */
+.audio-token {
+  display: inline-block;
+  padding: 1px 3px;
+  border-radius: var(--radius-xs, 4px);
+  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.audio-token[data-current="true"] {
+  background: var(--word-active-bg, #ffe18f);
+  color: var(--word-active-text, #31270f);
+  font-weight: 600;
+  border-radius: var(--radius-xs, 4px);
+  box-shadow: 0 0 0 2px var(--word-active-bg, #ffe18f);
+}
+
+@media (forced-colors: active) {
+  .audio-token[data-current="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    box-shadow: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   2. Audio Controls Toolbar (Play, Replay, Speed, Range Slider)
+   -------------------------------------------------------------------------- */
+.audio-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.audio-controls button {
+  min-height: 38px;
+  height: auto !important;
+  padding: 8px 16px !important;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-xs);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.audio-controls button:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: var(--border);
+}
+
+.audio-controls button:first-child {
+  background: var(--ink);
+  color: var(--on-ink);
+  border-color: var(--ink);
+}
+
+.audio-controls button:first-child:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.audio-controls button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Bộ chọn tốc độ đọc (0.75x, 1x, 1.25x) */
+.audio-controls select {
+  min-height: 38px;
+  height: auto;
+  padding: 6px 12px;
+  border-radius: var(--radius-md, 8px);
+  border: 1px solid var(--control-border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s ease;
+}
+
+.audio-controls select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Thanh trượt tiến độ (Range Slider) */
+.audio-position {
+  flex: 1 1 160px;
+  min-width: 120px;
+  height: 28px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+  background: transparent;
+}
+
+.audio-position::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.audio-position::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: var(--shadow-xs);
+  margin-top: -5px;
+  transition: transform 0.1s ease;
+}
+
+.audio-position::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+.audio-position::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.audio-position::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+
+.audio-sample small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+/* --------------------------------------------------------------------------
+   3. Practice WebRTC Room Media Controls
+   -------------------------------------------------------------------------- */
 .practice-media-control-row {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 10px;
   margin-block: 12px;
 }
+
 .practice-media .practice-media-toggle,
 .practice-media .practice-media-utility {
   position: relative;
@@ -13,21 +226,27 @@
   flex-direction: row;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  width: 44px;
+  gap: 8px;
   min-width: 44px;
   min-height: 44px;
+  height: auto;
   margin: 0;
-  padding: 8px 10px;
+  padding: 8px 14px;
   border: 1px solid var(--control-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md, 10px);
   color: var(--text);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
   cursor: pointer;
+  transition: all 0.15s ease;
 }
-.practice-media .practice-media-utility {
-  min-width: 44px;
+
+.practice-media .practice-media-toggle:hover:not(:disabled),
+.practice-media .practice-media-utility:hover:not(:disabled) {
+  background: var(--surface-muted);
+  border-color: var(--border);
 }
+
 .practice-media .practice-media-toggle[aria-pressed="true"],
 .practice-media .practice-media-toggle:has(input:checked) {
   color: var(--accent-text);
@@ -35,20 +254,24 @@
   border-color: var(--accent-border);
   box-shadow: inset 0 -3px var(--accent-border);
 }
+
 .practice-media .practice-media-toggle input {
   position: absolute;
   width: 1px;
   height: 1px;
   opacity: 0;
 }
+
 .practice-media-toggle:has(input:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
+
 .practice-media-toggle:has(input:disabled) {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
 .practice-microphone-signal {
   display: flex;
   align-items: center;
@@ -57,26 +280,36 @@
   color: var(--muted);
   font-size: 13px;
 }
+
 .practice-microphone-signal meter {
   width: 124px;
   height: 14px;
+  border-radius: 9999px;
   accent-color: var(--progress);
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
 }
+
 .practice-microphone-signal meter::-webkit-meter-optimum-value {
   background: var(--progress);
+  border-radius: 9999px;
 }
+
 .practice-media-warning .practice-media-remember {
   margin-top: 12px;
   color: var(--muted);
   font-size: 13px;
+  overflow-wrap: break-word;
 }
 
 .practice-layout.practice-room-active {
   grid-template-columns: minmax(0, 1fr);
 }
+
 .practice-room-active .practice-queue-card[hidden] {
   display: none;
 }
+
 .practice-room-active .room-card {
   min-width: 0;
   background: transparent;
@@ -84,78 +317,624 @@
   padding: 0;
   box-shadow: none;
 }
+
 .practice-media.practice-media-room {
   margin-block: 12px;
-  padding: clamp(12px, 2vw, 24px);
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--surface);
+  padding: clamp(14px, 2.5vw, 24px);
+  border: 1px solid var(--card-border, var(--border));
+  border-radius: var(--card-radius, 16px);
+  background: var(--card-bg, var(--surface));
+  box-shadow: var(--card-shadow, var(--shadow-sm));
+  min-width: 0;
+  max-width: 100%;
 }
+
 .practice-media-room .practice-media-previews {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: clamp(8px, 1.5vw, 20px);
+  gap: clamp(10px, 1.8vw, 20px);
+  min-width: 0;
 }
+
 .practice-media-room .practice-media-preview video,
 .practice-media-room .practice-media-placeholder {
   aspect-ratio: 4 / 3;
+  width: 100%;
+  max-width: 100%;
+  border-radius: var(--radius-lg, 12px);
+  object-fit: cover;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
 }
+
 .practice-media-room .practice-media-control-row {
   justify-content: center;
-  gap: 10px;
-  padding-block: 8px;
+  gap: 12px;
+  padding-block: 10px;
 }
+
 .practice-media .practice-room-end {
-  color: var(--danger);
-  border-color: currentColor;
+  color: var(--danger) !important;
+  border-color: var(--danger-border) !important;
+  background: var(--danger-bg) !important;
 }
+
+.practice-media .practice-room-end:hover {
+  background: var(--danger-bg) !important;
+  border-color: var(--danger) !important;
+}
+
 .practice-chat-card {
   min-width: 0;
-  padding: clamp(12px, 2vw, 24px);
+  max-width: 100%;
+  padding: clamp(14px, 2.5vw, 24px);
   margin-block: 20px;
-  border: 1px solid var(--border);
-  border-radius: 18px;
-  background: var(--surface);
+  border: 1px solid var(--card-border, var(--border));
+  border-radius: var(--card-radius, 16px);
+  background: var(--card-bg, var(--surface));
+  box-shadow: var(--card-shadow, var(--shadow-xs));
 }
+
 .practice-chat-card h3 {
   margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: break-word;
 }
+
 .practice-chat-card .messages {
   height: clamp(160px, 24vh, 260px);
   margin-block: 16px;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
 }
+
 .practice-chat-card .message-compose {
   display: grid;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
 }
+
 .practice-chat-card .message-compose > * {
   min-width: 0;
 }
+
 .practice-chat-card .message-compose .pinyin-input > input {
   width: 100%;
   min-width: 0;
 }
+
 .practice-media-recording > summary {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
+  min-width: 44px;
   min-height: 44px;
+  padding: 8px 12px;
   border: 1px solid var(--control-border);
-  border-radius: 10px;
+  border-radius: var(--radius-md, 10px);
   color: var(--text);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
   list-style: none;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
+
 .practice-media-recording > summary::-webkit-details-marker {
   display: none;
 }
+
 .practice-media-recording > summary:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
+
 .practice-media-recording[open] > summary {
   margin-bottom: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   4. Narrow Screen Adaptations (320px - 375px)
+   -------------------------------------------------------------------------- */
+@media (max-width: 480px) {
+  .practice-media-room .practice-media-previews {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .audio-controls {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .audio-position {
+    flex: 1 1 100%;
+    order: 4;
+  }
+
+  .practice-media-room .practice-media-control-row {
+    gap: 6px;
+  }
+}
+
+/* ==========================================================================
+   QUEUE-16: COMMUNITY, PRACTICE ROOMS & LEADERBOARD SYSTEM
+   Theme: iOS 18 Liquid Glass (Deep Navy #070B14 + Cyan #38BDF8 + Warm Amber #F59E0B)
+   ========================================================================== */
+
+/* 1. PRACTICE ROOM MODALITIES SHOWCASE (Text / Audio / Video) */
+.practice-modality-showcase {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+  .practice-modality-showcase {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+
+.modality-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(30, 41, 59, 0.55) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.modality-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(56, 189, 248, 0.35);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 12px rgba(56, 189, 248, 0.15);
+}
+
+.modality-icon {
+  font-size: 1.5rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.modality-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.modality-info strong {
+  font-size: 13.5px;
+  color: #F8FAFC;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.modality-info small {
+  font-size: 11.5px;
+  color: #94A3B8;
+  line-height: 1.3;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 2. FAIR-PLAY & ANTI-CHURN NOTICES */
+.practice-fairplay-notice.alert-cooldown {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-top: 14px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 42, 0.88) 100%) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(245, 158, 11, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+}
+
+.practice-fairplay-notice .notice-icon {
+  font-size: 1.4rem;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.practice-fairplay-notice .notice-text strong {
+  display: block;
+  font-size: 13.5px;
+  color: #F59E0B;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.practice-fairplay-notice .notice-text p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #E2E8F0;
+  line-height: 1.5;
+}
+
+.practice-fairplay-guidance {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-top: 14px;
+  background: rgba(15, 23, 42, 0.60);
+  border: 1px solid rgba(56, 189, 248, 0.20);
+  border-radius: 10px;
+  font-size: 12.5px;
+  color: #94A3B8;
+  line-height: 1.4;
+}
+
+.practice-fairplay-guidance .guidance-icon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+/* 3. PRIVACY-FIRST MEDIA TOGGLES (Camera / Micro Quick Toggles) */
+.practice-media .practice-media-toggle,
+.practice-media .practice-media-utility {
+  background: rgba(15, 23, 42, 0.78) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+  color: #E2E8F0 !important;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.practice-media .practice-media-toggle:hover:not(:disabled),
+.practice-media .practice-media-utility:hover:not(:disabled) {
+  background: rgba(30, 41, 59, 0.85) !important;
+  border-color: rgba(56, 189, 248, 0.45) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 14px rgba(56, 189, 248, 0.20) !important;
+  transform: translateY(-1px);
+}
+
+.practice-media .practice-media-toggle[aria-pressed="true"],
+.practice-media .practice-media-toggle:has(input:checked) {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.20) 0%, rgba(15, 23, 42, 0.90) 100%) !important;
+  border-color: #F59E0B !important;
+  color: #F59E0B !important;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+.practice-media .practice-room-end {
+  background: rgba(239, 68, 68, 0.15) !important;
+  border-color: rgba(239, 68, 68, 0.40) !important;
+  color: #F87171 !important;
+}
+
+.practice-media .practice-room-end:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.25) !important;
+  border-color: #EF4444 !important;
+  box-shadow: 0 0 18px rgba(239, 68, 68, 0.35) !important;
+}
+
+/* 4. LANGUAGE-PARTITIONED LEADERBOARD (Rankings UI) */
+.ranking-language-header {
+  margin-bottom: 18px;
+}
+
+.segmented-ranking-pills {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+  padding: 4px;
+  gap: 4px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.ranking-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-radius: 9999px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: #94A3B8;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  user-select: none;
+}
+
+.ranking-pill-btn .pill-flag {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.ranking-pill-btn .pill-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ranking-pill-btn .pill-sub {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.ranking-pill-btn:hover:not(.active):not(:disabled) {
+  color: #F8FAFC;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ranking-pill-btn.active {
+  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+  color: #0F172A;
+  border-color: rgba(255, 255, 255, 0.30);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.ranking-pill-btn.active .pill-sub {
+  color: #331A00;
+  font-weight: 600;
+}
+
+.ranking-select-fallback {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ranking-preference-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 16px 22px;
+  margin-bottom: 20px;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.75) 0%, rgba(30, 41, 59, 0.58) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ranking-preference-card .preference-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px 20px;
+}
+
+.public-name-pill {
+  font-size: 13px;
+  color: #38BDF8;
+  background: rgba(56, 189, 248, 0.12);
+  padding: 4px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.ranking-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: rgba(30, 41, 59, 0.70);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  color: #E2E8F0;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.ranking-refresh-btn:hover:not(:disabled) {
+  background: rgba(51, 65, 85, 0.85);
+  border-color: rgba(245, 158, 11, 0.40);
+  color: #F59E0B;
+}
+
+/* 5. LEADERBOARD TABLE & TOP 1, 2, 3 METALLIC SHEEN */
+.ranking-table-wrap {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82) 0%, rgba(30, 41, 59, 0.65) 100%);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 10px 36px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.ranking-table caption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #F8FAFC;
+  text-align: left;
+}
+
+.caption-lang-badge {
+  color: #38BDF8;
+}
+
+.partition-badge {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #F59E0B;
+  background: rgba(245, 158, 11, 0.12);
+  padding: 3px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(245, 158, 11, 0.30);
+}
+
+.ranking-table thead th {
+  padding: 12px 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94A3B8;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.ranking-table tbody td {
+  padding: 14px 16px;
+  font-size: 14.5px;
+  color: #E2E8F0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  vertical-align: middle;
+}
+
+/* Metallic Top Rows */
+.ranking-row.top-1-gold {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.16) 0%, rgba(15, 23, 42, 0.70) 100%) !important;
+}
+
+.ranking-row.top-1-gold td {
+  border-bottom-color: rgba(245, 158, 11, 0.25);
+}
+
+.ranking-row.top-2-silver {
+  background: linear-gradient(90deg, rgba(226, 232, 240, 0.12) 0%, rgba(15, 23, 42, 0.70) 100%) !important;
+}
+
+.ranking-row.top-2-silver td {
+  border-bottom-color: rgba(226, 232, 240, 0.20);
+}
+
+.ranking-row.top-3-bronze {
+  background: linear-gradient(90deg, rgba(217, 119, 6, 0.12) 0%, rgba(15, 23, 42, 0.70) 100%) !important;
+}
+
+.ranking-row.top-3-bronze td {
+  border-bottom-color: rgba(217, 119, 6, 0.20);
+}
+
+/* Medal Badges */
+.medal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+.medal-badge.gold-medal {
+  background: linear-gradient(135deg, #F59E0B 0%, #B45309 100%);
+  color: #0F172A;
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.40);
+}
+
+.medal-badge.silver-medal {
+  background: linear-gradient(135deg, #F1F5F9 0%, #94A3B8 100%);
+  color: #0F172A;
+  box-shadow: 0 0 14px rgba(226, 232, 240, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.50);
+}
+
+.medal-badge.bronze-medal {
+  background: linear-gradient(135deg, #D97706 0%, #78350F 100%);
+  color: #FEF3C7;
+  box-shadow: 0 0 14px rgba(217, 119, 6, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.standard-rank-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: #94A3B8;
+  padding-left: 6px;
+}
+
+/* Learner Name Cell & Crown */
+.learner-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.learner-name {
+  font-weight: 600;
+  color: #F8FAFC;
+}
+
+.top-1-gold .learner-name {
+  color: #FBBF24;
+  font-weight: 700;
+  text-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
+}
+
+.crown-badge {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* Streak Badge */
+.streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 9999px;
+  color: #F59E0B;
+  font-weight: 700;
+  font-size: 12.5px;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.20);
+}
+
+.streak-flame {
+  font-size: 1rem;
+  animation: flame-pulse 2s infinite alternate;
+}
+
+@keyframes flame-pulse {
+  0% { transform: scale(1); filter: drop-shadow(0 0 2px rgba(245, 158, 11, 0.4)); }
+  100% { transform: scale(1.15); filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.8)); }
+}
+
+.points-val {
+  font-weight: 700;
+  color: #38BDF8;
+  font-variant-numeric: tabular-nums;
+}
+
+.matches-val {
+  font-variant-numeric: tabular-nums;
+  color: #CBD5E1;
+}
+
+/* High Contrast Focus on Community Controls */
+:is(.segmented-ranking-pills, .ranking-preference-card, .practice-queue-card, .practice-chat-card) button:focus-visible,
+:is(.segmented-ranking-pills, .ranking-preference-card, .practice-queue-card, .practice-chat-card) select:focus-visible,
+:is(.segmented-ranking-pills, .ranking-preference-card, .practice-queue-card, .practice-chat-card) input:focus-visible {
+  outline: 2px solid #F59E0B !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.30), 0 0 14px rgba(245, 158, 11, 0.25) !important;
 }

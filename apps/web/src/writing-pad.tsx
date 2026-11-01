@@ -33,23 +33,44 @@ export function WritingPad({
   if (!activated && practice.mode === "typing") return null;
   const characters = model.match(/\p{Script=Han}/gu) ?? [];
   return (
-    <div hidden={practice.mode === "typing"} inert={disabled}>
+    <div
+      className="writing-pad-container"
+      hidden={practice.mode === "typing"}
+      inert={disabled}
+      style={{ width: "100%", minWidth: 0 }}
+    >
       {language === "zh" ? (
         <>
           {characters.length > 1 && (
-            <label>
-              {c.character}
-              <select
-                value={index}
-                onChange={(event) => setIndex(Number(event.target.value))}
+            <div
+              className="character-picker-row"
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                marginBottom: "12px",
+                width: "100%",
+                minWidth: 0,
+              }}
+            >
+              <label
+                className="picker-control"
+                style={{ maxWidth: "100%", flexWrap: "wrap" }}
               >
-                {characters.map((character, position) => (
-                  <option value={position} key={position}>
-                    {position + 1}. {character}
-                  </option>
-                ))}
-              </select>
-            </label>
+                <span className="picker-label">{c.character}:</span>
+                <select
+                  value={index}
+                  onChange={(event) => setIndex(Number(event.target.value))}
+                  style={{ minWidth: 0, maxWidth: "100%" }}
+                >
+                  {characters.map((character, position) => (
+                    <option value={position} key={position}>
+                      {position + 1}. {character}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
           )}
           {characters[index] && (
             <Handwriting

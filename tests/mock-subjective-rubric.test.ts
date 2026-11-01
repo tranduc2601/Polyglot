@@ -29,10 +29,12 @@ test("subjective rubric observes source length and keypoints without pretending 
 
 test("rubric scopes repeated question numbers to the task skill and leaves shared sections ambiguous", async () => {
   const {evaluateMockSubjective}=await import("../apps/learning/mock-subjective-rubric.js");
-  const form={language:"en",questions:[],subjectiveTasks:[{id:"essay",kind:"writing",sourceNumber:"1",prompt:"Explain quantum correction.",assessed:false}],solutionMarkdown:"## Reading\n1. **photosynthesis**\n## Writing\n1. **quantum correction**\n## Speaking\n1. **oral presentation**"} as unknown as CompiledTestbankForm;
+  const form={language:"en",questions:[],subjectiveTasks:[{id:"essay",kind:"writing",sourceNumber:"1",prompt:"Explain quantum correction.",assessed:false}],solutionMarkdown:"## Reading model answer\n1. **photosynthesis**\n## Writing model answer\n1. **quantum correction**\n## Speaking model answer\n1. **oral presentation**"} as unknown as CompiledTestbankForm;
   const [result]=evaluateMockSubjective(form,{essay:"quantum correction"});
   assert.deepEqual(result!.keypoints.map(x=>x.text),["quantum correction"]);
   assert.equal(result!.referenceScope,"task-solution");
+  const unlabelled = {...form, solutionMarkdown: form.solutionMarkdown.replaceAll(" model answer", "")};
+  assert.equal(evaluateMockSubjective(unlabelled,{})[0]!.referenceScope,"missing", "A numbered prompt is not proof of a model answer");
   const generic={...form,subjectiveTasks:[{...form.subjectiveTasks[0]!,kind:"written-response" as const,prompt:"What does the reading passage imply?"}]};
   assert.deepEqual(evaluateMockSubjective(generic,{essay:"photosynthesis"})[0]!.keypoints,[],"Generic responses cannot borrow a Writing section when numbering is ambiguous");
   const ambiguous={...form,subjectiveTasks:[{...form.subjectiveTasks[0]!,sourceNumber:undefined},{...form.subjectiveTasks[0]!,id:"essay2",sourceNumber:undefined}],solutionMarkdown:"## Writing\n**quantum correction** and **photosynthesis**"};

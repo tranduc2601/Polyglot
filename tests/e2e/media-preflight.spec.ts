@@ -81,6 +81,8 @@ async function setup(
       revision: 0,
       preferences: { ...DEFAULT_MEDIA_PREFERENCES },
     };
+    if (path === '/media/capabilities')
+      return route.fulfill({json:{data:{enabled:!state.mediaUnavailable}}});
     if (path === "/media/preferences") {
       if (state.mediaUnavailable)
         return route.fulfill({

@@ -58,7 +58,7 @@ export function classifyResource(path, title, body) {
   const explicit = /\bunit\s+(en|zh|vi)-/i.exec(title)?.[1]?.toLowerCase();
   const language =
     explicit ??
-    (/trilingual|tam ngu/.test(context)
+    (/trilingual|tam ngu/.test(context) || (/tieng anh/.test(local) && /tieng trung/.test(local)) || ["EN", "ZH", "VN"].every(label => new RegExp(`\\b${label}\\s*:`, "iu").test(body))
       ? "trilingual"
       : /english|tieng anh|(?:^|[-/])en[-/]/.test(context)
         ? "en"
@@ -209,7 +209,7 @@ export async function buildVault({ sourceRoot, outputRoot } = {}) {
       }
     }
     if (
-      /^master-packaged-(english-units|chinese-units|units-expansion-pack)\.md$/.test(
+      /^master-packaged-(english-units|chinese-units|units-expansion-pack|practical-cycle-(?:2[789]|30)|practical-cycle-foundations)\.md$/.test(
         sourcePath,
       )
     ) {
@@ -269,7 +269,7 @@ export async function buildVault({ sourceRoot, outputRoot } = {}) {
       });
     }
   }
-  const revision = hash(JSON.stringify(sources));
+  const revision = hash(JSON.stringify({ sources, items, lessons, warnings }));
   const catalog = {
     schemaVersion: 1,
     revision,

@@ -3,6 +3,7 @@ import type { FastifyInstance } from "fastify";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { withoutInlineAnswer } from "../../packages/contracts/testbank-privacy.mjs";
 import type {
   IssueMockExam,
   MockExamAttempt,
@@ -56,16 +57,32 @@ const publicQuestion = (
   ...(question.passageId ? { passageId: question.passageId } : {}),
   skill: question.skill,
 });
+function candidateModelSections(source: string) {
+  const headings = [...source.matchAll(/^(#{1,6})\s+([^\n]*)$/gmu)];
+  return headings.filter(heading => /(?:candidate\s+model\s+defen[cs]e\s+response|exemplary\s+candidate\s+defen[cs]e\s+response|candidate\s+exemplary\s+response|model\s+candidate\s+viva\s+defen[cs]e|考生模范答辩陈述\s*\(exemplary\s+defen[cs]e\s+response\))/iu.test(heading[2]!)).map(heading => {
+    const start = heading.index + heading[0].length;
+    const end = headings.find(next => next.index >= start && next[1]!.length <= heading[1]!.length)?.index ?? source.length;
+    return source.slice(start, end).normalize("NFKC").replace(/[*`]/gu, "").replace(/\s+/gu, " ").trim();
+  });
+}
+function visibleSubjectiveForm(form: CompiledTestbankForm): CompiledTestbankForm {
+  const models = candidateModelSections(form.solutionMarkdown);
+  return { ...form, subjectiveTasks: form.subjectiveTasks.filter(task => {
+    const prompt = task.prompt.normalize("NFKC").replace(/[*`]/gu, "").replace(/\s+/gu, " ").trim();
+    return prompt.length < 12 || !models.some(model => model.includes(prompt));
+  }) };
+}
 function view(row: Row, now: Date): MockExamAttempt {
+  const form = visibleSubjectiveForm(row.content);
   return {
     id: row.id,
     scope: "mock-exam",
-    form: mockExamSummary(row.content),
+    form: mockExamSummary(form),
     questions: activeMockQuestions(row).map(publicQuestion),
-    subjectiveTasks: row.content.subjectiveTasks.map((task) => ({
+    subjectiveTasks: form.subjectiveTasks.map((task) => ({
       id: task.id,
       kind: task.kind,
-      prompt: task.prompt,
+      prompt: withoutInlineAnswer(task.prompt),
       assessed: false,
       ...(task.sourceNumber ? { sourceNumber: task.sourceNumber } : {}),
       ...(task.options
@@ -180,6 +197,7 @@ export async function createMockExamRepository(
       rationale: question.rationale,
     }));
     const correct = questions.filter((question) => question.correct).length;
+    const form = visibleSubjectiveForm(row.content);
     const result: MockExamResult = {
       attemptId: row.id,
       formId: row.form_id,
@@ -191,11 +209,11 @@ export async function createMockExamRepository(
         : null,
       correct,
       total: questions.length,
-      unassessedTasks: row.content.subjectiveTasks.length,
+      unassessedTasks: form.subjectiveTasks.length,
       independentlyCalibrated: false,
       questions,
       solutionMarkdown: row.content.solutionMarkdown,
-      subjectiveFeedback: evaluateMockSubjective(row.content, answers),
+      subjectiveFeedback: evaluateMockSubjective(form, answers),
     };
     row.answers = answers;
     row.result = result;
@@ -211,8 +229,8 @@ export async function createMockExamRepository(
       ],
     );
     const completeChoices = questions.every(question => question.submittedOption !== null);
-    const completeWriting = row.content.subjectiveTasks.every(task => !!answers[task.id]?.trim());
-    if (principal && reason === "submitted" && questions.length + row.content.subjectiveTasks.length > 0 && completeChoices && completeWriting)
+    const completeWriting = form.subjectiveTasks.every(task => !!answers[task.id]?.trim());
+    if (principal && reason === "submitted" && questions.length + form.subjectiveTasks.length > 0 && completeChoices && completeWriting)
       await recordStreakActivity(tx, principal, "mock", row.id);
     return result;
   }
@@ -369,7 +387,7 @@ export async function createMockExamRepository(
       return db.transaction(async tx => {
         const row = await owned(tx, p, id);
         if (!row.result) throw new AppError(409, "MOCK_ATTEMPT_ACTIVE", "Submit the attempt before comparing reference points.");
-        return row.result.subjectiveFeedback ?? evaluateMockSubjective(row.content, row.answers);
+        return row.result.subjectiveFeedback ?? evaluateMockSubjective(visibleSubjectiveForm(row.content), row.answers);
       });
     },
     async submit(p: Principal, id: string, command: SubmitMockExam) {

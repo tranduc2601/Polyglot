@@ -22,6 +22,8 @@ export type AppContextValue = {
   preferencesBusy?: boolean;
   savePreferences?: (value: UserPreferences) => Promise<void>;
   setExamMode?: (active: boolean) => void;
+  activeCourseLanguage?: string;
+  setActiveCourseLanguage?: (lang: string) => void;
 };
 export const AppContext = createContext<AppContextValue | null>(null);
 export const useApp = () => useContext(AppContext)!;

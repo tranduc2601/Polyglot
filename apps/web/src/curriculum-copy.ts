@@ -29,6 +29,20 @@ const copy = {
     active: "Finish or end your open attempt before changing curriculum.",
     resume: "Return to open attempt",
     tabs: "Curriculum releases",
+    supplementalHeading: "Supplemental Units & Reading Materials (Optional)",
+    supplementalBadge: "Optional",
+    supplementalDesc:
+      "Curated reading materials from the TaiLieu Vault to enrich vocabulary and context. Supplemental lesson completions are recorded independently (optional: true) without gating mandatory curriculum progress.",
+    supplementalTotal: (n: number) => `${n} supplemental ${n === 1 ? "unit" : "units"}`,
+    supplementalCompleted: (done: number, total: number) =>
+      `${done} / ${total} completed (optional)`,
+    supplementalEmpty: "No supplemental units available for this course.",
+    pageOf: (p: number, total: number) => `Page ${p} of ${total}`,
+    prevPage: "Previous page",
+    nextPage: "Next page",
+    completed: "Completed",
+    notCompleted: "Not started",
+    minutes: "min",
   },
   vi: {
     skills: {
@@ -59,6 +73,21 @@ const copy = {
       "Hãy hoàn thành hoặc hủy lượt làm bài đang mở trước khi đổi giáo trình.",
     resume: "Trở lại lượt làm bài",
     tabs: "Giáo trình",
+    supplementalHeading:
+      "Học liệu & Bài học mở rộng (Supplemental Units — Tùy chọn)",
+    supplementalBadge: "Tùy chọn",
+    supplementalDesc:
+      "Các bài đọc hiểu chuyên sâu được tuyển chọn từ kho học liệu TaiLieu Vault để củng cố và mở rộng vốn từ. Hoàn thành bài mở rộng được ghi nhận độc lập (optional: true), không ảnh hưởng đến tiến độ bắt buộc của khóa học.",
+    supplementalTotal: (n: number) => `${n} bài mở rộng`,
+    supplementalCompleted: (done: number, total: number) =>
+      `${done} / ${total} đã hoàn thành (tự chọn)`,
+    supplementalEmpty: "Chưa có bài học mở rộng cho khóa học này.",
+    pageOf: (p: number, total: number) => `Trang ${p} / ${total}`,
+    prevPage: "Trang trước",
+    nextPage: "Trang sau",
+    completed: "Đã hoàn thành",
+    notCompleted: "Chưa học",
+    minutes: "phút",
   },
   zh: {
     skills: {
@@ -88,6 +117,20 @@ const copy = {
     active: "请先完成或结束当前作答，再切换课程版本。",
     resume: "返回当前作答",
     tabs: "课程版本",
+    supplementalHeading: "拓展学习资料与选修单元（可选）",
+    supplementalBadge: "选修",
+    supplementalDesc:
+      "精选自TaiLieu资料库的深度阅读单元，用于巩固和拓展词汇。拓展课程的完成情况独立记录（optional: true），不影响主干必修课的进度。",
+    supplementalTotal: (n: number) => `${n}个拓展单元`,
+    supplementalCompleted: (done: number, total: number) =>
+      `${done} / ${total} 已完成（选修）`,
+    supplementalEmpty: "该课程暂无拓展学习资料。",
+    pageOf: (p: number, total: number) => `第 ${p} / ${total} 页`,
+    prevPage: "上一页",
+    nextPage: "下一页",
+    completed: "已完成",
+    notCompleted: "未学习",
+    minutes: "分钟",
   },
 };
 export const curriculumCopy = (locale: Locale) => copy[locale];

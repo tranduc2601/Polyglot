@@ -1,8 +1,131 @@
-.practice-media .practice-caption { min-width: 0; padding: 10px 12px; border-radius: 0 0 12px 12px; background: #111; color: #fff; text-align: center; overflow-wrap: anywhere; }
-.practice-caption p { margin: 0; white-space: pre-wrap; color: inherit; }
-.practice-caption .practice-caption-translation { margin-top: 6px; color: #d7edc5; }
-.practice-caption-settings { display: flex; flex-wrap: wrap; gap: 12px 20px; padding: 12px; border: 1px solid var(--border); border-radius: 10px; min-width: 0; }
-.practice-caption-settings > label { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
-.practice-caption-settings .practice-caption-consent { flex-basis: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); }
-.practice-caption-settings input[type="checkbox"] { width: 18px; min-width: 18px; margin: 0; }
-.practice-caption-settings p { width: 100%; margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+/* ==========================================================================
+   POLYGLOT PLATFORM - ROOM CAPTIONS (LIVE SUBTITLES)
+   iOS 18 Liquid Glass System (Deep Navy #070B14 + Cyan #38BDF8 + Warm Amber #F59E0B)
+   Phụ đề trực tiếp WebRTC hỗ trợ đa dòng mượt mà cho
+   chữ Hán + Pinyin Ruby và tiếng Việt không cắt dấu/tràn khung.
+   ========================================================================== */
+
+.practice-media .practice-caption {
+  min-width: 0;
+  max-width: 100%;
+  padding: 14px 22px;
+  border-radius: 0 0 var(--radius-lg, 16px) var(--radius-lg, 16px);
+  background: rgba(7, 11, 20, 0.88) !important;
+  color: #F8FAFC !important;
+  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  border-top: none !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  text-align: center;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  box-sizing: border-box;
+  box-shadow: 0 8px 32px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  transition: all 0.2s ease;
+}
+
+.practice-caption p {
+  margin: 0;
+  white-space: pre-wrap;
+  color: #F8FAFC !important;
+  font-size: clamp(15px, 2.2vw, 17px);
+  font-weight: 500;
+  line-height: 1.65;
+  letter-spacing: 0.01em;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* Bản dịch phụ đề song ngữ (Live Translation with Cyan/Amber high contrast) */
+.practice-caption .practice-caption-translation {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: clamp(13px, 1.8vw, 14.5px);
+  line-height: 1.5;
+  color: #38BDF8 !important;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  text-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
+}
+
+/* Hỗ trợ Ruby Pinyin trong phụ đề trực tiếp không bị xén đỉnh */
+.practice-caption ruby {
+  display: inline-flex;
+  flex-direction: column-reverse;
+  vertical-align: bottom;
+  align-items: center;
+  line-height: 1.25;
+  margin: 0 1.5px;
+}
+
+.practice-caption rt {
+  display: block;
+  font-size: 0.74em;
+  line-height: 1.2;
+  color: #FBBF24 !important;
+  font-weight: 600;
+  padding-bottom: 2px;
+  text-shadow: 0 0 8px rgba(245, 158, 11, 0.3);
+}
+
+/* Bảng cài đặt phụ đề (Liquid Glass Settings Card) */
+.practice-caption-settings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: 16px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: var(--radius-md, 14px);
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+.practice-caption-settings > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex-wrap: wrap;
+  margin: 0;
+  cursor: pointer;
+  color: #F1F5F9 !important;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.practice-caption-settings .practice-caption-consent {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+}
+
+.practice-caption-settings input[type="checkbox"] {
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #F59E0B !important;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.practice-caption-settings p {
+  width: 100%;
+  margin: 0;
+  font-size: 12.5px;
+  color: #94A3B8 !important;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  line-height: 1.5;
+}

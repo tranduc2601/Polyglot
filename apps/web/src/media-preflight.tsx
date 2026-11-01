@@ -434,6 +434,17 @@ export const MediaPreflight = forwardRef<
     if (alive.current) setPhase(everConnected.current ? "closed" : "idle");
   }
   async function readPreferences() {
+    const capabilities = await api<{ enabled: boolean }>(
+      '/media/capabilities', 'GET', undefined,
+      AbortSignal.any([pageAbort.current.signal, AbortSignal.timeout(5000)]),
+    );
+    if (capabilities.enabled !== true) {
+      if (alive.current) {
+        setAvailable(false);
+        setError("");
+      }
+      return null;
+    }
     const data = await api<Preferences>(
       `/media/preferences?deviceId=${device.current}`,
       "GET",
@@ -728,7 +739,7 @@ export const MediaPreflight = forwardRef<
     if (prompt.current) return prompt.current.promise;
     try {
       const data = await readPreferences();
-      if (data.warning.suppressed) return true;
+      if (!data || data.warning.suppressed) return true;
       let resolve!: (value: boolean) => void;
       const promise = new Promise<boolean>((done) => {
         resolve = done;
@@ -769,8 +780,11 @@ export const MediaPreflight = forwardRef<
     } catch (e) {
       if (e instanceof ApiError && e.code === "MEDIA_DAY_CHANGED") {
         try {
-          setWarning((await readPreferences()).warning);
-          setRemember(false);
+          const fresh = await readPreferences();
+          if (fresh) {
+            setWarning(fresh.warning);
+            setRemember(false);
+          }
         } catch (next) {
           failure(next);
         }
@@ -953,6 +967,11 @@ export const MediaPreflight = forwardRef<
       </div>
       <Alert>{error}</Alert>
       <Alert>{storageError}</Alert>
+      {available === false && !error && (
+        <p className="media-optional-disabled-note" role="status" style={{ fontSize: '13px', color: '#94A3B8', margin: '4px 0' }}>
+          {locale === 'vi' ? 'Thiết bị media tùy chọn đang tắt' : locale === 'zh' ? '可选媒体设备已关闭' : 'Optional media devices are disabled'}
+        </p>
+      )}
       {available === false && (
         <button
           type="button"
@@ -960,8 +979,8 @@ export const MediaPreflight = forwardRef<
           onClick={() => {
             setBusy(true);
             void readPreferences()
-              .then(() => {
-                if (alive.current) setError("");
+              .then((res) => {
+                if (alive.current && res) setError("");
               })
               .catch((e) => failure(e, "MEDIA_UNAVAILABLE"))
               .finally(() => {

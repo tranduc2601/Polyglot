@@ -68,24 +68,25 @@ function AdminReviewService({ prefix }: { prefix: "attempts" | "matches" }) {
       {!queue.loading &&
         Array.isArray(queue.data) &&
         (queue.data.length ? (
-          <ul className="review-queue">
+          <ul className="review-queue review-queue-glass">
             {queue.data.map((item) => (
               <li key={`${item.resourceId}:${item.ownerId}`}>
                 <button
                   type="button"
+                  className="review-queue-card"
                   onClick={() => {
                     setSelected(item);
                     setResourceId(item.resourceId);
                     setOwnerId(item.ownerId);
                   }}
                 >
-                  <span>{c[item.state]}</span>
+                  <span className={`review-state-pill state-${item.state}`}>{c[item.state]}</span>
                   {" · "}
-                  <time dateTime={item.updatedAt}>
+                  <time dateTime={item.updatedAt} className="review-timestamp">
                     {new Date(item.updatedAt).toLocaleString(locale)}
                   </time>
                   {" · "}
-                  <span>{item.resourceId}</span>
+                  <span className="review-resource-id">{item.resourceId}</span>
                 </button>
               </li>
             ))}

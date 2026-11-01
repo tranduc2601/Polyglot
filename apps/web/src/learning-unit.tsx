@@ -10,6 +10,13 @@ import { PhoneticText } from "./phonetic-text.js";
 import { lessonSourceTitle } from "./lesson-sources.js";
 import { Cube, X } from "@phosphor-icons/react";
 import { SpatialLanguageHub } from "./deferred-scenes.js";
+import {
+  ChineseScriptVariantSwitch,
+  formatWithScriptVariant,
+  useChineseScriptVariant,
+} from "./chinese-script-variants.js";
+import { MorphemeInspectorModal } from "./morpheme-inspector-modal.js";
+import { parseDialogueLine, SpeakerBadge } from "./dialogue-speech.js";
 
 function WritingChoices(props: {
   lesson: Lesson;
@@ -67,6 +74,54 @@ function WritingChoices(props: {
     </div>
   );
 }
+
+function renderInteractiveHanzi(
+  content: string,
+  currentLocale: string,
+  onSelect: (term: string) => void
+) {
+  if (!content || !/\p{Script=Han}/u.test(content)) return content;
+  const tokens = content.split(/(\p{Script=Han}+)/gu);
+  return tokens.map((token, idx) => {
+    if (/\p{Script=Han}+/u.test(token)) {
+      return (
+        <span
+          key={idx}
+          role="button"
+          tabIndex={0}
+          className="interactive-hanzi-token clickable"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(token);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              onSelect(token);
+            }
+          }}
+          title={
+            currentLocale === "vi"
+              ? `Bấm để tra cứu chiết tự & âm Hán-Việt cho '${token}'`
+              : currentLocale === "zh"
+                ? `点击查阅 '${token}' 的字源与汉越音`
+                : `Click to inspect morpheme & etymology for '${token}'`
+          }
+          style={{
+            cursor: "pointer",
+            textDecoration: "underline dotted rgba(56, 189, 248, 0.6)",
+            textUnderlineOffset: "3px",
+          }}
+        >
+          {token}
+        </span>
+      );
+    }
+    return token;
+  });
+}
+
 export function LearningUnitView({
   lesson,
   explanation,
@@ -86,6 +141,8 @@ export function LearningUnitView({
     copy = unitCopy(locale),
     unit = lesson.unit;
   const [spatialFocus, setSpatialFocus] = useState<"vi" | "en" | "zh" | null>(null);
+  const [inspectingTerm, setInspectingTerm] = useState<string | null>(null);
+  const [variant] = useChineseScriptVariant();
   if (!unit) return null;
   const shortWriting = unit.tasks.filter(
     (task) =>
@@ -109,11 +166,23 @@ export function LearningUnitView({
         </ul>
         <details>
           <summary>{copy.translation}</summary>
-          <p>{text(unit.readingTranslation, explanation)}</p>
-          {secondary && secondary !== explanation && (
-            <p className="parallel">
-              {text(unit.readingTranslation, secondary)}
-            </p>
+          {secondary && secondary !== explanation ? (
+            <div className="bilingual-explanation-grid">
+              <div className="bilingual-pane primary-pane">
+                <span className="bilingual-tag primary-tag">
+                  {explanation === "vi" ? "Tiếng Việt" : explanation === "zh" ? "中文" : "English"}
+                </span>
+                <p className="bilingual-text">{text(unit.readingTranslation, explanation)}</p>
+              </div>
+              <div className="bilingual-pane secondary-pane parallel">
+                <span className="bilingual-tag secondary-tag">
+                  {secondary === "vi" ? "Tiếng Việt" : secondary === "zh" ? "中文" : "English"}
+                </span>
+                <p className="bilingual-text parallel">{text(unit.readingTranslation, secondary)}</p>
+              </div>
+            </div>
+          ) : (
+            <p>{text(unit.readingTranslation, explanation)}</p>
           )}
         </details>
       </section>
@@ -125,17 +194,58 @@ export function LearningUnitView({
       >
         <h2>{copy.teaching}</h2>
         {unit.teachingPoints.map((point, i) => (
-          <article key={i}>
+          <article key={i} className="teaching-point-card">
             <h3>{text(point.title, explanation)}</h3>
-            <p>{text(point.explanation, explanation)}</p>
-            {secondary && secondary !== explanation && (
-              <p className="parallel">{text(point.explanation, secondary)}</p>
+            {secondary && secondary !== explanation ? (
+              <div className="bilingual-explanation-grid">
+                <div className="bilingual-pane primary-pane">
+                  <span className="bilingual-tag primary-tag">
+                    {explanation === "vi" ? "Tiếng Việt" : explanation === "zh" ? "中文" : "English"}
+                  </span>
+                  <p className="bilingual-text">{renderInteractiveHanzi(text(point.explanation, explanation), locale, setInspectingTerm)}</p>
+                </div>
+                <div className="bilingual-pane secondary-pane parallel">
+                  <span className="bilingual-tag secondary-tag">
+                    {secondary === "vi" ? "Tiếng Việt" : secondary === "zh" ? "中文" : "English"}
+                  </span>
+                  <p className="bilingual-text parallel">{renderInteractiveHanzi(text(point.explanation, secondary), locale, setInspectingTerm)}</p>
+                </div>
+              </div>
+            ) : (
+              <p>{text(point.explanation, explanation)}</p>
             )}
             {point.examples.map((example, j) => (
               <div className="unit-example" key={j}>
-                <p lang={lesson.audioLocale} className="target-text">
-                  {example.text}
-                </p>
+                {(() => {
+                  const dialogue = parseDialogueLine(example.text);
+                  const effectiveText = dialogue ? dialogue.text : example.text;
+                  const renderedText = language === "zh"
+                    ? renderInteractiveHanzi(formatWithScriptVariant(effectiveText, variant), locale, setInspectingTerm)
+                    : formatWithScriptVariant(effectiveText, variant);
+
+                  if (dialogue) {
+                    return (
+                      <div className="dialogue-turn-row" lang={lesson.audioLocale}>
+                        <SpeakerBadge speaker={dialogue.speaker} />
+                        <span
+                          className="target-text unit-example-text-clickable dialogue-turn-text"
+                          title={language === "zh" ? (locale === "vi" ? "Bấm vào chữ Hán để tra cứu chiết tự & âm Hán-Việt" : locale === "zh" ? "点击汉字查阅字源与汉越音" : "Click character to inspect morpheme & etymology") : undefined}
+                        >
+                          {renderedText}
+                        </span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <p
+                      lang={lesson.audioLocale}
+                      className="target-text unit-example-text-clickable"
+                      title={language === "zh" ? (locale === "vi" ? "Bấm vào chữ Hán để tra cứu chiết tự & âm Hán-Việt" : locale === "zh" ? "点击汉字查阅字源与汉越音" : "Click character to inspect morpheme & etymology") : undefined}
+                    >
+                      {renderedText}
+                    </p>
+                  );
+                })()}
                 {showPhonetics && example.pinyin && (
                   <small>{example.pinyin}</small>
                 )}
@@ -270,6 +380,14 @@ export function LearningUnitView({
             />
           </div>
         </div>
+      )}
+      {inspectingTerm && (
+        <MorphemeInspectorModal
+          term={inspectingTerm}
+          locale={locale}
+          secondaryLocale={secondary || "en"}
+          onClose={() => setInspectingTerm(null)}
+        />
       )}
     </div>
   );

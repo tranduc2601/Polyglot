@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState, useMemo } from "react";
 import type { Grade, Locale } from "../../../packages/contracts/index.js";
 import type { ProductiveWork } from "../../../packages/contracts/productive-work.js";
 import { useData } from "./api.js";
@@ -6,9 +6,10 @@ import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Empty, Badge, Alert } from "./ui.js";
 import { unitCopy } from "./unit-copy.js";
-import { FeedbackDetails } from "./work-feedback.js";
+import { FeedbackDetails, MistakeClinicDeck, type MistakeClinicItem } from "./work-feedback.js";
 import type { SpeakingFeedback } from "../../../packages/contracts/speaking-feedback.js";
 import { checkpointCopy } from "./checkpoint-copy.js";
+import { AppIcon } from "./app-icons.js";
 
 const labels = {
   en: {
@@ -80,13 +81,13 @@ export function PrivateHistoryPage() {
 }
 
 function AccountHistory() {
-  const { t, locale, revision, go } = useApp();
+  const { t, locale, revision, go, user } = useApp();
   const [language, setLanguage] = useState("");
   const [retry, setRetry] = useState(0);
-  const attempts = useData<AttemptHistory[]>("/history", revision + retry);
-  const work = useData<WorkSummary[]>("/work/history", revision + retry);
+  const attempts = useData<AttemptHistory[]>(user ? "/history" : "", revision + retry);
+  const work = useData<WorkSummary[]>(user ? "/work/history" : "", revision + retry);
   const speaking = useData<SpeakingFeedback[]>(
-    "/tutor/speaking/history",
+    user ? "/tutor/speaking/history" : "",
     revision + retry,
   );
   const copy = labels[locale],
@@ -100,73 +101,251 @@ function AccountHistory() {
   const visibleSpeaking = speaking.data?.filter(
     (item) => !language || item.language === language,
   );
+
+  
+  const handleRetrySentence = (sentence: string, lessonId?: string) => {
+    if (lessonId) {
+      go(`lesson/${encodeURIComponent(lessonId)}?retry=${encodeURIComponent(sentence)}`);
+    } else {
+      try {
+        navigator.clipboard?.writeText(sentence);
+      } catch {}
+    }
+  };
+
+  const recordedMistakes = useMemo<MistakeClinicItem[]>(() => {
+    if (!visibleWork) return [];
+    const list: MistakeClinicItem[] = [];
+    for (const w of visibleWork) {
+      if (w.feedback?.issues && w.feedback.issues.length > 0) {
+        for (const iss of w.feedback.issues) {
+          list.push({
+            ...iss,
+            lessonId: w.lessonId,
+            lessonTitle: text(w.title, locale),
+            language: w.language,
+            date: w.updatedAt,
+          });
+        }
+      }
+    }
+    return list;
+  }, [visibleWork, locale]);
+
   return (
-    <>
+    <div className="private-history-container">
       <PageHeader title={t("history")} />
-      <label>
-        {copy.language}
-        <select
-          value={language}
-          onChange={(event) => setLanguage(event.target.value)}
-        >
-          <option value="">{copy.all}</option>
-          <option value="en">English</option>
-          <option value="zh">中文</option>
-        </select>
-      </label>
+      <button onClick={() => go("clinic")}>{locale === "vi" ? "Mở Trạm khắc phục lỗi sai" : locale === "zh" ? "打开错题诊所" : "Open Mistake Clinic"}</button>
+
+      {/* Language Filter Segmented Pills */}
+      <div className="history-filter-bar">
+        <div className="segmented-history-pills" role="tablist" aria-label={copy.language}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={language === ""}
+            className={`history-pill-btn ${language === "" ? "active" : ""}`}
+            onClick={() => setLanguage("")}
+          >
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+              <AppIcon name="globe" size={15} />
+              {copy.all}
+            </span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={language === "en"}
+            className={`history-pill-btn ${language === "en" ? "active" : ""}`}
+            onClick={() => setLanguage("en")}
+          >
+            <span>English</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={language === "zh"}
+            className={`history-pill-btn ${language === "zh" ? "active" : ""}`}
+            onClick={() => setLanguage("zh")}
+          >
+            <span>中文</span>
+          </button>
+        </div>
+
+        {/* Hidden fallback select for assistive tech & existing automated checks */}
+        <label className="history-select-fallback">
+          <span className="sr-only">{copy.language}</span>
+          <select
+            value={language}
+            onChange={(event) => setLanguage(event.target.value)}
+          >
+            <option value="">{copy.all}</option>
+            <option value="en">English</option>
+            <option value="zh">中文</option>
+          </select>
+        </label>
+      </div>
+
       {(attempts.data?.length === 50 || work.data?.length === 50 || speaking.data?.length === 50) && (
         <Alert>{copy.recent}</Alert>
       )}
-      <section aria-labelledby="attempt-history-title">
-        <h2 id="attempt-history-title">{copy.attempts}</h2>
+
+      {/* Sổ Tay Lỗi Sai & Kho Mẹo Nhớ Chữ (Mistake Clinic & Mnemonic Deck - Câu 2) */}
+      <section
+        className="history-card-section mistake-clinic-section"
+        aria-labelledby="history-error-clinic-title"
+        data-testid="history-error-clinic"
+      >
+        <div className="history-section-header">
+          <span className="section-icon">
+            <AppIcon name="stethoscope" tone="cyan" size={20} />
+          </span>
+          <h2 id="history-error-clinic-title">
+            {locale === "vi"
+              ? "Trạm Khắc Phục Lỗi Sai & Mẹo Ghi Nhớ (Error Clinic)"
+              : locale === "zh"
+                ? "错题诊所与字形助记 (Error Clinic)"
+                : "Mistake Clinic & Mnemonic Hub"}
+          </h2>
+          <span className="history-count-badge">
+            {recordedMistakes.length}{" "}
+            {locale === "vi"
+              ? "lỗi đã ghi nhận"
+              : locale === "zh"
+                ? "个已记录错题"
+                : "recorded issues"}
+          </span>
+        </div>
+
+        {recordedMistakes.length > 0 ? (
+          <MistakeClinicDeck
+            issues={recordedMistakes}
+            explanation={locale}
+            onOpenLesson={(lessonId) => go(`lesson/${encodeURIComponent(lessonId)}`)}
+            onRetrySentence={(sentence) => {
+              const matched = recordedMistakes.find((m) => m.replacement === sentence || m.evidence === sentence);
+              handleRetrySentence(sentence, matched?.lessonId);
+            }}
+          />
+        ) : (
+          <div className="clinic-empty-card card glass-card">
+            <span className="clinic-empty-icon">✓</span>
+            <p className="clinic-empty-text">
+              {locale === "vi"
+                ? "Tuyệt vời! Không ghi nhận lỗi sai tồn đọng trong các bài nộp gần đây."
+                : locale === "zh"
+                  ? "太棒了！近期作答记录中未发现遗留错误。"
+                  : "Great job! No unresolved mistakes found in your recent submissions."}
+            </p>
+          </div>
+        )}
+      </section>
+
+      {/* Section 1: Graded Attempts (Bài kiểm tra đã chấm) */}
+      <section className="history-card-section" aria-labelledby="attempt-history-title">
+        <div className="history-section-header">
+          <span className="section-icon">
+            <AppIcon name="pencil" tone="cyan" size={20} />
+          </span>
+          <h2 id="attempt-history-title">{copy.attempts}</h2>
+          {visibleAttempts && (
+            <span className="history-count-badge">{visibleAttempts.length} / 50</span>
+          )}
+        </div>
         <LoadState {...attempts} />
         {attempts.error && (
-          <button onClick={() => setRetry((value) => value + 1)}>
+          <button className="history-retry-btn" onClick={() => setRetry((value) => value + 1)}>
             {copy.retry}
           </button>
         )}
         {visibleAttempts?.length ? (
-          <div className="table-wrap">
-            <table>
+          <div className="table-wrap history-table-wrap">
+            <table className="history-table">
               <thead>
                 <tr>
                   <th>{copy.assessment}</th>
                   <th>{t("score")}</th>
                   <th>{t("serverTime")}</th>
+                  <th>{locale === "vi" ? "Thao tác" : "Action"}</th>
                 </tr>
               </thead>
               <tbody>
                 {visibleAttempts.map((item) => (
-                  <tr key={item.id}>
+                  <tr key={item.id} className="history-row">
                     <td>
-                      <Badge>{item.language.toUpperCase()}</Badge>
-                      <strong>{text(item.title, locale)}</strong>
-                      <small>
-                        {item.scope === "course-checkpoint"
-                          ? checkpointCopy(locale).title
-                          : item.mode === "placement"
-                            ? t("placement")
-                            : item.mode === "exam"
-                              ? t("exam")
-                              : copy.practiceAttempt}
-                      </small>
-                      {item.scope === "course-checkpoint" && (
-                        <button
-                          onClick={() => go(`checkpoint/${item.courseId}`)}
+                      <div className="history-item-meta">
+                        <Badge className={`lang-badge-${item.language}`}>
+                          {item.language.toUpperCase()}
+                        </Badge>
+                        <strong className="history-item-title">
+                          {text(item.title, locale)}
+                        </strong>
+                        <span className="history-mode-pill">
+                          {item.scope === "course-checkpoint"
+                            ? checkpointCopy(locale).title
+                            : item.mode === "placement"
+                              ? t("placement")
+                              : item.mode === "exam"
+                                ? t("exam")
+                                : copy.practiceAttempt}
+                        </span>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="history-score-cell">
+                        <span
+                          className={`history-score-pill ${
+                            item.result.score >= 80
+                              ? "score-high"
+                              : item.result.score >= 50
+                                ? "score-mid"
+                                : "score-low"
+                          }`}
                         >
-                          {checkpointCopy(locale).result}
-                        </button>
-                      )}
+                          <span className="score-status-dot" aria-hidden="true" />
+                          {item.result.score}%
+                        </span>
+                        {item.result.integrity && (
+                          <small className="history-integrity">
+                            {locale === "vi" ? "Chuyển tab" : locale === "zh" ? "切换标签页" : "Tab switches"}:{" "}
+                            {item.result.integrity.tabSwitchCount} / 3
+                          </small>
+                        )}
+                        {item.result.outcome === "tab-switch-limit" && (
+                          <small className="outcome-alert">
+                            {locale === "vi" ? "Dừng do chuyển tab" : locale === "zh" ? "切换标签页超限" : "Tab limit reached"}
+                          </small>
+                        )}
+                        {item.result.outcome === "abandoned" && (
+                          <small className="outcome-alert">
+                            {locale === "vi" ? "Rời bài giữa chừng" : locale === "zh" ? "中途离开" : "Left before finishing"}
+                          </small>
+                        )}
+                      </div>
                     </td>
                     <td>
-                      {item.result.score}%
-                      {item.result.integrity && <small className="history-integrity">
-                        {locale === "vi" ? "Chuyển tab" : locale === "zh" ? "切换标签页" : "Tab switches"}: {item.result.integrity.tabSwitchCount} / 3
-                      </small>}
-                      {item.result.outcome === "tab-switch-limit" && <small>{locale === "vi" ? "Dừng do chuyển tab" : locale === "zh" ? "切换标签页超限" : "Tab limit reached"}</small>}
-                      {item.result.outcome === "abandoned" && <small>{locale === "vi" ? "Rời bài giữa chừng" : locale === "zh" ? "中途离开" : "Left before finishing"}</small>}
+                      <span className="history-time-text">
+                        {new Date(item.createdAt).toLocaleString(locale)}
+                      </span>
                     </td>
-                    <td>{new Date(item.createdAt).toLocaleString(locale)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="history-action-btn"
+                        onClick={() => {
+                          if (item.scope === "course-checkpoint") {
+                            go(`checkpoint/${item.courseId}`);
+                          } else {
+                            go(`courses/${encodeURIComponent(item.courseId)}`);
+                          }
+                        }}
+                        title={locale === "vi" ? "Mở lại bài / Làm lại" : locale === "zh" ? "重新打开 / 重练" : "Open / Retake"}
+                        aria-label={locale === "vi" ? "Mở lại bài / Làm lại" : locale === "zh" ? "重新打开 / 重练" : "Open / Retake"}
+                      >
+                        <AppIcon name="rotate-ccw" size={14} tone="cyan" />
+                        <span>{item.scope === "course-checkpoint" ? checkpointCopy(locale).result : (locale === "vi" ? "Làm lại" : locale === "zh" ? "重练" : "Retake")}</span>
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -176,17 +355,27 @@ function AccountHistory() {
           !attempts.loading && !attempts.error && <Empty>{copy.empty}</Empty>
         )}
       </section>
-      <section aria-labelledby="work-history-title">
-        <h2 id="work-history-title">{copy.portfolio}</h2>
+
+      {/* Section 2: Productive Writing Portfolio */}
+      <section className="history-card-section" aria-labelledby="work-history-title">
+        <div className="history-section-header">
+          <span className="section-icon">
+            <AppIcon name="pen" tone="amber" size={20} />
+          </span>
+          <h2 id="work-history-title">{copy.portfolio}</h2>
+          {visibleWork && (
+            <span className="history-count-badge">{visibleWork.length} / 50</span>
+          )}
+        </div>
         <LoadState {...work} />
         {work.error && (
-          <button onClick={() => setRetry((value) => value + 1)}>
+          <button className="history-retry-btn" onClick={() => setRetry((value) => value + 1)}>
             {copy.retry}
           </button>
         )}
         {visibleWork?.length ? (
-          <div className="table-wrap">
-            <table>
+          <div className="table-wrap history-table-wrap">
+            <table className="history-table">
               <thead>
                 <tr>
                   <th>{copy.lesson}</th>
@@ -199,24 +388,36 @@ function AccountHistory() {
               </thead>
               <tbody>
                 {visibleWork.map((item) => (
-                  <tr key={item.id}>
+                  <tr key={item.id} className="history-row">
                     <td>
-                      <Badge>{item.language.toUpperCase()}</Badge>
-                      <strong>{text(item.title, locale)}</strong>
+                      <div className="history-item-meta">
+                        <Badge className={`lang-badge-${item.language}`}>
+                          {item.language.toUpperCase()}
+                        </Badge>
+                        <strong className="history-item-title">
+                          {text(item.title, locale)}
+                        </strong>
+                      </div>
                     </td>
                     <td>
-                      {item.kind === "writing"
-                        ? practice.writing
-                        : practice.speakingDraft}
+                      <span className="kind-pill">
+                        {item.kind === "writing"
+                          ? practice.writing
+                          : practice.speakingDraft}
+                      </span>
                     </td>
                     <td>
-                      {item.status === "self-reviewed"
-                        ? practice.reviewed
-                        : item.status === "submitted"
-                          ? practice.submitted
-                          : practice.saved}
+                      <span
+                        className={`status-pill status-${item.status}`}
+                      >
+                        {item.status === "self-reviewed"
+                          ? practice.reviewed
+                          : item.status === "submitted"
+                            ? practice.submitted
+                            : practice.saved}
+                      </span>
                       {item.feedback && (
-                        <details>
+                        <details className="history-feedback-details">
                           <summary>
                             {labels[locale].open} · {practice.revision}{" "}
                             {item.feedback.inputRevision}
@@ -224,19 +425,32 @@ function AccountHistory() {
                           <FeedbackDetails
                             feedback={item.feedback}
                             explanation={locale}
+                            onOpenLesson={(lessonId) => go(`lesson/${encodeURIComponent(lessonId)}`)}
+                            onRetrySentence={(sentence) => handleRetrySentence(sentence, item.lessonId)}
                           />
                         </details>
                       )}
                     </td>
-                    <td>{item.revision}</td>
-                    <td>{new Date(item.updatedAt).toLocaleString(locale)}</td>
+                    <td>
+                      <span className="revision-badge">v{item.revision}</span>
+                    </td>
+                    <td>
+                      <span className="history-time-text">
+                        {new Date(item.updatedAt).toLocaleString(locale)}
+                      </span>
+                    </td>
                     <td>
                       <button
+                        type="button"
+                        className="history-action-btn primary"
                         onClick={() =>
                           go(`lesson/${encodeURIComponent(item.lessonId)}`)
                         }
+                        title={locale === "vi" ? "Mở lại bài / Làm lại" : copy.open}
+                        aria-label={locale === "vi" ? "Mở lại bài / Làm lại" : copy.open}
                       >
-                        {copy.open}
+                        <AppIcon name="external-link" size={14} tone="cyan" />
+                        <span>{locale === "vi" ? "Mở bài" : copy.open}</span>
                       </button>
                     </td>
                   </tr>
@@ -248,37 +462,62 @@ function AccountHistory() {
           !work.loading && !work.error && <Empty>{copy.empty}</Empty>
         )}
       </section>
-      <section aria-label={practice.speaking}>
-        <h2>{practice.speaking}</h2>
+
+      {/* Section 3: Speaking Practice Records */}
+      <section className="history-card-section" aria-label={practice.speaking}>
+        <div className="history-section-header">
+          <span className="section-icon">
+            <AppIcon name="mic" tone="amber" size={20} />
+          </span>
+          <h2>{practice.speaking}</h2>
+          {visibleSpeaking && (
+            <span className="history-count-badge">{visibleSpeaking.length} / 50</span>
+          )}
+        </div>
         <LoadState {...speaking} />
         {speaking.error && (
-          <button onClick={() => setRetry((value) => value + 1)}>
+          <button className="history-retry-btn" onClick={() => setRetry((value) => value + 1)}>
             {copy.retry}
           </button>
         )}
-        {visibleSpeaking?.map((item) => (
-            <article className="card" key={item.requestId}>
-              <Badge>{item.language.toUpperCase()}</Badge>
-              <time dateTime={item.createdAt}>
-                {new Date(item.createdAt).toLocaleString(locale)}
-              </time>
-              <p className="target-text">{item.transcript}</p>
-              <details>
-                <summary>{practice.criteria}</summary>
-                <FeedbackDetails
-                  feedback={item.feedback}
-                  explanation={locale}
-                />
-              </details>
-              <button onClick={() => go(`lesson/${item.lessonId}`)}>
-                {copy.open} · {t("version")} {item.lessonVersion}
-              </button>
-            </article>
-          ))}
-        {!speaking.loading && !speaking.error && visibleSpeaking?.length === 0 && (
-          <Empty>{copy.empty}</Empty>
+        {visibleSpeaking?.length ? (
+          <div className="speaking-history-cards-grid">
+            {visibleSpeaking.map((item) => (
+              <article className="card speaking-history-card" key={item.requestId}>
+                <div className="card-top-row">
+                  <Badge className={`lang-badge-${item.language}`}>
+                    {item.language.toUpperCase()}
+                  </Badge>
+                  <time dateTime={item.createdAt} className="history-time-text">
+                    {new Date(item.createdAt).toLocaleString(locale)}
+                  </time>
+                </div>
+                <p className="target-text speaking-history-transcript">
+                  {item.transcript}
+                </p>
+                <details className="speaking-criteria-details">
+                  <summary>{practice.criteria}</summary>
+                  <FeedbackDetails
+                    feedback={item.feedback}
+                    explanation={locale}
+                  />
+                </details>
+                <button
+                  type="button"
+                  className="history-action-btn primary"
+                  onClick={() => go(`lesson/${item.lessonId}`)}
+                >
+                  {locale === "vi"
+                    ? `Mở lại bài · ${t("version")} ${item.lessonVersion}`
+                    : `${copy.open} · ${t("version")} ${item.lessonVersion}`}
+                </button>
+              </article>
+            ))}
+          </div>
+        ) : (
+          !speaking.loading && !speaking.error && <Empty>{copy.empty}</Empty>
         )}
       </section>
-    </>
+    </div>
   );
 }

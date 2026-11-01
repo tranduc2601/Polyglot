@@ -4,6 +4,7 @@ import { useData } from "./api.js";
 import { useApp } from "./context.js";
 import { PageHeader, Alert, Badge } from "./ui.js";
 import type { Lesson } from "../../../packages/contracts/index.js";
+import type { StudyPlan } from "../../../packages/contracts/study-plan.js";
 import { text } from "./i18n.js";
 import { ChineseInput } from "./chinese-input.js";
 import { Handwriting } from "./handwriting.js";
@@ -12,6 +13,7 @@ import { strokeDataUrl } from "../../../packages/contracts/handwriting.js";
 import { isWritingPractice } from "../../../packages/contracts/productive-work.js";
 import { FreehandPad } from "./freehand-pad.js";
 import { writingCopy } from "./writing-copy.js";
+import { TrilingualStudio } from "./trilingual-studio.js";
 
 type Preferences = {
   mode: "typing" | "drawing" | "both";
@@ -131,12 +133,18 @@ function WorkshopSpace() {
       localStorage.setItem(characterKey, next);
     } catch {}
   }
-  const lesson = useData<Lesson>(
-    `/lessons/${language === "zh" ? "zh-greetings" : "en-introductions"}`,
+  const plan = useData<StudyPlan>(user ? "/study-plan" : "");
+  const eligible = plan.data?.enrollments.find(enrollment =>
+    enrollment.language === language &&
+    !["placement-required", "course-access-required", "course-unavailable"].includes(enrollment.status) &&
+    (enrollment.next?.id || enrollment.review[0]?.id),
   );
+  const lessonId = eligible?.next?.id ?? eligible?.review[0]?.id;
+  const lesson = useData<Lesson>(lessonId ? `/lessons/${encodeURIComponent(lessonId)}` : "");
   return (
     <>
       <PageHeader title={t("games")} description={t("memory")} />
+      <TrilingualStudio locale={locale} />
       <div className="action-row">
         <select
           aria-label={t("typing")}
@@ -257,7 +265,7 @@ function WorkshopSpace() {
       {cacheFailed && (
         <p role="alert">{writingCopy(locale).storageUnavailable}</p>
       )}
-      {lesson.data && (
+      {lesson.data && lesson.data.id === lessonId && (
         <>
           <AudioSample lesson={lesson.data} />
           <WordGame

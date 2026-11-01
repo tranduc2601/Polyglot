@@ -8,6 +8,7 @@ export interface MockRubricFeedback {
   score: null;
   acousticAssessment: false;
   referenceScope: "task-solution" | "form-notes" | "missing";
+  referenceText?: string;
   length: { count: number; unit: "words" | "characters"; minimum: number | null; meetsMinimum: boolean | null };
   keypoints: { text: string; matched: boolean }[];
   criteria: {

@@ -1,0 +1,134 @@
+/**
+ * Specificity & Theme Restoration Patch - QUEUE-38
+ * Restores :hover and :focus-visible interaction feedback silenced by 4,849 base !important rules.
+ * Solves Light Mode theme starvation across learning tools, modals and widgets.
+ */
+
+/* 1. Restoring Interactive States (:hover, :focus-visible) */
+:is(
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"],
+  [role="tab"],
+  .phonetic-toggle-pill,
+  .bilingual-chip,
+  .segmented-mode-btn,
+  .pinyin-keyboard-btn,
+  .adopt-sentence-btn,
+  .hero-sound-btn
+):is(:hover, :focus-visible) {
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease !important;
+}
+
+:is(
+  button,
+  a,
+  [role="button"],
+  [role="tab"],
+  .phonetic-toggle-pill,
+  .bilingual-chip,
+  .segmented-mode-btn,
+  .adopt-sentence-btn,
+  .hero-sound-btn
+):hover:not(:disabled) {
+  filter: brightness(1.15) !important;
+  cursor: pointer !important;
+}
+
+:is(
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  [role="button"],
+  [role="tab"],
+  .phonetic-toggle-pill,
+  .bilingual-chip,
+  .segmented-mode-btn,
+  .adopt-sentence-btn
+):focus-visible {
+  outline: 2px solid #38bdf8 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35) !important;
+}
+
+/* 2. Light Theme High-Priority Contrast Barrier */
+:root[data-theme="light"],
+.light-theme {
+  --bg-primary: #ffffff !important;
+  --bg-secondary: #f8fafc !important;
+  --bg-card: #ffffff !important;
+  --text-primary: #0f172a !important;
+  --text-secondary: #334155 !important;
+  --text-muted: #64748b !important;
+  --border-color: #cbd5e1 !important;
+  --border-subtle: #e2e8f0 !important;
+  color-scheme: light !important;
+}
+
+/* Light Theme Component Overrides overriding 2,951 base !important in learning-tools.css */
+[data-theme="light"] :is(
+  .card,
+  .liquid-glass-card,
+  .panel,
+  .lesson-card,
+  .drawer,
+  .modal,
+  .morpheme-inspector-dialog,
+  .inspector-hero-card,
+  .inspector-example-card,
+  .radical-item-card,
+  .quick-srs-widget,
+  .clinic-error-card,
+  .mnemonic-card,
+  .step-progression-card,
+  .sentence-model-card,
+  .enrollment-focus-selector
+) {
+  background: #ffffff !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.05) !important;
+}
+
+[data-theme="light"] :is(
+  .hero-char-text,
+  .hero-meaning-text,
+  .target-word-title,
+  .step-panel-title,
+  .focus-selector-title,
+  .deck-header-row h3,
+  .clinic-lesson-name,
+  .mnemonic-char
+) {
+  color: #0f172a !important;
+}
+
+[data-theme="light"] :is(
+  .hero-ipa-tag,
+  .hero-pinyin-tag,
+  .phoneme-pill-label,
+  .phonetic-toggle-pill,
+  .bilingual-chip,
+  .segmented-mode-btn,
+  .radical-root-tag,
+  .radical-strokes-tag,
+  .sino-value-pill
+) {
+  background: #f1f5f9 !important;
+  background-color: #f1f5f9 !important;
+  color: #1e293b !important;
+  border-color: #cbd5e1 !important;
+}
+
+[data-theme="light"] :is(
+  .morpheme-inspector-backdrop
+) {
+  background: rgba(15, 23, 42, 0.45) !important;
+  backdrop-filter: blur(8px) !important;
+}

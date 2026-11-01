@@ -375,7 +375,7 @@ function createUKFlagCanvas(): HTMLCanvasElement {
 export const COUNTRIES_DATA = {
   vi: {
     name: "Việt Nam",
-    flagCode: "🇻🇳",
+    flagCode: "VN",
     langName: "Tiếng Việt",
     lat: 16.0,
     lng: 108.0,
@@ -385,7 +385,7 @@ export const COUNTRIES_DATA = {
   },
   en: {
     name: "United Kingdom & Global",
-    flagCode: "🇬🇧",
+    flagCode: "GB",
     langName: "English (Toàn cầu)",
     lat: 54.0,
     lng: -2.0,
@@ -395,7 +395,7 @@ export const COUNTRIES_DATA = {
   },
   zh: {
     name: "Trung Quốc (中国)",
-    flagCode: "🇨🇳",
+    flagCode: "CN",
     langName: "Trung Văn (中文)",
     lat: 35.0,
     lng: 104.0,

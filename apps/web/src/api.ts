@@ -94,7 +94,7 @@ export function useData<T>(path: string, revision = 0) {
         if (!controller.signal.aborted) setData(result);
       })
       .catch((e) => {
-        if (e.name !== "AbortError" && !controller.signal.aborted) setError(e);
+        if ((e as any)?.name !== "AbortError" && !controller.signal.aborted) setError(e);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -113,7 +113,17 @@ export function vaultQueryPath(query: VaultQuery = {}) {
       (Array.isArray(value) && !value.length)
     )
       continue;
-    params.set(key, Array.isArray(value) ? value.join(",") : String(value));
+    let serialized = Array.isArray(value) ? value.join(",") : String(value);
+    if (key === "q" && typeof value === "string") {
+      serialized = value.trim().slice(0, 160);
+    }
+    if (key === "pageSize") {
+      const ps = Number(value);
+      serialized = String(
+        Math.min(100, Math.max(1, Number.isFinite(ps) ? ps : 20)),
+      );
+    }
+    params.set(key, serialized);
   }
   return `/vault${params.size ? `?${params}` : ""}`;
 }
@@ -165,6 +175,17 @@ export const getPlacementEvidence = (attemptId: string, signal?: AbortSignal) =>
     undefined,
     signal,
   );
+export interface PlacementCapabilities {
+  recordingConsentRequired: boolean;
+  recognitionAvailable: boolean;
+  pronunciationAvailable: boolean;
+  pronunciationRequiresHumanCalibration: boolean;
+  speakingMayBeSkipped: boolean;
+  rawRecordingsPersisted: boolean;
+}
+export const getPlacementCapabilities = (signal?: AbortSignal) =>
+  api<PlacementCapabilities>("/placement/capabilities", "GET", undefined, signal);
+
 export function getSrsDeck(courseId?: string, limit = 12, signal?: AbortSignal) {
   const query = new URLSearchParams({ limit: String(limit) });
   if (courseId) query.set("courseId", courseId);

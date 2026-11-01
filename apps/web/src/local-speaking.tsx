@@ -8,7 +8,9 @@ import {
   SpeakingResult,
   SpeakingPreparation,
 } from "./speaking-feedback.js";
-import { api } from "./api.js";
+import { api, ApiError } from "./api.js";
+import { readSpeakingHistory, isExamContext } from './speaking-history-policy.js';
+import { errorMessage } from '../../../packages/contracts/errors.js';
 import {
   deleteLocalRecording,
   listLocalRecordings,
@@ -52,12 +54,14 @@ export function LocalSpeaking({
   const [consent, setConsent] = useState(false),
     [feedback, setFeedback] = useState<SpeakingFeedback[]>([]),
     [feedbackFailed, setFeedbackFailed] = useState(false),
+    [feedbackBlocked, setFeedbackBlocked] = useState(false),
     [recognitionAvailable, setRecognitionAvailable] = useState(false),
     [recognitionProvider, setRecognitionProvider] = useState<
       "local" | "openai" | null
     >(null),
     [stage, setStage] = useState<Stage>("idle"),
     [seconds, setSeconds] = useState(0),
+    [micLevel, setMicLevel] = useState(0),
     [clips, setClips] = useState<LocalRecording[]>([]),
     [pending, setPending] = useState<LocalRecording | null>(null),
     [loading, setLoading] = useState(true),
@@ -67,18 +71,26 @@ export function LocalSpeaking({
     recorder = useRef<MediaRecorder | null>(null),
     stream = useRef<MediaStream | null>(null),
     discard = useRef(false),
+    audioContextRef = useRef<AudioContext | null>(null),
+    analyserRef = useRef<AnalyserNode | null>(null),
+    animFrameRef = useRef<number | null>(null),
     timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined),
     ticker = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const feedbackController = useRef<AbortController | null>(null);
   async function loadFeedback(signal: AbortSignal) {
     setFeedbackFailed(false);
+    if (isExamContext()) {
+      setFeedbackBlocked(true);
+      setFeedback([]);
+      return;
+    }
     try {
-      const data = await api<SpeakingFeedback[]>(
-        `/tutor/speaking/history?lessonId=${encodeURIComponent(lesson.id)}&lessonVersion=${lesson.version}&taskId=${encodeURIComponent(taskId)}`,
-        "GET",
-        undefined,
-        signal,
-      );
+      const result = await readSpeakingHistory(<T,>(path:string)=>api<T>(path,'GET',undefined,signal),
+        `/tutor/speaking/history?lessonId=${encodeURIComponent(lesson.id)}&lessonVersion=${lesson.version}&taskId=${encodeURIComponent(taskId)}`);
+      if(!alive.current||signal.aborted)return;
+      setFeedbackBlocked(result.blocked);
+      if(result.blocked){setFeedback([]);return;}
+      const data=result.items;
       if (
         !Array.isArray(data) ||
         data.some(
@@ -93,7 +105,14 @@ export function LocalSpeaking({
       )
         throw new Error("Invalid speaking history");
       if (alive.current && !signal.aborted) setFeedback(data);
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 403 || err.code === 'EXAM_NO_HINTS')) {
+        if (alive.current && !signal.aborted) {
+          setFeedbackBlocked(true);
+          setFeedback([]);
+        }
+        return;
+      }
       if (alive.current && !signal.aborted) setFeedbackFailed(true);
     }
   }
@@ -109,6 +128,18 @@ export function LocalSpeaking({
     }
   }
   function release() {
+    if (animFrameRef.current) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    if (audioContextRef.current) {
+      try {
+        void audioContextRef.current.close();
+      } catch {}
+      audioContextRef.current = null;
+    }
+    analyserRef.current = null;
+    setMicLevel(0);
     const current = recorder.current;
     recorder.current = null;
     if (current) {
@@ -192,6 +223,34 @@ export function LocalSpeaking({
         return;
       }
       stream.current = media;
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext })
+            .webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const source = ctx.createMediaStreamSource(media);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 64;
+          source.connect(analyser);
+          audioContextRef.current = ctx;
+          analyserRef.current = analyser;
+          const dataArray = new Uint8Array(analyser.frequencyBinCount);
+          const updateLevel = () => {
+            if (!alive.current || recorder.current?.state !== "recording") return;
+            analyser.getByteFrequencyData(dataArray);
+            let sum = 0;
+            for (let i = 0; i < dataArray.length; i++) {
+              sum += dataArray[i]!;
+            }
+            const avg = sum / (dataArray.length || 1);
+            setMicLevel(Math.min(100, Math.round((avg / 128) * 100)));
+            animFrameRef.current = requestAnimationFrame(updateLevel);
+          };
+          animFrameRef.current = requestAnimationFrame(updateLevel);
+        }
+      } catch {}
       const mimeType = [
         "audio/webm;codecs=opus",
         "audio/ogg;codecs=opus",
@@ -282,7 +341,9 @@ export function LocalSpeaking({
   }, [clips, pending]);
   return (
     <section className="local-recordings" aria-label={copy.title}>
-      <h3>{copy.title}</h3>
+      <div className="local-recordings-header">
+        <h3>{copy.title}</h3>
+      </div>
       <SpeakingPreparation
         lesson={lesson}
         taskId={taskId}
@@ -297,7 +358,7 @@ export function LocalSpeaking({
         }}
         onSample={setSampleIndex}
       />
-      {!supported && <p>{copy.unsupported}</p>}
+      {!supported && <p className="unsupported-alert">{copy.unsupported}</p>}
       <label className="record-consent">
         <input
           type="checkbox"
@@ -305,8 +366,40 @@ export function LocalSpeaking({
           disabled={stage !== "idle"}
           onChange={(e) => setConsent(e.target.checked)}
         />
-        {copy.consent}
+        <span>{copy.consent}</span>
       </label>
+
+      {/* Microphone Live Meter (Cyan/Amber) & Timer */}
+      {stage === "recording" && (
+        <div className="mic-meter-live-card" aria-label="Microphone volume meter">
+          <div className="mic-meter-header">
+            <span className="mic-live-indicator">
+              <span className="mic-pulse-dot" />
+              <span className="mic-live-label">{copy.recording}</span>
+            </span>
+            <span className="mic-level-pct">{micLevel}%</span>
+          </div>
+          <div className="mic-visualizer-wave">
+            {[0.4, 0.7, 1.1, 0.8, 1.4, 1.2, 0.6, 1.3, 0.9, 0.5].map((scale, i) => {
+              const h = Math.min(100, Math.max(15, Math.round(micLevel * scale)));
+              return (
+                <span
+                  key={i}
+                  className="mic-spectrum-bar"
+                  style={{ height: `${h}%` }}
+                />
+              );
+            })}
+          </div>
+          <div className="mic-meter-track">
+            <div
+              className="mic-meter-bar"
+              style={{ width: `${Math.max(6, micLevel)}%` }}
+            />
+          </div>
+        </div>
+      )}
+
       <div className="action-row">
         <button
           type="button"
@@ -346,6 +439,11 @@ export function LocalSpeaking({
       </div>
       {stage === "saving" && <p role="status">{copy.saving}</p>}
       {error && <p role="alert">{error}</p>}
+      {(feedbackBlocked || isExamContext()) && (
+        <p role="status" className="exam-no-hints-status">
+          {errorMessage('EXAM_NO_HINTS', locale)}
+        </p>
+      )}
       {feedbackFailed && (
         <p role="alert">
           {copy.feedbackFailure}{" "}

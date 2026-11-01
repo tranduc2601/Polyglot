@@ -8,6 +8,8 @@ import { installExamSession, flushExamEvents } from "./exam-session.js";
 import { OwnedAssessmentResultReview } from "./assessment-result.js";
 import { examFeedbackCopy } from "./exam-feedback-copy.js";
 import { readingParagraphs } from "./assessment-passage.js";
+import { DialogueLine } from "./dialogue-speech.js";
+import { AppIcon } from "./app-icons.js";
 import type {
   Lesson,
   Attempt,
@@ -30,10 +32,64 @@ import {
   type AttemptFormProps,
 } from "./assessment-workspace.js";
 import { assessmentCopy } from "./assessment-copy.js";
+import {
+  ChineseScriptVariantSwitch,
+  formatWithScriptVariant,
+  useChineseScriptVariant,
+} from "./chinese-script-variants.js";
+import { MorphemeInspectorModal } from "./morpheme-inspector-modal.js";
 import type {
   PlacementPreparation,
   PlacementPreview,
 } from "../../../packages/contracts/placement.js";
+
+function renderInteractiveHanzi(
+  content: string,
+  currentLocale: string,
+  onSelect: (term: string) => void
+) {
+  if (!content || !/\p{Script=Han}/u.test(content)) return content;
+  const tokens = content.split(/(\p{Script=Han}+)/gu);
+  return tokens.map((token, idx) => {
+    if (/\p{Script=Han}+/u.test(token)) {
+      return (
+        <span
+          key={idx}
+          role="button"
+          tabIndex={0}
+          className="interactive-hanzi-token clickable"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(token);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              onSelect(token);
+            }
+          }}
+          title={
+            currentLocale === "vi"
+              ? `Bấm để tra cứu chiết tự & âm Hán-Việt cho '${token}'`
+              : currentLocale === "zh"
+                ? `点击查阅 '${token}' 的字源与汉越音`
+                : `Click to inspect morpheme & etymology for '${token}'`
+          }
+          style={{
+            cursor: "pointer",
+            textDecoration: "underline dotted rgba(56, 189, 248, 0.6)",
+            textUnderlineOffset: "3px",
+          }}
+        >
+          {token}
+        </span>
+      );
+    }
+    return token;
+  });
+}
+
 export function LessonPage({
   lessonId,
   courseId,
@@ -42,10 +98,15 @@ export function LessonPage({
   courseId?: string;
 }) {
   const { t, locale, go, refresh, revision, user, setExamMode } = useApp();
-  const state = useData<Lesson>(
-    lessonId ? `/lessons/${lessonId}` : `/courses/${courseId}`,
-  );
-  const enrolled = useData<Enrollment[]>("/enrollments", revision);
+  const [inspectingTerm, setInspectingTerm] = useState<string | null>(null);
+  const [scriptVariant] = useChineseScriptVariant();
+  const lessonPath = lessonId
+    ? `/lessons/${encodeURIComponent(lessonId)}`
+    : courseId
+      ? `/courses/${encodeURIComponent(courseId)}`
+      : "";
+  const state = useData<Lesson>(lessonPath);
+  const enrolled = useData<Enrollment[]>(user ? "/enrollments" : "", revision);
   const [attempt, setAttempt] = useState<Attempt | null>(null),
     [result, setResult] = useState<Grade | null>(null),
     [unaccepted, setUnaccepted] = useState(false),
@@ -117,7 +178,7 @@ export function LessonPage({
       if (controller.signal.aborted) return;
       setAttempt(issued);
     } catch (e) {
-      if (!controller.signal.aborted) setError(e as Error);
+      if (!controller.signal.aborted && (e as any)?.name !== "AbortError") setError(e as Error);
     } finally {
       if (!controller.signal.aborted) {
         placementRequest.current = null;
@@ -149,7 +210,7 @@ export function LessonPage({
     try {
       await loadPlacement(controller.signal, retakeOf);
     } catch (e) {
-      if (!controller.signal.aborted) setError(e as Error);
+      if (!controller.signal.aborted && (e as any)?.name !== "AbortError") setError(e as Error);
     } finally {
       if (!controller.signal.aborted) {
         placementRequest.current = null;
@@ -192,6 +253,11 @@ export function LessonPage({
     }
   }
   useEffect(() => {
+    if (!courseId && !lessonId) {
+      setBusy(false);
+      setRecovering(false);
+      return;
+    }
     const controller = new AbortController();
     setBusy(true);
     setRecovering(true);
@@ -212,7 +278,7 @@ export function LessonPage({
         }
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e);
+        if (!controller.signal.aborted && (e as any)?.name !== "AbortError") setError(e);
       })
       .finally(() => {
         if (!controller.signal.aborted) {
@@ -291,83 +357,162 @@ export function LessonPage({
                 className="card reading-card"
               >
                 <AudioSample lesson={state.data} />
-                <div className="explanation-panel">
-                  <label>
-                    {t("explanation")}
-                    <select
-                      value={explain}
-                      onChange={(e) => {
-                        if (enrollment)
-                          void api(
-                            `/enrollments/${enrollment.id}/preferences`,
-                            "PATCH",
-                            {
-                              explanationLocale: e.target.value,
-                            },
-                          )
-                            .then(refresh)
-                            .catch((e) => setError(e));
-                      }}
-                    >
-                      <option value="vi">Tiếng Việt</option>
-                      <option value="en">English</option>
-                      <option value="zh">中文</option>
-                    </select>
-                  </label>
-                  <p>{text(state.data.explanation, explain)}</p>
-                  <label>
-                    {t("parallel")}
-                    <select
-                      value={secondary}
-                      onChange={(e) => setSecondary(e.target.value)}
-                    >
-                      <option value="">—</option>
-                      <option value="vi">Tiếng Việt</option>
-                      <option value="en">English</option>
-                      <option value="zh">中文</option>
-                    </select>
-                  </label>
-                  {secondary && (
-                    <p className="parallel">
-                      {text(state.data.explanation, secondary)}
-                    </p>
-                  )}
+                <div className="lesson-bento-grid">
+                  <div className="explanation-panel">
+                  <div className="explanation-header-bar">
+                    <label className="explanation-select-label">
+                      {t("explanation")}
+                      <select
+                        aria-label={t("explanation")}
+                        value={explain}
+                        onChange={(e) => {
+                          if (enrollment)
+                            void api(
+                              `/enrollments/${enrollment.id}/preferences`,
+                              "PATCH",
+                              {
+                                explanationLocale: e.target.value,
+                              },
+                            )
+                              .then(refresh)
+                              .catch((e) => setError(e));
+                        }}
+                      >
+                        <option value="vi">Tiếng Việt</option>
+                        <option value="en">English</option>
+                        <option value="zh">中文</option>
+                      </select>
+                    </label>
+                    <div className="bilingual-toggle-cluster">
+                      <span className="bilingual-toggle-label">{t("parallel")}:</span>
+                      <div className="bilingual-chips-row">
+                        <button
+                          type="button"
+                          className={`bilingual-chip ${secondary === "" ? "active" : ""}`}
+                          onClick={() => setSecondary("")}
+                        >
+                          {locale === "vi" ? "Chỉ bản chính" : locale === "zh" ? "仅主语言" : "Primary only"}
+                        </button>
+                        {(["vi", "en", "zh"] as const)
+                          .filter((loc) => loc !== explain)
+                          .map((loc) => (
+                            <button
+                              type="button"
+                              key={loc}
+                              className={`bilingual-chip ${secondary === loc ? "active" : ""}`}
+                              onClick={() => setSecondary(loc === secondary ? "" : loc)}
+                            >
+                              {loc === "vi" ? "Tiếng Việt" : loc === "en" ? "English" : "中文"}
+                            </button>
+                          ))}
+                      </div>
+                      <label className="visually-hidden">
+                        {t("parallel")}
+                        <select
+                          aria-label={t("parallel")}
+                          value={secondary}
+                          onChange={(e) => setSecondary(e.target.value)}
+                        >
+                          <option value="">—</option>
+                          <option value="vi">Tiếng Việt</option>
+                          <option value="en">English</option>
+                          <option value="zh">中文</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="bilingual-explanation-container">
+                    {secondary && secondary !== explain ? (
+                      <div className="bilingual-explanation-grid">
+                        <div className="bilingual-pane primary-pane">
+                          <div className="bilingual-pane-header">
+                            <span className="bilingual-tag primary-tag">
+                              {explain === "vi" ? "Tiếng Việt" : explain === "zh" ? "中文" : "English"}
+                            </span>
+                            <span className="bilingual-role-label">
+                              {locale === "vi" ? "Bản giải thích chính" : locale === "zh" ? "主要讲解" : "Primary Explanation"}
+                            </span>
+                          </div>
+                          <div className="bilingual-pane-content">
+                            <p className="bilingual-text">{renderInteractiveHanzi(text(state.data.explanation, explain), locale, setInspectingTerm)}</p>
+                          </div>
+                        </div>
+                        <div className="bilingual-pane secondary-pane">
+                          <div className="bilingual-pane-header">
+                            <span className="bilingual-tag secondary-tag">
+                              {secondary === "vi" ? "Tiếng Việt" : secondary === "zh" ? "中文" : "English"}
+                            </span>
+                            <span className="bilingual-role-label">
+                              {locale === "vi" ? "Bản đối chiếu song ngữ" : locale === "zh" ? "双语对照" : "Parallel Reference"}
+                            </span>
+                          </div>
+                          <div className="bilingual-pane-content">
+                            <p className="bilingual-text parallel">{renderInteractiveHanzi(text(state.data.explanation, secondary), locale, setInspectingTerm)}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="bilingual-pane single-pane">
+                        <p className="bilingual-text">{text(state.data.explanation, explain)}</p>
+                        {secondary ? (
+                          <p className="parallel">{text(state.data.explanation, secondary)}</p>
+                        ) : null}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="vocabulary">
                   {state.data.vocabulary.map((v) => (
-                    <div key={v.term}>
-                      <strong>{v.term}</strong>
-                      {enrollment?.showPinyin && v.pinyin && (
-                        <small>{v.pinyin}</small>
+                    <div
+                      key={v.term}
+                      className="vocabulary-item-interactive"
+                      onClick={() => setInspectingTerm(v.term)}
+                      title={locale === "vi" ? "Bấm để tra cứu chiết tự & âm Hán-Việt" : "Click to inspect morpheme & etymology"}
+                    >
+                      <div className="vocab-term-row">
+                        <strong className="target-text">
+                          {formatWithScriptVariant(v.term, scriptVariant)}
+                        </strong>
+                        <span className="vocab-inspect-badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                          <AppIcon name="search" size={12} tone="cyan" />
+                          Hán-Việt
+                        </span>
+                      </div>
+                      {showPhonetics && v.pinyin && (
+                        <small className="phonetic-annotation">{v.pinyin}</small>
                       )}
                       <span>{text(v.meaning, explain)}</span>
                     </div>
                   ))}
+                </div>
                 </div>
               </section>
               <SpeechPractice lessonId={state.data.id} />
             </div>
           )}
           {!recovering && !assessment && state.data.unit && (
-            <label className="check-label">
-              <input
-                type="checkbox"
+            <div className="lesson-phonetic-bar" style={{ flexWrap: "wrap", gap: 8, minWidth: 0 }}>
+              <button
+                type="button"
+                className={`phonetic-toggle-pill ${showPhonetics ? "active" : ""}`}
+                style={{ flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}
+                aria-pressed={showPhonetics}
                 disabled={!enrollment || enrolled.loading || savingPhonetics}
-                checked={showPhonetics}
-                onChange={async (event) => {
+                onClick={async () => {
                   if (!enrollment || savingPhonetics) return;
-                  const showPhonetics = event.target.checked;
+                  const nextVal = !showPhonetics;
                   const previous = phoneticChoice;
                   setPhoneticChoice({
                     enrollmentId: enrollment.id,
-                    value: showPhonetics,
+                    value: nextVal,
                   });
                   setSavingPhonetics(true);
                   try {
                     await api(
                       `/enrollments/${enrollment.id}/preferences`,
                       "PATCH",
-                      { showPhonetics },
+                      { showPhonetics: nextVal },
                     );
                     refresh();
                   } catch (error) {
@@ -377,9 +522,56 @@ export function LessonPage({
                     setSavingPhonetics(false);
                   }
                 }}
-              />
-              {t("pinyin")}
-            </label>
+              >
+                <span className="phonetic-toggle-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+                  <AppIcon name="keyboard" size={14} tone="cyan" />
+                </span>
+                <span>
+                  {locale === "vi"
+                    ? "Hiện IPA / Pinyin khi luyện"
+                    : locale === "zh"
+                      ? "练习时显示拼音/音标"
+                      : "Show IPA / Pinyin when practicing"}
+                </span>
+                <span className={`phonetic-toggle-indicator ${showPhonetics ? "on" : "off"}`} style={{ flexShrink: 0 }}>
+                  {showPhonetics ? "ON" : "OFF"}
+                </span>
+              </button>
+              {state.data.audioLocale.startsWith("zh") && (
+                <ChineseScriptVariantSwitch locale={locale} />
+              )}
+              <label className="check-label visually-hidden" hidden style={{ display: "none" }}>
+                <input
+                  type="checkbox"
+                  disabled={!enrollment || enrolled.loading || savingPhonetics}
+                  checked={showPhonetics}
+                  onChange={async (event) => {
+                    if (!enrollment || savingPhonetics) return;
+                    const nextVal = event.target.checked;
+                    const previous = phoneticChoice;
+                    setPhoneticChoice({
+                      enrollmentId: enrollment.id,
+                      value: nextVal,
+                    });
+                    setSavingPhonetics(true);
+                    try {
+                      await api(
+                        `/enrollments/${enrollment.id}/preferences`,
+                        "PATCH",
+                        { showPhonetics: nextVal },
+                      );
+                      refresh();
+                    } catch (error) {
+                      setPhoneticChoice(previous);
+                      setError(error as Error);
+                    } finally {
+                      setSavingPhonetics(false);
+                    }
+                  }}
+                />
+                {t("pinyin")}
+              </label>
+            </div>
           )}
           {!recovering && !assessment && state.data.unit && (
             <LearningUnitView
@@ -430,7 +622,14 @@ export function LessonPage({
                       <h3>
                         {unitCopy(locale).passage} {i + 1}
                       </h3>
-                      {readingParagraphs(passage.text ?? "").map((line,index)=><p className="target-text" lang={passage.audioLocale} key={index}>{line}</p>)}
+                      {readingParagraphs(passage.text ?? "").map((line, index) => (
+                        <DialogueLine
+                          key={index}
+                          text={line}
+                          lang={passage.audioLocale}
+                          className="target-text"
+                        />
+                      ))}
                     </article>
                   ))}
                 </section>
@@ -440,6 +639,29 @@ export function LessonPage({
                 attempt={attempt}
                 targetLanguage={enrollment?.language}
                 draftKey={`${user.id}:${attempt.id}`}
+                showPhonetics={showPhonetics}
+                onTogglePhonetics={async (val) => {
+                  if (!enrollment) return;
+                  const previous = phoneticChoice;
+                  setPhoneticChoice({
+                    enrollmentId: enrollment.id,
+                    value: val,
+                  });
+                  setSavingPhonetics(true);
+                  try {
+                    await api(
+                      `/enrollments/${enrollment.id}/preferences`,
+                      "PATCH",
+                      { showPhonetics: val },
+                    );
+                    refresh();
+                  } catch (error) {
+                    setPhoneticChoice(previous);
+                    setError(error as Error);
+                  } finally {
+                    setSavingPhonetics(false);
+                  }
+                }}
                 onResult={(grade) => {setResult(grade);refresh();}}
                 onFinish={async (unacceptedChanges) => {
                   const grade = await api<Grade>(
@@ -543,6 +765,14 @@ export function LessonPage({
           )}
         </>
       )}
+      {inspectingTerm && (
+        <MorphemeInspectorModal
+          term={inspectingTerm}
+          locale={locale}
+          secondaryLocale={secondary || "en"}
+          onClose={() => setInspectingTerm(null)}
+        />
+      )}
     </>
   );
 }
@@ -561,6 +791,8 @@ function LessonAttemptForm({
   onSubmit,
   onCancel,
   observationPrefix,
+  showPhonetics,
+  onTogglePhonetics,
 }: AttemptFormProps) {
   const { t, locale } = useApp();
   const observation = useExamObservation({
@@ -648,11 +880,35 @@ function LessonAttemptForm({
       />
       <div className="attempt-heading">
         <h2>{t(attempt.mode === "exam" ? "exam" : "lessonPractice")}</h2>
-        <Badge>
-          {left === null
-            ? "—"
-            : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}
-        </Badge>
+        <div className="attempt-heading-actions">
+          {attempt.mode === "practice" && onTogglePhonetics && (
+            <button
+              type="button"
+              className={`phonetic-toggle-pill ${showPhonetics ? "active" : ""}`}
+              aria-pressed={showPhonetics}
+              onClick={() => onTogglePhonetics(!showPhonetics)}
+            >
+              <span className="phonetic-toggle-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+                <AppIcon name="keyboard" size={14} tone="cyan" />
+              </span>
+              <span>
+                {locale === "vi"
+                  ? "Hiện IPA / Pinyin khi luyện"
+                  : locale === "zh"
+                    ? "练习时显示拼音/音标"
+                    : "Show IPA / Pinyin when practicing"}
+              </span>
+              <span className={`phonetic-toggle-indicator ${showPhonetics ? "on" : "off"}`}>
+                {showPhonetics ? "ON" : "OFF"}
+              </span>
+            </button>
+          )}
+          <Badge>
+            {left === null
+              ? "—"
+              : `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}
+          </Badge>
+        </div>
       </div>
       {attempt.questions.map((q, i) => (
         <fieldset

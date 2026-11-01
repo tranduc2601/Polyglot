@@ -13,6 +13,7 @@ import {
   type PinyinCandidate,
   type PinyinEngine,
 } from "../../../packages/contracts/pinyin.js";
+import { AppIcon } from "./app-icons.js";
 
 type InputElement = HTMLInputElement | HTMLTextAreaElement;
 export interface ChineseInputProps extends InputHTMLAttributes<InputElement> {
@@ -21,6 +22,7 @@ export interface ChineseInputProps extends InputHTMLAttributes<InputElement> {
   multiline?: boolean;
   rows?: number;
   locale?: "vi" | "en" | "zh";
+  showVirtualKeyboard?: boolean;
 }
 interface Session {
   start: number;
@@ -104,8 +106,10 @@ export const ChineseInput = forwardRef<InputElement, ChineseInputProps>(
       showHelp = true,
       multiline = false,
       locale = "en",
+      showVirtualKeyboard: controlledVirtualKeyboard,
       onChange,
       onKeyDown,
+      onKeyUp,
       onSelect,
       onBlur,
       onCompositionStart,
@@ -129,7 +133,10 @@ export const ChineseInput = forwardRef<InputElement, ChineseInputProps>(
       [engine, setEngine] = useState<PinyinEngine | null>(null);
     const [selected, setSelected] = useState(0),
       [tones, setTones] = useState(false),
-      [failed, setFailed] = useState(false);
+      [failed, setFailed] = useState(false),
+      [pressedKey, setPressedKey] = useState(""),
+      [virtualKeyboardOpen, setVirtualKeyboardOpen] = useState(false);
+    const keyboardVisible = controlledVirtualKeyboard ?? virtualKeyboardOpen;
     const usable = enabled && !props.disabled && !props.readOnly;
     const choices = useMemo(
       () =>
@@ -394,7 +401,12 @@ export const ChineseInput = forwardRef<InputElement, ChineseInputProps>(
               )
                 update(null);
             }
+            setPressedKey(event.code || event.key.toUpperCase());
             onKeyDown?.(event);
+          }}
+          onKeyUp={(event) => {
+            setPressedKey("");
+            onKeyUp?.(event);
           }}
           onSelect={(event) => {
             const current = active.current;
@@ -411,6 +423,7 @@ export const ChineseInput = forwardRef<InputElement, ChineseInputProps>(
           onBlur={(event) => {
             update(null);
             queuedCommit.current = null;
+            setPressedKey("");
             onBlur?.(event);
           }}
           onCompositionStart={(event) => {
@@ -513,6 +526,26 @@ export const ChineseInput = forwardRef<InputElement, ChineseInputProps>(
             >
               1–5
             </button>
+            <button
+              type="button"
+              className={`pinyin-tones pinyin-keyboard-toggle ${keyboardVisible ? "active" : ""}`}
+              aria-label={
+                locale === "vi"
+                  ? "Bàn phím ảo hỗ trợ"
+                  : locale === "zh"
+                    ? "虚拟键盘辅助"
+                    : "Virtual keyboard guide"
+              }
+              aria-pressed={keyboardVisible}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => {
+                setVirtualKeyboardOpen((value) => !value);
+                input.current?.focus();
+              }}
+              style={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+            >
+              <AppIcon name="keyboard" size={14} />
+            </button>
             {showHelp && <small className="muted">{labels.help}</small>}
             <small role="status" className="pinyin-status" data-reserve={labels.failed}>
               <span>{engine ? "" : failed ? labels.failed : labels.loading}</span>
@@ -527,6 +560,38 @@ export const ChineseInput = forwardRef<InputElement, ChineseInputProps>(
                 {labels.attribution}
               </a>
             )}
+          </div>
+        )}
+        {usable && keyboardVisible && (
+          <div
+            className="keyboard-overlay pinyin-keyboard-overlay"
+            role="region"
+            aria-label={
+              locale === "vi"
+                ? "Bàn phím ảo hỗ trợ"
+                : locale === "zh"
+                  ? "虚拟键盘辅助"
+                  : "Virtual keyboard guide"
+            }
+          >
+            {["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"].map((row) => (
+              <div key={row}>
+                {row.split("").map((k) => (
+                  <kbd
+                    className={
+                      pressedKey === `Key${k}` ||
+                      pressedKey.toUpperCase() === k ||
+                      pressedKey.toUpperCase() === `KEY${k}`
+                        ? "pressed"
+                        : ""
+                    }
+                    key={k}
+                  >
+                    {k}
+                  </kbd>
+                ))}
+              </div>
+            ))}
           </div>
         )}
       </div>
