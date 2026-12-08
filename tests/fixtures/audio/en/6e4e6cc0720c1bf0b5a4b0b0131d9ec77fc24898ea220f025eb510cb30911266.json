@@ -1,0 +1,121 @@
+{
+  "language": "en",
+  "text": "Where do you live? I live in Hanoi. What do you study? I study English.",
+  "src": "/audio/en/6e4e6cc0720c1bf0b5a4b0b0131d9ec77fc24898ea220f025eb510cb30911266.wav",
+  "contentHash": "6e4e6cc0720c1bf0b5a4b0b0131d9ec77fc24898ea220f025eb510cb30911266",
+  "durationSeconds": 5.4219,
+  "sampleRate": 22050,
+  "channels": 1,
+  "bytes": 239148,
+  "sha256": "0d706cebd4cddab7fb229e61b4b037bf7c8787026e9ac4ab722768d4ed00c120",
+  "alignment": {
+    "schemaVersion": 1,
+    "method": "native-duration-v1",
+    "textSha256": "31ad04fbf31cf5a8faeb9d96cc5495b8904232280d690dc4d8c98d13d3d68c32",
+    "wavSha256": "0d706cebd4cddab7fb229e61b4b037bf7c8787026e9ac4ab722768d4ed00c120",
+    "evidenceSha256": "d38b611e7744e0a464ccd0deb595f43f94c14b68ad275b878373c6ba300aca0d",
+    "tokens": [
+      {
+        "startOffset": 0,
+        "endOffset": 5,
+        "startSeconds": 0.03483,
+        "endSeconds": 0.20898
+      },
+      {
+        "startOffset": 6,
+        "endOffset": 8,
+        "startSeconds": 0.290249,
+        "endSeconds": 0.371519
+      },
+      {
+        "startOffset": 9,
+        "endOffset": 12,
+        "startSeconds": 0.487619,
+        "endSeconds": 0.545669
+      },
+      {
+        "startOffset": 13,
+        "endOffset": 17,
+        "startSeconds": 0.696599,
+        "endSeconds": 1.033288
+      },
+      {
+        "startOffset": 19,
+        "endOffset": 20,
+        "startSeconds": 1.184218,
+        "endSeconds": 1.300317
+      },
+      {
+        "startOffset": 21,
+        "endOffset": 25,
+        "startSeconds": 1.416417,
+        "endSeconds": 1.578957
+      },
+      {
+        "startOffset": 26,
+        "endOffset": 28,
+        "startSeconds": 1.683447,
+        "endSeconds": 1.741497
+      },
+      {
+        "startOffset": 29,
+        "endOffset": 34,
+        "startSeconds": 1.834376,
+        "endSeconds": 2.240726
+      },
+      {
+        "startOffset": 36,
+        "endOffset": 40,
+        "startSeconds": 2.496145,
+        "endSeconds": 2.705125
+      },
+      {
+        "startOffset": 41,
+        "endOffset": 43,
+        "startSeconds": 2.844444,
+        "endSeconds": 2.948934
+      },
+      {
+        "startOffset": 44,
+        "endOffset": 47,
+        "startSeconds": 3.018594,
+        "endSeconds": 3.088254
+      },
+      {
+        "startOffset": 48,
+        "endOffset": 53,
+        "startSeconds": 3.355283,
+        "endSeconds": 3.668753
+      },
+      {
+        "startOffset": 55,
+        "endOffset": 56,
+        "startSeconds": 3.900952,
+        "endSeconds": 4.028662
+      },
+      {
+        "startOffset": 57,
+        "endOffset": 62,
+        "startSeconds": 4.191202,
+        "endSeconds": 4.493061
+      },
+      {
+        "startOffset": 63,
+        "endOffset": 70,
+        "startSeconds": 4.690431,
+        "endSeconds": 5.25932
+      }
+    ]
+  },
+  "source": "local-tts",
+  "voice": "piper-en_US-ljspeech-medium",
+  "locale": "en-US",
+  "synthetic": true,
+  "reviewStatus": "pending",
+  "engine": {
+    "name": "sherpa-onnx",
+    "version": "1.13.8",
+    "model": "Piper-en_US-ljspeech-medium",
+    "modelArchiveSha256": "3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba"
+  }
+}

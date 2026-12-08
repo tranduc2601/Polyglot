@@ -7,11 +7,6 @@ import {
   computeMonotonicCooldownRemaining,
   executeSafetyActionHandler,
   type SafetyActionResult,
-} from "../polyglot-workspace/a-staging-v5/v5b-remediated-ui/matchmaking-safety-and-cooldown.js";
-
-import {
-  computeMonotonicCooldownRemaining as computeMonotonicWeb,
-  executeSafetyActionHandler as executeSafetyWeb,
 } from "../apps/web/src/matchmaking-safety-and-cooldown.js";
 
 import {
@@ -25,7 +20,7 @@ import type { User } from "../packages/contracts/index.js";
 // TEST 1: computeMonotonicCooldownRemaining - Monotonic Decrement With ServerTime
 // ---------------------------------------------------------------------------
 test("QUEUE-81: computeMonotonicCooldownRemaining decrements properly when serverTime is fixed and nowMs advances", () => {
-  for (const fn of [computeMonotonicCooldownRemaining, computeMonotonicWeb]) {
+  for (const fn of [computeMonotonicCooldownRemaining]) {
     const result1 = fn({
       serverTime: "2026-10-30T10:00:00Z",
       cooldownUntil: "2026-10-30T10:00:30Z",
@@ -46,7 +41,7 @@ test("QUEUE-81: computeMonotonicCooldownRemaining decrements properly when serve
 });
 
 test("QUEUE-81: computeMonotonicCooldownRemaining handles retryAfterSeconds with client elapsed time", () => {
-  for (const fn of [computeMonotonicCooldownRemaining, computeMonotonicWeb]) {
+  for (const fn of [computeMonotonicCooldownRemaining]) {
     const result = fn({
       retryAfterSeconds: 60,
       receivedAtMs: 1000,
@@ -60,7 +55,7 @@ test("QUEUE-81: computeMonotonicCooldownRemaining handles retryAfterSeconds with
 // TEST 2: executeSafetyActionHandler - No Synthetic Default True
 // ---------------------------------------------------------------------------
 test("QUEUE-81: executeSafetyActionHandler returns false for unconfirmed flags when callback returns empty object", async () => {
-  for (const fn of [executeSafetyActionHandler, executeSafetyWeb]) {
+  for (const fn of [executeSafetyActionHandler]) {
     const res: SafetyActionResult = await fn({
       action: "report",
       callback: async () => ({}),
@@ -85,7 +80,7 @@ test("QUEUE-81: executeSafetyActionHandler returns false for unconfirmed flags w
 // TEST 3: executeSafetyActionHandler - Action field present on error for retry
 // ---------------------------------------------------------------------------
 test("QUEUE-81: executeSafetyActionHandler populates action field and canRetry on failure", async () => {
-  for (const fn of [executeSafetyActionHandler, executeSafetyWeb]) {
+  for (const fn of [executeSafetyActionHandler]) {
     const res: SafetyActionResult = await fn({
       action: "camera-withdrawal",
       callback: async () => {

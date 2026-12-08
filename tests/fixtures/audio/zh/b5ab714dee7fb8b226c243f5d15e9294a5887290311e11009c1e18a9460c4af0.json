@@ -1,0 +1,125 @@
+{
+  "language": "zh",
+  "text": "你好。我叫小明。很高兴认识你。",
+  "durationSeconds": 2.8,
+  "sampleRate": 24000,
+  "channels": 1,
+  "bytes": 134444,
+  "sha256": "78f0498c22758a8d39f863b74948548dfb5c1a0c45ed3548de889bde622b06d4",
+  "contentHash": "b5ab714dee7fb8b226c243f5d15e9294a5887290311e11009c1e18a9460c4af0",
+  "src": "/audio/zh/b5ab714dee7fb8b226c243f5d15e9294a5887290311e11009c1e18a9460c4af0.wav",
+  "source": "local-tts",
+  "voice": "qwen-serena",
+  "locale": "zh-CN",
+  "synthetic": true,
+  "reviewStatus": "pending",
+  "alignment": {
+    "schemaVersion": 1,
+    "method": "measured-composite-v1",
+    "textSha256": "04d025327928df9ec130d4c012e2739a8b7dc56f29d2f61f61c62de88c182c8b",
+    "wavSha256": "78f0498c22758a8d39f863b74948548dfb5c1a0c45ed3548de889bde622b06d4",
+    "tokens": [
+      {
+        "startOffset": 0,
+        "endOffset": 1,
+        "startSeconds": 0.04,
+        "endSeconds": 0.17
+      },
+      {
+        "startOffset": 1,
+        "endOffset": 2,
+        "startSeconds": 0.17,
+        "endSeconds": 0.58
+      },
+      {
+        "startOffset": 3,
+        "endOffset": 4,
+        "startSeconds": 0.63,
+        "endSeconds": 0.75
+      },
+      {
+        "startOffset": 4,
+        "endOffset": 5,
+        "startSeconds": 0.75,
+        "endSeconds": 0.93
+      },
+      {
+        "startOffset": 5,
+        "endOffset": 6,
+        "startSeconds": 0.93,
+        "endSeconds": 1.11
+      },
+      {
+        "startOffset": 6,
+        "endOffset": 7,
+        "startSeconds": 1.11,
+        "endSeconds": 1.45
+      },
+      {
+        "startOffset": 8,
+        "endOffset": 9,
+        "startSeconds": 1.63,
+        "endSeconds": 1.85
+      },
+      {
+        "startOffset": 9,
+        "endOffset": 10,
+        "startSeconds": 1.85,
+        "endSeconds": 2.01
+      },
+      {
+        "startOffset": 10,
+        "endOffset": 11,
+        "startSeconds": 2.01,
+        "endSeconds": 2.22
+      },
+      {
+        "startOffset": 11,
+        "endOffset": 12,
+        "startSeconds": 2.22,
+        "endSeconds": 2.35
+      },
+      {
+        "startOffset": 12,
+        "endOffset": 13,
+        "startSeconds": 2.35,
+        "endSeconds": 2.5
+      },
+      {
+        "startOffset": 13,
+        "endOffset": 14,
+        "startSeconds": 2.5,
+        "endSeconds": 2.8
+      }
+    ]
+  },
+  "provenance": {
+    "pipeline": {
+      "pipeline": "qwen-piper-native-mfa-chunks40-v2",
+      "speaker": "serena",
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+      "inventorySha256": "c9e4c629f39f3b3a08aef26b0cbe636efdee707990c05ae7957cf61f4d01d15b",
+      "voiceWorkerSha256": "80a2ffbe60135d70196e3321e61c5167e2c20344b75c8f970a90216785352c7d",
+      "sourceMapperSha256": "b22b4d611a0f166ed6bf14ea1dba2837bb69f603036782d2b1751d7846d2746c",
+      "mapperSha256": "48e1b96982934a5624aa99e0a5e0dbf5ea7bc4effc52813ee20f528ae68053f4",
+      "mfaWorkerSha256": "3e8231d74d8590f08bdbbfcd0d2763fc5a2547b8e7bb56cc70a54ded7cd4cdba",
+      "transportSha256": "7bc7dc7c5d78f17fd09fd43df76a24511ff54ba6d069c9b1bcb4de3f9fcefda3",
+      "contextSha256": "364a3b415ec0d73a4f58a5e31d1de61434fac1fb327d4416662d0824870f6d88",
+      "mfaModelSha256": "c4c91c499ada0de35346481d4af69c7328075ddb0ce16a8cfb19fc74d0401199"
+    },
+    "dictionarySha256": "decc806248c1ff59f87ad103c84794a68f5621ce2c8d4197010e3733c71b864e",
+    "segments": [
+      {
+        "sourceSha256": "04d025327928df9ec130d4c012e2739a8b7dc56f29d2f61f61c62de88c182c8b",
+        "wavSha256": "78f0498c22758a8d39f863b74948548dfb5c1a0c45ed3548de889bde622b06d4",
+        "method": "acoustic-forced-v1",
+        "sampleRate": 24000,
+        "frames": 67200,
+        "outputFrames": 67200,
+        "outputStartFrame": 0,
+        "sourceStartOffset": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "language": "en",
+  "text": "a little",
+  "src": "/audio/en/00381f907db6a9e9d38cff666bdf97f6524be8db8b2f189edfdbc79e972efeff.wav",
+  "contentHash": "00381f907db6a9e9d38cff666bdf97f6524be8db8b2f189edfdbc79e972efeff",
+  "durationSeconds": 0.6734,
+  "sampleRate": 22050,
+  "channels": 1,
+  "bytes": 29740,
+  "sha256": "077bf78e07926f4c71f3cbf795a1550071ec5ad6a830b6a05fd8d5b73bdf5246",
+  "alignment": {
+    "schemaVersion": 1,
+    "method": "native-duration-v1",
+    "textSha256": "9abe0fce365bc56adace082402a9ccdfe0cf43155d382b64aa79e271b385cd0a",
+    "wavSha256": "077bf78e07926f4c71f3cbf795a1550071ec5ad6a830b6a05fd8d5b73bdf5246",
+    "evidenceSha256": "ad19ba34d2b6df70513aaa2b640f4c9008fdf499eacd7b4ffb72fb677e46c0f2",
+    "tokens": [
+      {
+        "startOffset": 0,
+        "endOffset": 1,
+        "startSeconds": 0.05805,
+        "endSeconds": 0.10449
+      },
+      {
+        "startOffset": 2,
+        "endOffset": 8,
+        "startSeconds": 0.19737,
+        "endSeconds": 0.580499
+      }
+    ]
+  },
+  "source": "local-tts",
+  "voice": "piper-en_US-ljspeech-medium",
+  "locale": "en-US",
+  "synthetic": true,
+  "reviewStatus": "pending",
+  "engine": {
+    "name": "sherpa-onnx",
+    "version": "1.13.8",
+    "model": "Piper-en_US-ljspeech-medium",
+    "modelArchiveSha256": "3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba"
+  }
+}

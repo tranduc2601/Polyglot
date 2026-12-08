@@ -1,0 +1,137 @@
+{
+  "language": "zh",
+  "text": "我是学生。你是老师吗？我不是老师。",
+  "durationSeconds": 8.16,
+  "sampleRate": 24000,
+  "channels": 1,
+  "bytes": 391724,
+  "sha256": "650fe8939259cbac134be055a2c1274c2cc5179b84c6ce473399b8aa48b263f5",
+  "contentHash": "622fc5db8a9b821fa8875ecaa4ef9cb5faad2689e1cb9c1cf92ad2ca185b7485",
+  "src": "/audio/zh/622fc5db8a9b821fa8875ecaa4ef9cb5faad2689e1cb9c1cf92ad2ca185b7485.wav",
+  "source": "local-tts",
+  "voice": "qwen-serena",
+  "locale": "zh-CN",
+  "synthetic": true,
+  "reviewStatus": "pending",
+  "alignment": {
+    "schemaVersion": 1,
+    "method": "measured-composite-v1",
+    "textSha256": "cbb3d7b6181f3493748492b661052065e42bdf7d7e3ecd490a7e8348d22b166d",
+    "wavSha256": "650fe8939259cbac134be055a2c1274c2cc5179b84c6ce473399b8aa48b263f5",
+    "tokens": [
+      {
+        "startOffset": 0,
+        "endOffset": 1,
+        "startSeconds": 0.05,
+        "endSeconds": 0.34
+      },
+      {
+        "startOffset": 1,
+        "endOffset": 2,
+        "startSeconds": 0.34,
+        "endSeconds": 0.81
+      },
+      {
+        "startOffset": 2,
+        "endOffset": 3,
+        "startSeconds": 0.81,
+        "endSeconds": 1.32
+      },
+      {
+        "startOffset": 3,
+        "endOffset": 4,
+        "startSeconds": 1.32,
+        "endSeconds": 1.83
+      },
+      {
+        "startOffset": 5,
+        "endOffset": 6,
+        "startSeconds": 2.56,
+        "endSeconds": 2.92
+      },
+      {
+        "startOffset": 6,
+        "endOffset": 7,
+        "startSeconds": 2.92,
+        "endSeconds": 3.56
+      },
+      {
+        "startOffset": 7,
+        "endOffset": 8,
+        "startSeconds": 3.56,
+        "endSeconds": 3.89
+      },
+      {
+        "startOffset": 8,
+        "endOffset": 9,
+        "startSeconds": 3.89,
+        "endSeconds": 4.31
+      },
+      {
+        "startOffset": 9,
+        "endOffset": 10,
+        "startSeconds": 4.31,
+        "endSeconds": 4.7
+      },
+      {
+        "startOffset": 11,
+        "endOffset": 12,
+        "startSeconds": 5.69,
+        "endSeconds": 6.13
+      },
+      {
+        "startOffset": 12,
+        "endOffset": 13,
+        "startSeconds": 6.13,
+        "endSeconds": 6.56
+      },
+      {
+        "startOffset": 13,
+        "endOffset": 14,
+        "startSeconds": 6.56,
+        "endSeconds": 7.2
+      },
+      {
+        "startOffset": 14,
+        "endOffset": 15,
+        "startSeconds": 7.2,
+        "endSeconds": 7.58
+      },
+      {
+        "startOffset": 15,
+        "endOffset": 16,
+        "startSeconds": 7.58,
+        "endSeconds": 8.16
+      }
+    ]
+  },
+  "provenance": {
+    "pipeline": {
+      "pipeline": "qwen-piper-native-mfa-chunks40-v2",
+      "speaker": "serena",
+      "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+      "revision": "0c0e3051f131929182e2c023b9537f8b1c68adfe",
+      "inventorySha256": "c9e4c629f39f3b3a08aef26b0cbe636efdee707990c05ae7957cf61f4d01d15b",
+      "voiceWorkerSha256": "80a2ffbe60135d70196e3321e61c5167e2c20344b75c8f970a90216785352c7d",
+      "sourceMapperSha256": "b22b4d611a0f166ed6bf14ea1dba2837bb69f603036782d2b1751d7846d2746c",
+      "mapperSha256": "48e1b96982934a5624aa99e0a5e0dbf5ea7bc4effc52813ee20f528ae68053f4",
+      "mfaWorkerSha256": "3e8231d74d8590f08bdbbfcd0d2763fc5a2547b8e7bb56cc70a54ded7cd4cdba",
+      "transportSha256": "7bc7dc7c5d78f17fd09fd43df76a24511ff54ba6d069c9b1bcb4de3f9fcefda3",
+      "contextSha256": "364a3b415ec0d73a4f58a5e31d1de61434fac1fb327d4416662d0824870f6d88",
+      "mfaModelSha256": "c4c91c499ada0de35346481d4af69c7328075ddb0ce16a8cfb19fc74d0401199"
+    },
+    "dictionarySha256": "decc806248c1ff59f87ad103c84794a68f5621ce2c8d4197010e3733c71b864e",
+    "segments": [
+      {
+        "sourceSha256": "cbb3d7b6181f3493748492b661052065e42bdf7d7e3ecd490a7e8348d22b166d",
+        "wavSha256": "650fe8939259cbac134be055a2c1274c2cc5179b84c6ce473399b8aa48b263f5",
+        "method": "acoustic-forced-v1",
+        "sampleRate": 24000,
+        "frames": 195840,
+        "outputFrames": 195840,
+        "outputStartFrame": 0,
+        "sourceStartOffset": 0
+      }
+    ]
+  }
+}

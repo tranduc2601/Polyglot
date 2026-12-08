@@ -1,0 +1,85 @@
+{
+  "language": "en",
+  "text": "Hello. I am a student. My name is Lan.",
+  "src": "/audio/en/074c5ded01bca78735160ad9fa184938985b19fb1f8a9dd9b62eb3c75fd2fde4.wav",
+  "contentHash": "074c5ded01bca78735160ad9fa184938985b19fb1f8a9dd9b62eb3c75fd2fde4",
+  "durationSeconds": 3.2856,
+  "sampleRate": 22050,
+  "channels": 1,
+  "bytes": 144940,
+  "sha256": "61e0f011db0260aa22422144c0e12218fb59540db4514be6b156ed59eeaf8279",
+  "alignment": {
+    "schemaVersion": 1,
+    "method": "native-duration-v1",
+    "textSha256": "0e3a1b0470164652555c7779e25a17dcd0aad2dec919a00250c95737585994cd",
+    "wavSha256": "61e0f011db0260aa22422144c0e12218fb59540db4514be6b156ed59eeaf8279",
+    "evidenceSha256": "7bae998f02b7b1d96fa21125c2a8104a4fd677144a8915cfec468e7a09554232",
+    "tokens": [
+      {
+        "startOffset": 0,
+        "endOffset": 5,
+        "startSeconds": 0.02322,
+        "endSeconds": 0.476009
+      },
+      {
+        "startOffset": 7,
+        "endOffset": 8,
+        "startSeconds": 0.696599,
+        "endSeconds": 0.789478
+      },
+      {
+        "startOffset": 9,
+        "endOffset": 11,
+        "startSeconds": 0.847528,
+        "endSeconds": 0.917188
+      },
+      {
+        "startOffset": 12,
+        "endOffset": 13,
+        "startSeconds": 0.986848,
+        "endSeconds": 1.010068
+      },
+      {
+        "startOffset": 14,
+        "endOffset": 21,
+        "startSeconds": 1.172608,
+        "endSeconds": 1.787937
+      },
+      {
+        "startOffset": 23,
+        "endOffset": 25,
+        "startSeconds": 1.973696,
+        "endSeconds": 2.182676
+      },
+      {
+        "startOffset": 26,
+        "endOffset": 30,
+        "startSeconds": 2.298776,
+        "endSeconds": 2.577415
+      },
+      {
+        "startOffset": 31,
+        "endOffset": 33,
+        "startSeconds": 2.635465,
+        "endSeconds": 2.751565
+      },
+      {
+        "startOffset": 34,
+        "endOffset": 37,
+        "startSeconds": 2.832834,
+        "endSeconds": 3.076644
+      }
+    ]
+  },
+  "source": "local-tts",
+  "voice": "piper-en_US-ljspeech-medium",
+  "locale": "en-US",
+  "synthetic": true,
+  "reviewStatus": "pending",
+  "engine": {
+    "name": "sherpa-onnx",
+    "version": "1.13.8",
+    "model": "Piper-en_US-ljspeech-medium",
+    "modelArchiveSha256": "3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba"
+  }
+}
