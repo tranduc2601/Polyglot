@@ -29,12 +29,16 @@ export interface CompiledTestbankForm extends Omit<
 type Entry = Omit<MockExamSummary, "warningCodes"> & {
   contentSha256: string;
   issues: { code: string }[];
+  searchKey?: string;
 };
 type Catalog = {
   schemaVersion: 1;
   revision: string;
   sources: { sourcePath: string }[];
   forms: Entry[];
+};
+type IndexedCatalog = Catalog & {
+  byId: Map<string, Entry>;
 };
 const unavailable = () =>
   new AppError(503, "MOCK_EXAM_UNAVAILABLE", "Ngân hàng đề chưa sẵn sàng.");
@@ -83,7 +87,7 @@ export function mockExamSummary(
 export function createTestbankStore({
   root = fileURLToPath(new URL("../../data/testbank/", import.meta.url)),
 } = {}) {
-  let pending: Promise<Catalog> | undefined;
+  let pending: Promise<IndexedCatalog> | undefined;
   async function catalog() {
     pending ??= readFile(join(root, "index.json"), "utf8")
       .then((text) => {
@@ -102,7 +106,13 @@ export function createTestbankStore({
           )
         )
           throw unavailable();
-        return value;
+        for (const form of value.forms) {
+          form.searchKey = fold(form.title + " " + form.sourcePath.replaceAll("-", " "));
+        }
+        return {
+          ...value,
+          byId: new Map(value.forms.map((form) => [form.id, form])),
+        };
       })
       .catch(() => {
         pending = undefined;
@@ -135,11 +145,7 @@ export function createTestbankStore({
         (form) =>
           (!query.sourcePath || form.sourcePath === query.sourcePath) &&
           (!query.language || form.language === query.language) &&
-          terms.every((term) =>
-            fold(
-              form.title + " " + form.sourcePath.replaceAll("-", " "),
-            ).includes(term),
-          ),
+          terms.every((term) => form.searchKey!.includes(term)),
       );
       return {
         revision: data.revision,
@@ -154,12 +160,12 @@ export function createTestbankStore({
       };
     },
     async summary(id: string) {
-      const item = (await catalog()).forms.find((form) => form.id === id);
+      const item = (await catalog()).byId.get(id);
       if (!item) throw missing();
       return mockExamSummary(item);
     },
     async get(id: string, revision: string): Promise<CompiledTestbankForm> {
-      const item = (await catalog()).forms.find((form) => form.id === id);
+      const item = (await catalog()).byId.get(id);
       if (!item) throw missing();
       if (item.revision !== revision)
         throw new AppError(409, "MOCK_EXAM_STALE", "Đề đã được cập nhật.");

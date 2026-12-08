@@ -97,7 +97,7 @@ export function LessonPage({
   lessonId?: string;
   courseId?: string;
 }) {
-  const { t, locale, go, refresh, revision, user, setExamMode } = useApp();
+  const { t, locale, go, refresh, revision, user, setExamMode, studyFocus, setStudyFocus } = useApp();
   const [inspectingTerm, setInspectingTerm] = useState<string | null>(null);
   const [scriptVariant] = useChineseScriptVariant();
   const lessonPath = lessonId
@@ -132,6 +132,7 @@ export function LessonPage({
       : (enrollment?.showPhonetics ?? enrollment?.showPinyin ?? false);
   const assessment = !!courseId || attempt?.mode === "exam";
   const examActive = !!attempt && attempt.mode === "placement" && !result;
+  const studyAttemptActive = !!attempt && attempt.mode !== "placement" && !result;
   const leaveHandler = useRef<() => Promise<boolean>>(async () => false);
   leaveHandler.current = async () => {
     if (!attempt || !window.confirm(examFeedbackCopy(locale).confirm)) return false;
@@ -149,6 +150,24 @@ export function LessonPage({
     window.addEventListener("beforeunload", warn);
     return () => {release();setExamMode?.(false);window.removeEventListener("beforeunload", warn);};
   }, [examActive, attempt?.id, setExamMode]);
+  useEffect(() => {
+    if (!studyAttemptActive) return;
+    setStudyFocus?.(true);
+    return () => setStudyFocus?.(false);
+  }, [studyAttemptActive, setStudyFocus]);
+  useEffect(() => {
+    return () => setStudyFocus?.(false);
+  }, [setStudyFocus]);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (examActive || !event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key.toLowerCase() !== "f") return;
+      event.preventDefault();
+      setStudyFocus?.(!studyFocus);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [examActive, studyFocus, setStudyFocus]);
   const resultNode = useRef<HTMLElement>(null),
     errorNode = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -302,6 +321,37 @@ export function LessonPage({
       {state.data && (
         <>
           <PageHeader title={text(state.data.title, locale)}>
+            {!examActive && setStudyFocus && (
+              <button
+                type="button"
+                data-testid="study-focus-toggle"
+                className={`study-focus-btn ${studyFocus ? "is-active" : ""}`}
+                aria-pressed={!!studyFocus}
+                onClick={() => setStudyFocus(!studyFocus)}
+                title={
+                  locale === "vi"
+                    ? "Tập trung tối đa (Alt+F)"
+                    : locale === "zh"
+                      ? "专注学习模式 (Alt+F)"
+                      : "Maximum focus (Alt+F)"
+                }
+              >
+                <AppIcon name="target" size={15} />
+                <span>
+                  {studyFocus
+                    ? locale === "vi"
+                      ? "Thoát tập trung"
+                      : locale === "zh"
+                        ? "退出专注"
+                        : "Exit focus"
+                    : locale === "vi"
+                      ? "Tập trung"
+                      : locale === "zh"
+                        ? "专注模式"
+                        : "Focus mode"}
+                </span>
+              </button>
+            )}
             <button
               onClick={() => go(`courses/${courseId ?? state.data!.courseId}`)}
             >
@@ -662,13 +712,14 @@ export function LessonPage({
                     setSavingPhonetics(false);
                   }
                 }}
-                onResult={(grade) => {setResult(grade);refresh();}}
+                onResult={(grade) => {setStudyFocus?.(false);setResult(grade);refresh();}}
                 onFinish={async (unacceptedChanges) => {
                   const grade = await api<Grade>(
                     `/attempts/${attempt.id}/finish`,
                     "POST",
                     {},
                   );
+                  setStudyFocus?.(false);
                   setResult(grade);
                   setUnaccepted(!!unacceptedChanges);
                   refresh();
@@ -679,6 +730,7 @@ export function LessonPage({
                     "POST",
                     { answers },
                   );
+                  setStudyFocus?.(false);
                   setResult(grade);
                   localStorage.removeItem(
                     `polyglot.draft.${user.id}:${attempt.id}`,
@@ -686,6 +738,7 @@ export function LessonPage({
                   refresh();
                 }}
                 onCancel={async () => {
+                  setStudyFocus?.(false);
                   if (attempt.mode === "placement") {await leaveHandler.current();return;}
                   await api(`/attempts/${attempt.id}/cancel`, "POST", {});
                   setAttempt(null);
@@ -703,7 +756,7 @@ export function LessonPage({
               role="status"
               ref={resultNode}
             >
-              <span className="eyebrow">{t("score")}</span>
+              <Badge><AppIcon name="award" tone="crimson" size={14} /> {t("score")}</Badge>
               {result.outcome === "deadline" && (
                 <p>{assessmentCopy(locale).deadlineResult}</p>
               )}

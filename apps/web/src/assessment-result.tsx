@@ -53,7 +53,7 @@ function ArrowRightIcon({ size = 18, color = "currentColor" }: { size?: number; 
   );
 }
 
-function WarningCircleIcon({ size = 14, color = "#F59E0B" }: { size?: number; color?: string }) {
+function WarningCircleIcon({ size = 14, color = "#F43F5E" }: { size?: number; color?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
       <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z" />
@@ -202,7 +202,7 @@ export function PlacementSkillBreakdown({
     <section className="card placement-breakdown-card" aria-label={c.breakdownTitle}>
       <div className="breakdown-header">
         <div className="breakdown-badge-tag">
-          <SparkleIcon size={13} color="#F59E0B" />
+          <SparkleIcon size={13} color="#F43F5E" />
           <span>{c.breakdownTitle}</span>
         </div>
         <p className="breakdown-desc">{c.breakdownDesc}</p>
@@ -229,7 +229,7 @@ export function PlacementSkillBreakdown({
         {renderSkillRow(
           "writing",
           c.writing,
-          <PencilLineIcon size={16} color="#F59E0B" />,
+          <PencilLineIcon size={16} color="#F43F5E" />,
           breakdown.writing,
           <div className="writing-subskills">
             {breakdown.writing.basis === "typed-structure" && (
@@ -272,7 +272,7 @@ export function PlacementSkillBreakdown({
               className="acoustic-calibration-notice"
               data-testid="acoustic-calibration-notice"
             >
-              <WarningCircleIcon size={14} color="#F59E0B" />
+              <WarningCircleIcon size={14} color="#F43F5E" />
               <span>{c.acousticCalibration}</span>
             </div>
           ) : null,
@@ -290,7 +290,7 @@ export function PlacementSkillBreakdown({
               const scoreText = typeof recAny === "object" && recAny?.score != null ? ` (${recAny.score}%)` : "";
               return (
                 <li key={i}>
-                  <WarningCircleIcon size={14} color="#F59E0B" />
+                  <WarningCircleIcon size={14} color="#F43F5E" />
                   <span>
                     {c.recommendedFocus}{" "}
                     <strong>{skillName.toUpperCase()}</strong>{scoreText} —{" "}

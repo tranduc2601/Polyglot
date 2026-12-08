@@ -66,7 +66,7 @@ export async function createTutorApp(options: {
   pronunciationProvider?: PronunciationProvider;
 }) {
   const { db, secret } = options;
-  const app = createService("tutor", db);
+  const app = createService("tutor", db, 262144, { internalSecret: secret });
   authorizeRequests(
     app,
     secret,
@@ -267,7 +267,7 @@ export async function createTutorApp(options: {
     userId: string,
     generation: string | null,
   ) => {
-    await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
       `assistant:${userId}`,
     ]);
     if ((await historyGeneration(userId, tx)) !== generation)
@@ -523,13 +523,12 @@ export async function createTutorApp(options: {
         [p.userId],
       )
     ).rows;
-    await allowHelp(p);
     return { data: rows };
   });
   app.delete("/v1/tutor/history", async (req) => {
     const { userId } = principalOf(req, secret);
     await db.transaction(async (tx) => {
-      await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
         `assistant:${userId}`,
       ]);
       await tx.query(
@@ -622,12 +621,13 @@ export async function createTutorApp(options: {
       },
     },
     async (req) => {
-      principalOf(req, secret);
+      const p = principalOf(req, secret);
       return {
         data: await library.search(
           req.query.query ?? "language learning",
           req.query.language ?? "en",
           req.query.remote === "true",
+          p.userId,
         ),
       };
     },
@@ -654,8 +654,16 @@ export async function createTutorApp(options: {
       data: await library.download(principalOf(req, secret), req.params.id),
     }),
   );
-  app.delete<{ Params: { id: string } }>("/v1/library/:id", async (req) => ({
-    data: await library.remove(principalOf(req, secret), req.params.id),
-  }));
+  app.delete<{ Params: { id: string } }>(
+    "/v1/library/:id",
+    {
+      schema: {
+        params: objectSchema({ id: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (req) => ({
+      data: await library.remove(principalOf(req, secret), req.params.id),
+    }),
+  );
   return app;
 }

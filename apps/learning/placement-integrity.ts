@@ -146,6 +146,8 @@ export async function finalizePlacementIntegrity(
     [id, principal.userId, JSON.stringify(integrity)],
   );
   if (!reason) return { integrity };
+  const suppressGatedAbandonedReview =
+    reason === "abandoned" && Boolean(row.content.placementAccess);
   const result: Grade = {
     attemptId: id,
     score: 0,
@@ -158,7 +160,9 @@ export async function finalizePlacementIntegrity(
     assisted: false,
     outcome: reason,
     integrity,
-    review: placementReview(row.content, row.saved_answers),
+    ...(suppressGatedAbandonedReview
+      ? {}
+      : { review: placementReview(row.content, row.saved_answers) }),
   };
   Object.assign(result, fourSkillOutcome(row.content, result));
   const payloadHash = createHash("sha256")

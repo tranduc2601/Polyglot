@@ -34,19 +34,67 @@ export async function recordStreakActivity(tx: SqlClient, principal: Principal, 
 }
 
 export async function streakCalendar(db: Database, principal: Principal) {
-  return db.transaction(async tx => {
-    const clock = await streakClock(tx, principal);
-    const days = (await tx.query<{ day: string }>(`SELECT day FROM daily_credits WHERE user_id=$1 UNION
-      SELECT credit_day AS day FROM learning_streak_events WHERE user_id=$1 ORDER BY day DESC LIMIT 366`, [principal.userId])).rows.map(row => row.day);
-    const cursor = new Date(`${clock.day}T00:00:00Z`);
-    if (!days.includes(clock.day)) cursor.setUTCDate(cursor.getUTCDate() - 1);
-    let streak = 0;
-    for (const day of days) {
-      if (day > clock.day) continue;
-      if (day !== cursor.toISOString().slice(0, 10)) break;
-      streak++;
-      cursor.setUTCDate(cursor.getUTCDate() - 1);
+  const incomingZone = principal.ianaTimezone
+    ? ianaTimezone(principal.ianaTimezone)
+    : null;
+  const incomingRevision = principal.timezoneRevision ?? 0;
+  let existing = (
+    await db.query<{ timezone: string; revision: number }>(
+      "SELECT timezone,revision FROM learning_streak_accounts WHERE user_id=$1",
+      [principal.userId],
+    )
+  ).rows[0];
+  if (
+    !existing ||
+    (incomingZone !== null &&
+      (incomingRevision > existing.revision ||
+        (incomingRevision === existing.revision &&
+          incomingZone !== existing.timezone)))
+  ) {
+    const zone = incomingZone ?? "Asia/Saigon";
+    if (incomingZone !== null) {
+      await db.query(
+        `INSERT INTO learning_streak_accounts(user_id,timezone,revision) VALUES($1,$2,$3)
+         ON CONFLICT(user_id) DO UPDATE SET timezone=EXCLUDED.timezone,revision=EXCLUDED.revision
+         WHERE learning_streak_accounts.revision<=EXCLUDED.revision`,
+        [principal.userId, zone, incomingRevision],
+      );
+    } else {
+      await db.query(
+        "INSERT INTO learning_streak_accounts(user_id,timezone) VALUES($1,$2) ON CONFLICT DO NOTHING",
+        [principal.userId, zone],
+      );
     }
-    return { streak, days, timezone: clock.timezone, serverTime: clock.now.toISOString() };
-  });
+    existing = (
+      await db.query<{ timezone: string; revision: number }>(
+        "SELECT timezone,revision FROM learning_streak_accounts WHERE user_id=$1",
+        [principal.userId],
+      )
+    ).rows[0]!;
+  }
+  const now = (await db.query<{ at: Date }>("SELECT clock_timestamp() AS at"))
+    .rows[0]!.at;
+  const today = streakDate(now, existing.timezone);
+  const days = (
+    await db.query<{ day: string }>(
+      `SELECT day FROM daily_credits WHERE user_id=$1 UNION
+       SELECT credit_day AS day FROM learning_streak_events WHERE user_id=$1 ORDER BY day DESC LIMIT 366`,
+      [principal.userId],
+    )
+  ).rows.map((row) => row.day);
+  const cursor = new Date(`${today}T00:00:00Z`);
+  if (!days.includes(today)) cursor.setUTCDate(cursor.getUTCDate() - 1);
+  let streak = 0;
+  for (const day of days) {
+    if (day > today) continue;
+    if (day !== cursor.toISOString().slice(0, 10)) break;
+    streak++;
+    cursor.setUTCDate(cursor.getUTCDate() - 1);
+  }
+  return {
+    streak,
+    days,
+    timezone: existing.timezone,
+    serverTime: now.toISOString(),
+  };
 }

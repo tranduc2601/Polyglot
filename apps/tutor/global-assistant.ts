@@ -144,6 +144,13 @@ export async function registerGlobalAssistant(
     "tutor-005",
     "ALTER TABLE assistant_threads ADD COLUMN legacy_course_release_id UUID;",
   );
+  await db.migrate(
+    "tutor-indexes-v5c-001",
+    `
+    CREATE INDEX IF NOT EXISTS assistant_messages_thread_id_idx ON assistant_messages(thread_id);
+    CREATE INDEX IF NOT EXISTS assistant_threads_user_created_idx ON assistant_threads(user_id, created_at DESC);
+    `,
+  );
   async function resolve(
     scope: AssistantScope,
     p: Principal,
@@ -492,7 +499,6 @@ export async function registerGlobalAssistant(
                   "HELP_HISTORY_EXPIRED",
                   "This saved conversation has expired. Send a new question.",
                 );
-              await deps.allowHelp(p, signal);
               return { data: prior.response };
             }
             await deps.consumeRate(p);
@@ -557,9 +563,11 @@ export async function registerGlobalAssistant(
                           input.locale,
                         )
                       : productAnswer(input.question.trim(), input.locale)));
+            let didAsyncAnswer = false;
             let result =
               resolved.lesson && !prepared
-                ? await deps.answerLesson(
+                ? ((didAsyncAnswer = true),
+                  await deps.answerLesson(
                     resolved.lesson,
                     input.question.trim(),
                     input.locale,
@@ -569,7 +577,7 @@ export async function registerGlobalAssistant(
                       prompt: resolved.practiceQuestion.prompt,
                       options: resolved.practiceQuestion.options ?? [],
                     } : undefined,
-                  )
+                  ))
                 : {
                     answer: prepared,
                     source: resolved.course
@@ -588,6 +596,7 @@ export async function registerGlobalAssistant(
                 input.question.trim(),
               );
               if (excerpts.length) {
+                didAsyncAnswer = true;
                 const document = await deps.answerDocument(
                   {
                     title: resolved.resource.title.slice(0, 300),
@@ -643,19 +652,20 @@ export async function registerGlobalAssistant(
                 "HELP_RESPONSE_INVALID",
                 "The answer could not be validated.",
               );
-            await deps.allowHelp(p, signal);
-            const fresh = await resolve(input.scope, p);
-            if (fresh.scopeRevision !== resolved.scopeRevision)
-              throw new AppError(
-                409,
-                "HELP_SCOPE_CHANGED",
-                "The study content changed. Reopen it and ask again.",
-              );
+            if (didAsyncAnswer) {
+              await deps.allowHelp(p, signal);
+              const fresh = await resolve(input.scope, p);
+              if (fresh.scopeRevision !== resolved.scopeRevision)
+                throw new AppError(
+                  409,
+                  "HELP_SCOPE_CHANGED",
+                  "The study content changed. Reopen it and ask again.",
+                );
+            }
             signal.throwIfAborted();
             const data = await db.transaction(async (tx) => {
               // Shared across process replicas; inference remains bounded by the service lane.
               await deps.preserveHistory(tx, p.userId, generation);
-              await deps.allowHelp(p, signal);
               const concurrent = (
                 await tx.query<StoredMessage>(
                   "SELECT * FROM assistant_messages WHERE user_id=$1 AND request_id=$2",
@@ -748,10 +758,8 @@ export async function registerGlobalAssistant(
                 [p.userId],
               );
               signal.throwIfAborted();
-              await deps.allowHelp(p, signal);
               return response;
             });
-            await deps.allowHelp(p, signal);
             return { data };
           },
           signal,

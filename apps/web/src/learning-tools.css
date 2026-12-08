@@ -108,14 +108,19 @@
   padding: 5px 10px;
   font-size: 20px;
 }
-.hanzi-guided {
-  display: flex;
+label.hanzi-guided {
+  display: inline-flex;
+  flex-direction: row;
   align-items: center;
   gap: 8px;
   margin: 12px 0;
+  width: fit-content;
+  cursor: pointer;
 }
-.hanzi-guided input {
+label.hanzi-guided input {
   width: auto;
+  flex: 0 0 auto;
+  margin: 0;
 }
 .hanzi-stroke-order button {
   padding: 4px 10px;
@@ -434,23 +439,23 @@
 ) {
   .lesson-contents {
     background: var(--glass);
-    backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
   }
 }
 @media (prefers-reduced-transparency: reduce) {
   .lesson-contents {
     background: var(--surface);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 @media (forced-colors: active) {
   .lesson-contents {
     background: Canvas;
     color: CanvasText;
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     border-color: CanvasText;
   }
   .lesson-contents button {
@@ -653,9 +658,7 @@
   font-weight: 800 !important;
   letter-spacing: -0.02em !important;
   margin: 0 !important;
-  background: linear-gradient(135deg, #FFFFFF 0%, #E2E8F0 60%, #94A3B8 100%) !important;
-  -webkit-background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
+  color: #F8FAFC !important;
 }
 
 .vault-hero-desc {
@@ -696,8 +699,8 @@
   font-size: 14px !important;
   border-radius: 14px !important;
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(15, 23, 42, 0.40) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
   border-top-color: rgba(255, 255, 255, 0.30) !important;
   color: var(--text) !important;
@@ -748,8 +751,8 @@
   padding: 16px !important;
   border-radius: 20px !important;
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(15, 23, 42, 0.35) 100%) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
   border-top-color: rgba(255, 255, 255, 0.35) !important;
   box-shadow: 0 16px 36px -8px rgba(2, 6, 23, 0.40), inset 0 1px 1px rgba(255, 255, 255, 0.25) !important;
@@ -759,14 +762,10 @@
 .pillar-tabs-track {
   display: flex !important;
   align-items: center !important;
-  gap: 10px !important;
-  overflow-x: auto !important;
-  padding-bottom: 6px !important;
-  scrollbar-width: none !important;
-}
-
-.pillar-tabs-track::-webkit-scrollbar {
-  display: none !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  overflow-x: visible !important;
+  padding-bottom: 2px !important;
 }
 
 .pillar-tab-btn {
@@ -793,9 +792,9 @@
 
 .pillar-tab-btn.active {
   background: rgba(255, 255, 255, 0.14) !important;
-  border-color: rgba(255, 255, 255, 0.45) !important;
-  color: #FFFFFF !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  border-color: var(--pillar-accent, rgba(255, 255, 255, 0.45)) !important;
+  color: var(--pillar-accent, #FFFFFF) !important;
+  box-shadow: 0 4px 16px var(--pillar-bg, rgba(0, 0, 0, 0.25)), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
 }
 
 /* Sub-filter row: Languages & Levels */
@@ -856,8 +855,8 @@
   padding: 20px !important;
   border-radius: 18px !important;
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.08) 0%, rgba(56, 189, 248, 0.03) 45%, rgba(15, 23, 42, 0.28) 100%) !important;
-  backdrop-filter: blur(28px) saturate(190%) !important;
   -webkit-backdrop-filter: blur(28px) saturate(190%) !important;
+  backdrop-filter: blur(28px) saturate(190%) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
   border-top-color: rgba(255, 255, 255, 0.32) !important;
   border-left-color: rgba(255, 255, 255, 0.24) !important;
@@ -885,6 +884,8 @@
   border-radius: 6px !important;
   font-size: 11px !important;
   font-weight: 700 !important;
+  color: var(--pillar-accent, #60A5FA) !important;
+  background-color: var(--pillar-bg, rgba(96, 165, 250, 0.16)) !important;
   border: 1px solid currentColor !important;
 }
 
@@ -1049,8 +1050,8 @@
   inset: 0 !important;
   z-index: 1000 !important;
   background: rgba(7, 11, 20, 0.70) !important;
-  backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
   display: flex !important;
   justify-content: flex-end !important;
   animation: fadeIn 0.2s ease-out !important;
@@ -1061,8 +1062,8 @@
   max-width: 680px !important;
   height: 100% !important;
   background: linear-gradient(180deg, rgba(15, 23, 42, 0.95) 0%, rgba(7, 11, 20, 0.98) 100%) !important;
-  backdrop-filter: blur(36px) saturate(200%) !important;
   -webkit-backdrop-filter: blur(36px) saturate(200%) !important;
+  backdrop-filter: blur(36px) saturate(200%) !important;
   border-left: 1px solid rgba(255, 255, 255, 0.18) !important;
   box-shadow: -16px 0 48px rgba(0, 0, 0, 0.60) !important;
   display: flex !important;
@@ -1174,9 +1175,9 @@
 }
 
 .drawer-toolbar-btn.primary {
-  background: rgba(245, 158, 11, 0.16) !important;
-  border-color: rgba(245, 158, 11, 0.45) !important;
-  color: #FCD34D !important;
+  background: rgba(244, 63, 94, 0.16) !important;
+  border-color: rgba(244, 63, 94, 0.45) !important;
+  color: #FDA4AF !important;
 }
 
 .drawer-body {
@@ -1223,7 +1224,7 @@
   font-size: 18px !important;
   font-weight: 700 !important;
   margin: 20px 0 10px 0 !important;
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
 }
 
 .markdown-reading-viewport h3 {
@@ -1235,9 +1236,9 @@
 
 .markdown-reading-viewport blockquote {
   padding: 12px 16px !important;
-  border-left: 3px solid #38BDF8 !important;
-  background: rgba(56, 189, 248, 0.08) !important;
-  border-radius: 0 10px 10px 0 !important;
+  border: 1px solid rgba(96, 165, 250, 0.35) !important;
+  background: rgba(96, 165, 250, 0.08) !important;
+  border-radius: 10px !important;
   margin: 16px 0 !important;
   font-size: 14px !important;
   color: #BAE6FD !important;
@@ -1273,8 +1274,8 @@
   margin-bottom: 20px !important;
   border-radius: 16px !important;
   background: rgba(15, 23, 42, 0.65) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
 }
@@ -1302,10 +1303,10 @@
 }
 
 .skill-step-pill.active {
-  background: rgba(245, 158, 11, 0.16) !important;
-  color: #FCD34D !important;
-  border: 1px solid rgba(245, 158, 11, 0.50) !important;
-  box-shadow: 0 0 16px rgba(245, 158, 11, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
+  background: rgba(244, 63, 94, 0.16) !important;
+  color: #FDA4AF !important;
+  border: 1px solid rgba(244, 63, 94, 0.50) !important;
+  box-shadow: 0 0 16px rgba(244, 63, 94, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
 }
 
 .skill-step-pill.completed {
@@ -1336,8 +1337,8 @@
 /* 2. Liquid Glass Audio Player */
 .liquid-glass-audio-player {
   background: rgba(14, 165, 233, 0.08) !important;
-  backdrop-filter: blur(16px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
   border: 1px solid rgba(56, 189, 248, 0.28) !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
   border-radius: 14px !important;
@@ -1511,8 +1512,8 @@
 /* 4. Placement Skill Breakdown Results Card */
 .placement-breakdown-card {
   background: rgba(15, 23, 42, 0.72) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 20px !important;
   padding: 24px !important;
@@ -1534,9 +1535,9 @@
   letter-spacing: 0.5px !important;
   padding: 4px 10px !important;
   border-radius: 999px !important;
-  background: rgba(245, 158, 11, 0.15) !important;
-  color: #F59E0B !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(244, 63, 94, 0.15) !important;
+  color: #F43F5E !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
   margin-bottom: 8px !important;
 }
 
@@ -1610,9 +1611,9 @@
 }
 
 .skill-score-pill.writing {
-  background: rgba(245, 158, 11, 0.15) !important;
-  color: #FBBF24 !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(244, 63, 94, 0.15) !important;
+  color: #FB7185 !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
 }
 
 .skill-score-pill.speaking {
@@ -1649,7 +1650,7 @@
 }
 
 .writing-fill {
-  background: linear-gradient(90deg, #D97706, #FBBF24) !important;
+  background: linear-gradient(90deg, #E11D48, #FB7185) !important;
 }
 
 .speaking-fill {
@@ -1671,15 +1672,15 @@
 .placement-recommendations-box {
   margin-top: 20px !important;
   padding: 14px 18px !important;
-  background: rgba(245, 158, 11, 0.08) !important;
-  border: 1px solid rgba(245, 158, 11, 0.25) !important;
+  background: rgba(244, 63, 94, 0.08) !important;
+  border: 1px solid rgba(244, 63, 94, 0.25) !important;
   border-radius: 12px !important;
 }
 
 .placement-recommendations-box h4 {
   font-size: 14px !important;
   font-weight: 700 !important;
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
   margin: 0 0 10px 0 !important;
 }
 
@@ -1713,18 +1714,18 @@
   gap: 10px !important;
   padding: 12px 24px !important;
   border-radius: 12px !important;
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%) !important;
-  color: #0B132B !important;
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%) !important;
+  color: #FFFFFF !important;
   font-weight: 700 !important;
   font-size: 15px !important;
   text-decoration: none !important;
-  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  box-shadow: 0 4px 16px rgba(225, 29, 72, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .start-personalized-study-btn:hover {
   transform: translateY(-1px) !important;
-  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  box-shadow: 0 6px 20px rgba(225, 29, 72, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
 /* Unmeasured & Calibration Breakdown additions */
@@ -1743,9 +1744,9 @@
   align-items: center !important;
   padding: 3px 8px !important;
   border-radius: 6px !important;
-  background: rgba(245, 158, 11, 0.12) !important;
-  color: #FBBF24 !important;
-  border: 1px solid rgba(245, 158, 11, 0.28) !important;
+  background: rgba(244, 63, 94, 0.12) !important;
+  color: #FB7185 !important;
+  border: 1px solid rgba(244, 63, 94, 0.28) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   letter-spacing: 0.2px !important;
@@ -1758,9 +1759,9 @@
   gap: 8px !important;
   padding: 8px 12px !important;
   border-radius: 8px !important;
-  background: rgba(245, 158, 11, 0.08) !important;
-  border: 1px solid rgba(245, 158, 11, 0.22) !important;
-  color: #FCD34D !important;
+  background: rgba(244, 63, 94, 0.08) !important;
+  border: 1px solid rgba(244, 63, 94, 0.22) !important;
+  color: #FDA4AF !important;
   font-size: 12px !important;
   line-height: 1.4 !important;
 }
@@ -1795,14 +1796,14 @@
 }
 
 .mode-tab-btn.active {
-  background: rgba(245, 158, 11, 0.2) !important;
-  color: #FBBF24 !important;
+  background: rgba(244, 63, 94, 0.2) !important;
+  color: #FB7185 !important;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2) !important;
 }
 
 .handwriting-placement-deck {
   background: rgba(15, 23, 42, 0.6) !important;
-  border: 1px solid rgba(245, 158, 11, 0.25) !important;
+  border: 1px solid rgba(244, 63, 94, 0.25) !important;
   border-radius: 14px !important;
   padding: 16px !important;
   display: flex !important;
@@ -1824,9 +1825,9 @@
 .save-strokes-btn {
   padding: 8px 16px !important;
   border-radius: 8px !important;
-  background: rgba(245, 158, 11, 0.22) !important;
-  color: #FBBF24 !important;
-  border: 1px solid rgba(245, 158, 11, 0.4) !important;
+  background: rgba(244, 63, 94, 0.22) !important;
+  color: #FB7185 !important;
+  border: 1px solid rgba(244, 63, 94, 0.4) !important;
   font-weight: 600 !important;
   font-size: 13px !important;
   cursor: pointer !important;
@@ -1981,8 +1982,8 @@
 
 /* Deck Recommendations Banner in study.tsx */
 .deck-recommendations-banner {
-  background: rgba(245, 158, 11, 0.08) !important;
-  border: 1px solid rgba(245, 158, 11, 0.28) !important;
+  background: rgba(244, 63, 94, 0.08) !important;
+  border: 1px solid rgba(244, 63, 94, 0.28) !important;
   border-radius: 12px !important;
   padding: 10px 14px !important;
   display: flex !important;
@@ -1996,7 +1997,7 @@
   gap: 8px !important;
   font-size: 12px !important;
   font-weight: 700 !important;
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
   text-transform: uppercase !important;
   letter-spacing: 0.3px !important;
 }
@@ -2030,9 +2031,9 @@
 }
 
 .priority-rec-pill.skill-writing {
-  background: rgba(245, 158, 11, 0.14) !important;
-  color: #FBBF24 !important;
-  border: 1px solid rgba(245, 158, 11, 0.3) !important;
+  background: rgba(244, 63, 94, 0.14) !important;
+  color: #FB7185 !important;
+  border: 1px solid rgba(244, 63, 94, 0.3) !important;
 }
 
 .priority-rec-pill.skill-speaking {
@@ -2064,7 +2065,7 @@
 .placement-recommendations-section h4 {
   margin: 0 0 8px 0 !important;
   font-size: 13px !important;
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
 }
 
 .placement-rec-chips {
@@ -2097,7 +2098,7 @@
   margin-bottom: 20px !important;
   background: rgba(15, 23, 42, 0.75) !important;
   backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(245, 158, 11, 0.3) !important;
+  border: 1px solid rgba(244, 63, 94, 0.3) !important;
   border-radius: 14px !important;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
 }
@@ -2109,8 +2110,8 @@
   width: 44px !important;
   height: 44px !important;
   border-radius: 12px !important;
-  background: rgba(245, 158, 11, 0.15) !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(244, 63, 94, 0.15) !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
   flex-shrink: 0 !important;
 }
 
@@ -2122,7 +2123,7 @@
   margin: 0 0 4px 0 !important;
   font-size: 15px !important;
   font-weight: 700 !important;
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
 }
 
 .auth-notice-content p {
@@ -2141,13 +2142,13 @@
   align-items: center !important;
   padding: 8px 18px !important;
   border-radius: 8px !important;
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%) !important;
-  color: #0B132B !important;
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%) !important;
+  color: #FFFFFF !important;
   font-weight: 700 !important;
   font-size: 13px !important;
   border: none !important;
   cursor: pointer !important;
-  box-shadow: 0 3px 12px rgba(245, 158, 11, 0.35) !important;
+  box-shadow: 0 3px 12px rgba(225, 29, 72, 0.35) !important;
   transition: transform 0.2s ease !important;
 }
 
@@ -2198,7 +2199,7 @@
 .safe-h2 {
   font-size: 20px !important;
   font-weight: 700 !important;
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
   margin: 18px 0 10px 0 !important;
   line-height: 1.35 !important;
 }
@@ -2290,11 +2291,11 @@
   gap: 10px !important;
   padding: 10px 14px !important;
   margin: 14px 0 !important;
-  background: rgba(245, 158, 11, 0.08) !important;
-  border: 1px solid rgba(245, 158, 11, 0.25) !important;
+  background: rgba(244, 63, 94, 0.08) !important;
+  border: 1px solid rgba(244, 63, 94, 0.25) !important;
   border-radius: 10px !important;
   font-size: 12px !important;
-  color: #FDE68A !important;
+  color: #FECDD3 !important;
 }
 
 .provenance-content {
@@ -2306,14 +2307,14 @@
 .provenance-content strong {
   font-size: 11px !important;
   letter-spacing: 0.5px !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
 }
 
 /* 6. GitHub Alert Boxes */
 .safe-alert-box {
   margin: 14px 0 !important;
   border-radius: 10px !important;
-  border-left: 4px solid !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
   background: rgba(255, 255, 255, 0.03) !important;
   padding: 12px 16px !important;
 }
@@ -2366,7 +2367,7 @@
 
 .safe-inline-code {
   background: rgba(255, 255, 255, 0.08) !important;
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
   padding: 2px 6px !important;
   border-radius: 5px !important;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
@@ -2416,7 +2417,7 @@
 }
 
 .vocab-bullet-indicator {
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-size: 8px !important;
   margin-top: 6px !important;
 }
@@ -2426,7 +2427,7 @@
   padding: 10px 14px !important;
   border-radius: 8px !important;
   background: rgba(255, 255, 255, 0.03) !important;
-  border-left: 3px solid #F59E0B !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
 }
 
 .safe-inline-bold {
@@ -2454,9 +2455,9 @@
 .safe-blockquote {
   margin: 14px 0 !important;
   padding: 10px 16px !important;
-  border-left: 3px solid #38BDF8 !important;
-  background: rgba(56, 189, 248, 0.06) !important;
-  border-radius: 0 8px 8px 0 !important;
+  border: 1px solid rgba(96, 165, 250, 0.35) !important;
+  background: rgba(96, 165, 250, 0.06) !important;
+  border-radius: 10px !important;
 }
 
 .safe-markdown-ul, .safe-markdown-ol {
@@ -2479,8 +2480,8 @@
 .segmented-writing-mode-bar {
   display: flex;
   background: rgba(15, 23, 42, 0.72);
-  backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
   padding: 3px;
@@ -2527,10 +2528,10 @@
   gap: 8px;
   padding: 7px 12px;
   background: rgba(15, 23, 42, 0.65);
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
-  border: 1px solid rgba(245, 158, 11, 0.2);
-  border-left: 3px solid #F59E0B;
-  border-radius: 6px;
+  border: 1px solid rgba(244, 63, 94, 0.32);
+  border-radius: 8px;
   font-size: 12px;
   color: #E2E8F0;
 }
@@ -2539,8 +2540,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #F59E0B;
-  box-shadow: 0 0 8px #F59E0B;
+  background: #F43F5E;
+  box-shadow: 0 0 8px #F43F5E;
   flex-shrink: 0;
 }
 
@@ -2552,8 +2553,8 @@
 /* 2. Virtual Keyboard Helper Overlay */
 .pinyin-keyboard-overlay {
   background: rgba(15, 23, 42, 0.85) !important;
-  backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 12px !important;
   padding: 10px 14px !important;
@@ -2562,9 +2563,9 @@
 }
 
 .pinyin-keyboard-toggle.active {
-  background: rgba(245, 158, 11, 0.25) !important;
-  border-color: #F59E0B !important;
-  color: #F59E0B !important;
+  background: rgba(244, 63, 94, 0.25) !important;
+  border-color: #F43F5E !important;
+  color: #F43F5E !important;
 }
 
 /* 3. Phonetic Toggle Pill */
@@ -2581,8 +2582,8 @@
   padding: 6px 14px;
   border-radius: 9999px;
   background: rgba(15, 23, 42, 0.7);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.15);
   color: #94A3B8;
   font-size: 13px;
@@ -2719,8 +2720,8 @@
 
 .bilingual-pane {
   background: rgba(15, 23, 42, 0.65);
-  backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 10px;
   padding: 14px 16px;
@@ -2730,15 +2731,15 @@
 }
 
 .bilingual-pane.primary-pane {
-  border-left: 3px solid #38BDF8;
+  border-color: rgba(96, 165, 250, 0.45);
 }
 
 .bilingual-pane.secondary-pane {
-  border-left: 3px solid #F59E0B;
+  border-color: rgba(244, 63, 94, 0.45);
 }
 
 .bilingual-pane.single-pane {
-  border-left: 3px solid #38BDF8;
+  border-color: rgba(96, 165, 250, 0.45);
 }
 
 .bilingual-pane-header {
@@ -2763,8 +2764,8 @@
 }
 
 .bilingual-tag.secondary-tag {
-  background: rgba(245, 158, 11, 0.15);
-  color: #F59E0B;
+  background: rgba(244, 63, 94, 0.15);
+  color: #F43F5E;
 }
 
 .bilingual-role-label {
@@ -2782,20 +2783,20 @@
 
 /* QUEUE-11: High-Contrast Focus Visible on Learning Tools */
 :is(.segmented-mode-btn, .bilingual-chip, .phonetic-toggle-pill, .pinyin-keyboard-btn, .pinyin-tones, .vault-page-btn, .drawer-close-btn):focus-visible {
-  outline: 2px solid #F59E0B !important;
+  outline: 2px solid #F43F5E !important;
   outline-offset: 2px !important;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.30), 0 0 14px rgba(245, 158, 11, 0.25) !important;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.30), 0 0 14px rgba(244, 63, 94, 0.25) !important;
 }
 
 /* QUEUE-12: Backdrop-filter GPU De-duplication for Nested Learning Tools */
 :is(.card, .liquid-glass-card, .lesson-card, .workshop-grid) :is(.bilingual-pane, .phonetic-toggle-pill, .practice-mode-segmented, .tone-chip-row) {
-  backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 /* ==========================================================================
    QUEUE-15: MOCK EXAMS & ATTEMPTS (iOS 18 Liquid Glass System)
-   Theme: Deep Navy / Slate + Warm Amber (#F59E0B) + iOS Liquid Glass
+   Theme: Deep Navy / Slate + Warm Amber (#F43F5E) + iOS Liquid Glass
    Routes: #mock-exams (Catalog) & #mock-attempt/:id (Workspace & Results)
    ========================================================================== */
 
@@ -2809,8 +2810,8 @@
 
 .mock-exam-catalog form.card {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(30, 41, 59, 0.58) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 14px !important;
   padding: 20px 24px !important;
@@ -2819,29 +2820,29 @@
 
 .mock-exam-catalog form.card input,
 .mock-exam-catalog form.card select {
-  background: rgba(15, 23, 42, 0.65) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 8px !important;
-  color: #F8FAFC !important;
+  background: var(--input-bg) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 12px !important;
+  color: var(--text) !important;
   padding: 10px 14px !important;
 }
 
 .mock-exam-catalog form.card input:focus-visible,
 .mock-exam-catalog form.card select:focus-visible {
-  outline: 2px solid #F59E0B !important;
+  outline: 2px solid var(--focus) !important;
   outline-offset: 1px !important;
-  border-color: #F59E0B !important;
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.25) !important;
+  border-color: var(--focus) !important;
+  box-shadow: var(--focus-ring) !important;
 }
 
 .mock-exam-catalog form.card button[type="submit"] {
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%) !important;
-  color: #0F172A !important;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%) !important;
+  color: var(--on-ink) !important;
   font-weight: 700 !important;
-  border: none !important;
-  border-radius: 8px !important;
+  border: 1px solid var(--accent-border) !important;
+  border-radius: 10px !important;
   padding: 10px 20px !important;
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35) !important;
+  box-shadow: 0 4px 14px var(--accent-soft) !important;
   cursor: pointer !important;
   width: fit-content !important;
 }
@@ -2849,8 +2850,8 @@
 /* 2. THẺ ĐỀ THI THỬ (MOCK EXAM CARD) */
 article.card.mock-exam-card {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.78) 0%, rgba(30, 41, 59, 0.62) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 16px !important;
   padding: 24px !important;
@@ -2867,15 +2868,15 @@ article.card.mock-exam-card::before {
   left: 0;
   right: 0;
   height: 2px;
-  background: linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.60) 50%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(244, 63, 94, 0.60) 50%, transparent 100%);
   opacity: 0;
   transition: opacity 0.25s ease;
 }
 
 article.card.mock-exam-card:hover {
   transform: translateY(-3px) !important;
-  border-color: rgba(245, 158, 11, 0.45) !important;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 0 24px rgba(245, 158, 11, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
+  border-color: rgba(244, 63, 94, 0.45) !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45), 0 0 24px rgba(244, 63, 94, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
 }
 
 article.card.mock-exam-card:hover::before {
@@ -2914,10 +2915,10 @@ article.card.mock-exam-card p:has(+ p) {
   align-items: center !important;
   gap: 8px !important;
   padding: 8px 14px !important;
-  background: rgba(245, 158, 11, 0.12) !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(244, 63, 94, 0.12) !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
   border-radius: 8px !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   margin: 4px 0 8px !important;
@@ -2925,28 +2926,29 @@ article.card.mock-exam-card p:has(+ p) {
 }
 
 article.card.mock-exam-card button.primary {
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%) !important;
-  color: #0F172A !important;
+  background-color: #E11D48 !important;
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%) !important;
+  color: #FFFFFF !important;
   font-weight: 700 !important;
   border: none !important;
   border-radius: 10px !important;
   padding: 10px 22px !important;
-  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+  box-shadow: 0 4px 16px rgba(225, 29, 72, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
   cursor: pointer !important;
   transition: all 0.2s ease !important;
   width: fit-content !important;
 }
 
 article.card.mock-exam-card button.primary:hover {
-  box-shadow: 0 6px 22px rgba(245, 158, 11, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.40) !important;
+  box-shadow: 0 6px 22px rgba(225, 29, 72, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.30) !important;
   transform: translateY(-1px) !important;
 }
 
 /* History Card */
 .mock-exam-catalog section.card {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.70) 0%, rgba(30, 41, 59, 0.55) 100%) !important;
-  backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 14px !important;
   padding: 20px 24px !important;
@@ -2962,8 +2964,8 @@ article.card.mock-exam-card button.primary:hover {
 
 .mock-exam-workspace section.card:has(fieldset) {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.78) 0%, rgba(30, 41, 59, 0.62) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: 16px !important;
   padding: 24px !important;
@@ -2992,10 +2994,10 @@ article.card.mock-exam-card button.primary:hover {
   align-items: center !important;
   gap: 8px !important;
   padding: 8px 14px !important;
-  background: rgba(245, 158, 11, 0.12) !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(244, 63, 94, 0.12) !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
   border-radius: 8px !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   margin: 4px 0 14px !important;
@@ -3015,10 +3017,10 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .mock-exam-workspace textarea:focus-visible {
-  outline: 2px solid #F59E0B !important;
+  outline: 2px solid #F43F5E !important;
   outline-offset: 1px !important;
-  border-color: #F59E0B !important;
-  box-shadow: 0 0 16px rgba(245, 158, 11, 0.25) !important;
+  border-color: #F43F5E !important;
+  box-shadow: 0 0 16px rgba(244, 63, 94, 0.25) !important;
 }
 
 /* 5. KHUNG XEM ĐÁP ÁN + GIẢI THÍCH (SOLUTIONMARKDOWN / RATIONALES) SAU KHI NỘP BÀI */
@@ -3030,9 +3032,9 @@ article.card.mock-exam-card button.primary:hover {
 /* Score Summary Card */
 .mock-exam-result > section.card:first-of-type {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.70) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
   border-radius: 16px !important;
   padding: 26px !important;
   box-shadow: 0 10px 36px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
@@ -3050,28 +3052,28 @@ article.card.mock-exam-card button.primary:hover {
   display: block !important;
   font-size: clamp(2rem, 4vw, 2.8rem) !important;
   font-weight: 800 !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-variant-numeric: tabular-nums !important;
-  text-shadow: 0 0 24px rgba(245, 158, 11, 0.40) !important;
+  text-shadow: 0 0 24px rgba(244, 63, 94, 0.40) !important;
   margin: 6px 0 !important;
 }
 
 .mock-exam-result > section.card:first-of-type button {
-  background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%) !important;
-  color: #0F172A !important;
+  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%) !important;
+  color: #FFFFFF !important;
   font-weight: 700 !important;
   border: none !important;
   border-radius: 10px !important;
   padding: 12px 28px !important;
-  box-shadow: 0 4px 18px rgba(245, 158, 11, 0.40) !important;
+  box-shadow: 0 4px 18px rgba(225, 29, 72, 0.40) !important;
   cursor: pointer !important;
 }
 
 /* Question Review Cards */
 .mock-exam-result article.card {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(30, 41, 59, 0.58) 100%) !important;
-  backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
   border: 1px solid rgba(255, 255, 255, 0.10) !important;
   border-radius: 14px !important;
   padding: 20px 24px !important;
@@ -3113,9 +3115,8 @@ article.card.mock-exam-card button.primary:hover {
 /* Rationale SafeMarkdown Container */
 .mock-exam-result article.card .safe-markdown {
   background: rgba(15, 23, 42, 0.75) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-left: 3px solid #F59E0B !important;
-  border-radius: 8px !important;
+  border: 1px solid rgba(244, 63, 94, 0.32) !important;
+  border-radius: 10px !important;
   padding: 12px 16px !important;
   margin-top: 10px !important;
   color: #CBD5E1 !important;
@@ -3126,9 +3127,9 @@ article.card.mock-exam-card button.primary:hover {
 /* Complete Solution Markdown Collapsible (details.card) */
 .mock-exam-result details.card {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.80) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(245, 158, 11, 0.30) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(244, 63, 94, 0.30) !important;
   border-radius: 14px !important;
   padding: 18px 24px !important;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
@@ -3138,14 +3139,14 @@ article.card.mock-exam-card button.primary:hover {
   cursor: pointer !important;
   font-weight: 700 !important;
   font-size: 1.05rem !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   padding: 4px 0 !important;
   outline: none !important;
   transition: color 0.2s ease !important;
 }
 
 .mock-exam-result details.card summary:hover {
-  color: #FBBF24 !important;
+  color: #FB7185 !important;
 }
 
 .mock-exam-result details.card[open] summary {
@@ -3165,15 +3166,15 @@ article.card.mock-exam-card button.primary:hover {
 :is(.mock-exam-catalog, .mock-exam-workspace, .mock-exam-result) input:focus-visible,
 :is(.mock-exam-catalog, .mock-exam-workspace, .mock-exam-result) select:focus-visible,
 :is(.mock-exam-catalog, .mock-exam-workspace, .mock-exam-result) summary:focus-visible {
-  outline: 2px solid #F59E0B !important;
+  outline: 2px solid #F43F5E !important;
   outline-offset: 2px !important;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.30), 0 0 14px rgba(245, 158, 11, 0.25) !important;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.30), 0 0 14px rgba(244, 63, 94, 0.25) !important;
 }
 
 /* ==========================================================================
    QUEUE-17: iOS 18 LIQUID GLASS FOR LEARNING HISTORY, WRITING FEEDBACK,
    LOCAL SPEAKING & PRODUCT FEEDBACK
-   Deep Navy (#070B14) + Cyan (#38BDF8) + Warm Amber (#F59E0B)
+   Deep Navy (#070B14) + Cyan (#38BDF8) + Warm Amber (#F43F5E)
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -3181,8 +3182,8 @@ article.card.mock-exam-card button.primary:hover {
    -------------------------------------------------------------------------- */
 .work-feedback {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.70) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(56, 189, 248, 0.25) !important;
   border-radius: 18px !important;
   padding: 24px !important;
@@ -3203,11 +3204,11 @@ article.card.mock-exam-card button.primary:hover {
 /* Target Match Progress Capsule */
 .target-match-capsule {
   background: rgba(15, 23, 42, 0.65) !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
   border-radius: 14px !important;
   padding: 16px 20px !important;
   margin-bottom: 20px !important;
-  box-shadow: 0 4px 20px rgba(245, 158, 11, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 4px 20px rgba(244, 63, 94, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
 .target-match-header {
@@ -3226,7 +3227,7 @@ article.card.mock-exam-card button.primary:hover {
 .match-percent {
   font-size: 1.25rem !important;
   font-weight: 800 !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-variant-numeric: tabular-nums !important;
 }
 
@@ -3240,10 +3241,10 @@ article.card.mock-exam-card button.primary:hover {
 
 .target-match-meter-fill {
   height: 100% !important;
-  background: linear-gradient(90deg, #38BDF8 0%, #F59E0B 100%) !important;
+  background: linear-gradient(90deg, #38BDF8 0%, #F43F5E 100%) !important;
   border-radius: 9999px !important;
   transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45) !important;
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.45) !important;
 }
 
 /* Observed Strengths Cards */
@@ -3298,8 +3299,7 @@ article.card.mock-exam-card button.primary:hover {
 
 .issue-card {
   background: rgba(15, 23, 42, 0.70) !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
-  border-left: 4px solid #F59E0B !important;
+  border: 1px solid rgba(244, 63, 94, 0.38) !important;
   border-radius: 12px !important;
   padding: 16px 20px !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25) !important;
@@ -3349,7 +3349,7 @@ article.card.mock-exam-card button.primary:hover {
 /* Mnemonic Tips Deck */
 .mnemonic-tips-deck {
   background: linear-gradient(135deg, rgba(30, 41, 59, 0.75) 0%, rgba(15, 23, 42, 0.85) 100%) !important;
-  border: 1px solid rgba(245, 158, 11, 0.30) !important;
+  border: 1px solid rgba(244, 63, 94, 0.30) !important;
   border-radius: 14px !important;
   padding: 18px 20px !important;
   margin-top: 20px !important;
@@ -3360,7 +3360,7 @@ article.card.mock-exam-card button.primary:hover {
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-size: 1rem !important;
   font-weight: 700 !important;
   margin: 0 0 14px !important;
@@ -3400,7 +3400,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .mnemonic-pinyin {
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-weight: 600 !important;
   font-size: 0.95rem !important;
 }
@@ -3419,7 +3419,8 @@ article.card.mock-exam-card button.primary:hover {
   display: flex !important;
   flex-direction: column !important;
   gap: 24px !important;
-  max-width: 1100px !important;
+  width: 100% !important;
+  max-width: 1120px !important;
   margin: 0 auto !important;
   padding: 16px 20px 48px !important;
 }
@@ -3437,8 +3438,8 @@ article.card.mock-exam-card button.primary:hover {
   display: inline-flex !important;
   padding: 4px !important;
   background: rgba(15, 23, 42, 0.75) !important;
-  backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
   border: 1px solid rgba(56, 189, 248, 0.25) !important;
   border-radius: 9999px !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
@@ -3466,7 +3467,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .history-pill-btn.active {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25) 0%, rgba(245, 158, 11, 0.20) 100%) !important;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25) 0%, rgba(244, 63, 94, 0.20) 100%) !important;
   border: 1px solid rgba(56, 189, 248, 0.45) !important;
   color: #38BDF8 !important;
   font-weight: 700 !important;
@@ -3498,8 +3499,8 @@ article.card.mock-exam-card button.primary:hover {
   gap: 16px !important;
   padding: 18px 22px !important;
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.80) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(56, 189, 248, 0.20) !important;
   border-radius: 16px !important;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
@@ -3531,8 +3532,8 @@ article.card.mock-exam-card button.primary:hover {
 /* History Section Panels */
 .history-section-panel {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.80) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(56, 189, 248, 0.20) !important;
   border-radius: 18px !important;
   padding: 22px 24px !important;
@@ -3643,11 +3644,11 @@ article.card.mock-exam-card button.primary:hover {
 .history-score-pill.score-mid,
 .score-pill.score-mid,
 .score-mid {
-  background: rgba(245, 158, 11, 0.12) !important;
+  background: rgba(244, 63, 94, 0.12) !important;
   border: none !important;
   outline: none !important;
   box-shadow: none !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
 }
 
 .history-score-pill.score-low,
@@ -3699,8 +3700,8 @@ article.card.mock-exam-card button.primary:hover {
    -------------------------------------------------------------------------- */
 .local-recordings {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.70) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(56, 189, 248, 0.25) !important;
   border-radius: 18px !important;
   padding: 24px !important;
@@ -3773,8 +3774,7 @@ article.card.mock-exam-card button.primary:hover {
 .speaking-sample-passage {
   padding: 14px 18px !important;
   background: rgba(15, 23, 42, 0.65) !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-  border-left: 3px solid #38BDF8 !important;
+  border: 1px solid rgba(96, 165, 250, 0.35) !important;
   border-radius: 10px !important;
   font-size: 1.1rem !important;
   line-height: 1.6 !important;
@@ -3785,7 +3785,7 @@ article.card.mock-exam-card button.primary:hover {
 /* Articulation & Tongue Placement Guide */
 .articulation-guide-card {
   background: linear-gradient(135deg, rgba(30, 41, 59, 0.65) 0%, rgba(15, 23, 42, 0.75) 100%) !important;
-  border: 1px solid rgba(245, 158, 11, 0.30) !important;
+  border: 1px solid rgba(244, 63, 94, 0.30) !important;
   border-radius: 14px !important;
   padding: 16px 18px !important;
   margin-bottom: 20px !important;
@@ -3795,7 +3795,7 @@ article.card.mock-exam-card button.primary:hover {
   display: flex !important;
   align-items: center !important;
   gap: 8px !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-size: 0.95rem !important;
   font-weight: 700 !important;
   margin-bottom: 12px !important;
@@ -3826,7 +3826,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .articulation-pinyin {
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-weight: 600 !important;
 }
 
@@ -3928,7 +3928,7 @@ article.card.mock-exam-card button.primary:hover {
   flex: 1 !important;
   min-height: 4px !important;
   border-radius: 4px !important;
-  background: linear-gradient(180deg, #F59E0B 0%, #38BDF8 100%) !important;
+  background: linear-gradient(180deg, #F43F5E 0%, #38BDF8 100%) !important;
   transition: height 0.08s ease !important;
 }
 
@@ -3941,7 +3941,7 @@ article.card.mock-exam-card button.primary:hover {
 
 .mic-meter-bar {
   height: 100% !important;
-  background: linear-gradient(90deg, #38BDF8 0%, #F59E0B 100%) !important;
+  background: linear-gradient(90deg, #38BDF8 0%, #F43F5E 100%) !important;
   border-radius: 9999px !important;
   transition: width 0.08s ease !important;
 }
@@ -3980,7 +3980,7 @@ article.card.mock-exam-card button.primary:hover {
 
 .speaking-comparison-card {
   background: rgba(15, 23, 42, 0.65) !important;
-  border: 1px solid rgba(245, 158, 11, 0.30) !important;
+  border: 1px solid rgba(244, 63, 94, 0.30) !important;
   border-radius: 12px !important;
   padding: 16px !important;
   margin: 16px 0 !important;
@@ -4017,7 +4017,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .missing-words-list {
-  color: #F59E0B !important;
+  color: #F43F5E !important;
 }
 
 .extra-words-list {
@@ -4057,7 +4057,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .coach-phoneme {
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-size: 15px !important;
 }
 
@@ -4088,8 +4088,8 @@ article.card.mock-exam-card button.primary:hover {
    -------------------------------------------------------------------------- */
 .product-feedback {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.70) 100%) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(56, 189, 248, 0.25) !important;
   border-radius: 18px !important;
   padding: 24px !important;
@@ -4105,7 +4105,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .feedback-char-counter .near-limit {
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-weight: 700 !important;
 }
 
@@ -4147,9 +4147,9 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .feedback-status-pill.status-triaged {
-  background: rgba(245, 158, 11, 0.15) !important;
-  border: 1px solid rgba(245, 158, 11, 0.40) !important;
-  color: #F59E0B !important;
+  background: rgba(244, 63, 94, 0.15) !important;
+  border: 1px solid rgba(244, 63, 94, 0.40) !important;
+  color: #F43F5E !important;
 }
 
 .feedback-status-pill.status-closed {
@@ -4176,9 +4176,9 @@ article.card.mock-exam-card button.primary:hover {
 :is(.work-feedback, .private-history-container, .local-recordings, .product-feedback, .quick-srs-widget) select:focus-visible,
 :is(.work-feedback, .private-history-container, .local-recordings, .product-feedback, .quick-srs-widget) textarea:focus-visible,
 :is(.work-feedback, .private-history-container, .local-recordings, .product-feedback, .quick-srs-widget) summary:focus-visible {
-  outline: 2px solid #F59E0B !important;
+  outline: 2px solid #F43F5E !important;
   outline-offset: 2px !important;
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.30), 0 0 14px rgba(245, 158, 11, 0.25) !important;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.30), 0 0 14px rgba(244, 63, 94, 0.25) !important;
 }
 
 /* ==========================================================================
@@ -4189,8 +4189,8 @@ article.card.mock-exam-card button.primary:hover {
   margin: 1.75rem 0 2.25rem 0;
   padding: 1.75rem;
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.65) 0%, rgba(7, 11, 20, 0.85) 100%);
-  backdrop-filter: blur(28px) saturate(190%);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
+  backdrop-filter: blur(28px) saturate(190%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 24px;
   box-shadow: 0 20px 48px -12px rgba(0, 0, 0, 0.60), inset 0 1px 0 rgba(255, 255, 255, 0.22);
@@ -4206,7 +4206,7 @@ article.card.mock-exam-card button.primary:hover {
   right: -80px;
   width: 260px;
   height: 260px;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.16) 0%, transparent 70%);
+  background: radial-gradient(circle, rgba(244, 63, 94, 0.16) 0%, transparent 70%);
   pointer-events: none;
   border-radius: 50%;
   filter: blur(28px);
@@ -4246,15 +4246,15 @@ article.card.mock-exam-card button.primary:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(245, 158, 11, 0.08) 100%);
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  color: #F59E0B;
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.18) 0%, rgba(244, 63, 94, 0.08) 100%);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+  color: #F43F5E;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   padding: 0.3rem 0.75rem;
   border-radius: 9999px;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.20);
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.20);
 }
 
 .srs-mode-tabs {
@@ -4275,7 +4275,7 @@ article.card.mock-exam-card button.primary:hover {
   padding: 0.4rem 0.9rem;
   border-radius: 9999px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .srs-mode-tab:hover {
@@ -4293,9 +4293,7 @@ article.card.mock-exam-card button.primary:hover {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 700;
-  background: linear-gradient(135deg, #FFFFFF 30%, #E2E8F0 70%, #CBD5E1 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text, #F8FAFC);
   letter-spacing: -0.01em;
 }
 
@@ -4332,9 +4330,9 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .srs-course-pill-btn.is-active {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.45);
-  color: #F59E0B;
+  background: rgba(244, 63, 94, 0.15);
+  border-color: rgba(244, 63, 94, 0.45);
+  color: #F43F5E;
   font-weight: 600;
 }
 
@@ -4364,10 +4362,10 @@ article.card.mock-exam-card button.primary:hover {
 
 .srs-progress-bar-fill {
   height: 100%;
-  background: linear-gradient(90deg, #38BDF8 0%, #F59E0B 100%);
+  background: linear-gradient(90deg, #38BDF8 0%, #F43F5E 100%);
   border-radius: 9999px;
-  transition: width 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.40);
+  transition: width 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.40);
 }
 
 .srs-card-perspective-box {
@@ -4381,7 +4379,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .srs-card-perspective-box:focus-visible .srs-card-3d-inner {
-  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.50), 0 0 25px rgba(245, 158, 11, 0.35);
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.50), 0 0 25px rgba(244, 63, 94, 0.35);
 }
 
 .srs-card-3d-inner {
@@ -4390,7 +4388,7 @@ article.card.mock-exam-card button.primary:hover {
   min-height: 310px;
   transform-style: preserve-3d;
   -webkit-transform-style: preserve-3d;
-  transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
   border-radius: 20px;
 }
 
@@ -4446,9 +4444,9 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .srs-category-tag.category-hanzi {
-  background: rgba(245, 158, 11, 0.15);
-  border-color: rgba(245, 158, 11, 0.35);
-  color: #F59E0B;
+  background: rgba(244, 63, 94, 0.15);
+  border-color: rgba(244, 63, 94, 0.35);
+  color: #F43F5E;
 }
 
 .srs-category-tag.category-vocab {
@@ -4578,7 +4576,7 @@ article.card.mock-exam-card button.primary:hover {
   padding: 0.75rem 0.5rem;
   border-radius: 14px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   border: 1px solid transparent;
   outline: none;
 }
@@ -4620,14 +4618,14 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .srs-rate-easy {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18) 0%, rgba(245, 158, 11, 0.08) 100%);
-  color: #F59E0B;
-  border-color: rgba(245, 158, 11, 0.35);
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.18) 0%, rgba(244, 63, 94, 0.08) 100%);
+  color: #F43F5E;
+  border-color: rgba(244, 63, 94, 0.35);
 }
 .srs-rate-easy:hover {
-  background: rgba(245, 158, 11, 0.28);
-  border-color: #F59E0B;
-  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+  background: rgba(244, 63, 94, 0.28);
+  border-color: #F43F5E;
+  box-shadow: 0 6px 18px rgba(244, 63, 94, 0.35);
   transform: translateY(-2px);
 }
 
@@ -4637,10 +4635,10 @@ article.card.mock-exam-card button.primary:hover {
   margin: 1rem auto;
   padding: 2rem;
   background: linear-gradient(145deg, rgba(30, 41, 59, 0.60) 0%, rgba(15, 23, 42, 0.85) 100%);
-  border: 1px solid rgba(245, 158, 11, 0.30);
+  border: 1px solid rgba(244, 63, 94, 0.30);
   border-radius: 20px;
   text-align: center;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.50), 0 0 25px rgba(245, 158, 11, 0.15);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.50), 0 0 25px rgba(244, 63, 94, 0.15);
 }
 
 .srs-celebrate-icon {
@@ -4665,7 +4663,7 @@ article.card.mock-exam-card button.primary:hover {
 .srs-stat-box .metric {
   font-size: 1.75rem;
   font-weight: 800;
-  color: #F59E0B;
+  color: #F43F5E;
   display: block;
 }
 
@@ -4707,14 +4705,14 @@ article.card.mock-exam-card button.primary:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.40);
-  color: #F59E0B;
+  background: rgba(244, 63, 94, 0.15);
+  border: 1px solid rgba(244, 63, 94, 0.40);
+  color: #F43F5E;
   padding: 0.3rem 0.8rem;
   border-radius: 9999px;
   font-weight: 700;
   font-size: 13px;
-  box-shadow: 0 0 10px rgba(245, 158, 11, 0.20);
+  box-shadow: 0 0 10px rgba(244, 63, 94, 0.20);
 }
 
 .reflex-target-card {
@@ -4783,7 +4781,7 @@ article.card.mock-exam-card button.primary:hover {
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(56, 189, 248, 0.20);
-  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .reflex-placed-tile:hover {
@@ -4811,7 +4809,7 @@ article.card.mock-exam-card button.primary:hover {
   font-weight: 600;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.30);
-  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .reflex-tile-btn:hover {
@@ -4949,14 +4947,14 @@ article.card.mock-exam-card button.primary:hover {
 
 /* ==========================================================================
    QUEUE-29: SAGITTAL VOCAL TRACT & TONE PITCH CONTOUR VISUALIZERS
-   iOS 18 Liquid Glass (Deep Navy + Cyan #38BDF8 + Warm Amber #F59E0B)
+   iOS 18 Liquid Glass (Deep Navy + Cyan #38BDF8 + Warm Amber #F43F5E)
    Zero 320px Horizontal Overflow
    ========================================================================== */
 
 .phonetic-visualizer-accordion {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.70) 0%, rgba(30, 41, 59, 0.60) 100%) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
   border: 1px solid rgba(56, 189, 248, 0.28) !important;
   border-radius: 18px !important;
   padding: 16px 20px !important;
@@ -5006,8 +5004,8 @@ article.card.mock-exam-card button.primary:hover {
 .sagittal-vocal-tract-card,
 .tone-pitch-contour-card {
   background: rgba(15, 23, 42, 0.65) !important;
-  backdrop-filter: blur(20px) !important;
   -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
   border-radius: 16px !important;
   padding: 18px 20px !important;
@@ -5109,7 +5107,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .phoneme-pill-label {
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-weight: 800 !important;
 }
 
@@ -5173,7 +5171,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .steps-phoneme-badge {
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-weight: 800 !important;
   font-size: 1.1rem !important;
 }
@@ -5214,7 +5212,7 @@ article.card.mock-exam-card button.primary:hover {
   width: 22px !important;
   height: 22px !important;
   border-radius: 50% !important;
-  background: #F59E0B !important;
+  background: #F43F5E !important;
   color: #0F172A !important;
   font-weight: 800 !important;
   font-size: 12px !important;
@@ -5382,7 +5380,7 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .intonation-badge.fall-rise {
-  color: #F59E0B !important;
+  color: #F43F5E !important;
 }
 
 .intonation-usage {
@@ -5448,7 +5446,7 @@ article.card.mock-exam-card button.primary:hover {
 
 /* ==========================================================================
    QUEUE-30: CHINESE SCRIPT VARIANT SWITCHER & SINO-VIETNAMESE MORPHEME INSPECTOR
-   iOS 18 Liquid Glass (Deep Navy + Cyan #38BDF8 + Warm Amber #F59E0B)
+   iOS 18 Liquid Glass (Deep Navy + Cyan #38BDF8 + Warm Amber #F43F5E)
    ========================================================================== */
 
 /* 1. Chinese Script Variant Switcher (Giản thể / Phồn thể / Song song) */
@@ -5460,8 +5458,8 @@ article.card.mock-exam-card button.primary:hover {
   border-radius: 12px !important;
   background: rgba(15, 23, 42, 0.70) !important;
   border: 1px solid rgba(56, 189, 248, 0.25) !important;
-  backdrop-filter: blur(12px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
+  backdrop-filter: blur(12px) saturate(160%) !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
   user-select: none !important;
 }
@@ -5520,8 +5518,8 @@ article.card.mock-exam-card button.primary:hover {
   inset: 0 !important;
   z-index: 9999 !important;
   background: rgba(2, 6, 23, 0.78) !important;
-  backdrop-filter: blur(16px) saturate(180%) !important;
   -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -5574,8 +5572,8 @@ article.card.mock-exam-card button.primary:hover {
   justify-content: space-between !important;
   padding: 16px 20px !important;
   background: rgba(15, 23, 42, 0.85) !important;
-  backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
 }
 
@@ -5739,16 +5737,16 @@ article.card.mock-exam-card button.primary:hover {
   gap: 8px !important;
   padding: 6px 12px !important;
   border-radius: 10px !important;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(217, 119, 6, 0.25)) !important;
-  border: 1px solid rgba(245, 158, 11, 0.45) !important;
-  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.15) !important;
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.18), rgba(225, 29, 72, 0.25)) !important;
+  border: 1px solid rgba(244, 63, 94, 0.45) !important;
+  box-shadow: 0 2px 8px rgba(244, 63, 94, 0.15) !important;
   width: fit-content !important;
 }
 
 .sino-label {
   font-size: 11px !important;
   font-weight: 700 !important;
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
   letter-spacing: 0.04em !important;
 }
 
@@ -5836,7 +5834,7 @@ article.card.mock-exam-card button.primary:hover {
 .radical-sv-text {
   font-size: 14px !important;
   font-weight: 700 !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
 }
 
 .radical-pinyin-text {
@@ -5952,7 +5950,7 @@ article.card.mock-exam-card button.primary:hover {
   align-items: center !important;
   gap: 6px !important;
   font-size: 12px !important;
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
   margin-bottom: 4px !important;
 }
 
@@ -6052,7 +6050,7 @@ article.card.mock-exam-card button.primary:hover {
 
 /* ==========================================================================
    QUEUE-31: ENROLLMENT FOCUS SELECTOR & MISTAKE CLINIC MNEMONIC HUB
-   iOS 18 Liquid Glass (Deep Navy + Cyan #38BDF8 + Warm Amber #F59E0B)
+   iOS 18 Liquid Glass (Deep Navy + Cyan #38BDF8 + Warm Amber #F43F5E)
    ========================================================================== */
 
 /* 1. Enrollment Focus Selector (DirectActionDeck) */
@@ -6062,8 +6060,8 @@ article.card.mock-exam-card button.primary:hover {
   border-radius: 16px !important;
   background: rgba(15, 23, 42, 0.65) !important;
   border: 1px solid rgba(56, 189, 248, 0.22) !important;
-  backdrop-filter: blur(14px) saturate(160%) !important;
   -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
   display: flex !important;
   flex-direction: column !important;
@@ -6102,10 +6100,10 @@ article.card.mock-exam-card button.primary:hover {
 
 .focus-pills-track {
   display: flex !important;
+  flex-wrap: wrap !important;
   gap: 8px !important;
-  overflow-x: auto !important;
+  overflow-x: visible !important;
   padding-bottom: 2px !important;
-  scrollbar-width: thin !important;
 }
 
 .focus-pill-btn {
@@ -6161,14 +6159,14 @@ article.card.mock-exam-card button.primary:hover {
   padding: 6px 10px !important;
   border-radius: 8px !important;
   background: rgba(2, 6, 23, 0.40) !important;
-  border-left: 3px solid #38BDF8 !important;
+  border: 1px solid rgba(96, 165, 250, 0.32) !important;
 }
 
 /* Focus Highlights in deck-goal-banner */
 .smart-auto-highlight {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(217, 119, 6, 0.22)) !important;
-  border: 1px solid rgba(245, 158, 11, 0.40) !important;
-  color: #FCD34D !important;
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.15), rgba(225, 29, 72, 0.22)) !important;
+  border: 1px solid rgba(244, 63, 94, 0.40) !important;
+  color: #FDA4AF !important;
 }
 
 .communication-highlight {
@@ -6235,9 +6233,9 @@ article.card.mock-exam-card button.primary:hover {
 .clinic-count-badge {
   font-size: 11px !important;
   font-weight: 700 !important;
-  color: #F59E0B !important;
-  background: rgba(245, 158, 11, 0.15) !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  color: #F43F5E !important;
+  background: rgba(244, 63, 94, 0.15) !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
   padding: 2px 8px !important;
   border-radius: 6px !important;
 }
@@ -6255,7 +6253,7 @@ article.card.mock-exam-card button.primary:hover {
   padding: 16px !important;
   border-radius: 16px !important;
   background: linear-gradient(165deg, rgba(30, 41, 59, 0.65), rgba(15, 23, 42, 0.85)) !important;
-  border: 1px solid rgba(245, 158, 11, 0.30) !important;
+  border: 1px solid rgba(244, 63, 94, 0.30) !important;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
   display: flex !important;
   flex-direction: column !important;
@@ -6343,15 +6341,15 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .mnemonic-tag {
-  color: #FCD34D !important;
+  color: #FDA4AF !important;
 }
 
 .clinic-evidence-text {
   margin: 0 !important;
   padding: 4px 8px !important;
   background: rgba(239, 68, 68, 0.10) !important;
-  border-left: 3px solid #EF4444 !important;
-  border-radius: 4px !important;
+  border: 1px solid rgba(239, 68, 68, 0.40) !important;
+  border-radius: 6px !important;
   font-size: 13px !important;
   color: #FCA5A5 !important;
   font-style: normal !important;
@@ -6359,19 +6357,19 @@ article.card.mock-exam-card button.primary:hover {
 
 .clinic-correct-text {
   font-size: 14px !important;
-  color: #38BDF8 !important;
+  color: #60A5FA !important;
   font-weight: 700 !important;
   padding: 4px 8px !important;
-  background: rgba(56, 189, 248, 0.10) !important;
-  border-left: 3px solid #38BDF8 !important;
-  border-radius: 4px !important;
+  background: rgba(96, 165, 250, 0.10) !important;
+  border: 1px solid rgba(96, 165, 250, 0.38) !important;
+  border-radius: 6px !important;
   display: inline-block !important;
 }
 
 .clinic-step-box.mnemonic-step {
   grid-column: 1 / -1 !important;
-  background: rgba(245, 158, 11, 0.06) !important;
-  border-color: rgba(245, 158, 11, 0.25) !important;
+  background: rgba(244, 63, 94, 0.06) !important;
+  border-color: rgba(244, 63, 94, 0.25) !important;
 }
 
 .mnemonic-tag-row {
@@ -6387,9 +6385,9 @@ article.card.mock-exam-card button.primary:hover {
   font-weight: 700 !important;
   padding: 1px 6px !important;
   border-radius: 4px !important;
-  background: rgba(245, 158, 11, 0.15) !important;
-  color: #F59E0B !important;
-  border: 1px solid rgba(245, 158, 11, 0.35) !important;
+  background: rgba(244, 63, 94, 0.15) !important;
+  color: #F43F5E !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
 }
 
 .clinic-mnemonic-text {
@@ -6416,9 +6414,9 @@ article.card.mock-exam-card button.primary:hover {
   gap: 6px !important;
   padding: 8px 14px !important;
   border-radius: 10px !important;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.20), rgba(217, 119, 6, 0.32)) !important;
-  border: 1px solid rgba(245, 158, 11, 0.50) !important;
-  color: #FCD34D !important;
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.20), rgba(225, 29, 72, 0.32)) !important;
+  border: 1px solid rgba(244, 63, 94, 0.50) !important;
+  color: #FDA4AF !important;
   font-size: 12px !important;
   font-weight: 700 !important;
   cursor: pointer !important;
@@ -6426,8 +6424,8 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .clinic-retry-btn:hover {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.30), rgba(217, 119, 6, 0.45)) !important;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.40) !important;
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.30), rgba(225, 29, 72, 0.45)) !important;
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.40) !important;
   transform: translateY(-1px) !important;
 }
 
@@ -6620,7 +6618,7 @@ article.card.mock-exam-card button.primary:hover {
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(245, 158, 11, 0.45) 0%, rgba(239, 68, 68, 0.20) 40%, rgba(239, 68, 68, 0) 70%);
+  background: radial-gradient(circle, rgba(244, 63, 94, 0.45) 0%, rgba(239, 68, 68, 0.20) 40%, rgba(239, 68, 68, 0) 70%);
   pointer-events: none;
   z-index: 0;
   animation: flameAuraPulse 2.4s ease-in-out infinite;
@@ -6677,11 +6675,11 @@ article.card.mock-exam-card button.primary:hover {
 .living-flame-container .flame-streak-number {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
   font-weight: 800 !important;
-  color: #F59E0B !important;
+  color: #F43F5E !important;
   font-size: 1.15em !important;
   line-height: 1 !important;
   letter-spacing: -0.02em !important;
-  text-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
+  text-shadow: 0 0 10px rgba(244, 63, 94, 0.45);
 }
 
 .living-flame-container .flame-streak-label {
@@ -7005,5 +7003,769 @@ article.card.mock-exam-card button.primary:hover {
   transform: none !important;
   transition: none !important;
   animation: none !important;
+}
+
+/* 7. Light Mode Contrast Overrides for Library, Mock Exams, History, Speaking & Mistake Clinic */
+:root[data-theme="light"] .vault-hero-title {
+  color: #0A1124 !important;
+}
+:root[data-theme="light"] .instant-search-box input {
+  background: #FFFFFF !important;
+  border-color: rgba(10, 17, 36, 0.18) !important;
+  color: #0A1124 !important;
+  box-shadow: 0 2px 8px rgba(10, 17, 36, 0.06) !important;
+}
+:root[data-theme="light"] .vault-filter-panel,
+:root[data-theme="light"] .step-progression-card,
+:root[data-theme="light"] .enrollment-focus-selector {
+  background: #FFFFFF !important;
+  border-color: rgba(10, 17, 36, 0.14) !important;
+  color: #0A1124 !important;
+  box-shadow: 0 4px 16px rgba(10, 17, 36, 0.06) !important;
+}
+:root[data-theme="light"] .focus-selector-title,
+:root[data-theme="light"] .step-panel-title,
+:root[data-theme="light"] .srs-widget-title {
+  color: #0A1124 !important;
+}
+:root[data-theme="light"] .pillar-tab-btn,
+:root[data-theme="light"] .focus-pill-btn {
+  background: #F1F5F9 !important;
+  border-color: rgba(10, 17, 36, 0.14) !important;
+  color: #334155 !important;
+}
+:root[data-theme="light"] .pillar-tab-btn.active {
+  background: #FFFFFF !important;
+  border-color: var(--pillar-light-accent, #1D4ED8) !important;
+  color: var(--pillar-light-accent, #1D4ED8) !important;
+  box-shadow: 0 2px 10px rgba(10, 17, 36, 0.10) !important;
+}
+:root[data-theme="light"] .filter-pill-btn {
+  background: #F1F5F9 !important;
+  border-color: rgba(10, 17, 36, 0.14) !important;
+  color: #334155 !important;
+}
+:root[data-theme="light"] .filter-pill-btn:hover {
+  background: #E2E8F0 !important;
+  color: #0A1124 !important;
+}
+:root[data-theme="light"] .filter-pill-btn.active {
+  background: #1D4ED8 !important;
+  border-color: #1D4ED8 !important;
+  color: #FFFFFF !important;
+}
+:root[data-theme="light"] .vault-pillar-tag {
+  color: var(--pillar-light-accent, #1D4ED8) !important;
+  background-color: #F8FAFC !important;
+  border-color: var(--pillar-light-accent, #1D4ED8) !important;
+}
+:root[data-theme="light"] .vault-level-tag,
+:root[data-theme="light"] .vault-lang-tag {
+  background: #F1F5F9 !important;
+  border-color: rgba(10, 17, 36, 0.14) !important;
+  color: #334155 !important;
+}
+:root[data-theme="light"] .study-topic-btn {
+  background: #EFF6FF !important;
+  border-color: rgba(29, 78, 216, 0.35) !important;
+  color: #1D4ED8 !important;
+}
+:root[data-theme="light"] .study-topic-btn:hover {
+  background: #1D4ED8 !important;
+  border-color: #1D4ED8 !important;
+  color: #FFFFFF !important;
+}
+:root[data-theme="light"] .save-resource-btn {
+  background: #F8FAFC !important;
+  border-color: rgba(10, 17, 36, 0.16) !important;
+  color: #1E293B !important;
+}
+:root[data-theme="light"] .save-resource-btn.pinned {
+  background: #ECFDF5 !important;
+  border-color: #047857 !important;
+  color: #047857 !important;
+}
+:root[data-theme="light"] .vault-page-btn,
+:root[data-theme="light"] .page-nav-btn {
+  background: #F8FAFC !important;
+  border-color: rgba(10, 17, 36, 0.16) !important;
+  color: #0A1124 !important;
+}
+:root[data-theme="light"] .skill-indicator,
+:root[data-theme="light"] .pinyin-tag,
+:root[data-theme="light"] .step-badge-tag.sentence-tag {
+  color: #1D4ED8 !important;
+}
+:root[data-theme="light"] .stroke-count-tag {
+  color: #BE123C !important;
+}
+:root[data-theme="light"] .polyphony-tag {
+  color: #6D28D9 !important;
+}
+:root[data-theme="light"] .focus-active-badge {
+  background: #EFF6FF !important;
+  border-color: rgba(29, 78, 216, 0.32) !important;
+  color: #1D4ED8 !important;
+}
+:root[data-theme="light"] .focus-pill-btn:hover:not(.active) {
+  background: #E2E8F0 !important;
+  color: #0A1124 !important;
+}
+:root[data-theme="light"] .focus-pill-btn.active {
+  background: rgba(29, 78, 216, 0.12) !important;
+  border-color: #1D4ED8 !important;
+  color: #1D4ED8 !important;
+}
+:root[data-theme="light"] .focus-desc-callout {
+  background: #F8FAFC !important;
+  border-color: rgba(29, 78, 216, 0.30) !important;
+  color: #334155 !important;
+}
+:root[data-theme="light"] .smart-auto-highlight {
+  background: #FFF1F2 !important;
+  border-color: rgba(225, 29, 72, 0.32) !important;
+  color: #BE123C !important;
+}
+:root[data-theme="light"] :is(
+  article.card.mock-exam-card,
+  .mock-exam-result details.card,
+  .work-feedback,
+  .history-section-panel,
+  .local-recordings,
+  .reference-audio-card,
+  .issue-card,
+  .clinic-error-card,
+  .clinic-empty-card
+) {
+  background: #FFFFFF !important;
+  border-color: rgba(10, 17, 36, 0.12) !important;
+  box-shadow: 0 6px 20px rgba(10, 17, 36, 0.06) !important;
+}
+:root[data-theme="light"] :is(
+  article.card.mock-exam-card h2,
+  .mock-exam-result > section.card:first-of-type h2,
+  .mock-exam-result article.card h3,
+  .work-feedback h3,
+  .history-section-header h2,
+  .stat-num,
+  .local-recordings-header h3,
+  .clinic-deck-badge,
+  .clinic-lesson-name,
+  .issue-message,
+  .match-label,
+  .safe-inline-bold,
+  .safe-markdown-table th
+) {
+  color: #0A1124 !important;
+}
+:root[data-theme="light"] :is(
+  .stat-lbl,
+  .history-glass-table th,
+  .clinic-date-text,
+  .clinic-empty-text,
+  .issue-next,
+  .evidence-arrow,
+  .mock-exam-result article.card .safe-markdown,
+  .mock-exam-result details.card .safe-markdown
+) {
+  color: #334155 !important;
+}
+:root[data-theme="light"] :is(.target-match-capsule, .issue-evidence, .mock-exam-result article.card .safe-markdown) {
+  background: #F8FAFC !important;
+  border-color: rgba(10, 17, 36, 0.12) !important;
+}
+:root[data-theme="light"] .history-section-header,
+:root[data-theme="light"] .history-glass-table th {
+  border-bottom-color: rgba(10, 17, 36, 0.12) !important;
+}
+:root[data-theme="light"] .clinic-count-badge,
+:root[data-theme="light"] .mock-exam-result details.card summary {
+  color: #BE123C !important;
+}
+:root[data-theme="light"] .clinic-correct-text,
+:root[data-theme="light"] .issue-next strong,
+:root[data-theme="light"] article.card.mock-exam-card p:nth-of-type(1) {
+  color: #1D4ED8 !important;
+}
+:root[data-theme="light"] .evidence-orig {
+  color: #BE123C !important;
+}
+:root[data-theme="light"] .replacement-text {
+  color: #047857 !important;
+}
+
+/* Companion Pet Sanctuary & Cross-Lingual Lesson Search */
+.pet-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.pet-stage-card {
+  padding: 24px;
+  border-radius: 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+
+.pet-sanctuary-stage {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.pet-visual-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pet-visual-frame {
+  width: 100%;
+  min-height: 220px;
+  border-radius: 16px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.pet-3d-viewport {
+  width: 100%;
+  height: 240px;
+  cursor: grab;
+  outline: none;
+}
+
+.pet-3d-viewport:active {
+  cursor: grabbing;
+}
+
+.pet-vector-art {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  transition: transform 240ms ease;
+}
+
+.pet-vector-art.is-pulsing {
+  transform: translateY(-6px) scale(1.04);
+}
+
+.pet-stage-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.pet-stage-pills .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pet-controls-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.pet-identity-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pet-identity-row h2 {
+  margin: 0 0 4px;
+}
+
+.pet-vitals-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 14px;
+}
+
+.pet-vital-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pet-vital-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.pet-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.pet-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 220ms ease;
+}
+
+.pet-progress-fill.is-hunger {
+  background: #38bdf8;
+}
+
+.pet-progress-fill.is-mood {
+  background: #34d399;
+}
+
+.pet-progress-fill.is-bond {
+  background: #818cf8;
+}
+
+.pet-food-section h3 {
+  margin: 0 0 10px;
+  font-size: 1rem;
+}
+
+.pet-food-tray {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: 10px;
+}
+
+.pet-food-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+  transition: border-color 160ms ease, transform 160ms ease;
+}
+
+.pet-food-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.pet-food-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pet-food-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.pet-food-qty {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.pet-food-stats,
+.pet-food-action {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.pet-adopt-header h2 {
+  margin: 0 0 4px;
+}
+
+.pet-species-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 14px;
+  margin: 16px 0;
+}
+
+.pet-species-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+  min-width: 0;
+}
+
+.pet-species-option.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.pet-species-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pet-species-meta span {
+  font-size: 0.86rem;
+  color: var(--muted);
+}
+
+.pet-selected-mark {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-ink, #ffffff);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pet-adopt-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.pet-name-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.pet-missions-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pet-missions-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pet-missions-header h2 {
+  margin: 0;
+}
+
+.pet-cadence-tabs {
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  gap: 4px;
+}
+
+.pet-cadence-tab {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pet-cadence-tab.is-active {
+  background: var(--accent);
+  color: var(--on-ink, #ffffff);
+}
+
+.pet-missions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+}
+
+.pet-mission-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  min-width: 0;
+}
+
+.pet-mission-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.pet-mission-head h3 {
+  margin: 0;
+  font-size: 1.02rem;
+}
+
+.pet-mission-counter {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.pet-mission-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.pet-mission-rewards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pet-mission-rewards .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.pet-btn-compact {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+}
+
+.pet-claimed-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--success, #10b981);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(5, 8, 17, 0.72);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.modal-panel {
+  position: relative;
+  width: min(560px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px;
+  border-radius: 20px;
+  background: var(--surface-elevated, var(--surface));
+  color: var(--text);
+  border: 1px solid var(--border-strong, var(--border));
+  box-shadow: var(--shadow-lg);
+}
+
+.pet-share-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pet-share-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pet-share-modal-header h3 {
+  margin: 0;
+}
+
+.pet-modal-close {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pet-action-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 16px;
+  border-radius: var(--radius-md, 10px);
+  font-weight: 600;
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+  color: var(--on-ink, #ffffff);
+  border: 1px solid var(--accent-border);
+  text-decoration: none;
+  box-shadow: 0 4px 14px var(--accent-soft);
+}
+
+.pet-action-link:hover {
+  color: var(--on-ink, #ffffff);
+  transform: translateY(-1px);
+}
+
+.pet-share-preview {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+}
+
+.pet-share-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.pet-share-notice {
+  margin: 0;
+  color: var(--success, #10b981);
+  font-weight: 600;
+}
+
+.dashboard-pet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.dashboard-pet-chip:hover {
+  border-color: var(--accent);
+}
+
+.lesson-search-bar-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  margin-bottom: 18px;
+  min-width: 0;
+}
+
+.lesson-search-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.lesson-search-input-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.lesson-search-results {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 10px;
+}
+
+.lesson-search-hit {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.lesson-search-hit-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.lesson-search-hit-cta {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent-text, var(--accent));
+}
+
+.lesson-search-hit:hover {
+  border-color: var(--accent);
+}
+
+.lesson-search-hit-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+@media (max-width: 720px) {
+  .pet-sanctuary-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 

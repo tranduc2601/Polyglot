@@ -229,7 +229,7 @@ function AccountHistory() {
           />
         ) : (
           <div className="clinic-empty-card card glass-card">
-            <span className="clinic-empty-icon">✓</span>
+            <span className="clinic-empty-icon"><AppIcon name="check-circle" tone="emerald" size={20} /></span>
             <p className="clinic-empty-text">
               {locale === "vi"
                 ? "Tuyệt vời! Không ghi nhận lỗi sai tồn đọng trong các bài nộp gần đây."
@@ -237,6 +237,10 @@ function AccountHistory() {
                   ? "太棒了！近期作答记录中未发现遗留错误。"
                   : "Great job! No unresolved mistakes found in your recent submissions."}
             </p>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <button type="button" className="primary" onClick={() => go("courses")}>{t("courses")}</button>
+              <button type="button" onClick={() => go("home")}>{t("home")}</button>
+            </div>
           </div>
         )}
       </section>
@@ -352,7 +356,16 @@ function AccountHistory() {
             </table>
           </div>
         ) : (
-          !attempts.loading && !attempts.error && <Empty>{copy.empty}</Empty>
+          !attempts.loading && !attempts.error && (
+            <div style={{ display: "grid", gap: "8px" }}>
+              <Empty>{copy.empty}</Empty>
+              <div>
+                <button type="button" className="primary" onClick={() => go("courses")}>
+                  {t("courses")}
+                </button>
+              </div>
+            </div>
+          )
         )}
       </section>
 
@@ -360,7 +373,7 @@ function AccountHistory() {
       <section className="history-card-section" aria-labelledby="work-history-title">
         <div className="history-section-header">
           <span className="section-icon">
-            <AppIcon name="pen" tone="amber" size={20} />
+            <AppIcon name="pen" tone="rose" size={20} />
           </span>
           <h2 id="work-history-title">{copy.portfolio}</h2>
           {visibleWork && (
@@ -459,7 +472,16 @@ function AccountHistory() {
             </table>
           </div>
         ) : (
-          !work.loading && !work.error && <Empty>{copy.empty}</Empty>
+          !work.loading && !work.error && (
+            <div style={{ display: "grid", gap: "8px" }}>
+              <Empty>{copy.empty}</Empty>
+              <div>
+                <button type="button" onClick={() => go("courses")}>
+                  {t("courses")}
+                </button>
+              </div>
+            </div>
+          )
         )}
       </section>
 
@@ -467,7 +489,7 @@ function AccountHistory() {
       <section className="history-card-section" aria-label={practice.speaking}>
         <div className="history-section-header">
           <span className="section-icon">
-            <AppIcon name="mic" tone="amber" size={20} />
+            <AppIcon name="mic" tone="rose" size={20} />
           </span>
           <h2>{practice.speaking}</h2>
           {visibleSpeaking && (
@@ -515,7 +537,16 @@ function AccountHistory() {
             ))}
           </div>
         ) : (
-          !speaking.loading && !speaking.error && <Empty>{copy.empty}</Empty>
+          !speaking.loading && !speaking.error && (
+            <div style={{ display: "grid", gap: "8px" }}>
+              <Empty>{copy.empty}</Empty>
+              <div>
+                <button type="button" onClick={() => go("practice")}>
+                  {t("practice")}
+                </button>
+              </div>
+            </div>
+          )
         )}
       </section>
     </div>

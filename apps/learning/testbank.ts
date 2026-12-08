@@ -156,6 +156,10 @@ export async function createMockExamRepository(
     CREATE TABLE learning_mock_progress(attempt_id UUID PRIMARY KEY REFERENCES learning_mock_attempts(id),stage INTEGER NOT NULL CHECK(stage BETWEEN 0 AND 2));
     CREATE TABLE learning_mock_stage_commands(attempt_id UUID NOT NULL REFERENCES learning_mock_attempts(id),request_id UUID NOT NULL,input_hash TEXT NOT NULL,PRIMARY KEY(attempt_id,request_id));
   `);
+  await db.migrate(
+    "learning-mock-indexes-v5c-001",
+    "CREATE INDEX IF NOT EXISTS mock_attempts_open_expiry_idx ON learning_mock_attempts(user_id, expires_at) WHERE result IS NULL;",
+  );
   async function hydrate(tx:SqlClient,row:Row){
     if(row.content.adaptive){const state=(await tx.query<{stage:number}>('SELECT stage FROM learning_mock_progress WHERE attempt_id=$1',[row.id])).rows[0];if(!state)throw new AppError(503,'MOCK_EXAM_UNAVAILABLE','Missing adaptive state');row.progressStage=state.stage;}
     return row;
@@ -242,6 +246,24 @@ export async function createMockExamRepository(
     search: store.search,
     summary: store.summary,
     async issue(p: Principal, formId: string, command: IssueMockExam) {
+      const hasPrevious = (
+        await db.query(
+          "SELECT 1 FROM learning_mock_issue_commands WHERE user_id=$1 AND request_id=$2",
+          [p.userId, command.requestId],
+        )
+      ).rowCount;
+      const hasActive = hasPrevious
+        ? 1
+        : (
+            await db.query(
+              "SELECT 1 FROM learning_mock_attempts WHERE user_id=$1 AND form_id=$2 AND result IS NULL AND expires_at>clock_timestamp()",
+              [p.userId, formId],
+            )
+          ).rowCount;
+      const preloadedForm =
+        !hasPrevious && !hasActive
+          ? await store.get(formId, command.revision)
+          : undefined;
       return db.transaction(async (tx) => {
         if (db.mode === "postgres")
           await tx.query(
@@ -282,7 +304,7 @@ export async function createMockExamRepository(
             "Hoàn tất lượt đang làm trước khi đổi đề.",
           );
         if (!row) {
-          const form = await store.get(formId, command.revision);
+          const form = preloadedForm ?? (await store.get(formId, command.revision));
           if (
             form.status === "unavailable" ||
             (!form.questions.length && !form.subjectiveTasks.length)
@@ -339,12 +361,39 @@ export async function createMockExamRepository(
       });
     },
     async attempt(p: Principal, id: string) {
-      return db.transaction(async (tx) => {
-        const row = await owned(tx, p, id),
-          now = await clock(tx);
-        await expire(tx, row, now);
-        return view(row, now);
-      });
+      const readRow = (
+        await db.query<Row & { progress_stage: number | null }>(
+          `SELECT a.*, pr.stage AS progress_stage
+           FROM learning_mock_attempts a
+           LEFT JOIN learning_mock_progress pr ON pr.attempt_id=a.id
+           WHERE a.id=$1 AND a.user_id=$2`,
+          [id, p.userId],
+        )
+      ).rows[0];
+      if (!readRow)
+        throw new AppError(
+          404,
+          "MOCK_EXAM_NOT_FOUND",
+          "Không tìm thấy lượt thi.",
+        );
+      if (readRow.content.adaptive) {
+        if (readRow.progress_stage === null)
+          throw new AppError(503, "MOCK_EXAM_UNAVAILABLE", "Missing adaptive state");
+        readRow.progressStage = readRow.progress_stage;
+      }
+      const readNow = new Date(
+        (await db.query<{ value: Date }>("SELECT clock_timestamp() AS value"))
+          .rows[0]!.value,
+      );
+      if (!readRow.result && Date.parse(iso(readRow.expires_at)) <= readNow.getTime()) {
+        return db.transaction(async (tx) => {
+          const row = await owned(tx, p, id),
+            now = await clock(tx);
+          await expire(tx, row, now);
+          return view(row, now);
+        });
+      }
+      return view(readRow, readNow);
     },
     async save(p: Principal, id: string, command: SaveMockExam) {
       const result = await db.transaction(async (tx) => {
@@ -384,11 +433,28 @@ export async function createMockExamRepository(
       return result;
     },
     async rubric(p: Principal, id: string) {
-      return db.transaction(async tx => {
-        const row = await owned(tx, p, id);
-        if (!row.result) throw new AppError(409, "MOCK_ATTEMPT_ACTIVE", "Submit the attempt before comparing reference points.");
-        return row.result.subjectiveFeedback ?? evaluateMockSubjective(visibleSubjectiveForm(row.content), row.answers);
-      });
+      const row = (
+        await db.query<Pick<Row, "content" | "answers" | "result">>(
+          "SELECT content,answers,result FROM learning_mock_attempts WHERE id=$1 AND user_id=$2",
+          [id, p.userId],
+        )
+      ).rows[0];
+      if (!row)
+        throw new AppError(
+          404,
+          "MOCK_EXAM_NOT_FOUND",
+          "Không tìm thấy lượt thi.",
+        );
+      if (!row.result)
+        throw new AppError(
+          409,
+          "MOCK_ATTEMPT_ACTIVE",
+          "Submit the attempt before comparing reference points.",
+        );
+      return (
+        row.result.subjectiveFeedback ??
+        evaluateMockSubjective(visibleSubjectiveForm(row.content), row.answers)
+      );
     },
     async submit(p: Principal, id: string, command: SubmitMockExam) {
       return db.transaction(async (tx) => {
@@ -453,7 +519,7 @@ export async function createMockExamRepository(
       );
       const rows = (
         await db.query<Row>(
-          "SELECT * FROM learning_mock_attempts WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3",
+          "SELECT id,form_id,form_revision,(content-'solutionMarkdown') AS content,expires_at,result FROM learning_mock_attempts WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3",
           [p.userId, pageSize, (page - 1) * pageSize],
         )
       ).rows;

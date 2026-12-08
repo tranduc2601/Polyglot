@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="630" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#050811"/>
+      <stop offset="55%" stop-color="#0B1222"/>
+      <stop offset="100%" stop-color="#111B30"/>
+    </linearGradient>
+    <radialGradient id="roseGlow" cx="0.82" cy="0.24" r="0.45">
+      <stop offset="0%" stop-color="#E11D48" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#E11D48" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sapphireGlow" cx="0.18" cy="0.78" r="0.45">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#60A5FA" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#roseGlow)"/>
+  <rect width="1200" height="630" fill="url(#sapphireGlow)"/>
+  <rect x="48" y="48" width="1104" height="534" rx="28" fill="#0B1222" fill-opacity="0.72" stroke="#1E293B" stroke-width="2"/>
+  <circle cx="930" cy="315" r="148" stroke="#60A5FA" stroke-width="2.5" stroke-opacity="0.7"/>
+  <ellipse cx="930" cy="315" rx="68" ry="148" stroke="#60A5FA" stroke-width="2" stroke-opacity="0.55"/>
+  <path d="M782 315h296M806 242h248M806 388h248" stroke="#60A5FA" stroke-width="2" stroke-opacity="0.5"/>
+  <circle cx="1044" cy="198" r="18" fill="#E11D48"/>
+  <text x="108" y="210" fill="#F8FAFC" font-family="system-ui, -apple-system, sans-serif" font-size="68" font-weight="800">polyglot</text>
+  <circle cx="384" cy="192" r="9" fill="#F43F5E"/>
+  <text x="108" y="292" fill="#E2E8F0" font-family="system-ui, -apple-system, sans-serif" font-size="34" font-weight="600">English · 中文 · Tiếng Việt</text>
+  <text x="108" y="352" fill="#94A3B8" font-family="system-ui, -apple-system, sans-serif" font-size="24">Stroke-order Hanzi · AI Speech · Mock Exams · Elo Arena</text>
+  <rect x="108" y="416" width="210" height="52" rx="14" fill="#E11D48"/>
+  <text x="213" y="450" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700">A little every day</text>
+</svg>

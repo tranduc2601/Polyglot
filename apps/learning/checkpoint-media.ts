@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
-import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findAudioSample } from "../../packages/contracts/audio.js";
 import type { CheckpointTiming } from "../../packages/contracts/course-checkpoint.js";
+import {
+  loadCachedAudioManifest,
+  verifyCachedPcmWav,
+} from "./audio-manifest-cache.js";
 import {
   createCheckpointSnapshot,
   type CheckpointSnapshot,
@@ -14,16 +15,6 @@ export type PreparedCheckpointSnapshot = CheckpointSnapshot & {
   timing: CheckpointTiming;
   mediaManifestSha256: string;
 };
-const digest = (bytes: Buffer) =>
-  createHash("sha256").update(bytes).digest("hex");
-async function boundedFile(path: string, maximum: number) {
-  if ((await stat(path)).size > maximum)
-    throw new Error("Checkpoint media file too large");
-  const bytes = await readFile(path);
-  if (bytes.length > maximum)
-    throw new Error("Checkpoint media file too large");
-  return bytes;
-}
 
 export function pcmDuration(wav: Buffer) {
   if (
@@ -76,11 +67,8 @@ export async function prepareCheckpointMedia(
   form: CheckpointForm,
   publicRoot = fileURLToPath(new URL("../web/public/", import.meta.url)),
 ): Promise<{ snapshot: PreparedCheckpointSnapshot }> {
-  const manifestBytes = await boundedFile(
-    resolve(publicRoot, "audio/manifest.json"),
-    32 * 1024 * 1024,
-  );
-  const manifest: unknown = JSON.parse(manifestBytes.toString("utf8"));
+  const { manifest, sha256: mediaManifestSha256 } =
+    await loadCachedAudioManifest(publicRoot);
   const snapshot = createCheckpointSnapshot(form, manifest);
   let readingUnits = 0,
     listeningSeconds = 0;
@@ -98,19 +86,12 @@ export async function prepareCheckpointMedia(
       continue;
     }
     const asset = findAudioSample(manifest, source.text, source.audioLocale)!;
-    const wav = await boundedFile(
-      resolve(publicRoot, asset.src.slice(1)),
-      20 * 1024 * 1024,
+    const measured = await verifyCachedPcmWav(
+      publicRoot,
+      asset,
+      pcmDuration,
+      1 / asset.sampleRate + 0.001,
     );
-    if (digest(wav) !== asset.sha256)
-      throw new Error("Checkpoint audio bytes do not match");
-    const measured = pcmDuration(wav);
-    if (
-      measured.sampleRate !== asset.sampleRate ||
-      Math.abs(measured.seconds - asset.durationSeconds) >
-        1 / measured.sampleRate + 0.001
-    )
-      throw new Error("Checkpoint audio duration does not match PCM frames");
     snapshot.audio[source.questionId]!.durationSeconds = measured.seconds;
     listeningSeconds += measured.seconds;
   }
@@ -130,7 +111,7 @@ export async function prepareCheckpointMedia(
   return {
     snapshot: {
       ...snapshot,
-      mediaManifestSha256: digest(manifestBytes),
+      mediaManifestSha256,
       timing: {
         version: "checkpoint-timing-v1",
         durationSeconds,

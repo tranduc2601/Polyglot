@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Lesson } from "../../../packages/contracts/index.js";
 import { useApp } from "./context.js";
 import { learnerCopy } from "./learner-copy.js";
@@ -43,22 +44,26 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
     entries.push(["lesson-review", unit.review]);
   }
   entries.push(["lesson-questions", c.questions]);
+  const [activeId, setActiveId] = useState(entries[0]?.[0] ?? "lesson-reading");
   return (
-    <nav className="lesson-contents" aria-label={c.contents}>
+    <nav className="lesson-contents lesson-step-bar" aria-label={c.contents}>
       <strong>{c.contents}</strong>
       <div className="lesson-nav-buttons">
-        {entries.map(([id, label]) => (
+        {entries.map(([id, label], index) => (
           <button
             type="button"
             key={id}
+            className={activeId === id ? "is-active" : undefined}
+            aria-current={activeId === id ? "step" : undefined}
             onClick={() => {
+              setActiveId(id);
               const target = document.getElementById(id),
                 disclosure = target?.closest("details");
               if (disclosure) disclosure.open = true;
               focusLessonSection(target);
             }}
           >
-            {label}
+            {index + 1}. {label}
           </button>
         ))}
       </div>

@@ -6,7 +6,11 @@ export interface DiagnosticSnapshot {
   questionPassages: Record<string, string>;
   passages: { id: string; text: string; audioLocale: string }[];
 }
-export function diagnosticBank(lessons: ContentLesson[], userId: string) {
+export function diagnosticBank(
+  lessons: ContentLesson[],
+  userId: string,
+  seed = userId,
+) {
   const sourceIds = new Set<string>(),
     duplicateIds = new Set<string>();
   for (const lesson of lessons)
@@ -27,7 +31,7 @@ export function diagnosticBank(lessons: ContentLesson[], userId: string) {
       .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
     const offset =
       createHash("sha256")
-        .update(`${userId}:${level}`)
+        .update(`${seed}:${level}`)
         .digest()
         .readUInt32BE(0) % candidates.length;
     const ordered = [
@@ -70,7 +74,7 @@ export function diagnosticBank(lessons: ContentLesson[], userId: string) {
         id = JSON.stringify([lesson.id, question.id]);
         while (sourceIds.has(id)) id = `diagnostic:${id}`;
       }
-      selected.push({ ...placementQuestion(lesson, question, userId), id });
+      selected.push({ ...placementQuestion(lesson, question, seed), id });
       levels[id] = level;
       questionPassages[id] = lesson.id;
       passages.set(lesson.id, {

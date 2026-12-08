@@ -48,6 +48,10 @@ export async function registerSpeaking(
     "tutor-speaking-002",
     "CREATE INDEX tutor_speaking_rate_expiry ON tutor_speaking_rate(bucket);",
   );
+  await db.migrate(
+    "tutor-speaking-indexes-v5c-001",
+    "CREATE INDEX IF NOT EXISTS tutor_speaking_user_created_idx ON tutor_speaking(user_id, created_at DESC);",
+  );
   app.post<{ Body: SpeakingCommand }>(
     "/v1/tutor/speaking",
     {
@@ -250,25 +254,45 @@ export async function registerSpeaking(
                 : null,
               feedback,
             };
-            await db.transaction(async (tx) => {
+            const persisted = await db.transaction(async (tx) => {
               if (signal.aborted)
                 throw new AppError(
                   503,
                   "HELP_DEADLINE",
                   "Hãy thử lại với đoạn thu ngắn hơn.",
                 );
-              await tx.query(
-                "INSERT INTO tutor_speaking(user_id,request_id,input_hash,lesson_id,lesson_version,task_id,response) VALUES($1,$2,$3,$4,$5,$6,$7)",
-                [
-                  p.userId,
-                  input.requestId,
-                  digest,
-                  lesson.id,
-                  lesson.version,
-                  task.id,
-                  JSON.stringify(data),
-                ],
-              );
+              const inserted = (
+                await tx.query<{ response: SpeakingFeedback }>(
+                  "INSERT INTO tutor_speaking(user_id,request_id,input_hash,lesson_id,lesson_version,task_id,response) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(user_id,request_id) DO NOTHING RETURNING response",
+                  [
+                    p.userId,
+                    input.requestId,
+                    digest,
+                    lesson.id,
+                    lesson.version,
+                    task.id,
+                    JSON.stringify(data),
+                  ],
+                )
+              ).rows[0];
+              if (!inserted) {
+                const existing = (
+                  await tx.query<{
+                    input_hash: string;
+                    response: SpeakingFeedback;
+                  }>(
+                    "SELECT input_hash,response FROM tutor_speaking WHERE user_id=$1 AND request_id=$2",
+                    [p.userId, input.requestId],
+                  )
+                ).rows[0]!;
+                if (existing.input_hash !== digest)
+                  throw new AppError(
+                    409,
+                    "SPEECH_REPLAY",
+                    "Yêu cầu đã được dùng cho bản thu khác.",
+                  );
+                return existing.response;
+              }
               await tx.query(
                 "DELETE FROM tutor_speaking WHERE user_id=$1 AND request_id NOT IN(SELECT request_id FROM tutor_speaking WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100)",
                 [p.userId],
@@ -279,8 +303,9 @@ export async function registerSpeaking(
                   "HELP_DEADLINE",
                   "Hãy thử lại với đoạn thu ngắn hơn.",
                 );
+              return inserted.response;
             });
-            return { data };
+            return { data: persisted };
           },
           { signal },
         );

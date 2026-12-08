@@ -1,0 +1,18 @@
+{
+  "name": "Polyglot — Daily Language Studio",
+  "short_name": "Polyglot",
+  "description": "Learn English, Mandarin Chinese, and trilingual contrastive skills every day.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050811",
+  "theme_color": "#E11D48",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

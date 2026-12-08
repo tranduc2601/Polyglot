@@ -12,6 +12,14 @@ import type {
   VaultResourceDetail,
   SupplementalLessonPage,
 } from "../../../packages/contracts/vault.js";
+import type {
+  FoodKind,
+  PetActivityKind,
+  PetShareCard,
+  PetSnapshot,
+  PetSpecies,
+} from "../../../packages/contracts/pet.js";
+import type { LessonSearchResponse } from "../../../packages/contracts/multilingual-search.js";
 export type DisplayError = string | Error;
 export class ApiError extends Error {
   constructor(
@@ -22,9 +30,19 @@ export class ApiError extends Error {
     super(message);
   }
 }
-export async function api<T>(
+
+type InflightGet = {
+  controller: AbortController;
+  subscribers: number;
+  promise: Promise<unknown>;
+};
+
+const inflightGets = new Map<string, InflightGet>();
+const AUTH_EXEMPT_401 = new Set(["/me", "/auth/login", "/auth/register", "/auth/logout"]);
+
+async function executeApiRequest<T>(
   path: string,
-  method = "GET",
+  method: string,
   body?: unknown,
   signal?: AbortSignal,
 ): Promise<T> {
@@ -58,12 +76,24 @@ export async function api<T>(
       "Service unavailable",
     );
   }
-  if (!response.ok)
+  if (!response.ok) {
+    const cleanPath = path.split("?")[0]!;
+    if (
+      response.status === 401 &&
+      !AUTH_EXEMPT_401.has(cleanPath) &&
+      typeof window !== "undefined"
+    ) {
+      inflightGets.clear();
+      window.dispatchEvent(
+        new CustomEvent("polyglot.auth-expired", { detail: { path } }),
+      );
+    }
     throw new ApiError(
       response.status,
       payload.error?.code ?? "ERROR",
       payload.error?.message ?? "Connection failed",
     );
+  }
   if (
     method !== "GET" &&
     !/\/(?:observations|observation-session|observation-review(?:\/actions)?)$/.test(
@@ -74,6 +104,77 @@ export async function api<T>(
   )
     window.dispatchEvent(new Event("polyglot.assessment-change"));
   return payload.data;
+}
+
+export async function api<T>(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
+  if (signal?.aborted) {
+    throw signal.reason instanceof Error
+      ? signal.reason
+      : Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
+  }
+  if (method !== "GET" || body !== undefined) {
+    return executeApiRequest<T>(path, method, body, signal);
+  }
+  const key = `${document.documentElement.lang || "en"}::${path}`;
+  let entry = inflightGets.get(key);
+  if (!entry) {
+    const controller = new AbortController();
+    const current: InflightGet = {
+      controller,
+      subscribers: 0,
+      promise: executeApiRequest<T>(path, "GET", undefined, controller.signal).finally(() => {
+        if (inflightGets.get(key) === current) inflightGets.delete(key);
+      }),
+    };
+    inflightGets.set(key, current);
+    entry = current;
+  }
+  entry.subscribers++;
+  let cleaned = false;
+  const detach = () => {
+    if (cleaned) return;
+    cleaned = true;
+    entry!.subscribers--;
+    if (entry!.subscribers <= 0) {
+      if (inflightGets.get(key) === entry) inflightGets.delete(key);
+      entry!.controller.abort(signal?.reason);
+    }
+  };
+  if (!signal) {
+    try {
+      return (await entry.promise) as T;
+    } finally {
+      detach();
+    }
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      detach();
+      reject(
+        signal.reason instanceof Error
+          ? signal.reason
+          : Object.assign(new Error("The operation was aborted."), { name: "AbortError" }),
+      );
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    (entry!.promise as Promise<T>).then(
+      (val) => {
+        signal.removeEventListener("abort", onAbort);
+        detach();
+        resolve(val);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        detach();
+        reject(err);
+      },
+    );
+  });
 }
 export function useData<T>(path: string, revision = 0) {
   const [data, setData] = useState<T | null>(null),
@@ -200,3 +301,54 @@ export function getClinicMistakes(language?: string, limit = 20, signal?: AbortS
 }
 export const resolveClinicMistake = (id: string, signal?: AbortSignal) =>
   api<ClinicResolution>(`/clinic/mistakes/${encodeURIComponent(id)}/resolve`, "POST", {}, signal);
+
+export const getPetSnapshot = (signal?: AbortSignal) =>
+  api<PetSnapshot>("/pet", "GET", undefined, signal);
+
+export const adoptPet = (
+  input: { species: PetSpecies; petName: string },
+  signal?: AbortSignal,
+) => api<PetSnapshot>("/pet/adopt", "POST", input, signal);
+
+export const claimPetMission = (
+  input: { missionId: string; periodKey: string; requestId: string },
+  signal?: AbortSignal,
+) => api<PetSnapshot>("/pet/missions/claim", "POST", input, signal);
+
+export const feedPet = (
+  input: { foodKind: FoodKind; requestId: string },
+  signal?: AbortSignal,
+) => api<PetSnapshot>("/pet/feed", "POST", input, signal);
+
+export const sharePetMilestone = (
+  input: { courseLanguage?: string; streakDays?: number } = {},
+  signal?: AbortSignal,
+) =>
+  api<{ snapshot: PetSnapshot; shareCard: PetShareCard; credited: boolean }>(
+    "/pet/share",
+    "POST",
+    input,
+    signal,
+  );
+
+export const recordPetActivity = (
+  input: { kind: PetActivityKind; roundsCompleted: number; requestId: string },
+  signal?: AbortSignal,
+) =>
+  api<{ snapshot: PetSnapshot; credited: boolean }>(
+    "/pet/activity",
+    "POST",
+    input,
+    signal,
+  );
+
+export function searchLessons(
+  q: string,
+  language?: string,
+  limit = 12,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams({ q, limit: String(limit) });
+  if (language) query.set("language", language);
+  return api<LessonSearchResponse>(`/lessons/search?${query}`, "GET", undefined, signal);
+}

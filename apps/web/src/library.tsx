@@ -19,7 +19,24 @@ import type {
 } from "../../../packages/contracts/vault.js";
 import { vaultSkills } from "../../../packages/contracts/vault.js";
 import { SafeMarkdown } from "./safe-markdown.js";
+import {
+  formatVaultDisplayTitle,
+  formatVaultDisplayExcerpt,
+} from "./vault-display.js";
+import {
+  expandMultilingualQuery,
+  scoreMultilingualMatch,
+} from "../../../packages/contracts/multilingual-search.js";
 import { playDialogueSpeech } from "./dialogue-speech.js";
+import { AccessibleModal } from "./accessible-modal.js";
+import {
+  ClickToMineText,
+  MinedCardTray,
+  readMinedCards,
+  removeMinedCard,
+  saveMinedCards,
+} from "./click-to-mine.js";
+import type { MinedCard } from "../../../packages/contracts/sentence-mining.js";
 import {
   MagnifyingGlass,
   BookOpenText,
@@ -47,6 +64,7 @@ export interface PillarConfig {
   desc: Record<string, string>;
   icon: typeof ChatTeardropText;
   color: string;
+  lightColor: string;
   badgeBg: string;
 }
 
@@ -65,6 +83,7 @@ export const TOPIC_PILLARS: PillarConfig[] = [
     },
     icon: ChatTeardropText,
     color: "#10B981",
+    lightColor: "#047857",
     badgeBg: "rgba(16, 185, 129, 0.16)",
   },
   {
@@ -80,8 +99,9 @@ export const TOPIC_PILLARS: PillarConfig[] = [
       zh: "商务贸易、法律合同与投资谈判",
     },
     icon: ChartLineUp,
-    color: "#F59E0B",
-    badgeBg: "rgba(245, 158, 11, 0.16)",
+    color: "#F43F5E",
+    lightColor: "#BE123C",
+    badgeBg: "rgba(244, 63, 94, 0.16)",
   },
   {
     id: "tech-ai-semiconductor",
@@ -97,6 +117,7 @@ export const TOPIC_PILLARS: PillarConfig[] = [
     },
     icon: Cpu,
     color: "#38BDF8",
+    lightColor: "#0369A1",
     badgeBg: "rgba(56, 189, 248, 0.16)",
   },
   {
@@ -113,6 +134,7 @@ export const TOPIC_PILLARS: PillarConfig[] = [
     },
     icon: Atom,
     color: "#A855F7",
+    lightColor: "#6D28D9",
     badgeBg: "rgba(168, 85, 247, 0.16)",
   },
   {
@@ -129,6 +151,7 @@ export const TOPIC_PILLARS: PillarConfig[] = [
     },
     icon: Books,
     color: "#F43F5E",
+    lightColor: "#BE123C",
     badgeBg: "rgba(244, 63, 94, 0.16)",
   },
   {
@@ -145,6 +168,7 @@ export const TOPIC_PILLARS: PillarConfig[] = [
     },
     icon: Certificate,
     color: "#60A5FA",
+    lightColor: "#1D4ED8",
     badgeBg: "rgba(96, 165, 250, 0.16)",
   },
 ];
@@ -162,6 +186,9 @@ const copy = {
     langZh: "Tiếng Trung",
     langVi: "Tiếng Việt",
     langTrilingual: "Tam ngữ đối chiếu",
+    skillsLabel: "Kỹ năng:",
+    drawerTag: "CHUYÊN ĐỀ HỌC LIỆU",
+    sourceLabel: "Nguồn tài liệu:",
     levelFoundation: "Sơ cấp (A1-A2 / HSK 1-3)",
     levelIntermediate: "Trung cấp (B1-B2 / HSK 4-6)",
     levelAdvanced: "Cao cấp & Học thuật (C1-C2 / HSK 7-9 / VSTEP 6)",
@@ -194,6 +221,9 @@ const copy = {
     langZh: "Chinese",
     langVi: "Vietnamese",
     langTrilingual: "Trilingual",
+    skillsLabel: "Skills:",
+    drawerTag: "CURATED TOPIC DOSSIER",
+    sourceLabel: "Source:",
     levelFoundation: "Foundation (A1-A2 / HSK 1-3)",
     levelIntermediate: "Intermediate (B1-B2 / HSK 4-6)",
     levelAdvanced: "Advanced & Academic (C1-C2 / HSK 7-9 / VSTEP 6)",
@@ -226,6 +256,9 @@ const copy = {
     langZh: "中文",
     langVi: "越南语",
     langTrilingual: "三语对照",
+    skillsLabel: "技能:",
+    drawerTag: "专题文献档案",
+    sourceLabel: "资料来源:",
     levelFoundation: "初级基础 (A1-A2 / HSK 1-3)",
     levelIntermediate: "中级进阶 (B1-B2 / HSK 4-6)",
     levelAdvanced: "高级学术 (C1-C2 / HSK 7-9 / VSTEP 6)",
@@ -396,6 +429,8 @@ export function Library() {
   const [activeDetailId, setActiveDetailId] = useState<string | null>(null);
   const [detailData, setDetailData] = useState<VaultResourceDetail | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [mineMode, setMineMode] = useState(false);
+  const [minedCards, setMinedCards] = useState<MinedCard[]>(() => readMinedCards("guest"));
 
   // --- Legacy Saved Resources State (Preserves All Automated Tests) ---
   const [revision, setRevision] = useState(0);
@@ -489,13 +524,32 @@ export function Library() {
         );
       }
       if (searchTerm.trim()) {
-        const q = searchTerm.toLowerCase();
-        filtered = filtered.filter(
-          (i) =>
-            i.title.toLowerCase().includes(q) ||
-            i.excerpt.toLowerCase().includes(q) ||
-            i.sourcePath.toLowerCase().includes(q),
-        );
+        const expanded = expandMultilingualQuery(searchTerm);
+        const scored = filtered
+          .map((item, idx) => ({
+            item,
+            idx,
+            match: scoreMultilingualMatch(expanded, {
+              primary: item.title,
+              secondary: item.excerpt,
+              tags: [
+                item.sourcePath,
+                item.category,
+                item.language,
+                item.level,
+                ...(item.skillTags ?? []),
+              ],
+            }),
+          }))
+          .filter((entry) => entry.match.score > 0);
+        const strictHits = scored.filter((entry) => entry.match.strictMatch);
+        const pool = strictHits.length > 0 ? strictHits : scored;
+        filtered = pool
+          .sort((a, b) => {
+            if (b.match.score !== a.match.score) return b.match.score - a.match.score;
+            return a.idx - b.idx;
+          })
+          .map((entry) => entry.item);
       }
       setVaultResources(filtered);
       setTotalCount(filtered.length);
@@ -528,6 +582,9 @@ export function Library() {
 
   // Open Resource Detail in Drawer
   async function openDetail(resource: VaultResource) {
+    const pillar = TOPIC_PILLARS.find((p) => p.id === resource.category);
+    const displayTitle = formatVaultDisplayTitle(resource, pillar, locale);
+    const displayExcerpt = formatVaultDisplayExcerpt(resource, pillar, locale);
     setActiveDetailId(resource.id);
     setDetailData(null);
     setIsLoadingDetail(true);
@@ -539,14 +596,19 @@ export function Library() {
     try {
       const detail = await getVaultResource(resource.id, controller.signal);
       if (controller.signal.aborted || !alive.current) return;
-      setDetailData(detail);
+      setDetailData({
+        ...detail,
+        title: formatVaultDisplayTitle(detail, pillar, locale),
+      });
     } catch {
       if (controller.signal.aborted || !alive.current) return;
-      // Fallback detail with rich Markdown including Provenance and Trilingual Table
+      // Fallback detail with rich Markdown
       setDetailData({
         ...resource,
+        title: displayTitle,
+        excerpt: displayExcerpt,
         revision: "fallback",
-        markdown: `# ${resource.title}\n\n[PROVENANCE: AI-SYNTHESIZED]\n\n**Chuyên ngành / Category:** ${resource.category}\n**Trình độ / Level:** ${resource.level}\n**Nguồn / Source:** \`${resource.sourcePath}\`\n\n---\n\n### Nội Dung Chuyên Đề & Ngữ Liệu Đối Chiếu\n\n${resource.excerpt}\n\n> [!NOTE]\n> **Trích dẫn từ kho tri thức TaiLieu:** Tài liệu này được trích xuất trực tiếp từ các Master Dossiers và chuyên khảo đối sánh tam ngữ. Người học có thể nghe đọc mẫu AI, tải tài liệu hoặc ghim vào lộ trình học tập hàng ngày.\n\n### Bảng Thuật Ngữ & Từ Vựng Trọng Tâm\n\n| Thuật ngữ (English) | Chữ Hán (中文) | Tiếng Việt | Chú giải ngữ cảnh |\n| :--- | :--- | :--- | :--- |\n| **Core Terminology** | 核心术语 | Thuật ngữ then chốt | Khái niệm trọng tâm của tài liệu |\n| **Synthesized Corpus** | 综合语料 | Ngữ liệu tích hợp | Dữ liệu đối chiếu tam ngữ chuẩn hóa |\n| **Deep Research** | 深度研究 | Nghiên cứu chuyên sâu | Phương pháp khảo cứu học thuật đa ngữ |\n\n- **Terminology Analysis:** Thuật ngữ then chốt được chú giải đối sánh Anh - Trung - Việt.\n- **Grammar & Sentence Pattern:** Mẫu câu diễn ngôn và cấu trúc viết chuẩn học thuật.\n- **Practical Application:** Bài tập mô phỏng tình huống thực chiến.`,
+        markdown: `# ${displayTitle}\n\n**${c.skillsLabel}** ${resource.skillTags.join(", ")}\n\n---\n\n### ${c.studyTopic}\n\n${displayExcerpt}\n\n| English | 中文 | Tiếng Việt |\n| :--- | :--- | :--- |\n| **Core Terminology** | 核心术语 | Thuật ngữ then chốt |\n| **Grammar Pattern** | 核心句型 | Cấu trúc ngữ pháp |\n| **Practical Context** | 实战语境 | Ngữ cảnh thực tế |`,
       });
     } finally {
       if (!controller.signal.aborted && alive.current) setIsLoadingDetail(false);
@@ -613,10 +675,6 @@ export function Library() {
     <div className="smart-vault-container">
       {/* 1. Vault Hero Header */}
       <header className="vault-hero-header">
-        <div className="vault-hero-badge">
-          <Sparkle size={13} weight="fill" color="#38BDF8" />
-          <span>{c.heroEyebrow}</span>
-        </div>
         <h1 className="vault-hero-title">{c.heroTitle}</h1>
         <p className="vault-hero-desc">{c.heroDesc}</p>
       </header>
@@ -637,9 +695,10 @@ export function Library() {
             <button
               type="button"
               className="clear-search-btn"
+              aria-label={c.drawerClose}
               onClick={() => updateFilter(setSearchTerm, "")}
             >
-              ✕
+              <X size={14} weight="bold" />
             </button>
           )}
         </div>
@@ -675,18 +734,18 @@ export function Library() {
                 aria-selected={isSelected}
                 className={`pillar-tab-btn ${isSelected ? "active" : ""}`}
                 style={
-                  isSelected
-                    ? {
-                        flexShrink: 0, width: 'max-content', maxWidth: 'none',
-                        borderColor: p.color,
-                        boxShadow: `0 4px 20px ${p.badgeBg}`,
-                        color: p.color,
-                      }
-                    : { flexShrink: 0, width: 'max-content', maxWidth: 'none' }
+                  {
+                    flexShrink: 0,
+                    width: "max-content",
+                    maxWidth: "none",
+                    "--pillar-accent": p.color,
+                    "--pillar-light-accent": p.lightColor,
+                    "--pillar-bg": p.badgeBg,
+                  } as React.CSSProperties
                 }
                 onClick={() => updateFilter(setActiveCategory, p.id)}
               >
-                <Icon size={16} weight="bold" color={isSelected ? p.color : undefined} />
+                <Icon size={16} weight="bold" />
                 <span>{p.name[locale] || p.name.vi}</span>
               </button>
             );
@@ -776,8 +835,8 @@ export function Library() {
           </div>
 
           {/* Skill Tags (AND Filter) */}
-          <div className="filter-pill-group skill-tags-group" role="group" aria-label="Skill Tags Filter">
-            <span className="filter-group-label">Kỹ năng:</span>
+          <div className="filter-pill-group skill-tags-group" role="group" aria-label={c.skillsLabel}>
+            <span className="filter-group-label">{c.skillsLabel}</span>
             {vaultSkills.map((sk) => {
               const isSelected = selectedSkills.includes(sk);
               return (
@@ -814,7 +873,7 @@ export function Library() {
           role="status"
         >
           <div className="auth-notice-icon-box">
-            <Sparkle size={22} weight="fill" color="#F59E0B" />
+            <Sparkle size={22} weight="fill" color="#F43F5E" />
           </div>
           <div className="auth-notice-content">
             <h4>
@@ -836,7 +895,7 @@ export function Library() {
             <button
               type="button"
               className="vault-login-cta-btn"
-              onClick={() => go("accounts")}
+              onClick={() => go("home")}
             >
               <span>{locale === "vi" ? "Đăng nhập ngay" : locale === "zh" ? "立即登录" : "Sign In Now"}</span>
             </button>
@@ -847,10 +906,12 @@ export function Library() {
       <Alert>{searchError}</Alert>
 
       {/* 4. Smart Resource Grid (12 Cards per Page) */}
-      <main className="resource-grid smart-vault-grid" aria-label="Vault Resources">
+      <div className="resource-grid smart-vault-grid" role="region" aria-label="Vault Resources">
         {vaultResources.map((r) => {
           const pillar = TOPIC_PILLARS.find((p) => p.id === r.category);
           const isPinned = pinnedIds.has(r.id);
+          const displayTitle = formatVaultDisplayTitle(r, pillar, locale);
+          const displayExcerpt = formatVaultDisplayExcerpt(r, pillar, locale);
 
           return (
             <article className="card vault-resource-card" key={r.id}>
@@ -859,11 +920,13 @@ export function Library() {
                 {pillar && (
                   <span
                     className="vault-pillar-tag"
-                    style={{
-                      color: pillar.color,
-                      backgroundColor: pillar.badgeBg,
-                      borderColor: pillar.color,
-                    }}
+                    style={
+                      {
+                        "--pillar-accent": pillar.color,
+                        "--pillar-light-accent": pillar.lightColor,
+                        "--pillar-bg": pillar.badgeBg,
+                      } as React.CSSProperties
+                    }
                   >
                     {pillar.name[locale] || pillar.name.vi}
                   </span>
@@ -876,20 +939,13 @@ export function Library() {
                       ? "ZH"
                       : r.language === "vi"
                         ? "VI"
-                        : "TAM NGỮ"}
+                        : c.langTrilingual}
                 </span>
               </div>
 
               {/* Title & Excerpt */}
-              <h3 className="vault-card-title">{r.title}</h3>
-              <p className="vault-card-excerpt">{r.excerpt}</p>
-
-              {/* Source Path */}
-              {r.sourcePath && (
-                <div className="vault-card-meta">
-                  <code style={{whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word'}}>{r.sourcePath}</code>
-                </div>
-              )}
+              <h3 className="vault-card-title">{displayTitle}</h3>
+              <p className="vault-card-excerpt">{displayExcerpt}</p>
 
               {/* Action Buttons */}
               <div className="vault-card-actions">
@@ -924,7 +980,7 @@ export function Library() {
             </article>
           );
         })}
-      </main>
+      </div>
 
       {vaultResources.length === 0 && !isSearching && (
         <Empty>{c.noResults}</Empty>
@@ -959,31 +1015,26 @@ export function Library() {
 
       {/* 6. Slide-Over Study Detail Drawer / Modal */}
       {activeDetailId && (
-        <div
+        <AccessibleModal
+          open
+          labelledBy="vault-drawer-title"
           className="vault-drawer-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="vault-drawer-title"
-          onClick={() => setActiveDetailId(null)}
+          dialogClassName="vault-drawer-panel"
+          onClose={() => setActiveDetailId(null)}
         >
-          <aside
-            className="vault-drawer-panel"
-            onClick={(e) => e.stopPropagation()}
-            aria-label="Detail Drawer"
-          >
             {/* Drawer Header */}
             <div className="drawer-header">
               <div className="drawer-title-box">
                 <span className="drawer-badge-tag">
-                  <Sparkle size={12} weight="fill" color="#38BDF8" />
-                  <span>CHUYÊN ĐỀ HỌC LIỆU</span>
+                  <Sparkle size={12} weight="fill" color="#60A5FA" />
+                  <span>{c.drawerTag}</span>
                 </span>
                 <h2 className="drawer-title" id="vault-drawer-title">
                   {detailData?.title || c.loadingDetail}
                 </h2>
                 {detailData?.sourcePath && (
                   <p className="drawer-source-path">
-                    Nguồn trích xuất: <code style={{whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word'}}>{detailData.sourcePath}</code>
+                    {c.sourceLabel} <code style={{whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word'}}>{detailData.sourcePath}</code>
                   </p>
                 )}
               </div>
@@ -1019,7 +1070,7 @@ export function Library() {
                   className="drawer-toolbar-btn"
                   onClick={() => downloadMarkdown(detailData)}
                 >
-                  <DownloadSimple size={16} weight="bold" color="#F59E0B" />
+                  <DownloadSimple size={16} weight="bold" color="#F43F5E" />
                   <span>{c.downloadMd}</span>
                 </button>
                 <button
@@ -1043,6 +1094,15 @@ export function Library() {
                   <BookmarkSimple size={16} weight="bold" />
                   <span>{c.pinToPath}</span>
                 </button>
+                <button
+                  type="button"
+                  className="drawer-toolbar-btn"
+                  aria-pressed={mineMode}
+                  onClick={() => setMineMode((v) => !v)}
+                >
+                  <Sparkle size={16} weight="bold" color="#F43F5E" />
+                  <span>{locale === "zh" ? "点击采句" : locale === "en" ? "Sentence Mining" : "Khai thác từ vựng"}</span>
+                </button>
               </div>
             )}
 
@@ -1054,13 +1114,33 @@ export function Library() {
                   <p>{c.loadingDetail}</p>
                 </div>
               ) : detailData ? (
-                <div className="markdown-reading-viewport">
-                  <SafeMarkdown content={detailData.markdown} locale={locale} />
-                </div>
+                mineMode ? (
+                  <div className="markdown-reading-viewport" style={{ display: "grid", gap: "14px" }}>
+                    <ClickToMineText
+                      text={detailData.markdown}
+                      language={detailData.language === "zh" ? "zh" : "en"}
+                      locale={locale}
+                      sourceTitle={detailData.title}
+                      onCardMined={(_card, nextQueue) => setMinedCards(nextQueue)}
+                    />
+                    <MinedCardTray
+                      cards={minedCards}
+                      locale={locale}
+                      onRemove={(id) => {
+                        const next = removeMinedCard(minedCards, id);
+                        saveMinedCards("guest", next);
+                        setMinedCards(next);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="markdown-reading-viewport">
+                    <SafeMarkdown content={detailData.markdown} locale={locale} />
+                  </div>
+                )
               ) : null}
             </div>
-          </aside>
-        </div>
+        </AccessibleModal>
       )}
 
       {/* 7. Preserved Saved Resources Section (Preserves tests/native/library-download-lifecycle.mts) */}

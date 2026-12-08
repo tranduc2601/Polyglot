@@ -17,6 +17,7 @@ import {
 } from "./chinese-script-variants.js";
 import { MorphemeInspectorModal } from "./morpheme-inspector-modal.js";
 import { parseDialogueLine, SpeakerBadge } from "./dialogue-speech.js";
+import { AccessibleModal } from "./accessible-modal.js";
 
 function WritingChoices(props: {
   lesson: Lesson;
@@ -356,30 +357,28 @@ export function LearningUnitView({
         </details>
       </section>
       {spatialFocus && (
-        <div
+        <AccessibleModal
+          open
+          modal3d
+          label="3D Spatial Studio"
           className="spatial-modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-label="3D Spatial Studio"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setSpatialFocus(null);
-          }}
+          dialogClassName="spatial-modal-content"
+          onClose={() => setSpatialFocus(null)}
         >
-          <div className="spatial-modal-content">
-            <button
-              className="spatial-modal-close"
-              onClick={() => setSpatialFocus(null)}
-              aria-label="Đóng 3D Studio"
-            >
-              <X size={20} weight="bold" />
-            </button>
-            <SpatialLanguageHub
-              initialFocus={spatialFocus}
-              isModal
-              onClose={() => setSpatialFocus(null)}
-            />
-          </div>
-        </div>
+          <button
+            type="button"
+            className="spatial-modal-close"
+            onClick={() => setSpatialFocus(null)}
+            aria-label="Đóng 3D Studio"
+          >
+            <X size={20} weight="bold" />
+          </button>
+          <SpatialLanguageHub
+            initialFocus={spatialFocus}
+            isModal
+            onClose={() => setSpatialFocus(null)}
+          />
+        </AccessibleModal>
       )}
       {inspectingTerm && (
         <MorphemeInspectorModal

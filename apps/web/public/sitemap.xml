@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://polyglot.study/</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://polyglot.study/?lang=vi" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://polyglot.study/?lang=en" />
+    <xhtml:link rel="alternate" hreflang="zh" href="https://polyglot.study/?lang=zh" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://polyglot.study/" />
+    <changefreq>daily</changefreq>
+    <priority>1.0</priority>
+  </url>
+  <url>
+    <loc>https://polyglot.study/llms.txt</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://polyglot.study/llms-full.txt</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+</urlset>

@@ -249,7 +249,9 @@ class SpatialAudioEngine {
       }
 
       gain.gain.setValueAtTime(this.volume * 0.5, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + (toneKey === "nặng" ? 0.18 : duration));
+      const effectiveDuration =
+        toneKey === "nặng" || toneKey === "nang" ? 0.18 : duration;
+      gain.gain.exponentialRampToValueAtTime(0.001, now + effectiveDuration);
 
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -257,7 +259,7 @@ class SpatialAudioEngine {
       this.track(osc, gain);
 
       osc.start(now);
-      osc.stop(now + (toneKey === "nặng" ? 0.18 : duration));
+      osc.stop(now + effectiveDuration);
     } catch {}
   }
 }

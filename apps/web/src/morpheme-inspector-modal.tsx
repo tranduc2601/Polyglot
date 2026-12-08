@@ -1,5 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import React, { useEffect, useId, useState } from "react";
 import { useHanziDictionary } from "./use-hanzi-dictionary.js";
 import {
   lookupHanziOrWord,
@@ -7,6 +6,8 @@ import {
 } from "./sino-vietnamese-dictionary.js";
 import { formatWithScriptVariant, useChineseScriptVariant } from "./chinese-script-variants.js";
 import { AppIcon } from "./app-icons.js";
+import { AccessibleModal } from "./accessible-modal.js";
+import { MorphemeKnowledgeGraph } from "./morpheme-knowledge-graph.js";
 
 interface MorphemeInspectorModalProps {
   term: string;
@@ -27,10 +28,12 @@ export function MorphemeInspectorModal({
   const dictionary = useHanziDictionary(true);
   const [activeTerm, setActiveTerm] = useState(term);
   const [historyStack, setHistoryStack] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<"details" | "graph">("details");
 
   useEffect(() => {
     setActiveTerm(term);
     setHistoryStack([]);
+    setViewMode("details");
   }, [term]);
 
   const handleDrillChar = (char: string) => {
@@ -50,19 +53,8 @@ export function MorphemeInspectorModal({
     });
   };
 
-  const modalRef = useRef<HTMLDivElement>(null);
-
+  const titleId = useId();
   const data: WordInspectionResult | null = lookupHanziOrWord(activeTerm);
-
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
 
   if (!data || typeof document === "undefined") return null;
 
@@ -72,21 +64,15 @@ export function MorphemeInspectorModal({
 
   const displayTerm = formatWithScriptVariant(data.term, variant);
 
-  return createPortal(
-    <div
+  return (
+    <AccessibleModal
+      open
+      onClose={onClose}
+      labelledBy={titleId}
       className="morpheme-inspector-backdrop"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-      data-testid="morpheme-inspector-modal"
+      dialogClassName="morpheme-inspector-dialog"
+      dataTestId="morpheme-inspector-modal"
     >
-      <div
-        className="morpheme-inspector-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="inspector-title"
-        ref={modalRef}
-      >
         {dictionary.status === "error" && (
           <div role="alert">
             {locale === "vi" ? "Chưa tải được từ điển mở rộng." : locale === "zh" ? "扩展词典加载失败。" : "The extended dictionary could not load."}
@@ -96,7 +82,7 @@ export function MorphemeInspectorModal({
         {/* Header Bar */}
         <div className="inspector-header">
           <div className="inspector-title-group">
-            <span className="inspector-badge">
+            <h2 id={titleId} className="inspector-badge" style={{ margin: 0, fontSize: "inherit" }}>
               <span className="badge-icon">
                 <AppIcon name="book-open" tone="cyan" size={15} />
               </span>
@@ -107,10 +93,27 @@ export function MorphemeInspectorModal({
                     ? "汉字字源与汉越音解析"
                     : "Sino-Vietnamese & Morpheme Inspector"}
               </span>
-            </span>
+            </h2>
             <span className="inspector-script-badge">
               {variant === "traditional" ? "繁體" : variant === "both" ? "简/繁" : "简体"}
             </span>
+            <button
+              type="button"
+              onClick={() => setViewMode((m) => (m === "details" ? "graph" : "details"))}
+              aria-pressed={viewMode === "graph"}
+              style={{
+                padding: "4px 10px",
+                borderRadius: "999px",
+                border: "1px solid var(--border)",
+                background: viewMode === "graph" ? "rgba(96, 165, 250, 0.2)" : "transparent",
+                color: "var(--ink)",
+                fontSize: "0.78rem",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              {locale === "zh" ? "图谱" : locale === "en" ? "Graph" : "Đồ thị"}
+            </button>
           </div>
           <button
             type="button"
@@ -118,12 +121,19 @@ export function MorphemeInspectorModal({
             onClick={onClose}
             aria-label="Close"
           >
-            ✕
+            <AppIcon name="close" size={16} />
           </button>
         </div>
 
         {/* Main Term Hero Display */}
-        
+        {viewMode === "graph" ? (
+          <MorphemeKnowledgeGraph
+            term={activeTerm}
+            locale={locale}
+            onPlayAudio={onPlayAudio}
+          />
+        ) : (
+        <>
         {historyStack.length > 0 && (
           <div className="inspector-history-bar" style={{ marginBottom: "12px" }}>
             <button
@@ -313,7 +323,8 @@ export function MorphemeInspectorModal({
             </p>
           </div>
         )}
-      </div>
-    </div>, document.body
+        </>
+        )}
+    </AccessibleModal>
   );
 }

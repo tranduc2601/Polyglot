@@ -1,6 +1,10 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { createOperationBudget } from "../../packages/runtime/operation-budget.js";
+import {
+  budgetLimitsFromEnv,
+  createOperationBudget,
+} from "../../packages/runtime/operation-budget.js";
+import { ianaTimezone } from "../../packages/runtime/iana-timezone.js";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import {
   AppError,
@@ -276,6 +280,13 @@ export function identityMediaTimezone(
   identityUrl = "http://127.0.0.1:4101",
 ) {
   return async (p: Principal) => {
+    if (p.ianaTimezone) {
+      try {
+        return ianaTimezone(p.ianaTimezone);
+      } catch {
+        return fail("AUTHORITY_UNAVAILABLE", 503);
+      }
+    }
     try {
       const response = await fetch(`${identityUrl}/v1/me`, {
         redirect: "error",
@@ -310,7 +321,10 @@ export function registerCommunityMediaRoutes(
   const uuidSchema = { type: "string", format: "uuid" };
   const available = async () =>
     (await resolveStore()) ?? fail("MEDIA_UNAVAILABLE", 503);
-  const budget = createOperationBudget("MEDIA_BUSY");
+  const budget = createOperationBudget(
+    "MEDIA_BUSY",
+    budgetLimitsFromEnv("MEDIA"),
+  );
   const throttled = new WeakSet<FastifyRequest>();
   async function run<T>(
     request: FastifyRequest,

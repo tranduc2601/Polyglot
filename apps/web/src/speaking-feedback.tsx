@@ -266,8 +266,9 @@ export function SpeakingResult({
                 {result.comparison.matched} / {result.comparison.total}
               </span>
             </p>
-            <span className="honest-evaluation-badge">
-              ✓ {locale === "vi" ? "Đánh giá âm học thực tế (không tạo điểm số ảo)" : locale === "zh" ? "真实声学识别（无虚假分数）" : "Authentic Acoustic Evaluation"}
+            <span className="honest-evaluation-badge" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+              <AppIcon name="check-circle" tone="emerald" size={14} />
+              <span>{locale === "vi" ? "Đánh giá âm học thực tế (không tạo điểm số ảo)" : locale === "zh" ? "真实声学识别（无虚假分数）" : "Authentic Acoustic Evaluation"}</span>
             </span>
           </div>
           {!!result.comparison.missing.length && (

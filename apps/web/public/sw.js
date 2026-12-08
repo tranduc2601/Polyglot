@@ -1,0 +1,79 @@
+// Polyglot Offline-First App Shell Service Worker
+// HARD SECURITY INVARIANT: Never cache authenticated API calls, testbanks, vault content, or user PII.
+
+const CACHE_VERSION = "polyglot-shell-v1";
+const STATIC_FILES = new Set([
+  "/site.webmanifest",
+  "/favicon.svg",
+  "/og-cover.svg",
+  "/theme-init.js",
+]);
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then((cache) => cache.addAll([...STATIC_FILES]).catch(() => undefined)),
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((k) => k !== CACHE_VERSION).map((k) => caches.delete(k))),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
+
+  // 1. Network-only bypass for non-GET requests (mutations, submissions, auth)
+  if (request.method !== "GET") return;
+
+  // 2. Network-only bypass for authenticated headers
+  if (request.headers && request.headers.has("authorization")) return;
+
+  const url = new URL(request.url);
+
+  // 3. Network-only bypass for cross-origin requests
+  if (url.origin !== self.location.origin) return;
+
+  // 4. Network-only bypass for API, Testbank, and Vault endpoints (SEC-05 pre-submit privacy)
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/data/")) return;
+
+  // 5. Cache-first for immutable hashed Vite JS/CSS chunks
+  if (url.pathname.startsWith("/assets/")) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        if (cached) return cached;
+        return fetch(request).then((res) => {
+          if (res.ok && res.type === "basic") {
+            const copy = res.clone();
+            void caches.open(CACHE_VERSION).then((c) => c.put(request, copy));
+          }
+          return res;
+        });
+      }),
+    );
+    return;
+  }
+
+  // 6. Stale-while-revalidate for allowlisted static shell assets
+  if (STATIC_FILES.has(url.pathname)) {
+    event.respondWith(
+      caches.match(request).then((cached) => {
+        const networkFetch = fetch(request).then((res) => {
+          if (res.ok && res.type === "basic") {
+            const copy = res.clone();
+            void caches.open(CACHE_VERSION).then((c) => c.put(request, copy));
+          }
+          return res;
+        });
+        return cached || networkFetch;
+      }),
+    );
+  }
+});

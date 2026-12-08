@@ -312,7 +312,8 @@ export function MistakeClinicDeck({
                   />
                   {isMatched && (
                     <span className="match-success-badge" data-testid="clinic-match-success">
-                      ✓ {locale === "vi" ? "Chính xác 100%!" : locale === "zh" ? "完全正确！" : "100% Match!"}
+                      <AppIcon name="check" tone="emerald" size={13} />
+                      <span>{locale === "vi" ? "Chính xác 100%!" : locale === "zh" ? "完全正确！" : "100% Match!"}</span>
                     </span>
                   )}
                 </div>
@@ -336,7 +337,8 @@ export function MistakeClinicDeck({
                       className="finish-drill-btn"
                       onClick={() => setRetryingIdx(null)}
                     >
-                      {locale === "zh" ? "✓ 已纠正完成" : (locale === "vi" ? "✓ Đã khắc phục xong" : "✓ Done")}
+                      <AppIcon name="check" tone="emerald" size={13} />
+                      <span>{locale === "zh" ? "已纠正完成" : locale === "vi" ? "Đã khắc phục xong" : "Done"}</span>
                     </button>
                   </div>
                 )}
@@ -430,7 +432,7 @@ export function FeedbackDetails({
         <div className="observed-cards-list">
           {feedback.observed.map((item) => (
             <div className="observed-card" key={item.code}>
-              <span className="observed-check">✓</span>
+              <span className="observed-check"><AppIcon name="check" tone="emerald" size={14} /></span>
               <p>{text(item.message, explanation)}</p>
             </div>
           ))}

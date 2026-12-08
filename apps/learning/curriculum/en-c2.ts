@@ -3882,9 +3882,9 @@ export const course: Course = {
     zh: "英语C2：精细表达",
   },
   description: {
-    vi: "Mười hai bài lập luận, tổng hợp nguồn, điều chỉnh văn phong và sửa diễn đạt chính xác.",
-    en: "Twelve original units in sustained argument, attributed synthesis, register and precise revision.",
-    zh: "十二个原创单元，练习持续论证、注明来源的综合、语域与精确修改。",
+    vi: "Mười hai bài sắc thái ngôn ngữ, hàm ý ẩn dụ, tu từ học thuật và biên tập văn bản chuyên sâu.",
+    en: "Twelve original units in nuanced register, implicit inference, rhetorical precision and editorial synthesis.",
+    zh: "十二个原创单元，聚焦细腻语域、隐含推理、修辞精准度与深度文本编校。",
   },
 };
 export const lessons: ContentLesson[] = definitions.map((definition, index) => {

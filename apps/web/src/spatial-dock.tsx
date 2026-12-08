@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useContext, useId } from "react";
 import {
   House,
   BookOpen,
+  PawPrint,
   UsersThree,
   PencilLine,
   FolderOpen,
@@ -22,6 +23,7 @@ import type { CopyKey } from "./i18n.js";
 const navigationItems: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
   ["courses", "courses", BookOpen],
+  ["pet", "pet", PawPrint],
   ["practice", "practice", UsersThree],
   ["workshop", "games", PencilLine],
   ["library", "library", FolderOpen],
@@ -57,6 +59,7 @@ export function SpatialDock({
   const widgetRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const menuLabel = locale === "vi" ? "Điều hướng không gian" : locale === "zh" ? "空间导航" : "Spatial navigation";
+  const isSubRoute = Boolean(page && page !== "home" && page !== "dashboard");
 
   function closeMenu() {
     if (widgetRef.current?.contains(document.activeElement))
@@ -67,6 +70,7 @@ export function SpatialDock({
 
   // Close when clicking outside
   useEffect(() => {
+    if (!isOpen || presentationMode !== "cinematic") return;
     function handleClickOutside(event: MouseEvent) {
       if (
         widgetRef.current &&
@@ -79,10 +83,11 @@ export function SpatialDock({
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, []);
+  }, [isOpen, presentationMode]);
 
   // Close on Escape key
   useEffect(() => {
+    if (!isOpen || presentationMode !== "cinematic") return;
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         closeMenu();
@@ -92,14 +97,14 @@ export function SpatialDock({
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [isOpen, presentationMode]);
 
   if (presentationMode !== "cinematic") return null;
 
   return (
     <nav
       ref={widgetRef}
-      className={`celestial-moon-widget ${isOpen ? "open" : ""}`}
+      className={`celestial-moon-widget ${isSubRoute ? "is-subroute" : ""} ${isOpen ? "open" : ""}`}
       aria-label={menuLabel}
     >
       {/* Floating Liquid-Glass Orbital Menu */}
@@ -214,8 +219,12 @@ export function SpatialDock({
       </div>
 
       <div className="spatial-control-pill" aria-label={menuLabel}>
-      <button type="button" onClick={() => { go("home"); closeMenu(); }} aria-label={t("home")} title={t("home")}><House size={19} weight="light" /></button>
-      <button type="button" onClick={() => { go("courses"); closeMenu(); }} aria-label={t("courses")} title={t("courses")}><BookOpen size={19} weight="light" /></button>
+      {!isSubRoute && (
+        <>
+          <button type="button" onClick={() => { go("home"); closeMenu(); }} aria-label={t("home")} title={t("home")}><House size={18} weight="light" /><span>{t("home")}</span></button>
+          <button type="button" onClick={() => { go("courses"); closeMenu(); }} aria-label={t("courses")} title={t("courses")}><BookOpen size={18} weight="light" /><span>{t("courses")}</span></button>
+        </>
+      )}
       <button
         type="button"
         className="celestial-moon-button"
@@ -228,7 +237,7 @@ export function SpatialDock({
         aria-label={menuLabel}
         title={menuLabel}
       >
-        <SquaresFour size={19} weight="light" /><span>Menu</span>
+        <SquaresFour size={18} weight="light" /><span>{locale === "zh" ? "导航" : "Menu"}</span>
       </button>
       </div>
     </nav>

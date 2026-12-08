@@ -306,7 +306,6 @@ export function TrilingualStudio({ locale }: { locale: Locale }) {
     <section className="card" data-testid="trilingual-studio" style={{ minWidth: 0, display: "grid", gap: 12, overflowWrap: "anywhere" }}>
       <h2>{c.title}</h2>
       <p>{c.intro}</p>
-      <p><small style={{ color: "var(--muted, #64748b)" }}>{card.provenance}</small> — {c.provenance}</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
         <label>{c.target} <select value={target} onChange={event => { setTarget(event.target.value as Language); setRevealed(false); }}>
           {languages.map(language => <option key={language} value={language}>{names[language]}</option>)}

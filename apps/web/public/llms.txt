@@ -1,0 +1,15 @@
+# Polyglot
+
+> Polyglot is a multilingual language-learning platform for English (CEFR A1–C2), Mandarin Chinese (HSK 1–9), and trilingual Vietnamese contrastive study, combining stroke-by-stroke Hanzi handwriting, phonetics visualizers, mock exams, and Elo-ranked practice.
+
+## Core Modules
+- [Overview & 3D Earth Workspace](https://polyglot.study/): Dual Simple (2D) and Cinematic 3D presentation modes with Light/Dark/System themes.
+- [Courses & Placement](https://polyglot.study/#courses): Diagnostic reading/typing/listening/speaking placement and progressive CEFR/HSK lessons.
+- [Writing Studio & Game Arena](https://polyglot.study/#workshop): Hanzi stroke-order engine, system IME Chinese typing, trilingual contrastive studio, and 4-mode adaptive vocabulary arena.
+- [Smart Topic Vault](https://polyglot.study/#library): Domain-indexed multilingual dossiers across technology, business, science, idioms, and standardized exams.
+- [Mock Exams & Mistake Clinic](https://polyglot.study/#mock-exams): Timed standardized practice exams with structured error remediation.
+- [1:1 Practice & Elo Rankings](https://polyglot.study/#rankings): Skill-based Elo matchmaking (`Iron` through `Grandmaster`) with opt-in anonymous/named public standings.
+
+## Detailed Reference
+- [Full platform specification for AI engines](https://polyglot.study/llms-full.txt)
+- [Sitemap](https://polyglot.study/sitemap.xml)

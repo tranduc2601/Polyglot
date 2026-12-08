@@ -46,6 +46,7 @@ import { createPlacementPronunciation } from "./placement-pronunciation.js";
 import { registerTestbankRoutes } from "./testbank.js";
 import { registerSrsRoutes } from "./srs.js";
 import { registerMistakeClinicRoutes } from "./mistake-clinic.js";
+import { registerPetRoutes } from "./pet.js";
 
 export async function createLearningApp({
   db,
@@ -78,16 +79,28 @@ export async function createLearningApp({
     publicRoot: placement.publicRoot ?? courseCheckpoints.publicRoot,
   });
   const work = await createProductiveWorkRepository(db);
-  const app = createService("learning", db);
+  const app = createService("learning", db, 262144, { internalSecret: secret });
   authorizeRequests(
     app,
     secret,
     authorize ?? identityValidator(secret, services?.identity),
   );
-  registerVaultRoutes(app, secret);
   await registerTestbankRoutes(app, db, secret, testbank);
+  registerVaultRoutes(app, secret, undefined, {
+    isSourceLockedForUser: async (userId, sourceHash) => {
+      const active = await db.query(
+        `SELECT 1 FROM learning_mock_attempts
+         WHERE user_id=$1 AND submitted_at IS NULL AND result IS NULL
+           AND expires_at>clock_timestamp() AND content->>'sourceHash'=$2
+         LIMIT 1`,
+        [userId, sourceHash],
+      );
+      return active.rows.length > 0;
+    },
+  });
   await registerSrsRoutes(app, db, secret);
   await registerMistakeClinicRoutes(app, db, secret);
+  await registerPetRoutes(app, db, secret);
   registerPlacementEvidence(app, db, secret, {
     speech: placement.speech ?? localSpeechProvider(),
     pronunciation:
@@ -146,7 +159,7 @@ export async function createLearningApp({
   );
   app.addHook("onSend", async (request, reply, payload) => {
     if (
-      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|work|time)(?:[/?]|$)/.test(
+      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|work|time|pet)(?:[/?]|$)/.test(
         request.url,
       )
     )
@@ -349,6 +362,29 @@ export async function createLearningApp({
       ),
     }),
   );
+  app.get<{
+    Querystring: { q?: string; language?: "en" | "zh" | "vi"; limit?: number };
+  }>(
+    "/v1/lessons/search",
+    {
+      schema: {
+        querystring: objectSchema(
+          {
+            q: stringSchema(160, 0),
+            language: { type: "string", enum: ["en", "zh", "vi"] },
+            limit: { type: "integer", minimum: 1, maximum: 30 },
+          },
+          [],
+        ),
+      },
+    },
+    async (request) => ({
+      data: await repository.searchLessons(
+        request.query,
+        request.headers.authorization ? principalOf(request, secret) : undefined,
+      ),
+    }),
+  );
   app.get<{ Params: { id: string } }>("/v1/lessons/:id", async (request) => ({
     data: await repository.lesson(
       request.params.id,
@@ -436,6 +472,7 @@ export async function createLearningApp({
     "/v1/enrollments/:id/preferences",
     {
       schema: {
+        params: objectSchema({ id: { type: "string", format: "uuid" } }),
         body: {
           ...objectSchema(
             {
@@ -608,6 +645,11 @@ export async function createLearningApp({
   );
   app.post<{ Params: { id: string } }>(
     "/v1/attempts/:id/cancel",
+    {
+      schema: {
+        params: objectSchema({ id: { type: "string", format: "uuid" } }),
+      },
+    },
     async (request) => ({
       data: await repository.cancelAttempt(
         principalOf(request, secret),

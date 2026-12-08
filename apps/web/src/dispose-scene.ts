@@ -33,6 +33,7 @@ export function disposeScene(scene: Object3D, ownedResources: readonly (Texture 
       Object.values(material).forEach(track);
     }
     if ("skeleton" in object) track((object.skeleton as { boneTexture?: Texture })?.boneTexture);
+    if ("shadow" in object) track((object as { shadow?: { map?: WebGLRenderTarget | null } }).shadow?.map);
   });
   resources.forEach((resource) => resource.dispose());
 }

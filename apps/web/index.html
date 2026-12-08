@@ -3,34 +3,185 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#f7f6f3" />
+    <title>Polyglot — Học tiếng Anh &amp; tiếng Trung mỗi ngày</title>
+    <meta
+      name="description"
+      content="Polyglot là nền tảng học tiếng Anh (CEFR A1–C2), tiếng Trung (HSK 1–9) và đối chiếu tam ngữ Anh–Trung–Việt với luyện viết chữ Hán từng nét, phát âm AI, đề thi thử và đấu hạng Elo."
+    />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <meta name="author" content="Polyglot Learning Platform" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F7FB" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#050811" />
+    <meta name="theme-color" content="#F4F7FB" />
+    <link rel="canonical" href="https://polyglot.study/" />
+    <link rel="alternate" hreflang="vi" href="https://polyglot.study/?lang=vi" />
+    <link rel="alternate" hreflang="en" href="https://polyglot.study/?lang=en" />
+    <link rel="alternate" hreflang="zh" href="https://polyglot.study/?lang=zh" />
+    <link rel="alternate" hreflang="x-default" href="https://polyglot.study/" />
+    <link rel="manifest" href="/site.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <script>
-      (() => {
-        let mode = "system";
-        try {
-          const saved = localStorage.getItem("polyglot.theme.active");
-          if (["light", "dark", "system"].includes(saved)) mode = saved;
-        } catch {}
-        const dark =
-          mode === "dark" ||
-          (mode === "system" &&
-            matchMedia("(prefers-color-scheme: dark)").matches);
-        const root = document.documentElement;
-        root.dataset.theme = dark ? "dark" : "light";
-        root.dataset.themeMode = mode;
-        root.style.colorScheme = dark ? "dark" : "light";
-        root.style.backgroundColor = dark ? "#171c1a" : "#f7f6f3";
-        document
-          .querySelector('meta[name="theme-color"]')
-          .setAttribute("content", root.style.backgroundColor);
-      })();
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Polyglot" />
+    <meta property="og:url" content="https://polyglot.study/" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta property="og:locale:alternate" content="zh_CN" />
+    <meta property="og:title" content="Polyglot — Học tiếng Anh &amp; tiếng Trung mỗi ngày" />
+    <meta
+      property="og:description"
+      content="Lộ trình cá nhân hóa Anh–Trung–Việt: viết chữ Hán từng nét, phát âm tương tác, kho học liệu chuyên sâu, thi thử chuẩn hóa và bảng xếp hạng Elo."
+    />
+    <meta property="og:image" content="https://polyglot.study/og-cover.svg" />
+    <meta property="og:image:type" content="image/svg+xml" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Polyglot — Learn English &amp; Chinese Every Day" />
+    <meta
+      name="twitter:description"
+      content="Trilingual English, Chinese &amp; Vietnamese learning studio with stroke-order handwriting, AI feedback, mock exams, and Elo ranked arena."
+    />
+    <meta name="twitter:image" content="https://polyglot.study/og-cover.svg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://polyglot.study/#organization",
+            "name": "Polyglot",
+            "url": "https://polyglot.study/",
+            "logo": "https://polyglot.study/favicon.svg",
+            "description": "Multilingual learning platform specializing in English, Mandarin Chinese, and trilingual Vietnamese contrastive study."
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://polyglot.study/#website",
+            "url": "https://polyglot.study/",
+            "name": "Polyglot",
+            "inLanguage": ["vi", "en", "zh"],
+            "publisher": { "@id": "https://polyglot.study/#organization" }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://polyglot.study/#webapp",
+            "name": "Polyglot Learning Workspace",
+            "url": "https://polyglot.study/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web",
+            "inLanguage": ["vi", "en", "zh"],
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "featureList": [
+              "CEFR A1-C2 English & HSK 1-9 Chinese courses",
+              "Interactive Hanzi stroke-order handwriting & Pinyin IME",
+              "Trilingual English-Chinese-Vietnamese contrastive studio",
+              "Timed mock exams (IELTS, HSK, VSTEP, Cambridge)",
+              "Elo skill-based matchmaking and privacy-preserving rankings"
+            ]
+          },
+          {
+            "@type": "ItemList",
+            "@id": "https://polyglot.study/#courses",
+            "name": "Polyglot Core Language Tracks",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "item": {
+                  "@type": "Course",
+                  "name": "Everyday English & CEFR A1-C2",
+                  "description": "Structured English reading, listening, speaking, and academic writing from foundation to mastery.",
+                  "provider": { "@id": "https://polyglot.study/#organization" },
+                  "inLanguage": "en"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "item": {
+                  "@type": "Course",
+                  "name": "Chinese Foundations & HSK 1-9",
+                  "description": "Mandarin tones, Pinyin, stroke-by-stroke Hanzi writing, and Sino-Vietnamese cognates.",
+                  "provider": { "@id": "https://polyglot.study/#organization" },
+                  "inLanguage": "zh"
+                }
+              },
+              {
+                "@type": "ListItem",
+                "position": 3,
+                "item": {
+                  "@type": "Course",
+                  "name": "Trilingual Contrastive & Mock Exam Prep",
+                  "description": "Cross-lingual syntax comparison and timed standardized test practice.",
+                  "provider": { "@id": "https://polyglot.study/#organization" },
+                  "inLanguage": ["vi", "en", "zh"]
+                }
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://polyglot.study/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What languages does Polyglot support?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Polyglot supports English (CEFR A1-C2), Mandarin Chinese (HSK 1-9 with Simplified/Traditional script awareness), and Vietnamese explanations, keeping UI locale, explanation language, and course track independent."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does Polyglot teach Chinese characters and pronunciation?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Polyglot includes interactive stroke-by-stroke Hanzi canvases, sagittal vocal-tract and pitch-contour visualizers, Pinyin/IPA toggles, and system IME typing drills."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How do ranked matches and leaderboard privacy work?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Ranked matches pair learners by language and Elo rating with anti-farm decay, while public rankings remain strictly opt-in with server-generated anonymous aliases by default."
+                }
+              }
+            ]
+          }
+        ]
+      }
     </script>
-    <title>Polyglot — A little every day</title>
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width: 720px; margin: 40px auto; padding: 24px; font-family: system-ui, sans-serif; line-height: 1.6;">
+        <h1>Polyglot — Learn English &amp; Chinese Every Day</h1>
+        <p>
+          Polyglot is an interactive language-learning workspace supporting Vietnamese, English, and Mandarin Chinese.
+          Enable JavaScript to launch the workspace, or explore our curriculum summary below.
+        </p>
+        <section>
+          <h2>Core Learning Features</h2>
+          <ul>
+            <li><strong>Courses &amp; Placement:</strong> CEFR A1–C2 English and HSK 1–9 Chinese tracks with four-skill diagnostic checks.</li>
+            <li><strong>Hanzi &amp; Phonetics Studio:</strong> Stroke-by-stroke Chinese handwriting, Pinyin/IPA visualizers, and adaptive vocabulary games.</li>
+            <li><strong>Smart Topic Vault &amp; Mock Exams:</strong> Domain-specific trilingual resources and timed standardized mock tests.</li>
+            <li><strong>1:1 Practice &amp; Elo Rankings:</strong> Language-partitioned Elo matchmaking with strict opt-in privacy controls.</li>
+          </ul>
+        </section>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

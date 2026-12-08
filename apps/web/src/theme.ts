@@ -54,3 +54,72 @@ export function paintTheme(mode: ThemeMode, systemDark: boolean) {
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute("content", color);
 }
+
+export const THEME_PRESETS = [
+  "noir-gold",
+  "obsidian-navy",
+  "emerald-jade",
+  "sapphire-ivory",
+] as const;
+
+export type ThemePreset = (typeof THEME_PRESETS)[number];
+
+export const DEFAULT_THEME_PRESET: ThemePreset = "noir-gold";
+
+export const isThemePreset = (value: unknown): value is ThemePreset =>
+  value === "noir-gold" ||
+  value === "obsidian-navy" ||
+  value === "emerald-jade" ||
+  value === "sapphire-ivory";
+
+const presetKey = (owner: string | null) =>
+  owner === null
+    ? "polyglot.themePreset.guest"
+    : `polyglot.themePreset.account.${owner}`;
+
+function readStoredPreset(
+  storageKey: string,
+  storage?: Pick<Storage, "getItem">,
+): ThemePreset {
+  try {
+    const value = (storage ?? window.localStorage).getItem(storageKey);
+    return isThemePreset(value) ? value : DEFAULT_THEME_PRESET;
+  } catch {
+    return DEFAULT_THEME_PRESET;
+  }
+}
+
+export const readThemePreset = (
+  owner: string | null,
+  storage?: Pick<Storage, "getItem">,
+): ThemePreset => readStoredPreset(presetKey(owner), storage);
+
+export const readActiveThemePreset = (
+  storage?: Pick<Storage, "getItem">,
+): ThemePreset => readStoredPreset("polyglot.themePreset.active", storage);
+
+export function rememberThemePreset(
+  owner: string | null,
+  preset: ThemePreset,
+  storage?: Pick<Storage, "setItem">,
+): void {
+  try {
+    const target = storage ?? window.localStorage;
+    target.setItem(presetKey(owner), preset);
+    target.setItem("polyglot.themePreset.active", preset);
+  } catch {
+    /* Preset changes still work when browser storage is unavailable. */
+  }
+}
+
+export function paintThemePreset(preset: ThemePreset): void {
+  const root = document.documentElement;
+  root.dataset.themePreset = preset;
+  root.style.removeProperty("background-color");
+  const color = getComputedStyle(root).getPropertyValue("--page").trim();
+  if (color) {
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", color);
+  }
+}

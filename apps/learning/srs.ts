@@ -4,17 +4,20 @@ import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { objectSchema, principalOf, stringSchema } from "../../packages/runtime/http.js";
 import type { SrsCard, SrsDeck, SrsReview } from "../../packages/contracts/srs.js";
+import { scheduleFsrs5Review, type FsrsRating } from "../../packages/contracts/fsrs-engine.js";
 import type { ContentLesson } from "./content.js";
 import { ownedEnrollment } from "./enrollment-state.js";
 import { entryAssessmentRequired, requireCourseAccess } from "./course-access.js";
 import { lessonWritingDrills } from "./writing-drills.js";
 import { migrateStreaks, recordStreakActivity } from "./streak.js";
+import { migratePet, recordPetMissionEvent } from "./pet.js";
 
 type Stored = { card: SrsCard; last_reviewed_at: Date };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export async function registerSrsRoutes(app: FastifyInstance, db: Database, secret: string) {
   await migrateStreaks(db);
+  await migratePet(db);
   await db.migrate("learning-srs-001", `
     CREATE TABLE learning_srs_accounts(user_id UUID PRIMARY KEY);
     CREATE TABLE learning_srs_cards(user_id UUID NOT NULL,item_id TEXT NOT NULL,course_id TEXT NOT NULL,
@@ -25,16 +28,31 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       result JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(user_id,request_id));
   `);
 
-  async function cards(tx: SqlClient, principal: Principal, courseId: string | undefined, now: Date): Promise<SrsCard[]> {
+  async function cards(
+    tx: SqlClient,
+    principal: Principal,
+    courseId: string | undefined,
+    now: Date,
+    lessonId?: string,
+  ): Promise<SrsCard[]> {
     const courses = courseId ? [courseId] : (await tx.query<{ course_id: string }>(
       "SELECT course_id FROM enrollments WHERE user_id=$1 ORDER BY created_at DESC,id LIMIT 20", [principal.userId],
     )).rows.map(row => row.course_id);
     const result: SrsCard[] = [];
+    const seen = new Set<string>();
     for (const course of courses) {
       const enrollment = await ownedEnrollment(tx, principal.userId, course);
       try { await requireCourseAccess(tx, principal, course); }
       catch (error) { if (!courseId && error instanceof AppError && error.code === "COURSE_ACCESS_REQUIRED") continue; throw error; }
       if (await entryAssessmentRequired(tx, principal.userId, course, enrollment.placement_level)) continue;
+      const lessonParams: unknown[] = [
+        enrollment.release_id,
+        enrollment.placement_level,
+        JSON.stringify(enrollment.completed_lessons),
+        principal.userId,
+        course,
+      ];
+      if (lessonId !== undefined) lessonParams.push(lessonId);
       const lessons = (await tx.query<{ content: ContentLesson }>(`
         WITH pinned AS (
           SELECT v.content,p.required FROM curriculum_release_lessons p
@@ -42,7 +60,7 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
           JOIN curriculum_releases r ON r.id=p.release_id AND r.sealed
           JOIN courses c ON c.id=r.course_id AND c.published
           JOIN languages l ON l.code=c.language AND l.state='published'
-          WHERE p.release_id=$1
+          WHERE p.release_id=$1${lessonId !== undefined ? " AND v.content->>'id'=$6" : ""}
         ), next AS (
           SELECT content->>'id' AS id FROM pinned WHERE required
           AND (content->>'level')::int>=COALESCE($2::int,0) AND NOT $3::jsonb ? (content->>'id')
@@ -52,13 +70,14 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
           OR EXISTS(SELECT 1 FROM learning_attempts a WHERE a.user_id=$4 AND a.course_id=$5
             AND a.lesson_id=pinned.content->>'id' AND a.mode IN('practice','exam'))
         ORDER BY (content->>'position')::int,content->>'id'`,
-      [enrollment.release_id, enrollment.placement_level, JSON.stringify(enrollment.completed_lessons), principal.userId, course])).rows;
+      lessonParams)).rows;
       for (const { content: lesson } of lessons) {
         const characters = lessonWritingDrills(lesson).targetCharacters.map(character => ({ term: character.character,
           ...(character.pinyin ? { pinyin: character.pinyin } : {}), meaning: character.meaning }));
         for (const word of [...characters, ...lesson.vocabulary]) {
           const itemId = hash([course, lesson.id, lesson.version, word.term, word.pinyin ?? ""]);
-          if (result.some(item => item.itemId === itemId)) continue;
+          if (seen.has(itemId)) continue;
+          seen.add(itemId);
           result.push({ itemId, courseId: course, lessonId: lesson.id, lessonVersion: lesson.version,
             language: enrollment.language, term: word.term, ...(word.pinyin ? { pinyin: word.pinyin } : {}),
             meaning: word.meaning, intervalDays: 0, stability: 0, difficulty: 5,
@@ -103,7 +122,9 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       }
       await ownedEnrollment(tx, principal.userId, input.courseId, true);
       const now = (await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")).rows[0]!.now;
-      const item = (await cards(tx, principal, input.courseId, now)).find(card => card.itemId === input.itemId && card.lessonId === input.lessonId);
+      const item = (
+        await cards(tx, principal, input.courseId, now, input.lessonId)
+      ).find(card => card.itemId === input.itemId && card.lessonId === input.lessonId);
       if (!item) throw new AppError(404, "SRS_ITEM_NOT_FOUND", "Review item is not available in your unlocked lessons.");
       const previous = (await tx.query<Stored & { due_at: Date }>(
         "SELECT card,last_reviewed_at,due_at FROM learning_srs_cards WHERE user_id=$1 AND item_id=$2 FOR UPDATE", [principal.userId, item.itemId],
@@ -111,19 +132,23 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       if (previous && previous.due_at > now) throw new AppError(409, "SRS_NOT_DUE", "This card is scheduled for a later review.");
       const old = previous?.card;
       const elapsed = previous ? Math.max(0, (now.getTime() - previous.last_reviewed_at.getTime()) / 86400000) : 0;
-      const retention = old ? Math.exp(Math.log(0.9) * elapsed / Math.max(0.1, old.stability)) : 0;
-      const difficulty = Math.min(10, Math.max(1, (old?.difficulty ?? 5) + (input.rating === "again" ? 1 : input.rating === "hard" ? 0.2 : -0.3)));
-      const stability = input.rating === "again" ? Math.max(0.1, (old?.stability ?? 1) * 0.4)
-        : Math.min(3650, old ? old.stability * (input.rating === "hard" ? 1.2 : 1.5 + (1 - retention) * (11 - difficulty) / 3) : input.rating === "hard" ? 1 : 3);
-      const intervalDays = input.rating === "again" ? 10 / 1440 : Math.max(1, Math.round(stability));
-      const card: SrsCard = { ...item, intervalDays, stability, difficulty,
-        dueAt: new Date(now.getTime() + intervalDays * 86400000).toISOString(), reviewCount: (old?.reviewCount ?? 0) + 1 };
+      const scheduled = scheduleFsrs5Review(old, input.rating as FsrsRating, elapsed, now);
+      const card: SrsCard = {
+        ...item,
+        intervalDays: scheduled.intervalDays,
+        stability: scheduled.stability,
+        difficulty: scheduled.difficulty,
+        dueAt: scheduled.dueAt,
+        reviewCount: (old?.reviewCount ?? 0) + 1,
+        algorithm: scheduled.algorithm,
+      };
       await tx.query(`INSERT INTO learning_srs_cards(user_id,item_id,course_id,lesson_id,card,due_at,last_reviewed_at)
         VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(user_id,item_id) DO UPDATE SET card=EXCLUDED.card,due_at=EXCLUDED.due_at,last_reviewed_at=EXCLUDED.last_reviewed_at`,
       [principal.userId, item.itemId, item.courseId, item.lessonId, JSON.stringify(card), card.dueAt, now.toISOString()]);
       await tx.query("INSERT INTO learning_srs_commands(user_id,request_id,payload_hash,result) VALUES($1,$2,$3,$4)",
         [principal.userId, input.requestId, fingerprint, JSON.stringify(card)]);
       if (previous) await recordStreakActivity(tx, principal, "srs", input.requestId);
+      await recordPetMissionEvent(tx, principal, "srs_review", input.requestId);
       return card;
     });
   }

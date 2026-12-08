@@ -191,6 +191,13 @@ const attemptView = (row: AttemptRow) => ({
 });
 
 import { migrateStreaks, recordStreakActivity, streakCalendar } from "./streak.js";
+import { migratePet, recordPetMissionEvent } from "./pet.js";
+import {
+  expandMultilingualQuery,
+  scoreMultilingualMatch,
+  type LessonSearchHit,
+  type LessonSearchResponse,
+} from "../../packages/contracts/multilingual-search.js";
 
 export async function createLearningRepository(
   db: Database,
@@ -249,6 +256,17 @@ export async function createLearningRepository(
     "ALTER TABLE enrollments ADD COLUMN show_phonetics BOOLEAN;",
   );
   await db.migrate("learning-lesson-answers-001", "ALTER TABLE learning_attempts ADD COLUMN lesson_submitted_answers JSONB;");
+  await db.migrate(
+    "learning-indexes-v5c-001",
+    `
+    CREATE INDEX IF NOT EXISTS learning_attempts_active_idx ON learning_attempts(user_id, course_id, created_at DESC) WHERE submitted_at IS NULL AND cancelled_at IS NULL;
+    CREATE INDEX IF NOT EXISTS learning_results_user_created_idx ON learning_results(user_id, created_at DESC, attempt_id DESC);
+    CREATE INDEX IF NOT EXISTS activity_events_user_time_idx ON activity_events(user_id, server_time DESC);
+    CREATE INDEX IF NOT EXISTS review_items_user_due_idx ON review_items(user_id, due_at);
+    CREATE INDEX IF NOT EXISTS enrollments_user_created_idx ON enrollments(user_id, created_at);
+    CREATE INDEX IF NOT EXISTS lessons_course_version_idx ON lessons(course_id, version DESC);
+    `,
+  );
   await migrateCurriculumReleases(db);
   await migrateCurriculumUpgrades(db);
   await migratePlacementIntegrity(db);
@@ -307,6 +325,7 @@ export async function createLearningRepository(
   await migrateStreaks(db);
   await db.query("INSERT INTO learning_streak_accounts(user_id,timezone) SELECT user_id,timezone FROM learner_timezones ON CONFLICT(user_id) DO NOTHING");
   await db.migrate("learning-streak-attempt-zone-v5a-001", "ALTER TABLE learning_attempts ADD COLUMN streak_timezone TEXT,ADD COLUMN streak_timezone_revision INTEGER");
+  await migratePet(db);
   let vaultPublishedSignature: string | undefined;
   let vaultInstallation: Promise<number> | undefined;
   async function ensureVaultLessons() {
@@ -442,6 +461,7 @@ export async function createLearningRepository(
     principal: Principal,
     courseId: string,
     course: Course,
+    retakeOf?: string,
   ) {
     const release = await effectiveRelease(tx, courseId, principal.userId);
     if (!release)
@@ -469,10 +489,15 @@ export async function createLearningRepository(
           )
         ).rows
       : [];
+    const diagnosticSeed =
+      accessSchema && retakeOf
+        ? `${principal.userId}:retake:${retakeOf}`
+        : principal.userId;
     const diagnostic = richRows.length
       ? diagnosticBank(
           richRows.map((row) => row.content),
           principal.userId,
+          diagnosticSeed,
         )
       : null;
     const bank = diagnostic?.questions ?? legacyBank;
@@ -662,6 +687,12 @@ export async function createLearningRepository(
           "ATTEMPT_NOT_FINISHED",
           "Finish this placement before reviewing its answers.",
         );
+      if (row.result.outcome === "abandoned" && row.content.placementAccess)
+        throw new AppError(
+          403,
+          "REVIEW_UNAVAILABLE",
+          "Không thể xem đáp án cho lượt kiểm tra đầu vào đã bỏ dở.",
+        );
       if (row.result.review) return row.result.review;
       const known = digestAnswers(row.saved_answers) === row.payload_hash;
       return placementReview(row.content, known ? row.saved_answers : {}).map(
@@ -838,6 +869,125 @@ export async function createLearningRepository(
           minutes: lesson.minutes,
           version: lesson.version,
         })),
+      };
+    },
+    async searchLessons(
+      input: { q?: string; language?: string; limit?: number },
+      principal?: Principal,
+    ): Promise<LessonSearchResponse> {
+      const limit = Math.min(30, Math.max(1, input.limit ?? 12));
+      const langFilter = input.language ?? null;
+      const rows = (
+        await db.query<{
+          course_id: string;
+          course: Course;
+          lesson: ContentLesson;
+        }>(
+          `SELECT h.course_id, r.course, v.content AS lesson
+           FROM curriculum_heads h
+           LEFT JOIN enrollments e ON e.course_id = h.course_id AND e.user_id = $1
+           JOIN curriculum_releases r ON r.id = COALESCE(e.release_id, h.release_id) AND r.sealed
+           JOIN courses c ON c.id = h.course_id
+           JOIN languages l ON l.code = c.language
+           JOIN curriculum_release_lessons s ON s.release_id = r.id
+           JOIN lesson_revisions v ON v.lesson_id = s.lesson_id AND v.version = s.lesson_version
+           WHERE c.published AND l.state = 'published'
+             AND ($2::text IS NULL OR c.language = $2)
+           ORDER BY (v.content->>'level')::int, (v.content->>'position')::int, h.course_id, s.ordinal`,
+          [principal?.userId ?? null, langFilter],
+        )
+      ).rows;
+
+      const toHit = (
+        row: { course_id: string; course: Course; lesson: ContentLesson },
+        score: number,
+        strictMatch: boolean,
+      ): LessonSearchHit => ({
+        lessonId: row.lesson.id,
+        courseId: row.course_id,
+        courseTitle: row.course.title,
+        courseLanguage: row.course.language,
+        courseLevel: row.course.level,
+        title: row.lesson.title,
+        skill: row.lesson.skill,
+        level: row.lesson.level,
+        minutes: row.lesson.minutes,
+        position: row.lesson.position,
+        snippet: row.lesson.text.slice(0, 140),
+        score,
+        strictMatch,
+      });
+
+      const starterFallback = rows
+        .slice(0, Math.min(6, limit))
+        .map((row) => toHit(row, 0, false));
+
+      const rawQ = input.q?.trim() ?? "";
+      if (!rawQ) {
+        return {
+          items: [],
+          fallbackSuggestions: starterFallback,
+          expandedTerms: [],
+        };
+      }
+
+      const expanded = expandMultilingualQuery(rawQ);
+      const scored = rows
+        .map((row, idx) => {
+          const courseDesc = courseDescription(row.course);
+          const primary = [
+            ...Object.values(row.lesson.title ?? {}),
+            ...Object.values(row.course.title ?? {}),
+          ].join(" ");
+          const secondary = [
+            row.lesson.text,
+            ...Object.values(row.lesson.explanation ?? {}),
+            ...Object.values(courseDesc ?? {}),
+            ...row.lesson.vocabulary.flatMap((v) => [
+              v.term,
+              v.pinyin ?? "",
+              ...Object.values(v.meaning ?? {}),
+            ]),
+          ]
+            .filter(Boolean)
+            .join(" ");
+          const langTag =
+            row.course.language === "en"
+              ? "english"
+              : row.course.language === "zh"
+                ? "chinese"
+                : "vietnamese";
+          const tags = [
+            row.course.language,
+            langTag,
+            row.course.level,
+            row.lesson.skill,
+            row.lesson.id,
+            row.course_id,
+          ];
+          const match = scoreMultilingualMatch(expanded, {
+            primary,
+            secondary,
+            tags,
+          });
+          return { row, idx, ...match };
+        })
+        .filter((entry) => entry.score > 0);
+
+      const strictHits = scored.filter((entry) => entry.strictMatch);
+      const chosen = (strictHits.length > 0 ? strictHits : scored)
+        .sort((a, b) => {
+          if (a.strictMatch !== b.strictMatch) return a.strictMatch ? -1 : 1;
+          if (b.score !== a.score) return b.score - a.score;
+          return a.idx - b.idx;
+        })
+        .slice(0, limit)
+        .map((entry) => toHit(entry.row, entry.score, entry.strictMatch));
+
+      return {
+        items: chosen,
+        fallbackSuggestions: chosen.length === 0 ? starterFallback : [],
+        expandedTerms: expanded.expandedTerms,
       };
     },
     async lesson(id: string, principal?: Principal) {
@@ -1043,6 +1193,7 @@ export async function createLearningRepository(
           principal,
           courseId,
           course,
+          retakeOf,
         );
         return {
           attempt: null,
@@ -1077,11 +1228,33 @@ export async function createLearningRepository(
             "RETAKE_UNAVAILABLE",
             "Complete a placement before retaking it.",
           );
+        if (retakeOf && (await hasCourseAccessSchema(tx))) {
+          const recent = (
+            await tx.query<{ count: string; retry_after: number | null }>(
+              `SELECT count(*)::text AS count,
+                GREATEST(1, ceil(extract(epoch FROM (min(created_at) + interval '1 hour') - clock_timestamp())))::int AS retry_after
+               FROM learning_attempts
+               WHERE user_id=$1 AND course_id=$2 AND mode='placement' AND created_at>clock_timestamp()-interval '1 hour'`,
+              [principal.userId, courseId],
+            )
+          ).rows[0]!;
+          if (Number(recent.count) >= 3)
+            throw new AppError(
+              429,
+              "PLACEMENT_RETAKE_COOLDOWN",
+              "Bạn vừa làm lại bài kiểm tra đầu vào nhiều lần. Hãy chờ một chút rồi thử lại.",
+              {
+                reason: "placement_retake_limit",
+                retryAfterSeconds: recent.retry_after ?? 3600,
+              },
+            );
+        }
         const snapshot = await selectedPlacement(
           tx,
           principal,
           courseId,
           course,
+          retakeOf,
         );
         const timing = snapshot.assessmentTiming;
         const preview = placementPreview(
@@ -1467,24 +1640,48 @@ export async function createLearningRepository(
               ],
             );
           }
+          const wrongCounts = new Map<string, number>();
+          const rightIds = new Set<string>();
           for (const item of feedback) {
-            if (!item.correct)
-              await tx.query(
-                `INSERT INTO review_items(id,user_id,course_id,lesson_id,question_id) VALUES ($1,$2,$3,$4,$5)
-              ON CONFLICT(user_id,course_id,question_id) DO UPDATE SET mistakes=review_items.mistakes+1,due_at=now()`,
-                [
-                  randomUUID(),
-                  principal.userId,
-                  attempt.course_id,
-                  attempt.lesson_id,
-                  item.questionId,
-                ],
+            if (!item.correct) {
+              wrongCounts.set(
+                item.questionId,
+                (wrongCounts.get(item.questionId) ?? 0) + 1,
               );
-            else
-              await tx.query(
-                "UPDATE review_items SET due_at=now()+interval '2 days' WHERE user_id=$1 AND course_id=$2 AND question_id=$3",
-                [principal.userId, attempt.course_id, item.questionId],
-              );
+            } else {
+              rightIds.add(item.questionId);
+            }
+          }
+          if (wrongCounts.size) {
+            const ids: string[] = [];
+            const qids: string[] = [];
+            const cnts: number[] = [];
+            for (const [qid, cnt] of wrongCounts) {
+              ids.push(randomUUID());
+              qids.push(qid);
+              cnts.push(cnt);
+            }
+            await tx.query(
+              `INSERT INTO review_items(id,user_id,course_id,lesson_id,question_id,mistakes)
+               SELECT u.id,$1,$2,$3,u.qid,u.cnt
+               FROM unnest($4::uuid[],$5::text[],$6::integer[]) AS u(id,qid,cnt)
+               ON CONFLICT(user_id,course_id,question_id)
+               DO UPDATE SET mistakes=review_items.mistakes+EXCLUDED.mistakes,due_at=now()`,
+              [
+                principal.userId,
+                attempt.course_id,
+                attempt.lesson_id,
+                ids,
+                qids,
+                cnts,
+              ],
+            );
+          }
+          if (rightIds.size) {
+            await tx.query(
+              "UPDATE review_items SET due_at=now()+interval '2 days' WHERE user_id=$1 AND course_id=$2 AND question_id = ANY($3::text[])",
+              [principal.userId, attempt.course_id, [...rightIds]],
+            );
           }
           const activityId = randomUUID();
           await tx.query(
@@ -1498,14 +1695,16 @@ export async function createLearningRepository(
               "lesson",
             ],
           );
-          if (result.score >= 70)
+          if (result.score >= 70) {
             await recordStreakActivity(tx, principal, "lesson", id, { legacyActivityId: activityId });
+            await recordPetMissionEvent(tx, principal, "lesson_pass", id);
+          }
         }
         return result;
       });
     },
     async studyPlan(principal: Principal) {
-      return studyPlan(db, principal.userId);
+      return studyPlan(db, principal.userId, principal.ianaTimezone);
     },
     async review(principal: Principal) {
       const rows = (
@@ -1539,14 +1738,15 @@ export async function createLearningRepository(
         await db.query<{
           id: string;
           mode: string;
-          content: ContentLesson;
+          lesson_title: ContentLesson["title"] | null;
+          lesson_version: number | null;
           result: Grade;
           created_at: Date;
           course_id: string;
           language: string;
           checkpoint_title: Course["title"] | null;
         }>(
-          `SELECT a.id,a.mode,a.content,a.course_id,a.language,r.result,r.created_at,cr.course->'title' AS checkpoint_title
+          `SELECT a.id,a.mode,a.content->'title' AS lesson_title,CASE WHEN a.content ? 'version' THEN (a.content->>'version')::integer ELSE NULL END AS lesson_version,a.course_id,a.language,r.result,r.created_at,cr.course->'title' AS checkpoint_title
            FROM learning_results r JOIN learning_attempts a ON a.id=r.attempt_id
            LEFT JOIN curriculum_releases cr ON cr.id=(r.result#>>'{checkpoint,releaseId}')::uuid
            WHERE r.user_id=$1 ORDER BY r.created_at DESC,a.id DESC LIMIT 50`,
@@ -1567,7 +1767,7 @@ export async function createLearningRepository(
               },
               releaseId: row.result.checkpoint.releaseId,
             }
-          : { title: row.content.title, lessonVersion: row.content.version }),
+          : { title: row.lesson_title!, lessonVersion: row.lesson_version! }),
         mode: row.mode,
         result: row.result,
         createdAt: new Date(row.created_at).toISOString(),
@@ -1849,30 +2049,32 @@ export async function createLearningRepository(
       principal: Principal,
       input: { code: string; name: string },
     ) {
-      try {
-        await db.query(
-          "INSERT INTO languages(code,name,state) VALUES ($1,$2,'draft')",
-          [input.code, input.name],
-        );
-      } catch (error) {
-        if (
-          error &&
-          typeof error === "object" &&
-          "code" in error &&
-          error.code === "23505"
-        )
-          throw new AppError(
-            409,
-            "LANGUAGE_EXISTS",
-            "Ngôn ngữ này đã tồn tại.",
+      return db.transaction(async (tx) => {
+        try {
+          await tx.query(
+            "INSERT INTO languages(code,name,state) VALUES ($1,$2,'draft')",
+            [input.code, input.name],
           );
-        throw error;
-      }
-      await db.query(
-        "INSERT INTO content_audit(id,actor,action,resource) VALUES ($1,$2,$3,$4)",
-        [randomUUID(), principal.userId, "language.create", input.code],
-      );
-      return { code: input.code, name: input.name, state: "draft" };
+        } catch (error) {
+          if (
+            error &&
+            typeof error === "object" &&
+            "code" in error &&
+            error.code === "23505"
+          )
+            throw new AppError(
+              409,
+              "LANGUAGE_EXISTS",
+              "Ngôn ngữ này đã tồn tại.",
+            );
+          throw error;
+        }
+        await tx.query(
+          "INSERT INTO content_audit(id,actor,action,resource) VALUES ($1,$2,$3,$4)",
+          [randomUUID(), principal.userId, "language.create", input.code],
+        );
+        return { code: input.code, name: input.name, state: "draft" };
+      });
     },
     async publishLanguage(principal: Principal, code: string) {
       return db.transaction(async (tx) => {

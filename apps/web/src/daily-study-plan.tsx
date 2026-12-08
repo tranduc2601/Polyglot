@@ -1,6 +1,6 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useContext } from "react";
 import type { StudyPlan, StudyPlanEnrollment } from "../../../packages/contracts/study-plan.js";
-import { useApp } from "./context.js";
+import { AppContext, useApp } from "./context.js";
 import { ApiError, useData, reviewSrsCard, type DisplayError } from "./api.js";
 import type { SrsCard as PersistentSrsCard, SrsDeck, SrsReview } from "../../../packages/contracts/srs.js";
 import { text } from "./i18n.js";
@@ -10,6 +10,8 @@ import { checkpointCopy } from "./checkpoint-copy.js";
 import { DialogueLine, playDialogueSpeech, stripSpeakerLabelsForSpeech } from "./dialogue-speech.js";
 import { AppIcon } from "./app-icons.js";
 import { LivingFlameEffect } from "./living-flame-effect.js";
+import { FsrsRetentionPanel } from "./fsrs-retention-panel.js";
+import { selectMicroSessionCards } from "./offline-srs-queue.js";
 
 const copy = {
   en: {
@@ -18,7 +20,7 @@ const copy = {
       "Review earlier mistakes, then continue at your reading placement. You choose what to practise.",
     recent: "Latest 20 enrolled courses",
     retry: "Try again",
-    empty: "Choose a course to start your placement.",
+    empty: "Select an enrolled course above or open Courses to begin placement.",
     placement: "Complete placement before choosing a starting lesson.",
     start: "Open placement",
     review: "Optional review",
@@ -47,7 +49,7 @@ const copy = {
       "Ôn lỗi trước đây rồi học tiếp theo trình độ đọc đầu vào. Bạn tự chọn nội dung luyện.",
     recent: "20 khóa đăng ký gần nhất",
     retry: "Thử lại",
-    empty: "Chọn một khóa để kiểm tra đầu vào.",
+    empty: "Chọn khóa đã đăng ký hoặc mở mục Khóa học để bắt đầu kiểm tra đầu vào.",
     placement: "Hoàn thành đầu vào trước khi chọn bài bắt đầu.",
     start: "Mở kiểm tra đầu vào",
     review: "Ôn tùy chọn",
@@ -75,7 +77,7 @@ const copy = {
     intro: "先复习以前的错误，再按阅读分级继续学习。练习内容由你选择。",
     recent: "最近报名的20门课程",
     retry: "重试",
-    empty: "请选择课程并完成分级测试。",
+    empty: "请在上方选择课程或前往课程目录开始分级测试。",
     placement: "请先完成分级测试，再选择起点课程。",
     start: "打开分级测试",
     review: "自选复习",
@@ -269,16 +271,20 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
   const activeLang = selectedEnrollment?.language || "zh";
 
   const [deckRevision, setDeckRevision] = useState(0);
+  const [microCardIds, setMicroCardIds] = useState<string[] | null>(null);
   const deckState = useData<SrsDeck>(
     selectedEnrollment?.courseId
       ? `/srs/deck?courseId=${encodeURIComponent(selectedEnrollment.courseId)}&limit=12`
       : "",
     revision + deckRevision,
   );
-  const cards: SrsCard[] = useMemo(() => (deckState.data?.items ?? [])
-    .filter(item => item.courseId === selectedEnrollment?.courseId)
-    .map(item => ({ ...item, id: item.itemId, example: "", exampleTranslation: {}, category: item.language === "zh" ? "hanzi" : "vocab" })),
-    [deckState.data, selectedEnrollment?.courseId]);
+  const cards: SrsCard[] = useMemo(() => {
+    const raw = (deckState.data?.items ?? [])
+      .filter(item => item.courseId === selectedEnrollment?.courseId);
+    const filtered = microCardIds ? raw.filter(item => microCardIds.includes(item.itemId)) : raw;
+    return (filtered.length > 0 ? filtered : raw)
+      .map(item => ({ ...item, id: item.itemId, example: "", exampleTranslation: {}, category: item.language === "zh" ? "hanzi" : "vocab" }));
+  }, [deckState.data, selectedEnrollment?.courseId, microCardIds]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<DisplayError>("");
   const pendingReview = useRef<SrsReview | null>(null);
@@ -507,6 +513,13 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
 
   const easyCount = Object.values(ratings).filter((r) => r === "easy").length;
   const masteryPercent = cards.length ? Math.round((easyCount / cards.length) * 100) : 0;
+  const app = useContext(AppContext);
+
+  useEffect(() => {
+    return () => {
+      app?.setStudyFocus?.(false);
+    };
+  }, [app?.setStudyFocus]);
 
   return (
     <div className="quick-srs-widget decluttered-srs" data-testid="quick-srs-warmup">
@@ -514,7 +527,10 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
         <div className="srs-bento-col-header">
       <div className="srs-widget-header">
         <div className="srs-header-top-row">
-          <span className="srs-eyebrow-badge">{c.widgetEyebrow}</span>
+          <span className="icon-chip">
+            <AppIcon name="zap" tone="crimson" size={14} />
+            <span>{c.widgetEyebrow}</span>
+          </span>
           <div className="srs-mode-tabs" role="tablist" aria-label="Memory Warm-up Modes">
             <button
               type="button"
@@ -535,6 +551,30 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
               {c.tabReflex}
             </button>
           </div>
+          {app?.setStudyFocus && (
+            <button
+              type="button"
+              data-testid="srs-focus-toggle"
+              className={`study-focus-btn ${app.studyFocus ? "is-active" : ""}`}
+              aria-pressed={!!app.studyFocus}
+              onClick={() => app.setStudyFocus?.(!app.studyFocus)}
+            >
+              <AppIcon name="target" size={14} />
+              <span>
+                {app.studyFocus
+                  ? locale === "vi"
+                    ? "Thoát tập trung"
+                    : locale === "zh"
+                      ? "退出专注"
+                      : "Exit focus"
+                  : locale === "vi"
+                    ? "Tập trung"
+                    : locale === "zh"
+                      ? "专注"
+                      : "Focus"}
+              </span>
+            </button>
+          )}
         </div>
 
         <h3 className="srs-widget-title">{c.widgetTitle}</h3>
@@ -551,6 +591,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                 disabled={saving || !!pendingReview.current}
                 onClick={() => {
                   setSelectedEnrollmentId(e.enrollmentId);
+                  setMicroCardIds(null);
                   setCurrentIndex(0);
                   setIsFlipped(false);
                   setIsComplete(false);
@@ -572,6 +613,25 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
           {saveError && <div data-testid="srs-review-error"><Alert>{saveError}</Alert><button type="button" data-testid="srs-review-retry" disabled={saving} onClick={() => void rateCard("easy")}>{copy[locale].retry}</button></div>}
           {!deckState.loading && !deckState.error && cards.length > 0 && (!isComplete && currentCard ? (
             <>
+              {microCardIds && (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "8px", fontSize: "0.82rem" }}>
+                  <span>
+                    {locale === "vi" ? "Chế độ ôn nhanh 3 phút FSRS-5" : locale === "zh" ? "FSRS-5 3分钟极速复习模式" : "FSRS-5 3-min micro-session"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMicroCardIds(null);
+                      setCurrentIndex(0);
+                      setIsFlipped(false);
+                      setIsComplete(false);
+                    }}
+                    style={{ padding: "3px 10px", borderRadius: "8px", border: "1px solid var(--border)", cursor: "pointer" }}
+                  >
+                    {locale === "vi" ? "Hiện tất cả thẻ" : locale === "zh" ? "显示全部卡片" : "All cards"}
+                  </button>
+                </div>
+              )}
               <div className="srs-progress-row">
                 <span>
                   {c.cardOf} {currentIndex + 1} / {cards.length}
@@ -692,7 +752,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                     disabled={saving || !!pendingReview.current}
                     onClick={() => rateCard("hard")}
                   >
-                    <strong><span className="score-status-dot" style={{ backgroundColor: "#F59E0B" }} /> {c.hard}</strong>
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#F43F5E" }} /> {c.hard}</strong>
                     <span>({c.hardSub})</span>
                   </button>
                   <button
@@ -709,8 +769,8 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
             </>
           ) : (
             <div className="srs-complete-card">
-              <div className="srs-celebrate-icon"><AppIcon name="trophy" size={38} tone="amber" /></div>
-              <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "1.4rem", color: "#F59E0B" }}>
+              <div className="srs-celebrate-icon"><AppIcon name="trophy" size={38} tone="rose" /></div>
+              <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "1.4rem", color: "#F43F5E" }}>
                 {c.roundComplete}
               </h4>
               <p style={{ margin: "0 0 1rem 0", color: "#CBD5E1" }}>
@@ -736,8 +796,8 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                 <button
                   type="button"
                   style={{
-                    background: "linear-gradient(135deg, #F59E0B 0%, #D97706 100%)",
-                    color: "#070B14",
+                    background: "linear-gradient(135deg, #E11D48 0%, #BE123C 100%)",
+                    color: "#FFFFFF",
                     fontWeight: 700,
                     padding: "0.65rem 1.4rem",
                     borderRadius: "12px",
@@ -813,7 +873,8 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                       onClick={() => handlePlacedTileClick(word, i)}
                       title="Tap to remove"
                     >
-                      {word} ✕
+                      <span>{word}</span>
+                      <AppIcon name="close" size={12} />
                     </button>
                   ))
                 )}
@@ -884,7 +945,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                 {c.reflexComplete}
               </h4>
               <p style={{ margin: "0 0 1rem 0", color: "#CBD5E1" }}>
-                {c.finalScore} <strong style={{ color: "#F59E0B" }}>{reflexScore}</strong>
+                {c.finalScore} <strong style={{ color: "#F43F5E" }}>{reflexScore}</strong>
               </p>
 
               <div className="srs-complete-actions">
@@ -906,12 +967,12 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                 <button
                   type="button"
                   style={{
-                    background: "rgba(245, 158, 11, 0.15)",
-                    color: "#F59E0B",
+                    background: "rgba(225, 29, 72, 0.14)",
+                    color: "#F43F5E",
                     fontWeight: 600,
                     padding: "0.65rem 1.4rem",
                     borderRadius: "12px",
-                    border: "1px solid rgba(245, 158, 11, 0.35)",
+                    border: "1px solid rgba(225, 29, 72, 0.35)",
                     cursor: "pointer",
                   }}
                   onClick={() => setMode("flashcards")}
@@ -925,6 +986,24 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
       )}
         </div>
       </div>
+      {deckState.data && deckState.data.items.length > 0 && (
+        <div style={{ marginTop: "14px" }}>
+          <FsrsRetentionPanel
+            cards={deckState.data.items}
+            locale={locale}
+            onStartMicroSession={() => {
+              if (!deckState.data) return;
+              const selected = selectMicroSessionCards(deckState.data, 3);
+              setMicroCardIds(selected.map((c) => c.itemId));
+              setMode("flashcards");
+              setCurrentIndex(0);
+              setIsFlipped(false);
+              setRatings({});
+              setIsComplete(false);
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }
@@ -941,7 +1020,7 @@ function AccountStudyPlan() {
   const c = copy[locale];
   return (
     <section className="card daily-plan" aria-label={c.title}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}><h2>{c.title}</h2><LivingFlameEffect streakDays={12} label={locale === "zh" ? "天打卡" : (locale === "vi" ? "ngày liên tiếp" : "day streak")} size="sm" /></div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}><h2>{c.title}</h2></div>
       <p>{c.intro}</p>
       <LoadState {...state} />
       {state.error && (

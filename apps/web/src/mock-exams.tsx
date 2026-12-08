@@ -13,6 +13,9 @@ import { mockExamCopy } from "./mock-exam-copy.js";
 import { useMockExamState } from "./mock-exam-state.js";
 import { MockSubjectiveFeedback } from "./mock-subjective-feedback.js";
 import type { MockRubricFeedback } from "../../../packages/contracts/mock-rubric.js";
+import type { ExamMockResultObservation } from "../../../packages/contracts/exam-readiness.js";
+import { ExamReadinessPanel } from "./exam-readiness-panel.js";
+import { AppIcon } from "./app-icons.js";
 
 const stack = {
   display: "grid",
@@ -20,6 +23,165 @@ const stack = {
   minWidth: 0,
   overflowWrap: "anywhere",
 } as const;
+const MOCK_SKILL_FOCUS: Record<string, readonly [string, string, string, string]> = {
+  en: ["Reading & Lexis", "Academic Analysis", "Synthesis & Inference", "Applied Comprehension"],
+  vi: ["Đọc hiểu & Từ vựng", "Phân tích học thuật", "Tổng hợp & Suy luận", "Đọc hiểu ứng dụng"],
+  zh: ["阅读与词汇", "学术分析", "综合推理", "深度理解"],
+};
+
+function topicFromMockSource(sourcePath?: string): string {
+  if (!sourcePath) return "";
+  const stem = sourcePath
+    .replaceAll("\\", "/")
+    .split("/")
+    .pop()
+    ?.replace(/\.md$/i, "")
+    .replace(/^testbank-/i, "")
+    .replace(/-\d+-tests$/i, "")
+    .replace(/-(?:suite|set)(?:-\d+q)?$/i, "")
+    .replace(/-\d+q$/i, "")
+    .trim();
+  if (!stem) return "";
+  return stem
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((word) => {
+      if (
+        /^(?:ai|llm|c2|c1|b2|b1|a2|a1|hsk\d*|vstep\d*|ielts|cdw|sot|qahe|qed|adbs|dvs|qaoa|aqc|1t|mzm|fqah|eot|gabi|petm|cpe)$/i.test(
+          word,
+        )
+      ) {
+        return word.toUpperCase();
+      }
+      if (/^tas2$/i.test(word)) return "TaS2";
+      if (/^nbse3$/i.test(word)) return "NbSe3";
+      if (/^ruo2$/i.test(word)) return "RuO2";
+      if (/^gral$/i.test(word)) return "GrAl";
+      if (/^gan$/i.test(word)) return "GaN";
+      if (/^mnbi2te4$/i.test(word)) return "MnBi2Te4";
+      if (/^bi2o2se$/i.test(word)) return "Bi2O2Se";
+      if (/^csv3sb5$/i.test(word)) return "CsV3Sb5";
+      return word.charAt(0).toUpperCase() + word.slice(1);
+    })
+    .join(" ");
+}
+
+function extractGenericExamNumber(title: string): { numStr: string; examLabel?: string } | null {
+  const patterns: [RegExp, (m: RegExpMatchArray) => { numStr: string; examLabel?: string }][] = [
+    [
+      /^ĐỀ THI SỐ\s*(\d+)(?:\s*\/\s*STANDARDIZED ASSESSMENT PRACTICE TEST\s*\d+)?$/i,
+      (m) => ({ numStr: m[1]! }),
+    ],
+    [
+      /^BÀI THI CHUẨN HÓA(?:\s*SỐ)?\s*(\d+)(?:\s*\/\s*\d+)?(?:\s*\((?:STANDARDIZED\s+)?EXAM[- ]?\d+\))?(?:\s*\|\s*MÃ ĐỀ:\s*TEST-([A-Z0-9]+)-\d+)?$/i,
+      (m) => ({ numStr: m[1]!, examLabel: m[2] ? m[2].toUpperCase() : undefined }),
+    ],
+    [
+      /^Standardized Trilingual Examination\s*(\d+)\s*(?:\/\s*\d+)?$/i,
+      (m) => ({ numStr: m[1]! }),
+    ],
+    [
+      /^CAMBRIDGE ENGLISH\s*(C\d)\s*PROFICIENCY\s*\(CPE\)\s*STANDARDIZED EXAMINATION\s*(\d+)$/i,
+      (m) => ({ numStr: m[2]!, examLabel: `${m[1]!.toUpperCase()} CPE` }),
+    ],
+    [
+      /^EXAMINATION\s*(\d+):\s*CAMBRIDGE\s*(C\d)\s*PROFICIENCY\s*\(CPE\)\s*-\s*ADVANCED\s+(?:SCHOLARLY|ACADEMIC)\s+(?:ASSESSMENT|EVALUATION)$/i,
+      (m) => ({ numStr: m[1]!, examLabel: `${m[2]!.toUpperCase()} CPE` }),
+    ],
+    [
+      /^BÀI THI CHUẨN HÓA SỐ\s*(\d+):\s*CAMBRIDGE\s*(C\d)\s*PROFICIENCY\s*\(CPE\)\s*SPECIALIZED EXAMINATION$/i,
+      (m) => ({ numStr: m[1]!, examLabel: `${m[2]!.toUpperCase()} CPE` }),
+    ],
+    [
+      /^TEST\s*(\d+)\s*\((C\d\s*PROFICIENCY|VSTEP\s*BẬC\s*\d+|HSK\s*[\d.]+\s*(?:LEVEL|等级)\s*[\d-]+)\s*-\s*[^)]+\)$/i,
+      (m) => ({ numStr: m[1]!, examLabel: m[2]!.replace(/\s+/g, " ").toUpperCase() }),
+    ],
+    [
+      /^(?:BÀI THI\s*(\d+):\s*(?:ĐÁNH GIÁ NĂNG LỰC NGOẠI NGỮ BẬC \d+|VSTEP BẬC \d+)|ĐỀ THI SỐ\s*(\d+):\s*KHẢO THÍ CHUẨN HÓA TIẾNG VIỆT HỌC THUẬT VSTEP BẬC \d+|(?:KỲ THI ĐÁNH GIÁ NĂNG LỰC NGOẠI NGỮ|BỘ ĐỀ THI ĐÁNH GIÁ NĂNG LỰC NGOẠI NGỮ TIẾNG VIỆT|KỲ THI CHUẨN HÓA TIẾNG VIỆT HỌC THUẬT).*?(?:ĐỀ SỐ|ĐỀ THI SỐ|CHUẨN HÓA)\s*(\d+)).*$/i,
+      (m) => ({ numStr: (m[1] || m[2] || m[3])!, examLabel: "VSTEP" }),
+    ],
+    [
+      /^EXAMINATION\s*(\d+):\s*HSK\s*([\d–-]+)\s*\([^)]+\)\s*-\s*高级学术与专业汉语评估$/i,
+      (m) => ({ numStr: m[1]!, examLabel: `HSK ${m[2]}` }),
+    ],
+    [
+      /^BÀI THI CHUẨN HÓA SỐ\s*(\d+):\s*HSK\s*([\d–-]+)\s+高等学术全真模拟考试.*$/i,
+      (m) => ({ numStr: m[1]!, examLabel: `HSK ${m[2]}` }),
+    ],
+    [
+      /^(?:汉语水平考试.*?第\s*(\d+)\s*套|第\s*(\d+)\s*套试卷：HSK.*?模拟试卷|汉语水平考试.*?模拟试卷\s*(\d+)|试卷\s*(\d+)：新汉语水平考试.*?)$/i,
+      (m) => ({ numStr: (m[1] || m[2] || m[3] || m[4])!, examLabel: "HSK" }),
+    ],
+  ];
+  for (const [re, extract] of patterns) {
+    const m = title.trim().match(re);
+    if (m) return extract(m);
+  }
+  return null;
+}
+
+export function localizeMockTitle(
+  title: string,
+  locale: string,
+  sourcePath?: string,
+  id?: string,
+): string {
+  const topic = topicFromMockSource(sourcePath);
+  const generic = extractGenericExamNumber(title);
+  if (generic) {
+    const numStr = generic.numStr;
+    const numVal = Math.max(1, Number.parseInt(numStr, 10) || 1);
+    const focuses = MOCK_SKILL_FOCUS[locale] ?? MOCK_SKILL_FOCUS.en!;
+    const focus = focuses[(numVal - 1) % focuses.length]!;
+    const prefix =
+      locale === "zh"
+        ? `模拟试卷 #${numStr}`
+        : locale === "vi"
+          ? `Đề thi #${numStr}`
+          : `Mock Test #${numStr}`;
+    const track = generic.examLabel ? `[${generic.examLabel}] ` : "";
+    const detail = topic ? `${track}${topic} · ${focus}` : `${track}${focus}`;
+    return `${prefix} — ${detail}`;
+  }
+
+  const genericDeThi = title.match(
+    /^ĐỀ THI SỐ\s*(\d+)(?:\s*\/\s*STANDARDIZED ASSESSMENT PRACTICE TEST\s*\d+)?(.*)$/i,
+  );
+  const genericBaiThi = title.match(
+    /^BÀI THI CHUẨN HÓA(?:\s*SỐ)?\s*(\d+)\s*(?:\((?:STANDARDIZED\s+)?EXAM[- ]?\d+\))?(.*)$/i,
+  );
+  const match = genericDeThi ?? genericBaiThi;
+
+  if (match) {
+    const numStr = match[1]!;
+    const suffix = (match[2] ?? "").replace(/^[\s:/-]+/, "").trim();
+    const numVal = Math.max(1, Number.parseInt(numStr, 10) || 1);
+    const focuses = MOCK_SKILL_FOCUS[locale] ?? MOCK_SKILL_FOCUS.en!;
+    const focus = focuses[(numVal - 1) % focuses.length]!;
+    const prefix =
+      locale === "zh"
+        ? `模拟试卷 #${numStr}`
+        : locale === "vi"
+          ? `Đề thi #${numStr}`
+          : `Mock Test #${numStr}`;
+    const detail = suffix || (topic ? `${topic} · ${focus}` : focus);
+    return `${prefix} — ${detail}`;
+  }
+
+  if (locale !== "vi") {
+    const numPrefix = title.match(/^Standardized Exam\s*(\d+)\s*:\s*(.+)$/i);
+    if (numPrefix) {
+      const prefix =
+        locale === "zh" ? `标准模拟 #${numPrefix[1]}` : `Mock #${numPrefix[1]}`;
+      return `${prefix}: ${numPrefix[2]!.trim()}`;
+    }
+  }
+  if (!title.trim() && topic) {
+    const tail = id ? ` (${id.slice(-4).toUpperCase()})` : "";
+    return `${topic}${tail}`;
+  }
+  return title;
+}
 export function MockExamCatalog({
   sourcePath: encoded,
 }: {
@@ -82,7 +244,10 @@ export function MockExamCatalog({
   return (
     <div className="mock-exam-catalog" style={stack}>
       <PageHeader title={c.title} description={c.intro} eyebrow={c.practice}>
-        <button onClick={() => go("library")}>{c.source}</button>
+        <button onClick={() => go("library")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          <AppIcon name="book-open" tone="sapphire" size={15} />
+          <span>{c.librarySource}</span>
+        </button>
       </PageHeader>
       {sourcePath && (
         <p style={{ overflowWrap: "anywhere" }}>
@@ -90,8 +255,7 @@ export function MockExamCatalog({
         </p>
       )}
       <form
-        className="card"
-        style={{ ...stack, gridTemplateColumns: "minmax(0,1fr)" }}
+        className="card mock-filter-bar"
         onSubmit={(event) => {
           event.preventDefault();
           setPage(1);
@@ -122,36 +286,66 @@ export function MockExamCatalog({
             <option value="trilingual">EN · 中文 · VI</option>
           </select>
         </label>
-        <button type="submit">{c.search}</button>
+        <button type="submit">
+          <AppIcon name="search" size={15} />
+          <span>{c.search}</span>
+        </button>
       </form>
       <Alert>{error}</Alert>
+      {history && (
+        <ExamReadinessPanel
+          locale={locale}
+          mockResults={history.items
+            .filter((item) => item.result && typeof item.result.score === "number")
+            .map(
+              (item): ExamMockResultObservation => ({
+                skill: "reading",
+                scorePercent: item.result!.score!,
+                completedAt: item.expiresAt,
+                topic: item.form.sourcePath,
+              }),
+            )}
+        />
+      )}
       {error && (
         <button onClick={() => setReload((value) => value + 1)}>
-          {c.retry}
+          <AppIcon name="refresh" size={15} />
+          <span>{c.retry}</span>
         </button>
       )}
       {!data && !error && <p role="status">{c.loading}</p>}
       {data && (
         <>
-          <p>
-            {data.total.toLocaleString(locale)} · {data.sourceCount} {c.source}
+          <p className="icon-chip" style={{ width: "fit-content" }}>
+            <AppIcon name="layers" tone="sapphire" size={14} />
+            <span>
+              {data.total.toLocaleString(locale)} · {data.sourceCount} {c.source}
+            </span>
           </p>
-          <div style={stack}>
+          <div className="mock-catalog-grid">
             {data.items.map((form) => (
               <article
                 className="card mock-exam-card"
                 key={form.id}
                 style={stack}
               >
-                <h2 style={{ overflowWrap: "anywhere" }}>{form.title}</h2>
-                <p>
-                  {form.language.toUpperCase()} · {form.level} ·{" "}
-                  {Math.ceil(form.durationSeconds / 60)} {c.minutes}
-                </p>
-                <p>
-                  {form.questionCount} {c.questions}; {form.subjectiveTaskCount}{" "}
-                  {c.unassessed}
-                </p>
+                <h2 style={{ overflowWrap: "anywhere" }}>{localizeMockTitle(form.title, locale, form.sourcePath, form.id)}</h2>
+                <div className="mock-exam-meta-chips">
+                  <span className="icon-chip">
+                    <AppIcon name="globe" tone="sapphire" size={13} />
+                    <span>{form.language.toUpperCase()} · {form.level}</span>
+                  </span>
+                  <span className="icon-chip">
+                    <AppIcon name="clock" tone="rose" size={13} />
+                    <span>{Math.ceil(form.durationSeconds / 60)} {c.minutes}</span>
+                  </span>
+                  <span className="icon-chip">
+                    <AppIcon name="book-open" tone="emerald" size={13} />
+                    <span>
+                      {form.questionCount} {c.questions} · {form.subjectiveTaskCount} {form.subjectiveTaskCount === 1 ? c.unassessedSingular : c.unassessed}
+                    </span>
+                  </span>
+                </div>
                 {form.status === "partial" && (
                   <p>
                     {c.partial}
@@ -168,7 +362,8 @@ export function MockExamCatalog({
                     disabled={busy}
                     onClick={() => void start(form.id, form.revision)}
                   >
-                    {c.begin}
+                    <AppIcon name="target" size={16} />
+                    <span>{c.begin}</span>
                   </button>
                 )}
               </article>
@@ -198,7 +393,7 @@ export function MockExamCatalog({
           <h2>{c.history}</h2>
           {history.items.map((item) => (
             <div key={item.id} style={stack}>
-              <strong>{item.form.title}</strong>
+              <strong>{localizeMockTitle(item.form.title, locale, item.form.sourcePath, item.form.id)}</strong>
               <span>
                 {item.result
                   ? item.result.score === null
@@ -250,7 +445,7 @@ export function MockExamWorkspace({ id }: { id: string }) {
   return (
     <div className="mock-exam-workspace" style={stack}>
       <PageHeader
-        title={attempt?.form.title ?? c.title}
+        title={attempt?.form.title ? localizeMockTitle(attempt.form.title, locale, attempt.form.sourcePath, attempt.form.id) : c.title}
         description={c.intro}
         eyebrow={c.practice}
       >

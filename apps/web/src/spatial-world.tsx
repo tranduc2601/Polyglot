@@ -1,5 +1,6 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import * as THREE from "three";
+import { AccessibleModal } from "./accessible-modal.js";
 import { disposeScene } from "./dispose-scene.js";
 import { createSceneLoop } from "./scene-loop.js";
 import { createStarTexture, createStarMaterial, STAR_COLORS } from "./scene-particles.js";
@@ -22,6 +23,7 @@ import {
 import { Auth } from "./auth-form.js";
 import { api } from "./api.js";
 import { PresentationPicker } from "./presentation-picker.js";
+import { ThemePicker } from "./theme-picker.js";
 import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 import { spatialAudio } from "./spatial-audio.js";
@@ -36,6 +38,14 @@ import {
   US_BORDER_RINGS,
   WORLD_BORDER_SEGMENTS,
 } from "./geo-borders.js";
+import { buildBorderPositions, fitGlobeDistance } from "./geo-coords.js";
+export { fitGlobeDistance };
+
+const SCRATCH_AXIS_Y = new THREE.Vector3(0, 1, 0);
+const SCRATCH_AXIS_X = new THREE.Vector3(1, 0, 0);
+const SCRATCH_QY = new THREE.Quaternion();
+const SCRATCH_QX = new THREE.Quaternion();
+const SCRATCH_DELTA_Q = new THREE.Quaternion();
 
 const GLOBAL_FONT_STACK =
   '"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -75,8 +85,8 @@ function generatePhotorealisticEarthTextures(): {
   cloudsMap: THREE.CanvasTexture;
   nightMap: THREE.CanvasTexture;
 } {
-  const W = 2048;
-  const H = 1024;
+  const W = 1024;
+  const H = 512;
 
   const toX = (lng: number) => ((lng + 180) / 360) * W;
   const toY = (lat: number) => ((90 - lat) / 180) * H;
@@ -113,6 +123,7 @@ function generatePhotorealisticEarthTextures(): {
   roughCanvas.height = H;
   const roughCtx = roughCanvas.getContext("2d")!;
   roughCtx.fillStyle = "#020202"; // Ocean is glossy
+  roughCtx.fillRect(0, 0, W, H);
 
   // 4. Clouds Map
   const cloudCanvas = document.createElement("canvas");
@@ -379,31 +390,48 @@ export const COUNTRIES_DATA = {
     langName: "Tiếng Việt",
     lat: 16.0,
     lng: 108.0,
-    pinColor: 0xf59e0b,
-    hologramColor: 0xf59e0b,
+    pinColor: 0xe11d48,
+    hologramColor: 0xf43f5e,
     headline: "6 Thanh điệu F0, Ngữ âm & Hệ chữ Quốc Ngữ",
   },
   en: {
     name: "United Kingdom & Global",
     flagCode: "GB",
-    langName: "English (Toàn cầu)",
+    langName: "English (Global)",
     lat: 54.0,
     lng: -2.0,
-    pinColor: 0xf59e0b,
-    hologramColor: 0xf59e0b,
-    headline: "Khung tham chiếu Châu Âu CEFR A1 — C2",
+    pinColor: 0x60a5fa,
+    hologramColor: 0x38bdf8,
+    headline: "CEFR A1 — C2 European Framework",
   },
   zh: {
-    name: "Trung Quốc (中国)",
+    name: "China (中国)",
     flagCode: "CN",
-    langName: "Trung Văn (中文)",
+    langName: "Chinese (中文)",
     lat: 35.0,
     lng: 104.0,
-    pinColor: 0xf59e0b,
-    hologramColor: 0xf59e0b,
-    headline: "Hán tự, Pinyin ngữ điệu & 214 Bộ thủ CAD 3D",
+    pinColor: 0xe11d48,
+    hologramColor: 0xf43f5e,
+    headline: "Hanzi, Pinyin Tones & 214 Radicals 3D",
   },
 };
+
+function localizedCountryInfo(code: LearningCountry, locale: Locale) {
+  const base = COUNTRIES_DATA[code];
+  if (locale === "vi") {
+    if (code === "vi") return { ...base, name: "Việt Nam", langName: "Tiếng Việt", headline: "6 Thanh điệu F0, Ngữ âm & Hệ chữ Quốc Ngữ" };
+    if (code === "en") return { ...base, name: "Anh Quốc & Toàn cầu", langName: "English (Toàn cầu)", headline: "Khung tham chiếu Châu Âu CEFR A1 — C2" };
+    return { ...base, name: "Trung Quốc (中国)", langName: "Tiếng Trung (中文)", headline: "Hán tự, Pinyin ngữ điệu & 214 Bộ thủ CAD 3D" };
+  }
+  if (locale === "zh") {
+    if (code === "vi") return { ...base, name: "越南 (Việt Nam)", langName: "越南语 (Tiếng Việt)", headline: "6 声调 F0、语音与国语字体系" };
+    if (code === "en") return { ...base, name: "英国与全球", langName: "英语 (English)", headline: "欧洲 CEFR A1 — C2 分级体系" };
+    return { ...base, name: "中国", langName: "中文 (汉语)", headline: "汉字、拼音声调与 214 部首 3D" };
+  }
+  if (code === "vi") return { ...base, name: "Vietnam", langName: "Vietnamese", headline: "6 F0 Tones, Phonetics & Quốc Ngữ Script" };
+  if (code === "en") return { ...base, name: "United Kingdom & Global", langName: "English (Global)", headline: "CEFR A1 — C2 Proficiency Track" };
+  return { ...base, name: "China", langName: "Chinese (中文)", headline: "Hanzi, Pinyin Tones & 214 3D Radicals" };
+}
 
 export function SpatialWorld({
   locale,
@@ -422,43 +450,34 @@ export function SpatialWorld({
   const containerRef = useRef<HTMLDivElement>(null);
   const globeInputRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  const authDialogRef = useRef<HTMLDivElement>(null);
+  const authModalTitleId = useId();
   const invalidateScene = useRef(() => {});
-  const [activeCountry, setActiveCountry] = useState<LearningCountry>(app?.activeCourseLanguage === "zh" || app?.activeCourseLanguage === "vi" ? app.activeCourseLanguage : "en");
+  const loopRef = useRef<ReturnType<typeof createSceneLoop> | null>(null);
+  const [activeCountry, setActiveCountry] = useState<LearningCountry>(
+    app?.activeCourseLanguage === "zh" || app?.activeCourseLanguage === "vi"
+      ? app.activeCourseLanguage
+      : "en",
+  );
+  useEffect(() => {
+    const syncLang = app?.activeCourseLanguage;
+    if (syncLang === "en" || syncLang === "zh" || syncLang === "vi") {
+      setActiveCountry(syncLang);
+    }
+  }, [app?.activeCourseLanguage]);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const authModalOpenRef = useRef(false);
+  authModalOpenRef.current = authModalOpen;
+  useEffect(() => {
+    loopRef.current?.setPaused(
+      authModalOpen || document.documentElement.dataset["3dModalOpen"] === "true",
+    );
+  }, [authModalOpen]);
   const [courseCapsuleOpen, setCourseCapsuleOpen] = useState(true);
   const [webglError, setWebglError] = useState(false);
+  const [recoveryKey, setRecoveryKey] = useState(0);
   const [publishedCourses, setPublishedCourses] = useState<Course[] | null>(null);
   const [catalogError, setCatalogError] = useState(false);
   const [catalogRevision, setCatalogRevision] = useState(0);
-
-  useEffect(() => {
-    if (!authModalOpen) return;
-    const dialog = authDialogRef.current;
-    if (!dialog) return;
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const controls = () => Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]')).filter(node => node.getClientRects().length && !node.closest('[inert]'));
-    controls()[0]?.focus();
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const siblings = Array.from(dialog.parentElement?.parentElement?.children ?? []).filter(node => node !== dialog.parentElement && node instanceof HTMLElement) as HTMLElement[];
-    const priorInert = siblings.map(node => node.inert);
-    siblings.forEach(node => { node.inert = true; });
-    const keydown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { event.preventDefault(); setAuthModalOpen(false); }
-      if (event.key !== 'Tab') return;
-      const items = controls(), first = items[0], last = items.at(-1);
-      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) { event.preventDefault(); last?.focus(); }
-      else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) { event.preventDefault(); first?.focus(); }
-    };
-    document.addEventListener('keydown', keydown);
-    return () => {
-      document.removeEventListener('keydown', keydown);
-      document.body.style.overflow = overflow;
-      siblings.forEach((node, index) => { node.inert = priorInert[index]!; });
-      if (previous?.isConnected) previous.focus();
-    };
-  }, [authModalOpen]);
 
   useEffect(() => {
     const header = headerRef.current;
@@ -526,7 +545,12 @@ export function SpatialWorld({
       countryNormal,
       new THREE.Vector3(0, 0, 1)
     );
-    rotationControl.current.setTargetOrientation(targetQ, 400);
+    const w = containerRef.current?.clientWidth || window.innerWidth;
+    const h = containerRef.current?.clientHeight || window.innerHeight;
+    rotationControl.current.setTargetOrientation(
+      targetQ,
+      Math.max(380, fitGlobeDistance(w, h) * 0.94),
+    );
   };
 
   useEffect(() => {
@@ -536,30 +560,33 @@ export function SpatialWorld({
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
+    const initialDist = fitGlobeDistance(width, height);
+    stateRef.current.targetCamDist = initialDist;
+    stateRef.current.currentCamDist = initialDist;
     let disposed = false;
 
     // 1. Scene & Camera Setup
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, width / height, 1, 10000);
-    camera.position.set(0, 0, stateRef.current.targetCamDist);
+    camera.position.set(0, 0, initialDist);
     camera.lookAt(0, 0, 0);
 
     // 2. WebGL Renderer
+    const rawDpr = window.devicePixelRatio || 1;
     let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
         alpha: true,
-        antialias: true,
+        antialias: rawDpr < 1.5,
         powerPreference: "high-performance",
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(rawDpr, 1.5));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.15;
       container.appendChild(renderer.domElement);
     } catch {
       renderer?.dispose();
-      renderer?.forceContextLoss();
       setWebglError(true);
       return;
     }
@@ -588,7 +615,7 @@ export function SpatialWorld({
     scene.add(ambientLight);
 
     // 4. Photorealistic Starfield
-    const starCount = 3800;
+    const starCount = 1800;
     const starGeo = new THREE.BufferGeometry();
     const starPos = new Float32Array(starCount * 3);
     const starCol = new Float32Array(starCount * 3);
@@ -622,9 +649,12 @@ export function SpatialWorld({
     const globeGroup = new THREE.Group();
     scene.add(globeGroup);
 
-    // Procedural Fallback Earth Textures
-    const { colorMap, bumpMap, roughnessMap, cloudsMap, nightMap } =
-      generatePhotorealisticEarthTextures();
+    // Lazy Procedural Fallback Earth Textures (allocated ONLY if NASA textures error)
+    let fallbackTextures: ReturnType<typeof generatePhotorealisticEarthTextures> | null = null;
+    const getFallbacks = () => {
+      if (!fallbackTextures) fallbackTextures = generatePhotorealisticEarthTextures();
+      return fallbackTextures;
+    };
 
     // High-Resolution NASA Texture Loader
     const textureLoader = new THREE.TextureLoader();
@@ -640,7 +670,7 @@ export function SpatialWorld({
       undefined,
       () => {
         if (disposed) return;
-        earthMat.map = colorMap;
+        earthMat.map = getFallbacks().colorMap;
         earthMat.needsUpdate = true;
         invalidateScene.current();
       }
@@ -657,7 +687,7 @@ export function SpatialWorld({
       undefined,
       () => {
         if (disposed) return;
-        earthMat.bumpMap = bumpMap;
+        earthMat.bumpMap = getFallbacks().bumpMap;
         earthMat.needsUpdate = true;
         invalidateScene.current();
       }
@@ -673,7 +703,7 @@ export function SpatialWorld({
       undefined,
       () => {
         if (disposed) return;
-        earthMat.roughnessMap = roughnessMap;
+        earthMat.roughnessMap = getFallbacks().roughnessMap;
         earthMat.needsUpdate = true;
         invalidateScene.current();
       }
@@ -689,7 +719,7 @@ export function SpatialWorld({
       undefined,
       () => {
         if (disposed) return;
-        earthMat.emissiveMap = nightMap;
+        earthMat.emissiveMap = getFallbacks().nightMap;
         earthMat.needsUpdate = true;
         invalidateScene.current();
       }
@@ -705,14 +735,14 @@ export function SpatialWorld({
       undefined,
       () => {
         if (disposed) return;
-        cloudMat.map = cloudsMap;
+        cloudMat.map = getFallbacks().cloudsMap;
         cloudMat.needsUpdate = true;
         invalidateScene.current();
       }
     );
 
     // High-Polygon Solid Earth Sphere
-    const earthGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 128, 96);
+    const earthGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 72, 48);
     const earthMat = new THREE.MeshStandardMaterial({
       map: colorTexture,
       bumpMap: bumpTexture,
@@ -727,77 +757,73 @@ export function SpatialWorld({
     const earthMesh = new THREE.Mesh(earthGeo, earthMat);
     globeGroup.add(earthMesh);
 
-    // Cartographic Graticule Grid
-    const graticuleGroup = new THREE.Group();
-    globeGroup.add(graticuleGroup);
+    // Cartographic Graticule Grid batched into 2 LineSegments draw calls
+    const majorGraticulePts: number[] = [];
+    const minorGraticulePts: number[] = [];
+    const graticuleRadius = GLOBE_RADIUS * 1.0016;
 
-    // Parallels
-    for (let lat = -75; lat <= 75; lat += 15) {
-      const isEquator = lat === 0;
-      const isTropic = Math.abs(lat) === 23.5;
-      const radius = GLOBE_RADIUS * 1.0016;
+    for (const lat of [-75, -60, -45, -30, -23.5, -15, 0, 15, 23.5, 30, 45, 60, 75]) {
+      const target = lat === 0 || Math.abs(lat) === 23.5 ? majorGraticulePts : minorGraticulePts;
       const phi = (90 - lat) * (Math.PI / 180);
-      const y = radius * Math.cos(phi);
-      const ringRadius = radius * Math.sin(phi);
-
+      const y = graticuleRadius * Math.cos(phi);
+      const ringRadius = graticuleRadius * Math.sin(phi);
       const segments = 96;
-      const pts: THREE.Vector3[] = [];
-      for (let i = 0; i <= segments; i++) {
-        const theta = (i / segments) * Math.PI * 2;
-        pts.push(new THREE.Vector3(Math.cos(theta) * ringRadius, y, Math.sin(theta) * ringRadius));
-      }
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
-      const lineMat = new THREE.LineBasicMaterial({
-        color: isEquator ? 0xfacc15 : isTropic ? 0x38bdf8 : 0x0284c7,
-        transparent: true,
-        opacity: isEquator ? 0.45 : isTropic ? 0.3 : 0.14,
-        depthWrite: false,
-      });
-      graticuleGroup.add(new THREE.Line(lineGeo, lineMat));
-    }
-
-    // Meridians
-    for (let lng = -180; lng < 180; lng += 30) {
-      const isPrime = lng === 0;
-      const radius = GLOBE_RADIUS * 1.0016;
-      const theta = (lng + 180) * (Math.PI / 180);
-      const segments = 64;
-      const pts: THREE.Vector3[] = [];
-      for (let i = 0; i <= segments; i++) {
-        const phi = (i / segments) * Math.PI;
-        pts.push(
-          new THREE.Vector3(
-            -radius * Math.sin(phi) * Math.cos(theta),
-            radius * Math.cos(phi),
-            radius * Math.sin(phi) * Math.sin(theta)
-          )
+      for (let i = 0; i < segments; i++) {
+        const th1 = (i / segments) * Math.PI * 2;
+        const th2 = ((i + 1) / segments) * Math.PI * 2;
+        target.push(
+          Math.cos(th1) * ringRadius, y, Math.sin(th1) * ringRadius,
+          Math.cos(th2) * ringRadius, y, Math.sin(th2) * ringRadius,
         );
       }
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(pts);
-      const lineMat = new THREE.LineBasicMaterial({
-        color: isPrime ? 0x38bdf8 : 0x0284c7,
-        transparent: true,
-        opacity: isPrime ? 0.4 : 0.14,
-        depthWrite: false,
-      });
-      graticuleGroup.add(new THREE.Line(lineGeo, lineMat));
     }
 
-    // Global Sovereign Country Borders for all 177 nations on Earth
-    const worldBorderPts: THREE.Vector3[] = [];
-    for (let i = 0; i < WORLD_BORDER_SEGMENTS.length; i += 4) {
-      const lng1 = WORLD_BORDER_SEGMENTS[i]!;
-      const lat1 = WORLD_BORDER_SEGMENTS[i + 1]!;
-      const lng2 = WORLD_BORDER_SEGMENTS[i + 2]!;
-      const lat2 = WORLD_BORDER_SEGMENTS[i + 3]!;
-      worldBorderPts.push(
-        latLngToVector3(lat1, lng1, GLOBE_RADIUS * 1.0025),
-        latLngToVector3(lat2, lng2, GLOBE_RADIUS * 1.0025)
-      );
+    for (let lng = -180; lng < 180; lng += 30) {
+      const target = lng === 0 ? majorGraticulePts : minorGraticulePts;
+      const theta = (lng + 180) * (Math.PI / 180);
+      const segments = 64;
+      for (let i = 0; i < segments; i++) {
+        const ph1 = (i / segments) * Math.PI;
+        const ph2 = ((i + 1) / segments) * Math.PI;
+        target.push(
+          -graticuleRadius * Math.sin(ph1) * Math.cos(theta),
+          graticuleRadius * Math.cos(ph1),
+          graticuleRadius * Math.sin(ph1) * Math.sin(theta),
+          -graticuleRadius * Math.sin(ph2) * Math.cos(theta),
+          graticuleRadius * Math.cos(ph2),
+          graticuleRadius * Math.sin(ph2) * Math.sin(theta),
+        );
+      }
     }
-    const worldBorderGeo = new THREE.BufferGeometry().setFromPoints(worldBorderPts);
+
+    const majorGeo = new THREE.BufferGeometry();
+    majorGeo.setAttribute("position", new THREE.Float32BufferAttribute(majorGraticulePts, 3));
+    globeGroup.add(
+      new THREE.LineSegments(
+        majorGeo,
+        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.36, depthWrite: false }),
+      ),
+    );
+    const minorGeo = new THREE.BufferGeometry();
+    minorGeo.setAttribute("position", new THREE.Float32BufferAttribute(minorGraticulePts, 3));
+    globeGroup.add(
+      new THREE.LineSegments(
+        minorGeo,
+        new THREE.LineBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.14, depthWrite: false }),
+      ),
+    );
+
+    // Global Sovereign Country Borders for all 177 nations directly into Float32Array
+    const worldBorderGeo = new THREE.BufferGeometry();
+    worldBorderGeo.setAttribute(
+      "position",
+      new THREE.BufferAttribute(
+        buildBorderPositions(WORLD_BORDER_SEGMENTS, [], GLOBE_RADIUS * 1.0025),
+        3,
+      ),
+    );
     const worldBorderMat = new THREE.LineBasicMaterial({
-      color: 0xf59e0b,
+      color: 0x60a5fa,
       transparent: true,
       opacity: 0.28,
       depthWrite: false,
@@ -806,7 +832,7 @@ export function SpatialWorld({
     globeGroup.add(worldBorderMesh);
 
     // Subtle Horizon Rim Limb Glow
-    const atmosphereGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.018, 96, 64);
+    const atmosphereGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.018, 48, 32);
     const atmosphereMat = new THREE.ShaderMaterial({
       vertexShader: `
         varying vec3 vNormal;
@@ -841,7 +867,7 @@ export function SpatialWorld({
     globeGroup.add(atmosphereMesh);
 
     // Volumetric Atmospheric Cloud Sphere
-    const cloudGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.008, 96, 64);
+    const cloudGeo = new THREE.SphereGeometry(GLOBE_RADIUS * 1.008, 48, 32);
     const cloudMat = new THREE.MeshStandardMaterial({
       map: cloudsTexture,
       transparent: true,
@@ -879,10 +905,10 @@ export function SpatialWorld({
     labelsGroup.add(createGeoLabel("PACIFIC OCEAN", 0, -160, "rgba(56, 189, 248, 0.6)"));
     labelsGroup.add(createGeoLabel("ATLANTIC OCEAN", 5, -30, "rgba(56, 189, 248, 0.6)"));
     labelsGroup.add(createGeoLabel("INDIAN OCEAN", -15, 75, "rgba(56, 189, 248, 0.6)"));
-    labelsGroup.add(createGeoLabel("BIỂN ĐÔNG", 13.5, 114, "rgba(250, 204, 21, 0.95)"));
-    labelsGroup.add(createGeoLabel("VIỆT NAM", 16.5, 107.5, "rgba(250, 204, 21, 0.95)"));
-    labelsGroup.add(createGeoLabel("Q.Đ HOÀNG SA (VN)", 16.5, 112.2, "rgba(250, 204, 21, 0.95)"));
-    labelsGroup.add(createGeoLabel("Q.Đ TRƯỜNG SA (VN)", 9.5, 114.5, "rgba(250, 204, 21, 0.95)"));
+    labelsGroup.add(createGeoLabel("BIỂN ĐÔNG", 13.5, 114, "rgba(248, 250, 252, 0.92)"));
+    labelsGroup.add(createGeoLabel("VIỆT NAM", 16.5, 107.5, "rgba(244, 63, 94, 0.95)"));
+    labelsGroup.add(createGeoLabel("Q.Đ HOÀNG SA (VN)", 16.5, 112.2, "rgba(248, 250, 252, 0.92)"));
+    labelsGroup.add(createGeoLabel("Q.Đ TRƯỜNG SA (VN)", 9.5, 114.5, "rgba(248, 250, 252, 0.92)"));
 
     // 6. Interactive 3D National Flagpoles & Waving National Flags
     const pinsGroup = new THREE.Group();
@@ -915,18 +941,19 @@ export function SpatialWorld({
       return new THREE.LineSegments(geo, mat);
     };
 
-    const viBorderMesh = createCountryBorders(VIETNAM_BORDER_RINGS, 0xf59e0b);
+    const viBorderMesh = createCountryBorders(VIETNAM_BORDER_RINGS, 0xf43f5e);
     boundariesGroup.add(viBorderMesh);
 
-    const zhBorderMesh = createCountryBorders(CHINA_BORDER_RINGS, 0xf59e0b);
+    const zhBorderMesh = createCountryBorders(CHINA_BORDER_RINGS, 0xf43f5e);
     boundariesGroup.add(zhBorderMesh);
 
     const ukBorderMesh = createCountryBorders(
       [...UK_BORDER_RINGS, ...US_BORDER_RINGS],
-      0xf59e0b
+      0x60a5fa
     );
     boundariesGroup.add(ukBorderMesh);
 
+    const flagWaveTime = { value: 0 };
     const flagMeshes: {
       country: LearningCountry;
       root: THREE.Group;
@@ -999,13 +1026,13 @@ export function SpatialWorld({
         poleMesh.userData = { country: code, type: "flag" };
         countryGroup.add(poleMesh);
 
-        // 4. Golden Finial Ball
+        // 4. Pearl-Crimson Finial Ball
         const finialGeo = new THREE.SphereGeometry(1.35, 24, 24);
         finialGeo.translate(0, mastHeight + 0.6, 0);
         const finialMat = new THREE.MeshPhysicalMaterial({
-          color: 0xfacc15,
-          emissive: 0xb45309,
-          emissiveIntensity: 0.45,
+          color: 0xf8fafc,
+          emissive: 0xe11d48,
+          emissiveIntensity: 0.35,
           metalness: 0.9,
           roughness: 0.1,
           clearcoat: 1.0,
@@ -1014,10 +1041,10 @@ export function SpatialWorld({
         finialMesh.userData = { country: code, type: "flag" };
         countryGroup.add(finialMesh);
 
-        // 5. Authentic Waving National Flag Cloth Mesh
+        // 5. Authentic Waving National Flag Cloth Mesh (GPU vertex shader wave)
         const flagW = code === "en" ? 30 : 27;
         const flagH = code === "en" ? 15 : 18;
-        const flagGeo = new THREE.PlaneGeometry(flagW, flagH, 32, 20);
+        const flagGeo = new THREE.PlaneGeometry(flagW, flagH, 16, 10);
         flagGeo.translate(flagW / 2, mastHeight - 1.2 - flagH / 2, 0);
 
         const flagTex = code === "vi" ? viFlagTex : code === "zh" ? zhFlagTex : ukFlagTex;
@@ -1027,6 +1054,33 @@ export function SpatialWorld({
           metalness: 0.05,
           side: THREE.DoubleSide,
         });
+        const uFlagWidth = { value: flagW };
+        flagMat.onBeforeCompile = (shader) => {
+          shader.uniforms.uFlagTime = flagWaveTime;
+          shader.uniforms.uFlagWidth = uFlagWidth;
+          shader.vertexShader =
+            `uniform float uFlagTime;\nuniform float uFlagWidth;\n` +
+            shader.vertexShader
+              .replace(
+                "#include <beginnormal_vertex>",
+                `#include <beginnormal_vertex>
+                float swU = clamp(position.x / uFlagWidth, 0.0, 1.0);
+                float kFreq = 10.053096 / uFlagWidth;
+                float dzdx = cos(position.x * kFreq - uFlagTime * 5.2) * kFreq * (swU * 2.8)
+                           + cos(position.x * kFreq * 2.1 - uFlagTime * 7.8) * (kFreq * 2.1) * (swU * 0.9);
+                objectNormal = normalize(vec3(-dzdx, objectNormal.y, objectNormal.z));`,
+              )
+              .replace(
+                "#include <begin_vertex>",
+                `#include <begin_vertex>
+                float wU = clamp(position.x / uFlagWidth, 0.0, 1.0);
+                float kf = 10.053096 / uFlagWidth;
+                float w1 = sin(position.x * kf - uFlagTime * 5.2) * (wU * 2.8);
+                float w2 = sin(position.x * kf * 2.1 - uFlagTime * 7.8) * (wU * 0.9);
+                float fl = cos(wU * 12.56637 - uFlagTime * 7.5) * (wU * wU * 0.5);
+                transformed.z += w1 + w2 + fl;`,
+              );
+        };
         const flagMesh = new THREE.Mesh(flagGeo, flagMat);
         flagMesh.userData = { country: code, type: "flag" };
         countryGroup.add(flagMesh);
@@ -1078,70 +1132,138 @@ export function SpatialWorld({
     targetQuaternion.setFromUnitVectors(latLngToVector3(initialCountry.lat, initialCountry.lng, 1).normalize(), new THREE.Vector3(0, 0, 1));
     globeGroup.quaternion.copy(targetQuaternion);
 
+    let velX = 0;
+    let velY = 0;
+
     rotationControl.current.setTargetOrientation = (q: THREE.Quaternion, dist?: number) => {
-      targetQuaternion.copy(q);
-      if (dist) stateRef.current.targetCamDist = dist;
+      velX = 0;
+      velY = 0;
+      targetQuaternion.copy(q).normalize();
+      if (dist) {
+        stateRef.current.targetCamDist = Math.max(300, Math.min(680, dist));
+      }
+      invalidateScene.current();
     };
 
     rotationControl.current.addDeltaRotation = (deltaX: number, deltaY: number) => {
-      // Natural direct manipulation without inversion:
-      // Dragging right rotates right (positive yaw)
-      // Dragging down tilts down towards viewer (positive pitch)
       const rotY = deltaX * 0.005;
       const rotX = deltaY * 0.005;
-      const qY = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
-      const qX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), rotX);
-      const deltaQ = new THREE.Quaternion().multiplyQuaternions(qY, qX);
-      targetQuaternion.premultiply(deltaQ);
+      SCRATCH_QY.setFromAxisAngle(SCRATCH_AXIS_Y, rotY);
+      SCRATCH_QX.setFromAxisAngle(SCRATCH_AXIS_X, rotX);
+      SCRATCH_DELTA_Q.multiplyQuaternions(SCRATCH_QY, SCRATCH_QX);
+      targetQuaternion.premultiply(SCRATCH_DELTA_Q).normalize();
+      invalidateScene.current();
     };
 
-    // 8. Event Listeners for Smooth Tumbling, Drag & Click
+    // 8. Pointer Events for Smooth Tumbling, Inertia, Pinch/Wheel Zoom & Flag Click
     const raycaster = new THREE.Raycaster();
     const mouseCoord = new THREE.Vector2();
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let prevPinchDist: number | null = null;
+    let lastMoveTime = 0;
 
-    const onPointerDown = (e: MouseEvent | TouchEvent) => {
-      stateRef.current.isInteracting = true;
-      stateRef.current.dragDistance = 0;
-      const clientX = "touches" in e && e.touches[0] ? e.touches[0].clientX : (e as MouseEvent).clientX;
-      const clientY = "touches" in e && e.touches[0] ? e.touches[0].clientY : (e as MouseEvent).clientY;
-      stateRef.current.prevPointerX = clientX;
-      stateRef.current.prevPointerY = clientY;
-      input.style.cursor = "grabbing";
+    const getPinchDist = () => {
+      if (activePointers.size !== 2) return null;
+      const pts = Array.from(activePointers.values());
+      return Math.hypot(pts[1]!.x - pts[0]!.x, pts[1]!.y - pts[0]!.y);
     };
 
-    const onPointerMove = (e: MouseEvent | TouchEvent) => {
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      try {
+        input.setPointerCapture(e.pointerId);
+      } catch {
+        /* Synthetic pointer events without capture support */
+      }
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      stateRef.current.isInteracting = true;
+      velX = 0;
+      velY = 0;
+      lastMoveTime = performance.now();
+      if (activePointers.size === 1) {
+        stateRef.current.dragDistance = 0;
+        stateRef.current.prevPointerX = e.clientX;
+        stateRef.current.prevPointerY = e.clientY;
+        prevPinchDist = null;
+      } else if (activePointers.size === 2) {
+        prevPinchDist = getPinchDist();
+      }
+      input.style.cursor = "grabbing";
+      loop.invalidate();
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activePointers.size === 2) {
+        const nextDist = getPinchDist();
+        if (nextDist !== null && prevPinchDist !== null) {
+          const zoomDelta = (prevPinchDist - nextDist) * 1.1;
+          stateRef.current.targetCamDist = Math.max(
+            300,
+            Math.min(680, stateRef.current.targetCamDist + zoomDelta),
+          );
+          stateRef.current.dragDistance += Math.abs(zoomDelta);
+          loop.invalidate();
+        }
+        prevPinchDist = nextDist;
+        return;
+      }
+
       if (!stateRef.current.isInteracting) return;
-      const clientX = "touches" in e && e.touches[0] ? e.touches[0].clientX : (e as MouseEvent).clientX;
-      const clientY = "touches" in e && e.touches[0] ? e.touches[0].clientY : (e as MouseEvent).clientY;
-      const deltaX = clientX - stateRef.current.prevPointerX;
-      const deltaY = clientY - stateRef.current.prevPointerY;
+      const now = performance.now();
+      const dt = Math.max((now - lastMoveTime) / 1000, 1 / 120);
+      lastMoveTime = now;
+
+      const deltaX = e.clientX - stateRef.current.prevPointerX;
+      const deltaY = e.clientY - stateRef.current.prevPointerY;
       stateRef.current.dragDistance += Math.abs(deltaX) + Math.abs(deltaY);
-      stateRef.current.prevPointerX = clientX;
-      stateRef.current.prevPointerY = clientY;
+      stateRef.current.prevPointerX = e.clientX;
+      stateRef.current.prevPointerY = e.clientY;
+
+      const instVx = Math.max(-1600, Math.min(1600, deltaX / dt));
+      const instVy = Math.max(-1600, Math.min(1600, deltaY / dt));
+      velX = velX * 0.35 + instVx * 0.65;
+      velY = velY * 0.35 + instVy * 0.65;
 
       // Unclamped 360-degree tumbling in both axes
       rotationControl.current.addDeltaRotation(deltaX, deltaY);
     };
 
-    const onPointerUp = () => {
-      stateRef.current.isInteracting = false;
-      input.style.cursor = "grab";
+    const releasePointer = (e: PointerEvent) => {
+      activePointers.delete(e.pointerId);
+      try {
+        if (input.hasPointerCapture?.(e.pointerId)) {
+          input.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        /* Safe cleanup */
+      }
+      if (activePointers.size < 2) prevPinchDist = null;
+      if (activePointers.size === 1) {
+        const remaining = Array.from(activePointers.values())[0]!;
+        stateRef.current.prevPointerX = remaining.x;
+        stateRef.current.prevPointerY = remaining.y;
+      }
+      if (activePointers.size === 0) {
+        if (performance.now() - lastMoveTime > 85) {
+          velX = 0;
+          velY = 0;
+        }
+        stateRef.current.isInteracting = false;
+        input.style.cursor = "grab";
+      }
     };
 
-    const updateInputBounds = () => {
-      const distance = stateRef.current.targetCamDist;
-      const diameter = (container.clientHeight || window.innerHeight) * (GLOBE_RADIUS + 40) / (Math.sqrt(distance * distance - GLOBE_RADIUS * GLOBE_RADIUS) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-      input.style.width = `${diameter}px`;
-      input.style.height = `${diameter}px`;
-    };
-    updateInputBounds();
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       stateRef.current.targetCamDist = Math.max(
         300,
-        Math.min(680, stateRef.current.targetCamDist + e.deltaY * 0.35)
+        Math.min(680, stateRef.current.targetCamDist + e.deltaY * 0.35),
       );
-      updateInputBounds();
+      loop.invalidate();
     };
 
     const onClick = (e: MouseEvent) => {
@@ -1169,21 +1291,40 @@ export function SpatialWorld({
       }
     };
 
-    input.addEventListener("mousedown", onPointerDown);
-    window.addEventListener("mousemove", onPointerMove);
-    window.addEventListener("mouseup", onPointerUp);
-    input.addEventListener("touchstart", onPointerDown, { passive: true });
-    window.addEventListener("touchmove", onPointerMove, { passive: true });
-    window.addEventListener("touchend", onPointerUp);
+    input.addEventListener("pointerdown", onPointerDown);
+    input.addEventListener("pointermove", onPointerMove);
+    input.addEventListener("pointerup", releasePointer);
+    input.addEventListener("pointercancel", releasePointer);
     input.addEventListener("wheel", onWheel, { passive: false });
     input.addEventListener("click", onClick);
 
     // 9. 60fps Animation Loop
-    const clock = new THREE.Clock();
+    let elapsed = 0;
 
     const animate = (reducedMotion: boolean, delta: number) => {
-      const elapsed = reducedMotion ? 0 : clock.getElapsedTime();
+      if (!reducedMotion) {
+        elapsed += Math.min(delta, 0.1);
+      }
+      const currentElapsed = reducedMotion ? 0 : elapsed;
       const damping = reducedMotion ? 1 : 1 - Math.exp(-5 * delta);
+
+      if (!reducedMotion && !stateRef.current.isInteracting) {
+        if (Math.abs(velX) > 0.5 || Math.abs(velY) > 0.5) {
+          SCRATCH_QY.setFromAxisAngle(SCRATCH_AXIS_Y, velX * delta * 0.005);
+          SCRATCH_QX.setFromAxisAngle(SCRATCH_AXIS_X, velY * delta * 0.005);
+          SCRATCH_DELTA_Q.multiplyQuaternions(SCRATCH_QY, SCRATCH_QX);
+          targetQuaternion.premultiply(SCRATCH_DELTA_Q).normalize();
+          const decay = Math.exp(-5.5 * delta);
+          velX *= decay;
+          velY *= decay;
+        } else {
+          velX = 0;
+          velY = 0;
+          // Subtle idle rotation (0 when reducedMotion)
+          SCRATCH_QY.setFromAxisAngle(SCRATCH_AXIS_Y, 0.032 * delta);
+          targetQuaternion.premultiply(SCRATCH_QY).normalize();
+        }
+      }
 
       // Smooth camera zoom interpolation
       stateRef.current.currentCamDist +=
@@ -1194,7 +1335,7 @@ export function SpatialWorld({
       globeGroup.quaternion.slerp(targetQuaternion, damping);
 
       // Subtle atmospheric cloud drift
-      cloudMesh.rotation.y = elapsed * 0.012;
+      cloudMesh.rotation.y = currentElapsed * 0.012;
 
       // Pin Drop Spring Physics
       if (reducedMotion) stateRef.current.pinHeightOffset = 0;
@@ -1204,7 +1345,10 @@ export function SpatialWorld({
         stateRef.current.pinHeightOffset = 0;
       }
 
-      // Update flags, active country beam, and realistic cloth wind wave
+      // GPU cloth wave time uniform (0 CPU trig / buffer uploads)
+      flagWaveTime.value = reducedMotion ? 0 : currentElapsed;
+
+      // Update flags and active country beam
       flagMeshes.forEach((item) => {
         const isActive = item.country === stateRef.current.activeCountry;
         const offset = isActive ? stateRef.current.pinHeightOffset : 0;
@@ -1212,34 +1356,16 @@ export function SpatialWorld({
         item.beam.visible = isActive;
         if (isActive) {
           item.beam.scale.set(
-            1 + Math.sin(elapsed * 4) * 0.08,
+            1 + Math.sin(currentElapsed * 4) * 0.08,
             1,
-            1 + Math.sin(elapsed * 4) * 0.08
+            1 + Math.sin(currentElapsed * 4) * 0.08
           );
-          item.pulseRing.scale.setScalar(1 + Math.sin(elapsed * 3) * 0.15);
+          item.pulseRing.scale.setScalar(1 + Math.sin(currentElapsed * 3) * 0.15);
           (item.pulseRing.material as THREE.MeshBasicMaterial).opacity =
-            0.6 + Math.sin(elapsed * 3) * 0.3;
+            0.6 + Math.sin(currentElapsed * 3) * 0.3;
         } else {
           item.pulseRing.scale.setScalar(1);
           (item.pulseRing.material as THREE.MeshBasicMaterial).opacity = 0.35;
-        }
-
-        // Realistic cloth wave ripple in wind
-        const posAttr = item.flagGeo.attributes.position;
-        if (posAttr) {
-          const W = item.flagW;
-          const waveSpeed = 5.2;
-          const waveFreq = (3.2 * Math.PI) / W;
-          for (let i = 0; i < posAttr.count; i++) {
-            const x = posAttr.getX(i);
-            const u = Math.max(0, Math.min(1, x / W));
-            const wave1 = Math.sin(x * waveFreq - elapsed * waveSpeed) * (u * 2.8);
-            const wave2 = Math.sin(x * waveFreq * 2.1 - elapsed * (waveSpeed * 1.5)) * (u * 0.9);
-            const flutter = Math.cos(u * Math.PI * 4 - elapsed * 7.5) * (u * u * 0.5);
-            posAttr.setZ(i, wave1 + wave2 + flutter);
-          }
-          posAttr.needsUpdate = true;
-          item.flagGeo.computeVertexNormals();
         }
       });
 
@@ -1256,51 +1382,91 @@ export function SpatialWorld({
       renderer?.render(scene, camera);
     };
 
-    const loop = createSceneLoop(domElement, animate);
+    const loop = createSceneLoop(domElement, animate, {
+      paused:
+        authModalOpenRef.current ||
+        document.documentElement.dataset["3dModalOpen"] === "true",
+    });
+    loopRef.current = loop;
     invalidateScene.current = loop.invalidate;
 
-    const handleResize = () => {
+    const modalObserver = new MutationObserver(() => {
+      loop.setPaused(
+        authModalOpenRef.current ||
+          document.documentElement.dataset["3dModalOpen"] === "true",
+      );
+    });
+    modalObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-3d-modal-open"],
+    });
+
+    const resizeObserver = new ResizeObserver((entries) => {
       if (!container || !renderer) return;
-      const w = container.clientWidth || window.innerWidth;
-      const h = container.clientHeight || window.innerHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      updateInputBounds();
-    };
-    window.addEventListener("resize", handleResize);
+      for (const entry of entries) {
+        const w = entry.contentRect.width || window.innerWidth;
+        const h = entry.contentRect.height || window.innerHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        stateRef.current.targetCamDist = fitGlobeDistance(w, h);
+        renderer.setSize(w, h);
+        loop.invalidate();
+      }
+    });
+    resizeObserver.observe(container);
+
     const handleContextLost = (event: Event) => {
       event.preventDefault();
-      loop.dispose();
+      loop.setPaused(true);
       setWebglError(true);
     };
+    const handleContextRestored = () => {
+      setWebglError(false);
+      setRecoveryKey((k) => k + 1);
+    };
     domElement.addEventListener("webglcontextlost", handleContextLost);
+    domElement.addEventListener("webglcontextrestored", handleContextRestored);
 
     return () => {
       disposed = true;
+      loopRef.current = null;
       invalidateScene.current = () => {};
+      modalObserver.disconnect();
       domElement.removeEventListener("webglcontextlost", handleContextLost);
+      domElement.removeEventListener("webglcontextrestored", handleContextRestored);
       loop.dispose();
-      window.removeEventListener("resize", handleResize);
-      input.removeEventListener("mousedown", onPointerDown);
-      window.removeEventListener("mousemove", onPointerMove);
-      window.removeEventListener("mouseup", onPointerUp);
-      input.removeEventListener("touchstart", onPointerDown);
-      window.removeEventListener("touchmove", onPointerMove);
-      window.removeEventListener("touchend", onPointerUp);
+      resizeObserver.disconnect();
+      input.removeEventListener("pointerdown", onPointerDown);
+      input.removeEventListener("pointermove", onPointerMove);
+      input.removeEventListener("pointerup", releasePointer);
+      input.removeEventListener("pointercancel", releasePointer);
       input.removeEventListener("wheel", onWheel);
       input.removeEventListener("click", onClick);
-      disposeScene(scene, [colorMap, bumpMap, roughnessMap, cloudsMap, nightMap,
-        colorTexture, bumpTexture, waterTexture, nightTexture, cloudsTexture, starTexture]);
+      disposeScene(scene, [
+        ...(fallbackTextures
+          ? [
+              fallbackTextures.colorMap,
+              fallbackTextures.bumpMap,
+              fallbackTextures.roughnessMap,
+              fallbackTextures.cloudsMap,
+              fallbackTextures.nightMap,
+            ]
+          : []),
+        colorTexture,
+        bumpTexture,
+        waterTexture,
+        nightTexture,
+        cloudsTexture,
+        starTexture,
+      ]);
       renderer?.dispose();
-      renderer?.forceContextLoss();
       if (domElement.parentElement) {
         domElement.parentElement.removeChild(domElement);
       }
     };
-  }, []);
+  }, [recoveryKey]);
 
-  const activeCountryData = COUNTRIES_DATA[activeCountry];
+  const activeCountryData = localizedCountryInfo(activeCountry, locale);
   const languageCourses = publishedCourses?.filter((course) => course.language === activeCountry) ?? [];
   const primaryCourse = languageCourses[0];
   const copy = locale === "vi" ? {
@@ -1327,7 +1493,29 @@ export function SpatialWorld({
       className="spatial-world-universe"
       aria-label="3D Spatial Photorealistic Globe Universe"
     >
-      <div ref={globeInputRef} className="spatial-globe-input" aria-hidden="true" />
+      <div
+        ref={globeInputRef}
+        className="spatial-globe-input"
+        tabIndex={0}
+        role="region"
+        aria-label={locale === "vi" ? "Quả địa cầu tương tác 3D" : locale === "zh" ? "3D 交互地球" : "Interactive 3D globe"}
+        onKeyDown={(e) => {
+          const step = 28;
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            rotationControl.current.addDeltaRotation(-step, 0);
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            rotationControl.current.addDeltaRotation(step, 0);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            rotationControl.current.addDeltaRotation(0, -step);
+          } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            rotationControl.current.addDeltaRotation(0, step);
+          }
+        }}
+      />
       {webglError && (
         <section className="spatial-webgl-recovery" role="alert">
           <p>{copy.recovery}</p>
@@ -1343,17 +1531,28 @@ export function SpatialWorld({
       <header
         ref={headerRef}
         className="spatial-hud-topbar"
+        data-liquid-glass="pill"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="spatial-hud-brand">
           <a className="wordmark" href="#home">
-            polyglot<span>●</span>
+            polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
           </a>
           <span className="spatial-glint-badge">EARTH 3D</span>
         </div>
 
         {/* Balanced Language Selection Pills on Topbar */}
-        <div className="spatial-country-pills" role="group" aria-label="Chọn ngôn ngữ học tập">
+        <div
+          className="spatial-country-pills"
+          role="group"
+          aria-label={
+            locale === "vi"
+              ? "Chọn ngôn ngữ học tập"
+              : locale === "zh"
+                ? "选择学习语言"
+                : "Choose learning language"
+          }
+        >
           {(["en", "zh", "vi"] as LearningCountry[]).map((c) => {
             const data = COUNTRIES_DATA[c];
             const isSelected = activeCountry === c;
@@ -1377,7 +1576,6 @@ export function SpatialWorld({
           <label className="locale-picker picker-control" title="Ngôn ngữ giao diện">
             <span className="picker-label">
               <Globe size={15} weight="bold" className="picker-icon" />
-              <span className="picker-text">VI / EN / 中文</span>
             </span>
             <select
               aria-label="Ngôn ngữ giao diện"
@@ -1390,6 +1588,13 @@ export function SpatialWorld({
               <option value="zh">中文</option>
             </select>
           </label>
+
+          <ThemePicker
+            locale={locale}
+            mode={_themeMode}
+            onChange={_changeTheme}
+            disabled={pendingPreferences > 0}
+          />
 
           <PresentationPicker
             locale={locale}
@@ -1404,7 +1609,16 @@ export function SpatialWorld({
           />
 
           {user ? (
-            <div className="spatial-user-pill" title={`Đã đăng nhập: ${user.name}`}>
+            <div
+              className="spatial-user-pill"
+              title={
+                locale === "vi"
+                  ? `Đã đăng nhập: ${user.name}`
+                  : locale === "zh"
+                    ? `已登录：${user.name}`
+                    : `Signed in: ${user.name}`
+              }
+            >
               <span className="user-avatar-tag">{user.name.slice(0, 2).toUpperCase()}</span>
               <span className="user-name-text">{user.name}</span>
             </div>
@@ -1413,8 +1627,8 @@ export function SpatialWorld({
               type="button"
               className="spatial-auth-toggle-btn"
               onClick={() => setAuthModalOpen(true)}
-              title="Đăng nhập / Bắt đầu"
-              aria-label="Đăng nhập / Bắt đầu"
+              title={locale === "vi" ? "Đăng nhập / Bắt đầu" : locale === "zh" ? "登录 / 开始" : "Sign in / Get started"}
+              aria-label={locale === "vi" ? "Đăng nhập / Bắt đầu" : locale === "zh" ? "登录 / 开始" : "Sign in / Get started"}
             >
               <SignIn size={16} weight="bold" />
               <span>{t("login")}</span>
@@ -1427,8 +1641,15 @@ export function SpatialWorld({
       {courseCapsuleOpen ? (
         <aside
           className="spatial-course-capsule"
+          data-liquid-glass="slab"
           role="region"
-          aria-label={`Khóa học và lộ trình ${activeCountryData.name}`}
+          aria-label={
+            locale === "vi"
+              ? `Khóa học và lộ trình ${activeCountryData.name}`
+              : locale === "zh"
+                ? `${activeCountryData.name} 课程与学习路径`
+                : `${activeCountryData.name} courses and learning path`
+          }
           onClick={(e) => e.stopPropagation()}
         >
           <div className="course-capsule-header">
@@ -1443,8 +1664,8 @@ export function SpatialWorld({
               type="button"
               className="capsule-collapse-btn"
               onClick={() => setCourseCapsuleOpen(false)}
-              title="Thu gọn bảng bài học"
-              aria-label="Thu gọn bảng bài học"
+              title={locale === "vi" ? "Thu gọn bảng bài học" : locale === "zh" ? "收起课程面板" : "Collapse lesson panel"}
+              aria-label={locale === "vi" ? "Thu gọn bảng bài học" : locale === "zh" ? "收起课程面板" : "Collapse lesson panel"}
             >
               <ArrowsInSimple size={18} weight="bold" />
             </button>
@@ -1454,13 +1675,7 @@ export function SpatialWorld({
             <Sparkle
               size={16}
               weight="fill"
-              color={
-                activeCountry === "vi"
-                  ? "#facc15"
-                  : activeCountry === "zh"
-                  ? "#f59e0b"
-                  : "#38bdf8"
-              }
+              color={activeCountry === "en" ? "#60A5FA" : "#F43F5E"}
             />
             <span>{activeCountryData.headline}</span>
           </div>
@@ -1509,10 +1724,10 @@ export function SpatialWorld({
               type="button"
               className="capsule-quick-btn"
               onClick={() => user ? onNavigate?.("courses") : setAuthModalOpen(true)}
-              title="Xem tất cả khóa học"
+              title={locale === "vi" ? "Xem tất cả khóa học" : locale === "zh" ? "查看全部课程" : "View all courses"}
             >
               <GraduationCap size={16} weight="bold" />
-              <span>Tất Cả Khóa Học</span>
+              <span>{locale === "vi" ? "Tất Cả Khóa Học" : locale === "zh" ? "全部课程" : "All Courses"}</span>
             </button>
           </div>
           </details>
@@ -1521,14 +1736,17 @@ export function SpatialWorld({
         <button
           type="button"
           className="spatial-course-toggle-pill"
+          data-liquid-glass="pill"
           onClick={() => setCourseCapsuleOpen(true)}
-          title={`Mở lộ trình học ${activeCountryData.name}`}
-          aria-label={`Mở lộ trình học ${activeCountryData.name}`}
+          title={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
+          aria-label={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
         >
           <span className="pill-flag">{activeCountryData.flagCode}</span>
-          <span className="pill-title">BÀI HỌC: {activeCountryData.langName.toUpperCase()}</span>
+          <span className="pill-title">
+            {(locale === "vi" ? "BÀI HỌC" : locale === "zh" ? "课程" : "LESSON")}: {activeCountryData.langName.toUpperCase()}
+          </span>
           <span className="pill-indicator">
-            <Sparkle size={14} weight="fill" color="#38bdf8" />
+            <Sparkle size={14} weight="fill" color="#60A5FA" />
           </span>
         </button>
       )}
@@ -1545,48 +1763,45 @@ export function SpatialWorld({
       />
 
       {/* Centered Liquid Glass Auth Modal for Guest Users */}
-      {authModalOpen && (
-        <div
-          className="spatial-auth-modal-overlay"
-          onClick={() => setAuthModalOpen(false)}
-        >
-          <div
-            ref={authDialogRef}
-            className="spatial-auth-modal-card"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Cổng thành viên Polyglot"
-          >
-            <div className="auth-modal-header">
-              <div className="auth-modal-title-group">
-                <Sparkle size={20} weight="fill" className="text-cyan" />
-                <div>
-                  <h3>CỔNG THÀNH VIÊN POLYGLOT</h3>
-                  <small>Đăng nhập để lưu tiến độ và lộ trình học 3D</small>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="auth-modal-close-btn"
-                onClick={() => setAuthModalOpen(false)}
-                aria-label="Đóng cửa sổ"
-              >
-                <X size={18} weight="bold" />
-              </button>
-            </div>
-            <div className="auth-modal-body">
-              <Auth
-                locale={locale}
-                onUser={(u) => {
-                  setAuthModalOpen(false);
-                  onUser?.(u);
-                }}
-              />
+      <AccessibleModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        labelledBy={authModalTitleId}
+        className="spatial-auth-modal-overlay"
+        dialogClassName="spatial-auth-modal-card"
+        modal3d
+      >
+        <div className="auth-modal-header">
+          <div className="auth-modal-title-group">
+            <Sparkle size={20} weight="fill" className="text-cyan" />
+            <div>
+              <h3 id={authModalTitleId}>
+                {locale === "vi" ? "CỔNG THÀNH VIÊN POLYGLOT" : locale === "zh" ? "Polyglot 会员入口" : "POLYGLOT MEMBER PORTAL"}
+              </h3>
+              <small>
+                {locale === "vi" ? "Đăng nhập để lưu tiến độ và lộ trình học 3D" : locale === "zh" ? "登录以保存 3D 学习进度与路径" : "Sign in to save your 3D study progress"}
+              </small>
             </div>
           </div>
+          <button
+            type="button"
+            className="auth-modal-close-btn"
+            onClick={() => setAuthModalOpen(false)}
+            aria-label={locale === "vi" ? "Đóng cửa sổ" : locale === "zh" ? "关闭弹窗" : "Close modal"}
+          >
+            <X size={18} weight="bold" />
+          </button>
         </div>
-      )}
+        <div className="auth-modal-body">
+          <Auth
+            locale={locale}
+            onUser={(u) => {
+              setAuthModalOpen(false);
+              onUser?.(u);
+            }}
+          />
+        </div>
+      </AccessibleModal>
 
       {/* Assistant Bubble: Render ONLY when user is logged in, fixed bottom-right */}
       {user && (

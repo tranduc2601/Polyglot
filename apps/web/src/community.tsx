@@ -17,12 +17,17 @@ import type {
   RankingPreferenceInput,
   RankingDisplayMode,
 } from "../../../packages/contracts/ranking.js";
+import type {
+  RankingInsightsResponse,
+  RankingInsightEntry,
+} from "../../../packages/contracts/ranking-engine.js";
 import { rankingCopy } from "./ranking-copy.js";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
 import { ExamReviewPanel } from "./exam-review.js";
 import { MediaPreflight, type PracticeMediaHandle } from "./media-preflight.js";
 import { MatchmakingSafetyStatus } from "./matchmaking-safety-status.js";
+import { CommunityCueCards } from "./community-cue-cards.js";
 import { AppIcon } from "./app-icons.js";
 import { LivingFlameEffect } from "./living-flame-effect.js";
 import { SkipForwardIcon as SkipForward } from "@phosphor-icons/react/dist/icons/SkipForward";
@@ -187,28 +192,32 @@ export function Practice() {
   const roomActive = match?.state === "active";
   const roomBusy = busy && !sending.current;
   const roomCopy = {
-    en: { skip: "Skip partner", end: "End session", chat: "Room chat" },
-    vi: { skip: "Bỏ qua bạn luyện tập", end: "Kết thúc phiên", chat: "Trò chuyện trong phòng" },
-    zh: { skip: "跳过练习伙伴", end: "结束练习", chat: "房间聊天" },
+    en: { skip: "Skip partner", end: "End session", chat: "Room chat", skipShort: "Skip", endShort: "End", reportShort: "Report", blockShort: "Block" },
+    vi: { skip: "Bỏ qua bạn luyện tập", end: "Kết thúc phiên", chat: "Trò chuyện trong phòng", skipShort: "Đổi bạn", endShort: "Kết thúc", reportShort: "Báo cáo", blockShort: "Chặn" },
+    zh: { skip: "跳过练习伙伴", end: "结束练习", chat: "房间聊天", skipShort: "换人", endShort: "结束", reportShort: "举报", blockShort: "屏蔽" },
   }[locale];
   const safetyActions = match ? <>
     <button type="button" className="practice-media-utility" disabled={roomBusy}
       aria-label={t("report")} title={t("report")} aria-pressed={reporting} onClick={() => setReporting(!reporting)}>
-      <Flag aria-hidden size={22} />
+      <Flag aria-hidden size={20} />
+      <span className="media-btn-caption" aria-hidden="true">{roomCopy.reportShort}</span>
     </button>
     <button type="button" className="practice-media-utility" disabled={roomBusy}
       aria-label={t("block")} title={t("block")} onClick={() => void act("/blocks", { targetId: match.partnerId })}>
-      <Prohibit aria-hidden size={22} />
+      <Prohibit aria-hidden size={20} />
+      <span className="media-btn-caption" aria-hidden="true">{roomCopy.blockShort}</span>
     </button>
   </> : undefined;
   const roomActions = roomActive ? <>
     {match.mode === "practice" && <button type="button" className="practice-media-utility" disabled={roomBusy}
       aria-label={roomCopy.skip} title={roomCopy.skip} onClick={() => void act(`/rooms/${match.id}/skip`)}>
-      <SkipForward aria-hidden size={22} />
+      <SkipForward aria-hidden size={20} />
+      <span className="media-btn-caption" aria-hidden="true">{roomCopy.skipShort}</span>
     </button>}
     <button type="button" className="practice-media-utility practice-room-end" disabled={roomBusy}
       aria-label={roomCopy.end} title={roomCopy.end} onClick={() => void act(`/rooms/${match.id}/leave`)}>
-      <PhoneDisconnect aria-hidden size={22} />
+      <PhoneDisconnect aria-hidden size={20} />
+      <span className="media-btn-caption" aria-hidden="true">{roomCopy.endShort}</span>
     </button>
     {safetyActions}
   </> : undefined;
@@ -223,7 +232,10 @@ export function Practice() {
       )}
       <div className={`practice-layout${roomActive ? " practice-room-active" : ""}`}>
         <section className="card practice-queue-card" hidden={roomActive}>
-          <span className="eyebrow">{t("queue")}</span>
+          <h2 style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+            <AppIcon name="swords" tone="crimson" size={19} />
+            <span>{t("queue")}</span>
+          </h2>
           <MatchmakingSafetyStatus state={state} locale={locale} />
 
           {/* Practice Room Modalities Showcase */}
@@ -239,7 +251,7 @@ export function Practice() {
             </div>
             <div className="modality-card">
               <span className="modality-icon">
-                <AppIcon name="mic" tone="amber" size={20} />
+                <AppIcon name="mic" tone="rose" size={20} />
               </span>
               <div className="modality-info">
                 <strong>{locale === "vi" ? "Phòng Đàm Thoại" : locale === "zh" ? "实时语音室" : "Audio Room"}</strong>
@@ -320,7 +332,7 @@ export function Practice() {
           {state?.cooldownUntil ? (
             <div className="practice-fairplay-notice alert-cooldown" role="alert">
               <span className="notice-icon">
-                <AppIcon name="clock" tone="amber" size={18} />
+                <AppIcon name="clock" tone="rose" size={18} />
               </span>
               <div className="notice-text">
                 <strong>
@@ -354,53 +366,72 @@ export function Practice() {
             </div>
           )}
 
-          {/* Bảng giải thích quy tắc chống phá ghép trận minh bạch (V5A Contract) */}
+          {/* Compact Fair-Play Status Chips + Expandable Policy */}
           <div
-            className="practice-fairplay-rules-panel"
+            className="practice-fairplay-rules-panel card"
             data-testid="matchmaking-rules-panel"
             style={{
               marginTop: "12px",
               padding: "12px 14px",
-              borderRadius: "12px",
-              background: "rgba(15, 23, 42, 0.55)",
-              border: "1px solid rgba(56, 189, 248, 0.2)",
-              fontSize: "12px",
-              lineHeight: "1.55",
+              fontSize: "12.5px",
               display: "grid",
-              gap: "6px",
+              gap: "10px",
             }}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "6px", fontWeight: 700, color: "#38BDF8" }}>
-              <AppIcon name="shield" tone="cyan" size={16} />
-              <span>
-                {locale === "vi"
-                  ? "Quy tắc Kiểm soát Ghép trận Minh bạch (V5A Contract):"
-                  : locale === "zh"
-                    ? "透明匹配风控契约规则 (V5A):"
-                    : "Transparent Matchmaking Safety Rules (V5A):"}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+              <span className="icon-chip">
+                <AppIcon name="shield" tone="sapphire" size={14} />
+                <span>{locale === "vi" ? "Ghép 1:1 công bằng" : locale === "zh" ? "公平 1 对 1" : "Fair-Play Guard"}</span>
+              </span>
+              <span className="icon-chip">
+                <AppIcon name="clock" tone="rose" size={14} />
+                <span>{locale === "vi" ? "Chờ 60s–900s khi hủy liên tiếp" : locale === "zh" ? "防频退保护" : "60s–900s Anti-Churn"}</span>
+              </span>
+              <span className="icon-chip">
+                <AppIcon name="globe" tone="emerald" size={14} />
+                <span>{locale === "vi" ? "Không khóa oan Shared IP" : locale === "zh" ? "共享 IP 豁免" : "Shared IP Safe"}</span>
               </span>
             </div>
-            <div style={{ color: "#E2E8F0" }}>
-              {locale === "vi"
-                ? "• Chống phá hàng chờ: Hủy/rời phòng ghép trận 3 lần trong 5 phút ➔ Khóa lũy tiến 60s ➔ 300s ➔ 900s gắn với User + Device Cookie."
-                : locale === "zh"
-                  ? "• 防频繁退队: 5分钟内累计3次有效秒退/取消 ➔ 阶梯递增冷却：60秒 ➔ 300秒 ➔ 900秒（绑定用户与设备Cookie）。"
-                  : "• Anti-churn policy: 3 cancellations within 5 minutes ➔ progressive cooldown: 60s ➔ 300s ➔ 900s (bound to User + Device Cookie)."}
-            </div>
-            <div style={{ color: "#A7F3D0" }}>
-              {locale === "vi"
-                ? "• Mạng dùng chung (Shared IP): Quán cafe, ký túc xá chỉ dùng làm bằng chứng đối chiếu, KHÔNG tự động khóa người cùng mạng."
-                : locale === "zh"
-                  ? "• 共享 IP 机制: 咖啡馆、宿舍内网等共享IP仅作证据参考，绝不连带锁定同一网络下的其他无辜用户。"
-                  : "• Shared IP network: Shared IPs serve as evidence only; never used for collateral bans of other users on the network."}
-            </div>
-            <div style={{ color: "#FDE68A" }}>
-              {locale === "vi"
-                ? "• Báo cáo vi phạm / Rút camera: Đóng băng tức thì sự kiện máy chủ và chỉ khóa riêng cặp ghép này, KHÔNG ghi hình lén, KHÔNG ban tài khoản tự động."
-                : locale === "zh"
-                  ? "• 举报违规与撤回摄像头: 立即冻结受限快照并仅隔离锁定该配对，严禁偷录音视频，绝不自动封禁账号。"
-                  : "• Safety report & camera withdrawal: Instantly freezes server snapshot and locks only that pair; no secret recording, no automated account bans."}
-            </div>
+            <details style={{ fontSize: "12.5px", lineHeight: "1.55" }}>
+              <summary className="clean-details-summary" style={{ fontWeight: 600, color: "var(--muted)" }}>
+                <AppIcon name="chevron-right" size={14} className="details-chevron" />
+                <span>
+                  {locale === "vi" ? "Chi tiết quy tắc an toàn & ghép trận" : locale === "zh" ? "查看安全与匹配规则详情" : "Matchmaking & safety policy details"}
+                </span>
+              </summary>
+              <div style={{ display: "grid", gap: "6px", marginTop: "8px" }}>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", color: "var(--text)" }}>
+                  <AppIcon name="clock" tone="rose" size={14} style={{ marginTop: "3px" }} />
+                  <span>
+                    {locale === "vi"
+                      ? "Hủy/rời phòng 3 lần trong 5 phút áp dụng chờ 60s, 300s, 900s theo tài khoản và thiết bị."
+                      : locale === "zh"
+                        ? "5分钟内累计3次退队触发 60秒 / 300秒 / 900秒 阶梯冷却（绑定用户与设备）。"
+                        : "Anti-churn: 3 cancellations in 5 min trigger progressive 60s / 300s / 900s cooldowns."}
+                  </span>
+                </div>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", color: "var(--success)" }}>
+                  <AppIcon name="globe" tone="emerald" size={14} style={{ marginTop: "3px" }} />
+                  <span>
+                    {locale === "vi"
+                      ? "Mạng dùng chung (Shared IP) chỉ dùng đối chiếu, không khóa người dùng chung mạng."
+                      : locale === "zh"
+                        ? "共享 IP 仅作证据参考，不连带锁定同网段其他用户。"
+                        : "Shared IP networks are used as evidence only, never for collateral bans."}
+                  </span>
+                </div>
+                <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", color: "var(--accent-text)" }}>
+                  <AppIcon name="check-circle" tone="crimson" size={14} style={{ marginTop: "3px" }} />
+                  <span>
+                    {locale === "vi"
+                      ? "Báo cáo hoặc rút camera đóng băng sự kiện ngay và chỉ khóa riêng cặp ghép, không ban tự động."
+                      : locale === "zh"
+                        ? "举报或撤回摄像头立即冻结事件快照并仅隔离当前配对，绝不自动封号。"
+                        : "Safety report & camera withdrawal freeze server state and lock only that pair."}
+                  </span>
+                </div>
+              </div>
+            </details>
           </div>
         </section>
         <section className="card room-card">
@@ -455,6 +486,12 @@ export function Practice() {
                       </div>
                     ))}
                   </div>
+                  <CommunityCueCards
+                    language={match.language === "zh" ? "zh" : "en"}
+                    roomId={match.id}
+                    locale={locale}
+                    onInsertReply={(replyText) => setMessage(replyText)}
+                  />
                   <ValidatedForm
                     className="message-compose"
                     onSubmit={(e) => {
@@ -592,6 +629,7 @@ export function Rankings() {
     [rows, setRows] = useState<
       { name: string; points: number; matches: number }[] | null
     >(null),
+    [insights, setInsights] = useState<RankingInsightsResponse | null>(null),
     [loading, setLoading] = useState(true),
     [saving, setSaving] = useState(false),
     [error, setError] = useState<DisplayError>(""),
@@ -636,8 +674,14 @@ export function Rankings() {
         undefined,
         controller.signal,
       ),
+      api<RankingInsightsResponse>(
+        `/rankings/insights?language=${language}`,
+        "GET",
+        undefined,
+        controller.signal,
+      ).catch(() => null),
     ])
-      .then(([next, board]) => {
+      .then(([next, board, nextInsights]) => {
         if (
           active.current &&
           !controller.signal.aborted &&
@@ -645,6 +689,7 @@ export function Rankings() {
         ) {
           setPreference(next);
           setRows(board);
+          setInsights(nextInsights);
         }
       })
       .catch((e) => {
@@ -697,10 +742,24 @@ export function Rankings() {
       );
       if (!active.current || controller.signal.aborted) return;
       setPreference(next);
-      const board = await api<
-        { name: string; points: number; matches: number }[]
-      >(`/rankings?language=${language}`, "GET", undefined, controller.signal);
-      if (active.current && !controller.signal.aborted) setRows(board);
+      const [board, nextInsights] = await Promise.all([
+        api<{ name: string; points: number; matches: number }[]>(
+          `/rankings?language=${language}`,
+          "GET",
+          undefined,
+          controller.signal,
+        ),
+        api<RankingInsightsResponse>(
+          `/rankings/insights?language=${language}`,
+          "GET",
+          undefined,
+          controller.signal,
+        ).catch(() => null),
+      ]);
+      if (active.current && !controller.signal.aborted) {
+        setRows(board);
+        setInsights(nextInsights);
+      }
     } catch (e) {
       if (active.current && !controller.signal.aborted) {
         setError(e as Error);
@@ -715,6 +774,53 @@ export function Rankings() {
     }
   }
   const disabled = loading || saving || !preference;
+  const personal = insights?.personal;
+  const displayPairs: Array<{
+    row: { name: string; points: number; matches: number };
+    ins?: RankingInsightEntry;
+  }> = (() => {
+    if (!rows?.length) return [];
+    const standings = insights?.standings ?? [];
+    if (standings.length === rows.length && standings.length > 0) {
+      const bag = new Map<string, number>();
+      for (const r of rows) {
+        const k = `${r.name}\0${r.points}\0${r.matches}`;
+        bag.set(k, (bag.get(k) ?? 0) + 1);
+      }
+      let sameSnapshot = true;
+      for (const s of standings) {
+        const k = `${s.name}\0${s.points}\0${s.matches}`;
+        const rem = bag.get(k) ?? 0;
+        if (rem <= 0) {
+          sameSnapshot = false;
+          break;
+        }
+        bag.set(k, rem - 1);
+      }
+      if (sameSnapshot) {
+        return standings.map((s) => ({
+          row: { name: s.name, points: s.points, matches: s.matches },
+          ins: s,
+        }));
+      }
+    }
+    const byExact = new Map<string, RankingInsightEntry[]>();
+    const byName = new Map<string, RankingInsightEntry[]>();
+    for (const s of standings) {
+      const ek = `${s.name}\0${s.points}\0${s.matches}`;
+      const arr = byExact.get(ek) ?? [];
+      arr.push(s);
+      byExact.set(ek, arr);
+      const narr = byName.get(s.name) ?? [];
+      narr.push(s);
+      byName.set(s.name, narr);
+    }
+    return rows.map((r) => {
+      const ek = `${r.name}\0${r.points}\0${r.matches}`;
+      const ins = byExact.get(ek)?.shift() ?? byName.get(r.name)?.shift();
+      return { row: r, ins };
+    });
+  })();
   return (
     <>
       <PageHeader title={t("ranking")} description={t("rankingScope")} />
@@ -804,105 +910,195 @@ export function Rankings() {
             setRevision((n) => n + 1);
           }}
         >
-          <span>↻ {copy.refresh}</span>
+          <AppIcon name="refresh" size={15} />
+          <span>{copy.refresh}</span>
         </button>
       </div>
 
+      {personal && (
+        <section className="card rank-hero-strip" data-testid="personal-rank-strip">
+          <div>
+            <span className="tier-badge" data-tier={personal.tier}>
+              <AppIcon name="award" size={14} />
+              <span>{personal.tierLabel}</span>
+            </span>
+            <div style={{ marginTop: "8px", display: "flex", alignItems: "baseline", gap: "8px" }}>
+              <strong style={{ fontSize: "1.4rem", fontVariantNumeric: "tabular-nums" }}>
+                {personal.rating} Elo
+              </strong>
+              {personal.rank !== null && (
+                <small>#{personal.rank}</small>
+              )}
+            </div>
+            <div className="rank-progress-track" style={{ marginTop: "6px" }}>
+              <div className="rank-progress-fill" style={{ width: `${personal.progressPercent}%` }} />
+            </div>
+          </div>
+          <div style={{ display: "grid", gap: "6px" }}>
+            <span className="icon-chip">
+              <AppIcon name="trophy" tone="rose" size={14} />
+              <span>
+                {personal.wins}W · {personal.draws}D · {personal.losses}L ({personal.winRate}%)
+              </span>
+            </span>
+            <span className="icon-chip">
+              <AppIcon name="flame" tone="rose" size={14} />
+              <span>
+                {locale === "vi" ? "Chuỗi thắng" : locale === "zh" ? "连胜" : "Streak"}: {personal.winStreak} ({locale === "vi" ? "tốt nhất" : locale === "zh" ? "最高" : "best"} {personal.bestStreak})
+              </span>
+            </span>
+          </div>
+          <div>
+            <small style={{ display: "block", marginBottom: "6px" }}>
+              {locale === "vi" ? "Phong độ gần đây" : locale === "zh" ? "近期战绩" : "Recent form"}
+            </small>
+            <div className="form-badges">
+              {personal.recentForm.length > 0 ? (
+                personal.recentForm.map((f, idx) => (
+                  <span key={idx} className={`form-chip form-${f}`}>
+                    {f}
+                  </span>
+                ))
+              ) : (
+                <small>—</small>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
       <Alert>{error}</Alert>
       <LoadState loading={loading} error={loadError} />
-      {!loading && rows?.length ? (
-        <div className="table-wrap ranking-table-wrap">
-          <table className="ranking-table">
-            <caption>
-              <span className="caption-lang-badge">{language === "zh" ? "ZH · " + copy.zh : "EN · " + copy.en}</span>
-              <span> · {copy.foundation}</span>
-              <span className="partition-badge">
-                {locale === "vi"
-                  ? "Tách biệt điểm độc lập"
-                  : locale === "zh"
-                    ? "独立积分榜"
-                    : "Language-Partitioned"}
-              </span>
-            </caption>
-            <thead>
-              <tr>
-                <th className="th-rank">{copy.rank}</th>
-                <th className="th-learner">{copy.learner}</th>
-                <th className="th-streak">
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                    {locale === "vi" ? "Chuỗi ngày" : locale === "zh" ? "连续学习" : "Streak"}
-                    <AppIcon name="flame" tone="amber" size={14} />
-                  </span>
-                </th>
-                <th className="th-points">{copy.points}</th>
-                <th className="th-matches">{copy.matches}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r, i) => {
-                const isTop1 = i === 0;
-                const isTop2 = i === 1;
-                const isTop3 = i === 2;
-                const streak = Math.max(1, Math.min(60, r.matches > 0 ? r.matches * 2 : 1));
-                return (
-                  <tr
-                    key={`${r.name}-${i}`}
-                    className={`ranking-row ${isTop1 ? "top-1-gold" : isTop2 ? "top-2-silver" : isTop3 ? "top-3-bronze" : ""}`}
-                  >
-                    <td className="td-rank">
-                      {isTop1 ? (
-                        <span className="medal-badge gold-medal" title="Top 1 Champion">
-                          <span className="medal-icon">
-                            <AppIcon name="medal" tone="amber" size={15} />
-                          </span>
-                          <span className="medal-num">01</span>
-                        </span>
-                      ) : isTop2 ? (
-                        <span className="medal-badge silver-medal" title="Top 2 Runner-up">
-                          <span className="medal-icon">
-                            <AppIcon name="medal" tone="cyan" size={15} />
-                          </span>
-                          <span className="medal-num">02</span>
-                        </span>
-                      ) : isTop3 ? (
-                        <span className="medal-badge bronze-medal" title="Top 3 Finalist">
-                          <span className="medal-icon">
-                            <AppIcon name="medal" tone="rose" size={15} />
-                          </span>
-                          <span className="medal-num">03</span>
-                        </span>
-                      ) : (
-                        <span className="standard-rank-num">{String(i + 1).padStart(2, "0")}</span>
-                      )}
-                    </td>
-                    <td className="td-learner">
-                      <div className="learner-name-cell">
-                        <span className="learner-name">{r.name}</span>
-                        {isTop1 && (
-                          <span className="crown-badge" title="Top 1">
-                            <AppIcon name="crown" tone="amber" size={15} />
-                          </span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="td-streak">
-                      <span className="streak-badge" title={`${streak} ${locale === "vi" ? "ngày học liên tục" : "consecutive days"}`}>
-                        <LivingFlameEffect streakDays={streak} size="xs" showNumber={false} />
-                        <span className="streak-days">{streak}d</span>
+      {!loading && displayPairs.length ? (
+        <>
+          <div className="podium-grid" aria-label="Top 3">
+            {displayPairs.slice(0, 3).map(({ row: r, ins }, idx) => {
+              const iconTone = idx === 0 ? "rose" : idx === 1 ? "sapphire" : "pearl";
+              return (
+                <article key={`podium-${r.name}-${idx}`} className="card podium-card">
+                  <div className="podium-card-head">
+                    <span className="icon-chip">
+                      <AppIcon name={idx === 0 ? "crown" : "medal"} tone={iconTone} size={15} />
+                      <span>#{idx + 1}</span>
+                    </span>
+                    {ins && (
+                      <span className="tier-badge" data-tier={ins.tier}>
+                        {ins.tierLabel}
                       </span>
-                    </td>
-                    <td className="td-points">
-                      <span className="points-val">{r.points.toLocaleString(locale)}</span>
-                    </td>
-                    <td className="td-matches">
-                      <span className="matches-val">{r.matches.toLocaleString(locale)}</span>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                    )}
+                  </div>
+                  <strong style={{ fontSize: "1.05rem", overflowWrap: "anywhere" }}>{r.name}</strong>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
+                    <span className="elo-pill">{ins ? `${ins.rating} Elo` : `${r.points} pts`}</span>
+                    <small>{r.points} pts · {r.matches} {copy.matches}</small>
+                  </div>
+                  {ins && (
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+                      <small>{ins.wins}W-{ins.draws}D-{ins.losses}L</small>
+                      <div className="form-badges">
+                        {ins.recentForm.map((f, fi) => (
+                          <span key={fi} className={`form-chip form-${f}`}>{f}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+          <div className="table-wrap ranking-table-wrap">
+            <div className="ranking-table-header">
+              <span className="caption-lang-badge">{language === "zh" ? "ZH · " + copy.zh : "EN · " + copy.en}</span>
+              <span>{copy.foundation}</span>
+            </div>
+            <table className="ranking-table">
+              <caption className="sr-only">
+                {language === "zh" ? copy.zh : copy.en} · {copy.foundation}
+              </caption>
+              <thead>
+                <tr>
+                  <th className="th-rank">{copy.rank}</th>
+                  <th className="th-learner">{copy.learner}</th>
+                  <th className="th-points">{copy.points}</th>
+                  <th className="th-matches">{copy.matches}</th>
+                  <th className="th-tier">Elo</th>
+                  <th className="th-streak">
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                      {locale === "vi" ? "Chuỗi" : locale === "zh" ? "连胜" : "Streak"}
+                      <AppIcon name="flame" tone="rose" size={14} />
+                    </span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {displayPairs.map(({ row: r, ins }, i) => {
+                  const isTop1 = i === 0;
+                  const isTop2 = i === 1;
+                  const isTop3 = i === 2;
+                  const streak = ins?.winStreak ?? 0;
+                  return (
+                    <tr
+                      key={`${r.name}-${i}`}
+                      className={`ranking-row ${isTop1 ? "top-1-gold" : isTop2 ? "top-2-silver" : isTop3 ? "top-3-bronze" : ""}`}
+                    >
+                      <td className="td-rank">
+                        {isTop1 ? (
+                          <span className="medal-badge gold-medal" title="Top 1 Champion">
+                            <span className="medal-icon">
+                              <AppIcon name="medal" tone="rose" size={15} />
+                            </span>
+                            <span className="medal-num">01</span>
+                          </span>
+                        ) : isTop2 ? (
+                          <span className="medal-badge silver-medal" title="Top 2 Runner-up">
+                            <span className="medal-icon">
+                              <AppIcon name="medal" tone="sapphire" size={15} />
+                            </span>
+                            <span className="medal-num">02</span>
+                          </span>
+                        ) : isTop3 ? (
+                          <span className="medal-badge bronze-medal" title="Top 3 Finalist">
+                            <span className="medal-icon">
+                              <AppIcon name="medal" tone="pearl" size={15} />
+                            </span>
+                            <span className="medal-num">03</span>
+                          </span>
+                        ) : (
+                          <span className="standard-rank-num">{String(i + 1).padStart(2, "0")}</span>
+                        )}
+                      </td>
+                      <td className="td-learner">
+                        <div className="learner-name-cell">
+                          <span className="learner-name">{r.name}</span>
+                          {isTop1 && (
+                            <span className="crown-badge" title="Top 1">
+                              <AppIcon name="crown" tone="rose" size={15} />
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="td-points">
+                        <span className="points-val">{r.points.toLocaleString(locale)}</span>
+                      </td>
+                      <td className="td-matches">
+                        <span className="matches-val">{r.matches.toLocaleString(locale)}</span>
+                      </td>
+                      <td className="td-tier">
+                        <span className="elo-pill">{ins ? ins.rating : 1200}</span>
+                      </td>
+                      <td className="td-streak">
+                        <span className="streak-badge">
+                          <LivingFlameEffect streakDays={streak} size="xs" showNumber={false} />
+                          <span className="streak-days">{streak}</span>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : !loading && rows !== null ? (
         <Empty>{t("noRanking")}</Empty>
       ) : null}

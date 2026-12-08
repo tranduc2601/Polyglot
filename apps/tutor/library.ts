@@ -29,7 +29,58 @@ const local: Resource[] = ["en", "zh"].map((language) => ({
     )
     .join("\n\n"),
 }));
-async function wiki(language: string, params: Record<string, string>) {
+const WIKI_CACHE_TTL_MS = 5 * 60_000;
+const WIKI_CACHE_MAX = 256;
+const WIKI_RATE_WINDOW_MS = 60_000;
+const MAX_SAVED_RESOURCES = 100;
+
+type WikiPayload = {
+  query?: {
+    search?: { pageid: number; title: string }[];
+    pages?: {
+      pageid: number;
+      title: string;
+      extract?: string;
+      fullurl?: string;
+    }[];
+  };
+};
+
+const wikiCache = new Map<string, { at: number; data: WikiPayload }>();
+const wikiUserRates = new Map<string, number[]>();
+const wikiGlobalHits: number[] = [];
+
+function checkWikiQuota(userId?: string) {
+  const now = Date.now();
+  while (wikiGlobalHits.length && wikiGlobalHits[0]! + WIKI_RATE_WINDOW_MS <= now)
+    wikiGlobalHits.shift();
+  if (wikiGlobalHits.length >= 60)
+    throw new AppError(429, "LIBRARY_RATE_LIMITED", "Quá nhiều yêu cầu tải tài liệu.");
+  if (userId) {
+    const hits = (wikiUserRates.get(userId) ?? []).filter(
+      (t) => t + WIKI_RATE_WINDOW_MS > now,
+    );
+    if (hits.length >= 15) {
+      wikiUserRates.set(userId, hits);
+      throw new AppError(429, "LIBRARY_RATE_LIMITED", "Quá nhiều yêu cầu tải tài liệu.");
+    }
+    hits.push(now);
+    wikiUserRates.set(userId, hits);
+    if (wikiUserRates.size > 2000) {
+      for (const [k, v] of wikiUserRates) {
+        if (!v.some((t) => t + WIKI_RATE_WINDOW_MS > now))
+          wikiUserRates.delete(k);
+      }
+    }
+  }
+  wikiGlobalHits.push(now);
+}
+
+async function wiki(
+  language: string,
+  params: Record<string, string>,
+  userId?: string,
+): Promise<WikiPayload> {
   const url = new URL(`https://${language}.wikipedia.org/w/api.php`);
   for (const [k, v] of Object.entries({
     action: "query",
@@ -38,6 +89,12 @@ async function wiki(language: string, params: Record<string, string>) {
     ...params,
   }))
     url.searchParams.set(k, v);
+  const cacheKey = url.toString();
+  const cached = wikiCache.get(cacheKey);
+  if (cached && cached.at + WIKI_CACHE_TTL_MS > Date.now()) {
+    return cached.data;
+  }
+  checkWikiQuota(userId);
   const response = await fetch(url, {
     signal: AbortSignal.timeout(2500),
     redirect: "error",
@@ -45,43 +102,57 @@ async function wiki(language: string, params: Record<string, string>) {
       "user-agent": "PolyglotStudyLocal/0.1 (educational development)",
     },
   });
-  if (!response.ok)
+  if (
+    !response.ok ||
+    !(response.headers.get("content-type") ?? "").includes("application/json")
+  )
     throw new AppError(
       503,
       "SEARCH_UNAVAILABLE",
       "Nguồn tài liệu đang gián đoạn.",
     );
-  return (await response.json()) as {
-    query?: {
-      search?: { pageid: number; title: string }[];
-      pages?: {
-        pageid: number;
-        title: string;
-        extract?: string;
-        fullurl?: string;
-      }[];
-    };
-  };
+  const text = await response.text();
+  if (Buffer.byteLength(text, "utf8") > 524_288)
+    throw new AppError(
+      503,
+      "SEARCH_UNAVAILABLE",
+      "Nguồn tài liệu vượt giới hạn kích thước.",
+    );
+  const data = JSON.parse(text) as WikiPayload;
+  if (wikiCache.size >= WIKI_CACHE_MAX) {
+    const oldestKey = wikiCache.keys().next().value;
+    if (oldestKey) wikiCache.delete(oldestKey);
+  }
+  wikiCache.set(cacheKey, { at: Date.now(), data });
+  return data;
 }
 export async function createLibrary(db: Database) {
   await db.migrate(
     "library-001",
     `CREATE TABLE saved_resources(id UUID PRIMARY KEY,user_id UUID NOT NULL,resource_id TEXT NOT NULL,metadata JSONB NOT NULL,content TEXT NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now(),UNIQUE(user_id,resource_id));`,
   );
+  await db.migrate(
+    "library-indexes-v5c-001",
+    "CREATE INDEX IF NOT EXISTS saved_resources_user_created_idx ON saved_resources(user_id, created_at DESC);",
+  );
   return {
-    async search(query: string, language: string, remote: boolean) {
+    async search(query: string, language: string, remote: boolean, userId?: string) {
       let resources = local
         .filter((r) => r.language === language)
         .map(({ content: _content, ...r }) => r);
       let remoteStatus = "not_requested";
       if (remote) {
         try {
-          const data = await wiki(language, {
-            list: "search",
-            srsearch: query,
-            srlimit: "8",
-            srnamespace: "0",
-          });
+          const data = await wiki(
+            language,
+            {
+              list: "search",
+              srsearch: query,
+              srlimit: "8",
+              srnamespace: "0",
+            },
+            userId,
+          );
           resources.push(
             ...(data.query?.search ?? []).map((page) => ({
               id: `wiki-${language}-${page.pageid}`,
@@ -93,13 +164,39 @@ export async function createLibrary(db: Database) {
             })),
           );
           remoteStatus = "ready";
-        } catch {
-          remoteStatus = "unavailable";
+        } catch (error) {
+          remoteStatus =
+            error instanceof AppError && error.code === "LIBRARY_RATE_LIMITED"
+              ? "rate_limited"
+              : "unavailable";
         }
       }
       return { resources, remoteStatus };
     },
     async save(p: Principal, resourceId: string) {
+      const existingOutside = (
+        await db.query<{ id: string; metadata: Resource }>(
+          "SELECT id,metadata FROM saved_resources WHERE user_id=$1 AND resource_id=$2",
+          [p.userId, resourceId],
+        )
+      ).rows[0];
+      if (existingOutside) {
+        return { ...existingOutside.metadata, resourceId: existingOutside.metadata.id, id: existingOutside.id };
+      }
+      const preCount = Number(
+        (
+          await db.query<{ count: string }>(
+            "SELECT count(*)::text AS count FROM saved_resources WHERE user_id=$1",
+            [p.userId],
+          )
+        ).rows[0]!.count,
+      );
+      if (preCount >= MAX_SAVED_RESOURCES)
+        throw new AppError(
+          409,
+          "LIBRARY_LIMIT_REACHED",
+          "Đã đạt giới hạn 100 tài liệu đã lưu.",
+        );
       let resource = local.find((r) => r.id === resourceId);
       if (!resource) {
         const match = /^wiki-(en|zh)-(\d{1,12})$/.exec(resourceId);
@@ -109,13 +206,17 @@ export async function createLibrary(db: Database) {
             "RESOURCE_NOT_ALLOWED",
             "Chỉ lưu tài liệu từ nguồn tìm kiếm được hỗ trợ.",
           );
-        const data = await wiki(match[1]!, {
-          prop: "extracts|info",
-          pageids: match[2]!,
-          explaintext: "1",
-          exintro: "1",
-          inprop: "url",
-        });
+        const data = await wiki(
+          match[1]!,
+          {
+            prop: "extracts|info",
+            pageids: match[2]!,
+            explaintext: "1",
+            exintro: "1",
+            inprop: "url",
+          },
+          p.userId,
+        );
         const page = data.query?.pages?.[0];
         if (!page?.extract)
           throw new AppError(
@@ -136,19 +237,56 @@ export async function createLibrary(db: Database) {
         };
       }
       const { content, ...metadata } = resource;
-      const row = (
-        await db.query<{ id: string }>(
-          "INSERT INTO saved_resources(id,user_id,resource_id,metadata,content) VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,resource_id) DO UPDATE SET resource_id=EXCLUDED.resource_id RETURNING id",
-          [
-            randomUUID(),
+      return db.transaction(async (tx) => {
+        if (db.mode === "postgres")
+          await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('library:' || $1,0))", [
             p.userId,
-            resourceId,
-            JSON.stringify(metadata),
-            `${resource.title}\nSource: ${resource.source}\nURL: ${resource.url}\nLicense: ${resource.license}\n\n${content}`,
-          ],
-        )
-      ).rows[0]!;
-      return { ...metadata, resourceId: metadata.id, id: row.id };
+          ]);
+        const existing = (
+          await tx.query<{ id: string }>(
+            "SELECT id FROM saved_resources WHERE user_id=$1 AND resource_id=$2",
+            [p.userId, resourceId],
+          )
+        ).rows[0];
+        if (existing) {
+          return { ...metadata, resourceId: metadata.id, id: existing.id };
+        }
+        const savedCount = Number(
+          (
+            await tx.query<{ count: string }>(
+              "SELECT count(*)::text AS count FROM saved_resources WHERE user_id=$1",
+              [p.userId],
+            )
+          ).rows[0]!.count,
+        );
+        if (savedCount >= MAX_SAVED_RESOURCES)
+          throw new AppError(
+            409,
+            "LIBRARY_LIMIT_REACHED",
+            "Đã đạt giới hạn 100 tài liệu đã lưu.",
+          );
+        const inserted = (
+          await tx.query<{ id: string }>(
+            "INSERT INTO saved_resources(id,user_id,resource_id,metadata,content) VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,resource_id) DO NOTHING RETURNING id",
+            [
+              randomUUID(),
+              p.userId,
+              resourceId,
+              JSON.stringify(metadata),
+              `${resource.title}\nSource: ${resource.source}\nURL: ${resource.url}\nLicense: ${resource.license}\n\n${content}`,
+            ],
+          )
+        ).rows[0];
+        const rowId =
+          inserted?.id ??
+          (
+            await tx.query<{ id: string }>(
+              "SELECT id FROM saved_resources WHERE user_id=$1 AND resource_id=$2",
+              [p.userId, resourceId],
+            )
+          ).rows[0]!.id;
+        return { ...metadata, resourceId: metadata.id, id: rowId };
+      });
     },
     async list(p: Principal) {
       return (

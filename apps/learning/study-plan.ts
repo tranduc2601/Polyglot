@@ -9,6 +9,7 @@ import type {
   StudyPlanEnrollment,
 } from "../../packages/contracts/study-plan.js";
 import { hasCourseAccessSchema } from "./course-access.js";
+import { ianaTimezone } from "../../packages/runtime/iana-timezone.js";
 
 type Owned = {
   id: string;
@@ -27,11 +28,14 @@ type Owned = {
 export async function studyPlan(
   db: Database,
   userId: string,
+  timezone?: string,
 ): Promise<StudyPlan> {
+  const zone = ianaTimezone(timezone ?? "Asia/Saigon");
   return db.transaction(async (tx) => {
     const clock = (
       await tx.query<{ server_time: Date; day: string }>(
-        "SELECT now() AS server_time,to_char(now() AT TIME ZONE 'Asia/Saigon','YYYY-MM-DD') AS day",
+        "SELECT now() AS server_time,to_char(now() AT TIME ZONE $1,'YYYY-MM-DD') AS day",
+        [zone],
       )
     ).rows[0]!;
     const enrolled = (
@@ -134,7 +138,7 @@ export async function studyPlan(
     return {
       serverTime: new Date(clock.server_time).toISOString(),
       day: clock.day,
-      timezone: "Asia/Saigon",
+      timezone: zone,
       enrollmentLimit: 20,
       enrollments: enrolled.map((e) => {
         const blocked = accessible !== null && !accessible.has(e.course_id);

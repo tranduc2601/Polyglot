@@ -8,6 +8,7 @@ import { AppContext, useApp } from "./context.js";
 import type { Locale } from "../../../packages/contracts/index.js";
 import { errorMessage } from "../../../packages/contracts/errors.js";
 import { ApiError, type DisplayError } from "./api.js";
+import { AppIcon } from "./app-icons.js";
 export function ValidatedForm({
   onSubmit,
   children,
@@ -74,12 +75,15 @@ export function Alert({
       : children;
   return children ? (
     <div role="alert" className="alert">
-      {content}
+      <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+        <AppIcon name="warning" tone="rose" size={16} />
+        <span>{content}</span>
+      </span>
     </div>
   ) : null;
 }
 export function PageHeader({
-  eyebrow,
+  eyebrow: _eyebrow,
   title,
   description,
   children,
@@ -92,7 +96,6 @@ export function PageHeader({
   return (
     <header className="page-heading">
       <div>
-        <span className="eyebrow">{eyebrow ?? "POLYGLOT / STUDY SPACE"}</span>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
       </div>

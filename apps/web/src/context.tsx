@@ -6,7 +6,9 @@ import type {
   PresentationMode,
   UserPreferences,
 } from "../../../packages/contracts/index.js";
+import type { ThemePreset } from "./theme.js";
 import type { CopyKey } from "./i18n.js";
+
 export type AppContextValue = {
   locale: Locale;
   t: (key: CopyKey) => string;
@@ -17,13 +19,18 @@ export type AppContextValue = {
   revision: number;
   themeMode?: ThemeMode;
   changeTheme?: (value: ThemeMode) => Promise<void>;
+  themePreset?: ThemePreset;
+  changeThemePreset?: (value: ThemePreset) => void;
   presentationMode?: PresentationMode;
   changePresentationMode?: (value: PresentationMode) => Promise<void>;
   preferencesBusy?: boolean;
   savePreferences?: (value: UserPreferences) => Promise<void>;
   setExamMode?: (active: boolean) => void;
+  studyFocus?: boolean;
+  setStudyFocus?: (active: boolean) => void;
   activeCourseLanguage?: string;
   setActiveCourseLanguage?: (lang: string) => void;
+  streakDays?: number;
 };
 export const AppContext = createContext<AppContextValue | null>(null);
 export const useApp = () => useContext(AppContext)!;

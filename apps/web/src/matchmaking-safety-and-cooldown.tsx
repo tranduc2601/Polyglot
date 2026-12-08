@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { AppIcon } from "./app-icons.js";
 
 export type SecurityLanguage = "vi" | "en" | "zh";
 
@@ -56,7 +57,7 @@ export const ESCALATION_TIERS = [
 export const MATCHMAKING_LOCALES = {
   vi: {
     cooldownTitle: "Tạm Khóa Ghép Trận (Anti-Churn Cooldown)",
-    cooldownBadge: "BẢO VỆ FAIR-PLAY (V5A CONTRACT)",
+    cooldownBadge: "BẢO VỆ FAIR-PLAY",
     cooldownActiveLevel: (lvl: number, sec: number) => `Phạt lũy tiến Mức ${lvl}: Khóa ${sec} giây`,
     cooldownDescription: (churns: number) =>
       `Hệ thống ghi nhận ${churns} lần hủy/rời phòng ghép trận hiệu lực trong 5 phút (3 effective churns / 5 min). Áp dụng hình phạt khóa lũy tiến gắn với Tài khoản & Cookie Thiết bị đã ký (signed-device cookie).`,
@@ -70,18 +71,18 @@ export const MATCHMAKING_LOCALES = {
     ruleDeviceBinding: "• Khóa đồng thời Tài khoản (User ID) và Cookie Thiết bị (signed-device cookie).",
     ruleSharedIp: "• Địa chỉ IP dùng chung (quán cafe, ký túc xá) CHỈ dùng làm bằng chứng đối chiếu, KHÔNG tự động khóa tài khoản người cùng mạng.",
     ruleSafetyReport: "• Báo cáo vi phạm hoặc Rút quyền Camera: Đóng băng tức thì bản chụp sự kiện máy chủ (server-event snapshot), đóng cả 2 phiên truyền tín hiệu (signaling sessions) và chỉ khóa cặp người dùng đó, KHÔNG ghi âm/ghi hình lén, KHÔNG tự động ban tài khoản.",
-    btnOpenReportModal: "⚠️ Báo cáo vi phạm hoặc Rút quyền Camera",
+    btnOpenReportModal: "Báo cáo vi phạm hoặc Rút quyền Camera",
     reportModalTitle: "Báo Cáo Vi Phạm & Thoát Phòng An Toàn",
     reportReasonLabel: "Lý do báo cáo:",
     reasonHarassment: "Hành vi không phù hợp / Quấy rối trong phiên",
     reasonCameraWithdrawal: "Tắt/Rút quyền Camera tức thì (Camera Withdrawal)",
     reasonSpam: "Phá hoại phiên học / Spam tín hiệu",
     reportDetailsPlaceholder: "Mô tả ngắn gọn sự việc (tùy chọn)...",
-    reportActionGuaranteeTitle: "Cam kết Minh bạch & Bảo mật theo Hợp đồng V5A:",
-    reportGuarantee1: "✓ Đóng băng tức thì bản chụp sự kiện máy chủ bất biến (immutable bounded server-event snapshot).",
-    reportGuarantee2: "✓ Ngắt kết nối tức thì cả 2 phiên truyền tín hiệu (signaling sessions).",
-    reportGuarantee3: "✓ Khóa cách ly chỉ riêng cặp người dùng này (lock only that pair) để không bao giờ ghép lại nhau.",
-    reportGuarantee4: "🛡️ KHÔNG ghi âm, KHÔNG ghi hình lén luồng video/audio cá nhân. KHÔNG tự động ban tài khoản khi chưa qua thẩm định.",
+    reportActionGuaranteeTitle: "Cam kết Minh bạch & Bảo mật:",
+    reportGuarantee1: "Đóng băng tức thì bản chụp sự kiện máy chủ bất biến.",
+    reportGuarantee2: "Ngắt kết nối tức thì cả 2 phiên truyền tín hiệu.",
+    reportGuarantee3: "Khóa cách ly chỉ riêng cặp người dùng này để không ghép lại nhau.",
+    reportGuarantee4: "KHÔNG ghi âm/ghi hình lén. KHÔNG tự động ban tài khoản.",
     btnConfirmReport: "Xác nhận gửi báo cáo & Thoát",
     btnCameraWithdrawalImmediate: "Rút quyền Camera & Ngắt kết nối tức thì",
     btnCloseModal: "Hủy bỏ",
@@ -94,7 +95,7 @@ export const MATCHMAKING_LOCALES = {
   },
   en: {
     cooldownTitle: "Matchmaking Cooldown Active (Anti-Churn Guard)",
-    cooldownBadge: "FAIR-PLAY PROTECTION (V5A CONTRACT)",
+    cooldownBadge: "FAIR-PLAY PROTECTION",
     cooldownActiveLevel: (lvl: number, sec: number) => `Progressive Tier ${lvl}: ${sec}s penalty`,
     cooldownDescription: (churns: number) =>
       `Detected ${churns} effective cancellations/leaves within 5 minutes (3 effective churns / 5 min). Progressive cooldown enforced, strictly bound to User ID and signed-device cookie.`,
@@ -108,18 +109,18 @@ export const MATCHMAKING_LOCALES = {
     ruleDeviceBinding: "• Bound strictly to User ID and Server-HMAC signed-device cookie.",
     ruleSharedIp: "• Shared IP is EVIDENCE ONLY; no automatic collateral bans or locks for other users on the same network.",
     ruleSafetyReport: "• Reporting or Camera Withdrawal freezes an immutable bounded server-event snapshot, closes both signaling sessions, and locks only that pair. NO covert recording/wiretapping, NO automatic account ban.",
-    btnOpenReportModal: "⚠️ Report Violation or Withdraw Camera",
+    btnOpenReportModal: "Report Violation or Withdraw Camera",
     reportModalTitle: "Safety Report & Immediate Disconnect",
     reportReasonLabel: "Reason for report:",
     reasonHarassment: "Inappropriate behavior / Harassment during session",
     reasonCameraWithdrawal: "Immediate Camera Withdrawal",
     reasonSpam: "Session disruption / Signal spam",
     reportDetailsPlaceholder: "Brief description of the issue (optional)...",
-    reportActionGuaranteeTitle: "V5A Contract Privacy & Enforcement Guarantees:",
-    reportGuarantee1: "✓ Instantly freezes immutable bounded server-event snapshot.",
-    reportGuarantee2: "✓ Immediately closes both signaling sessions for both peers.",
-    reportGuarantee3: "✓ Locks only that peer pair to prevent future matching.",
-    reportGuarantee4: "🛡️ NO secret audio/video recording. NO automatic account ban without human verification.",
+    reportActionGuaranteeTitle: "Privacy & Fair-Play Guarantees:",
+    reportGuarantee1: "Instantly freezes an immutable server-event snapshot.",
+    reportGuarantee2: "Immediately closes signaling sessions for both peers.",
+    reportGuarantee3: "Locks only this peer pair to prevent future matching.",
+    reportGuarantee4: "NO covert audio/video recording and NO automatic account bans.",
     btnConfirmReport: "Submit Report & Disconnect",
     btnCameraWithdrawalImmediate: "Withdraw Camera & Disconnect Now",
     btnCloseModal: "Cancel",
@@ -132,7 +133,7 @@ export const MATCHMAKING_LOCALES = {
   },
   zh: {
     cooldownTitle: "匹配冷却惩罚已激活 (Anti-Churn 防频退机制)",
-    cooldownBadge: "公平匹配守护 (V5A 契约)",
+    cooldownBadge: "公平匹配守护",
     cooldownActiveLevel: (lvl: number, sec: number) => `阶梯惩罚 第${lvl}级: 锁定 ${sec} 秒`,
     cooldownDescription: (churns: number) =>
       `系统在 5 分钟内检测到 ${churns} 次有效取消/提前退出 (3 effective churns / 5 min)。惩罚已严格绑定至用户账号与签名设备 Cookie (signed-device cookie)。`,
@@ -146,18 +147,18 @@ export const MATCHMAKING_LOCALES = {
     ruleDeviceBinding: "• 严格联合绑定用户账户 (User ID) 与 HMAC 签名设备 Cookie (signed-device cookie)。",
     ruleSharedIp: "• 共享 IP (咖啡馆、宿舍内网) 仅作为证据参考，绝不连带封禁同一网络下的其他无辜用户。",
     ruleSafetyReport: "• 举报违规或撤回摄像头权限时：立即冻结不可变的受限服务端事件快照，双向关闭对端信令会话，且仅锁定该配对关系，严禁偷录音视频，绝不自动封号。",
-    btnOpenReportModal: "⚠️ 违规举报或撤回摄像头权限",
+    btnOpenReportModal: "违规举报或撤回摄像头权限",
     reportModalTitle: "安全举报与安全退出房间",
     reportReasonLabel: "举报原因：",
     reasonHarassment: "房间内不当言行 / 骚扰违规",
     reasonCameraWithdrawal: "立即撤回摄像头权限并断开 (Camera Withdrawal)",
     reasonSpam: "恶意中断对局 / 信令刷屏",
     reportDetailsPlaceholder: "简要补充说明情况 (可选)...",
-    reportActionGuaranteeTitle: "V5A 契约透明度与隐私保障：",
-    reportGuarantee1: "✓ 立即冻结不可变的受限服务端事件快照 (immutable bounded server-event snapshot)。",
-    reportGuarantee2: "✓ 立即彻底双向关闭双方的信令会话通道 (signaling sessions)。",
-    reportGuarantee3: "✓ 仅锁定隔离此用户对 (lock only that pair)，避免今后再次配对。",
-    reportGuarantee4: "🛡️ 绝无秘密音视频录制或后台监听。未经人工复核绝不自动封禁账号。",
+    reportActionGuaranteeTitle: "透明度与隐私保障：",
+    reportGuarantee1: "立即冻结不可变的服务端事件快照。",
+    reportGuarantee2: "立即双向关闭双方的信令会话通道。",
+    reportGuarantee3: "仅隔离锁定此用户对，避免今后再次配对。",
+    reportGuarantee4: "绝无秘密音视频录制或监听，未经复核绝不自动封号。",
     btnConfirmReport: "提交举报并安全离开",
     btnCameraWithdrawalImmediate: "立即撤回摄像头并断开",
     btnCloseModal: "取消",
@@ -490,7 +491,7 @@ export function MatchmakingSafetyAndCooldown({
         background: "linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.78))",
         backdropFilter: "blur(24px)",
         WebkitBackdropFilter: "blur(24px)",
-        border: isLocked ? "1px solid rgba(245, 158, 11, 0.45)" : "1px solid rgba(56, 189, 248, 0.25)",
+        border: isLocked ? "1px solid rgba(244, 63, 94, 0.48)" : "1px solid rgba(96, 165, 250, 0.25)",
         borderRadius: "16px",
         padding: "20px",
         color: "#F8FAFC",
@@ -498,7 +499,7 @@ export function MatchmakingSafetyAndCooldown({
         display: "grid",
         gap: "16px",
         boxShadow: isLocked
-          ? "0 12px 32px -4px rgba(245, 158, 11, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12)"
+          ? "0 12px 32px -4px rgba(225, 29, 72, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12)"
           : "0 12px 32px -4px rgba(2, 6, 23, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08)",
         overflowWrap: "anywhere",
       }}
@@ -515,9 +516,9 @@ export function MatchmakingSafetyAndCooldown({
                 fontWeight: 700,
                 letterSpacing: "0.06em",
                 borderRadius: "20px",
-                background: isLocked ? "rgba(245, 158, 11, 0.2)" : "rgba(16, 185, 129, 0.2)",
-                color: isLocked ? "#F59E0B" : "#10B981",
-                border: isLocked ? "1px solid rgba(245, 158, 11, 0.5)" : "1px solid rgba(16, 185, 129, 0.4)",
+                background: isLocked ? "rgba(244, 63, 94, 0.18)" : "rgba(16, 185, 129, 0.2)",
+                color: isLocked ? "#F43F5E" : "#10B981",
+                border: isLocked ? "1px solid rgba(244, 63, 94, 0.45)" : "1px solid rgba(16, 185, 129, 0.4)",
               }}
             >
               {t.cooldownBadge}
@@ -584,7 +585,7 @@ export function MatchmakingSafetyAndCooldown({
             gap: "12px",
             padding: "14px 18px",
             background: "rgba(15, 23, 42, 0.6)",
-            border: "1px solid rgba(245, 158, 11, 0.3)",
+            border: "1px solid rgba(244, 63, 94, 0.35)",
             borderRadius: "12px",
           }}
         >
@@ -598,7 +599,7 @@ export function MatchmakingSafetyAndCooldown({
                 fontSize: "28px",
                 fontWeight: 800,
                 letterSpacing: "0.04em",
-                color: "#F59E0B",
+                color: "#F43F5E",
                 fontFamily: "monospace",
               }}
             >
@@ -614,9 +615,9 @@ export function MatchmakingSafetyAndCooldown({
                   fontSize: "11px",
                   padding: "4px 8px",
                   borderRadius: "6px",
-                  background: tierLevel === tier.level ? "rgba(245, 158, 11, 0.25)" : "rgba(51, 65, 85, 0.4)",
-                  color: tierLevel === tier.level ? "#F59E0B" : "#64748B",
-                  border: tierLevel === tier.level ? "1px solid rgba(245, 158, 11, 0.5)" : "1px solid transparent",
+                  background: tierLevel === tier.level ? "rgba(244, 63, 94, 0.22)" : "rgba(51, 65, 85, 0.4)",
+                  color: tierLevel === tier.level ? "#F43F5E" : "#64748B",
+                  border: tierLevel === tier.level ? "1px solid rgba(244, 63, 94, 0.5)" : "1px solid transparent",
                   fontWeight: tierLevel === tier.level ? 700 : 500,
                 }}
               >
@@ -715,17 +716,17 @@ export function MatchmakingSafetyAndCooldown({
               </h3>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setReportModalOpen(false)}
                 style={{
                   background: "transparent",
                   border: "none",
                   color: "#94A3B8",
-                  fontSize: "18px",
                   cursor: "pointer",
                   padding: "4px 8px",
                 }}
               >
-                ✕
+                <AppIcon name="close" size={16} />
               </button>
             </div>
 
@@ -897,9 +898,9 @@ export function MatchmakingSafetyAndCooldown({
                   fontSize: "12px",
                   fontWeight: 600,
                   borderRadius: "8px",
-                  background: "rgba(245, 158, 11, 0.2)",
-                  color: "#FDE68A",
-                  border: "1px solid rgba(245, 158, 11, 0.4)",
+                  background: "rgba(244, 63, 94, 0.16)",
+                  color: "#FDA4AF",
+                  border: "1px solid rgba(244, 63, 94, 0.4)",
                   cursor: submittingAction ? "not-allowed" : "pointer",
                 }}
               >

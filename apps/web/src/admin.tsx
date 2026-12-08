@@ -15,6 +15,7 @@ import { AdminCurriculum } from "./admin-curriculum.js";
 import { AdminObservationReviews } from "./admin-exam-reviews.js";
 import { observationReviewCopy } from "../../../packages/contracts/exam-observation-review.js";
 import { curriculumCopy } from "./curriculum-copy.js";
+import { AppIcon } from "./app-icons.js";
 import type {
   Course,
   Lesson,
@@ -78,11 +79,11 @@ export function Admin() {
     [lessonJson, setLessonJson] = useState(""),
     [expectedVersion, setExpectedVersion] = useState(0);
   const reports = useData<Report[]>(
-    user.role === "admin" ? "/admin/reports" : "/admin/languages",
+    user.role === "admin" ? "/admin/reports" : "",
     revision,
   );
   const accounts = useData<(User & { status: string })[]>(
-    user.role === "admin" ? "/admin/accounts" : "/admin/languages",
+    user.role === "admin" ? "/admin/accounts" : "",
     revision,
   );
   async function mutate(path: string, method: string, body: unknown) {
@@ -101,53 +102,73 @@ export function Admin() {
   return (
     <>
       <PageHeader title={t("admin")} />
-      <div className="tabs">
+      <div className="tabs" role="group" aria-label={t("admin")}>
         <button
+          type="button"
+          aria-pressed={tab === "languages"}
           className={tab === "languages" ? "selected" : ""}
           onClick={() => setTab("languages")}
         >
-          {t("languages")}
+          <AppIcon name="globe" size={15} />
+          <span>{t("languages")}</span>
         </button>
         <button
+          type="button"
+          aria-pressed={tab === "content"}
           className={tab === "content" ? "selected" : ""}
           onClick={() => setTab("content")}
         >
-          {t("content")}
+          <AppIcon name="book-open" size={15} />
+          <span>{t("content")}</span>
         </button>
         <button
+          type="button"
+          aria-pressed={tab === "curriculum"}
           className={tab === "curriculum" ? "selected" : ""}
           onClick={() => setTab("curriculum")}
         >
-          {curriculumCopy(locale).tabs}
+          <AppIcon name="layers" size={15} />
+          <span>{curriculumCopy(locale).tabs}</span>
         </button>
         {user.role === "admin" && (
           <button
+            type="button"
+            aria-pressed={tab === "moderation"}
             className={tab === "moderation" ? "selected" : ""}
             onClick={() => setTab("moderation")}
           >
-            {t("moderation")}
+            <AppIcon name="shield" size={15} />
+            <span>{t("moderation")}</span>
           </button>
         )}
         {user.role === "admin" && (
           <>
             <button
               type="button"
+              aria-pressed={tab === "exam-reviews"}
               className={tab === "exam-reviews" ? "selected" : ""}
               onClick={() => setTab("exam-reviews")}
             >
-              {observationReviewCopy(locale).queue}
+              <AppIcon name="eye" size={15} />
+              <span>{observationReviewCopy(locale).queue}</span>
             </button>
             <button
+              type="button"
+              aria-pressed={tab === "feedback"}
               className={tab === "feedback" ? "selected" : ""}
               onClick={() => setTab("feedback")}
             >
-              {feedbackCopy(locale).title}
+              <AppIcon name="message" size={15} />
+              <span>{feedbackCopy(locale).title}</span>
             </button>
             <button
+              type="button"
+              aria-pressed={tab === "accounts"}
               className={tab === "accounts" ? "selected" : ""}
               onClick={() => setTab("accounts")}
             >
-              {t("accounts")}
+              <AppIcon name="user" size={15} />
+              <span>{t("accounts")}</span>
             </button>
           </>
         )}

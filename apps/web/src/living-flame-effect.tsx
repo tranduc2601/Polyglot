@@ -1,25 +1,47 @@
-import React, { useId } from "react";
+import React, { useEffect, useId, useState } from "react";
 
 export interface LivingFlameEffectProps {
   streakDays?: number;
   size?: "xs" | "sm" | "md" | "lg";
   label?: string;
+  locale?: "vi" | "en" | "zh";
+  ariaLabel?: string;
   showNumber?: boolean;
   className?: string;
 }
 
 export const LivingFlameEffect: React.FC<LivingFlameEffectProps> = ({
-  streakDays = 1,
+  streakDays = 0,
   size = "md",
   label,
+  locale = "en",
+  ariaLabel,
   showNumber = true,
   className = "",
 }) => {
+  const [reducedMotion, setReducedMotion] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
   const rawId = useId();
   // Sanitize id for SVG references (avoid colons in CSS selector / url references)
   const filterId = `living-flame-noise-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const bodyGradId = `flame-body-grad-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const coreGradId = `flame-core-grad-${rawId.replace(/[^a-zA-Z0-9_-]/g, "")}`;
+
+  const defaultAria =
+    ariaLabel ??
+    (locale === "vi"
+      ? `${streakDays} ngày học liên tiếp`
+      : locale === "zh"
+        ? `连续学习 ${streakDays} 天`
+        : `${streakDays} days streak`);
 
   const dimensions = {
     xs: { w: 16, h: 20 },
@@ -31,7 +53,7 @@ export const LivingFlameEffect: React.FC<LivingFlameEffectProps> = ({
   return (
     <span
       className={`living-flame-container living-flame-${size} ${className}`}
-      aria-label={`${streakDays} days streak`}
+      aria-label={defaultAria}
       role="img"
     >
       {/* Outer ambient heat aura */}
@@ -48,35 +70,37 @@ export const LivingFlameEffect: React.FC<LivingFlameEffectProps> = ({
         aria-hidden="true"
       >
         <defs>
-          {/* Main outer body gradient: Red-Orange -> Warm Amber */}
+          {/* Main outer body gradient: Crimson-Rose */}
           <linearGradient id={bodyGradId} x1="16" y1="40" x2="16" y2="2" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#EF4444" />
-            <stop offset="45%" stopColor="#EA580C" />
-            <stop offset="85%" stopColor="#F59E0B" />
-            <stop offset="100%" stopColor="#FDE047" />
+            <stop offset="0%" stopColor="#BE123C" />
+            <stop offset="45%" stopColor="#E11D48" />
+            <stop offset="85%" stopColor="#F43F5E" />
+            <stop offset="100%" stopColor="#FDA4AF" />
           </linearGradient>
 
-          {/* Core flame gradient: Bright Yellow-White */}
+          {/* Core flame gradient: Luminous Rose-White */}
           <linearGradient id={coreGradId} x1="16" y1="36" x2="16" y2="12" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#F59E0B" />
-            <stop offset="40%" stopColor="#FEF08A" />
-            <stop offset="100%" stopColor="#FFFBEB" />
+            <stop offset="0%" stopColor="#F43F5E" />
+            <stop offset="40%" stopColor="#FECDD3" />
+            <stop offset="100%" stopColor="#FFF1F2" />
           </linearGradient>
 
           {/* Organic turbulence & displacement filter */}
           <filter id={filterId} x="-20%" y="-20%" width="140%" height="140%">
-            <feTurbulence
+              <feTurbulence
               type="fractalNoise"
               baseFrequency="0.06 0.08"
               numOctaves="2"
               result="flameNoise"
             >
-              <animate
-                attributeName="baseFrequency"
-                dur="4s"
-                values="0.05 0.07;0.08 0.10;0.05 0.07"
-                repeatCount="indefinite"
-              />
+              {!reducedMotion && (
+                <animate
+                  attributeName="baseFrequency"
+                  dur="4s"
+                  values="0.05 0.07;0.08 0.10;0.05 0.07"
+                  repeatCount="indefinite"
+                />
+              )}
             </feTurbulence>
             <feDisplacementMap
               in="SourceGraphic"
@@ -108,7 +132,7 @@ export const LivingFlameEffect: React.FC<LivingFlameEffectProps> = ({
         <circle className="flame-spark flame-spark-1" cx="13" cy="20" r="1.3" fill="#FFFBEB" />
         <circle className="flame-spark flame-spark-2" cx="19" cy="24" r="1.1" fill="#FEF08A" />
         <circle className="flame-spark flame-spark-3" cx="15" cy="14" r="0.9" fill="#FFF" />
-        <circle className="flame-spark flame-spark-4" cx="21" cy="18" r="1.2" fill="#F59E0B" />
+        <circle className="flame-spark flame-spark-4" cx="21" cy="18" r="1.2" fill="#F43F5E" />
       </svg>
 
       {/* Streak Number & Label */}

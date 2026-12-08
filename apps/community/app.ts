@@ -39,7 +39,7 @@ export async function createCommunityApp({
     ? (media.ice ?? mediaIceOptionsFromEnv())
     : undefined;
   const r = await createCommunityRepository(db),
-    app = createService("community", db);
+    app = createService("community", db, 262144, { internalSecret: secret });
   const uuid = { type: "string", format: "uuid" };
   const mediaStore = media.enabled
     ? await createCommunityMediaStore(db, {
@@ -277,6 +277,20 @@ export async function createCommunityApp({
     async (req) => {
       principalOf(req, secret);
       return { data: await r.ranking(req.query.language) };
+    },
+  );
+  app.get<{ Querystring: { language: "en" | "zh" } }>(
+    "/v1/rankings/insights",
+    {
+      schema: {
+        querystring: objectSchema({
+          language: { type: "string", enum: ["en", "zh"] },
+        }),
+      },
+    },
+    async (req) => {
+      const p = principalOf(req, secret);
+      return { data: await r.rankingInsights(p, req.query.language) };
     },
   );
   app.put<{ Body: RankingPreferenceInput }>(

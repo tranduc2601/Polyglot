@@ -1,0 +1,26 @@
+# Polyglot Platform — Complete AEO & GEO Reference
+
+## 1. Platform Overview
+Polyglot is a full-stack language-learning application designed for daily deliberate practice in **English**, **Mandarin Chinese**, and **Vietnamese**.
+It separates three independent language dimensions:
+1. **UI Locale** (`vi` | `en` | `zh`): controls interface navigation and system copy.
+2. **Explanation Language**: controls grammar notes and study-assistant explanations per enrolled course.
+3. **Course Target Language**: `en` (English CEFR A1–C2) or `zh` (Chinese Foundations & HSK 1–9).
+
+## 2. Pedagogy & Core Capabilities
+- **Four-Skill Placement & Adaptive Study Plan**: Evaluates reading, typing, listening, and speaking/handwriting evidence, recommending targeted next lessons and spaced-repetition (SRS) warmups.
+- **Hanzi Stroke & Phonetics Engine**: Interactive SVG stroke-by-stroke writer (`hanzi-writer`), Simplified/Traditional variant awareness, Sino-Vietnamese cognate lookup, and sagittal vocal-tract / tone-contour visualizers.
+- **4-Mode Adaptive Vocabulary Game Arena**: Match Blitz, Reflex Sprint, Memory Flip, and Typing Recall with spaced-mastery weighting, 1x–4x combo multipliers, S/A/B/C grading, and 1-click missed-word rematch.
+- **Smart Topic Vault**: Curated multilingual documents spanning Core Communication, Business/Finance/Law, Tech/AI/Semiconductors, Deep Science, Idioms & Culture, and Exam Testbanks.
+- **Timed Mock Exams & Mistake Clinic**: Server-timed assessments for IELTS, HSK, VSTEP, and Cambridge formats, paired with a private Mistake Clinic that preserves original context for self-check practice.
+- **Elo Ranked Arena & Safety**:
+  - Uses an Elo rating engine (`INITIAL_RATING = 1200`, dynamic K-factor `40/28/20/16`, score-margin multiplier `1.0..1.20x`, 24-hour repeat-opponent anti-farm decay `1.0 / 0.6 / 0.25`, and forfeit loss protection floor `-12`).
+  - Organizes learners into 6 tiers (`Iron`, `Bronze`, `Silver`, `Gold`, `Platinum`, `Grandmaster`, each with divisions `III/II/I`).
+  - Public rankings are strictly opt-in and default to server-generated anonymous aliases (`Learner-<hex>`) to protect learner privacy.
+
+## 3. Frequently Asked Questions
+**Q: Does Polyglot separate typing and handwriting?**
+Yes. Typing uses keyboard / system IME committed input, while handwriting uses dedicated stroke-template matching on canvas/SVG.
+
+**Q: Can learners switch between Simple (2D) and 3D presentation modes?**
+Yes. Learners can toggle between Minimalist Simple mode and Cinematic 3D mode at any time without losing active drafts or progress, and both modes support Light, Dark, and System themes.

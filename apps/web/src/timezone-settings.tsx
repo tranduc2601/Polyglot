@@ -28,82 +28,82 @@ export const CANONICAL_TIMEZONES = [
 
 export const TIMEZONE_TEXT = {
   vi: {
-    title: "Thiết Lập Múi Giờ & Chuỗi Học Streak (V5A Contract)",
-    subtitle: "Cố định múi giờ học tập chuẩn UTC để bảo đảm tính trung thực của chuỗi học tập (Streak Integrity).",
+    title: "Múi giờ & Chuỗi ngày học (Streak)",
+    subtitle: "Đồng bộ ngày học theo giờ máy chủ UTC để ghi nhận chuỗi ngày học chính xác.",
     currentLabel: "Múi giờ IANA hiện tại:",
     selectLabel: "Chọn múi giờ IANA mới:",
-    btnSave: "Xác nhận đổi múi giờ (Khóa 720h)",
-    btnIdempotent: "Lưu xác nhận (Giữ nguyên múi giờ)",
+    btnSave: "Lưu múi giờ mới",
+    btnIdempotent: "Xác nhận múi giờ hiện tại",
     btnSaving: "Đang lưu...",
     successUpdated: "Đã cập nhật múi giờ thành công!",
-    successIdempotent: "Đã xác nhận múi giờ hiện tại (Idempotent - không tốn lượt 30 ngày).",
-    cooldownWarningTitle: "Quy tắc khóa đổi múi giờ 30 ngày (720 giờ):",
+    successIdempotent: "Đã xác nhận múi giờ hiện tại (không tốn lượt đổi 30 ngày).",
+    cooldownWarningTitle: "Quy tắc đổi múi giờ (30 ngày / lần):",
     cooldownWarningDesc:
-      "Mỗi tài khoản CHỈ được phép đổi sang múi giờ khác 1 lần mỗi 30 ngày (720 giờ chính xác bất kể DST). Mọi thay đổi đều được ghi sổ vĩnh viễn trên máy chủ.",
-    cooldownActiveBadge: "Đang trong thời gian khóa đổi múi giờ (30 ngày)",
+      "Mỗi tài khoản chỉ được đổi sang múi giờ khác 1 lần mỗi 30 ngày (720 giờ theo giờ máy chủ).",
+    cooldownActiveBadge: "Đang trong thời gian chờ đổi múi giờ (30 ngày)",
     cooldownActiveMsg: (unlockAt: string) =>
-      `Tài khoản đang bị khóa đổi múi giờ. Thời điểm được phép đổi lại: ${unlockAt}.`,
-    streakTitle: "4 Điều Kiện Duy Nhất Được Tính Streak Theo Giờ Server UTC:",
-    streakSubtitle: "Hệ thống chỉ ghi nhận Streak dựa trên giờ Server UTC quy đổi sang ngày địa phương đã đóng băng. Giờ máy cá nhân (Client Clock) hoàn toàn không có giá trị can thiệp.",
-    condLesson: "1. Hoàn thành bài học hợp lệ (completed lesson)",
-    condSrs: "2. Ôn tập thẻ từ vựng SRS đến hạn trong ngày (due SRS)",
-    condMock: "3. Hoàn thành đề thi thử tiêu chuẩn (complete mock)",
-    condCheckpoint: "4. Lưu mốc tiến độ đã được server chấp thuận (checkpoint)",
-    disqualifiedTitle: "Hoạt động không tính Streak:",
+      `Tài khoản đang tạm khóa đổi múi giờ. Có thể đổi lại lúc: ${unlockAt}.`,
+    streakTitle: "4 hoạt động được tính Streak theo giờ máy chủ:",
+    streakSubtitle: "Chuỗi ngày học dựa trên ngày địa phương quy đổi từ giờ máy chủ UTC.",
+    condLesson: "1. Hoàn thành bài học (completed lesson)",
+    condSrs: "2. Ôn tập thẻ từ vựng SRS đến hạn (due SRS)",
+    condMock: "3. Hoàn thành bài thi thử (complete mock)",
+    condCheckpoint: "4. Hoàn thành mốc kiểm tra khóa học (checkpoint)",
+    disqualifiedTitle: "Không tính Streak:",
     disqualifiedDesc:
-      "Tự đánh giá thẻ mới (New-card self-rating), làm lại biên lai cũ (Receipt replay), điểm Ranked thi đấu, và chỉnh giờ hệ điều hành (Client clock spoofing bị loại bỏ 100%).",
+      "New-card self-rating (tự đánh giá thẻ mới), làm lại biên lai cũ, điểm xếp hạng thi đấu hoặc đổi giờ thiết bị.",
   },
   en: {
-    title: "Timezone Preferences & Server Streak Settings (V5A Contract)",
-    subtitle: "Anchors learning progress to server-UTC frozen local dates to ensure total streak integrity.",
+    title: "Timezone & Daily Streak Settings",
+    subtitle: "Anchors your daily calendar to server UTC so your study streak stays accurate across devices.",
     currentLabel: "Current IANA Timezone:",
     selectLabel: "Select new IANA timezone:",
-    btnSave: "Confirm Timezone Change (Lock 720h)",
-    btnIdempotent: "Confirm Current Timezone (Idempotent)",
+    btnSave: "Save New Timezone",
+    btnIdempotent: "Confirm Current Timezone",
     btnSaving: "Saving...",
     successUpdated: "Timezone updated successfully!",
-    successIdempotent: "Current timezone confirmed (Idempotent - 30-day quota preserved).",
-    cooldownWarningTitle: "30-Day (720-Hour) Lock Warning:",
+    successIdempotent: "Current timezone confirmed (30-day change quota preserved).",
+    cooldownWarningTitle: "Timezone change limit (once every 30 days):",
     cooldownWarningDesc:
-      "Users are strictly allowed only 1 semantic timezone change every 30 days (720 hours exactly regardless of DST). All adjustments are immutably logged on the server.",
+      "Each account may switch to a different timezone once every 30 days (720 server hours).",
     cooldownActiveBadge: "Timezone Change Cooldown Active (30-day lock)",
     cooldownActiveMsg: (unlockAt: string) =>
       `Timezone change is currently locked. Next change allowed at: ${unlockAt}.`,
-    streakTitle: "4 Qualifying Activities Counted for Streak Under Server UTC:",
-    streakSubtitle: "Streak credit is determined exclusively by Server UTC converted to your frozen local calendar date. Client device clocks are untrusted.",
-    condLesson: "1. Completing a validated lesson (completed lesson)",
-    condSrs: "2. Reviewing due spaced-repetition cards (due SRS)",
-    condMock: "3. Finishing and submitting a full mock exam (complete mock)",
-    condCheckpoint: "4. Saving a server-accepted progress milestone (checkpoint)",
-    disqualifiedTitle: "Disqualified activities (Zero streak credit):",
+    streakTitle: "4 activities that count toward your daily streak:",
+    streakSubtitle: "Streak credit is calculated from server UTC converted to your anchored local calendar date.",
+    condLesson: "1. Completing a lesson",
+    condSrs: "2. Reviewing due SRS flashcards",
+    condMock: "3. Completing a mock test",
+    condCheckpoint: "4. Completing a course checkpoint",
+    disqualifiedTitle: "Not counted toward streak:",
     disqualifiedDesc:
-      "New-card self-rating, receipt replay, ranked match points, and client device clock manipulation (100% ignored).",
+      "New-card self-rating, replaying old receipts, ranked match points, and device clock changes.",
   },
   zh: {
-    title: "时区设置与连续学习记录 (V5A 契约)",
-    subtitle: "以服务端 UTC 转换的冻结本地日期为基准，确保学习连续打卡 (Streak) 的绝对真实性。",
+    title: "时区设置与连续学习记录",
+    subtitle: "以服务端 UTC 校准您的学习日历，确保连续打卡记录准确无误。",
     currentLabel: "当前 IANA 时区:",
     selectLabel: "选择新 IANA 时区:",
-    btnSave: "确认修改时区 (锁定720小时)",
-    btnIdempotent: "确认当前时区 (幂等保存)",
+    btnSave: "保存新时区",
+    btnIdempotent: "确认当前时区",
     btnSaving: "正在保存...",
     successUpdated: "时区已成功更新！",
-    successIdempotent: "当前时区已确认 (幂等操作 - 不消耗30天限额)。",
-    cooldownWarningTitle: "30天 (720小时) 锁定规则警告:",
+    successIdempotent: "当前时区已确认（不消耗 30 天修改额度）。",
+    cooldownWarningTitle: "时区更改限制（每 30 天一次）:",
     cooldownWarningDesc:
-      "每个账号每30天（720小时）仅允许修改1次时区（不受夏令时DST影响）。所有调整均在服务端永久不可篡改记账。",
-    cooldownActiveBadge: "时区修改冷却锁定中 (30天)",
+      "每个账号每 30 天（720 小时）仅允许更改 1 次时区。",
+    cooldownActiveBadge: "时区更改冷却中 (30 天)",
     cooldownActiveMsg: (unlockAt: string) =>
-      `当前账号处于时区修改冷却期。下次允许修改时间: ${unlockAt}。`,
-    streakTitle: "服务端 UTC 唯一认可的 4 项有效 Streak 活动:",
-    streakSubtitle: "打卡判定完全由服务端 UTC 转换至冻结的本地日历日。客户端设备时钟完全不可干预。",
-    condLesson: "1. 完成正式课程单元 (completed lesson)",
-    condSrs: "2. 完成到期的 SRS 记忆复习 (due SRS)",
-    condMock: "3. 完成全套模拟考试并提交 (complete mock)",
-    condCheckpoint: "4. 记录被服务端接受的学习检查点 (checkpoint)",
+      `当前账号处于时区更改冷却期。下次可更改时间: ${unlockAt}。`,
+    streakTitle: "计入连续打卡的 4 项学习活动:",
+    streakSubtitle: "打卡按服务端 UTC 转换至您锁定的本地日期计算。",
+    condLesson: "1. 完成课程学习",
+    condSrs: "2. 复习到期的 SRS 记忆卡片",
+    condMock: "3. 完成模拟考试",
+    condCheckpoint: "4. 完成课程阶段评估",
     disqualifiedTitle: "不计入打卡记录:",
     disqualifiedDesc:
-      "新卡片自我评级、重放旧学习凭据、对局排位积分以及客户端修改本地时间作弊（完全被忽略）。",
+      "新卡片自评、重放旧凭据、排位积分或修改本地设备时钟。",
   },
 } as const;
 
@@ -183,33 +183,33 @@ export function TimezoneSettings({ user, locale, onUpdateUser }: TimezoneSetting
         marginTop: "16px",
         padding: "16px 18px",
         borderRadius: "14px",
-        background: "rgba(15, 23, 42, 0.65)",
-        border: "1px solid rgba(56, 189, 248, 0.25)",
+        background: "var(--surface-muted)",
+        border: "1px solid var(--border)",
         display: "grid",
         gap: "12px",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-        <AppIcon name="clock" tone="cyan" size={20} />
-        <h4 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "#F8FAFC" }}>
+        <AppIcon name="clock" tone="sapphire" size={20} />
+        <h4 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--ink)" }}>
           {t.title}
         </h4>
       </div>
-      <p style={{ margin: 0, fontSize: "12px", lineHeight: "1.5", color: "#94A3B8" }}>
+      <p style={{ margin: 0, fontSize: "12.5px", lineHeight: "1.5", color: "var(--muted)" }}>
         {t.subtitle}
       </p>
 
       {/* Current timezone display */}
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", fontSize: "13px" }}>
-        <span style={{ color: "#CBD5E1" }}>{t.currentLabel}</span>
-        <strong data-testid="current-timezone-value" style={{ color: "#38BDF8", fontFamily: "monospace" }}>
+        <span style={{ color: "var(--muted)" }}>{t.currentLabel}</span>
+        <strong data-testid="current-timezone-value" style={{ color: "var(--accent-2)", fontFamily: "monospace" }}>
           {currentTimezone}
         </strong>
       </div>
 
       {/* Form to update timezone */}
       <form onSubmit={handleSave} style={{ display: "grid", gap: "10px" }}>
-        <label style={{ display: "grid", gap: "4px", fontSize: "12px", color: "#CBD5E1" }}>
+        <label style={{ display: "grid", gap: "4px", fontSize: "12.5px", color: "var(--ink)" }}>
           {t.selectLabel}
           <select
             data-testid="timezone-select"
@@ -220,10 +220,10 @@ export function TimezoneSettings({ user, locale, onUpdateUser }: TimezoneSetting
             }}
             style={{
               padding: "8px 12px",
-              borderRadius: "8px",
-              background: "#0B1120",
-              color: "#F8FAFC",
-              border: "1px solid rgba(148, 163, 184, 0.3)",
+              borderRadius: "12px",
+              background: "var(--input-bg)",
+              color: "var(--ink)",
+              border: "1px solid var(--border-strong)",
               fontSize: "13px",
             }}
           >
@@ -295,11 +295,11 @@ export function TimezoneSettings({ user, locale, onUpdateUser }: TimezoneSetting
           style={{
             padding: "10px 12px",
             borderRadius: "8px",
-            background: "rgba(245, 158, 11, 0.15)",
-            border: "1px solid rgba(245, 158, 11, 0.4)",
+            background: "rgba(244, 63, 94, 0.14)",
+            border: "1px solid rgba(244, 63, 94, 0.4)",
             fontSize: "12px",
             lineHeight: "1.5",
-            color: "#FDE68A",
+            color: "var(--accent-text)",
             display: "grid",
             gap: "4px",
           }}
@@ -309,46 +309,55 @@ export function TimezoneSettings({ user, locale, onUpdateUser }: TimezoneSetting
         </div>
       )}
 
-      {/* 30-Day Rate Limit Explanation */}
-      <div
-        data-testid="timezone-rules-card"
-        style={{
-          padding: "12px 14px",
-          borderRadius: "10px",
-          background: "rgba(2, 6, 23, 0.5)",
-          border: "1px solid rgba(148, 163, 184, 0.15)",
-          fontSize: "12px",
-          lineHeight: "1.55",
-          display: "grid",
-          gap: "8px",
-        }}
-      >
-        <div style={{ fontWeight: 700, color: "#F59E0B" }}>
-          {t.cooldownWarningTitle}
-        </div>
-        <div style={{ color: "#CBD5E1" }}>
-          {t.cooldownWarningDesc}
-        </div>
-
-        {/* 4 Streak Conditions under Server UTC */}
-        <div style={{ marginTop: "4px", fontWeight: 700, color: "#38BDF8" }}>
-          {t.streakTitle}
-        </div>
-        <p style={{ margin: 0, fontSize: "11px", color: "#94A3B8" }}>
-          {t.streakSubtitle}
-        </p>
-        <ul style={{ margin: "2px 0 0 0", paddingLeft: "18px", color: "#A7F3D0", fontSize: "11px", lineHeight: "1.6" }}>
-          <li>{t.condLesson}</li>
-          <li>{t.condSrs}</li>
-          <li>{t.condMock}</li>
-          <li>{t.condCheckpoint}</li>
-        </ul>
-
-        {/* Disqualified items */}
-        <div style={{ fontSize: "11px", color: "#FDA4AF", lineHeight: "1.5" }}>
-          <strong>{t.disqualifiedTitle}</strong> {t.disqualifiedDesc}
-        </div>
+      {/* Compact status chips + collapsible policy */}
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+        <span className="icon-chip">
+          <AppIcon name="clock" tone="sapphire" size={14} />
+          <span>{locale === "vi" ? "Chuẩn giờ UTC" : locale === "zh" ? "UTC 校准" : "Server UTC Sync"}</span>
+        </span>
+        <span className="icon-chip">
+          <AppIcon name="shield" tone="rose" size={14} />
+          <span>{locale === "vi" ? "Đổi 1 lần / 30 ngày" : locale === "zh" ? "每 30 天限改 1 次" : "30-Day Change Limit"}</span>
+        </span>
       </div>
+
+      <details className="timezone-rules-details">
+        <summary className="clean-details-summary" style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--muted)" }}>
+          <AppIcon name="chevron-right" size={14} className="details-chevron" />
+          <span>
+            {locale === "vi" ? "Quy tắc Streak & khóa múi giờ" : locale === "zh" ? "打卡与时区锁定规则详情" : "Streak & timezone policy details"}
+          </span>
+        </summary>
+        <div
+          className="timezone-rules-card"
+          data-testid="timezone-rules-card"
+          style={{ marginTop: "8px" }}
+        >
+          <div className="timezone-rules-warning-title">
+            {t.cooldownWarningTitle}
+          </div>
+          <div className="timezone-rules-desc">
+            {t.cooldownWarningDesc}
+          </div>
+
+          <div className="timezone-rules-streak-title">
+            {t.streakTitle}
+          </div>
+          <p className="timezone-rules-subtitle">
+            {t.streakSubtitle}
+          </p>
+          <ul className="timezone-rules-list">
+            <li>{t.condLesson}</li>
+            <li>{t.condSrs}</li>
+            <li>{t.condMock}</li>
+            <li>{t.condCheckpoint}</li>
+          </ul>
+
+          <div className="timezone-rules-disqualified">
+            <strong>{t.disqualifiedTitle}</strong> {t.disqualifiedDesc}
+          </div>
+        </div>
+      </details>
     </div>
   );
 }

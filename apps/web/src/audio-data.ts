@@ -105,3 +105,24 @@ async function readBytes(
   }
   return bytes;
 }
+
+let audioCatalogPromise: Promise<unknown> | undefined;
+
+/**
+ * Single-flight loader for the verified local audio manifest (`/audio/manifest.json`).
+ */
+export function loadAudioCatalog(): Promise<unknown> {
+  audioCatalogPromise ??= fetch("/audio/manifest.json", {
+    cache: "no-cache",
+    signal: AbortSignal.timeout(10000),
+  })
+    .then((response) => {
+      if (!response.ok) throw new Error("Audio catalog unavailable");
+      return response.json();
+    })
+    .catch((err) => {
+      audioCatalogPromise = undefined;
+      throw err;
+    });
+  return audioCatalogPromise;
+}

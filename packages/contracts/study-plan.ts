@@ -35,7 +35,7 @@ export interface StudyPlanEnrollment {
 export interface StudyPlan {
   serverTime: string;
   day: string;
-  timezone: "Asia/Saigon";
+  timezone: string;
   enrollmentLimit: 20;
   enrollments: StudyPlanEnrollment[];
 }

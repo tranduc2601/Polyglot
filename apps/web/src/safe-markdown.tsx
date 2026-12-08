@@ -381,7 +381,7 @@ export function SafeMarkdown({
       const details = trimmed.replace(/^\[?PROVENANCE:\s*/i, "").replace(/\]$/, "");
       elements.push(
         <div key={`prov-${blockKey++}`} className="safe-provenance-banner" role="note">
-          <SparkleIcon size={15} color="#F59E0B" />
+          <SparkleIcon size={15} color="#F43F5E" />
           <div className="provenance-content">
             <strong>{provTitleCopy[locale] || provTitleCopy.vi}</strong>
             <span>{details || "AI-SYNTHESIZED (Chuẩn hóa tự động từ TaiLieu Dossiers)"}</span>
@@ -408,7 +408,7 @@ export function SafeMarkdown({
         let alertColor = "#38BDF8";
         let AlertIcon = InfoIcon;
         if (alertType === "WARNING" || alertType === "CAUTION") {
-          alertColor = "#F59E0B";
+          alertColor = "#F43F5E";
           AlertIcon = WarningCircleIcon;
         } else if (alertType === "TIP") {
           alertColor = "#10B981";
@@ -590,7 +590,7 @@ export function SafeMarkdown({
               if (isVocab) {
                 return (
                   <li key={idx} className="safe-vocab-item">
-                    <span className="vocab-bullet-indicator">●</span>
+                    <span className="pill-dot dot-crimson" aria-hidden="true" />
                     <div className="vocab-text-wrapper">{parseInlineTokens(item.text)}</div>
                   </li>
                 );

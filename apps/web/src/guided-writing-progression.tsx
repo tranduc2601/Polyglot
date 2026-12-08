@@ -127,7 +127,7 @@ const copy = {
     nextWord: "Từ tiếp theo",
     listenPronunciation: "Nghe phát âm",
     adoptSentence: "Chèn câu này vào bài viết (Bước 3)",
-    sentenceAdopted: "✓ Đã chèn vào bài viết!",
+    sentenceAdopted: "Đã chèn vào bài viết!",
     practiceTypingSentence: "Luyện gõ câu mẫu này:",
     practiceTypingWord: "Gõ thử từ này:",
     typingCheckPlaceholder: "Gõ lại câu mẫu...",
@@ -170,7 +170,7 @@ const copy = {
     nextWord: "Next word",
     listenPronunciation: "Listen to pronunciation",
     adoptSentence: "Insert sentence into Step 3 draft",
-    sentenceAdopted: "✓ Inserted into draft!",
+    sentenceAdopted: "Inserted into draft!",
     practiceTypingSentence: "Practice typing this sentence:",
     practiceTypingWord: "Practice typing this word:",
     typingCheckPlaceholder: "Type the model sentence here...",
@@ -213,7 +213,7 @@ const copy = {
     nextWord: "下一个词",
     listenPronunciation: "收听发音",
     adoptSentence: "插入此句到第 3 步草稿",
-    sentenceAdopted: "✓ 已插入草稿！",
+    sentenceAdopted: "已插入草稿！",
     practiceTypingSentence: "练习输入此句：",
     practiceTypingWord: "练习输入此词：",
     typingCheckPlaceholder: "在此输入例句...",
@@ -493,7 +493,7 @@ export function GuidedWritingProgression({
           <div className="step-panel-header">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
               <div className="step-badge-tag">
-                <Sparkle size={13} weight="fill" color="#F59E0B" />
+                <Sparkle size={13} weight="fill" color="#F43F5E" />
                 <span>{c.step1Tab}</span>
               </div>
               {isZh && <ChineseScriptVariantSwitch locale={locale} />}
@@ -600,9 +600,9 @@ export function GuidedWritingProgression({
                                 borderRadius: "6px",
                                 fontSize: "0.8rem",
                                 fontWeight: 600,
-                                background: "rgba(245, 158, 11, 0.15)",
-                                color: "#F59E0B",
-                                border: "1px solid rgba(245, 158, 11, 0.35)",
+                                background: "rgba(244, 63, 94, 0.14)",
+                                color: "#F43F5E",
+                                border: "1px solid rgba(244, 63, 94, 0.35)",
                                 cursor: "pointer",
                               }}
                             >

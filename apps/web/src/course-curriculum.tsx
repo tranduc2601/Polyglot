@@ -150,7 +150,7 @@ export function SupplementalLessonsSection({
               <div className="title-row">
                 <h3 className="section-title">{c.supplementalHeading}</h3>
                 <span className="count-pill">
-                  <Sparkle size={12} weight="fill" color="#F59E0B" />
+                  <Sparkle size={12} weight="fill" color="#F43F5E" />
                   <span>{c.supplementalTotal(totalCount)}</span>
                 </span>
               </div>
@@ -175,7 +175,13 @@ export function SupplementalLessonsSection({
         <div className="supplemental-expanded-body">
           {loading && !pageData ? (
             <div className="supplemental-loading-skeleton">
-              <span className="pulse-text">Loading supplemental lessons...</span>
+              <span className="pulse-text">
+                {locale === "vi"
+                  ? "Đang tải bài học mở rộng..."
+                  : locale === "zh"
+                    ? "正在加载拓展单元..."
+                    : "Loading supplemental units..."}
+              </span>
             </div>
           ) : error ? (
             <Alert>{error}</Alert>

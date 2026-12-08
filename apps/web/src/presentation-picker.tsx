@@ -9,7 +9,7 @@ function SparkleIcon() {
       height="14"
       viewBox="0 0 24 24"
       fill="currentColor"
-      className="picker-icon text-amber"
+      className="picker-icon text-rose"
       aria-hidden="true"
       style={{ flexShrink: 0, display: "block", pointerEvents: "none" }}
     >
@@ -77,7 +77,6 @@ export function PresentationPicker({
       title={ariaLabel}
     >
       <span className="picker-label" aria-hidden="true">
-        <span className={`pill-dot ${isCinematic ? "dot-amber" : "dot-cyan"}`} />
         {isCinematic ? <SparkleIcon /> : <CubeIcon />}
       </span>
       <select

@@ -1,6 +1,6 @@
 /* ==========================================================================
    POLYGLOT PLATFORM - ROOM CAPTIONS (LIVE SUBTITLES)
-   iOS 18 Liquid Glass System (Deep Navy #070B14 + Cyan #38BDF8 + Warm Amber #F59E0B)
+   Obsidian-Navy (#050811) + Glacier Sapphire (#60A5FA) + Crimson-Rose (#E11D48)
    Phụ đề trực tiếp WebRTC hỗ trợ đa dòng mượt mà cho
    chữ Hán + Pinyin Ruby và tiếng Việt không cắt dấu/tràn khung.
    ========================================================================== */
@@ -14,8 +14,8 @@
   color: #F8FAFC !important;
   border: 1px solid rgba(56, 189, 248, 0.28) !important;
   border-top: none !important;
-  backdrop-filter: blur(24px) !important;
   -webkit-backdrop-filter: blur(24px) !important;
+  backdrop-filter: blur(24px) !important;
   text-align: center;
   overflow-wrap: break-word;
   word-break: break-word;
@@ -66,10 +66,10 @@
   display: block;
   font-size: 0.74em;
   line-height: 1.2;
-  color: #FBBF24 !important;
+  color: #FDA4AF !important;
   font-weight: 600;
   padding-bottom: 2px;
-  text-shadow: 0 0 8px rgba(245, 158, 11, 0.3);
+  text-shadow: 0 0 8px rgba(244, 63, 94, 0.30);
 }
 
 /* Bảng cài đặt phụ đề (Liquid Glass Settings Card) */
@@ -81,8 +81,8 @@
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-radius: var(--radius-md, 14px);
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.82) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
-  backdrop-filter: blur(18px) !important;
   -webkit-backdrop-filter: blur(18px) !important;
+  backdrop-filter: blur(18px) !important;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
@@ -115,7 +115,7 @@
   min-width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: #F59E0B !important;
+  accent-color: #F43F5E !important;
   cursor: pointer;
   border-radius: 4px;
 }

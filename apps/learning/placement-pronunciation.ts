@@ -27,14 +27,24 @@ export async function createPlacementPronunciation(
     "CREATE TABLE learning_placement_pronunciation_usage(day DATE PRIMARY KEY,seconds BIGINT NOT NULL CHECK(seconds>0));",
   );
   let failures = 0,
-    openUntil = 0;
+    openUntil = 0,
+    halfOpenProbeInFlight = false;
   return async (input) => {
-    if (Date.now() < openUntil)
+    const now = Date.now();
+    if (now < openUntil)
       throw new AppError(
         503,
         "SPEECH_UNAVAILABLE",
         "Chấm phát âm tạm thời chưa sẵn sàng.",
       );
+    const isHalfOpenProbe = openUntil > 0;
+    if (isHalfOpenProbe && halfOpenProbeInFlight)
+      throw new AppError(
+        503,
+        "SPEECH_UNAVAILABLE",
+        "Chấm phát âm tạm thời chưa sẵn sàng.",
+      );
+    if (isHalfOpenProbe) halfOpenProbeInFlight = true;
     try {
       const result = await assessPronunciation(input, {
         key,
@@ -57,14 +67,24 @@ export async function createPlacementPronunciation(
         },
       });
       failures = 0;
+      openUntil = 0;
       return {
         score: result.score,
         provider: result.provider,
         requiresHumanCalibration: true,
       };
     } catch (error) {
-      if (++failures >= 3) openUntil = Date.now() + 30000;
+      const isClientError = error instanceof AppError && error.status < 500;
+      const isCallerAbort =
+        input.signal.aborted &&
+        error instanceof Error &&
+        (error.name === "AbortError" || error.name === "TimeoutError");
+      if (!isClientError && !isCallerAbort) {
+        if (++failures >= 3 || isHalfOpenProbe) openUntil = Date.now() + 30000;
+      }
       throw error;
+    } finally {
+      if (isHalfOpenProbe) halfOpenProbeInFlight = false;
     }
   };
 }

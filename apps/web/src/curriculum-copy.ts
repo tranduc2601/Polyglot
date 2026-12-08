@@ -29,10 +29,10 @@ const copy = {
     active: "Finish or end your open attempt before changing curriculum.",
     resume: "Return to open attempt",
     tabs: "Curriculum releases",
-    supplementalHeading: "Supplemental Units & Reading Materials (Optional)",
+    supplementalHeading: "Supplemental Reading & Enrichment",
     supplementalBadge: "Optional",
     supplementalDesc:
-      "Curated reading materials from the TaiLieu Vault to enrich vocabulary and context. Supplemental lesson completions are recorded independently (optional: true) without gating mandatory curriculum progress.",
+      "Curated reading units to enrich vocabulary and real-world context. Your progress is saved independently without affecting required course completion.",
     supplementalTotal: (n: number) => `${n} supplemental ${n === 1 ? "unit" : "units"}`,
     supplementalCompleted: (done: number, total: number) =>
       `${done} / ${total} completed (optional)`,
@@ -73,11 +73,10 @@ const copy = {
       "Hãy hoàn thành hoặc hủy lượt làm bài đang mở trước khi đổi giáo trình.",
     resume: "Trở lại lượt làm bài",
     tabs: "Giáo trình",
-    supplementalHeading:
-      "Học liệu & Bài học mở rộng (Supplemental Units — Tùy chọn)",
+    supplementalHeading: "Học liệu & Bài học mở rộng",
     supplementalBadge: "Tùy chọn",
     supplementalDesc:
-      "Các bài đọc hiểu chuyên sâu được tuyển chọn từ kho học liệu TaiLieu Vault để củng cố và mở rộng vốn từ. Hoàn thành bài mở rộng được ghi nhận độc lập (optional: true), không ảnh hưởng đến tiến độ bắt buộc của khóa học.",
+      "Các bài đọc chuyên sâu giúp mở rộng vốn từ và ngữ cảnh thực tế. Tiến độ bài mở rộng được lưu riêng, không ảnh hưởng đến điều kiện hoàn thành khóa học chính.",
     supplementalTotal: (n: number) => `${n} bài mở rộng`,
     supplementalCompleted: (done: number, total: number) =>
       `${done} / ${total} đã hoàn thành (tự chọn)`,
@@ -117,10 +116,10 @@ const copy = {
     active: "请先完成或结束当前作答，再切换课程版本。",
     resume: "返回当前作答",
     tabs: "课程版本",
-    supplementalHeading: "拓展学习资料与选修单元（可选）",
+    supplementalHeading: "拓展阅读与延伸单元",
     supplementalBadge: "选修",
     supplementalDesc:
-      "精选自TaiLieu资料库的深度阅读单元，用于巩固和拓展词汇。拓展课程的完成情况独立记录（optional: true），不影响主干必修课的进度。",
+      "精选深度阅读单元，帮助拓展词汇与真实语境。选修单元进度独立记录，不影响必修课程进度。",
     supplementalTotal: (n: number) => `${n}个拓展单元`,
     supplementalCompleted: (done: number, total: number) =>
       `${done} / ${total} 已完成（选修）`,

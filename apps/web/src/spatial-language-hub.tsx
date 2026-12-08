@@ -14,6 +14,7 @@ import {
 import { spatialAudio } from "./spatial-audio.js";
 import { createSceneLoop } from "./scene-loop.js";
 import { disposeScene } from "./dispose-scene.js";
+import { detectWebGLSupport } from "./presentation.js";
 import { SpatialReviewActions } from "./spatial-review-actions.js";
 
 type LanguageFocus = "overview" | "vi" | "en" | "zh" | "explode";
@@ -35,6 +36,8 @@ export function SpatialLanguageHub({
   const [autoRotate, setAutoRotate] = useState(true);
   const [explodeRatio, setExplodeRatio] = useState(0.4);
   const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
+  const [webglError, setWebglError] = useState(false);
+  const [recoveryKey, setRecoveryKey] = useState(0);
   const [selectedNode, setSelectedNode] = useState<{
     title: string;
     ipa: string;
@@ -74,27 +77,34 @@ export function SpatialLanguageHub({
   useEffect(() => {
     const container = canvasContainerRef.current;
     if (!container) return;
+    if (!detectWebGLSupport()) {
+      setWebglError(true);
+      return;
+    }
 
     const width = container.clientWidth || 800;
-    const height = window.innerWidth <= 900 ? 280 : 360;
+    const height = container.clientHeight || (window.innerWidth <= 900 ? 280 : 360);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
-    camera.position.set(0, 4, 16);
+    const initialDist = width / Math.max(height, 1) < 0.9 ? 20 : 16;
+    camera.position.set(0, 4, initialDist);
 
+    const rawDpr = window.devicePixelRatio || 1;
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
-        antialias: true,
+        antialias: rawDpr < 1.5,
         alpha: true,
         powerPreference: "high-performance",
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(rawDpr, 1.5));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.2;
       container.appendChild(renderer.domElement);
     } catch {
+      setWebglError(true);
       return;
     }
 
@@ -103,6 +113,7 @@ export function SpatialLanguageHub({
     domElement.style.height = "100%";
     domElement.style.borderRadius = "16px";
     domElement.style.cursor = "grab";
+    domElement.style.touchAction = "none";
 
     // Lighting (Studio 3-point light)
     const ambient = new THREE.AmbientLight(0xffffff, 0.7);
@@ -116,7 +127,7 @@ export function SpatialLanguageHub({
     fillLight.position.set(-8, -4, 6);
     scene.add(fillLight);
 
-    const rimLight = new THREE.PointLight(0xf59e0b, 1.5, 30);
+    const rimLight = new THREE.PointLight(0xf43f5e, 1.5, 30);
     rimLight.position.set(6, -8, -6);
     scene.add(rimLight);
 
@@ -163,7 +174,7 @@ export function SpatialLanguageHub({
 
     const tones = [
       { name: "Ngang (-)", pitch: "33 level", color: 0x38bdf8, pos: [0, 1.9, 0] },
-      { name: "Sắc (´)", pitch: "35 rise", color: 0xf59e0b, pos: [1.65, 0.95, 0] },
+      { name: "Sắc (´)", pitch: "35 rise", color: 0xf43f5e, pos: [1.65, 0.95, 0] },
       { name: "Huyền (`)", pitch: "21 fall", color: 0x34d399, pos: [-1.65, 0.95, 0] },
       { name: "Hỏi (ˀ)", pitch: "313 dip", color: 0xa855f7, pos: [-1.4, -1.3, 0] },
       { name: "Ngã (~)", pitch: "35 glottal", color: 0xec4899, pos: [0, -1.8, 0] },
@@ -179,9 +190,11 @@ export function SpatialLanguageHub({
         emissiveIntensity: 0.45,
         roughness: 0.12,
         metalness: 0.1,
-        transmission: 0.75,
+        transparent: true,
+        opacity: 0.88,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.1,
+        clearcoatRoughness: 0.08,
+        iridescence: 0.4,
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(tone.pos[0]!, tone.pos[1]!, tone.pos[2]!);
@@ -197,9 +210,9 @@ export function SpatialLanguageHub({
 
     // Three depth layers for Hanzi "语" (Speech + Five + Mouth)
     const radicalLayers = [
-      { label: "讠(Ngôn)", zOffset: -1.2, color: 0xf59e0b, w: 1.2, h: 2.2 },
-      { label: "五 (Ngũ)", zOffset: 0.0, color: 0xfbbf24, w: 1.4, h: 1.1 },
-      { label: "口 (Khẩu)", zOffset: 1.2, color: 0xfdba74, w: 1.3, h: 1.1 },
+      { label: "讠(Ngôn)", zOffset: -1.2, color: 0xf43f5e, w: 1.2, h: 2.2 },
+      { label: "五 (Ngũ)", zOffset: 0.0, color: 0x60a5fa, w: 1.4, h: 1.1 },
+      { label: "口 (Khẩu)", zOffset: 1.2, color: 0xf8fafc, w: 1.3, h: 1.1 },
     ];
 
     const FONT_STACK =
@@ -219,7 +232,7 @@ export function SpatialLanguageHub({
         ctx.roundRect(24, 24, 464, 464, 56);
         ctx.fill();
 
-        ctx.strokeStyle = "#f59e0b";
+        ctx.strokeStyle = "#f43f5e";
         ctx.lineWidth = 14;
         ctx.stroke();
 
@@ -229,7 +242,7 @@ export function SpatialLanguageHub({
         ctx.textBaseline = "middle";
         ctx.fillText(layer.label.split(" ")[0]!, 256, 230);
 
-        ctx.fillStyle = "rgba(251, 191, 36, 0.9)";
+        ctx.fillStyle = "rgba(96, 165, 250, 0.92)";
         ctx.font = `bold 46px ${FONT_STACK}`;
         ctx.fillText(layer.label.split(" ")[1] || "", 256, 380);
       }
@@ -242,9 +255,11 @@ export function SpatialLanguageHub({
         color: 0xffffff,
         roughness: 0.18,
         metalness: 0.15,
-        transmission: 0.5,
+        transparent: true,
+        opacity: 0.92,
         clearcoat: 0.9,
-        clearcoatRoughness: 0.1,
+        clearcoatRoughness: 0.08,
+        iridescence: 0.35,
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(idx === 0 ? -1.0 : 0.8, idx === 1 ? 0.7 : -0.6, layer.zOffset);
@@ -263,60 +278,55 @@ export function SpatialLanguageHub({
     orbitRing.rotation.x = Math.PI / 2.3;
     rootGroup.add(orbitRing);
 
-    // Mouse & Touch Drag Interaction
+    // Pointer Drag Interaction
     let isDragging = false;
-    let prevMouseX = 0;
-    let prevMouseY = 0;
+    let activePointerId: number | null = null;
+    let prevPointerX = 0;
+    let prevPointerY = 0;
     let dragDistance = 0;
 
-    const onMouseDown = (e: MouseEvent) => {
-      isDragging = true;
-      dragDistance = 0;
-      prevMouseX = e.clientX;
-      prevMouseY = e.clientY;
-      domElement.style.cursor = "grabbing";
-    };
-
-    const onMouseMove = (e: MouseEvent) => {
-      if (!isDragging) return;
-      const deltaX = e.clientX - prevMouseX;
-      const deltaY = e.clientY - prevMouseY;
-      dragDistance += Math.abs(deltaX) + Math.abs(deltaY);
-      prevMouseX = e.clientX;
-      prevMouseY = e.clientY;
-
-      rootGroup.rotation.y += deltaX * 0.01;
-      rootGroup.rotation.x += deltaY * 0.01;
-    };
-
-    const onMouseUp = () => {
-      isDragging = false;
-      domElement.style.cursor = "grab";
-    };
-
-    const onTouchStart = (e: TouchEvent) => {
-      if (e.touches.length === 1 && e.touches[0]) {
-        isDragging = true;
-        dragDistance = 0;
-        prevMouseX = e.touches[0].clientX;
-        prevMouseY = e.touches[0].clientY;
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      e.preventDefault();
+      try {
+        domElement.setPointerCapture(e.pointerId);
+      } catch {
+        /* Fallback if pointer capture unavailable */
       }
+      isDragging = true;
+      activePointerId = e.pointerId;
+      dragDistance = 0;
+      prevPointerX = e.clientX;
+      prevPointerY = e.clientY;
+      domElement.style.cursor = "grabbing";
+      loop.invalidate();
     };
 
-    const onTouchMove = (e: TouchEvent) => {
-      if (!isDragging || e.touches.length !== 1 || !e.touches[0]) return;
-      const deltaX = e.touches[0].clientX - prevMouseX;
-      const deltaY = e.touches[0].clientY - prevMouseY;
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isDragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      const deltaX = e.clientX - prevPointerX;
+      const deltaY = e.clientY - prevPointerY;
       dragDistance += Math.abs(deltaX) + Math.abs(deltaY);
-      prevMouseX = e.touches[0].clientX;
-      prevMouseY = e.touches[0].clientY;
+      prevPointerX = e.clientX;
+      prevPointerY = e.clientY;
 
       rootGroup.rotation.y += deltaX * 0.01;
       rootGroup.rotation.x += deltaY * 0.01;
+      loop.invalidate();
     };
 
-    const onTouchEnd = () => {
+    const onPointerUp = (e: PointerEvent) => {
+      if (activePointerId !== null && e.pointerId !== activePointerId) return;
+      try {
+        if (domElement.hasPointerCapture?.(e.pointerId)) {
+          domElement.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        /* Safe cleanup */
+      }
       isDragging = false;
+      activePointerId = null;
+      domElement.style.cursor = "grab";
     };
 
     // Raycaster selection on click/tap
@@ -348,16 +358,21 @@ export function SpatialLanguageHub({
       }
     };
 
-    domElement.addEventListener("mousedown", onMouseDown);
-    window.addEventListener("mousemove", onMouseMove);
-    window.addEventListener("mouseup", onMouseUp);
-    domElement.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchmove", onTouchMove, { passive: true });
-    window.addEventListener("touchend", onTouchEnd);
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      targetCamPos.z = Math.max(8, Math.min(24, targetCamPos.z + e.deltaY * 0.015));
+      loop.invalidate();
+    };
+
+    domElement.addEventListener("pointerdown", onPointerDown);
+    domElement.addEventListener("pointermove", onPointerMove);
+    domElement.addEventListener("pointerup", onPointerUp);
+    domElement.addEventListener("pointercancel", onPointerUp);
+    domElement.addEventListener("wheel", onWheel, { passive: false });
     domElement.addEventListener("click", onCanvasClick);
 
     // Camera Targets
-    const targetCamPos = new THREE.Vector3(0, 4, 16);
+    const targetCamPos = new THREE.Vector3(0, 4, initialDist);
     const targetLookAt = new THREE.Vector3(0, 0, 0);
     const currentLookAt = new THREE.Vector3(0, 0, 0);
 
@@ -375,25 +390,32 @@ export function SpatialLanguageHub({
       invalidate: () => {},
     };
 
+    if (initialFocus !== "overview") {
+      handleFocusChangeRef.current(initialFocus);
+    }
+
     // Animation Loop
-    let clock = new THREE.Clock();
+    let elapsed = 0;
 
     const animate = (reducedMotion: boolean, delta: number) => {
-      const elapsed = reducedMotion ? 0 : clock.getElapsedTime();
+      if (!reducedMotion) {
+        elapsed += Math.min(delta, 0.1);
+      }
+      const currentElapsed = reducedMotion ? 0 : elapsed;
       const damping = reducedMotion ? 1 : 1 - Math.exp(-5 * delta);
 
       // Auto-rotation if not actively dragged
       if (!reducedMotion && hubStateRef.current.autoRotate && !isDragging) {
         rootGroup.rotation.y += 0.24 * delta;
-        coreMesh.rotation.y = -elapsed * 0.2;
-        cageMesh.rotation.y = elapsed * 0.15;
+        coreMesh.rotation.y = -currentElapsed * 0.2;
+        cageMesh.rotation.y = currentElapsed * 0.15;
       }
 
       // Animate tone nodes gently
       toneMeshes.forEach((mesh, i) => {
-        mesh.rotation.x = reducedMotion ? 0 : elapsed + i;
-        mesh.rotation.y = reducedMotion ? 0 : elapsed * 0.8 + i;
-        mesh.position.y = mesh.userData.baseY + (reducedMotion ? 0 : Math.sin(elapsed * 2 + i) * 0.08);
+        mesh.rotation.x = reducedMotion ? 0 : currentElapsed + i;
+        mesh.rotation.y = reducedMotion ? 0 : currentElapsed * 0.8 + i;
+        mesh.position.y = mesh.userData.baseY + (reducedMotion ? 0 : Math.sin(currentElapsed * 2 + i) * 0.08);
       });
 
       // Animate radical explosion distance based on explodeRatio
@@ -418,43 +440,52 @@ export function SpatialLanguageHub({
     sceneRefs.current.invalidate = loop.invalidate;
     const onContextLost = (event: Event) => {
       event.preventDefault();
-      loop.dispose();
+      loop.setPaused(true);
+      setWebglError(true);
+    };
+    const onContextRestored = () => {
+      setWebglError(false);
+      setRecoveryKey((k) => k + 1);
     };
     domElement.addEventListener("webglcontextlost", onContextLost);
+    domElement.addEventListener("webglcontextrestored", onContextRestored);
 
-    // Resize Handler
-    const handleResize = () => {
+    const resizeObserver = new ResizeObserver((entries) => {
       if (!container || !renderer) return;
-      const w = container.clientWidth || 800;
-      const h = window.innerWidth <= 900 ? 280 : 360;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-      loop.invalidate();
-    };
-    window.addEventListener("resize", handleResize);
+      for (const entry of entries) {
+        const w = entry.contentRect.width || 800;
+        const h = entry.contentRect.height || (window.innerWidth <= 900 ? 280 : 360);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        if (w / Math.max(h, 1) < 0.9 && targetCamPos.z < 20) {
+          targetCamPos.z = 20;
+        }
+        renderer.setSize(w, h);
+        loop.invalidate();
+      }
+    });
+    resizeObserver.observe(container);
 
     return () => {
       loop.dispose();
       sceneRefs.current = null;
       domElement.removeEventListener("webglcontextlost", onContextLost);
-      domElement.removeEventListener("mousedown", onMouseDown);
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("mouseup", onMouseUp);
-      domElement.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchmove", onTouchMove);
-      window.removeEventListener("touchend", onTouchEnd);
+      domElement.removeEventListener("webglcontextrestored", onContextRestored);
+      domElement.removeEventListener("pointerdown", onPointerDown);
+      domElement.removeEventListener("pointermove", onPointerMove);
+      domElement.removeEventListener("pointerup", onPointerUp);
+      domElement.removeEventListener("pointercancel", onPointerUp);
+      domElement.removeEventListener("wheel", onWheel);
       domElement.removeEventListener("click", onCanvasClick);
-      window.removeEventListener("resize", handleResize);
+      resizeObserver.disconnect();
 
       disposeScene(scene);
       renderer.dispose();
-      renderer.forceContextLoss();
       if (domElement.parentElement) {
         domElement.parentElement.removeChild(domElement);
       }
     };
-  }, []);
+  }, [recoveryKey]);
 
   // Handle focus switching
   const handleFocusChange = (focus: LanguageFocus) => {
@@ -587,9 +618,39 @@ export function SpatialLanguageHub({
       </div>
 
       {/* Main 3D Canvas Stage */}
-      <div className="spatial-canvas-stage" ref={canvasContainerRef}>
+      <div
+        className="spatial-canvas-stage"
+        ref={canvasContainerRef}
+        tabIndex={0}
+        role="region"
+        aria-label={locale === "vi" ? "Sân khấu ngôn ngữ 3D" : locale === "zh" ? "3D 语言实验台" : "3D Spatial Language Stage"}
+        onKeyDown={(e) => {
+          const refs = sceneRefs.current;
+          if (!refs) return;
+          if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            refs.rootGroup.rotation.y -= 0.2;
+            refs.invalidate();
+          } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            refs.rootGroup.rotation.y += 0.2;
+            refs.invalidate();
+          }
+        }}
+      >
+        {webglError && (
+          <div className="spatial-webgl-recovery" role="alert">
+            <p>
+              {locale === "vi"
+                ? "Không thể khởi tạo khung hình 3D trên thiết bị này."
+                : locale === "zh"
+                  ? "当前设备无法初始化 3D 渲染画面。"
+                  : "Unable to initialize the 3D viewport on this device."}
+            </p>
+          </div>
+        )}
         {/* Floating Inspector HUD overlay */}
-        <div className="spatial-hud-card">
+        <div className="spatial-hud-card" data-liquid-glass="slab">
           <div className="hud-card-header">
             <span className="hud-tag">{selectedNode.lang.toUpperCase()}</span>
             <h4>{selectedNode.title}</h4>
@@ -614,6 +675,7 @@ export function SpatialLanguageHub({
                     key={tone.key}
                     type="button"
                     className="tone-audition-pill"
+                    data-spatial-audio-handled="true"
                     onClick={() => spatialAudio.playToneContour(tone.key)}
                     title={`Nghe cao độ thanh ${tone.name}`}
                   >
@@ -650,7 +712,7 @@ export function SpatialLanguageHub({
         </div>
 
         {/* Canvas instruction badge */}
-        <div className="canvas-instruction-pill">
+        <div className="canvas-instruction-pill" data-liquid-glass="pill">
           <Compass size={14} weight="bold" />
           <span>Kéo chuột để xoay 3D • Cuộn để phóng to</span>
         </div>

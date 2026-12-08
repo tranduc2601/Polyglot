@@ -3,6 +3,8 @@ import type { ClinicMistake, ClinicMistakes } from "../../../packages/contracts/
 import { useData, resolveClinicMistake } from "./api.js";
 import { useApp } from "./context.js";
 import { Alert, LoadState, PageHeader } from "./ui.js";
+import { AppIcon } from "./app-icons.js";
+import { MicroDrillModal } from "./micro-drill-modal.js";
 
 const copy = {
   en: { title: "Mistake Clinic", original: "Original task", yours: "Your recorded answer", unknown: "The original answer was not retained in this older record.", expected: "Source answer / standard usage", rationale: "Explanation", retry: "Practise this now", source: "Open original work", resolve: "Mark resolved", empty: "No unresolved mistakes in these submitted records.", input: "Try your answer again", check: "Compare wording", match: "The wording matches the source. Check the meaning before marking this resolved.", different: "Different wording. Compare the source yourself; a paraphrase may be valid.", all: "All languages", back: "All mistakes", note: "Private self-check practice. No proficiency score or Ranked credit is awarded." },
@@ -11,34 +13,86 @@ const copy = {
 };
 
 export function MistakeClinicPage({ id }: { id?: string }) {
-  const { locale, go } = useApp(), c = copy[locale];
+  const { locale, go, user } = useApp(), c = copy[locale];
   const [language, setLanguage] = useState(""), [revision, refresh] = useState(0);
   const [error, setError] = useState<Error | null>(null), [busy, setBusy] = useState<string | null>(null);
   const [resolved, setResolved] = useState(new Set<string>());
+  const [rescueOpen, setRescueOpen] = useState(false);
   const state = useData<ClinicMistakes | ClinicMistake>(id ? `/clinic/mistakes/${encodeURIComponent(id)}` : `/clinic/mistakes?limit=20${language ? `&language=${language}` : ""}`, revision);
   const items = state.data ? ("items" in state.data ? state.data.items : [state.data]).filter(item => !resolved.has(item.id)) : [];
   return <div style={{ display: "grid", gap: 16, minWidth: 0, overflowWrap: "anywhere" }}>
     <PageHeader title={c.title} description={c.note} />
-    {id ? <button onClick={() => go("clinic")}>{c.back}</button> : <select aria-label={c.all} value={language} onChange={event => setLanguage(event.target.value)}><option value="">{c.all}</option><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select>}
+    {id ? <button onClick={() => go("clinic")}>{c.back}</button> : (
+      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
+        <select aria-label={c.all} value={language} onChange={event => setLanguage(event.target.value)}><option value="">{c.all}</option><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select>
+        {items.length > 0 && (
+          <button
+            type="button"
+            className="primary"
+            data-testid="clinic-rescue-pack-btn"
+            onClick={() => setRescueOpen(true)}
+            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+          >
+            <AppIcon name="flame" tone="crimson" size={15} />
+            <span>
+              {locale === "zh"
+                ? "3分钟急救包"
+                : locale === "en"
+                  ? "3-Min Rescue Pack"
+                  : "Gói Giải Cứu 3 Phút"}
+            </span>
+          </button>
+        )}
+      </div>
+    )}
+    {!id && (
+      <MicroDrillModal
+        open={rescueOpen}
+        items={items}
+        locale={locale}
+        userId={user.id}
+        onClose={() => setRescueOpen(false)}
+        onResolveMistake={async (mistakeId) => {
+          await resolveClinicMistake(mistakeId);
+          setResolved((old) => new Set([...old, mistakeId]));
+          window.dispatchEvent(new Event("polyglot:review-change"));
+          refresh((value) => value + 1);
+        }}
+      />
+    )}
     <LoadState loading={state.loading} error={state.error} /><Alert>{error}</Alert>
-    {!state.loading && !state.error && !items.length && <p data-testid="clinic-empty">{c.empty}</p>}
+    {!state.loading && !state.error && !items.length && (
+      <div className="card" style={{ display: "grid", gap: "10px", justifyItems: "start" }}>
+        <p data-testid="clinic-empty" style={{ margin: 0 }}>{c.empty}</p>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <button type="button" className="primary" onClick={() => go("courses")}>
+            {locale === "vi" ? "Mở khóa học" : locale === "zh" ? "浏览课程" : "Browse courses"}
+          </button>
+          <button type="button" onClick={() => go("history")}>
+            {locale === "vi" ? "Xem lịch sử" : locale === "zh" ? "查看学习记录" : "View history"}
+          </button>
+        </div>
+      </div>
+    )}
+    <div className="clinic-grid">
     {!state.loading && !state.error && items.map(item => <article className="card clinic-error-card" key={item.id} data-testid="clinic-server-item" style={{ display: "grid", gap: 12, minWidth: 0 }}>
-      <h2>{c.original}</h2><p>{item.prompt}</p>
+      <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}><AppIcon name="stethoscope" tone="crimson" size={18} /><span>{c.original}</span></h2><p>{item.prompt}</p>
       {!!item.context?.text && <blockquote data-testid="clinic-pinned-context" style={{margin:0,whiteSpace:"pre-wrap"}}>{item.context.text}</blockquote>}
       {item.context?.audio && /^\/audio\/[a-zA-Z0-9/_.-]+$/u.test(item.context.audio.src) && <audio controls preload="none" src={item.context.audio.src} />}
-      <p>{item.language} · {item.skill}</p>
+      <div className="mock-exam-meta-chips"><span className="icon-chip"><AppIcon name="globe" tone="sapphire" size={13} /><span>{item.language.toUpperCase()} · {item.skill}</span></span></div>
       <h3>{c.yours}</h3><blockquote style={{ margin: 0, whiteSpace: "pre-wrap" }}>{item.answerKnown ? item.learnerAnswer : c.unknown}</blockquote>
       <details open={!id}><summary>{c.expected}</summary><p style={{ whiteSpace: "pre-wrap" }}>{item.expectedAnswer}</p><h4>{c.rationale}</h4><p style={{ whiteSpace: "pre-wrap" }}>{item.rationale}</p></details>
-      {id ? <ClinicRetry item={item} /> : <button onClick={() => go(item.retryRoute)}>{c.retry}</button>}
+      {id ? <ClinicRetry item={item} /> : <button className="primary" onClick={() => go(item.retryRoute)}><AppIcon name="rotate-ccw" size={15} /><span>{c.retry}</span></button>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-        <button onClick={() => go(item.sourceRoute)}>{item.sourceType === "mock" ? c.source : locale === "vi" ? "Mở bài học" : locale === "zh" ? "打开课程" : "Open lesson"}</button>
+        <button onClick={() => go(item.sourceRoute)}><AppIcon name="book-open" size={15} /><span>{item.sourceType === "mock" ? c.source : locale === "vi" ? "Mở bài học" : locale === "zh" ? "打开课程" : "Open lesson"}</span></button>
         <button disabled={busy !== null} onClick={async () => {
           setBusy(item.id); setError(null);
           try { await resolveClinicMistake(item.id); setResolved(old => new Set([...old, item.id])); window.dispatchEvent(new Event("polyglot:review-change")); refresh(value => value + 1); }
           catch (cause) { setError(cause as Error); } finally { setBusy(null); }
-        }}>{c.resolve}</button>
+        }}><AppIcon name="check-circle" tone="emerald" size={15} /><span>{c.resolve}</span></button>
       </div>
     </article>)}
+    </div>
   </div>;
 }
 

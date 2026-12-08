@@ -1,5 +1,23 @@
-import React, { useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { AppIcon } from "./app-icons.js";
+
+function useReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      : false,
+  );
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function")
+      return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const onChange = () => setReduced(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return reduced;
+}
 
 export interface PhonemeGuideStep {
   tongue: string;
@@ -449,6 +467,12 @@ export function SagittalVocalTractVisualizer({
     return list[0]!.id;
   });
 
+  const svgUid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const vtGlassBgId = `${svgUid}-vtGlassBg`;
+  const vtTissueId = `${svgUid}-vtTissue`;
+  const amberGlowId = `${svgUid}-amberGlow`;
+  const reducedMotion = useReducedMotion();
+
   const active = list.find((p) => p.id === selectedId) || list[0]!;
   const currentStep = active.steps[locale] || active.steps.vi;
 
@@ -516,19 +540,19 @@ export function SagittalVocalTractVisualizer({
           >
             <defs>
               {/* Liquid glass gradient */}
-              <linearGradient id="vtGlassBg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={vtGlassBgId} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#0F172A" stopOpacity="0.85" />
                 <stop offset="100%" stopColor="#1E293B" stopOpacity="0.95" />
               </linearGradient>
 
               {/* Head tissue contour gradient */}
-              <linearGradient id="vtTissue" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={vtTissueId} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#334155" stopOpacity="0.35" />
                 <stop offset="100%" stopColor="#1E293B" stopOpacity="0.65" />
               </linearGradient>
 
               {/* Glowing Amber for Contact Point */}
-              <filter id="amberGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <filter id={amberGlowId} x="-50%" y="-50%" width="200%" height="200%">
                 <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
@@ -536,7 +560,7 @@ export function SagittalVocalTractVisualizer({
                 </feMerge>
               </filter>
 
-              {/* Cyan Arrowhead marker */}
+              {/* Cyan Arrowhead marker (keep stable id="cyanArrow" contract) */}
               <marker
                 id="cyanArrow"
                 viewBox="0 0 10 10"
@@ -557,7 +581,7 @@ export function SagittalVocalTractVisualizer({
               width="356"
               height="296"
               rx="16"
-              fill="url(#vtGlassBg)"
+              fill={`url(#${vtGlassBgId})`}
               stroke="rgba(56, 189, 248, 0.20)"
               strokeWidth="1.5"
             />
@@ -565,7 +589,7 @@ export function SagittalVocalTractVisualizer({
             {/* Anatomical Head Tissue Silhouette */}
             <path
               d="M 60 270 C 60 250, 65 210, 70 190 C 72 180, 68 170, 72 160 C 78 152, 95 152, 105 155 C 108 145, 108 130, 95 125 C 80 120, 76 100, 82 90 C 95 70, 130 50, 180 45 C 240 45, 290 75, 295 140 C 300 200, 280 250, 275 270 Z"
-              fill="url(#vtTissue)"
+              fill={`url(#${vtTissueId})`}
               stroke="rgba(148, 163, 184, 0.25)"
               strokeWidth="1.2"
             />
@@ -628,9 +652,9 @@ export function SagittalVocalTractVisualizer({
                 <path
                   d="M -12 -4 Q -6 -8, 0 -4 Q 6 0, 12 -4"
                   fill="none"
-                  stroke="#F59E0B"
+                  stroke="#F43F5E"
                   strokeWidth="2"
-                  filter="url(#amberGlow)"
+                  filter={`url(#${amberGlowId})`}
                 />
               )}
             </g>
@@ -659,7 +683,7 @@ export function SagittalVocalTractVisualizer({
               strokeWidth="2.8"
               strokeDasharray="6 3"
               markerEnd="url(#cyanArrow)"
-              filter="url(#amberGlow)"
+              filter={`url(#${amberGlowId})`}
             />
 
             {/* Warm Amber Glowing Contact Point */}
@@ -667,27 +691,31 @@ export function SagittalVocalTractVisualizer({
               <circle
                 r="11"
                 fill="none"
-                stroke="#F59E0B"
+                stroke="#F43F5E"
                 strokeWidth="1.5"
                 opacity="0.6"
               >
-                <animate
-                  attributeName="r"
-                  values="8;14;8"
-                  dur="1.8s"
-                  repeatCount="indefinite"
-                />
-                <animate
-                  attributeName="opacity"
-                  values="0.8;0.2;0.8"
-                  dur="1.8s"
-                  repeatCount="indefinite"
-                />
+                {!reducedMotion && (
+                  <>
+                    <animate
+                      attributeName="r"
+                      values="8;14;8"
+                      dur="1.8s"
+                      repeatCount="indefinite"
+                    />
+                    <animate
+                      attributeName="opacity"
+                      values="0.8;0.2;0.8"
+                      dur="1.8s"
+                      repeatCount="indefinite"
+                    />
+                  </>
+                )}
               </circle>
               <circle
                 r="6"
-                fill="#F59E0B"
-                filter="url(#amberGlow)"
+                fill="#F43F5E"
+                filter={`url(#${amberGlowId})`}
               />
             </g>
 
@@ -704,7 +732,7 @@ export function SagittalVocalTractVisualizer({
             <text x="140" y="210" fill="#38BDF8" fontSize="11" fontWeight="700">
               {locale === "vi" ? "Lưỡi (Tongue)" : locale === "zh" ? "舌体 (Tongue)" : "Tongue"}
             </text>
-            <text x="210" y="280" fill={active.voiced ? "#F59E0B" : "#64748B"} fontSize="10" fontWeight="600">
+            <text x="210" y="280" fill={active.voiced ? "#F43F5E" : "#64748B"} fontSize="10" fontWeight="600">
               {active.voiced
                 ? locale === "vi"
                   ? "Dây thanh RUNG"
@@ -788,6 +816,9 @@ export function TonePitchContourVisualizer({
 }) {
   const isChinese = language.startsWith("zh");
   const [selectedTone, setSelectedTone] = useState<number | "all">("all");
+  const toneUid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
+  const toneGridBgId = `${toneUid}-toneGridBg`;
+  const toneGlowId = `${toneUid}-toneGlow`;
 
   if (!isChinese) {
     // English Intonation Pitch Contour
@@ -915,7 +946,7 @@ export function TonePitchContourVisualizer({
       num: 3,
       name: { vi: "Thanh 3 (Thượng Thanh)", en: "Tone 3 (Low Dipping)", zh: "第三声（上声 214）" },
       pitch: "214",
-      color: "#F59E0B",
+      color: "#F43F5E",
       example: "mǎ (马 - con ngựa)",
       path: "M 50 160 C 130 190, 180 200, 200 200 C 250 200, 290 120, 330 80",
       desc: {
@@ -973,6 +1004,8 @@ export function TonePitchContourVisualizer({
       <div className="tone-selector-pills" role="tablist">
         <button
           type="button"
+          role="tab"
+          aria-selected={selectedTone === "all"}
           className={`tone-filter-btn ${selectedTone === "all" ? "active" : ""}`}
           onClick={() => setSelectedTone("all")}
         >
@@ -982,6 +1015,8 @@ export function TonePitchContourVisualizer({
           <button
             key={t.num}
             type="button"
+            role="tab"
+            aria-selected={selectedTone === t.num}
             className={`tone-filter-btn tone-${t.num} ${selectedTone === t.num ? "active" : ""}`}
             onClick={() => setSelectedTone(t.num)}
           >
@@ -994,17 +1029,17 @@ export function TonePitchContourVisualizer({
         {/* SVG Chao 5-Level Pitch Grid */}
         <div className="tone-pitch-svg-container">
           <svg
-            viewBox="0 0 380 240"
+            viewBox="0 0 424 240"
             className="tone-pitch-svg"
             aria-label="5-level pitch grid for Chinese tones"
           >
             <defs>
-              <linearGradient id="toneGridBg" x1="0%" y1="0%" x2="100%" y2="100%">
+              <linearGradient id={toneGridBgId} x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stopColor="#0F172A" stopOpacity="0.85" />
                 <stop offset="100%" stopColor="#1E293B" stopOpacity="0.95" />
               </linearGradient>
 
-              <filter id="toneGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <filter id={toneGlowId} x="-20%" y="-20%" width="140%" height="140%">
                 <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="blur" />
                 <feMerge>
                   <feMergeNode in="blur" />
@@ -1017,10 +1052,10 @@ export function TonePitchContourVisualizer({
             <rect
               x="2"
               y="2"
-              width="376"
+              width="420"
               height="236"
               rx="14"
-              fill="url(#toneGridBg)"
+              fill={`url(#${toneGridBgId})`}
               stroke="rgba(56, 189, 248, 0.20)"
               strokeWidth="1.5"
             />
@@ -1081,7 +1116,7 @@ export function TonePitchContourVisualizer({
                     strokeWidth="7"
                     opacity="0.30"
                     strokeLinecap="round"
-                    filter="url(#toneGlow)"
+                    filter={`url(#${toneGlowId})`}
                   />
                   {/* Crisp Center Line */}
                   <path
@@ -1093,14 +1128,14 @@ export function TonePitchContourVisualizer({
                   />
                   {/* Endpoint label indicator */}
                   <text
-                    x={t.num === 4 ? 345 : 345}
+                    x={348}
                     y={
                       t.num === 1
-                        ? 44
+                        ? 34
                         : t.num === 2
-                          ? 44
+                          ? 52
                           : t.num === 3
-                            ? 84
+                            ? 86
                             : 204
                     }
                     fill={t.color}

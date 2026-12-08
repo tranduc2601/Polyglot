@@ -14,145 +14,7 @@ export interface TiltOptions {
   maxGlare?: number; // Maximum glare opacity (default: 0.25)
 }
 
-const DEFAULT_OPTIONS: Required<TiltOptions> = {
-  maxTilt: 8,
-  perspective: 1000,
-  scale: 1.015,
-  speed: 400,
-  glare: true,
-  maxGlare: 0.22,
-};
-
-class CardTiltInstance {
-  private element: HTMLElement;
-  private options: Required<TiltOptions>;
-  private glareElement: HTMLDivElement | null = null;
-  private rafId: number | null = null;
-  private rect: DOMRect | null = null;
-  private isHovered = false;
-
-  constructor(element: HTMLElement, options: TiltOptions = {}) {
-    this.element = element;
-    this.options = { ...DEFAULT_OPTIONS, ...options };
-    this.init();
-  }
-
-  private init() {
-    this.element.style.transformStyle = "preserve-3d";
-    this.element.style.transition = `transform ${this.options.speed}ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow ${this.options.speed}ms cubic-bezier(0.16, 1, 0.3, 1)`;
-
-    if (this.options.glare) {
-      this.glareElement = document.createElement("div");
-      this.glareElement.className = "spatial-glare-overlay";
-      this.glareElement.setAttribute("aria-hidden", "true");
-      this.glareElement.style.position = "absolute";
-      this.glareElement.style.inset = "0";
-      this.glareElement.style.borderRadius = "inherit";
-      this.glareElement.style.pointerEvents = "none";
-      this.glareElement.style.zIndex = "10";
-      this.glareElement.style.opacity = "0";
-      this.glareElement.style.transition = `opacity ${this.options.speed}ms ease`;
-      this.glareElement.style.mixBlendMode = "overlay";
-      this.glareElement.style.overflow = "hidden";
-      this.element.appendChild(this.glareElement);
-    }
-
-    this.onMouseEnter = this.onMouseEnter.bind(this);
-    this.onMouseMove = this.onMouseMove.bind(this);
-    this.onMouseLeave = this.onMouseLeave.bind(this);
-
-    this.element.addEventListener("mouseenter", this.onMouseEnter);
-    this.element.addEventListener("mousemove", this.onMouseMove);
-    this.element.addEventListener("mouseleave", this.onMouseLeave);
-  }
-
-  private onMouseEnter() {
-    this.isHovered = true;
-    this.rect = this.element.getBoundingClientRect();
-    this.element.style.transition = "transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1)";
-    if (this.glareElement) {
-      this.glareElement.style.opacity = String(this.options.maxGlare);
-    }
-  }
-
-  private onMouseMove(event: MouseEvent) {
-    if (!this.isHovered || !this.rect) {
-      this.rect = this.element.getBoundingClientRect();
-    }
-    const rect = this.element.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
-
-    const x = event.clientX - rect.left;
-    const y = event.clientY - rect.top;
-
-    const pctX = Math.max(-1, Math.min(1, (x / rect.width - 0.5) * 2));
-    const pctY = Math.max(-1, Math.min(1, (y / rect.height - 0.5) * 2));
-
-    const tiltX = -pctY * this.options.maxTilt;
-    const tiltY = pctX * this.options.maxTilt;
-
-    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
-
-    this.rafId = requestAnimationFrame(() => {
-      this.rafId = null;
-      this.element.style.transform = `perspective(${this.options.perspective}px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale3d(${this.options.scale}, ${this.options.scale}, ${this.options.scale}) translateZ(8px)`;
-
-      if (this.glareElement) {
-        const glarePercentX = ((x / rect.width) * 100).toFixed(1);
-        const glarePercentY = ((y / rect.height) * 100).toFixed(1);
-        this.glareElement.style.background = `radial-gradient(circle 280px at ${glarePercentX}% ${glarePercentY}%, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.08) 45%, transparent 70%)`;
-      }
-    });
-  }
-
-  private onMouseLeave() {
-    this.isHovered = false;
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
-    this.element.style.transition = `transform ${this.options.speed}ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow ${this.options.speed}ms cubic-bezier(0.16, 1, 0.3, 1)`;
-    this.element.style.transform = `perspective(${this.options.perspective}px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1) translateZ(0px)`;
-
-    if (this.glareElement) {
-      this.glareElement.style.opacity = "0";
-    }
-  }
-
-  public retain() {
-    if (this.element.isConnected) return true;
-    this.destroy();
-    return false;
-  }
-
-  public destroy() {
-    delete this.element.dataset.tiltAttached;
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
-    this.element.removeEventListener("mouseenter", this.onMouseEnter);
-    this.element.removeEventListener("mousemove", this.onMouseMove);
-    this.element.removeEventListener("mouseleave", this.onMouseLeave);
-
-    this.element.style.transform = "";
-    this.element.style.transformStyle = "";
-    this.element.style.transition = "";
-
-    if (this.glareElement && this.glareElement.parentNode) {
-      this.glareElement.parentNode.removeChild(this.glareElement);
-      this.glareElement = null;
-    }
-  }
-}
-
-let activeInstances: CardTiltInstance[] = [];
-let observer: MutationObserver | null = null;
-let isInitialized = false;
-let motionQuery: MediaQueryList | null = null;
-let refreshEnvironment: (() => void) | null = null;
-
-const TILT_SELECTORS = [
+const CARD_SELECTORS = [
   ".card",
   ".course-card",
   ".stat-card",
@@ -161,87 +23,177 @@ const TILT_SELECTORS = [
   ".calendar-card",
   ".continue-card",
   ".review-card",
-  ".flip-card-3d",
 ].join(", ");
 
-function attachCards() {
-  activeInstances = activeInstances.filter((instance) => instance.retain());
-  if (document.hidden || motionQuery?.matches) return;
-  const cards = document.querySelectorAll<HTMLElement>(TILT_SELECTORS);
-  for (const card of Array.from(cards)) {
-    // Avoid double-attaching
-    if (card.dataset.tiltAttached === "true") continue;
-    // Don't tilt inside simple list rows or buttons that already have dedicated physics
-    if (card.classList.contains("course-row") || card.classList.contains("nav-item")) continue;
+const MAX_TILT = 6.5;
+const PERSPECTIVE = 1000;
+const HOVER_SCALE = 1.012;
 
-    card.dataset.tiltAttached = "true";
-    activeInstances.push(new CardTiltInstance(card));
+let initialized = false;
+let motionQuery: MediaQueryList | null = null;
+let pointerQuery: MediaQueryList | null = null;
+let currentCard: HTMLElement | null = null;
+let cachedRect: DOMRect | null = null;
+let rafId: number | null = null;
+let cleanListeners: (() => void) | null = null;
+
+function resetCard(card: HTMLElement | null) {
+  if (!card) return;
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
   }
+  card.style.transition = "transform 360ms cubic-bezier(0.16, 1, 0.3, 1)";
+  card.style.transform = `perspective(${PERSPECTIVE}px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)`;
 }
 
-/**
- * Initialize 3D Spatial Tilt across all interactive cards.
- * Automatically monitors new DOM cards via MutationObserver.
- */
+function findEligibleCard(target: EventTarget | null): HTMLElement | null {
+  if (!(target instanceof Element)) return null;
+  if (target.closest(".study-focus, .exam-focus")) return null;
+  const card = target.closest<HTMLElement>(CARD_SELECTORS);
+  if (
+    !card ||
+    card.hasAttribute("data-liquid-glass-active") ||
+    card.closest("[data-liquid-glass-active], .study-focus, .exam-focus") ||
+    card.classList.contains("flip-card-3d") ||
+    card.classList.contains("course-row") ||
+    card.classList.contains("nav-item") ||
+    card.closest(".flip-card-3d")
+  ) {
+    return null;
+  }
+  const active = document.activeElement;
+  if (
+    active &&
+    card.contains(active) &&
+    active.matches("input, textarea, select, [contenteditable]")
+  ) {
+    return null;
+  }
+  return card;
+}
+
 export function initSpatialTilt(): () => void {
-  if (typeof window === "undefined") return () => {};
-
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return () => {};
+  }
   destroySpatialTilt();
-  isInitialized = true;
+  initialized = true;
   motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-  refreshEnvironment = () => {
-    for (const instance of activeInstances) instance.destroy();
-    activeInstances = [];
-    if (!document.hidden && !motionQuery?.matches) attachCards();
+  pointerQuery = window.matchMedia("(hover: hover) and (pointer: fine)");
+
+  const canTilt = () =>
+    initialized &&
+    !document.hidden &&
+    !motionQuery?.matches &&
+    Boolean(pointerQuery?.matches);
+
+  const onPointerOver = (e: PointerEvent) => {
+    if (!canTilt() || e.pointerType !== "mouse") return;
+    const next = findEligibleCard(e.target);
+    if (next === currentCard) return;
+    resetCard(currentCard);
+    currentCard = next;
+    if (!next) {
+      cachedRect = null;
+      return;
+    }
+    cachedRect = next.getBoundingClientRect();
+    next.style.transformStyle = "preserve-3d";
+    next.style.transition = "transform 160ms cubic-bezier(0.16, 1, 0.3, 1)";
   };
-  motionQuery.addEventListener("change", refreshEnvironment);
-  document.addEventListener("visibilitychange", refreshEnvironment);
-  attachCards();
 
-  observer = new MutationObserver(() => {
-    if (isInitialized) attachCards();
-  });
+  const onPointerMove = (e: PointerEvent) => {
+    if (!canTilt() || e.pointerType !== "mouse" || !currentCard) return;
+    const card = currentCard;
+    if (
+      card.hasAttribute("data-liquid-glass-active") ||
+      card.closest(".study-focus, .exam-focus")
+    ) {
+      resetCard(card);
+      currentCard = null;
+      cachedRect = null;
+      return;
+    }
+    if (!cachedRect) cachedRect = card.getBoundingClientRect();
+    const rect = cachedRect;
+    if (rect.width === 0 || rect.height === 0) return;
 
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-  });
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const pctX = Math.max(-1, Math.min(1, (x / rect.width - 0.5) * 2));
+    const pctY = Math.max(-1, Math.min(1, (y / rect.height - 0.5) * 2));
+    const tiltX = -pctY * MAX_TILT;
+    const tiltY = pctX * MAX_TILT;
+
+    if (rafId !== null) cancelAnimationFrame(rafId);
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      if (!canTilt() || currentCard !== card) return;
+      card.style.transform = `perspective(${PERSPECTIVE}px) rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) scale3d(${HOVER_SCALE}, ${HOVER_SCALE}, ${HOVER_SCALE})`;
+    });
+  };
+
+  const onPointerOut = (e: PointerEvent) => {
+    if (!currentCard) return;
+    const related = e.relatedTarget as Node | null;
+    if (related && currentCard.contains(related)) return;
+    resetCard(currentCard);
+    currentCard = null;
+    cachedRect = null;
+  };
+
+  const invalidateRect = () => {
+    cachedRect = null;
+  };
+  const refreshEnv = () => {
+    if (!canTilt()) {
+      resetCard(currentCard);
+      currentCard = null;
+      cachedRect = null;
+    }
+  };
+
+  document.addEventListener("pointerover", onPointerOver, { passive: true });
+  document.addEventListener("pointermove", onPointerMove, { passive: true });
+  document.addEventListener("pointerout", onPointerOut, { passive: true });
+  window.addEventListener("scroll", invalidateRect, { passive: true });
+  window.addEventListener("resize", invalidateRect, { passive: true });
+  motionQuery.addEventListener("change", refreshEnv);
+  pointerQuery.addEventListener("change", refreshEnv);
+  document.addEventListener("visibilitychange", refreshEnv);
+
+  cleanListeners = () => {
+    document.removeEventListener("pointerover", onPointerOver);
+    document.removeEventListener("pointermove", onPointerMove);
+    document.removeEventListener("pointerout", onPointerOut);
+    window.removeEventListener("scroll", invalidateRect);
+    window.removeEventListener("resize", invalidateRect);
+    motionQuery?.removeEventListener("change", refreshEnv);
+    pointerQuery?.removeEventListener("change", refreshEnv);
+    document.removeEventListener("visibilitychange", refreshEnv);
+  };
 
   return destroySpatialTilt;
 }
 
-/**
- * Clean up all 3D tilt instances, restore clean DOM transforms (Basic mode).
- */
 export function destroySpatialTilt() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
-  if (refreshEnvironment) {
-    motionQuery?.removeEventListener("change", refreshEnvironment);
-    document.removeEventListener("visibilitychange", refreshEnvironment);
-  }
-  refreshEnvironment = null;
+  initialized = false;
+  cleanListeners?.();
+  cleanListeners = null;
   motionQuery = null;
+  pointerQuery = null;
+  resetCard(currentCard);
+  currentCard = null;
+  cachedRect = null;
 
-  if (observer) {
-    observer.disconnect();
-    observer = null;
+  for (const card of Array.from(document.querySelectorAll<HTMLElement>(CARD_SELECTORS))) {
+    card.style.transform = "";
+    card.style.transformStyle = "";
+    card.style.transition = "";
   }
-  isInitialized = false;
-
-  for (const instance of activeInstances) {
-    instance.destroy();
-  }
-  activeInstances = [];
-
-  const attached = document.querySelectorAll<HTMLElement>("[data-tilt-attached='true']");
-  for (const el of Array.from(attached)) {
-    delete el.dataset.tiltAttached;
-    el.style.transform = "";
-    el.style.transformStyle = "";
-    el.style.transition = "";
-    const glares = el.querySelectorAll(".spatial-glare-overlay");
-    for (const g of Array.from(glares)) {
-      g.remove();
-    }
+  for (const glare of Array.from(document.querySelectorAll(".spatial-glare-overlay"))) {
+    glare.remove();
   }
 }

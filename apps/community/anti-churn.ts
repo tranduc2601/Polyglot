@@ -11,6 +11,16 @@ export async function migrateAntiChurn(db: Database) {
     CREATE TABLE matchmaking_device_cooldowns(device_fingerprint TEXT PRIMARY KEY CHECK(device_fingerprint ~ '^[a-f0-9]{64}$'),until_at TIMESTAMPTZ NOT NULL,level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 3),reason TEXT NOT NULL,last_triggered_at TIMESTAMPTZ NOT NULL);
     CREATE INDEX cancellations_device_time ON cancellations(device_fingerprint,created_at);
   `);
+  await db.migrate("community-anti-churn-v5c-001", `
+    CREATE TABLE matchmaking_ip_cooldowns(
+      ip_fingerprint TEXT PRIMARY KEY CHECK(ip_fingerprint ~ '^[a-f0-9]{64}$'),
+      until_at TIMESTAMPTZ NOT NULL,
+      level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 3),
+      reason TEXT NOT NULL,
+      last_triggered_at TIMESTAMPTZ NOT NULL
+    );
+    CREATE INDEX cancellations_ip_time ON cancellations(ip_fingerprint,created_at);
+  `);
 }
 
 export async function matchmakingCooldown(tx: SqlClient, principal: Principal) {
@@ -18,8 +28,9 @@ export async function matchmakingCooldown(tx: SqlClient, principal: Principal) {
     SELECT until_at,reason,GREATEST(1,ceil(extract(epoch FROM until_at-clock_timestamp())))::int AS seconds FROM (
       SELECT until_at,reason FROM cooldowns WHERE user_id=$1
       UNION ALL SELECT until_at,reason FROM matchmaking_device_cooldowns WHERE device_fingerprint=$2
+      UNION ALL SELECT until_at,reason FROM matchmaking_ip_cooldowns WHERE $3::boolean AND ip_fingerprint=$4
     ) AS limits WHERE until_at>clock_timestamp() ORDER BY until_at DESC LIMIT 1`,
-    [principal.userId, principal.deviceFingerprint ?? ""])).rows[0];
+    [principal.userId, principal.deviceFingerprint ?? "", Boolean(principal.freshDevice), principal.ipFingerprint ?? ""])).rows[0];
 }
 
 export async function requireMatchmakingAvailable(tx: SqlClient, principal: Principal) {
@@ -49,5 +60,8 @@ export async function recordChurn(tx: SqlClient, userId: string) {
   if (device) await tx.query(`INSERT INTO matchmaking_device_cooldowns(device_fingerprint,until_at,level,reason,last_triggered_at)
     VALUES($1,clock_timestamp()+$2*interval '1 second',$3,'repeated_cancellation',clock_timestamp())
     ON CONFLICT(device_fingerprint) DO UPDATE SET until_at=EXCLUDED.until_at,level=EXCLUDED.level,reason=EXCLUDED.reason,last_triggered_at=EXCLUDED.last_triggered_at`, [device, seconds, level]);
+  if (context?.ip_fingerprint) await tx.query(`INSERT INTO matchmaking_ip_cooldowns(ip_fingerprint,until_at,level,reason,last_triggered_at)
+    VALUES($1,clock_timestamp()+$2*interval '1 second',$3,'repeated_cancellation',clock_timestamp())
+    ON CONFLICT(ip_fingerprint) DO UPDATE SET until_at=EXCLUDED.until_at,level=EXCLUDED.level,reason=EXCLUDED.reason,last_triggered_at=EXCLUDED.last_triggered_at`, [context.ip_fingerprint, seconds, level]);
   await tx.query("DELETE FROM cancellations WHERE user_id=$1 AND created_at<clock_timestamp()-interval '30 days'", [userId]);
 }

@@ -16,8 +16,29 @@ export async function freezeRoomSafety(tx: SqlClient, match: { id: string; user_
   const sessions = mediaPresent ? (await tx.query("SELECT user_id,session_epoch,lease_until,closed,signal_count,description_count FROM community_room_media_sessions WHERE room_id=$1 ORDER BY user_id", [match.id])).rows : [];
   const signalReceipts = mediaPresent ? (await tx.query("SELECT sender_id,sender_epoch,request_id,payload_hash,sequence,received_at FROM community_room_media_signal_receipts WHERE room_id=$1 ORDER BY sequence LIMIT 4096", [match.id])).rows : [];
   const room = { id: match.id, userA: match.user_a, userB: match.user_b, mode: match.mode, state: match.state };
-  await tx.query("INSERT INTO match_safety_events(match_id,actor,reason,snapshot) VALUES($1,$2,$3,$4) ON CONFLICT(match_id) DO NOTHING", [match.id, actor, reason, JSON.stringify({ match: room, events, messageEventCount, eventsTruncated: messageEventCount > events.length, sessions, signalReceipts, basis: "server-session-events", mediaRecorded: false })]);
+  const activeRankedFreeze = match.mode === "ranked" && match.state === "active";
+  await tx.query("INSERT INTO match_safety_events(match_id,actor,reason,snapshot) VALUES($1,$2,$3,$4) ON CONFLICT(match_id) DO NOTHING", [match.id, actor, reason, JSON.stringify({ match: room, events, messageEventCount, eventsTruncated: messageEventCount > events.length, sessions, signalReceipts, basis: "server-session-events", mediaRecorded: false, activeRankedFreeze })]);
   await tx.query("INSERT INTO match_safety_pairs(user_low,user_high) VALUES(LEAST($1::uuid,$2::uuid),GREATEST($1::uuid,$2::uuid)) ON CONFLICT DO NOTHING", [match.user_a, match.user_b]);
+  if (activeRankedFreeze) {
+    const recentFreezes = Number((await tx.query<{ count: string }>(
+      "SELECT count(*)::text AS count FROM match_safety_events WHERE actor=$1 AND created_at>clock_timestamp()-interval '24 hours' AND snapshot->>'activeRankedFreeze'='true'",
+      [actor],
+    )).rows[0]!.count);
+    if (recentFreezes >= 3) {
+      const minutes = Math.min(60, 15 * (recentFreezes - 2));
+      const level = Math.min(3, recentFreezes - 2);
+      await tx.query(
+        `INSERT INTO cooldowns(user_id,until_at,level,reason,last_triggered_at)
+         VALUES($1,clock_timestamp()+$2*interval '1 minute',$3,'ranked_safety_freeze_review',clock_timestamp())
+         ON CONFLICT(user_id) DO UPDATE SET
+           until_at=GREATEST(cooldowns.until_at, EXCLUDED.until_at),
+           level=GREATEST(cooldowns.level, EXCLUDED.level),
+           reason='ranked_safety_freeze_review',
+           last_triggered_at=clock_timestamp()`,
+        [actor, minutes, level],
+      );
+    }
+  }
   if (mediaPresent) {
     await tx.query("UPDATE community_room_media_sessions SET closed=true,lease_until=LEAST(lease_until,clock_timestamp()) WHERE room_id=$1", [match.id]);
     await tx.query("UPDATE community_room_media SET consent_revision=consent_revision+1 WHERE room_id=$1 AND consent_revision<2147483647", [match.id]);

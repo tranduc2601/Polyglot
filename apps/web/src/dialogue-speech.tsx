@@ -1,4 +1,9 @@
 import React from "react";
+import {
+  matchBestSpeechVoice,
+  resolvePreferredSpeechLocale,
+  type VoiceProfileId,
+} from "../../../packages/contracts/voice-profiles.js";
 
 /**
  * Universal Regex to strip speaker labels before colons at the beginning of text,
@@ -115,6 +120,7 @@ export function playDialogueSpeech(
   audioLocale?: string,
   onEnd?: () => void,
   onError?: () => void,
+  options?: { rate?: number },
 ): () => void {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     onError?.();
@@ -126,7 +132,13 @@ export function playDialogueSpeech(
   let pauseTimer: ReturnType<typeof setTimeout> | null = null;
 
   const turns = parseDialogueTurns(text);
-  const targetLocale = normalizeSpeechLocale(audioLocale);
+  const explicitRegion = Boolean(audioLocale && /^[a-z]{2}-[A-Z]{2}$/.test(audioLocale.trim()));
+  const targetLocale: VoiceProfileId = explicitRegion
+    ? (audioLocale!.trim() as VoiceProfileId)
+    : resolvePreferredSpeechLocale(normalizeSpeechLocale(audioLocale));
+  const rate = options?.rate ?? 0.92;
+  const availableVoices = window.speechSynthesis.getVoices?.() ?? [];
+  const preferredVoice = matchBestSpeechVoice(availableVoices, targetLocale);
 
   if (turns.length <= 1) {
     const cleanText = stripSpeakerLabelsForSpeech(text);
@@ -136,7 +148,10 @@ export function playDialogueSpeech(
     }
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = targetLocale;
-    utterance.rate = 0.92;
+    if (preferredVoice && "voice" in utterance) {
+      (utterance as { voice: unknown }).voice = preferredVoice as unknown;
+    }
+    utterance.rate = rate;
     if (turns.length === 1 && turns[0]) {
       utterance.pitch = turns[0].pitch;
     }
@@ -168,7 +183,10 @@ export function playDialogueSpeech(
 
     const utterance = new SpeechSynthesisUtterance(turn.text);
     utterance.lang = targetLocale;
-    utterance.rate = 0.92;
+    if (preferredVoice && "voice" in utterance) {
+      (utterance as { voice: unknown }).voice = preferredVoice as unknown;
+    }
+    utterance.rate = rate;
     utterance.pitch = turn.pitch;
 
     utterance.onend = () => {

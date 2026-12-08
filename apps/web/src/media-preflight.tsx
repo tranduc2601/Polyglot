@@ -968,11 +968,11 @@ export const MediaPreflight = forwardRef<
       <Alert>{error}</Alert>
       <Alert>{storageError}</Alert>
       {available === false && !error && (
-        <p className="media-optional-disabled-note" role="status" style={{ fontSize: '13px', color: '#94A3B8', margin: '4px 0' }}>
+        <p className="media-optional-disabled-note" role="status" style={{ fontSize: '13px', color: 'var(--muted)', margin: '4px 0' }}>
           {locale === 'vi' ? 'Thiết bị media tùy chọn đang tắt' : locale === 'zh' ? '可选媒体设备已关闭' : 'Optional media devices are disabled'}
         </p>
       )}
-      {available === false && (
+      {available === false && Boolean(error) && (
         <button
           type="button"
           disabled={busy}
@@ -1008,7 +1008,8 @@ export const MediaPreflight = forwardRef<
           disabled={available !== true || busy || capture.pending}
           onClick={() => void choose(!capture.camera, capture.microphone)}
         >
-          {capture.camera ? <VideoCamera aria-hidden size={22} /> : <VideoCameraSlash aria-hidden size={22} />}
+          {capture.camera ? <VideoCamera aria-hidden size={20} /> : <VideoCameraSlash aria-hidden size={20} />}
+          <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Cam" : locale === "zh" ? "镜头" : "Cam"}</span>
         </button>
         <button
           type="button"
@@ -1019,19 +1020,22 @@ export const MediaPreflight = forwardRef<
           disabled={available !== true || busy || capture.pending}
           onClick={() => void choose(capture.camera, !capture.microphone)}
         >
-          {capture.microphone ? <Microphone aria-hidden size={22} /> : <MicrophoneSlash aria-hidden size={22} />}
+          {capture.microphone ? <Microphone aria-hidden size={20} /> : <MicrophoneSlash aria-hidden size={20} />}
+          <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Mic" : locale === "zh" ? "麦克" : "Mic"}</span>
         </button>
         <label className="practice-media-toggle" title={copy.listen}>
           <input type="checkbox" aria-label={copy.listen} checked={receive.audio}
             disabled={available !== true || busy}
             onChange={(e) => void changeReceive({ ...receive, audio: e.target.checked })} />
-          <Headphones aria-hidden size={22} />
+          <Headphones aria-hidden size={20} />
+          <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Nghe" : locale === "zh" ? "听声" : "Audio"}</span>
         </label>
         <label className="practice-media-toggle" title={copy.receive}>
           <input type="checkbox" aria-label={copy.receive} checked={receive.video}
             disabled={available !== true || busy}
             onChange={(e) => void changeReceive({ ...receive, video: e.target.checked })} />
-          <MonitorPlay aria-hidden size={22} />
+          <MonitorPlay aria-hidden size={20} />
+          <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Hình" : locale === "zh" ? "画面" : "Video"}</span>
         </label>
         {savedRevision > 0 && (
           <button
@@ -1046,22 +1050,26 @@ export const MediaPreflight = forwardRef<
                 void choose(stored.sendCamera, stored.microphone, stored);
             }}
           >
-            <FloppyDisk aria-hidden size={22} />
+            <FloppyDisk aria-hidden size={20} />
+            <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Đã lưu" : locale === "zh" ? "已存" : "Saved"}</span>
           </button>
         )}
         {(capture.camera || capture.microphone || capture.pending) && (
           <button type="button" className="practice-media-utility" aria-label={copy.stopDevices} title={copy.stopDevices} onClick={stopAll}>
-            <Power aria-hidden size={22} />
+            <Power aria-hidden size={20} />
+            <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Dừng" : locale === "zh" ? "停止" : "Stop"}</span>
           </button>
         )}
         {inCall ? (!actions &&
           <button type="button" className="practice-media-utility" aria-label={copy.disconnect} title={copy.disconnect} onClick={stopAll}>
-            <PhoneDisconnect aria-hidden size={22} />
+            <PhoneDisconnect aria-hidden size={20} />
+            <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Ngắt" : locale === "zh" ? "挂断" : "Leave"}</span>
           </button>
         ) : (
           <button type="button" className="practice-media-utility" aria-label={copy.connect} title={copy.connect}
             disabled={available !== true || room?.state !== "active"} onClick={() => void connect()}>
-            <Phone aria-hidden size={22} />
+            <Phone aria-hidden size={20} />
+            <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Kết nối" : locale === "zh" ? "连线" : "Join"}</span>
           </button>
         )}
         {captionControls ?? captions.button}

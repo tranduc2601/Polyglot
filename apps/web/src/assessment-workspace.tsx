@@ -290,7 +290,7 @@ export function AssessmentWorkspace({
     {
       id: "writing",
       label: { vi: "3. Viết & Cấu trúc", en: "3. Writing", zh: "3. 书写与结构" },
-      icon: <PencilLine size={15} weight="bold" color="#F59E0B" />,
+      icon: <PencilLine size={15} weight="bold" color="#F43F5E" />,
       firstIndex: attempt.questions.findIndex((item) =>
         placementSections
           ? placementSections[2].questionIds.includes(item.id) || isWritingQuestion(item)

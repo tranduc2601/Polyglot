@@ -88,19 +88,53 @@ export function registerRoomCaptions(
   const now = options.now ?? Date.now;
   const rooms = new Map<string, Room>(),
     rates = new Map<string, { at: number; count: number }>();
-  const revoked = new Map<string, number>();
-  let enableAfter = 0;
+  const revoked = new Map<string, { until: number; userId: string }>(),
+    revokedPerUser = new Map<string, string[]>();
   const scheduler = new FairScheduler(1, 4),
     translationScheduler = new FairScheduler(1, 4),
     roomLimit = options.maxRooms ?? 1000;
   const translating = new Map<string, Promise<string>>();
   const idleTtl = 15 * 60_000,
-    captionTtl = 120_000;
+    captionTtl = 120_000,
+    maxRevokedPerUser = 64,
+    maxRevokedGlobal = 4000;
   app.addHook("onSend", async (req, reply, payload) => {
     if (req.url.startsWith("/v1/tutor/rooms/"))
       reply.header("cache-control", "private, no-store");
     return payload;
   });
+  function dropRevokedKey(key: string, entry?: { userId: string }) {
+    const target = entry ?? revoked.get(key);
+    if (!target) return;
+    revoked.delete(key);
+    const list = revokedPerUser.get(target.userId);
+    if (!list) return;
+    const filtered = list.filter((item) => item !== key);
+    if (filtered.length) revokedPerUser.set(target.userId, filtered);
+    else revokedPerUser.delete(target.userId);
+  }
+  function addRevoked(userId: string, key: string, until: number) {
+    if (revoked.has(key)) {
+      revoked.delete(key);
+      revoked.set(key, { until, userId });
+      return;
+    }
+    const userKeys = revokedPerUser.get(userId) ?? [];
+    while (userKeys.length >= maxRevokedPerUser) {
+      const oldest = userKeys.shift();
+      if (oldest) revoked.delete(oldest);
+    }
+    while (revoked.size >= maxRevokedGlobal) {
+      const oldest = revoked.entries().next().value as
+        | [string, { until: number; userId: string }]
+        | undefined;
+      if (!oldest) break;
+      dropRevokedKey(oldest[0], oldest[1]);
+    }
+    userKeys.push(key);
+    revokedPerUser.set(userId, userKeys);
+    revoked.set(key, { until, userId });
+  }
   function prune() {
     const at = now();
     for (const [id, room] of rooms) {
@@ -117,7 +151,8 @@ export function registerRoomCaptions(
     }
     for (const [key, value] of rates)
       if (value.at + 60_000 <= at) rates.delete(key);
-    for (const [key, until] of revoked) if (until <= at) revoked.delete(key);
+    for (const [key, entry] of revoked)
+      if (entry.until <= at) dropRevokedKey(key, entry);
   }
   function rate(userId: string, action: string, limit: number) {
     prune();
@@ -218,6 +253,7 @@ export function registerRoomCaptions(
         id = req.params.id;
       await access(p, id);
       if (req.body.enabled) rate(p.userId, "state", 60);
+      else rate(p.userId, "disable", 120);
       const epoch =
           req.body.epoch ??
           (!req.body.enabled
@@ -227,12 +263,8 @@ export function registerRoomCaptions(
         key = `${id}:${p.userId}:${epoch}`;
       if (req.body.enabled && revoked.has(key))
         throw fail(409, "CAPTION_EPOCH_CHANGED");
-      if (req.body.enabled && now() < enableAfter)
-        throw fail(503, "CAPTIONS_BUSY");
       if (!req.body.enabled) {
-        if (!revoked.has(key) && revoked.size >= 4000)
-          enableAfter = now() + idleTtl;
-        else revoked.set(key, now() + idleTtl);
+        addRevoked(p.userId, key, now() + idleTtl);
         const existing = rooms.get(id),
           consent = existing?.consent.get(p.userId);
         if (consent && (!req.body.epoch || consent.epoch === epoch)) {
@@ -252,9 +284,7 @@ export function registerRoomCaptions(
         return { data: snapshot(value, p) };
       if (prior?.epoch) {
         const priorKey = `${id}:${p.userId}:${prior.epoch}`;
-        if (!revoked.has(priorKey) && revoked.size >= 4000)
-          throw fail(503, "CAPTIONS_BUSY");
-        revoked.set(priorKey, now() + idleTtl);
+        addRevoked(p.userId, priorKey, now() + idleTtl);
       }
       value.consent.set(p.userId, {
         enabled: true,

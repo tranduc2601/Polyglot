@@ -1,16 +1,16 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import type { Locale, User } from "../../../packages/contracts/index.js";
 import { isValidBirthDate } from "../../../packages/contracts/age.js";
 import { api, ApiError, type DisplayError } from "./api.js";
 import { translator } from "./i18n.js";
 import { Alert } from "./ui.js";
+import { AppIcon } from "./app-icons.js";
 
-// Preserve user input draft across Basic/Cinematic presentation switches (F20.4)
+// Preserve non-sensitive draft across Basic/Cinematic presentation switches (never retain plaintext password)
 let authDraft = {
   register: false,
   name: "",
   email: "",
-  password: "",
   dateOfBirth: "",
 };
 
@@ -22,10 +22,11 @@ export function Auth({
   onUser: (u: User) => void;
 }) {
   const t = translator(locale);
+  const errorId = useId();
   const [register, setRegister] = useState(authDraft.register);
   const [name, setName] = useState(authDraft.name);
   const [email, setEmail] = useState(authDraft.email);
-  const [password, setPassword] = useState(authDraft.password);
+  const [password, setPassword] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState(authDraft.dateOfBirth);
   const [error, setError] = useState<DisplayError>("");
   const [busy, setBusy] = useState(false);
@@ -38,34 +39,32 @@ export function Auth({
     if (key === "register") setRegister(val as boolean);
     if (key === "name") setName(val as string);
     if (key === "email") setEmail(val as string);
-    if (key === "password") setPassword(val as string);
     if (key === "dateOfBirth") setDateOfBirth(val as string);
   };
 
   return (
     <div className="auth-form auth-card-liquid">
       <div className="auth-header">
-        <span className="eyebrow">START WHERE YOU ARE</span>
         <h2>{t(register ? "createAccount" : "login")}</h2>
       </div>
       <div className="tabs auth-tabs-glass" role="tablist">
         <button
           type="button"
-          role="tab"
-          aria-selected={!register}
+          aria-pressed={!register}
           className={!register ? "selected" : ""}
           onClick={() => updateField("register", false)}
         >
-          {t("login")}
+          <AppIcon name="user" size={15} />
+          <span>{t("login")}</span>
         </button>
         <button
           type="button"
-          role="tab"
-          aria-selected={register}
+          aria-pressed={register}
           className={register ? "selected" : ""}
           onClick={() => updateField("register", true)}
         >
-          {t("createAccount")}
+          <AppIcon name="sparkles" size={15} />
+          <span>{t("createAccount")}</span>
         </button>
       </div>
       <form
@@ -109,9 +108,9 @@ export function Auth({
                 register: false,
                 name: "",
                 email: "",
-                password: "",
                 dateOfBirth: "",
               };
+              setPassword("");
               onUser(r.user);
             })
             .catch((err) => setError(err))
@@ -143,6 +142,8 @@ export function Auth({
             type="email"
             autoComplete="email"
             required
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? errorId : undefined}
             value={email}
             placeholder={locale === "vi" ? "ten@vi-du.com" : "name@example.com"}
             onChange={(e) => updateField("email", e.target.value)}
@@ -156,6 +157,8 @@ export function Auth({
             required
             minLength={10}
             maxLength={256}
+            aria-invalid={Boolean(error) || undefined}
+            aria-describedby={error ? errorId : undefined}
             value={password}
             placeholder={
               locale === "vi"
@@ -164,7 +167,7 @@ export function Auth({
                   ? "至少10个字符"
                   : "At least 10 characters"
             }
-            onChange={(e) => updateField("password", e.target.value)}
+            onChange={(e) => setPassword(e.target.value)}
           />
         </label>
         {register && (
@@ -180,7 +183,7 @@ export function Auth({
             />
           </label>
         )}
-        <div className="auth-error-slot" aria-live="polite">
+        <div id={errorId} className="auth-error-slot" aria-live="polite">
           <Alert locale={locale}>{error}</Alert>
         </div>
         <button
@@ -188,7 +191,8 @@ export function Auth({
           className="primary auth-submit-btn"
           disabled={busy}
         >
-          {busy ? t("loading") : t(register ? "register" : "login")}
+          <AppIcon name={register ? "rocket" : "arrow-right"} size={16} />
+          <span>{busy ? t("loading") : t(register ? "register" : "login")}</span>
         </button>
       </form>
       <p className="muted auth-age-notice">{t("ageNotice")}</p>

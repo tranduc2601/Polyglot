@@ -113,7 +113,7 @@ export function useRoomCaptions({ roomId, active, stream, microphone, ownerId, l
   };
   return {
     localCaption: render(true), remoteCaption: render(false),
-    button: <button type="button" className="practice-media-toggle" aria-pressed={enabled && scope === roomId} aria-label={copy.cc} title={copy.cc} disabled={!active} onClick={() => { setEnabled(!enabled); setConsent(false); setCaptions([]); setTranslations({}); setStatus(""); }}><Subtitles aria-hidden size={22} /></button>,
+    button: <button type="button" className="practice-media-toggle" aria-pressed={enabled && scope === roomId} aria-label={copy.cc} title={copy.cc} disabled={!active} onClick={() => { setEnabled(!enabled); setConsent(false); setCaptions([]); setTranslations({}); setStatus(""); }}><Subtitles aria-hidden size={20} /><span className="media-btn-caption" aria-hidden="true">CC</span></button>,
     settings: enabled && active && scope === roomId && <div className="practice-caption-settings">
       <label className="practice-caption-consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{copy.consent}</label>
       <label>{copy.spoken}<select aria-label={copy.spoken} value={sourceLanguage} onChange={(e) => setSource(e.target.value as Language)}><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select></label>

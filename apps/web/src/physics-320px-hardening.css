@@ -28,11 +28,17 @@ html, body {
   max-width: 100% !important;
   min-width: 0 !important;
 }
+@media (min-width: 960px) {
+  .course-detail-grid {
+    grid-template-columns: minmax(0, 1.85fr) minmax(260px, 1fr) !important;
+    align-items: start !important;
+  }
+}
 
-/* [layout-repairs.css:889] FIXED_WIDTH_OVERFLOW_320PX (Overflow: +208px on 320px screen) */
+/* [layout-repairs.css:889] Full container width on desktop, safe scroll on mobile */
 .ranking-table {
   max-width: 100% !important;
-  width: min(480px, 100%) !important;
+  width: 100% !important;
   min-width: 0 !important;
 }
 
@@ -43,10 +49,10 @@ html, body {
   min-width: 0 !important;
 }
 
-/* [layout-repairs.css:3186] FIXED_WIDTH_OVERFLOW_320PX (Overflow: +268px on 320px screen) */
+/* [layout-repairs.css:3186] Full width inside scroll container */
 .admin-glass-table {
   max-width: 100% !important;
-  width: min(540px, 100%) !important;
+  width: 100% !important;
   min-width: 0 !important;
 }
 

@@ -20,6 +20,16 @@ export function CinematicScene({
   const containerRef = useRef<HTMLDivElement>(null);
   const [contextLost, setContextLost] = useState(false);
   const [supported, setSupported] = useState(true);
+  const [recoveryKey, setRecoveryKey] = useState(0);
+  const interactiveRef = useRef(interactive);
+  const staticModeRef = useRef(staticMode);
+  const loopRef = useRef<ReturnType<typeof createSceneLoop> | null>(null);
+
+  useEffect(() => {
+    interactiveRef.current = interactive;
+    staticModeRef.current = staticMode;
+    loopRef.current?.setStatic(staticMode);
+  }, [interactive, staticMode]);
 
   useEffect(() => {
     if (!detectWebGLSupport()) {
@@ -30,8 +40,6 @@ export function CinematicScene({
     const container = containerRef.current;
     if (!container) return;
 
-    // Respect user's reduced-motion preference
-
     // Setup Three.js scene
     const scene = new THREE.Scene();
 
@@ -41,21 +49,21 @@ export function CinematicScene({
     const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
     camera.position.z = 24;
 
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let renderer: THREE.WebGLRenderer | null = null;
     try {
       renderer = new THREE.WebGLRenderer({
         alpha: true,
-        antialias: true,
+        antialias: dpr < 1.5,
         powerPreference: "high-performance",
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(dpr);
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.0;
       container.appendChild(renderer.domElement);
     } catch {
       renderer?.dispose();
-      renderer?.forceContextLoss();
       setSupported(false);
       return;
     }
@@ -74,8 +82,8 @@ export function CinematicScene({
     scene.add(ambientLight);
     const starTexture = createStarTexture();
 
-    // Deep Cosmic Starfield (3,200 stars with depth and astronomical color variations)
-    const starCount = 3200;
+    // Cosmic Starfield
+    const starCount = 1200;
     const starGeometry = new THREE.BufferGeometry();
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
@@ -114,7 +122,7 @@ export function CinematicScene({
     scene.add(starField);
 
     // Subtle Ethereal Cosmic Aurora Nebula Dust Particles
-    const dustCount = 400;
+    const dustCount = 160;
     const dustGeometry = new THREE.BufferGeometry();
     const dustPositions = new Float32Array(dustCount * 3);
     const dustColors = new Float32Array(dustCount * 3);
@@ -167,7 +175,7 @@ export function CinematicScene({
     let targetMouseY = 0;
 
     const handlePointerMove = (e: MouseEvent) => {
-      if (!interactive) return;
+      if (!interactiveRef.current) return;
       targetMouseX = (e.clientX / window.innerWidth) * 2 - 1;
       targetMouseY = (e.clientY / window.innerHeight) * 2 - 1;
     };
@@ -190,22 +198,26 @@ export function CinematicScene({
 
     const handleContextLost = (event: Event) => {
       event.preventDefault();
-      loop.dispose();
+      loop.setPaused(true);
       setContextLost(true);
     };
 
     const handleContextRestored = () => {
       setContextLost(false);
+      setRecoveryKey((k) => k + 1);
     };
 
     domElement.addEventListener("webglcontextlost", handleContextLost, false);
     domElement.addEventListener("webglcontextrestored", handleContextRestored, false);
 
     // Animation Loop
-    const clock = new THREE.Clock();
+    let elapsed = 0;
 
     const animate = (reducedMotion: boolean, delta: number) => {
-      const elapsed = reducedMotion ? 0 : clock.getElapsedTime();
+      if (!reducedMotion) {
+        elapsed += Math.min(delta, 0.1);
+      }
+      const currentElapsed = reducedMotion ? 0 : elapsed;
       if (reducedMotion) { mouseX = targetMouseX; mouseY = targetMouseY; }
 
       // Smooth pointer interpolation
@@ -214,13 +226,13 @@ export function CinematicScene({
       mouseY += (targetMouseY - mouseY) * damping;
 
       // Gentle stellar rotation
-      starField.rotation.y = elapsed * 0.008;
+      starField.rotation.y = currentElapsed * 0.008;
       starField.rotation.x = mouseY * 0.08;
 
       // Gentle cosmic dust flow
-      dustParticles.rotation.y = elapsed * 0.012;
-      dustParticles.rotation.z = elapsed * 0.005;
-      earth.update(elapsed);
+      dustParticles.rotation.y = currentElapsed * 0.012;
+      dustParticles.rotation.z = currentElapsed * 0.005;
+      earth.update(currentElapsed);
 
       // Camera parallax
       camera.position.x = mouseX * 1.5;
@@ -230,11 +242,23 @@ export function CinematicScene({
       renderer?.render(scene, camera);
     };
 
+    const loop = createSceneLoop(domElement, animate, {
+      static: staticModeRef.current,
+      paused: document.documentElement.dataset["3dModalOpen"] === "true",
+    });
+    loopRef.current = loop;
 
-
-    const loop = createSceneLoop(domElement, animate, { static: staticMode });
+    const modalObserver = new MutationObserver(() => {
+      loop.setPaused(document.documentElement.dataset["3dModalOpen"] === "true");
+    });
+    modalObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-3d-modal-open"],
+    });
 
     return () => {
+      loopRef.current = null;
+      modalObserver.disconnect();
       loop.dispose();
       window.removeEventListener("mousemove", handlePointerMove);
       resizeObserver.disconnect();
@@ -247,15 +271,14 @@ export function CinematicScene({
 
       if (renderer) {
         renderer.dispose();
-        renderer.forceContextLoss();
         if (renderer.domElement.parentElement) {
           renderer.domElement.parentElement.removeChild(renderer.domElement);
         }
       }
     };
-  }, [variant, interactive, staticMode]);
+  }, [recoveryKey]);
 
-  if (!supported || contextLost) {
+  if (!supported) {
     return null;
   }
 
@@ -264,6 +287,7 @@ export function CinematicScene({
       ref={containerRef}
       className={`cinematic-scene-container variant-${variant}`}
       data-static={staticMode || undefined}
+      hidden={contextLost || undefined}
       aria-hidden="true"
     />
   );

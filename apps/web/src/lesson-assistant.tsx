@@ -350,13 +350,7 @@ export function StudyAssistant({
         aria-controls="lesson-assistant"
         onClick={() => (open ? close() : show())}
       >
-        <img
-          src="/mam-assistant.png"
-          alt=""
-          aria-hidden="true"
-          width="58"
-          height="58"
-        />
+        <AppIcon name="message" size={24} color="#FFFFFF" aria-hidden="true" />
       </button>
       {open && (
         <div
@@ -382,14 +376,9 @@ export function StudyAssistant({
         >
           <header className="chat-header">
             <div className="chat-header-info">
-              <img
-                src="/mam-assistant.png"
-                alt=""
-                width="32"
-                height="32"
-                className="chat-header-avatar"
-                aria-hidden="true"
-              />
+              <span className="chat-header-avatar" aria-hidden="true">
+                <AppIcon name="message" size={18} color="#FFFFFF" />
+              </span>
               <div className="chat-header-meta">
                 <h2>{title}</h2>
                 <div className="chat-status-badge">
@@ -433,13 +422,8 @@ export function StudyAssistant({
                       <p className="assistant-question">{entry.question}</p>
                     </div>
                     <div className="chat-bubble-assistant-wrap">
-                      <div className="chat-assistant-avatar" aria-hidden="true">
-                        <img
-                          src="/mam-assistant.png"
-                          alt=""
-                          width="28"
-                          height="28"
-                        />
+                      <div className="chat-assistant-avatar chat-icon-avatar" aria-hidden="true">
+                        <AppIcon name="message" size={14} color="#FFFFFF" />
                       </div>
                       <div className="chat-bubble-assistant">
                         <small className="assistant-source-badge">
@@ -479,13 +463,8 @@ export function StudyAssistant({
                       </p>
                     </div>
                     <div className="chat-bubble-assistant-wrap">
-                      <div className="chat-assistant-avatar" aria-hidden="true">
-                        <img
-                          src="/mam-assistant.png"
-                          alt=""
-                          width="28"
-                          height="28"
-                        />
+                      <div className="chat-assistant-avatar chat-icon-avatar" aria-hidden="true">
+                        <AppIcon name="message" size={14} color="#FFFFFF" />
                       </div>
                       <div className="chat-bubble-assistant is-typing">
                         <div className="typing-indicator" aria-label="Đang soạn câu trả lời...">

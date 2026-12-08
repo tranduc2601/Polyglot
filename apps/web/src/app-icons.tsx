@@ -55,21 +55,43 @@ export type AppIconName =
   | "bot"
   | "chevron-down"
   | "chevron-up"
-  | "chevron-right";
+  | "chevron-right"
+  | "gamepad"
+  | "layers"
+  | "award"
+  | "trending-up"
+  | "sliders"
+  | "compass"
+  | "graduation-cap"
+  | "eye"
+  | "eye-off"
+  | "swords";
 
 export interface AppIconProps extends React.SVGProps<SVGSVGElement> {
   name: AppIconName;
   size?: number | string;
   color?: string;
   className?: string;
-  tone?: "cyan" | "amber" | "emerald" | "rose" | "indigo" | "inherit";
+  tone?:
+    | "cyan"
+    | "amber"
+    | "emerald"
+    | "rose"
+    | "crimson"
+    | "sapphire"
+    | "pearl"
+    | "indigo"
+    | "inherit";
 }
 
 const TONE_COLORS: Record<string, string> = {
-  cyan: "#38BDF8",
+  cyan: "#60A5FA",
+  sapphire: "#60A5FA",
   amber: "#F59E0B",
   emerald: "#34D399",
-  rose: "#F87171",
+  rose: "#F43F5E",
+  crimson: "#E11D48",
+  pearl: "#F8FAFC",
   indigo: "#818CF8",
   inherit: "currentColor",
 };
@@ -426,6 +448,92 @@ export const AppIcon: React.FC<AppIconProps> = ({
         return <polyline points="18 15 12 9 6 15" />;
       case "chevron-right":
         return <polyline points="9 18 15 12 9 6" />;
+      case "gamepad":
+        return (
+          <>
+            <line x1="6" y1="12" x2="10" y2="12" />
+            <line x1="8" y1="10" x2="8" y2="14" />
+            <line x1="15" y1="13" x2="15.01" y2="13" />
+            <line x1="18" y1="11" x2="18.01" y2="11" />
+            <rect x="2" y="6" width="20" height="12" rx="4" />
+          </>
+        );
+      case "layers":
+        return (
+          <>
+            <polygon points="12 2 2 7 12 12 22 7 12 2" />
+            <polyline points="2 12 12 17 22 12" />
+            <polyline points="2 17 12 22 22 17" />
+          </>
+        );
+      case "award":
+        return (
+          <>
+            <circle cx="12" cy="8" r="6" />
+            <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+          </>
+        );
+      case "trending-up":
+        return (
+          <>
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+            <polyline points="16 7 22 7 22 13" />
+          </>
+        );
+      case "sliders":
+        return (
+          <>
+            <line x1="4" y1="21" x2="4" y2="14" />
+            <line x1="4" y1="10" x2="4" y2="3" />
+            <line x1="12" y1="21" x2="12" y2="12" />
+            <line x1="12" y1="8" x2="12" y2="3" />
+            <line x1="20" y1="21" x2="20" y2="16" />
+            <line x1="20" y1="12" x2="20" y2="3" />
+            <line x1="1" y1="14" x2="7" y2="14" />
+            <line x1="9" y1="8" x2="15" y2="8" />
+            <line x1="17" y1="16" x2="23" y2="16" />
+          </>
+        );
+      case "compass":
+        return (
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+          </>
+        );
+      case "graduation-cap":
+        return (
+          <>
+            <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+            <path d="M6 12v5c3 3 9 3 12 0v-5" />
+          </>
+        );
+      case "eye":
+        return (
+          <>
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </>
+        );
+      case "eye-off":
+        return (
+          <>
+            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+            <line x1="2" y1="2" x2="22" y2="22" />
+          </>
+        );
+      case "swords":
+        return (
+          <>
+            <polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5" />
+            <line x1="13" y1="19" x2="19" y2="13" />
+            <line x1="16" y1="16" x2="20" y2="20" />
+            <line x1="19" y1="21" x2="21" y2="19" />
+            <polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" />
+          </>
+        );
       default:
         return <circle cx="12" cy="12" r="6" />;
     }

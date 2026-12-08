@@ -20,7 +20,7 @@
   .adopt-sentence-btn,
   .hero-sound-btn
 ):is(:hover, :focus-visible) {
-  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease !important;
+  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
 }
 
 :is(
@@ -51,26 +51,25 @@
   .segmented-mode-btn,
   .adopt-sentence-btn
 ):focus-visible {
-  outline: 2px solid #38bdf8 !important;
+  outline: 2px solid var(--focus) !important;
   outline-offset: 2px !important;
-  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.35) !important;
+  box-shadow: var(--focus-ring) !important;
 }
 
-/* 2. Light Theme High-Priority Contrast Barrier */
+/* 2. Light Theme High-Priority Contrast Barrier (Theme Preset Aware) */
 :root[data-theme="light"],
 .light-theme {
-  --bg-primary: #ffffff !important;
-  --bg-secondary: #f8fafc !important;
-  --bg-card: #ffffff !important;
-  --text-primary: #0f172a !important;
-  --text-secondary: #334155 !important;
-  --text-muted: #64748b !important;
-  --border-color: #cbd5e1 !important;
-  --border-subtle: #e2e8f0 !important;
+  --bg-primary: var(--surface-elevated);
+  --bg-secondary: var(--page);
+  --bg-card: var(--surface-elevated);
+  --text-primary: var(--ink);
+  --text-secondary: var(--text);
+  --text-muted: var(--muted);
+  --border-color: var(--border);
   color-scheme: light !important;
 }
 
-/* Light Theme Component Overrides overriding 2,951 base !important in learning-tools.css */
+/* Light Theme Component Overrides */
 [data-theme="light"] :is(
   .card,
   .liquid-glass-card,
@@ -89,11 +88,11 @@
   .sentence-model-card,
   .enrollment-focus-selector
 ) {
-  background: #ffffff !important;
-  background-color: #ffffff !important;
-  color: #0f172a !important;
-  border-color: #cbd5e1 !important;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -2px rgba(0, 0, 0, 0.05) !important;
+  background: var(--card-solid, var(--surface-elevated)) !important;
+  background-color: var(--surface-elevated) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--card-shadow) !important;
 }
 
 [data-theme="light"] :is(
@@ -106,7 +105,7 @@
   .clinic-lesson-name,
   .mnemonic-char
 ) {
-  color: #0f172a !important;
+  color: var(--ink) !important;
 }
 
 [data-theme="light"] :is(
@@ -120,15 +119,75 @@
   .radical-strokes-tag,
   .sino-value-pill
 ) {
-  background: #f1f5f9 !important;
-  background-color: #f1f5f9 !important;
-  color: #1e293b !important;
-  border-color: #cbd5e1 !important;
+  background: var(--surface-muted) !important;
+  background-color: var(--surface-muted) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
 }
 
 [data-theme="light"] :is(
   .morpheme-inspector-backdrop
 ) {
   background: rgba(15, 23, 42, 0.45) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
   backdrop-filter: blur(8px) !important;
+}
+
+/* Light-mode surface/contrast parity for Exam Focus & Room Captions */
+[data-theme="light"] .mock-exam-workspace fieldset label {
+  background: var(--surface-elevated) !important;
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+  box-shadow: var(--shadow-xs) !important;
+}
+
+[data-theme="light"] .mock-exam-workspace fieldset label span {
+  color: var(--text) !important;
+}
+
+[data-theme="light"] .mock-exam-workspace fieldset label:has(input[type="radio"]:checked) {
+  background: var(--accent-subtle) !important;
+  border-color: var(--accent-border) !important;
+}
+
+[data-theme="light"] .mock-exam-workspace fieldset label:has(input[type="radio"]:checked) span {
+  color: var(--accent-text) !important;
+  text-shadow: none !important;
+}
+
+[data-theme="light"] p[data-testid="mock-save-status"] {
+  background: var(--surface-muted) !important;
+  color: var(--muted) !important;
+  border-color: var(--border) !important;
+}
+
+[data-theme="light"] :is(.room-captions, .room-captions-panel) {
+  background: var(--surface-elevated) !important;
+  color: var(--text) !important;
+  border-color: var(--border) !important;
+}
+
+/* Accessible 44x44px minimum hit targets for icon/close buttons */
+:is(.chat-close-btn, .notice-dismiss-btn, .spatial-modal-close, .icon-circle-button, .inspector-close-btn, .drawer-close-btn) {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Modal scroll containment (Modern Web Guidance) */
+:is(dialog:modal, .morpheme-inspector-dialog, .spatial-modal-content, .vault-drawer-panel) {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* Highest-priority reduced-motion safeguard */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-iteration-count: 1 !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -49,15 +49,51 @@ export function paintPresentationMode(mode: PresentationMode) {
   root.dataset.presentationMode = mode;
 }
 
+let cachedWebGLSupport: boolean | null = null;
+
+export function resetWebGLSupportCache() {
+  cachedWebGLSupport = null;
+}
+
 export function detectWebGLSupport(): boolean {
-  if (typeof window === "undefined") return false;
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return false;
+  }
+  if (cachedWebGLSupport !== null) return cachedWebGLSupport;
+  if (!window.WebGL2RenderingContext) {
+    cachedWebGLSupport = false;
+    return false;
+  }
+  let gl: WebGL2RenderingContext | null = null;
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(
-      window.WebGL2RenderingContext &&
-        (canvas.getContext("webgl2") || canvas.getContext("webgl")),
-    );
+    gl = canvas.getContext("webgl2", {
+      failIfMajorPerformanceCaveat: true,
+    }) as WebGL2RenderingContext | null;
+    if (!gl) {
+      cachedWebGLSupport = false;
+      return false;
+    }
+    const debugInfo = gl.getExtension("WEBGL_debug_renderer_info");
+    if (debugInfo) {
+      const renderer = String(
+        gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) ?? "",
+      );
+      if (
+        /SwiftShader|llvmpipe|Software Rasterizer|Microsoft Basic Render Driver/i.test(
+          renderer,
+        )
+      ) {
+        cachedWebGLSupport = false;
+        return false;
+      }
+    }
+    cachedWebGLSupport = true;
+    return true;
   } catch {
+    cachedWebGLSupport = false;
     return false;
+  } finally {
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
   }
 }

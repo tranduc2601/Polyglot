@@ -1,5 +1,12 @@
 import * as THREE from "three";
-import { WORLD_BORDER_SEGMENTS } from "./geo-borders.js";
+import {
+  WORLD_BORDER_SEGMENTS,
+  VIETNAM_BORDER_RINGS,
+  CHINA_BORDER_RINGS,
+  UK_BORDER_RINGS,
+  US_BORDER_RINGS,
+} from "./geo-borders.js";
+import { buildBorderPositions } from "./geo-coords.js";
 
 export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void) {
   const group = new THREE.Group();
@@ -9,10 +16,17 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
   const textures: THREE.Texture[] = [];
   const loader = new THREE.TextureLoader();
   const load = (name: string, color = false) => {
-    const texture = loader.load(`/textures/${name}`, (loaded) => {
-      if (disposed) loaded.dispose();
-      else invalidate();
-    });
+    const texture = loader.load(
+      `/textures/${name}`,
+      (loaded) => {
+        if (disposed) loaded.dispose();
+        else invalidate();
+      },
+      undefined,
+      () => {
+        // Fallback softly to base spherical shading on texture failure.
+      },
+    );
     if (color) texture.colorSpace = THREE.SRGBColorSpace;
     textures.push(texture);
     return texture;
@@ -21,7 +35,7 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
   const night = load("earth-night.jpg", true);
   const clouds = load("earth-clouds.png");
   const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(7.2, 96, 64),
+    new THREE.SphereGeometry(7.2, 56, 36),
     new THREE.MeshStandardMaterial({
       map: day, roughness: 0.92, emissiveMap: night,
       emissive: new THREE.Color(0xfde68a), emissiveIntensity: 0.45,
@@ -29,12 +43,12 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
   );
   group.add(earth);
   const cloudLayer = new THREE.Mesh(
-    new THREE.SphereGeometry(7.25, 64, 48),
+    new THREE.SphereGeometry(7.25, 40, 28),
     new THREE.MeshStandardMaterial({map: clouds, transparent: true, opacity: 0.4, depthWrite: false}),
   );
   group.add(cloudLayer);
   const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(7.42, 64, 48),
+    new THREE.SphereGeometry(7.42, 40, 28),
     new THREE.ShaderMaterial({
       uniforms: {rimColor: {value: new THREE.Color(0x38bdf8)}},
       vertexShader: `
@@ -60,15 +74,14 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
     }),
   );
   group.add(atmosphere);
-  const vertices: number[] = [];
-  for (let i = 0; i < WORLD_BORDER_SEGMENTS.length; i += 2) {
-    const lng = THREE.MathUtils.degToRad(WORLD_BORDER_SEGMENTS[i]!);
-    const lat = THREE.MathUtils.degToRad(WORLD_BORDER_SEGMENTS[i + 1]!);
-    vertices.push(-7.22 * Math.cos(lat) * Math.cos(lng), 7.22 * Math.sin(lat), 7.22 * Math.cos(lat) * Math.sin(lng));
-  }
+  const vertices = buildBorderPositions(
+    WORLD_BORDER_SEGMENTS,
+    [VIETNAM_BORDER_RINGS, CHINA_BORDER_RINGS, UK_BORDER_RINGS, US_BORDER_RINGS],
+    7.22,
+  );
   const borderGeometry = new THREE.BufferGeometry();
-  borderGeometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
-  group.add(new THREE.LineSegments(borderGeometry, new THREE.LineBasicMaterial({color: 0xf59e0b, transparent: true, opacity: 0.48, depthWrite: false})));
+  borderGeometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
+  group.add(new THREE.LineSegments(borderGeometry, new THREE.LineBasicMaterial({color: 0xe11d48, transparent: true, opacity: 0.48, depthWrite: false})));
   const sunlight = new THREE.DirectionalLight(0xf8fafc, 2.8);
   sunlight.position.set(-8, 12, 20);
   scene.add(sunlight);
@@ -78,8 +91,12 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
   return {
     textures,
     resize(aspect: number) {
-      group.position.set(aspect > 1 ? Math.min(aspect * 8, 15) : 2, -4.5, -9);
-      group.scale.setScalar(aspect < 0.8 ? 0.85 : 1);
+      const xOffset =
+        aspect > 1
+          ? Math.min(Math.max(aspect * 7.8, 7.2), 18.5)
+          : Math.max(aspect * 3.8, 2.2);
+      group.position.set(xOffset, -4.5, -9);
+      group.scale.setScalar(aspect < 0.85 ? Math.max(0.68, aspect * 0.95) : 1);
     },
     update(elapsed: number) {
       group.rotation.y = -0.7 + elapsed * 0.012;

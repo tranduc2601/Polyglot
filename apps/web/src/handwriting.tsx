@@ -4,6 +4,7 @@ import HanziWriter, {
   type RenderTargetInitFunction,
 } from "hanzi-writer";
 import { hanziWriterColor, toSafeSixDigitHex } from "./handwriting-colors.js";
+import { AppIcon } from "./app-icons.js";
 export { toSafeSixDigitHex };
 import type { Locale } from "../../../packages/contracts/index.js";
 import {
@@ -25,8 +26,8 @@ export function writingColors() {
 
   const fallbackStroke = isDark ? "#F8FAFC" : "#0F172A";
   const fallbackOutline = isDark ? "#475569" : "#CBD5E1";
-  const fallbackDrawing = isDark ? "#F59E0B" : "#D97706";
-  const fallbackHighlight = isDark ? "#F59E0B" : "#D97706";
+  const fallbackDrawing = isDark ? "#F43F5E" : "#E11D48";
+  const fallbackHighlight = isDark ? "#F43F5E" : "#E11D48";
   const fallbackRadical = isDark ? "#38BDF8" : "#0284C7";
 
   const style =
@@ -379,8 +380,8 @@ export function Handwriting({
           showOutline: false,
           strokeColor: toSafeSixDigitHex(colors.strokeColor, "#0F172A"),
           outlineColor: toSafeSixDigitHex(colors.outlineColor, "#CBD5E1"),
-          highlightColor: toSafeSixDigitHex(colors.highlightColor, "#D97706"),
-          drawingColor: toSafeSixDigitHex(colors.drawingColor, "#D97706"),
+          highlightColor: toSafeSixDigitHex(colors.highlightColor, "#E11D48"),
+          drawingColor: toSafeSixDigitHex(colors.drawingColor, "#E11D48"),
           radicalColor: toSafeSixDigitHex(colors.radicalColor, "#0284C7"),
           strokeAnimationSpeed: 0.8,
           delayBetweenStrokes: 250,
@@ -856,7 +857,10 @@ export function Handwriting({
         </p>
       )}
       <details className="hanzi-attribution">
-        <summary>{copy.source}</summary>
+        <summary className="clean-details-summary">
+          <AppIcon name="chevron-right" size={14} className="details-chevron" />
+          <span>{copy.source}</span>
+        </summary>
         <p>
           Hanzi Writer · David Chanin ·{" "}
           <a

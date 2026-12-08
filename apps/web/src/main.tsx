@@ -1,12 +1,23 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { GlobalAssistant } from "./global-assistant.js";
+import { GlobalLookupPalette } from "./global-lookup-palette.js";
 import { discardAccountObservations } from "./exam-outbox.js";
 import { discardAccountReviewRequests } from "./exam-review-pending.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 import {
   BookOpen,
   House,
+  PawPrint,
   UsersThree,
   PencilLine,
   FolderOpen,
@@ -15,7 +26,6 @@ import {
   Gear,
   SquaresFour,
   SignOut,
-  Globe,
 } from "@phosphor-icons/react";
 import type {
   Locale,
@@ -25,22 +35,11 @@ import type {
   UserPreferences,
 } from "../../../packages/contracts/index.js";
 import { api, ApiError, type DisplayError } from "./api.js";
-import { isValidBirthDate } from "../../../packages/contracts/age.js";
 import { translator, type CopyKey } from "./i18n.js";
-import { AppContext } from "./context.js";
+import { AppContext, type AppContextValue } from "./context.js";
 import { Alert } from "./ui.js";
 import { Dashboard, Catalog, CoursePage, History, Settings } from "./study.js";
-import { LessonPage } from "./lesson.js";
-import { CourseCheckpointPage } from "./course-checkpoint.js";
-import { MockExamCatalog, MockExamWorkspace } from "./mock-exams.js";
-import { AppIcon } from "./app-icons.js";
-import { LivingFlameEffect } from "./living-flame-effect.js";
-import { MistakeClinicPage } from "./mistake-clinic.js";
 import { DailyStudyPlan } from "./daily-study-plan.js";
-import { Practice, Rankings } from "./community.js";
-import { Library } from "./library.js";
-import { Workshop } from "./workshop.js";
-import { Admin } from "./admin.js";
 import { ThemePicker } from "./theme-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
 import {
@@ -49,7 +48,18 @@ import {
   readThemeMode,
   rememberTheme,
   paintTheme,
+  type ThemePreset,
+  isThemePreset,
+  readActiveThemePreset,
+  readThemePreset,
+  rememberThemePreset,
+  paintThemePreset,
 } from "./theme.js";
+import {
+  initSmoothScroll,
+  destroySmoothScroll,
+  scrollToTopImmediate,
+} from "./smooth-scroll.js";
 import {
   isPresentationMode,
   readActivePresentationMode,
@@ -59,25 +69,85 @@ import {
   detectWebGLSupport,
 } from "./presentation.js";
 import { CinematicScene, SpatialWorld } from "./deferred-scenes.js";
-import { initSmoothScroll, destroySmoothScroll } from "./smooth-scroll.js";
-import { initSpatialTilt, destroySpatialTilt } from "./spatial-tilt.js";
-import {
-  initSpatialOrchestrator,
-  destroySpatialOrchestrator,
-} from "./spatial-orchestrator.js";
-import { SpatialPortalButton } from "./spatial-portal.js";
-import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
-import { SpatialDock } from "./spatial-dock.js";
 import { Auth } from "./auth-form.js";
 import { leaveActiveExam } from "./exam-session.js";
+import { applyRouteSeo } from "./seo.js";
+import { registerPolyglotServiceWorker } from "./pwa-register.js";
 import "./style.css";
-import "./cinematic.css";
 import "./exam-focus.css";
 import "./media-controls.css";
 import "./layout-repairs.css";
+import "./physics-320px-hardening.css";
+import "./specificity-theme-repair.css";
+
+const MistakeClinicPage = lazy(() =>
+  import("./mistake-clinic.js").then((m) => ({ default: m.MistakeClinicPage })),
+);
+const MockExamCatalog = lazy(() =>
+  import("./mock-exams.js").then((m) => ({ default: m.MockExamCatalog })),
+);
+const MockExamWorkspace = lazy(() =>
+  import("./mock-exams.js").then((m) => ({ default: m.MockExamWorkspace })),
+);
+const LessonPage = lazy(() =>
+  import("./lesson.js").then((m) => ({ default: m.LessonPage })),
+);
+const CourseCheckpointPage = lazy(() =>
+  import("./course-checkpoint.js").then((m) => ({
+    default: m.CourseCheckpointPage,
+  })),
+);
+const Practice = lazy(() =>
+  import("./community.js").then((m) => ({ default: m.Practice })),
+);
+const Rankings = lazy(() =>
+  import("./community.js").then((m) => ({ default: m.Rankings })),
+);
+const Library = lazy(() =>
+  import("./library.js").then((m) => ({ default: m.Library })),
+);
+const Workshop = lazy(() =>
+  import("./workshop.js").then((m) => ({ default: m.Workshop })),
+);
+const Admin = lazy(() =>
+  import("./admin.js").then((m) => ({ default: m.Admin })),
+);
+const SpatialPortalButton = lazy(() =>
+  import("./spatial-portal.js").then((m) => ({
+    default: m.SpatialPortalButton,
+  })),
+);
+const SpatialAudioToggle = lazy(() =>
+  import("./spatial-audio-toggle.js").then((m) => ({
+    default: m.SpatialAudioToggle,
+  })),
+);
+const SpatialDock = lazy(() =>
+  import("./spatial-dock.js").then((m) => ({ default: m.SpatialDock })),
+);
+const PetCompanionPage = lazy(() =>
+  import("./pet.js").then((m) => ({ default: m.PetCompanionPage })),
+);
+
+let loadedCinematicRuntime: typeof import("./cinematic-runtime.js") | null = null;
+function scrollPageToTop() {
+  scrollToTopImmediate();
+}
+import { AppIcon } from "./app-icons.js";
+import { LivingFlameEffect } from "./living-flame-effect.js";
+
+const CINEMATIC_TOPBAR_ROUTES = new Set([
+  "home",
+  "courses",
+  "pet",
+  "library",
+  "rankings",
+]);
+
 const navigation: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
   ["courses", "courses", BookOpen],
+  ["pet", "pet", PawPrint],
   ["practice", "practice", UsersThree],
   ["workshop", "games", PencilLine],
   ["library", "library", FolderOpen],
@@ -87,6 +157,7 @@ const navigation: [string, CopyKey, typeof House][] = [
 ];
 function App() {
   const [examMode, setExamMode] = useState(false);
+  const [studyFocus, setStudyFocus] = useState(false);
   const basicRecovery = new URLSearchParams(location.search).get("view") === "basic";
   const [locale, setLocale] = useState<Locale>(() => {
     let saved: string | null = null;
@@ -104,10 +175,17 @@ function App() {
   const t = translator(locale);
   const [user, setUser] = useState<User | null>(null),
     [booting, setBooting] = useState(true),
+    [bootError, setBootError] = useState<DisplayError>(""),
+    [bootAttempt, setBootAttempt] = useState(0),
     [path, setPath] = useState(location.hash.slice(1) || "home"),
     [revision, setRevision] = useState(0),
-    [error, setError] = useState<DisplayError>("");
+    [error, setError] = useState<DisplayError>(""),
+    [streakDays, setStreakDays] = useState(0);
+  const routeSegments = path.split("/").filter(Boolean);
+  const page = routeSegments[0] || "home";
+  const routeId = routeSegments[1];
   const [themeMode, setThemeMode] = useState<ThemeMode>(readActiveTheme);
+  const [themePreset, setThemePreset] = useState<ThemePreset>(readActiveThemePreset);
   const [presentationMode, setPresentationMode] = useState<PresentationMode>(
     () => (basicRecovery ? "basic" : readActivePresentationMode()),
   );
@@ -123,13 +201,13 @@ function App() {
   const [pendingPreferences, setPendingPreferences] = useState(0);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 820) {
+      return false;
+    }
     try {
       const saved = localStorage.getItem("polyglot.sidebar_open");
       if (saved !== null) return saved === "true";
     } catch {}
-    if (typeof window !== "undefined") {
-      return window.innerWidth >= 820;
-    }
     return true;
   });
 
@@ -142,6 +220,17 @@ function App() {
       return next;
     });
   };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 820px)");
+    const syncDrawer = () => {
+      if (mq.matches) setIsSidebarOpen(false);
+    };
+    syncDrawer();
+    mq.addEventListener("change", syncDrawer);
+    return () => mq.removeEventListener("change", syncDrawer);
+  }, []);
 
   const switchActiveCourseLanguage = (lang: string) => {
     setActiveCourseLanguageState(lang);
@@ -192,6 +281,11 @@ function App() {
     paintTheme(next, matchMedia("(prefers-color-scheme: dark)").matches);
     rememberTheme(user?.id ?? null, next);
 
+    const nextPreset = readThemePreset(user?.id ?? null);
+    setThemePreset(nextPreset);
+    paintThemePreset(nextPreset);
+    rememberThemePreset(user?.id ?? null, nextPreset);
+
     const nextPresentation =
       basicRecovery ? "basic" : user && isPresentationMode(user.presentationMode)
         ? user.presentationMode
@@ -203,45 +297,112 @@ function App() {
   useLayoutEffect(() => {
     if (booting) return;
     const media = matchMedia("(prefers-color-scheme: dark)"),
-      update = () => paintTheme(themeMode, media.matches);
+      update = () => {
+        paintThemePreset(themePreset);
+        paintTheme(themeMode, media.matches);
+      };
     update();
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
-  }, [themeMode, booting]);
+  }, [themeMode, themePreset, booting]);
+  useEffect(() => {
+    setStudyFocus(false);
+  }, [page]);
+  useEffect(() => {
+    if (booting) return;
+    const inSpatialGlobe =
+      presentationMode === "cinematic" &&
+      (!user || page === "home" || page === "dashboard");
+    if (inSpatialGlobe || examMode || studyFocus) {
+      destroySmoothScroll();
+      return;
+    }
+    return initSmoothScroll();
+  }, [booting, presentationMode, user?.id, page, examMode, studyFocus]);
   useLayoutEffect(() => {
     if (booting) return;
     paintPresentationMode(presentationMode);
     if (presentationMode === "cinematic") {
-      const cleanupScroll = initSmoothScroll();
-      const cleanupTilt = initSpatialTilt();
-      const cleanupOrchestrator = initSpatialOrchestrator();
+      let cancelled = false;
+      let cleanup = () => {};
+      const interactive =
+        !examMode &&
+        !studyFocus &&
+        Boolean(user) &&
+        page !== "home" &&
+        page !== "dashboard";
+      void import("./cinematic-runtime.js")
+        .then((mod) => {
+          if (cancelled) return;
+          loadedCinematicRuntime = mod;
+          cleanup = mod.startCinematicRuntime({
+            interactive,
+            glass: !examMode && !studyFocus,
+            smoothScroll: false,
+          });
+        })
+        .catch(() => {});
       return () => {
-        cleanupScroll();
-        cleanupTilt();
-        cleanupOrchestrator();
+        cancelled = true;
+        cleanup();
       };
-    } else {
-      destroySmoothScroll();
-      destroySpatialTilt();
-      destroySpatialOrchestrator();
+    } else if (loadedCinematicRuntime) {
+      loadedCinematicRuntime.stopCinematicRuntime({ smoothScroll: false });
     }
-  }, [presentationMode, booting]);
+  }, [presentationMode, booting, examMode, studyFocus, page, user?.id]);
   const routeRef = useRef(path);
   routeRef.current = path;
-  const go = (next: string) => {
+  const examModeRef = useRef(examMode);
+  examModeRef.current = examMode;
+  const postLoginRouteRef = useRef<string | null>(null);
+  const go = useCallback((next: string) => {
+    if (typeof window !== "undefined" && window.innerWidth < 820) {
+      setIsSidebarOpen(false);
+    }
     if (next === routeRef.current) return;
-    void leaveActiveExam().then((allowed) => {
-      if (!allowed) return;
-      routeRef.current = next;
-    location.hash = next;
-    setPath(next);
-    window.scrollTo(0, 0);
-    }).catch(setError);
-  };
-  const refresh = () => setRevision((n) => n + 1);
+    void leaveActiveExam()
+      .then((allowed) => {
+        if (!allowed) return;
+        routeRef.current = next;
+        location.hash = next;
+        setPath(next);
+        scrollPageToTop();
+      })
+      .catch(setError);
+  }, []);
+  const refresh = useCallback(() => setRevision((n) => n + 1), []);
   useEffect(() => {
-    api<User>("/me")
+    if (!user?.id) {
+      setStreakDays(0);
+      return;
+    }
+    const controller = new AbortController();
+    api<{ streak?: number }>("/dashboard", "GET", undefined, controller.signal)
+      .then((d) => {
+        if (typeof d?.streak === "number" && Number.isFinite(d.streak)) {
+          setStreakDays(d.streak);
+        }
+      })
+      .catch(() => {});
+    const handleStreak = (event: Event) => {
+      const value = (event as CustomEvent<{ streak?: number }>).detail?.streak;
+      if (typeof value === "number" && Number.isFinite(value)) {
+        setStreakDays(value);
+      }
+    };
+    window.addEventListener("polyglot:streak-updated", handleStreak);
+    return () => {
+      controller.abort();
+      window.removeEventListener("polyglot:streak-updated", handleStreak);
+    };
+  }, [user?.id, revision]);
+  useEffect(() => {
+    const controller = new AbortController();
+    setBooting(true);
+    setBootError("");
+    api<User>("/me", "GET", undefined, controller.signal)
       .then((u) => {
+        if (controller.signal.aborted) return;
         account.current = u;
         setUser(u);
         setLocale(
@@ -250,23 +411,69 @@ function App() {
             : "en",
         );
       })
-      .catch(() => {})
-      .finally(() => setBooting(false));
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        if (err instanceof ApiError && err.status === 401) {
+          account.current = null;
+          setUser(null);
+          return;
+        }
+        setBootError(err instanceof Error ? err : new Error("Connection failed"));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setBooting(false);
+      });
+    return () => controller.abort();
+  }, [bootAttempt]);
+  useEffect(() => {
     const change = () => {
       const next = location.hash.slice(1) || "home";
       if (next === routeRef.current) return;
-      history.replaceState(null, "", `${location.pathname}${location.search}#${routeRef.current}`);
-      go(next);
+      if (examModeRef.current) {
+        history.replaceState(null, "", `${location.pathname}${location.search}#${routeRef.current}`);
+        go(next);
+        return;
+      }
+      routeRef.current = next;
+      setPath(next);
+      scrollPageToTop();
+    };
+    const onAuthExpired = () => {
+      if (!account.current) return;
+      if (routeRef.current && routeRef.current !== "home") {
+        postLoginRouteRef.current = routeRef.current;
+      }
+      account.current = null;
+      setUser(null);
+      setRecoveryNotice({
+        type: "warning",
+        text:
+          locale === "vi"
+            ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục."
+            : locale === "zh"
+              ? "登录状态已过期，请重新登录以继续当前学习。"
+              : "Your session expired. Sign in again to resume where you left off.",
+      });
     };
     window.addEventListener("hashchange", change);
-    return () => window.removeEventListener("hashchange", change);
-  }, []);
+    window.addEventListener("polyglot.auth-expired", onAuthExpired);
+    return () => {
+      window.removeEventListener("hashchange", change);
+      window.removeEventListener("polyglot.auth-expired", onAuthExpired);
+    };
+  }, [go, locale]);
   useEffect(() => {
     document.documentElement.lang = locale;
     try {
       localStorage.setItem("polyglot.locale", locale);
     } catch {}
   }, [locale]);
+  useEffect(() => {
+    void registerPolyglotServiceWorker();
+  }, []);
+  useEffect(() => {
+    applyRouteSeo(page, routeId, locale);
+  }, [page, routeId, locale]);
   async function savePreferences(patch: UserPreferences) {
     if (!user) return;
     const userId = user.id;
@@ -313,6 +520,13 @@ function App() {
     }
     setThemeMode(next);
     rememberTheme(userId, next);
+  }
+  function changeThemePreset(next: ThemePreset) {
+    if (!isThemePreset(next)) return;
+    const userId = user?.id ?? null;
+    setThemePreset(next);
+    paintThemePreset(next);
+    rememberThemePreset(userId, next);
   }
   async function changePresentationMode(next: PresentationMode) {
     if (!isPresentationMode(next)) return;
@@ -368,7 +582,6 @@ function App() {
   const localePicker = (
     <label className="locale-picker picker-control" title="Ngôn ngữ giao diện">
       <span className="picker-label" aria-hidden="true">
-        <span className="pill-dot dot-cyan" />
         <svg
           width="16"
           height="16"
@@ -399,11 +612,101 @@ function App() {
       </select>
     </label>
   );
-  if (booting) return <div className="boot">{t("loading")}</div>;
-  if (!user) {
-    if (presentationMode === "cinematic") {
-      return (
-        <>
+  const appContextValue = useMemo<AppContextValue | null>(
+    () =>
+      user
+        ? {
+            locale,
+            t,
+            user,
+            updateUser: (next) => {
+              if (account.current?.id === next.id) {
+                account.current = next;
+                setUser(next);
+              }
+            },
+            go,
+            refresh,
+            revision,
+            setExamMode,
+            studyFocus,
+            setStudyFocus,
+            themeMode,
+            changeTheme,
+            themePreset,
+            changeThemePreset,
+            presentationMode,
+            changePresentationMode,
+            preferencesBusy: pendingPreferences > 0,
+            savePreferences,
+            activeCourseLanguage,
+            setActiveCourseLanguage: switchActiveCourseLanguage,
+            streakDays,
+          }
+        : null,
+    [
+      user,
+      locale,
+      go,
+      refresh,
+      revision,
+      themeMode,
+      themePreset,
+      studyFocus,
+      presentationMode,
+      pendingPreferences,
+      activeCourseLanguage,
+      streakDays,
+    ],
+  );
+  const handleAuthenticatedUser = (u: User) => {
+    account.current = u;
+    setUser(u);
+    setBootError("");
+    setLocale(
+      ["vi", "en", "zh"].includes(u.uiLocale) ? (u.uiLocale as Locale) : "en",
+    );
+    const target = postLoginRouteRef.current ?? "home";
+    postLoginRouteRef.current = null;
+    go(target);
+  };
+  if (booting) return <div className="boot" role="status">{t("loading")}</div>;
+  if (bootError && !user) {
+    return (
+      <div className="boot boot-error">
+        <Alert>{bootError}</Alert>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => setBootAttempt((n) => n + 1)}
+        >
+          {t("retry")}
+        </button>
+      </div>
+    );
+  }
+  const showSpatialWorld =
+    presentationMode === "cinematic" && (!user || page === "home" || page === "dashboard");
+  const handleLogout = () => {
+    if (!user) return;
+    const activeUserId = user.id;
+    void api("/auth/logout", "POST", {})
+      .then(() => {
+        if (account.current?.id !== activeUserId) return;
+        window.dispatchEvent(new Event("polyglot.account-leaving"));
+        try {
+          discardAccountObservations(localStorage, activeUserId);
+          discardAccountReviewRequests(localStorage, activeUserId);
+        } catch {}
+        account.current = null;
+        setUser(null);
+        go("home");
+      })
+      .catch((e) => setError(e));
+  };
+  if (showSpatialWorld) {
+    return (
+      <AppContext.Provider value={appContextValue}>
         <SpatialWorld
           locale={locale}
           changeLocale={changeLocale}
@@ -412,30 +715,28 @@ function App() {
           presentationMode={presentationMode}
           changePresentationMode={changePresentationMode}
           pendingPreferences={pendingPreferences}
-          onUser={(u) => {
-            account.current = u;
-            setUser(u);
-            setLocale(
-              ["vi", "en", "zh"].includes(u.uiLocale)
-                ? (u.uiLocale as Locale)
-                : "en",
-            );
-            go("home");
-          }}
+          user={user ?? undefined}
+          onNavigate={user ? go : undefined}
+          onLogout={user ? handleLogout : undefined}
+          onUser={handleAuthenticatedUser}
         />
-        <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
-        </>
-      );
-    }
-
+        {!user && (
+          <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+        )}
+      </AppContext.Provider>
+    );
+  }
+  if (!user) {
     return (
       <div className="auth-layout">
+        <a href="#main-content" className="visually-hidden skip-link">
+          {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
+        </a>
         <div className="auth-story">
           <a className="wordmark" href="#home">
-            polyglot<span>●</span>
+            polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
           </a>
           <div>
-            <span className="eyebrow">YOUR DAILY LANGUAGE SPACE</span>
             <h1>{t("welcome")}</h1>
             <p>{t("intro")}</p>
             <div className="language-print">
@@ -444,9 +745,9 @@ function App() {
               <span>Xin chào.</span>
             </div>
           </div>
-          <small>ENGLISH / 中文 — FOUNDATION</small>
+          <small>ENGLISH · 中文 · TIẾNG VIỆT</small>
         </div>
-        <div className="auth-panel">
+        <main id="main-content" tabIndex={-1} className="auth-panel">
           <div className="auth-panel-controls header-controls">
             {localePicker}
             <ThemePicker
@@ -469,68 +770,85 @@ function App() {
               style={{ margin: "8px 0 16px" }}
             >
               <span className="notice-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
-                {recoveryNotice.type === "warning" ? <AppIcon name="warning" tone="amber" size={16} /> : <AppIcon name="info" tone="cyan" size={16} />}
+                {recoveryNotice.type === "warning" ? <AppIcon name="warning" tone="rose" size={16} /> : <AppIcon name="info" tone="cyan" size={16} />}
               </span>
               <span className="notice-text">{recoveryNotice.text}</span>
               <button
                 type="button"
                 className="notice-dismiss-btn"
-                aria-label="Đóng"
+                aria-label={locale === "vi" ? "Đóng" : locale === "zh" ? "关闭" : "Dismiss"}
                 onClick={() => setRecoveryNotice(null)}
               >
-                ✕
+                <AppIcon name="close" size={15} />
               </button>
             </div>
           )}
-          <Auth
-            locale={locale}
-            onUser={(u) => {
-              account.current = u;
-              setUser(u);
-              setLocale(
-                ["vi", "en", "zh"].includes(u.uiLocale)
-                  ? (u.uiLocale as Locale)
-                  : "en",
-              );
-              go("home");
-            }}
-          />
-        </div>
+          <Auth locale={locale} onUser={handleAuthenticatedUser} />
+        </main>
         <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
       </div>
     );
   }
-  const [page, id] = path.split("/");
+  const notFound = (
+    <section className="card">
+      <h2>
+        {locale === "vi"
+          ? "Không tìm thấy trang"
+          : locale === "zh"
+            ? "未找到页面"
+            : "Page not found"}
+      </h2>
+      <p>
+        {locale === "vi"
+          ? "Liên kết này không tồn tại hoặc thiếu mã nội dung."
+          : locale === "zh"
+            ? "该页面链接无效或缺少资源标识。"
+            : "This route does not exist or is missing a required resource ID."}
+      </p>
+      <button type="button" className="primary" onClick={() => go("home")}>
+        {t("home")}
+      </button>
+    </section>
+  );
   let content: React.ReactNode;
   switch (page) {
+    case "home":
+    case "dashboard":
+      content = <Dashboard />;
+      break;
     case "srs":
       content = <DailyStudyPlan key={user.id} />;
       break;
     case "clinic":
-      content = <MistakeClinicPage key={`${user.id}:${id ?? "all"}`} id={id} />;
+      content = <MistakeClinicPage key={`${user.id}:${routeId ?? "all"}`} id={routeId} />;
       break;
     case "mock-exams":
-      content = <MockExamCatalog key={`${user.id}:${id ?? "all"}`} sourcePath={id} />;
+      content = <MockExamCatalog key={`${user.id}:${routeId ?? "all"}`} sourcePath={routeId} />;
       break;
     case "mock-attempt":
-      content = <MockExamWorkspace key={`${user.id}:${id}`} id={id!} />;
+      content = routeId ? <MockExamWorkspace key={`${user.id}:${routeId}`} id={routeId} /> : notFound;
       break;
     case "courses":
-      content = id ? (
-        <CoursePage key={`${user.id}:${id}`} id={id} />
+      content = routeId ? (
+        <CoursePage key={`${user.id}:${routeId}`} id={routeId} />
       ) : (
         <Catalog key={user.id} />
       );
       break;
+    case "pet":
+      content = <PetCompanionPage key={user.id} />;
+      break;
     case "lesson":
-      content = <LessonPage key={`${user.id}:${path}`} lessonId={id!} />;
+      content = routeId ? <LessonPage key={`${user.id}:${path}`} lessonId={routeId} /> : notFound;
       break;
     case "placement":
-      content = <LessonPage key={`${user.id}:${path}`} courseId={id!} />;
+      content = routeId ? <LessonPage key={`${user.id}:${path}`} courseId={routeId} /> : notFound;
       break;
     case "checkpoint":
-      content = (
-        <CourseCheckpointPage key={`${user.id}:${id}`} courseId={id!} />
+      content = routeId ? (
+        <CourseCheckpointPage key={`${user.id}:${routeId}`} courseId={routeId} />
+      ) : (
+        notFound
       );
       break;
     case "practice":
@@ -556,118 +874,44 @@ function App() {
         user.role === "learner" ? <Alert>403</Alert> : <Admin key={user.id} />;
       break;
     default:
-      content = <Dashboard />;
+      content = notFound;
   }
-  const handleLogout = () => {
-    void api("/auth/logout", "POST", {})
-      .then(() => {
-        if (account.current?.id !== user.id) return;
-        window.dispatchEvent(new Event("polyglot.account-leaving"));
-        try {
-          discardAccountObservations(localStorage, user.id);
-          discardAccountReviewRequests(localStorage, user.id);
-        } catch {}
-        account.current = null;
-        setUser(null);
-        go("home");
-      })
-      .catch((e) => setError(e));
-  };
 
-  if (presentationMode === "cinematic" && (page === "home" || !page)) {
-    return (
-      <AppContext.Provider
-        value={{
-          locale,
-          t,
-          user,
-          updateUser: (next) => {
-            if (account.current?.id === next.id) {
-              account.current = next;
-              setUser(next);
-            }
-          },
-          go,
-          refresh,
-          revision,
-          setExamMode,
-          themeMode,
-          changeTheme,
-          presentationMode,
-          changePresentationMode,
-          preferencesBusy: pendingPreferences > 0,
-          savePreferences,
-          activeCourseLanguage,
-          setActiveCourseLanguage: switchActiveCourseLanguage,
-        }}
-      >
-        <SpatialWorld
-          locale={locale}
-          changeLocale={changeLocale}
-          themeMode={themeMode}
-          changeTheme={changeTheme}
-          presentationMode={presentationMode}
-          changePresentationMode={changePresentationMode}
-          pendingPreferences={pendingPreferences}
-          user={user}
-          onNavigate={go}
-          onLogout={handleLogout}
-          onUser={(u) => {
-            account.current = u;
-            setUser(u);
-            setLocale(
-              ["vi", "en", "zh"].includes(u.uiLocale)
-                ? (u.uiLocale as Locale)
-                : "en",
-            );
-            go("home");
-          }}
-        />
-      </AppContext.Provider>
-    );
-  }
+  const isStudySurface =
+    page === "lesson" ||
+    page === "placement" ||
+    page === "checkpoint" ||
+    page === "srs" ||
+    page === "mock-attempt";
 
   return (
-    <AppContext.Provider
-      value={{
-        locale,
-        t,
-        user,
-        updateUser: (next) => {
-          if (account.current?.id === next.id) {
-            account.current = next;
-            setUser(next);
-          }
-        },
-        go,
-        refresh,
-        revision,
-        setExamMode,
-        themeMode,
-        changeTheme,
-        presentationMode,
-        changePresentationMode,
-        preferencesBusy: pendingPreferences > 0,
-        savePreferences,
-        activeCourseLanguage,
-        setActiveCourseLanguage: switchActiveCourseLanguage,
-      }}
-    >
+    <AppContext.Provider value={appContextValue}>
       <div
-        className={examMode ? "app-shell exam-focus" : "app-shell"}
+        className={["app-shell", examMode ? "exam-focus" : "", studyFocus && !examMode ? "study-focus" : ""].filter(Boolean).join(" ")}
         data-sidebar={isSidebarOpen ? "open" : "closed"}
+        data-study-surface={isStudySurface ? "active" : undefined}
       >
+        <a href="#main-content" className="visually-hidden skip-link">
+          {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
+        </a>
         {presentationMode === "cinematic" && (
           <CinematicScene
-            interactive={!examMode}
-            staticMode={examMode}
+            interactive={!examMode && !studyFocus}
+            staticMode={examMode || studyFocus}
             variant={
-              page === "courses"
-                ? "catalog"
-                : page === "course"
-                  ? "course"
+              page === "courses" && routeId
+                ? "course"
+                : page === "courses"
+                  ? "catalog"
                   : "home"
             }
+          />
+        )}
+        {isSidebarOpen && presentationMode !== "cinematic" && (
+          <div
+            className="sidebar-backdrop"
+            aria-hidden="true"
+            onClick={toggleSidebar}
           />
         )}
         <aside
@@ -676,7 +920,7 @@ function App() {
         >
           <div className="sidebar-header-row">
             <a className="wordmark" href="#home">
-              polyglot<span>●</span>
+              polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
             </a>
             <button
               type="button"
@@ -688,12 +932,12 @@ function App() {
               <AppIcon name="panel-left-close" size={18} />
             </button>
           </div>
-          <span className="nav-caption">STUDY SPACE</span>
           <nav>
             {navigation.map(([route, label, Icon]) => (
               <button
                 key={route}
                 className={page === route ? "nav-item selected" : "nav-item"}
+                aria-current={page === route ? "page" : undefined}
                 onClick={() => go(route)}
               >
                 <Icon size={20} weight="bold" />
@@ -701,7 +945,11 @@ function App() {
               </button>
             ))}
             {user.role !== "learner" && (
-              <button className="nav-item" onClick={() => go("admin")}>
+              <button
+                className={page === "admin" ? "nav-item selected" : "nav-item"}
+                aria-current={page === "admin" ? "page" : undefined}
+                onClick={() => go("admin")}
+              >
                 <SquaresFour size={20} weight="bold" />
                 {t("admin")}
               </button>
@@ -737,52 +985,96 @@ function App() {
                 <AppIcon name={isSidebarOpen ? "panel-left-close" : "panel-left-open"} size={20} />
               </button>
               {/* 1-Tap Course Pill: Chuyển đổi ngôn ngữ học trực tiếp 1 cú chạm */}
-              <div className="course-track-pill" role="group" aria-label="Ngôn ngữ khóa học">
+              <div className="course-track-pill" role="group" aria-label={locale === "vi" ? "Chuyển nhanh khóa học" : locale === "zh" ? "快捷切换课程" : "Quick track switch"}>
                 <button
                   type="button"
                   className={`track-btn ${activeCourseLanguage === "en" ? "active" : ""}`}
                   onClick={() => switchActiveCourseLanguage("en")}
                   aria-pressed={activeCourseLanguage === "en"}
-                  title="Khóa Tiếng Anh (English Track)"
+                  title={locale === "vi" ? "Khóa Tiếng Anh (English)" : locale === "zh" ? "英语课程" : "English Track"}
                 >
                   <span className="track-flag">EN</span>
                   <span className="track-label">English</span>
-                  {activeCourseLanguage === "en" && <span className="track-active-dot" />}
                 </button>
                 <button
                   type="button"
                   className={`track-btn ${activeCourseLanguage === "zh" ? "active" : ""}`}
                   onClick={() => switchActiveCourseLanguage("zh")}
                   aria-pressed={activeCourseLanguage === "zh"}
-                  title="Khóa Tiếng Trung (Chinese Track)"
+                  title={locale === "vi" ? "Khóa Tiếng Trung (中文)" : locale === "zh" ? "中文课程" : "Chinese Track"}
                 >
                   <span className="track-flag">ZH</span>
                   <span className="track-label">中文</span>
-                  {activeCourseLanguage === "zh" && <span className="track-active-dot" />}
                 </button>
               </div>
-              <div className="header-streak-indicator" style={{ display: "inline-flex", alignItems: "center", marginLeft: "10px" }} title="Chuỗi ngày học (Daily Streak)">
-                <LivingFlameEffect streakDays={12} size="xs" showNumber={true} />
+              <div
+                className="header-streak-indicator"
+                style={{ display: "inline-flex", alignItems: "center", marginLeft: "10px" }}
+                title={locale === "zh" ? "连续学习天数" : locale === "vi" ? "Chuỗi ngày học liên tiếp" : "Daily streak"}
+              >
+                <LivingFlameEffect streakDays={streakDays} locale={locale} size="xs" showNumber={true} />
               </div>
             </div>
+            {presentationMode === "cinematic" && (
+              <nav className="cinematic-topbar-routes" aria-label={locale === "vi" ? "Điều hướng nhanh 3D" : locale === "zh" ? "3D 快捷导航" : "3D route navigation"}>
+                {navigation
+                  .filter(([route]) => CINEMATIC_TOPBAR_ROUTES.has(route))
+                  .map(([route, label, Icon]) => (
+                  <button
+                    key={route}
+                    type="button"
+                    className={`cinematic-route-pill ${page === route ? "active" : ""}`}
+                    aria-current={page === route ? "page" : undefined}
+                    onClick={() => go(route)}
+                  >
+                    <Icon size={15} weight={page === route ? "fill" : "bold"} />
+                    <span>{t(label)}</span>
+                  </button>
+                ))}
+              </nav>
+            )}
             <div className="glass-bar-controls header-controls">
-              {localePicker}
-              {presentationMode !== "cinematic" && (
-                <ThemePicker
-                  locale={locale}
-                  mode={themeMode}
-                  onChange={changeTheme}
-                  disabled={pendingPreferences > 0}
-                />
+              {!examMode && (
+                <button
+                  type="button"
+                  data-testid="global-lookup-trigger"
+                  onClick={() =>
+                    window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"))
+                  }
+                  style={{
+                    minHeight: 36,
+                    padding: "4px 10px",
+                    borderRadius: "10px",
+                    border: "1px solid var(--border)",
+                    background: "transparent",
+                    color: "var(--ink)",
+                    fontSize: "0.82rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Ctrl+K
+                </button>
               )}
+              {localePicker}
+              <ThemePicker
+                locale={locale}
+                mode={themeMode}
+                onChange={changeTheme}
+                disabled={pendingPreferences > 0}
+              />
               <PresentationPicker
                 locale={locale}
                 mode={presentationMode}
                 onChange={changePresentationMode}
                 disabled={pendingPreferences > 0}
               />
-              <SpatialPortalButton />
-              <SpatialAudioToggle />
+              {presentationMode === "cinematic" && (
+                <Suspense fallback={null}>
+                  <SpatialPortalButton />
+                  <SpatialAudioToggle />
+                </Suspense>
+              )}
             </div>
           </header>
           {recoveryNotice && (
@@ -791,36 +1083,54 @@ function App() {
               role="status"
             >
               <span className="notice-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
-                {recoveryNotice.type === "warning" ? <AppIcon name="warning" tone="amber" size={16} /> : <AppIcon name="info" tone="cyan" size={16} />}
+                {recoveryNotice.type === "warning" ? <AppIcon name="warning" tone="rose" size={16} /> : <AppIcon name="info" tone="cyan" size={16} />}
               </span>
               <span className="notice-text">{recoveryNotice.text}</span>
               <button
                 type="button"
                 className="notice-dismiss-btn"
-                aria-label="Đóng"
+                aria-label={locale === "vi" ? "Đóng" : locale === "zh" ? "关闭" : "Dismiss"}
                 onClick={() => setRecoveryNotice(null)}
               >
-                ✕
+                <AppIcon name="close" size={15} />
               </button>
             </div>
           )}
-          <main>
+          <main id="main-content" tabIndex={-1}>
             <Alert>{error}</Alert>
-            {content}
+            <Suspense fallback={<div className="boot" role="status">{t("loading")}</div>}>
+              {content}
+            </Suspense>
           </main>
           <footer className="app-footer">polyglot</footer>
-          {!examMode && <GlobalAssistant
-            key={`${user.id}:${path}`}
-            path={path}
+          {!examMode && !studyFocus && (
+            <div className="global-assistant-dock">
+              <GlobalAssistant
+                key={user.id}
+                path={path}
+                locale={locale}
+              />
+            </div>
+          )}
+          <GlobalLookupPalette
             locale={locale}
-          />}
+            examMode={examMode}
+            userId={user.id}
+            onNavigate={go}
+          />
         </div>
-        {!examMode && <SpatialDock
-          page={page || "home"}
-          go={go}
-          user={user}
-          onLogout={handleLogout}
-        />}
+        {!examMode && !studyFocus && presentationMode === "cinematic" && (
+          <Suspense fallback={null}>
+            <SpatialDock
+              page={page || "home"}
+              go={go}
+              user={user}
+              onLogout={handleLogout}
+              locale={locale}
+              presentationMode={presentationMode}
+            />
+          </Suspense>
+        )}
       </div>
     </AppContext.Provider>
   );

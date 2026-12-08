@@ -1,8 +1,9 @@
-import { createHash } from "node:crypto";
-import { readFile, stat } from "node:fs/promises";
-import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findAudioSample } from "../../packages/contracts/audio.js";
+import {
+  loadCachedAudioManifest,
+  verifyCachedPcmWav,
+} from "./audio-manifest-cache.js";
 import type {
   AssessmentPassage,
   Enrollment,
@@ -55,25 +56,17 @@ export async function addFourSkillPlacement(
   let speakingAudio: typeof audio;
   let manifestSha256: string | undefined;
   try {
-    const manifestPath = resolve(publicRoot, "audio/manifest.json");
-    if ((await stat(manifestPath)).size > 32 * 1024 * 1024)
-      throw Error("Oversized manifest");
-    const bytes = await readFile(manifestPath);
-    const manifest = JSON.parse(bytes.toString("utf8"));
+    const loaded = await loadCachedAudioManifest(publicRoot);
+    const manifest = loaded.manifest;
     const verify = async (lesson: ContentLesson) => {
       const sample = findAudioSample(manifest, lesson.text, lesson.audioLocale);
       if (!sample) throw Error("Missing model");
-      const path = resolve(publicRoot, sample.src.slice(1));
-      if ((await stat(path)).size > 20 * 1024 * 1024)
-        throw Error("Oversized model WAV");
-      const wav = await readFile(path),
-        measured = pcmDuration(wav);
-      if (
-        createHash("sha256").update(wav).digest("hex") !== sample.sha256 ||
-        measured.sampleRate !== sample.sampleRate ||
-        Math.abs(measured.seconds - sample.durationSeconds) > 0.002
-      )
-        throw Error("Invalid model WAV");
+      const measured = await verifyCachedPcmWav(
+        publicRoot,
+        sample,
+        pcmDuration,
+        0.002,
+      );
       return {
         src: sample.src,
         sha256: sample.sha256,
@@ -86,7 +79,7 @@ export async function addFourSkillPlacement(
     try {
       speakingAudio = await verify(speakingModel);
     } catch {}
-    manifestSha256 = createHash("sha256").update(bytes).digest("hex");
+    manifestSha256 = loaded.sha256;
   } catch {
     /* Missing model media is unassessed; it never becomes a fabricated listening score. */
   }
