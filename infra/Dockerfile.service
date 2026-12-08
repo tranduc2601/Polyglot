@@ -1,11 +1,25 @@
-FROM node:24-alpine
+FROM node:24-alpine AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.json tsconfig.server.json ./
 RUN npm ci --no-audit --no-fund
 COPY packages ./packages
-COPY apps ./apps
-COPY scripts ./scripts
-COPY tsconfig.json ./
+COPY apps/gateway ./apps/gateway
+COPY apps/identity ./apps/identity
+COPY apps/learning ./apps/learning
+COPY apps/community ./apps/community
+COPY apps/tutor ./apps/tutor
+COPY scripts/service.ts ./scripts/service.ts
+RUN npm run build:server && \
+    cp -r apps/learning/checkpoint-banks dist-server/apps/learning/checkpoint-banks && \
+    cp apps/learning/writing-character-index.json apps/learning/placement-options.json dist-server/apps/learning/ && \
+    cp packages/contracts/testbank-privacy.mjs dist-server/packages/contracts/
+
+FROM node:24-alpine AS runtime
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
+COPY --from=build /app/dist-server/ ./
 USER node
+ENV NODE_ENV=production
 ENV HOST=0.0.0.0
-ENTRYPOINT ["node","--import","tsx","scripts/service.ts"]
+ENTRYPOINT ["node", "scripts/service.js"]

@@ -9,7 +9,9 @@ export function gatewayFingerprint(secret: string, address: string, cookie: stri
       timingSafeEqual(Buffer.from(signature), Buffer.from(mac("device-cookie", claimed, "base64url")))) device = claimed;
   else device = randomUUID();
   return {
-    deviceFingerprint: mac("device", device), ipFingerprint: mac("ip", address),
+    deviceFingerprint: mac("device", device),
+    ipFingerprint: mac("ip", address),
+    freshDevice: device !== claimed,
     ...(device !== claimed ? { setCookie: `polyglot_device=${device}.${mac("device-cookie", device, "base64url")}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${secure ? "; Secure" : ""}` } : {}),
   };
 }

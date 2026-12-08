@@ -15,9 +15,9 @@ export function gatewayGroup(url: string): Group {
   try { path = new URL(decodeURIComponent(new URL(url, "http://gateway.invalid").pathname), "http://gateway.invalid").pathname; }
   catch { path = url.split("?")[0]!; }
   if (/^\/api\/v1\/auth(?:\/|$)/.test(path)) return "auth";
-  if (/^\/api\/v1\/(?:vault|mock-exams|mock-attempts)(?:\/|$)/.test(path)) return "heavy";
-  if (/^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|writing)$/.test(path) ||
-      /^\/api\/v1\/(?:media|tutor\/speaking)(?:\/|$)/.test(path) ||
+  if (/^\/api\/v1\/(?:vault|mock-exams|mock-attempts|library\/(?:search|save))(?:\/|$)/.test(path)) return "heavy";
+  if (/^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|handwriting|writing)$/.test(path) ||
+      /^\/api\/v1\/(?:media|tutor\/(?:speaking|pronunciation))(?:\/|$)/.test(path) ||
       /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/audio$/.test(path) ||
       /\/observations(?:\/|$)/.test(path)) return "media";
   return "ordinary";

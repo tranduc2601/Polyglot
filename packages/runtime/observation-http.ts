@@ -3,7 +3,10 @@ import type { createObservationStore } from "./observation-store.js";
 import type { createObservationReviewStore } from "./observation-review.js";
 import { objectSchema, principalOf } from "./http.js";
 import { AppError, type Principal } from "./security.js";
-import { createOperationBudget } from "./operation-budget.js";
+import {
+  budgetLimitsFromEnv,
+  createOperationBudget,
+} from "./operation-budget.js";
 import {
   OBSERVATION_LIMITS,
   type ObservationBatch,
@@ -37,7 +40,10 @@ export function registerObservationRoutes(
     return store;
   };
   const throttled = new WeakSet<FastifyRequest>();
-  const budget = createOperationBudget("OBSERVATIONS_BUSY");
+  const budget = createOperationBudget(
+    "OBSERVATIONS_BUSY",
+    budgetLimitsFromEnv("OBSERVATION"),
+  );
   async function run<T>(
     request: FastifyRequest,
     work: (

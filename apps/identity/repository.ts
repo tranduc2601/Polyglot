@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database } from "../../packages/runtime/database.js";
+import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import {
   AppError,
   checkPassword,
@@ -80,9 +80,18 @@ export async function createIdentityRepository(db: Database) {
     "ALTER TABLE users ADD COLUMN presentation_mode TEXT NOT NULL DEFAULT 'basic' CHECK(presentation_mode IN ('basic','cinematic'));",
   );
   await db.migrate("identity-timezone-v5a-001", "ALTER TABLE users ADD COLUMN timezone_changed_at TIMESTAMPTZ,ADD COLUMN timezone_revision INTEGER NOT NULL DEFAULT 0 CHECK(timezone_revision>=0)");
-  async function createSession(user: User) {
+  await db.migrate(
+    "identity-indexes-v5c-001",
+    `
+    CREATE INDEX IF NOT EXISTS sessions_active_user_idx ON sessions(user_id, expires_at DESC) WHERE revoked_at IS NULL;
+    CREATE INDEX IF NOT EXISTS sessions_expires_idx ON sessions(expires_at) WHERE revoked_at IS NULL;
+    CREATE INDEX IF NOT EXISTS auth_limits_window_idx ON auth_limits(window_start);
+    CREATE INDEX IF NOT EXISTS account_audit_actor_idx ON account_audit(actor, created_at DESC);
+    `,
+  );
+  async function createSession(user: User, client: SqlClient = db) {
     const sessionToken = randomBytes(32).toString("base64url");
-    await db.query(
+    await client.query(
       "INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES ($1,$2,$3,now()+interval '30 days')",
       [randomUUID(), user.id, hashToken(sessionToken)],
     );
@@ -126,20 +135,22 @@ export async function createIdentityRepository(db: Database) {
         throw new AppError(400, "INVALID_INPUT", "Tên hoặc email chưa hợp lệ.");
       const passwordHash = await hashPassword(input.password);
       try {
-        const row = (
-          await db.query<UserRow>(
-            "INSERT INTO users(id,name,email,password_hash,ui_locale,date_of_birth) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *",
-            [
-              randomUUID(),
-              input.name.trim(),
-              email,
-              passwordHash,
-              input.uiLocale ?? "vi",
-              input.dateOfBirth ?? null,
-            ],
-          )
-        ).rows[0]!;
-        return await createSession(userView(row));
+        return await db.transaction(async (tx) => {
+          const row = (
+            await tx.query<UserRow>(
+              "INSERT INTO users(id,name,email,password_hash,ui_locale,date_of_birth) VALUES ($1,$2,$3,$4,$5,$6) RETURNING *",
+              [
+                randomUUID(),
+                input.name.trim(),
+                email,
+                passwordHash,
+                input.uiLocale ?? "vi",
+                input.dateOfBirth ?? null,
+              ],
+            )
+          ).rows[0]!;
+          return createSession(userView(row), tx);
+        });
       } catch (error) {
         if (
           error &&
@@ -172,7 +183,7 @@ export async function createIdentityRepository(db: Database) {
         await db.query<UserRow>("SELECT * FROM users WHERE email=$1", [email])
       ).rows[0];
       const fallbackHash =
-        "scrypt:5a14d88938521f41e3c0047d2cf38678:" + "00".repeat(64);
+        "scrypt$32768$8$1$5a14d88938521f41e3c0047d2cf38678$" + "00".repeat(64);
       const valid = await checkPassword(
         input.password,
         row?.password_hash ?? fallbackHash,
@@ -275,6 +286,10 @@ export async function createIdentityRepository(db: Database) {
         throw new AppError(400, "INVALID_TIMEZONE", "Conflicting timezone fields.");
       return db.transaction(async tx => {
         const current = (await tx.query<UserRow>("SELECT * FROM users WHERE id=$1 FOR UPDATE", [principal.userId])).rows[0]!;
+        const birthChanging = input.dateOfBirth !== undefined && input.dateOfBirth !== current.date_of_birth;
+        if (birthChanging && current.age_assurance === "verified") {
+          throw new AppError(409, "BIRTH_DATE_LOCKED", "Ngày sinh đã được xác minh và khóa thay đổi.");
+        }
         const changing = zone !== undefined && zone !== ianaTimezone(current.timezone);
         if (changing) {
           const window = (await tx.query<{ until_at: Date; seconds: number }>(`SELECT timezone_changed_at+interval '720 hours' AS until_at,
@@ -289,6 +304,12 @@ export async function createIdentityRepository(db: Database) {
           timezone_revision=timezone_revision+CASE WHEN $7::boolean THEN 1 ELSE 0 END,
           timezone=COALESCE($3,timezone),date_of_birth=COALESCE($4,date_of_birth),theme_mode=COALESCE($5,theme_mode),presentation_mode=COALESCE($6,presentation_mode)
           WHERE id=$1 RETURNING *`, [principal.userId, input.uiLocale ?? null, zone ?? null, input.dateOfBirth ?? null, input.themeMode ?? null, input.presentationMode ?? null, changing])).rows[0]!;
+        if (birthChanging) {
+          await tx.query(
+            "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,$4)",
+            [randomUUID(), principal.userId, principal.userId, "dob.updated"],
+          );
+        }
         return userView(row);
       });
     },

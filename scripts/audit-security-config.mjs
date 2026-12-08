@@ -1,0 +1,162 @@
+import { readdir, readFile } from "node:fs/promises";
+import { join, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+
+async function walkFiles(dir) {
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  const out = [];
+  for (const entry of entries) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...(await walkFiles(full)));
+    else if (entry.isFile()) out.push(full);
+  }
+  return out;
+}
+
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1 ");
+}
+
+function assertIncludes(errors, text, needle, label) {
+  if (!text.includes(needle)) {
+    errors.push(`MISSING_DIRECTIVE: ${label} (expected "${needle}")`);
+  }
+}
+
+function extractLocationBlocks(nginxText, prefix) {
+  const blocks = [];
+  const lines = nginxText.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (line.trim().startsWith("location") && line.includes(prefix)) {
+      let depth = (line.match(/\{/g) ?? []).length - (line.match(/\}/g) ?? []).length;
+      const chunk = [line];
+      while (depth > 0 && i + 1 < lines.length) {
+        i += 1;
+        const nextLine = lines[i] ?? "";
+        chunk.push(nextLine);
+        depth += (nextLine.match(/\{/g) ?? []).length - (nextLine.match(/\}/g) ?? []).length;
+      }
+      blocks.push(chunk.join("\n"));
+    }
+  }
+  return blocks;
+}
+
+export async function runSecurityConfigAudit(repoRoot = ".") {
+  const root = resolve(repoRoot);
+  const errors = [];
+  const checks = [];
+
+  // 1. Nginx security headers & /audio location header re-emission
+  const nginxPath = join(root, "infra/nginx.conf");
+  const nginxText = await readFile(nginxPath, "utf8");
+  for (const [needle, desc] of [
+    ["X-Content-Type-Options nosniff always", "nginx global nosniff"],
+    ["X-Frame-Options DENY always", "nginx global X-Frame-Options DENY"],
+    ["Referrer-Policy strict-origin-when-cross-origin always", "nginx global Referrer-Policy"],
+    ["Permissions-Policy", "nginx global Permissions-Policy"],
+    ["frame-ancestors 'none'", "nginx CSP frame-ancestors"],
+    ["object-src 'none'", "nginx CSP object-src"],
+    ["script-src 'self'", "nginx CSP script-src self"],
+    ['proxy_set_header X-Internal-Key ""', "nginx strips external X-Internal-Key"],
+  ]) {
+    assertIncludes(errors, nginxText, needle, desc);
+  }
+  const audioBlocks = extractLocationBlocks(nginxText, "/audio");
+  if (audioBlocks.length === 0) {
+    errors.push("MISSING_NGINX_AUDIO: No /audio location blocks found in infra/nginx.conf");
+  }
+  for (const block of audioBlocks) {
+    if (block.includes("add_header") && !block.includes("X-Content-Type-Options nosniff always")) {
+      errors.push("NGINX_HEADER_DROP: /audio location defines add_header without repeating X-Content-Type-Options nosniff always");
+    }
+  }
+  checks.push({ id: "nginx", audioLocations: audioBlocks.length });
+
+  // 2. Dockerfile.web unprivileged + port 8080
+  const dockerWeb = await readFile(join(root, "infra/Dockerfile.web"), "utf8");
+  assertIncludes(errors, dockerWeb, "nginxinc/nginx-unprivileged", "Dockerfile.web uses unprivileged nginx");
+  assertIncludes(errors, dockerWeb, "EXPOSE 8080", "Dockerfile.web exposes 8080");
+  checks.push({ id: "dockerfile-web" });
+
+  // 3. Dockerfile.service multi-stage compiled runtime without tsx
+  const dockerService = await readFile(join(root, "infra/Dockerfile.service"), "utf8");
+  assertIncludes(errors, dockerService, "AS build", "Dockerfile.service build stage");
+  assertIncludes(errors, dockerService, "AS runtime", "Dockerfile.service runtime stage");
+  assertIncludes(errors, dockerService, "--omit=dev", "Dockerfile.service omits devDependencies in runtime");
+  assertIncludes(errors, dockerService, "USER node", "Dockerfile.service runs as non-root node user");
+  if (dockerService.includes("tsx")) {
+    errors.push("DOCKERFILE_SERVICE_TSX: infra/Dockerfile.service runtime still references tsx");
+  }
+  checks.push({ id: "dockerfile-service" });
+
+  // 4. compose.app.yaml packaging & split DB passwords
+  const composeApp = await readFile(join(root, "infra/compose.app.yaml"), "utf8");
+  assertIncludes(errors, composeApp, "127.0.0.1:8088:8080", "compose.app.yaml loopback bind on 8088");
+  assertIncludes(errors, composeApp, "NODE_ENV: production", "compose.app.yaml NODE_ENV production");
+  for (const key of ["IDENTITY_DB_PASSWORD", "LEARNING_DB_PASSWORD", "COMMUNITY_DB_PASSWORD", "TUTOR_DB_PASSWORD"]) {
+    assertIncludes(errors, composeApp, key, `compose.app.yaml split DB var ${key}`);
+  }
+  assertIncludes(errors, composeApp, "/usr/share/nginx/html/audio:ro", "compose.app.yaml mounts audio on web");
+  assertIncludes(errors, composeApp, "/app/apps/web/public/audio:ro", "compose.app.yaml mounts audio on learning");
+  checks.push({ id: "compose-app" });
+
+  // 5. Service Worker privacy invariants
+  const swText = await readFile(join(root, "apps/web/public/sw.js"), "utf8");
+  for (const [needle, desc] of [
+    ['request.method !== "GET"', "sw skips non-GET"],
+    ['"authorization"', "sw skips Authorization requests"],
+    ["url.origin !== self.location.origin", "sw skips cross-origin"],
+    ['url.pathname.startsWith("/api/")', "sw never caches /api/"],
+    ['url.pathname.startsWith("/data/")', "sw never caches /data/"],
+  ]) {
+    assertIncludes(errors, swText, needle, desc);
+  }
+  checks.push({ id: "sw" });
+
+  // 6. Frontend DOM XSS sink scan (comment-stripped; allows detached self-generated SVG <filter> builder)
+  const webFiles = (await walkFiles(join(root, "apps/web/src"))).filter((f) => /\.(ts|tsx|js|jsx)$/i.test(f));
+  const forbiddenPatterns = [
+    { name: "dangerouslySetInnerHTML", re: /\bdangerouslySetInnerHTML\b/ },
+    { name: "innerHTML assignment", re: /\.innerHTML\s*=/ },
+    { name: "eval(", re: /\beval\s*\(/ },
+    { name: "new Function(", re: /\bnew\s+Function\s*\(/ },
+  ];
+  let allowlistedSvgFilterAssignments = 0;
+  for (const file of webFiles) {
+    const rawContent = await readFile(file, "utf8");
+    const content = stripComments(rawContent);
+    const rel = relative(root, file).replaceAll(sep, "/");
+    for (const pat of forbiddenPatterns) {
+      if (!pat.re.test(content)) continue;
+      if (
+        rel === "apps/web/src/liquid-glass.ts" &&
+        pat.name === "innerHTML assignment" &&
+        (content.match(/\.innerHTML\s*=/g) ?? []).length === 1 &&
+        content.includes("buildLiquidGlassFilterMarkup") &&
+        content.includes("wrapper.innerHTML = markup;")
+      ) {
+        allowlistedSvgFilterAssignments += 1;
+        continue;
+      }
+      errors.push(`FORBIDDEN_DOM_SINK: ${pat.name} in ${rel}`);
+    }
+  }
+  checks.push({ id: "web-xss-scan", scannedFiles: webFiles.length, allowlistedSvgFilterAssignments });
+
+  return {
+    ok: errors.length === 0,
+    checkedAt: new Date().toISOString(),
+    checks,
+    errors,
+  };
+}
+
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const report = await runSecurityConfigAudit(".");
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.ok) process.exitCode = 1;
+}

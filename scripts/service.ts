@@ -26,11 +26,21 @@ const db =
       });
 const module = await import(`../apps/${name}/app.js`);
 const factory = module[`create${name[0]!.toUpperCase()}${name.slice(1)}App`];
+const trustProxyEnv = process.env.TRUST_PROXY_CIDRS?.trim();
+const trustProxy = trustProxyEnv
+  ? trustProxyEnv
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean)
+  : undefined;
 const app = await factory({
   db,
   secret,
   origin: process.env.WEB_ORIGIN ?? "http://localhost:5173",
   secureCookies: process.env.NODE_ENV === "production",
+  internalMetricsAuth: true,
+  requireInternalLogout: true,
+  ...(trustProxy?.length ? { trustProxy } : {}),
   services: Object.fromEntries(
     ["identity", "learning", "community", "tutor"].map((service) => [
       service,
@@ -50,9 +60,23 @@ let closing = false;
 async function shutdown() {
   if (closing) return;
   closing = true;
-  await app.close();
-  await db?.close();
-  process.exit(0);
+  const forced = setTimeout(() => process.exit(1), 10000);
+  forced.unref();
+  let exitCode = 0;
+  try {
+    await app.close();
+  } catch (err) {
+    console.error(`${name}: error closing HTTP server`, err);
+    exitCode = 1;
+  }
+  try {
+    await db?.close();
+  } catch (err) {
+    console.error(`${name}: error closing database`, err);
+    exitCode = 1;
+  }
+  clearTimeout(forced);
+  process.exit(exitCode);
 }
 process.on("SIGINT", () => void shutdown());
 process.on("SIGTERM", () => void shutdown());

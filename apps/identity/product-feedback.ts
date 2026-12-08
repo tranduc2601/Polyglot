@@ -86,11 +86,17 @@ export async function registerProductFeedback(
     CREATE INDEX product_feedback_retention ON product_feedback(created_at);
   `,
   );
-  const purge = () =>
-    db.query(
+  const purge = async () => {
+    const stale = await db.query(
+      "SELECT 1 FROM product_feedback WHERE created_at<clock_timestamp()-$1*interval '24 hours' LIMIT 1",
+      [retentionDays],
+    );
+    if (!stale.rows.length) return;
+    await db.query(
       "DELETE FROM product_feedback WHERE created_at<clock_timestamp()-$1*interval '24 hours'",
       [retentionDays],
     );
+  };
   await purge();
   const list = async (
     p: Principal,
@@ -167,7 +173,7 @@ export async function registerProductFeedback(
         .digest("hex");
       await purge();
       const result = await db.transaction(async (tx) => {
-        await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
           `feedback:${p.userId}`,
         ]);
         const prior = (

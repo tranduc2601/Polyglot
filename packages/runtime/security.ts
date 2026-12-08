@@ -13,10 +13,32 @@ export interface Principal {
   sessionId: string;
   deviceFingerprint?: string;
   ipFingerprint?: string;
+  freshDevice?: boolean;
   ianaTimezone?: string;
   timezoneRevision?: number;
 }
-const scrypt = promisify(scryptCallback);
+const SCRYPT_N = 32768;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const scryptAsync = (
+  password: string,
+  salt: string,
+  keylen: number,
+  options?: { N?: number; r?: number; p?: number; maxmem?: number },
+): Promise<Buffer> =>
+  new Promise((resolve, reject) => {
+    scryptCallback(password, salt, keylen, options ?? {}, (err, derived) => {
+      if (err) reject(err);
+      else resolve(derived);
+    });
+  });
+
+export function constantTimeEqual(a: string | undefined, b: string): boolean {
+  if (typeof a !== "string") return false;
+  const left = createHash("sha256").update(a).digest();
+  const right = createHash("sha256").update(b).digest();
+  return timingSafeEqual(left, right);
+}
 export function signAssertion(
   principal: Principal,
   secret: string,
@@ -61,6 +83,7 @@ export function verifyAssertion(
       typeof claims.sessionId !== "string" ||
       !["learner", "editor", "admin"].includes(String(claims.role)) ||
       [claims.deviceFingerprint, claims.ipFingerprint].some(value => value !== undefined && (typeof value !== "string" || !/^[a-f0-9]{64}$/.test(value))) ||
+      (claims.freshDevice !== undefined && typeof claims.freshDevice !== "boolean") ||
       (claims.ianaTimezone !== undefined && (typeof claims.ianaTimezone !== "string" || claims.ianaTimezone.length > 80)) ||
       (claims.timezoneRevision !== undefined && (!Number.isSafeInteger(claims.timezoneRevision) || Number(claims.timezoneRevision) < 0))
     )
@@ -71,6 +94,7 @@ export function verifyAssertion(
       role: claims.role as Principal["role"],
       ...(claims.deviceFingerprint ? { deviceFingerprint: claims.deviceFingerprint as string } : {}),
       ...(claims.ipFingerprint ? { ipFingerprint: claims.ipFingerprint as string } : {}),
+      ...(claims.freshDevice === true ? { freshDevice: true } : {}),
       ...(claims.ianaTimezone ? { ianaTimezone: claims.ianaTimezone as string } : {}),
       ...(claims.timezoneRevision !== undefined ? { timezoneRevision: claims.timezoneRevision as number } : {}),
     };
@@ -80,17 +104,54 @@ export function verifyAssertion(
 }
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16).toString("hex");
-  const derived = (await scrypt(password, salt, 64)) as Buffer;
-  return `scrypt:${salt}:${derived.toString("hex")}`;
+  const derived = await scryptAsync(password, salt, 64, {
+    N: SCRYPT_N,
+    r: SCRYPT_R,
+    p: SCRYPT_P,
+    maxmem: 64 * 1024 * 1024,
+  });
+  return `scrypt$${SCRYPT_N}$${SCRYPT_R}$${SCRYPT_P}$${salt}$${derived.toString("hex")}`;
 }
 export async function checkPassword(
   password: string,
   encoded: string,
 ): Promise<boolean> {
-  const [kind, salt, digest] = encoded.split(":");
-  if (kind !== "scrypt" || !salt || !digest) return false;
+  if (encoded.startsWith("scrypt$")) {
+    const [kind, nStr, rStr, pStr, salt, digest, extra] = encoded.split("$");
+    const N = Number(nStr), r = Number(rStr), p = Number(pStr);
+    if (
+      kind !== "scrypt" ||
+      extra !== undefined ||
+      !salt ||
+      !digest ||
+      !/^[a-f0-9]+$/i.test(digest) ||
+      !Number.isSafeInteger(N) ||
+      N < 1024 ||
+      N > 131072 ||
+      (N & (N - 1)) !== 0 ||
+      !Number.isSafeInteger(r) ||
+      r < 1 ||
+      r > 32 ||
+      !Number.isSafeInteger(p) ||
+      p < 1 ||
+      p > 16
+    )
+      return false;
+    const expected = Buffer.from(digest, "hex");
+    if (!expected.length) return false;
+    const actual = await scryptAsync(password, salt, expected.length, {
+      N,
+      r,
+      p,
+      maxmem: Math.max(64 * 1024 * 1024, 256 * N * r),
+    });
+    return actual.length === expected.length && timingSafeEqual(actual, expected);
+  }
+  const [kind, salt, digest, extra] = encoded.split(":");
+  if (kind !== "scrypt" || extra !== undefined || !salt || !digest) return false;
   const expected = Buffer.from(digest, "hex");
-  const actual = (await scrypt(password, salt, 64)) as Buffer;
+  if (!expected.length) return false;
+  const actual = await scryptAsync(password, salt, expected.length);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 export const hashToken = (token: string): string =>

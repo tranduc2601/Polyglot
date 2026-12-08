@@ -7,7 +7,7 @@ import {
   requireRole,
   stringSchema,
 } from "../../packages/runtime/http.js";
-import { AppError } from "../../packages/runtime/security.js";
+import { AppError, constantTimeEqual } from "../../packages/runtime/security.js";
 import { createIdentityRepository } from "./repository.js";
 import type { ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
@@ -15,12 +15,14 @@ import { registerProductFeedback } from "./product-feedback.js";
 export async function createIdentityApp({
   db,
   secret,
+  requireInternalLogout,
 }: {
   db: Database;
   secret: string;
+  requireInternalLogout?: boolean;
 }) {
   const repository = await createIdentityRepository(db);
-  const app = createService("identity", db);
+  const app = createService("identity", db, 262144, { internalSecret: secret });
   authorizeRequests(app, secret, async (p) => {
     const user = await repository.current(p);
     return { ...p, role: user.role, ianaTimezone: user.timezone, timezoneRevision: user.timezoneRevision ?? 0 };
@@ -94,15 +96,36 @@ export async function createIdentityApp({
   app.post<{ Body: { email: string; password: string } }>(
     "/v1/auth/login",
     { schema: { body: credentials } },
-    async (request) => ({
-      data: await repository.login(request.body, request.ip),
-    }),
+    async (request) => {
+      const internalKey = request.headers["x-internal-key"];
+      const internalTrusted = constantTimeEqual(
+        typeof internalKey === "string" ? internalKey : undefined,
+        secret,
+      );
+      const clientIp = request.headers["x-client-ip"];
+      const effectiveIp =
+        internalTrusted &&
+        typeof clientIp === "string" &&
+        clientIp.length > 0 &&
+        clientIp.length <= 64
+          ? clientIp
+          : request.ip;
+      return {
+        data: await repository.login(request.body, effectiveIp),
+      };
+    },
   );
   app.post<{ Body: { token: string } }>(
     "/v1/auth/session",
     { schema: { body: objectSchema({ token: stringSchema(128) }) } },
     async (request) => {
-      if (request.headers["x-internal-key"] !== secret)
+      const internalKey = request.headers["x-internal-key"];
+      if (
+        !constantTimeEqual(
+          typeof internalKey === "string" ? internalKey : undefined,
+          secret,
+        )
+      )
         throw new AppError(403, "FORBIDDEN", "Internal access required.");
       return { data: await repository.inspect(request.body.token) };
     },
@@ -111,6 +134,20 @@ export async function createIdentityApp({
     "/v1/auth/logout",
     { schema: { body: objectSchema({ token: stringSchema(128) }) } },
     async (request) => {
+      const internalKey = request.headers["x-internal-key"];
+      const enforceLogoutKey =
+        requireInternalLogout ??
+        (process.env.NODE_ENV === "production" ||
+          process.env.IDENTITY_REQUIRE_INTERNAL_LOGOUT === "1");
+      if (
+        (enforceLogoutKey || internalKey !== undefined) &&
+        !constantTimeEqual(
+          typeof internalKey === "string" ? internalKey : undefined,
+          secret,
+        )
+      ) {
+        throw new AppError(403, "FORBIDDEN", "Internal access required.");
+      }
       await repository.logout(request.body.token);
       return { data: { loggedOut: true } };
     },

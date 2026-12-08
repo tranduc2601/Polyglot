@@ -1,0 +1,23 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist-server",
+    "rootDir": ".",
+    "allowJs": true,
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": [
+    "apps/gateway/**/*.ts",
+    "apps/identity/**/*.ts",
+    "apps/learning/**/*.ts",
+    "apps/community/**/*.ts",
+    "apps/tutor/**/*.ts",
+    "packages/contracts/**/*.ts",
+    "packages/contracts/testbank-privacy.mjs",
+    "packages/runtime/**/*.ts",
+    "scripts/service.ts"
+  ],
+  "exclude": ["apps/web", "tests"]
+}

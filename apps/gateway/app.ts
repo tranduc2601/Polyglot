@@ -18,30 +18,53 @@ type RemoteResponse = {
   error?: { code: string; message: string };
 };
 
+function hasUnsafePath(url: string): boolean {
+  const rawPath = url.split("?")[0] ?? "/";
+  if (
+    rawPath.includes("\\") ||
+    rawPath.includes("//") ||
+    rawPath.includes("\0") ||
+    /%(?:2e|2f|5c|00)/i.test(rawPath) ||
+    rawPath.split("/").some((segment) => segment === "." || segment === "..")
+  )
+    return true;
+  try {
+    const decoded = decodeURIComponent(rawPath);
+    return (
+      decoded.includes("\\") ||
+      decoded.includes("//") ||
+      decoded.includes("\0") ||
+      decoded.split("/").some((segment) => segment === "." || segment === "..")
+    );
+  } catch {
+    return true;
+  }
+}
+
 export function createGatewayApp(options: {
   services: ServiceUrls;
   secret: string;
   origin: string;
   secureCookies?: boolean;
+  trustProxy?: boolean | string | string[];
+  internalMetricsAuth?: boolean;
 }) {
-  const app = createService("gateway", undefined, 1400000);
-  const contexts = new WeakMap<FastifyRequest, ReturnType<typeof gatewayFingerprint>>();
-  app.addHook("onRequest", async (_request, reply) => {
-    contexts.set(_request, gatewayFingerprint(options.secret, _request.ip, _request.headers.cookie, options.secureCookies ?? false));
-    for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
-    reply.header("cache-control", "no-store");
-  });
-  const shield = installGatewayShield(app);
-  app.addHook("onSend", async (req, reply, payload) => {
-    const deviceCookie = contexts.get(req)?.setCookie;
-    if (deviceCookie) {
-      const cookies = reply.getHeader("set-cookie");
-      reply.removeHeader("set-cookie");
-      reply.header("set-cookie", [...(Array.isArray(cookies) ? cookies : cookies ? [String(cookies)] : []), deviceCookie]);
-    }
-    if (req.url.startsWith("/api/v1/rankings"))
-      reply.header("cache-control", "private, no-store");
-    return payload;
+  const requireMetricsKey =
+    options.internalMetricsAuth ??
+    (process.env.NODE_ENV === "production" ||
+      process.env.METRICS_REQUIRE_INTERNAL_KEY === "1");
+  const app = createService("gateway", undefined, 1400000, {
+    trustProxy: options.trustProxy ?? false,
+    requestTimeout: 35000,
+    ...(requireMetricsKey ? { internalSecret: options.secret } : {}),
+    readinessCheck: async () => {
+      const response = await fetch(`${options.services.identity}/health/ready`, {
+        signal: AbortSignal.timeout(1500),
+        redirect: "error",
+      });
+      if (!response.ok)
+        throw new Error(`identity readiness returned ${response.status}`);
+    },
   });
   const origins = new Set([new URL(options.origin).origin]);
   const configuredOrigin = new URL(options.origin);
@@ -53,6 +76,40 @@ export function createGatewayApp(options: {
       configuredOrigin.hostname === "localhost" ? "127.0.0.1" : "localhost";
     origins.add(configuredOrigin.origin);
   }
+  const contexts = new WeakMap<FastifyRequest, ReturnType<typeof gatewayFingerprint>>();
+  app.addHook("onRequest", async (request, reply) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
+    reply.header("cache-control", "no-store");
+    if (hasUnsafePath(request.raw.url ?? request.url))
+      throw new AppError(400, "INVALID_INPUT", "Đường dẫn yêu cầu không hợp lệ.");
+    if (
+      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
+      !origins.has(request.headers.origin ?? "")
+    ) {
+      throw new AppError(
+        403,
+        "INVALID_ORIGIN",
+        "Nguồn yêu cầu chưa được cho phép.",
+      );
+    }
+    if (request.url.startsWith("/api/"))
+      contexts.set(request, gatewayFingerprint(options.secret, request.ip, request.headers.cookie, options.secureCookies ?? false));
+  });
+  const shield = installGatewayShield(app);
+  app.addHook("onSend", async (req, reply, payload) => {
+    const deviceCookie = contexts.get(req)?.setCookie;
+    if (deviceCookie) {
+      const cookies = reply.getHeader("set-cookie");
+      reply.removeHeader("set-cookie");
+      reply.header("set-cookie", [...(Array.isArray(cookies) ? cookies : cookies ? [String(cookies)] : []), deviceCookie]);
+    }
+    if (
+      req.url.startsWith("/api/v1/rankings") ||
+      req.url.startsWith("/api/v1/pet")
+    )
+      reply.header("cache-control", "private, no-store");
+    return payload;
+  });
   const cookieName = "polyglot_session";
   function sessionToken(cookie: string | undefined): string | null {
     return (
@@ -80,29 +137,33 @@ export function createGatewayApp(options: {
         "Chức năng này chưa sẵn sàng.",
       );
     const completed = request ? shield.begin(request) : () => {};
+    const pathname = path.split("?")[0]!;
+    const timeoutMs =
+      (service === "tutor" &&
+        ([
+          "/v1/tutor/help",
+          "/v1/tutor/chat",
+          "/v1/tutor/speaking",
+          "/v1/tutor/pronunciation",
+        ].includes(pathname) ||
+          /^\/v1\/tutor\/rooms\/[^/]+\/captions\/(?:audio|translate)$/.test(pathname)))
+        ? 30000
+        : service === "learning" && /^\/v1\/attempts\/[^/]+\/placement\/speaking$/.test(pathname)
+          ? 20000
+          : service === "learning" && /^\/v1\/mock-(?:exams|attempts)(?:\/|$)/.test(pathname)
+            ? 10000
+            : 5000;
     try {
       const response = await fetch(`${base}${path}`, {
         method,
         signal: AbortSignal.any([
-          AbortSignal.timeout(
-            (service === "tutor" &&
-              [
-                "/v1/tutor/help",
-                "/v1/tutor/chat",
-                "/v1/tutor/speaking",
-              ].includes(path.split("?")[0]!)) ||
-              (service === "tutor" &&
-                /^\/v1\/tutor\/rooms\/[^/]+\/captions\/(?:audio|translate)$/.test(
-                  path.split("?")[0]!,
-                ))
-              ? 30000
-              : 5000,
-          ),
+          AbortSignal.timeout(timeoutMs),
           ...(clientSignal ? [clientSignal] : []),
         ]),
         redirect: "error",
         headers: {
           ...headers,
+          ...(request ? { "x-request-id": request.id } : {}),
           ...(body === undefined ? {} : { "content-type": "application/json" }),
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -112,7 +173,16 @@ export function createGatewayApp(options: {
         retryAfter: response.headers.get("retry-after"),
         payload: (await response.json()) as RemoteResponse,
       };
-    } catch {
+    } catch (error) {
+      app.log.warn(
+        {
+          service,
+          path: pathname,
+          requestId: request?.id,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        "upstream service request failed",
+      );
       throw new AppError(
         503,
         "SERVICE_UNAVAILABLE",
@@ -138,46 +208,34 @@ export function createGatewayApp(options: {
       );
     return response.payload.data as { principal: Principal; user: User };
   }
-  app.addHook("onRequest", async (request, reply) => {
-    reply
-      .header("x-content-type-options", "nosniff")
-      .header("cache-control", "no-store");
-    if (
-      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
-      !origins.has(request.headers.origin ?? "")
-    ) {
-      throw new AppError(
-        403,
-        "INVALID_ORIGIN",
-        "Nguồn yêu cầu chưa được cho phép.",
-      );
-    }
-  });
   app.get("/api/v1/time", async () => ({
     data: { serverTime: new Date().toISOString() },
   }));
   app.get("/api/v1/status", async (request) => {
     const completed = shield.begin(request);
     try {
-    const statuses = await Promise.all(
-      Object.entries(options.services).map(async ([name, base]) => {
-        try {
-          const response = await fetch(`${base}/health/ready`, {
-            signal: AbortSignal.timeout(1000),
-          });
-          return [name, response.ok ? "ready" : "unavailable"];
-        } catch {
-          return [name, "unavailable"];
-        }
-      }),
-    );
-    return {
-      data: {
-        services: Object.fromEntries(statuses),
-        serverTime: new Date().toISOString(),
-      },
-    };
-    } finally { completed(); }
+      const statuses = await Promise.all(
+        Object.entries(options.services).map(async ([name, base]) => {
+          try {
+            const response = await fetch(`${base}/health/ready`, {
+              signal: AbortSignal.timeout(1000),
+              headers: { "x-request-id": request.id },
+            });
+            return [name, response.ok ? "ready" : "unavailable"];
+          } catch {
+            return [name, "unavailable"];
+          }
+        }),
+      );
+      return {
+        data: {
+          services: Object.fromEntries(statuses),
+          serverTime: new Date().toISOString(),
+        },
+      };
+    } finally {
+      completed();
+    }
   });
   app.all<{ Params: { "*": string } }>("/api/v1/*", async (request, reply) => {
     const path = request.url.slice("/api/v1".length);
@@ -196,7 +254,15 @@ export function createGatewayApp(options: {
         `/v1${path}`,
         request.method,
         request.body,
-        { "accept-language": localeHeader },
+        {
+          "accept-language": localeHeader,
+          ...(pathname === "/auth/login"
+            ? {
+                "x-client-ip": request.ip,
+                "x-internal-key": options.secret,
+              }
+            : {}),
+        },
         undefined,
         request,
       );
@@ -210,7 +276,7 @@ export function createGatewayApp(options: {
         try {
           shield.user(request, reply, data.user.id);
         } catch (error) {
-          const revoked = await call("identity", "/v1/auth/logout", "POST", { token: data.sessionToken }, {}, undefined, request);
+          const revoked = await call("identity", "/v1/auth/logout", "POST", { token: data.sessionToken }, { "x-internal-key": options.secret }, undefined, request);
           if (revoked.status >= 300)
             throw new AppError(503, "SERVICE_UNAVAILABLE", "Session cleanup is temporarily unavailable.");
           throw error;
@@ -233,7 +299,7 @@ export function createGatewayApp(options: {
         } catch (error) {
           if (!(error instanceof AppError && error.status === 401)) throw error;
         }
-        await call("identity", "/v1/auth/logout", "POST", { token }, {}, undefined, request);
+        await call("identity", "/v1/auth/logout", "POST", { token }, { "x-internal-key": options.secret }, undefined, request);
       }
       reply.header(
         "set-cookie",
@@ -244,16 +310,26 @@ export function createGatewayApp(options: {
     const isPublic =
       request.method === "GET" &&
       (/^\/courses(?:\/|$)/.test(pathname) ||
+        pathname === "/lessons/search" ||
         /^\/lessons\/[^/]+$/.test(pathname) ||
         pathname === "/tutor/product-help");
     let authorization: string | undefined;
-    if (!isPublic || (token && /^\/(courses|lessons)(?:\/|$)/.test(pathname))) {
+    if (!isPublic) {
       if (!token)
         throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
       const { principal } = await inspect(token, request);
       shield.user(request, reply, principal.userId);
       const context = contexts.get(request)!;
-      authorization = `Bearer ${signAssertion({ ...principal, deviceFingerprint: context.deviceFingerprint, ipFingerprint: context.ipFingerprint }, options.secret)}`;
+      authorization = `Bearer ${signAssertion({ ...principal, deviceFingerprint: context.deviceFingerprint, ipFingerprint: context.ipFingerprint, ...(context.freshDevice ? { freshDevice: true } : {}) }, options.secret)}`;
+    } else if (token && /^\/(courses|lessons)(?:\/|$)/.test(pathname)) {
+      try {
+        const { principal } = await inspect(token, request);
+        shield.user(request, reply, principal.userId);
+        const context = contexts.get(request)!;
+        authorization = `Bearer ${signAssertion({ ...principal, deviceFingerprint: context.deviceFingerprint, ipFingerprint: context.ipFingerprint, ...(context.freshDevice ? { freshDevice: true } : {}) }, options.secret)}`;
+      } catch (error) {
+        if (!(error instanceof AppError && error.status === 401)) throw error;
+      }
     }
     let service: keyof ServiceUrls;
     if (

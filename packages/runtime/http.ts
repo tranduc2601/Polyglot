@@ -1,22 +1,42 @@
-import Fastify, { type FastifyRequest, type FastifyInstance } from "fastify";
+import Fastify, {
+  type FastifyRequest,
+  type FastifyInstance,
+  type FastifyServerOptions,
+} from "fastify";
 import type { Database } from "./database.js";
-import { AppError, verifyAssertion, type Principal } from "./security.js";
+import { AppError, constantTimeEqual, verifyAssertion, type Principal } from "./security.js";
 import { errorMessage, requestLocale } from "../contracts/errors.js";
 
-export function createService(name: string, db?: Database, bodyLimit = 262144) {
-  const app = Fastify({
+export interface ServiceOptions {
+  trustProxy?: FastifyServerOptions["trustProxy"];
+  readinessCheck?: () => Promise<void>;
+  requestTimeout?: number;
+  internalSecret?: string;
+}
+
+export function createService(
+  name: string,
+  db?: Database,
+  bodyLimit = 262144,
+  options: ServiceOptions = {},
+): FastifyInstance {
+  const fastifyOptions: FastifyServerOptions = {
     bodyLimit,
+    requestIdHeader: "x-request-id",
+    ...(options.trustProxy !== undefined ? { trustProxy: options.trustProxy } : {}),
     logger: {
       level: process.env.LOG_LEVEL ?? "warn",
       redact: [
         "req.headers.authorization",
         "req.headers.cookie",
+        'req.headers["x-internal-key"]',
         "res.headers.set-cookie",
       ],
     },
-    requestTimeout: 15000,
+    requestTimeout: options.requestTimeout ?? 15000,
     ajv: { customOptions: { removeAdditional: false } },
-  });
+  };
+  const app = Fastify(fastifyOptions);
   app.setErrorHandler((error, request, reply) => {
     const locale = requestLocale(request.headers["accept-language"]);
     if (error instanceof AppError) {
@@ -63,6 +83,9 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
           error && typeof error === "object" && "code" in error
             ? String(error.code)
             : "INTERNAL_ERROR",
+        errorName: error instanceof Error ? error.name : typeof error,
+        errorMessage: error instanceof Error ? error.message.slice(0, 500) : undefined,
+        ...(process.env.NODE_ENV !== "production" && error instanceof Error ? { stack: error.stack } : {}),
         requestId: request.id,
         route: request.routeOptions.url,
       },
@@ -81,39 +104,74 @@ export function createService(name: string, db?: Database, bodyLimit = 262144) {
   }));
   app.get("/health/ready", async () => {
     if (db) await db.query("SELECT 1");
+    if (options.readinessCheck) await options.readinessCheck();
     return { data: { service: name, status: "ready" } };
   });
   const measurements = new Map<
     string,
-    { requests: number; errors: number; totalMs: number; maxMs: number }
+    {
+      requests: number;
+      errors: number;
+      totalMs: number;
+      maxMs: number;
+      buckets: [number, number, number, number, number];
+    }
   >();
   app.addHook("onResponse", async (request, reply) => {
-    const key = `${request.method} ${request.routeOptions.url ?? "unknown"}`;
+    const rawKey = `${request.method} ${request.routeOptions.url ?? "unknown"}`;
+    const key = measurements.has(rawKey) || measurements.size < 512 ? rawKey : "OTHER";
     const row = measurements.get(key) ?? {
       requests: 0,
       errors: 0,
       totalMs: 0,
       maxMs: 0,
+      buckets: [0, 0, 0, 0, 0],
     };
     row.requests++;
     if (reply.statusCode >= 500) row.errors++;
-    row.totalMs += reply.elapsedTime;
-    row.maxMs = Math.max(row.maxMs, reply.elapsedTime);
+    const ms = reply.elapsedTime;
+    row.totalMs += ms;
+    row.maxMs = Math.max(row.maxMs, ms);
+    if (ms <= 25) row.buckets[0]++;
+    else if (ms <= 100) row.buckets[1]++;
+    else if (ms <= 250) row.buckets[2]++;
+    else if (ms <= 1000) row.buckets[3]++;
+    else row.buckets[4]++;
     measurements.set(key, row);
   });
-  app.get("/metrics", async () => ({
-    data: {
-      service: name,
-      uptimeSeconds: Math.round(process.uptime()),
-      routes: Array.from(measurements, ([route, m]) => ({
-        route,
-        requests: m.requests,
-        serverErrors: m.errors,
-        averageMs: Math.round(m.totalMs / m.requests),
-        maxMs: Math.round(m.maxMs),
-      })),
-    },
-  }));
+  app.get("/metrics", async (request) => {
+    if (options.internalSecret !== undefined) {
+      const internalKey = request.headers["x-internal-key"];
+      if (
+        !constantTimeEqual(
+          typeof internalKey === "string" ? internalKey : undefined,
+          options.internalSecret,
+        )
+      ) {
+        throw new AppError(403, "FORBIDDEN", "Internal access required.");
+      }
+    }
+    return {
+      data: {
+        service: name,
+        uptimeSeconds: Math.round(process.uptime()),
+        routes: Array.from(measurements, ([route, m]) => ({
+          route,
+          requests: m.requests,
+          serverErrors: m.errors,
+          averageMs: Math.round(m.totalMs / m.requests),
+          maxMs: Math.round(m.maxMs),
+          latencyBuckets: {
+            le25ms: m.buckets[0],
+            le100ms: m.buckets[1],
+            le250ms: m.buckets[2],
+            le1000ms: m.buckets[3],
+            gt1000ms: m.buckets[4],
+          },
+        })),
+      },
+    };
+  });
   return app;
 }
 const authorized = new WeakMap<FastifyRequest, Principal>();
@@ -175,6 +233,7 @@ export function identityValidator(
       ...validated,
       ...(p.deviceFingerprint ? { deviceFingerprint: p.deviceFingerprint } : {}),
       ...(p.ipFingerprint ? { ipFingerprint: p.ipFingerprint } : {}),
+      ...(p.freshDevice ? { freshDevice: p.freshDevice } : {}),
     };
   };
 }

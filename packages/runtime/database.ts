@@ -14,6 +14,8 @@ export interface SqlClient {
     parameters?: unknown[],
   ): Promise<QueryResult<T>>;
   exec(sql: string): Promise<void>;
+  /** Nested SAVEPOINT sub-transaction within the current transaction context. */
+  transaction?<T>(work: (tx: SqlClient) => Promise<T>): Promise<T>;
 }
 export interface Database extends SqlClient {
   mode: "embedded" | "postgres";
@@ -32,11 +34,27 @@ export async function openDatabase(options: {
   let transaction: Database["transaction"];
   let close: Database["close"];
   if (options.postgresUrl) {
+    const rawPoolMax = Number(process.env.DB_POOL_MAX ?? 10);
+    const poolMax =
+      Number.isSafeInteger(rawPoolMax) && rawPoolMax >= 1 && rawPoolMax <= 50
+        ? rawPoolMax
+        : 10;
+    const ssl =
+      process.env.DATABASE_SSL === "require"
+        ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== "false" }
+        : undefined;
     const pool = new pg.Pool({
       connectionString: options.postgresUrl,
-      max: 10,
+      max: poolMax,
+      idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
       statement_timeout: 10000,
+      idle_in_transaction_session_timeout: 15000,
+      application_name: `polyglot-${options.name}`.slice(0, 63),
+      ...(ssl ? { ssl } : {}),
+    });
+    pool.on("error", (err) => {
+      console.error(`[db:${options.name}] idle client error:`, err.message);
     });
     query = async <T>(sql: string, parameters: unknown[] = []) => {
       const result = await pool.query(sql, parameters);
@@ -45,29 +63,57 @@ export async function openDatabase(options: {
     exec = async (sql) => {
       await pool.query(sql);
     };
+    const makePgTx = (connection: pg.PoolClient, depth: number): SqlClient => {
+      const client: SqlClient = {
+        exec: async (sql) => {
+          await connection.query(sql);
+        },
+        query: async <T>(sql: string, parameters: unknown[] = []) => {
+          const response = await connection.query(sql, parameters);
+          return {
+            rows: response.rows as T[],
+            rowCount: response.rowCount ?? 0,
+          };
+        },
+        transaction: async (nestedWork) => {
+          const savepoint = `sp_pg_${depth + 1}`;
+          await connection.query(`SAVEPOINT ${savepoint}`);
+          try {
+            const value = await nestedWork(makePgTx(connection, depth + 1));
+            await connection.query(`RELEASE SAVEPOINT ${savepoint}`);
+            return value;
+          } catch (nestedErr) {
+            try {
+              await connection.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+            } catch {
+              // Let outer transaction handle broken connection cleanup.
+            }
+            throw nestedErr;
+          }
+        },
+      };
+      return client;
+    };
     transaction = async (work) => {
       const connection = await pool.connect();
+      let releaseError: Error | undefined;
       try {
         await connection.query("BEGIN");
-        const result = await work({
-          exec: async (sql) => {
-            await connection.query(sql);
-          },
-          query: async <T>(sql: string, parameters: unknown[] = []) => {
-            const response = await connection.query(sql, parameters);
-            return {
-              rows: response.rows as T[],
-              rowCount: response.rowCount ?? 0,
-            };
-          },
-        });
+        const result = await work(makePgTx(connection, 0));
         await connection.query("COMMIT");
         return result;
       } catch (error) {
-        await connection.query("ROLLBACK");
+        try {
+          await connection.query("ROLLBACK");
+        } catch (rollbackError) {
+          releaseError =
+            rollbackError instanceof Error
+              ? rollbackError
+              : new Error(String(rollbackError));
+        }
         throw error;
       } finally {
-        connection.release();
+        connection.release(releaseError);
       }
     };
     close = () => pool.end();
@@ -81,27 +127,45 @@ export async function openDatabase(options: {
       const result = await embedded.query<T>(sql, parameters);
       return {
         rows: result.rows,
-        rowCount: result.affectedRows ?? result.rows.length,
+        rowCount: result.rows.length || result.affectedRows || 0,
       };
     };
     exec = async (sql) => {
       await embedded.exec(sql);
     };
+    const makePgliteTx = (
+      tx: Parameters<Parameters<typeof embedded.transaction>[0]>[0],
+      depth: number,
+    ): SqlClient => ({
+      exec: async (sql) => {
+        await tx.exec(sql);
+      },
+      query: async <T>(sql: string, parameters: unknown[] = []) => {
+        const result = await tx.query<T>(sql, parameters);
+        return {
+          rows: result.rows,
+          rowCount: result.rows.length || result.affectedRows || 0,
+        };
+      },
+      transaction: async (nestedWork) => {
+        const savepoint = `sp_pgl_${depth + 1}`;
+        await tx.exec(`SAVEPOINT ${savepoint}`);
+        try {
+          const value = await nestedWork(makePgliteTx(tx, depth + 1));
+          await tx.exec(`RELEASE SAVEPOINT ${savepoint}`);
+          return value;
+        } catch (nestedErr) {
+          try {
+            await tx.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+          } catch {
+            // Propagate original error if connection rolled back.
+          }
+          throw nestedErr;
+        }
+      },
+    });
     transaction = (work) =>
-      embedded.transaction((tx) =>
-        work({
-          exec: async (sql) => {
-            await tx.exec(sql);
-          },
-          query: async <T>(sql: string, parameters: unknown[] = []) => {
-            const result = await tx.query<T>(sql, parameters);
-            return {
-              rows: result.rows,
-              rowCount: result.affectedRows ?? result.rows.length,
-            };
-          },
-        }),
-      );
+      embedded.transaction((tx) => work(makePgliteTx(tx, 0)));
     close = () => embedded.close();
   }
   const db: Database = {

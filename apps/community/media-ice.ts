@@ -42,10 +42,13 @@ export function mediaIceOptionsFromEnv(
   try {
     const raw = env.COMMUNITY_MEDIA_ICE_URLS ?? "[]";
     if (raw.length > 4096) return invalid();
+    const urls = JSON.parse(raw) as unknown;
+    const hasTurn = Array.isArray(urls) && urls.some((url) => typeof url === "string" && /^turns?:/i.test(url));
+    const explicitPolicy = env.COMMUNITY_MEDIA_ICE_POLICY?.trim();
+    const transportPolicy = (explicitPolicy || (hasTurn ? "relay" : "all")) as "all" | "relay";
     return validated({
-      urls: JSON.parse(raw),
-      transportPolicy: (env.COMMUNITY_MEDIA_ICE_POLICY ?? "all") as
-        "all" | "relay",
+      urls: urls as string[],
+      transportPolicy,
       turnSecret: env.COMMUNITY_MEDIA_TURN_SECRET,
     });
   } catch {

@@ -15,12 +15,15 @@ x-domain: &domain
     retries: 10
 x-environment: &environment
   INTERNAL_SECRET: ${INTERNAL_SECRET:?Run npm run dev to initialize .env}
+  NODE_ENV: production
   HOST: 0.0.0.0
   WEB_ORIGIN: http://localhost:8088
   IDENTITY_URL: http://identity:4101
   LEARNING_URL: http://learning:4102
   COMMUNITY_URL: http://community:4103
   TUTOR_URL: http://tutor:4104
+  OBSERVATION_BUDGET_GLOBAL: ${OBSERVATION_BUDGET_GLOBAL:-32}
+  OBSERVATION_BUDGET_PER_ACCOUNT: ${OBSERVATION_BUDGET_PER_ACCOUNT:-4}
 services:
   identity:
     <<: *domain
@@ -28,28 +31,37 @@ services:
     environment:
       <<: *environment
       PORT: 4101
-      IDENTITY_DATABASE_URL: postgresql://identity:${LOCAL_DB_PASSWORD}@postgres:5432/identity
+      IDENTITY_DATABASE_URL: postgresql://identity:${IDENTITY_DB_PASSWORD:-${LOCAL_DB_PASSWORD}}@postgres:5432/identity
   learning:
     <<: *domain
     command: [learning]
+    volumes:
+      - ../data:/app/data:ro
+      - ${POLYGLOT_AUDIO_DIR:-../apps/web/public/audio}:/app/apps/web/public/audio:ro
     environment:
       <<: *environment
       PORT: 4102
-      LEARNING_DATABASE_URL: postgresql://learning:${LOCAL_DB_PASSWORD}@postgres:5432/learning
+      LEARNING_DATABASE_URL: postgresql://learning:${LEARNING_DB_PASSWORD:-${LOCAL_DB_PASSWORD}}@postgres:5432/learning
   community:
     <<: *domain
     command: [community]
     environment:
       <<: *environment
       PORT: 4103
-      COMMUNITY_DATABASE_URL: postgresql://community:${LOCAL_DB_PASSWORD}@postgres:5432/community
+      COMMUNITY_DATABASE_URL: postgresql://community:${COMMUNITY_DB_PASSWORD:-${LOCAL_DB_PASSWORD}}@postgres:5432/community
+      MEDIA_BUDGET_GLOBAL: ${MEDIA_BUDGET_GLOBAL:-64}
+      MEDIA_BUDGET_PER_ACCOUNT: ${MEDIA_BUDGET_PER_ACCOUNT:-6}
+      COMMUNITY_MEDIA_ENABLED: ${COMMUNITY_MEDIA_ENABLED:-0}
+      COMMUNITY_MEDIA_ICE_URLS: ${COMMUNITY_MEDIA_ICE_URLS:-[]}
+      COMMUNITY_MEDIA_ICE_POLICY: ${COMMUNITY_MEDIA_ICE_POLICY:-}
+      COMMUNITY_MEDIA_TURN_SECRET: ${COMMUNITY_MEDIA_TURN_SECRET:-}
   tutor:
     <<: *domain
     command: [tutor]
     environment:
       <<: *environment
       PORT: 4104
-      TUTOR_DATABASE_URL: postgresql://tutor:${LOCAL_DB_PASSWORD}@postgres:5432/tutor
+      TUTOR_DATABASE_URL: postgresql://tutor:${TUTOR_DB_PASSWORD:-${LOCAL_DB_PASSWORD}}@postgres:5432/tutor
       TUTOR_PROVIDER: ${TUTOR_PROVIDER:-none}
       TUTOR_MAX_REMOTE_REQUESTS_PER_DAY: ${TUTOR_MAX_REMOTE_REQUESTS_PER_DAY:-0}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
@@ -73,9 +85,21 @@ services:
   gateway:
     <<: *domain
     command: [gateway]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      identity:
+        condition: service_healthy
+      learning:
+        condition: service_healthy
+      community:
+        condition: service_healthy
+      tutor:
+        condition: service_healthy
     environment:
       <<: *environment
       PORT: 4100
+      TRUST_PROXY_CIDRS: 172.16.0.0/12,10.0.0.0/8,127.0.0.1
   web:
     build:
       context: ..
@@ -85,5 +109,8 @@ services:
       gateway:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8088:80"
+      - "127.0.0.1:8088:8080"
+    volumes:
+      - ${POLYGLOT_AUDIO_DIR:-../apps/web/public/audio}:/usr/share/nginx/html/audio:ro
+      - ${POLYGLOT_COMPRESSED_AUDIO_DIR:-../../../polyglot-workspace/parallel-upgrades-20261208/staged-media/audio}:/usr/share/nginx/html/audio-compressed:ro
     restart: unless-stopped

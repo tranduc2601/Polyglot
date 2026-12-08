@@ -41,11 +41,21 @@ async function main() {
       ".env",
       `LOCAL_DB_PASSWORD=${process.env.LOCAL_DB_PASSWORD}\n`,
     );
+    for (const role of ["IDENTITY", "LEARNING", "COMMUNITY", "TUTOR"]) {
+      const key = `${role}_DB_PASSWORD`;
+      if (!process.env[key]) {
+        process.env[key] = randomBytes(32).toString("hex");
+        appendFileSync(".env", `${key}=${process.env[key]}\n`);
+      }
+    }
   }
   if (process.argv.includes("--postgres")) {
     for (const name of ["identity", "learning", "community", "tutor"]) {
+      const rolePassword =
+        process.env[`${name.toUpperCase()}_DB_PASSWORD`] ??
+        process.env.LOCAL_DB_PASSWORD;
       process.env[`${name.toUpperCase()}_DATABASE_URL`] ??=
-        `postgresql://${name}:${encodeURIComponent(process.env.LOCAL_DB_PASSWORD)}@127.0.0.1:5448/${name}`;
+        `postgresql://${name}:${encodeURIComponent(rolePassword)}@127.0.0.1:5448/${name}`;
     }
   }
   const children = [];

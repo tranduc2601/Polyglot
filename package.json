@@ -11,6 +11,7 @@
     "dev:lan": "tsx scripts/dev-lan.ts",
     "test": "tsx --test --test-concurrency=2 tests/**/*.test.ts",
     "typecheck": "tsc --noEmit && tsc -p apps/web/tsconfig.json --noEmit",
+    "build:server": "tsc -p tsconfig.server.json",
     "build": "vite build --config apps/web/vite.config.ts",
     "prepare:strokes": "node scripts/prepare-strokes.mjs",
     "audio:export": "tsx scripts/export-audio.ts",

@@ -1,6 +1,36 @@
 import type { Locale } from "./index.js";
 
 const messages: Record<string, readonly [string, string, string]> = {
+  PET_NOT_FOUND: [
+    "Bạn chưa nhận nuôi thú cưng học tập.",
+    "Adopt a companion pet first.",
+    "请先领养您的学习伙伴。",
+  ],
+  PET_ALREADY_ADOPTED: [
+    "Bạn đã nhận nuôi thú cưng học tập rồi.",
+    "You have already adopted a companion pet.",
+    "您已经领养了学习伙伴。",
+  ],
+  INSUFFICIENT_FOOD: [
+    "Thức ăn loại này đã hết. Hoàn thành nhiệm vụ để nhận thêm.",
+    "You have no food of this kind left. Complete missions to earn more.",
+    "该食物已用完，请完成学习任务获取更多。",
+  ],
+  MISSION_NOT_FOUND: [
+    "Không tìm thấy nhiệm vụ này.",
+    "This mission was not found.",
+    "未找到此任务。",
+  ],
+  MISSION_NOT_COMPLETE: [
+    "Nhiệm vụ chưa hoàn thành đủ mục tiêu.",
+    "Complete the mission target before claiming rewards.",
+    "尚未达到任务目标，无法领取奖励。",
+  ],
+  MISSION_ALREADY_CLAIMED: [
+    "Phần thưởng nhiệm vụ này đã được nhận.",
+    "This mission reward has already been claimed.",
+    "此任务奖励已领取。",
+  ],
   TIMEZONE_CHANGE_COOLDOWN: ["Múi giờ chỉ được đổi một lần trong 30 ngày. Hãy chờ đến thời điểm cho phép.", "Timezone can change only once every30days. Wait until the allowed time.", "每30天只能更改一次时区，请等到允许的时间。"],
   MATCHMAKING_COOLDOWN: ["Bạn đã huỷ hoặc rời sớm nhiều lần. Hãy chờ trước khi ghép lại.", "Repeated cancellations or early departures. Wait before joining again.", "多次取消或提前离开，请稍后再匹配。"],
   RATE_LIMITED: ["Bạn gửi quá nhiều yêu cầu. Hãy chờ rồi thử lại.", "Too many requests. Wait before trying again.", "请求过于频繁，请稍后重试。"],
@@ -238,6 +268,11 @@ const messages: Record<string, readonly [string, string, string]> = {
     "Đề hoặc thời lượng đã thay đổi. Hãy tải lại và xem thông tin trước khi bắt đầu.",
     "The placement or its duration changed. Refresh and review the details before starting.",
     "入学测评内容或时长已更改。请刷新并查看信息后再开始。",
+  ],
+  PLACEMENT_RETAKE_COOLDOWN: [
+    "Bạn vừa làm lại bài kiểm tra đầu vào nhiều lần. Hãy chờ một chút trước khi thử lại.",
+    "You have retaken the placement test several times recently. Wait a little before retrying.",
+    "您近期多次重做入学测评，请稍后再试。",
   ],
   QUESTION_NOT_FOUND: [
     "Không tìm thấy câu hỏi luyện tập này. Hãy mở lại lượt luyện của bạn.",
@@ -629,6 +664,11 @@ const messages: Record<string, readonly [string, string, string]> = {
     "Choose a valid date of birth, from 1900 through today.",
     "请选择1900年至今天之间的有效出生日期。",
   ],
+  BIRTH_DATE_LOCKED: [
+    "Ngày sinh đã được xác minh và khóa thay đổi.",
+    "Your verified date of birth is locked and cannot be changed here.",
+    "已核验的出生日期已锁定，无法直接修改。",
+  ],
   INVALID_CREDENTIALS: [
     "Email hoặc mật khẩu chưa đúng.",
     "Email or password is incorrect.",
@@ -928,6 +968,16 @@ const messages: Record<string, readonly [string, string, string]> = {
     "Nguồn tài liệu đang gián đoạn.",
     "The resource search service is unavailable.",
     "资料搜索服务暂不可用。",
+  ],
+  LIBRARY_LIMIT_REACHED: [
+    "Đã đạt giới hạn 100 tài liệu đã lưu. Hãy xóa bớt trước khi lưu mới.",
+    "You have reached the limit of 100 saved resources. Remove one before saving more.",
+    "已达到100份已保存资料的上限，请先删除部分后再保存。",
+  ],
+  LIBRARY_RATE_LIMITED: [
+    "Bạn tìm kiếm hoặc lưu tài liệu ngoài quá nhanh. Hãy chờ một phút rồi thử lại.",
+    "Too many remote library requests. Wait a minute before trying again.",
+    "外部资料请求过于频繁，请等待一分钟后再试。",
   ],
   COURSE_EXISTS: [
     "Mã khóa học đã tồn tại.",

@@ -2,9 +2,21 @@ name: polyglot-local
 services:
   postgres:
     image: postgres:18-alpine
+    command:
+      - postgres
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_lock_waits=on
+      - -c
+      - shared_buffers=256MB
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${LOCAL_DB_PASSWORD:?Generate .env using npm run dev first}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-${LOCAL_DB_PASSWORD}}
+      LEARNING_DB_PASSWORD: ${LEARNING_DB_PASSWORD:-${LOCAL_DB_PASSWORD}}
+      COMMUNITY_DB_PASSWORD: ${COMMUNITY_DB_PASSWORD:-${LOCAL_DB_PASSWORD}}
+      TUTOR_DB_PASSWORD: ${TUTOR_DB_PASSWORD:-${LOCAL_DB_PASSWORD}}
     ports:
       - "127.0.0.1:5448:5432"
     volumes:
