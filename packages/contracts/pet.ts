@@ -33,7 +33,7 @@ export const FOOD_CATALOG: Record<FoodKind, PetFoodSpec> = {
     kind: "ink_biscuit",
     hungerDelta: 18,
     moodDelta: 18,
-    bondXpDelta: 35,
+    bondXpDelta: 18,
     label: { vi: "Bánh Mực", en: "Ink Biscuit", zh: "墨香饼干" },
   },
   prism_nectar: {
@@ -71,16 +71,16 @@ export const PET_MISSIONS: readonly PetMissionDefinition[] = [
       zh: "完成1节课程或卡片复习",
     },
     description: {
-      vi: "Đạt >=70% một bài học hoặc ôn thẻ SRS đến hạn.",
-      en: "Pass a lesson (>=70%) or complete an SRS card review.",
-      zh: "通过一节课程（>=70%）或完成到期记忆卡复习。",
+      vi: "Đạt ≥ 70% một bài học hoặc ôn thẻ SRS đến hạn.",
+      en: "Pass a lesson (≥ 70%) or complete an SRS card review.",
+      zh: "通过一节课程（≥ 70%）或完成到期记忆卡复习。",
     },
   },
   {
     id: "daily_writing_sprint",
     cadence: "daily",
     target: 1,
-    rewards: [{ foodKind: "ink_biscuit", quantity: 2 }],
+    rewards: [{ foodKind: "ink_biscuit", quantity: 1 }],
     title: {
       vi: "Hoàn thành vòng Đấu trường Từ vựng",
       en: "Complete a Vocabulary Arena round",
@@ -113,8 +113,8 @@ export const PET_MISSIONS: readonly PetMissionDefinition[] = [
     cadence: "weekly",
     target: 5,
     rewards: [
-      { foodKind: "star_kibble", quantity: 4 },
-      { foodKind: "prism_nectar", quantity: 4 },
+      { foodKind: "star_kibble", quantity: 2 },
+      { foodKind: "prism_nectar", quantity: 1 },
     ],
     title: {
       vi: "Đạt 5 bài học trong tuần",
@@ -122,16 +122,19 @@ export const PET_MISSIONS: readonly PetMissionDefinition[] = [
       zh: "本周通过5节课程",
     },
     description: {
-      vi: "Hoàn thành 5 lượt bài học đạt >=70% trong tuần ISO hiện tại.",
-      en: "Pass 5 lesson attempts (>=70%) during the current ISO week.",
-      zh: "在本自然周内完成5次及格（>=70%）课程学习。",
+      vi: "Hoàn thành 5 lượt bài học đạt ≥ 70% trong tuần ISO hiện tại.",
+      en: "Pass 5 lesson attempts (≥ 70%) during the current ISO week.",
+      zh: "在本自然周内完成5次及格（≥ 70%）课程学习。",
     },
   },
   {
     id: "weekly_three_day_streak",
     cadence: "weekly",
     target: 3,
-    rewards: [{ foodKind: "prism_nectar", quantity: 3 }],
+    rewards: [
+      { foodKind: "prism_nectar", quantity: 1 },
+      { foodKind: "ink_biscuit", quantity: 1 },
+    ],
     title: {
       vi: "Học 3 ngày khác nhau trong tuần",
       en: "Study on 3 days this week",
@@ -147,10 +150,7 @@ export const PET_MISSIONS: readonly PetMissionDefinition[] = [
     id: "weekly_share_two",
     cadence: "weekly",
     target: 2,
-    rewards: [
-      { foodKind: "ink_biscuit", quantity: 2 },
-      { foodKind: "prism_nectar", quantity: 2 },
-    ],
+    rewards: [{ foodKind: "ink_biscuit", quantity: 1 }],
     title: {
       vi: "Chia sẻ tiến độ 2 lần trong tuần",
       en: "Share progress 2 times this week",

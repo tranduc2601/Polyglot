@@ -10,28 +10,28 @@ const PRESET_METADATA: Record<
   }
 > = {
   "noir-gold": {
-    dots: ["#060608", "#FFFFFF", "#D4AF37"],
-    label: { vi: "Đen Trắng · Viền Vàng", en: "Noir & Gold", zh: "黑白曜金" },
+    dots: ["#0A0B0F", "#4259CE", "#F8F7F4"],
+    label: { vi: "Đen Trắng · Viền Vàng", en: "Obsidian Sapphire", zh: "黑曜宝石" },
     sub: {
-      vi: "Mặc định · Tương phản cao",
-      en: "Default · High contrast",
-      zh: "默认 · 高对比度",
+      vi: "Mặc định · Dịu mắt chuẩn AA",
+      en: "Default · Calm contrast",
+      zh: "默认 · 均衡对比",
     },
   },
   "obsidian-navy": {
-    dots: ["#050811", "#60A5FA", "#E11D48"],
-    label: { vi: "Đêm Xanh · Đỏ Thẫm", en: "Obsidian Navy", zh: "黑曜石蓝" },
-    sub: { vi: "Chủ đề gốc cổ điển", en: "Classic palette", zh: "经典配色" },
+    dots: ["#050811", "#BE123C", "#F7F3EC"],
+    label: { vi: "Chu Sa · Đêm Thẫm", en: "Crimson Washi", zh: "朱砂墨夜" },
+    sub: { vi: "Đỏ thẫm · Giấy dó ấm", en: "Crimson & warm paper", zh: "朱砂绯红" },
   },
   "emerald-jade": {
-    dots: ["#060F0D", "#10B981", "#EAB308"],
-    label: { vi: "Ngọc Lục Bảo", en: "Emerald Jade", zh: "翡翠青" },
-    sub: { vi: "Êm mắt · Tập trung dài", en: "Calm · Long study", zh: "护眼 · 专注" },
+    dots: ["#0A0D0C", "#1E735D", "#F3F7F5"],
+    label: { vi: "Mặc Ngọc", en: "Jade Ink", zh: "墨玉苍翠" },
+    sub: { vi: "Êm mắt · Tập trung dài", en: "Calm · Deep study", zh: "护眼 · 专注" },
   },
   "sapphire-ivory": {
-    dots: ["#090C14", "#2563EB", "#F8FAFC"],
-    label: { vi: "Lam Ngọc · Ngà", en: "Sapphire Ivory", zh: "蓝宝石象牙" },
-    sub: { vi: "Sáng sạch · Hiện đại", en: "Crisp · Editorial", zh: "清澈 · 现代" },
+    dots: ["#0C0B12", "#5E4DCC", "#F5F4FA"],
+    label: { vi: "Tinh Tú Tử Đằng", en: "Astral Plum", zh: "蓝宝石象牙" },
+    sub: { vi: "Tím chàm · Hiện đại", en: "Plum · Porcelain", zh: "清澈 · 现代" },
   },
 };
 

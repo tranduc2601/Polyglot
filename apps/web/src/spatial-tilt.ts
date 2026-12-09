@@ -25,9 +25,9 @@ const CARD_SELECTORS = [
   ".review-card",
 ].join(", ");
 
-const MAX_TILT = 6.5;
+const MAX_TILT = 2.6;
 const PERSPECTIVE = 1000;
-const HOVER_SCALE = 1.012;
+const HOVER_SCALE = 1.008;
 
 let initialized = false;
 let motionQuery: MediaQueryList | null = null;
@@ -54,12 +54,19 @@ function findEligibleCard(target: EventTarget | null): HTMLElement | null {
   if (
     !card ||
     card.hasAttribute("data-liquid-glass-active") ||
-    card.closest("[data-liquid-glass-active], .study-focus, .exam-focus") ||
+    card.hasAttribute("data-no-tilt") ||
+    card.matches("details, form, .pet-stage-card, .mock-exam-workspace") ||
+    card.closest("[data-liquid-glass-active], [data-no-tilt], details, form, .study-focus, .exam-focus") ||
     card.classList.contains("flip-card-3d") ||
     card.classList.contains("course-row") ||
     card.classList.contains("nav-item") ||
-    card.closest(".flip-card-3d")
+    card.closest(".flip-card-3d") ||
+    card.querySelector("input, textarea, select, canvas, audio, video, details, [role='tablist']") !== null
   ) {
+    return null;
+  }
+  const rect = card.getBoundingClientRect();
+  if (rect.height > 440) {
     return null;
   }
   const active = document.activeElement;

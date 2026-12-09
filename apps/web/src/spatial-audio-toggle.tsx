@@ -60,14 +60,12 @@ export function SpatialAudioToggle({
       aria-pressed={!muted}
       title={title}
     >
-      <span className="picker-label">
-        {muted ? (
-          <SpeakerSlash size={15} weight="light" className="picker-icon" />
-        ) : (
-          <SpeakerHigh size={15} weight="light" className="picker-icon" />
-        )}
-        <span className="picker-text">{label}</span>
-      </span>
+      {muted ? (
+        <SpeakerSlash size={15} weight="bold" className="picker-icon" aria-hidden="true" />
+      ) : (
+        <SpeakerHigh size={15} weight="bold" className="picker-icon" aria-hidden="true" />
+      )}
+      <span className="picker-text">{label}</span>
     </button>
   );
 }

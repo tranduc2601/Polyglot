@@ -569,6 +569,310 @@ export const ROLEPLAY_SCENARIOS: readonly RoleplayScenario[] = [
       },
     ],
   },
+  {
+    id: "en-coffee-order",
+    language: "en",
+    level: "A1",
+    title: {
+      vi: "Gọi đồ uống tại quán cà phê",
+      en: "Ordering Coffee at a Cafe",
+      zh: "在咖啡店点单",
+    },
+    partnerRole: {
+      vi: "Nhân viên pha chế",
+      en: "Friendly Barista",
+      zh: "咖啡店店员",
+    },
+    openingLine: "Hi there! Welcome to Morning Roast. What can I get started for you today?",
+    objectives: [
+      {
+        id: "choose-drink",
+        label: { vi: "Chọn món uống và kích cỡ", en: "Pick drink and size", zh: "说出饮品和杯型" },
+        keywords: ["coffee", "latte", "tea", "americano", "small", "medium", "large", "iced", "hot"],
+        followUpPrompt: {
+          vi: "Tuyệt. Hãy nói thêm bạn muốn uống tại quán hay mang đi.",
+          en: "Great choice! Would you like that for here or to go?",
+          zh: "好的！请问您需要堂食还是打包带走？",
+        },
+      },
+      {
+        id: "dine-option",
+        label: { vi: "Nêu dùng tại chỗ hoặc mang đi", en: "Say for here or to go", zh: "说明堂食或外带" },
+        keywords: ["here", "go", "takeaway", "take away", "dine", "stay"],
+        followUpPrompt: {
+          vi: "Rất rõ ràng. Bây giờ hãy hỏi giá hoặc thanh toán.",
+          en: "Got it. Now ask for the total or say how you would like to pay.",
+          zh: "明白。现在可以询问价格或选择付款方式。",
+        },
+      },
+      {
+        id: "ask-price-pay",
+        label: { vi: "Hỏi giá và cách thanh toán", en: "Ask price and pay", zh: "询问总价并付款" },
+        keywords: ["how much", "total", "pay", "card", "cash", "thank", "please"],
+        followUpPrompt: {
+          vi: "Xuất sắc! Ly cà phê của bạn sẽ xong ngay sau vài phút.",
+          en: "That will be four fifty by card. Your drink will be ready at the pickup counter!",
+          zh: "刷卡共 4.5 美元，您的饮品马上做好，请在取餐口领取！",
+        },
+      },
+    ],
+    rescueChips: [
+      { level: "starter", text: "Can I get a medium iced latte, please?", hint: { vi: "Gọi món lịch sự", en: "Polite drink order", zh: "礼貌点单" } },
+      { level: "starter", text: "To go, please.", hint: { vi: "Mang đi", en: "Takeaway option", zh: "打包外带" } },
+      { level: "starter", text: "How much is the total? Can I pay by card?", hint: { vi: "Hỏi giá và trả thẻ", en: "Ask total & card payment", zh: "问价并用银行卡付款" } },
+      { level: "fluent", text: "Could I have a medium iced latte with less ice, to go please?", hint: { vi: "Yêu cầu ít đá tự nhiên", en: "Natural custom order", zh: "地道定制要求" } },
+    ],
+    naturalnessUpgrades: [
+      {
+        patternSource: "\\bi want buy coffee\\b|\\bgive me coffee\\b",
+        learnerExample: "Give me a coffee",
+        nativeAlternative: "Could I get a medium iced coffee, please?",
+        explanation: {
+          vi: "Trong quán cà phê dùng 'Could I get...' hoặc 'I'd like...' sẽ tự nhiên và lịch sự hơn 'Give me'.",
+          en: "'Could I get...' or 'I'd like...' sounds natural and polite at a counter instead of 'Give me'.",
+          zh: "点单时用“Could I get...”比“Give me”更礼貌地道。",
+        },
+      },
+      {
+        patternSource: "\\bbring go\\b|\\btake out go\\b",
+        learnerExample: "I want bring go",
+        nativeAlternative: "To go, please.",
+        explanation: {
+          vi: "Dùng cụm ngắn 'For here' (tại quán) hoặc 'To go' (mang đi).",
+          en: "Use the standard pair 'for here' or 'to go'.",
+          zh: "标准表达为“for here”（堂食）或“to go”（带走）。",
+        },
+      },
+    ],
+  },
+  {
+    id: "en-first-meetup",
+    language: "en",
+    level: "A2",
+    title: {
+      vi: "Làm quen & Giới thiệu cuối tuần",
+      en: "Friendly Meetup & Weekend Plans",
+      zh: "初次见面与周末计划",
+    },
+    partnerRole: {
+      vi: "Bạn học ngôn ngữ mới quen",
+      en: "New Study Partner",
+      zh: "新认识的语伴",
+    },
+    openingLine: "Hi! Nice to finally meet you in person. Have you lived in this city for long?",
+    objectives: [
+      {
+        id: "share-background",
+        label: { vi: "Giới thiệu quê quán hoặc công việc", en: "Share city stay or work", zh: "介绍近况或工作" },
+        keywords: ["live", "year", "years", "month", "months", "work", "study", "student", "engineer", "city"],
+        followUpPrompt: {
+          vi: "Thú vị đấy! Còn sở thích hoặc hoạt động cuối tuần của bạn thì sao?",
+          en: "Nice! What do you usually like doing on weekends?",
+          zh: "真不错！你周末通常喜欢做什么？",
+        },
+      },
+      {
+        id: "share-hobby",
+        label: { vi: "Nêu một sở thích cá nhân", en: "Mention a weekend hobby", zh: "分享周末兴趣" },
+        keywords: ["like", "enjoy", "reading", "music", "cook", "cooking", "walk", "sport", "movie", "movies", "coffee"],
+        followUpPrompt: {
+          vi: "Tuyệt quá. Bạn hãy đề xuất một lịch hẹn luyện nói cùng nhau nhé.",
+          en: "We share similar tastes! Want to pick a day to practice together again?",
+          zh: "我们爱好挺像的！要不约个时间再一起练习？",
+        },
+      },
+      {
+        id: "suggest-plan",
+        label: { vi: "Hẹn thời gian gặp lại", en: "Suggest a meetup time", zh: "约定下次见面时间" },
+        keywords: ["saturday", "sunday", "weekend", "next week", "free", "afternoon", "morning", "meet", "see you"],
+        followUpPrompt: {
+          vi: "Chốt lịch nhé! Hẹn gặp lại bạn để luyện thêm tiếng Anh.",
+          en: "Sounds like a plan! See you then and take care!",
+          zh: "说定了！到时见，保重！",
+        },
+      },
+    ],
+    rescueChips: [
+      { level: "starter", text: "I have lived here for two years and I study English after work.", hint: { vi: "Nói thời gian ở thành phố", en: "Share stay and goal", zh: "介绍居住时间与学习习惯" } },
+      { level: "starter", text: "On weekends, I enjoy listening to music and reading.", hint: { vi: "Nêu sở thích", en: "Share hobbies", zh: "分享周末爱好" } },
+      { level: "starter", text: "Are you free next Saturday morning to meet again?", hint: { vi: "Đề xuất hẹn gặp", en: "Suggest a time", zh: "邀约下周六上午" } },
+      { level: "fluent", text: "I moved here about a year ago, and lately I love exploring quiet parks on Sundays.", hint: { vi: "Diễn đạt mượt mà A2", en: "Natural A2 flow", zh: "自然流利的表达" } },
+    ],
+    naturalnessUpgrades: [
+      {
+        patternSource: "\\bmy hobby is listen music\\b|\\bi very like\\b",
+        learnerExample: "I very like reading books",
+        nativeAlternative: "I really enjoy reading books in my free time",
+        explanation: {
+          vi: "Tránh 'I very like'; hãy dùng 'I really like' hoặc 'I really enjoy + V-ing'.",
+          en: "Replace 'I very like' with 'I really enjoy + verb-ing'.",
+          zh: "避免使用“I very like”，应改为“I really enjoy + 动词-ing”。",
+        },
+      },
+      {
+        patternSource: "\\bwhat day you free\\b|\\bwhen you free\\b",
+        learnerExample: "When you free?",
+        nativeAlternative: "Are you free sometime next Saturday?",
+        explanation: {
+          vi: "Nhớ động từ 'are' trong câu hỏi lịch hẹn: 'Are you free...?'",
+          en: "Include 'are' in availability questions: 'Are you free...?'",
+          zh: "询问空闲时间需加系动词 are：“Are you free...?”",
+        },
+      },
+    ],
+  },
+  {
+    id: "zh-first-greeting",
+    language: "zh",
+    level: "HSK 1",
+    title: {
+      vi: "Chào hỏi & Giới thiệu tên lần đầu",
+      en: "First Greeting & Name Exchange",
+      zh: "初次见面与自我介绍",
+    },
+    partnerRole: {
+      vi: "Bạn học cùng lớp HSK 1",
+      en: "Classmate (HSK 1)",
+      zh: "中文班新同学",
+    },
+    openingLine: "你好！我是林安，很高兴认识你。你叫什么名字？",
+    objectives: [
+      {
+        id: "say-name",
+        label: { vi: "Chào và giới thiệu tên của bạn", en: "Greet and say your name", zh: "打招呼并说出名字" },
+        keywords: ["你好", "我叫", "我是", "认识"],
+        followUpPrompt: {
+          vi: "Rất vui được gặp bạn! Hãy nói bạn là người nước nào nhé.",
+          en: "Nice to meet you! Where are you from?",
+          zh: "很高兴认识你！你是哪国人？",
+        },
+      },
+      {
+        id: "say-origin",
+        label: { vi: "Nói quốc tịch hoặc nơi ở", en: "Say where you are from", zh: "说明国籍或来自哪里" },
+        keywords: ["我是", "越南", "中国", "人", "在", "来自"],
+        followUpPrompt: {
+          vi: "Tuyệt lắm. Tiếp theo hãy nói bạn đang học tiếng Trung hoặc cảm ơn nhé.",
+          en: "Awesome! Share that you are learning Chinese or say thank you.",
+          zh: "太棒了！请说说你在学中文，或者礼貌回应。",
+        },
+      },
+      {
+        id: "say-study",
+        label: { vi: "Nói mục tiêu học tiếng Trung & chào lịch sự", en: "Mention Chinese study", zh: "说明学习中文" },
+        keywords: ["学习", "汉语", "中文", "谢谢", "再见", "高兴"],
+        followUpPrompt: {
+          vi: "Hoàn thành rất tốt! Chúc bạn học tiếng Trung mỗi ngày vui vẻ.",
+          en: "Well done! Let's practice Chinese together again soon.",
+          zh: "说得真好！以后我们一起加油学习中文吧！",
+        },
+      },
+    ],
+    rescueChips: [
+      { level: "starter", text: "你好！我叫明，很高兴认识你。", hint: { vi: "Chào & giới thiệu tên", en: "Greet & state name", zh: "问好并介绍姓名" } },
+      { level: "starter", text: "我是越南人，我现在学习汉语。", hint: { vi: "Nói quốc tịch & học tiếng Trung", en: "Nationality & studying", zh: "说明国籍和在学汉语" } },
+      { level: "starter", text: "谢谢你，明天见！", hint: { vi: "Cảm ơn và hẹn gặp lại", en: "Thank and say bye", zh: "道谢再见" } },
+      { level: "fluent", text: "你好，林安！我叫兰，我是越南人，很喜欢学习中文。", hint: { vi: "Câu giới thiệu trọn vẹn", en: "Full warm introduction", zh: "自然完整的介绍" } },
+    ],
+    naturalnessUpgrades: [
+      {
+        patternSource: "我名字是",
+        learnerExample: "我名字是兰",
+        nativeAlternative: "我叫兰 / 我的名字叫兰",
+        explanation: {
+          vi: "Người bản xứ thường nói ngắn gọn '我叫…' thay vì dịch từng chữ '我名字是…'.",
+          en: "In daily Mandarin, say '我叫…' instead of word-for-word '我名字是…'.",
+          zh: "日常交流通常说“我叫……”，比“我名字是……”更地道。",
+        },
+      },
+      {
+        patternSource: "认识你很高兴",
+        learnerExample: "认识你很高兴",
+        nativeAlternative: "很高兴认识你！",
+        explanation: {
+          vi: "Trật tự tự nhiên khi làm quen là '很高兴认识你！'.",
+          en: "The idiomatic word order is '很高兴认识你！'.",
+          zh: "初次见面最自然的语序是“很高兴认识你！”。",
+        },
+      },
+    ],
+  },
+  {
+    id: "zh-ordering-noodles",
+    language: "zh",
+    level: "HSK 2",
+    title: {
+      vi: "Gọi món ăn & Yêu cầu độ cay",
+      en: "Ordering Noodles & Spice Level",
+      zh: "在中餐馆点面与选口味",
+    },
+    partnerRole: {
+      vi: "Chủ quán mì",
+      en: "Noodle Shop Server",
+      zh: "面馆服务员",
+    },
+    openingLine: "欢迎光临！请问两位，今天想点什么面？",
+    objectives: [
+      {
+        id: "order-dish",
+        label: { vi: "Gọi một tô mì hoặc món ăn", en: "Order noodles or a dish", zh: "点一碗面或菜品" },
+        keywords: ["要", "点", "一碗", "面", "牛肉面", "菜", "米饭"],
+        followUpPrompt: {
+          vi: "Đã ghi món! Bạn muốn cay vừa hay không bỏ cay?",
+          en: "Got it! Would you like it spicy or non-spicy?",
+          zh: "好的，请问要加辣还是不要辣？",
+        },
+      },
+      {
+        id: "choose-taste",
+        label: { vi: "Nêu độ cay hoặc chọn đồ uống", en: "Specify spice or drink", zh: "说明辣度或加饮品" },
+        keywords: ["辣", "一点儿", "不要辣", "微辣", "水", "茶", "可乐"],
+        followUpPrompt: {
+          vi: "Rất tốt. Cuối bữa bạn hãy hỏi tính tiền bằng mã QR nhé.",
+          en: "Sure thing! Now ask for the bill or total.",
+          zh: "没问题！吃完后请试试买单或问总价。",
+        },
+      },
+      {
+        id: "ask-bill",
+        label: { vi: "Hỏi tính tiền (买单)", en: "Ask for the check", zh: "询问结账买单" },
+        keywords: ["买单", "多少钱", "一共", "扫", "谢谢"],
+        followUpPrompt: {
+          vi: "Tổng cộng 38 tệ, cảm ơn bạn đã ghé quán!",
+          en: "Thirty-eight yuan total. Thank you and come again!",
+          zh: "一共三十八块钱，欢迎下次光临！",
+        },
+      },
+    ],
+    rescueChips: [
+      { level: "starter", text: "我要一碗牛肉面。", hint: { vi: "Gọi 1 tô mì bò", en: "Order beef noodles", zh: "点牛肉面" } },
+      { level: "starter", text: "请给我微辣，再加一杯热茶。", hint: { vi: "Ít cay + trà nóng", en: "Mild spice + hot tea", zh: "微辣加茶" } },
+      { level: "starter", text: "服务员，请问一共多少钱？我要买单。", hint: { vi: "Gọi tính tiền", en: "Ask total & bill", zh: "买单" } },
+      { level: "fluent", text: "麻烦来一碗大份牛肉面，少放一点儿辣，谢谢！", hint: { vi: "Gọi món tự nhiên", en: "Natural shop request", zh: "地道加餐表达" } },
+    ],
+    naturalnessUpgrades: [
+      {
+        patternSource: "我买一碗面|给我卖",
+        learnerExample: "我买一碗牛肉面",
+        nativeAlternative: "我要一碗牛肉面 / 请来一碗牛肉面",
+        explanation: {
+          vi: "Tại quán ăn dùng '我要…' hoặc '麻烦来一碗…' thay cho '我买…'.",
+          en: "In restaurants use '我要…' or '麻烦来一碗…' instead of '我买…'.",
+          zh: "点餐时说“我要……”或“来一碗……”，不要用“我买……”。",
+        },
+      },
+      {
+        patternSource: "我要付钱|给你钱",
+        learnerExample: "服务员，我要付钱",
+        nativeAlternative: "服务员，买单！请问一共多少钱？",
+        explanation: {
+          vi: "Dùng '买单' (tính tiền) hoặc '结账' khi gọi thanh toán tại nhà hàng.",
+          en: "Use '买单' or '结账' to ask for the check in a restaurant.",
+          zh: "结账时常用“买单”或“结账”。",
+        },
+      },
+    ],
+  },
 ];
 
 export function evaluateRoleplayTurn(

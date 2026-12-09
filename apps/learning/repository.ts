@@ -194,10 +194,13 @@ import { migrateStreaks, recordStreakActivity, streakCalendar } from "./streak.j
 import { migratePet, recordPetMissionEvent } from "./pet.js";
 import {
   expandMultilingualQuery,
+  normalizeSearchText,
   scoreMultilingualMatch,
   type LessonSearchHit,
   type LessonSearchResponse,
 } from "../../packages/contracts/multilingual-search.js";
+
+const MAX_LESSON_SEARCH_CACHE = 4096;
 
 export async function createLearningRepository(
   db: Database,
@@ -208,6 +211,10 @@ export async function createLearningRepository(
     fourSkills: true,
   },
 ) {
+  const lessonSearchCache = new Map<
+    string,
+    { primary: string; secondary: string; tags: string[] }
+  >();
   await db.migrate(
     "learning-001",
     `
@@ -880,10 +887,12 @@ export async function createLearningRepository(
       const rows = (
         await db.query<{
           course_id: string;
+          release_id: string;
+          lesson_version: number;
           course: Course;
           lesson: ContentLesson;
         }>(
-          `SELECT h.course_id, r.course, v.content AS lesson
+          `SELECT h.course_id, r.id AS release_id, v.version AS lesson_version, r.course, v.content AS lesson
            FROM curriculum_heads h
            LEFT JOIN enrollments e ON e.course_id = h.course_id AND e.user_id = $1
            JOIN curriculum_releases r ON r.id = COALESCE(e.release_id, h.release_id) AND r.sealed
@@ -934,42 +943,55 @@ export async function createLearningRepository(
       const expanded = expandMultilingualQuery(rawQ);
       const scored = rows
         .map((row, idx) => {
-          const courseDesc = courseDescription(row.course);
-          const primary = [
-            ...Object.values(row.lesson.title ?? {}),
-            ...Object.values(row.course.title ?? {}),
-          ].join(" ");
-          const secondary = [
-            row.lesson.text,
-            ...Object.values(row.lesson.explanation ?? {}),
-            ...Object.values(courseDesc ?? {}),
-            ...row.lesson.vocabulary.flatMap((v) => [
-              v.term,
-              v.pinyin ?? "",
-              ...Object.values(v.meaning ?? {}),
-            ]),
-          ]
-            .filter(Boolean)
-            .join(" ");
-          const langTag =
-            row.course.language === "en"
-              ? "english"
-              : row.course.language === "zh"
-                ? "chinese"
-                : "vietnamese";
-          const tags = [
-            row.course.language,
-            langTag,
-            row.course.level,
-            row.lesson.skill,
-            row.lesson.id,
-            row.course_id,
-          ];
-          const match = scoreMultilingualMatch(expanded, {
-            primary,
-            secondary,
-            tags,
-          });
+          const cacheKey = `${row.course_id}:${row.release_id}:${row.lesson.id}:${row.lesson_version}`;
+          let cachedDoc = lessonSearchCache.get(cacheKey);
+          if (!cachedDoc) {
+            const courseDesc = courseDescription(row.course);
+            const primary = normalizeSearchText(
+              [
+                ...Object.values(row.lesson.title ?? {}),
+                ...Object.values(row.course.title ?? {}),
+              ].join(" "),
+            );
+            const secondary = normalizeSearchText(
+              [
+                row.lesson.text,
+                ...Object.values(row.lesson.explanation ?? {}),
+                ...Object.values(courseDesc ?? {}),
+                ...row.lesson.vocabulary.flatMap((v) => [
+                  v.term,
+                  v.pinyin ?? "",
+                  ...Object.values(v.meaning ?? {}),
+                ]),
+              ]
+                .filter(Boolean)
+                .join(" "),
+            );
+            const langTag =
+              row.course.language === "en"
+                ? "english"
+                : row.course.language === "zh"
+                  ? "chinese"
+                  : "vietnamese";
+            const tagsStr = [
+              row.course.language,
+              langTag,
+              row.course.level,
+              row.lesson.skill,
+              row.lesson.id,
+              row.course_id,
+            ]
+              .map(normalizeSearchText)
+              .filter(Boolean)
+              .join(" ");
+            cachedDoc = { primary, secondary, tags: tagsStr ? [tagsStr] : [] };
+            if (lessonSearchCache.size >= MAX_LESSON_SEARCH_CACHE) {
+              const oldestKey = lessonSearchCache.keys().next().value;
+              if (oldestKey !== undefined) lessonSearchCache.delete(oldestKey);
+            }
+            lessonSearchCache.set(cacheKey, cachedDoc);
+          }
+          const match = scoreMultilingualMatch(expanded, cachedDoc, true);
           return { row, idx, ...match };
         })
         .filter((entry) => entry.score > 0);

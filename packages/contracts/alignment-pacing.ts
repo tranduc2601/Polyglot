@@ -3,6 +3,7 @@ import {
   compareToneContours,
   extractPitchContour,
   normalizeToChaoScale,
+  type PitchPoint,
   type ToneComparisonResult,
 } from "./pitch-tracker.js";
 
@@ -157,32 +158,13 @@ export function extractAlignedWords(
   }));
 }
 
-/**
- * Local energy-based speech activity detector (VAD) for learner PCM recordings.
- */
-export function segmentLearnerSpeechActivity(
-  pcm: Float32Array,
-  sampleRate: number,
-  options?: {
-    frameMs?: number;
-    hopMs?: number;
-    rmsFloorRatio?: number;
-    minSilenceMs?: number;
-    minSegmentMs?: number;
-  },
+function segmentSpeechFromRms(
+  frames: readonly RmsFrame[],
+  threshold: number,
+  peak: number,
+  minSilenceSec = 0.12,
+  minSegSec = 0.05,
 ): SpeechActivitySegment[] {
-  const frameMs = options?.frameMs ?? 20;
-  const hopMs = options?.hopMs ?? 10;
-  const minSilenceSec = (options?.minSilenceMs ?? 120) / 1000;
-  const minSegSec = (options?.minSegmentMs ?? 50) / 1000;
-
-  const { frames, threshold, peak } = computeRmsFrames(
-    pcm,
-    sampleRate,
-    frameMs,
-    hopMs,
-    options?.rmsFloorRatio ?? 0.14,
-  );
   if (!frames.length || peak < 0.008) return [];
 
   const runs: Array<{
@@ -233,6 +215,35 @@ export function segmentLearnerSpeechActivity(
 }
 
 /**
+ * Local energy-based speech activity detector (VAD) for learner PCM recordings.
+ */
+export function segmentLearnerSpeechActivity(
+  pcm: Float32Array,
+  sampleRate: number,
+  options?: {
+    frameMs?: number;
+    hopMs?: number;
+    rmsFloorRatio?: number;
+    minSilenceMs?: number;
+    minSegmentMs?: number;
+  },
+): SpeechActivitySegment[] {
+  const frameMs = options?.frameMs ?? 20;
+  const hopMs = options?.hopMs ?? 10;
+  const minSilenceSec = (options?.minSilenceMs ?? 120) / 1000;
+  const minSegSec = (options?.minSegmentMs ?? 50) / 1000;
+
+  const { frames, threshold, peak } = computeRmsFrames(
+    pcm,
+    sampleRate,
+    frameMs,
+    hopMs,
+    options?.rmsFloorRatio ?? 0.14,
+  );
+  return segmentSpeechFromRms(frames, threshold, peak, minSilenceSec, minSegSec);
+}
+
+/**
  * Projects forced/duration-aligned tokens onto learner recording energy & YIN pitch contour.
  * Directional local diagnostic only (certifiedPronunciationGrade: false).
  */
@@ -242,10 +253,12 @@ export function analyzeWordLevelPacingAndPitch(input: {
   text: string;
   alignment: AudioAlignment;
   targetContourPoints?: readonly number[];
+  precomputedContour?: readonly PitchPoint[];
 }): WordPacingPitchResult {
-  const { pcm, sampleRate, text, alignment, targetContourPoints } = input;
+  const { pcm, sampleRate, text, alignment, targetContourPoints, precomputedContour } = input;
   const words = extractAlignedWords(text, alignment);
-  const segments = segmentLearnerSpeechActivity(pcm, sampleRate);
+  const { frames, threshold, peak } = computeRmsFrames(pcm, sampleRate);
+  const segments = segmentSpeechFromRms(frames, threshold, peak);
 
   if (!words.length || !segments.length) {
     return {
@@ -288,8 +301,7 @@ export function analyzeWordLevelPacingAndPitch(input: {
         ? "too_slow"
         : "steady";
 
-  const { frames, threshold } = computeRmsFrames(pcm, sampleRate);
-  const contour = extractPitchContour(pcm, sampleRate);
+  const contour = precomputedContour ?? extractPitchContour(pcm, sampleRate);
   const chao = normalizeToChaoScale(contour);
   const toneComparison =
     targetContourPoints && targetContourPoints.length > 0

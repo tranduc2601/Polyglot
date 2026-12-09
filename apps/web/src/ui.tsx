@@ -112,7 +112,11 @@ export function LoadState({
 }) {
   const { t } = useApp();
   return loading ? (
-    <p role="status">{t("loading")}</p>
+    <div role="status" className="load-state-skeleton">
+      <span className="visually-hidden">{t("loading")}</span>
+      <span className="skeleton-line is-wide" aria-hidden="true" />
+      <span className="skeleton-line is-short" aria-hidden="true" />
+    </div>
   ) : error ? (
     <Alert>{error}</Alert>
   ) : null;

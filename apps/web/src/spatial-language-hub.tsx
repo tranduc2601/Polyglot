@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { useApp } from "./context.js";
 import {
-  Sparkle,
   ArrowsClockwise,
   Cube,
   Eye,
@@ -46,7 +45,7 @@ export function SpatialLanguageHub({
     detail: string;
   }>({
     title: "Tiếng Việt",
-    ipa: "/tiəŋ˧˦ viət̚˧˨/",
+    ipa: "/tiəŋ³⁵ viət³²ˀ/",
     meaning: "Ngôn ngữ đơn lập, thanh điệu 6 cung bậc phong phú",
     lang: "vi",
     detail: "Âm điệu du dương với hệ thống 5 dấu thanh và nguyên âm đa dạng.",
@@ -87,8 +86,8 @@ export function SpatialLanguageHub({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
-    const initialDist = width / Math.max(height, 1) < 0.9 ? 20 : 16;
-    camera.position.set(0, 4, initialDist);
+    const initialDist = width / Math.max(height, 1) < 0.9 ? 22.5 : 19.2;
+    camera.position.set(0, 3.6, initialDist);
 
     const rawDpr = window.devicePixelRatio || 1;
     let renderer: THREE.WebGLRenderer;
@@ -115,19 +114,40 @@ export function SpatialLanguageHub({
     domElement.style.cursor = "grab";
     domElement.style.touchAction = "none";
 
+    // Procedural Observatory Studio Environment (adds crisp metallic/crystal specular reflections)
+    let studioEnv: THREE.WebGLRenderTarget | null = null;
+    try {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color(0x050914);
+      const keyPanelGeo = new THREE.PlaneGeometry(18, 8);
+      const keyPanelMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide });
+      const keyPanel = new THREE.Mesh(keyPanelGeo, keyPanelMat);
+      keyPanel.position.set(0, 12, 6);
+      keyPanel.lookAt(0, 0, 0);
+      envScene.add(keyPanel);
+      studioEnv = pmrem.fromScene(envScene, 0.04);
+      scene.environment = studioEnv.texture;
+      keyPanelGeo.dispose();
+      keyPanelMat.dispose();
+      pmrem.dispose();
+    } catch {
+      /* Fallback to directional lighting */
+    }
+
     // Lighting (Studio 3-point light)
-    const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0x38bdf8, 2.0);
+    const keyLight = new THREE.DirectionalLight(0x38bdf8, 2.2);
     keyLight.position.set(8, 12, 10);
     scene.add(keyLight);
 
-    const fillLight = new THREE.PointLight(0x34d399, 1.8, 30);
+    const fillLight = new THREE.PointLight(0x34d399, 1.9, 32);
     fillLight.position.set(-8, -4, 6);
     scene.add(fillLight);
 
-    const rimLight = new THREE.PointLight(0xf43f5e, 1.5, 30);
+    const rimLight = new THREE.PointLight(0xe2be68, 1.6, 32);
     rimLight.position.set(6, -8, -6);
     scene.add(rimLight);
 
@@ -135,147 +155,276 @@ export function SpatialLanguageHub({
     const rootGroup = new THREE.Group();
     scene.add(rootGroup);
 
-    // Floor Perspective Grid
-    const grid = new THREE.GridHelper(24, 24, 0x38bdf8, 0x1e293b);
-    grid.position.y = -3.5;
-    (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.25;
-    scene.add(grid);
+    // Sculpted Concentric Observatory Compass Floor Disc
+    const dialCanvas = document.createElement("canvas");
+    dialCanvas.width = 512;
+    dialCanvas.height = 512;
+    const dCtx = dialCanvas.getContext("2d");
+    if (dCtx) {
+      dCtx.clearRect(0, 0, 512, 512);
+      dCtx.strokeStyle = "rgba(125, 211, 252, 0.34)";
+      dCtx.lineWidth = 2;
+      for (const r of [244, 210, 162, 108]) {
+        dCtx.beginPath();
+        dCtx.arc(256, 256, r, 0, Math.PI * 2);
+        dCtx.stroke();
+      }
+      for (let i = 0; i < 36; i++) {
+        const a = (i / 36) * Math.PI * 2;
+        const r0 = i % 3 === 0 ? 194 : 210;
+        dCtx.beginPath();
+        dCtx.moveTo(256 + Math.cos(a) * r0, 256 + Math.sin(a) * r0);
+        dCtx.lineTo(256 + Math.cos(a) * 244, 256 + Math.sin(a) * 244);
+        dCtx.stroke();
+      }
+    }
+    const dialTex = new THREE.CanvasTexture(dialCanvas);
+    dialTex.colorSpace = THREE.SRGBColorSpace;
+    const observatoryDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(8.6, 64),
+      new THREE.MeshBasicMaterial({ map: dialTex, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    observatoryDisc.rotation.x = -Math.PI / 2;
+    observatoryDisc.position.y = -2.85;
+    const observatoryRim = new THREE.Mesh(
+      new THREE.TorusGeometry(8.6, 0.042, 16, 96),
+      new THREE.MeshStandardMaterial({ color: 0xe2be68, metalness: 0.9, roughness: 0.22 }),
+    );
+    observatoryRim.rotation.x = Math.PI / 2;
+    observatoryRim.position.y = -2.85;
+    scene.add(observatoryDisc, observatoryRim);
 
-    // Central Polyglot Sphere Core
+    // Central Faceted Polyglot Sphere Core + Dual Astrolabe Gimbal Rings
     const coreGeo = new THREE.IcosahedronGeometry(2.0, 2);
     const coreMat = new THREE.MeshPhysicalMaterial({
-      color: 0x0f172a,
+      color: 0x0b1224,
       emissive: 0x0284c7,
-      emissiveIntensity: 0.25,
-      roughness: 0.2,
-      metalness: 0.8,
+      emissiveIntensity: 0.34,
+      roughness: 0.14,
+      metalness: 0.75,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.1,
+      clearcoatRoughness: 0.06,
+      iridescence: 0.55,
     });
     const coreMesh = new THREE.Mesh(coreGeo, coreMat);
     rootGroup.add(coreMesh);
 
-    // Outer wire cage
-    const cageGeo = new THREE.IcosahedronGeometry(2.35, 1);
+    const innerCrystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(1.15, 0),
+      new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.75, roughness: 0.08, clearcoat: 1 }),
+    );
+    rootGroup.add(innerCrystal);
+
+    const cageGeo = new THREE.IcosahedronGeometry(2.38, 1);
     const cageMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       wireframe: true,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.12,
     });
     const cageMesh = new THREE.Mesh(cageGeo, cageMat);
     rootGroup.add(cageMesh);
 
-    // 1. Vietnamese Tone Nodes (6 Volumetric Crystal Orbs)
+    const gimbalMat = new THREE.MeshStandardMaterial({ color: 0xe2be68, metalness: 0.92, roughness: 0.18 });
+    const coreRingOuter = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.042, 16, 80), gimbalMat);
+    coreRingOuter.rotation.set(0.55, 0.25, 0);
+    const coreRingInner = new THREE.Mesh(new THREE.TorusGeometry(2.18, 0.030, 14, 72), gimbalMat);
+    coreRingInner.rotation.set(-0.62, 0.4, 0.3);
+    rootGroup.add(coreRingOuter, coreRingInner);
+
+    // 1. Vietnamese Tone Nodes (6 Volumetric Faceted Crystal Prisms + F0 Pitch-Contour Ribbons + Contrast Pill Labels)
     const toneGroup = new THREE.Group();
-    toneGroup.position.set(-5.5, 0.5, 0);
+    toneGroup.position.set(-6.0, 0.90, 0);
     rootGroup.add(toneGroup);
 
     const tones = [
-      { name: "Ngang (-)", pitch: "33 level", color: 0x38bdf8, pos: [0, 1.9, 0] },
-      { name: "Sắc (´)", pitch: "35 rise", color: 0xf43f5e, pos: [1.65, 0.95, 0] },
-      { name: "Huyền (`)", pitch: "21 fall", color: 0x34d399, pos: [-1.65, 0.95, 0] },
-      { name: "Hỏi (ˀ)", pitch: "313 dip", color: 0xa855f7, pos: [-1.4, -1.3, 0] },
-      { name: "Ngã (~)", pitch: "35 glottal", color: 0xec4899, pos: [0, -1.8, 0] },
-      { name: "Nặng (.)", pitch: "21 drop", color: 0xef4444, pos: [1.4, -1.3, 0] },
+      { name: "Ngang", pitch: "33 level", color: 0x38bdf8, css: "#38bdf8", pos: [0, 2.1, 0], curve: [0, 0, 0] },
+      { name: "Sắc", pitch: "35 rise", color: 0xf43f5e, css: "#f43f5e", pos: [1.75, 1.05, 0], curve: [-0.26, 0.06, 0.32] },
+      { name: "Huyền", pitch: "21 fall", color: 0x34d399, css: "#34d399", pos: [-1.75, 1.05, 0], curve: [0.24, 0.02, -0.26] },
+      { name: "Hỏi", pitch: "313 dip", color: 0xa855f7, css: "#a855f7", pos: [-1.78, -1.12, 0], curve: [0.20, -0.26, 0.16] },
+      { name: "Ngã", pitch: "35 glottal", color: 0xec4899, css: "#ec4899", pos: [0, -1.92, 0], curve: [-0.18, 0.18, 0.28] },
+      { name: "Nặng", pitch: "21 drop", color: 0xef4444, css: "#ef4444", pos: [1.78, -1.12, 0], curve: [0.16, -0.14, -0.28] },
     ];
 
     const toneMeshes: THREE.Mesh[] = [];
     tones.forEach((tone) => {
-      const geo = new THREE.IcosahedronGeometry(0.52, 1);
+      const geo = new THREE.OctahedronGeometry(0.46, 0);
+      geo.scale(0.85, 1.38, 0.85);
       const mat = new THREE.MeshPhysicalMaterial({
         color: tone.color,
         emissive: tone.color,
-        emissiveIntensity: 0.45,
-        roughness: 0.12,
-        metalness: 0.1,
+        emissiveIntensity: 0.48,
+        roughness: 0.10,
+        metalness: 0.14,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.90,
         clearcoat: 1.0,
-        clearcoatRoughness: 0.08,
-        iridescence: 0.4,
+        clearcoatRoughness: 0.06,
+        iridescence: 0.52,
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(tone.pos[0]!, tone.pos[1]!, tone.pos[2]!);
       mesh.userData.baseY = mesh.position.y;
       toneGroup.add(mesh);
       toneMeshes.push(mesh);
+
+      // Thick 3D F0 Pitch Contour Ribbon + Crisp Sprite Label
+      const px = tone.pos[0]!;
+      const py = tone.pos[1]! - 0.72;
+      const pz = tone.pos[2]!;
+      const f0Curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(px - 0.54, py + tone.curve[0]!, pz),
+        new THREE.Vector3(px, py + tone.curve[1]!, pz + 0.10),
+        new THREE.Vector3(px + 0.54, py + tone.curve[2]!, pz),
+      ]);
+      const ribbonMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(f0Curve, 22, 0.068, 12, false),
+        new THREE.MeshBasicMaterial({ color: tone.color }),
+      );
+      toneGroup.add(ribbonMesh);
+
+      const lblCanvas = document.createElement("canvas");
+      lblCanvas.width = 320;
+      lblCanvas.height = 88;
+      const lCtx = lblCanvas.getContext("2d");
+      if (lCtx) {
+        lCtx.fillStyle = "rgba(7, 11, 22, 0.96)";
+        lCtx.beginPath();
+        lCtx.roundRect(6, 6, 308, 76, 38);
+        lCtx.fill();
+        lCtx.strokeStyle = tone.css;
+        lCtx.lineWidth = 4;
+        lCtx.stroke();
+        lCtx.fillStyle = tone.css;
+        lCtx.beginPath();
+        lCtx.arc(48, 44, 11, 0, Math.PI * 2);
+        lCtx.fill();
+        lCtx.font = "bold 40px Inter, system-ui, sans-serif";
+        lCtx.fillStyle = "#ffffff";
+        lCtx.textAlign = "center";
+        lCtx.textBaseline = "middle";
+        lCtx.fillText(tone.name, 182, 45);
+      }
+      const lblTex = new THREE.CanvasTexture(lblCanvas);
+      lblTex.colorSpace = THREE.SRGBColorSpace;
+      const lblSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lblTex, transparent: true }));
+      lblSprite.position.set(px, py - 0.68, pz);
+      lblSprite.scale.set(2.35, 0.62, 1);
+      toneGroup.add(lblSprite);
     });
 
-    // 2. Chinese 3D Radical Exploder (Exploded Hanzi CAD model)
+    // 2. Chinese 3D Radical Exploder (Self-lit Face-On Hanzi CAD Plaques with Crisp Vector 讠)
     const radicalGroup = new THREE.Group();
-    radicalGroup.position.set(5.5, 0.5, 0);
+    radicalGroup.position.set(5.85, 0.72, 0.6);
     rootGroup.add(radicalGroup);
 
-    // Three depth layers for Hanzi "语" (Speech + Five + Mouth)
     const radicalLayers = [
-      { label: "讠(Ngôn)", zOffset: -1.2, color: 0xf43f5e, w: 1.2, h: 2.2 },
-      { label: "五 (Ngũ)", zOffset: 0.0, color: 0x60a5fa, w: 1.4, h: 1.1 },
-      { label: "口 (Khẩu)", zOffset: 1.2, color: 0xf8fafc, w: 1.3, h: 1.1 },
+      { label: "讠 (Ngôn)", zOffset: -0.65, strokeColor: "#f43f5e", w: 2.65, h: 2.75 },
+      { label: "五 (Ngũ)", zOffset: 0.0, strokeColor: "#60a5fa", w: 2.40, h: 2.40 },
+      { label: "口 (Khẩu)", zOffset: 0.65, strokeColor: "#e2be68", w: 2.40, h: 2.40 },
     ];
 
-    const FONT_STACK =
-      '"Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+    const CJK_FONT_STACK =
+      '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Heiti SC", "Segoe UI", sans-serif';
+    const UI_FONT_STACK =
+      '"Inter", "Segoe UI", system-ui, -apple-system, sans-serif';
 
     const radicalMeshes: THREE.Mesh[] = [];
     radicalLayers.forEach((layer, idx) => {
       const canvas = document.createElement("canvas");
-      canvas.width = 512;
-      canvas.height = 512;
+      canvas.width = 1024;
+      canvas.height = 1024;
       const ctx = canvas.getContext("2d");
       if (ctx) {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
-        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        const bgGrad = ctx.createLinearGradient(0, 0, 1024, 1024);
+        bgGrad.addColorStop(0, "rgba(22, 34, 62, 0.96)");
+        bgGrad.addColorStop(1, "rgba(9, 14, 28, 0.98)");
+        ctx.fillStyle = bgGrad;
         ctx.beginPath();
-        ctx.roundRect(24, 24, 464, 464, 56);
+        ctx.roundRect(28, 28, 968, 968, 108);
         ctx.fill();
 
-        ctx.strokeStyle = "#f43f5e";
+        ctx.strokeStyle = layer.strokeColor;
+        ctx.lineWidth = 26;
+        ctx.stroke();
+
+        const glyph = layer.label.split(" ")[0]!;
+        if (glyph === "讠") {
+          // Architectural brush stroke geometry for simplified Speech Radical 讠 (clear top dot + horizontal shoulder + vertical hook)
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 58;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          // Top diagonal dot
+          ctx.beginPath();
+          ctx.moveTo(455, 165);
+          ctx.lineTo(548, 232);
+          ctx.stroke();
+          // Horizontal break, vertical stem, and upward right tick
+          ctx.beginPath();
+          ctx.moveTo(350, 325);
+          ctx.lineTo(525, 325);
+          ctx.lineTo(525, 535);
+          ctx.lineTo(665, 445);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = `700 440px ${CJK_FONT_STACK}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(glyph, 512, 335, 820);
+        }
+
+        ctx.fillStyle = "rgba(7, 11, 22, 0.96)";
+        ctx.beginPath();
+        ctx.roundRect(72, 625, 880, 275, 76);
+        ctx.fill();
+        ctx.strokeStyle = layer.strokeColor;
         ctx.lineWidth = 14;
         ctx.stroke();
 
         ctx.fillStyle = "#ffffff";
-        ctx.font = `bold 180px ${FONT_STACK}`;
+        ctx.font = `700 182px ${UI_FONT_STACK}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(layer.label.split(" ")[0]!, 256, 230);
-
-        ctx.fillStyle = "rgba(96, 165, 250, 0.92)";
-        ctx.font = `bold 46px ${FONT_STACK}`;
-        ctx.fillText(layer.label.split(" ")[1] || "", 256, 380);
+        ctx.fillText(layer.label.split(" ")[1] || "", 512, 766, 820);
       }
       const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
       texture.generateMipmaps = true;
-      // Realistic volumetric block: thickness 0.55 instead of razor-thin 0.15 sheet
-      const geo = new THREE.BoxGeometry(layer.w, layer.h, 0.55);
-      const mat = new THREE.MeshPhysicalMaterial({
+      const geo = new THREE.PlaneGeometry(layer.w, layer.h);
+      const plaqueMat = new THREE.MeshStandardMaterial({
         map: texture,
+        emissiveMap: texture,
+        emissive: new THREE.Color(0xffffff),
+        emissiveIntensity: 0.65,
         color: 0xffffff,
-        roughness: 0.18,
-        metalness: 0.15,
+        roughness: 0.25,
+        metalness: 0.08,
         transparent: true,
-        opacity: 0.92,
-        clearcoat: 0.9,
-        clearcoatRoughness: 0.08,
-        iridescence: 0.35,
+        alphaTest: 0.04,
+        side: THREE.DoubleSide,
       });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(idx === 0 ? -1.0 : 0.8, idx === 1 ? 0.7 : -0.6, layer.zOffset);
+      const mesh = new THREE.Mesh(geo, plaqueMat);
+      mesh.position.set(idx === 0 ? -1.35 : 1.18, idx === 0 ? -0.15 : idx === 1 ? 1.15 : -1.15, layer.zOffset);
       radicalGroup.add(mesh);
       radicalMeshes.push(mesh);
     });
 
-    // Orbital dust ring
-    const ringGeo = new THREE.TorusGeometry(8.5, 0.04, 16, 100);
-    const ringMat = new THREE.MeshBasicMaterial({
+    // Coplanar Observatory Framing Ring cleanly below all tones and plaques
+    const ringGeo = new THREE.TorusGeometry(8.8, 0.036, 16, 120);
+    const ringMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.4,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.45,
+      metalness: 0.7,
+      roughness: 0.2,
     });
     const orbitRing = new THREE.Mesh(ringGeo, ringMat);
-    orbitRing.rotation.x = Math.PI / 2.3;
+    orbitRing.rotation.x = Math.PI / 2.02;
+    orbitRing.position.y = -2.75;
     rootGroup.add(orbitRing);
 
     // Pointer Drag Interaction
@@ -409,18 +558,21 @@ export function SpatialLanguageHub({
         rootGroup.rotation.y += 0.24 * delta;
         coreMesh.rotation.y = -currentElapsed * 0.2;
         cageMesh.rotation.y = currentElapsed * 0.15;
+        coreRingOuter.rotation.y = currentElapsed * 0.35;
+        coreRingInner.rotation.y = -currentElapsed * 0.48;
       }
 
       // Animate tone nodes gently
       toneMeshes.forEach((mesh, i) => {
-        mesh.rotation.x = reducedMotion ? 0 : currentElapsed + i;
+        mesh.rotation.x = reducedMotion ? 0 : currentElapsed * 0.5 + i;
         mesh.rotation.y = reducedMotion ? 0 : currentElapsed * 0.8 + i;
         mesh.position.y = mesh.userData.baseY + (reducedMotion ? 0 : Math.sin(currentElapsed * 2 + i) * 0.08);
       });
 
-      // Animate radical explosion distance based on explodeRatio
+      // Animate radical explosion distance and keep plaques face-on toward camera
+      radicalGroup.rotation.y = -rootGroup.rotation.y;
       radicalMeshes.forEach((mesh, idx) => {
-        const baseZ = idx === 0 ? -1.2 : idx === 1 ? 0.0 : 1.2;
+        const baseZ = idx === 0 ? -0.65 : idx === 1 ? 0.0 : 0.65;
         mesh.position.z = THREE.MathUtils.lerp(
           mesh.position.z,
           baseZ * (1 + hubStateRef.current.explodeRatio * 2.5),
@@ -479,7 +631,7 @@ export function SpatialLanguageHub({
       domElement.removeEventListener("click", onCanvasClick);
       resizeObserver.disconnect();
 
-      disposeScene(scene);
+      disposeScene(scene, studioEnv ? [studioEnv] : []);
       renderer.dispose();
       if (domElement.parentElement) {
         domElement.parentElement.removeChild(domElement);
@@ -502,8 +654,8 @@ export function SpatialLanguageHub({
     if (!refs) return;
 
     if (focus === "overview") {
-      refs.targetCamPos.set(0, 4, 16);
-      refs.targetLookAt.set(0, 0, 0);
+      refs.targetCamPos.set(0, 3.6, 19.2);
+      refs.targetLookAt.set(0, -0.25, 0);
       setSelectedNode({
         title: "Language Atlas 3D",
         ipa: "/'pɒliɡlɒt/",
@@ -512,8 +664,8 @@ export function SpatialLanguageHub({
         detail: "Tương tác ba chiều với thanh điệu, cấu trúc câu và phép phân tích bộ thủ Hán tự.",
       });
     } else if (focus === "vi") {
-      refs.targetCamPos.set(-5.5, 2.0, 7.5);
-      refs.targetLookAt.set(-5.5, 0.5, 0);
+      refs.targetCamPos.set(-6.0, 2.1, 7.8);
+      refs.targetLookAt.set(-6.0, 0.9, 0);
       setSelectedNode({
         title: "Thanh điệu Tiếng Việt (6 Cung Bậc)",
         ipa: "[a] [á] [à] [ả] [ã] [ạ]",
@@ -522,7 +674,7 @@ export function SpatialLanguageHub({
         detail: "Mỗi thanh điệu mang đường cong cao độ (F0 contour) đặc thù biểu thị ý nghĩa độc lập.",
       });
     } else if (focus === "en") {
-      refs.targetCamPos.set(0, 2.0, 7.5);
+      refs.targetCamPos.set(0, 2.0, 7.8);
       refs.targetLookAt.set(0, 0, 0);
       setSelectedNode({
         title: "English Linguistic Core",
@@ -532,11 +684,11 @@ export function SpatialLanguageHub({
         detail: "Vowel reduction (Schwa /ə/) and connected speech assimilation in real dialogue.",
       });
     } else if (focus === "zh" || focus === "explode") {
-      refs.targetCamPos.set(5.5, 2.0, 7.5);
-      refs.targetLookAt.set(5.5, 0.5, 0);
+      refs.targetCamPos.set(5.85, 2.0, 7.8);
+      refs.targetLookAt.set(5.85, 0.72, 0);
       setSelectedNode({
         title: "Hán tự 3D: Bộ Ngôn 讠+ Ngũ 五 + Khẩu 口 = Ngữ 语",
-        ipa: "/y˧˥/ (yǔ)",
+        ipa: "/y²¹⁴/ (yǔ)",
         meaning: "Phân rã không gian 3 chiều của cấu trúc chữ hình thanh",
         lang: "zh",
         detail: "Bộ Ngôn chỉ ý nghĩa (lời nói), Ngũ chỉ âm đọc, Khẩu diễn tả cơ quan phát âm.",
@@ -561,15 +713,14 @@ export function SpatialLanguageHub({
       <div className="spatial-hub-header">
         <div className="hub-title-block">
           <div className="hub-badge">
-            <Sparkle size={13} weight="fill" />
-            <span>POLYGLOT · 3D LAB</span>
+            <span>{locale === "vi" ? "Ngữ âm 3D" : locale === "zh" ? "3D 语音实验室" : "3D Phonetics"}</span>
           </div>
           <h3>
             {locale === "vi"
-              ? "Trạm Nghiên cứu Ngôn ngữ Không gian 3D"
+              ? "Mô hình Thanh điệu & Ngữ âm 3D"
               : locale === "zh"
-                ? "3D 空间语言实验室"
-                : "3D Spatial Language Hub"}
+                ? "3D 声调曲线与发音参考"
+                : "3D Tone & Phonetics Reference"}
           </h3>
         </div>
 
@@ -661,7 +812,7 @@ export function SpatialLanguageHub({
 
           {activeFocus === "vi" && (
             <div className="tone-audition-box">
-              <span className="audition-label">Âm vang cao độ F0 (Web Audio):</span>
+              <span className="audition-label">{locale === "vi" ? "Âm mẫu F0:" : locale === "zh" ? "F0 参考音频：" : "F0 Pitch Reference:"}</span>
               <div className="tone-pill-row">
                 {[
                   { name: "Ngang", key: "ngang", pitch: "33" },
@@ -736,7 +887,7 @@ export function SpatialLanguageHub({
               <span className="card-lang-badge vi-badge">TIẾNG VIỆT</span>
               <div className="glyph-3d-symbol">Trí</div>
               <h5>Trí tuệ</h5>
-              <p className="card-phonetic">/ʈi˧˦ twê˧˨/</p>
+              <p className="card-phonetic">/ʈi³⁵ twe³²ˀ/</p>
               <div className="flip-prompt">
                 <Eye size={14} />
                 <span>Nhấn để lật 3D xem ngữ nghĩa</span>

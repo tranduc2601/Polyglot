@@ -63,7 +63,7 @@ export function Auth({
           className={register ? "selected" : ""}
           onClick={() => updateField("register", true)}
         >
-          <AppIcon name="sparkles" size={15} />
+          <AppIcon name="shield" size={15} />
           <span>{t("createAccount")}</span>
         </button>
       </div>
@@ -191,11 +191,11 @@ export function Auth({
           className="primary auth-submit-btn"
           disabled={busy}
         >
-          <AppIcon name={register ? "rocket" : "arrow-right"} size={16} />
+          <AppIcon name={register ? "user" : "arrow-right"} size={16} />
           <span>{busy ? t("loading") : t(register ? "register" : "login")}</span>
         </button>
       </form>
-      <p className="muted auth-age-notice">{t("ageNotice")}</p>
+      {register && <p className="muted auth-age-notice">{t("ageNotice")}</p>}
     </div>
   );
 }

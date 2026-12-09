@@ -11,7 +11,7 @@ import {
 } from "./ui.js";
 import { AttemptForm } from "./lesson.js";
 import { ChineseInput } from "./chinese-input.js";
-import type { Question } from "../../../packages/contracts/index.js";
+import type { Question, Locale } from "../../../packages/contracts/index.js";
 import type {
   RankingPreference,
   RankingPreferenceInput,
@@ -29,11 +29,24 @@ import { MediaPreflight, type PracticeMediaHandle } from "./media-preflight.js";
 import { MatchmakingSafetyStatus } from "./matchmaking-safety-status.js";
 import { CommunityCueCards } from "./community-cue-cards.js";
 import { AppIcon } from "./app-icons.js";
-import { LivingFlameEffect } from "./living-flame-effect.js";
 import { SkipForwardIcon as SkipForward } from "@phosphor-icons/react/dist/icons/SkipForward";
 import { PhoneDisconnectIcon as PhoneDisconnect } from "@phosphor-icons/react/dist/icons/PhoneDisconnect";
 import { FlagIcon as Flag } from "@phosphor-icons/react/dist/icons/Flag";
 import { ProhibitIcon as Prohibit } from "@phosphor-icons/react/dist/icons/Prohibit";
+function localizeFormChip(flag: string, locale: Locale): string {
+  const norm = flag.trim().toUpperCase();
+  if (locale === "vi") {
+    if (norm === "W") return "T";
+    if (norm === "D") return "H";
+    if (norm === "L") return "B";
+  } else if (locale === "zh") {
+    if (norm === "W") return "胜";
+    if (norm === "D") return "平";
+    if (norm === "L") return "负";
+  }
+  return flag;
+}
+
 type Match = {
   id: string;
   mode: string;
@@ -54,8 +67,10 @@ type QueueState = {
 };
 type Message = { id: string; userId: string; text: string; createdAt: string };
 export function Practice() {
-  const { t, user, locale } = useApp();
-  const [language, setLanguage] = useState<string | null>("en"),
+  const { t, user, locale, activeCourseLanguage } = useApp();
+  const [language, setLanguage] = useState<string | null>(() =>
+    activeCourseLanguage === "zh" ? "zh" : "en",
+  ),
     [mode, setMode] = useState("practice"),
     [state, setState] = useState<QueueState | null>(null),
     [messages, setMessages] = useState<Message[]>([]),
@@ -238,37 +253,6 @@ export function Practice() {
           </h2>
           <MatchmakingSafetyStatus state={state} locale={locale} />
 
-          {/* Practice Room Modalities Showcase */}
-          <div className="practice-modality-showcase" aria-label="Room Modalities">
-            <div className="modality-card">
-              <span className="modality-icon">
-                <AppIcon name="message" tone="cyan" size={20} />
-              </span>
-              <div className="modality-info">
-                <strong>{locale === "vi" ? "Phòng Chat & Gõ" : locale === "zh" ? "文本聊天室" : "Text Room"}</strong>
-                <small>{locale === "vi" ? "Luyện phản xạ gõ & Pinyin" : locale === "zh" ? "键盘拼音实时输入" : "Typing & Pinyin IME"}</small>
-              </div>
-            </div>
-            <div className="modality-card">
-              <span className="modality-icon">
-                <AppIcon name="mic" tone="rose" size={20} />
-              </span>
-              <div className="modality-info">
-                <strong>{locale === "vi" ? "Phòng Đàm Thoại" : locale === "zh" ? "实时语音室" : "Audio Room"}</strong>
-                <small>{locale === "vi" ? "Khử ồn & đo tín hiệu Mic" : locale === "zh" ? "降噪与麦克风电平" : "Noise reduction & Mic"}</small>
-              </div>
-            </div>
-            <div className="modality-card">
-              <span className="modality-icon">
-                <AppIcon name="video" tone="cyan" size={20} />
-              </span>
-              <div className="modality-info">
-                <strong>{locale === "vi" ? "Phòng Video & CC" : locale === "zh" ? "视频与字幕室" : "Video Room"}</strong>
-                <small>{locale === "vi" ? "Hình ảnh 1:1 & Phụ đề Live" : locale === "zh" ? "1对1视频与实时双语字幕" : "1:1 Cam & Live CC"}</small>
-              </div>
-            </div>
-          </div>
-
           <label>
             {t("language")}
             <select
@@ -278,8 +262,12 @@ export function Practice() {
                 setLanguage(e.target.value === "auto" ? null : e.target.value)
               }
             >
-              <option value="en">English</option>
-              <option value="zh">中文</option>
+              <option value="en">
+                {locale === "vi" ? "Tiếng Anh (English)" : locale === "zh" ? "英语 (English)" : "English"}
+              </option>
+              <option value="zh">
+                {locale === "vi" ? "Tiếng Trung (中文)" : locale === "zh" ? "中文" : "Chinese (中文)"}
+              </option>
               <option value="auto">{t("randomLanguage")}</option>
             </select>
           </label>
@@ -351,22 +339,9 @@ export function Practice() {
                 </p>
               </div>
             </div>
-          ) : (
-            <div className="practice-fairplay-guidance">
-              <span className="guidance-icon">
-                <AppIcon name="shield" tone="cyan" size={18} />
-              </span>
-              <span>
-                {locale === "vi"
-                  ? "Hệ thống ghép phòng 1:1 công bằng — Vui lòng sẵn sàng khi tìm thấy bạn cùng luyện tập."
-                  : locale === "zh"
-                    ? "1对1公平配对环境 — 匹配成功后请保持就绪。"
-                    : "Fair 1:1 matchmaking — Please stay ready when a practice partner is found."}
-              </span>
-            </div>
-          )}
+          ) : null}
 
-          {/* Compact Fair-Play Status Chips + Expandable Policy */}
+          {/* Fair-Play Policy Summary & Details */}
           <div
             className="practice-fairplay-rules-panel card"
             data-testid="matchmaking-rules-panel"
@@ -389,14 +364,14 @@ export function Practice() {
               </span>
               <span className="icon-chip">
                 <AppIcon name="globe" tone="emerald" size={14} />
-                <span>{locale === "vi" ? "Không khóa oan Shared IP" : locale === "zh" ? "共享 IP 豁免" : "Shared IP Safe"}</span>
+                <span>{locale === "vi" ? "An toàn mạng dùng chung" : locale === "zh" ? "共享网络豁免" : "Shared network safe"}</span>
               </span>
             </div>
             <details style={{ fontSize: "12.5px", lineHeight: "1.55" }}>
               <summary className="clean-details-summary" style={{ fontWeight: 600, color: "var(--muted)" }}>
                 <AppIcon name="chevron-right" size={14} className="details-chevron" />
                 <span>
-                  {locale === "vi" ? "Chi tiết quy tắc an toàn & ghép trận" : locale === "zh" ? "查看安全与匹配规则详情" : "Matchmaking & safety policy details"}
+                  {locale === "vi" ? "Quy tắc an toàn & ghép phòng" : locale === "zh" ? "安全与匹配规则" : "Matchmaking & safety policy"}
                 </span>
               </summary>
               <div style={{ display: "grid", gap: "6px", marginTop: "8px" }}>
@@ -414,10 +389,10 @@ export function Practice() {
                   <AppIcon name="globe" tone="emerald" size={14} style={{ marginTop: "3px" }} />
                   <span>
                     {locale === "vi"
-                      ? "Mạng dùng chung (Shared IP) chỉ dùng đối chiếu, không khóa người dùng chung mạng."
+                      ? "Mạng dùng chung (Wi-Fi/trường học) chỉ dùng đối chiếu, không khóa nhầm học viên cùng mạng."
                       : locale === "zh"
-                        ? "共享 IP 仅作证据参考，不连带锁定同网段其他用户。"
-                        : "Shared IP networks are used as evidence only, never for collateral bans."}
+                        ? "共享网络仅作证据参考，不连带锁定同网络其他学员。"
+                        : "Shared networks are used as evidence only, never for collateral locks."}
                   </span>
                 </div>
                 <div style={{ display: "flex", alignItems: "flex-start", gap: "8px", color: "var(--accent-text)" }}>
@@ -435,12 +410,23 @@ export function Practice() {
           </div>
         </section>
         <section className="card room-card">
-          <div className="room-heading">
-            <Badge>{match?.language.toUpperCase() ?? t("message")}</Badge>
-          </div>
+          {match && (
+            <div className="room-heading">
+              <Badge>{match.language.toUpperCase()}</Badge>
+            </div>
+          )}
           <MediaPreflight key={user.id} ref={media} room={match} actions={roomActions} waiting={!!state?.ticket && ["queued", "offered", "accepted"].includes(state.ticket.state)} />
           {!match ? (
-            <Empty>{t("waiting")}</Empty>
+            <Empty>
+              {state?.ticket &&
+              ["queued", "offered", "accepted"].includes(state.ticket.state)
+                ? t("waiting")
+                : locale === "vi"
+                  ? "Chọn ngôn ngữ & chế độ bên trái, rồi bấm 'Tìm người luyện' để ghép phòng 1:1."
+                  : locale === "zh"
+                    ? "在左侧选择语言和模式并点击“寻找练习伙伴”开始 1 对 1 匹配。"
+                    : "Choose a mode on the left and click 'Find practice partner' to join a 1:1 session."}
+            </Empty>
           ) : (
             <>
               <h2>
@@ -838,7 +824,7 @@ export function Rankings() {
           >
             <span className="pill-flag">EN</span>
             <span className="pill-title">{copy.en}</span>
-            <span className="pill-sub">English Track</span>
+            <span className="pill-sub">CEFR A1–C2</span>
           </button>
           <button
             type="button"
@@ -850,7 +836,7 @@ export function Rankings() {
           >
             <span className="pill-flag">ZH</span>
             <span className="pill-title">{copy.zh}</span>
-            <span className="pill-sub">中文榜单</span>
+            <span className="pill-sub">HSK 1–6+</span>
           </button>
         </div>
         {/* Hidden accessible fallback select for screen readers & existing automated checks */}
@@ -938,7 +924,11 @@ export function Rankings() {
             <span className="icon-chip">
               <AppIcon name="trophy" tone="rose" size={14} />
               <span>
-                {personal.wins}W · {personal.draws}D · {personal.losses}L ({personal.winRate}%)
+                {locale === "vi"
+                  ? `${personal.wins}T · ${personal.draws}H · ${personal.losses}B (${personal.winRate}%)`
+                  : locale === "zh"
+                    ? `${personal.wins}胜 · ${personal.draws}平 · ${personal.losses}负 (${personal.winRate}%)`
+                    : `${personal.wins}W · ${personal.draws}D · ${personal.losses}L (${personal.winRate}%)`}
               </span>
             </span>
             <span className="icon-chip">
@@ -956,7 +946,7 @@ export function Rankings() {
               {personal.recentForm.length > 0 ? (
                 personal.recentForm.map((f, idx) => (
                   <span key={idx} className={`form-chip form-${f}`}>
-                    {f}
+                    {localizeFormChip(f, locale)}
                   </span>
                 ))
               ) : (
@@ -989,15 +979,29 @@ export function Rankings() {
                   </div>
                   <strong style={{ fontSize: "1.05rem", overflowWrap: "anywhere" }}>{r.name}</strong>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-                    <span className="elo-pill">{ins ? `${ins.rating} Elo` : `${r.points} pts`}</span>
-                    <small>{r.points} pts · {r.matches} {copy.matches}</small>
+                    <span className="elo-pill">
+                      {ins
+                        ? `${ins.rating} Elo`
+                        : `${r.points} ${locale === "vi" ? "điểm" : locale === "zh" ? "分" : "pts"}`}
+                    </span>
+                    <small>
+                      {r.points} {locale === "vi" ? "điểm" : locale === "zh" ? "分" : "pts"} · {r.matches} {copy.matches}
+                    </small>
                   </div>
                   {ins && (
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
-                      <small>{ins.wins}W-{ins.draws}D-{ins.losses}L</small>
+                      <small>
+                        {locale === "vi"
+                          ? `${ins.wins}T-${ins.draws}H-${ins.losses}B`
+                          : locale === "zh"
+                            ? `${ins.wins}胜-${ins.draws}平-${ins.losses}负`
+                            : `${ins.wins}W-${ins.draws}D-${ins.losses}L`}
+                      </small>
                       <div className="form-badges">
                         {ins.recentForm.map((f, fi) => (
-                          <span key={fi} className={`form-chip form-${f}`}>{f}</span>
+                          <span key={fi} className={`form-chip form-${f}`}>
+                            {localizeFormChip(f, locale)}
+                          </span>
                         ))}
                       </div>
                     </div>
@@ -1043,21 +1047,21 @@ export function Rankings() {
                     >
                       <td className="td-rank">
                         {isTop1 ? (
-                          <span className="medal-badge gold-medal" title="Top 1 Champion">
+                          <span className="medal-badge gold-medal" title={locale === "vi" ? "Hạng 1" : locale === "zh" ? "第 1 名" : "1st Place"}>
                             <span className="medal-icon">
                               <AppIcon name="medal" tone="rose" size={15} />
                             </span>
                             <span className="medal-num">01</span>
                           </span>
                         ) : isTop2 ? (
-                          <span className="medal-badge silver-medal" title="Top 2 Runner-up">
+                          <span className="medal-badge silver-medal" title={locale === "vi" ? "Hạng 2" : locale === "zh" ? "第 2 名" : "2nd Place"}>
                             <span className="medal-icon">
                               <AppIcon name="medal" tone="sapphire" size={15} />
                             </span>
                             <span className="medal-num">02</span>
                           </span>
                         ) : isTop3 ? (
-                          <span className="medal-badge bronze-medal" title="Top 3 Finalist">
+                          <span className="medal-badge bronze-medal" title={locale === "vi" ? "Hạng 3" : locale === "zh" ? "第 3 名" : "3rd Place"}>
                             <span className="medal-icon">
                               <AppIcon name="medal" tone="pearl" size={15} />
                             </span>
@@ -1088,7 +1092,7 @@ export function Rankings() {
                       </td>
                       <td className="td-streak">
                         <span className="streak-badge">
-                          <LivingFlameEffect streakDays={streak} size="xs" showNumber={false} />
+                          <AppIcon name="flame" tone="crimson" size={14} />
                           <span className="streak-days">{streak}</span>
                         </span>
                       </td>

@@ -14,6 +14,7 @@ import { useApp } from "./context.js";
 import { Alert } from "./ui.js";
 import { text } from "./i18n.js";
 import { curriculumCopy } from "./curriculum-copy.js";
+import { AppIcon } from "./app-icons.js";
 
 interface IconProps {
   size?: number;
@@ -22,53 +23,12 @@ interface IconProps {
   className?: string;
 }
 
-function BookOpen({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M224,48H160a40,40,0,0,0-32,16A40,40,0,0,0,96,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H96a24,24,0,0,1,24,24,8,8,0,0,0,16,0,24,24,0,0,1,24-24h64a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM96,192H32V64H96a24,24,0,0,1,24,24V200A39.81,39.81,0,0,0,96,192Zm128,0H160a39.81,39.81,0,0,0-24,8V88a24,24,0,0,1,24-24h64Z" />
-    </svg>
-  );
-}
-
-function CaretDown({ size = 16, color = "currentColor", className }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} className={className} aria-hidden="true">
-      <path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z" />
-    </svg>
-  );
-}
-
-function CaretLeft({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M165.66,202.34a8,8,0,0,1-11.32,0l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,120l74.35,74.34A8,8,0,0,1,165.66,202.34Z" />
-    </svg>
-  );
-}
-
-function CaretRight({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z" />
-    </svg>
-  );
-}
-
-function CheckCircle({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z" />
-    </svg>
-  );
-}
-
-function Sparkle({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M213.85,125.46l-46.72-17.52L149.61,61.22a16,16,0,0,0-30.08,0L102,107.94,55.33,125.46a16,16,0,0,0,0,30.08l46.72,17.52,17.52,46.72a16,16,0,0,0,30.08,0l17.52-46.72,46.72-17.52a16,16,0,0,0,0-30.08Z" />
-    </svg>
-  );
-}
+const BookOpen = ({ size = 16, color, className }: IconProps) => <AppIcon name="book-open" size={size} color={color} className={className} />;
+const CaretDown = ({ size = 16, color, className }: IconProps) => <AppIcon name="chevron-down" size={size} color={color} className={className} />;
+const CaretLeft = ({ size = 16, color, className }: IconProps) => <AppIcon name="chevron-left" size={size} color={color} className={className} />;
+const CaretRight = ({ size = 16, color, className }: IconProps) => <AppIcon name="chevron-right" size={size} color={color} className={className} />;
+const CheckCircle = ({ size = 16, color, className }: IconProps) => <AppIcon name="check-circle" size={size} color={color} className={className} />;
+const Sparkle = ({ size = 16, color, className }: IconProps) => <AppIcon name="compass" size={size} color={color} className={className} />;
 
 export interface SupplementalLessonsSectionProps {
   courseId: string;

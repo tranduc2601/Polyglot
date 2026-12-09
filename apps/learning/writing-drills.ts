@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import type { ContentLesson } from "./content.js";
 import type {
   TargetCharacter,
@@ -18,21 +19,41 @@ type CharacterIndex = {
   words: Record<string, string[][]>;
 };
 let cached: CharacterIndex | undefined;
+let preloadPromise: Promise<void> | undefined;
+
+function parseCharacterIndex(raw: string): CharacterIndex {
+  const index = JSON.parse(raw) as CharacterIndex;
+  if (
+    index.schemaVersion !== 1 ||
+    !/^[a-f0-9]{64}$/.test(index.sourceRevision)
+  )
+    throw Error("Invalid writing metadata");
+  return index;
+}
+
+export function preloadWritingCharacterIndex(): Promise<void> {
+  if (cached) return Promise.resolve();
+  return (preloadPromise ??= readFile(
+    new URL("./writing-character-index.json", import.meta.url),
+    "utf8",
+  )
+    .then((raw) => {
+      cached = parseCharacterIndex(raw);
+    })
+    .catch(() => {
+      preloadPromise = undefined;
+    }));
+}
+
 function characterIndex() {
   if (cached) return cached;
   try {
-    const index = JSON.parse(
+    return (cached = parseCharacterIndex(
       readFileSync(
         new URL("./writing-character-index.json", import.meta.url),
         "utf8",
       ),
-    ) as CharacterIndex;
-    if (
-      index.schemaVersion !== 1 ||
-      !/^[a-f0-9]{64}$/.test(index.sourceRevision)
-    )
-      throw Error("Invalid writing metadata");
-    return (cached = index);
+    ));
   } catch {
     return {
       schemaVersion: 1,

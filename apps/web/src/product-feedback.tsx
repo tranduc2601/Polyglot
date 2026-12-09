@@ -281,8 +281,16 @@ export function ProductFeedbackForm() {
           </select>
         </label>
         <label>
-          {copy.message}
+          <span className="field-label-text">{copy.message}</span>
           <textarea
+            aria-label={copy.message}
+            placeholder={
+              locale === "vi"
+                ? "Chia sẻ điều bạn muốn cải thiện (tối thiểu 10 ký tự)..."
+                : locale === "zh"
+                  ? "写下您的建议或遇到的问题（至少 10 个字）..."
+                  : "Share your suggestion or issue (min 10 characters)..."
+            }
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             required

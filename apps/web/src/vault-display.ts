@@ -65,6 +65,7 @@ export function formatVaultDisplayExcerpt(
   pillar?: VaultPillarText,
   locale = "en",
 ): string {
+  const hadDanglingHyphen = /-\s*$/.test(resource.excerpt);
   let cleaned = resource.excerpt
     .replace(/[A-Za-z]:\\(?:[^\s`"'<>|)\]]+)/g, "")
     .replace(/TaiLieu\/[^\s|]+/gi, "")
@@ -105,6 +106,9 @@ export function formatVaultDisplayExcerpt(
     if (topic.length >= 10) cleaned = topic;
   }
 
+  if (hadDanglingHyphen && cleaned.length >= 16 && !/[.…]$/.test(cleaned)) {
+    cleaned = `${cleaned}…`;
+  }
   if (cleaned.length >= 16) return cleaned;
   const fallbackDesc =
     pillar?.desc[locale] ||
@@ -113,4 +117,92 @@ export function formatVaultDisplayExcerpt(
     pillar?.name.en ||
     "";
   return fallbackDesc ? `${fallbackDesc} (${resource.level})` : resource.level;
+}
+
+export function stripVaultReaderMetadata(
+  markdown: string,
+  displayTitle?: string,
+): string {
+  const norm = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .trim();
+  const titleNorm = displayTitle ? norm(displayTitle) : "";
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const kept: string[] = [];
+  let inHeaderZone = true;
+  let inProvenanceQuote = false;
+  let keptProseCount = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i]!;
+    const t = raw.trim();
+
+    if (inHeaderZone && i <= 45) {
+      if (!t || /^---+$/.test(t) || /^\*\*\*+$/.test(t)) {
+        inProvenanceQuote = false;
+        continue;
+      }
+      if (
+        /^\[PROVENANCE:/i.test(t) ||
+        /^PROVENANCE\s+NOTICE:/i.test(t) ||
+        /^>\s*\[!(?:IMPORTANT|NOTE|WARNING)\]/i.test(t) ||
+        /^>\s*PROVENANCE\s+NOTICE/i.test(t)
+      ) {
+        inProvenanceQuote = t.startsWith(">");
+        continue;
+      }
+      if (inProvenanceQuote && /^>\s*/u.test(t)) {
+        continue;
+      }
+      inProvenanceQuote = false;
+
+      if (/^>\s*$/u.test(t)) continue;
+
+      if (
+        /^#{1,4}\s*(?:THÔNG TIN ĐỊNH DANH VĂN BẢN|PROVENANCE|METADATA|BẢN QUYỀN|IDENTIFICATION)/i.test(
+          t,
+        )
+      ) {
+        continue;
+      }
+      if (
+        /^#{1,4}\s*(?:ACADEMIC MONOGRAPH|MONOGRAPH|学术专著|CHUYÊN KHẢO|DOSSIER)\s*[:：]/i.test(
+          t,
+        ) ||
+        /^(?:\*{1,2})?(?:ACADEMIC MONOGRAPH|学术专著)\s*[:：]/i.test(t)
+      ) {
+        continue;
+      }
+      if (/^#+\s+/.test(t) && titleNorm && norm(t.replace(/^#+\s+/, "")) === titleNorm) {
+        continue;
+      }
+      if (
+        /^[-*•]?\s*\*?\*?(?:Document ID|Monograph ID|Dossier ID|Dossier Number|Dossier Sequence|Corpus Suite ID|Corpus Identifier|Cycle(?:\s+Milestone)?|Chu kỳ|Mã tài liệu|Mã chuyên khảo|Mã hồ sơ|Tập hồ sơ|Tập phân loại|Phân loại|Nhãn kiểm định|Định danh|Nguồn tài liệu|Source Path|File Path|Master File|Authoring Pipeline|Trạng thái kiểm định)\*?\*?\s*:/i.test(
+          t,
+        ) ||
+        /\bMONO-[A-Z0-9_-]+\b/.test(t) ||
+        /\bTaiLieu\/master-[^\s)]+/i.test(t) ||
+        /\bmaster-[a-z0-9_-]+\.md\b/i.test(t)
+      ) {
+        continue;
+      }
+      if (
+        /^#{1,3}\s+(?:1\.|I\.|PART\s+1\b|PHẦN\s+1\b|CHƯƠNG\s+1\b|ABSTRACT\b|TÓM TẮT\b|GIỚI THIỆU\b|INTRODUCTION\b|EXECUTIVE SUMMARY\b)/i.test(
+          t,
+        )
+      ) {
+        inHeaderZone = false;
+      } else {
+        keptProseCount += 1;
+        if (keptProseCount >= 3) {
+          inHeaderZone = false;
+        }
+      }
+    }
+    kept.push(raw);
+  }
+
+  return kept.join("\n").trim() || markdown.trim();
 }

@@ -350,7 +350,7 @@ export function StudyAssistant({
         aria-controls="lesson-assistant"
         onClick={() => (open ? close() : show())}
       >
-        <AppIcon name="message" size={24} color="#FFFFFF" aria-hidden="true" />
+        <AppIcon name="message" size={24} color="currentColor" aria-hidden="true" />
       </button>
       {open && (
         <div

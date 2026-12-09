@@ -139,11 +139,11 @@ export function ClickToMineText({
               onClick={() => setSelectedIdx(idx)}
               style={{
                 display: "inline",
-                padding: "1px 3px",
-                margin: "0 1px",
+                padding: "1px 0",
+                margin: 0,
                 border: "none",
                 borderBottom: selectedIdx === idx ? "2px solid #E11D48" : "1px dotted var(--border)",
-                borderRadius: "4px",
+                borderRadius: "2px",
                 background: selectedIdx === idx ? "rgba(225, 29, 72, 0.16)" : "transparent",
                 color: "inherit",
                 font: "inherit",

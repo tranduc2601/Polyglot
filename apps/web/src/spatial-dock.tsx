@@ -12,7 +12,7 @@ import {
   SquaresFour,
   SignOut,
   SignIn,
-  Sparkle,
+  X,
 } from "@phosphor-icons/react";
 import type { User, Locale, PresentationMode } from "../../../packages/contracts/index.js";
 import { AppContext } from "./context.js";
@@ -107,6 +107,13 @@ export function SpatialDock({
       className={`celestial-moon-widget ${isSubRoute ? "is-subroute" : ""} ${isOpen ? "open" : ""}`}
       aria-label={menuLabel}
     >
+      {isOpen && (
+        <div
+          className="moon-menu-backdrop"
+          aria-hidden="true"
+          onClick={closeMenu}
+        />
+      )}
       {/* Floating Liquid-Glass Orbital Menu */}
       <div
         className={`celestial-moon-menu ${isOpen ? "active" : ""}`}
@@ -115,8 +122,15 @@ export function SpatialDock({
         inert={!isOpen}
       >
         <div className="moon-menu-header">
-          <Sparkle size={14} weight="fill" className="moon-header-sparkle" />
-          <span className="moon-menu-title">POLYGLOT UNIVERSE</span>
+          <span className="moon-menu-title">Polyglot</span>
+          <button
+            type="button"
+            className="moon-menu-close-btn"
+            onClick={closeMenu}
+            aria-label={locale === "vi" ? "Đóng menu" : locale === "zh" ? "关闭菜单" : "Close menu"}
+          >
+            <X size={16} weight="bold" />
+          </button>
         </div>
 
         <div className="moon-menu-items">

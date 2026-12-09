@@ -34,7 +34,7 @@ export function SpatialLearningDeck({
   const c =
     locale === "vi"
       ? {
-          title: "TRẠM HỌC TRỰC TIẾP",
+          title: "Bài học hiện tại",
           resume: "Học tiếp ngay",
           open: "Mở khóa học",
           placement: "Làm kiểm tra đầu vào",
@@ -46,7 +46,7 @@ export function SpatialLearningDeck({
         }
       : locale === "zh"
         ? {
-            title: "直接学习站",
+            title: "当前学习",
             resume: "立即继续学习",
             open: "打开课程",
             placement: "开始分级测试",
@@ -57,7 +57,7 @@ export function SpatialLearningDeck({
             retry: "重试",
           }
         : {
-            title: "YOUR LEARNING DECK",
+            title: "Current study",
             resume: "Continue learning",
             open: "Open course",
             placement: "Take placement",
@@ -123,10 +123,31 @@ export function SpatialLearningDeck({
           : c.choose;
   return (
     <section className="spatial-direct-deck" aria-label={c.title}>
-      <span className="direct-deck-eyebrow">{c.title}</span>
-      <h3>{title?.[locale] ?? title?.en ?? c.choose}</h3>
-      <SpatialReviewActions userId={userId} locale={locale} go={go} />
-      {next && <p>{next.title[locale] ?? next.title.en}</p>}
+      <div className="direct-deck-head">
+        <span className="direct-deck-eyebrow">{c.title}</span>
+        <h3 title={title?.[locale] ?? title?.en ?? c.choose}>{title?.[locale] ?? title?.en ?? c.choose}</h3>
+        {next && <p className="direct-deck-next">{next.title[locale] ?? next.title.en}</p>}
+      </div>
+
+      {word && lesson && (
+        <div className="direct-deck-vocabulary">
+          <div className="direct-deck-vocab-text">
+            <span className="vocab-kicker">{c.word}</span>
+            <div className="vocab-term-line">
+              <strong>{word.term}</strong>
+              {word.pinyin && <small>{word.pinyin}</small>}
+              <span className="vocab-meaning">· {word.meaning[locale] ?? word.meaning.en}</span>
+            </div>
+          </div>
+          <div className="direct-deck-vocab-audio">
+            <AudioSample
+              key={`${lesson.id}:${word.term}`}
+              lesson={{ text: word.term, audioLocale: lesson.audioLocale }}
+            />
+          </div>
+        </div>
+      )}
+
       <button
         type="button"
         className="capsule-start-btn"
@@ -144,22 +165,13 @@ export function SpatialLearningDeck({
             );
         }}
       >
-        <BookOpen size={19} weight="light" />
+        <BookOpen size={18} weight="bold" />
         <span>{label}</span>
-        <ArrowRight size={18} />
+        <ArrowRight size={17} weight="bold" />
       </button>
-      {word && lesson && (
-        <div className="direct-deck-vocabulary">
-          <span>{c.word}</span>
-          <strong>{word.term}</strong>
-          {word.pinyin && <small>{word.pinyin}</small>}
-          <p>{word.meaning[locale] ?? word.meaning.en}</p>
-          <AudioSample
-            key={`${lesson.id}:${word.term}`}
-            lesson={{ text: word.term, audioLocale: lesson.audioLocale }}
-          />
-        </div>
-      )}
+
+      <SpatialReviewActions userId={userId} locale={locale} go={go} />
+
       {failed && (
         <p role="status">
           {c.error}{" "}

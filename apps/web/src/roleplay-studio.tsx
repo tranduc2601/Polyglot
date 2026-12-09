@@ -199,17 +199,7 @@ export function RoleplayStudio({
       </div>
 
       {/* Dialogue Stream */}
-      <div
-        style={{
-          display: "grid",
-          gap: "8px",
-          padding: "12px",
-          borderRadius: "12px",
-          border: "1px solid var(--border)",
-          maxHeight: 240,
-          overflowY: "auto",
-        }}
-      >
+      <div className="roleplay-dialogue-stream">
         {turns.map((turn, idx) => (
           <div
             key={idx}

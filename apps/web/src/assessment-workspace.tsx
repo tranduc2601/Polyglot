@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { Attempt, Question, Grade } from "../../../packages/contracts/index.js";
+import type { Attempt, Question, Grade, Lesson } from "../../../packages/contracts/index.js";
 import {
   api,
   ApiError,
@@ -70,6 +70,7 @@ export type AttemptFormProps = {
   onResult?: (grade: Grade) => void;
   showPhonetics?: boolean;
   onTogglePhonetics?: (show: boolean) => void;
+  lesson?: Lesson;
 };
 
 export function AssessmentWorkspace({
@@ -311,7 +312,7 @@ export function AssessmentWorkspace({
     {
       id: "speaking",
       label: { vi: "4. Phản xạ Nói", en: "4. Speaking", zh: "4. 口语反应" },
-      icon: <Microphone size={15} weight="bold" color="#A855F7" />,
+      icon: <Microphone size={15} weight="bold" color="#60A5FA" />,
       firstIndex: attempt.questions.findIndex((item) =>
         placementSections
           ? placementSections[3].questionIds.includes(item.id)

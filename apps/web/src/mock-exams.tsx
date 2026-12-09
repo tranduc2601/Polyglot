@@ -267,6 +267,13 @@ export function MockExamCatalog({
           <input
             maxLength={160}
             value={draftQ}
+            placeholder={
+              locale === "vi"
+                ? "Ví dụ: IELTS Reading, HSK 5..."
+                : locale === "zh"
+                  ? "搜索题库，如 IELTS、HSK 5..."
+                  : "e.g. IELTS Reading, HSK 5..."
+            }
             onChange={(event) => setDraftQ(event.target.value)}
           />
         </label>
@@ -461,26 +468,34 @@ export function MockExamWorkspace({ id }: { id: string }) {
       {!attempt && !state.error && <p role="status">{c.loading}</p>}
       {attempt && !result && (
         <>
-          <section className="card" style={stack}>
-            <strong>
-              {c.clock}: <output data-testid="mock-server-timer">{time}</output>
-            </strong>
-            <p data-testid="mock-save-status">{c[state.status]}</p>
-            {attempt.adaptive&&<p data-testid="mock-adaptive-stage">{c.stage} {attempt.adaptive.currentStage}/{attempt.adaptive.totalStages} · {attempt.questions.length}/{attempt.adaptive.maximumQuestions} {c.questions}. {c.adaptivePractice}</p>}
-            {state.stageMoved&&<p role="status">{c.stageMoved}</p>}
-            <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <section className="card mock-attempt-toolbar">
+            <div className="mock-attempt-meta">
+              <strong>
+                {c.clock}: <output data-testid="mock-server-timer">{time}</output>
+              </strong>
+              <p data-testid="mock-save-status" style={{ margin: 0 }}>{c[state.status]}</p>
+              {attempt.adaptive && (
+                <p data-testid="mock-adaptive-stage" style={{ margin: 0 }}>
+                  {c.stage} {attempt.adaptive.currentStage}/{attempt.adaptive.totalStages} · {attempt.questions.length}/{attempt.adaptive.maximumQuestions} {c.questions}. {c.adaptivePractice}
+                </p>
+              )}
+              {state.stageMoved && <p role="status" style={{ margin: 0 }}>{c.stageMoved}</p>}
+            </div>
+            <div className="mock-attempt-actions">
               <button
+                type="button"
                 disabled={state.busy || Boolean(state.conflict)}
                 onClick={() => void state.save().catch(() => {})}
               >
                 {c.save}
               </button>
               <button
+                type="button"
                 className="primary"
                 disabled={state.busy || Boolean(state.conflict)}
-                onClick={() => void (attempt.adaptive?state.advance():state.submit())}
+                onClick={() => void (attempt.adaptive ? state.advance() : state.submit())}
               >
-                {attempt.adaptive?c.completeStage:c.submit}
+                {attempt.adaptive ? c.completeStage : c.submit}
               </button>
             </div>
           </section>

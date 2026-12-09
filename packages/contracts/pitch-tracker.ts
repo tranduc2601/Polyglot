@@ -86,14 +86,27 @@ export const ENGLISH_INTONATION_TEMPLATES: Record<
   },
 };
 
-/**
- * YIN fundamental frequency estimator with parabolic interpolation.
- * Pure client/Node DSP — zero external APIs or native binaries.
- */
-export function detectPitchYin(
+function decimatePcm(pcm: Float32Array, factor: number): Float32Array {
+  const outLen = Math.floor(pcm.length / factor);
+  const out = new Float32Array(outLen);
+  const inv = 1 / factor;
+  for (let i = 0; i < outLen; i++) {
+    const base = i * factor;
+    let sum = 0;
+    for (let k = 0; k < factor; k++) {
+      sum += pcm[base + k]!;
+    }
+    out[i] = sum * inv;
+  }
+  return out;
+}
+
+function detectPitchYinInternal(
   frame: Float32Array,
   sampleRate: number,
   options?: { minFreqHz?: number; maxFreqHz?: number; threshold?: number },
+  diffScratch?: Float32Array,
+  cmndScratch?: Float32Array,
 ): YinDetectionResult {
   const minFreq = options?.minFreqHz ?? 75;
   const maxFreq = options?.maxFreqHz ?? 500;
@@ -105,7 +118,7 @@ export function detectPitchYin(
 
   let sumSq = 0;
   for (let i = 0; i < frame.length; i++) {
-    const s = frame[i] ?? 0;
+    const s = frame[i]!;
     sumSq += s * s;
   }
   const rms = Math.sqrt(sumSq / frame.length);
@@ -120,28 +133,36 @@ export function detectPitchYin(
   }
 
   const windowSize = frame.length - maxTau - 1;
-  const diff = new Float32Array(maxTau + 1);
+  const neededLen = maxTau + 1;
+  const diff =
+    diffScratch && diffScratch.length >= neededLen
+      ? diffScratch
+      : new Float32Array(neededLen);
   for (let tau = 1; tau <= maxTau; tau++) {
     let acc = 0;
     for (let j = 0; j < windowSize; j++) {
-      const d = (frame[j] ?? 0) - (frame[j + tau] ?? 0);
+      const d = frame[j]! - frame[j + tau]!;
       acc += d * d;
     }
     diff[tau] = acc;
   }
 
-  const cmnd = new Float32Array(maxTau + 1);
+  const cmnd =
+    cmndScratch && cmndScratch.length >= neededLen
+      ? cmndScratch
+      : new Float32Array(neededLen);
   cmnd[0] = 1;
   let runningSum = 0;
   for (let tau = 1; tau <= maxTau; tau++) {
-    runningSum += diff[tau] ?? 0;
-    cmnd[tau] = runningSum > 0 ? ((diff[tau] ?? 0) * tau) / runningSum : 1;
+    const dVal = diff[tau]!;
+    runningSum += dVal;
+    cmnd[tau] = runningSum > 0 ? (dVal * tau) / runningSum : 1;
   }
 
   let tauEstimate = -1;
   for (let tau = minTau; tau <= maxTau; tau++) {
-    if ((cmnd[tau] ?? 1) < threshold) {
-      while (tau + 1 <= maxTau && (cmnd[tau + 1] ?? 1) < (cmnd[tau] ?? 1)) {
+    if (cmnd[tau]! < threshold) {
+      while (tau + 1 <= maxTau && cmnd[tau + 1]! < cmnd[tau]!) {
         tau += 1;
       }
       tauEstimate = tau;
@@ -153,7 +174,7 @@ export function detectPitchYin(
     let minVal = 1;
     let minIdx = -1;
     for (let tau = minTau; tau <= maxTau; tau++) {
-      const val = cmnd[tau] ?? 1;
+      const val = cmnd[tau]!;
       if (val < minVal) {
         minVal = val;
         minIdx = tau;
@@ -170,9 +191,9 @@ export function detectPitchYin(
 
   let betterTau = tauEstimate;
   if (tauEstimate > 1 && tauEstimate < maxTau) {
-    const s0 = cmnd[tauEstimate - 1] ?? 1;
-    const s1 = cmnd[tauEstimate] ?? 1;
-    const s2 = cmnd[tauEstimate + 1] ?? 1;
+    const s0 = cmnd[tauEstimate - 1]!;
+    const s1 = cmnd[tauEstimate]!;
+    const s2 = cmnd[tauEstimate + 1]!;
     const denom = 2 * (s0 - 2 * s1 + s2);
     if (Math.abs(denom) > 1e-9) {
       const shift = (s0 - s2) / denom;
@@ -181,7 +202,7 @@ export function detectPitchYin(
   }
 
   const frequencyHz = sampleRate / Math.max(1, betterTau);
-  const confidence = Math.max(0, Math.min(1, 1 - (cmnd[tauEstimate] ?? 1)));
+  const confidence = Math.max(0, Math.min(1, 1 - cmnd[tauEstimate]!));
   if (!Number.isFinite(frequencyHz) || frequencyHz < minFreq * 0.9 || frequencyHz > maxFreq * 1.1) {
     return { frequencyHz: null, confidence: 0, voiced: false, rms: Number(rms.toFixed(5)) };
   }
@@ -194,21 +215,52 @@ export function detectPitchYin(
   };
 }
 
+/**
+ * YIN fundamental frequency estimator with parabolic interpolation.
+ * Pure client/Node DSP — zero external APIs or native binaries.
+ */
+export function detectPitchYin(
+  frame: Float32Array,
+  sampleRate: number,
+  options?: { minFreqHz?: number; maxFreqHz?: number; threshold?: number },
+): YinDetectionResult {
+  return detectPitchYinInternal(frame, sampleRate, options);
+}
+
 export function extractPitchContour(
   pcm: Float32Array,
   sampleRate: number,
   options?: { frameSize?: number; hopSize?: number },
 ): PitchPoint[] {
-  const frameSize = options?.frameSize ?? Math.max(512, Math.round(sampleRate * 0.04));
+  let workingPcm = pcm;
+  let workingRate = sampleRate;
+  if (
+    !options?.frameSize &&
+    !options?.hopSize &&
+    Number.isFinite(sampleRate) &&
+    sampleRate >= 32000
+  ) {
+    const factor = Math.floor(sampleRate / 16000);
+    if (factor >= 2) {
+      workingPcm = decimatePcm(pcm, factor);
+      workingRate = sampleRate / factor;
+    }
+  }
+
+  const frameSize = options?.frameSize ?? Math.max(512, Math.round(workingRate * 0.04));
   const hopSize = options?.hopSize ?? Math.max(128, Math.round(frameSize / 4));
+  const maxTauCap =
+    Math.min(Math.floor(frameSize / 2) - 1, Math.ceil(workingRate / 75)) + 2;
+  const diffScratch = new Float32Array(Math.max(16, maxTauCap));
+  const cmndScratch = new Float32Array(Math.max(16, maxTauCap));
   const raw: PitchPoint[] = [];
 
-  for (let start = 0; start + frameSize <= pcm.length; start += hopSize) {
-    const slice = pcm.subarray(start, start + frameSize);
-    const res = detectPitchYin(slice, sampleRate);
+  for (let start = 0; start + frameSize <= workingPcm.length; start += hopSize) {
+    const slice = workingPcm.subarray(start, start + frameSize);
+    const res = detectPitchYinInternal(slice, workingRate, undefined, diffScratch, cmndScratch);
     if (res.voiced && res.frequencyHz !== null) {
       raw.push({
-        timeSeconds: Number(((start + frameSize / 2) / sampleRate).toFixed(4)),
+        timeSeconds: Number(((start + frameSize / 2) / workingRate).toFixed(4)),
         frequencyHz: res.frequencyHz,
         confidence: res.confidence,
       });

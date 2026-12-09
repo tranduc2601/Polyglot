@@ -24,8 +24,37 @@ import {
   resolveAudioAsset,
   textDigest,
 } from "./audio-data.js";
+import type {
+  PitchWorkerRequest,
+  PitchWorkerResponse,
+} from "./pitch-analysis-worker.js";
 import { playDialogueSpeech } from "./dialogue-speech.js";
 import { AppIcon } from "./app-icons.js";
+
+function runLocalPitchAnalysis(
+  pcm: Float32Array,
+  sampleRate: number,
+  targetPoints: readonly number[],
+  verifiedAsset: AudioAsset | null,
+): {
+  comparison: ToneComparisonResult;
+  pacingResult: WordPacingPitchResult | null;
+} {
+  const contour = extractPitchContour(pcm, sampleRate);
+  const chao = normalizeToChaoScale(contour);
+  const comparison = compareToneContours(chao, targetPoints);
+  const pacingResult = verifiedAsset?.alignment
+    ? analyzeWordLevelPacingAndPitch({
+        pcm,
+        sampleRate,
+        text: verifiedAsset.text,
+        alignment: verifiedAsset.alignment,
+        targetContourPoints: targetPoints,
+        precomputedContour: contour,
+      })
+    : null;
+  return { comparison, pacingResult };
+}
 
 export interface ShadowingPhrasePreset {
   id: string;
@@ -142,8 +171,11 @@ export function ShadowingStudio({
   const audioCtxRef = useRef<AudioContext | null>(null);
   const pcmChunksRef = useRef<Float32Array[]>([]);
   const sampleRateRef = useRef<number>(24000);
+  const workerRef = useRef<Worker | null>(null);
+  const analysisSeqRef = useRef<number>(0);
 
   useEffect(() => {
+    analysisSeqRef.current += 1;
     setSelectedId(filteredPresets[0]?.id ?? PRESETS[0]!.id);
     setComparison(null);
     setPacingResult(null);
@@ -155,6 +187,9 @@ export function ShadowingStudio({
 
   useEffect(() => {
     return () => {
+      analysisSeqRef.current += 1;
+      workerRef.current?.terminate();
+      workerRef.current = null;
       cancelSpeechRef.current?.();
       if (loopTimerRef.current) clearTimeout(loopTimerRef.current);
       mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
@@ -275,22 +310,59 @@ export function ShadowingStudio({
         merged.set(chunk, off);
         off += chunk.length;
       }
-      const contour = extractPitchContour(merged, sampleRateRef.current);
-      const chao = normalizeToChaoScale(contour);
-      setComparison(compareToneContours(chao, activePreset.templatePoints));
-      if (verifiedAsset?.alignment) {
-        setPacingResult(
-          analyzeWordLevelPacingAndPitch({
+      const seq = ++analysisSeqRef.current;
+      const sampleRate = sampleRateRef.current;
+      const targetPoints = activePreset.templatePoints;
+      const currentAsset = verifiedAsset;
+
+      if (typeof Worker === "function") {
+        const fallbackCopy = new Float32Array(merged);
+        const applySyncFallback = () => {
+          if (seq !== analysisSeqRef.current) return;
+          const out = runLocalPitchAnalysis(fallbackCopy, sampleRate, targetPoints, currentAsset);
+          setComparison(out.comparison);
+          setPacingResult(out.pacingResult);
+        };
+        try {
+          const worker =
+            workerRef.current ??
+            new Worker(new URL("./pitch-analysis-worker.ts", import.meta.url), {
+              type: "module",
+            });
+          workerRef.current = worker;
+          worker.onmessage = (ev: MessageEvent<PitchWorkerResponse>) => {
+            if (ev.data.id !== analysisSeqRef.current) return;
+            if (ev.data.error || !ev.data.comparison) {
+              applySyncFallback();
+              return;
+            }
+            setComparison(ev.data.comparison);
+            setPacingResult(ev.data.pacingResult ?? null);
+          };
+          worker.onerror = () => {
+            worker.terminate();
+            if (workerRef.current === worker) workerRef.current = null;
+            applySyncFallback();
+          };
+          const payload: PitchWorkerRequest = {
+            id: seq,
             pcm: merged,
-            sampleRate: sampleRateRef.current,
-            text: verifiedAsset.text,
-            alignment: verifiedAsset.alignment,
-            targetContourPoints: activePreset.templatePoints,
-          }),
-        );
-      } else {
-        setPacingResult(null);
+            sampleRate,
+            targetPoints,
+            text: currentAsset?.text,
+            alignment: currentAsset?.alignment,
+          };
+          worker.postMessage(payload, [merged.buffer]);
+          return;
+        } catch {
+          applySyncFallback();
+          return;
+        }
       }
+
+      const out = runLocalPitchAnalysis(merged, sampleRate, targetPoints, currentAsset);
+      setComparison(out.comparison);
+      setPacingResult(out.pacingResult);
       return;
     }
 
@@ -299,6 +371,7 @@ export function ShadowingStudio({
       return;
     }
 
+    analysisSeqRef.current += 1;
     setMicError("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
@@ -390,6 +463,7 @@ export function ShadowingStudio({
           <select
             value={activePreset.id}
             onChange={(e) => {
+              analysisSeqRef.current += 1;
               setUseLessonSource(false);
               setSelectedId(e.target.value);
               setComparison(null);

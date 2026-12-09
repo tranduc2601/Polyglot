@@ -1,3 +1,40 @@
+export type Motion3dPreference = "auto" | "on" | "off";
+
+const MOTION3D_STORAGE_KEY = "polyglot.motion3d";
+
+export function readMotion3dPreference(): Motion3dPreference {
+  try {
+    if (typeof window === "undefined") return "auto";
+    const storage = window.localStorage;
+    const raw = storage?.getItem?.(MOTION3D_STORAGE_KEY);
+    if (raw === "on" || raw === "off") return raw;
+  } catch {
+    /* Storage unavailable */
+  }
+  return "auto";
+}
+
+export function setMotion3dPreference(pref: Motion3dPreference): void {
+  try {
+    if (typeof window !== "undefined") {
+      if (pref === "auto") {
+        window.localStorage?.removeItem?.(MOTION3D_STORAGE_KEY);
+      } else {
+        window.localStorage?.setItem?.(MOTION3D_STORAGE_KEY, pref);
+      }
+    }
+  } catch {
+    /* Ignore storage errors */
+  }
+  if (typeof document !== "undefined" && document.documentElement?.dataset) {
+    if (pref === "auto") delete document.documentElement.dataset.motion3d;
+    else document.documentElement.dataset.motion3d = pref;
+  }
+  if (typeof window !== "undefined" && typeof CustomEvent === "function") {
+    window.dispatchEvent?.(new CustomEvent("polyglot:motion3d-changed", { detail: { pref } }));
+  }
+}
+
 export function createSceneLoop(
   canvas: HTMLElement,
   render: (reducedMotion: boolean, deltaSeconds: number) => void,
@@ -10,6 +47,12 @@ export function createSceneLoop(
   let lastTime: number | null = null;
   let staticMode = Boolean(options.static);
   let paused = Boolean(options.paused);
+  const isReduced = () => {
+    const pref = readMotion3dPreference();
+    if (pref === "on") return false;
+    if (pref === "off") return true;
+    return motion.matches;
+  };
   const cancel = () => {
     if (frame !== null) cancelAnimationFrame(frame);
     frame = null;
@@ -25,8 +68,9 @@ export function createSceneLoop(
           ? 1 / 60
           : Math.min(Math.max((time - lastTime) / 1000, 0), 0.05);
       lastTime = time;
-      render(motion.matches || staticMode, delta);
-      if (!motion.matches && !staticMode && !paused) invalidate();
+      const reduced = isReduced();
+      render(reduced || staticMode, delta);
+      if (!reduced && !staticMode && !paused) invalidate();
     });
   };
   const refresh = () => {
@@ -41,6 +85,7 @@ export function createSceneLoop(
   motion.addEventListener("change", refresh);
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("resize", invalidate, { passive: true });
+  window.addEventListener("polyglot:motion3d-changed", refresh);
   invalidate();
   return {
     invalidate,
@@ -61,6 +106,7 @@ export function createSceneLoop(
       motion.removeEventListener("change", refresh);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("resize", invalidate);
+      window.removeEventListener("polyglot:motion3d-changed", refresh);
     },
   };
 }

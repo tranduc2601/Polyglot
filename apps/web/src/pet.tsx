@@ -46,6 +46,13 @@ import {
 } from "./api.js";
 import { AccessibleModal } from "./accessible-modal.js";
 import { Alert, LoadState, PageHeader, ValidatedForm } from "./ui.js";
+import { Pet2DStage } from "./pet-2d-stage.js";
+import { getPetAssetPaths } from "./pet-assets.js";
+import {
+  PET_EVOLUTION_TIERS,
+  computeEvolutionTier,
+  speciesLoreSubtitle,
+} from "./pet-evolution.js";
 
 const PetCompanion3D = lazy(() =>
   import("./pet-companion-3d.js").then((m) => ({ default: m.PetCompanion3D })),
@@ -99,7 +106,7 @@ const COPY: Record<
 > = {
   vi: {
     title: "Thú đồng hành",
-    subtitle: "Hoàn thành bài học, ôn thẻ SRS và đấu trường từ vựng để nhận thức ăn chăm sóc bạn đồng hành.",
+    subtitle: "Hoàn thành bài học, ôn thẻ SRS và thử thách ôn tập để nhận thức ăn chăm sóc bạn đồng hành.",
     authPrompt: "Đăng nhập để nhận nuôi và lưu tiến trình bạn đồng hành của bạn.",
     signIn: "Đăng nhập",
     register: "Tạo tài khoản",
@@ -140,7 +147,7 @@ const COPY: Record<
       },
       ink_dragon: {
         name: "Rồng Mặc Ngọc",
-        trait: "Yêu thư pháp, hứng khởi cùng Đấu trường từ vựng.",
+        trait: "Yêu thư pháp, thích luyện viết mỗi ngày.",
       },
       celestial_owl: {
         name: "Cú Thiên Văn",
@@ -314,10 +321,10 @@ const SPECIES_ART_THEME: Record<
     highlight: "#d1fae5",
   },
   celestial_owl: {
-    shell: "#4c1d95",
-    primary: "#7c3aed",
-    secondary: "#c084fc",
-    highlight: "#f3e8ff",
+    shell: "#1e2959",
+    primary: "#3b5ccc",
+    secondary: "#8aa0ff",
+    highlight: "#e8eefc",
   },
 };
 
@@ -327,181 +334,194 @@ export function PetVectorArt({
   mood,
   size = 180,
   animatePulse = false,
+  evolutionTier,
+  interactive = false,
 }: {
   species: PetSpecies;
   stage: PetStage;
   mood: PetMood;
   size?: number;
   animatePulse?: boolean;
+  evolutionTier?: number;
+  interactive?: boolean;
 }) {
-  const palette = SPECIES_ART_THEME[species];
-  const eyeScaleY = mood === "sleepy" ? 0.2 : mood === "hungry" ? 0.65 : 1;
-
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 180 180"
-      className={animatePulse ? "pet-vector-art is-pulsing" : "pet-vector-art"}
-      aria-hidden="true"
-    >
-      <circle cx="90" cy="92" r="72" fill={palette.shell} fillOpacity="0.28" />
-      <circle
-        cx="90"
-        cy="92"
-        r="58"
-        stroke={palette.secondary}
-        strokeWidth="1.5"
-        strokeDasharray={stage === "guardian" ? "none" : "5 6"}
-        fill="none"
-        opacity="0.7"
-      />
-      {stage === "guardian" && (
-        <ellipse
-          cx="90"
-          cy="30"
-          rx="26"
-          ry="7"
-          fill="none"
-          stroke={palette.highlight}
-          strokeWidth="2.5"
-        />
-      )}
-      {stage === "egg" ? (
-        <g>
-          <ellipse cx="90" cy="96" rx="34" ry="44" fill={palette.highlight} />
-          <path
-            d="M60 96 Q90 112 120 96"
-            fill="none"
-            stroke={palette.primary}
-            strokeWidth="5"
-            strokeLinecap="round"
-          />
-          <polygon points="90,62 98,74 90,86 82,74" fill={palette.secondary} />
-        </g>
-      ) : (
-        <g>
-          {species === "astra_fox" && (
-            <>
-              <polygon points="56,74 44,34 78,56" fill={palette.secondary} />
-              <polygon points="124,74 136,34 102,56" fill={palette.secondary} />
-              <path
-                d="M118 118 Q154 114 146 78 Q132 94 114 106 Z"
-                fill={palette.secondary}
-              />
-            </>
-          )}
-          {species === "ink_dragon" && (
-            <>
-              <path
-                d="M68 58 Q58 32 76 42"
-                stroke={palette.highlight}
-                strokeWidth="5"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <path
-                d="M112 58 Q122 32 104 42"
-                stroke={palette.highlight}
-                strokeWidth="5"
-                strokeLinecap="round"
-                fill="none"
-              />
-              <circle cx="138" cy="68" r="8" fill={palette.secondary} />
-            </>
-          )}
-          {species === "celestial_owl" && (
-            <>
-              <polygon points="62,62 46,42 78,52" fill={palette.secondary} />
-              <polygon points="118,62 134,42 102,52" fill={palette.secondary} />
-              <ellipse cx="48" cy="108" rx="12" ry="24" fill={palette.secondary} />
-              <ellipse cx="132" cy="108" rx="12" ry="24" fill={palette.secondary} />
-            </>
-          )}
-          <ellipse cx="90" cy="112" rx="34" ry="32" fill={palette.primary} />
-          <ellipse cx="90" cy="116" rx="20" ry="20" fill={palette.highlight} opacity="0.9" />
-          <circle cx="90" cy="76" r="28" fill={palette.primary} />
-          <g transform={`translate(0, ${74 * (1 - eyeScaleY)}) scale(1, ${eyeScaleY})`}>
-            <circle cx="78" cy="74" r="5" fill="#f8fafc" />
-            <circle cx="102" cy="74" r="5" fill="#f8fafc" />
-          </g>
-          {species === "celestial_owl" ? (
-            <polygon points="86,80 94,80 90,89" fill={palette.highlight} />
-          ) : (
-            <path
-              d="M84 84 Q90 89 96 84"
-              fill="none"
-              stroke={palette.highlight}
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-          )}
-          {stage === "scholar" && (
-            <ellipse
-              cx="90"
-              cy="132"
-              rx="46"
-              ry="10"
-              fill="none"
-              stroke={palette.secondary}
-              strokeWidth="2.5"
-            />
-          )}
-        </g>
-      )}
-    </svg>
+    <Pet2DStage
+      species={species}
+      stage={stage}
+      mood={mood}
+      size={size}
+      animatePulse={animatePulse}
+      evolutionTier={evolutionTier}
+      interactive={interactive}
+    />
   );
 }
 
-function renderShareCardDataUrl(
+function roundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function loadSharePetImage(src: string): Promise<HTMLImageElement | null> {
+  if (typeof Image === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const img = new Image();
+    const timer = window.setTimeout(() => resolve(null), 2500);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
+async function renderShareCardDataUrl(
   card: PetShareCard,
   locale: Locale,
-): string {
+): Promise<string> {
   if (typeof document === "undefined") return "";
   const canvas = document.createElement("canvas");
-  canvas.width = 880;
-  canvas.height = 460;
+  canvas.width = 920;
+  canvas.height = 480;
   const ctx = canvas.getContext("2d");
   if (!ctx) return "";
 
   const copy = COPY[locale];
-  const palette = SPECIES_ART_THEME[card.species ?? "astra_fox"];
+  const species = card.species ?? "astra_fox";
+  const stage = card.stage ?? "egg";
+  const palette = SPECIES_ART_THEME[species];
 
-  const grad = ctx.createLinearGradient(0, 0, 880, 460);
-  grad.addColorStop(0, "#0b1224");
+  const grad = ctx.createLinearGradient(0, 0, 920, 480);
+  grad.addColorStop(0, "#080c17");
+  grad.addColorStop(0.58, "#0f172a");
   grad.addColorStop(1, palette.shell);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 880, 460);
+  ctx.fillRect(0, 0, 920, 480);
 
-  ctx.strokeStyle = palette.secondary;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(24, 24, 832, 412);
+  // Subtle observatory aura glow on right emblem area
+  const aura = ctx.createRadialGradient(736, 240, 20, 736, 240, 185);
+  aura.addColorStop(0, palette.secondary + "44");
+  aura.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = aura;
+  ctx.fillRect(460, 24, 436, 432);
+
+  // Refined double frame
+  ctx.strokeStyle = palette.secondary + "66";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(24, 24, 872, 432);
+  ctx.strokeStyle = "rgba(232, 203, 133, 0.38)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(32, 32, 856, 416);
+
+  // Draw real approved 3D studio portrait inside rounded-square medallion (fallback to painted emblem if offline)
+  const assetPaths = getPetAssetPaths("3d", species, stage);
+  const loadedPet = await loadSharePetImage(assetPaths.png);
+  if (loadedPet) {
+    const boxX = 622;
+    const boxY = 126;
+    const boxSize = 228;
+    ctx.save();
+    roundedRectPath(ctx, boxX, boxY, boxSize, boxSize, 28);
+    ctx.clip();
+    ctx.drawImage(loadedPet, boxX, boxY, boxSize, boxSize);
+    ctx.restore();
+
+    ctx.save();
+    roundedRectPath(ctx, boxX, boxY, boxSize, boxSize, 28);
+    ctx.strokeStyle = "rgba(232, 203, 133, 0.72)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.translate(736, 240);
+    ctx.strokeStyle = "rgba(232, 203, 133, 0.65)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 96, 30, -0.32, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = palette.secondary;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 88, 26, 0.34, 0, Math.PI * 2);
+    ctx.stroke();
+    const eggGrad = ctx.createLinearGradient(-25, -55, 25, 65);
+    eggGrad.addColorStop(0, palette.highlight);
+    eggGrad.addColorStop(0.55, palette.primary);
+    eggGrad.addColorStop(1, palette.shell);
+    ctx.fillStyle = eggGrad;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 46, 60, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#E8CB85";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(-42, 4);
+    ctx.quadraticCurveTo(0, 20, 42, -2);
+    ctx.stroke();
+    ctx.restore();
+  }
 
   ctx.fillStyle = palette.highlight;
-  ctx.font = '700 32px "DM Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
-  ctx.fillText("Polyglot Platform", 54, 82);
+  ctx.font = '700 18px "Be Vietnam Pro", "PingFang SC", system-ui, sans-serif';
+  const sanctuaryEyebrow =
+    locale === "vi"
+      ? "THÁNH ĐƯỜNG POLYGLOT"
+      : locale === "zh"
+        ? "POLYGLOT 灵宠圣殿"
+        : "POLYGLOT SANCTUARY";
+  ctx.fillText(sanctuaryEyebrow, 58, 78);
 
   ctx.fillStyle = "#f8fafc";
-  ctx.font = '700 44px "DM Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+  ctx.font = '700 42px "Lora", "Be Vietnam Pro", "PingFang SC", Georgia, serif';
   const petTitle = card.petName
     ? `${card.petName} · ${card.species ? copy.species[card.species].name : ""}`
     : copy.title;
-  ctx.fillText(petTitle, 54, 152);
+  ctx.fillText(petTitle, 58, 146);
 
   ctx.fillStyle = palette.secondary;
-  ctx.font = '600 24px "DM Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
+  ctx.font = '600 22px "Be Vietnam Pro", "PingFang SC", system-ui, sans-serif';
   const stageText = card.stage ? copy.stages[card.stage] : copy.title;
-  ctx.fillText(`${stageText}  |  ${card.shareDay}`, 54, 202);
+  ctx.fillText(`${stageText}  •  ${card.shareDay}`, 58, 194);
 
-  ctx.fillStyle = "#e2e8f0";
-  ctx.font = '600 28px "DM Sans", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif';
-  ctx.fillText(`${copy.bondXp}: ${card.bondXp}`, 54, 290);
-  ctx.fillText(`${copy.streakDaysLabel}: ${card.streak}`, 340, 290);
-  ctx.fillText(
-    `${copy.courseLabel}: ${card.courseLanguage.toUpperCase()}`,
-    54,
-    348,
-  );
+  const statItems = [
+    { label: copy.bondXp, value: String(card.bondXp), x: 58 },
+    { label: copy.streakDaysLabel, value: String(card.streak), x: 256 },
+    { label: copy.courseLabel, value: card.courseLanguage.toUpperCase(), x: 432 },
+  ];
+  for (const s of statItems) {
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.fillRect(s.x, 260, 168, 96);
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.lineWidth = 1;
+    ctx.strokeRect(s.x, 260, 168, 96);
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = '600 15px "Be Vietnam Pro", system-ui, sans-serif';
+    ctx.fillText(s.label, s.x + 18, 294);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = '700 28px "Be Vietnam Pro", system-ui, sans-serif';
+    ctx.fillText(s.value, s.x + 18, 336);
+  }
 
   return canvas.toDataURL("image/png");
 }
@@ -552,6 +572,7 @@ export function PetCompanionPage() {
   const [actionError, setActionError] = useState<DisplayError>("");
   const [feedPulse, setFeedPulse] = useState(0);
   const [webglFallback, setWebglFallback] = useState(false);
+  const [previewTier, setPreviewTier] = useState<number | null>(null);
 
   const [shareState, setShareState] = useState<{
     card: PetShareCard;
@@ -568,6 +589,18 @@ export function PetCompanionPage() {
     const list = snapshot?.missions ?? [];
     return list.filter((m) => m.cadence === cadenceTab);
   }, [snapshot?.missions, cadenceTab]);
+
+  const activeTierSpec = useMemo(() => {
+    if (!snapshot?.pet) return PET_EVOLUTION_TIERS[0]!;
+    return computeEvolutionTier(snapshot.pet.bondXp, snapshot.pet.stage);
+  }, [snapshot?.pet?.bondXp, snapshot?.pet?.stage]);
+
+  const displayedTierSpec = useMemo(() => {
+    if (previewTier !== null && previewTier <= activeTierSpec.tierIndex) {
+      return PET_EVOLUTION_TIERS[previewTier] ?? activeTierSpec;
+    }
+    return activeTierSpec;
+  }, [previewTier, activeTierSpec]);
 
   if (!user) {
     return (
@@ -652,7 +685,7 @@ export function PetCompanionPage() {
         streakDays: streakDays ?? 0,
       });
       setOverrideSnapshot(res.snapshot);
-      const dataUrl = renderShareCardDataUrl(res.shareCard, locale);
+      const dataUrl = await renderShareCardDataUrl(res.shareCard, locale);
       setShareState({ card: res.shareCard, credited: res.credited, dataUrl });
     } catch (err) {
       setActionError(err as DisplayError);
@@ -769,22 +802,25 @@ export function PetCompanionPage() {
           <div className="pet-stage-card pet-sanctuary-stage" data-liquid-glass="slab">
             <div className="pet-visual-col">
               <div className="pet-visual-frame">
-                {presentationMode === "cinematic" && !webglFallback ? (
+                {presentationMode === "cinematic" ? (
                   <Suspense
                     fallback={
                       <PetVectorArt
                         species={snapshot.pet.species}
-                        stage={snapshot.pet.stage}
+                        stage={displayedTierSpec.baseStage}
                         mood={snapshot.pet.mood}
-                        size={196}
+                        evolutionTier={displayedTierSpec.tierIndex}
+                        size={268}
                         animatePulse={feedPulse > 0}
+                        interactive
                       />
                     }
                   >
                     <PetCompanion3D
                       species={snapshot.pet.species}
-                      stage={snapshot.pet.stage}
+                      stage={displayedTierSpec.baseStage}
                       mood={snapshot.pet.mood}
+                      evolutionTier={displayedTierSpec.tierIndex}
                       feedPulse={feedPulse}
                       ariaLabel={`${snapshot.pet.petName} — ${copy.species[snapshot.pet.species].name}`}
                       onContextLost={handleContextLost}
@@ -793,22 +829,56 @@ export function PetCompanionPage() {
                 ) : (
                   <PetVectorArt
                     species={snapshot.pet.species}
-                    stage={snapshot.pet.stage}
+                    stage={displayedTierSpec.baseStage}
                     mood={snapshot.pet.mood}
-                    size={196}
+                    evolutionTier={displayedTierSpec.tierIndex}
+                    size={276}
                     animatePulse={feedPulse > 0}
+                    interactive
                   />
                 )}
+                <span className="pet-orbit-hint" aria-hidden="true">
+                  {presentationMode === "cinematic"
+                    ? locale === "vi"
+                      ? "Nghiêng 3D · Chạm để vuốt ve"
+                      : locale === "zh"
+                        ? "3D 倾斜 · 点击轻抚"
+                        : "3D Tilt · Tap to pet"
+                    : locale === "vi"
+                      ? "Chạm để vuốt ve"
+                      : locale === "zh"
+                        ? "点击轻抚互动"
+                        : "Tap to pet"}
+                </span>
               </div>
               <div className="pet-stage-pills">
-                <span className="badge">
-                  <StageIcon stage={snapshot.pet.stage} />
-                  <span>{copy.stages[snapshot.pet.stage]}</span>
+                <span className="badge" data-testid="pet-evolution-badge">
+                  <StageIcon stage={displayedTierSpec.baseStage} />
+                  <span>{displayedTierSpec.labels[locale]}</span>
                 </span>
                 <span className="badge">
                   <MoodIcon mood={snapshot.pet.mood} />
                   <span>{copy.moods[snapshot.pet.mood]}</span>
                 </span>
+              </div>
+              {/* 9-Tier Evolution Ladder (shows progression up to 4,500 XP Mythic Avatar) */}
+              <div className="pet-evolution-ladder" role="group" aria-label={locale === "vi" ? "Lộ trình 9 cấp tiến hóa" : locale === "zh" ? "九阶进化路线" : "9-Tier Evolution Roadmap"}>
+                {PET_EVOLUTION_TIERS.map((tierSpec) => {
+                  const unlocked = snapshot.pet!.bondXp >= tierSpec.minXp || tierSpec.tierIndex <= activeTierSpec.tierIndex;
+                  const active = displayedTierSpec.tierIndex === tierSpec.tierIndex;
+                  return (
+                    <button
+                      key={tierSpec.tierIndex}
+                      type="button"
+                      disabled={!unlocked}
+                      className={`pet-evo-node ${active ? "is-active" : unlocked ? "is-unlocked" : "is-locked"}`}
+                      onClick={() => setPreviewTier(tierSpec.tierIndex === activeTierSpec.tierIndex ? null : tierSpec.tierIndex)}
+                      title={`${tierSpec.labels[locale]} (${tierSpec.minXp} XP)`}
+                    >
+                      <span>{tierSpec.tierNumber}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -817,7 +887,7 @@ export function PetCompanionPage() {
                 <div>
                   <h2>{snapshot.pet.petName}</h2>
                   <p className="muted">
-                    {copy.species[snapshot.pet.species].name} · {copy.species[snapshot.pet.species].trait}
+                    {speciesLoreSubtitle(snapshot.pet.species, displayedTierSpec.tierIndex, locale)}
                   </p>
                 </div>
                 <button
@@ -876,9 +946,9 @@ export function PetCompanionPage() {
                   <div className="pet-vital-labels">
                     <span>{copy.bondXp}</span>
                     <strong>
-                      {snapshot.pet.nextStageXp
-                        ? `${snapshot.pet.bondXp} / ${snapshot.pet.nextStageXp}`
-                        : `${snapshot.pet.bondXp} · ${copy.maxStage}`}
+                      {activeTierSpec.nextTierXp
+                        ? `${snapshot.pet.bondXp} / ${activeTierSpec.nextTierXp} XP (${activeTierSpec.tierNumber}/9)`
+                        : `${snapshot.pet.bondXp} XP · ${copy.maxStage}`}
                     </strong>
                   </div>
                   <div
@@ -887,14 +957,14 @@ export function PetCompanionPage() {
                     aria-label={copy.bondXp}
                     aria-valuenow={snapshot.pet.bondXp}
                     aria-valuemin={0}
-                    aria-valuemax={snapshot.pet.nextStageXp ?? Math.max(snapshot.pet.bondXp, 1)}
+                    aria-valuemax={activeTierSpec.nextTierXp ?? Math.max(snapshot.pet.bondXp, 1)}
                   >
                     <div
                       className="pet-progress-fill is-bond"
                       style={{
                         width: `${
-                          snapshot.pet.nextStageXp
-                            ? Math.min(100, Math.round((snapshot.pet.bondXp / snapshot.pet.nextStageXp) * 100))
+                          activeTierSpec.nextTierXp
+                            ? Math.min(100, Math.round((snapshot.pet.bondXp / activeTierSpec.nextTierXp) * 100))
                             : 100
                         }%`,
                       }}
@@ -927,7 +997,9 @@ export function PetCompanionPage() {
                         <span className="pet-food-stats">
                           +{spec.hungerDelta} {copy.hunger} · +{spec.bondXpDelta} XP
                         </span>
-                        <span className="pet-food-action">
+                        <span
+                          className={`pet-food-action ${qty > 0 ? "is-available" : "is-empty"}`}
+                        >
                           {busy ? "..." : qty > 0 ? copy.feed : copy.emptyBag}
                         </span>
                       </button>
@@ -1002,7 +1074,11 @@ export function PetCompanionPage() {
                       ) : (
                         <button
                           type="button"
-                          className="primary pet-btn-compact"
+                          className={
+                            mission.claimable
+                              ? "primary pet-btn-compact"
+                              : "pet-mission-status-btn pet-btn-compact"
+                          }
                           disabled={!mission.claimable || busyAction !== null}
                           onClick={() => handleClaim(mission.id, mission.periodKey)}
                           data-testid={`claim-${mission.id}`}
@@ -1054,16 +1130,6 @@ export function PetCompanionPage() {
                 className="pet-share-preview"
               />
             )}
-            <div className="pet-share-facts">
-              <span>{shareState.card.petName ?? copy.title}</span>
-              <span>
-                {copy.bondXp}: {shareState.card.bondXp}
-              </span>
-              <span>
-                {copy.streakDaysLabel}: {shareState.card.streak}
-              </span>
-              <span>{shareState.card.shareDay}</span>
-            </div>
             {copiedNotice && <p className="pet-share-notice">{copiedNotice}</p>}
             <div className="row wrap">
               {shareState.dataUrl && (

@@ -47,6 +47,7 @@ import { registerTestbankRoutes } from "./testbank.js";
 import { registerSrsRoutes } from "./srs.js";
 import { registerMistakeClinicRoutes } from "./mistake-clinic.js";
 import { registerPetRoutes } from "./pet.js";
+import { preloadWritingCharacterIndex } from "./writing-drills.js";
 
 export async function createLearningApp({
   db,
@@ -78,6 +79,7 @@ export async function createLearningApp({
     ...placement,
     publicRoot: placement.publicRoot ?? courseCheckpoints.publicRoot,
   });
+  void preloadWritingCharacterIndex();
   const work = await createProductiveWorkRepository(db);
   const app = createService("learning", db, 262144, { internalSecret: secret });
   authorizeRequests(

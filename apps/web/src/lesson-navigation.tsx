@@ -43,6 +43,10 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
     }
     entries.push(["lesson-review", unit.review]);
   }
+  entries.push([
+    "lesson-active-practice",
+    locale === "vi" ? "Luyện chủ động" : locale === "zh" ? "主动精练" : "Active Practice",
+  ]);
   entries.push(["lesson-questions", c.questions]);
   const [activeId, setActiveId] = useState(entries[0]?.[0] ?? "lesson-reading");
   return (

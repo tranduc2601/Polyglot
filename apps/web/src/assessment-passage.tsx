@@ -1,37 +1,11 @@
 import React, { useRef, useState, useEffect } from "react";
+import { AppIcon } from "./app-icons.js";
 import type { AssessmentPassage } from "../../../packages/contracts/index.js";
 
-function PlayIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-      <path d="M240,128a15.74,15.74,0,0,1-7.6,13.51L88.32,229.65A16,16,0,0,1,64,216.13V39.87a16,16,0,0,1,24.32-13.52L232.4,114.49A15.74,15.74,0,0,1,240,128Z" />
-    </svg>
-  );
-}
-
-function PauseIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-      <path d="M216,48V208a16,16,0,0,1-16,16H160a16,16,0,0,1-16-16V48a16,16,0,0,1,16-16h40A16,16,0,0,1,216,48ZM96,32H56A16,16,0,0,0,40,48V208a16,16,0,0,0,16,16H96a16,16,0,0,0,16-16V48A16,16,0,0,0,96,32Z" />
-    </svg>
-  );
-}
-
-function ArrowCounterClockwiseIcon({ size = 14 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
-      <path d="M224,128A96,96,0,0,1,60.8,195.92a8,8,0,0,1,11.32-11.31A80,80,0,1,0,71.43,71.42L98.34,98.34A8,8,0,0,1,92.69,112H24a8,8,0,0,1-8-8V35.31a8,8,0,0,1,13.66-5.65L57.26,57.25A96,96,0,0,1,224,128Z" />
-    </svg>
-  );
-}
-
-function SpeakerHighIcon({ size = 15, color = "currentColor" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M160,32V224a8,8,0,0,1-12.91,6.31L77.25,176H32a16,16,0,0,1-16-16V96A16,16,0,0,1,32,80H77.25l69.84-54.31A8,8,0,0,1,160,32Zm37.66,45.66a8,8,0,0,0-11.32,11.31,56,56,0,0,1,0,79.2,8,8,0,0,0,11.32,11.32,72,72,0,0,0,0-101.83Zm22.62-22.63a8,8,0,0,0-11.31,11.32,88,88,0,0,1,0,124.45,8,8,0,0,0,11.31,11.31,104,104,0,0,0,0-147.08Z" />
-    </svg>
-  );
-}
+const PlayIcon = ({ size = 16 }: { size?: number }) => <AppIcon name="play" size={size} />;
+const PauseIcon = ({ size = 16 }: { size?: number }) => <AppIcon name="pause" size={size} />;
+const ArrowCounterClockwiseIcon = ({ size = 14 }: { size?: number }) => <AppIcon name="rotate-ccw" size={size} />;
+const SpeakerHighIcon = ({ size = 15, color }: { size?: number; color?: string }) => <AppIcon name="volume" size={size} color={color} />;
 
 export function readingParagraphs(text: string) {
   return text

@@ -65,7 +65,13 @@ export type AppIconName =
   | "graduation-cap"
   | "eye"
   | "eye-off"
-  | "swords";
+  | "swords"
+  | "play"
+  | "pause"
+  | "table"
+  | "code"
+  | "chevron-left"
+  | "plus-circle";
 
 export interface AppIconProps extends React.SVGProps<SVGSVGElement> {
   name: AppIconName;
@@ -532,6 +538,41 @@ export const AppIcon: React.FC<AppIconProps> = ({
             <line x1="16" y1="16" x2="20" y2="20" />
             <line x1="19" y1="21" x2="21" y2="19" />
             <polyline points="14.5 6.5 18 3 21 3 21 6 17.5 9.5" />
+          </>
+        );
+      case "play":
+        return <polygon points="6 3 20 12 6 21 6 3" />;
+      case "pause":
+        return (
+          <>
+            <rect x="6" y="4" width="4" height="16" />
+            <rect x="14" y="4" width="4" height="16" />
+          </>
+        );
+      case "table":
+        return (
+          <>
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <line x1="3" y1="9" x2="21" y2="9" />
+            <line x1="3" y1="15" x2="21" y2="15" />
+            <line x1="9" y1="9" x2="9" y2="21" />
+          </>
+        );
+      case "code":
+        return (
+          <>
+            <polyline points="16 18 22 12 16 6" />
+            <polyline points="8 6 2 12 8 18" />
+          </>
+        );
+      case "chevron-left":
+        return <path d="m15 18-6-6 6-6" />;
+      case "plus-circle":
+        return (
+          <>
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="16" />
+            <line x1="8" y1="12" x2="16" y2="12" />
           </>
         );
       default:

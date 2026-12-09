@@ -234,53 +234,65 @@ export function forecastRetentionCurve(
   horizonDays = 7,
 ): RetentionForecastSummary {
   const daysCount = Math.max(1, Math.min(30, Math.trunc(horizonDays)));
-  const safeCards = cards.filter((c) => Number.isFinite(Date.parse(c.dueAt)));
-  const nowMs = now.getTime();
-
-  const cardElapsedAt = (card: SrsCard, targetMs: number) => {
+  const prepared: {
+    card: SrsCard;
+    dueMs: number;
+    effectiveStability: number;
+    lastReviewMs: number;
+  }[] = [];
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i]!;
     const dueMs = Date.parse(card.dueAt);
+    if (!Number.isFinite(dueMs)) continue;
     const stability = Math.max(0.25, card.stability || card.intervalDays || 1);
     const intervalMs = Math.max(0.25, card.intervalDays || stability) * 86_400_000;
-    const lastReviewMs = dueMs - intervalMs;
-    return Math.max(0, (targetMs - lastReviewMs) / 86_400_000);
-  };
+    prepared.push({
+      card,
+      dueMs,
+      effectiveStability: card.stability || 1,
+      lastReviewMs: dueMs - intervalMs,
+    });
+  }
+  const nowMs = now.getTime();
+  const invDayMs = 1 / 86_400_000;
 
+  let currentRetSum = 0;
+  for (let i = 0; i < prepared.length; i++) {
+    const entry = prepared[i]!;
+    const elapsed = Math.max(0, (nowMs - entry.lastReviewMs) * invDayMs);
+    currentRetSum += computeRetrievability(elapsed, entry.effectiveStability);
+  }
   const currentAvgRetention =
-    safeCards.length === 0
+    prepared.length === 0
       ? 100
-      : Number(
-          (
-            (safeCards.reduce(
-              (sum, card) => sum + computeRetrievability(cardElapsedAt(card, nowMs), card.stability || 1),
-              0,
-            ) /
-              safeCards.length) *
-            100
-          ).toFixed(1),
-        );
+      : Number(((currentRetSum / prepared.length) * 100).toFixed(1));
 
   const days: RetentionForecastPoint[] = [];
   for (let offset = 0; offset < daysCount; offset++) {
     const targetDate = new Date(nowMs + offset * 86_400_000);
-    const dayStart = new Date(Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate()));
-    const dayEndMs = dayStart.getTime() + 86_400_000;
+    const dayStart = new Date(
+      Date.UTC(
+        targetDate.getUTCFullYear(),
+        targetDate.getUTCMonth(),
+        targetDate.getUTCDate(),
+      ),
+    );
+    const dayStartMs = dayStart.getTime();
+    const dayEndMs = dayStartMs + 86_400_000;
+    let retSum = 0;
+    let dueCount = 0;
+    for (let i = 0; i < prepared.length; i++) {
+      const entry = prepared[i]!;
+      const elapsed = Math.max(0, (dayEndMs - entry.lastReviewMs) * invDayMs);
+      retSum += computeRetrievability(elapsed, entry.effectiveStability);
+      if (offset === 0 ? entry.dueMs <= dayEndMs : entry.dueMs > dayStartMs && entry.dueMs <= dayEndMs) {
+        dueCount++;
+      }
+    }
     const avg =
-      safeCards.length === 0
+      prepared.length === 0
         ? 100
-        : Number(
-            (
-              (safeCards.reduce(
-                (sum, card) => sum + computeRetrievability(cardElapsedAt(card, dayEndMs), card.stability || 1),
-                0,
-              ) /
-                safeCards.length) *
-              100
-            ).toFixed(1),
-          );
-    const dueCount = safeCards.filter((card) => {
-      const dueMs = Date.parse(card.dueAt);
-      return offset === 0 ? dueMs <= dayEndMs : dueMs > dayStart.getTime() && dueMs <= dayEndMs;
-    }).length;
+        : Number(((retSum / prepared.length) * 100).toFixed(1));
     days.push({
       dayOffset: offset,
       dateKey: dayStart.toISOString().slice(0, 10),
@@ -290,25 +302,32 @@ export function forecastRetentionCurve(
   }
 
   const horizon48hMs = nowMs + 2 * 86_400_000;
-  const atRiskCards: RetentionForecastAtRiskCard[] = safeCards
-    .map((card) => ({
-      itemId: card.itemId,
-      term: card.term,
-      ...(card.pinyin ? { pinyin: card.pinyin } : {}),
-      courseId: card.courseId,
-      lessonId: card.lessonId,
-      retention48h: Number(
-        (computeRetrievability(cardElapsedAt(card, horizon48hMs), card.stability || 1) * 100).toFixed(1),
-      ),
-      stability: card.stability || 1,
-    }))
-    .filter((entry) => entry.retention48h < 82)
-    .sort((a, b) => a.retention48h - b.retention48h || a.term.localeCompare(b.term))
-    .slice(0, 8);
+  const atRiskCards: RetentionForecastAtRiskCard[] = [];
+  for (let i = 0; i < prepared.length; i++) {
+    const entry = prepared[i]!;
+    const elapsed = Math.max(0, (horizon48hMs - entry.lastReviewMs) * invDayMs);
+    const retention48h = Number(
+      (computeRetrievability(elapsed, entry.effectiveStability) * 100).toFixed(1),
+    );
+    if (retention48h < 82) {
+      const { card } = entry;
+      atRiskCards.push({
+        itemId: card.itemId,
+        term: card.term,
+        ...(card.pinyin ? { pinyin: card.pinyin } : {}),
+        courseId: card.courseId,
+        lessonId: card.lessonId,
+        retention48h,
+        stability: entry.effectiveStability,
+      });
+    }
+  }
+  atRiskCards.sort((a, b) => a.retention48h - b.retention48h || a.term.localeCompare(b.term));
+  if (atRiskCards.length > 8) atRiskCards.length = 8;
 
   return {
     generatedAt: now.toISOString(),
-    totalCards: safeCards.length,
+    totalCards: prepared.length,
     currentAvgRetention,
     days,
     atRiskCards,

@@ -319,18 +319,28 @@ function OwnedCheckpoint({ courseId }: { courseId: string }) {
       </PageHeader>
       <LoadState loading={loading} error={error} />
       {!!error && (
-        <button
-          disabled={busy || loading}
-          onClick={() => setReload((n) => n + 1)}
-        >
-          {c.retry}
-        </button>
+        <div className="action-row">
+          <button
+            type="button"
+            disabled={busy || loading}
+            onClick={() => setReload((n) => n + 1)}
+          >
+            {c.retry}
+          </button>
+          <button type="button" onClick={() => go("courses")}>
+            {locale === "vi" ? "Mở khóa học" : locale === "zh" ? "浏览课程" : "Open Courses"}
+          </button>
+        </div>
       )}
       {storageFailed && <Alert>{assessmentCopy(locale).storage}</Alert>}
       {pending && (
         <div className="notice" role="status">
           <p>{c.pending}</p>
-          <button disabled={busy || loading} onClick={() => void start()}>
+          <button
+            type="button"
+            disabled={busy || loading}
+            onClick={() => void start()}
+          >
             {c.retry}
           </button>
         </div>

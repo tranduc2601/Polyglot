@@ -138,15 +138,10 @@ export function MorphemeKnowledgeGraph({
                 setActiveTerm(root);
               }}
               aria-pressed={activeTerm === root}
+              className={`studio-chip ${activeTerm === root ? "is-active" : ""}`}
               style={{
                 minWidth: 36,
-                minHeight: 36,
-                borderRadius: "9px",
-                border: "1px solid var(--border)",
-                background: activeTerm === root ? "rgba(225, 29, 72, 0.18)" : "transparent",
-                color: "var(--ink)",
                 fontWeight: 700,
-                cursor: "pointer",
               }}
             >
               {root}
@@ -220,12 +215,23 @@ export function MorphemeKnowledgeGraph({
               }}
               style={{ cursor: node.ring === 0 ? "default" : "pointer" }}
             >
+              {node.ring === 0 && (
+                <circle
+                  cx={node.x}
+                  cy={node.y}
+                  r={r + 6}
+                  fill="none"
+                  stroke="var(--accent)"
+                  strokeOpacity="0.45"
+                  strokeWidth={2}
+                />
+              )}
               <circle
                 cx={node.x}
                 cy={node.y}
                 r={r}
-                fill={st.fill}
-                stroke={node.ring === 0 ? "#E11D48" : st.stroke}
+                fill={node.ring === 0 ? "var(--accent-soft)" : st.fill}
+                stroke={node.ring === 0 ? "var(--accent)" : st.stroke}
                 strokeWidth={node.ring === 0 ? 3 : 2}
               />
               <text

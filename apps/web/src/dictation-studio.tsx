@@ -347,16 +347,7 @@ export function DictationStudio({
               type="button"
               onClick={() => setRate(v)}
               aria-pressed={rate === v}
-              style={{
-                minHeight: 34,
-                padding: "4px 9px",
-                borderRadius: "8px",
-                border: "1px solid var(--border)",
-                background: rate === v ? "rgba(96, 165, 250, 0.2)" : "transparent",
-                color: "var(--ink)",
-                fontVariantNumeric: "tabular-nums",
-                cursor: "pointer",
-              }}
+              className={`studio-chip ${rate === v ? "is-active" : ""}`}
             >
               {v}x
             </button>
@@ -379,18 +370,29 @@ export function DictationStudio({
         </button>
       </div>
 
-      <div
-        style={{
-          padding: "10px 12px",
-          borderRadius: "10px",
-          border: "1px dashed var(--border)",
-          filter: revealText ? "none" : "blur(6px)",
-          userSelect: revealText ? "text" : "none",
-          transition: "filter 0.2s ease",
-        }}
-        aria-hidden={!revealText}
-      >
-        {currentSegment.text}
+      <div className="dictation-transcript-box">
+        <div
+          style={{
+            padding: "12px 14px",
+            borderRadius: "10px",
+            border: "1px dashed var(--border)",
+            filter: revealText ? "none" : "blur(6px)",
+            userSelect: revealText ? "text" : "none",
+            transition: "filter 0.2s ease",
+          }}
+          aria-hidden={!revealText}
+        >
+          {currentSegment.text}
+        </div>
+        {!revealText && (
+          <span className="dictation-blur-caption" aria-hidden="true">
+            {locale === "vi"
+              ? "Đang ẩn chữ mẫu để luyện nghe"
+              : locale === "zh"
+                ? "原句已隐藏，请先听写"
+                : "Transcript hidden while listening"}
+          </span>
+        )}
       </div>
 
       {language === "zh" ? (

@@ -66,6 +66,17 @@ export function parseDialogueTurns(text: string): DialogueTurn[] {
   if (matches.length === 0) return [];
 
   const turns: DialogueTurn[] = [];
+  const firstIndex = matches[0]?.index ?? 0;
+  if (firstIndex > 0) {
+    const intro = stripSpeakerLabelsForSpeech(text.slice(0, firstIndex));
+    if (intro) {
+      turns.push({
+        speaker: "",
+        text: intro,
+        pitch: 1.0,
+      });
+    }
+  }
   for (let i = 0; i < matches.length; i++) {
     const match = matches[i];
     if (!match || !match[1]) continue;

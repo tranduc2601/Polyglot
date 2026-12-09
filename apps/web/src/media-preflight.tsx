@@ -1035,7 +1035,7 @@ export const MediaPreflight = forwardRef<
             disabled={available !== true || busy}
             onChange={(e) => void changeReceive({ ...receive, video: e.target.checked })} />
           <MonitorPlay aria-hidden size={20} />
-          <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Hình" : locale === "zh" ? "画面" : "Video"}</span>
+          <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Xem" : locale === "zh" ? "看画面" : "Watch"}</span>
         </label>
         {savedRevision > 0 && (
           <button
@@ -1066,7 +1066,7 @@ export const MediaPreflight = forwardRef<
             <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Ngắt" : locale === "zh" ? "挂断" : "Leave"}</span>
           </button>
         ) : (
-          <button type="button" className="practice-media-utility" aria-label={copy.connect} title={copy.connect}
+          <button type="button" className="practice-media-utility practice-media-join" aria-label={copy.connect} title={copy.connect}
             disabled={available !== true || room?.state !== "active"} onClick={() => void connect()}>
             <Phone aria-hidden size={20} />
             <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Kết nối" : locale === "zh" ? "连线" : "Join"}</span>
@@ -1090,7 +1090,8 @@ export const MediaPreflight = forwardRef<
       </div>
       <details className="practice-media-recording" ref={recordingDetails}>
         <summary title={copy.recordControls} aria-label={copy.recordControls}>
-          <Record aria-hidden size={22} />
+          <Record aria-hidden size={20} />
+          <span className="record-summary-label">{copy.recordControls}</span>
         </summary>
         {activeRequest ? (
           <>

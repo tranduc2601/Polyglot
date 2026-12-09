@@ -44,7 +44,28 @@ type Preferences = {
 };
 const workshopKey = (user: string, kind: string, target = "") =>
   `polyglot.workshop.${JSON.stringify([user, kind, target])}`;
-function workshopPreferences(user: string): Preferences {
+const HANZI_QUICK_CUE: Record<string, Record<Locale, string>> = {
+  人: { vi: "rén · con người", en: "rén · person", zh: "rén · 人，人类" },
+  口: { vi: "kǒu · cái miệng", en: "kǒu · mouth", zh: "kǒu · 口，嘴巴" },
+  日: { vi: "rì · mặt trời / ngày", en: "rì · sun / day", zh: "rì · 太阳，日期" },
+  一: { vi: "yī · số một", en: "yī · one", zh: "yī · 数字一" },
+  中: { vi: "zhōng · ở giữa / Trung", en: "zhōng · center / middle", zh: "zhōng · 中间" },
+  你: { vi: "nǐ · bạn", en: "nǐ · you", zh: "nǐ · 你" },
+  好: { vi: "hǎo · tốt / khỏe", en: "hǎo · good / well", zh: "hǎo · 好，友好" },
+  我: { vi: "wǒ · tôi", en: "wǒ · I / me", zh: "wǒ · 我" },
+  学: { vi: "xué · học tập", en: "xué · to study / learn", zh: "xué · 学习" },
+  语: { vi: "yǔ · ngôn ngữ", en: "yǔ · language / speech", zh: "yǔ · 语言" },
+  谢: { vi: "xiè · cảm ơn", en: "xiè · to thank", zh: "xiè · 感谢" },
+  国: { vi: "guó · quốc gia / đất nước", en: "guó · country / nation", zh: "guó · 国家" },
+  想: { vi: "xiǎng · suy nghĩ / muốn", en: "xiǎng · to think / want", zh: "xiǎng · 思考，想要" },
+  爱: { vi: "ài · yêu thương", en: "ài · to love", zh: "ài · 爱" },
+  餐: { vi: "cān · bữa ăn", en: "cān · meal / dining", zh: "cān · 餐饮，餐食" },
+  赢: { vi: "yíng · chiến thắng", en: "yíng · to win", zh: "yíng · 胜利，赢得" },
+  龙: { vi: "lóng · con rồng", en: "lóng · dragon", zh: "lóng · 龙" },
+  水: { vi: "shuǐ · nước", en: "shuǐ · water", zh: "shuǐ · 水" },
+};
+
+function workshopPreferences(user: string, activeCourseLanguage?: string): Preferences {
   try {
     const stored = JSON.parse(
       localStorage.getItem(workshopKey(user, "preferences")) ?? "null",
@@ -61,7 +82,7 @@ function workshopPreferences(user: string): Preferences {
         latin: stored.latin,
       };
   } catch {}
-  return { mode: "both", language: "zh", latin: "I" };
+  return { mode: "both", language: activeCourseLanguage === "en" ? "en" : "zh", latin: "I" };
 }
 function workshopText(user: string, language: string, target: string) {
   try {
@@ -108,10 +129,10 @@ export function Workshop() {
 }
 
 function WorkshopSpace() {
-  const { t, user, locale } = useApp();
+  const { t, user, locale, activeCourseLanguage } = useApp();
   const characterKey = `polyglot.hanzi-active.${encodeURIComponent(user.id)}`;
   const [preferences, setPreferences] = useState(() =>
-    workshopPreferences(user.id),
+    workshopPreferences(user.id, activeCourseLanguage),
   );
   const { mode, language, latin } = preferences;
   const [cacheFailed, setCacheFailed] = useState(false);
@@ -182,8 +203,10 @@ function WorkshopSpace() {
   return (
     <>
       <PageHeader title={t("games")} description={t("memory")} />
+      <div className="workshop-top-strip">
       <details className="workshop-trilingual-details">
-        <summary className="workshop-trilingual-summary">
+        <summary className="workshop-trilingual-summary clean-details-summary">
+          <AppIcon name="chevron-right" size={14} className="details-chevron" />
           <AppIcon name="globe" tone="sapphire" size={18} />
           <span>
             {locale === "vi"
@@ -197,59 +220,102 @@ function WorkshopSpace() {
           <TrilingualStudio locale={locale} />
         </div>
       </details>
-      <div className="action-row">
-        <select
-          aria-label={t("typing")}
-          value={mode}
-          onChange={(e) =>
-            changePreferences({ mode: e.target.value as Preferences["mode"] })
-          }
-        >
-          <option value="typing">{t("typing")}</option>
-          <option value="drawing">{t("handwriting")}</option>
-          <option value="both">{t("both")}</option>
-        </select>
-        <select
-          aria-label={t("language")}
-          value={language}
-          onChange={(e) =>
-            changePreferences({
-              language: e.target.value as Preferences["language"],
-            })
-          }
-        >
-          <option value="zh">中文</option>
-          <option value="en">English</option>
-        </select>
-      </div>
-      {language === "en" && (
-        <label>
-          {writingCopy(locale).target}
+      <div className="workshop-toolbar" role="region" aria-label={t("games")}>
+        <label className="workshop-control-pill">
+          <span className="workshop-control-label">
+            {locale === "vi" ? "Chế độ" : locale === "zh" ? "练习模式" : "Mode"}
+          </span>
           <select
-            value={latin}
-            onChange={(event) =>
-              changePreferences({ latin: event.target.value })
+            aria-label={t("typing")}
+            value={mode}
+            onChange={(e) =>
+              changePreferences({ mode: e.target.value as Preferences["mode"] })
             }
           >
-            {"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-              .split("")
-              .map((letter) => (
-                <option key={letter}>{letter}</option>
-              ))}
+            <option value="typing">{t("typing")}</option>
+            <option value="drawing">{t("handwriting")}</option>
+            <option value="both">{t("both")}</option>
           </select>
         </label>
-      )}
+
+        <label className="workshop-control-pill">
+          <span className="workshop-control-label">{t("language")}</span>
+          <select
+            aria-label={t("language")}
+            value={language}
+            onChange={(e) =>
+              changePreferences({
+                language: e.target.value as Preferences["language"],
+              })
+            }
+          >
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+
+        {language === "en" && (
+          <label className="workshop-control-pill is-latin-target">
+            <span className="workshop-control-label">{writingCopy(locale).target}</span>
+            <select
+              value={latin}
+              onChange={(event) =>
+                changePreferences({ latin: event.target.value })
+              }
+            >
+              {"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+                .split("")
+                .map((letter) => (
+                  <option key={letter}>{letter}</option>
+                ))}
+            </select>
+          </label>
+        )}
+      </div>
+      </div>
       <div className="workshop-grid" data-mode={mode}>
-        <section className="card" hidden={mode === "drawing"}>
-          <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <AppIcon name="keyboard" tone="sapphire" size={20} />
-            <span>{t("typing")}</span>
-          </h2>
+        <section className="card workshop-panel-card" hidden={mode === "drawing"}>
+          <div className="workshop-card-header">
+            <h2>
+              <AppIcon name="keyboard" tone="sapphire" size={20} />
+              <span>{t("typing")}</span>
+            </h2>
+            <span
+              className={`badge workshop-status-pill ${
+                typed.normalize("NFC") === (language === "zh" ? character : latin)
+                  ? "is-match"
+                  : ""
+              }`}
+              role="status"
+              aria-live="polite"
+            >
+              {composing
+                ? "IME…"
+                : typed.normalize("NFC") ===
+                    (language === "zh" ? character : latin)
+                  ? t("correct")
+                  : t("incorrect")}
+            </span>
+          </div>
           <p className="target-text">{language === "zh" ? character : latin}</p>
+          {language === "zh" && HANZI_QUICK_CUE[character] && (
+            <p className="workshop-target-cue muted">
+              {HANZI_QUICK_CUE[character]![locale]}
+            </p>
+          )}
           <ChineseInput
             enabled={language === "zh"}
             locale={locale}
             aria-label={t("typing")}
+            placeholder={
+              language === "zh"
+                ? locale === "vi"
+                  ? "Gõ Pinyin (vd: ni hao) để chọn chữ Hán…"
+                  : "Type Pinyin or Chinese characters…"
+                : locale === "vi"
+                  ? "Nhập câu tiếng Anh của bạn tại đây…"
+                  : "Type your English response here…"
+            }
             value={typed}
             maxLength={2048}
             onChange={(e) => {
@@ -279,20 +345,23 @@ function WorkshopSpace() {
               </div>
             ))}
           </div>
-          <Badge>
-            {composing
-              ? "IME…"
-              : typed.normalize("NFC") ===
-                  (language === "zh" ? character : latin)
-                ? t("correct")
-                : t("incorrect")}
-          </Badge>
         </section>
-        <section className="card" hidden={mode === "typing"}>
-          <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <AppIcon name="pen" tone="rose" size={20} />
-            <span>{t("handwriting")}</span>
-          </h2>
+        <section className="card workshop-panel-card" hidden={mode === "typing"}>
+          <div className="workshop-card-header">
+            <h2>
+              <AppIcon name="pen" tone="rose" size={20} />
+              <span>{t("handwriting")}</span>
+            </h2>
+            <span className="badge workshop-canvas-badge">
+              {language === "zh"
+                ? "Hanzi"
+                : locale === "vi"
+                  ? "Nét tự do"
+                  : locale === "zh"
+                    ? "手写板"
+                    : "Freehand"}
+            </span>
+          </div>
           {language === "zh" ? (
             <Handwriting
               character={character}
@@ -335,18 +404,20 @@ function WorkshopSpace() {
       <details
         className="card"
         data-testid="workshop-upgrade-studios"
+        data-no-tilt
         open={upgradeOpen}
         onToggle={(e) => setUpgradeOpen((e.currentTarget as HTMLDetailsElement).open)}
         style={{ display: "grid", gap: "12px", padding: "16px" }}
       >
-        <summary style={{ cursor: "pointer", fontWeight: 700, display: "flex", alignItems: "center", gap: "8px" }}>
-          <AppIcon name="sparkles" tone="sapphire" size={16} />
+        <summary className="clean-details-summary" style={{ fontWeight: 700 }}>
+          <AppIcon name="chevron-right" size={14} className="details-chevron" />
+          <AppIcon name="mic" tone="sapphire" size={16} />
           <span>
             {locale === "zh"
               ? "进阶实验室：音高跟读 · 字源图谱 · 情景对话 · 口音包"
               : locale === "en"
-                ? "Studio Lab: YIN Shadowing · Morpheme Graph · Roleplay · Voice Accents"
-                : "Phòng Thực Hành Nâng Cao: Nói Nhại YIN · Chiết Tự · Nhập Vai · Giọng Vùng"}
+                ? "Studio Lab: Sentence Shadowing · Morpheme Graph · Roleplay · Voice Accents"
+                : "Phòng Thực Hành: Đọc Nhại Câu · Chiết Tự · Nhập Vai · Giọng Vùng"}
           </span>
         </summary>
         {upgradeOpen && (
@@ -354,7 +425,7 @@ function WorkshopSpace() {
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }} role="tablist">
               {(
                 [
-                  ["shadowing", locale === "zh" ? "音高跟读" : locale === "en" ? "Shadowing" : "Nói nhại YIN"],
+                  ["shadowing", locale === "zh" ? "音高跟读" : locale === "en" ? "Shadowing" : "Đọc nhại câu"],
                   ["dictation", locale === "zh" ? "听写训练" : locale === "en" ? "Dictation" : "Chép chính tả"],
                   ["graph", locale === "zh" ? "汉字图谱" : locale === "en" ? "Hanzi Graph" : "Đồ thị Hán-Việt"],
                   ["roleplay", locale === "zh" ? "情景任务" : locale === "en" ? "Roleplay" : "Nhập vai"],
@@ -365,18 +436,9 @@ function WorkshopSpace() {
                   key={id}
                   type="button"
                   role="tab"
+                  className={`studio-tab-btn ${activeUpgradeTab === id ? "is-active" : ""}`}
                   aria-selected={activeUpgradeTab === id}
                   onClick={() => setActiveUpgradeTab(id)}
-                  style={{
-                    minHeight: 38,
-                    padding: "6px 12px",
-                    borderRadius: "10px",
-                    border: "1px solid var(--border)",
-                    background: activeUpgradeTab === id ? "rgba(225, 29, 72, 0.18)" : "transparent",
-                    color: "var(--ink)",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
                 >
                   {label}
                 </button>

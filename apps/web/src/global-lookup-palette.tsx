@@ -279,6 +279,7 @@ export function GlobalLookupPalette({
 
       <dialog
         ref={dialogRef}
+        className="global-lookup-dialog"
         {...({ closedby: "any" } as Record<string, unknown>)}
         aria-labelledby={titleId}
         data-testid="global-lookup-dialog"
@@ -321,6 +322,12 @@ export function GlobalLookupPalette({
             type="search"
             value={query}
             placeholder={c.placeholder}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                closePalette();
+              }
+            }}
             onChange={(e) => {
               setQuery(e.currentTarget.value);
               setSavedNotice("");
@@ -365,13 +372,11 @@ export function GlobalLookupPalette({
                       closePalette();
                       onNavigate(cmd.route);
                     }}
+                    className="lookup-hit-btn"
                     style={{
                       textAlign: "left",
                       padding: "10px 12px",
                       borderRadius: "12px",
-                      border: "1px solid var(--border)",
-                      background: "transparent",
-                      color: "var(--ink)",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "space-between",
@@ -485,6 +490,11 @@ export function GlobalLookupPalette({
                 {c.noResults}
               </div>
             )}
+          </div>
+
+          <div className="lookup-dialog-footer" aria-hidden="true">
+            <span><kbd>Enter</kbd> Select</span>
+            <span><kbd>Esc</kbd> {c.close}</span>
           </div>
         </div>
       </dialog>

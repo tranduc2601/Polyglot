@@ -100,7 +100,7 @@ export const LIQUID_GLASS_SELECTOR = [
 const SVG_CONTAINER_ID = "polyglot-liquid-glass-defs";
 const FILTER_PREFIX = "polyglot-lg-";
 const MAX_CACHED_FILTERS = 24;
-const MAX_MAP_DIM = 128;
+const MAX_MAP_DIM = 96;
 
 interface FilterCacheEntry {
   id: string;
@@ -205,14 +205,35 @@ export function computeLiquidGlassVectors(
       }
 
       const depth = -sdf;
-      const t = clamp(depth / Math.max(1e-4, bezel), 0, 1);
+      if (depth >= bezel) {
+        if (preset.rippleAmp > 0) {
+          const waveA =
+            Math.sin(uNorm * 4.4 + vNorm * 2.1) *
+            Math.cos(vNorm * 3.8 - uNorm * 1.7);
+          const waveB =
+            Math.cos(uNorm * 3.9 - vNorm * 2.5) *
+            Math.sin(vNorm * 4.2 + uNorm * 1.4);
+          dispRgba[idx] = Math.round(128 + clamp(waveA * preset.rippleAmp, -1, 1) * 127);
+          dispRgba[idx + 1] = Math.round(128 + clamp(waveB * preset.rippleAmp, -1, 1) * 127);
+        } else {
+          dispRgba[idx] = 128;
+          dispRgba[idx + 1] = 128;
+        }
+        dispRgba[idx + 2] = 128;
+        dispRgba[idx + 3] = 255;
+        continue;
+      }
+
+      const t = depth / Math.max(1e-4, bezel);
 
       // Convex squircle dome: (1 - (1 - t)^4)^0.25 with broad optical lens rim
       const omt = 1 - t;
-      const omt3 = omt * omt * omt;
-      const omt4 = omt3 * omt;
-      const dome = Math.pow(Math.max(1e-6, 1 - omt4), 0.25);
-      const rawSlope = Math.min(3.5, omt3 / Math.pow(Math.max(1e-4, dome), 3));
+      const omt2 = omt * omt;
+      const omt3 = omt2 * omt;
+      const omt4 = omt2 * omt2;
+      const dome = Math.sqrt(Math.sqrt(Math.max(1e-6, 1 - omt4)));
+      const dSafe = Math.max(1e-4, dome);
+      const rawSlope = Math.min(3.5, omt3 / (dSafe * dSafe * dSafe));
       const bezelMag = Math.pow(omt, 1.28);
       const snellWeight = clamp(rawSlope * (1 - etaInv * 0.45), 0.2, 1.4);
       const opticalMag = clamp(bezelMag * (0.76 + 0.24 * snellWeight), 0, 1);
@@ -241,17 +262,15 @@ export function computeLiquidGlassVectors(
       dispRgba[idx + 3] = 255;
 
       // 3D curved bevel normal for specular Fresnel lip + lower cyan caustic
-      if (t < 1 && preset.specularStrength > 0) {
+      if (preset.specularStrength > 0) {
         const nz = 1 / Math.hypot(nx * rawSlope, ny * rawSlope, 1);
         const bnx = nx * rawSlope * nz;
         const bny = ny * rawSlope * nz;
         const fresnel = Math.pow(clamp(1 - nz, 0, 1), 1.6);
         const edgeEnvelope = Math.pow(omt, 1.45);
 
-        const topCatch = Math.pow(
-          clamp(bnx * lTopX + bny * lTopY + nz * lTopZ, 0, 1),
-          3.0,
-        );
+        const topDot = clamp(bnx * lTopX + bny * lTopY + nz * lTopZ, 0, 1);
+        const topCatch = topDot * topDot * topDot;
         const botCatch = Math.pow(
           clamp(bnx * lBotX + bny * lBotY + nz * lBotZ, 0, 1),
           2.6,
@@ -483,9 +502,9 @@ export function initLiquidGlass(): () => void {
     r: number,
     variant: LiquidGlassVariant,
   ): string | null => {
-    const qW = Math.max(32, Math.round(w / 32) * 32);
-    const qH = Math.max(32, Math.round(h / 32) * 32);
-    const qR = Math.max(0, Math.round(r / 4) * 4);
+    const qW = Math.max(32, Math.round(w / 64) * 64);
+    const qH = Math.max(32, Math.round(h / 64) * 64);
+    const qR = Math.max(0, Math.round(r / 8) * 8);
     const key = `${variant}:${qW}x${qH}:${qR}`;
 
     const cached = filterCache.get(key);
@@ -560,9 +579,9 @@ export function initLiquidGlass(): () => void {
     const style = getComputedStyle(el);
     const parsedRadius = parseFloat(style.borderTopLeftRadius) || 18;
     const variant = resolveVariant(el);
-    const qW = Math.max(32, Math.round(rect.width / 32) * 32);
-    const qH = Math.max(32, Math.round(rect.height / 32) * 32);
-    const qR = Math.max(0, Math.round(parsedRadius / 4) * 4);
+    const qW = Math.max(32, Math.round(rect.width / 64) * 64);
+    const qH = Math.max(32, Math.round(rect.height / 64) * 64);
+    const qR = Math.max(0, Math.round(parsedRadius / 8) * 8);
     const targetKey = `${variant}:${qW}x${qH}:${qR}`;
 
     if (elementFilterKey.get(el) === targetKey && el.style.getPropertyValue("--lg-filter")) {

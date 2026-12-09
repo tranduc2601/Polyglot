@@ -84,30 +84,21 @@ export function classifyResource(path, title, body) {
       +unitZh[1] <= 3 ? "HSK1-3" : +unitZh[1] <= 6 ? "HSK4-6" : "HSK7-9",
     );
   if (/vstep/.test(`${context} ${local}`)) foundLevels.add("VSTEP1-6");
-  const inferredLevel = foundLevels.size === 0;
-  if (inferredLevel) {
-    for (const level of language === "zh"
-      ? ["HSK1-3", "HSK4-6", "HSK7-9"]
-      : language === "vi"
-        ? ["VSTEP1-6"]
-        : ["A1-A2", "B1-B2", "C1-C2"])
-      foundLevels.add(level);
-  }
   const topic = searchText(`${path} ${title}`);
   const category =
-    /exam|testbank|test.bank|ielts|cpe|vstep|de thi|thi chuan|simulations/.test(
+    /exam|testbank|test.bank|ielts|cpe|vstep|de thi|thi chuan|simulations|viva voce/.test(
       topic,
     )
       ? "exam-testbank"
-      : /quantum|luong tu|cosmo|astro|space|universe|vu tru|biomed|y sinh|energy|nang luong|paleo|homo|archae|qubit|topolog|superconduc|spin|dna|geolog|physics|vat ly/.test(
+      : /quantum|luong tu|cosmo|astro|space|universe|vu tru|biomed|y sinh|energy|nang luong|paleo|paleoclimat|climate|holocene|pleistocene|quaternary|glaci|8\.2-?ka|agassiz|oceanograph|atmospher|teleconnection|meltwater|neolithic|anatolia|ecolog|geoarchaeolog|homo|archae|isotope|tectonic|sediment|qubit|topolog|superconduc|photonic|plasmon|graphene|perovskite|spintronic|neuromorphic|spin|dna|crispr|oncology|cardio|virolog|immunolog|geolog|physics|vat ly|dirac|semimetal|chiral|cdw|tas2|charge density|mott|hydrodynamic|fermion|kinetics|dong hoc|aerodynamic|aviation|aerospace|condensed matter|battery|lithium|photovoltaic|propulsion|orbital|satellite/.test(
             topic,
           )
         ? "quantum-deep-science"
-        : /tech|ai\b|artificial|semiconductor|ban dan|data.science|6g|comput|robot|cyber|khoa hoc du lieu/.test(
+        : /tech|ai\b|artificial|semiconductor|ban dan|data.science|6g|comput|robot|cyber|khoa hoc du lieu|transistor|lithography|materials corpus|software|cryptograph|compiler|distributed|kubernetes|silicon|wafer|asic|fpga|gpu|tensor/.test(
               topic,
             )
           ? "tech-ai-semiconductor"
-          : /business|finance|law|logistics|kinh te|tai chinh|luat|trade|supply.chain|doanh nghiep|thuong mai/.test(
+          : /business|finance|law|logistics|kinh te|tai chinh|luat|trade|supply.chain|doanh nghiep|thuong mai|macroeconom|monetary|central bank|fiscal|antitrust|arbitration|treaty|jurisdiction|bankruptcy|derivatives|valuation|tariff|maritime/.test(
                 topic,
               )
             ? "business-finance-law"
@@ -116,6 +107,48 @@ export function classifyResource(path, title, body) {
                 )
               ? "idioms-hanviet-culture"
               : "core-communication";
+  const inferredLevel = foundLevels.size === 0;
+  if (inferredLevel) {
+    const advancedDomain =
+      category === "quantum-deep-science" ||
+      category === "tech-ai-semiconductor" ||
+      category === "business-finance-law" ||
+      category === "exam-testbank";
+    if (
+      advancedDomain ||
+      /viva voce|chuyen gia|expert|theoretical|monograph|luan an|nguyen ly|dong hoc|kinetics|dirac|semimetal|quantum|chiral|holocene|paleoclimat|oceanograph|neolithic|advanced|chuyen sau|hoc thuat/.test(
+        topic,
+      )
+    ) {
+      foundLevels.add(
+        language === "zh"
+          ? "HSK7-9"
+          : language === "vi"
+            ? "VSTEP1-6"
+            : "C1-C2",
+      );
+    } else if (
+      /\b(?:a1|a2|beginner|basics|greetings|foundation)\b|so cap|nhap mon|co ban|chao hoi|hang ngay|nen tang/.test(
+        topic,
+      )
+    ) {
+      foundLevels.add(
+        language === "zh"
+          ? "HSK1-3"
+          : language === "vi"
+            ? "VSTEP1-6"
+            : "A1-A2",
+      );
+    } else {
+      foundLevels.add(
+        language === "zh"
+          ? "HSK4-6"
+          : language === "vi"
+            ? "VSTEP1-6"
+            : "B1-B2",
+      );
+    }
+  }
   const all = searchText(`${title} ${body}`);
   const skillTags = skills.filter((skill) =>
     ({

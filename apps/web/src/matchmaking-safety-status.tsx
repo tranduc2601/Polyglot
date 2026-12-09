@@ -4,7 +4,7 @@ type Locale = 'vi' | 'en' | 'zh';
 type QueueStatus = { cooldownUntil: string | null; serverTime?: string; sampledAt: number; match: unknown | null } | null;
 
 const copy = {
-  vi: { title:'An toàn và ghép trận', unavailable:'Chưa có trạng thái ghép trận cập nhật.', ready:'Không có thời gian chờ ghép trận.', cooldown:'Thời gian chờ còn lại', syncing:'Đang cập nhật trạng thái ghép trận.', unknown:'Đang áp dụng thời gian chờ; không thể tính thời gian còn lại.', tools:'Bạn có thể báo cáo hoặc chặn trong phiên luyện tập.', later:'Bạn có thể báo cáo hoặc chặn khi được ghép với bạn luyện tập.' },
+  vi: { title:'An toàn và ghép trận', unavailable:'Chưa có trạng thái ghép trận cập nhật.', ready:'Sẵn sàng ghép phòng (không bị giới hạn chờ).', cooldown:'Thời gian chờ còn lại', syncing:'Đang cập nhật trạng thái ghép trận.', unknown:'Đang áp dụng thời gian chờ; không thể tính thời gian còn lại.', tools:'Bạn có thể báo cáo hoặc chặn trong phiên luyện tập.', later:'Bạn có thể báo cáo hoặc chặn khi được ghép với bạn luyện tập.' },
   en: { title:'Safety and matchmaking', unavailable:'An up-to-date matchmaking status is unavailable.', ready:'No matchmaking cooldown is active.', cooldown:'Cooldown remaining', syncing:'Updating matchmaking status.', unknown:'A cooldown is active; the remaining time is unavailable.', tools:'You can report or block during a practice session.', later:'You can report or block when matched with a practice partner.' },
   zh: { title:'安全与匹配', unavailable:'暂时无法获取最新匹配状态。', ready:'当前没有匹配冷却时间。', cooldown:'剩余冷却时间', syncing:'正在更新匹配状态。', unknown:'冷却中，暂时无法计算剩余时间。', tools:'练习时可以举报或屏蔽。', later:'匹配到练习伙伴后可以举报或屏蔽。' },
 } as const;

@@ -68,7 +68,8 @@ const suggestions = [
   "爱",
   "餐",
   "赢",
-  "龍",
+  "龙",
+  "水",
 ];
 const labels = {
   en: {
@@ -650,6 +651,7 @@ export function Handwriting({
               {copy.character}
               <input
                 aria-label={copy.character}
+                placeholder="书"
                 value={candidate}
                 maxLength={2}
                 onChange={(event) => setCandidate(event.target.value)}

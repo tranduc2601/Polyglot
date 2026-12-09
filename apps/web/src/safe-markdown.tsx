@@ -9,56 +9,15 @@
  */
 
 import React, { type ReactNode } from "react";
+import { AppIcon } from "./app-icons.js";
 
-type IconProps = { size?: number; color?: string; weight?: string };
-
-function SparkleIcon({ size = 15, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M213.85,116.15l-42-18-18-42a16,16,0,0,0-29.7,0l-18,42-42,18a16,16,0,0,0,0,29.7l42,18,18,42a16,16,0,0,0,29.7,0l18-42,42-18a16,16,0,0,0,0-29.7Z" />
-    </svg>
-  );
-}
-
-function WarningCircleIcon({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z" />
-    </svg>
-  );
-}
-
-function InfoIcon({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Zm16-40a8,8,0,0,1-8,8,16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40A8,8,0,0,1,144,176ZM112,84a12,12,0,1,1,12,12A12,12,0,0,1,112,84Z" />
-    </svg>
-  );
-}
-
-function TableIcon({ size = 14, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M224,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H224a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM32,64H224V88H32ZM88,104v88H32V104Zm16,88V104h48v88Zm120,0H168V104h56v88Z" />
-    </svg>
-  );
-}
-
-function CodeIcon({ size = 12, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M69.66,157.66l-48-48a8,8,0,0,1,0-11.32l48-48a8,8,0,0,1,11.32,11.32L39.31,104l39.67,39.66a8,8,0,0,1-11.32,11.32Zm160-53.66-48-48a8,8,0,0,0-11.32,11.32L209.69,104l-39.67,39.66a8,8,0,0,0,11.32,11.32l48-48A8,8,0,0,0,229.66,104Z" />
-    </svg>
-  );
-}
-
-function LightbulbIcon({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M128,24A80.11,80.11,0,0,0,56.77,144.17C73.47,163.6,88,180.82,88,200a8,8,0,0,0,8,8h64a8,8,0,0,0,8-8c0-19.18,14.53-36.4,31.23-55.83A80.11,80.11,0,0,0,128,24Zm24,168H104c0-14.86-9.75-29.21-22.37-45.71A64.12,64.12,0,1,1,174.37,146.29C161.75,162.79,152,177.14,152,192Zm-24,32a24,24,0,0,1-24-24,8,8,0,0,1,16,0,8,8,0,0,0,16,0,8,8,0,0,1,16,0A24,24,0,0,1,128,224Z" />
-    </svg>
-  );
-}
+type IconProps = { size?: number; color?: string; weight?: string; className?: string };
+const ShieldCheck = ({ size = 15, color, className }: IconProps) => <AppIcon name="shield" size={size} color={color} className={className} />;
+const WarningCircleIcon = ({ size = 16, color, className }: IconProps) => <AppIcon name="warning" size={size} color={color} className={className} />;
+const InfoIcon = ({ size = 16, color, className }: IconProps) => <AppIcon name="info" size={size} color={color} className={className} />;
+const TableIcon = ({ size = 14, color, className }: IconProps) => <AppIcon name="table" size={size} color={color} className={className} />;
+const CodeIcon = ({ size = 12, color, className }: IconProps) => <AppIcon name="code" size={size} color={color} className={className} />;
+const LightbulbIcon = ({ size = 16, color, className }: IconProps) => <AppIcon name="lightbulb" size={size} color={color} className={className} />;
 
 /**
  * Hardened URL validator:
@@ -381,10 +340,10 @@ export function SafeMarkdown({
       const details = trimmed.replace(/^\[?PROVENANCE:\s*/i, "").replace(/\]$/, "");
       elements.push(
         <div key={`prov-${blockKey++}`} className="safe-provenance-banner" role="note">
-          <SparkleIcon size={15} color="#F43F5E" />
+          <ShieldCheck size={15} color="#F43F5E" weight="fill" />
           <div className="provenance-content">
             <strong>{provTitleCopy[locale] || provTitleCopy.vi}</strong>
-            <span>{details || "AI-SYNTHESIZED (Chuẩn hóa tự động từ TaiLieu Dossiers)"}</span>
+            <span>{details || "AI-SYNTHESIZED"}</span>
           </div>
         </div>,
       );

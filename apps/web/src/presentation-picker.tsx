@@ -56,17 +56,17 @@ export function PresentationPicker({
 
   const basicOptionText =
     locale === "vi"
-      ? "Cơ bản (Simple)"
+      ? "2D Cơ bản"
       : locale === "zh"
-        ? "基础模式 (Simple)"
-        : "Simple";
+        ? "2D 基础"
+        : "2D Basic";
 
   const cinematicOptionText =
     locale === "vi"
-      ? "Không gian 3D (Earth)"
+      ? "3D Không gian"
       : locale === "zh"
-        ? "3D 空间 (Earth)"
-        : "Earth (3D)";
+        ? "3D 空间"
+        : "3D Spatial";
 
   const ariaLabel = t("presentation");
 

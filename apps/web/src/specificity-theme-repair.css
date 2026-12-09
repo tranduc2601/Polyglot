@@ -34,8 +34,17 @@
   .adopt-sentence-btn,
   .hero-sound-btn
 ):hover:not(:disabled) {
-  filter: brightness(1.15) !important;
   cursor: pointer !important;
+  border-color: var(--border-strong);
+}
+
+:root[data-theme="dark"] :is(
+  button,
+  a,
+  [role="button"],
+  [role="tab"]
+):hover:not(:disabled) {
+  filter: brightness(1.08);
 }
 
 :is(
@@ -69,8 +78,8 @@
   color-scheme: light !important;
 }
 
-/* Light Theme Component Overrides */
-[data-theme="light"] :is(
+/* Light Theme Component Overrides (Basic Mode only — Cinematic 3D keeps VisionOS Glass) */
+:root[data-theme="light"]:not([data-presentation-mode="cinematic"]) :is(
   .card,
   .liquid-glass-card,
   .panel,

@@ -4,62 +4,16 @@ import type { SkillAssessment } from "../../../packages/contracts/placement.js";
 import { examFeedbackCopy } from "./exam-feedback-copy.js";
 import { api, type DisplayError } from "./api.js";
 import { Alert } from "./ui.js";
+import { AppIcon } from "./app-icons.js";
 
-function HeadphonesIcon({ size = 15, color = "currentColor" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M232,136v40a32,32,0,0,1-32,32H184a24,24,0,0,1-24-24V144a24,24,0,0,1,24-24h32V120A88,88,0,0,0,56,120v24H88a24,24,0,0,1,24,24v40a24,24,0,0,1-24,24H72a32,32,0,0,1-32-32V136A96,96,0,0,1,232,136Z" />
-    </svg>
-  );
-}
-
-function BookOpenIcon({ size = 15, color = "currentColor" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M224,48H160a40,40,0,0,0-32,16A40,40,0,0,0,96,48H32A16,16,0,0,0,16,64V192a16,16,0,0,0,16,16H96a24,24,0,0,1,24,24,8,8,0,0,0,16,0,24,24,0,0,1,24-24h64a16,16,0,0,0,16-16V64A16,16,0,0,0,224,48ZM96,192H32V64H96a24,24,0,0,1,24,24V200A39.81,39.81,0,0,0,96,192Zm128,0H160a39.81,39.81,0,0,0-24,8V88a24,24,0,0,1,24-24h64Z" />
-    </svg>
-  );
-}
-
-function PencilLineIcon({ size = 15, color = "currentColor" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H216a8,8,0,0,0,0-16H115.31l112-112A16,16,0,0,0,227.31,73.37ZM92.68,184l-44.68,0,0-44.68L144,43.31,188.69,88ZM171.31,39.99l22.63,22.63L184,72.63,161.37,50Z" />
-    </svg>
-  );
-}
-
-function MicrophoneIcon({ size = 15, color = "currentColor" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M128,176a48.05,48.05,0,0,0,48-48V72a48,48,0,0,0-96,0v56A48.05,48.05,0,0,0,128,176ZM96,72a32,32,0,0,1,64,0v56a32,32,0,0,1-64,0ZM208,128a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V232a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z" />
-    </svg>
-  );
-}
-
-function SparkleIcon({ size = 18, color = "currentColor" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M213.85,116.15l-42-18-18-42a16,16,0,0,0-29.7,0l-18,42-42,18a16,16,0,0,0,0,29.7l42,18,18,42a16,16,0,0,0,29.7,0l18-42,42-18a16,16,0,0,0,0-29.7Z" />
-    </svg>
-  );
-}
-
-function ArrowRightIcon({ size = 18, color = "currentColor" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z" />
-    </svg>
-  );
-}
-
-function WarningCircleIcon({ size = 14, color = "#F43F5E" }: { size?: number; color?: string }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z" />
-    </svg>
-  );
-}
+type IconProps = { size?: number; color?: string; weight?: string; className?: string };
+const HeadphonesIcon = ({ size = 15, color }: IconProps) => <AppIcon name="headphones" size={size} color={color} />;
+const BookOpenIcon = ({ size = 15, color }: IconProps) => <AppIcon name="book-open" size={size} color={color} />;
+const PencilLineIcon = ({ size = 15, color }: IconProps) => <AppIcon name="pencil" size={size} color={color} />;
+const MicrophoneIcon = ({ size = 15, color }: IconProps) => <AppIcon name="mic" size={size} color={color} />;
+const SparkleIcon = ({ size = 18, color }: IconProps) => <AppIcon name="target" size={size} color={color} />;
+const ArrowRightIcon = ({ size = 18, color }: IconProps) => <AppIcon name="arrow-right" size={size} color={color} />;
+const WarningCircleIcon = ({ size = 14, color = "#F43F5E" }: IconProps) => <AppIcon name="warning" size={size} color={color} />;
 
 const placementCopy = {
   vi: {
@@ -265,7 +219,7 @@ export function PlacementSkillBreakdown({
         {renderSkillRow(
           "speaking",
           c.speaking,
-          <MicrophoneIcon size={16} color="#A855F7" />,
+          <MicrophoneIcon size={16} color="#60A5FA" />,
           breakdown.speaking,
           breakdown.speaking.requiresHumanCalibration ? (
             <div

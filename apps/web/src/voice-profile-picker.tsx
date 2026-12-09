@@ -112,20 +112,12 @@ export function VoiceProfilePicker({
               <button
                 key={p.id}
                 type="button"
+                data-voice-id={p.id}
                 aria-pressed={profiles.en === p.id}
                 onClick={() => updateProfiles({ en: p.id as SavedVoiceProfiles["en"] })}
-                style={{
-                  minHeight: 36,
-                  padding: "4px 10px",
-                  borderRadius: "9px",
-                  border: "1px solid var(--border)",
-                  background: profiles.en === p.id ? "rgba(96, 165, 250, 0.2)" : "transparent",
-                  color: "var(--ink)",
-                  fontSize: "0.82rem",
-                  cursor: "pointer",
-                }}
+                className={`studio-chip ${profiles.en === p.id ? "is-active" : ""}`}
               >
-                {p.label[locale]} ({p.id})
+                {p.label[locale]}
               </button>
             ))}
             <button
@@ -145,20 +137,12 @@ export function VoiceProfilePicker({
               <button
                 key={p.id}
                 type="button"
+                data-voice-id={p.id}
                 aria-pressed={profiles.zh === p.id}
                 onClick={() => updateProfiles({ zh: p.id as SavedVoiceProfiles["zh"] })}
-                style={{
-                  minHeight: 36,
-                  padding: "4px 10px",
-                  borderRadius: "9px",
-                  border: "1px solid var(--border)",
-                  background: profiles.zh === p.id ? "rgba(225, 29, 72, 0.2)" : "transparent",
-                  color: "var(--ink)",
-                  fontSize: "0.82rem",
-                  cursor: "pointer",
-                }}
+                className={`studio-chip ${profiles.zh === p.id ? "is-active" : ""}`}
               >
-                {p.label[locale]} ({p.id})
+                {p.label[locale]}
               </button>
             ))}
             <button

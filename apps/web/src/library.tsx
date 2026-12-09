@@ -22,6 +22,7 @@ import { SafeMarkdown } from "./safe-markdown.js";
 import {
   formatVaultDisplayTitle,
   formatVaultDisplayExcerpt,
+  stripVaultReaderMetadata,
 } from "./vault-display.js";
 import {
   expandMultilingualQuery,
@@ -53,7 +54,9 @@ import {
   SpeakerHigh,
   DownloadSimple,
   ChatCenteredDots,
-  Sparkle,
+  Compass,
+  PencilSimple,
+  CircleNotch,
   Check,
 } from "@phosphor-icons/react";
 
@@ -133,9 +136,9 @@ export const TOPIC_PILLARS: PillarConfig[] = [
       zh: "量子前沿物理、生物制药与学术文献",
     },
     icon: Atom,
-    color: "#A855F7",
-    lightColor: "#6D28D9",
-    badgeBg: "rgba(168, 85, 247, 0.16)",
+    color: "#60A5FA",
+    lightColor: "#1D4ED8",
+    badgeBg: "rgba(96, 165, 250, 0.16)",
   },
   {
     id: "idioms-hanviet-culture",
@@ -175,10 +178,9 @@ export const TOPIC_PILLARS: PillarConfig[] = [
 
 const copy = {
   vi: {
-    heroEyebrow: "~19.620+ HỌC LIỆU CHUYÊN SÂU · 88+ MASTER DOSSIERS · ĐA NGÔN NGỮ",
-    heroTitle: "Kho Học Liệu & Chuyên Đề Thông Minh",
+    heroTitle: "Thư viện",
     heroDesc:
-      "Kho tri thức mở phân bổ theo 6 trụ cột chuyên ngành, hỗ trợ tra cứu đối chiếu tam ngữ, học sâu theo bài viết và ghim vào lộ trình cá nhân.",
+      "Tài liệu đọc và đối chiếu tam ngữ phân bổ theo 6 nhóm chủ đề, hỗ trợ lưu vào lộ trình học cá nhân.",
     allTopics: "Tất cả chủ đề",
     allLanguages: "Tất cả ngôn ngữ",
     allLevels: "Tất cả trình độ",
@@ -187,8 +189,7 @@ const copy = {
     langVi: "Tiếng Việt",
     langTrilingual: "Tam ngữ đối chiếu",
     skillsLabel: "Kỹ năng:",
-    drawerTag: "CHUYÊN ĐỀ HỌC LIỆU",
-    sourceLabel: "Nguồn tài liệu:",
+    drawerTag: "CHUYÊN ĐỀ",
     levelFoundation: "Sơ cấp (A1-A2 / HSK 1-3)",
     levelIntermediate: "Trung cấp (B1-B2 / HSK 4-6)",
     levelAdvanced: "Cao cấp & Học thuật (C1-C2 / HSK 7-9 / VSTEP 6)",
@@ -205,15 +206,13 @@ const copy = {
     listenAudio: "Nghe đọc mẫu AI",
     downloadMd: "Tải bản thảo (.md)",
     askAI: "Hỏi Trợ lý AI",
-    loadingDetail: "Đang mở chuyên đề chuyên sâu...",
-    savedHeading: "Học liệu đã ghim & ghi chú cá nhân",
+    loadingDetail: "Đang mở chuyên đề...",
     noResults: "Không tìm thấy học liệu phù hợp với bộ lọc hiện tại. Thử chọn chủ đề khác hoặc tìm từ khóa ngắn hơn.",
   },
   en: {
-    heroEyebrow: "~19,620+ IN-DEPTH RESOURCES · 88+ MASTER DOSSIERS · MULTILINGUAL",
-    heroTitle: "Smart Topic Vault & Specialized Library",
+    heroTitle: "Library",
     heroDesc:
-      "A comprehensive knowledge vault organized across 6 major pillars, offering tri-lingual comparative study and custom study path pinning.",
+      "Curated topic readings organized across 6 subject pillars, supporting trilingual study and saving to your learning path.",
     allTopics: "All Topics",
     allLanguages: "All Languages",
     allLevels: "All Levels",
@@ -222,8 +221,7 @@ const copy = {
     langVi: "Vietnamese",
     langTrilingual: "Trilingual",
     skillsLabel: "Skills:",
-    drawerTag: "CURATED TOPIC DOSSIER",
-    sourceLabel: "Source:",
+    drawerTag: "TOPIC READING",
     levelFoundation: "Foundation (A1-A2 / HSK 1-3)",
     levelIntermediate: "Intermediate (B1-B2 / HSK 4-6)",
     levelAdvanced: "Advanced & Academic (C1-C2 / HSK 7-9 / VSTEP 6)",
@@ -241,14 +239,12 @@ const copy = {
     downloadMd: "Download Markdown",
     askAI: "Ask AI Assistant",
     loadingDetail: "Loading topic detail...",
-    savedHeading: "Pinned Resources & Personal Notes",
     noResults: "No resources found matching the current filters. Try broader keywords or clearing filters.",
   },
   zh: {
-    heroEyebrow: "~19,620+ 深度学习资料 · 88+ 核心档案库 · 多语言对照",
-    heroTitle: "专题知识库与全真文献馆",
+    heroTitle: "资料库",
     heroDesc:
-      "按六大专业支柱系统归类的权威知识宝库，支持三语对照精读、重点词汇透析并一键置顶至个人学习路径。",
+      "按六大主题分类整理的学习资料，支持三语对照精读并收藏至个人学习路径。",
     allTopics: "全部分类",
     allLanguages: "全部语言",
     allLevels: "全部等级",
@@ -293,7 +289,7 @@ type LegacyResource = {
 const CURATED_FALLBACKS: VaultResource[] = [
   {
     id: "fb-tech-01",
-    title: "Large Language Model Inference & Multi-GPU Tensor Parallelism",
+    title: "Suy Luận Mô Hình Ngôn Ngữ Lớn (LLM) & Tính Toán Song Song Đa GPU",
     kind: "document",
     language: "trilingual",
     level: "C1-C2",
@@ -302,7 +298,7 @@ const CURATED_FALLBACKS: VaultResource[] = [
     category: "tech-ai-semiconductor",
     skillTags: ["reading", "vocabulary"],
     sourceId: "src-ai-01",
-    sourcePath: "TaiLieu/tech/llm-inference.md",
+    sourcePath: "library/tech/llm-inference.md",
     sourceHash: "a1b2c3d4",
     startLine: 1,
     endLine: 450,
@@ -320,7 +316,7 @@ const CURATED_FALLBACKS: VaultResource[] = [
     category: "business-finance-law",
     skillTags: ["reading", "vocabulary", "writing"],
     sourceId: "src-biz-01",
-    sourcePath: "TaiLieu/business/corporate-finance.md",
+    sourcePath: "library/business/corporate-finance.md",
     sourceHash: "b2c3d4e5",
     startLine: 1,
     endLine: 380,
@@ -328,8 +324,8 @@ const CURATED_FALLBACKS: VaultResource[] = [
       "Tập hợp các điều khoản trọng yếu trong thư tín tín dụng (L/C), hợp đồng ngoại thương Incoterms 2020 và phương pháp đọc hiểu bảng lưu chuyển tiền tệ bằng tam ngữ Anh - Trung - Việt.",
   },
   {
-    id: "fb-comm-01",
-    title: "Đàm Thoại Giao Tiếp Học Thuật & Thuyết Trình Hội Thảo Quốc Tế",
+    id: "fb-beg-01",
+    title: "Giao Tiếp Nền Tảng Hằng Ngày: Chào Hỏi, Mua Sắm & Hỏi Đường",
     kind: "document",
     language: "trilingual",
     level: "A1-A2",
@@ -337,8 +333,26 @@ const CURATED_FALLBACKS: VaultResource[] = [
     inferredLevel: false,
     category: "core-communication",
     skillTags: ["speaking", "listening", "vocabulary"],
+    sourceId: "src-beg-01",
+    sourcePath: "library/core/everyday-greetings.md",
+    sourceHash: "c3d4e5a1",
+    startLine: 1,
+    endLine: 180,
+    excerpt:
+      "Các mẫu câu hỏi thăm, đặt món ăn, thanh toán và hỏi đường thiết yếu dành cho người mới tự học đối chiếu Anh - Trung - Việt.",
+  },
+  {
+    id: "fb-comm-01",
+    title: "Đàm Thoại Giao Tiếp Học Thuật & Thuyết Trình Hội Thảo Quốc Tế",
+    kind: "document",
+    language: "trilingual",
+    level: "C1-C2",
+    levels: ["C1-C2"],
+    inferredLevel: false,
+    category: "core-communication",
+    skillTags: ["speaking", "listening", "vocabulary"],
     sourceId: "src-comm-01",
-    sourcePath: "TaiLieu/core/academic-discourse.md",
+    sourcePath: "library/core/academic-discourse.md",
     sourceHash: "c3d4e5f6",
     startLine: 1,
     endLine: 290,
@@ -356,7 +370,7 @@ const CURATED_FALLBACKS: VaultResource[] = [
     category: "quantum-deep-science",
     skillTags: ["reading", "vocabulary"],
     sourceId: "src-quant-01",
-    sourcePath: "TaiLieu/science/quantum-superconductivity.md",
+    sourcePath: "library/science/quantum-superconductivity.md",
     sourceHash: "d4e5f6a7",
     startLine: 1,
     endLine: 510,
@@ -374,7 +388,7 @@ const CURATED_FALLBACKS: VaultResource[] = [
     category: "idioms-hanviet-culture",
     skillTags: ["vocabulary", "reading"],
     sourceId: "src-idiom-01",
-    sourcePath: "TaiLieu/culture/idioms-matrix.md",
+    sourcePath: "library/culture/idioms-matrix.md",
     sourceHash: "e5f6a7b8",
     startLine: 1,
     endLine: 620,
@@ -392,19 +406,20 @@ const CURATED_FALLBACKS: VaultResource[] = [
     category: "exam-testbank",
     skillTags: ["reading", "writing", "grammar"],
     sourceId: "src-exam-01",
-    sourcePath: "TaiLieu/exams/master-testbank.md",
+    sourcePath: "library/exams/master-testbank.md",
     sourceHash: "f6a7b8c9",
     startLine: 1,
     endLine: 780,
     excerpt:
-      "Bộ đề thi thử chuẩn hóa có giải thích chi tiết, bảng ma trận tiêu chí chấm điểm và bài luận mẫu điểm tuyệt đối cho kỳ thi IELTS Academic và HSK 7-9 Cao cấp.",
+      "Bộ đề thi thử chuẩn hóa có giải thích chi tiết, bảng ma trận tiêu chí chấm điểm và bài luận mẫu đạt chuẩn cho kỳ thi IELTS Academic và HSK 7-9 Cao cấp.",
   },
 ];
 
 export function Library() {
-  const { t, locale, go } = useApp();
+  const { t, locale, go, activeCourseLanguage } = useApp();
   const c = copy[locale] || copy.vi;
   const searchInputId = useId();
+  const courseLang: VaultLanguage = activeCourseLanguage === "zh" ? "zh" : "en";
 
   // --- Search & Filter State ---
   const [searchTerm, setSearchTerm] = useState("");
@@ -414,6 +429,7 @@ export function Library() {
     "all" | "foundation" | "intermediate" | "advanced"
   >("all");
   const [selectedSkills, setSelectedSkills] = useState<VaultSkill[]>([]);
+  const [showSkillsPanel, setShowSkillsPanel] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 12;
 
@@ -655,12 +671,6 @@ export function Library() {
     }
   }
 
-  // Voice TTS Playback
-  function playSpeech(phrase: string) {
-    playDialogueSpeech(phrase.slice(0, 300));
-  }
-
-  // Download Markdown detail
   function downloadMarkdown(detail: VaultResourceDetail) {
     const blob = new Blob([detail.markdown], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -671,55 +681,192 @@ export function Library() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  function resetAllFilters() {
+    setSearchTerm("");
+    setActiveCategory("all");
+    setActiveLanguage("all");
+    setActiveLevelGroup("all");
+    setSelectedSkills([]);
+    setShowSkillsPanel(false);
+    setPage(1);
+  }
+
+  const isSyncedToCourse = activeLanguage === courseLang;
+  const hasActiveFilters =
+    Boolean(searchTerm.trim()) ||
+    activeCategory !== "all" ||
+    activeLanguage !== "all" ||
+    activeLevelGroup !== "all" ||
+    selectedSkills.length > 0;
+  const skillLabel = (sk: VaultSkill) =>
+    sk === "reading"
+      ? (locale === "vi" ? "Đọc" : locale === "zh" ? "阅读" : "Reading")
+      : sk === "listening"
+        ? (locale === "vi" ? "Nghe" : locale === "zh" ? "听力" : "Listening")
+        : sk === "writing"
+          ? (locale === "vi" ? "Viết" : locale === "zh" ? "书写" : "Writing")
+          : sk === "speaking"
+            ? (locale === "vi" ? "Nói" : locale === "zh" ? "口语" : "Speaking")
+            : sk === "vocabulary"
+              ? (locale === "vi" ? "Từ vựng" : locale === "zh" ? "词汇" : "Vocab")
+              : (locale === "vi" ? "Ngữ pháp" : locale === "zh" ? "语法" : "Grammar");
+
   return (
     <div className="smart-vault-container">
-      {/* 1. Vault Hero Header */}
+      {/* 1. Vault Hero Header + Course Context Ribbon */}
       <header className="vault-hero-header">
-        <h1 className="vault-hero-title">{c.heroTitle}</h1>
-        <p className="vault-hero-desc">{c.heroDesc}</p>
+        <div className="vault-hero-top-row">
+          <div>
+            <h1 className="vault-hero-title">{t("library")}</h1>
+            <p className="vault-hero-desc">{c.heroDesc}</p>
+          </div>
+          <div className="vault-course-ribbon" role="region" aria-label={locale === "vi" ? "Liên kết khóa học" : locale === "zh" ? "关联课程" : "Active Course Link"}>
+            <div className="vault-course-ribbon-info">
+              <span className="vault-course-dot" aria-hidden="true" />
+              <span>
+                {locale === "vi"
+                  ? `Khóa học hiện tại: ${courseLang === "zh" ? "Tiếng Trung (ZH)" : "Tiếng Anh (EN)"}`
+                  : locale === "zh"
+                    ? `当前学习课程：${courseLang === "zh" ? "中文 (ZH)" : "英语 (EN)"}`
+                    : `Active Course: ${courseLang === "zh" ? "Chinese (ZH)" : "English (EN)"}`}
+              </span>
+            </div>
+            <div className="vault-course-ribbon-actions">
+              <button
+                type="button"
+                className={`vault-ribbon-sync-btn ${isSyncedToCourse ? "is-active" : ""}`}
+                aria-pressed={isSyncedToCourse}
+                onClick={() => updateFilter(setActiveLanguage, isSyncedToCourse ? "all" : courseLang)}
+              >
+                {isSyncedToCourse
+                  ? locale === "vi"
+                    ? "Đang lọc theo khóa học"
+                    : locale === "zh"
+                      ? "已按当前课程筛选"
+                      : "Filtered to Course"
+                  : locale === "vi"
+                    ? "Lọc theo khóa học"
+                    : locale === "zh"
+                      ? "按当前课程筛选"
+                      : "Filter to Course"}
+              </button>
+              <button
+                type="button"
+                className="vault-ribbon-courses-btn"
+                onClick={() => go("courses")}
+              >
+                <BookOpenText size={14} weight="bold" />
+                <span>{t("courses")}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       </header>
 
-      {/* 2. Instant Search Bar & Found Stats */}
-      <div className="vault-search-row">
-        <div className="instant-search-box">
-          <MagnifyingGlass size={18} weight="bold" className="search-icon" />
-          <input
-            id={searchInputId}
-            type="search"
-            aria-label={t("search")}
-            placeholder={c.searchPlaceholder}
-            value={searchTerm}
-            onChange={(e) => updateFilter(setSearchTerm, e.target.value)}
-          />
-          {searchTerm && (
-            <button
-              type="button"
-              className="clear-search-btn"
-              aria-label={c.drawerClose}
-              onClick={() => updateFilter(setSearchTerm, "")}
-            >
-              <X size={14} weight="bold" />
-            </button>
-          )}
-        </div>
-        <div className="search-stats-pill">
-          <span>{c.foundStats(totalCount)}</span>
-        </div>
-      </div>
-
-      {/* 3. Multi-Dimensional Liquid Glass Filter Bar */}
+      {/* 2. Streamlined Command & Pillar Filter Bar */}
       <section className="vault-filter-panel" aria-label="Vault Filters">
-        {/* 6 Topic Pillars Horizontal Rail */}
+        <div className="vault-command-bar">
+          <div className="instant-search-box">
+            <MagnifyingGlass size={18} weight="bold" className="search-icon" />
+            <input
+              id={searchInputId}
+              type="search"
+              aria-label={t("search")}
+              placeholder={c.searchPlaceholder}
+              value={searchTerm}
+              onChange={(e) => updateFilter(setSearchTerm, e.target.value)}
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                className="clear-search-btn"
+                aria-label={c.drawerClose}
+                onClick={() => updateFilter(setSearchTerm, "")}
+              >
+                <X size={14} weight="bold" />
+              </button>
+            )}
+          </div>
+
+          <select
+            className="vault-select-control"
+            aria-label={c.allLanguages}
+            value={activeLanguage}
+            onChange={(e) => updateFilter(setActiveLanguage, e.target.value as VaultLanguage | "all")}
+          >
+            <option value="all">{c.allLanguages}</option>
+            <option value="en">{c.langEn}</option>
+            <option value="zh">{c.langZh}</option>
+            <option value="vi">{c.langVi}</option>
+            <option value="trilingual">{c.langTrilingual}</option>
+          </select>
+
+          <select
+            className="vault-select-control"
+            aria-label={c.allLevels}
+            value={activeLevelGroup}
+            onChange={(e) =>
+              updateFilter(
+                setActiveLevelGroup,
+                e.target.value as "all" | "foundation" | "intermediate" | "advanced",
+              )
+            }
+          >
+            <option value="all">{c.allLevels}</option>
+            <option value="foundation">{c.levelFoundation}</option>
+            <option value="intermediate">{c.levelIntermediate}</option>
+            <option value="advanced">{c.levelAdvanced}</option>
+          </select>
+
+          <button
+            type="button"
+            className={`vault-skills-toggle-btn ${showSkillsPanel || selectedSkills.length > 0 ? "is-open" : ""}`}
+            aria-expanded={showSkillsPanel}
+            onClick={() => setShowSkillsPanel((v) => !v)}
+          >
+            <span>{c.skillsLabel.replace(/[:：]\s*$/, "")}</span>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 12 12"
+              fill="none"
+              aria-hidden="true"
+              style={{
+                flexShrink: 0,
+                opacity: 0.92,
+                transform: showSkillsPanel ? "rotate(180deg)" : "none",
+                transition: "transform 160ms ease",
+              }}
+            >
+              <path
+                d="M3 4.5L6 7.5L9 4.5"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            {selectedSkills.length > 0 && (
+              <span className="vault-skill-count-badge">{selectedSkills.length}</span>
+            )}
+          </button>
+
+          <div className="search-stats-pill">
+            <span>{c.foundStats(totalCount)}</span>
+          </div>
+        </div>
+
+        {/* 6 Topic Pillars Horizontal Rail (preserves .pillar-tab-btn hook) */}
         <div className="pillar-tabs-track" role="tablist">
           <button
             type="button"
             role="tab"
             aria-selected={activeCategory === "all"}
-            style={{ flexShrink: 0, width: 'max-content', maxWidth: 'none' }}
+            style={{ flexShrink: 0, width: "max-content", maxWidth: "none" }}
             className={`pillar-tab-btn ${activeCategory === "all" ? "active" : ""}`}
             onClick={() => updateFilter(setActiveCategory, "all")}
           >
-            <Sparkle size={16} weight="bold" />
+            <BookOpenText size={16} weight="bold" />
             <span>{c.allTopics}</span>
           </button>
 
@@ -752,117 +899,90 @@ export function Library() {
           })}
         </div>
 
-        {/* Secondary Filter Row: Languages & Levels */}
-        <div className="sub-filter-row">
-          {/* Language Pills */}
-          <div className="filter-pill-group" role="group" aria-label="Language Filter">
-            <button
-              type="button"
-              aria-pressed={activeLanguage === "all"}
-              className={`filter-pill-btn ${activeLanguage === "all" ? "active" : ""}`}
-              onClick={() => updateFilter(setActiveLanguage, "all")}
-            >
-              {c.allLanguages}
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeLanguage === "en"}
-              className={`filter-pill-btn ${activeLanguage === "en" ? "active" : ""}`}
-              onClick={() => updateFilter(setActiveLanguage, "en")}
-            >
-              {c.langEn}
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeLanguage === "zh"}
-              className={`filter-pill-btn ${activeLanguage === "zh" ? "active" : ""}`}
-              onClick={() => updateFilter(setActiveLanguage, "zh")}
-            >
-              {c.langZh}
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeLanguage === "vi"}
-              className={`filter-pill-btn ${activeLanguage === "vi" ? "active" : ""}`}
-              onClick={() => updateFilter(setActiveLanguage, "vi")}
-            >
-              {c.langVi}
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeLanguage === "trilingual"}
-              className={`filter-pill-btn ${activeLanguage === "trilingual" ? "active" : ""}`}
-              onClick={() => updateFilter(setActiveLanguage, "trilingual")}
-            >
-              {c.langTrilingual}
-            </button>
+        {/* Collapsible Skill Tags Drawer */}
+        {(showSkillsPanel || selectedSkills.length > 0) && (
+          <div className="vault-skill-drawer">
+            <div className="filter-pill-group skill-tags-group" role="group" aria-label={c.skillsLabel}>
+              <span className="filter-group-label">{c.skillsLabel}</span>
+              {vaultSkills.map((sk) => {
+                const isSelected = selectedSkills.includes(sk);
+                return (
+                  <button
+                    type="button"
+                    key={sk}
+                    aria-pressed={isSelected}
+                    className={`filter-pill-btn skill-pill ${isSelected ? "active" : ""}`}
+                    onClick={() => toggleSkill(sk)}
+                  >
+                    {skillLabel(sk)}
+                  </button>
+                );
+              })}
+            </div>
           </div>
+        )}
 
-          {/* Level Pills */}
-          <div className="filter-pill-group" role="group" aria-label="Level Filter">
-            <button
-              type="button"
-              aria-pressed={activeLevelGroup === "all"}
-              className={`filter-pill-btn ${activeLevelGroup === "all" ? "active" : ""}`}
-              onClick={() => updateFilter(setActiveLevelGroup, "all")}
-            >
-              {c.allLevels}
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeLevelGroup === "foundation"}
-              className={`filter-pill-btn ${activeLevelGroup === "foundation" ? "active" : ""}`}
-              onClick={() => updateFilter(setActiveLevelGroup, "foundation")}
-            >
-              {c.levelFoundation}
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeLevelGroup === "intermediate"}
-              className={`filter-pill-btn ${activeLevelGroup === "intermediate" ? "active" : ""}`}
-              onClick={() => updateFilter(setActiveLevelGroup, "intermediate")}
-            >
-              {c.levelIntermediate}
-            </button>
-            <button
-              type="button"
-              aria-pressed={activeLevelGroup === "advanced"}
-              className={`filter-pill-btn ${activeLevelGroup === "advanced" ? "active" : ""}`}
-              onClick={() => updateFilter(setActiveLevelGroup, "advanced")}
-            >
-              {c.levelAdvanced}
-            </button>
-          </div>
-
-          {/* Skill Tags (AND Filter) */}
-          <div className="filter-pill-group skill-tags-group" role="group" aria-label={c.skillsLabel}>
-            <span className="filter-group-label">{c.skillsLabel}</span>
-            {vaultSkills.map((sk) => {
-              const isSelected = selectedSkills.includes(sk);
-              return (
+        {/* Active Filters Summary & 1-Click Reset */}
+        {hasActiveFilters && (
+          <div className="vault-active-filters" role="region" aria-label={locale === "vi" ? "Bộ lọc đang bật" : locale === "zh" ? "当前筛选条件" : "Active filters"}>
+            <div className="vault-active-chips">
+              {activeCategory !== "all" && (
                 <button
                   type="button"
+                  className="vault-filter-chip"
+                  onClick={() => updateFilter(setActiveCategory, "all")}
+                >
+                  <span>{TOPIC_PILLARS.find((p) => p.id === activeCategory)?.name[locale] ?? activeCategory}</span>
+                  <X size={12} weight="bold" />
+                </button>
+              )}
+              {activeLanguage !== "all" && (
+                <button
+                  type="button"
+                  className="vault-filter-chip"
+                  onClick={() => updateFilter(setActiveLanguage, "all")}
+                >
+                  <span>{activeLanguage.toUpperCase()}</span>
+                  <X size={12} weight="bold" />
+                </button>
+              )}
+              {activeLevelGroup !== "all" && (
+                <button
+                  type="button"
+                  className="vault-filter-chip"
+                  onClick={() => updateFilter(setActiveLevelGroup, "all")}
+                >
+                  <span>
+                    {activeLevelGroup === "foundation"
+                      ? c.levelFoundation
+                      : activeLevelGroup === "intermediate"
+                        ? c.levelIntermediate
+                        : c.levelAdvanced}
+                  </span>
+                  <X size={12} weight="bold" />
+                </button>
+              )}
+              {selectedSkills.map((sk) => (
+                <button
                   key={sk}
-                  aria-pressed={isSelected}
-                  className={`filter-pill-btn skill-pill ${isSelected ? "active" : ""}`}
+                  type="button"
+                  className="vault-filter-chip"
                   onClick={() => toggleSkill(sk)}
                 >
-                  {sk === "reading"
-                    ? (locale === "vi" ? "Đọc" : locale === "zh" ? "阅读" : "Reading")
-                    : sk === "listening"
-                      ? (locale === "vi" ? "Nghe" : locale === "zh" ? "听力" : "Listening")
-                      : sk === "writing"
-                        ? (locale === "vi" ? "Viết" : locale === "zh" ? "书写" : "Writing")
-                        : sk === "speaking"
-                          ? (locale === "vi" ? "Nói" : locale === "zh" ? "口语" : "Speaking")
-                          : sk === "vocabulary"
-                            ? (locale === "vi" ? "Từ vựng" : locale === "zh" ? "词汇" : "Vocab")
-                            : (locale === "vi" ? "Ngữ pháp" : locale === "zh" ? "语法" : "Grammar")}
+                  <span>{skillLabel(sk)}</span>
+                  <X size={12} weight="bold" />
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            <button
+              type="button"
+              className="vault-reset-btn"
+              onClick={resetAllFilters}
+            >
+              {locale === "vi" ? "Xóa bộ lọc" : locale === "zh" ? "重置筛选" : "Clear filters"}
+            </button>
           </div>
-        </div>
+        )}
       </section>
 
       {/* Guest Mode / Unauthorized Notice Banner (Liquid Glass) */}
@@ -873,7 +993,7 @@ export function Library() {
           role="status"
         >
           <div className="auth-notice-icon-box">
-            <Sparkle size={22} weight="fill" color="#F43F5E" />
+            <Compass size={22} weight="fill" />
           </div>
           <div className="auth-notice-content">
             <h4>
@@ -885,10 +1005,10 @@ export function Library() {
             </h4>
             <p>
               {locale === "vi"
-                ? "Kho tri thức TaiLieu bao gồm 19.621 tài liệu chuyên khảo & ngữ liệu đối sánh tam ngữ Anh-Trung-Việt. Vui lòng đăng nhập tài khoản để mở khóa toàn bộ 100% kho tài liệu và ghim tài liệu vào lộ trình học tập."
+                ? "Đăng nhập để mở khóa toàn bộ kho bài đọc đối chiếu tam ngữ Anh - Trung - Việt và lưu tài liệu vào lộ trình học hàng ngày."
                 : locale === "zh"
-                  ? "TaiLieu 知识库包含 19,621 篇深度学术文献与三语对照语料。请登录您的账号以解锁全部资源并同步至每日学习计划。"
-                  : "The TaiLieu Vault contains 19,621 research documents and trilingual corpus files. Please sign in to unlock all documents and pin resources to your daily study plan."}
+                  ? "请登录您的账号，以解锁全部英中越三语对照阅读资料并同步至每日学习计划。"
+                  : "Sign in to unlock the full English, Chinese, and Vietnamese reading library and pin topics to your study plan."}
             </p>
           </div>
           <div className="auth-notice-actions">
@@ -939,7 +1059,7 @@ export function Library() {
                       ? "ZH"
                       : r.language === "vi"
                         ? "VI"
-                        : c.langTrilingual}
+                        : "EN · ZH · VI"}
                 </span>
               </div>
 
@@ -1026,15 +1146,15 @@ export function Library() {
             <div className="drawer-header">
               <div className="drawer-title-box">
                 <span className="drawer-badge-tag">
-                  <Sparkle size={12} weight="fill" color="#60A5FA" />
+                  <BookmarkSimple size={12} weight="fill" color="#60A5FA" />
                   <span>{c.drawerTag}</span>
                 </span>
                 <h2 className="drawer-title" id="vault-drawer-title">
                   {detailData?.title || c.loadingDetail}
                 </h2>
-                {detailData?.sourcePath && (
+                {detailData && (
                   <p className="drawer-source-path">
-                    {c.sourceLabel} <code style={{whiteSpace:'normal',overflowWrap:'anywhere',wordBreak:'break-word'}}>{detailData.sourcePath}</code>
+                    {detailData.level} · {detailData.language.toUpperCase()}
                   </p>
                 )}
               </div>
@@ -1060,7 +1180,7 @@ export function Library() {
                 <button
                   type="button"
                   className="drawer-toolbar-btn"
-                  onClick={() => playSpeech(detailData.excerpt || detailData.title)}
+                  onClick={() => playDialogueSpeech((detailData.excerpt || detailData.title).slice(0, 300))}
                 >
                   <SpeakerHigh size={16} weight="bold" color="#38BDF8" />
                   <span>{c.listenAudio}</span>
@@ -1100,7 +1220,7 @@ export function Library() {
                   aria-pressed={mineMode}
                   onClick={() => setMineMode((v) => !v)}
                 >
-                  <Sparkle size={16} weight="bold" color="#F43F5E" />
+                  <PencilSimple size={16} weight="bold" color="#F43F5E" />
                   <span>{locale === "zh" ? "点击采句" : locale === "en" ? "Sentence Mining" : "Khai thác từ vựng"}</span>
                 </button>
               </div>
@@ -1110,14 +1230,14 @@ export function Library() {
             <div className="drawer-body">
               {isLoadingDetail ? (
                 <div className="drawer-loading-state">
-                  <Sparkle size={24} weight="fill" className="spinning-sparkle" />
+                  <CircleNotch size={24} weight="bold" className="spinning-sparkle" />
                   <p>{c.loadingDetail}</p>
                 </div>
               ) : detailData ? (
                 mineMode ? (
                   <div className="markdown-reading-viewport" style={{ display: "grid", gap: "14px" }}>
                     <ClickToMineText
-                      text={detailData.markdown}
+                      text={stripVaultReaderMetadata(detailData.markdown, detailData.title)}
                       language={detailData.language === "zh" ? "zh" : "en"}
                       locale={locale}
                       sourceTitle={detailData.title}
@@ -1135,7 +1255,10 @@ export function Library() {
                   </div>
                 ) : (
                   <div className="markdown-reading-viewport">
-                    <SafeMarkdown content={detailData.markdown} locale={locale} />
+                    <SafeMarkdown
+                      content={stripVaultReaderMetadata(detailData.markdown, detailData.title)}
+                      locale={locale}
+                    />
                   </div>
                 )
               ) : null}

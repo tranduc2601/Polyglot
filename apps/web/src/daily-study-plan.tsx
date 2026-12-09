@@ -1,11 +1,14 @@
 import { useState, useMemo, useEffect, useRef, useContext } from "react";
+import type { Lesson } from "../../../packages/contracts/index.js";
 import type { StudyPlan, StudyPlanEnrollment } from "../../../packages/contracts/study-plan.js";
+import { scheduleFsrs5Review, type FsrsScheduleResult } from "../../../packages/contracts/fsrs-engine.js";
 import { AppContext, useApp } from "./context.js";
 import { ApiError, useData, reviewSrsCard, type DisplayError } from "./api.js";
 import type { SrsCard as PersistentSrsCard, SrsDeck, SrsReview } from "../../../packages/contracts/srs.js";
+import { readMinedCards } from "./click-to-mine.js";
 import { text } from "./i18n.js";
 import { unitCopy } from "./unit-copy.js";
-import { Alert, Badge, LoadState, Empty } from "./ui.js";
+import { Alert, Badge, LoadState, Empty, PageHeader } from "./ui.js";
 import { checkpointCopy } from "./checkpoint-copy.js";
 import { DialogueLine, playDialogueSpeech, stripSpeakerLabelsForSpeech } from "./dialogue-speech.js";
 import { AppIcon } from "./app-icons.js";
@@ -231,6 +234,8 @@ interface SrsCard extends PersistentSrsCard {
   example: string;
   exampleTranslation: Record<string, string>;
   category: "hanzi" | "vocab" | "idiom";
+  source?: "server" | "mined";
+  fsrsState?: FsrsScheduleResult;
 }
 
 interface ReflexChallenge {
@@ -238,6 +243,135 @@ interface ReflexChallenge {
   targetMeaning: Record<string, string>;
   correctTokens: string[];
   bank: string[];
+}
+
+function readLocalMinedFsrsMap(userId: string): Record<string, FsrsScheduleResult> {
+  try {
+    const raw = localStorage.getItem(`polyglot.mined-fsrs.${userId}`);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, FsrsScheduleResult>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalMinedFsrsEntry(userId: string, cardId: string, result: FsrsScheduleResult) {
+  try {
+    const current = readLocalMinedFsrsMap(userId);
+    localStorage.setItem(
+      `polyglot.mined-fsrs.${userId}`,
+      JSON.stringify({ ...current, [cardId]: result }),
+    );
+  } catch {
+    /* Ignore localStorage failures cleanly. */
+  }
+}
+
+function findLessonExample(
+  term: string,
+  lesson: Lesson | undefined | null,
+): { example: string; exampleTranslation: Record<string, string> } {
+  if (!term || !lesson) return { example: "", exampleTranslation: {} };
+  const needle = term.trim().toLowerCase();
+  for (const tp of lesson.unit?.teachingPoints ?? []) {
+    for (const ex of tp.examples ?? []) {
+      if (ex.text.toLowerCase().includes(needle)) {
+        return { example: ex.text, exampleTranslation: ex.translation };
+      }
+    }
+  }
+  const sentences = (lesson.text || "")
+    .split(/(?<=[。！？!?\.])\s*|\n+/u)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const hit = sentences.find((s) => s.toLowerCase().includes(needle));
+  if (hit) {
+    return {
+      example: hit,
+      exampleTranslation: lesson.unit?.readingTranslation ?? {},
+    };
+  }
+  return { example: "", exampleTranslation: {} };
+}
+
+function tokenizeReflexSentence(sentence: string, lang: string): string[] {
+  const cleaned = sentence.trim().replace(/[。！？.!?]+$/u, "");
+  if (!cleaned) return [];
+  if (lang === "zh") {
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      const segmenter = new Intl.Segmenter("zh", { granularity: "word" });
+      return [...segmenter.segment(cleaned)]
+        .filter((part) => part.isWordLike)
+        .map((part) => part.segment.trim())
+        .filter(Boolean);
+    }
+    return [...cleaned].filter((ch) => !/[\s，,、；;：:]/u.test(ch));
+  }
+  return cleaned
+    .split(/\s+/)
+    .map((tok) => tok.replace(/^[,;:]+|[,;:]+$/g, ""))
+    .filter(Boolean);
+}
+
+function scrambleDeterministic(tokens: readonly string[]): string[] {
+  return [...tokens]
+    .map((tok, idx) => ({ tok, key: `${(idx * 7 + tok.length * 13) % 29}:${tok}` }))
+    .sort((a, b) => a.key.localeCompare(b.key))
+    .map((item) => item.tok);
+}
+
+function buildLessonReflexChallenges(
+  lesson: Lesson | undefined | null,
+  activeLang: string,
+): ReflexChallenge[] {
+  if (!lesson) return [];
+  const candidates: { id: string; text: string; translation: Record<string, string> }[] = [];
+
+  for (const tp of lesson.unit?.teachingPoints ?? []) {
+    for (const ex of tp.examples ?? []) {
+      if (ex.text) {
+        candidates.push({
+          id: `ex-${candidates.length + 1}`,
+          text: ex.text,
+          translation: ex.translation,
+        });
+      }
+    }
+  }
+
+  const readingLines = (lesson.text || "")
+    .split(/(?<=[。！？!?\.])\s*|\n+/u)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 2);
+  for (const line of readingLines) {
+    candidates.push({
+      id: `txt-${candidates.length + 1}`,
+      text: line,
+      translation: lesson.unit?.readingTranslation ?? { [activeLang]: line },
+    });
+  }
+
+  const built: ReflexChallenge[] = [];
+  const vocabDistractors = (lesson.vocabulary ?? []).map((v) => v.term.trim()).filter(Boolean);
+
+  for (const cand of candidates) {
+    if (built.length >= 3) break;
+    const tokens = tokenizeReflexSentence(cand.text, activeLang);
+    if (tokens.length < 3 || tokens.length > 8) continue;
+    const tokenSet = new Set(tokens.map((t) => t.toLowerCase()));
+    const distractors = vocabDistractors
+      .filter((w) => !tokenSet.has(w.toLowerCase()))
+      .slice(0, 2);
+    built.push({
+      id: `${lesson.id}-${cand.id}`,
+      targetMeaning: cand.translation,
+      correctTokens: tokens,
+      bank: scrambleDeterministic([...tokens, ...distractors]),
+    });
+  }
+  return built;
 }
 
 function playSrsSpeech(phrase: string, targetLang: string) {
@@ -257,6 +391,7 @@ function QuickSrsWarmup(props: QuickSrsWarmupProps) {
 
 function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarmupProps) {
   const c = srsCopy[locale];
+  const appCtx = useContext(AppContext);
   const [mode, setMode] = useState<"flashcards" | "reflex">("flashcards");
   
   // Selected course enrollment
@@ -269,6 +404,13 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
   }, [enrollments, selectedEnrollmentId]);
 
   const activeLang = selectedEnrollment?.language || "zh";
+  const activeLessonId =
+    selectedEnrollment?.review?.[0]?.id ?? selectedEnrollment?.next?.id ?? "";
+  const activeLessonState = useData<Lesson>(
+    activeLessonId ? `/lessons/${encodeURIComponent(activeLessonId)}` : "",
+    revision,
+  );
+  const currentUserId = appCtx?.user?.id || "guest";
 
   const [deckRevision, setDeckRevision] = useState(0);
   const [microCardIds, setMicroCardIds] = useState<string[] | null>(null);
@@ -281,10 +423,70 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
   const cards: SrsCard[] = useMemo(() => {
     const raw = (deckState.data?.items ?? [])
       .filter(item => item.courseId === selectedEnrollment?.courseId);
-    const filtered = microCardIds ? raw.filter(item => microCardIds.includes(item.itemId)) : raw;
-    return (filtered.length > 0 ? filtered : raw)
-      .map(item => ({ ...item, id: item.itemId, example: "", exampleTranslation: {}, category: item.language === "zh" ? "hanzi" : "vocab" }));
-  }, [deckState.data, selectedEnrollment?.courseId, microCardIds]);
+    const serverCards: SrsCard[] = raw.map(item => {
+      const ctx = findLessonExample(item.term, activeLessonState.data);
+      return {
+        ...item,
+        id: item.itemId,
+        example: ctx.example,
+        exampleTranslation: ctx.exampleTranslation,
+        category: item.language === "zh" ? "hanzi" : "vocab",
+        source: "server",
+      };
+    });
+    const minedFsrs = readLocalMinedFsrsMap(currentUserId);
+    const nowMs = Date.now();
+    const dueMined: SrsCard[] = deckState.data
+      ? readMinedCards(currentUserId)
+          .filter(m => m.language === activeLang)
+          .filter(m => {
+            const sched = minedFsrs[m.id];
+            return !sched || Date.parse(sched.dueAt) <= nowMs;
+          })
+          .map(m => {
+            const sched = minedFsrs[m.id];
+            const meaning: Record<string, string> = {};
+            if (m.meaningVi) meaning.vi = m.meaningVi;
+            if (m.meaningEn) meaning.en = m.meaningEn;
+            if (!meaning.vi && !meaning.en) meaning[locale] = m.term;
+            return {
+              itemId: m.id,
+              id: m.id,
+              courseId: selectedEnrollment?.courseId || m.language,
+              lessonId: activeLessonId || m.language,
+              lessonVersion: 1,
+              language: m.language,
+              term: m.term,
+              meaning,
+              example: m.sentence,
+              exampleTranslation: {},
+              intervalDays: sched?.intervalDays ?? 0,
+              stability: sched?.stability ?? 0,
+              difficulty: sched?.difficulty ?? 5,
+              dueAt: sched?.dueAt ?? m.createdAt,
+              reviewCount: sched?.reviewCount ?? 0,
+              algorithm: "fsrs-lite-v1",
+              category: m.language === "zh" ? "hanzi" : "vocab",
+              source: "mined",
+              fsrsState: sched,
+            };
+          })
+      : [];
+    const combined = [...serverCards, ...dueMined];
+    const filtered = microCardIds
+      ? combined.filter(item => microCardIds.includes(item.itemId))
+      : combined;
+    return filtered.length > 0 ? filtered : combined;
+  }, [
+    deckState.data,
+    selectedEnrollment?.courseId,
+    microCardIds,
+    activeLessonState.data,
+    activeLang,
+    activeLessonId,
+    currentUserId,
+    locale,
+  ]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<DisplayError>("");
   const pendingReview = useRef<SrsReview | null>(null);
@@ -297,8 +499,10 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
   const [ratings, setRatings] = useState<Record<number, "forgot" | "hard" | "easy">>({});
   const [isComplete, setIsComplete] = useState(false);
 
-  // Word Reflex Mini-game state
+  // Word Reflex Mini-game state (lesson-driven with fixed defaults fallback)
   const reflexChallenges: ReflexChallenge[] = useMemo(() => {
+    const fromLesson = buildLessonReflexChallenges(activeLessonState.data, activeLang);
+    if (fromLesson.length > 0) return fromLesson;
     if (activeLang === "zh") {
       return [
         {
@@ -324,9 +528,9 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
         {
           id: "zh-ref-3",
           targetMeaning: {
-            vi: "Kiên trì rèn luyện sẽ đem lại thành công.",
-            en: "Daily persistence brings rapid success.",
-            zh: "坚持每天练习就能取得成功。",
+            vi: "Kiên trì luyện tập sẽ đem lại tiến bộ.",
+            en: "Daily practice brings steady progress.",
+            zh: "坚持每天练习就会取得进步。",
           },
           correctTokens: ["坚持", "练习", "就会", "取得", "进步"],
           bank: ["放弃", "进步", "练习", "就会", "坚持", "取得", "可能"],
@@ -365,7 +569,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
         bank: ["before", "Listen", "hurry", "carefully", "answer", "you"],
       },
     ];
-  }, [activeLang]);
+  }, [activeLang, activeLessonState.data]);
 
   const [reflexIndex, setReflexIndex] = useState(0);
   const fallbackReflex: ReflexChallenge = reflexChallenges[0]!;
@@ -418,6 +622,19 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
   const rateCard = async (rating: "forgot" | "hard" | "easy") => {
     const item = cards[currentIndex];
     if (!item || saveLock.current) return;
+    if (item.source === "mined") {
+      const fsrsRating = rating === "forgot" ? "again" : rating === "easy" ? "good" : "hard";
+      const elapsedDays = item.fsrsState
+        ? Math.max(0, (Date.now() - Date.parse(item.dueAt)) / 86_400_000 + item.intervalDays)
+        : 0;
+      const nextSched = scheduleFsrs5Review(item, fsrsRating, elapsedDays, new Date());
+      writeLocalMinedFsrsEntry(currentUserId, item.itemId, nextSched);
+      setRatings(prev => ({ ...prev, [currentIndex]: rating }));
+      setIsFlipped(false);
+      if (currentIndex + 1 < cards.length) setCurrentIndex(currentIndex + 1);
+      else setIsComplete(true);
+      return;
+    }
     const command = pendingReview.current ??= {
       itemId: item.itemId, courseId: item.courseId, lessonId: item.lessonId,
       rating: rating === "forgot" ? "again" : rating === "easy" ? "good" : "hard",
@@ -609,7 +826,26 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
       {mode === "flashcards" ? (
         <div className="srs-flashcard-area">
           <LoadState loading={deckState.loading} error={deckState.error} />
-          {!deckState.loading && !deckState.error && !cards.length && <p data-testid="srs-deck-empty">{locale === "vi" ? "Chưa có thẻ đến hạn. Học bài tiếp theo hoặc quay lại theo lịch ôn." : locale === "zh" ? "暂无到期卡片。请继续学习或按计划回来复习。" : "No cards are due. Continue a lesson or return for your scheduled review."}</p>}
+          {!deckState.loading && !deckState.error && !cards.length && (
+            <div className="srs-empty-state" data-testid="srs-deck-empty">
+              <p style={{ margin: 0 }}>
+                {locale === "vi"
+                  ? "Chưa có thẻ đến hạn. Học bài tiếp theo hoặc quay lại theo lịch ôn."
+                  : locale === "zh"
+                    ? "暂无到期卡片。请继续学习或按计划回来复习。"
+                    : "No cards are due. Continue a lesson or return for your scheduled review."}
+              </p>
+              {appCtx && (
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => appCtx.go("courses")}
+                >
+                  {locale === "vi" ? "Mở khóa học" : locale === "zh" ? "浏览课程" : "Open Courses"}
+                </button>
+              )}
+            </div>
+          )}
           {saveError && <div data-testid="srs-review-error"><Alert>{saveError}</Alert><button type="button" data-testid="srs-review-retry" disabled={saving} onClick={() => void rateCard("easy")}>{copy[locale].retry}</button></div>}
           {!deckState.loading && !deckState.error && cards.length > 0 && (!isComplete && currentCard ? (
             <>
@@ -1008,31 +1244,63 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
   );
 }
 
-export function DailyStudyPlan() {
+export function DailyStudyPlan({
+  isRoute = false,
+  hidePlacementRecs = false,
+}: {
+  isRoute?: boolean;
+  hidePlacementRecs?: boolean;
+}) {
   const { user } = useApp();
-  return <AccountStudyPlan key={user.id} />;
+  return <AccountStudyPlan key={user.id} isRoute={isRoute} hidePlacementRecs={hidePlacementRecs} />;
 }
 
-function AccountStudyPlan() {
+function AccountStudyPlan({
+  isRoute = false,
+  hidePlacementRecs = false,
+}: {
+  isRoute?: boolean;
+  hidePlacementRecs?: boolean;
+}) {
   const { locale, go, revision } = useApp();
   const [retry, setRetry] = useState(0);
   const state = useData<StudyPlan>("/study-plan", revision + retry);
   const c = copy[locale];
   return (
-    <section className="card daily-plan" aria-label={c.title}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}><h2>{c.title}</h2></div>
-      <p>{c.intro}</p>
-      <LoadState {...state} />
-      {state.error && (
-        <button onClick={() => setRetry((n) => n + 1)}>{c.retry}</button>
+    <>
+      {isRoute && (
+        <PageHeader
+          title={locale === "vi" ? "Ôn tập SRS & Kế hoạch ngày" : locale === "zh" ? "SRS 间隔复习与学习计划" : "SRS Review & Daily Study Plan"}
+          description={c.intro}
+        />
       )}
-      {state.data && !state.loading && !state.error && (
-        <>
-          <p>
-            <time dateTime={state.data.day}>{state.data.day}</time> ·{" "}
-            {state.data.timezone}
-          </p>
-          {!state.data.enrollments.length && <Empty>{c.empty}</Empty>}
+      <section className="card daily-plan" aria-label={c.title}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}><h2>{c.title}</h2></div>
+        <p>{c.intro}</p>
+        <LoadState {...state} />
+        {state.error && (
+          <div className="action-row">
+            <button onClick={() => setRetry((n) => n + 1)}>{c.retry}</button>
+          </div>
+        )}
+        {state.data && !state.loading && !state.error && (
+          <>
+            <p>
+              <time dateTime={state.data.day}>{state.data.day}</time> ·{" "}
+              {state.data.timezone}
+            </p>
+            {!state.data.enrollments.length && (
+              <div className="srs-empty-state">
+                <Empty>{c.empty}</Empty>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => go("courses")}
+                >
+                  {locale === "vi" ? "Mở khóa học" : locale === "zh" ? "浏览课程" : "Open Courses"}
+                </button>
+              </div>
+            )}
 
           {/* Quick SRS & Word Reflex 60s Warm-Up Widget */}
           <QuickSrsWarmup
@@ -1066,7 +1334,9 @@ function AccountStudyPlan() {
                     ))}
                   </div>
                 )}
-                {e.placementRecommendations && e.placementRecommendations.length > 0 ? (
+                {!hidePlacementRecs &&
+                e.placementRecommendations &&
+                e.placementRecommendations.length > 0 ? (
                   <div className="placement-recommendations-section" data-testid="plan-placement-recommendations">
                     <h4>{c.placementRecsTitle}</h4>
                     <div className="placement-rec-chips">
@@ -1170,6 +1440,7 @@ function AccountStudyPlan() {
           </div>
         </>
       )}
-    </section>
+      </section>
+    </>
   );
 }

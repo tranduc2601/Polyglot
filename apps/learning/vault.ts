@@ -11,13 +11,20 @@ import {
   vaultSkills,
   type VaultQuery,
   type VaultResource,
+  type VaultCategory,
+  type VaultLevel,
   type VaultPage,
   type VaultResourceDetail,
 } from "../../packages/contracts/vault.js";
 import {
   expandMultilingualQuery,
+  fieldHasGroup,
+  latinSingularVariants,
   normalizeSearchText,
   scoreMultilingualMatch,
+  stripPinyinToken,
+  type ExpandedMultilingualQuery,
+  type NormalizedGroup,
 } from "../../packages/contracts/multilingual-search.js";
 
 type Catalog = {
@@ -25,12 +32,276 @@ type Catalog = {
   revision: string;
   items: (VaultResource & { searchText: string })[];
 };
-type IndexedCatalog = Catalog & {
-  byId: Map<string, Catalog["items"][number]>;
-  normPrimary: WeakMap<Catalog["items"][number], string>;
-  normSecondary: WeakMap<Catalog["items"][number], string>;
-  normTags: WeakMap<Catalog["items"][number], string>;
+type IndexedCatalog = {
+  schemaVersion: 1;
+  revision: string;
+  items: VaultResource[];
+  byId: Map<string, VaultResource>;
+  normPrimary: string[];
+  normSecondary: string[];
+  normTags: string[];
+  tokenDocs: Map<string, number[]>;
+  cjkCharDocs: Map<string, number[]>;
+  vocabKeys: string[];
+  groupFieldMaskCache: Map<NormalizedGroup, Uint8Array>;
 };
+
+const HAN_CHECK_RE = /[\u3007\u3400-\u9FFF\uF900-\uFAFF\uD840-\uD8BF]/;
+const HAN_CHAR_RE = /\p{Script=Han}/u;
+
+function indexFieldTokensAndHanzi(
+  text: string,
+  docIdx: number,
+  tokenDocs: Map<string, number[]>,
+  cjkCharDocs: Map<string, number[]>,
+) {
+  if (!text) return;
+  let start = 0;
+  const len = text.length;
+  while (start < len) {
+    while (start < len && text.charCodeAt(start) === 32) start++;
+    if (start >= len) break;
+    let end = text.indexOf(" ", start);
+    if (end === -1) end = len;
+    const tok = text.slice(start, end);
+    let list = tokenDocs.get(tok);
+    if (!list) {
+      tokenDocs.set(tok, [docIdx]);
+    } else if (list[list.length - 1] !== docIdx) {
+      list.push(docIdx);
+    }
+    start = end + 1;
+  }
+
+  if (!HAN_CHECK_RE.test(text)) return;
+  for (let i = 0; i < len; i++) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < len) {
+      const cp = text.codePointAt(i)!;
+      i++;
+      if (cp >= 0x20000 && cp <= 0x323af) {
+        const ch = String.fromCodePoint(cp);
+        let list = cjkCharDocs.get(ch);
+        if (!list) cjkCharDocs.set(ch, [docIdx]);
+        else if (list[list.length - 1] !== docIdx) list.push(docIdx);
+      }
+      continue;
+    }
+    if (
+      (code >= 0x4e00 && code <= 0x9fff) ||
+      (code >= 0x3400 && code <= 0x4dbf) ||
+      (code >= 0xf900 && code <= 0xfaff) ||
+      code === 0x3007
+    ) {
+      const ch = text[i]!;
+      let list = cjkCharDocs.get(ch);
+      if (!list) cjkCharDocs.set(ch, [docIdx]);
+      else if (list[list.length - 1] !== docIdx) list.push(docIdx);
+    }
+  }
+}
+
+function intersectSorted(lists: readonly (readonly number[])[]): number[] {
+  if (lists.length === 0) return [];
+  if (lists.length === 1) return [...lists[0]!];
+  const ordered = [...lists].sort((a, b) => a.length - b.length);
+  if (ordered[0]!.length === 0) return [];
+  let acc: readonly number[] = ordered[0]!;
+  for (let k = 1; k < ordered.length; k++) {
+    const next = ordered[k]!;
+    const merged: number[] = [];
+    let i = 0;
+    let j = 0;
+    while (i < acc.length && j < next.length) {
+      const aVal = acc[i]!;
+      const bVal = next[j]!;
+      if (aVal === bVal) {
+        merged.push(aVal);
+        i++;
+        j++;
+      } else if (aVal < bVal) {
+        i++;
+      } else {
+        j++;
+      }
+    }
+    if (merged.length === 0) return [];
+    acc = merged;
+  }
+  return acc as number[];
+}
+
+function markPostingList(
+  mask: Uint8Array,
+  list: readonly number[] | Int32Array | undefined,
+) {
+  if (!list) return;
+  for (let i = 0; i < list.length; i++) {
+    mask[list[i]!] = 1;
+  }
+}
+
+function extractHanChars(term: string): string[] {
+  const seen = new Set<string>();
+  for (const ch of term) {
+    if (HAN_CHAR_RE.test(ch)) seen.add(ch);
+  }
+  return [...seen];
+}
+
+function getGroupFieldMask(
+  data: IndexedCatalog,
+  group: NormalizedGroup,
+): Uint8Array {
+  const cached = data.groupFieldMaskCache.get(group);
+  if (cached) return cached;
+
+  const n = data.items.length;
+  const candMask = new Uint8Array(n);
+  const longPrefixes: string[] = [];
+
+  for (const term of group.singleLatinSet) {
+    markPostingList(candMask, data.tokenDocs.get(term));
+    if (term.length >= 5) longPrefixes.push(term);
+  }
+
+  if (longPrefixes.length > 0) {
+    for (let i = 0; i < data.vocabKeys.length; i++) {
+      const key = data.vocabKeys[i]!;
+      for (let j = 0; j < longPrefixes.length; j++) {
+        if (key.startsWith(longPrefixes[j]!)) {
+          markPostingList(candMask, data.tokenDocs.get(key));
+          break;
+        }
+      }
+    }
+  }
+
+  for (const phrase of group.multiWordLatin) {
+    const words = phrase.split(" ").filter(Boolean);
+    if (words.length > 0) {
+      const lists = words.map((w) => data.tokenDocs.get(w) ?? []);
+      markPostingList(candMask, intersectSorted(lists));
+    }
+  }
+
+  for (const cjk of group.cjkTerms) {
+    const hanChars = extractHanChars(cjk);
+    if (hanChars.length > 0) {
+      const lists = hanChars.map((ch) => data.cjkCharDocs.get(ch) ?? []);
+      markPostingList(candMask, intersectSorted(lists));
+    }
+  }
+
+  const fieldMask = new Uint8Array(n);
+  for (let idx = 0; idx < n; idx++) {
+    if (candMask[idx] !== 1) continue;
+    const pNorm = data.normPrimary[idx]!;
+    const tNorm = data.normTags[idx]!;
+    const sNorm = data.normSecondary[idx]!;
+    let bits = 0;
+    if (pNorm && fieldHasGroup(pNorm, ` ${pNorm} `, group)) bits |= 1;
+    if (tNorm && fieldHasGroup(tNorm, ` ${tNorm} `, group)) bits |= 2;
+    if (sNorm && fieldHasGroup(sNorm, ` ${sNorm} `, group)) bits |= 4;
+    fieldMask[idx] = bits;
+  }
+  data.groupFieldMaskCache.set(group, fieldMask);
+  return fieldMask;
+}
+
+function buildCandidateMasks(
+  data: IndexedCatalog,
+  expanded: ExpandedMultilingualQuery,
+): {
+  unionMask: Uint8Array;
+  strictSuperMask: Uint8Array;
+  groupMasks: Uint8Array[];
+} {
+  const n = data.items.length;
+  const tokLen = expanded.literalTokens.length;
+  const tokMasks: Uint8Array[] = Array.from(
+    { length: tokLen },
+    () => new Uint8Array(n),
+  );
+  const subTargets: { tok: string; tokIdx: number }[] = [];
+  const prefixTargets: { v: string; tokIdx: number }[] = [];
+
+  for (let t = 0; t < tokLen; t++) {
+    const tok = expanded.literalTokens[t]!;
+    const tm = tokMasks[t]!;
+    if (HAN_CHAR_RE.test(tok)) {
+      const hanChars = extractHanChars(tok);
+      if (hanChars.length > 0) {
+        const lists = hanChars.map((ch) => data.cjkCharDocs.get(ch) ?? []);
+        markPostingList(tm, intersectSorted(lists));
+      }
+      continue;
+    }
+
+    markPostingList(tm, data.tokenDocs.get(tok));
+    const stripped = stripPinyinToken(tok);
+    if (stripped !== tok) {
+      markPostingList(tm, data.tokenDocs.get(stripped));
+    }
+    const singulars = latinSingularVariants(tok);
+    for (let i = 0; i < singulars.length; i++) {
+      const v = singulars[i]!;
+      markPostingList(tm, data.tokenDocs.get(v));
+      if (tok.length >= 3 && v.length >= 3) {
+        prefixTargets.push({ v, tokIdx: t });
+      }
+    }
+    if (tok.length >= 3) {
+      subTargets.push({ tok, tokIdx: t });
+    }
+  }
+
+  if (subTargets.length > 0 || prefixTargets.length > 0) {
+    for (let i = 0; i < data.vocabKeys.length; i++) {
+      const key = data.vocabKeys[i]!;
+      let list: number[] | undefined;
+      for (let j = 0; j < subTargets.length; j++) {
+        const target = subTargets[j]!;
+        if (key.includes(target.tok)) {
+          list ??= data.tokenDocs.get(key);
+          markPostingList(tokMasks[target.tokIdx]!, list);
+        }
+      }
+      for (let j = 0; j < prefixTargets.length; j++) {
+        const target = prefixTargets[j]!;
+        if (key.startsWith(target.v)) {
+          list ??= data.tokenDocs.get(key);
+          markPostingList(tokMasks[target.tokIdx]!, list);
+        }
+      }
+    }
+  }
+
+  const groupMasks = expanded.matchedGroups.map((g) => getGroupFieldMask(data, g));
+  const grpLen = groupMasks.length;
+  const unionMask = new Uint8Array(n);
+  const strictSuperMask = new Uint8Array(n);
+
+  for (let idx = 0; idx < n; idx++) {
+    let anyHit = false;
+    let allTokens = tokLen > 0;
+    for (let t = 0; t < tokLen; t++) {
+      if (tokMasks[t]![idx] === 1) anyHit = true;
+      else allTokens = false;
+    }
+    let allGroups = grpLen > 0;
+    for (let g = 0; g < grpLen; g++) {
+      if (groupMasks[g]![idx] !== 0) anyHit = true;
+      else allGroups = false;
+    }
+    if (anyHit) {
+      unionMask[idx] = 1;
+      if (allTokens || allGroups) strictSuperMask[idx] = 1;
+    }
+  }
+
+  return { unionMask, strictSuperMask, groupMasks };
+}
 
 const ANSWER_KEY_HEADING =
   /^(?:section\s*\d*\s*[:\-–.]?\s*|phần\s*\d*\s*[:\-–.]?\s*)?(?:answer\s*key|answers?\s*(?:&|and)?\s*explanations?|đáp\s*án(?:\s*và\s*giải\s*thích)?|giải\s*thích\s*đáp\s*án|bài\s*mẫu|model\s*(?:defense|answer|solution)|sample\s*(?:answer|response)|scoring\s*(?:rubric|key)|rubric|transcript\s*&\s*key)\b/i;
@@ -166,27 +437,158 @@ export function sanitizeVaultExcerpt(raw: string): string {
     .replace(/\|(?:\s*:?-{2,}:?\s*\|)+/g, " ")
     .replace(/\|+/g, " ")
     .replace(/(?:^|\s)[-*]\s+(?=[A-ZÀ-Ỹa-zà-ỹ0-9])/g, " ");
-  // Strip raw LaTeX/TeX delimiters and commands
+  // Strip raw LaTeX/TeX delimiters and commands, while formatting simple chemical/math sub/superscripts
   text = text
     .replace(/\$\$([^$]+)\$\$/g, "$1")
     .replace(/\$([^$\n]+)\$/g, "$1")
     .replace(/\\(?:text|mathrm|mathbf|mathit|mathcal|operatorname)\{([^}]*)\}/g, "$1")
     .replace(/\bext\{([^}]*)\}/g, "$1")
     .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, "$1/$2")
+    .replace(
+      /([A-Za-z])_\{?([0-9]+)\}?/g,
+      (_, base: string, digits: string) =>
+        `${base}${digits.replace(/[0-9]/g, (d) => SUBSCRIPT_DIGITS[d] ?? d)}`,
+    )
+    .replace(
+      /([A-Za-z0-9])\^\{?([0-9]+)\}?/g,
+      (_, base: string, digits: string) =>
+        `${base}${digits.replace(/[0-9]/g, (d) => SUPERSCRIPT_DIGITS[d] ?? d)}`,
+    )
     .replace(/[_^]\{([^}]*)\}/g, "$1")
+    .replace(/\\approx\b/g, "≈")
     .replace(/\\([A-Za-z]+)/g, "$1")
+    .replace(/\bapprox\b/g, "≈")
     .replace(/[{}]/g, "");
-  return text
-    .replace(/\s+/g, " ")
+  const normalized = text.replace(/\s+/g, " ");
+  const hadTrailingHyphen = /\p{L}-\s*$/u.test(normalized);
+  const cleaned = normalized
     .replace(/^[\s\-–—/|]+|[\s\-–—/|]+$/g, "")
     .trim();
+  if (hadTrailingHyphen && cleaned.length >= 16 && !/[.…]$/.test(cleaned)) {
+    return `${cleaned}…`;
+  }
+  return cleaned;
 }
 
-function publicResource(item: Catalog["items"][number]): VaultResource {
-  const { searchText: _searchText, ...resource } = item;
+const QUANTUM_SCIENCE_RE =
+  /quantum|luong tu|cosmo|astro|space|universe|vu tru|biomed|y sinh|energy|nang luong|paleo|paleoclimat|climate|holocene|pleistocene|quaternary|glaci|8\.2-?ka|agassiz|oceanograph|atmospher|teleconnection|meltwater|neolithic|anatolia|ecolog|geoarchaeolog|homo|archae|isotope|tectonic|sediment|qubit|topolog|superconduc|photonic|plasmon|graphene|perovskite|spintronic|neuromorphic|spin|dna|crispr|oncology|cardio|virolog|immunolog|geolog|physics|vat ly|dirac|semimetal|chiral|cdw|tas2|charge density|mott|hydrodynamic|fermion|kinetics|dong hoc|aerodynamic|aviation|aerospace|condensed matter|battery|lithium|photovoltaic|propulsion|orbital|satellite/;
+const TECH_SEMI_RE =
+  /semiconductor|ban dan|llm|neural|artificial|robot|cyber|transistor|lithography|materials corpus|software|cryptograph|compiler|distributed|kubernetes|silicon|wafer|asic|fpga|gpu|tensor/;
+const BUS_LAW_RE =
+  /\b(?:business|finance|law|logistics|trade)\b|kinh te|tai chinh|luat|supply.chain|doanh nghiep|thuong mai|macroeconom|monetary|central bank|fiscal|antitrust|arbitration|treaty|jurisdiction|bankruptcy|derivatives|valuation|tariff|maritime/;
+const EXAM_BANK_RE = /\b(?:exam|testbank|ielts|cpe|vstep)\b|de thi|viva voce/;
+const ADVANCED_LEVEL_RE =
+  /viva voce|chuyen gia|expert|theoretical|monograph|luan an|nguyen ly|dong hoc|kinetics|dirac|semimetal|quantum|chiral|holocene|paleoclimat|oceanograph|neolithic|advanced|chuyen sau|hoc thuat/;
+const BEGINNER_LEVEL_RE =
+  /\b(?:a1|a2|beginner|basics|greetings|foundation)\b|so cap|nhap mon|co ban|chao hoi|hang ngay|nen tang/;
+
+const SUBSCRIPT_DIGITS: Record<string, string> = {
+  "0": "₀",
+  "1": "₁",
+  "2": "₂",
+  "3": "₃",
+  "4": "₄",
+  "5": "₅",
+  "6": "₆",
+  "7": "₇",
+  "8": "₈",
+  "9": "₉",
+};
+
+const SUPERSCRIPT_DIGITS: Record<string, string> = {
+  "0": "⁰",
+  "1": "¹",
+  "2": "²",
+  "3": "³",
+  "4": "⁴",
+  "5": "⁵",
+  "6": "⁶",
+  "7": "⁷",
+  "8": "⁸",
+  "9": "⁹",
+};
+
+function resolveRegexCategory(
+  item: VaultResource,
+  normTopic: string,
+): VaultCategory {
+  if (/dirac|semimetal/i.test(normTopic)) {
+    return "quantum-deep-science";
+  }
+  if (item.category !== "core-communication") return item.category;
+  if (QUANTUM_SCIENCE_RE.test(normTopic)) return "quantum-deep-science";
+  if (TECH_SEMI_RE.test(normTopic)) return "tech-ai-semiconductor";
+  if (BUS_LAW_RE.test(normTopic)) return "business-finance-law";
+  if (EXAM_BANK_RE.test(normTopic)) return "exam-testbank";
+  return item.category;
+}
+
+function categoryPriority(cat: VaultCategory): number {
+  switch (cat) {
+    case "quantum-deep-science":
+    case "tech-ai-semiconductor":
+    case "business-finance-law":
+    case "exam-testbank":
+      return 2;
+    case "idioms-hanviet-culture":
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+function normalizeVaultCatalogItem(
+  item: VaultResource,
+  normTopic: string,
+  resolvedCat: VaultCategory,
+  siblingCategory?: VaultCategory,
+  siblingAdvanced = false,
+): VaultResource {
+  let category: VaultCategory = resolvedCat;
+  if (category === "core-communication" && siblingCategory) {
+    category = siblingCategory;
+  }
+
+  let level: VaultLevel = item.level;
+  let levels: VaultLevel[] = item.levels;
+  if (item.inferredLevel) {
+    const advancedDomains =
+      category === "quantum-deep-science" ||
+      category === "tech-ai-semiconductor" ||
+      category === "business-finance-law" ||
+      category === "exam-testbank";
+    if (advancedDomains || siblingAdvanced || ADVANCED_LEVEL_RE.test(normTopic)) {
+      const adv: VaultLevel =
+        item.language === "zh"
+          ? "HSK7-9"
+          : item.language === "vi"
+            ? "VSTEP1-6"
+            : "C1-C2";
+      level = adv;
+      levels = [adv];
+    } else if (!BEGINNER_LEVEL_RE.test(normTopic)) {
+      const mid: VaultLevel =
+        item.language === "zh"
+          ? "HSK4-6"
+          : item.language === "vi"
+            ? "VSTEP1-6"
+            : "B1-B2";
+      level = mid;
+      levels = [mid];
+    }
+  }
+
+  return category === item.category &&
+    level === item.level &&
+    levels === item.levels
+    ? item
+    : { ...item, category, level, levels };
+}
+
+function publicResource(item: VaultResource): VaultResource {
   return {
-    ...resource,
-    excerpt: sanitizeVaultExcerpt(resource.excerpt),
+    ...item,
+    excerpt: sanitizeVaultExcerpt(item.excerpt),
   };
 }
 
@@ -212,42 +614,100 @@ export function createVaultStore({
           )
         )
           throw unavailable();
-        const cleanItems = data.items.filter((item) => !isExcludedVaultItem(item));
-        const normPrimary = new WeakMap<Catalog["items"][number], string>();
-        const normSecondary = new WeakMap<Catalog["items"][number], string>();
-        const normTags = new WeakMap<Catalog["items"][number], string>();
-        for (const item of cleanItems) {
-          normPrimary.set(item, normalizeSearchText(item.title));
-          normSecondary.set(item, normalizeSearchText(item.searchText));
+
+        const items: VaultResource[] = [];
+        const byId = new Map<string, VaultResource>();
+        const normPrimary: string[] = [];
+        const normSecondary: string[] = [];
+        const normTags: string[] = [];
+        const tokenDocs = new Map<string, number[]>();
+        const cjkCharDocs = new Map<string, number[]>();
+
+        const nItems = data.items.length;
+        const normTopics = new Array<string | undefined>(nItems);
+        const pass1Cats = new Array<VaultCategory | undefined>(nItems);
+        const sourceCategory = new Map<string, VaultCategory>();
+        const sourceAdvanced = new Set<string>();
+        for (let i = 0; i < nItems; i++) {
+          const rawItem = data.items[i]!;
+          if (isExcludedVaultItem(rawItem)) continue;
+          const isDiracSemimetal = /dirac|semimetal/i.test(`${rawItem.sourcePath} ${rawItem.title}`);
+          const normTopic =
+            rawItem.category === "core-communication" || rawItem.inferredLevel || isDiracSemimetal
+              ? normalizeSearchText(`${rawItem.sourcePath} ${rawItem.title}`)
+              : "";
+          normTopics[i] = normTopic;
+          const resolvedCat = resolveRegexCategory(rawItem, normTopic);
+          pass1Cats[i] = resolvedCat;
+          if (resolvedCat !== "core-communication") {
+            const existing = sourceCategory.get(rawItem.sourceId);
+            if (!existing || categoryPriority(resolvedCat) > categoryPriority(existing)) {
+              sourceCategory.set(rawItem.sourceId, resolvedCat);
+            }
+          }
+          if (!rawItem.inferredLevel && (rawItem.level === "C1-C2" || rawItem.level === "HSK7-9")) {
+            sourceAdvanced.add(rawItem.sourceId);
+          }
+        }
+
+        for (let i = 0; i < nItems; i++) {
+          const normTopic = normTopics[i];
+          if (normTopic === undefined) continue;
+          const rawItem = data.items[i]!;
+
+          const { searchText, ...rawResource } = rawItem;
+          const resource = normalizeVaultCatalogItem(
+            rawResource,
+            normTopic,
+            pass1Cats[i]!,
+            sourceCategory.get(rawResource.sourceId),
+            sourceAdvanced.has(rawResource.sourceId),
+          );
+          const docIdx = items.length;
+          const pNorm = normalizeSearchText(resource.title);
+          const sNorm = normalizeSearchText(searchText);
           const langWords =
-            item.language === "en"
+            resource.language === "en"
               ? ["english"]
-              : item.language === "zh"
+              : resource.language === "zh"
                 ? ["chinese", "mandarin"]
-                : item.language === "vi"
+                : resource.language === "vi"
                   ? ["vietnamese"]
                   : ["trilingual", "english", "chinese", "vietnamese"];
-          normTags.set(
-            item,
-            [
-              item.language,
-              ...langWords,
-              item.category,
-              ...item.levels,
-              ...item.skillTags,
-            ]
-              .map(normalizeSearchText)
-              .filter(Boolean)
-              .join(" "),
-          );
+          const tNorm = [
+            resource.language,
+            ...langWords,
+            resource.category,
+            ...resource.levels,
+            ...resource.skillTags,
+          ]
+            .map(normalizeSearchText)
+            .filter(Boolean)
+            .join(" ");
+
+          items.push(resource);
+          byId.set(resource.id, resource);
+          normPrimary.push(pNorm);
+          normSecondary.push(sNorm);
+          normTags.push(tNorm);
+
+          indexFieldTokensAndHanzi(pNorm, docIdx, tokenDocs, cjkCharDocs);
+          indexFieldTokensAndHanzi(sNorm, docIdx, tokenDocs, cjkCharDocs);
+          indexFieldTokensAndHanzi(tNorm, docIdx, tokenDocs, cjkCharDocs);
         }
+
         return {
-          ...data,
-          items: cleanItems,
-          byId: new Map(cleanItems.map((item) => [item.id, item])),
+          schemaVersion: data.schemaVersion,
+          revision: data.revision,
+          items,
+          byId,
           normPrimary,
           normSecondary,
           normTags,
+          tokenDocs,
+          cjkCharDocs,
+          vocabKeys: Array.from(tokenDocs.keys()),
+          groupFieldMaskCache: new Map<NormalizedGroup, Uint8Array>(),
         };
       })
       .catch(() => {
@@ -277,36 +737,83 @@ export function createVaultStore({
       const rawQ = query.q?.trim() ?? "";
       const expanded = rawQ ? expandMultilingualQuery(rawQ) : null;
       const data = await catalog();
-      // Summary metadata only stays resident; full Markdown is read on demand.
-      const facetFiltered = data.items.filter(
-        (item) =>
-          (!languages.length || languages.includes(item.language)) &&
-          (!levels.length ||
-            levels.some((level) => item.levels.includes(level))) &&
-          (!categories.length || categories.includes(item.category)) &&
-          skills.every((skill) => item.skillTags.includes(skill)) &&
-          (!query.kind || query.kind === item.kind),
-      );
-      let matched: Catalog["items"];
+
+      const matchesFacets = (item: VaultResource) =>
+        (!languages.length || languages.includes(item.language)) &&
+        (!levels.length ||
+          levels.some((level) => item.levels.includes(level))) &&
+        (!categories.length || categories.includes(item.category)) &&
+        skills.every((skill) => item.skillTags.includes(skill)) &&
+        (!query.kind || query.kind === item.kind);
+
+      let matched: VaultResource[];
       if (!expanded || !expanded.normalizedQuery) {
-        matched = facetFiltered;
+        matched = data.items.filter(matchesFacets);
       } else {
-        const scored = facetFiltered
-          .map((item, idx) => {
-            const m = scoreMultilingualMatch(
-              expanded,
-              {
-                primary: data.normPrimary.get(item) ?? "",
-                secondary: data.normSecondary.get(item) ?? "",
-                tags: [data.normTags.get(item) ?? ""],
-              },
-              true,
-            );
-            return { item, idx, ...m };
-          })
-          .filter((entry) => entry.score > 0);
-        const strictHits = scored.filter((entry) => entry.strictMatch);
-        const pool = strictHits.length > 0 ? strictHits : scored;
+        const { unionMask, strictSuperMask, groupMasks } = buildCandidateMasks(
+          data,
+          expanded,
+        );
+        const groupBitsBuf = new Array<number>(groupMasks.length);
+        const scoreDoc = (idx: number) => {
+          for (let g = 0; g < groupMasks.length; g++) {
+            groupBitsBuf[g] = groupMasks[g]![idx]!;
+          }
+          return scoreMultilingualMatch(
+            expanded,
+            {
+              primary: data.normPrimary[idx]!,
+              secondary: data.normSecondary[idx]!,
+              tags: [data.normTags[idx]!],
+            },
+            true,
+            groupBitsBuf,
+          );
+        };
+
+        const strictHits: {
+          item: VaultResource;
+          idx: number;
+          score: number;
+          strictMatch: boolean;
+        }[] = [];
+        const fallbackScored: {
+          item: VaultResource;
+          idx: number;
+          score: number;
+          strictMatch: boolean;
+        }[] = [];
+
+        for (let idx = 0; idx < data.items.length; idx++) {
+          if (strictSuperMask[idx] !== 1) continue;
+          const item = data.items[idx]!;
+          if (!matchesFacets(item)) continue;
+          const m = scoreDoc(idx);
+          if (m.score > 0) {
+            const entry = { item, idx, score: m.score, strictMatch: m.strictMatch };
+            if (m.strictMatch) strictHits.push(entry);
+            else fallbackScored.push(entry);
+          }
+        }
+
+        if (strictHits.length === 0) {
+          for (let idx = 0; idx < data.items.length; idx++) {
+            if (unionMask[idx] !== 1 || strictSuperMask[idx] === 1) continue;
+            const item = data.items[idx]!;
+            if (!matchesFacets(item)) continue;
+            const m = scoreDoc(idx);
+            if (m.score > 0) {
+              fallbackScored.push({
+                item,
+                idx,
+                score: m.score,
+                strictMatch: m.strictMatch,
+              });
+            }
+          }
+        }
+
+        const pool = strictHits.length > 0 ? strictHits : fallbackScored;
         matched = pool
           .sort((a, b) => {
             if (b.score !== a.score) return b.score - a.score;
@@ -320,15 +827,22 @@ export function createVaultStore({
         categories: vaultCategories.map((value) => ({ value, count: 0 })),
         skills: vaultSkills.map((value) => ({ value, count: 0 })),
       };
-      for (const item of matched) {
-        const langFacet = facets.languages.find((facet) => facet.value === item.language);
+      const langMap = new Map(facets.languages.map((f) => [f.value, f]));
+      const catMap = new Map(facets.categories.map((f) => [f.value, f]));
+      for (let i = 0; i < matched.length; i++) {
+        const item = matched[i]!;
+        const langFacet = langMap.get(item.language);
         if (langFacet) langFacet.count++;
-        const catFacet = facets.categories.find((facet) => facet.value === item.category);
+        const catFacet = catMap.get(item.category);
         if (catFacet) catFacet.count++;
-        for (const facet of facets.levels)
+        for (let j = 0; j < facets.levels.length; j++) {
+          const facet = facets.levels[j]!;
           if (item.levels.includes(facet.value)) facet.count++;
-        for (const facet of facets.skills)
+        }
+        for (let j = 0; j < facets.skills.length; j++) {
+          const facet = facets.skills[j]!;
           if (item.skillTags.includes(facet.value)) facet.count++;
+        }
       }
       return {
         revision: data.revision,

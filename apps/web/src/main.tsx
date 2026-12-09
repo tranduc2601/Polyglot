@@ -79,6 +79,7 @@ import "./media-controls.css";
 import "./layout-repairs.css";
 import "./physics-320px-hardening.css";
 import "./specificity-theme-repair.css";
+import "./impeccable-polish.css";
 
 const MistakeClinicPage = lazy(() =>
   import("./mistake-clinic.js").then((m) => ({ default: m.MistakeClinicPage })),
@@ -158,7 +159,9 @@ const navigation: [string, CopyKey, typeof House][] = [
 function App() {
   const [examMode, setExamMode] = useState(false);
   const [studyFocus, setStudyFocus] = useState(false);
-  const basicRecovery = new URLSearchParams(location.search).get("view") === "basic";
+  const viewParam = new URLSearchParams(location.search).get("view");
+  const basicRecovery = viewParam === "basic";
+  const cinematicRequested = viewParam === "cinematic" && detectWebGLSupport();
   const [locale, setLocale] = useState<Locale>(() => {
     let saved: string | null = null;
     try {
@@ -187,7 +190,12 @@ function App() {
   const [themeMode, setThemeMode] = useState<ThemeMode>(readActiveTheme);
   const [themePreset, setThemePreset] = useState<ThemePreset>(readActiveThemePreset);
   const [presentationMode, setPresentationMode] = useState<PresentationMode>(
-    () => (basicRecovery ? "basic" : readActivePresentationMode()),
+    () =>
+      basicRecovery
+        ? "basic"
+        : cinematicRequested
+          ? "cinematic"
+          : readActivePresentationMode(),
   );
   const [activeCourseLanguage, setActiveCourseLanguageState] = useState<string>(
     () => {
@@ -232,7 +240,7 @@ function App() {
     return () => mq.removeEventListener("change", syncDrawer);
   }, []);
 
-  const switchActiveCourseLanguage = (lang: string) => {
+  const switchActiveCourseLanguage = useCallback((lang: string) => {
     setActiveCourseLanguageState(lang);
     try {
       localStorage.setItem("polyglot.activeLanguage", lang);
@@ -243,7 +251,23 @@ function App() {
         detail: { language: lang },
       }),
     );
-  };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (!routeId) return;
+    if (
+      page === "courses" ||
+      page === "lesson" ||
+      page === "placement" ||
+      page === "checkpoint"
+    ) {
+      if (routeId.startsWith("zh-") && activeCourseLanguage !== "zh") {
+        switchActiveCourseLanguage("zh");
+      } else if (routeId.startsWith("en-") && activeCourseLanguage !== "en") {
+        switchActiveCourseLanguage("en");
+      }
+    }
+  }, [page, routeId, activeCourseLanguage, switchActiveCourseLanguage]);
 
   const [recoveryNotice, setRecoveryNotice] = useState<{
     type: "info" | "warning";
@@ -254,10 +278,10 @@ function App() {
         type: "info",
         text:
           locale === "vi"
-            ? "Đang hiển thị chế độ Cơ bản (Basic) an toàn theo yêu cầu tham số đường dẫn."
+            ? "Đang dùng chế độ Cơ bản (2D) nhẹ nhàng — bạn có thể bật lại 3D bất kỳ lúc nào."
             : locale === "zh"
-              ? "已根据 URL 参数进入安全的基础模式 (Basic)。"
-              : "Safe Basic mode active via URL parameter.",
+              ? "当前使用轻量基础模式 (2D)，可随时切回 3D 空间。"
+              : "Basic 2D view active — switch back to 3D anytime.",
       };
     }
     return null;
@@ -286,10 +310,13 @@ function App() {
     paintThemePreset(nextPreset);
     rememberThemePreset(user?.id ?? null, nextPreset);
 
-    const nextPresentation =
-      basicRecovery ? "basic" : user && isPresentationMode(user.presentationMode)
-        ? user.presentationMode
-        : readPresentationMode(user?.id ?? null);
+    const nextPresentation = basicRecovery
+      ? "basic"
+      : cinematicRequested
+        ? "cinematic"
+        : user && isPresentationMode(user.presentationMode)
+          ? user.presentationMode
+          : readPresentationMode(user?.id ?? null);
     setPresentationMode(nextPresentation);
     paintPresentationMode(nextPresentation);
     rememberPresentationMode(user?.id ?? null, nextPresentation);
@@ -509,17 +536,36 @@ function App() {
     if (!isThemeMode(next)) return;
     const userId = user?.id ?? null;
     const session = preferenceSession.current;
+    const previous = themeMode;
+    const prefersDark =
+      typeof matchMedia === "function" &&
+      matchMedia("(prefers-color-scheme: dark)").matches;
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.themeSwitching = "true";
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          delete document.documentElement.dataset.themeSwitching;
+        }),
+      );
+    }
+    setThemeMode(next);
+    paintTheme(next, prefersDark);
+    rememberTheme(userId, next);
     if (userId) {
       try {
         await savePreferences({ themeMode: next });
       } catch (e) {
-        if (account.current?.id === userId && preferenceSession.current === session) setError(e as Error);
-        return;
+        if (
+          account.current?.id === userId &&
+          preferenceSession.current === session
+        ) {
+          setThemeMode(previous);
+          paintTheme(previous, prefersDark);
+          rememberTheme(userId, previous);
+          setError(e as Error);
+        }
       }
-      if (account.current?.id !== userId || preferenceSession.current !== session) return;
     }
-    setThemeMode(next);
-    rememberTheme(userId, next);
   }
   function changeThemePreset(next: ThemePreset) {
     if (!isThemePreset(next)) return;
@@ -532,6 +578,7 @@ function App() {
     if (!isPresentationMode(next)) return;
     const userId = user?.id ?? null;
     const session = preferenceSession.current;
+    const previous = presentationMode;
     if (next === "cinematic") {
       if (!detectWebGLSupport()) {
         setRecoveryNotice({
@@ -544,11 +591,12 @@ function App() {
                 : "WebGL/3D hardware acceleration is not supported. Retaining Basic mode.",
         });
         setPresentationMode("basic");
+        paintPresentationMode("basic");
         rememberPresentationMode(userId, "basic");
         return;
       }
-      if (basicRecovery) {
-        const url = new URL(location.href);
+      const url = new URL(location.href);
+      if (url.searchParams.has("view")) {
         url.searchParams.delete("view");
         history.replaceState(null, "", url);
       }
@@ -567,17 +615,29 @@ function App() {
               : "Switched to Basic mode (2D). Learning progress and drafts are preserved.",
       });
     }
+    if (typeof document !== "undefined") {
+      document.documentElement.dataset.presentationSwitching = "true";
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          delete document.documentElement.dataset.presentationSwitching;
+        }),
+      );
+    }
+    paintPresentationMode(next);
+    setPresentationMode(next);
+    rememberPresentationMode(userId, next);
     if (userId) {
       try {
         await savePreferences({ presentationMode: next });
       } catch (e) {
-        if (account.current?.id === userId && preferenceSession.current === session) setError(e as Error);
-        return;
+        if (account.current?.id === userId && preferenceSession.current === session) {
+          paintPresentationMode(previous);
+          setPresentationMode(previous);
+          rememberPresentationMode(userId, previous);
+          setError(e as Error);
+        }
       }
-      if (account.current?.id !== userId || preferenceSession.current !== session) return;
     }
-    setPresentationMode(next);
-    rememberPresentationMode(userId, next);
   }
   const localePicker = (
     <label className="locale-picker picker-control" title="Ngôn ngữ giao diện">
@@ -817,7 +877,7 @@ function App() {
       content = <Dashboard />;
       break;
     case "srs":
-      content = <DailyStudyPlan key={user.id} />;
+      content = <DailyStudyPlan key={user.id} isRoute />;
       break;
     case "clinic":
       content = <MistakeClinicPage key={`${user.id}:${routeId ?? "all"}`} id={routeId} />;
@@ -959,7 +1019,15 @@ function App() {
             <div className="avatar">{user.name.slice(0, 1).toUpperCase()}</div>
             <div>
               <strong>{user.name}</strong>
-              <small>{user.role}</small>
+              <small>
+                {user.role === "learner"
+                  ? locale === "vi"
+                    ? "Học viên"
+                    : locale === "zh"
+                      ? "学习者"
+                      : "Learner"
+                  : user.role}
+              </small>
             </div>
             <button
               className="icon-button"
@@ -971,7 +1039,7 @@ function App() {
           </div>
         </aside>
         <div className="workspace" data-sidebar={isSidebarOpen ? "open" : "closed"}>
-          <header className="topbar dynamic-glass-bar" aria-label="iOS Dynamic Glass Bar">
+          <header className="topbar dynamic-glass-bar" aria-label={locale === "vi" ? "Thanh điều hướng chính" : locale === "zh" ? "主导航栏" : "Primary navigation"}>
             <div className="glass-bar-left">
               <button
                 type="button"
@@ -984,6 +1052,17 @@ function App() {
               >
                 <AppIcon name={isSidebarOpen ? "panel-left-close" : "panel-left-open"} size={20} />
               </button>
+              <a
+                className="wordmark topbar-wordmark"
+                href="#home"
+                onClick={(e) => {
+                  e.preventDefault();
+                  go("home");
+                }}
+                aria-label="Polyglot Home"
+              >
+                polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
+              </a>
               {/* 1-Tap Course Pill: Chuyển đổi ngôn ngữ học trực tiếp 1 cú chạm */}
               <div className="course-track-pill" role="group" aria-label={locale === "vi" ? "Chuyển nhanh khóa học" : locale === "zh" ? "快捷切换课程" : "Quick track switch"}>
                 <button
@@ -1037,23 +1116,16 @@ function App() {
               {!examMode && (
                 <button
                   type="button"
+                  className="topbar-lookup-btn picker-control"
                   data-testid="global-lookup-trigger"
+                  aria-label={locale === "vi" ? "Tra cứu nhanh (Ctrl+K)" : locale === "zh" ? "快捷搜索 (Ctrl+K)" : "Quick lookup (Ctrl+K)"}
+                  title={locale === "vi" ? "Tra cứu nhanh (Ctrl+K)" : locale === "zh" ? "快捷搜索 (Ctrl+K)" : "Quick lookup (Ctrl+K)"}
                   onClick={() =>
                     window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"))
                   }
-                  style={{
-                    minHeight: 36,
-                    padding: "4px 10px",
-                    borderRadius: "10px",
-                    border: "1px solid var(--border)",
-                    background: "transparent",
-                    color: "var(--ink)",
-                    fontSize: "0.82rem",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
                 >
-                  Ctrl+K
+                  <AppIcon name="search" size={14} />
+                  <kbd className="topbar-kbd">Ctrl+K</kbd>
                 </button>
               )}
               {localePicker}

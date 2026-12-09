@@ -19,6 +19,12 @@ import {
   parseDialogueLine,
   playDialogueSpeech,
 } from "./dialogue-speech.js";
+import { PhoneticText } from "./phonetic-text.js";
+import {
+  ensureHanziPinyinLoaded,
+  extractLessonPhoneticAnnotations,
+  isHanziPinyinLoaded,
+} from "./lesson-phonetics.js";
 
 let catalog: Promise<unknown> | undefined;
 function loadCatalog() {
@@ -37,26 +43,50 @@ function loadCatalog() {
   return catalog;
 }
 
+type SampleLesson = Pick<Lesson, "text" | "audioLocale"> &
+  Partial<Pick<Lesson, "vocabulary" | "unit">>;
+
 const SampleText = memo(function SampleText({
   text,
   alignment,
   current,
+  lesson,
+  showPhonetics,
+  pinyinReady: _pinyinReady,
 }: {
   text: string;
   alignment: AudioAlignment | null;
   current: number;
+  lesson: SampleLesson;
+  showPhonetics?: boolean;
+  pinyinReady?: boolean;
 }) {
-  if (!alignment) {
+  const renderAnnotatedChunk = (chunk: string) => {
+    if (!showPhonetics) return chunk;
+    const ann = extractLessonPhoneticAnnotations(chunk, lesson as Lesson);
+    if (ann.length === 0) return chunk;
+    return <PhoneticText text={chunk} annotations={ann} show={true} />;
+  };
+
+  if (!alignment || (showPhonetics && current < 0)) {
     const turns = parseDialogueTurns(text);
     if (turns.length > 1) {
       return (
         <div className="dialogue-sample-list">
-          {turns.map((turn, i) => (
-            <div className="dialogue-turn-row" key={i}>
-              <SpeakerBadge speaker={turn.speaker} />
-              <span className="dialogue-turn-content">{turn.text}</span>
-            </div>
-          ))}
+          {turns.map((turn, i) =>
+            turn.speaker ? (
+              <div className="dialogue-turn-row" key={i}>
+                <SpeakerBadge speaker={turn.speaker} />
+                <span className="dialogue-turn-content">
+                  {renderAnnotatedChunk(turn.text)}
+                </span>
+              </div>
+            ) : (
+              <p className="dialogue-intro-prose" key={i}>
+                {renderAnnotatedChunk(turn.text)}
+              </p>
+            ),
+          )}
         </div>
       );
     }
@@ -65,11 +95,13 @@ const SampleText = memo(function SampleText({
       return (
         <div className="dialogue-turn-row">
           <SpeakerBadge speaker={singleMatch.speaker} />
-          <span className="dialogue-turn-content">{singleMatch.text}</span>
+          <span className="dialogue-turn-content">
+            {renderAnnotatedChunk(singleMatch.text)}
+          </span>
         </div>
       );
     }
-    return <>{text}</>;
+    return <>{renderAnnotatedChunk(text)}</>;
   }
   let offset = 0;
   const parts = alignment.tokens.map((token, index) => {
@@ -97,8 +129,12 @@ const SampleText = memo(function SampleText({
 
 export function AudioSample({
   lesson,
+  hideText = false,
+  showPhonetics = false,
 }: {
-  lesson: Pick<Lesson, "text" | "audioLocale">;
+  lesson: SampleLesson;
+  hideText?: boolean;
+  showPhonetics?: boolean;
 }) {
   const { t } = useApp(),
     audio = useRef<HTMLAudioElement>(null);
@@ -116,8 +152,21 @@ export function AudioSample({
     pending = useRef<AbortController | null>(null),
     cancelTtsRef = useRef<(() => void) | null>(null);
   const [ttsPlaying, setTtsPlaying] = useState(false);
+  const [pinyinReady, setPinyinReady] = useState(isHanziPinyinLoaded);
   const sourceText = lesson.text.normalize("NFC").trim();
   const current = alignment ? activeAudioToken(alignment, seconds) : -1;
+  useEffect(() => {
+    if (!showPhonetics || pinyinReady || !/\p{Script=Han}/u.test(sourceText)) {
+      return;
+    }
+    let alive = true;
+    void ensureHanziPinyinLoaded().then(() => {
+      if (alive && isHanziPinyinLoaded()) setPinyinReady(true);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [showPhonetics, pinyinReady, sourceText]);
   useEffect(() => {
     const region = reader.current;
     if (!region || current < 0) return;
@@ -272,16 +321,25 @@ export function AudioSample({
   }
   return (
     <div className="audio-sample">
-      <div
-        className="target-text audio-sample-text"
-        lang={lesson.audioLocale}
-        ref={reader}
-        tabIndex={0}
-        role="group"
-        aria-label={t("audioText")}
-      >
-        <SampleText text={sourceText} alignment={alignment} current={current} />
-      </div>
+      {!hideText && (
+        <div
+          className="target-text audio-sample-text"
+          lang={lesson.audioLocale}
+          ref={reader}
+          tabIndex={0}
+          role="group"
+          aria-label={t("audioText")}
+        >
+          <SampleText
+            text={sourceText}
+            alignment={alignment}
+            current={current}
+            lesson={lesson}
+            showPhonetics={showPhonetics}
+            pinyinReady={pinyinReady}
+          />
+        </div>
+      )}
       {asset && (
         <audio
           ref={audio}
@@ -308,6 +366,7 @@ export function AudioSample({
       <div className="audio-controls">
         <button
           type="button"
+          className="primary audio-play-btn"
           disabled={loading || buffering}
           onClick={() => {
             void play();

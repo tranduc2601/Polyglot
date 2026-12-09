@@ -226,12 +226,13 @@ export function CinematicScene({
       mouseY += (targetMouseY - mouseY) * damping;
 
       // Gentle stellar rotation
-      starField.rotation.y = currentElapsed * 0.008;
+      starField.rotation.y = currentElapsed * 0.024;
       starField.rotation.x = mouseY * 0.08;
 
       // Gentle cosmic dust flow
-      dustParticles.rotation.y = currentElapsed * 0.012;
-      dustParticles.rotation.z = currentElapsed * 0.005;
+      dustParticles.rotation.y = -currentElapsed * 0.042;
+      dustParticles.rotation.z = currentElapsed * 0.016;
+      dustParticles.position.y = Math.sin(currentElapsed * 0.6) * 0.45;
       earth.update(currentElapsed);
 
       // Camera parallax

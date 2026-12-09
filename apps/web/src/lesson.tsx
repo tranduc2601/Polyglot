@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamFullscreenNotice, useExamFullscreen } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
@@ -8,8 +8,20 @@ import { installExamSession, flushExamEvents } from "./exam-session.js";
 import { OwnedAssessmentResultReview } from "./assessment-result.js";
 import { examFeedbackCopy } from "./exam-feedback-copy.js";
 import { readingParagraphs } from "./assessment-passage.js";
-import { DialogueLine } from "./dialogue-speech.js";
+import { DialogueLine, playDialogueSpeech } from "./dialogue-speech.js";
+import { PhoneticText } from "./phonetic-text.js";
+import { extractLessonPhoneticAnnotations } from "./lesson-phonetics.js";
 import { AppIcon } from "./app-icons.js";
+
+const DictationStudio = lazy(() =>
+  import("./dictation-studio.js").then((m) => ({ default: m.DictationStudio })),
+);
+const ShadowingStudio = lazy(() =>
+  import("./shadowing-studio.js").then((m) => ({ default: m.ShadowingStudio })),
+);
+const ClickToMineText = lazy(() =>
+  import("./click-to-mine.js").then((m) => ({ default: m.ClickToMineText })),
+);
 import type {
   Lesson,
   Attempt,
@@ -99,6 +111,8 @@ export function LessonPage({
 }) {
   const { t, locale, go, refresh, revision, user, setExamMode, studyFocus, setStudyFocus } = useApp();
   const [inspectingTerm, setInspectingTerm] = useState<string | null>(null);
+  const [revealReadingInPractice, setRevealReadingInPractice] = useState(false);
+  const [activeStudioTab, setActiveStudioTab] = useState<"dictation" | "shadowing" | "mine">("dictation");
   const [scriptVariant] = useChineseScriptVariant();
   const lessonPath = lessonId
     ? `/lessons/${encodeURIComponent(lessonId)}`
@@ -133,6 +147,10 @@ export function LessonPage({
   const assessment = !!courseId || attempt?.mode === "exam";
   const examActive = !!attempt && attempt.mode === "placement" && !result;
   const studyAttemptActive = !!attempt && attempt.mode !== "placement" && !result;
+  const practiceActive = !!attempt && attempt.mode === "practice" && !result;
+  useEffect(() => {
+    setRevealReadingInPractice(false);
+  }, [attempt?.id]);
   const leaveHandler = useRef<() => Promise<boolean>>(async () => false);
   leaveHandler.current = async () => {
     if (!attempt || !window.confirm(examFeedbackCopy(locale).confirm)) return false;
@@ -386,12 +404,18 @@ export function LessonPage({
             </section>
           )}
           {!recovering && courseId && error && (
-            <button
-              disabled={busy}
-              onClick={() => void preparePlacement(placementRetake.current)}
-            >
-              {t("retry")}
-            </button>
+            <div className="action-row">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void preparePlacement(placementRetake.current)}
+              >
+                {t("retry")}
+              </button>
+              <button type="button" onClick={() => go("courses")}>
+                {t("courses")}
+              </button>
+            </div>
           )}
           {!recovering && !assessment && (
             <LessonNavigation lesson={state.data} />
@@ -406,7 +430,46 @@ export function LessonPage({
                 tabIndex={-1}
                 className="card reading-card"
               >
-                <AudioSample lesson={state.data} />
+                <AudioSample
+                  lesson={state.data}
+                  hideText={practiceActive && !revealReadingInPractice}
+                  showPhonetics={showPhonetics}
+                />
+                {practiceActive && (
+                  <div className="active-recall-bar">
+                    <span>
+                      {revealReadingInPractice
+                        ? locale === "vi"
+                          ? "Đang hiển thị bài đọc và từ vựng để đối chiếu."
+                          : locale === "zh"
+                            ? "当前已显示课文与词汇供对照。"
+                            : "Passage and vocabulary revealed for checking."
+                        : locale === "vi"
+                          ? "Chế độ tự nhớ lại (Active Recall): Bài đọc đang tạm ẩn khi làm bài."
+                          : locale === "zh"
+                            ? "主动回忆模式：做题时暂时隐藏课文。"
+                            : "Active Recall: passage hidden while you answer from memory."}
+                    </span>
+                    <button
+                      type="button"
+                      className="secondary-btn"
+                      onClick={() => setRevealReadingInPractice((v) => !v)}
+                    >
+                      {revealReadingInPractice
+                        ? locale === "vi"
+                          ? "Ẩn bài đọc"
+                          : locale === "zh"
+                            ? "隐藏课文"
+                            : "Hide passage"
+                        : locale === "vi"
+                          ? "Hiện bài đọc đối chiếu"
+                          : locale === "zh"
+                            ? "查看课文对照"
+                            : "Reveal passage"}
+                    </button>
+                  </div>
+                )}
+                {(!practiceActive || revealReadingInPractice) && (
                 <div className="lesson-bento-grid">
                   <div className="explanation-panel">
                   <div className="explanation-header-bar">
@@ -524,10 +587,26 @@ export function LessonPage({
                         <strong className="target-text">
                           {formatWithScriptVariant(v.term, scriptVariant)}
                         </strong>
-                        <span className="vocab-inspect-badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                          <AppIcon name="search" size={12} tone="cyan" />
-                          Hán-Việt
-                        </span>
+                        <div className="vocab-chip-actions">
+                          <button
+                            type="button"
+                            className="vocab-speak-btn"
+                            aria-label={`${t("listen")}: ${v.term}`}
+                            title={t("listen")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              playDialogueSpeech(v.term, state.data!.audioLocale);
+                            }}
+                          >
+                            <AppIcon name="volume" size={13} />
+                          </button>
+                          {/\p{Script=Han}/u.test(v.term) && (
+                            <span className="vocab-inspect-badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                              <AppIcon name="search" size={12} tone="cyan" />
+                              Hán-Việt
+                            </span>
+                          )}
+                        </div>
                       </div>
                       {showPhonetics && v.pinyin && (
                         <small className="phonetic-annotation">{v.pinyin}</small>
@@ -537,6 +616,7 @@ export function LessonPage({
                   ))}
                 </div>
                 </div>
+                )}
               </section>
               <SpeechPractice lessonId={state.data.id} />
             </div>
@@ -590,37 +670,6 @@ export function LessonPage({
               {state.data.audioLocale.startsWith("zh") && (
                 <ChineseScriptVariantSwitch locale={locale} />
               )}
-              <label className="check-label visually-hidden" hidden style={{ display: "none" }}>
-                <input
-                  type="checkbox"
-                  disabled={!enrollment || enrolled.loading || savingPhonetics}
-                  checked={showPhonetics}
-                  onChange={async (event) => {
-                    if (!enrollment || savingPhonetics) return;
-                    const nextVal = event.target.checked;
-                    const previous = phoneticChoice;
-                    setPhoneticChoice({
-                      enrollmentId: enrollment.id,
-                      value: nextVal,
-                    });
-                    setSavingPhonetics(true);
-                    try {
-                      await api(
-                        `/enrollments/${enrollment.id}/preferences`,
-                        "PATCH",
-                        { showPhonetics: nextVal },
-                      );
-                      refresh();
-                    } catch (error) {
-                      setPhoneticChoice(previous);
-                      setError(error as Error);
-                    } finally {
-                      setSavingPhonetics(false);
-                    }
-                  }}
-                />
-                {t("pinyin")}
-              </label>
             </div>
           )}
           {!recovering && !assessment && state.data.unit && (
@@ -634,6 +683,89 @@ export function LessonPage({
                 enrollment?.language ?? state.data.audioLocale.split("-")[0]!
               }
             />
+          )}
+          {!recovering && !assessment && state.data && (
+            <section
+              id="lesson-active-practice"
+              data-lesson-section
+              tabIndex={-1}
+              className="card active-practice-section"
+            >
+              <div className="active-practice-head">
+                <h2>
+                  {locale === "vi"
+                    ? "Luyện chủ động tại bài"
+                    : locale === "zh"
+                      ? "本课主动精练"
+                      : "Active Lesson Practice"}
+                </h2>
+                <div className="active-practice-tabs" role="tablist">
+                  {(
+                    [
+                      [
+                        "dictation",
+                        locale === "vi"
+                          ? "Chép chính tả"
+                          : locale === "zh"
+                            ? "听写训练"
+                            : "Dictation",
+                      ],
+                      [
+                        "shadowing",
+                        locale === "vi"
+                          ? "Đọc nhại câu"
+                          : locale === "zh"
+                            ? "跟读训练"
+                            : "Shadowing",
+                      ],
+                      [
+                        "mine",
+                        locale === "vi"
+                          ? "Khai thác câu"
+                          : locale === "zh"
+                            ? "句中采词"
+                            : "Word Mining",
+                      ],
+                    ] as const
+                  ).map(([tabId, tabLabel]) => (
+                    <button
+                      key={tabId}
+                      type="button"
+                      role="tab"
+                      aria-selected={activeStudioTab === tabId}
+                      className={`studio-tab-btn ${activeStudioTab === tabId ? "is-active" : ""}`}
+                      onClick={() => setActiveStudioTab(tabId)}
+                    >
+                      {tabLabel}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <Suspense fallback={<p className="muted">{t("loading")}</p>}>
+                {activeStudioTab === "dictation" ? (
+                  <DictationStudio
+                    locale={locale}
+                    language={state.data.audioLocale.startsWith("zh") ? "zh" : "en"}
+                    lesson={state.data}
+                  />
+                ) : activeStudioTab === "shadowing" ? (
+                  <ShadowingStudio
+                    locale={locale}
+                    language={state.data.audioLocale.startsWith("zh") ? "zh" : "en"}
+                    lessonText={state.data.text}
+                    audioLocale={state.data.audioLocale}
+                  />
+                ) : (
+                  <ClickToMineText
+                    userId={user.id}
+                    text={state.data.text}
+                    language={state.data.audioLocale.startsWith("zh") ? "zh" : "en"}
+                    sourceTitle={text(state.data.title, locale)}
+                    locale={locale}
+                  />
+                )}
+              </Suspense>
+            </section>
           )}
           {!recovering && !courseId && !attempt && !result && (
             <div
@@ -687,6 +819,7 @@ export function LessonPage({
               <AttemptForm
                 key={attempt.id}
                 attempt={attempt}
+                lesson={state.data ?? undefined}
                 targetLanguage={enrollment?.language}
                 draftKey={`${user.id}:${attempt.id}`}
                 showPhonetics={showPhonetics}
@@ -846,8 +979,18 @@ function LessonAttemptForm({
   observationPrefix,
   showPhonetics,
   onTogglePhonetics,
+  lesson,
 }: AttemptFormProps) {
   const { t, locale } = useApp();
+  const [revealedListeningIds, setRevealedListeningIds] = useState<Record<string, boolean>>({});
+  const renderWithPhonetics = (content: string) => {
+    if (attempt.mode !== "practice" || !showPhonetics || !lesson || !content) {
+      return content;
+    }
+    const annotations = extractLessonPhoneticAnnotations(content, lesson);
+    if (annotations.length === 0) return content;
+    return <PhoneticText text={content} annotations={annotations} show={true} />;
+  };
   const observation = useExamObservation({
     resourceId: attempt.id,
     questionIds: attempt.questions.map((q) => q.id),
@@ -971,8 +1114,47 @@ function LessonAttemptForm({
         >
           <legend>
             <span>{String(i + 1).padStart(2, "0")}</span>
-            {q.prompt}
+            {renderWithPhonetics(q.prompt)}
           </legend>
+          {q.skill === "listening" && attempt.mode === "practice" && lesson && (
+            <div className="listening-question-tools">
+              <button
+                type="button"
+                className="secondary-btn"
+                onClick={() => playDialogueSpeech(lesson.text, lesson.audioLocale)}
+              >
+                <AppIcon name="volume" size={14} />
+                <span>
+                  {locale === "vi" ? "Nghe đoạn âm" : locale === "zh" ? "播放听力音频" : "Listen to passage"}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="secondary-btn"
+                aria-expanded={Boolean(revealedListeningIds[q.id])}
+                onClick={() =>
+                  setRevealedListeningIds((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
+                }
+              >
+                {revealedListeningIds[q.id]
+                  ? locale === "vi"
+                    ? "Ẩn lời thoại"
+                    : locale === "zh"
+                      ? "隐藏原文"
+                      : "Hide transcript"
+                  : locale === "vi"
+                    ? "Hiện lời thoại"
+                    : locale === "zh"
+                      ? "查看听力原文"
+                      : "Show transcript"}
+              </button>
+              {revealedListeningIds[q.id] && (
+                <p className="listening-transcript-box target-text" lang={lesson.audioLocale}>
+                  {renderWithPhonetics(lesson.text)}
+                </p>
+              )}
+            </div>
+          )}
           {q.passageId &&
             attempt.passages?.some((passage) => passage.id === q.passageId) && (
               <a href={`#passage-${attempt.id}-${q.passageId}`}>
@@ -994,7 +1176,7 @@ function LessonAttemptForm({
                   key={option}
                   onClick={() => setAnswers((a) => ({ ...a, [q.id]: option }))}
                 >
-                  {option}
+                  {renderWithPhonetics(option)}
                 </button>
               ))}
             </div>

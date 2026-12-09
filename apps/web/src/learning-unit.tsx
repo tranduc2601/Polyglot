@@ -1,4 +1,4 @@
-import type { Lesson } from "../../../packages/contracts/index.js";
+import type { Lesson, Locale } from "../../../packages/contracts/index.js";
 import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { AudioSample } from "./audio-sample.js";
@@ -299,7 +299,7 @@ export function LearningUnitView({
                   : language === "vi"
                     ? locale === "vi"
                       ? "Mô phỏng 3D Cung bậc Thanh điệu"
-                      : "3D Tone Contour Constellation"
+                      : "3D Tone Contour"
                     : locale === "vi"
                       ? "Khảo sát 3D Trọng âm Ngữ âm"
                       : "3D Phonetic Stress Chamber"}
@@ -331,6 +331,13 @@ export function LearningUnitView({
             ),
           )}
       </div>
+      <FreeSentencePractice
+        key={`free-write:${user.id}:${lesson.id}`}
+        userId={user.id}
+        lesson={lesson}
+        locale={locale}
+        language={language}
+      />
       <section
         id="lesson-review"
         data-lesson-section
@@ -389,5 +396,174 @@ export function LearningUnitView({
         />
       )}
     </div>
+  );
+}
+
+function FreeSentencePractice({
+  userId,
+  lesson,
+  locale,
+  language,
+}: {
+  userId: string;
+  lesson: Lesson;
+  locale: Locale;
+  language: string;
+}) {
+  const storageKey = `polyglot.free-writing.${userId}.${lesson.id}`;
+  const [draft, setDraft] = useState<string>(() => {
+    try {
+      return localStorage.getItem(storageKey) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const targetVocab = (lesson.vocabulary ?? []).slice(0, 6);
+  const isZh = language === "zh" || lesson.audioLocale.toLowerCase().startsWith("zh");
+
+  const isTermUsed = (term: string) => {
+    const clean = term.trim();
+    if (!clean || !draft) return false;
+    if (/\p{Script=Han}/u.test(clean)) return draft.includes(clean);
+    const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^A-Za-z])${escaped}([^A-Za-z]|$)`, "i").test(draft);
+  };
+
+  const usedCount = targetVocab.filter((v) => isTermUsed(v.term)).length;
+  const lengthCount = isZh
+    ? draft.replace(/\s+/g, "").length
+    : draft.trim()
+      ? draft.trim().split(/\s+/).length
+      : 0;
+
+  const updateDraft = (next: string) => {
+    setDraft(next);
+    try {
+      localStorage.setItem(storageKey, next);
+    } catch {
+      /* Ignore storage quota errors cleanly. */
+    }
+  };
+
+  const insertTerm = (term: string) => {
+    const clean = term.trim();
+    if (!clean) return;
+    const spacer =
+      !draft || /\s$/.test(draft) || (isZh && /\p{Script=Han}$/u.test(draft))
+        ? ""
+        : " ";
+    updateDraft(`${draft}${spacer}${clean}${isZh ? "" : " "}`);
+  };
+
+  const starterHint =
+    targetVocab.length >= 2
+      ? isZh
+        ? locale === "vi"
+          ? `Gợi ý khung câu: “${targetVocab[0]!.term} … ${targetVocab[1]!.term}。”`
+          : locale === "zh"
+            ? `句式参考：“${targetVocab[0]!.term} …… ${targetVocab[1]!.term}。”`
+            : `Pattern hint: “${targetVocab[0]!.term} … ${targetVocab[1]!.term}。”`
+        : locale === "vi"
+          ? `Gợi ý khung câu: Dùng “${targetVocab[0]!.term}” và “${targetVocab[1]!.term}” trong một câu ngắn hoàn chỉnh.`
+          : locale === "zh"
+            ? `句式参考：试着用 “${targetVocab[0]!.term}” 和 “${targetVocab[1]!.term}” 写一句完整的话。`
+            : `Pattern hint: Combine “${targetVocab[0]!.term}” and “${targetVocab[1]!.term}” in one complete sentence.`
+      : "";
+
+  return (
+    <section
+      id="lesson-free-writing"
+      data-lesson-section
+      tabIndex={-1}
+      className="card free-sentence-practice"
+    >
+      <div className="free-writing-header">
+        <div>
+          <h2>
+            {locale === "vi"
+              ? "Đặt câu tự do với từ khóa bài học"
+              : locale === "zh"
+                ? "使用本课核心词自由造句"
+                : "Free Sentence Practice"}
+          </h2>
+          <p className="muted" style={{ margin: "4px 0 0" }}>
+            {locale === "vi"
+              ? "Tự viết 1–2 câu của riêng bạn dùng các từ dưới đây (tự động lưu trên máy)."
+              : locale === "zh"
+                ? "尝试用以下词汇写出 1–2 句自己的表达（自动保存在本地）。"
+                : "Write 1–2 original sentences using the lesson terms below (saved locally)."}
+          </p>
+        </div>
+        <span className="free-writing-meter">
+          {usedCount}/{targetVocab.length}{" "}
+          {locale === "vi" ? "từ khóa" : locale === "zh" ? "核心词" : "terms"} ·{" "}
+          {lengthCount}{" "}
+          {isZh
+            ? locale === "vi"
+              ? "ký tự"
+              : locale === "zh"
+                ? "字"
+                : "chars"
+            : locale === "vi"
+              ? "từ"
+              : locale === "zh"
+                ? "词"
+                : "words"}
+        </span>
+      </div>
+      {starterHint && (
+        <p className="muted free-writing-starter" style={{ margin: 0 }}>
+          {starterHint}
+        </p>
+      )}
+      {targetVocab.length > 0 && (
+        <div className="free-writing-chips" role="group">
+          {targetVocab.map((v) => {
+            const used = isTermUsed(v.term);
+            return (
+              <button
+                key={v.term}
+                type="button"
+                className={`free-vocab-chip ${used ? "is-used" : ""}`}
+                onClick={() => insertTerm(v.term)}
+              >
+                <strong>{v.term}</strong>
+                {v.pinyin ? <span className="chip-phonetic">{v.pinyin}</span> : null}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <textarea
+        rows={3}
+        value={draft}
+        onChange={(e) => updateDraft(e.target.value)}
+        placeholder={
+          locale === "vi"
+            ? "Nhập câu thực hành của bạn tại đây…"
+            : locale === "zh"
+              ? "请在这里输入你的造句练习……"
+              : "Write your own sentence using the words above…"
+        }
+        aria-label={
+          locale === "vi"
+            ? "Đặt câu tự do"
+            : locale === "zh"
+              ? "自由造句"
+              : "Free sentence practice"
+        }
+      />
+      {draft.trim().length > 0 && (
+        <div className="free-writing-actions">
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => updateDraft("")}
+          >
+            {locale === "vi" ? "Xóa câu nháp" : locale === "zh" ? "清空草稿" : "Clear draft"}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

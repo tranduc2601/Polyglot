@@ -24,36 +24,53 @@ const TRADITIONAL_TO_SIMPLIFIED: Record<string, string> = {
   輛: "辆", 嗎: "吗", 會: "会", 見: "见", 來: "来",
 };
 
+const HAN_RANGE_RE = /[\u3400-\u9FFF]/;
+const HAN_SCRIPT_RE = /\p{Script=Han}/u;
+const TRADITIONAL_CHAR_RE = new RegExp(
+  `[${Object.keys(TRADITIONAL_TO_SIMPLIFIED).join("")}]`,
+  "g",
+);
+const NON_ASCII_RE = /[^\x00-\x7F]/;
+const ASCII_NON_ALNUM_RE = /[^a-z0-9\s]+/g;
+const MULTI_SPACE_RE = /\s+/g;
+
 export function foldTraditionalChinese(input: string): string {
-  let out = "";
-  for (const ch of input) {
-    out += TRADITIONAL_TO_SIMPLIFIED[ch] ?? ch;
-  }
-  return out;
+  if (!HAN_RANGE_RE.test(input)) return input;
+  return input.replace(
+    TRADITIONAL_CHAR_RE,
+    (ch) => TRADITIONAL_TO_SIMPLIFIED[ch] ?? ch,
+  );
 }
 
 export function normalizeSearchText(text: string): string {
   if (!text) return "";
+  if (!NON_ASCII_RE.test(text)) {
+    return text
+      .toLowerCase()
+      .replace(ASCII_NON_ALNUM_RE, " ")
+      .replace(MULTI_SPACE_RE, " ")
+      .trim();
+  }
   return foldTraditionalChinese(text)
     .normalize("NFKD")
     .replace(/\p{M}/gu, "")
     .replace(/[đĐ]/g, "d")
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s]+/gu, " ")
-    .replace(/\s+/g, " ")
+    .replace(MULTI_SPACE_RE, " ")
     .trim();
 }
 
 const LEVEL_TOKEN_RE = /^(?:[abc][12]|hsk[1-9]|vstep[1-6]|n[1-5])$/i;
 const PINYIN_TONE_TOKEN_RE = /^([a-züv]{2,6})[1-5]$/i;
 
-function stripPinyinToken(token: string): string {
+export function stripPinyinToken(token: string): string {
   if (LEVEL_TOKEN_RE.test(token)) return token;
   const match = PINYIN_TONE_TOKEN_RE.exec(token);
   return match ? match[1]! : token;
 }
 
-function latinSingularVariants(token: string): string[] {
+export function latinSingularVariants(token: string): string[] {
   if (!/^[a-z]{5,}$/.test(token)) return [];
   if (token.endsWith("ies")) {
     return [`${token.slice(0, -3)}y`];
@@ -191,11 +208,14 @@ export const CONCEPT_SYNONYM_GROUPS: readonly (readonly string[])[] = [
   ["thu cung", "dong vat", "ban dong hanh", "cao", "rong", "cu meo", "cho an", "pet", "animal", "animals", "companion", "fox", "dragon", "owl", "feed", "care", "宠物", "动物", "伙伴", "狐狸", "龙", "猫头鹰", "喂养", "chongwu"],
 ];
 
-interface NormalizedGroup {
+export interface NormalizedGroup {
   terms: string[];
   singleLatinSet: Set<string>;
   multiWordLatin: string[];
   cjkTerms: string[];
+  paddedShortLatin: string[];
+  longPrefixLatin: string[];
+  paddedMultiWordLatin: string[];
 }
 
 const NORMALIZED_GROUPS: NormalizedGroup[] = CONCEPT_SYNONYM_GROUPS.map((rawGroup) => {
@@ -207,7 +227,7 @@ const NORMALIZED_GROUPS: NormalizedGroup[] = CONCEPT_SYNONYM_GROUPS.map((rawGrou
     const norm = normalizeSearchText(raw);
     if (!norm || seen.has(norm)) continue;
     seen.add(norm);
-    if (/\p{Script=Han}/u.test(norm)) {
+    if (HAN_SCRIPT_RE.test(norm)) {
       cjkTerms.push(norm);
     } else if (norm.includes(" ")) {
       multiWordLatin.push(norm);
@@ -215,11 +235,24 @@ const NORMALIZED_GROUPS: NormalizedGroup[] = CONCEPT_SYNONYM_GROUPS.map((rawGrou
       singleLatinSet.add(norm);
     }
   }
+  const paddedShortLatin: string[] = [];
+  const longPrefixLatin: string[] = [];
+  for (const t of singleLatinSet) {
+    if (t.length >= 5) {
+      longPrefixLatin.push(` ${t}`);
+    } else {
+      paddedShortLatin.push(` ${t} `);
+    }
+  }
+  const paddedMultiWordLatin = multiWordLatin.map((p) => ` ${p} `);
   return {
     terms: [...seen],
     singleLatinSet,
     multiWordLatin,
     cjkTerms,
+    paddedShortLatin,
+    longPrefixLatin,
+    paddedMultiWordLatin,
   };
 });
 
@@ -357,30 +390,23 @@ export function expandMultilingualQuery(rawQuery: string): ExpandedMultilingualQ
   };
 }
 
-function fieldHasGroup(
+export function fieldHasGroup(
   normField: string,
   paddedField: string,
-  words: Set<string>,
   group: NormalizedGroup,
 ): boolean {
   if (!normField) return false;
-  for (const term of group.singleLatinSet) {
-    if (words.has(term)) return true;
-    if (term.length >= 5) {
-      for (const w of words) {
-        if (w.startsWith(term)) return true;
-      }
-    }
+  for (let i = 0; i < group.paddedShortLatin.length; i++) {
+    if (paddedField.includes(group.paddedShortLatin[i]!)) return true;
   }
-  for (const phrase of group.multiWordLatin) {
-    if (paddedField.includes(` ${phrase} `)) return true;
+  for (let i = 0; i < group.longPrefixLatin.length; i++) {
+    if (paddedField.includes(group.longPrefixLatin[i]!)) return true;
   }
-  for (const cjk of group.cjkTerms) {
-    if (cjk.length >= 2) {
-      if (normField.includes(cjk)) return true;
-    } else if (normField.includes(cjk)) {
-      return true;
-    }
+  for (let i = 0; i < group.paddedMultiWordLatin.length; i++) {
+    if (paddedField.includes(group.paddedMultiWordLatin[i]!)) return true;
+  }
+  for (let i = 0; i < group.cjkTerms.length; i++) {
+    if (normField.includes(group.cjkTerms[i]!)) return true;
   }
   return false;
 }
@@ -388,28 +414,25 @@ function fieldHasGroup(
 function fieldHasToken(
   normField: string,
   paddedField: string,
-  words: Set<string>,
   token: string,
 ): "exact" | "prefix" | false {
   if (!normField) return false;
-  if (/\p{Script=Han}/u.test(token)) {
+  if (HAN_SCRIPT_RE.test(token)) {
     return normField.includes(token) ? "exact" : false;
   }
-  if (words.has(token)) return "exact";
+  if (paddedField.includes(` ${token} `)) return "exact";
   const stripped = stripPinyinToken(token);
-  if (stripped !== token && words.has(stripped)) return "exact";
+  if (stripped !== token && paddedField.includes(` ${stripped} `)) return "exact";
   const singulars = latinSingularVariants(token);
-  for (const v of singulars) {
-    if (words.has(v)) return "exact";
+  for (let i = 0; i < singulars.length; i++) {
+    if (paddedField.includes(` ${singulars[i]!} `)) return "exact";
   }
   if (token.length >= 3) {
-    for (const w of words) {
-      if (w.startsWith(token)) return "prefix";
-      for (const v of singulars) {
-        if (v.length >= 3 && w.startsWith(v)) return "prefix";
-      }
-    }
     if (paddedField.includes(token)) return "prefix";
+    for (let i = 0; i < singulars.length; i++) {
+      const v = singulars[i]!;
+      if (v.length >= 3 && paddedField.includes(` ${v}`)) return "prefix";
+    }
   }
   return false;
 }
@@ -418,6 +441,7 @@ export function scoreMultilingualMatch(
   query: string | ExpandedMultilingualQuery,
   doc: SearchableDocument,
   preNormalized = false,
+  precomputedGroupBits?: readonly number[],
 ): MultilingualMatchScore {
   const expanded =
     typeof query === "string" ? expandMultilingualQuery(query) : query;
@@ -435,17 +459,13 @@ export function scoreMultilingualMatch(
     : "";
   const tagsNorm = doc.tags?.length
     ? preNormalized
-      ? doc.tags.join(" ")
+      ? doc.tags.filter(Boolean).join(" ").trim()
       : doc.tags.map(normalizeSearchText).filter(Boolean).join(" ")
     : "";
 
   const primaryPadded = primaryNorm ? ` ${primaryNorm} ` : "";
   const secondaryPadded = secondaryNorm ? ` ${secondaryNorm} ` : "";
   const tagsPadded = tagsNorm ? ` ${tagsNorm} ` : "";
-
-  const primaryWords = new Set(primaryNorm ? primaryNorm.split(" ") : []);
-  const secondaryWords = new Set(secondaryNorm ? secondaryNorm.split(" ") : []);
-  const tagsWords = new Set(tagsNorm ? tagsNorm.split(" ") : []);
 
   let score = 0;
 
@@ -462,9 +482,9 @@ export function scoreMultilingualMatch(
   // 2. Literal token matches
   let literalMatchedCount = 0;
   for (const tok of expanded.literalTokens) {
-    const pHit = fieldHasToken(primaryNorm, primaryPadded, primaryWords, tok);
-    const tHit = fieldHasToken(tagsNorm, tagsPadded, tagsWords, tok);
-    const sHit = fieldHasToken(secondaryNorm, secondaryPadded, secondaryWords, tok);
+    const pHit = fieldHasToken(primaryNorm, primaryPadded, tok);
+    const tHit = fieldHasToken(tagsNorm, tagsPadded, tok);
+    const sHit = fieldHasToken(secondaryNorm, secondaryPadded, tok);
     if (pHit === "exact") score += 26;
     else if (pHit === "prefix") score += 14;
     if (tHit === "exact") score += 16;
@@ -476,15 +496,21 @@ export function scoreMultilingualMatch(
 
   // 3. Cross-lingual concept group matches
   let matchedGroups = 0;
-  for (const group of expanded.matchedGroups) {
-    const pConcept = fieldHasGroup(primaryNorm, primaryPadded, primaryWords, group);
-    const tConcept = fieldHasGroup(tagsNorm, tagsPadded, tagsWords, group);
-    const sConcept = fieldHasGroup(
-      secondaryNorm,
-      secondaryPadded,
-      secondaryWords,
-      group,
-    );
+  for (let g = 0; g < expanded.matchedGroups.length; g++) {
+    const group = expanded.matchedGroups[g]!;
+    let pConcept: boolean;
+    let tConcept: boolean;
+    let sConcept: boolean;
+    if (precomputedGroupBits !== undefined) {
+      const bits = precomputedGroupBits[g] ?? 0;
+      pConcept = (bits & 1) !== 0;
+      tConcept = (bits & 2) !== 0;
+      sConcept = (bits & 4) !== 0;
+    } else {
+      pConcept = fieldHasGroup(primaryNorm, primaryPadded, group);
+      tConcept = fieldHasGroup(tagsNorm, tagsPadded, group);
+      sConcept = fieldHasGroup(secondaryNorm, secondaryPadded, group);
+    }
     if (pConcept) score += 42;
     if (tConcept) score += 26;
     if (sConcept) score += 20;

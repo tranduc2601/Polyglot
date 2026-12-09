@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   SpeakerHigh,
   Play,
-  Sparkle,
+  BookOpen,
+  Compass,
+  Target,
   ArrowRight,
   Gear,
   PawPrint,
@@ -16,6 +18,7 @@ import type {
   LessonSummary,
   Enrollment,
   Grade,
+  Locale,
   PlacementRecommendation,
 } from "../../../packages/contracts/index.js";
 import type { StudyPlan } from "../../../packages/contracts/study-plan.js";
@@ -57,6 +60,51 @@ import { TimezoneSettings } from "./timezone-settings.js";
 import { VoiceProfilePicker } from "./voice-profile-picker.js";
 export { type EnrollmentFocus, ENROLLMENT_FOCUS_CONFIG };
 
+function courseLevelRank(level: string): number {
+  const norm = level.trim().toLowerCase();
+  if (norm === "foundation") return 0;
+  if (norm === "a1") return 1;
+  if (norm === "a2") return 2;
+  if (norm === "b1") return 3;
+  if (norm === "b2") return 4;
+  if (norm === "c1") return 5;
+  if (norm === "c2") return 6;
+  const hskRange = norm.match(/(?:hsk|chinese)\s*(\d+)/i);
+  if (hskRange) return Number(hskRange[1]);
+  return 99;
+}
+
+function formatCourseLevelLabel(level: string, locale: Locale): string {
+  const norm = level.trim();
+  if (norm.toLowerCase() === "foundation") {
+    return locale === "vi" ? "Nền tảng" : locale === "zh" ? "基础入门" : "Foundation";
+  }
+  const chMatch = norm.match(/^Chinese\s+(\d+(?:-\d+)?)$/i);
+  if (chMatch) return `HSK ${chMatch[1]}`;
+  return norm;
+}
+
+function formatMasteryStepTitle(course: Course, locale: Locale): string {
+  const raw = text(course.title, locale).trim();
+  if (raw.includes(":") || raw.includes("：")) return raw;
+  const lvl = course.level.trim().toUpperCase();
+  if (lvl === "B1") {
+    return locale === "vi"
+      ? `${raw}: giao tiếp tự tin`
+      : locale === "zh"
+        ? `${raw}：流利对话与核心表达`
+        : `${raw}: confident conversation`;
+  }
+  if (lvl === "B2") {
+    return locale === "vi"
+      ? `${raw}: tranh luận & đọc hiểu`
+      : locale === "zh"
+        ? `${raw}：深度阅读与观点讨论`
+        : `${raw}: debate & critical reading`;
+  }
+  return raw;
+}
+
 const renderFocusIcon = (id: EnrollmentFocus) => {
   switch (id) {
     case "smart_auto":
@@ -86,7 +134,7 @@ type DashboardData = {
 };
 function DirectActionDeck({
   state,
-  catalog: _catalog,
+  catalog,
 }: {
   state: ReturnType<typeof useData<DashboardData>>;
   catalog: ReturnType<typeof useData<Course[]>>;
@@ -202,7 +250,15 @@ function DirectActionDeck({
         ]
       : [
           { term: "Hello", meaning: locale === "zh" ? "你好（问候）" : (locale === "vi" ? "Xin chào" : "Greeting") },
-          { term: "Nice", meaning: locale === "zh" ? "美好的，令人愉快的" : (locale === "vi" ? "Tốt lành, đẹp" : "Pleasant") },
+          {
+            term: "Nice to meet you",
+            meaning:
+              locale === "zh"
+                ? "很高兴认识你"
+                : locale === "vi"
+                  ? "Rất vui được gặp bạn"
+                  : "Pleased to meet you",
+          },
           { term: "Meet", meaning: locale === "zh" ? "相见，结识" : (locale === "vi" ? "Gặp gỡ" : "Encounter") },
           { term: "Learn", meaning: locale === "zh" ? "学习，掌握知识" : (locale === "vi" ? "Học tập" : "Acquire knowledge") },
           { term: "Daily", meaning: locale === "zh" ? "每日的，日常" : (locale === "vi" ? "Hàng ngày" : "Every day") },
@@ -220,23 +276,25 @@ function DirectActionDeck({
     enrollment?.goals.length
       ? enrollment.goals.join(" · ")
       : locale === "vi"
-        ? "Hoàn thành 1 bài đọc + Nắm vững 5 từ vựng then chốt"
+        ? "Hoàn thành 1 bài đọc và ôn 5 từ khóa."
         : locale === "zh"
-          ? "完成 1 篇核心阅读 + 掌握 5 个重点生词"
-          : "Complete 1 core reading + Master 5 key words";
+          ? "完成 1 篇阅读并复习 5 个核心词。"
+          : "Complete 1 reading and review 5 key words.";
 
+  const activeCourse = catalog.data?.find((c) => c.id === enrollment?.courseId);
+  const trackLevelLabel = activeCourse?.level || (lang === "zh" ? "HSK" : "CEFR");
   const trackBadgeLabel =
     locale === "vi"
       ? lang === "zh"
-        ? "TIẾNG TRUNG (HSK 1-2)"
-        : "TIẾNG ANH (A1-A2)"
+        ? `TIẾNG TRUNG (${trackLevelLabel})`
+        : `TIẾNG ANH (${trackLevelLabel})`
       : locale === "zh"
         ? lang === "zh"
-          ? "中文 (HSK 1-2)"
-          : "英语 (A1-A2)"
+          ? `中文 (${trackLevelLabel})`
+          : `英语 (${trackLevelLabel})`
         : lang === "zh"
-          ? "CHINESE (HSK 1-2)"
-          : "ENGLISH (A1-A2)";
+          ? `CHINESE (${trackLevelLabel})`
+          : `ENGLISH (${trackLevelLabel})`;
 
   // Enrollment focus state (Câu 21 & 22)
   const focusStorageKey = `polyglot.enrollment_focus.${user.id}.${enrollment?.courseId || lang}`;
@@ -279,7 +337,7 @@ function DirectActionDeck({
         : locale === "zh"
           ? "进入全真模拟考场 (Mock Exams)"
           : "Enter Mock Exams Bank";
-    primaryCtaIcon = <Sparkle size={20} weight="fill" color="#A855F7" />;
+    primaryCtaIcon = <Target size={20} weight="fill" />;
   } else if (selectedFocus === "communication") {
     primaryCtaTarget = `lesson/${targetLessonId}#lesson-pronunciation`;
     primaryCtaLabel =
@@ -288,7 +346,7 @@ function DirectActionDeck({
         : locale === "zh"
           ? `语音与口型强化: ${lessonTitle}`
           : `Phonetics & Pronunciation: ${lessonTitle}`;
-    primaryCtaIcon = <SpeakerHigh size={20} weight="fill" color="#38BDF8" />;
+    primaryCtaIcon = <SpeakerHigh size={20} weight="fill" />;
   } else if (selectedFocus === "academic") {
     primaryCtaTarget = `lesson/${targetLessonId}#lesson-writing`;
     primaryCtaLabel =
@@ -297,7 +355,7 @@ function DirectActionDeck({
         : locale === "zh"
           ? `学术三步写作训练: ${lessonTitle}`
           : `3-Step Academic Writing: ${lessonTitle}`;
-    primaryCtaIcon = <Sparkle size={20} weight="fill" color="#10B981" />;
+    primaryCtaIcon = <BookOpen size={20} weight="fill" />;
   } else if (selectedFocus === "workplace") {
     primaryCtaTarget = "library";
     primaryCtaLabel =
@@ -306,7 +364,7 @@ function DirectActionDeck({
         : locale === "zh"
           ? "进入专业主题资源库 (Vault)"
           : "Open Topic Vault";
-    primaryCtaIcon = <Sparkle size={20} weight="fill" color="#EC4899" />;
+    primaryCtaIcon = <Compass size={20} weight="fill" />;
   } else if (selectedFocus === "smart_auto" && topPriorityRec) {
     if (topPriorityRec.skill === "speaking") {
       primaryCtaTarget = `lesson/${targetLessonId}#lesson-pronunciation`;
@@ -316,7 +374,7 @@ function DirectActionDeck({
           : locale === "zh"
             ? `口语反应突破 (${topPriorityRec.score}%): ${lessonTitle}`
             : `Speaking Priority (${topPriorityRec.score}%): ${lessonTitle}`;
-      primaryCtaIcon = <SpeakerHigh size={20} weight="fill" color="#F43F5E" />;
+      primaryCtaIcon = <SpeakerHigh size={20} weight="fill" />;
     } else if (topPriorityRec.skill === "writing") {
       primaryCtaTarget = `lesson/${targetLessonId}#lesson-writing`;
       primaryCtaLabel =
@@ -325,7 +383,7 @@ function DirectActionDeck({
           : locale === "zh"
             ? `书写专项改错 (${topPriorityRec.score}%): ${lessonTitle}`
             : `Writing Priority (${topPriorityRec.score}%): ${lessonTitle}`;
-      primaryCtaIcon = <Sparkle size={20} weight="fill" color="#60A5FA" />;
+      primaryCtaIcon = <BookOpen size={20} weight="fill" />;
     }
   }
 
@@ -347,11 +405,21 @@ function DirectActionDeck({
         <div className="deck-track-badges">
           <Badge>{trackBadgeLabel}</Badge>
           <span className="streak-pill" data-testid="streak-pill">
-            <LivingFlameEffect
-              streakDays={state.data?.streak ?? 1}
-              label={locale === "zh" ? "天打卡" : (locale === "vi" ? "ngày" : "days")}
-              size="sm"
-            />
+            {(state.data?.streak ?? 0) > 0 ? (
+              <LivingFlameEffect
+                streakDays={state.data!.streak}
+                label={locale === "zh" ? "天打卡" : locale === "vi" ? "ngày" : "days"}
+                size="sm"
+              />
+            ) : (
+              <span>
+                {locale === "zh"
+                  ? "开启今日打卡"
+                  : locale === "vi"
+                    ? "Khởi đầu chuỗi mới"
+                    : "Start today"}
+              </span>
+            )}
           </span>
         </div>
 
@@ -415,11 +483,8 @@ function DirectActionDeck({
       <div className="enrollment-focus-selector" data-testid="enrollment-focus-selector">
         <div className="focus-selector-header">
           <span className="focus-selector-title">
-            <Sparkle size={14} weight="fill" color="#38BDF8" />
+            <Compass size={14} weight="fill" className="focus-title-sparkle" />
             <strong>{focusConfig.title}</strong>
-          </span>
-          <span className="focus-active-badge">
-            {renderFocusIcon(currentFocusOption.id)} {currentFocusOption.label}
           </span>
         </div>
 
@@ -456,24 +521,6 @@ function DirectActionDeck({
           <span>{primaryCtaLabel}</span>
           <ArrowRight size={18} weight="bold" />
         </button>
-
-        {selectedFocus !== "exam" && selectedFocus !== "workplace" && targetLessonId && (
-          <button
-            type="button"
-            className="secondary-hero-cta"
-            onClick={() => go(`lesson/${targetLessonId}`)}
-          >
-            <Sparkle size={18} weight="bold" />
-            <span>
-              {selectedFocus === "communication"
-                ? (locale === "vi" ? "Luyện phát âm" : locale === "zh" ? "发音练习" : "Pronunciation")
-                : selectedFocus === "academic"
-                  ? (locale === "vi" ? "Luyện viết" : locale === "zh" ? "写作训练" : "Writing")
-                  : (locale === "vi" ? "Ôn nhanh" : locale === "zh" ? "快速复习" : "Quick Review")}
-            </span>
-            <ArrowRight size={15} weight="bold" />
-          </button>
-        )}
       </div>
         </div>
 
@@ -546,7 +593,7 @@ function DirectActionDeck({
           </div>
         ) : (
           <div className="deck-goal-banner">
-            <Sparkle size={16} weight="fill" />
+            <Target size={16} weight="fill" />
             <span>{locale === "zh" ? "今日学习目标: " : (locale === "vi" ? "Mục tiêu hôm nay: " : "Today's Target: ")}{dailyGoal}</span>
           </div>
         )}
@@ -558,7 +605,7 @@ function DirectActionDeck({
             data-testid="deck-recommendations-banner"
           >
             <div className="recommendations-banner-title">
-              <Sparkle size={14} weight="fill" color="#F43F5E" />
+              <Target size={14} weight="fill" className="focus-rec-sparkle" />
               <span>
                 {locale === "vi"
                   ? "Ưu tiên ôn luyện theo kết quả Đánh giá đầu vào:"
@@ -705,13 +752,12 @@ export function Dashboard() {
       </PageHeader>
       <LoadState {...state} />
       <DirectActionDeck state={state} catalog={catalog} />
-      <DailyStudyPlan />
+      <DailyStudyPlan hidePlacementRecs />
       {state.data && (
         <>
           <div className="stats-row">
             {(
               [
-                ["streak", state.data.streak, "flame", "rose"],
                 ["completed", state.data.completed, "check-circle", "emerald"],
                 ["sessions", state.data.studySessions, "clock", "sapphire"],
               ] as const
@@ -887,10 +933,10 @@ export function Catalog() {
   const selected = languages.includes(language) ? language : languages[0];
   const searchPlaceholder =
     locale === "vi"
-      ? "Tìm bài học bằng tiếng Việt, English, 中文 hoặc Pinyin..."
+      ? "Tìm bài học (Việt, Anh, 中文, Pinyin)..."
       : locale === "zh"
-        ? "使用中文、拼音、英文或越南语搜索课程..."
-        : "Search lessons in Vietnamese, English, Chinese, or Pinyin...";
+        ? "搜索课程（中文 / Pinyin / EN / VI）..."
+        : "Search lessons (VI, EN, 中文, Pinyin)...";
   const studyHitLabel =
     locale === "vi" ? "Học ngay" : locale === "zh" ? "开始学习" : "Study";
 
@@ -1001,6 +1047,7 @@ export function Catalog() {
           <button
             key={code}
             type="button"
+            className={selected === code ? "active" : undefined}
             aria-pressed={selected === code}
             onClick={() => {
               setLanguage(code);
@@ -1016,9 +1063,119 @@ export function Catalog() {
           </button>
         ))}
       </div>
+      {(selected === "en" || selected === "zh") && (state.data?.some((course) => course.language === selected) ?? false) && (
+        <section className="card catalog-mastery-path" data-liquid-glass="card">
+          <div className="mastery-path-header">
+            <div>
+              <h2>
+                {selected === "zh"
+                  ? locale === "vi"
+                    ? "Lộ trình tự học Tiếng Trung (HSK 1–6+)"
+                    : locale === "zh"
+                      ? "中文自学进阶路线（HSK 1–6+）"
+                      : "Chinese Self-Study Path (HSK 1–6+)"
+                  : locale === "vi"
+                    ? "Lộ trình tự học Tiếng Anh (Nền tảng → CEFR C2)"
+                    : locale === "zh"
+                      ? "英语自学进阶路线（基础入门 → CEFR C2）"
+                      : "English Self-Study Path (Foundation → CEFR C2)"}
+              </h2>
+              <p className="muted">
+                {locale === "vi"
+                  ? "Chọn chặng phù hợp năng lực hiện tại; hoàn thành từng bài cốt lõi kết hợp luyện nghe, nhại câu và đặt câu tự do."
+                  : locale === "zh"
+                    ? "按当前水平选择阶段，逐课结合听力、跟读、主动回忆测验与自由造句稳步提升。"
+                    : "Start at your current band and pair core readings with listening, shadowing, active recall quizzes, and free sentence practice."}
+              </p>
+            </div>
+          </div>
+          <div className="mastery-path-steps">
+            {(state.data ?? [])
+              .filter((course) => course.language === selected)
+              .slice()
+              .sort((a, b) => courseLevelRank(a.level) - courseLevelRank(b.level))
+              .map((course) => {
+                const match = enrolled.data?.find((e) => e.courseId === course.id);
+                const doneCount = match?.completedLessons.length ?? 0;
+                const total = course.lessonCount || 1;
+                const completedCourse = Boolean(match && doneCount >= total);
+                return (
+                  <button
+                    key={`path-${course.id}`}
+                    type="button"
+                    className={`mastery-step-node ${completedCourse ? "is-complete" : match ? "is-active" : ""}`}
+                    onClick={() => go(`courses/${course.id}`)}
+                  >
+                    <span className="mastery-step-level">
+                      {formatCourseLevelLabel(course.level, locale)}
+                    </span>
+                    <strong className="mastery-step-title">{formatMasteryStepTitle(course, locale)}</strong>
+                    <span className="mastery-step-meta">
+                      {match
+                        ? `${doneCount}/${total}`
+                        : `${course.lessonCount} ${locale === "vi" ? "bài" : locale === "zh" ? "课" : "lessons"}`}
+                    </span>
+                  </button>
+                );
+              })}
+          </div>
+          <details className="self-study-routine-details">
+            <summary className="clean-details-summary">
+              <AppIcon name="chevron-right" size={14} className="details-chevron" />
+              <span>
+                {locale === "vi"
+                  ? "Gợi ý chu trình tự học 30 phút/ngày (Miễn phí)"
+                  : locale === "zh"
+                    ? "每日 30 分钟免费高效自学节奏建议"
+                    : "Suggested 30-Minute Daily Self-Study Routine"}
+              </span>
+            </summary>
+            <ol className="self-study-routine-list">
+              <li>
+                {locale === "vi"
+                  ? "5 phút — Ôn thẻ nhớ FSRS đến hạn tại Trạm ôn tập."
+                  : locale === "zh"
+                    ? "5 分钟 — 在复习站完成到期 FSRS 记忆卡片热身。"
+                    : "5 min — Clear due FSRS cards in the SRS Review Deck."}
+              </li>
+              <li>
+                {locale === "vi"
+                  ? "10 phút — Nghe audio mẫu, đọc giải thích từ vựng và chép chính tả câu trọng tâm."
+                  : locale === "zh"
+                    ? "10 分钟 — 听课文示范音频、理解生词并完成句段听写。"
+                    : "10 min — Listen to passage audio, review vocabulary, and practice dictation."}
+              </li>
+              <li>
+                {locale === "vi"
+                  ? "10 phút — Đọc nhại câu (Shadowing) rồi làm bài tập ở chế độ Active Recall ẩn bài đọc."
+                  : locale === "zh"
+                    ? "10 分钟 — 句段跟读并在“主动回忆”隐藏课文模式下完成练习。"
+                    : "10 min — Shadow key sentences, then test memory with Active Recall passage masking."}
+              </li>
+              <li>
+                {locale === "vi"
+                  ? "5 phút — Đặt 1–2 câu tự do với từ khóa bài học và khai thác câu chưa chắc vào hàng đợi ôn."
+                  : locale === "zh"
+                    ? "5 分钟 — 用本课关键词自由造句，并把生疏词句采入复习队列。"
+                    : "5 min — Write 1–2 original sentences using key terms and mine tricky phrases into SRS."}
+              </li>
+            </ol>
+            <div className="routine-quick-links">
+              <button type="button" className="secondary-btn" onClick={() => go("srs")}>
+                {locale === "vi" ? "Mở Thẻ nhớ SRS" : locale === "zh" ? "前往 FSRS 记忆卡" : "Open SRS Deck"}
+              </button>
+              <button type="button" className="secondary-btn" onClick={() => go("workshop")}>
+                {locale === "vi" ? "Mở Xưởng luyện tập" : locale === "zh" ? "打开练习工坊" : "Open Workshop"}
+              </button>
+            </div>
+          </details>
+        </section>
+      )}
       <div className="course-grid">
-        {state.data
-          ?.filter((course) => course.language === selected)
+        {(state.data ?? [])
+          .filter((course) => course.language === selected)
+          .slice()
+          .sort((a, b) => courseLevelRank(a.level) - courseLevelRank(b.level))
           .map((course, i) => (
             <button
               className="card course-card"
@@ -1030,12 +1187,12 @@ export function Catalog() {
               <div className="course-card-head">
                 <span className="course-crest" aria-hidden="true">
                   <AppIcon
-                    name={course.language === "zh" ? "sparkles" : "book-open"}
+                    name="book-open"
                     tone={course.language === "zh" ? "rose" : "sapphire"}
                     size={18}
                   />
                 </span>
-                <Badge>{course.level}</Badge>
+                <Badge>{formatCourseLevelLabel(course.level, locale)}</Badge>
               </div>
               <h2>{text(course.title, locale)}</h2>
               <p>{text(course.description, locale)}</p>
@@ -1287,15 +1444,6 @@ export function CoursePage({ id }: { id: string }) {
                           state.data.access.reusablePlacement.assessedAt,
                         ).toLocaleDateString(locale)}
                       </time>
-                    </button>
-                  )}
-                  {state.data.access?.recommendedCourseId && (
-                    <button
-                      onClick={() =>
-                        go(`courses/${state.data!.access!.recommendedCourseId}`)
-                      }
-                    >
-                      {checkpointCopy(locale).suggested}
                     </button>
                   )}
                 </div>

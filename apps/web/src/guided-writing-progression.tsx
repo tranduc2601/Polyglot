@@ -22,69 +22,14 @@ interface IconProps {
   className?: string;
 }
 
-function SpeakerHigh({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M152,40V216a8,8,0,0,1-13.66,5.66L74.34,168H32a16,16,0,0,1-16-16V104A16,16,0,0,1,32,88H74.34l64-53.66A8,8,0,0,1,152,40Zm40.59,48.59a8,8,0,0,0-11.32,11.32,39.78,39.78,0,0,1,0,56.18,8,8,0,0,0,11.32,11.32,55.78,55.78,0,0,0,0-78.82Zm22.62-22.63a8,8,0,0,0-11.31,11.32,71.77,71.77,0,0,1,0,101.44,8,8,0,0,0,11.31,11.32,87.78,87.78,0,0,0,0-124.08Z" />
-    </svg>
-  );
-}
-
-function CaretLeft({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M165.66,202.34a8,8,0,0,1-11.32,0l-80-80a8,8,0,0,1,0-11.32l80-80a8,8,0,0,1,11.32,11.32L91.31,120l74.35,74.34A8,8,0,0,1,165.66,202.34Z" />
-    </svg>
-  );
-}
-
-function CaretRight({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z" />
-    </svg>
-  );
-}
-
-function ArrowRight({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z" />
-    </svg>
-  );
-}
-
-function CheckCircle({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z" />
-    </svg>
-  );
-}
-
-function PlusCircle({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z" />
-    </svg>
-  );
-}
-
-function PencilLine({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H216a8,8,0,0,0,0-16H115.31l112-112A16,16,0,0,0,227.31,73.37ZM92.68,184l-44.68,0,0-44.68L144,43.31,188.69,88ZM171.31,39.99l22.63,22.63L184,72.63,161.37,50Z" />
-    </svg>
-  );
-}
-
-function Sparkle({ size = 16, color = "currentColor" }: IconProps) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 256 256" fill={color} aria-hidden="true">
-      <path d="M213.85,125.46l-46.72-17.52L149.61,61.22a16,16,0,0,0-30.08,0L102,107.94,55.33,125.46a16,16,0,0,0,0,30.08l46.72,17.52,17.52,46.72a16,16,0,0,0,30.08,0l17.52-46.72,46.72-17.52a16,16,0,0,0,0-30.08Z" />
-    </svg>
-  );
-}
+const SpeakerHigh = ({ size = 16, color, className }: IconProps) => <AppIcon name="volume" size={size} color={color} className={className} />;
+const CaretLeft = ({ size = 16, color, className }: IconProps) => <AppIcon name="chevron-left" size={size} color={color} className={className} />;
+const CaretRight = ({ size = 16, color, className }: IconProps) => <AppIcon name="chevron-right" size={size} color={color} className={className} />;
+const ArrowRight = ({ size = 16, color, className }: IconProps) => <AppIcon name="arrow-right" size={size} color={color} className={className} />;
+const CheckCircle = ({ size = 16, color, className }: IconProps) => <AppIcon name="check-circle" size={size} color={color} className={className} />;
+const PlusCircle = ({ size = 16, color, className }: IconProps) => <AppIcon name="plus-circle" size={size} color={color} className={className} />;
+const PencilLine = ({ size = 16, color, className }: IconProps) => <AppIcon name="pencil" size={size} color={color} className={className} />;
+const Sparkle = ({ size = 16, color, className }: IconProps) => <AppIcon name="compass" size={size} color={color} className={className} />;
 
 export interface GuidedWritingProgressionProps {
   lesson: Lesson;

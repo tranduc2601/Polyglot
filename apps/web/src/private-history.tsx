@@ -134,8 +134,11 @@ function AccountHistory() {
 
   return (
     <div className="private-history-container">
-      <PageHeader title={t("history")} />
-      <button onClick={() => go("clinic")}>{locale === "vi" ? "Mở Trạm khắc phục lỗi sai" : locale === "zh" ? "打开错题诊所" : "Open Mistake Clinic"}</button>
+      <PageHeader title={t("history")}>
+        <button type="button" onClick={() => go("clinic")}>
+          {locale === "vi" ? "Mở Trạm khắc phục lỗi sai" : locale === "zh" ? "打开错题诊所" : "Open Mistake Clinic"}
+        </button>
+      </PageHeader>
 
       {/* Language Filter Segmented Pills */}
       <div className="history-filter-bar">
@@ -197,16 +200,18 @@ function AccountHistory() {
         data-testid="history-error-clinic"
       >
         <div className="history-section-header">
-          <span className="section-icon">
-            <AppIcon name="stethoscope" tone="cyan" size={20} />
-          </span>
-          <h2 id="history-error-clinic-title">
-            {locale === "vi"
-              ? "Trạm Khắc Phục Lỗi Sai & Mẹo Ghi Nhớ (Error Clinic)"
-              : locale === "zh"
-                ? "错题诊所与字形助记 (Error Clinic)"
-                : "Mistake Clinic & Mnemonic Hub"}
-          </h2>
+          <div className="history-header-title">
+            <span className="section-icon">
+              <AppIcon name="stethoscope" tone="cyan" size={20} />
+            </span>
+            <h2 id="history-error-clinic-title">
+              {locale === "vi"
+                ? "Trạm Khắc Phục Lỗi Sai & Mẹo Ghi Nhớ (Error Clinic)"
+                : locale === "zh"
+                  ? "错题诊所与字形助记 (Error Clinic)"
+                  : "Mistake Clinic & Mnemonic Hub"}
+            </h2>
+          </div>
           <span className="history-count-badge">
             {recordedMistakes.length}{" "}
             {locale === "vi"
@@ -248,10 +253,12 @@ function AccountHistory() {
       {/* Section 1: Graded Attempts (Bài kiểm tra đã chấm) */}
       <section className="history-card-section" aria-labelledby="attempt-history-title">
         <div className="history-section-header">
-          <span className="section-icon">
-            <AppIcon name="pencil" tone="cyan" size={20} />
-          </span>
-          <h2 id="attempt-history-title">{copy.attempts}</h2>
+          <div className="history-header-title">
+            <span className="section-icon">
+              <AppIcon name="pencil" tone="cyan" size={20} />
+            </span>
+            <h2 id="attempt-history-title">{copy.attempts}</h2>
+          </div>
           {visibleAttempts && (
             <span className="history-count-badge">{visibleAttempts.length} / 50</span>
           )}
@@ -372,10 +379,12 @@ function AccountHistory() {
       {/* Section 2: Productive Writing Portfolio */}
       <section className="history-card-section" aria-labelledby="work-history-title">
         <div className="history-section-header">
-          <span className="section-icon">
-            <AppIcon name="pen" tone="rose" size={20} />
-          </span>
-          <h2 id="work-history-title">{copy.portfolio}</h2>
+          <div className="history-header-title">
+            <span className="section-icon">
+              <AppIcon name="pen" tone="rose" size={20} />
+            </span>
+            <h2 id="work-history-title">{copy.portfolio}</h2>
+          </div>
           {visibleWork && (
             <span className="history-count-badge">{visibleWork.length} / 50</span>
           )}
@@ -488,10 +497,12 @@ function AccountHistory() {
       {/* Section 3: Speaking Practice Records */}
       <section className="history-card-section" aria-label={practice.speaking}>
         <div className="history-section-header">
-          <span className="section-icon">
-            <AppIcon name="mic" tone="rose" size={20} />
-          </span>
-          <h2>{practice.speaking}</h2>
+          <div className="history-header-title">
+            <span className="section-icon">
+              <AppIcon name="mic" tone="rose" size={20} />
+            </span>
+            <h2>{practice.speaking}</h2>
+          </div>
           {visibleSpeaking && (
             <span className="history-count-badge">{visibleSpeaking.length} / 50</span>
           )}
