@@ -14,6 +14,7 @@
     "build:server": "tsc -p tsconfig.server.json",
     "build": "vite build --config apps/web/vite.config.ts",
     "prepare:strokes": "node scripts/prepare-strokes.mjs",
+    "assets:sync": "node scripts/sync-assets.mjs",
     "audio:export": "tsx scripts/export-audio.ts",
     "audio:prepare": "node scripts/prepare-audio.mjs",
     "audio:verify": "node scripts/prepare-audio.mjs --verify-only",

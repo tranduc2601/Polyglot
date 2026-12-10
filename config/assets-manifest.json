@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "releaseTag": "assets-v1.0.0",
+  "defaultBaseUrl": "https://github.com/tranduc2601/Polyglot/releases/download/assets-v1.0.0",
+  "bundles": [
+    {
+      "id": "vault-testbank",
+      "filename": "polyglot-vault-testbank-v1.tar.zst",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 0,
+      "targetDir": "data",
+      "extractFormat": "tar.zst",
+      "requiredFor": ["vault", "testbank"],
+      "sentinels": ["vault/catalog.json", "testbank/index.json"]
+    },
+    {
+      "id": "audio-opus",
+      "filename": "polyglot-audio-opus-v1.tar.zst",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "bytes": 0,
+      "targetDir": "apps/web/public",
+      "extractFormat": "tar.zst",
+      "requiredFor": ["audio"],
+      "profile": "opus"
+    }
+  ]
+}
