@@ -31,5 +31,7 @@ Thumbs.db
 # Generated local media & compiled corpus caches
 data/vault/
 data/testbank/
+data/testbank-errata/
 apps/web/public/audio/
-apps/web/public/audio-compressed/
+apps/web/public/audio-compressed/*
+!apps/web/public/audio-compressed/.gitkeep

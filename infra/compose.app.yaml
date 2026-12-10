@@ -42,6 +42,7 @@ services:
       <<: *environment
       PORT: 4102
       LEARNING_DATABASE_URL: postgresql://learning:${LEARNING_DB_PASSWORD:-${LOCAL_DB_PASSWORD}}@postgres:5432/learning
+      ZERO_START_BOOT_ENABLED: "${ZERO_START_BOOT_ENABLED:-1}"
   community:
     <<: *domain
     command: [community]
@@ -112,5 +113,5 @@ services:
       - "127.0.0.1:8088:8080"
     volumes:
       - ${POLYGLOT_AUDIO_DIR:-../apps/web/public/audio}:/usr/share/nginx/html/audio:ro
-      - ${POLYGLOT_COMPRESSED_AUDIO_DIR:-../../../polyglot-workspace/parallel-upgrades-20261208/staged-media/audio}:/usr/share/nginx/html/audio-compressed:ro
+      - ${POLYGLOT_COMPRESSED_AUDIO_DIR:-../apps/web/public/audio-compressed}:/usr/share/nginx/html/audio-compressed:ro
     restart: unless-stopped
