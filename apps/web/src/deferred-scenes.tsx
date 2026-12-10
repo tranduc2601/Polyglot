@@ -4,6 +4,7 @@ import type { SpatialWorldProps } from "./spatial-world.js";
 import type { SpatialLanguageHubProps } from "./spatial-language-hub.js";
 import { useApp } from "./context.js";
 import { translator } from "./i18n.js";
+import { AppLoader } from "./ui.js";
 
 const Scene = lazy(() =>
   import("./cinematic-scene.js").then((module) => ({
@@ -49,16 +50,16 @@ const recovery = {
 } satisfies Record<Locale, string>;
 
 export function SpatialWorld(props: SpatialWorldProps) {
+  const label = translator(props.locale)("loading");
   const fallback = (
-    <div className="boot">
-      <p role="status">{translator(props.locale)("loading")}</p>
+    <AppLoader variant="fullscreen" label={label}>
       <button
         type="button"
         onClick={() => void props.changePresentationMode("basic")}
       >
         {recovery[props.locale]}
       </button>
-    </div>
+    </AppLoader>
   );
   const failure = (
     <div className="boot">
@@ -94,7 +95,7 @@ export function SpatialLanguageHub(props: SpatialLanguageHubProps) {
   const t = translator(locale);
   return (
     <SceneBoundary fallback={<p role="status">{unavailable[locale]}</p>}>
-      <Suspense fallback={<p role="status">{t("loading")}</p>}>
+      <Suspense fallback={<AppLoader variant="route" label={t("loading")} />}>
         <Hub {...props} />
       </Suspense>
     </SceneBoundary>

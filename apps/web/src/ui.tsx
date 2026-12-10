@@ -124,6 +124,36 @@ export function LoadState({
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;
 }
+export function AppLoader({
+  variant = "route",
+  label,
+  children,
+}: {
+  variant?: "fullscreen" | "route" | "inline";
+  label: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div
+      className={`boot app-loader is-${variant}`}
+      role="status"
+      aria-busy="true"
+      data-testid="app-loader"
+    >
+      <div className="app-loader-orb">
+        <progress className="loading-spinner" aria-label={label} />
+        <span className="app-loader-label">{label}</span>
+      </div>
+      {variant === "route" && (
+        <div className="app-loader-skeleton-grid" aria-hidden="true">
+          <span className="app-loader-skeleton-card is-tall" />
+          <span className="app-loader-skeleton-card" />
+        </div>
+      )}
+      {children}
+    </div>
+  );
+}
 export function Badge({ children, className }: { children: ReactNode; className?: string }) {
   return <span className={className ? `badge ${className}` : 'badge'}>{children}</span>;
 }

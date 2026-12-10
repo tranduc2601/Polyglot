@@ -262,6 +262,104 @@ class SpatialAudioEngine {
       osc.stop(now + effectiveDuration);
     } catch {}
   }
+
+  /**
+   * Soft species-tuned two-note affectionate chime when petting companion
+   */
+  public playPetPurrSound(species: "astra_fox" | "ink_dragon" | "celestial_owl") {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const notes =
+      species === "astra_fox"
+        ? [523.25, 659.25]
+        : species === "ink_dragon"
+          ? [392.0, 523.25]
+          : [440.0, 587.33];
+
+    try {
+      const now = ctx.currentTime;
+      notes.forEach((freq, idx) => {
+        const start = now + idx * 0.07;
+        const end = start + 0.16;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = species === "ink_dragon" ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, start);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.04, end);
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(this.volume * 0.42, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, end);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        this.track(osc, gain);
+        osc.start(start);
+        osc.stop(end);
+      });
+    } catch {}
+  }
+
+  /**
+   * Joyful three-note ascending chime when feeding companion
+   */
+  public playPetFeedSound() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const notes = [440.0, 554.37, 659.25];
+    try {
+      const now = ctx.currentTime;
+      notes.forEach((freq, idx) => {
+        const start = now + idx * 0.065;
+        const end = start + 0.14;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(this.volume * 0.46, start + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, end);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        this.track(osc, gain);
+        osc.start(start);
+        osc.stop(end);
+      });
+    } catch {}
+  }
+
+  /**
+   * Shimmering chord when companion evolves or previews higher tier
+   */
+  public playPetEvolveSound() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const chord = [392.0, 493.88, 587.33, 783.99];
+    try {
+      const now = ctx.currentTime;
+      const end = now + 0.45;
+      chord.forEach((freq, idx) => {
+        const start = now + idx * 0.028;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = idx % 2 === 0 ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(freq, start);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(this.volume * 0.28, start + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, end);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        this.track(osc, gain);
+        osc.start(start);
+        osc.stop(end);
+      });
+    } catch {}
+  }
 }
 
 export const spatialAudio = new SpatialAudioEngine();

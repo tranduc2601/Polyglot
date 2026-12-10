@@ -1,0 +1,137 @@
+{
+  "models": {
+    "astra_fox-egg": {
+      "bytes": 838372,
+      "depth": 1.2805,
+      "extensionsUsed": [],
+      "file": "astra_fox-egg.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 1.48,
+      "minY": 0.0,
+      "triangles": 20865,
+      "width": 1.3123
+    },
+    "astra_fox-guardian": {
+      "bytes": 693144,
+      "depth": 1.7504,
+      "extensionsUsed": [],
+      "file": "astra_fox-guardian.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 2.08,
+      "minY": 0.0,
+      "triangles": 21432,
+      "width": 2.1408
+    },
+    "astra_fox-hatchling": {
+      "bytes": 582968,
+      "depth": 1.4517,
+      "extensionsUsed": [],
+      "file": "astra_fox-hatchling.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 1.68,
+      "minY": 0.0,
+      "triangles": 18162,
+      "width": 1.5226
+    },
+    "astra_fox-scholar": {
+      "bytes": 670084,
+      "depth": 1.8452,
+      "extensionsUsed": [],
+      "file": "astra_fox-scholar.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 1.88,
+      "minY": 0.0,
+      "triangles": 20858,
+      "width": 1.6978
+    },
+    "celestial_owl-egg": {
+      "bytes": 581456,
+      "depth": 0.9088,
+      "extensionsUsed": [],
+      "file": "celestial_owl-egg.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 1.48,
+      "minY": 0.0,
+      "triangles": 17006,
+      "width": 1.1791
+    },
+    "celestial_owl-guardian": {
+      "bytes": 603520,
+      "depth": 1.1442,
+      "extensionsUsed": [],
+      "file": "celestial_owl-guardian.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 2.08,
+      "minY": 0.0,
+      "triangles": 17771,
+      "width": 1.6737
+    },
+    "celestial_owl-hatchling": {
+      "bytes": 679788,
+      "depth": 1.1901,
+      "extensionsUsed": [],
+      "file": "celestial_owl-hatchling.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 1.68,
+      "minY": 0.0,
+      "triangles": 20630,
+      "width": 1.3487
+    },
+    "celestial_owl-scholar": {
+      "bytes": 637884,
+      "depth": 1.1753,
+      "extensionsUsed": [],
+      "file": "celestial_owl-scholar.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 1.88,
+      "minY": 0.0,
+      "triangles": 18938,
+      "width": 1.4981
+    },
+    "ink_dragon-egg": {
+      "bytes": 699316,
+      "depth": 1.1415,
+      "extensionsUsed": [],
+      "file": "ink_dragon-egg.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 1.48,
+      "minY": 0.0,
+      "triangles": 20820,
+      "width": 1.3192
+    },
+    "ink_dragon-guardian": {
+      "bytes": 469352,
+      "depth": 1.2397,
+      "extensionsUsed": [],
+      "file": "ink_dragon-guardian.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 2.08,
+      "minY": 0.0,
+      "triangles": 11104,
+      "width": 1.2909
+    },
+    "ink_dragon-hatchling": {
+      "bytes": 1369452,
+      "depth": 1.4353,
+      "extensionsUsed": [],
+      "file": "ink_dragon-hatchling.glb",
+      "generator": "trellis-community/TRELLIS",
+      "height": 1.68,
+      "minY": 0.0,
+      "triangles": 48401,
+      "width": 1.5418
+    },
+    "ink_dragon-scholar": {
+      "bytes": 583784,
+      "depth": 1.0609,
+      "extensionsUsed": [],
+      "file": "ink_dragon-scholar.glb",
+      "generator": "microsoft/TRELLIS-local-rtx3050ti",
+      "height": 1.88,
+      "minY": 0.0,
+      "triangles": 15614,
+      "width": 1.1169
+    }
+  },
+  "version": 1
+}

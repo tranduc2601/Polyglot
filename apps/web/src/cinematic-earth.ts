@@ -38,23 +38,28 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
     return texture;
   };
   const day = load("earth-blue-marble.jpg", true);
+  const bump = load("earth-topology.png");
+  const water = load("earth-water.png");
   const night = load("earth-night.jpg", true, (loaded) => {
     const sanitized = sanitizeNightCityLightsTexture(loaded);
     if (sanitized && earthMatRef) {
       textures.push(sanitized);
       earthMatRef.emissiveMap = sanitized;
-      earthMatRef.emissiveIntensity = 0.4;
+      earthMatRef.emissiveIntensity = 0.62;
       earthMatRef.needsUpdate = true;
     }
   });
   const clouds = load("earth-clouds.png");
   const earthMat = new THREE.MeshStandardMaterial({
     map: day,
-    roughness: 0.78,
-    metalness: 0.06,
+    bumpMap: bump,
+    bumpScale: 0.14,
+    roughnessMap: water,
+    roughness: 0.72,
+    metalness: 0.08,
     emissiveMap: night,
     emissive: new THREE.Color(0xfde68a),
-    emissiveIntensity: 0.48,
+    emissiveIntensity: 0.62,
   });
   earthMatRef = earthMat;
   const earth = new THREE.Mesh(
@@ -67,7 +72,7 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
     new THREE.ShaderMaterial({
       uniforms: {
         uMap: { value: clouds },
-        uOpacity: { value: 0.38 },
+        uOpacity: { value: 0.44 },
       },
       vertexShader: `
         varying vec2 vUv;
@@ -119,7 +124,7 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
         varying vec3 vView;
         void main() {
           float rim = pow(1.0 - max(dot(normalize(vNormal), normalize(vView)), 0.0), 3.4);
-          gl_FragColor = vec4(rimColor, rim * 0.65);
+          gl_FragColor = vec4(rimColor, rim * 0.78);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -163,21 +168,19 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
   const borderGeometry = new THREE.BufferGeometry();
   borderGeometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
   group.add(new THREE.LineSegments(borderGeometry, new THREE.LineBasicMaterial({color: 0xf43f5e, transparent: true, opacity: 0.22, depthWrite: false})));
-  const sunlight = new THREE.DirectionalLight(0xf8fafc, 2.5);
-  sunlight.position.set(-8, 12, 20);
+  const sunlight = new THREE.DirectionalLight(0xfff9f0, 3.1);
+  sunlight.position.set(6, 10, 26);
   scene.add(sunlight);
-  const rimLight = new THREE.DirectionalLight(0x0ea5e9, 1.0);
-  rimLight.position.set(15, -2, -12);
+  const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.35);
+  rimLight.position.set(-14, -2, -10);
   scene.add(rimLight);
   return {
     textures,
     resize(aspect: number) {
-      const xOffset =
-        aspect > 1
-          ? Math.min(Math.max(aspect * 8.4, 8.0), 20.0)
-          : Math.max(aspect * 4.2, 2.6);
-      group.position.set(xOffset, -5.8, -13);
-      group.scale.setScalar(aspect < 0.85 ? Math.max(0.68, aspect * 0.92) : 0.94);
+      const xOffset = aspect > 1 ? Math.min(aspect * 0.45, 0.9) : 0;
+      const yOffset = aspect > 1 ? -0.35 : -0.2;
+      group.position.set(xOffset, yOffset, -4.4);
+      group.scale.setScalar(aspect < 0.85 ? Math.max(0.92, aspect * 1.18) : 1.24);
     },
     update(elapsed: number) {
       group.rotation.y = -0.7 + elapsed * 0.055;

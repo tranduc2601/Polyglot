@@ -9,7 +9,9 @@ import React, {
   useState,
 } from "react";
 import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
 import { GlobalAssistant } from "./global-assistant.js";
+import { FloatingGlassDock } from "./floating-dock.js";
 import { GlobalLookupPalette } from "./global-lookup-palette.js";
 import { discardAccountObservations } from "./exam-outbox.js";
 import { discardAccountReviewRequests } from "./exam-review-pending.js";
@@ -37,7 +39,7 @@ import type {
 import { api, ApiError, type DisplayError } from "./api.js";
 import { translator, type CopyKey } from "./i18n.js";
 import { AppContext, type AppContextValue } from "./context.js";
-import { Alert } from "./ui.js";
+import { Alert, AppLoader } from "./ui.js";
 import { Dashboard, Catalog, CoursePage, History, Settings } from "./study.js";
 import { DailyStudyPlan } from "./daily-study-plan.js";
 import { ThemePicker } from "./theme-picker.js";
@@ -145,6 +147,46 @@ const CINEMATIC_TOPBAR_ROUTES = new Set([
   "rankings",
 ]);
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+function transitionRoute(applyUpdate: () => void, focusMain = true): void {
+  if (typeof document === "undefined") {
+    applyUpdate();
+    return;
+  }
+  const doc = document as Document & {
+    startViewTransition?: (cb: () => void) => { finished?: Promise<void> };
+  };
+  const focusTarget = () => {
+    if (!focusMain) return;
+    requestAnimationFrame(() => {
+      const main = document.getElementById("main-content");
+      if (main && document.activeElement !== main) {
+        main.focus({ preventScroll: true });
+      }
+    });
+  };
+  if (typeof doc.startViewTransition === "function" && !prefersReducedMotion()) {
+    try {
+      const transition = doc.startViewTransition(() => {
+        flushSync(applyUpdate);
+      });
+      void transition?.finished?.then(focusTarget, () => {});
+      return;
+    } catch {
+      // Fall back directly when document is hidden or mid-transition
+    }
+  }
+  applyUpdate();
+  focusTarget();
+}
+
 const navigation: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
   ["courses", "courses", BookOpen],
@@ -208,16 +250,7 @@ function App() {
   );
   const [pendingPreferences, setPendingPreferences] = useState(0);
 
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 820) {
-      return false;
-    }
-    try {
-      const saved = localStorage.getItem("polyglot.sidebar_open");
-      if (saved !== null) return saved === "true";
-    } catch {}
-    return true;
-  });
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
 
   const toggleSidebar = () => {
     setIsSidebarOpen((prev) => {
@@ -390,10 +423,13 @@ function App() {
     void leaveActiveExam()
       .then((allowed) => {
         if (!allowed) return;
-        routeRef.current = next;
-        location.hash = next;
-        setPath(next);
-        scrollPageToTop();
+        const applyNav = () => {
+          routeRef.current = next;
+          location.hash = next;
+          setPath(next);
+          scrollPageToTop();
+        };
+        transitionRoute(applyNav, true);
       })
       .catch(setError);
   }, []);
@@ -461,9 +497,11 @@ function App() {
         go(next);
         return;
       }
-      routeRef.current = next;
-      setPath(next);
-      scrollPageToTop();
+      transitionRoute(() => {
+        routeRef.current = next;
+        setPath(next);
+        scrollPageToTop();
+      }, true);
     };
     const onAuthExpired = () => {
       if (!account.current) return;
@@ -730,7 +768,7 @@ function App() {
     postLoginRouteRef.current = null;
     go(target);
   };
-  if (booting) return <div className="boot" role="status">{t("loading")}</div>;
+  if (booting) return <AppLoader variant="fullscreen" label={t("loading")} />;
   if (bootError && !user) {
     return (
       <div className="boot boot-error">
@@ -1113,21 +1151,6 @@ function App() {
               </nav>
             )}
             <div className="glass-bar-controls header-controls">
-              {!examMode && (
-                <button
-                  type="button"
-                  className="topbar-lookup-btn picker-control"
-                  data-testid="global-lookup-trigger"
-                  aria-label={locale === "vi" ? "Tra cứu nhanh (Ctrl+K)" : locale === "zh" ? "快捷搜索 (Ctrl+K)" : "Quick lookup (Ctrl+K)"}
-                  title={locale === "vi" ? "Tra cứu nhanh (Ctrl+K)" : locale === "zh" ? "快捷搜索 (Ctrl+K)" : "Quick lookup (Ctrl+K)"}
-                  onClick={() =>
-                    window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"))
-                  }
-                >
-                  <AppIcon name="search" size={14} />
-                  <kbd className="topbar-kbd">Ctrl+K</kbd>
-                </button>
-              )}
               {localePicker}
               <ThemePicker
                 locale={locale}
@@ -1170,9 +1193,11 @@ function App() {
           )}
           <main id="main-content" tabIndex={-1}>
             <Alert>{error}</Alert>
-            <Suspense fallback={<div className="boot" role="status">{t("loading")}</div>}>
-              {content}
-            </Suspense>
+            <div className="route-stage-view" key={page}>
+              <Suspense fallback={<AppLoader variant="route" label={t("loading")} />}>
+                {content}
+              </Suspense>
+            </div>
           </main>
           <footer className="app-footer">polyglot</footer>
           {!examMode && !studyFocus && (
@@ -1191,6 +1216,18 @@ function App() {
             onNavigate={go}
           />
         </div>
+        {!examMode && !studyFocus && presentationMode === "basic" && (
+          <FloatingGlassDock
+            page={page || "home"}
+            go={go}
+            user={user}
+            onLogout={handleLogout}
+            locale={locale}
+            onOpenLookup={() =>
+              window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"))
+            }
+          />
+        )}
         {!examMode && !studyFocus && presentationMode === "cinematic" && (
           <Suspense fallback={null}>
             <SpatialDock

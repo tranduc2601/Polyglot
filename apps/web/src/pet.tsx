@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import {
+  ArrowRight,
   BookOpen,
   Check,
   Cookie,
@@ -304,6 +305,58 @@ const COPY: Record<
   },
 };
 
+export type PetMissionAction =
+  | { kind: "route"; route: string; label: string }
+  | { kind: "share"; label: string };
+
+const MISSION_ACTION_TABLE: Record<
+  string,
+  { kind: "route"; route: string; labels: Record<Locale, string> } | { kind: "share"; labels: Record<Locale, string> }
+> = {
+  daily_lesson_or_review: {
+    kind: "route",
+    route: "courses",
+    labels: { vi: "Học ngay", en: "Start lesson", zh: "去学习" },
+  },
+  daily_writing_sprint: {
+    kind: "route",
+    route: "workshop",
+    labels: { vi: "Vào đấu trường", en: "Open Arena", zh: "进入竞技场" },
+  },
+  daily_study_share: {
+    kind: "share",
+    labels: { vi: "Chia sẻ ngay", en: "Share now", zh: "立即分享" },
+  },
+  weekly_five_lessons: {
+    kind: "route",
+    route: "courses",
+    labels: { vi: "Học tiếp", en: "Continue", zh: "继续学习" },
+  },
+  weekly_three_day_streak: {
+    kind: "route",
+    route: "srs",
+    labels: { vi: "Ôn thẻ ngay", en: "Review cards", zh: "立即复习" },
+  },
+  weekly_share_two: {
+    kind: "share",
+    labels: { vi: "Chia sẻ ngay", en: "Share now", zh: "立即分享" },
+  },
+};
+
+export function resolveMissionAction(missionId: string, locale: Locale): PetMissionAction {
+  const entry = MISSION_ACTION_TABLE[missionId];
+  if (!entry) {
+    return {
+      kind: "route",
+      route: "courses",
+      label: locale === "vi" ? "Thực hiện" : locale === "zh" ? "前往完成" : "Go now",
+    };
+  }
+  return entry.kind === "share"
+    ? { kind: "share", label: entry.labels[locale] }
+    : { kind: "route", route: entry.route, label: entry.labels[locale] };
+}
+
 const SPECIES_ART_THEME: Record<
   PetSpecies,
   { shell: string; primary: string; secondary: string; highlight: string }
@@ -571,6 +624,7 @@ export function PetCompanionPage() {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [actionError, setActionError] = useState<DisplayError>("");
   const [feedPulse, setFeedPulse] = useState(0);
+  const [lastFedKind, setLastFedKind] = useState<FoodKind | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
   const [previewTier, setPreviewTier] = useState<number | null>(null);
 
@@ -648,6 +702,7 @@ export function PetCompanionPage() {
         requestId: crypto.randomUUID(),
       });
       setOverrideSnapshot(next);
+      setLastFedKind(foodKind);
       setFeedPulse((n) => n + 1);
     } catch (err) {
       setActionError(err as DisplayError);
@@ -802,7 +857,7 @@ export function PetCompanionPage() {
           <div className="pet-stage-card pet-sanctuary-stage" data-liquid-glass="slab">
             <div className="pet-visual-col">
               <div className="pet-visual-frame">
-                {presentationMode === "cinematic" ? (
+                {presentationMode === "cinematic" && !webglFallback ? (
                   <Suspense
                     fallback={
                       <PetVectorArt
@@ -822,6 +877,8 @@ export function PetCompanionPage() {
                       mood={snapshot.pet.mood}
                       evolutionTier={displayedTierSpec.tierIndex}
                       feedPulse={feedPulse}
+                      lastFedKind={lastFedKind}
+                      locale={locale}
                       ariaLabel={`${snapshot.pet.petName} — ${copy.species[snapshot.pet.species].name}`}
                       onContextLost={handleContextLost}
                     />
@@ -837,19 +894,25 @@ export function PetCompanionPage() {
                     interactive
                   />
                 )}
-                <span className="pet-orbit-hint" aria-hidden="true">
-                  {presentationMode === "cinematic"
-                    ? locale === "vi"
-                      ? "Nghiêng 3D · Chạm để vuốt ve"
-                      : locale === "zh"
-                        ? "3D 倾斜 · 点击轻抚"
-                        : "3D Tilt · Tap to pet"
-                    : locale === "vi"
+                {presentationMode === "cinematic" && webglFallback && (
+                  <button
+                    type="button"
+                    className="pet-btn-compact"
+                    onClick={() => setWebglFallback(false)}
+                    data-testid="pet-retry-3d-btn"
+                  >
+                    {locale === "vi" ? "Thử lại 3D" : locale === "zh" ? "重试 3D" : "Retry 3D"}
+                  </button>
+                )}
+                {(presentationMode !== "cinematic" || webglFallback) && (
+                  <span className="pet-orbit-hint" aria-hidden="true">
+                    {locale === "vi"
                       ? "Chạm để vuốt ve"
                       : locale === "zh"
                         ? "点击轻抚互动"
                         : "Tap to pet"}
-                </span>
+                  </span>
+                )}
               </div>
               <div className="pet-stage-pills">
                 <span className="badge" data-testid="pet-evolution-badge">
@@ -1071,24 +1134,40 @@ export function PetCompanionPage() {
                           <Check size={14} weight="bold" />
                           <span>{copy.claimed}</span>
                         </span>
-                      ) : (
+                      ) : mission.claimable ? (
                         <button
                           type="button"
-                          className={
-                            mission.claimable
-                              ? "primary pet-btn-compact"
-                              : "pet-mission-status-btn pet-btn-compact"
-                          }
-                          disabled={!mission.claimable || busyAction !== null}
+                          className="primary pet-btn-compact"
+                          disabled={busyAction !== null}
                           onClick={() => handleClaim(mission.id, mission.periodKey)}
                           data-testid={`claim-${mission.id}`}
                         >
-                          {claiming
-                            ? "..."
-                            : mission.claimable
-                              ? copy.claim
-                              : copy.inProgress}
+                          {claiming ? "..." : copy.claim}
                         </button>
+                      ) : (
+                        (() => {
+                          const action = resolveMissionAction(mission.id, locale);
+                          return (
+                            <button
+                              type="button"
+                              className="pet-mission-action-btn pet-btn-compact"
+                              disabled={busyAction !== null}
+                              onClick={() =>
+                                action.kind === "share"
+                                  ? void handleShare()
+                                  : go(action.route)
+                              }
+                              data-testid={`mission-action-${mission.id}`}
+                            >
+                              <span>{action.label}</span>
+                              {action.kind === "share" ? (
+                                <ShareNetwork size={13} weight="bold" aria-hidden="true" />
+                              ) : (
+                                <ArrowRight size={13} weight="bold" aria-hidden="true" />
+                              )}
+                            </button>
+                          );
+                        })()
                       )}
                     </div>
                   </article>

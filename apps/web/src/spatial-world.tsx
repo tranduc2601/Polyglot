@@ -644,11 +644,7 @@ export function SpatialWorld({
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(45, width / height, 1, 10000);
     const applyDesktopCameraFrame = (w: number, h: number) => {
-      if (w >= 1100) {
-        camera.setViewOffset(w, h, Math.round(w * 0.085), -Math.round(h * 0.055), w, h);
-      } else {
-        camera.clearViewOffset();
-      }
+      camera.clearViewOffset();
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
     };

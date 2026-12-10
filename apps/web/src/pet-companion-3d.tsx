@@ -1,8 +1,52 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { Heart, Sparkle } from "@phosphor-icons/react";
-import type { PetMood, PetSpecies, PetStage } from "../../../packages/contracts/pet.js";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import {
+  ArrowCounterClockwise,
+  ArrowsClockwise,
+  Heart,
+  Pause,
+  Play,
+  Sparkle,
+} from "@phosphor-icons/react";
+import type { Locale } from "../../../packages/contracts/index.js";
+import type { FoodKind, PetMood, PetSpecies, PetStage } from "../../../packages/contracts/pet.js";
+import { createSceneLoop } from "./scene-loop.js";
+import { disposeScene } from "./dispose-scene.js";
+import { detectWebGLSupport } from "./presentation.js";
+import { spatialAudio } from "./spatial-audio.js";
+import { Pet2DStage } from "./pet-2d-stage.js";
 import { defaultTierForStage } from "./pet-evolution.js";
-import { getEvolutionVisualMeta, getPetAssetPaths, PET_SPECIES_VISUAL } from "./pet-assets.js";
+import {
+  getPetModelPath,
+  PET_MODEL_HEIGHT_BY_STAGE,
+  PET_SPECIES_3D_LIGHTING,
+} from "./pet-assets.js";
+import {
+  createPetMotionController,
+  type Pet3DAction,
+  type PetMotionController,
+} from "./pet-3d-motion.js";
+import {
+  createPetShaderUniforms,
+  syncPetShaderUniforms,
+  type PetShaderUniformBindings,
+} from "./pet-3d-shader.js";
+import { getPet3DEyeSpec } from "./pet-3d-eyes.js";
+import {
+  createPetSanctuaryStage,
+  type PetSanctuaryStageHandle,
+} from "./pet-3d-stage.js";
+import {
+  isPetModelAvailable,
+  loadNormalizedPetModel,
+  type LoadedPetModel,
+} from "./pet-3d-loader.js";
 
 export interface PetCompanion3DProps {
   species: PetSpecies;
@@ -10,20 +54,109 @@ export interface PetCompanion3DProps {
   mood: PetMood;
   evolutionTier?: number;
   feedPulse?: number;
+  lastFedKind?: FoodKind | null;
+  locale?: Locale;
   ariaLabel: string;
   onContextLost?: () => void;
 }
 
-const MOTE_COORDS = [
-  { x: "12%", y: "18%", delay: "0s", dur: "4.6s", size: 6 },
-  { x: "86%", y: "20%", delay: "0.9s", dur: "5.2s", size: 5 },
-  { x: "16%", y: "80%", delay: "1.6s", dur: "4.9s", size: 7 },
-  { x: "84%", y: "76%", delay: "2.3s", dur: "5.4s", size: 6 },
-  { x: "50%", y: "8%", delay: "0.5s", dur: "4.4s", size: 5 },
-  { x: "8%", y: "52%", delay: "1.9s", dur: "5.1s", size: 5 },
-  { x: "91%", y: "48%", delay: "2.7s", dur: "4.7s", size: 6 },
-  { x: "52%", y: "91%", delay: "1.2s", dur: "5.5s", size: 5 },
-];
+type ModelAvailability = { key: string; available: boolean } | null;
+type LoadStatus = "loading" | "ready" | "pending" | "fallback";
+
+const TOOLBAR_COPY: Record<
+  Locale,
+  {
+    pet: string;
+    play: string;
+    spin: string;
+    reset: string;
+    pause: string;
+    resume: string;
+    loading: string;
+    reactions: Record<Pet3DAction | "fed", string>;
+  }
+> = {
+  vi: {
+    pet: "Vuốt ve",
+    play: "Chơi đùa",
+    spin: "Xoay 360°",
+    reset: "Đặt lại",
+    pause: "Tạm dừng",
+    resume: "Tiếp tục",
+    loading: "Đang tải mô hình 3D...",
+    reactions: {
+      idle: "",
+      petted: "Thích thú",
+      happy_spin: "Xoay vòng vui vẻ",
+      play_trick: "Biểu diễn 3D",
+      eating: "Ngon tuyệt",
+      evolving: "Tiến hóa thăng cấp",
+      egg_wobble: "Trứng khẽ rung",
+      fed: "Đang thưởng thức",
+    },
+  },
+  en: {
+    pet: "Pet",
+    play: "Play trick",
+    spin: "360° Spin",
+    reset: "Reset",
+    pause: "Pause",
+    resume: "Resume",
+    loading: "Loading 3D companion...",
+    reactions: {
+      idle: "",
+      petted: "Happy",
+      happy_spin: "Joyful spin",
+      play_trick: "3D Trick",
+      eating: "Delicious",
+      evolving: "Tier Awakened",
+      egg_wobble: "Shell stirs",
+      fed: "Treat incoming",
+    },
+  },
+  zh: {
+    pet: "轻抚",
+    play: "互动玩耍",
+    spin: "360° 旋转",
+    reset: "重置视角",
+    pause: "暂停动画",
+    resume: "继续动画",
+    loading: "正在加载 3D 模型...",
+    reactions: {
+      idle: "",
+      petted: "开心互动",
+      happy_spin: "欢快转圈",
+      play_trick: "立体绝活",
+      eating: "美味享用",
+      evolving: "进阶觉醒",
+      egg_wobble: "星卵轻晃",
+      fed: "美味飞来",
+    },
+  },
+};
+
+function readIsLightTheme(): boolean {
+  if (typeof document === "undefined") return false;
+  return document.documentElement?.dataset?.theme === "light";
+}
+
+function ActionReactionBadge({
+  action,
+  locale,
+}: {
+  action: Pet3DAction | "fed";
+  locale: Locale;
+}): ReactElement | null {
+  const label = TOOLBAR_COPY[locale].reactions[action];
+  if (!label) return null;
+  const isHeart = action === "petted" || action === "egg_wobble";
+  return (
+    <span className="pet-3d-reaction-pill" role="status" aria-live="polite">
+      {isHeart ? <Heart size={14} weight="fill" /> : <Sparkle size={14} weight="fill" />}
+      <span>{label}</span>
+    </span>
+  );
+}
 
 export function PetCompanion3D({
   species,
@@ -31,200 +164,695 @@ export function PetCompanion3D({
   mood,
   evolutionTier,
   feedPulse = 0,
+  lastFedKind = null,
+  locale = "vi",
   ariaLabel,
-  onContextLost: _onContextLost,
+  onContextLost,
 }: PetCompanion3DProps) {
   const resolvedTier = evolutionTier ?? defaultTierForStage(stage);
-  const assets = getPetAssetPaths("3d", species, stage);
-  const palette = PET_SPECIES_VISUAL[species];
-  const evo = getEvolutionVisualMeta(resolvedTier);
+  const copy = TOOLBAR_COPY[locale];
 
-  const stageRef = useRef<HTMLDivElement>(null);
-  const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const petTimerRef = useRef<number | null>(null);
-  const feedTimerRef = useRef<number | null>(null);
-  const prevFeedRef = useRef(feedPulse);
+  const canvasWrapRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<PetSanctuaryStageHandle | null>(null);
+  const motionRef = useRef<PetMotionController | null>(null);
+  const uniformsRef = useRef<PetShaderUniformBindings | null>(null);
+  const loadedRef = useRef<LoadedPetModel | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const loopRef = useRef<ReturnType<typeof createSceneLoop> | null>(null);
 
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 35 });
-  const [isPetted, setIsPetted] = useState(false);
-  const [petCount, setPetCount] = useState(0);
-  const [isFed, setIsFed] = useState(false);
+  const loadSeqRef = useRef(0);
+  const prevModelKeyRef = useRef<string | null>(null);
+  const prevTierRef = useRef<number>(resolvedTier);
+  const prevFeedRef = useRef<number>(feedPulse);
+  const reactionTimerRef = useRef<number | null>(null);
+
+  const speciesRef = useRef(species);
+  const stagePropRef = useRef(stage);
+  const moodRef = useRef(mood);
+  const tierRef = useRef(resolvedTier);
+  const autoRotateRef = useRef(false);
+  const isPausedRef = useRef(false);
+
+  speciesRef.current = species;
+  stagePropRef.current = stage;
+  moodRef.current = mood;
+  tierRef.current = resolvedTier;
+
+  const [availability, setAvailability] = useState<ModelAvailability>(null);
+  const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
+  const [webglFailed, setWebglFailed] = useState(false);
+  const [recoveryKey, setRecoveryKey] = useState(0);
+  const [interactionCount, setInteractionCount] = useState(0);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [reaction, setReaction] = useState<{
+    key: number;
+    kind: Pet3DAction | "fed";
+  } | null>(null);
+
+  autoRotateRef.current = autoRotate;
+  isPausedRef.current = isPaused;
+
+  const showReaction = (kind: Pet3DAction | "fed") => {
+    setReaction({ key: Date.now() + Math.random(), kind });
+    if (typeof window !== "undefined") {
+      if (reactionTimerRef.current !== null) {
+        window.clearTimeout(reactionTimerRef.current);
+      }
+      reactionTimerRef.current = window.setTimeout(() => {
+        setReaction(null);
+      }, 1150);
+    }
+  };
 
   useEffect(() => {
     return () => {
-      if (petTimerRef.current !== null) window.clearTimeout(petTimerRef.current);
-      if (feedTimerRef.current !== null) window.clearTimeout(feedTimerRef.current);
+      if (typeof window !== "undefined" && reactionTimerRef.current !== null) {
+        window.clearTimeout(reactionTimerRef.current);
+      }
     };
   }, []);
 
+  // 1. Check manifest availability cleanly (prevents 404 console errors for ungenerated GLBs)
   useEffect(() => {
-    if (feedPulse > prevFeedRef.current) {
-      setIsFed(true);
-      if (feedTimerRef.current !== null) window.clearTimeout(feedTimerRef.current);
-      feedTimerRef.current = window.setTimeout(() => setIsFed(false), 1100);
+    const targetKey = `${species}-${stage}`;
+    if (!detectWebGLSupport()) {
+      setWebglFailed(true);
+      setLoadStatus("fallback");
+      onContextLost?.();
+      return;
+    }
+    const ac = new AbortController();
+    isPetModelAvailable(species, stage, ac.signal).then((available) => {
+      if (ac.signal.aborted) return;
+      setAvailability({ key: targetKey, available });
+      if (!available) {
+        setLoadStatus("pending");
+      }
+    });
+    return () => ac.abort();
+  }, [species, stage, onContextLost]);
+
+  const isModelReadyForWebgl =
+    !webglFailed &&
+    availability !== null &&
+    availability.available;
+
+  // 2. Initialize & maintain WebGL2 Studio Renderer + OrbitControls + Raycaster + Scene Loop
+  useEffect(() => {
+    if (!isModelReadyForWebgl) return;
+    if (!detectWebGLSupport()) {
+      setWebglFailed(true);
+      setLoadStatus("fallback");
+      onContextLost?.();
+      return;
+    }
+
+    const container = canvasWrapRef.current;
+    if (!container) return;
+
+    const width = Math.max(220, container.clientWidth || 320);
+    const height = Math.max(220, container.clientHeight || 336);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 40);
+    camera.position.set(0, 1.56, 4.72);
+    cameraRef.current = camera;
+
+    let renderer: THREE.WebGLRenderer | null = null;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: true,
+        preserveDrawingBuffer: true,
+        powerPreference: "high-performance",
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(width, height);
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.28;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      container.appendChild(renderer.domElement);
+    } catch {
+      renderer?.dispose();
+      setWebglFailed(true);
+      setLoadStatus("fallback");
+      onContextLost?.();
+      return;
+    }
+
+    const canvas = renderer.domElement;
+    canvas.className = "pet-3d-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+
+    const controls = new OrbitControls(camera, canvas);
+    controls.target.set(0, 0.72, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.enablePan = false;
+    controls.minDistance = 2.6;
+    controls.maxDistance = 5.6;
+    controls.minPolarAngle = Math.PI * 0.18;
+    controls.maxPolarAngle = Math.PI * 0.54;
+    controls.autoRotateSpeed = 1.65;
+    controls.update();
+    controlsRef.current = controls;
+
+    const motion = createPetMotionController({
+      species: speciesRef.current,
+      stage: stagePropRef.current,
+      mood: moodRef.current,
+      tierIndex: tierRef.current,
+    });
+    motionRef.current = motion;
+
+    const initStep = motion.step(0, false);
+    const initPal = PET_SPECIES_3D_LIGHTING[speciesRef.current];
+    const initEyeSpec = getPet3DEyeSpec(speciesRef.current, stagePropRef.current);
+    const uniforms = createPetShaderUniforms(initPal.rimHex, initStep.uniforms, initEyeSpec);
+    uniformsRef.current = uniforms;
+    let gazeTargetX = 0;
+    let gazeTargetY = 0;
+
+    const stageHandle = createPetSanctuaryStage(scene, renderer, {
+      species: speciesRef.current,
+      tierIndex: tierRef.current,
+      isLightTheme: readIsLightTheme(),
+    });
+    stageRef.current = stageHandle;
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let pointerDownInfo: { x: number; y: number; t: number; maxDrag: number } | null = null;
+
+    const updateNdc = (clientX: number, clientY: number) => {
+      const rect = canvas.getBoundingClientRect();
+      const nx = ((clientX - rect.left) / Math.max(rect.width, 1)) * 2 - 1;
+      const ny = -(((clientY - rect.top) / Math.max(rect.height, 1)) * 2 - 1);
+      pointerNdc.set(nx, ny);
+      return { nx, ny };
+    };
+
+    const handlePointerDown = (e: PointerEvent) => {
+      pointerDownInfo = {
+        x: e.clientX,
+        y: e.clientY,
+        t: performance.now(),
+        maxDrag: 0,
+      };
+      const { nx, ny } = updateNdc(e.clientX, e.clientY);
+      gazeTargetX = nx;
+      gazeTargetY = ny;
+      motion.setCursorNdc(nx, ny, true);
+    };
+
+    const handlePointerMove = (e: PointerEvent) => {
+      if (pointerDownInfo) {
+        const d = Math.hypot(e.clientX - pointerDownInfo.x, e.clientY - pointerDownInfo.y);
+        if (d > pointerDownInfo.maxDrag) pointerDownInfo.maxDrag = d;
+      }
+      const { nx, ny } = updateNdc(e.clientX, e.clientY);
+      gazeTargetX = nx;
+      gazeTargetY = ny;
+      motion.setCursorNdc(nx, ny, true);
+      loopRef.current?.invalidate();
+    };
+
+    const handlePointerUp = (e: PointerEvent) => {
+      const down = pointerDownInfo;
+      pointerDownInfo = null;
+      if (!down) return;
+      const elapsedTap = performance.now() - down.t;
+      const endDist = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+      if (Math.max(down.maxDrag, endDist) < 8 && elapsedTap < 360) {
+        updateNdc(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNdc, camera);
+        const meshes = loadedRef.current?.meshes ?? [];
+        const hits = meshes.length > 0 ? raycaster.intersectObjects(meshes, false) : [];
+        const modelHeight = loadedRef.current?.height ?? 1.6;
+        const burstPoint =
+          hits[0]?.point.clone() ?? new THREE.Vector3(0, modelHeight * 0.62, 0.35);
+
+        const petRes = motion.triggerPet();
+        stageHandle.spawnBurst(
+          burstPoint,
+          petRes.action === "happy_spin" ? "sparkle" : "heart",
+        );
+        spatialAudio.playPetPurrSound(speciesRef.current);
+        setInteractionCount((c) => c + 1);
+        showReaction(petRes.action);
+        loopRef.current?.invalidate();
+      }
+    };
+
+    const handlePointerLeave = () => {
+      pointerDownInfo = null;
+      gazeTargetX = 0;
+      gazeTargetY = 0;
+      motion.setCursorNdc(0, 0, false);
+    };
+
+    const handleDoubleClick = () => {
+      const trick = motion.triggerPlayTrick();
+      const modelHeight = loadedRef.current?.height ?? 1.6;
+      stageHandle.spawnBurst(new THREE.Vector3(0, modelHeight * 0.72, 0.25), "sparkle");
+      spatialAudio.playPetEvolveSound();
+      setInteractionCount((c) => c + 1);
+      showReaction(trick);
+      loopRef.current?.invalidate();
+    };
+
+    canvas.addEventListener("pointerdown", handlePointerDown);
+    canvas.addEventListener("pointermove", handlePointerMove, { passive: true });
+    canvas.addEventListener("pointerup", handlePointerUp);
+    canvas.addEventListener("pointercancel", handlePointerLeave);
+    canvas.addEventListener("pointerleave", handlePointerLeave);
+    canvas.addEventListener("dblclick", handleDoubleClick);
+
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const w = Math.max(220, Math.round(entry.contentRect.width));
+        const h = Math.max(220, Math.round(entry.contentRect.height));
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer?.setSize(w, h);
+        loopRef.current?.invalidate();
+      }
+    });
+    resizeObserver.observe(container);
+
+    const themeObserver = new MutationObserver(() => {
+      stageHandle.setAppearance(speciesRef.current, tierRef.current, readIsLightTheme());
+      loopRef.current?.invalidate();
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme", "data-3d-modal-open"],
+    });
+
+    const handleContextLost = (ev: Event) => {
+      ev.preventDefault();
+      loopRef.current?.setPaused(true);
+      setWebglFailed(true);
+      setLoadStatus("fallback");
+      onContextLost?.();
+    };
+    const handleContextRestored = () => {
+      setWebglFailed(false);
+      setRecoveryKey((k) => k + 1);
+    };
+    canvas.addEventListener("webglcontextlost", handleContextLost, false);
+    canvas.addEventListener("webglcontextrestored", handleContextRestored, false);
+
+    let elapsed = 0;
+    const renderFrame = (reducedMotion: boolean, delta: number) => {
+      const pausedOrReduced = reducedMotion || isPausedRef.current;
+      const effectiveDelta = pausedOrReduced ? 0 : delta;
+      if (!pausedOrReduced) {
+        elapsed += delta;
+      }
+      const { transform, uniforms: nextUniforms } = motion.step(
+        effectiveDelta,
+        pausedOrReduced,
+      );
+      const pal = PET_SPECIES_3D_LIGHTING[speciesRef.current];
+      const eyeSpec = getPet3DEyeSpec(speciesRef.current, stagePropRef.current);
+      syncPetShaderUniforms(
+        uniforms,
+        nextUniforms,
+        pal.rimHex,
+        eyeSpec,
+        pausedOrReduced ? 0 : gazeTargetX,
+        pausedOrReduced ? 0 : gazeTargetY,
+      );
+
+      stageHandle.petAnchor.position.set(0, transform.posY, 0);
+      stageHandle.petAnchor.scale.set(
+        transform.scaleX,
+        transform.scaleY,
+        transform.scaleZ,
+      );
+      stageHandle.petAnchor.rotation.set(transform.rotX, transform.rotY, transform.rotZ);
+
+      stageHandle.update(
+        effectiveDelta,
+        elapsed,
+        moodRef.current,
+        nextUniforms.uExcitement,
+        pausedOrReduced,
+      );
+
+      controls.autoRotate = !pausedOrReduced && autoRotateRef.current;
+      controls.update();
+      renderer?.render(scene, camera);
+    };
+
+    const modalOpen = document.documentElement.dataset["3dModalOpen"] === "true";
+    const loop = createSceneLoop(canvas, renderFrame, {
+      static: isPausedRef.current,
+      paused: modalOpen,
+    });
+    loopRef.current = loop;
+
+    const modalPauseObserver = new MutationObserver(() => {
+      const open = document.documentElement.dataset["3dModalOpen"] === "true";
+      loop.setPaused(open);
+    });
+    modalPauseObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-3d-modal-open"],
+    });
+
+    const onControlChange = () => {
+      loop.invalidate();
+    };
+    controls.addEventListener("change", onControlChange);
+
+    return () => {
+      loopRef.current = null;
+      loop.dispose();
+      controls.removeEventListener("change", onControlChange);
+      controls.dispose();
+      controlsRef.current = null;
+      cameraRef.current = null;
+
+      modalPauseObserver.disconnect();
+      themeObserver.disconnect();
+      resizeObserver.disconnect();
+
+      canvas.removeEventListener("pointerdown", handlePointerDown);
+      canvas.removeEventListener("pointermove", handlePointerMove);
+      canvas.removeEventListener("pointerup", handlePointerUp);
+      canvas.removeEventListener("pointercancel", handlePointerLeave);
+      canvas.removeEventListener("pointerleave", handlePointerLeave);
+      canvas.removeEventListener("dblclick", handleDoubleClick);
+      canvas.removeEventListener("webglcontextlost", handleContextLost);
+      canvas.removeEventListener("webglcontextrestored", handleContextRestored);
+
+      if (loadedRef.current) {
+        stageHandle.petAnchor.remove(loadedRef.current.group);
+        loadedRef.current.dispose();
+        loadedRef.current = null;
+      }
+      prevModelKeyRef.current = null;
+      stageHandle.dispose();
+      stageRef.current = null;
+      motionRef.current = null;
+      uniformsRef.current = null;
+      disposeScene(scene);
+
+      renderer?.dispose();
+      if (canvas.parentElement) {
+        canvas.parentElement.removeChild(canvas);
+      }
+    };
+  }, [isModelReadyForWebgl, recoveryKey, onContextLost]);
+
+  // 3. Load normalized GLB when [species, stage] changes inside live WebGL stage
+  useEffect(() => {
+    if (!isModelReadyForWebgl) return;
+    const stageHandle = stageRef.current;
+    const uniforms = uniformsRef.current;
+    const motion = motionRef.current;
+    if (!stageHandle || !uniforms || !motion) return;
+
+    const seq = ++loadSeqRef.current;
+    const ac = new AbortController();
+    setLoadStatus("loading");
+
+    const modelKey = `${species}-${stage}`;
+    const wasLoadedBefore = prevModelKeyRef.current !== null && prevModelKeyRef.current !== modelKey;
+
+    loadNormalizedPetModel({
+      url: getPetModelPath(species, stage),
+      targetHeight: PET_MODEL_HEIGHT_BY_STAGE[stage],
+      uniforms,
+      signal: ac.signal,
+    })
+      .then((nextModel) => {
+        if (ac.signal.aborted || seq !== loadSeqRef.current) {
+          nextModel.dispose();
+          return;
+        }
+        if (loadedRef.current) {
+          stageHandle.petAnchor.remove(loadedRef.current.group);
+          loadedRef.current.dispose();
+        }
+        loadedRef.current = nextModel;
+        stageHandle.petAnchor.add(nextModel.group);
+        stageHandle.setAppearance(species, resolvedTier, readIsLightTheme());
+        setLoadStatus("ready");
+
+        if (wasLoadedBefore) {
+          motion.triggerEvolve();
+          stageHandle.spawnBurst(new THREE.Vector3(0, nextModel.height * 0.68, 0), "evolve");
+          spatialAudio.playPetEvolveSound();
+          showReaction("evolving");
+        }
+        prevModelKeyRef.current = modelKey;
+        loopRef.current?.invalidate();
+      })
+      .catch((err) => {
+        if (ac.signal.aborted || (err as Error)?.name === "AbortError") return;
+        setLoadStatus("fallback");
+      });
+
+    return () => {
+      ac.abort();
+    };
+  }, [isModelReadyForWebgl, species, stage, recoveryKey]);
+
+  // 4. Sync mood + 9-tier evolution props without reloading GLB
+  useEffect(() => {
+    motionRef.current?.setState({
+      species,
+      stage,
+      mood,
+      tierIndex: resolvedTier,
+    });
+    if (isModelReadyForWebgl && stageRef.current) {
+      stageRef.current.setAppearance(species, resolvedTier, readIsLightTheme());
+      if (prevTierRef.current !== resolvedTier && loadedRef.current) {
+        motionRef.current?.triggerEvolve();
+        stageRef.current.spawnBurst(
+          new THREE.Vector3(0, (loadedRef.current?.height ?? 1.6) * 0.72, 0),
+          "evolve",
+        );
+        spatialAudio.playPetEvolveSound();
+        showReaction("evolving");
+      }
+      loopRef.current?.invalidate();
+    }
+    prevTierRef.current = resolvedTier;
+  }, [isModelReadyForWebgl, species, stage, mood, resolvedTier]);
+
+  // 5. Launch 3D parabolic food treat projectile on feed
+  useEffect(() => {
+    if (feedPulse <= prevFeedRef.current) {
+      prevFeedRef.current = feedPulse;
+      return;
     }
     prevFeedRef.current = feedPulse;
-  }, [feedPulse]);
 
-  const triggerPetReaction = () => {
-    setPetCount((c) => c + 1);
-    setIsPetted(true);
-    if (petTimerRef.current !== null) window.clearTimeout(petTimerRef.current);
-    petTimerRef.current = window.setTimeout(() => setIsPetted(false), 820);
+    if (isModelReadyForWebgl && stageRef.current && motionRef.current) {
+      showReaction("fed");
+      stageRef.current.launchFoodTreat(lastFedKind ?? "star_kibble", () => {
+        motionRef.current?.triggerFeed();
+        spatialAudio.playPetFeedSound();
+        showReaction("eating");
+        loopRef.current?.invalidate();
+      });
+      loopRef.current?.invalidate();
+    }
+  }, [feedPulse, lastFedKind, isModelReadyForWebgl]);
+
+  // 6. Sync explicit WCAG 2.2.2 Pause/Play control
+  useEffect(() => {
+    loopRef.current?.setStatic(isPaused);
+  }, [isPaused]);
+
+  const handleTapPetButton = () => {
+    const motion = motionRef.current;
+    const stageHandle = stageRef.current;
+    if (!motion || !stageHandle) return;
+    const res = motion.triggerPet();
+    const h = loadedRef.current?.height ?? 1.6;
+    stageHandle.spawnBurst(
+      new THREE.Vector3(0, h * 0.65, 0.25),
+      res.action === "happy_spin" ? "sparkle" : "heart",
+    );
+    spatialAudio.playPetPurrSound(species);
+    setInteractionCount((c) => c + 1);
+    showReaction(res.action);
+    loopRef.current?.invalidate();
   };
 
-  const updateTiltFromClient = (clientX: number, clientY: number) => {
-    const el = stageRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const px = Math.min(1, Math.max(0, (clientX - rect.left) / Math.max(rect.width, 1)));
-    const py = Math.min(1, Math.max(0, (clientY - rect.top) / Math.max(rect.height, 1)));
-    const ry = Number(((px - 0.5) * 22).toFixed(2));
-    const rx = Number(((0.5 - py) * 18).toFixed(2));
-    setTilt({
-      rx,
-      ry,
-      gx: Math.round(px * 100),
-      gy: Math.round(py * 100),
+  const handlePlayTrickButton = () => {
+    const motion = motionRef.current;
+    const stageHandle = stageRef.current;
+    if (!motion || !stageHandle) return;
+    const trick = motion.triggerPlayTrick();
+    const h = loadedRef.current?.height ?? 1.6;
+    stageHandle.spawnBurst(new THREE.Vector3(0, h * 0.72, 0.2), "sparkle");
+    spatialAudio.playPetEvolveSound();
+    setInteractionCount((c) => c + 1);
+    showReaction(trick);
+    loopRef.current?.invalidate();
+  };
+
+  const handleToggleSpin = () => {
+    setAutoRotate((prev) => {
+      const next = !prev;
+      autoRotateRef.current = next;
+      if (next && isPaused) {
+        setIsPaused(false);
+      }
+      loopRef.current?.invalidate();
+      return next;
     });
   };
 
-  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
-    dragOriginRef.current = { x: e.clientX, y: e.clientY };
-    updateTiltFromClient(e.clientX, e.clientY);
-  };
-
-  const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
-    updateTiltFromClient(e.clientX, e.clientY);
-  };
-
-  const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
-    const start = dragOriginRef.current;
-    dragOriginRef.current = null;
-    if (!start) return;
-    const dist = Math.hypot(e.clientX - start.x, e.clientY - start.y);
-    if (dist < 10) {
-      triggerPetReaction();
+  const handleResetCamera = () => {
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    if (cam && ctrl) {
+      cam.position.set(0, 1.56, 4.72);
+      ctrl.target.set(0, 0.72, 0);
+      ctrl.update();
+      loopRef.current?.invalidate();
     }
   };
 
-  const handlePointerLeave = () => {
-    dragOriginRef.current = null;
-    setTilt({ rx: 0, ry: 0, gx: 50, gy: 35 });
+  const handleTogglePause = () => {
+    setIsPaused((prev) => !prev);
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "ArrowLeft") {
-      setTilt((t) => ({ ...t, ry: Math.max(-13, t.ry - 3.5) }));
-      e.preventDefault();
-    } else if (e.key === "ArrowRight") {
-      setTilt((t) => ({ ...t, ry: Math.min(13, t.ry + 3.5) }));
-      e.preventDefault();
-    } else if (e.key === "ArrowUp") {
-      setTilt((t) => ({ ...t, rx: Math.min(11, t.rx + 3) }));
-      e.preventDefault();
-    } else if (e.key === "ArrowDown") {
-      setTilt((t) => ({ ...t, rx: Math.max(-11, t.rx - 3) }));
-      e.preventDefault();
-    } else if (e.key === "Home") {
-      setTilt({ rx: 0, ry: 0, gx: 50, gy: 35 });
-      e.preventDefault();
-    } else if (e.key === "Enter" || e.key === " ") {
-      triggerPetReaction();
-      e.preventDefault();
-    }
-  };
-
-  const vars = {
-    "--pet-rx": `${tilt.rx}deg`,
-    "--pet-ry": `${tilt.ry}deg`,
-    "--pet-gx": `${tilt.gx}%`,
-    "--pet-gy": `${tilt.gy}%`,
-    "--pet-aura": palette.aura,
-    "--pet-ring": palette.ring,
-    "--pet-rim": palette.rim,
-    "--pet-glow": palette.glow,
-    "--pet-mote": palette.mote,
-    "--pet-aura-opacity": evo.auraOpacity,
-  } as CSSProperties;
+  const showFallback2D = !isModelReadyForWebgl || loadStatus === "fallback";
+  const renderEngine =
+    isModelReadyForWebgl && loadStatus !== "fallback" ? "webgl2-glb" : "fallback-2d";
 
   return (
     <div
-      ref={stageRef}
-      className={`pet-3d-viewport pet-diorama-3d is-mood-${mood} ${isPetted ? "is-petted" : ""} ${isFed ? "is-fed" : ""} ${evo.mythic ? "is-mythic" : ""}`}
+      className={`pet-3d-viewport pet-3d-stage-shell is-mood-${mood}`}
       data-testid="pet-3d-viewport"
+      data-render-engine={renderEngine}
+      data-model-status={loadStatus}
+      data-interaction-count={interactionCount}
+      data-auto-rotate={String(autoRotate)}
+      data-paused={String(isPaused)}
       data-species={species}
       data-stage={stage}
       data-mood={mood}
       data-tier={resolvedTier}
-      role="img"
+      role="region"
       aria-label={ariaLabel}
-      tabIndex={0}
-      style={vars}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerLeave}
-      onPointerLeave={handlePointerLeave}
-      onKeyDown={handleKeyDown}
     >
-      <div className="pet-diorama-aura" aria-hidden="true" />
-      <div className="pet-diorama-card">
-        {evo.ringCount >= 1 && <span className="pet-diorama-ring is-ring-1" aria-hidden="true" />}
-        {evo.ringCount >= 2 && <span className="pet-diorama-ring is-ring-2" aria-hidden="true" />}
-        {evo.ringCount >= 3 && <span className="pet-diorama-ring is-ring-3" aria-hidden="true" />}
-
-        <div className="pet-diorama-frame">
-          <picture className="pet-diorama-picture">
-            <source srcSet={assets.webp} type="image/webp" />
-            <img
-              className="pet-diorama-art"
-              src={assets.png}
-              alt={ariaLabel}
-              width={512}
-              height={512}
-              decoding="async"
-              draggable={false}
-            />
-          </picture>
-          <div className="pet-diorama-glare" aria-hidden="true" />
+      {reaction && (
+        <div key={reaction.key} className="pet-3d-reaction-slot">
+          <ActionReactionBadge action={reaction.kind} locale={locale} />
         </div>
+      )}
 
-        <div className="pet-diorama-motes" aria-hidden="true">
-          {MOTE_COORDS.slice(0, evo.moteCount).map((m, idx) => (
-            <span
-              key={idx}
-              className="pet-diorama-mote"
-              style={
-                {
-                  left: m.x,
-                  top: m.y,
-                  width: `${m.size}px`,
-                  height: `${m.size}px`,
-                  animationDelay: m.delay,
-                  animationDuration: m.dur,
-                } as CSSProperties
-              }
-            />
-          ))}
+      {showFallback2D && availability !== null && (
+        <div className="pet-3d-fallback-wrap">
+          <Pet2DStage
+            species={species}
+            stage={stage}
+            mood={mood}
+            evolutionTier={resolvedTier}
+            size={276}
+            animatePulse={feedPulse > 0}
+            interactive
+          />
         </div>
+      )}
 
-        {mood === "sleepy" && (
-          <span className="pet-diorama-sleep" aria-hidden="true">
-            z z
-          </span>
-        )}
+      {!showFallback2D && (
+        <div
+          ref={canvasWrapRef}
+          className={`pet-3d-canvas-wrap ${loadStatus === "loading" ? "is-loading" : "is-ready"}`}
+        >
+          {loadStatus === "loading" && (
+            <div className="pet-3d-loading-shimmer" role="status" aria-busy="true">
+              <progress className="loading-spinner is-sm" aria-label={copy.loading} />
+              <span>{copy.loading}</span>
+            </div>
+          )}
+        </div>
+      )}
 
-        {(isPetted || isFed) && (
-          <div key={petCount + feedPulse * 100} className="pet-diorama-burst" aria-hidden="true">
-            {isFed ? (
-              <Sparkle size={22} weight="fill" />
+      {isModelReadyForWebgl && loadStatus !== "fallback" && (
+        <div className="pet-3d-controls-bar" role="toolbar" aria-label={ariaLabel}>
+          <button
+            type="button"
+            className="pet-3d-action-btn"
+            onClick={handleTapPetButton}
+            data-testid="pet-3d-action-pet"
+          >
+            <Heart size={15} weight="duotone" aria-hidden="true" />
+            <span>{copy.pet}</span>
+          </button>
+          <button
+            type="button"
+            className="pet-3d-action-btn"
+            onClick={handlePlayTrickButton}
+            data-testid="pet-3d-action-play"
+          >
+            <Sparkle size={15} weight="duotone" aria-hidden="true" />
+            <span>{copy.play}</span>
+          </button>
+          <button
+            type="button"
+            className={`pet-3d-action-btn ${autoRotate ? "is-active" : ""}`}
+            aria-pressed={autoRotate}
+            onClick={handleToggleSpin}
+            data-testid="pet-3d-action-spin"
+          >
+            <ArrowsClockwise size={15} weight="bold" aria-hidden="true" />
+            <span>{copy.spin}</span>
+          </button>
+          <button
+            type="button"
+            className="pet-3d-action-btn"
+            onClick={handleResetCamera}
+            data-testid="pet-3d-action-reset"
+          >
+            <ArrowCounterClockwise size={15} weight="bold" aria-hidden="true" />
+            <span>{copy.reset}</span>
+          </button>
+          <button
+            type="button"
+            className="pet-3d-action-btn"
+            onClick={handleTogglePause}
+            data-testid="pet-3d-action-pause"
+          >
+            {isPaused ? (
+              <Play size={15} weight="fill" aria-hidden="true" />
             ) : (
-              <Heart size={20} weight="fill" />
+              <Pause size={15} weight="fill" aria-hidden="true" />
             )}
-          </div>
-        )}
-      </div>
+            <span>{isPaused ? copy.resume : copy.pause}</span>
+          </button>
+        </div>
+      )}
+
+      {availability !== null && (
+        <span className="pet-orbit-hint" aria-hidden="true">
+          {isModelReadyForWebgl && loadStatus !== "fallback"
+            ? locale === "vi"
+              ? "Kéo xoay 360° · Chạm vuốt ve · Nháy đúp chơi đùa"
+              : locale === "zh"
+                ? "拖动 360° 旋转 · 点击轻抚 · 双击互动"
+                : "Drag to orbit 360° · Tap to pet · Double-click to play"
+            : locale === "vi"
+              ? "Chạm để vuốt ve"
+              : locale === "zh"
+                ? "点击轻抚互动"
+                : "Tap to pet"}
+        </span>
+      )}
     </div>
   );
 }

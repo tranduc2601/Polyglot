@@ -60,7 +60,7 @@ export function CinematicScene({
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.0;
+      renderer.toneMappingExposure = 1.18;
       container.appendChild(renderer.domElement);
     } catch {
       renderer?.dispose();
@@ -77,8 +77,8 @@ export function CinematicScene({
     domElement.style.pointerEvents = "none";
     domElement.style.zIndex = "0";
 
-    // Ambient subtle lighting
-    const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+    // Balanced cosmic ambient illumination matching main Earth globe
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.05);
     scene.add(ambientLight);
     const starTexture = createStarTexture();
 

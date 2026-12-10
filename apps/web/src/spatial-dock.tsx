@@ -7,6 +7,7 @@ import {
   PencilLine,
   FolderOpen,
   ClockCounterClockwise,
+  MagnifyingGlass,
   Trophy,
   Gear,
   SquaresFour,
@@ -19,6 +20,14 @@ import { AppContext } from "./context.js";
 import { translator } from "./i18n.js";
 import { spatialAudio } from "./spatial-audio.js";
 import type { CopyKey } from "./i18n.js";
+
+const PRIMARY_SPATIAL_TABS: [string, CopyKey, typeof House][] = [
+  ["home", "home", House],
+  ["courses", "courses", BookOpen],
+  ["pet", "pet", PawPrint],
+  ["workshop", "games", PencilLine],
+  ["library", "library", FolderOpen],
+];
 
 const navigationItems: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
@@ -185,6 +194,25 @@ export function SpatialDock({
         <div className="moon-menu-divider" />
 
         <div className="moon-menu-footer">
+          <button
+            type="button"
+            className="moon-nav-item"
+            data-testid="moon-lookup-trigger"
+            onClick={() => {
+              spatialAudio.playClickSound();
+              closeMenu();
+              if (typeof window !== "undefined") {
+                window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"));
+              }
+            }}
+          >
+            <span className="moon-item-icon">
+              <MagnifyingGlass size={16} weight="bold" />
+            </span>
+            <span className="moon-item-label">
+              {locale === "vi" ? "Tra cứu nhanh (Ctrl+K)" : locale === "zh" ? "快捷搜索 (Ctrl+K)" : "Quick lookup (Ctrl+K)"}
+            </span>
+          </button>
           {user ? (
             <div className="moon-user-row">
               <div
@@ -235,13 +263,42 @@ export function SpatialDock({
       <div className="spatial-control-pill" aria-label={menuLabel}>
       {!isSubRoute && (
         <>
-          <button type="button" onClick={() => { go("home"); closeMenu(); }} aria-label={t("home")} title={t("home")}><House size={18} weight="light" /><span>{t("home")}</span></button>
-          <button type="button" onClick={() => { go("courses"); closeMenu(); }} aria-label={t("courses")} title={t("courses")}><BookOpen size={18} weight="light" /><span>{t("courses")}</span></button>
+          {PRIMARY_SPATIAL_TABS.map(([route, labelKey, Icon]) => {
+            const normalizedPage = !page || page === "dashboard" ? "home" : page;
+            const isActive = normalizedPage === route;
+            const label =
+              route === "workshop"
+                ? locale === "vi"
+                  ? "Xưởng viết"
+                  : locale === "zh"
+                    ? "书写工坊"
+                    : "Workshop"
+                : t(labelKey);
+            return (
+              <button
+                key={route}
+                type="button"
+                className={`spatial-dock-tab ${isActive ? "active" : ""}`}
+                aria-current={isActive ? "page" : undefined}
+                aria-label={label}
+                title={label}
+                onClick={() => {
+                  spatialAudio.playClickSound();
+                  go(route);
+                  closeMenu();
+                }}
+              >
+                <Icon size={18} weight={isActive ? "fill" : "bold"} aria-hidden="true" />
+                <span className="spatial-dock-label">{label}</span>
+              </button>
+            );
+          })}
+          <span className="spatial-dock-divider" aria-hidden="true" />
         </>
       )}
       <button
         type="button"
-        className="celestial-moon-button"
+        className={`celestial-moon-button ${isOpen ? "active" : ""}`}
         onClick={() => {
           spatialAudio.playClickSound();
           setIsOpen(!isOpen);
@@ -251,7 +308,7 @@ export function SpatialDock({
         aria-label={menuLabel}
         title={menuLabel}
       >
-        <SquaresFour size={18} weight="light" /><span>{locale === "zh" ? "导航" : "Menu"}</span>
+        <SquaresFour size={18} weight={isOpen ? "fill" : "bold"} aria-hidden="true" /><span>{locale === "zh" ? "导航" : "Menu"}</span>
       </button>
       </div>
     </nav>

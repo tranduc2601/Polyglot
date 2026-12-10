@@ -3809,6 +3809,7 @@ html[data-presentation-mode="cinematic"]:not([data-theme="light"]) body::after {
   inset: 0;
   pointer-events: none;
   z-index: -1;
+  opacity: 0.25;
   background: radial-gradient(ellipse 65% 55% at 76% 58%, var(--orb-a, rgba(29, 78, 216, 0.14)) 0%, var(--orb-b, rgba(17, 27, 48, 0.35)) 48%, transparent 76%);
 }
 html[data-presentation-mode="cinematic"][data-theme="light"] body::after {
@@ -3820,11 +3821,11 @@ html[data-presentation-mode="cinematic"][data-theme="light"] body::after {
   background: radial-gradient(ellipse 65% 55% at 76% 58%, var(--orb-a, rgba(219, 234, 254, 0.65)) 0%, var(--orb-b, rgba(239, 246, 255, 0.30)) 52%, transparent 76%);
 }
 :root[data-presentation-mode="cinematic"] .cinematic-scene-container {
-  opacity: 0.42;
+  opacity: 0.96;
   background: transparent !important;
 }
 :root[data-presentation-mode="cinematic"][data-theme="light"] .cinematic-scene-container {
-  opacity: 0.14;
+  opacity: 1;
   background: transparent !important;
 }
 :root[data-presentation-mode="cinematic"] .spatial-world-universe {
@@ -4837,5 +4838,635 @@ html .spatial-auth-modal-card {
   html[data-presentation-mode="cinematic"][data-theme="light"] :is(.picker-control, .spatial-hud-controls, .spatial-hud-topbar) select::picker-icon {
     color: #0f172a !important;
     opacity: 0.86 !important;
+  }
+}
+
+/* ==========================================================================
+   5. Unified Earth-Through Translucent Glass Across ALL 3D Sub-Routes
+   ========================================================================== */
+html[data-presentation-mode="cinematic"]:not([data-theme="light"]) {
+  background: radial-gradient(ellipse 85% 75% at 50% 48%, #091326 0%, #040711 78%) !important;
+  background-attachment: fixed !important;
+}
+
+html[data-presentation-mode="cinematic"][data-theme="light"] {
+  background: radial-gradient(ellipse 84% 72% at 50% 45%, #e0eeff 0%, #a8cbf9 55%, #75aaf0 100%) !important;
+  background-attachment: fixed !important;
+}
+
+html[data-presentation-mode="cinematic"][data-theme="light"] body::after {
+  opacity: 0 !important;
+}
+
+:root[data-presentation-mode="cinematic"] :is(.app-shell, .workspace, main#main-content) {
+  background: transparent !important;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .workspace :is(h1, h2, h3, p, span, strong, label) {
+  text-shadow: 0 1px 4px rgba(2, 6, 23, 0.72);
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) main#main-content .page-heading {
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 18px;
+  border-radius: 18px;
+  background: rgba(8, 13, 28, 0.56);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  backdrop-filter: blur(12px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.42);
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) main#main-content .page-heading :is(h1, p) {
+  color: #f8fafc !important;
+  opacity: 1 !important;
+  text-shadow: 0 1px 6px rgba(2, 6, 23, 0.85);
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] main#main-content .page-heading {
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 18px;
+  border-radius: 18px;
+  background: rgba(248, 252, 255, 0.72);
+  -webkit-backdrop-filter: blur(12px) saturate(145%);
+  backdrop-filter: blur(12px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.14);
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] main#main-content .page-heading :is(h1, p) {
+  color: #0b1120 !important;
+  opacity: 1 !important;
+  text-shadow: none;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .app-shell:not(.exam-focus):not(.study-focus) :is(
+  [data-liquid-glass]:not([data-liquid-glass="off"]),
+  [data-liquid-glass-active],
+  .direct-action-deck, .continue-card, .review-card, .daily-plan,
+  .enrollment-focus-selector, .srs-empty-state, .calendar-card, .course-card, .stat-card,
+  .placement-card, .card, form:where(:not(.card *, .settings-card *, .panel *, .modal *)),
+  .panel, .settings-card, .quick-srs-widget, .mock-exam-card,
+  .admin-table-wrap, .curriculum-admin, .admin-exam-reviews, .vault-filter-panel,
+  .lesson-card, .lesson-search-bar-panel, .unit-card, .vault-card, .vault-resource-card,
+  .vault-detail-drawer, .vault-drawer-panel, .rank-hero-strip, .ranking-table-wrap,
+  .podium-card, .game-arena-card, .game-card, .practice-queue-card, .room-card,
+  .pet-stage-card, .pet-mission-card, .workshop-top-strip,
+  .assistant-panel, .workshop-trilingual-details, .keyboard-overlay
+) {
+  background: linear-gradient(155deg, rgba(10, 16, 30, 0.34), rgba(6, 10, 20, 0.22)) !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: blur(12px) saturate(145%) !important;
+  backdrop-filter: blur(12px) saturate(145%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow:
+    0 18px 42px -12px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  color: var(--text) !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .app-shell:not(.exam-focus):not(.study-focus) :is(
+  [data-liquid-glass]:not([data-liquid-glass="off"]),
+  [data-liquid-glass-active],
+  .direct-action-deck, .continue-card, .review-card, .daily-plan,
+  .enrollment-focus-selector, .srs-empty-state, .calendar-card, .course-card, .stat-card,
+  .placement-card, .card, form:where(:not(.card *, .settings-card *, .panel *, .modal *)),
+  .panel, .settings-card, .quick-srs-widget, .mock-exam-card,
+  .admin-table-wrap, .curriculum-admin, .admin-exam-reviews, .vault-filter-panel,
+  .lesson-card, .lesson-search-bar-panel, .unit-card, .vault-card, .vault-resource-card,
+  .vault-detail-drawer, .vault-drawer-panel, .rank-hero-strip, .ranking-table-wrap,
+  .podium-card, .game-arena-card, .game-card, .practice-queue-card, .room-card,
+  .pet-stage-card, .pet-mission-card, .workshop-top-strip,
+  .assistant-panel, .workshop-trilingual-details, .keyboard-overlay
+) {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.66), rgba(242, 248, 255, 0.52)) !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: blur(15px) saturate(150%) !important;
+  backdrop-filter: blur(15px) saturate(150%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.86) !important;
+  box-shadow:
+    0 16px 38px -12px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+  color: #0b1120 !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] :is(
+  .card, .pet-stage-card, .pet-mission-card, .course-card, .panel,
+  .vault-filter-panel, .vault-resource-card, .game-arena-card, .rank-hero-strip, .catalog-mastery-path
+) :is(h1, h2, h3, p, span, strong, small, label):not(button *, .btn *, .primary-btn *, .badge *, .pill *) {
+  color: #0b1120;
+  text-shadow: 0 1px 4px rgba(255, 255, 255, 0.68);
+}
+:root[data-presentation-mode="cinematic"][data-theme="light"] :is(
+  .card, .pet-stage-card, .pet-mission-card, .course-card, .panel,
+  .vault-filter-panel, .vault-resource-card, .game-arena-card, .rank-hero-strip, .catalog-mastery-path
+) .muted {
+  color: #1e293b !important;
+  opacity: 0.98 !important;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) :is(
+  .course-language-picker, .pet-cadence-tabs, [role="tablist"]
+) button:not(.active):not(.is-active):not([aria-selected="true"]):not([aria-pressed="true"]) {
+  background: rgba(8, 13, 28, 0.54) !important;
+  color: #e2e8f0 !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] :is(
+  .course-language-picker, .pet-cadence-tabs, [role="tablist"]
+) button:not(.active):not(.is-active):not([aria-selected="true"]):not([aria-pressed="true"]) {
+  background: rgba(255, 255, 255, 0.72) !important;
+  color: #0f172a !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .topbar.dynamic-glass-bar {
+  background: linear-gradient(155deg, rgba(11, 17, 32, 0.64), rgba(8, 12, 24, 0.48)) !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: var(--text) !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .topbar.dynamic-glass-bar {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.68), rgba(240, 246, 255, 0.54)) !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: blur(18px) saturate(165%) !important;
+  backdrop-filter: blur(18px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.80) !important;
+  color: #0b1120 !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-liquid-glass="refract"][data-theme] .app-shell:not(.exam-focus):not(.study-focus) [data-liquid-glass-active] {
+  -webkit-backdrop-filter: blur(12px) saturate(145%) var(--lg-filter, blur(0px)) !important;
+  backdrop-filter: blur(12px) saturate(145%) var(--lg-filter, blur(0px)) !important;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) :is(
+  .pet-food-btn, .pet-food-btn:disabled, .vault-meta-chip, .workshop-panel-card, .mastery-step-node,
+  .vocabulary-item-interactive, .course-track-pill,
+  .card :is(.card, .panel, .srs-empty-state, .teaching-point-card, .micro-drill-container, .sentence-model-card, .bilingual-pane, .step-progression-card, .lesson-item-card, .detail-summary-card)
+) {
+  background: rgba(11, 17, 32, 0.46) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+  box-shadow: none !important;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .pet-sanctuary-stage .pet-food-btn:disabled :is(strong, .pet-food-qty, .pet-food-stats, .pet-food-action) {
+  color: #cbd5e1 !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] :is(
+  .pet-food-btn, .pet-food-btn:disabled, .vault-meta-chip, .workshop-panel-card, .mastery-step-node,
+  .vocabulary-item-interactive, .course-track-pill,
+  .card :is(.card, .panel, .srs-empty-state, .teaching-point-card, .micro-drill-container, .sentence-model-card, .bilingual-pane, .step-progression-card, .lesson-item-card, .detail-summary-card)
+) {
+  background: rgba(255, 255, 255, 0.78) !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+  color: #0b1120 !important;
+  opacity: 0.96 !important;
+  box-shadow: none !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .pet-sanctuary-stage .pet-food-btn:disabled :is(strong, .pet-food-qty, .pet-food-stats, .pet-food-action) {
+  color: #1e293b !important;
+  text-shadow: none !important;
+}
+
+@media (forced-colors: active) {
+  :root[data-presentation-mode="cinematic"] .app-shell:not(.exam-focus):not(.study-focus) :is(
+    .card, .course-card, .pet-stage-card, .pet-mission-card, .vault-filter-panel,
+    .vault-resource-card, .topbar.dynamic-glass-bar, .game-arena-card, .rank-hero-strip
+  ) {
+    background: Canvas !important;
+    color: CanvasText !important;
+    border-color: ButtonText !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* ==========================================================================
+   6. 3D Home Centered Floating Tab Bar & Reference-Matched Glass Course Capsule
+   ========================================================================== */
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: calc(20px + env(safe-area-inset-bottom)) !important;
+  margin-inline: auto !important;
+  width: fit-content !important;
+  max-width: calc(100vw - 24px) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  z-index: 250 !important;
+}
+
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .spatial-control-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  padding: 6px !important;
+  border-radius: 9999px !important;
+  background: linear-gradient(155deg, rgba(22, 27, 42, 0.76), rgba(11, 15, 26, 0.62)) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  box-shadow:
+    0 18px 44px -10px rgba(0, 0, 0, 0.58),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
+  backdrop-filter: blur(22px) saturate(175%) !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .celestial-moon-widget:not(.is-subroute) .spatial-control-pill {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.80), rgba(244, 246, 250, 0.64)) !important;
+  border: 1px solid rgba(22, 24, 30, 0.11) !important;
+  box-shadow:
+    0 16px 38px -10px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(175%) !important;
+  backdrop-filter: blur(22px) saturate(175%) !important;
+}
+
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .spatial-control-pill > button,
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .celestial-moon-button {
+  min-width: 40px !important;
+  min-height: 38px !important;
+  height: 38px !important;
+  padding: 0 13px !important;
+  border-radius: 9999px !important;
+  gap: 6px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: #cbd5e1 !important;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .celestial-moon-widget:not(.is-subroute) .spatial-control-pill > button,
+:root[data-presentation-mode="cinematic"][data-theme="light"] .celestial-moon-widget:not(.is-subroute) .celestial-moon-button {
+  color: #334155 !important;
+}
+
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .spatial-control-pill > button:hover:not(.active),
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .celestial-moon-button:hover:not(.active) {
+  background: var(--accent-soft) !important;
+  color: var(--ink) !important;
+  transform: translateY(-1px);
+}
+
+:root[data-presentation-mode="cinematic"][data-theme] .celestial-moon-widget:not(.is-subroute) .spatial-control-pill :is(.spatial-dock-tab.active, [aria-current="page"], .celestial-moon-button.active, .celestial-moon-button[aria-expanded="true"]) {
+  background: var(--accent) !important;
+  color: var(--on-ink) !important;
+  border-color: var(--accent-border) !important;
+  box-shadow: 0 4px 14px var(--accent-soft) !important;
+}
+
+:root[data-presentation-mode="cinematic"] .spatial-dock-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 3px;
+  background: var(--border);
+  flex-shrink: 0;
+}
+
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .celestial-moon-menu {
+  bottom: calc(100% + 12px) !important;
+  right: 0 !important;
+  left: auto !important;
+}
+
+:root[data-presentation-mode="cinematic"] .spatial-motion-resume-pill {
+  bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+}
+
+@keyframes courseCapsuleFadeIn {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* Centered Transparent Course Capsule Matching Reference #courses 3D View */
+html[data-presentation-mode="cinematic"] .spatial-course-capsule {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+  margin-inline: auto !important;
+  top: calc(50% + 4px) !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
+  width: min(740px, calc(100vw - 48px)) !important;
+  max-width: calc(100vw - 48px) !important;
+  max-height: min(660px, calc(100dvh - var(--spatial-header-height, 74px) - 114px)) !important;
+  padding: 22px 24px !important;
+  gap: 14px !important;
+  border-radius: 22px !important;
+  animation: courseCapsuleFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) body .spatial-world-universe aside.spatial-course-capsule:is([data-liquid-glass], [data-liquid-glass-active], *) {
+  background: linear-gradient(155deg, rgba(10, 16, 30, 0.26), rgba(6, 10, 20, 0.16)) !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: blur(9px) saturate(140%) !important;
+  backdrop-filter: blur(9px) saturate(140%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
+  box-shadow:
+    0 18px 42px -12px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+}
+
+html:root[data-presentation-mode="cinematic"][data-theme="light"] body .spatial-world-universe aside.spatial-course-capsule:is([data-liquid-glass], [data-liquid-glass-active], *) {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.56), rgba(242, 248, 255, 0.42)) !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: blur(11px) saturate(145%) !important;
+  backdrop-filter: blur(11px) saturate(145%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.86) !important;
+  box-shadow:
+    0 16px 38px -12px rgba(15, 23, 42, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94) !important;
+  color: #0b1120 !important;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .spatial-course-capsule :is(h2, h3, .capsule-country-sub, .direct-deck-next, .direct-deck-eyebrow) {
+  text-shadow: 0 1px 4px rgba(2, 6, 23, 0.72);
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-capsule :is(.capsule-country-title, .direct-deck-head h3, .capsule-level-card strong) {
+  color: #0b1120 !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-capsule :is(.capsule-country-sub, .direct-deck-next, .level-card-info p) {
+  color: #1e293b !important;
+  opacity: 0.96 !important;
+}
+
+:root[data-presentation-mode="cinematic"] .spatial-course-capsule .course-capsule-header {
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-capsule .course-capsule-header {
+  border-bottom-color: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .spatial-course-capsule .capsule-flag-pill {
+  background: rgba(11, 17, 32, 0.42) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-capsule .capsule-flag-pill {
+  background: rgba(255, 255, 255, 0.74) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .spatial-course-capsule .spatial-direct-deck {
+  padding: 14px 16px !important;
+  border-radius: 16px !important;
+  background: rgba(11, 17, 32, 0.20) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  gap: 12px !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-capsule .spatial-direct-deck {
+  padding: 14px 16px !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.46) !important;
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  gap: 12px !important;
+}
+
+@media (min-width: 640px) {
+  :root[data-presentation-mode="cinematic"] .spatial-course-capsule .spatial-direct-deck {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    column-gap: 16px !important;
+    row-gap: 12px !important;
+  }
+  :root[data-presentation-mode="cinematic"] .spatial-course-capsule .spatial-direct-deck .direct-deck-head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  :root[data-presentation-mode="cinematic"] .spatial-course-capsule .spatial-direct-deck .capsule-start-btn {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    width: auto !important;
+    min-width: 196px;
+    justify-content: center !important;
+    min-height: 44px;
+    padding: 10px 18px !important;
+  }
+  :root[data-presentation-mode="cinematic"] .spatial-course-capsule .spatial-direct-deck .direct-deck-vocabulary {
+    grid-column: 1 / -1 !important;
+    grid-row: 2;
+  }
+  :root[data-presentation-mode="cinematic"] .spatial-course-capsule .spatial-direct-deck :is(.spatial-review-actions, p[role="status"]) {
+    grid-column: 1 / -1 !important;
+  }
+}
+
+:root[data-presentation-mode="cinematic"] .spatial-course-capsule .spatial-direct-deck .capsule-start-btn {
+  background: var(--accent) !important;
+  color: var(--on-ink) !important;
+  border: 1px solid var(--accent-border) !important;
+  box-shadow: 0 8px 22px -6px rgba(37, 99, 235, 0.48) !important;
+  border-radius: 14px !important;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .spatial-course-capsule .spatial-review-actions button {
+  background: rgba(11, 17, 32, 0.40) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #e2e8f0 !important;
+  border-radius: 10px !important;
+  padding: 6px 12px !important;
+  font-size: 12.5px !important;
+}
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .spatial-course-capsule .spatial-review-actions .hub-btn strong {
+  color: #ffffff !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-capsule .spatial-review-actions button {
+  background: rgba(255, 255, 255, 0.76) !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  color: #0f172a !important;
+  border-radius: 10px !important;
+  padding: 6px 12px !important;
+  font-size: 12.5px !important;
+}
+:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-capsule .spatial-review-actions .hub-btn strong {
+  color: #0b1120 !important;
+}
+
+:root[data-presentation-mode="cinematic"] .spatial-course-capsule .capsule-levels-list {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr)) !important;
+  gap: 10px !important;
+  padding-top: 10px !important;
+}
+
+:root[data-presentation-mode="cinematic"] .spatial-course-capsule .capsule-levels-list > :is(.capsule-section-heading, p, [role="alert"]) {
+  grid-column: 1 / -1;
+}
+
+:root[data-presentation-mode="cinematic"] .spatial-course-capsule .level-card-info {
+  flex: 1 1 auto !important;
+  width: 100%;
+}
+
+:root[data-presentation-mode="cinematic"] .spatial-course-capsule .level-card-meta {
+  width: 100%;
+  justify-content: space-between;
+  margin-top: auto;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .spatial-course-capsule .capsule-level-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 12px 14px !important;
+  border-radius: 14px !important;
+  background: rgba(11, 17, 32, 0.24) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+  color: #f8fafc !important;
+  transform: none;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-capsule .capsule-level-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 12px 14px !important;
+  border-radius: 14px !important;
+  background: rgba(255, 255, 255, 0.64) !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+  box-shadow: none !important;
+  color: #0b1120 !important;
+  transform: none;
+}
+
+:root[data-presentation-mode="cinematic"] .spatial-course-capsule .capsule-level-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent-border) !important;
+}
+
+html[data-presentation-mode="cinematic"] .spatial-course-toggle-pill {
+  left: 0 !important;
+  right: 0 !important;
+  margin-inline: auto !important;
+  width: fit-content !important;
+  top: calc(var(--spatial-header-height, 68px) + 14px) !important;
+  border-radius: 9999px !important;
+}
+
+@media (max-width: 900px) {
+  html:root[data-presentation-mode="cinematic"] .spatial-world-universe aside.spatial-course-capsule {
+    left: 12px !important;
+    right: 12px !important;
+    width: auto !important;
+    max-width: none !important;
+    top: calc(50% + 14px) !important;
+    bottom: auto !important;
+    transform: translateY(-50%) !important;
+    padding: 14px 16px !important;
+    max-height: min(46dvh, calc(100dvh - var(--spatial-header-height, 114px) - 118px)) !important;
+  }
+  html:root[data-presentation-mode="cinematic"] .spatial-world-universe button.assistant-bubble,
+  html:root[data-presentation-mode="cinematic"] .spatial-world-universe ~ button.assistant-bubble {
+    right: 12px !important;
+    left: auto !important;
+    top: auto !important;
+    bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    z-index: 265 !important;
+  }
+  html:root[data-presentation-mode="cinematic"] .spatial-world-universe .assistant-panel,
+  html:root[data-presentation-mode="cinematic"] .spatial-world-universe ~ .assistant-panel {
+    right: 10px !important;
+    left: auto !important;
+    top: auto !important;
+    bottom: calc(130px + env(safe-area-inset-bottom)) !important;
+    max-height: calc(100dvh - 146px) !important;
+    z-index: 270 !important;
+  }
+}
+
+@media (max-width: 760px) {
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .spatial-control-pill {
+    padding: 5px !important;
+    gap: 2px !important;
+  }
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .spatial-control-pill > button,
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .celestial-moon-button {
+    min-width: 42px !important;
+    padding: 0 10px !important;
+  }
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .spatial-dock-tab:not(.active) .spatial-dock-label,
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .celestial-moon-button:not(.active) > span {
+    display: none !important;
+  }
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .celestial-moon-menu {
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+  }
+}
+
+@media (max-width: 639px) {
+  :root[data-presentation-mode="cinematic"] .spatial-course-capsule .spatial-direct-deck {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  :root[data-presentation-mode="cinematic"] .spatial-course-capsule .spatial-direct-deck .capsule-start-btn {
+    width: 100% !important;
+  }
+  :root[data-presentation-mode="cinematic"] .spatial-course-capsule .capsule-levels-list {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+@media (max-width: 440px) {
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .spatial-dock-tab.active .spatial-dock-label {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-presentation-mode="cinematic"] .spatial-course-capsule {
+    animation: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :root[data-presentation-mode="cinematic"] .celestial-moon-widget:not(.is-subroute) .spatial-control-pill,
+  :root[data-presentation-mode="cinematic"] .spatial-course-capsule {
+    background: Canvas !important;
+    color: CanvasText !important;
+    border-color: ButtonText !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
   }
 }

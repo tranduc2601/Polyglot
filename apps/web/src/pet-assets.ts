@@ -19,6 +19,53 @@ export function getPetAssetPaths(
   };
 }
 
+export function getPetModelPath(species: PetSpecies, stage: PetStage): string {
+  return `/pets/models/${species}-${stage}.glb`;
+}
+
+export const PET_MODEL_HEIGHT_BY_STAGE: Record<PetStage, number> = {
+  egg: 1.48,
+  hatchling: 1.68,
+  scholar: 1.88,
+  guardian: 2.08,
+};
+
+export interface Pet3DLightingPalette {
+  keyHex: number;
+  rimHex: number;
+  fillHex: number;
+  pedestalHex: number;
+  glowHex: number;
+  ringHex: number;
+}
+
+export const PET_SPECIES_3D_LIGHTING: Record<PetSpecies, Pet3DLightingPalette> = {
+  astra_fox: {
+    keyHex: 0xf4f7ff,
+    rimHex: 0xf2aec0,
+    fillHex: 0x7c8cf8,
+    pedestalHex: 0x182148,
+    glowHex: 0x7c8cf8,
+    ringHex: 0xe8c987,
+  },
+  ink_dragon: {
+    keyHex: 0xf4fff9,
+    rimHex: 0x67bea1,
+    fillHex: 0x34d399,
+    pedestalHex: 0x102725,
+    glowHex: 0x34d399,
+    ringHex: 0xe8cb85,
+  },
+  celestial_owl: {
+    keyHex: 0xf4f8ff,
+    rimHex: 0x9eb1ff,
+    fillHex: 0x60a5fa,
+    pedestalHex: 0x152042,
+    glowHex: 0x60a5fa,
+    ringHex: 0xe8cb85,
+  },
+};
+
 export interface PetSpeciesVisual {
   aura: string;
   ring: string;
