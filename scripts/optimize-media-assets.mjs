@@ -264,94 +264,137 @@ export async function convertTexturesToWebp({ publicRoot, outDir, allowInPlace =
   };
 }
 
-export async function transcodeWavPair({ wavPath, opusPath, aacPath }) {
+export const MAX_AUDIO_DURATION_DRIFT_SECONDS = 0.06;
+export const OPUS_PRE_SKIP_MS = 6.5;
+export const AAC_PRIMING_MS = 21.33;
+
+export function buildOpusFfmpegArgs(wavPath, oggPath) {
+  return [
+    "-y",
+    "-v",
+    "error",
+    "-i",
+    wavPath,
+    "-vn",
+    "-c:a",
+    "libopus",
+    "-b:a",
+    "32k",
+    "-vbr",
+    "on",
+    "-application",
+    "voip",
+    "-ar",
+    "48000",
+    "-ac",
+    "1",
+    oggPath,
+  ];
+}
+
+export function buildAacFfmpegArgs(wavPath, m4aPath) {
+  return [
+    "-y",
+    "-v",
+    "error",
+    "-i",
+    wavPath,
+    "-vn",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "48k",
+    "-ar",
+    "48000",
+    "-ac",
+    "1",
+    "-movflags",
+    "+faststart",
+    m4aPath,
+  ];
+}
+
+export async function transcodeAudioVariant({
+  wavPath,
+  opusPath,
+  aacPath,
+  maxDriftSeconds = MAX_AUDIO_DURATION_DRIFT_SECONDS,
+}) {
   await mkdir(dirname(opusPath), { recursive: true });
-  await mkdir(dirname(aacPath), { recursive: true });
+  if (aacPath) {
+    await mkdir(dirname(aacPath), { recursive: true });
+  }
 
-  const srcInfo = await stat(wavPath);
-  const srcDuration = await probeDurationSeconds(wavPath);
-
-  await execFileAsync(
-    "ffmpeg",
-    [
-      "-y",
-      "-v",
-      "error",
-      "-i",
-      wavPath,
-      "-vn",
-      "-c:a",
-      "libopus",
-      "-b:a",
-      "32k",
-      "-vbr",
-      "on",
-      "-application",
-      "voip",
-      "-ar",
-      "24000",
-      "-ac",
-      "1",
-      opusPath,
-    ],
-    { windowsHide: true, timeout: 60000 },
-  );
-
-  await execFileAsync(
-    "ffmpeg",
-    [
-      "-y",
-      "-v",
-      "error",
-      "-i",
-      wavPath,
-      "-vn",
-      "-c:a",
-      "aac",
-      "-b:a",
-      "48k",
-      "-ar",
-      "24000",
-      "-ac",
-      "1",
-      "-movflags",
-      "+faststart",
-      aacPath,
-    ],
-    { windowsHide: true, timeout: 60000 },
-  );
-
-  const [opusDuration, aacDuration, opusDigest, aacDigest] = await Promise.all([
-    probeDurationSeconds(opusPath),
-    probeDurationSeconds(aacPath),
-    sha256File(opusPath),
-    sha256File(aacPath),
+  const [srcInfo, srcDigest, srcDuration] = await Promise.all([
+    stat(wavPath),
+    sha256File(wavPath),
+    probeDurationSeconds(wavPath),
   ]);
 
+  await execFileAsync(
+    "ffmpeg",
+    buildOpusFfmpegArgs(wavPath, opusPath),
+    { windowsHide: true, timeout: 60000 },
+  );
+
+  if (aacPath) {
+    await execFileAsync(
+      "ffmpeg",
+      buildAacFfmpegArgs(wavPath, aacPath),
+      { windowsHide: true, timeout: 60000 },
+    );
+  }
+
+  const [opusDuration, opusDigest] = await Promise.all([
+    probeDurationSeconds(opusPath),
+    sha256File(opusPath),
+  ]);
   const opusDelta = Math.abs(srcDuration - opusDuration);
-  const aacDelta = Math.abs(srcDuration - aacDuration);
-  if (opusDelta > 0.25 || aacDelta > 0.25) {
+
+  let aacDuration = srcDuration;
+  let aacDigest = null;
+  let aacDelta = 0;
+  if (aacPath) {
+    [aacDuration, aacDigest] = await Promise.all([
+      probeDurationSeconds(aacPath),
+      sha256File(aacPath),
+    ]);
+    aacDelta = Math.abs(srcDuration - aacDuration);
+  }
+
+  if (opusDelta > maxDriftSeconds || (aacPath && aacDelta > maxDriftSeconds)) {
     throw new Error(
-      `DURATION_DRIFT_EXCEEDED: ${wavPath} src=${srcDuration}s opus=${opusDuration}s aac=${aacDuration}s`,
+      `DURATION_DRIFT_EXCEEDED: ${wavPath} src=${srcDuration}s opus=${opusDuration}s${aacPath ? ` aac=${aacDuration}s` : ""}`,
     );
   }
 
   return {
     sourceBytes: srcInfo.size,
+    sourceWavSha256: srcDigest.sha256,
     durationSeconds: Number(srcDuration.toFixed(4)),
     opus: {
       bytes: opusDigest.bytes,
       sha256: opusDigest.sha256,
       durationDeltaMs: Math.round(opusDelta * 1000),
+      preSkipMs: OPUS_PRE_SKIP_MS,
       savingsPercent: Number((((srcInfo.size - opusDigest.bytes) / Math.max(1, srcInfo.size)) * 100).toFixed(2)),
     },
-    aac: {
-      bytes: aacDigest.bytes,
-      sha256: aacDigest.sha256,
-      durationDeltaMs: Math.round(aacDelta * 1000),
-      savingsPercent: Number((((srcInfo.size - aacDigest.bytes) / Math.max(1, srcInfo.size)) * 100).toFixed(2)),
-    },
+    ...(aacDigest
+      ? {
+          aac: {
+            bytes: aacDigest.bytes,
+            sha256: aacDigest.sha256,
+            durationDeltaMs: Math.round(aacDelta * 1000),
+            primingMs: AAC_PRIMING_MS,
+            savingsPercent: Number((((srcInfo.size - aacDigest.bytes) / Math.max(1, srcInfo.size)) * 100).toFixed(2)),
+          },
+        }
+      : {}),
   };
+}
+
+export async function transcodeWavPair({ wavPath, opusPath, aacPath }) {
+  return transcodeAudioVariant({ wavPath, opusPath, aacPath });
 }
 
 function selectStratifiedFiles(filesWithSize, limit) {
@@ -383,6 +426,24 @@ async function runPool(items, concurrency, worker) {
   return results;
 }
 
+async function loadActiveAudioRelSet(audioDir) {
+  const manifestPath = join(audioDir, "manifest.json");
+  const raw = await readFile(manifestPath, "utf8");
+  const manifest = JSON.parse(raw);
+  const activeRelSet = new Set();
+  for (const asset of manifest.assets ?? []) {
+    const src = typeof asset?.src === "string" ? asset.src.trim() : "";
+    if (!src.startsWith("/audio/") || !src.toLowerCase().endsWith(".wav")) continue;
+    const rel = src.slice("/audio/".length);
+    if (rel.includes("\\")) {
+      throw new Error(`PATH_TRAVERSAL_REJECTED: ${src}`);
+    }
+    safeJoin(audioDir, rel);
+    activeRelSet.add(rel);
+  }
+  return activeRelSet;
+}
+
 export async function convertAudioSampleToOpusAac({
   publicRoot,
   outDir,
@@ -391,19 +452,27 @@ export async function convertAudioSampleToOpusAac({
   concurrency = 4,
   allowInPlace = false,
   resume = false,
+  activeOnly = false,
+  dualAac = false,
 }) {
   const safeOut = validateOutputDirectorySafety(outDir, publicRoot, allowInPlace);
   const audioDir = join(publicRoot, "audio");
   const allFiles = await walkFiles(audioDir);
   const wavFiles = allFiles.filter((f) => extname(f).toLowerCase() === ".wav");
+  const activeRelSet = activeOnly ? await loadActiveAudioRelSet(audioDir) : null;
 
-  const withStats = await Promise.all(
-    wavFiles.map(async (fullPath) => {
-      const info = await stat(fullPath);
-      const relPath = relative(audioDir, fullPath).replaceAll(sep, "/");
-      return { fullPath, relPath, size: info.size };
-    }),
-  );
+  const withStats = (
+    await Promise.all(
+      wavFiles.map(async (fullPath) => {
+        const relPath = relative(audioDir, fullPath).replaceAll(sep, "/");
+        if (activeRelSet && !activeRelSet.has(relPath)) {
+          return null;
+        }
+        const info = await stat(fullPath);
+        return { fullPath, relPath, size: info.size };
+      }),
+    )
+  ).filter((item) => item !== null);
 
   let selected;
   if (all) {
@@ -424,55 +493,80 @@ export async function convertAudioSampleToOpusAac({
 
   const entries = await runPool(selected, concurrency, async (item) => {
     const stemRel = item.relPath.replace(/\.wav$/i, "");
-    const opusRel = `audio/${stemRel}.opus`;
-    const aacRel = `audio/${stemRel}.m4a`;
+    const opusRel = `${stemRel}.ogg`;
+    const aacRel = dualAac ? `${stemRel}.m4a` : null;
     const opusPath = safeJoin(safeOut, opusRel);
-    const aacPath = safeJoin(safeOut, aacRel);
+    const aacPath = aacRel ? safeJoin(safeOut, aacRel) : null;
     if (resume) {
       try {
-        const [srcInfo, opusStat, aacStat] = await Promise.all([
+        const [srcInfo, srcDigest, srcDuration, opusStat] = await Promise.all([
           stat(item.fullPath),
+          sha256File(item.fullPath),
+          probeDurationSeconds(item.fullPath),
           stat(opusPath),
-          stat(aacPath),
         ]);
-        if (opusStat.size > 0 && aacStat.size > 0) {
-          const [srcDuration, opusDuration, aacDuration, opusDigest, aacDigest] = await Promise.all([
-            probeDurationSeconds(item.fullPath),
+        if (opusStat.size > 0) {
+          const [opusDuration, opusDigest] = await Promise.all([
             probeDurationSeconds(opusPath),
-            probeDurationSeconds(aacPath),
             sha256File(opusPath),
-            sha256File(aacPath),
           ]);
           const opusDelta = Math.abs(srcDuration - opusDuration);
-          const aacDelta = Math.abs(srcDuration - aacDuration);
-          if (opusDelta <= 0.25 && aacDelta <= 0.25) {
-            return {
-              sourceRelativePath: `audio/${item.relPath}`,
-              sourceBytes: srcInfo.size,
-              durationSeconds: Number(srcDuration.toFixed(4)),
-              reused: true,
-              opus: {
-                relativePath: opusRel,
-                bytes: opusDigest.bytes,
-                sha256: opusDigest.sha256,
-                durationDeltaMs: Math.round(opusDelta * 1000),
-                savingsPercent: Number((((srcInfo.size - opusDigest.bytes) / Math.max(1, srcInfo.size)) * 100).toFixed(2)),
-              },
-              aac: {
-                relativePath: aacRel,
-                bytes: aacDigest.bytes,
-                sha256: aacDigest.sha256,
-                durationDeltaMs: Math.round(aacDelta * 1000),
-                savingsPercent: Number((((srcInfo.size - aacDigest.bytes) / Math.max(1, srcInfo.size)) * 100).toFixed(2)),
-              },
-            };
+          if (opusDelta <= MAX_AUDIO_DURATION_DRIFT_SECONDS) {
+            if (!aacPath) {
+              return {
+                sourceRelativePath: `audio/${item.relPath}`,
+                sourceBytes: srcInfo.size,
+                sourceWavSha256: srcDigest.sha256,
+                durationSeconds: Number(srcDuration.toFixed(4)),
+                reused: true,
+                opus: {
+                  relativePath: opusRel,
+                  bytes: opusDigest.bytes,
+                  sha256: opusDigest.sha256,
+                  durationDeltaMs: Math.round(opusDelta * 1000),
+                  preSkipMs: OPUS_PRE_SKIP_MS,
+                  savingsPercent: Number((((srcInfo.size - opusDigest.bytes) / Math.max(1, srcInfo.size)) * 100).toFixed(2)),
+                },
+              };
+            }
+            const [aacStat, aacDuration, aacDigest] = await Promise.all([
+              stat(aacPath),
+              probeDurationSeconds(aacPath),
+              sha256File(aacPath),
+            ]);
+            const aacDelta = Math.abs(srcDuration - aacDuration);
+            if (aacStat.size > 0 && aacDelta <= MAX_AUDIO_DURATION_DRIFT_SECONDS) {
+              return {
+                sourceRelativePath: `audio/${item.relPath}`,
+                sourceBytes: srcInfo.size,
+                sourceWavSha256: srcDigest.sha256,
+                durationSeconds: Number(srcDuration.toFixed(4)),
+                reused: true,
+                opus: {
+                  relativePath: opusRel,
+                  bytes: opusDigest.bytes,
+                  sha256: opusDigest.sha256,
+                  durationDeltaMs: Math.round(opusDelta * 1000),
+                  preSkipMs: OPUS_PRE_SKIP_MS,
+                  savingsPercent: Number((((srcInfo.size - opusDigest.bytes) / Math.max(1, srcInfo.size)) * 100).toFixed(2)),
+                },
+                aac: {
+                  relativePath: aacRel,
+                  bytes: aacDigest.bytes,
+                  sha256: aacDigest.sha256,
+                  durationDeltaMs: Math.round(aacDelta * 1000),
+                  primingMs: AAC_PRIMING_MS,
+                  savingsPercent: Number((((srcInfo.size - aacDigest.bytes) / Math.max(1, srcInfo.size)) * 100).toFixed(2)),
+                },
+              };
+            }
           }
         }
       } catch {
         // Not cached yet -> transcode below
       }
     }
-    const pair = await transcodeWavPair({
+    const pair = await transcodeAudioVariant({
       wavPath: item.fullPath,
       opusPath,
       aacPath,
@@ -480,25 +574,28 @@ export async function convertAudioSampleToOpusAac({
     return {
       sourceRelativePath: `audio/${item.relPath}`,
       sourceBytes: pair.sourceBytes,
+      sourceWavSha256: pair.sourceWavSha256,
       durationSeconds: pair.durationSeconds,
       reused: false,
       opus: { relativePath: opusRel, ...pair.opus },
-      aac: { relativePath: aacRel, ...pair.aac },
+      ...(pair.aac && aacRel ? { aac: { relativePath: aacRel, ...pair.aac } } : {}),
     };
   });
 
   const sourceBytes = entries.reduce((acc, e) => acc + e.sourceBytes, 0);
   const opusTotalBytes = entries.reduce((acc, e) => acc + e.opus.bytes, 0);
-  const aacTotalBytes = entries.reduce((acc, e) => acc + e.aac.bytes, 0);
+  const aacTotalBytes = entries.reduce((acc, e) => acc + (e.aac?.bytes ?? 0), 0);
 
   return {
     convertedCount: entries.length,
-    totalAvailableWavs: wavFiles.length,
+    totalAvailableWavs: withStats.length,
     sourceBytes,
     opusTotalBytes,
     aacTotalBytes,
     opusSavingsPercent: Number((((sourceBytes - opusTotalBytes) / Math.max(1, sourceBytes)) * 100).toFixed(2)),
-    aacSavingsPercent: Number((((sourceBytes - aacTotalBytes) / Math.max(1, sourceBytes)) * 100).toFixed(2)),
+    aacSavingsPercent: dualAac
+      ? Number((((sourceBytes - aacTotalBytes) / Math.max(1, sourceBytes)) * 100).toFixed(2))
+      : 0,
     entries,
   };
 }
@@ -525,8 +622,12 @@ export async function verifyStagedMediaManifest(manifestPath, stagedRoot) {
     await verifyEntry(tex.relativePath, tex.outputBytes, tex.sha256);
   }
   for (const audio of manifest.audio ?? []) {
-    await verifyEntry(audio.opus.relativePath, audio.opus.bytes, audio.opus.sha256);
-    await verifyEntry(audio.aac.relativePath, audio.aac.bytes, audio.aac.sha256);
+    if (audio.opus) {
+      await verifyEntry(audio.opus.relativePath, audio.opus.bytes, audio.opus.sha256);
+    }
+    if (audio.aac) {
+      await verifyEntry(audio.aac.relativePath, audio.aac.bytes, audio.aac.sha256);
+    }
   }
 
   return { ok: true, checkedFiles, generatedAt: manifest.generatedAt };
@@ -541,6 +642,8 @@ export async function runMediaOptimization({
   concurrency = 4,
   allowInPlace = false,
   resume = false,
+  activeOnly = false,
+  dualAac = true,
 }) {
   if (!outDir) throw new Error("outDir is required");
   const safeOut = validateOutputDirectorySafety(outDir, publicRoot, allowInPlace);
@@ -561,6 +664,8 @@ export async function runMediaOptimization({
           concurrency,
           allowInPlace,
           resume,
+          activeOnly,
+          dualAac,
         })
       : {
           convertedCount: 0,
@@ -607,18 +712,37 @@ export async function runMediaOptimization({
       audioResult.entries.map((e) => [
         `/${e.sourceRelativePath}`,
         {
-          opus: `/${e.opus.relativePath.replace(/^audio\//, "audio-compressed/")}`,
-          aac: `/${e.aac.relativePath.replace(/^audio\//, "audio-compressed/")}`,
+          sourceWavSha256: e.sourceWavSha256,
+          opus: `/audio-compressed/${e.opus.relativePath}`,
           opusBytes: e.opus.bytes,
-          aacBytes: e.aac.bytes,
           opusSha256: e.opus.sha256,
-          aacSha256: e.aac.sha256,
+          opusPreSkipMs: e.opus.preSkipMs ?? OPUS_PRE_SKIP_MS,
+          opusDurationDeltaMs: e.opus.durationDeltaMs,
+          durationSeconds: e.durationSeconds,
+          ...(e.aac
+            ? {
+                aac: `/audio-compressed/${e.aac.relativePath}`,
+                aacBytes: e.aac.bytes,
+                aacSha256: e.aac.sha256,
+                aacPrimingMs: e.aac.primingMs ?? AAC_PRIMING_MS,
+                aacDurationDeltaMs: e.aac.durationDeltaMs,
+              }
+            : {}),
         },
       ]),
     );
-    const compressedManifestPath = safeJoin(safeOut, "audio/audio-compressed-manifest.json");
+    const compressedManifestPath = safeJoin(safeOut, "audio-compressed-manifest.json");
     await mkdir(dirname(compressedManifestPath), { recursive: true });
-    await writeFile(compressedManifestPath, `${JSON.stringify({ schemaVersion: 1, generatedAt: manifest.generatedAt, count: audioResult.entries.length, variants: compressedMap })}\n`, "utf8");
+    await writeFile(
+      compressedManifestPath,
+      `${JSON.stringify({
+        schemaVersion: 2,
+        generatedAt: manifest.generatedAt,
+        count: audioResult.entries.length,
+        variants: compressedMap,
+      })}\n`,
+      "utf8",
+    );
   }
 
   return {
@@ -629,7 +753,7 @@ export async function runMediaOptimization({
   };
 }
 
-function parseCliArgs(argv) {
+export function parseCliArgs(argv) {
   const opts = {
     publicRoot: fileURLToPath(new URL("../apps/web/public", import.meta.url)),
     outDir: "",
@@ -640,6 +764,8 @@ function parseCliArgs(argv) {
     verifyOnly: false,
     allowInPlace: false,
     resume: false,
+    activeOnly: false,
+    dualAac: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -652,6 +778,8 @@ function parseCliArgs(argv) {
     else if (arg === "--verify-only") opts.verifyOnly = true;
     else if (arg === "--allow-in-place") opts.allowInPlace = true;
     else if (arg === "--resume") opts.resume = true;
+    else if (arg === "--active-only") opts.activeOnly = true;
+    else if (arg === "--dual-aac") opts.dualAac = true;
   }
   return opts;
 }
@@ -659,7 +787,7 @@ function parseCliArgs(argv) {
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const opts = parseCliArgs(process.argv.slice(2));
   if (!opts.outDir) {
-    console.error("Usage: node scripts/optimize-media-assets.mjs --out-dir <dir> [--textures] [--audio-sample N] [--audio-all] [--verify-only]");
+    console.error("Usage: node scripts/optimize-media-assets.mjs --out-dir <dir> [--textures] [--audio-sample N] [--audio-all] [--active-only] [--dual-aac] [--verify-only]");
     process.exit(2);
   }
   if (opts.verifyOnly) {

@@ -2,11 +2,28 @@ export interface AudioCodecCandidate {
   codec: "opus" | "aac" | "wav";
   src: string;
   mimeType: string;
+  sha256?: string;
+  primingOffsetSeconds?: number;
 }
 
 export interface CompressedAudioVariant {
+  sourceWavSha256?: string;
   opus?: string;
   aac?: string;
+  opusSha256?: string;
+  aacSha256?: string;
+  opusBytes?: number;
+  aacBytes?: number;
+  opusPreSkipMs?: number;
+  aacPrimingMs?: number;
+  durationSeconds?: number;
+}
+
+export interface CompressedAudioManifest {
+  schemaVersion: number;
+  generatedAt?: string;
+  count?: number;
+  variants: Record<string, CompressedAudioVariant>;
 }
 
 const DEFAULT_MIME_BY_CODEC: Record<"opus" | "aac" | "wav", string> = {
@@ -32,7 +49,9 @@ function isSafeRelativeAudioUrl(url: string): boolean {
     typeof url === "string" &&
     (url.startsWith("/audio/") || url.startsWith("/audio-compressed/")) &&
     !url.includes("..") &&
-    !url.includes("\\")
+    !url.includes("\\") &&
+    !/[?#]/.test(url) &&
+    /\.(ogg|opus|m4a|wav)$/i.test(url)
   );
 }
 
@@ -41,7 +60,7 @@ function isSafeRelativeAudioUrl(url: string): boolean {
  * Ordered: Opus 32k -> AAC 48k -> verified SHA-256 WAV source.
  */
 export function selectOptimalAudioSources(
-  asset: { src: string; contentHash: string; language: "en" | "zh" },
+  asset: { src: string; contentHash: string; language: "en" | "zh"; sha256?: string },
   compressed?: CompressedAudioVariant,
   canPlay: (mimeType: string) => boolean = defaultCanPlay,
 ): AudioCodecCandidate[] {
@@ -53,6 +72,10 @@ export function selectOptimalAudioSources(
         codec: "opus",
         src: compressed.opus,
         mimeType: DEFAULT_MIME_BY_CODEC.opus,
+        ...(compressed.opusSha256 ? { sha256: compressed.opusSha256 } : {}),
+        ...(typeof compressed.opusPreSkipMs === "number" && Number.isFinite(compressed.opusPreSkipMs)
+          ? { primingOffsetSeconds: Number((compressed.opusPreSkipMs / 1000).toFixed(6)) }
+          : {}),
       });
     }
   }
@@ -63,6 +86,10 @@ export function selectOptimalAudioSources(
         codec: "aac",
         src: compressed.aac,
         mimeType: DEFAULT_MIME_BY_CODEC.aac,
+        ...(compressed.aacSha256 ? { sha256: compressed.aacSha256 } : {}),
+        ...(typeof compressed.aacPrimingMs === "number" && Number.isFinite(compressed.aacPrimingMs)
+          ? { primingOffsetSeconds: Number((compressed.aacPrimingMs / 1000).toFixed(6)) }
+          : {}),
       });
     }
   }
@@ -72,6 +99,7 @@ export function selectOptimalAudioSources(
       codec: "wav",
       src: asset.src,
       mimeType: DEFAULT_MIME_BY_CODEC.wav,
+      ...(asset.sha256 ? { sha256: asset.sha256 } : {}),
     });
   }
 

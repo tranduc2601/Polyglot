@@ -2,6 +2,21 @@ import {
   audioAlignment,
   type AudioAsset,
 } from "../../../packages/contracts/audio.js";
+import {
+  selectOptimalAudioSources,
+  type CompressedAudioManifest,
+  type CompressedAudioVariant,
+} from "../../../packages/contracts/audio-codec.js";
+
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+
+export interface VerifiedAudioPayload {
+  blob: Blob;
+  codec: "opus" | "aac" | "wav";
+  src: string;
+  mimeType: string;
+  primingOffsetSeconds: number;
+}
 
 export async function textDigest(text: string): Promise<string> {
   return hex(
@@ -17,7 +32,11 @@ export async function readVerifiedAudio(
   src: string,
   sha256: string,
   signal: AbortSignal,
+  mimeType = "audio/wav",
 ): Promise<Blob> {
+  if (!SHA256_HEX_RE.test(sha256)) {
+    throw new Error("Invalid audio SHA-256 reference");
+  }
   const response = await fetch(src, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     cache: "no-cache",
@@ -25,7 +44,71 @@ export async function readVerifiedAudio(
   const bytes = await readBytes(response, 20 * 1024 * 1024);
   if (hex(await crypto.subtle.digest("SHA-256", bytes)) !== sha256)
     throw new Error("Audio integrity check failed");
-  return new Blob([bytes], { type: "audio/wav" });
+  return new Blob([bytes], { type: mimeType });
+}
+
+function resolveCompressedVariant(
+  asset: AudioAsset,
+  compressed: CompressedAudioManifest | CompressedAudioVariant | null | undefined,
+): CompressedAudioVariant | undefined {
+  if (!compressed || typeof compressed !== "object") return undefined;
+  let variant: CompressedAudioVariant | undefined;
+  if (
+    "variants" in compressed &&
+    compressed.variants &&
+    typeof compressed.variants === "object" &&
+    !Array.isArray(compressed.variants)
+  ) {
+    variant = compressed.variants[asset.src];
+  } else {
+    variant = compressed as CompressedAudioVariant;
+  }
+  if (!variant || typeof variant !== "object") return undefined;
+  if (
+    typeof variant.sourceWavSha256 === "string" &&
+    variant.sourceWavSha256 !== asset.sha256
+  ) {
+    return undefined;
+  }
+  return variant;
+}
+
+export async function readVerifiedAudioAsset(
+  asset: AudioAsset,
+  compressed: CompressedAudioManifest | CompressedAudioVariant | null | undefined,
+  signal: AbortSignal,
+  canPlay?: (mimeType: string) => boolean,
+): Promise<VerifiedAudioPayload> {
+  const variant = resolveCompressedVariant(asset, compressed);
+  const candidates = selectOptimalAudioSources(asset, variant, canPlay);
+  let lastError: unknown;
+
+  for (const candidate of candidates) {
+    const expectedSha = candidate.codec === "wav" ? asset.sha256 : candidate.sha256;
+    if (typeof expectedSha !== "string" || !SHA256_HEX_RE.test(expectedSha)) {
+      continue;
+    }
+    try {
+      const blob = await readVerifiedAudio(
+        candidate.src,
+        expectedSha,
+        signal,
+        candidate.mimeType,
+      );
+      return {
+        blob,
+        codec: candidate.codec,
+        src: candidate.src,
+        mimeType: candidate.mimeType,
+        primingOffsetSeconds: candidate.primingOffsetSeconds ?? 0,
+      };
+    } catch (err) {
+      if (signal.aborted) throw err;
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error("Audio unavailable");
 }
 
 export async function resolveAudioAsset(
@@ -107,6 +190,42 @@ async function readBytes(
 }
 
 let audioCatalogPromise: Promise<unknown> | undefined;
+let compressedAudioManifestPromise: Promise<CompressedAudioManifest | null> | undefined;
+
+export function resetCompressedAudioManifestCacheForTests(): void {
+  compressedAudioManifestPromise = undefined;
+}
+
+/**
+ * Optional single-flight loader for `/audio-compressed/audio-compressed-manifest.json`.
+ * Returns `null` silently on 404 or invalid payload so dev mode and offline fallback stay intact.
+ */
+export function loadCompressedAudioManifest(): Promise<CompressedAudioManifest | null> {
+  compressedAudioManifestPromise ??= fetch(
+    "/audio-compressed/audio-compressed-manifest.json",
+    {
+      cache: "no-cache",
+      signal: AbortSignal.timeout(5000),
+    },
+  )
+    .then(async (response) => {
+      if (!response.ok) return null;
+      const parsed = (await response.json()) as unknown;
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        Array.isArray(parsed) ||
+        typeof (parsed as { variants?: unknown }).variants !== "object" ||
+        (parsed as { variants?: unknown }).variants === null ||
+        Array.isArray((parsed as { variants?: unknown }).variants)
+      ) {
+        return null;
+      }
+      return parsed as CompressedAudioManifest;
+    })
+    .catch(() => null);
+  return compressedAudioManifestPromise;
+}
 
 /**
  * Single-flight loader for the verified local audio manifest (`/audio/manifest.json`).

@@ -9,7 +9,8 @@ import {
 } from "../../../packages/contracts/audio.js";
 import { useApp } from "./context.js";
 import {
-  readVerifiedAudio,
+  loadCompressedAudioManifest,
+  readVerifiedAudioAsset,
   resolveAudioAsset,
   textDigest,
 } from "./audio-data.js";
@@ -292,13 +293,15 @@ export function AudioSample({
     setBuffering(true);
     try {
       if (!prepared.current) {
-        const blob = await readVerifiedAudio(
-          asset.src,
-          asset.sha256,
+        const compressedManifest = await loadCompressedAudioManifest();
+        if (controller.signal.aborted) return;
+        const verified = await readVerifiedAudioAsset(
+          asset,
+          compressedManifest,
           controller.signal,
         );
         if (controller.signal.aborted) return;
-        prepared.current = URL.createObjectURL(blob);
+        prepared.current = URL.createObjectURL(verified.blob);
         element.src = prepared.current;
         element.playbackRate = rate;
       }

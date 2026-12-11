@@ -20,7 +20,8 @@ import {
 } from "../../../packages/contracts/pitch-tracker.js";
 import {
   loadAudioCatalog,
-  readVerifiedAudio,
+  loadCompressedAudioManifest,
+  readVerifiedAudioAsset,
   resolveAudioAsset,
   textDigest,
 } from "./audio-data.js";
@@ -219,9 +220,10 @@ export function ShadowingStudio({
       }
       try {
         const cleanPhrase = spokenPhrase.normalize("NFC").trim();
-        const [digest, catalog] = await Promise.all([
+        const [digest, catalog, compressedManifest] = await Promise.all([
           textDigest(cleanPhrase),
           loadAudioCatalog(),
+          loadCompressedAudioManifest(),
         ]);
         if (!active) return;
         const sample = findAudioSample(catalog, cleanPhrase, effectiveAudioLocale);
@@ -232,9 +234,13 @@ export function ShadowingStudio({
           return;
         }
         const resolved = await resolveAudioAsset(sample, digest, ac.signal);
-        const blob = await readVerifiedAudio(resolved.src, resolved.sha256, ac.signal);
+        const verified = await readVerifiedAudioAsset(
+          resolved,
+          compressedManifest,
+          ac.signal,
+        );
         if (!active) return;
-        createdObjectUrl = URL.createObjectURL(blob);
+        createdObjectUrl = URL.createObjectURL(verified.blob);
         setVerifiedAsset(resolved);
         setVerifiedAudioUrl(createdObjectUrl);
         setActiveTokenIndex(-1);

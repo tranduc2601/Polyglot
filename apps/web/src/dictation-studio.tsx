@@ -10,7 +10,13 @@ import {
 } from "../../../packages/contracts/dictation-engine.js";
 import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
 import { useApp } from "./context.js";
-import { loadAudioCatalog, readVerifiedAudio, resolveAudioAsset, textDigest } from "./audio-data.js";
+import {
+  loadAudioCatalog,
+  loadCompressedAudioManifest,
+  readVerifiedAudioAsset,
+  resolveAudioAsset,
+  textDigest,
+} from "./audio-data.js";
 import { readMinedCards, saveMinedCards } from "./click-to-mine.js";
 import { ChineseInput } from "./chinese-input.js";
 import { playDialogueSpeech } from "./dialogue-speech.js";
@@ -118,9 +124,10 @@ export function DictationStudio({
       }
       try {
         const clean = sourceText.normalize("NFC").trim();
-        const [digest, catalog] = await Promise.all([
+        const [digest, catalog, compressedManifest] = await Promise.all([
           textDigest(clean),
           loadAudioCatalog(),
+          loadCompressedAudioManifest(),
         ]);
         if (!active) return;
         const match = findAudioSample(catalog, clean, audioLocale);
@@ -130,9 +137,13 @@ export function DictationStudio({
           return;
         }
         const resolved = await resolveAudioAsset(match, digest, ac.signal);
-        const blob = await readVerifiedAudio(resolved.src, resolved.sha256, ac.signal);
+        const verified = await readVerifiedAudioAsset(
+          resolved,
+          compressedManifest,
+          ac.signal,
+        );
         if (!active) return;
-        blobUrl = URL.createObjectURL(blob);
+        blobUrl = URL.createObjectURL(verified.blob);
         setVerifiedAsset(resolved);
         setVerifiedUrl(blobUrl);
       } catch {
