@@ -6,22 +6,26 @@
     {
       "id": "vault-testbank",
       "filename": "polyglot-vault-testbank-v1.tar.zst",
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "bytes": 0,
+      "sha256": "fe10b375bc15f092b759d8da4dbe3ef08a852eb39b6f63cc164d545849de4c4e",
+      "bytes": 37139676,
       "targetDir": "data",
       "extractFormat": "tar.zst",
       "requiredFor": ["vault", "testbank"],
-      "sentinels": ["vault/catalog.json", "testbank/index.json"]
+      "sentinels": ["vault/catalog.json", "testbank/index.json", "testbank-errata/overlay.json"]
     },
     {
       "id": "audio-opus",
       "filename": "polyglot-audio-opus-v1.tar.zst",
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "bytes": 0,
+      "sha256": "a1bb4b9b9ac9ea0f8b939af249618a71bff3c42d4ce7f3e1ace05bf69ba3c9ff",
+      "bytes": 308833365,
       "targetDir": "apps/web/public",
       "extractFormat": "tar.zst",
       "requiredFor": ["audio"],
-      "profile": "opus"
+      "profile": "opus",
+      "sentinels": [
+        "audio/manifest.json",
+        "audio-compressed/audio-compressed-manifest.json"
+      ]
     }
   ]
 }
