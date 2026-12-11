@@ -82,7 +82,7 @@ export async function startLocalTutor(env, registerChild) {
     }
   }
   if (!(await compatible())) return;
-  env.TUTOR_PROVIDER = "ollama";
+  if (env.TUTOR_PROVIDER !== "hybrid") env.TUTOR_PROVIDER = "ollama";
   env.TUTOR_OLLAMA_URL = localTutorUrl;
   env.TUTOR_OLLAMA_MODEL = localTutorModel;
   console.log(

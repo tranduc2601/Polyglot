@@ -52,6 +52,7 @@ docs/            Tài liệu kiến trúc, hợp đồng API và runbook vận h
 ### 1. Chạy local cho người mới clone với PGlite (gọn ~329 MiB, không cần Docker)
 
 ```powershell
+git clone https://github.com/tranduc2601/Polyglot.git; cd Polyglot
 npm.cmd ci
 npm.cmd run assets:sync   # Tải tự động Vault + Testbank + Errata Overlay (~35.4 MiB) và Opus .ogg + MFA JSON (~293.5 MiB)
 npm.cmd run dev
@@ -82,7 +83,7 @@ Web phục vụ qua Nginx tại `http://127.0.0.1:8088` (cấu hình trong [`inf
 
 ### 4. Tài nguyên Audio cục bộ (không commit lên Git)
 
-Thư mục âm thanh `.wav` cục bộ (`~5.1 GB`) được khai báo trong `.gitignore`. Khi cần dựng lại manifest hoặc nén Opus/AAC phục vụ Nginx `/audio-compressed/`:
+Thư mục âm thanh `.wav` cục bộ (`~3.26 GiB` active WAV sau khi dọn orphan) được khai báo trong `.gitignore`. Khi cần dựng lại manifest hoặc nén Opus/AAC phục vụ Nginx `/audio-compressed/`:
 
 ```powershell
 npm.cmd run audio:prepare
@@ -106,10 +107,10 @@ npm.cmd run speech:prepare
 ```
 
 - **Cloud 0-USD Fallback (`TUTOR_PROVIDER=hybrid`, `SPEAKING_PROVIDER=hybrid`):**
-  - **Groq Free:** `GROQ_API_KEY` + `GROQ_TUTOR_MODEL=openai/gpt-oss-20b` / `GROQ_SPEECH_MODEL=whisper-large-v3-turbo` (nén ngữ cảnh `<= 750 tokens`, `max_tokens: 350`).
-  - **Google Gemini Free:** `GEMINI_API_KEY` + `GEMINI_MODEL=gemini-3.1-flash-lite` (tự động chạy `scrubPiiForExternalAi` ẩn email/SĐT/path/token trước khi gửi).
+  - **Groq Free:** `GROQ_API_KEY` + `GROQ_TUTOR_MODEL=qwen/qwen3.8-27b` (tối ưu đa ngữ Việt/Anh/Trung) hoặc `openai/gpt-oss-120b` / `openai/gpt-oss-20b` (cùng hạn mức free 30 RPM, 1,000 RPD, 8K TPM) và `GROQ_SPEECH_MODEL=whisper-large-v3-turbo` (8 giờ audio/ngày; nén ngữ cảnh `<= 750 tokens`, `max_tokens: 350`).
+  - **Google Gemini Free:** `GEMINI_API_KEY` + `GEMINI_MODEL=gemini-3.1-flash-lite` (hoặc `gemini-3.5-flash-lite`; tự động chạy `scrubPiiForExternalAi` ẩn email/SĐT/path/token trước khi gửi).
   - **Cloudflare Workers AI Free:** `CF_ACCOUNT_ID` + `CF_AI_TOKEN` (`@cf/openai/whisper-large-v3-turbo`).
-  - Gateway giới hạn nhóm `"ai"` (`6 req / 5 min` theo tài khoản, `12 req / 5 min` theo IP) và DB `tutor_ai_user_daily_usage` giới hạn ngày theo từng tài khoản (`TUTOR_USER_MAX_REMOTE_REQUESTS_PER_DAY=40`, `SPEAKING_USER_MAX_SECONDS_PER_DAY=180`). Không dùng GitHub Models (đã ngừng 30/07/2026) hoặc Mistral API (trả 402 nếu chưa nạp tiền).
+  - Mẫu cấu hình trần ngày khuyên dùng trong `.env`: `TUTOR_MAX_REMOTE_REQUESTS_PER_DAY=400`, `SPEAKING_MAX_SECONDS_PER_DAY=28800`. Gateway giới hạn nhóm `"ai"` (`6 req / 5 min` theo tài khoản, `12 req / 5 min` theo IP) và DB `tutor_ai_user_daily_usage` giới hạn ngày theo từng tài khoản (`TUTOR_USER_MAX_REMOTE_REQUESTS_PER_DAY=40`, `SPEAKING_USER_MAX_SECONDS_PER_DAY=180`). Không dùng GitHub Models (đã ngừng 30/07/2026) hoặc Mistral API (trả 402 nếu chưa nạp tiền).
 
 ## Lệnh kiểm tra & vận hành
 
