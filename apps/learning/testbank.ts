@@ -550,7 +550,7 @@ export async function registerTestbankRoutes(
   app: FastifyInstance,
   db: Database,
   secret: string,
-  options: { root?: string } = {},
+  options: { root?: string; errataPath?: string | null } = {},
 ) {
   const repository = await createMockExamRepository(
     db,
@@ -593,6 +593,7 @@ export async function registerTestbankRoutes(
               type: "string",
               enum: ["en", "zh", "vi", "trilingual"],
             },
+            includePartial: { type: "boolean" },
           },
           [],
         ),
@@ -600,7 +601,19 @@ export async function registerTestbankRoutes(
     },
     async (request) => {
       principalOf(request, secret);
-      return { data: await repository.search(request.query) };
+      const rawInclude = (request.query as { includePartial?: boolean | string })
+        .includePartial;
+      return {
+        data: await repository.search({
+          ...request.query,
+          ...(rawInclude !== undefined
+            ? {
+                includePartial:
+                  rawInclude === true || rawInclude === "true",
+              }
+            : {}),
+        }),
+      };
     },
   );
   app.get<{ Params: { id: string } }>(

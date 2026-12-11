@@ -84,10 +84,71 @@ export function mockExamSummary(
     provenance: form.provenance,
   };
 }
+export interface TestbankErrataEntry {
+  formId: string;
+  sourceHash: string;
+  formRevision?: string;
+  suppressByDefault?: boolean;
+  issueCodes?: string[];
+  notes?: string;
+  questionPatches?: Record<string, { rationale?: string }>;
+}
+
+export interface TestbankErrataOverlay {
+  schemaVersion: number;
+  entries: Record<string, TestbankErrataEntry>;
+}
+
+export function applyTestbankErrata(
+  form: CompiledTestbankForm,
+  overlay: TestbankErrataOverlay | null | undefined,
+): CompiledTestbankForm {
+  if (!overlay?.entries) return form;
+  const entry = overlay.entries[form.id];
+  if (!entry || entry.sourceHash !== form.sourceHash) return form;
+  if (!entry.questionPatches || !Object.keys(entry.questionPatches).length) {
+    return form;
+  }
+  let changed = false;
+  const questions = form.questions.map((question) => {
+    const patch = entry.questionPatches?.[question.id];
+    if (!patch || !patch.rationale) return question;
+    if (question.rationale && question.rationale.trim().length > 0) {
+      return question;
+    }
+    changed = true;
+    return { ...question, rationale: patch.rationale };
+  });
+  return changed ? { ...form, questions } : form;
+}
+
 export function createTestbankStore({
   root = fileURLToPath(new URL("../../data/testbank/", import.meta.url)),
-} = {}) {
+  errataPath = fileURLToPath(
+    new URL("../../data/testbank-errata/overlay.json", import.meta.url),
+  ),
+}: { root?: string; errataPath?: string | null } = {}) {
   let pending: Promise<IndexedCatalog> | undefined;
+  let pendingErrata: Promise<TestbankErrataOverlay | null> | undefined;
+
+  async function errata(): Promise<TestbankErrataOverlay | null> {
+    if (!errataPath) return null;
+    pendingErrata ??= readFile(errataPath, "utf8")
+      .then((text) => {
+        const parsed = JSON.parse(text) as TestbankErrataOverlay;
+        if (
+          !parsed ||
+          parsed.schemaVersion !== 1 ||
+          !parsed.entries ||
+          typeof parsed.entries !== "object"
+        ) {
+          return null;
+        }
+        return parsed;
+      })
+      .catch(() => null);
+    return pendingErrata;
+  }
   async function catalog() {
     pending ??= readFile(join(root, "index.json"), "utf8")
       .then((text) => {
@@ -138,11 +199,26 @@ export function createTestbankStore({
       )
         throw new AppError(400, "INVALID_INPUT", "Bộ lọc không hợp lệ.");
       const data = await catalog(),
+        overlay = await errata(),
+        includePartial = query.includePartial === true,
         terms = fold(query.q ?? "")
           .split(/\s+/)
           .filter(Boolean);
+      const isSuppressedPartial = (form: Entry) => {
+        const entry = overlay?.entries?.[form.id];
+        const overlaySuppress =
+          entry &&
+          entry.sourceHash === form.sourceHash &&
+          entry.suppressByDefault === true;
+        return (
+          overlaySuppress ||
+          form.status === "partial" ||
+          form.issues.some((issue) => issue.code === "NO_COMPLETE_OBJECTIVE_ITEMS")
+        );
+      };
       const all = data.forms.filter(
         (form) =>
+          (includePartial || !isSuppressedPartial(form)) &&
           (!query.sourcePath || form.sourcePath === query.sourcePath) &&
           (!query.language || form.language === query.language) &&
           terms.every((term) => form.searchKey!.includes(term)),
@@ -194,7 +270,7 @@ export function createTestbankStore({
           )
         )
           throw unavailable();
-        return form;
+        return applyTestbankErrata(form, await errata());
       } catch (error) {
         if (error instanceof AppError) throw error;
         throw unavailable();

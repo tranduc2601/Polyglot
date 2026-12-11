@@ -24,16 +24,24 @@ export const vaultSkills = [
   "vocabulary",
   "grammar",
 ] as const;
+export const vaultQualityTiers = [
+  "graded-core",
+  "ai-academic-draft",
+  "exam-source",
+] as const;
 export type VaultLanguage = (typeof vaultLanguages)[number];
 export type VaultLevel = (typeof vaultLevels)[number];
 export type VaultCategory = (typeof vaultCategories)[number];
 export type VaultSkill = (typeof vaultSkills)[number];
+export type VaultQualityTier = (typeof vaultQualityTiers)[number];
 export interface VaultQuery {
   q?: string;
   language?: VaultLanguage[];
   level?: VaultLevel[];
   category?: VaultCategory[];
   skillTags?: VaultSkill[];
+  qualityTier?: VaultQualityTier[];
+  includeAcademicDrafts?: boolean;
   kind?: "document" | "section";
   page?: number;
   pageSize?: number;
@@ -48,6 +56,8 @@ export interface VaultResource {
   inferredLevel: boolean;
   category: VaultCategory;
   skillTags: VaultSkill[];
+  qualityTier?: VaultQualityTier;
+  readingMinutes?: number;
   sourceId: string;
   sourcePath: string;
   sourceHash: string;

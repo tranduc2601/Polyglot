@@ -20,6 +20,7 @@ import { AppContext } from "./context.js";
 import { translator } from "./i18n.js";
 import { spatialAudio } from "./spatial-audio.js";
 import type { CopyKey } from "./i18n.js";
+import { unlockAllFeaturesLabel } from "./onboarding-state.js";
 
 const PRIMARY_SPATIAL_TABS: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
@@ -143,7 +144,15 @@ export function SpatialDock({
         </div>
 
         <div className="moon-menu-items">
-          {navigationItems.map(([route, labelKey, Icon]) => {
+          {navigationItems
+            .filter(
+              ([route]) =>
+                !(
+                  app?.beginnerDisclosureActive &&
+                  (route === "rankings" || route === "mock-exams")
+                ),
+            )
+            .map(([route, labelKey, Icon]) => {
             const isActive = page === route;
             const textLabel = t(labelKey);
             return (
@@ -213,6 +222,25 @@ export function SpatialDock({
               {locale === "vi" ? "Tra cứu nhanh (Ctrl+K)" : locale === "zh" ? "快捷搜索 (Ctrl+K)" : "Quick lookup (Ctrl+K)"}
             </span>
           </button>
+          {app?.beginnerDisclosureActive && app.changeOnboardingMode && (
+            <button
+              type="button"
+              className="moon-nav-item"
+              data-testid="moon-unlock-all-btn"
+              onClick={() => {
+                spatialAudio.playClickSound();
+                app.changeOnboardingMode?.("standard");
+                closeMenu();
+              }}
+            >
+              <span className="moon-item-icon">
+                <SquaresFour size={16} weight="bold" />
+              </span>
+              <span className="moon-item-label">
+                {unlockAllFeaturesLabel(locale)}
+              </span>
+            </button>
+          )}
           {user ? (
             <div className="moon-user-row">
               <div

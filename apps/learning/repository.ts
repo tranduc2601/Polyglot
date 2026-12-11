@@ -35,6 +35,8 @@ import type {
 import {
   courses,
   lessons,
+  zeroStartCourses,
+  annotatedZeroStartLessons,
   normalizeAnswer,
   publicLesson,
   type ContentLesson,
@@ -51,6 +53,7 @@ import {
   courseEntryPolicy,
   placementQualifiesForEntry,
   hasCourseAccessSchema,
+  isZeroStartCourse,
   requireCourseAccess,
   courseAccessState,
   entryAssessmentRequired,
@@ -202,6 +205,37 @@ import {
 
 const MAX_LESSON_SEARCH_CACHE = 4096;
 
+export async function installZeroStartCourses(db: Database) {
+  await db.transaction(async (tx) => {
+    for (const [code, name, state] of [
+      ["en", "English", "published"],
+      ["zh", "中文", "published"],
+    ] as const) {
+      await tx.query(
+        "INSERT INTO languages(code,name,state) VALUES ($1,$2,$3) ON CONFLICT(code) DO NOTHING",
+        [code, name, state],
+      );
+    }
+    for (const course of zeroStartCourses) {
+      await tx.query(
+        "INSERT INTO courses(id,language,content,published) VALUES ($1,$2,$3,true) ON CONFLICT(id) DO UPDATE SET content=EXCLUDED.content,published=true",
+        [course.id, course.language, JSON.stringify(course)],
+      );
+    }
+    for (const lesson of annotatedZeroStartLessons) {
+      await tx.query(
+        "INSERT INTO lessons(id,course_id,version,content) VALUES ($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING",
+        [lesson.id, lesson.courseId, lesson.version, JSON.stringify(lesson)],
+      );
+    }
+    await tx.query(
+      "INSERT INTO lesson_revisions(lesson_id,version,content) SELECT id,version,content FROM lessons WHERE course_id=ANY($1::text[]) ON CONFLICT(lesson_id,version) DO NOTHING",
+      [zeroStartCourses.map((course) => course.id)],
+    );
+  });
+  await db.transaction(preserveExistingCurricula);
+}
+
 export async function createLearningRepository(
   db: Database,
   checkpointOptions: { enabled: boolean; publicRoot?: string } = {
@@ -209,6 +243,9 @@ export async function createLearningRepository(
   },
   placementOptions: { fourSkills?: boolean; publicRoot?: string } = {
     fourSkills: true,
+  },
+  zeroStartOptions: { enabled: boolean } = {
+    enabled: false,
   },
 ) {
   const lessonSearchCache = new Map<
@@ -328,11 +365,20 @@ export async function createLearningRepository(
       ]);
     }
   });
+  if (zeroStartOptions.enabled) await installZeroStartCourses(db);
   await installVaultLessons(db);
   await migrateStreaks(db);
   await db.query("INSERT INTO learning_streak_accounts(user_id,timezone) SELECT user_id,timezone FROM learner_timezones ON CONFLICT(user_id) DO NOTHING");
   await db.migrate("learning-streak-attempt-zone-v5a-001", "ALTER TABLE learning_attempts ADD COLUMN streak_timezone TEXT,ADD COLUMN streak_timezone_revision INTEGER");
   await migratePet(db);
+  await db.migrate(
+    "learning-adaptive-preferences-001",
+    `CREATE TABLE IF NOT EXISTS learning_adaptive_preferences (
+      user_id UUID PRIMARY KEY,
+      onboarding_mode TEXT NOT NULL DEFAULT 'zero_start' CHECK (onboarding_mode IN ('zero_start','standard')),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    )`,
+  );
   let vaultPublishedSignature: string | undefined;
   let vaultInstallation: Promise<number> | undefined;
   async function ensureVaultLessons() {
@@ -1085,6 +1131,17 @@ export async function createLearningRepository(
           ],
         )
       ).rows[0]!;
+      if (
+        isZeroStartCourse(input.courseId) &&
+        (await hasCourseAccessSchema(db))
+      ) {
+        await db.query(
+          `INSERT INTO course_access_grants(user_id,target_course_id,source_course_id,source_attempt_id,source_kind,policy_revision)
+           VALUES ($1,$2,$2,NULL,'legacy','zero-start-v1')
+           ON CONFLICT(user_id,target_course_id) DO NOTHING`,
+          [principal.userId, input.courseId],
+        );
+      }
       return viewEnrollment(
         await ownedEnrollment(db, principal.userId, row.course_id),
       );
@@ -1128,6 +1185,47 @@ export async function createLearningRepository(
       return viewEnrollment(
         await ownedEnrollment(db, principal.userId, row.course_id),
       );
+    },
+    async adaptivePreferences(principal: Principal): Promise<{
+      onboardingMode: "zero_start" | "standard";
+      updatedAt: string | null;
+    }> {
+      const row = (
+        await db.query<{ onboarding_mode: string; updated_at: Date }>(
+          "SELECT onboarding_mode, updated_at FROM learning_adaptive_preferences WHERE user_id=$1",
+          [principal.userId],
+        )
+      ).rows[0];
+      return {
+        onboardingMode:
+          row?.onboarding_mode === "standard" ? "standard" : "zero_start",
+        updatedAt: row?.updated_at
+          ? new Date(row.updated_at).toISOString()
+          : null,
+      };
+    },
+    async saveAdaptivePreferences(
+      principal: Principal,
+      input: { onboardingMode: "zero_start" | "standard" },
+    ): Promise<{
+      onboardingMode: "zero_start" | "standard";
+      updatedAt: string;
+    }> {
+      const row = (
+        await db.query<{ onboarding_mode: string; updated_at: Date }>(
+          `INSERT INTO learning_adaptive_preferences(user_id, onboarding_mode, updated_at)
+           VALUES ($1, $2, now())
+           ON CONFLICT (user_id) DO UPDATE
+           SET onboarding_mode=EXCLUDED.onboarding_mode, updated_at=now()
+           RETURNING onboarding_mode, updated_at`,
+          [principal.userId, input.onboardingMode],
+        )
+      ).rows[0]!;
+      return {
+        onboardingMode:
+          row.onboarding_mode === "standard" ? "standard" : "zero_start",
+        updatedAt: new Date(row.updated_at).toISOString(),
+      };
     },
     async issue(
       principal: Principal,

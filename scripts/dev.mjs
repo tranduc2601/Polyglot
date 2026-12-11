@@ -30,6 +30,7 @@ async function main() {
   }
 
   if (existsSync(".env")) loadEnvFile(".env");
+  process.env.ZERO_START_BOOT_ENABLED ??= "1";
   if (!process.env.INTERNAL_SECRET) {
     const secret = randomBytes(48).toString("hex");
     appendFileSync(".env", `\nINTERNAL_SECRET=${secret}\n`);

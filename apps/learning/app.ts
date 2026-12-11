@@ -59,6 +59,7 @@ export async function createLearningApp({
   },
   examObservations = { enabled: process.env.EXAM_OBSERVATIONS_ENABLED === "1" },
   placement = { fourSkills: true },
+  zeroStart = { enabled: process.env.ZERO_START_BOOT_ENABLED === "1" },
   testbank = {},
 }: {
   db: Database;
@@ -73,12 +74,18 @@ export async function createLearningApp({
     speech?: SpeechProvider;
     pronunciation?: PlacementPronunciation;
   };
-  testbank?: { root?: string };
+  zeroStart?: { enabled: boolean };
+  testbank?: { root?: string; errataPath?: string | null };
 }) {
-  const repository = await createLearningRepository(db, courseCheckpoints, {
-    ...placement,
-    publicRoot: placement.publicRoot ?? courseCheckpoints.publicRoot,
-  });
+  const repository = await createLearningRepository(
+    db,
+    courseCheckpoints,
+    {
+      ...placement,
+      publicRoot: placement.publicRoot ?? courseCheckpoints.publicRoot,
+    },
+    zeroStart,
+  );
   void preloadWritingCharacterIndex();
   const work = await createProductiveWorkRepository(db);
   const app = createService("learning", db, 262144, { internalSecret: secret });
@@ -161,7 +168,7 @@ export async function createLearningApp({
   );
   app.addHook("onSend", async (request, reply, payload) => {
     if (
-      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|work|time|pet)(?:[/?]|$)/.test(
+      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|adaptive-preferences|work|time|pet)(?:[/?]|$)/.test(
         request.url,
       )
     )
@@ -732,6 +739,25 @@ export async function createLearningApp({
       examActive: await repository.activeExam(principalOf(request, secret)),
     },
   }));
+  app.get("/v1/adaptive-preferences", async (request) => ({
+    data: await repository.adaptivePreferences(principalOf(request, secret)),
+  }));
+  app.put<{ Body: { onboardingMode: "zero_start" | "standard" } }>(
+    "/v1/adaptive-preferences",
+    {
+      schema: {
+        body: objectSchema({
+          onboardingMode: { type: "string", enum: ["zero_start", "standard"] },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await repository.saveAdaptivePreferences(
+        principalOf(request, secret),
+        request.body,
+      ),
+    }),
+  );
   app.get("/v1/admin/languages", async (request) => {
     requireRole(principalOf(request, secret), "editor");
     return { data: await repository.languages() };

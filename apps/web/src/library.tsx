@@ -8,6 +8,7 @@ import {
 } from "./api.js";
 import { useApp } from "./context.js";
 import { assistantCopy } from "./assistant-copy.js";
+import { unlockAllFeaturesLabel } from "./onboarding-state.js";
 import { Alert, Empty, LoadState, ValidatedForm } from "./ui.js";
 import type {
   VaultCategory,
@@ -416,7 +417,14 @@ const CURATED_FALLBACKS: VaultResource[] = [
 ];
 
 export function Library() {
-  const { t, locale, go, activeCourseLanguage } = useApp();
+  const {
+    t,
+    locale,
+    go,
+    activeCourseLanguage,
+    beginnerDisclosureActive,
+    changeOnboardingMode,
+  } = useApp();
   const c = copy[locale] || copy.vi;
   const searchInputId = useId();
   const courseLang: VaultLanguage = activeCourseLanguage === "zh" ? "zh" : "en";
@@ -486,8 +494,10 @@ export function Library() {
       levels = ["A1-A2", "HSK1-3"];
     } else if (activeLevelGroup === "intermediate") {
       levels = ["B1-B2", "HSK4-6"];
-    } else if (activeLevelGroup === "advanced") {
+    } else if (activeLevelGroup === "advanced" && !beginnerDisclosureActive) {
       levels = ["C1-C2", "HSK7-9", "VSTEP1-6"];
+    } else if (beginnerDisclosureActive) {
+      levels = ["A1-A2", "B1-B2", "HSK1-3", "HSK4-6"];
     }
 
     const queryQ = searchTerm.trim() ? searchTerm.trim().slice(0, 160) : undefined;
@@ -501,6 +511,7 @@ export function Library() {
           language: activeLanguage !== "all" ? [activeLanguage] : undefined,
           level: levels,
           skillTags: selectedSkills.length ? selectedSkills : undefined,
+          ...(beginnerDisclosureActive ? { includeAcademicDrafts: false } : {}),
           page,
           pageSize: safePageSize,
         },
@@ -528,6 +539,11 @@ export function Library() {
       }
       // Fallback adapter: Filter curated items locally
       let filtered = CURATED_FALLBACKS;
+      if (beginnerDisclosureActive) {
+        filtered = filtered.filter(
+          (i) => i.level !== "C1-C2" && i.level !== "HSK7-9",
+        );
+      }
       if (activeCategory !== "all") {
         filtered = filtered.filter((i) => i.category === activeCategory);
       }
@@ -581,7 +597,7 @@ export function Library() {
     return () => {
       searchController.current?.abort();
     };
-  }, [searchTerm, activeCategory, activeLanguage, activeLevelGroup, selectedSkills, page]);
+  }, [searchTerm, activeCategory, activeLanguage, activeLevelGroup, selectedSkills, page, beginnerDisclosureActive]);
 
   // Reset page to 1 when filters change
   function updateFilter<T>(setter: (val: T) => void, val: T) {
@@ -758,6 +774,16 @@ export function Library() {
                 <BookOpenText size={14} weight="bold" />
                 <span>{t("courses")}</span>
               </button>
+              {beginnerDisclosureActive && changeOnboardingMode && (
+                <button
+                  type="button"
+                  className="vault-ribbon-sync-btn"
+                  data-testid="library-unlock-all-btn"
+                  onClick={() => changeOnboardingMode("standard")}
+                >
+                  <span>{unlockAllFeaturesLabel(locale)}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -815,7 +841,9 @@ export function Library() {
             <option value="all">{c.allLevels}</option>
             <option value="foundation">{c.levelFoundation}</option>
             <option value="intermediate">{c.levelIntermediate}</option>
-            <option value="advanced">{c.levelAdvanced}</option>
+            {!beginnerDisclosureActive && (
+              <option value="advanced">{c.levelAdvanced}</option>
+            )}
           </select>
 
           <button

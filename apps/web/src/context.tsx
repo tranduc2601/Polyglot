@@ -8,6 +8,7 @@ import type {
 } from "../../../packages/contracts/index.js";
 import type { ThemePreset } from "./theme.js";
 import type { CopyKey } from "./i18n.js";
+import type { OnboardingMode } from "./onboarding-state.js";
 
 export type AppContextValue = {
   locale: Locale;
@@ -31,6 +32,11 @@ export type AppContextValue = {
   activeCourseLanguage?: string;
   setActiveCourseLanguage?: (lang: string) => void;
   streakDays?: number;
+  onboardingMode?: OnboardingMode;
+  completedZeroStartLessons?: number;
+  beginnerDisclosureActive?: boolean;
+  changeOnboardingMode?: (value: OnboardingMode) => void;
+  setCompletedZeroStartLessons?: (count: number) => void;
 };
 export const AppContext = createContext<AppContextValue | null>(null);
 export const useApp = () => useContext(AppContext)!;

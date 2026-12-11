@@ -58,10 +58,16 @@ import { AppIcon } from "./app-icons.js";
 import { LivingFlameEffect } from "./living-flame-effect.js";
 import { TimezoneSettings } from "./timezone-settings.js";
 import { VoiceProfilePicker } from "./voice-profile-picker.js";
+import {
+  countCompletedZeroStartLessons,
+  unlockAllFeaturesLabel,
+  ZERO_START_COURSE_IDS,
+} from "./onboarding-state.js";
 export { type EnrollmentFocus, ENROLLMENT_FOCUS_CONFIG };
 
 function courseLevelRank(level: string): number {
   const norm = level.trim().toLowerCase();
+  if (norm === "a0" || norm === "hsk 0" || norm === "hsk0") return -1;
   if (norm === "foundation") return 0;
   if (norm === "a1") return 1;
   if (norm === "a2") return 2;
@@ -139,7 +145,15 @@ function DirectActionDeck({
   state: ReturnType<typeof useData<DashboardData>>;
   catalog: ReturnType<typeof useData<Course[]>>;
 }) {
-  const { locale, go, revision, activeCourseLanguage, user } = useApp();
+  const {
+    locale,
+    go,
+    revision,
+    activeCourseLanguage,
+    user,
+    beginnerDisclosureActive,
+    changeOnboardingMode,
+  } = useApp();
   const lang = activeCourseLanguage || "en";
   const studyPlan = useData<StudyPlan>("/study-plan", revision);
 
@@ -316,10 +330,21 @@ function DirectActionDeck({
   };
 
   const focusConfig = ENROLLMENT_FOCUS_CONFIG[locale] || ENROLLMENT_FOCUS_CONFIG.vi;
-  const currentFocusOption = focusConfig.options.find((o) => o.id === selectedFocus) || focusConfig.options[0]!;
+  const visibleFocusOptions = beginnerDisclosureActive
+    ? focusConfig.options.filter((o) => o.id !== "exam" && o.id !== "workplace")
+    : focusConfig.options;
+  const effectiveFocus: EnrollmentFocus =
+    beginnerDisclosureActive &&
+    (selectedFocus === "exam" || selectedFocus === "workplace")
+      ? "smart_auto"
+      : selectedFocus;
+  const currentFocusOption =
+    visibleFocusOptions.find((o) => o.id === effectiveFocus) ||
+    visibleFocusOptions[0] ||
+    focusConfig.options[0]!;
   const topPriorityRec = priorityRecommendations.length > 0 ? priorityRecommendations[0]! : null;
 
-  // Dynamic primary CTA destination, label, and action strictly bound to selectedFocus
+  // Dynamic primary CTA destination, label, and action strictly bound to effectiveFocus
   let primaryCtaTarget = `lesson/${targetLessonId}`;
   let primaryCtaLabel =
     locale === "vi"
@@ -329,7 +354,7 @@ function DirectActionDeck({
         : `Start Learning: ${lessonTitle}`;
   let primaryCtaIcon = <Play size={20} weight="fill" />;
 
-  if (selectedFocus === "exam") {
+  if (effectiveFocus === "exam") {
     primaryCtaTarget = "mock-exams";
     primaryCtaLabel =
       locale === "vi"
@@ -338,7 +363,7 @@ function DirectActionDeck({
           ? "进入全真模拟考场 (Mock Exams)"
           : "Enter Mock Exams Bank";
     primaryCtaIcon = <Target size={20} weight="fill" />;
-  } else if (selectedFocus === "communication") {
+  } else if (effectiveFocus === "communication") {
     primaryCtaTarget = `lesson/${targetLessonId}#lesson-pronunciation`;
     primaryCtaLabel =
       locale === "vi"
@@ -347,7 +372,7 @@ function DirectActionDeck({
           ? `语音与口型强化: ${lessonTitle}`
           : `Phonetics & Pronunciation: ${lessonTitle}`;
     primaryCtaIcon = <SpeakerHigh size={20} weight="fill" />;
-  } else if (selectedFocus === "academic") {
+  } else if (effectiveFocus === "academic") {
     primaryCtaTarget = `lesson/${targetLessonId}#lesson-writing`;
     primaryCtaLabel =
       locale === "vi"
@@ -356,7 +381,7 @@ function DirectActionDeck({
           ? `学术三步写作训练: ${lessonTitle}`
           : `3-Step Academic Writing: ${lessonTitle}`;
     primaryCtaIcon = <BookOpen size={20} weight="fill" />;
-  } else if (selectedFocus === "workplace") {
+  } else if (effectiveFocus === "workplace") {
     primaryCtaTarget = "library";
     primaryCtaLabel =
       locale === "vi"
@@ -365,7 +390,7 @@ function DirectActionDeck({
           ? "进入专业主题资源库 (Vault)"
           : "Open Topic Vault";
     primaryCtaIcon = <Compass size={20} weight="fill" />;
-  } else if (selectedFocus === "smart_auto" && topPriorityRec) {
+  } else if (effectiveFocus === "smart_auto" && topPriorityRec) {
     if (topPriorityRec.skill === "speaking") {
       primaryCtaTarget = `lesson/${targetLessonId}#lesson-pronunciation`;
       primaryCtaLabel =
@@ -387,9 +412,35 @@ function DirectActionDeck({
     }
   }
 
-  if (!targetLessonId && selectedFocus !== "exam" && selectedFocus !== "workplace") {
-    primaryCtaTarget = enrollment ? `courses/${enrollment.courseId}` : "courses";
-    primaryCtaLabel = locale === "vi" ? "Chọn hoặc mở khóa học" : locale === "zh" ? "选择或打开课程" : "Choose or open a course";
+  if (!targetLessonId && effectiveFocus !== "exam" && effectiveFocus !== "workplace") {
+    const zeroStartCourse =
+      beginnerDisclosureActive && !enrollment
+        ? catalog.data?.find(
+            (c) => ZERO_START_COURSE_IDS.has(c.id) && c.language === lang,
+          )
+        : undefined;
+    primaryCtaTarget = enrollment
+      ? `courses/${enrollment.courseId}`
+      : zeroStartCourse
+        ? `courses/${zeroStartCourse.id}`
+        : "courses";
+    primaryCtaLabel = enrollment
+      ? locale === "vi"
+        ? "Mở khóa học hiện tại"
+        : locale === "zh"
+          ? "打开当前课程"
+          : "Open current course"
+      : zeroStartCourse
+        ? locale === "vi"
+          ? `Bắt đầu từ số 0 (${zeroStartCourse.level})`
+          : locale === "zh"
+            ? `零基础快速入门 (${zeroStartCourse.level})`
+            : `Zero-Start Survival (${zeroStartCourse.level})`
+        : locale === "vi"
+          ? "Chọn hoặc mở khóa học"
+          : locale === "zh"
+            ? "选择或打开课程"
+            : "Choose or open a course";
   }
 
   return (
@@ -489,13 +540,13 @@ function DirectActionDeck({
         </div>
 
         <div className="focus-pills-track" role="tablist" aria-label={focusConfig.title}>
-          {focusConfig.options.map((opt) => (
+          {visibleFocusOptions.map((opt) => (
             <button
               key={opt.id}
               type="button"
               role="tab"
-              aria-selected={selectedFocus === opt.id}
-              className={`focus-pill-btn ${selectedFocus === opt.id ? "active" : ""}`}
+              aria-selected={effectiveFocus === opt.id}
+              className={`focus-pill-btn ${effectiveFocus === opt.id ? "active" : ""}`}
               onClick={() => handleSelectFocus(opt.id)}
               data-testid={`focus-pill-${opt.id}`}
               title={opt.desc}
@@ -521,6 +572,16 @@ function DirectActionDeck({
           <span>{primaryCtaLabel}</span>
           <ArrowRight size={18} weight="bold" />
         </button>
+        {beginnerDisclosureActive && changeOnboardingMode && (
+          <button
+            type="button"
+            className="secondary-btn"
+            data-testid="study-unlock-all-btn"
+            onClick={() => changeOnboardingMode("standard")}
+          >
+            {unlockAllFeaturesLabel(locale)}
+          </button>
+        )}
       </div>
         </div>
 
@@ -718,7 +779,14 @@ function PetVitalChip() {
 }
 
 export function Dashboard() {
-  const { t, locale, user, go, revision, presentationMode } = useApp();
+  const {
+    t,
+    locale,
+    user,
+    go,
+    revision,
+    setCompletedZeroStartLessons,
+  } = useApp();
 
   const state = useData<DashboardData>(user ? "/dashboard" : "", revision),
     catalog = useData<Course[]>("/courses");
@@ -730,6 +798,14 @@ export function Dashboard() {
       mistakes: number;
     }[]
   >(user ? "/review" : "", revision);
+
+  useEffect(() => {
+    if (state.data?.enrollments) {
+      setCompletedZeroStartLessons?.(
+        countCompletedZeroStartLessons(state.data.enrollments),
+      );
+    }
+  }, [state.data?.enrollments, setCompletedZeroStartLessons]);
 
   useEffect(() => {
     if (typeof state.data?.streak === "number") {
@@ -869,9 +945,28 @@ export function Dashboard() {
   );
 }
 export function Catalog() {
-  const { t, locale, go, user, revision, activeCourseLanguage, setActiveCourseLanguage } = useApp();
+  const {
+    t,
+    locale,
+    go,
+    user,
+    revision,
+    activeCourseLanguage,
+    setActiveCourseLanguage,
+    beginnerDisclosureActive,
+    changeOnboardingMode,
+    setCompletedZeroStartLessons,
+  } = useApp();
   const state = useData<Course[]>("/courses");
   const enrolled = useData<Enrollment[]>(user ? "/enrollments" : "", revision);
+
+  useEffect(() => {
+    if (enrolled.data) {
+      setCompletedZeroStartLessons?.(
+        countCompletedZeroStartLessons(enrolled.data),
+      );
+    }
+  }, [enrolled.data, setCompletedZeroStartLessons]);
   const c = learnerCopy(locale);
   const [language, setLanguage] = useState(() => {
     if (activeCourseLanguage === "en" || activeCourseLanguage === "zh") {
@@ -1070,15 +1165,15 @@ export function Catalog() {
               <h2>
                 {selected === "zh"
                   ? locale === "vi"
-                    ? "Lộ trình tự học Tiếng Trung (HSK 1–6+)"
+                    ? "Lộ trình tự học Tiếng Trung (HSK 0–6+)"
                     : locale === "zh"
-                      ? "中文自学进阶路线（HSK 1–6+）"
-                      : "Chinese Self-Study Path (HSK 1–6+)"
+                      ? "中文自学进阶路线（HSK 0–6+）"
+                      : "Chinese Self-Study Path (HSK 0–6+)"
                   : locale === "vi"
-                    ? "Lộ trình tự học Tiếng Anh (Nền tảng → CEFR C2)"
+                    ? "Lộ trình tự học Tiếng Anh (A0 → CEFR C2)"
                     : locale === "zh"
-                      ? "英语自学进阶路线（基础入门 → CEFR C2）"
-                      : "English Self-Study Path (Foundation → CEFR C2)"}
+                      ? "英语自学进阶路线（零基础 A0 → CEFR C2）"
+                      : "English Self-Study Path (Zero-Start A0 → CEFR C2)"}
               </h2>
               <p className="muted">
                 {locale === "vi"
@@ -1088,6 +1183,16 @@ export function Catalog() {
                     : "Start at your current band and pair core readings with listening, shadowing, active recall quizzes, and free sentence practice."}
               </p>
             </div>
+            {beginnerDisclosureActive && changeOnboardingMode && (
+              <button
+                type="button"
+                className="secondary-btn"
+                data-testid="catalog-unlock-all-btn"
+                onClick={() => changeOnboardingMode("standard")}
+              >
+                {unlockAllFeaturesLabel(locale)}
+              </button>
+            )}
           </div>
           <div className="mastery-path-steps">
             {(state.data ?? [])

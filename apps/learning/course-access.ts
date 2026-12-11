@@ -10,6 +10,15 @@ import type { CourseAccessState } from "../../packages/contracts/course-checkpoi
 import { diagnosticLevel } from "./diagnostic.js";
 import { ownedEnrollment } from "./enrollment-state.js";
 
+export const ZERO_START_COURSE_IDS = new Set([
+  "en-a0-survival",
+  "zh-hsk0-survival",
+]);
+
+export function isZeroStartCourse(courseId: string): boolean {
+  return ZERO_START_COURSE_IDS.has(courseId);
+}
+
 export async function hasCourseAccessSchema(client: SqlClient) {
   return (
     (
@@ -26,6 +35,7 @@ export async function entryAssessmentRequired(
   courseId: string,
   placementLevel: number | null,
 ) {
+  if (isZeroStartCourse(courseId)) return false;
   if (placementLevel !== null) return false;
   if (!userId) return true;
   return (
@@ -44,6 +54,7 @@ export async function requireCourseAccess(
   principal: Pick<Principal, "userId" | "role"> | undefined,
   courseId: string,
 ) {
+  if (isZeroStartCourse(courseId)) return;
   if (
     !(await hasCourseAccessSchema(client)) ||
     (principal && principal.role !== "learner")
@@ -72,6 +83,23 @@ export async function courseAccessState(
   courseId: string,
 ): Promise<CourseAccessState | undefined> {
   if (!(await hasCourseAccessSchema(client))) return undefined;
+  if (isZeroStartCourse(courseId)) {
+    const exists = (
+      await client.query<{ id: string }>(
+        "SELECT id FROM courses WHERE id=$1 AND published",
+        [courseId],
+      )
+    ).rows[0];
+    if (!exists)
+      throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
+    return {
+      state: "granted",
+      minimumLevel: 1,
+      placementLevel: null,
+      entryAssessmentRequired: false,
+      recommendedCourseId: null,
+    };
+  }
   const row = (
     await client.query<{
       id: string | null;

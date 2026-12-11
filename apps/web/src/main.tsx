@@ -17,6 +17,14 @@ import { discardAccountObservations } from "./exam-outbox.js";
 import { discardAccountReviewRequests } from "./exam-review-pending.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 import {
+  disclosureVisibility,
+  readOnboardingMode,
+  shouldShowNavRoute,
+  unlockAllFeaturesLabel,
+  writeOnboardingMode,
+  type OnboardingMode,
+} from "./onboarding-state.js";
+import {
   BookOpen,
   House,
   PawPrint,
@@ -249,6 +257,19 @@ function App() {
     },
   );
   const [pendingPreferences, setPendingPreferences] = useState(0);
+  const [onboardingMode, setOnboardingMode] = useState<OnboardingMode>(() =>
+    readOnboardingMode(null),
+  );
+  const [completedZeroStartLessons, setCompletedZeroStartLessons] = useState(0);
+  const navDisclosure = useMemo(
+    () =>
+      disclosureVisibility({
+        onboardingMode,
+        completedZeroStartLessons,
+      }),
+    [onboardingMode, completedZeroStartLessons],
+  );
+  const beginnerDisclosureActive = navDisclosure.beginnerOnly;
 
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
 
@@ -353,6 +374,9 @@ function App() {
     setPresentationMode(nextPresentation);
     paintPresentationMode(nextPresentation);
     rememberPresentationMode(user?.id ?? null, nextPresentation);
+
+    setOnboardingMode(readOnboardingMode(user?.id ?? null));
+    setCompletedZeroStartLessons(0);
   }, [user?.id, booting]);
   useLayoutEffect(() => {
     if (booting) return;
@@ -612,6 +636,16 @@ function App() {
     paintThemePreset(next);
     rememberThemePreset(userId, next);
   }
+  function changeOnboardingMode(next: OnboardingMode) {
+    const userId = user?.id ?? null;
+    setOnboardingMode(next);
+    writeOnboardingMode(userId, next);
+    if (userId) {
+      void api("/adaptive-preferences", "PUT", { onboardingMode: next }).catch(
+        () => {},
+      );
+    }
+  }
   async function changePresentationMode(next: PresentationMode) {
     if (!isPresentationMode(next)) return;
     const userId = user?.id ?? null;
@@ -740,6 +774,11 @@ function App() {
             activeCourseLanguage,
             setActiveCourseLanguage: switchActiveCourseLanguage,
             streakDays,
+            onboardingMode,
+            completedZeroStartLessons,
+            beginnerDisclosureActive,
+            changeOnboardingMode,
+            setCompletedZeroStartLessons,
           }
         : null,
     [
@@ -755,6 +794,9 @@ function App() {
       pendingPreferences,
       activeCourseLanguage,
       streakDays,
+      onboardingMode,
+      completedZeroStartLessons,
+      beginnerDisclosureActive,
     ],
   );
   const handleAuthenticatedUser = (u: User) => {
@@ -1031,7 +1073,9 @@ function App() {
             </button>
           </div>
           <nav>
-            {navigation.map(([route, label, Icon]) => (
+            {navigation
+              .filter(([route]) => shouldShowNavRoute(route, navDisclosure))
+              .map(([route, label, Icon]) => (
               <button
                 key={route}
                 className={page === route ? "nav-item selected" : "nav-item"}
@@ -1042,6 +1086,17 @@ function App() {
                 {t(label)}
               </button>
             ))}
+            {beginnerDisclosureActive && (
+              <button
+                type="button"
+                className="nav-item"
+                data-testid="sidebar-unlock-all-btn"
+                onClick={() => changeOnboardingMode("standard")}
+              >
+                <SquaresFour size={20} weight="bold" />
+                {unlockAllFeaturesLabel(locale)}
+              </button>
+            )}
             {user.role !== "learner" && (
               <button
                 className={page === "admin" ? "nav-item selected" : "nav-item"}
@@ -1135,7 +1190,11 @@ function App() {
             {presentationMode === "cinematic" && (
               <nav className="cinematic-topbar-routes" aria-label={locale === "vi" ? "Điều hướng nhanh 3D" : locale === "zh" ? "3D 快捷导航" : "3D route navigation"}>
                 {navigation
-                  .filter(([route]) => CINEMATIC_TOPBAR_ROUTES.has(route))
+                  .filter(
+                    ([route]) =>
+                      CINEMATIC_TOPBAR_ROUTES.has(route) &&
+                      shouldShowNavRoute(route, navDisclosure),
+                  )
                   .map(([route, label, Icon]) => (
                   <button
                     key={route}

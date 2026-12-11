@@ -8,7 +8,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { lessons } from "../apps/learning/content.js";
+import { allLessons } from "../apps/learning/content.js";
 import { buildAudioCatalog } from "./audio-catalog.js";
 import type { ContentLesson } from "../apps/learning/content.js";
 
@@ -38,7 +38,7 @@ const historical = historicalPath
   : [];
 if (!Array.isArray(historical))
   throw Error("Historical published lessons must be an array");
-const catalog = buildAudioCatalog(lessons, retained, historical);
+const catalog = buildAudioCatalog(allLessons, retained, historical);
 const temporary = `${destination}.${process.pid}.tmp`;
 let descriptor: number | null = openSync(temporary, "wx");
 try {

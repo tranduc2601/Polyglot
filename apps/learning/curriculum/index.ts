@@ -13,6 +13,8 @@ import * as zh6 from "./zh-6.js";
 import * as zh7 from "./zh-7.js";
 import * as zh8 from "./zh-8.js";
 import * as zh9 from "./zh-9.js";
+import * as enA0Survival from "./en-a0-survival.js";
+import * as zhHsk0Survival from "./zh-hsk0-survival.js";
 const complete = [
   a1,
   a2,
@@ -32,3 +34,10 @@ const complete = [
 ];
 export const curriculumCourses = complete.map((module) => module.course);
 export const curriculumLessons = complete.flatMap((module) => module.lessons);
+
+const zeroStartModules = [enA0Survival, zhHsk0Survival];
+
+export const zeroStartCourses = zeroStartModules.map((module) => module.course);
+export const zeroStartLessons = zeroStartModules.flatMap(
+  (module) => module.lessons,
+);

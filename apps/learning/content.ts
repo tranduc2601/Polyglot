@@ -3,7 +3,12 @@ import type {
   Lesson,
   Question,
 } from "../../packages/contracts/index.js";
-import { curriculumCourses, curriculumLessons } from "./curriculum/index.js";
+import {
+  curriculumCourses,
+  curriculumLessons,
+  zeroStartCourses,
+  zeroStartLessons,
+} from "./curriculum/index.js";
 import { withWritingProgression } from "./curriculum/writing-progression.js";
 import { withFoundationWriting } from "./curriculum/foundation-writing.js";
 import { withPhoneticAnnotations } from "./curriculum/phonetic-annotations.js";
@@ -450,6 +455,18 @@ for (const course of courses) {
   ).length;
   course.description = courseDescription(course);
 }
+
+export { zeroStartCourses, zeroStartLessons };
+export const annotatedZeroStartLessons: ContentLesson[] =
+  zeroStartLessons.map(withPhoneticAnnotations);
+export const allCourses: Course[] = [
+  ...zeroStartCourses.map((course) => ({ ...course })),
+  ...courses,
+];
+export const allLessons: ContentLesson[] = [
+  ...annotatedZeroStartLessons,
+  ...lessons,
+];
 export function publicLesson(lesson: ContentLesson): Lesson {
   const {
     fourSkills: _fourSkills,

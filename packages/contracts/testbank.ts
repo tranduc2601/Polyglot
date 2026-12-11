@@ -55,6 +55,7 @@ export interface MockExamQuery {
   q?: string;
   sourcePath?: string;
   language?: string;
+  includePartial?: boolean;
   page?: number;
   pageSize?: number;
 }

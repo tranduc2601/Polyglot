@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import {
   BookOpen,
   ClockCounterClockwise,
@@ -16,7 +16,9 @@ import {
 } from "@phosphor-icons/react";
 import type { Locale, User } from "../../../packages/contracts/index.js";
 import { AppIcon } from "./app-icons.js";
+import { AppContext } from "./context.js";
 import { translator, type CopyKey } from "./i18n.js";
+import { unlockAllFeaturesLabel } from "./onboarding-state.js";
 
 const PRIMARY_ITEMS: [string, CopyKey, typeof House][] = [
   ["home", "home", House],
@@ -52,6 +54,13 @@ export function FloatingGlassDock({
   locale,
   onOpenLookup,
 }: FloatingGlassDockProps) {
+  const appContext = useContext(AppContext);
+  const beginnerOnly = Boolean(appContext?.beginnerDisclosureActive);
+  const visibleSecondaryItems = beginnerOnly
+    ? SECONDARY_ITEMS.filter(
+        ([route]) => route !== "rankings" && route !== "mock-exams",
+      )
+    : SECONDARY_ITEMS;
   const t = translator(locale);
   const [menuOpen, setMenuOpen] = useState(false);
   const dockRef = useRef<HTMLElement>(null);
@@ -134,7 +143,7 @@ export function FloatingGlassDock({
           </div>
 
           <div className="basic-popover-grid">
-            {SECONDARY_ITEMS.map(([route, labelKey, Icon]) => {
+            {visibleSecondaryItems.map(([route, labelKey, Icon]) => {
               const active = normalizedPage === route;
               const text = t(labelKey);
               return (
@@ -182,6 +191,19 @@ export function FloatingGlassDock({
               <MagnifyingGlass size={15} weight="bold" aria-hidden="true" />
               <span>{lookupLabel}</span>
             </button>
+            {beginnerOnly && appContext?.changeOnboardingMode && (
+              <button
+                type="button"
+                className="basic-popover-utility"
+                data-testid="dock-unlock-all-btn"
+                onClick={() => {
+                  closeMenu();
+                  appContext.changeOnboardingMode?.("standard");
+                }}
+              >
+                <span>{unlockAllFeaturesLabel(locale)}</span>
+              </button>
+            )}
             <button
               type="button"
               className="basic-popover-logout"

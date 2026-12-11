@@ -9,10 +9,12 @@ import {
   vaultLevels,
   vaultCategories,
   vaultSkills,
+  vaultQualityTiers,
   type VaultQuery,
   type VaultResource,
   type VaultCategory,
   type VaultLevel,
+  type VaultQualityTier,
   type VaultPage,
   type VaultResourceDetail,
 } from "../../packages/contracts/vault.js";
@@ -537,6 +539,43 @@ function categoryPriority(cat: VaultCategory): number {
   }
 }
 
+function inferQualityTier(
+  item: VaultResource,
+  category: VaultCategory,
+): VaultQualityTier {
+  if (item.qualityTier && vaultQualityTiers.includes(item.qualityTier)) {
+    return item.qualityTier;
+  }
+  if (
+    item.sourcePath.startsWith("graded-readers/") ||
+    item.sourcePath.includes("/graded-readers/")
+  ) {
+    return "graded-core";
+  }
+  if (category === "exam-testbank" || /^testbank-/i.test(item.sourcePath)) {
+    return "exam-source";
+  }
+  return "ai-academic-draft";
+}
+
+function estimateReadingMinutes(
+  item: VaultResource,
+  qualityTier: VaultQualityTier,
+): number {
+  if (
+    typeof item.readingMinutes === "number" &&
+    Number.isFinite(item.readingMinutes) &&
+    item.readingMinutes >= 1
+  ) {
+    return Math.round(item.readingMinutes);
+  }
+  const lineSpan = Math.max(1, item.endLine - item.startLine + 1);
+  if (qualityTier === "graded-core") {
+    return Math.max(4, Math.min(12, Math.round(lineSpan / 10)));
+  }
+  return Math.max(3, Math.min(25, Math.round(lineSpan / 18)));
+}
+
 function normalizeVaultCatalogItem(
   item: VaultResource,
   normTopic: string,
@@ -578,11 +617,16 @@ function normalizeVaultCatalogItem(
     }
   }
 
+  const qualityTier = inferQualityTier(item, category);
+  const readingMinutes = estimateReadingMinutes(item, qualityTier);
+
   return category === item.category &&
     level === item.level &&
-    levels === item.levels
+    levels === item.levels &&
+    qualityTier === item.qualityTier &&
+    readingMinutes === item.readingMinutes
     ? item
-    : { ...item, category, level, levels };
+    : { ...item, category, level, levels, qualityTier, readingMinutes };
 }
 
 function publicResource(item: VaultResource): VaultResource {
@@ -734,6 +778,8 @@ export function createVaultStore({
         levels = selections(query.level, vaultLevels);
       const categories = selections(query.category, vaultCategories),
         skills = selections(query.skillTags, vaultSkills);
+      const qualityTiers = selections(query.qualityTier, vaultQualityTiers);
+      const includeAcademicDrafts = query.includeAcademicDrafts !== false;
       const rawQ = query.q?.trim() ?? "";
       const expanded = rawQ ? expandMultilingualQuery(rawQ) : null;
       const data = await catalog();
@@ -744,6 +790,10 @@ export function createVaultStore({
           levels.some((level) => item.levels.includes(level))) &&
         (!categories.length || categories.includes(item.category)) &&
         skills.every((skill) => item.skillTags.includes(skill)) &&
+        (!qualityTiers.length ||
+          (item.qualityTier !== undefined &&
+            qualityTiers.includes(item.qualityTier))) &&
+        (includeAcademicDrafts || item.qualityTier !== "ai-academic-draft") &&
         (!query.kind || query.kind === item.kind);
 
       let matched: VaultResource[];
@@ -892,6 +942,8 @@ type VaultHttpQuery = {
   level?: string;
   category?: string;
   skillTags?: string;
+  qualityTier?: string;
+  includeAcademicDrafts?: boolean | string;
   kind?: "document" | "section";
   page?: number;
   pageSize?: number;
@@ -916,6 +968,8 @@ export function registerVaultRoutes(
             level: filters,
             category: filters,
             skillTags: filters,
+            qualityTier: filters,
+            includeAcademicDrafts: { type: "boolean" },
             kind: { type: "string", enum: ["document", "section"] },
             page: { type: "integer", minimum: 1, maximum: 100000 },
             pageSize: { type: "integer", minimum: 1, maximum: 100 },
@@ -927,7 +981,15 @@ export function registerVaultRoutes(
     async (request, reply) => {
       principalOf(request, secret);
       reply.header("cache-control", "private, no-store");
-      const { language, level, category, skillTags, ...query } = request.query;
+      const {
+        language,
+        level,
+        category,
+        skillTags,
+        qualityTier,
+        includeAcademicDrafts,
+        ...query
+      } = request.query;
       const csv = (value?: string) =>
         value === undefined ? undefined : value.split(",");
       return {
@@ -937,6 +999,14 @@ export function registerVaultRoutes(
           level: csv(level),
           category: csv(category),
           skillTags: csv(skillTags),
+          qualityTier: csv(qualityTier),
+          ...(includeAcademicDrafts !== undefined
+            ? {
+                includeAcademicDrafts:
+                  includeAcademicDrafts !== false &&
+                  includeAcademicDrafts !== "false",
+              }
+            : {}),
         } as VaultQuery),
       };
     },
