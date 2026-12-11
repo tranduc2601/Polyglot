@@ -5,6 +5,7 @@ export interface SyncAssetsOptions {
   only?: string[];
   force?: boolean;
   dryRun?: boolean;
+  includeOptional?: boolean;
   audioProfile?: "opus" | "dual";
 }
 

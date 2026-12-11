@@ -34,7 +34,8 @@
       "bytes": 1113309328,
       "targetDir": "apps/web/public",
       "extractFormat": "tar.zst",
-      "requiredFor": ["audio", "audio-wav"],
+      "optional": true,
+      "requiredFor": ["audio-wav"],
       "sentinels": [
         "audio/en/8fbfc5583e66d798f54430ae33ccae652e4b30c21cbaf64393a12cd3d949ca0a.wav"
       ]
@@ -46,7 +47,8 @@
       "bytes": 1503266454,
       "targetDir": "apps/web/public",
       "extractFormat": "tar.zst",
-      "requiredFor": ["audio", "audio-wav"],
+      "optional": true,
+      "requiredFor": ["audio-wav"],
       "sentinels": [
         "audio/zh/b5ab714dee7fb8b226c243f5d15e9294a5887290311e11009c1e18a9460c4af0.wav"
       ]

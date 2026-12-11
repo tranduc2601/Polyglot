@@ -315,6 +315,65 @@ test("syncAssets supports --only filtering, idempotent re-sync, and rejects inse
       statSync(join(repoDir, ".data", ".assets-sync-state.json")).mtimeMs,
       stateBefore,
     );
+
+    // Optional bundles are skipped by default unless includeOptional or explicit --only filter is set
+    writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        schemaVersion: 1,
+        releaseTag: "assets-v1.0.0",
+        defaultBaseUrl: pathToFileURL(distDir).href,
+        bundles: [
+          {
+            id: "vault-testbank",
+            filename: "polyglot-vault-testbank-v1.tar.zst",
+            sha256: sha256Hex(vbBytes),
+            bytes: vbBytes.length,
+            targetDir: "data",
+            extractFormat: "tar.zst",
+            requiredFor: ["vault", "testbank"],
+          },
+          {
+            id: "audio-wav-optional",
+            filename: "polyglot-audio-opus-v1.tar.zst",
+            sha256: sha256Hex(audioBytes),
+            bytes: audioBytes.length,
+            targetDir: "apps/web/public",
+            extractFormat: "tar.zst",
+            optional: true,
+            requiredFor: ["audio-wav"],
+          },
+        ],
+      }),
+    );
+    const defaultDry = await syncAssets({
+      rootDir: repoDir,
+      manifestPath,
+      baseUrl: pathToFileURL(distDir).href,
+      force: true,
+      dryRun: true,
+    });
+    assert.deepEqual(defaultDry.synced, ["vault-testbank"]);
+
+    const optDry = await syncAssets({
+      rootDir: repoDir,
+      manifestPath,
+      baseUrl: pathToFileURL(distDir).href,
+      force: true,
+      dryRun: true,
+      includeOptional: true,
+    });
+    assert.deepEqual(optDry.synced, ["vault-testbank", "audio-wav-optional"]);
+
+    const onlyOptDry = await syncAssets({
+      rootDir: repoDir,
+      manifestPath,
+      baseUrl: pathToFileURL(distDir).href,
+      only: ["audio-wav"],
+      force: true,
+      dryRun: true,
+    });
+    assert.deepEqual(onlyOptDry.synced, ["audio-wav-optional"]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -110,7 +110,7 @@ async function downloadAndVerify(bundleUrl, partPath, expectedSha256, expectedBy
     sourceStream = createReadStream(localPath);
   } else {
     const response = await fetch(bundleUrl, {
-      signal: AbortSignal.timeout(120_000),
+      signal: AbortSignal.timeout(600_000),
     });
     if (!response.ok || !response.body) {
       throw new Error(`ASSET_DOWNLOAD_FAILED: HTTP ${response.status} for ${bundleUrl.href}`);
@@ -283,6 +283,7 @@ export async function syncAssets(options) {
   const skipped = [];
   const force = Boolean(options?.force);
   const dryRun = Boolean(options?.dryRun);
+  const includeOptional = Boolean(options?.includeOptional);
 
   for (const bundle of manifest.bundles) {
     if (!bundle || typeof bundle !== "object") {
@@ -313,6 +314,8 @@ export async function syncAssets(options) {
       if (!matches) {
         continue;
       }
+    } else if (bundle.optional === true && !includeOptional) {
+      continue;
     }
 
     const targetDir = resolveTargetDir(rootDir, bundle.targetDir);
@@ -382,6 +385,7 @@ function parseCliArgs(argv) {
   let only;
   let force = false;
   let dryRun = false;
+  let includeOptional = false;
   let audioProfile = "opus";
   let manifestPath = join(repoRoot, "config", "assets-manifest.json");
   let baseUrl;
@@ -392,6 +396,8 @@ function parseCliArgs(argv) {
       force = true;
     } else if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--include-optional") {
+      includeOptional = true;
     } else if (arg.startsWith("--only=")) {
       only = arg
         .slice("--only=".length)
@@ -421,6 +427,7 @@ function parseCliArgs(argv) {
     only,
     force,
     dryRun,
+    includeOptional,
     audioProfile,
   };
 }

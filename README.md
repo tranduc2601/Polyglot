@@ -2,7 +2,7 @@
 
 Nền tảng học tiếng Anh và tiếng Trung đa ngữ (giao diện Việt / Anh / Trung), xây dựng theo kiến trúc microservices với React 19 frontend, 5 dịch vụ Fastify 5 độc lập (`gateway`, `identity`, `learning`, `community`, `tutor`) và hệ lưu trữ kép PGlite local hoặc PostgreSQL 18 theo từng domain.
 
-> Trạng thái kỹ thuật (`08/12/2026`): Dự án đang ở giai đoạn phát triển tích cực; bộ audio TTS dung lượng lớn (`~5.1 GB` WAV), dữ liệu kiểm thử cục bộ và hồ sơ QA nội bộ được loại khỏi Git để giữ repository gọn nhẹ (~67 MB uncompressed).
+> Trạng thái kỹ thuật (`11/12/2026`): Repository Git gọn nhẹ (`~50 MB` clone pack, `0` dữ liệu runtime nhúng sẵn); người cộng tác chạy 3 lệnh (`npm ci` -> `npm run assets:sync` tải `~329 MiB` Opus + Vault + Testbank + MFA JSON từ GitHub Release -> `npm run dev`) là đủ 100% tính năng không cần tạo lại audio.
 
 ## Tính năng chính
 
@@ -49,14 +49,15 @@ docs/            Tài liệu kiến trúc, hợp đồng API và runbook vận h
 
 ## Bắt đầu nhanh (Windows PowerShell)
 
-### 1. Chạy local với PGlite (không cần Docker)
+### 1. Chạy local cho người mới clone với PGlite (gọn ~329 MiB, không cần Docker)
 
 ```powershell
 npm.cmd ci
+npm.cmd run assets:sync   # Tải tự động Vault + Testbank + Errata Overlay (~35.4 MiB) và Opus .ogg + MFA JSON (~293.5 MiB)
 npm.cmd run dev
 ```
 
-Mở `http://localhost:5173`. Lần chạy đầu sẽ tự sinh `.env` từ [`.env.example`](.env.example) với khóa nội bộ ngẫu nhiên; dữ liệu PGlite lưu cục bộ trong `.data/`.
+Mở `http://localhost:5173`. Lần chạy đầu sẽ tự sinh `.env` từ [`.env.example`](.env.example) với khóa nội bộ ngẫu nhiên; dữ liệu PGlite lưu cục bộ trong `.data/`. Nếu cần thêm 2 gói `.wav` không nén dự phòng (`~2.5 GiB` tùy chọn), chạy `npm.cmd run assets:sync -- --only=audio-wav` (hoặc `--include-optional`). Chỉ cần đồng bộ dữ liệu backend không cần audio: `npm.cmd run assets:sync -- --only=vault,testbank`.
 
 ### 2. Chạy với PostgreSQL 18 Docker
 
