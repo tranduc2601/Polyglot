@@ -3,8 +3,10 @@ import { resolve, join } from "node:path";
 import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
-export const localTutorModel = "qwen3:4b-instruct";
+export const localTutorModel =
+  process.env.TUTOR_OLLAMA_MODEL || "qwen3:4b-instruct";
 export const localTutorDigest =
+  process.env.TUTOR_OLLAMA_DIGEST ||
   "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0";
 export const localTutorUrl = "http://127.0.0.1:11435";
 
@@ -16,7 +18,8 @@ async function compatible() {
     const data = await response.json();
     return data.models?.some(
       (model) =>
-        model.name === localTutorModel && model.digest === localTutorDigest,
+        model.name === localTutorModel &&
+        (localTutorDigest === "any" || model.digest === localTutorDigest),
     );
   } catch {
     return false;
@@ -25,7 +28,7 @@ async function compatible() {
 
 export async function startLocalTutor(env, registerChild) {
   if (
-    env.TUTOR_PROVIDER !== "ollama" ||
+    !["ollama", "hybrid"].includes(env.TUTOR_PROVIDER ?? "") ||
     process.argv.includes("--no-tutor-model")
   )
     return;

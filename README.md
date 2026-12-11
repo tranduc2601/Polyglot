@@ -88,6 +88,28 @@ npm.cmd run audio:prepare
 node scripts/optimize-media-assets.mjs --resume --concurrency 4
 ```
 
+### 5. AI Tutor & Nhận dạng giọng nói 0 USD (Hybrid / Local)
+
+Khi muốn bật trợ lý AI hoặc chấm nói từ giọng thu cục bộ/cloud miễn phí (không cần thẻ tín dụng):
+
+- **Local Tutor (Ollama):** kéo mô hình Q4_K_M gọn nhẹ (~2.5 GB) và đặt `TUTOR_PROVIDER=ollama` (hoặc `hybrid`). Nếu kéo bản upstream khác digest gốc, có thể đặt `TUTOR_OLLAMA_DIGEST` (hoặc `any` trong `.env` dev local):
+
+```powershell
+ollama pull qwen3:4b-instruct
+```
+
+- **Local Speaking STT (`sherpa-onnx` Whisper-base INT8 + Silero VAD):** chạy lệnh chuẩn bị mô hình kiểm SHA-256 cục bộ (tuyệt đối không dùng `ggml-base.bin`):
+
+```powershell
+npm.cmd run speech:prepare
+```
+
+- **Cloud 0-USD Fallback (`TUTOR_PROVIDER=hybrid`, `SPEAKING_PROVIDER=hybrid`):**
+  - **Groq Free:** `GROQ_API_KEY` + `GROQ_TUTOR_MODEL=openai/gpt-oss-20b` / `GROQ_SPEECH_MODEL=whisper-large-v3-turbo` (nén ngữ cảnh `<= 750 tokens`, `max_tokens: 350`).
+  - **Google Gemini Free:** `GEMINI_API_KEY` + `GEMINI_MODEL=gemini-3.1-flash-lite` (tự động chạy `scrubPiiForExternalAi` ẩn email/SĐT/path/token trước khi gửi).
+  - **Cloudflare Workers AI Free:** `CF_ACCOUNT_ID` + `CF_AI_TOKEN` (`@cf/openai/whisper-large-v3-turbo`).
+  - Gateway giới hạn nhóm `"ai"` (`6 req / 5 min` theo tài khoản, `12 req / 5 min` theo IP) và DB `tutor_ai_user_daily_usage` giới hạn ngày theo từng tài khoản (`TUTOR_USER_MAX_REMOTE_REQUESTS_PER_DAY=40`, `SPEAKING_USER_MAX_SECONDS_PER_DAY=180`). Không dùng GitHub Models (đã ngừng 30/07/2026) hoặc Mistral API (trả 402 nếu chưa nạp tiền).
+
 ## Lệnh kiểm tra & vận hành
 
 ```powershell

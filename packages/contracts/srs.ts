@@ -21,6 +21,10 @@ export interface SrsDeck {
   newCount: number;
   totalCount: number;
   items: SrsCard[];
+  recoveryMode?: boolean;
+  deferredCount?: number;
+  dailyCap?: number;
+  profileCalibrated?: boolean;
 }
 export interface SrsReview {
   itemId: string;

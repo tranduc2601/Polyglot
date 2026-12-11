@@ -240,12 +240,13 @@ export function ollamaProvider(config?: {
 }
 export interface TutorProvider {
   answerDocument?(input: DocumentQuestion): Promise<DocumentAnswer | undefined>;
-  kind?: "local" | "remote";
+  kind?: "local" | "remote" | "hybrid";
   grounded?: boolean;
   shouldCall?(input: TutorQuestion): boolean;
   answer(
     input: TutorQuestion & {
       signal?: AbortSignal;
+      userId?: string;
     },
   ): Promise<string>;
 }

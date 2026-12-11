@@ -211,10 +211,16 @@ export async function registerSpeaking(
                 "SPEECH_RATE",
                 "Hãy chờ một phút rồi thử lại.",
               );
-            const result = await options.provider({
+            const result = await (options.provider as SpeechProvider & ((i: {
+              wav: string;
+              language: string;
+              signal: AbortSignal;
+              userId?: string;
+            }) => ReturnType<SpeechProvider>))({
               wav: input.wav,
               language: language,
               signal,
+              userId: p.userId,
             });
             await options.allowHelp(p, signal);
             const createdAt = new Date(

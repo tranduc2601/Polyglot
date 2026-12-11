@@ -43,6 +43,9 @@ import {
   type SpeechProvider,
 } from "../tutor/local-speech.js";
 import { createPlacementPronunciation } from "./placement-pronunciation.js";
+import { registerMasteryRoutes } from "./mastery.js";
+import { registerAdaptiveSessionRoutes } from "./adaptive-session.js";
+import { registerContentTelemetryRoutes } from "./content-telemetry.js";
 import { registerTestbankRoutes } from "./testbank.js";
 import { registerSrsRoutes } from "./srs.js";
 import { registerMistakeClinicRoutes } from "./mistake-clinic.js";
@@ -110,6 +113,9 @@ export async function createLearningApp({
   await registerSrsRoutes(app, db, secret);
   await registerMistakeClinicRoutes(app, db, secret);
   await registerPetRoutes(app, db, secret);
+  await registerMasteryRoutes(app, db, secret);
+  await registerAdaptiveSessionRoutes(app, db, secret);
+  await registerContentTelemetryRoutes(app, db, secret);
   registerPlacementEvidence(app, db, secret, {
     speech: placement.speech ?? localSpeechProvider(),
     pronunciation:
@@ -168,7 +174,7 @@ export async function createLearningApp({
   );
   app.addHook("onSend", async (request, reply, payload) => {
     if (
-      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|adaptive-preferences|work|time|pet)(?:[/?]|$)/.test(
+      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|adaptive-preferences|adaptive|content-quality|work|time|pet)(?:[/?]|$)/.test(
         request.url,
       )
     )

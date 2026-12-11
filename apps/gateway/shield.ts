@@ -2,12 +2,13 @@ import { Transform } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "../../packages/runtime/security.js";
 
-type Group = "auth" | "heavy" | "media" | "ordinary";
+type Group = "auth" | "heavy" | "media" | "ai" | "ordinary";
 type Policy = { burst: number; perSecond: number };
 const policies: Record<Group, { ip: Policy; user: Policy; concurrent: number }> = {
   auth: { ip: { burst: 20, perSecond: 1 / 3 }, user: { burst: 10, perSecond: 1 / 6 }, concurrent: 16 },
   heavy: { ip: { burst: 120, perSecond: 2 }, user: { burst: 60, perSecond: 1 }, concurrent: 48 },
   media: { ip: { burst: 48, perSecond: 0.8 }, user: { burst: 24, perSecond: 0.4 }, concurrent: 12 },
+  ai: { ip: { burst: 12, perSecond: 12 / 300 }, user: { burst: 6, perSecond: 6 / 300 }, concurrent: 8 },
   ordinary: { ip: { burst: 600, perSecond: 10 }, user: { burst: 300, perSecond: 5 }, concurrent: 192 },
 };
 export function gatewayGroup(url: string): Group {
@@ -16,6 +17,7 @@ export function gatewayGroup(url: string): Group {
   catch { path = url.split("?")[0]!; }
   if (/^\/api\/v1\/auth(?:\/|$)/.test(path)) return "auth";
   if (/^\/api\/v1\/(?:vault|mock-exams|mock-attempts|library\/(?:search|save))(?:\/|$)/.test(path)) return "heavy";
+  if (/^\/api\/v1\/tutor\/(?:chat|help)(?:\/|$)/.test(path)) return "ai";
   if (/^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|handwriting|writing)$/.test(path) ||
       /^\/api\/v1\/(?:media|tutor\/(?:speaking|pronunciation))(?:\/|$)/.test(path) ||
       /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/audio$/.test(path) ||
@@ -54,7 +56,7 @@ export class TokenBuckets {
 
 export function installGatewayShield(app: FastifyInstance) {
   const buckets = new TokenBuckets();
-  const groups: Record<Group, number> = { auth: 0, heavy: 0, media: 0, ordinary: 0 };
+  const groups: Record<Group, number> = { auth: 0, heavy: 0, media: 0, ai: 0, ordinary: 0 };
   const ips = new Map<string, number>(), users = new Map<string, number>();
   const requests = new WeakMap<FastifyRequest, { group: Group; released: boolean; done: boolean; pending: number; user?: string }>();
   let active = 0;

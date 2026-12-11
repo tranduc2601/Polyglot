@@ -30,7 +30,8 @@ export type PetMissionEventKind =
   | "lesson_pass"
   | "srs_review"
   | "writing_sprint"
-  | "study_share";
+  | "study_share"
+  | "adaptive_session";
 
 interface PetRow {
   user_id: string;
@@ -233,6 +234,22 @@ export async function recordPetMissionEvent(
   }
 
   switch (kind) {
+    case "adaptive_session":
+      await incrementMissionProgress(
+        tx,
+        principal.userId,
+        "daily_lesson_or_review",
+        clock.day,
+        1,
+      );
+      await incrementMissionProgress(
+        tx,
+        principal.userId,
+        "weekly_five_lessons",
+        weekKey,
+        5,
+      );
+      break;
     case "lesson_pass":
       await incrementMissionProgress(
         tx,

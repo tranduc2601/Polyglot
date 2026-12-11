@@ -3,6 +3,8 @@ import { AppError } from "../../packages/runtime/security.js";
 import { pcm16WavDuration } from "../../packages/runtime/pcm-wav.js";
 import { localSpeechProvider, type SpeechProvider } from "./local-speech.js";
 import { readProviderResponse } from "./provider-response.js";
+import { createHybridSpeakingProvider } from "./hybrid-speaking-provider.js";
+import { migrateTutorUserQuota } from "./tutor-provider.js";
 import {
   transcriptionModels,
   fetchTranscription,
@@ -20,6 +22,66 @@ export async function createSpeakingProvider(
     return local
       ? Object.assign(local, { processor: "local" as const })
       : undefined;
+  }
+  if (mode === "hybrid" || mode === "groq" || mode === "cloudflare") {
+    const local =
+      mode === "hybrid"
+        ? localSpeechProvider({ python: env.SPEECH_PYTHON })
+        : undefined;
+    const groqApiKey = mode === "cloudflare" ? "" : (env.GROQ_API_KEY?.trim() ?? "");
+    const cfAccountId = mode === "groq" ? "" : (env.CF_ACCOUNT_ID?.trim() ?? "");
+    const cfApiToken = mode === "groq" ? "" : (env.CF_AI_TOKEN?.trim() ?? "");
+    if (!local && !groqApiKey && !(cfAccountId && cfApiToken)) {
+      return undefined;
+    }
+    await db.migrate(
+      "tutor-009",
+      "CREATE TABLE IF NOT EXISTS tutor_speaking_usage(day DATE PRIMARY KEY,seconds BIGINT NOT NULL CHECK(seconds>0));",
+    );
+    await migrateTutorUserQuota(db);
+    const orgLimit = Number(env.SPEAKING_MAX_SECONDS_PER_DAY || "28800");
+    const userLimit = Number(env.SPEAKING_USER_MAX_SECONDS_PER_DAY ?? "180");
+    if (!Number.isInteger(orgLimit) || orgLimit < 0 || !Number.isInteger(userLimit) || userLimit < 0) {
+      throw new Error("Invalid speaking daily allowance");
+    }
+    return createHybridSpeakingProvider({
+      localProvider: local,
+      groqApiKey,
+      groqModel: env.GROQ_SPEECH_MODEL,
+      cfAccountId,
+      cfApiToken,
+      beforeRemoteRequest: async (seconds, signal, userId) => {
+        signal.throwIfAborted();
+        if (orgLimit > 0) {
+          const admitted = await db.query(
+            `WITH expired AS (DELETE FROM tutor_speaking_usage WHERE day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
+             INSERT INTO tutor_speaking_usage(day,seconds) SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date,$1::bigint WHERE $1::bigint <= $2::bigint
+             ON CONFLICT(day) DO UPDATE SET seconds=tutor_speaking_usage.seconds+EXCLUDED.seconds
+             WHERE tutor_speaking_usage.seconds <= $2::bigint-EXCLUDED.seconds RETURNING seconds`,
+            [seconds, orgLimit],
+          );
+          if (!admitted.rows.length) {
+            throw new AppError(429, "SPEECH_LIMIT", "Speech recognition allowance is temporarily exhausted.");
+          }
+        }
+        if (userId && userLimit > 0) {
+          const userAdmitted = await db.query(
+            `WITH expired AS (DELETE FROM tutor_ai_user_daily_usage WHERE day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
+             INSERT INTO tutor_ai_user_daily_usage(user_id, day, requests, speech_seconds)
+             SELECT $1::uuid, (clock_timestamp() AT TIME ZONE 'UTC')::date, 0, $2::integer
+             WHERE $2::integer <= $3::integer
+             ON CONFLICT(user_id, day) DO UPDATE
+               SET speech_seconds = tutor_ai_user_daily_usage.speech_seconds + EXCLUDED.speech_seconds
+             WHERE tutor_ai_user_daily_usage.speech_seconds <= $3::integer - EXCLUDED.speech_seconds
+             RETURNING speech_seconds`,
+            [userId, seconds, userLimit],
+          );
+          if (!userAdmitted.rows.length) {
+            throw new AppError(429, "SPEECH_LIMIT", "Speech recognition allowance is temporarily exhausted.");
+          }
+        }
+      },
+    });
   }
   if (mode !== "openai") throw new Error("Invalid speaking provider selection");
   const raw = env.SPEAKING_MAX_SECONDS_PER_DAY || "0";

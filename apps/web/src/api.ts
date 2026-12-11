@@ -20,6 +20,14 @@ import type {
   PetSpecies,
 } from "../../../packages/contracts/pet.js";
 import type { LessonSearchResponse } from "../../../packages/contracts/multilingual-search.js";
+import type { AdaptiveDailySessionPayload } from "../../../packages/contracts/adaptive-session.js";
+import type {
+  ConceptMasteryState,
+  ConceptNode,
+  ConceptEdge,
+  RootBridgeRecommendation,
+  OnboardingMode,
+} from "../../../packages/contracts/mastery-graph.js";
 export type DisplayError = string | Error;
 export class ApiError extends Error {
   constructor(
@@ -351,4 +359,64 @@ export function searchLessons(
   const query = new URLSearchParams({ q, limit: String(limit) });
   if (language) query.set("language", language);
   return api<LessonSearchResponse>(`/lessons/search?${query}`, "GET", undefined, signal);
+}
+
+export function getAdaptiveDailySession(
+  language?: "en" | "zh",
+  signal?: AbortSignal,
+) {
+  const query = language ? `?language=${encodeURIComponent(language)}` : "";
+  return api<AdaptiveDailySessionPayload>(`/adaptive/daily-session${query}`, "GET", undefined, signal);
+}
+
+export function getAdaptiveMastery(
+  language?: "en" | "zh",
+  lessonId?: string,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams();
+  if (language) query.set("language", language);
+  if (lessonId) query.set("lessonId", lessonId);
+  const qs = query.size ? `?${query}` : "";
+  return api<{
+    onboardingMode: OnboardingMode;
+    nodes: ConceptNode[];
+    edges: ConceptEdge[];
+    states: Record<string, ConceptMasteryState>;
+    activeBridges: RootBridgeRecommendation[];
+  }>(`/adaptive/mastery${qs}`, "GET", undefined, signal);
+}
+
+export function completeAdaptiveDailySession(
+  input: {
+    sessionId: string;
+    language?: "en" | "zh";
+    conceptId?: string;
+    accuracy?: number;
+  },
+  signal?: AbortSignal,
+) {
+  return api<{
+    completed: boolean;
+    sessionId: string;
+    petCredited: boolean;
+    day: string;
+    weekKey: string;
+  }>("/adaptive/daily-session/complete", "POST", input, signal);
+}
+
+export function reportContentQuality(
+  input: {
+    contentKind: "lesson" | "question" | "vault" | "testbank";
+    contentId: string;
+    reason: string;
+  },
+  signal?: AbortSignal,
+) {
+  return api<{ reported: boolean; duplicate: boolean }>(
+    "/content-quality/report",
+    "POST",
+    input,
+    signal,
+  );
 }

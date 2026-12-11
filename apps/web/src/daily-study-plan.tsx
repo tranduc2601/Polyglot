@@ -3,8 +3,9 @@ import type { Lesson } from "../../../packages/contracts/index.js";
 import type { StudyPlan, StudyPlanEnrollment } from "../../../packages/contracts/study-plan.js";
 import { scheduleFsrs5Review, type FsrsScheduleResult } from "../../../packages/contracts/fsrs-engine.js";
 import { AppContext, useApp } from "./context.js";
-import { ApiError, useData, reviewSrsCard, type DisplayError } from "./api.js";
+import { ApiError, useData, reviewSrsCard, completeAdaptiveDailySession, type DisplayError } from "./api.js";
 import type { SrsCard as PersistentSrsCard, SrsDeck, SrsReview } from "../../../packages/contracts/srs.js";
+import type { AdaptiveDailySessionPayload } from "../../../packages/contracts/adaptive-session.js";
 import { readMinedCards } from "./click-to-mine.js";
 import { text } from "./i18n.js";
 import { unitCopy } from "./unit-copy.js";
@@ -1244,6 +1245,206 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
   );
 }
 
+function AdaptiveDailyLoopCard({
+  language,
+  locale,
+  revision,
+  go,
+}: {
+  language: "en" | "zh";
+  locale: "vi" | "en" | "zh";
+  revision: number;
+  go: (route: string) => void;
+}) {
+  const [localRev, setLocalRev] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [doneBanner, setDoneBanner] = useState<string | null>(null);
+  const adaptiveState = useData<AdaptiveDailySessionPayload>(
+    `/adaptive/daily-session?language=${language}`,
+    revision + localRev,
+  );
+  const payload = adaptiveState.data;
+  if (!payload || adaptiveState.loading || adaptiveState.error) return null;
+
+  const t =
+    locale === "vi"
+      ? {
+          title: "Phiên 7 Phút Hôm Nay (70 / 20 / 10)",
+          est: "Ước tính",
+          mins: "phút",
+          consolidation: "Củng cố (70%)",
+          frontier: "Mở rộng mới (20%)",
+          rescue: "Vá lỗ hổng (10%)",
+          recovery: "Chế độ Phục hồi chống quá tải",
+          deferred: "tạm hoãn an toàn",
+          bridgeTitle: "Cầu Vá Gốc 2 Phút",
+          bridgeBtn: "Mở bài vá gốc",
+          coverageTitle: "Độ Phủ Giao Tiếp Cốt Lõi",
+          disclaimer:
+            "Ước lượng theo vốn từ cốt lõi đã nắm — Không phải điểm chứng chỉ CEFR/HSK.",
+          completeBtn: "Đánh dấu hoàn thành phiên",
+          completedLabel: "Đã hoàn thành phiên hôm nay",
+        }
+      : locale === "zh"
+        ? {
+            title: "今日 7 分钟闭环练习 (70 / 20 / 10)",
+            est: "预计",
+            mins: "分钟",
+            consolidation: "巩固 (70%)",
+            frontier: "新知推进 (20%)",
+            rescue: "微修复 (10%)",
+            recovery: "防过载恢复模式",
+            deferred: "已安全延后",
+            bridgeTitle: "2 分钟前置根基修复",
+            bridgeBtn: "进入修复课程",
+            coverageTitle: "核心沟通词汇覆盖率",
+            disclaimer: "基于核心词汇掌握估算 — 非官方 CEFR/HSK 等级证书成绩。",
+            completeBtn: "打卡完成今日闭环",
+            completedLabel: "今日闭环已完成",
+          }
+        : {
+            title: "Today's 7-Minute Session (70 / 20 / 10)",
+            est: "Estimated",
+            mins: "min",
+            consolidation: "Consolidation (70%)",
+            frontier: "Frontier i+1 (20%)",
+            rescue: "Rescue (10%)",
+            recovery: "Anti-Avalanche Recovery Mode",
+            deferred: "safely deferred",
+            bridgeTitle: "2-Minute Root Bridge",
+            bridgeBtn: "Open bridge lesson",
+            coverageTitle: "Core Communication Coverage",
+            disclaimer:
+              "Estimated from local core vocabulary mastered — Not an official CEFR/HSK score.",
+            completeBtn: "Complete daily session",
+            completedLabel: "Daily session completed",
+          };
+
+  const handleComplete = async () => {
+    if (saving || payload.completedToday) return;
+    setSaving(true);
+    try {
+      const sessionId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-0000-4000-8000-000000000000`;
+      const res = await completeAdaptiveDailySession({
+        sessionId,
+        language,
+        accuracy: 0.9,
+      });
+      setDoneBanner(
+        res.petCredited
+          ? locale === "vi"
+            ? "Đã ghi nhận hoàn thành và cộng tiến độ nhiệm vụ Pet!"
+            : locale === "zh"
+              ? "已记录完成并同步宠物任务进度！"
+              : "Session completed and credited to Pet missions!"
+          : t.completedLabel,
+      );
+      setLocalRev((n) => n + 1);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="card adaptive-daily-loop-card"
+      data-testid="adaptive-daily-session-card"
+      style={{ marginBottom: "16px", padding: "16px" }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+        <h3 style={{ display: "inline-flex", alignItems: "center", gap: "8px", margin: 0 }}>
+          <AppIcon name="target" size={18} />
+          <span>{t.title}</span>
+        </h3>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <Badge>
+            {t.est}: {payload.session.estimatedMinutes} {t.mins}
+          </Badge>
+          {payload.recoveryMode && (
+            <Badge>
+              {t.recovery} ({payload.deferredCount} {t.deferred})
+            </Badge>
+          )}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "10px" }}>
+        <Badge>{t.consolidation}: {payload.session.counts.consolidation}</Badge>
+        <Badge>{t.frontier}: {payload.session.counts.frontier}</Badge>
+        <Badge>{t.rescue}: {payload.session.counts.rescue}</Badge>
+      </div>
+
+      {payload.activeBridges.length > 0 && (
+        <div
+          style={{
+            marginTop: "12px",
+            padding: "10px 12px",
+            borderRadius: "10px",
+            border: "1px solid var(--border)",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "10px",
+            flexWrap: "wrap",
+          }}
+        >
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <AppIcon name="zap" size={16} />
+            <strong>{t.bridgeTitle}:</strong> {payload.activeBridges[0]!.prerequisiteConceptId}
+          </span>
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => go(`lesson/${payload.activeBridges[0]!.bridgeLessonId}`)}
+          >
+            {t.bridgeBtn}
+          </button>
+        </div>
+      )}
+
+      {payload.session.slots.length > 0 && (
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "12px" }}>
+          {payload.session.slots.slice(0, 5).map((slot) => (
+            <button
+              key={slot.id}
+              type="button"
+              className="ghost"
+              disabled={!slot.lessonId}
+              onClick={() => slot.lessonId && go(`lesson/${slot.lessonId}`)}
+            >
+              {slot.title}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div style={{ marginTop: "14px", paddingTop: "12px", borderTop: "1px solid var(--border)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+            <AppIcon name="star" size={15} />
+            <strong>{t.coverageTitle}:</strong> {payload.coverage.masteredCoreCount} / {payload.coverage.coreSetSize} ({payload.coverage.estimatedCoreCoveragePct}%)
+          </span>
+          <button
+            type="button"
+            className="primary"
+            disabled={saving || payload.completedToday}
+            onClick={handleComplete}
+          >
+            {payload.completedToday ? t.completedLabel : t.completeBtn}
+          </button>
+        </div>
+        <small style={{ display: "block", marginTop: "6px", opacity: 0.8 }}>
+          {t.disclaimer}
+        </small>
+        {doneBanner && <p style={{ marginTop: "6px", marginBottom: 0 }}>{doneBanner}</p>}
+      </div>
+    </div>
+  );
+}
+
 export function DailyStudyPlan({
   isRoute = false,
   hidePlacementRecs = false,
@@ -1303,6 +1504,14 @@ function AccountStudyPlan({
             )}
 
           {/* Quick SRS & Word Reflex 60s Warm-Up Widget */}
+          {state.data.enrollments.length > 0 && (
+            <AdaptiveDailyLoopCard
+              language={state.data.enrollments[0]!.language === "zh" ? "zh" : "en"}
+              locale={locale}
+              revision={revision}
+              go={go}
+            />
+          )}
           <QuickSrsWarmup
             enrollments={state.data.enrollments}
             locale={locale}

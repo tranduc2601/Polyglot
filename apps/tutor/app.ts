@@ -195,6 +195,7 @@ export async function createTutorApp(options: {
     signal: AbortSignal,
     deadline: number,
     practiceQuestion?: Pick<Question, "prompt" | "options">,
+    userId?: string,
   ) {
     let answer = curriculumAnswer(lesson, question, locale),
       source = "curriculum",
@@ -223,6 +224,7 @@ export async function createTutorApp(options: {
           locale: locale,
           signal,
           practiceQuestion,
+          userId,
         });
         source = provider.grounded
           ? "ai_selected_curriculum"
@@ -281,7 +283,8 @@ export async function createTutorApp(options: {
     db,
     secret,
     budgetMs:
-      options.requestBudgetMs ?? (provider?.kind === "local" ? 28000 : 3500),
+      options.requestBudgetMs ??
+      (provider?.kind === "local" || provider?.kind === "hybrid" ? 28000 : 3500),
     lesson: context.lesson,
     practiceContext:
       context.practiceContext ??
@@ -419,7 +422,7 @@ export async function createTutorApp(options: {
       const p = principalOf(req, secret);
       const budget =
           options.requestBudgetMs ??
-          (provider?.kind === "local" ? 28000 : 3500),
+          (provider?.kind === "local" || provider?.kind === "hybrid" ? 28000 : 3500),
         deadline = Date.now() + budget;
       const signal = AbortSignal.timeout(budget);
       const controller = new AbortController();
@@ -474,6 +477,8 @@ export async function createTutorApp(options: {
               req.body.locale,
               signal,
               deadline,
+              undefined,
+              p.userId,
             );
             await allowHelp(p, signal);
             const data = {

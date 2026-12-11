@@ -118,6 +118,7 @@ export async function registerGlobalAssistant(
       signal: AbortSignal,
       deadline: number,
       practiceQuestion?: Pick<Question, "prompt" | "options">,
+      userId?: string,
     ): Promise<{ answer: string; source: string; liveAI: boolean }>;
     answerDocument(
       input: DocumentQuestion,
@@ -577,6 +578,7 @@ export async function registerGlobalAssistant(
                       prompt: resolved.practiceQuestion.prompt,
                       options: resolved.practiceQuestion.options ?? [],
                     } : undefined,
+                    p.userId,
                   ))
                 : {
                     answer: prepared,
