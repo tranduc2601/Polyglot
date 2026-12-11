@@ -16,8 +16,8 @@
     {
       "id": "audio-opus",
       "filename": "polyglot-audio-opus-v1.tar.zst",
-      "sha256": "a1bb4b9b9ac9ea0f8b939af249618a71bff3c42d4ce7f3e1ace05bf69ba3c9ff",
-      "bytes": 308833365,
+      "sha256": "8199e44ddac7efbc213ce711b32045af0e345dfe6cc71458dd42282cab245c3e",
+      "bytes": 307722164,
       "targetDir": "apps/web/public",
       "extractFormat": "tar.zst",
       "requiredFor": ["audio"],
@@ -25,6 +25,30 @@
       "sentinels": [
         "audio/manifest.json",
         "audio-compressed/audio-compressed-manifest.json"
+      ]
+    },
+    {
+      "id": "audio-wav-en",
+      "filename": "polyglot-audio-wav-en-v1.tar.zst",
+      "sha256": "85670c5827e8b74fdd758a96f0b8ecca13e5e3081357916295d1d1c621db4305",
+      "bytes": 1113309328,
+      "targetDir": "apps/web/public",
+      "extractFormat": "tar.zst",
+      "requiredFor": ["audio", "audio-wav"],
+      "sentinels": [
+        "audio/en/8fbfc5583e66d798f54430ae33ccae652e4b30c21cbaf64393a12cd3d949ca0a.wav"
+      ]
+    },
+    {
+      "id": "audio-wav-zh",
+      "filename": "polyglot-audio-wav-zh-v1.tar.zst",
+      "sha256": "70efffe02c32aca414b476162d016fa24cc2a626e5c97579c29f61dd3193c658",
+      "bytes": 1503266454,
+      "targetDir": "apps/web/public",
+      "extractFormat": "tar.zst",
+      "requiredFor": ["audio", "audio-wav"],
+      "sentinels": [
+        "audio/zh/b5ab714dee7fb8b226c243f5d15e9294a5887290311e11009c1e18a9460c4af0.wav"
       ]
     }
   ]
