@@ -1,9 +1,55 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { readFileSync } from "node:fs";
+import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
+
+const PUBLIC_ROOT = fileURLToPath(new URL("./public", import.meta.url));
+const DIST_WEB_ROOT = fileURLToPath(new URL("../../dist/web", import.meta.url));
+const SKIP_PUBLIC_DIRS = new Set(["audio", "audio-compressed"]);
+const AUDIO_MIME: Record<string, string> = {
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".json": "application/json; charset=utf-8",
+};
+
+function copyStaticPublicExceptAudio(): Plugin {
+  return {
+    name: "polyglot-copy-public-except-audio",
+    closeBundle() {
+      if (!existsSync(PUBLIC_ROOT) || !existsSync(DIST_WEB_ROOT)) return;
+      for (const entry of readdirSync(PUBLIC_ROOT, { withFileTypes: true })) {
+        if (SKIP_PUBLIC_DIRS.has(entry.name)) continue;
+        cpSync(join(PUBLIC_ROOT, entry.name), join(DIST_WEB_ROOT, entry.name), {
+          recursive: true,
+          force: true,
+        });
+      }
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const rawPath = (req.url ?? "").split("?")[0] ?? "";
+        if (!rawPath.startsWith("/audio/") && !rawPath.startsWith("/audio-compressed/")) {
+          next();
+          return;
+        }
+        const safeRel = decodeURIComponent(rawPath).replace(/^\/+/, "");
+        const resolved = resolve(PUBLIC_ROOT, safeRel);
+        if (!resolved.startsWith(PUBLIC_ROOT) || !existsSync(resolved) || !statSync(resolved).isFile()) {
+          next();
+          return;
+        }
+        const ext = resolved.slice(resolved.lastIndexOf(".")).toLowerCase();
+        res.setHeader("content-type", AUDIO_MIME[ext] ?? "application/octet-stream");
+        createReadStream(resolved).pipe(res);
+      });
+    },
+  };
+}
 const inlineScripts = [...readFileSync(new URL("./index.html", import.meta.url), "utf8").matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/g)]
   .filter(match => {
     const attrs = match[1] ?? "";
@@ -21,7 +67,7 @@ const previewHeaders = {
 };
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
-  plugins: [react()],
+  plugins: [react(), copyStaticPublicExceptAudio()],
   server: {
     headers: {
       ...SECURITY_HEADERS,
@@ -42,6 +88,7 @@ export default defineConfig({
   build: {
     outDir: "../../dist/web",
     emptyOutDir: true,
+    copyPublicDir: false,
     rollupOptions: {
       output: {
         manualChunks(id) {

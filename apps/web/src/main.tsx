@@ -10,12 +10,23 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { GlobalAssistant } from "./global-assistant.js";
-import { FloatingGlassDock } from "./floating-dock.js";
-import { GlobalLookupPalette } from "./global-lookup-palette.js";
 import { discardAccountObservations } from "./exam-outbox.js";
 import { discardAccountReviewRequests } from "./exam-review-pending.js";
-import { StudyAssistant } from "./lesson-assistant.js";
+
+const GlobalAssistant = lazy(() =>
+  import("./global-assistant.js").then((m) => ({ default: m.GlobalAssistant })),
+);
+const FloatingGlassDock = lazy(() =>
+  import("./floating-dock.js").then((m) => ({ default: m.FloatingGlassDock })),
+);
+const GlobalLookupPalette = lazy(() =>
+  import("./global-lookup-palette.js").then((m) => ({
+    default: m.GlobalLookupPalette,
+  })),
+);
+const StudyAssistant = lazy(() =>
+  import("./lesson-assistant.js").then((m) => ({ default: m.StudyAssistant })),
+);
 import {
   disclosureVisibility,
   readOnboardingMode,
@@ -49,8 +60,24 @@ import { translator, type CopyKey } from "./i18n.js";
 import { AppContext, type AppContextValue } from "./context.js";
 import { AppErrorBoundary } from "./error-boundary.js";
 import { Alert, AppLoader } from "./ui.js";
-import { Dashboard, Catalog, CoursePage, History, Settings } from "./study.js";
-import { DailyStudyPlan } from "./daily-study-plan.js";
+const Dashboard = lazy(() =>
+  import("./study.js").then((m) => ({ default: m.Dashboard })),
+);
+const Catalog = lazy(() =>
+  import("./study.js").then((m) => ({ default: m.Catalog })),
+);
+const CoursePage = lazy(() =>
+  import("./study.js").then((m) => ({ default: m.CoursePage })),
+);
+const History = lazy(() =>
+  import("./study.js").then((m) => ({ default: m.History })),
+);
+const Settings = lazy(() =>
+  import("./study.js").then((m) => ({ default: m.Settings })),
+);
+const DailyStudyPlan = lazy(() =>
+  import("./daily-study-plan.js").then((m) => ({ default: m.DailyStudyPlan })),
+);
 import { ThemePicker } from "./theme-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
 import {
@@ -170,7 +197,11 @@ function transitionRoute(applyUpdate: () => void, focusMain = true): void {
     return;
   }
   const doc = document as Document & {
-    startViewTransition?: (cb: () => void) => { finished?: Promise<void> };
+    startViewTransition?: (cb: () => void) => {
+      updateCallbackDone?: Promise<void>;
+      ready?: Promise<void>;
+      finished?: Promise<void>;
+    };
   };
   const focusTarget = () => {
     if (!focusMain) return;
@@ -181,11 +212,17 @@ function transitionRoute(applyUpdate: () => void, focusMain = true): void {
       }
     });
   };
-  if (typeof doc.startViewTransition === "function" && !prefersReducedMotion()) {
+  if (
+    typeof doc.startViewTransition === "function" &&
+    !document.hidden &&
+    !prefersReducedMotion()
+  ) {
     try {
       const transition = doc.startViewTransition(() => {
         flushSync(applyUpdate);
       });
+      void transition?.updateCallbackDone?.catch(() => {});
+      void transition?.ready?.catch(() => {});
       void transition?.finished?.then(focusTarget, () => {});
       return;
     } catch {
@@ -800,6 +837,15 @@ function App() {
       beginnerDisclosureActive,
     ],
   );
+  useEffect(() => {
+    if (!user) return;
+    const id = setTimeout(() => {
+      void import("./study.js");
+      void import("./daily-study-plan.js");
+    }, 250);
+    return () => clearTimeout(id);
+  }, [user?.id]);
+
   const handleAuthenticatedUser = (u: User) => {
     account.current = u;
     setUser(u);
@@ -865,7 +911,9 @@ function App() {
             onUser={handleAuthenticatedUser}
           />
           {!user && (
-            <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+            <Suspense fallback={null}>
+              <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+            </Suspense>
           )}
         </AppErrorBoundary>
       </AppContext.Provider>
@@ -930,7 +978,9 @@ function App() {
           )}
           <Auth locale={locale} onUser={handleAuthenticatedUser} />
         </main>
-        <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+        <Suspense fallback={null}>
+          <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+        </Suspense>
       </div>
     );
   }
@@ -1269,34 +1319,40 @@ function App() {
           {!examMode && !studyFocus && (
             <div className="global-assistant-dock">
               <AppErrorBoundary locale={locale} resetKey={user.id} inline label="global-assistant">
-                <GlobalAssistant
-                  key={user.id}
-                  path={path}
-                  locale={locale}
-                />
+                <Suspense fallback={null}>
+                  <GlobalAssistant
+                    key={user.id}
+                    path={path}
+                    locale={locale}
+                  />
+                </Suspense>
               </AppErrorBoundary>
             </div>
           )}
           <AppErrorBoundary locale={locale} resetKey={user.id} inline label="lookup-palette">
-            <GlobalLookupPalette
-              locale={locale}
-              examMode={examMode}
-              userId={user.id}
-              onNavigate={go}
-            />
+            <Suspense fallback={null}>
+              <GlobalLookupPalette
+                locale={locale}
+                examMode={examMode}
+                userId={user.id}
+                onNavigate={go}
+              />
+            </Suspense>
           </AppErrorBoundary>
         </div>
         {!examMode && !studyFocus && presentationMode === "basic" && (
-          <FloatingGlassDock
-            page={page || "home"}
-            go={go}
-            user={user}
-            onLogout={handleLogout}
-            locale={locale}
-            onOpenLookup={() =>
-              window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"))
-            }
-          />
+          <Suspense fallback={null}>
+            <FloatingGlassDock
+              page={page || "home"}
+              go={go}
+              user={user}
+              onLogout={handleLogout}
+              locale={locale}
+              onOpenLookup={() =>
+                window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"))
+              }
+            />
+          </Suspense>
         )}
         {!examMode && !studyFocus && presentationMode === "cinematic" && (
           <Suspense fallback={null}>
