@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { FastifyInstance } from "fastify";
@@ -29,10 +29,38 @@ import {
   type NormalizedGroup,
 } from "../../packages/contracts/multilingual-search.js";
 
+const INDEX_CACHE_FORMAT = 2;
+const INDEX_CACHE_FILE = ".vault-index-v2.json";
+
+const LANG_BIT = new Map(vaultLanguages.map((v, i) => [v, 1 << i] as const));
+const CAT_BIT = new Map(vaultCategories.map((v, i) => [v, 1 << i] as const));
+const LEVEL_BIT = new Map(vaultLevels.map((v, i) => [v, 1 << i] as const));
+const SKILL_BIT = new Map(vaultSkills.map((v, i) => [v, 1 << i] as const));
+const TIER_BIT = new Map(vaultQualityTiers.map((v, i) => [v, 1 << i] as const));
+const ACADEMIC_DRAFT_BIT = TIER_BIT.get("ai-academic-draft") ?? 0;
+
 type Catalog = {
   schemaVersion: 1;
   revision: string;
   items: (VaultResource & { searchText: string })[];
+};
+type CachedSearchResult = {
+  indices: Int32Array;
+  facets: VaultPage["facets"];
+};
+type DiskIndexPayload = {
+  formatVersion: number;
+  catalogSize: number;
+  catalogMtimeMs: number;
+  schemaVersion: 1;
+  revision: string;
+  items: VaultResource[];
+  normPrimary: string[];
+  normSecondary: string[];
+  normTags: string[];
+  tokenDocs: [string, number[]][];
+  cjkCharDocs: [string, number[]][];
+  defaultFacets: VaultPage["facets"];
 };
 type IndexedCatalog = {
   schemaVersion: 1;
@@ -42,12 +70,52 @@ type IndexedCatalog = {
   normPrimary: string[];
   normSecondary: string[];
   normTags: string[];
+  langBits: Uint8Array;
+  catBits: Uint16Array;
+  levelBits: Uint32Array;
+  skillBits: Uint32Array;
+  tierBits: Uint8Array;
+  kindBits: Uint8Array;
   tokenDocs: Map<string, number[]>;
   cjkCharDocs: Map<string, number[]>;
   vocabKeys: string[];
   groupFieldMaskCache: Map<NormalizedGroup, Uint8Array>;
+  searchCache: Map<string, CachedSearchResult>;
   defaultFacets: VaultPage["facets"];
 };
+
+function buildFacetBitArrays(items: readonly VaultResource[]) {
+  const n = items.length;
+  const langBits = new Uint8Array(n);
+  const catBits = new Uint16Array(n);
+  const levelBits = new Uint32Array(n);
+  const skillBits = new Uint32Array(n);
+  const tierBits = new Uint8Array(n);
+  const kindBits = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const item = items[i]!;
+    langBits[i] = LANG_BIT.get(item.language) ?? 0;
+    catBits[i] = CAT_BIT.get(item.category) ?? 0;
+    let lvMask = 0;
+    for (let j = 0; j < item.levels.length; j++) lvMask |= LEVEL_BIT.get(item.levels[j]!) ?? 0;
+    levelBits[i] = lvMask;
+    let skMask = 0;
+    for (let j = 0; j < item.skillTags.length; j++) skMask |= SKILL_BIT.get(item.skillTags[j]!) ?? 0;
+    skillBits[i] = skMask;
+    tierBits[i] = item.qualityTier ? (TIER_BIT.get(item.qualityTier) ?? 0) : 0;
+    kindBits[i] = item.kind === "section" ? 1 : 0;
+  }
+  return { langBits, catBits, levelBits, skillBits, tierBits, kindBits };
+}
+
+function selectionsMask<T extends string>(
+  values: readonly T[],
+  map: ReadonlyMap<T, number>,
+): number {
+  let mask = 0;
+  for (let i = 0; i < values.length; i++) mask |= map.get(values[i]!) ?? 0;
+  return mask;
+}
 
 const HAN_CHECK_RE = /[\u3007\u3400-\u9FFF\uF900-\uFAFF\uD840-\uD8BF]/;
 const HAN_CHAR_RE = /\p{Script=Han}/u;
@@ -635,33 +703,39 @@ function publicResource(item: VaultResource): VaultResource {
   return item;
 }
 
-function computeVaultFacets(matched: readonly VaultResource[]): VaultPage["facets"] {
-  const facets: VaultPage["facets"] = {
-    languages: vaultLanguages.map((value) => ({ value, count: 0 })),
-    levels: vaultLevels.map((value) => ({ value, count: 0 })),
-    categories: vaultCategories.map((value) => ({ value, count: 0 })),
-    skills: vaultSkills.map((value) => ({ value, count: 0 })),
-  };
-  const langMap = new Map(facets.languages.map((f) => [f.value, f]));
-  const catMap = new Map(facets.categories.map((f) => [f.value, f]));
-  const levelMap = new Map(facets.levels.map((f) => [f.value, f]));
-  const skillMap = new Map(facets.skills.map((f) => [f.value, f]));
-  for (let i = 0; i < matched.length; i++) {
-    const item = matched[i]!;
-    const langFacet = langMap.get(item.language);
-    if (langFacet) langFacet.count++;
-    const catFacet = catMap.get(item.category);
-    if (catFacet) catFacet.count++;
-    for (let j = 0; j < item.levels.length; j++) {
-      const f = levelMap.get(item.levels[j]!);
-      if (f) f.count++;
-    }
-    for (let j = 0; j < item.skillTags.length; j++) {
-      const f = skillMap.get(item.skillTags[j]!);
-      if (f) f.count++;
-    }
+function computeVaultFacetsFromBits(
+  langBits: Uint8Array,
+  catBits: Uint16Array,
+  levelBits: Uint32Array,
+  skillBits: Uint32Array,
+  indices?: Int32Array,
+): VaultPage["facets"] {
+  const nLang = vaultLanguages.length;
+  const nCat = vaultCategories.length;
+  const nLvl = vaultLevels.length;
+  const nSkl = vaultSkills.length;
+  const langCounts = new Uint32Array(nLang);
+  const catCounts = new Uint32Array(nCat);
+  const lvlCounts = new Uint32Array(nLvl);
+  const sklCounts = new Uint32Array(nSkl);
+  const count = indices ? indices.length : langBits.length;
+  for (let k = 0; k < count; k++) {
+    const idx = indices ? indices[k]! : k;
+    const lb = langBits[idx]!;
+    for (let b = 0; b < nLang; b++) if (lb & (1 << b)) langCounts[b] = langCounts[b]! + 1;
+    const cb = catBits[idx]!;
+    for (let b = 0; b < nCat; b++) if (cb & (1 << b)) catCounts[b] = catCounts[b]! + 1;
+    const lvb = levelBits[idx]!;
+    for (let b = 0; b < nLvl; b++) if (lvb & (1 << b)) lvlCounts[b] = lvlCounts[b]! + 1;
+    const skb = skillBits[idx]!;
+    for (let b = 0; b < nSkl; b++) if (skb & (1 << b)) sklCounts[b] = sklCounts[b]! + 1;
   }
-  return facets;
+  return {
+    languages: vaultLanguages.map((value, i) => ({ value, count: langCounts[i]! })),
+    levels: vaultLevels.map((value, i) => ({ value, count: lvlCounts[i]! })),
+    categories: vaultCategories.map((value, i) => ({ value, count: catCounts[i]! })),
+    skills: vaultSkills.map((value, i) => ({ value, count: sklCounts[i]! })),
+  };
 }
 
 export function createVaultStore({
@@ -670,124 +744,215 @@ export function createVaultStore({
   let pending: Promise<IndexedCatalog> | undefined;
   const markdownCache = new Map<string, string>();
   async function catalog() {
-    pending ??= readFile(join(root, "catalog.json"), "utf8")
-      .then((text) => {
-        const data = JSON.parse(text) as Catalog;
-        if (
-          data.schemaVersion !== 1 ||
-          !/^[a-f0-9]{64}$/.test(data.revision) ||
-          !Array.isArray(data.items) ||
-          data.items.some(
-            (item) =>
-              !/^vault-[a-f0-9]{24}$/.test(item.id) ||
-              !/^[a-f0-9]{64}$/.test(item.sourceHash) ||
-              typeof item.searchText !== "string" ||
-              !Array.isArray(item.levels) ||
-              !Array.isArray(item.skillTags),
-          )
-        )
-          throw unavailable();
+    pending ??= (async (): Promise<IndexedCatalog> => {
+      const catPath = join(root, "catalog.json");
+      const cachePath = join(root, INDEX_CACHE_FILE);
+      const useDiskCache = process.env.POLYGLOT_VAULT_INDEX_CACHE !== "0";
+      const catStat = await stat(catPath);
+      const catalogMtimeMs = Math.trunc(catStat.mtimeMs);
 
-        const items: VaultResource[] = [];
-        const byId = new Map<string, VaultResource>();
-        const normPrimary: string[] = [];
-        const normSecondary: string[] = [];
-        const normTags: string[] = [];
-        const tokenDocs = new Map<string, number[]>();
-        const cjkCharDocs = new Map<string, number[]>();
-
-        const nItems = data.items.length;
-        const normTopics = new Array<string | undefined>(nItems);
-        const pass1Cats = new Array<VaultCategory | undefined>(nItems);
-        const sourceCategory = new Map<string, VaultCategory>();
-        const sourceAdvanced = new Set<string>();
-        for (let i = 0; i < nItems; i++) {
-          const rawItem = data.items[i]!;
-          if (isExcludedVaultItem(rawItem)) continue;
-          const isDiracSemimetal = /dirac|semimetal/i.test(`${rawItem.sourcePath} ${rawItem.title}`);
-          const normTopic =
-            rawItem.category === "core-communication" || rawItem.inferredLevel || isDiracSemimetal
-              ? normalizeSearchText(`${rawItem.sourcePath} ${rawItem.title}`)
-              : "";
-          normTopics[i] = normTopic;
-          const resolvedCat = resolveRegexCategory(rawItem, normTopic);
-          pass1Cats[i] = resolvedCat;
-          if (resolvedCat !== "core-communication") {
-            const existing = sourceCategory.get(rawItem.sourceId);
-            if (!existing || categoryPriority(resolvedCat) > categoryPriority(existing)) {
-              sourceCategory.set(rawItem.sourceId, resolvedCat);
+      if (useDiskCache) {
+        try {
+          const cachedRaw = await readFile(cachePath, "utf8");
+          const cached = JSON.parse(cachedRaw) as Partial<DiskIndexPayload>;
+          if (
+            cached.formatVersion === INDEX_CACHE_FORMAT &&
+            cached.catalogSize === catStat.size &&
+            cached.catalogMtimeMs === catalogMtimeMs &&
+            cached.schemaVersion === 1 &&
+            typeof cached.revision === "string" &&
+            /^[a-f0-9]{64}$/.test(cached.revision) &&
+            Array.isArray(cached.items) &&
+            Array.isArray(cached.normPrimary) &&
+            Array.isArray(cached.normSecondary) &&
+            Array.isArray(cached.normTags) &&
+            cached.items.length === cached.normPrimary.length &&
+            cached.items.length === cached.normSecondary.length &&
+            cached.items.length === cached.normTags.length &&
+            Array.isArray(cached.tokenDocs) &&
+            Array.isArray(cached.cjkCharDocs) &&
+            cached.defaultFacets
+          ) {
+            const byId = new Map<string, VaultResource>();
+            for (let i = 0; i < cached.items.length; i++) {
+              const it = cached.items[i]!;
+              byId.set(it.id, it);
             }
+            const tokenDocs = new Map<string, number[]>(cached.tokenDocs);
+            const cjkCharDocs = new Map<string, number[]>(cached.cjkCharDocs);
+            const bits = buildFacetBitArrays(cached.items);
+            return {
+              schemaVersion: 1,
+              revision: cached.revision,
+              items: cached.items,
+              byId,
+              normPrimary: cached.normPrimary,
+              normSecondary: cached.normSecondary,
+              normTags: cached.normTags,
+              ...bits,
+              tokenDocs,
+              cjkCharDocs,
+              vocabKeys: Array.from(tokenDocs.keys()),
+              groupFieldMaskCache: new Map<NormalizedGroup, Uint8Array>(),
+              searchCache: new Map<string, CachedSearchResult>(),
+              defaultFacets: cached.defaultFacets,
+            };
           }
-          if (!rawItem.inferredLevel && (rawItem.level === "C1-C2" || rawItem.level === "HSK7-9")) {
-            sourceAdvanced.add(rawItem.sourceId);
+        } catch {
+          // Cache miss or corrupt cache -> rebuild cleanly from catalog.json
+        }
+      }
+
+      const text = await readFile(catPath, "utf8");
+      const data = JSON.parse(text) as Catalog;
+      if (
+        data.schemaVersion !== 1 ||
+        !/^[a-f0-9]{64}$/.test(data.revision) ||
+        !Array.isArray(data.items) ||
+        data.items.some(
+          (item) =>
+            !/^vault-[a-f0-9]{24}$/.test(item.id) ||
+            !/^[a-f0-9]{64}$/.test(item.sourceHash) ||
+            typeof item.searchText !== "string" ||
+            !Array.isArray(item.levels) ||
+            !Array.isArray(item.skillTags),
+        )
+      )
+        throw unavailable();
+
+      const items: VaultResource[] = [];
+      const byId = new Map<string, VaultResource>();
+      const normPrimary: string[] = [];
+      const normSecondary: string[] = [];
+      const normTags: string[] = [];
+      const tokenDocs = new Map<string, number[]>();
+      const cjkCharDocs = new Map<string, number[]>();
+
+      const nItems = data.items.length;
+      const normTopics = new Array<string | undefined>(nItems);
+      const pass1Cats = new Array<VaultCategory | undefined>(nItems);
+      const sourceCategory = new Map<string, VaultCategory>();
+      const sourceAdvanced = new Set<string>();
+      for (let i = 0; i < nItems; i++) {
+        const rawItem = data.items[i]!;
+        if (isExcludedVaultItem(rawItem)) continue;
+        const isDiracSemimetal = /dirac|semimetal/i.test(`${rawItem.sourcePath} ${rawItem.title}`);
+        const normTopic =
+          rawItem.category === "core-communication" || rawItem.inferredLevel || isDiracSemimetal
+            ? normalizeSearchText(`${rawItem.sourcePath} ${rawItem.title}`)
+            : "";
+        normTopics[i] = normTopic;
+        const resolvedCat = resolveRegexCategory(rawItem, normTopic);
+        pass1Cats[i] = resolvedCat;
+        if (resolvedCat !== "core-communication") {
+          const existing = sourceCategory.get(rawItem.sourceId);
+          if (!existing || categoryPriority(resolvedCat) > categoryPriority(existing)) {
+            sourceCategory.set(rawItem.sourceId, resolvedCat);
           }
         }
-
-        for (let i = 0; i < nItems; i++) {
-          const normTopic = normTopics[i];
-          if (normTopic === undefined) continue;
-          const rawItem = data.items[i]!;
-
-          const { searchText, ...rawResource } = rawItem;
-          const resource = normalizeVaultCatalogItem(
-            rawResource,
-            normTopic,
-            pass1Cats[i]!,
-            sourceCategory.get(rawResource.sourceId),
-            sourceAdvanced.has(rawResource.sourceId),
-          );
-          const docIdx = items.length;
-          const pNorm = normalizeSearchText(resource.title);
-          const sNorm = normalizeSearchText(searchText);
-          const langWords =
-            resource.language === "en"
-              ? ["english"]
-              : resource.language === "zh"
-                ? ["chinese", "mandarin"]
-                : resource.language === "vi"
-                  ? ["vietnamese"]
-                  : ["trilingual", "english", "chinese", "vietnamese"];
-          const tNorm = [
-            resource.language,
-            ...langWords,
-            resource.category,
-            ...resource.levels,
-            ...resource.skillTags,
-          ]
-            .map(normalizeSearchText)
-            .filter(Boolean)
-            .join(" ");
-
-          items.push(resource);
-          byId.set(resource.id, resource);
-          normPrimary.push(pNorm);
-          normSecondary.push(sNorm);
-          normTags.push(tNorm);
-
-          indexFieldTokensAndHanzi(pNorm, docIdx, tokenDocs, cjkCharDocs);
-          indexFieldTokensAndHanzi(sNorm, docIdx, tokenDocs, cjkCharDocs);
-          indexFieldTokensAndHanzi(tNorm, docIdx, tokenDocs, cjkCharDocs);
+        if (!rawItem.inferredLevel && (rawItem.level === "C1-C2" || rawItem.level === "HSK7-9")) {
+          sourceAdvanced.add(rawItem.sourceId);
         }
+      }
 
-        return {
-          schemaVersion: data.schemaVersion,
+      for (let i = 0; i < nItems; i++) {
+        const normTopic = normTopics[i];
+        if (normTopic === undefined) continue;
+        const rawItem = data.items[i]!;
+
+        const { searchText, ...rawResource } = rawItem;
+        const resource = normalizeVaultCatalogItem(
+          rawResource,
+          normTopic,
+          pass1Cats[i]!,
+          sourceCategory.get(rawResource.sourceId),
+          sourceAdvanced.has(rawResource.sourceId),
+        );
+        const docIdx = items.length;
+        const pNorm = normalizeSearchText(resource.title);
+        const sNorm = normalizeSearchText(searchText);
+        const langWords =
+          resource.language === "en"
+            ? ["english"]
+            : resource.language === "zh"
+              ? ["chinese", "mandarin"]
+              : resource.language === "vi"
+                ? ["vietnamese"]
+                : ["trilingual", "english", "chinese", "vietnamese"];
+        const tNorm = [
+          resource.language,
+          ...langWords,
+          resource.category,
+          ...resource.levels,
+          ...resource.skillTags,
+        ]
+          .map(normalizeSearchText)
+          .filter(Boolean)
+          .join(" ");
+
+        items.push(resource);
+        byId.set(resource.id, resource);
+        normPrimary.push(pNorm);
+        normSecondary.push(sNorm);
+        normTags.push(tNorm);
+
+        indexFieldTokensAndHanzi(pNorm, docIdx, tokenDocs, cjkCharDocs);
+        indexFieldTokensAndHanzi(sNorm, docIdx, tokenDocs, cjkCharDocs);
+        indexFieldTokensAndHanzi(tNorm, docIdx, tokenDocs, cjkCharDocs);
+      }
+
+      const bits = buildFacetBitArrays(items);
+      const defaultFacets = computeVaultFacetsFromBits(
+        bits.langBits,
+        bits.catBits,
+        bits.levelBits,
+        bits.skillBits,
+      );
+
+      if (useDiskCache && items.length >= 200) {
+        const payload: DiskIndexPayload = {
+          formatVersion: INDEX_CACHE_FORMAT,
+          catalogSize: catStat.size,
+          catalogMtimeMs,
+          schemaVersion: 1,
           revision: data.revision,
           items,
-          byId,
           normPrimary,
           normSecondary,
           normTags,
-          tokenDocs,
-          cjkCharDocs,
-          vocabKeys: Array.from(tokenDocs.keys()),
-          groupFieldMaskCache: new Map<NormalizedGroup, Uint8Array>(),
-          defaultFacets: computeVaultFacets(items),
+          tokenDocs: Array.from(tokenDocs.entries()),
+          cjkCharDocs: Array.from(cjkCharDocs.entries()),
+          defaultFacets,
         };
-      })
-      .catch(() => {
-        pending = undefined;
-        throw unavailable();
-      });
+        const tmpPath = `${cachePath}.tmp.${process.pid}`;
+        try {
+          await writeFile(tmpPath, JSON.stringify(payload), "utf8");
+          await rename(tmpPath, cachePath);
+        } catch {
+          // Best-effort cache write; ignore read-only environments
+        }
+      }
+
+      return {
+        schemaVersion: data.schemaVersion,
+        revision: data.revision,
+        items,
+        byId,
+        normPrimary,
+        normSecondary,
+        normTags,
+        ...bits,
+        tokenDocs,
+        cjkCharDocs,
+        vocabKeys: Array.from(tokenDocs.keys()),
+        groupFieldMaskCache: new Map<NormalizedGroup, Uint8Array>(),
+        searchCache: new Map<string, CachedSearchResult>(),
+        defaultFacets,
+      };
+    })().catch(() => {
+      pending = undefined;
+      throw unavailable();
+    });
     return pending;
   }
   return {
@@ -811,119 +976,135 @@ export function createVaultStore({
       const qualityTiers = selections(query.qualityTier, vaultQualityTiers);
       const includeAcademicDrafts = query.includeAcademicDrafts !== false;
       const rawQ = query.q?.trim() ?? "";
-      const expanded = rawQ ? expandMultilingualQuery(rawQ) : null;
       const data = await catalog();
 
-      const matchesFacets = (item: VaultResource) =>
-        (!languages.length || languages.includes(item.language)) &&
-        (!levels.length ||
-          levels.some((level) => item.levels.includes(level))) &&
-        (!categories.length || categories.includes(item.category)) &&
-        skills.every((skill) => item.skillTags.includes(skill)) &&
-        (!qualityTiers.length ||
-          (item.qualityTier !== undefined &&
-            qualityTiers.includes(item.qualityTier))) &&
-        (includeAcademicDrafts || item.qualityTier !== "ai-academic-draft") &&
-        (!query.kind || query.kind === item.kind);
-
-      let matched: VaultResource[];
-      if (!expanded || !expanded.normalizedQuery) {
-        matched = data.items.filter(matchesFacets);
+      const cacheKey = JSON.stringify([
+        rawQ,
+        languages,
+        levels,
+        categories,
+        skills,
+        qualityTiers,
+        includeAcademicDrafts,
+        query.kind ?? "",
+      ]);
+      let cached = data.searchCache.get(cacheKey);
+      if (cached) {
+        data.searchCache.delete(cacheKey);
+        data.searchCache.set(cacheKey, cached);
       } else {
-        const { unionMask, strictSuperMask, groupMasks } = buildCandidateMasks(
-          data,
-          expanded,
-        );
-        const groupBitsBuf = new Array<number>(groupMasks.length);
-        const scoreDoc = (idx: number) => {
-          for (let g = 0; g < groupMasks.length; g++) {
-            groupBitsBuf[g] = groupMasks[g]![idx]!;
+        const expanded = rawQ ? expandMultilingualQuery(rawQ) : null;
+        const langMask = selectionsMask(languages, LANG_BIT);
+        const levelMask = selectionsMask(levels, LEVEL_BIT);
+        const catMask = selectionsMask(categories, CAT_BIT);
+        const skillMask = selectionsMask(skills, SKILL_BIT);
+        const tierMask = selectionsMask(qualityTiers, TIER_BIT);
+        const disallowAcademic = !includeAcademicDrafts;
+        const kindFilter = query.kind === "document" ? 0 : query.kind === "section" ? 1 : -1;
+
+        const matchesIdx = (idx: number) =>
+          (langMask === 0 || (data.langBits[idx]! & langMask) !== 0) &&
+          (levelMask === 0 || (data.levelBits[idx]! & levelMask) !== 0) &&
+          (catMask === 0 || (data.catBits[idx]! & catMask) !== 0) &&
+          (skillMask === 0 || (data.skillBits[idx]! & skillMask) === skillMask) &&
+          (tierMask === 0 || (data.tierBits[idx]! & tierMask) !== 0) &&
+          (!disallowAcademic || (data.tierBits[idx]! & ACADEMIC_DRAFT_BIT) === 0) &&
+          (kindFilter === -1 || data.kindBits[idx] === kindFilter);
+
+        const isUnfilteredDefault =
+          (!expanded || !expanded.normalizedQuery) &&
+          langMask === 0 &&
+          levelMask === 0 &&
+          catMask === 0 &&
+          skillMask === 0 &&
+          tierMask === 0 &&
+          !disallowAcademic &&
+          kindFilter === -1;
+
+        let resultIndices: Int32Array;
+        const nTotal = data.items.length;
+        if (!expanded || !expanded.normalizedQuery) {
+          const idxBuf: number[] = [];
+          for (let i = 0; i < nTotal; i++) {
+            if (matchesIdx(i)) idxBuf.push(i);
           }
-          return scoreMultilingualMatch(
+          resultIndices = Int32Array.from(idxBuf);
+        } else {
+          const { unionMask, strictSuperMask, groupMasks } = buildCandidateMasks(
+            data,
             expanded,
-            {
-              primary: data.normPrimary[idx]!,
-              secondary: data.normSecondary[idx]!,
-              tags: [data.normTags[idx]!],
-            },
-            true,
-            groupBitsBuf,
           );
-        };
+          const groupBitsBuf = new Array<number>(groupMasks.length);
+          const tagsBuf = [""];
+          const docBuf = { primary: "", secondary: "", tags: tagsBuf };
+          const scoreDoc = (idx: number) => {
+            for (let g = 0; g < groupMasks.length; g++) {
+              groupBitsBuf[g] = groupMasks[g]![idx]!;
+            }
+            docBuf.primary = data.normPrimary[idx]!;
+            docBuf.secondary = data.normSecondary[idx]!;
+            tagsBuf[0] = data.normTags[idx]!;
+            return scoreMultilingualMatch(expanded, docBuf, true, groupBitsBuf);
+          };
 
-        const strictHits: {
-          item: VaultResource;
-          idx: number;
-          score: number;
-          strictMatch: boolean;
-        }[] = [];
-        const fallbackScored: {
-          item: VaultResource;
-          idx: number;
-          score: number;
-          strictMatch: boolean;
-        }[] = [];
+          const strictHits: { idx: number; score: number }[] = [];
+          const fallbackScored: { idx: number; score: number }[] = [];
 
-        for (let idx = 0; idx < data.items.length; idx++) {
-          if (strictSuperMask[idx] !== 1) continue;
-          const item = data.items[idx]!;
-          if (!matchesFacets(item)) continue;
-          const m = scoreDoc(idx);
-          if (m.score > 0) {
-            const entry = { item, idx, score: m.score, strictMatch: m.strictMatch };
-            if (m.strictMatch) strictHits.push(entry);
-            else fallbackScored.push(entry);
-          }
-        }
-
-        if (strictHits.length === 0) {
-          for (let idx = 0; idx < data.items.length; idx++) {
-            if (unionMask[idx] !== 1 || strictSuperMask[idx] === 1) continue;
-            const item = data.items[idx]!;
-            if (!matchesFacets(item)) continue;
+          for (let idx = 0; idx < nTotal; idx++) {
+            if (strictSuperMask[idx] !== 1 || !matchesIdx(idx)) continue;
             const m = scoreDoc(idx);
             if (m.score > 0) {
-              fallbackScored.push({
-                item,
-                idx,
-                score: m.score,
-                strictMatch: m.strictMatch,
-              });
+              if (m.strictMatch) strictHits.push({ idx, score: m.score });
+              else fallbackScored.push({ idx, score: m.score });
             }
           }
+
+          if (strictHits.length === 0) {
+            for (let idx = 0; idx < nTotal; idx++) {
+              if (unionMask[idx] !== 1 || strictSuperMask[idx] === 1 || !matchesIdx(idx)) continue;
+              const m = scoreDoc(idx);
+              if (m.score > 0) fallbackScored.push({ idx, score: m.score });
+            }
+          }
+
+          const pool = strictHits.length > 0 ? strictHits : fallbackScored;
+          pool.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
+          resultIndices = new Int32Array(pool.length);
+          for (let i = 0; i < pool.length; i++) resultIndices[i] = pool[i]!.idx;
         }
 
-        const pool = strictHits.length > 0 ? strictHits : fallbackScored;
-        matched = pool
-          .sort((a, b) => {
-            if (b.score !== a.score) return b.score - a.score;
-            return a.idx - b.idx;
-          })
-          .map((entry) => entry.item);
+        const facets = isUnfilteredDefault
+          ? data.defaultFacets
+          : computeVaultFacetsFromBits(
+              data.langBits,
+              data.catBits,
+              data.levelBits,
+              data.skillBits,
+              resultIndices,
+            );
+        cached = { indices: resultIndices, facets };
+        if (data.searchCache.size >= 256) {
+          const oldest = data.searchCache.keys().next().value;
+          if (oldest !== undefined) data.searchCache.delete(oldest);
+        }
+        data.searchCache.set(cacheKey, cached);
       }
-      const isUnfilteredDefault =
-        (!expanded || !expanded.normalizedQuery) &&
-        !languages.length &&
-        !levels.length &&
-        !categories.length &&
-        !skills.length &&
-        !qualityTiers.length &&
-        includeAcademicDrafts &&
-        !query.kind;
-      const facets = isUnfilteredDefault
-        ? data.defaultFacets
-        : computeVaultFacets(matched);
+
+      const start = (page - 1) * pageSize;
+      const end = Math.min(start + pageSize, cached.indices.length);
+      const pageItems: VaultResource[] = [];
+      for (let i = start; i < end; i++) {
+        pageItems.push(publicResource(data.items[cached.indices[i]!]!));
+      }
       return {
         revision: data.revision,
-        items: matched
-          .slice((page - 1) * pageSize, page * pageSize)
-          .map(publicResource),
-        total: matched.length,
+        items: pageItems,
+        total: cached.indices.length,
         page,
         pageSize,
-        pageCount: Math.ceil(matched.length / pageSize),
-        hasNextPage: page * pageSize < matched.length,
-        facets,
+        pageCount: Math.ceil(cached.indices.length / pageSize),
+        hasNextPage: page * pageSize < cached.indices.length,
+        facets: cached.facets,
       };
     },
     async resource(id: string): Promise<VaultResourceDetail> {
