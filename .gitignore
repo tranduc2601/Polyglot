@@ -18,13 +18,20 @@ backups/
 *.p12
 *.pfx
 
-# Test reports, caches & OS artifacts
+# Test reports, caches, agent scratch & OS artifacts
 test-results/
 playwright-report/
+playwright-stroke-results/
 coverage/
 __pycache__/
 *.pyc
 *.log
+.worktrees/
+.superpowers/
+polyglot-workspace/
+*.tar.zst
+*.age
+*.sql.gz
 .DS_Store
 Thumbs.db
 

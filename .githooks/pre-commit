@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+set -eu
+
+echo "[polyglot:pre-commit] Running guardrails, security audit, and typecheck..."
+node scripts/ci-guardrails.mjs
+node scripts/audit-security-config.mjs
+npm run typecheck

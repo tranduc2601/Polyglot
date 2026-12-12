@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality-and-security:
+    name: Guardrails, Security, Typecheck & Builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+      - run: npm audit --omit=dev --audit-level=high
+
+  unit-and-integration:
+    name: Unit & Integration Suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: [quality-and-security]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run test:ci
+
+  postgres-18-native:
+    name: PostgreSQL 18 Native Repository Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [quality-and-security]
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: polyglot
+          POSTGRES_PASSWORD: polyglot_ci_password
+          POSTGRES_DB: polyglot_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U polyglot -d polyglot_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Run PostgreSQL 18 native checkpoint tests
+        env:
+          DATABASE_URL: postgres://polyglot:polyglot_ci_password@127.0.0.1:5432/polyglot_ci
+          POSTGRES_URL: postgres://polyglot:polyglot_ci_password@127.0.0.1:5432/polyglot_ci
+        run: npx tsx --test tests/checkpoint-repository.test.ts
+
+  docker-config:
+    name: Docker & Compose Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [quality-and-security]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose YAML schemas
+        env:
+          IDENTITY_DB_PASSWORD: ci_identity_pw
+          LEARNING_DB_PASSWORD: ci_learning_pw
+          COMMUNITY_DB_PASSWORD: ci_community_pw
+          TUTOR_DB_PASSWORD: ci_tutor_pw
+        run: |
+          docker compose -f infra/compose.yaml config --quiet
+          docker compose -f infra/compose.app.yaml config --quiet
+      - name: Build production Docker images
+        run: |
+          docker build -f infra/Dockerfile.web -t polyglot-web:ci .
+          docker build -f infra/Dockerfile.service -t polyglot-service:ci .

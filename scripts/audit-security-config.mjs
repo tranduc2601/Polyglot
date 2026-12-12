@@ -73,6 +73,9 @@ export async function runSecurityConfigAudit(repoRoot = ".") {
     if (block.includes("add_header") && !block.includes("X-Content-Type-Options nosniff always")) {
       errors.push("NGINX_HEADER_DROP: /audio location defines add_header without repeating X-Content-Type-Options nosniff always");
     }
+    if (block.includes("add_header") && !block.includes("Content-Security-Policy")) {
+      errors.push("NGINX_HEADER_DROP: /audio location defines add_header without repeating Content-Security-Policy");
+    }
   }
   checks.push({ id: "nginx", audioLocations: audioBlocks.length });
 

@@ -115,6 +115,9 @@ async function downloadAndVerify(bundleUrl, partPath, expectedSha256, expectedBy
     if (!response.ok || !response.body) {
       throw new Error(`ASSET_DOWNLOAD_FAILED: HTTP ${response.status} for ${bundleUrl.href}`);
     }
+    if (bundleUrl.protocol === "https:" && !response.url.startsWith("https://")) {
+      throw new Error(`ASSET_INSECURE_REDIRECT: downgraded redirect URL ${response.url}`);
+    }
     sourceStream = Readable.fromWeb(response.body);
   }
 

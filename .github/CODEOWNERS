@@ -1,0 +1,12 @@
+# Protect critical security, database, infrastructure, and test baselines
+* @polyglot-maintainers
+/AGENTS.md @polyglot-maintainers
+/.github/ @polyglot-maintainers
+/.githooks/ @polyglot-maintainers
+/infra/ @polyglot-maintainers
+/scripts/audit-security-config.mjs @polyglot-maintainers
+/scripts/ci-guardrails.mjs @polyglot-maintainers
+/apps/gateway/ @polyglot-maintainers
+/apps/identity/ @polyglot-maintainers
+/packages/runtime/ @polyglot-maintainers
+/tests/ @polyglot-maintainers
