@@ -31,6 +31,11 @@ export function GlobalAssistant({
     [error, setError] = useState<DisplayError>("");
   const [page, id] = path.split("/");
   useEffect(() => {
+    setScope(routeScope(path));
+    setError("");
+    setExplanation(locale);
+  }, [path, locale]);
+  useEffect(() => {
     if (page !== "lesson" || !id) return;
     const controller = new AbortController();
     Promise.all([

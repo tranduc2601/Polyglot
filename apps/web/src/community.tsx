@@ -148,8 +148,18 @@ export function Practice() {
     mounted.current = true;
     void poll().catch(pollError);
     const interval = setInterval(() => {
-      if (!mutating.current) void poll().catch(pollError);
+      if (!mutating.current && (typeof document === "undefined" || !document.hidden)) {
+        void poll().catch(pollError);
+      }
     }, 2500);
+    const onVisibility = () => {
+      if (typeof document !== "undefined" && !document.hidden && !mutating.current) {
+        void poll().catch(pollError);
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", onVisibility);
+    }
     return () => {
       mounted.current = false;
       ++generation.current;
@@ -157,6 +167,9 @@ export function Practice() {
       sending.current?.abort();
       ++chatGeneration.current;
       clearInterval(interval);
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
     };
   }, []);
   async function act(path: string, body: unknown = {}) {

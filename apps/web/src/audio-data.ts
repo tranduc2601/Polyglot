@@ -131,9 +131,15 @@ export async function resolveAudioAsset(
     hex(await crypto.subtle.digest("SHA-256", bytes)) !== asset.alignmentSha256
   )
     throw new Error("Audio metadata integrity check failed");
-  const parsed = JSON.parse(new TextDecoder().decode(bytes));
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+  let parsed: Record<string, unknown> & { alignment?: AudioAsset["alignment"] };
+  try {
+    const raw = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+    if (!raw || typeof raw !== "object" || Array.isArray(raw))
+      throw new Error("Invalid audio metadata");
+    parsed = raw as Record<string, unknown> & { alignment?: AudioAsset["alignment"] };
+  } catch {
     throw new Error("Invalid audio metadata");
+  }
   for (const key of [
     "language",
     "text",

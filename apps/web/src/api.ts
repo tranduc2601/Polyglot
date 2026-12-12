@@ -47,6 +47,13 @@ type InflightGet = {
 
 const inflightGets = new Map<string, InflightGet>();
 const AUTH_EXEMPT_401 = new Set(["/me", "/auth/login", "/auth/register", "/auth/logout"]);
+const READ_CACHE_TTL_MS = 10_000;
+const READ_CACHE_PATHS = new Set(["/courses", "/capabilities", "/tutor/product-help"]);
+const readCache = new Map<string, { value: unknown; expiresAt: number }>();
+
+export function clearApiReadCache() {
+  readCache.clear();
+}
 
 async function executeApiRequest<T>(
   path: string,
@@ -92,6 +99,7 @@ async function executeApiRequest<T>(
       typeof window !== "undefined"
     ) {
       inflightGets.clear();
+      readCache.clear();
       window.dispatchEvent(
         new CustomEvent("polyglot.auth-expired", { detail: { path } }),
       );
@@ -126,18 +134,35 @@ export async function api<T>(
       : Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
   }
   if (method !== "GET" || body !== undefined) {
+    readCache.clear();
     return executeApiRequest<T>(path, method, body, signal);
   }
+  const cleanPath = path.split("?")[0]!;
+  const cacheable = READ_CACHE_PATHS.has(cleanPath);
   const key = `${document.documentElement.lang || "en"}::${path}`;
+  if (cacheable) {
+    const cached = readCache.get(key);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.value as T;
+    }
+    if (cached) readCache.delete(key);
+  }
   let entry = inflightGets.get(key);
   if (!entry) {
     const controller = new AbortController();
     const current: InflightGet = {
       controller,
       subscribers: 0,
-      promise: executeApiRequest<T>(path, "GET", undefined, controller.signal).finally(() => {
-        if (inflightGets.get(key) === current) inflightGets.delete(key);
-      }),
+      promise: executeApiRequest<T>(path, "GET", undefined, controller.signal)
+        .then((data) => {
+          if (cacheable) {
+            readCache.set(key, { value: data, expiresAt: Date.now() + READ_CACHE_TTL_MS });
+          }
+          return data;
+        })
+        .finally(() => {
+          if (inflightGets.get(key) === current) inflightGets.delete(key);
+        }),
     };
     inflightGets.set(key, current);
     entry = current;

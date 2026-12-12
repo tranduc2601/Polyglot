@@ -560,6 +560,15 @@ export function initLiquidGlass(): () => void {
       const oldest = filterCache.get(oldestKey);
       filterCache.delete(oldestKey);
       oldest?.filterEl.remove();
+      if (oldest) {
+        const evictedRef = `url(#${oldest.id})`;
+        for (const tracked of trackedElements) {
+          if (tracked.style.getPropertyValue("--lg-filter") === evictedRef) {
+            tracked.style.removeProperty("--lg-filter");
+            elementFilterKey.delete(tracked);
+          }
+        }
+      }
     }
 
     defs.appendChild(filterEl);
@@ -567,31 +576,45 @@ export function initLiquidGlass(): () => void {
     return id;
   };
 
-  const applyElementGlass = (el: HTMLElement, refractActive: boolean) => {
+  const readGlassMetric = (el: HTMLElement, refractActive: boolean) => {
     const rect = el.getBoundingClientRect();
-    if (rect.width < 24 || rect.height < 24) return;
+    if (rect.width < 24 || rect.height < 24) return null;
+    const parsedRadius = refractActive
+      ? parseFloat(getComputedStyle(el).borderTopLeftRadius) || 18
+      : 18;
+    return { el, width: rect.width, height: rect.height, parsedRadius };
+  };
+
+  const commitGlassMetric = (
+    metric: NonNullable<ReturnType<typeof readGlassMetric>>,
+    refractActive: boolean,
+  ) => {
+    const { el, width, height, parsedRadius } = metric;
     el.setAttribute("data-liquid-glass-active", "true");
     if (!refractActive) {
       el.style.removeProperty("--lg-filter");
       elementFilterKey.delete(el);
       return;
     }
-    const style = getComputedStyle(el);
-    const parsedRadius = parseFloat(style.borderTopLeftRadius) || 18;
     const variant = resolveVariant(el);
-    const qW = Math.max(32, Math.round(rect.width / 64) * 64);
-    const qH = Math.max(32, Math.round(rect.height / 64) * 64);
+    const qW = Math.max(32, Math.round(width / 64) * 64);
+    const qH = Math.max(32, Math.round(height / 64) * 64);
     const qR = Math.max(0, Math.round(parsedRadius / 8) * 8);
     const targetKey = `${variant}:${qW}x${qH}:${qR}`;
 
     if (elementFilterKey.get(el) === targetKey && el.style.getPropertyValue("--lg-filter")) {
       return;
     }
-    const id = getOrCreateFilterId(rect.width, rect.height, parsedRadius, variant);
+    const id = getOrCreateFilterId(width, height, parsedRadius, variant);
     if (id) {
       el.style.setProperty("--lg-filter", `url(#${id})`);
       elementFilterKey.set(el, targetKey);
     }
+  };
+
+  const applyElementGlass = (el: HTMLElement, refractActive: boolean) => {
+    const metric = readGlassMetric(el, refractActive);
+    if (metric) commitGlassMetric(metric, refractActive);
   };
 
   let scanRaf: number | null = null;
@@ -653,12 +676,19 @@ export function initLiquidGlass(): () => void {
       }
     }
 
+    // Phase 1 (DOM reads before writes to avoid interleaved layout reflows)
+    const measured: NonNullable<ReturnType<typeof readGlassMetric>>[] = [];
     for (const el of eligible) {
       if (!trackedElements.has(el)) {
         trackedElements.add(el);
         resizeObserver?.observe(el);
       }
-      applyElementGlass(el, canRefract);
+      const m = readGlassMetric(el, canRefract);
+      if (m) measured.push(m);
+    }
+    // Phase 2 (DOM writes)
+    for (const m of measured) {
+      commitGlassMetric(m, canRefract);
     }
   };
 

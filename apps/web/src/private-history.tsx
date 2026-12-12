@@ -107,9 +107,7 @@ function AccountHistory() {
     if (lessonId) {
       go(`lesson/${encodeURIComponent(lessonId)}?retry=${encodeURIComponent(sentence)}`);
     } else {
-      try {
-        navigator.clipboard?.writeText(sentence);
-      } catch {}
+      void navigator.clipboard?.writeText(sentence).catch(() => {});
     }
   };
 

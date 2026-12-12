@@ -1580,6 +1580,10 @@ export function SpatialWorld({
     // 9. 60fps Animation Loop
     let elapsed = 0;
     const _camLocal = new THREE.Vector3();
+    const _lblWorld = new THREE.Vector3();
+    const _lblNorm = new THREE.Vector3();
+    const _toCam = new THREE.Vector3();
+    let lastThemeIsLight: boolean | null = null;
 
     const animate = (reducedMotion: boolean, delta: number) => {
       if (!reducedMotion) {
@@ -1676,19 +1680,20 @@ export function SpatialWorld({
       ukBorderMesh.visible = curCountry === "en";
       (ukBorderMesh.material as THREE.LineBasicMaterial).opacity = borderPulse;
 
-      // Sync arc theme contrast & smoothly fade ocean/geo labels before globe horizon limb clipping
+      // Sync arc theme contrast only when theme changes & smoothly fade horizon labels (zero per-frame alloc)
       const nowLight = document.documentElement.dataset.theme === "light";
-      for (const item of arcMaterials) {
-        item.mat.color.setHex(nowLight ? item.lightHex : item.darkHex);
-        item.mat.opacity = nowLight ? 0.74 : 0.46;
-        item.mat.blending = nowLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+      if (nowLight !== lastThemeIsLight) {
+        lastThemeIsLight = nowLight;
+        for (const item of arcMaterials) {
+          item.mat.color.setHex(nowLight ? item.lightHex : item.darkHex);
+          item.mat.opacity = nowLight ? 0.74 : 0.46;
+          item.mat.blending = nowLight ? THREE.NormalBlending : THREE.AdditiveBlending;
+        }
       }
-      const _lblWorld = new THREE.Vector3();
-      const _toCam = new THREE.Vector3();
       for (const entry of geoLabelSprites) {
         entry.sprite.getWorldPosition(_lblWorld);
         _toCam.copy(camera.position).sub(_lblWorld).normalize();
-        const facing = _lblWorld.clone().normalize().dot(_toCam);
+        const facing = _lblNorm.copy(_lblWorld).normalize().dot(_toCam);
         const fade = facing <= 0.16 ? 0 : Math.min(1, (facing - 0.16) / 0.22);
         entry.sprite.material.opacity = entry.baseOpacity * fade;
         entry.sprite.visible = fade > 0.02;

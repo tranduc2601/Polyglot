@@ -174,6 +174,8 @@ export function ShadowingStudio({
   const sampleRateRef = useRef<number>(24000);
   const workerRef = useRef<Worker | null>(null);
   const analysisSeqRef = useRef<number>(0);
+  const rafIdRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
 
   useEffect(() => {
     analysisSeqRef.current += 1;
@@ -187,14 +189,25 @@ export function ShadowingStudio({
   }, [lessonText]);
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       analysisSeqRef.current += 1;
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
       workerRef.current?.terminate();
       workerRef.current = null;
       cancelSpeechRef.current?.();
       if (loopTimerRef.current) clearTimeout(loopTimerRef.current);
       mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
-      if (audioCtxRef.current) void audioCtxRef.current.close().catch(() => {});
+      mediaStreamRef.current = null;
+      pcmChunksRef.current = [];
+      if (audioCtxRef.current) {
+        void audioCtxRef.current.close().catch(() => {});
+        audioCtxRef.current = null;
+      }
     };
   }, []);
 
@@ -302,6 +315,10 @@ export function ShadowingStudio({
 
   async function handleToggleRecording() {
     if (recording) {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
       setRecording(false);
       mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
       mediaStreamRef.current = null;
@@ -309,10 +326,12 @@ export function ShadowingStudio({
         void audioCtxRef.current.close().catch(() => {});
         audioCtxRef.current = null;
       }
-      const total = pcmChunksRef.current.reduce((s, c) => s + c.length, 0);
+      const chunks = pcmChunksRef.current;
+      pcmChunksRef.current = [];
+      const total = chunks.reduce((s, c) => s + c.length, 0);
       const merged = new Float32Array(total);
       let off = 0;
-      for (const chunk of pcmChunksRef.current) {
+      for (const chunk of chunks) {
         merged.set(chunk, off);
         off += chunk.length;
       }
@@ -324,7 +343,7 @@ export function ShadowingStudio({
       if (typeof Worker === "function") {
         const fallbackCopy = new Float32Array(merged);
         const applySyncFallback = () => {
-          if (seq !== analysisSeqRef.current) return;
+          if (!mountedRef.current || seq !== analysisSeqRef.current) return;
           const out = runLocalPitchAnalysis(fallbackCopy, sampleRate, targetPoints, currentAsset);
           setComparison(out.comparison);
           setPacingResult(out.pacingResult);
@@ -337,7 +356,7 @@ export function ShadowingStudio({
             });
           workerRef.current = worker;
           worker.onmessage = (ev: MessageEvent<PitchWorkerResponse>) => {
-            if (ev.data.id !== analysisSeqRef.current) return;
+            if (!mountedRef.current || ev.data.id !== analysisSeqRef.current) return;
             if (ev.data.error || !ev.data.comparison) {
               applySyncFallback();
               return;
@@ -379,31 +398,56 @@ export function ShadowingStudio({
 
     analysisSeqRef.current += 1;
     setMicError("");
+    let stream: MediaStream | null = null;
+    let ctx: AudioContext | null = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      const ctx = new AudioContext();
-      sampleRateRef.current = ctx.sampleRate;
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 2048;
-      source.connect(analyser);
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        if (!mountedRef.current) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        ctx = new AudioContext();
+        sampleRateRef.current = ctx.sampleRate;
+        const source = ctx.createMediaStreamSource(stream);
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        source.connect(analyser);
 
-      mediaStreamRef.current = stream;
-      audioCtxRef.current = ctx;
-      pcmChunksRef.current = [];
-      setRecording(true);
+        mediaStreamRef.current = stream;
+        audioCtxRef.current = ctx;
+        pcmChunksRef.current = [];
+        setRecording(true);
 
-      const buf = new Float32Array(analyser.fftSize);
-      const pump = () => {
-        if (!mediaStreamRef.current) return;
-        analyser.getFloatTimeDomainData(buf);
-        pcmChunksRef.current.push(new Float32Array(buf));
-        requestAnimationFrame(pump);
-      };
-      requestAnimationFrame(pump);
-    } catch {
-      setMicError(copy.micUnavailable);
-    }
+        const startedAt = Date.now();
+        const buf = new Float32Array(analyser.fftSize);
+        const pump = () => {
+          if (!mountedRef.current || !mediaStreamRef.current) {
+            rafIdRef.current = null;
+            return;
+          }
+          if (Date.now() - startedAt > 30_000) {
+            rafIdRef.current = null;
+            mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+            mediaStreamRef.current = null;
+            if (audioCtxRef.current) {
+              void audioCtxRef.current.close().catch(() => {});
+              audioCtxRef.current = null;
+            }
+            setRecording(false);
+            return;
+          }
+          analyser.getFloatTimeDomainData(buf);
+          pcmChunksRef.current.push(new Float32Array(buf));
+          rafIdRef.current = requestAnimationFrame(pump);
+        };
+        rafIdRef.current = requestAnimationFrame(pump);
+      } catch {
+        stream?.getTracks().forEach((t) => t.stop());
+        if (ctx) void ctx.close().catch(() => {});
+        mediaStreamRef.current = null;
+        audioCtxRef.current = null;
+        if (mountedRef.current) setMicError(copy.micUnavailable);
+      }
   }
 
   // Render Chao 1..5 overlay SVG

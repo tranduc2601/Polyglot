@@ -1,8 +1,9 @@
-import Lenis from "lenis";
+import type Lenis from "lenis";
 
 let activeLenis: Lenis | null = null;
 let rafId: number | null = null;
 let cleanupEnv: (() => void) | null = null;
+let mountSeq = 0;
 
 function stopRaf() {
   if (rafId !== null) {
@@ -37,48 +38,52 @@ export function initSmoothScroll(): () => void {
   }
 
   destroySmoothScroll();
+  const token = ++mountSeq;
 
-  try {
-    activeLenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      orientation: "vertical",
-      gestureOrientation: "vertical",
-      smoothWheel: true,
-      touchMultiplier: 1.75,
-      wheelMultiplier: 1.0,
-      prevent: (node) =>
-        Boolean(
-          node instanceof Element &&
-            node.closest(
-              "[data-lenis-prevent], dialog, [role='dialog'], .assistant-messages, .chat-messages-viewport, .spatial-globe-input, .spatial-canvas-stage, .spatial-course-capsule, .handwriting-canvas, .hanzi-canvas, .freehand-pad, .writing-pad, select, textarea, pre, code",
-            ),
-        ),
+  void import("lenis")
+    .then(({ default: LenisCtor }) => {
+      if (token !== mountSeq || motionQuery.matches) return;
+      activeLenis = new LenisCtor({
+        duration: 1.15,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        orientation: "vertical",
+        gestureOrientation: "vertical",
+        smoothWheel: true,
+        touchMultiplier: 1.75,
+        wheelMultiplier: 1.0,
+        prevent: (node) =>
+          Boolean(
+            node instanceof Element &&
+              node.closest(
+                "[data-lenis-prevent], dialog, [role='dialog'], .assistant-messages, .chat-messages-viewport, .spatial-globe-input, .spatial-canvas-stage, .spatial-course-capsule, .handwriting-canvas, .hanzi-canvas, .freehand-pad, .writing-pad, select, textarea, pre, code",
+              ),
+          ),
+      });
+
+      const onVisibility = () => {
+        if (document.hidden) stopRaf();
+        else startRaf();
+      };
+      const onMotion = () => {
+        if (motionQuery.matches) destroySmoothScroll();
+      };
+      const onModalPause = () => pauseSmoothScroll();
+      const onModalResume = () => resumeSmoothScroll();
+      document.addEventListener("visibilitychange", onVisibility);
+      motionQuery.addEventListener("change", onMotion);
+      window.addEventListener("polyglot.modal-pause", onModalPause);
+      window.addEventListener("polyglot.modal-resume", onModalResume);
+      cleanupEnv = () => {
+        document.removeEventListener("visibilitychange", onVisibility);
+        motionQuery.removeEventListener("change", onMotion);
+        window.removeEventListener("polyglot.modal-pause", onModalPause);
+        window.removeEventListener("polyglot.modal-resume", onModalResume);
+      };
+      startRaf();
+    })
+    .catch((err) => {
+      console.warn("Lenis smooth scroll could not be initialized:", err);
     });
-
-    const onVisibility = () => {
-      if (document.hidden) stopRaf();
-      else startRaf();
-    };
-    const onMotion = () => {
-      if (motionQuery.matches) destroySmoothScroll();
-    };
-    const onModalPause = () => pauseSmoothScroll();
-    const onModalResume = () => resumeSmoothScroll();
-    document.addEventListener("visibilitychange", onVisibility);
-    motionQuery.addEventListener("change", onMotion);
-    window.addEventListener("polyglot.modal-pause", onModalPause);
-    window.addEventListener("polyglot.modal-resume", onModalResume);
-    cleanupEnv = () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      motionQuery.removeEventListener("change", onMotion);
-      window.removeEventListener("polyglot.modal-pause", onModalPause);
-      window.removeEventListener("polyglot.modal-resume", onModalResume);
-    };
-    startRaf();
-  } catch (err) {
-    console.warn("Lenis smooth scroll could not be initialized:", err);
-  }
 
   return () => {
     destroySmoothScroll();
@@ -105,6 +110,7 @@ export function scrollToTopImmediate() {
 }
 
 export function destroySmoothScroll() {
+  mountSeq += 1;
   stopRaf();
   cleanupEnv?.();
   cleanupEnv = null;

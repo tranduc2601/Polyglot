@@ -46,6 +46,7 @@ import {
   type DisplayError,
 } from "./api.js";
 import { AccessibleModal } from "./accessible-modal.js";
+import { AppErrorBoundary } from "./error-boundary.js";
 import { Alert, LoadState, PageHeader, ValidatedForm } from "./ui.js";
 import { Pet2DStage } from "./pet-2d-stage.js";
 import { getPetAssetPaths } from "./pet-assets.js";
@@ -858,31 +859,33 @@ export function PetCompanionPage() {
             <div className="pet-visual-col">
               <div className="pet-visual-frame">
                 {presentationMode === "cinematic" && !webglFallback ? (
-                  <Suspense
-                    fallback={
-                      <PetVectorArt
+                  <AppErrorBoundary locale={locale} resetKey={snapshot.pet.species} inline label="pet-3d">
+                    <Suspense
+                      fallback={
+                        <PetVectorArt
+                          species={snapshot.pet.species}
+                          stage={displayedTierSpec.baseStage}
+                          mood={snapshot.pet.mood}
+                          evolutionTier={displayedTierSpec.tierIndex}
+                          size={268}
+                          animatePulse={feedPulse > 0}
+                          interactive
+                        />
+                      }
+                    >
+                      <PetCompanion3D
                         species={snapshot.pet.species}
                         stage={displayedTierSpec.baseStage}
                         mood={snapshot.pet.mood}
                         evolutionTier={displayedTierSpec.tierIndex}
-                        size={268}
-                        animatePulse={feedPulse > 0}
-                        interactive
+                        feedPulse={feedPulse}
+                        lastFedKind={lastFedKind}
+                        locale={locale}
+                        ariaLabel={`${snapshot.pet.petName} — ${copy.species[snapshot.pet.species].name}`}
+                        onContextLost={handleContextLost}
                       />
-                    }
-                  >
-                    <PetCompanion3D
-                      species={snapshot.pet.species}
-                      stage={displayedTierSpec.baseStage}
-                      mood={snapshot.pet.mood}
-                      evolutionTier={displayedTierSpec.tierIndex}
-                      feedPulse={feedPulse}
-                      lastFedKind={lastFedKind}
-                      locale={locale}
-                      ariaLabel={`${snapshot.pet.petName} — ${copy.species[snapshot.pet.species].name}`}
-                      onContextLost={handleContextLost}
-                    />
-                  </Suspense>
+                    </Suspense>
+                  </AppErrorBoundary>
                 ) : (
                   <PetVectorArt
                     species={snapshot.pet.species}

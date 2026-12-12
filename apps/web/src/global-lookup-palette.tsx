@@ -110,6 +110,11 @@ export function GlobalLookupPalette({
     setOpen(false);
   };
 
+  const openWithQueryRef = useRef(openWithQuery);
+  openWithQueryRef.current = openWithQuery;
+  const closePaletteRef = useRef(closePalette);
+  closePaletteRef.current = closePalette;
+
   // Strict examMode suppression
   useEffect(() => {
     if (!examMode) return;
@@ -128,16 +133,16 @@ export function GlobalLookupPalette({
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         if (dialogRef.current?.open) {
-          closePalette();
+          closePaletteRef.current();
         } else {
-          openWithQuery("");
+          openWithQueryRef.current("");
         }
       }
     };
     const onCustomOpen = (event: Event) => {
       if (examMode) return;
       const custom = event as CustomEvent<{ query?: string }>;
-      openWithQuery(custom.detail?.query ?? "");
+      openWithQueryRef.current(custom.detail?.query ?? "");
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("polyglot:open-lookup-palette", onCustomOpen);
@@ -145,7 +150,7 @@ export function GlobalLookupPalette({
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("polyglot:open-lookup-palette", onCustomOpen);
     };
-  });
+  }, [examMode]);
 
   // Viewport-clamped selection lookup pill
   useEffect(() => {

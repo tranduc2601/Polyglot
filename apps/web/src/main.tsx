@@ -47,6 +47,7 @@ import type {
 import { api, ApiError, type DisplayError } from "./api.js";
 import { translator, type CopyKey } from "./i18n.js";
 import { AppContext, type AppContextValue } from "./context.js";
+import { AppErrorBoundary } from "./error-boundary.js";
 import { Alert, AppLoader } from "./ui.js";
 import { Dashboard, Catalog, CoursePage, History, Settings } from "./study.js";
 import { DailyStudyPlan } from "./daily-study-plan.js";
@@ -837,6 +838,8 @@ function App() {
         try {
           discardAccountObservations(localStorage, activeUserId);
           discardAccountReviewRequests(localStorage, activeUserId);
+          sessionStorage.removeItem("polyglot.last_placement_grade");
+          sessionStorage.removeItem(`polyglot.last_placement_grade:${activeUserId}`);
         } catch {}
         account.current = null;
         setUser(null);
@@ -847,22 +850,24 @@ function App() {
   if (showSpatialWorld) {
     return (
       <AppContext.Provider value={appContextValue}>
-        <SpatialWorld
-          locale={locale}
-          changeLocale={changeLocale}
-          themeMode={themeMode}
-          changeTheme={changeTheme}
-          presentationMode={presentationMode}
-          changePresentationMode={changePresentationMode}
-          pendingPreferences={pendingPreferences}
-          user={user ?? undefined}
-          onNavigate={user ? go : undefined}
-          onLogout={user ? handleLogout : undefined}
-          onUser={handleAuthenticatedUser}
-        />
-        {!user && (
-          <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
-        )}
+        <AppErrorBoundary locale={locale} label="spatial-world">
+          <SpatialWorld
+            locale={locale}
+            changeLocale={changeLocale}
+            themeMode={themeMode}
+            changeTheme={changeTheme}
+            presentationMode={presentationMode}
+            changePresentationMode={changePresentationMode}
+            pendingPreferences={pendingPreferences}
+            user={user ?? undefined}
+            onNavigate={user ? go : undefined}
+            onLogout={user ? handleLogout : undefined}
+            onUser={handleAuthenticatedUser}
+          />
+          {!user && (
+            <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+          )}
+        </AppErrorBoundary>
       </AppContext.Provider>
     );
   }
@@ -1253,27 +1258,33 @@ function App() {
           <main id="main-content" tabIndex={-1}>
             <Alert>{error}</Alert>
             <div className="route-stage-view" key={page}>
-              <Suspense fallback={<AppLoader variant="route" label={t("loading")} />}>
-                {content}
-              </Suspense>
+              <AppErrorBoundary locale={locale} resetKey={path} label={`route:${page || "home"}`}>
+                <Suspense fallback={<AppLoader variant="route" label={t("loading")} />}>
+                  {content}
+                </Suspense>
+              </AppErrorBoundary>
             </div>
           </main>
           <footer className="app-footer">polyglot</footer>
           {!examMode && !studyFocus && (
             <div className="global-assistant-dock">
-              <GlobalAssistant
-                key={user.id}
-                path={path}
-                locale={locale}
-              />
+              <AppErrorBoundary locale={locale} resetKey={user.id} inline label="global-assistant">
+                <GlobalAssistant
+                  key={user.id}
+                  path={path}
+                  locale={locale}
+                />
+              </AppErrorBoundary>
             </div>
           )}
-          <GlobalLookupPalette
-            locale={locale}
-            examMode={examMode}
-            userId={user.id}
-            onNavigate={go}
-          />
+          <AppErrorBoundary locale={locale} resetKey={user.id} inline label="lookup-palette">
+            <GlobalLookupPalette
+              locale={locale}
+              examMode={examMode}
+              userId={user.id}
+              onNavigate={go}
+            />
+          </AppErrorBoundary>
         </div>
         {!examMode && !studyFocus && presentationMode === "basic" && (
           <FloatingGlassDock
@@ -1303,4 +1314,8 @@ function App() {
     </AppContext.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <AppErrorBoundary label="root">
+    <App />
+  </AppErrorBoundary>,
+);

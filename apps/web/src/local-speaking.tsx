@@ -237,15 +237,24 @@ export function LocalSpeaking({
           audioContextRef.current = ctx;
           analyserRef.current = analyser;
           const dataArray = new Uint8Array(analyser.frequencyBinCount);
-          const updateLevel = () => {
+          let lastLevelEmit = 0;
+          let lastLevelValue = -1;
+          const updateLevel = (now: number) => {
             if (!alive.current || recorder.current?.state !== "recording") return;
-            analyser.getByteFrequencyData(dataArray);
-            let sum = 0;
-            for (let i = 0; i < dataArray.length; i++) {
-              sum += dataArray[i]!;
+            if (now - lastLevelEmit >= 80) {
+              analyser.getByteFrequencyData(dataArray);
+              let sum = 0;
+              for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i]!;
+              }
+              const avg = sum / (dataArray.length || 1);
+              const nextLevel = Math.min(100, Math.round((avg / 128) * 100));
+              if (Math.abs(nextLevel - lastLevelValue) >= 3 || (nextLevel === 0 && lastLevelValue !== 0)) {
+                lastLevelValue = nextLevel;
+                setMicLevel(nextLevel);
+              }
+              lastLevelEmit = now;
             }
-            const avg = sum / (dataArray.length || 1);
-            setMicLevel(Math.min(100, Math.round((avg / 128) * 100)));
             animFrameRef.current = requestAnimationFrame(updateLevel);
           };
           animFrameRef.current = requestAnimationFrame(updateLevel);

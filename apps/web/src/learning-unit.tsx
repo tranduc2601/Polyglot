@@ -76,52 +76,7 @@ function WritingChoices(props: {
   );
 }
 
-function renderInteractiveHanzi(
-  content: string,
-  currentLocale: string,
-  onSelect: (term: string) => void
-) {
-  if (!content || !/\p{Script=Han}/u.test(content)) return content;
-  const tokens = content.split(/(\p{Script=Han}+)/gu);
-  return tokens.map((token, idx) => {
-    if (/\p{Script=Han}+/u.test(token)) {
-      return (
-        <span
-          key={idx}
-          role="button"
-          tabIndex={0}
-          className="interactive-hanzi-token clickable"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect(token);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              e.stopPropagation();
-              onSelect(token);
-            }
-          }}
-          title={
-            currentLocale === "vi"
-              ? `Bấm để tra cứu chiết tự & âm Hán-Việt cho '${token}'`
-              : currentLocale === "zh"
-                ? `点击查阅 '${token}' 的字源与汉越音`
-                : `Click to inspect morpheme & etymology for '${token}'`
-          }
-          style={{
-            cursor: "pointer",
-            textDecoration: "underline dotted rgba(56, 189, 248, 0.6)",
-            textUnderlineOffset: "3px",
-          }}
-        >
-          {token}
-        </span>
-      );
-    }
-    return token;
-  });
-}
+import { renderInteractiveHanzi } from "./interactive-hanzi.js";
 
 export function LearningUnitView({
   lesson,

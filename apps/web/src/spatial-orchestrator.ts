@@ -51,6 +51,7 @@ export function initSpatialOrchestrator(): () => void {
     if (motionQuery?.matches || document.hidden) {
       rippleTimers.forEach(clearTimeout);
       rippleTimers.clear();
+      document.querySelectorAll(".spatial-shockwave-ring").forEach((node) => node.remove());
     }
   };
   motionQuery.addEventListener("change", refreshEnvironment);

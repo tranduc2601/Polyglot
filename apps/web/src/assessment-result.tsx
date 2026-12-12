@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import type { Grade, Locale } from "../../../packages/contracts/index.js";
 import type { SkillAssessment } from "../../../packages/contracts/placement.js";
 import { examFeedbackCopy } from "./exam-feedback-copy.js";
 import { api, type DisplayError } from "./api.js";
+import { AppContext } from "./context.js";
 import { Alert } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
 
@@ -333,14 +334,24 @@ export function AssessmentResultReview({
   locale: Locale;
 }) {
   const c = examFeedbackCopy(locale);
+  const app = useContext(AppContext);
 
   useEffect(() => {
     if (result?.recommendations?.length || result?.skillBreakdown) {
       try {
-        sessionStorage.setItem("polyglot.last_placement_grade", JSON.stringify(result));
+        const key = app?.user?.id
+          ? `polyglot.last_placement_grade:${app.user.id}`
+          : "polyglot.last_placement_grade";
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({
+            recommendations: result.recommendations,
+            skillBreakdown: result.skillBreakdown,
+          }),
+        );
       } catch {}
     }
-  }, [result]);
+  }, [result, app?.user?.id]);
 
   return (
     <>

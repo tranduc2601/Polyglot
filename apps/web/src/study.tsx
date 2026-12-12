@@ -42,7 +42,6 @@ import { ThemePicker } from "./theme-picker.js";
 import { ThemePresetPicker } from "./theme-preset-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
 import { SpatialLanguageHub } from "./deferred-scenes.js";
-import { SpatialPortalButton } from "./spatial-portal.js";
 import { ProductFeedbackForm } from "./product-feedback.js";
 import { CourseCurriculum, SupplementalLessonsSection } from "./course-curriculum.js";
 import { curriculumCopy } from "./curriculum-copy.js";
@@ -64,6 +63,7 @@ import {
   ZERO_START_COURSE_IDS,
 } from "./onboarding-state.js";
 export { type EnrollmentFocus, ENROLLMENT_FOCUS_CONFIG };
+const EMPTY_RECOMMENDATIONS: never[] = [];
 
 function courseLevelRank(level: string): number {
   const norm = level.trim().toLowerCase();
@@ -170,15 +170,16 @@ function DirectActionDeck({
   // Priority recommendations from study plan enrollment or recent assessment grade
   const recentGrade = useMemo<Grade | null>(() => {
     try {
-      const saved = sessionStorage.getItem("polyglot.last_placement_grade");
+      const scopedKey = user?.id ? `polyglot.last_placement_grade:${user.id}` : "";
+      const saved = (scopedKey && sessionStorage.getItem(scopedKey)) || sessionStorage.getItem("polyglot.last_placement_grade");
       return saved ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
-  }, []);
+  }, [user?.id]);
 
-  const planRecommendations = plan?.placementRecommendations || [];
-  const gradeRecommendations = recentGrade?.recommendations || [];
+  const planRecommendations = plan?.placementRecommendations ?? EMPTY_RECOMMENDATIONS;
+  const gradeRecommendations = recentGrade?.recommendations ?? EMPTY_RECOMMENDATIONS;
   // Merge and prioritize skills with score < 70
   const priorityRecommendations = useMemo(() => prioritizeAdaptiveRecommendations(planRecommendations, gradeRecommendations), [planRecommendations, gradeRecommendations]);
 

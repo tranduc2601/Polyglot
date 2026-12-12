@@ -9,6 +9,7 @@ import {
 } from "../../../packages/contracts/audio.js";
 import { useApp } from "./context.js";
 import {
+  loadAudioCatalog,
   loadCompressedAudioManifest,
   readVerifiedAudioAsset,
   resolveAudioAsset,
@@ -26,23 +27,6 @@ import {
   extractLessonPhoneticAnnotations,
   isHanziPinyinLoaded,
 } from "./lesson-phonetics.js";
-
-let catalog: Promise<unknown> | undefined;
-function loadCatalog() {
-  catalog ??= fetch("/audio/manifest.json", {
-    cache: "no-cache",
-    signal: AbortSignal.timeout(10000),
-  })
-    .then((response) => {
-      if (!response.ok) throw new Error("Audio catalog unavailable");
-      return response.json();
-    })
-    .catch((error) => {
-      catalog = undefined;
-      throw error;
-    });
-  return catalog;
-}
 
 type SampleLesson = Pick<Lesson, "text" | "audioLocale"> &
   Partial<Pick<Lesson, "vocabulary" | "unit">>;
@@ -198,7 +182,7 @@ export function AudioSample({
     setFailed(false);
     setSeconds(0);
     if (reader.current) reader.current.scrollTop = 0;
-    void Promise.all([loadCatalog(), textDigest(sourceText)])
+    void Promise.all([loadAudioCatalog(), textDigest(sourceText)])
       .then(async ([data, digest]) => {
         if (!active) return;
         const selected = findAudioSample(data, sourceText, lesson.audioLocale);
@@ -238,8 +222,12 @@ export function AudioSample({
   useEffect(() => {
     if (!playing) return;
     let frame: number;
-    const follow = () => {
-      if (audio.current) setSeconds(audio.current.currentTime);
+    let lastEmit = 0;
+    const follow = (now: number) => {
+      if (audio.current && now - lastEmit >= 90) {
+        lastEmit = now;
+        setSeconds(audio.current.currentTime);
+      }
       frame = requestAnimationFrame(follow);
     };
     frame = requestAnimationFrame(follow);

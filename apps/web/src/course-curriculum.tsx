@@ -58,8 +58,8 @@ export function SupplementalLessonsSection({
   const [error, setError] = useState<DisplayError>("");
 
   useEffect(() => {
-    if (!isOpen && page === 1 && initialData) {
-      setPageData(initialData);
+    if (!isOpen) {
+      if (page === 1 && initialData) setPageData(initialData);
       return;
     }
     const controller = new AbortController();

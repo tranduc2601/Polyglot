@@ -44,18 +44,27 @@ self.addEventListener("fetch", (event) => {
   // 4. Network-only bypass for API, Testbank, and Vault endpoints (SEC-05 pre-submit privacy)
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/data/")) return;
 
-  // 5. Cache-first for immutable hashed Vite JS/CSS chunks
+  // 5. Cache-first for immutable hashed Vite JS/CSS chunks (bounded LRU-like trim)
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(
       caches.match(request).then((cached) => {
         if (cached) return cached;
-        return fetch(request).then((res) => {
-          if (res.ok && res.type === "basic") {
-            const copy = res.clone();
-            void caches.open(CACHE_VERSION).then((c) => c.put(request, copy));
-          }
-          return res;
-        });
+        return fetch(request)
+          .then((res) => {
+            if (res.ok && res.type === "basic") {
+              const copy = res.clone();
+              void caches.open(CACHE_VERSION).then(async (c) => {
+                await c.put(request, copy);
+                const keys = await c.keys();
+                const assetKeys = keys.filter((k) => new URL(k.url).pathname.startsWith("/assets/"));
+                for (let i = 0; i < assetKeys.length - 80; i++) {
+                  await c.delete(assetKeys[i]);
+                }
+              });
+            }
+            return res;
+          })
+          .catch(() => new Response("Offline", { status: 503, statusText: "Offline" }));
       }),
     );
     return;
@@ -65,13 +74,15 @@ self.addEventListener("fetch", (event) => {
   if (STATIC_FILES.has(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
-        const networkFetch = fetch(request).then((res) => {
-          if (res.ok && res.type === "basic") {
-            const copy = res.clone();
-            void caches.open(CACHE_VERSION).then((c) => c.put(request, copy));
-          }
-          return res;
-        });
+        const networkFetch = fetch(request)
+          .then((res) => {
+            if (res.ok && res.type === "basic") {
+              const copy = res.clone();
+              void caches.open(CACHE_VERSION).then((c) => c.put(request, copy));
+            }
+            return res;
+          })
+          .catch(() => cached || new Response("Offline", { status: 503, statusText: "Offline" }));
         return cached || networkFetch;
       }),
     );
