@@ -55,11 +55,11 @@ jobs:
         env:
           POSTGRES_USER: polyglot
           POSTGRES_PASSWORD: polyglot_ci_password
-          POSTGRES_DB: polyglot_ci
+          POSTGRES_DB: coreqa_p08_race_000000000001
         ports:
-          - 5432:5432
+          - 5449:5432
         options: >-
-          --health-cmd="pg_isready -U polyglot -d polyglot_ci"
+          --health-cmd="pg_isready -U polyglot -d coreqa_p08_race_000000000001"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
@@ -72,8 +72,7 @@ jobs:
       - run: npm ci
       - name: Run PostgreSQL 18 native checkpoint tests
         env:
-          DATABASE_URL: postgres://polyglot:polyglot_ci_password@127.0.0.1:5432/polyglot_ci
-          POSTGRES_URL: postgres://polyglot:polyglot_ci_password@127.0.0.1:5432/polyglot_ci
+          CHECKPOINT_NATIVE_TEST_URL: postgres://polyglot:polyglot_ci_password@127.0.0.1:5449/coreqa_p08_race_000000000001
         run: npx tsx --test tests/checkpoint-repository.test.ts
 
   docker-config:
