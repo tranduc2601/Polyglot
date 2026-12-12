@@ -439,9 +439,13 @@ export function MockExamWorkspace({ id }: { id: string }) {
     return () => controller.abort();
   }, [id, result]);
   useEffect(() => {
-    setExamMode?.(Boolean(attempt && !result));
+    const active = Boolean(attempt && !result);
+    setExamMode?.(
+      active,
+      active && attempt ? { attemptId: attempt.id, attemptKind: "mock" } : undefined,
+    );
     return () => setExamMode?.(false);
-  }, [Boolean(attempt && !result), setExamMode]);
+  }, [Boolean(attempt && !result), attempt?.id, setExamMode]);
   const items = attempt
       ? [...attempt.questions, ...attempt.subjectiveTasks]
       : [],

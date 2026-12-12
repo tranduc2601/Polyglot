@@ -116,10 +116,12 @@ export function AudioSample({
   lesson,
   hideText = false,
   showPhonetics = false,
+  defaultRate = 1,
 }: {
   lesson: SampleLesson;
   hideText?: boolean;
   showPhonetics?: boolean;
+  defaultRate?: number;
 }) {
   const { t } = useApp(),
     audio = useRef<HTMLAudioElement>(null);
@@ -130,7 +132,7 @@ export function AudioSample({
     [loading, setLoading] = useState(true);
   const [buffering, setBuffering] = useState(false),
     [failed, setFailed] = useState(false);
-  const [rate, setRate] = useState(1),
+  const [rate, setRate] = useState(defaultRate),
     [retry, setRetry] = useState(0),
     [seconds, setSeconds] = useState(0);
   const prepared = useRef<string | null>(null),
@@ -206,8 +208,14 @@ export function AudioSample({
     };
   }, [sourceText, lesson.audioLocale, retry]);
   useEffect(() => {
+    setRate(defaultRate);
+  }, [defaultRate]);
+  useEffect(() => {
     const element = audio.current;
-    if (element) element.playbackRate = rate;
+    if (element) {
+      element.defaultPlaybackRate = rate;
+      element.playbackRate = rate;
+    }
   }, [rate, asset]);
   useEffect(() => {
     const element = audio.current;
@@ -267,6 +275,7 @@ export function AudioSample({
           setPlaying(false);
           cancelTtsRef.current = null;
         },
+        { rate },
       );
       return;
     }
@@ -291,12 +300,15 @@ export function AudioSample({
         if (controller.signal.aborted) return;
         prepared.current = URL.createObjectURL(verified.blob);
         element.src = prepared.current;
+        element.defaultPlaybackRate = rate;
         element.playbackRate = rate;
       }
       if (restart || element.ended) {
         element.currentTime = 0;
         setSeconds(0);
       }
+      element.defaultPlaybackRate = rate;
+      element.playbackRate = rate;
       await element.play();
     } catch {
       if (!controller.signal.aborted) {
@@ -336,7 +348,13 @@ export function AudioSample({
           ref={audio}
           src={asset.src}
           preload="none"
-          onPlay={() => setPlaying(true)}
+          onPlay={() => {
+            if (audio.current) {
+              audio.current.defaultPlaybackRate = rate;
+              audio.current.playbackRate = rate;
+            }
+            setPlaying(true);
+          }}
           onEnded={() => {
             setPlaying(false);
             sync();
@@ -347,7 +365,13 @@ export function AudioSample({
           }}
           onTimeUpdate={sync}
           onSeeked={sync}
-          onLoadedMetadata={sync}
+          onLoadedMetadata={() => {
+            if (audio.current) {
+              audio.current.defaultPlaybackRate = rate;
+              audio.current.playbackRate = rate;
+            }
+            sync();
+          }}
           onError={() => {
             setFailed(true);
             setPlaying(false);
@@ -384,6 +408,7 @@ export function AudioSample({
               onChange={(e) => setRate(Number(e.target.value))}
             >
               <option value={0.75}>0.75×</option>
+              <option value={0.85}>0.85×</option>
               <option value={1}>1×</option>
               <option value={1.25}>1.25×</option>
             </select>

@@ -10,6 +10,7 @@ import {
   PawPrint,
   PencilLine,
   SignOut,
+  Sparkle,
   SquaresFour,
   Trophy,
   UsersThree,
@@ -187,9 +188,10 @@ export function FloatingGlassDock({
                 closeMenu();
                 onOpenLookup();
               }}
+              aria-label={lookupLabel}
+              title={lookupLabel}
             >
-              <MagnifyingGlass size={15} weight="bold" aria-hidden="true" />
-              <span>{lookupLabel}</span>
+              <MagnifyingGlass size={17} weight="bold" aria-hidden="true" />
             </button>
             {beginnerOnly && appContext?.changeOnboardingMode && (
               <button
@@ -200,21 +202,24 @@ export function FloatingGlassDock({
                   closeMenu();
                   appContext.changeOnboardingMode?.("standard");
                 }}
+                aria-label={unlockAllFeaturesLabel(locale)}
+                title={unlockAllFeaturesLabel(locale)}
               >
-                <span>{unlockAllFeaturesLabel(locale)}</span>
+                <Sparkle size={17} weight="bold" aria-hidden="true" />
               </button>
             )}
             <button
               type="button"
               className="basic-popover-logout"
+              data-testid="dock-logout-trigger"
               onClick={() => {
                 closeMenu();
                 onLogout();
               }}
               aria-label={t("logout")}
+              title={t("logout")}
             >
-              <SignOut size={15} weight="bold" aria-hidden="true" />
-              <span>{t("logout")}</span>
+              <SignOut size={17} weight="bold" aria-hidden="true" />
             </button>
           </div>
         </div>

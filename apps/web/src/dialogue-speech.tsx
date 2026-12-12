@@ -126,6 +126,32 @@ export function normalizeSpeechLocale(localeOrLang?: string): string {
  * - Varies pitch (0.95 male, 1.08 female) to distinguish speakers without machine reading names.
  * - Returns a cancellation cleanup callback.
  */
+export function splitSpeechChunks(text: string, maxLen = 140): string[] {
+  const clean = text.trim();
+  if (!clean) return [];
+  const rawParts = clean
+    .split(/(?<=[.!?。！？;；\n])\s*/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const chunks: string[] = [];
+  for (const part of rawParts) {
+    if (part.length <= maxLen) {
+      chunks.push(part);
+      continue;
+    }
+    let rest = part;
+    while (rest.length > maxLen) {
+      let cut = rest.lastIndexOf(",", maxLen);
+      if (cut < Math.floor(maxLen * 0.4)) cut = rest.lastIndexOf(" ", maxLen);
+      if (cut < Math.floor(maxLen * 0.3)) cut = maxLen;
+      chunks.push(rest.slice(0, cut + 1).trim());
+      rest = rest.slice(cut + 1).trim();
+    }
+    if (rest) chunks.push(rest);
+  }
+  return chunks.length > 0 ? chunks : [clean];
+}
+
 export function playDialogueSpeech(
   text: string,
   audioLocale?: string,
@@ -141,15 +167,56 @@ export function playDialogueSpeech(
   window.speechSynthesis.cancel();
   let isCancelled = false;
   let pauseTimer: ReturnType<typeof setTimeout> | null = null;
+  const activeUtterances = new Set<SpeechSynthesisUtterance>();
 
   const turns = parseDialogueTurns(text);
   const explicitRegion = Boolean(audioLocale && /^[a-z]{2}-[A-Z]{2}$/.test(audioLocale.trim()));
   const targetLocale: VoiceProfileId = explicitRegion
     ? (audioLocale!.trim() as VoiceProfileId)
     : resolvePreferredSpeechLocale(normalizeSpeechLocale(audioLocale));
-  const rate = options?.rate ?? 0.92;
+  const rate = options?.rate ?? 0.85;
   const availableVoices = window.speechSynthesis.getVoices?.() ?? [];
   const preferredVoice = matchBestSpeechVoice(availableVoices, targetLocale);
+
+  const speakQueue = (
+    items: readonly { text: string; pitch: number; pauseMs: number }[],
+    index = 0,
+  ) => {
+    if (isCancelled) return;
+    if (index >= items.length) {
+      onEnd?.();
+      return;
+    }
+    const item = items[index];
+    if (!item || !item.text) {
+      speakQueue(items, index + 1);
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(item.text);
+    activeUtterances.add(utterance);
+    utterance.lang = targetLocale;
+    if (preferredVoice && "voice" in utterance) {
+      (utterance as { voice: unknown }).voice = preferredVoice as unknown;
+    }
+    utterance.rate = rate;
+    utterance.pitch = item.pitch;
+    utterance.onend = () => {
+      activeUtterances.delete(utterance);
+      if (isCancelled) return;
+      if (index + 1 < items.length) {
+        pauseTimer = setTimeout(() => {
+          speakQueue(items, index + 1);
+        }, item.pauseMs);
+      } else {
+        onEnd?.();
+      }
+    };
+    utterance.onerror = () => {
+      activeUtterances.delete(utterance);
+      if (!isCancelled) onError?.();
+    };
+    window.speechSynthesis.speak(utterance);
+  };
 
   if (turns.length <= 1) {
     const cleanText = stripSpeakerLabelsForSpeech(text);
@@ -157,73 +224,38 @@ export function playDialogueSpeech(
       onEnd?.();
       return () => {};
     }
-    const utterance = new SpeechSynthesisUtterance(cleanText);
-    utterance.lang = targetLocale;
-    if (preferredVoice && "voice" in utterance) {
-      (utterance as { voice: unknown }).voice = preferredVoice as unknown;
-    }
-    utterance.rate = rate;
-    if (turns.length === 1 && turns[0]) {
-      utterance.pitch = turns[0].pitch;
-    }
-    utterance.onend = () => {
-      if (!isCancelled) onEnd?.();
-    };
-    utterance.onerror = () => {
-      if (!isCancelled) onError?.();
-    };
-    window.speechSynthesis.speak(utterance);
+    const basePitch = turns.length === 1 && turns[0] ? turns[0].pitch : 1.0;
+    const chunks = splitSpeechChunks(cleanText);
+    speakQueue(
+      chunks.map((chunk) => ({ text: chunk, pitch: basePitch, pauseMs: 140 })),
+      0,
+    );
     return () => {
       isCancelled = true;
+      if (pauseTimer) clearTimeout(pauseTimer);
+      activeUtterances.clear();
       window.speechSynthesis.cancel();
     };
   }
 
-  // Multi-turn dialogue: queue clean speech with 250ms natural pause
-  const speakTurn = (index: number) => {
-    if (isCancelled) return;
-    if (index >= turns.length) {
-      onEnd?.();
-      return;
-    }
-    const turn = turns[index];
-    if (!turn || !turn.text) {
-      speakTurn(index + 1);
-      return;
-    }
-
-    const utterance = new SpeechSynthesisUtterance(turn.text);
-    utterance.lang = targetLocale;
-    if (preferredVoice && "voice" in utterance) {
-      (utterance as { voice: unknown }).voice = preferredVoice as unknown;
-    }
-    utterance.rate = rate;
-    utterance.pitch = turn.pitch;
-
-    utterance.onend = () => {
-      if (isCancelled) return;
-      if (index + 1 < turns.length) {
-        pauseTimer = setTimeout(() => {
-          speakTurn(index + 1);
-        }, 250);
-      } else {
-        onEnd?.();
-      }
-    };
-
-    utterance.onerror = () => {
-      if (isCancelled) return;
-      onError?.();
-    };
-
-    window.speechSynthesis.speak(utterance);
-  };
-
-  speakTurn(0);
+  const queuedTurns: { text: string; pitch: number; pauseMs: number }[] = [];
+  for (const turn of turns) {
+    if (!turn || !turn.text) continue;
+    const chunks = splitSpeechChunks(turn.text);
+    chunks.forEach((chunk, chunkIdx) => {
+      queuedTurns.push({
+        text: chunk,
+        pitch: turn.pitch,
+        pauseMs: chunkIdx === chunks.length - 1 ? 250 : 120,
+      });
+    });
+  }
+  speakQueue(queuedTurns, 0);
 
   return () => {
     isCancelled = true;
     if (pauseTimer) clearTimeout(pauseTimer);
+    activeUtterances.clear();
     window.speechSynthesis.cancel();
   };
 }

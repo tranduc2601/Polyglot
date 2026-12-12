@@ -407,6 +407,9 @@ export function ShadowingStudio({
           return;
         }
         ctx = new AudioContext();
+        if (ctx.state === "suspended") {
+          await ctx.resume().catch(() => {});
+        }
         sampleRateRef.current = ctx.sampleRate;
         const source = ctx.createMediaStreamSource(stream);
         const analyser = ctx.createAnalyser();
@@ -441,12 +444,21 @@ export function ShadowingStudio({
           rafIdRef.current = requestAnimationFrame(pump);
         };
         rafIdRef.current = requestAnimationFrame(pump);
-      } catch {
+      } catch (err) {
         stream?.getTracks().forEach((t) => t.stop());
         if (ctx) void ctx.close().catch(() => {});
         mediaStreamRef.current = null;
         audioCtxRef.current = null;
-        if (mountedRef.current) setMicError(copy.micUnavailable);
+        if (mountedRef.current) {
+          const errName = err instanceof DOMException ? err.name : "";
+          setMicError(
+            errName === "NotAllowedError" || errName === "PermissionDeniedError"
+              ? `${copy.micUnavailable} (PermissionDenied)`
+              : errName === "NotFoundError"
+                ? `${copy.micUnavailable} (NoMic)`
+                : copy.micUnavailable,
+          );
+        }
       }
   }
 

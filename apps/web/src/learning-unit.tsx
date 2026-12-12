@@ -106,8 +106,73 @@ export function LearningUnitView({
       task.practiceTier &&
       task.practiceTier !== "paragraph",
   );
+  const isZeroStart =
+    lesson.id.startsWith("en-a0-") || lesson.id.startsWith("zh-hsk0-");
+  const beginnerSteps =
+    locale === "vi"
+      ? [
+          { href: "#lesson-objectives", label: "1. Mục tiêu" },
+          { href: "#lesson-teaching", label: "2. Nghĩa & Mẫu câu" },
+          { href: "#lesson-pronunciation", label: "3. Nghe chậm 0.85×" },
+          { href: "#lesson-writing", label: "4. Tập viết & Thu âm" },
+        ]
+      : locale === "zh"
+        ? [
+            { href: "#lesson-objectives", label: "1. 目标" },
+            { href: "#lesson-teaching", label: "2. 句型与词汇" },
+            { href: "#lesson-pronunciation", label: "3. 0.85× 慢速听力" },
+            { href: "#lesson-writing", label: "4. 书写与录音" },
+          ]
+        : [
+            { href: "#lesson-objectives", label: "1. Goals" },
+            { href: "#lesson-teaching", label: "2. Meaning & Examples" },
+            { href: "#lesson-pronunciation", label: "3. Slow 0.85× Listen" },
+            { href: "#lesson-writing", label: "4. Practice & Record" },
+          ];
   return (
     <div className="learning-unit">
+      {isZeroStart && (
+        <nav
+          className="card beginner-guided-path"
+          aria-label={
+            locale === "vi"
+              ? "Lộ trình từng bước cho người mới"
+              : locale === "zh"
+                ? "零基础分步路径"
+                : "Beginner step-by-step path"
+          }
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "8px",
+            alignItems: "center",
+            padding: "12px 16px",
+          }}
+        >
+          <strong style={{ marginRight: "6px", fontSize: "13px" }}>
+            {locale === "vi"
+              ? "Học theo thứ tự:"
+              : locale === "zh"
+                ? "学习步骤："
+                : "Step-by-step:"}
+          </strong>
+          {beginnerSteps.map((step) => (
+            <a
+              key={step.href}
+              href={step.href}
+              className="secondary"
+              style={{
+                padding: "5px 11px",
+                borderRadius: "9999px",
+                fontSize: "12.5px",
+                textDecoration: "none",
+              }}
+            >
+              {step.label}
+            </a>
+          ))}
+        </nav>
+      )}
       <section
         id="lesson-objectives"
         data-lesson-section
@@ -231,6 +296,7 @@ export function LearningUnitView({
             <p>{text(item.guide, explanation)}</p>
             <AudioSample
               lesson={{ text: item.text, audioLocale: lesson.audioLocale }}
+              defaultRate={isZeroStart ? 0.85 : 1}
             />
           </article>
         ))}

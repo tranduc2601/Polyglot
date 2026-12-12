@@ -325,5 +325,11 @@ export async function createIdentityRepository(db: Database) {
         return userView(row);
       });
     },
+    async recordInternalAudit(actor: string, target: string, action: string) {
+      await db.query(
+        "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,$4)",
+        [randomUUID(), actor, target, action],
+      );
+    },
   };
 }

@@ -26,7 +26,10 @@ export type AppContextValue = {
   changePresentationMode?: (value: PresentationMode) => Promise<void>;
   preferencesBusy?: boolean;
   savePreferences?: (value: UserPreferences) => Promise<void>;
-  setExamMode?: (active: boolean) => void;
+  setExamMode?: (
+    active: boolean,
+    meta?: { attemptId?: string; attemptKind?: "placement" | "mock" | "checkpoint" },
+  ) => void;
   studyFocus?: boolean;
   setStudyFocus?: (active: boolean) => void;
   activeCourseLanguage?: string;

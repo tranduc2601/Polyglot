@@ -855,7 +855,7 @@ export function PetCompanionPage() {
 
       {snapshot?.adopted && snapshot.pet && (
         <>
-          <div className="pet-stage-card pet-sanctuary-stage" data-liquid-glass="slab">
+          <div className="pet-stage-card pet-sanctuary-stage">
             <div className="pet-visual-col">
               <div className="pet-visual-frame">
                 {presentationMode === "cinematic" && !webglFallback ? (

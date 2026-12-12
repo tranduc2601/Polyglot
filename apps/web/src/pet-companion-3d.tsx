@@ -285,15 +285,14 @@ export function PetCompanion3D({
       renderer = new THREE.WebGLRenderer({
         alpha: true,
         antialias: true,
-        preserveDrawingBuffer: true,
+        preserveDrawingBuffer: false,
         powerPreference: "high-performance",
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
       renderer.setSize(width, height);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.28;
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.enabled = false;
       container.appendChild(renderer.domElement);
     } catch {
       renderer?.dispose();
@@ -513,6 +512,7 @@ export function PetCompanion3D({
     const loop = createSceneLoop(canvas, renderFrame, {
       static: isPausedRef.current,
       paused: modalOpen,
+      maxFps: 30,
     });
     loopRef.current = loop;
 

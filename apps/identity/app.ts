@@ -206,5 +206,41 @@ export async function createIdentityApp({
     }),
   );
   await registerProductFeedback(app, db, secret);
+  app.post<{ Body: { actor: string; target: string; action: string } }>(
+    "/v1/internal/audit",
+    {
+      schema: {
+        body: objectSchema(
+          {
+            actor: { type: "string", format: "uuid" },
+            target: { type: "string", format: "uuid" },
+            action: {
+              type: "string",
+              pattern: "^exam_devtools_signal:[a-z0-9_:-]{1,80}$",
+              maxLength: 100,
+            },
+          },
+          ["actor", "target", "action"],
+        ),
+      },
+    },
+    async (request) => {
+      const internalKey = request.headers["x-internal-key"];
+      if (
+        !constantTimeEqual(
+          typeof internalKey === "string" ? internalKey : undefined,
+          secret,
+        )
+      ) {
+        throw new AppError(403, "FORBIDDEN", "Internal access required.");
+      }
+      await repository.recordInternalAudit(
+        request.body.actor,
+        request.body.target,
+        request.body.action,
+      );
+      return { data: { recorded: true } };
+    },
+  );
   return app;
 }

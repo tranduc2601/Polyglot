@@ -39,6 +39,12 @@ import { CourseProgress } from "./course-progress.js";
 import { learnerCopy } from "./learner-copy.js";
 import { studyDays } from "./study-calendar.js";
 import { ThemePicker } from "./theme-picker.js";
+import {
+  LearnerLevelBar,
+  readPassedMiniQuizzes,
+  recordPassedMiniQuiz,
+} from "./learner-level-bar.js";
+import { MiniQuizModal } from "./mini-quiz-modal.js";
 import { ThemePresetPicker } from "./theme-preset-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
 import { SpatialLanguageHub } from "./deferred-scenes.js";
@@ -819,6 +825,17 @@ export function Dashboard() {
     if (!state.data?.enrollments) return [];
     return [...state.data.enrollments];
   }, [state.data?.enrollments]);
+  const [miniQuizPasses, setMiniQuizPasses] = useState(() =>
+    readPassedMiniQuizzes(user?.id).length,
+  );
+  useEffect(() => {
+    const syncMiniQuiz = () =>
+      setMiniQuizPasses(readPassedMiniQuizzes(user?.id).length);
+    syncMiniQuiz();
+    window.addEventListener("polyglot:mini-quiz-updated", syncMiniQuiz);
+    return () =>
+      window.removeEventListener("polyglot:mini-quiz-updated", syncMiniQuiz);
+  }, [user?.id]);
   return (
     <>
       <PageHeader
@@ -832,6 +849,13 @@ export function Dashboard() {
       <DailyStudyPlan hidePlacementRecs />
       {state.data && (
         <>
+          <LearnerLevelBar
+            completedLessons={state.data.completed}
+            studySessions={state.data.studySessions}
+            streak={state.data.streak}
+            miniQuizPasses={miniQuizPasses}
+            locale={locale}
+          />
           <div className="stats-row">
             {(
               [
@@ -1338,6 +1362,16 @@ export function CoursePage({ id }: { id: string }) {
     [error, setError] = useState<DisplayError>("");
   const e = enrolled.data?.find((e) => e.courseId === id);
   const [reusingPlacement, setReusingPlacement] = useState(false);
+  const [activeMiniQuiz, setActiveMiniQuiz] = useState<{
+    checkpointIndex: number;
+    lessons: LessonSummary[];
+  } | null>(null);
+  const [passedMiniQuizIds, setPassedMiniQuizIds] = useState<number[]>(() =>
+    readPassedMiniQuizzes(user?.id),
+  );
+  useEffect(() => {
+    setPassedMiniQuizIds(readPassedMiniQuizzes(user?.id));
+  }, [user?.id]);
   const reuseRequest = useRef<AbortController | null>(null);
   const alive = useRef(true);
   useEffect(() => {
@@ -1558,31 +1592,93 @@ export function CoursePage({ id }: { id: string }) {
                 <h2>{curriculum.requiredHeading}</h2>
               )}
               <div className="lessons-list">
-                {requiredLessons.map((l) => (
-                  <button
-                    className={`lesson-row ${e?.placementLevel && l.level >= e.placementLevel ? "recommended" : ""}`}
-                    key={l.id}
-                    aria-label={text(l.title, locale)}
-                    disabled={!accessAllowed}
-                    onClick={() => go(`lesson/${l.id}`)}
-                  >
-                    <span className="lesson-number">
-                      {String(l.position).padStart(2, "0")}
-                    </span>
-                    <div>
-                      <h3>{text(l.title, locale)}</h3>
-                      <small>{l.minutes} min</small>
-                    </div>
-                    <Badge>
-                      {e?.completedLessons.includes(l.id) ? (
-                        <AppIcon name="check" tone="emerald" size={14} />
-                      ) : (
-                        curriculum.skills[l.skill]
-                      )}
-                    </Badge>
-                  </button>
-                ))}
+                {requiredLessons.flatMap((l, idx) => {
+                  const row = (
+                    <button
+                      className={`lesson-row ${e?.placementLevel && l.level >= e.placementLevel ? "recommended" : ""}`}
+                      key={l.id}
+                      aria-label={text(l.title, locale)}
+                      disabled={!accessAllowed}
+                      onClick={() => go(`lesson/${l.id}`)}
+                    >
+                      <span className="lesson-number">
+                        {String(l.position).padStart(2, "0")}
+                      </span>
+                      <div>
+                        <h3>{text(l.title, locale)}</h3>
+                        <small>{l.minutes} min</small>
+                      </div>
+                      <Badge>
+                        {e?.completedLessons.includes(l.id) ? (
+                          <AppIcon name="check" tone="emerald" size={14} />
+                        ) : (
+                          curriculum.skills[l.skill]
+                        )}
+                      </Badge>
+                    </button>
+                  );
+                  if ((idx + 1) % 2 !== 0) return [row];
+                  const checkpointIndex = Math.floor((idx + 1) / 2);
+                  const pair = requiredLessons.slice(Math.max(0, idx - 1), idx + 1);
+                  const isPassed = passedMiniQuizIds.includes(checkpointIndex);
+                  return [
+                    row,
+                    <button
+                      key={`mini-quiz-${checkpointIndex}`}
+                      type="button"
+                      className="lesson-row mini-quiz-checkpoint-row"
+                      data-testid={`mini-quiz-btn-${checkpointIndex}`}
+                      disabled={!accessAllowed}
+                      onClick={() =>
+                        setActiveMiniQuiz({ checkpointIndex, lessons: pair })
+                      }
+                    >
+                      <span className="lesson-number">Q{checkpointIndex}</span>
+                      <div>
+                        <h3>
+                          {locale === "vi"
+                            ? `Kiểm tra nhanh #${checkpointIndex}`
+                            : locale === "zh"
+                              ? `随堂小测 #${checkpointIndex}`
+                              : `Mini-Quiz #${checkpointIndex}`}
+                        </h3>
+                        <small>
+                          {locale === "vi"
+                            ? "Ôn nhanh 2 bài vừa học (+30 XP)"
+                            : locale === "zh"
+                              ? "巩固刚学的两课（+30 XP）"
+                              : "Quick 2-lesson review (+30 XP)"}
+                        </small>
+                      </div>
+                      <Badge>
+                        {isPassed ? (
+                          <AppIcon name="check" tone="emerald" size={14} />
+                        ) : locale === "vi" ? (
+                          "2 phút"
+                        ) : locale === "zh" ? (
+                          "2 分钟"
+                        ) : (
+                          "2 min"
+                        )}
+                      </Badge>
+                    </button>,
+                  ];
+                })}
               </div>
+              {activeMiniQuiz && (
+                <MiniQuizModal
+                  open
+                  checkpointIndex={activeMiniQuiz.checkpointIndex}
+                  lessons={activeMiniQuiz.lessons}
+                  locale={locale}
+                  onPass={(cpIdx) => {
+                    if (user?.id) {
+                      setPassedMiniQuizIds(recordPassedMiniQuiz(user.id, cpIdx));
+                    }
+                  }}
+                  onClose={() => setActiveMiniQuiz(null)}
+                />
+              )}
               {!!optionalLessons.length && (
                 <details className="course-optional-lessons">
                   <summary>

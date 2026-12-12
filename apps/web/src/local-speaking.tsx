@@ -223,6 +223,7 @@ export function LocalSpeaking({
         return;
       }
       stream.current = media;
+      let startLiveMeter: (() => void) | null = null;
       try {
         const AudioCtx =
           window.AudioContext ||
@@ -230,6 +231,9 @@ export function LocalSpeaking({
             .webkitAudioContext;
         if (AudioCtx) {
           const ctx = new AudioCtx();
+          if (ctx.state === "suspended") {
+            await ctx.resume().catch(() => {});
+          }
           const source = ctx.createMediaStreamSource(media);
           const analyser = ctx.createAnalyser();
           analyser.fftSize = 64;
@@ -257,7 +261,10 @@ export function LocalSpeaking({
             }
             animFrameRef.current = requestAnimationFrame(updateLevel);
           };
-          animFrameRef.current = requestAnimationFrame(updateLevel);
+          startLiveMeter = () => {
+            if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+            animFrameRef.current = requestAnimationFrame(updateLevel);
+          };
         }
       } catch {}
       const mimeType = [
@@ -320,6 +327,7 @@ export function LocalSpeaking({
       };
       current.start(250);
       setStage("recording");
+      startLiveMeter?.();
       timer.current = setTimeout(() => {
         if (recorder.current === current && current.state === "recording")
           current.stop();
@@ -328,12 +336,21 @@ export function LocalSpeaking({
         if (alive.current && recorder.current === current)
           setSeconds(Math.floor((performance.now() - began) / 1000));
       }, 250);
-    } catch {
+    } catch (err) {
       release();
       if (alive.current) {
         active.current = false;
         setStage("idle");
-        setError(copy.unavailable);
+        const errName = err instanceof DOMException ? err.name : "";
+        if (errName === "NotAllowedError" || errName === "PermissionDeniedError") {
+          setError(copy.micDenied);
+        } else if (errName === "NotFoundError" || errName === "DevicesNotFoundError") {
+          setError(copy.micNotFound);
+        } else if (errName === "NotReadableError" || errName === "TrackStartError") {
+          setError(copy.micInUse);
+        } else {
+          setError(copy.unavailable);
+        }
       }
     }
   }
@@ -446,6 +463,11 @@ export function LocalSpeaking({
           </>
         )}
       </div>
+      {supported && !consent && stage === "idle" && (
+        <p className="field-hint" role="note">
+          {copy.consentHint}
+        </p>
+      )}
       {stage === "saving" && <p role="status">{copy.saving}</p>}
       {error && <p role="alert">{error}</p>}
       {(feedbackBlocked || isExamContext()) && (

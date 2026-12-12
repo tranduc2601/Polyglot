@@ -38,7 +38,7 @@ export function setMotion3dPreference(pref: Motion3dPreference): void {
 export function createSceneLoop(
   canvas: HTMLElement,
   render: (reducedMotion: boolean, deltaSeconds: number) => void,
-  options: { static?: boolean; paused?: boolean } = {},
+  options: { static?: boolean; paused?: boolean; maxFps?: number } = {},
 ) {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame: number | null = null;
@@ -47,6 +47,7 @@ export function createSceneLoop(
   let lastTime: number | null = null;
   let staticMode = Boolean(options.static);
   let paused = Boolean(options.paused);
+  const minFrameMs = options.maxFps && options.maxFps > 0 ? 1000 / options.maxFps : 0;
   const isReduced = () => {
     const pref = readMotion3dPreference();
     if (pref === "on") return false;
@@ -63,6 +64,10 @@ export function createSceneLoop(
     frame = requestAnimationFrame((time) => {
       frame = null;
       if (disposed || paused || document.hidden || !visible) return;
+      if (minFrameMs > 0 && lastTime !== null && time - lastTime < minFrameMs) {
+        if (!isReduced() && !staticMode && !paused) invalidate();
+        return;
+      }
       const delta =
         lastTime === null
           ? 1 / 60

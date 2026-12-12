@@ -117,7 +117,7 @@ export function LessonPage({
   };
   useEffect(() => {
     if (!examActive || !attempt) return;
-    setExamMode?.(true);
+    setExamMode?.(true, { attemptId: attempt.id, attemptKind: "placement" });
     const release = installExamSession({id:attempt.id,leave:()=>leaveHandler.current()});
     const warn = (event: BeforeUnloadEvent) => {event.preventDefault();event.returnValue = "";};
     window.addEventListener("beforeunload", warn);
@@ -389,6 +389,12 @@ export function LessonPage({
                   lesson={state.data}
                   hideText={practiceActive && !revealReadingInPractice}
                   showPhonetics={showPhonetics}
+                  defaultRate={
+                    state.data.id.startsWith("en-a0-") ||
+                    state.data.id.startsWith("zh-hsk0-")
+                      ? 0.85
+                      : 1
+                  }
                 />
                 {practiceActive && (
                   <div className="active-recall-bar">

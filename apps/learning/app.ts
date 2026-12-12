@@ -50,6 +50,7 @@ import { registerTestbankRoutes } from "./testbank.js";
 import { registerSrsRoutes } from "./srs.js";
 import { registerMistakeClinicRoutes } from "./mistake-clinic.js";
 import { registerPetRoutes } from "./pet.js";
+import { registerExamDevToolsRoutes } from "./exam-devtools.js";
 import { preloadWritingCharacterIndex } from "./writing-drills.js";
 
 export async function createLearningApp({
@@ -113,6 +114,7 @@ export async function createLearningApp({
   await registerSrsRoutes(app, db, secret);
   await registerMistakeClinicRoutes(app, db, secret);
   await registerPetRoutes(app, db, secret);
+  await registerExamDevToolsRoutes(app, db, secret, services?.identity);
   await registerMasteryRoutes(app, db, secret);
   await registerAdaptiveSessionRoutes(app, db, secret);
   await registerContentTelemetryRoutes(app, db, secret);

@@ -169,6 +169,10 @@ export interface ExamIntegrity {
   tabSwitchCount: number;
   tabSwitchLimit: 3;
   terminationReason?: "tab-switch-limit" | "abandoned";
+  manualReviewRequired?: boolean;
+  certifiedExamScore?: false;
+  devtoolsMaxScore?: number;
+  devtoolsSignalCount?: number;
 }
 
 export type CheckpointAttempt = AttemptBase & {

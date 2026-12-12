@@ -1,3 +1,4 @@
+import { startExamDevToolsGuard } from "./exam-devtools-guard.js";
 import React, {
   Suspense,
   lazy,
@@ -26,6 +27,9 @@ const GlobalLookupPalette = lazy(() =>
 );
 const StudyAssistant = lazy(() =>
   import("./lesson-assistant.js").then((m) => ({ default: m.StudyAssistant })),
+);
+const GuidedTour = lazy(() =>
+  import("./guided-tour.js").then((m) => ({ default: m.GuidedTour })),
 );
 import {
   disclosureVisibility,
@@ -245,7 +249,21 @@ const navigation: [string, CopyKey, typeof House][] = [
   ["settings", "settings", Gear],
 ];
 function App() {
-  const [examMode, setExamMode] = useState(false);
+  const [examMode, setExamModeState] = useState(false);
+  const [examMeta, setExamMeta] = useState<{
+    attemptId?: string;
+    attemptKind?: "placement" | "mock" | "checkpoint";
+  } | null>(null);
+  const setExamMode = useCallback(
+    (
+      active: boolean,
+      meta?: { attemptId?: string; attemptKind?: "placement" | "mock" | "checkpoint" },
+    ) => {
+      setExamModeState(active);
+      setExamMeta(active ? (meta ?? null) : null);
+    },
+    [],
+  );
   const [studyFocus, setStudyFocus] = useState(false);
   const viewParam = new URLSearchParams(location.search).get("view");
   const basicRecovery = viewParam === "basic";
@@ -430,6 +448,23 @@ function App() {
   useEffect(() => {
     setStudyFocus(false);
   }, [page]);
+  useEffect(() => {
+    if (!examMode || !examMeta?.attemptId) return;
+    const attemptId = examMeta.attemptId;
+    const attemptKind = examMeta.attemptKind ?? "placement";
+    const endpoint =
+      attemptKind === "mock"
+        ? `/mock-attempts/${encodeURIComponent(attemptId)}/devtools-signal`
+        : `/attempts/${encodeURIComponent(attemptId)}/devtools-signal`;
+    return startExamDevToolsGuard({
+      attemptId,
+      attemptKind,
+      presentationMode,
+      report: async (payload) => {
+        await api(endpoint, "POST", payload);
+      },
+    });
+  }, [examMode, examMeta?.attemptId, examMeta?.attemptKind, presentationMode]);
   useEffect(() => {
     if (booting) return;
     const inSpatialGlobe =
@@ -1339,6 +1374,19 @@ function App() {
               />
             </Suspense>
           </AppErrorBoundary>
+          {!examMode && !studyFocus && (
+            <AppErrorBoundary locale={locale} resetKey={user.id} inline label="guided-tour">
+              <Suspense fallback={null}>
+                <GuidedTour
+                  userId={user.id}
+                  page={page || "home"}
+                  locale={locale}
+                  examMode={examMode}
+                  studyFocus={studyFocus}
+                />
+              </Suspense>
+            </AppErrorBoundary>
+          )}
         </div>
         {!examMode && !studyFocus && presentationMode === "basic" && (
           <Suspense fallback={null}>

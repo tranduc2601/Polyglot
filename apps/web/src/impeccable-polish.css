@@ -4132,7 +4132,10 @@ html[data-presentation-mode="cinematic"] .topbar.dynamic-glass-bar {
   width: 100% !important;
   max-width: min(1240px, 100%) !important;
   margin-inline: auto !important;
-  padding-bottom: 112px !important;
+  padding-bottom: calc(136px + env(safe-area-inset-bottom)) !important;
+}
+:root[data-presentation-mode="basic"] main#main-content {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
 /* Floating Pill Bottom Navigation Bar (Basic mode) */
@@ -4214,7 +4217,7 @@ html[data-presentation-mode="cinematic"] .topbar.dynamic-glass-bar {
   position: absolute;
   bottom: calc(100% + 12px);
   right: 0;
-  width: min(304px, calc(100vw - 24px));
+  width: min(336px, calc(100vw - 24px));
   padding: 14px;
   border-radius: 22px;
   display: grid;
@@ -4294,6 +4297,7 @@ html[data-presentation-mode="cinematic"] .topbar.dynamic-glass-bar {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   padding: 9px 10px;
   border-radius: 12px;
   border: 1px solid var(--border-subtle, var(--border));
@@ -4302,7 +4306,14 @@ html[data-presentation-mode="cinematic"] .topbar.dynamic-glass-bar {
   font-size: 12.5px;
   font-weight: 600;
   text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
+}
+.basic-popover-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .basic-popover-item.active {
   background: var(--accent);
@@ -4313,7 +4324,7 @@ html[data-presentation-mode="cinematic"] .topbar.dynamic-glass-bar {
 .basic-popover-footer {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--border);
@@ -4322,8 +4333,13 @@ html[data-presentation-mode="cinematic"] .topbar.dynamic-glass-bar {
 .basic-popover-logout {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  flex-shrink: 0;
   border-radius: 9999px;
   border: 1px solid var(--border);
   background: var(--surface-soft);
@@ -4589,4 +4605,116 @@ progress.loading-spinner::-moz-progress-bar {
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
     mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
   }
+}
+
+.guided-tour-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 420;
+  background: rgba(6, 10, 22, 0.42);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.guided-tour-highlight {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 16px;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(6, 10, 22, 0.45);
+  transition: top 180ms ease, left 180ms ease, width 180ms ease, height 180ms ease;
+}
+
+.guided-tour-popover {
+  position: relative;
+  z-index: 2;
+  width: min(390px, calc(100vw - 32px));
+  padding: 18px;
+  border-radius: 20px;
+  display: grid;
+  gap: 10px;
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  backdrop-filter: blur(22px) saturate(175%);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.94), rgba(244, 246, 250, 0.88));
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 52px -14px rgba(15, 23, 42, 0.28);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .guided-tour-popover {
+  background: linear-gradient(155deg, rgba(20, 26, 42, 0.94), rgba(11, 15, 26, 0.9));
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.guided-tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guided-tour-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.guided-tour-close {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.guided-tour-title {
+  margin: 2px 0 0;
+  font-size: 16px;
+}
+
+.guided-tour-body {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.guided-tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+}
+
+.guided-tour-step-count {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.guided-tour-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.guided-tour-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 600;
 }

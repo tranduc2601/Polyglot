@@ -12,7 +12,7 @@ export function SpatialAudioToggle({
   locale?: Locale;
 } = {}) {
   const app = useContext(AppContext);
-  const presentationMode = propMode ?? app?.presentationMode ?? "cinematic";
+  const presentationMode = propMode ?? app?.presentationMode ?? "basic";
   const locale = propLocale ?? app?.locale ?? "vi";
   const [muted, setMuted] = useState(() => spatialAudio.isMuted());
   useEffect(() => {
