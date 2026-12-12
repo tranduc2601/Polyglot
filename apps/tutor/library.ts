@@ -1,7 +1,7 @@
 import type { Database } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { randomUUID } from "node:crypto";
-import { lessons } from "../learning/content.js";
+import { FOUNDATION_STUDY_NOTES } from "../../packages/contracts/starter-snippets.js";
 type Resource = {
   id: string;
   title: string;
@@ -11,7 +11,7 @@ type Resource = {
   license: string;
   content?: string;
 };
-const local: Resource[] = ["en", "zh"].map((language) => ({
+const local: Resource[] = (["en", "zh"] as const).map((language) => ({
   id: `local-${language}-foundation`,
   title:
     language === "en"
@@ -21,13 +21,7 @@ const local: Resource[] = ["en", "zh"].map((language) => ({
   source: "Project-authored starter notes",
   url: "",
   license: "Project-authored material; internal study use",
-  content: lessons
-    .filter((l) => l.audioLocale.startsWith(language))
-    .map(
-      (l) =>
-        `${l.text}\n${l.explanation.vi}\n${l.explanation.en}\n${l.explanation.zh}`,
-    )
-    .join("\n\n"),
+  content: FOUNDATION_STUDY_NOTES[language],
 }));
 const WIKI_CACHE_TTL_MS = 5 * 60_000;
 const WIKI_CACHE_MAX = 256;

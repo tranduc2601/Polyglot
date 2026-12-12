@@ -5,6 +5,8 @@ type Job = {
   resolve: (value: unknown) => void;
   reject: (error: unknown) => void;
   signal?: AbortSignal;
+  released: boolean;
+  releaseSlot: () => void;
   cleanup: () => void;
 };
 export class FairScheduler {
@@ -48,6 +50,8 @@ export class FairScheduler {
         resolve: resolve as (value: unknown) => void,
         reject,
         signal: options.signal,
+        released: false,
+        releaseSlot: () => {},
         cleanup: () => {},
       };
       const abort = () => {
@@ -75,6 +79,13 @@ export class FairScheduler {
     while (this.active < this.concurrency && this.pending.length) {
       const job = this.pending.shift()!;
       this.active++;
+      job.releaseSlot = () => {
+        if (job.released) return;
+        job.released = true;
+        this.active--;
+        this.accounts.delete(job.key);
+        this.drain();
+      };
       Promise.resolve()
         .then(() => {
           job.signal?.throwIfAborted();
@@ -83,9 +94,7 @@ export class FairScheduler {
         .then(job.resolve, job.reject)
         .finally(() => {
           job.cleanup();
-          this.active--;
-          this.accounts.delete(job.key);
-          this.drain();
+          job.releaseSlot();
         });
     }
   }

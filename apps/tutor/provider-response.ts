@@ -10,6 +10,7 @@ export const unavailableAnswer = () =>
 export async function readProviderResponse(
   fetchResponse: () => Promise<Response>,
   signal: AbortSignal,
+  maxBytes = 65536,
 ): Promise<unknown> {
   let response: Response | undefined;
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
@@ -33,7 +34,7 @@ export async function readProviderResponse(
       signal.throwIfAborted();
       if (done) break;
       bytes += value.byteLength;
-      if (bytes > 65536) throw unavailableAnswer();
+      if (bytes > maxBytes) throw unavailableAnswer();
       text += decoder.decode(value, { stream: true });
     }
     text += decoder.decode();

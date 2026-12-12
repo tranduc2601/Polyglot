@@ -4,7 +4,13 @@ import Fastify, {
   type FastifyServerOptions,
 } from "fastify";
 import type { Database } from "./database.js";
-import { AppError, constantTimeEqual, verifyAssertion, type Principal } from "./security.js";
+import {
+  AppError,
+  constantTimeEqual,
+  signAssertion,
+  verifyAssertion,
+  type Principal,
+} from "./security.js";
 import { errorMessage, requestLocale } from "../contracts/errors.js";
 
 export interface ServiceOptions {
@@ -191,44 +197,53 @@ export function identityValidator(
   secret: string,
   url = "http://127.0.0.1:4101",
 ): PrincipalValidator {
+  const inflight = new Map<string, Promise<Principal>>();
   return async (p) => {
-    const { signAssertion } = await import("./security.js");
-    let response: Response;
-    try {
-      response = await fetch(`${url}/v1/auth/assertion`, {
-        signal: AbortSignal.timeout(1000),
-        headers: { authorization: `Bearer ${signAssertion(p, secret)}` },
-      });
-    } catch {
-      throw new AppError(
-        503,
-        "AUTHORITY_UNAVAILABLE",
-        "Chưa xác minh được phiên đăng nhập.",
-      );
+    const key = `${p.sessionId}:${p.userId}:${p.role}`;
+    let pending = inflight.get(key);
+    if (!pending) {
+      pending = (async () => {
+        let response: Response;
+        try {
+          response = await fetch(`${url}/v1/auth/assertion`, {
+            signal: AbortSignal.timeout(1000),
+            headers: { authorization: `Bearer ${signAssertion(p, secret)}` },
+          });
+        } catch {
+          throw new AppError(
+            503,
+            "AUTHORITY_UNAVAILABLE",
+            "Chưa xác minh được phiên đăng nhập.",
+          );
+        }
+        if (response.status === 401) {
+          const error = (await response.json().catch(() => null)) as {
+            error?: { code?: string };
+          } | null;
+          if (error?.error?.code === "SESSION_EXPIRED")
+            throw new AppError(
+              401,
+              "SESSION_EXPIRED",
+              "Phiên đăng nhập đã hết hạn.",
+            );
+          throw new AppError(
+            503,
+            "AUTHORITY_UNAVAILABLE",
+            "Chưa xác minh được phiên đăng nhập.",
+          );
+        }
+        if (!response.ok)
+          throw new AppError(
+            503,
+            "AUTHORITY_UNAVAILABLE",
+            "Chưa xác minh được phiên đăng nhập.",
+          );
+        return ((await response.json()) as { data: Principal }).data;
+      })();
+      inflight.set(key, pending);
+      void pending.finally(() => inflight.delete(key)).catch(() => {});
     }
-    if (response.status === 401) {
-      const error = (await response.json().catch(() => null)) as {
-        error?: { code?: string };
-      } | null;
-      if (error?.error?.code === "SESSION_EXPIRED")
-        throw new AppError(
-          401,
-          "SESSION_EXPIRED",
-          "Phiên đăng nhập đã hết hạn.",
-        );
-      throw new AppError(
-        503,
-        "AUTHORITY_UNAVAILABLE",
-        "Chưa xác minh được phiên đăng nhập.",
-      );
-    }
-    if (!response.ok)
-      throw new AppError(
-        503,
-        "AUTHORITY_UNAVAILABLE",
-        "Chưa xác minh được phiên đăng nhập.",
-      );
-    const validated = ((await response.json()) as { data: Principal }).data;
+    const validated = await pending;
     return {
       ...validated,
       ...(p.deviceFingerprint ? { deviceFingerprint: p.deviceFingerprint } : {}),

@@ -34,6 +34,7 @@ export interface RecordSkillSignalInput {
 }
 
 const SEVEN_DAYS_MS = 7 * 86_400_000;
+const VALID_MASTERY_CONCEPT_IDS = new Set(ZERO_START_MASTERY_NODES.map((n) => n.id));
 
 export async function migrateMastery(db: Database): Promise<void> {
   await db.migrate(
@@ -115,6 +116,9 @@ export async function recordConceptSignal(
 
   const language = inferLanguage(input);
   const conceptId = input.conceptId?.trim() || null;
+  if (conceptId && !VALID_MASTERY_CONCEPT_IDS.has(conceptId)) {
+    throw new AppError(400, "INVALID_INPUT", "Unknown adaptive mastery conceptId.");
+  }
   const now = (await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")).rows[0]!.now;
   const signalId = randomUUID();
 

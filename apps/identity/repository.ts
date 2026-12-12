@@ -16,7 +16,7 @@ interface UserRow {
   id: string;
   name: string;
   email: string;
-  password_hash: string;
+  password_hash?: string;
   role: User["role"];
   ui_locale: string;
   timezone: string;
@@ -28,6 +28,8 @@ interface UserRow {
   theme_mode: ThemeMode;
   presentation_mode: PresentationMode;
 }
+const PUBLIC_USER_COLS =
+  "u.id,u.name,u.email,u.role,u.ui_locale,u.timezone,u.timezone_changed_at,u.timezone_revision,u.age_assurance,u.date_of_birth,u.status,u.theme_mode,u.presentation_mode";
 const userView = (row: UserRow): User => ({
   id: row.id,
   name: row.name,
@@ -89,6 +91,10 @@ export async function createIdentityRepository(db: Database) {
     CREATE INDEX IF NOT EXISTS account_audit_actor_idx ON account_audit(actor, created_at DESC);
     `,
   );
+  await db.migrate(
+    "identity-indexes-v6-001",
+    "CREATE INDEX IF NOT EXISTS users_created_at_idx ON users(created_at DESC);",
+  );
   async function createSession(user: User, client: SqlClient = db) {
     const sessionToken = randomBytes(32).toString("base64url");
     await client.query(
@@ -99,7 +105,7 @@ export async function createIdentityRepository(db: Database) {
   }
   async function inspect(token: string) {
     const result = await db.query<UserRow & { session_id: string }>(
-      `SELECT u.*,s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id
+      `SELECT ${PUBLIC_USER_COLS},s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id
       WHERE s.token_hash=$1 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.status='active'`,
       [hashToken(token)],
     );
@@ -194,14 +200,14 @@ export async function createIdentityRepository(db: Database) {
           "INVALID_CREDENTIALS",
           "Email hoặc mật khẩu chưa đúng.",
         );
-      await db.query("DELETE FROM auth_limits WHERE key=$1", [limitKey]);
+      await db.query("DELETE FROM auth_limits WHERE key=$1 OR window_start < now() - interval '1 hour'", [limitKey]);
       return createSession(userView(row));
     },
     inspect,
     async accounts() {
       return (
         await db.query<UserRow>(
-          "SELECT * FROM users ORDER BY created_at DESC LIMIT 100",
+          `SELECT ${PUBLIC_USER_COLS} FROM users u ORDER BY u.created_at DESC LIMIT 100`,
         )
       ).rows.map((row) => ({ ...userView(row), status: row.status }));
     },
@@ -250,7 +256,7 @@ export async function createIdentityRepository(db: Database) {
     async current(principal: Principal) {
       const row = (
         await db.query<UserRow>(
-          `SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id
+          `SELECT ${PUBLIC_USER_COLS} FROM users u JOIN sessions s ON s.user_id=u.id
         WHERE u.id=$1 AND s.id=$2 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.status='active'`,
           [principal.userId, principal.sessionId],
         )
@@ -274,7 +280,6 @@ export async function createIdentityRepository(db: Database) {
         presentationMode?: PresentationMode;
       },
     ) {
-      await this.current(principal);
       if (
         input.dateOfBirth !== undefined &&
         !isValidBirthDate(input.dateOfBirth)
@@ -285,7 +290,14 @@ export async function createIdentityRepository(db: Database) {
       if (input.ianaTimezone !== undefined && input.timezone !== undefined && ianaTimezone(input.ianaTimezone) !== ianaTimezone(input.timezone))
         throw new AppError(400, "INVALID_TIMEZONE", "Conflicting timezone fields.");
       return db.transaction(async tx => {
-        const current = (await tx.query<UserRow>("SELECT * FROM users WHERE id=$1 FOR UPDATE", [principal.userId])).rows[0]!;
+        const current = (
+          await tx.query<UserRow>(
+            `SELECT ${PUBLIC_USER_COLS.replaceAll("u.", "")} FROM users WHERE id=$1 AND status='active' FOR UPDATE`,
+            [principal.userId],
+          )
+        ).rows[0];
+        if (!current)
+          throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
         const birthChanging = input.dateOfBirth !== undefined && input.dateOfBirth !== current.date_of_birth;
         if (birthChanging && current.age_assurance === "verified") {
           throw new AppError(409, "BIRTH_DATE_LOCKED", "Ngày sinh đã được xác minh và khóa thay đổi.");

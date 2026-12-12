@@ -9,7 +9,7 @@ import {
 import { governDailyDeck } from "../../packages/contracts/fsrs-personalizer.js";
 import type { SrsCard } from "../../packages/contracts/srs.js";
 import { migratePet, recordPetMissionEvent } from "./pet.js";
-import { migrateStreaks, streakClock } from "./streak.js";
+import { migrateStreaks, readStreakClock, streakClock } from "./streak.js";
 import {
   getMasterySnapshot,
   migrateMastery,
@@ -39,197 +39,206 @@ export async function registerAdaptiveSessionRoutes(
     },
     async (request) => {
       const principal = principalOf(request, secret);
-      return {
-        data: await db.transaction(async (tx) => {
-          const clock = await streakClock(tx, principal);
-          const { onboardingMode } = await readOnboardingMode(tx, principal.userId);
-          const enrollments = (
-            await tx.query<{
-              course_id: string;
-              language: "en" | "zh";
-              release_id: string;
-              placement_level: number | null;
-              completed_lessons: string[];
-            }>(
-              `SELECT course_id, language, release_id, placement_level, completed_lessons
-               FROM enrollments WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20`,
-              [principal.userId],
-            )
-          ).rows;
+      const [clock, onboarding, enrollments, allCardRows] = await Promise.all([
+        readStreakClock(db, principal),
+        readOnboardingMode(db, principal.userId),
+        db
+          .query<{
+            course_id: string;
+            language: "en" | "zh";
+            release_id: string;
+            placement_level: number | null;
+            completed_lessons: string[];
+          }>(
+            `SELECT course_id, language, release_id, placement_level, completed_lessons
+             FROM enrollments WHERE user_id=$1 ORDER BY created_at DESC LIMIT 20`,
+            [principal.userId],
+          )
+          .then((r) => r.rows),
+        db
+          .query<{
+            item_id: string;
+            course_id: string;
+            lesson_id: string;
+            card: SrsCard;
+            due_at: Date;
+            last_reviewed_at: Date;
+          }>(
+            `SELECT c.item_id, c.course_id, c.lesson_id, c.card, c.due_at, c.last_reviewed_at
+             FROM learning_srs_cards c
+             WHERE c.user_id=$1`,
+            [principal.userId],
+          )
+          .then((r) => r.rows),
+      ]);
+      const { onboardingMode } = onboarding;
+      const language: "en" | "zh" =
+        request.query.language ?? enrollments[0]?.language ?? "en";
+      const langEnrollments = enrollments.filter((e) => e.language === language);
+      const langCards = allCardRows.filter((r) => r.card.language === language);
+      const dueSrs = langCards
+        .filter((r) => new Date(r.due_at) <= clock.now)
+        .map((r) => ({
+          ...r.card,
+          dueAt: new Date(r.due_at).toISOString(),
+          lastReviewedAt: new Date(r.last_reviewed_at).toISOString(),
+        }));
+      const latestReviewMs = langCards.reduce(
+        (acc, r) => Math.max(acc, new Date(r.last_reviewed_at).getTime()),
+        0,
+      );
+      const absenceDays =
+        latestReviewMs > 0
+          ? Math.max(0, (clock.now.getTime() - latestReviewMs) / 86_400_000)
+          : 0;
+      const governed = governDailyDeck(dueSrs, [], {
+        onboardingMode,
+        absenceDays,
+        now: clock.now,
+      });
 
-          const language: "en" | "zh" =
-            request.query.language ?? enrollments[0]?.language ?? "en";
-          const langEnrollments = enrollments.filter((e) => e.language === language);
+      const consolidationCandidates: AdaptiveSessionItem[] = governed.activeItems.map(
+        (card) => ({
+          slotKind: "consolidation",
+          id: `srs:${card.itemId}`,
+          title: card.term,
+          subtitle: card.meaning.vi ?? card.meaning.en ?? "",
+          lessonId: card.lessonId,
+          courseId: card.courseId,
+          channel: "srs",
+          estimatedSeconds: 35,
+        }),
+      );
 
-          // 1. Consolidation candidates: due SRS cards (governed against avalanches)
-          const cardRows = (
-            await tx.query<{
-              item_id: string;
-              course_id: string;
-              lesson_id: string;
-              card: SrsCard;
-              due_at: Date;
-              last_reviewed_at: Date;
-            }>(
-              `SELECT c.item_id, c.course_id, c.lesson_id, c.card, c.due_at, c.last_reviewed_at
-               FROM learning_srs_cards c
-               WHERE c.user_id=$1`,
-              [principal.userId],
-            )
-          ).rows;
+      const frontierCandidates: AdaptiveSessionItem[] = [];
+      const masteredTerms: string[] = [];
+      for (const card of langCards) {
+        if ((card.card.reviewCount ?? 0) >= 1) masteredTerms.push(card.card.term);
+      }
 
-          const langCards = cardRows.filter((r) => r.card.language === language);
-          const dueSrs = langCards
-            .filter((r) => new Date(r.due_at) <= clock.now)
-            .map((r) => ({
-              ...r.card,
-              dueAt: new Date(r.due_at).toISOString(),
-              lastReviewedAt: new Date(r.last_reviewed_at).toISOString(),
-            }));
-          const latestReviewMs = langCards.reduce(
-            (acc, r) => Math.max(acc, new Date(r.last_reviewed_at).getTime()),
-            0,
-          );
-          const absenceDays =
-            latestReviewMs > 0
-              ? Math.max(0, (clock.now.getTime() - latestReviewMs) / 86_400_000)
-              : 0;
-          const governed = governDailyDeck(dueSrs, [], {
-            onboardingMode,
-            absenceDays,
-            now: clock.now,
-          });
-
-          const consolidationCandidates: AdaptiveSessionItem[] = governed.activeItems.map(
-            (card) => ({
-              slotKind: "consolidation",
-              id: `srs:${card.itemId}`,
-              title: card.term,
-              subtitle: card.meaning.vi ?? card.meaning.en ?? "",
-              lessonId: card.lessonId,
-              courseId: card.courseId,
-              channel: "srs",
-              estimatedSeconds: 35,
-            }),
-          );
-
-          // 2. Frontier candidates + vocabulary fallback & mastered terms
-          const frontierCandidates: AdaptiveSessionItem[] = [];
-          const masteredTerms: string[] = [];
-          for (const card of langCards) {
-            if ((card.card.reviewCount ?? 0) >= 1) masteredTerms.push(card.card.term);
-          }
-
-          for (const enrollment of langEnrollments) {
-            const lessonRows = (
-              await tx.query<{ content: ContentLesson }>(
-                `SELECT v.content
+      const releaseIds = [...new Set(langEnrollments.map((e) => e.release_id))];
+      const [releaseLessonsRows, weakSignals, mastery, todayCompleted] = await Promise.all([
+        releaseIds.length
+          ? db
+              .query<{ release_id: string; content: ContentLesson }>(
+                `SELECT p.release_id, v.content
                  FROM curriculum_release_lessons p
                  JOIN lesson_revisions v ON v.lesson_id=p.lesson_id AND v.version=p.lesson_version
-                 WHERE p.release_id=$1
+                 WHERE p.release_id = ANY($1::uuid[])
                  ORDER BY (v.content->>'position')::int, v.content->>'id'`,
-                [enrollment.release_id],
+                [releaseIds],
               )
-            ).rows;
-            const completedSet = new Set(enrollment.completed_lessons ?? []);
-            for (const { content: lesson } of lessonRows) {
-              if (completedSet.has(lesson.id)) {
-                for (const v of lesson.vocabulary ?? []) masteredTerms.push(v.term);
-                if (consolidationCandidates.length < 7 && lesson.vocabulary?.length) {
-                  for (const word of lesson.vocabulary.slice(0, 3)) {
-                    consolidationCandidates.push({
-                      slotKind: "consolidation",
-                      id: `lesson-voc:${lesson.id}:${word.term}`,
-                      title: word.term,
-                      subtitle: word.meaning.vi ?? word.meaning.en ?? "",
-                      lessonId: lesson.id,
-                      courseId: enrollment.course_id,
-                      channel: "quiz",
-                      estimatedSeconds: 40,
-                    });
-                  }
-                }
-              } else if (frontierCandidates.length < 6) {
-                frontierCandidates.push({
-                  slotKind: "frontier",
-                  id: `frontier:${lesson.id}`,
-                  title: lesson.title.vi ?? lesson.title.en ?? lesson.id,
-                  subtitle: `${enrollment.course_id} · ${lesson.skill}`,
+              .then((r) => r.rows)
+          : Promise.resolve([]),
+        db
+          .query<{
+            id: string;
+            channel: AdaptiveSessionItem["channel"];
+            concept_id: string | null;
+            accuracy: number;
+          }>(
+            `SELECT id, channel, concept_id, accuracy
+             FROM learning_skill_signals
+             WHERE user_id=$1 AND language=$2 AND accuracy < 0.7
+             ORDER BY created_at DESC LIMIT 5`,
+            [principal.userId, language],
+          )
+          .then((r) => r.rows),
+        getMasterySnapshot(db, principal.userId, language),
+        db
+          .query<{ one: number }>(
+            `SELECT 1 AS one FROM pet_activity_receipts
+             WHERE user_id=$1 AND event_kind='adaptive_session' AND source_id=$2 LIMIT 1`,
+            [principal.userId, `adaptive:${clock.day}`],
+          )
+          .then((r) => r.rows.length > 0),
+      ]);
+
+      const lessonsByRelease = new Map<string, ContentLesson[]>();
+      for (const row of releaseLessonsRows) {
+        let arr = lessonsByRelease.get(row.release_id);
+        if (!arr) {
+          arr = [];
+          lessonsByRelease.set(row.release_id, arr);
+        }
+        arr.push(row.content);
+      }
+
+      for (const enrollment of langEnrollments) {
+        const lessonRows = lessonsByRelease.get(enrollment.release_id) ?? [];
+        const completedSet = new Set(enrollment.completed_lessons ?? []);
+        for (const lesson of lessonRows) {
+          if (completedSet.has(lesson.id)) {
+            for (const v of lesson.vocabulary ?? []) masteredTerms.push(v.term);
+            if (consolidationCandidates.length < 7 && lesson.vocabulary?.length) {
+              for (const word of lesson.vocabulary.slice(0, 3)) {
+                consolidationCandidates.push({
+                  slotKind: "consolidation",
+                  id: `lesson-voc:${lesson.id}:${word.term}`,
+                  title: word.term,
+                  subtitle: word.meaning.vi ?? word.meaning.en ?? "",
                   lessonId: lesson.id,
                   courseId: enrollment.course_id,
                   channel: "quiz",
-                  estimatedSeconds: 60,
+                  estimatedSeconds: 40,
                 });
               }
             }
-          }
-
-          // 3. Rescue candidates from weak signals & weak mastery concepts
-          const weakSignals = (
-            await tx.query<{
-              id: string;
-              channel: AdaptiveSessionItem["channel"];
-              concept_id: string | null;
-              accuracy: number;
-            }>(
-              `SELECT id, channel, concept_id, accuracy
-               FROM learning_skill_signals
-               WHERE user_id=$1 AND language=$2 AND accuracy < 0.7
-               ORDER BY created_at DESC LIMIT 5`,
-              [principal.userId, language],
-            )
-          ).rows;
-
-          const rescueCandidates: AdaptiveSessionItem[] = weakSignals.map((sig) => ({
-            slotKind: "rescue",
-            id: `rescue:${sig.id}`,
-            title: sig.concept_id ?? `Luyện vá lỗi (${sig.channel})`,
-            subtitle: `${sig.channel} · ${(Number(sig.accuracy) * 100).toFixed(0)}%`,
-            conceptId: sig.concept_id ?? undefined,
-            channel: sig.channel,
-            estimatedSeconds: 50,
-          }));
-
-          const mastery = await getMasterySnapshot(tx, principal.userId, language);
-          for (const bridge of mastery.activeBridges) {
-            rescueCandidates.push({
-              slotKind: "rescue",
-              id: `bridge:${bridge.prerequisiteConceptId}`,
-              title: `Cầu vá gốc 2 phút: ${bridge.prerequisiteConceptId}`,
-              subtitle: bridge.reasonCode,
-              lessonId: bridge.bridgeLessonId,
-              conceptId: bridge.prerequisiteConceptId,
+          } else if (frontierCandidates.length < 6) {
+            frontierCandidates.push({
+              slotKind: "frontier",
+              id: `frontier:${lesson.id}`,
+              title: lesson.title.vi ?? lesson.title.en ?? lesson.id,
+              subtitle: `${enrollment.course_id} · ${lesson.skill}`,
+              lessonId: lesson.id,
+              courseId: enrollment.course_id,
               channel: "quiz",
-              estimatedSeconds: 120,
+              estimatedSeconds: 60,
             });
           }
+        }
+      }
 
-          const session = buildAdaptiveDailySession({
-            consolidationCandidates,
-            frontierCandidates,
-            rescueCandidates,
-            totalSlots: 10,
-          });
-          const coverage = computeComprehensionCoverage(masteredTerms, language);
+      const rescueCandidates: AdaptiveSessionItem[] = weakSignals.map((sig) => ({
+        slotKind: "rescue",
+        id: `rescue:${sig.id}`,
+        title: sig.concept_id ?? `Luyện vá lỗi (${sig.channel})`,
+        subtitle: `${sig.channel} · ${(Number(sig.accuracy) * 100).toFixed(0)}%`,
+        conceptId: sig.concept_id ?? undefined,
+        channel: sig.channel,
+        estimatedSeconds: 50,
+      }));
+      for (const bridge of mastery.activeBridges) {
+        rescueCandidates.push({
+          slotKind: "rescue",
+          id: `bridge:${bridge.prerequisiteConceptId}`,
+          title: `Cầu vá gốc 2 phút: ${bridge.prerequisiteConceptId}`,
+          subtitle: bridge.reasonCode,
+          lessonId: bridge.bridgeLessonId,
+          conceptId: bridge.prerequisiteConceptId,
+          channel: "quiz",
+          estimatedSeconds: 120,
+        });
+      }
 
-          const todayCompleted = (
-            await tx.query<{ one: number }>(
-              `SELECT 1 AS one FROM pet_activity_receipts
-               WHERE user_id=$1 AND event_kind='adaptive_session' AND created_at::date = $2::date LIMIT 1`,
-              [principal.userId, clock.day],
-            )
-          ).rows.length > 0;
+      const session = buildAdaptiveDailySession({
+        consolidationCandidates,
+        frontierCandidates,
+        rescueCandidates,
+        totalSlots: 10,
+      });
+      const coverage = computeComprehensionCoverage(masteredTerms, language);
 
-          return {
-            language,
-            session,
-            coverage,
-            activeBridges: mastery.activeBridges,
-            recoveryMode: governed.recoveryMode,
-            deferredCount: governed.deferredCount,
-            completedToday: todayCompleted,
-          };
-        }),
+      return {
+        data: {
+          language,
+          session,
+          coverage,
+          activeBridges: mastery.activeBridges,
+          recoveryMode: governed.recoveryMode,
+          deferredCount: governed.deferredCount,
+          completedToday: todayCompleted,
+        },
       };
     },
   );
@@ -260,11 +269,12 @@ export async function registerAdaptiveSessionRoutes(
       const principal = principalOf(request, secret);
       return {
         data: await db.transaction(async (tx) => {
+          const clock = await streakClock(tx, principal);
           const pet = await recordPetMissionEvent(
             tx,
             principal,
             "adaptive_session",
-            request.body.sessionId,
+            `adaptive:${clock.day}`,
           );
           if (pet.credited && request.body.conceptId && request.body.accuracy !== undefined) {
             await recordConceptSignal(tx, principal.userId, {

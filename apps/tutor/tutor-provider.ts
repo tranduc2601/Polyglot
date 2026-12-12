@@ -120,7 +120,7 @@ export async function createTutorProvider(
     throw new Error("Incomplete Tutor remote configuration");
   await db.migrate(
     "tutor-007",
-    `CREATE TABLE tutor_ai_daily_usage(day DATE PRIMARY KEY,requests BIGINT NOT NULL CHECK(requests>0));`,
+    `CREATE TABLE IF NOT EXISTS tutor_ai_daily_usage(day DATE PRIMARY KEY,requests BIGINT NOT NULL CHECK(requests>0));`,
   );
   return openAIProvider({
     key,

@@ -97,7 +97,7 @@ export async function createSpeakingProvider(
     throw new Error("Unsupported speaking transcription model");
   await db.migrate(
     "tutor-009",
-    "CREATE TABLE tutor_speaking_usage(day DATE PRIMARY KEY,seconds BIGINT NOT NULL CHECK(seconds>0));",
+    "CREATE TABLE IF NOT EXISTS tutor_speaking_usage(day DATE PRIMARY KEY,seconds BIGINT NOT NULL CHECK(seconds>0));",
   );
   let failures = 0,
     openUntil = 0;

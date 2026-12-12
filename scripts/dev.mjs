@@ -1,4 +1,4 @@
-import { existsSync, appendFileSync, readFileSync } from "node:fs";
+import { existsSync, appendFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { loadEnvFile } from "node:process";
@@ -93,23 +93,25 @@ async function main() {
     community: 4103,
     tutor: 4104,
   };
-  for (const name of domains) {
-    const child = start(["--import", "tsx", "scripts/service.ts", name], name);
-    for (let attempt = 0; attempt < 80; attempt++) {
-      if (child.exitCode !== null) break;
-      try {
-        if (
-          (
-            await fetch(`http://127.0.0.1:${ports[name]}/health/ready`, {
-              signal: AbortSignal.timeout(500),
-            })
-          ).ok
-        )
-          break;
-      } catch {}
-      await delay(250);
-    }
-  }
+  await Promise.all(
+    domains.map(async (name) => {
+      const child = start(["--import", "tsx", "scripts/service.ts", name], name);
+      for (let attempt = 0; attempt < 80; attempt++) {
+        if (child.exitCode !== null) break;
+        try {
+          if (
+            (
+              await fetch(`http://127.0.0.1:${ports[name]}/health/ready`, {
+                signal: AbortSignal.timeout(500),
+              })
+            ).ok
+          )
+            break;
+        } catch {}
+        await delay(250);
+      }
+    }),
+  );
   start(["--import", "tsx", "scripts/service.ts", "gateway"], "gateway");
   if (
     existsSync("apps/web/vite.config.ts") &&

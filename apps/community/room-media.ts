@@ -162,6 +162,46 @@ export async function createCommunityRoomMediaStore(db: Database) {
       return work(tx, { match, control, at });
     });
   }
+  async function readOnlyContext<T>(
+    p: Principal,
+    roomId: string,
+    work: (client: SqlClient, context: Context) => Promise<T>,
+  ) {
+    const room = uuid(roomId),
+      owner = uuid(p.userId);
+    uuid(p.sessionId);
+    const [matchRow, controlRow, atRow] = await Promise.all([
+      db.query<Match>(
+        "SELECT id,user_a,user_b,state,deadline FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2)",
+        [room, owner],
+      ),
+      db.query<Control>(
+        "SELECT consent_revision,signal_sequence FROM community_room_media WHERE room_id=$1",
+        [room],
+      ),
+      db.query<{ at: Date }>("SELECT clock_timestamp() AS at"),
+    ]);
+    const match = matchRow.rows[0];
+    if (!match) return fail("ROOM_NOT_FOUND", 404);
+    if (match.state === "offered") return fail("MEDIA_ROOM_NOT_ACTIVE");
+    if (match.state !== "active") return fail("MEDIA_ROOM_CLOSED");
+    const at = atRow.rows[0]!.at;
+    if (+match.deadline <= +at) return fail("MEDIA_ROOM_CLOSED");
+    const [restricted, blocked] = await Promise.all([
+      db.query(
+        "SELECT 1 FROM restrictions WHERE user_id=ANY($1::uuid[]) AND until_at>$2 LIMIT 1",
+        [[match.user_a, match.user_b], at],
+      ),
+      db.query(
+        "SELECT 1 FROM blocks WHERE (user_id=$1 AND target_id=$2) OR (user_id=$2 AND target_id=$1) LIMIT 1",
+        [match.user_a, match.user_b],
+      ),
+    ]);
+    if (restricted.rows.length) return fail("COMMUNITY_RESTRICTED", 403);
+    if (blocked.rows.length) return fail("PARTNER_BLOCKED");
+    const control = controlRow.rows[0] ?? { consent_revision: 0, signal_sequence: 0 };
+    return work(db, { match, control, at });
+  }
   const session = async (tx: SqlClient, roomId: string, ownerId: string) =>
     (
       await tx.query<Session>(
@@ -623,8 +663,8 @@ export async function createCommunityRoomMediaStore(db: Database) {
       });
     },
     async state(p: Principal, roomId: string, sessionEpoch: string) {
-      return locked(p, roomId, async (tx, context) =>
-        view(tx, p, context, await owned(tx, p, context, sessionEpoch)),
+      return readOnlyContext(p, roomId, async (client, context) =>
+        view(client, p, context, await owned(client, p, context, sessionEpoch)),
       );
     },
     async closeSession(p: Principal, roomId: string, sessionEpoch: string) {
@@ -744,15 +784,15 @@ export async function createCommunityRoomMediaStore(db: Database) {
     ) {
       if (!Number.isSafeInteger(after) || after < 0 || after > 1000000)
         return fail("INVALID_INPUT", 400);
-      return locked(p, roomId, async (tx, context) => {
-        const own = await owned(tx, p, context, sessionEpoch);
+      return readOnlyContext(p, roomId, async (client, context) => {
+        const own = await owned(client, p, context, sessionEpoch);
         if (after > context.control.signal_sequence)
           return fail("INVALID_INPUT", 400);
-        const peer = await session(tx, context.match.id, peerId(context, p));
+        const peer = await session(client, context.match.id, peerId(context, p));
         const rows =
           peer && active(peer, context.at)
             ? (
-                await tx.query<{
+                await client.query<{
                   sequence: number;
                   sender_epoch: string;
                   signal: MediaSignal;

@@ -1,6 +1,10 @@
 import { pcm16WavDuration } from "../../packages/runtime/pcm-wav.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
+  assertLocalOllamaUrl,
+  sanitizeTutorPayloadForExternalAi,
+} from "./ai-security.js";
+import {
   readProviderResponse,
   completedResponseText,
   unavailableAnswer,
@@ -95,13 +99,7 @@ export function ollamaProvider(config?: {
   const url = config?.url ?? process.env.TUTOR_OLLAMA_URL,
     model = config?.model ?? process.env.TUTOR_OLLAMA_MODEL;
   if (!url || !model) return;
-  const endpoint = new URL("/api/chat", url);
-  if (
-    !["http:", "https:"].includes(endpoint.protocol) ||
-    endpoint.username ||
-    endpoint.password
-  )
-    throw new Error("Invalid tutor provider URL");
+  const endpoint = new URL("/api/chat", assertLocalOllamaUrl(url));
   return {
     kind: "local",
     grounded: true,
@@ -285,16 +283,18 @@ export function openAIProvider(config?: {
               store: false,
               max_output_tokens: 500,
               instructions: tutorInstructions(locale),
-              input: JSON.stringify({
-                lesson: tutorContext(lesson, locale),
-                question,
-                practiceQuestion,
-                responseLanguage: {
-                  vi: "Vietnamese",
-                  en: "English",
-                  zh: "Chinese",
-                }[locale],
-              }),
+              input: JSON.stringify(
+                sanitizeTutorPayloadForExternalAi({
+                  lesson: tutorContext(lesson, locale),
+                  question,
+                  practiceQuestion,
+                  responseLanguage: {
+                    vi: "Vietnamese",
+                    en: "English",
+                    zh: "Chinese",
+                  }[locale],
+                }),
+              ),
             }),
           }),
         requestSignal,

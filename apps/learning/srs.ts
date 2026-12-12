@@ -17,7 +17,8 @@ import {
 import { migrateMastery, readOnboardingMode } from "./mastery.js";
 import type { ContentLesson } from "./content.js";
 import { ownedEnrollment } from "./enrollment-state.js";
-import { entryAssessmentRequired, requireCourseAccess } from "./course-access.js";
+import { enrollmentReleaseSelect } from "./curriculum-releases.js";
+import { hasCourseAccessSchema, isZeroStartCourse } from "./course-access.js";
 import { lessonWritingDrills } from "./writing-drills.js";
 import { migrateStreaks, recordStreakActivity } from "./streak.js";
 import { migratePet, recordPetMissionEvent } from "./pet.js";
@@ -60,61 +61,186 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       calibrated_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
   `);
+  await db.migrate(
+    "learning-srs-indexes-v6-001",
+    "CREATE INDEX IF NOT EXISTS learning_srs_cards_user_due_idx ON learning_srs_cards(user_id, due_at);",
+  );
 
   async function cards(
-    tx: SqlClient,
+    client: SqlClient,
     principal: Principal,
     courseId: string | undefined,
     now: Date,
     lessonId?: string,
   ): Promise<SrsCard[]> {
-    const courses = courseId ? [courseId] : (await tx.query<{ course_id: string }>(
-      "SELECT course_id FROM enrollments WHERE user_id=$1 ORDER BY created_at DESC,id LIMIT 20", [principal.userId],
-    )).rows.map(row => row.course_id);
+    const enrollments = (
+      await client.query<{
+        course_id: string;
+        language: string;
+        placement_level: number | null;
+        completed_lessons: string[];
+        release_id: string;
+      }>(
+        courseId
+          ? `${enrollmentReleaseSelect} WHERE e.user_id=$1 AND e.course_id=$2`
+          : `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at DESC,e.id LIMIT 20`,
+        courseId ? [principal.userId, courseId] : [principal.userId],
+      )
+    ).rows;
+    if (courseId && !enrollments.length) {
+      throw new AppError(409, "ENROLLMENT_REQUIRED", "Hãy chọn khóa học trước.");
+    }
+    if (!enrollments.length) return [];
+
+    const hasAccessSchema = await hasCourseAccessSchema(client);
+    const nonZeroCourseIds = enrollments
+      .map((e) => e.course_id)
+      .filter((id) => !isZeroStartCourse(id));
+    const grantedCourses = new Set<string>();
+    const checkpointCourses = new Set<string>();
+    if (hasAccessSchema && nonZeroCourseIds.length > 0) {
+      const grants = (
+        await client.query<{ target_course_id: string; source_kind: string }>(
+          "SELECT target_course_id,source_kind FROM course_access_grants WHERE user_id=$1 AND target_course_id=ANY($2::text[])",
+          [principal.userId, nonZeroCourseIds],
+        )
+      ).rows;
+      for (const g of grants) {
+        grantedCourses.add(g.target_course_id);
+        if (g.source_kind === "checkpoint") checkpointCourses.add(g.target_course_id);
+      }
+    }
+
+    const eligible: typeof enrollments = [];
+    for (const enrollment of enrollments) {
+      const cid = enrollment.course_id;
+      if (
+        !isZeroStartCourse(cid) &&
+        hasAccessSchema &&
+        principal.role === "learner" &&
+        !grantedCourses.has(cid)
+      ) {
+        if (courseId) {
+          throw new AppError(
+            403,
+            "COURSE_ACCESS_REQUIRED",
+            "Hãy kiểm tra đầu vào ở trình độ phù hợp hoặc hoàn thành kiểm tra của khóa trước để mở bài học.",
+          );
+        }
+        continue;
+      }
+      if (
+        !isZeroStartCourse(cid) &&
+        enrollment.placement_level === null &&
+        (!hasAccessSchema || !checkpointCourses.has(cid))
+      ) {
+        continue;
+      }
+      eligible.push(enrollment);
+    }
+    if (!eligible.length) return [];
+
+    const releaseIds = [...new Set(eligible.map((e) => e.release_id))];
+    const courseIds = eligible.map((e) => e.course_id);
+    const lessonParams: unknown[] = [releaseIds];
+    if (lessonId !== undefined) lessonParams.push(lessonId);
+    const [pinnedRows, attemptRows] = await Promise.all([
+      client
+        .query<{ release_id: string; required: boolean; content: ContentLesson }>(
+          `SELECT p.release_id,p.required,v.content FROM curriculum_release_lessons p
+           JOIN lesson_revisions v ON v.lesson_id=p.lesson_id AND v.version=p.lesson_version
+           JOIN curriculum_releases r ON r.id=p.release_id AND r.sealed
+           JOIN courses c ON c.id=r.course_id AND c.published
+           JOIN languages l ON l.code=c.language AND l.state='published'
+           WHERE p.release_id=ANY($1::uuid[])${lessonId !== undefined ? " AND v.content->>'id'=$2" : ""}
+           ORDER BY (v.content->>'position')::int,v.content->>'id'`,
+          lessonParams,
+        )
+        .then((r) => r.rows),
+      client
+        .query<{ course_id: string; lesson_id: string }>(
+          "SELECT DISTINCT course_id,lesson_id FROM learning_attempts WHERE user_id=$1 AND course_id=ANY($2::text[]) AND mode IN ('practice','exam')",
+          [principal.userId, courseIds],
+        )
+        .then((r) => r.rows),
+    ]);
+
+    const lessonsByRelease = new Map<string, Array<{ required: boolean; content: ContentLesson }>>();
+    for (const row of pinnedRows) {
+      let bucket = lessonsByRelease.get(row.release_id);
+      if (!bucket) {
+        bucket = [];
+        lessonsByRelease.set(row.release_id, bucket);
+      }
+      bucket.push({ required: row.required, content: row.content });
+    }
+    const attemptsByCourse = new Map<string, Set<string>>();
+    for (const row of attemptRows) {
+      let set = attemptsByCourse.get(row.course_id);
+      if (!set) {
+        set = new Set();
+        attemptsByCourse.set(row.course_id, set);
+      }
+      set.add(row.lesson_id);
+    }
+
     const result: SrsCard[] = [];
     const seen = new Set<string>();
-    for (const course of courses) {
-      const enrollment = await ownedEnrollment(tx, principal.userId, course);
-      try { await requireCourseAccess(tx, principal, course); }
-      catch (error) { if (!courseId && error instanceof AppError && error.code === "COURSE_ACCESS_REQUIRED") continue; throw error; }
-      if (await entryAssessmentRequired(tx, principal.userId, course, enrollment.placement_level)) continue;
-      const lessonParams: unknown[] = [
-        enrollment.release_id,
-        enrollment.placement_level,
-        JSON.stringify(enrollment.completed_lessons),
-        principal.userId,
-        course,
-      ];
-      if (lessonId !== undefined) lessonParams.push(lessonId);
-      const lessons = (await tx.query<{ content: ContentLesson }>(`
-        WITH pinned AS (
-          SELECT v.content,p.required FROM curriculum_release_lessons p
-          JOIN lesson_revisions v ON v.lesson_id=p.lesson_id AND v.version=p.lesson_version
-          JOIN curriculum_releases r ON r.id=p.release_id AND r.sealed
-          JOIN courses c ON c.id=r.course_id AND c.published
-          JOIN languages l ON l.code=c.language AND l.state='published'
-          WHERE p.release_id=$1${lessonId !== undefined ? " AND v.content->>'id'=$6" : ""}
-        ), next AS (
-          SELECT content->>'id' AS id FROM pinned WHERE required
-          AND (content->>'level')::int>=COALESCE($2::int,0) AND NOT $3::jsonb ? (content->>'id')
-          ORDER BY (content->>'position')::int,content->>'id' LIMIT 1
-        ) SELECT content FROM pinned WHERE $3::jsonb ? (content->>'id')
-          OR content->>'id' IN (SELECT id FROM next)
-          OR EXISTS(SELECT 1 FROM learning_attempts a WHERE a.user_id=$4 AND a.course_id=$5
-            AND a.lesson_id=pinned.content->>'id' AND a.mode IN('practice','exam'))
-        ORDER BY (content->>'position')::int,content->>'id'`,
-      lessonParams)).rows;
-      for (const { content: lesson } of lessons) {
-        const characters = lessonWritingDrills(lesson).targetCharacters.map(character => ({ term: character.character,
-          ...(character.pinyin ? { pinyin: character.pinyin } : {}), meaning: character.meaning }));
+    for (const enrollment of eligible) {
+      const completed = new Set(enrollment.completed_lessons ?? []);
+      const attempted = attemptsByCourse.get(enrollment.course_id);
+      const pinned = lessonsByRelease.get(enrollment.release_id) ?? [];
+      let nextId: string | undefined;
+      for (const entry of pinned) {
+        if (
+          entry.required &&
+          entry.content.level >= (enrollment.placement_level ?? 0) &&
+          !completed.has(entry.content.id)
+        ) {
+          nextId = entry.content.id;
+          break;
+        }
+      }
+      for (const entry of pinned) {
+        const lesson = entry.content;
+        if (
+          !completed.has(lesson.id) &&
+          lesson.id !== nextId &&
+          !attempted?.has(lesson.id)
+        ) {
+          continue;
+        }
+        const characters = lessonWritingDrills(lesson).targetCharacters.map((character) => ({
+          term: character.character,
+          ...(character.pinyin ? { pinyin: character.pinyin } : {}),
+          meaning: character.meaning,
+        }));
         for (const word of [...characters, ...lesson.vocabulary]) {
-          const itemId = hash([course, lesson.id, lesson.version, word.term, word.pinyin ?? ""]);
+          const itemId = hash([
+            enrollment.course_id,
+            lesson.id,
+            lesson.version,
+            word.term,
+            word.pinyin ?? "",
+          ]);
           if (seen.has(itemId)) continue;
           seen.add(itemId);
-          result.push({ itemId, courseId: course, lessonId: lesson.id, lessonVersion: lesson.version,
-            language: enrollment.language, term: word.term, ...(word.pinyin ? { pinyin: word.pinyin } : {}),
-            meaning: word.meaning, intervalDays: 0, stability: 0, difficulty: 5,
-            dueAt: now.toISOString(), reviewCount: 0, algorithm: "fsrs-lite-v1" });
+          result.push({
+            itemId,
+            courseId: enrollment.course_id,
+            lessonId: lesson.id,
+            lessonVersion: lesson.version,
+            language: enrollment.language,
+            term: word.term,
+            ...(word.pinyin ? { pinyin: word.pinyin } : {}),
+            meaning: word.meaning,
+            intervalDays: 0,
+            stability: 0,
+            difficulty: 5,
+            dueAt: now.toISOString(),
+            reviewCount: 0,
+            algorithm: "fsrs-lite-v1",
+          });
         }
       }
     }
@@ -122,60 +248,64 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
   }
 
   async function deck(principal: Principal, courseId?: string, limit?: number): Promise<SrsDeck> {
-    return db.transaction(async tx => {
-      const now = (await tx.query<{ now: Date }>("SELECT now() AS now")).rows[0]!.now;
-      const available = await cards(tx, principal, courseId, now);
-      const storedRows = (await tx.query<{ item_id: string; card: SrsCard; due_at: Date; last_reviewed_at: Date }>(
-        "SELECT item_id,card,due_at,last_reviewed_at FROM learning_srs_cards WHERE user_id=$1 AND ($2::text IS NULL OR course_id=$2)",
-        [principal.userId, courseId ?? null],
-      )).rows;
-      const stored = new Map(storedRows.map(row => [row.item_id, row]));
-      let latestReviewedMs = 0;
-      for (const row of storedRows) {
-        const ms = new Date(row.last_reviewed_at).getTime();
-        if (ms > latestReviewedMs) latestReviewedMs = ms;
-      }
-      const absenceDays = latestReviewedMs > 0 ? Math.max(0, (now.getTime() - latestReviewedMs) / 86_400_000) : 0;
-      const due: Array<SrsCard & { lastReviewedAt?: string }> = [];
-      const fresh: Array<SrsCard & { lastReviewedAt?: string }> = [];
-      for (const card of available) {
-        const row = stored.get(card.itemId);
-        if (!row) fresh.push(card);
-        else if (row.due_at <= now) {
-          due.push({
-            ...row.card,
-            dueAt: row.due_at.toISOString(),
-            lastReviewedAt: new Date(row.last_reviewed_at).toISOString(),
-          });
-        }
-      }
-      due.sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.itemId.localeCompare(b.itemId));
-      const { onboardingMode } = await readOnboardingMode(tx, principal.userId);
-      const profileRow = (
-        await tx.query<{ sample_count: number }>(
+    const [nowRow, storedRows, onboarding, profileRow] = await Promise.all([
+      db.query<{ now: Date }>("SELECT now() AS now").then((r) => r.rows[0]!.now),
+      db
+        .query<{ item_id: string; card: SrsCard; due_at: Date; last_reviewed_at: Date }>(
+          "SELECT item_id,card,due_at,last_reviewed_at FROM learning_srs_cards WHERE user_id=$1 AND ($2::text IS NULL OR course_id=$2)",
+          [principal.userId, courseId ?? null],
+        )
+        .then((r) => r.rows),
+      readOnboardingMode(db, principal.userId),
+      db
+        .query<{ sample_count: number }>(
           "SELECT sample_count FROM learning_fsrs_profiles WHERE user_id=$1",
           [principal.userId],
         )
-      ).rows[0];
-      const governed = governDailyDeck(due, fresh, {
-        onboardingMode,
-        explicitLimit: limit,
-        absenceDays,
-        now,
-      });
-      const items: SrsCard[] = governed.activeItems.map(({ lastReviewedAt: _lr, ...rest }) => rest);
-      return {
-        serverTime: now.toISOString(),
-        dueCount: due.length,
-        newCount: fresh.length,
-        totalCount: due.length + fresh.length,
-        items,
-        recoveryMode: governed.recoveryMode,
-        deferredCount: governed.deferredCount,
-        dailyCap: governed.dailyCap,
-        profileCalibrated: Boolean(profileRow && Number(profileRow.sample_count) >= 50),
-      };
+        .then((r) => r.rows[0]),
+    ]);
+    const now = nowRow;
+    const available = await cards(db, principal, courseId, now);
+    const stored = new Map(storedRows.map((row) => [row.item_id, row]));
+    let latestReviewedMs = 0;
+    for (const row of storedRows) {
+      const ms = new Date(row.last_reviewed_at).getTime();
+      if (ms > latestReviewedMs) latestReviewedMs = ms;
+    }
+    const absenceDays = latestReviewedMs > 0 ? Math.max(0, (now.getTime() - latestReviewedMs) / 86_400_000) : 0;
+    const due: Array<SrsCard & { lastReviewedAt?: string }> = [];
+    const fresh: Array<SrsCard & { lastReviewedAt?: string }> = [];
+    for (const card of available) {
+      const row = stored.get(card.itemId);
+      if (!row) fresh.push(card);
+      else if (row.due_at <= now) {
+        due.push({
+          ...row.card,
+          dueAt: row.due_at.toISOString(),
+          lastReviewedAt: new Date(row.last_reviewed_at).toISOString(),
+        });
+      }
+    }
+    due.sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.itemId.localeCompare(b.itemId));
+    const { onboardingMode } = onboarding;
+    const governed = governDailyDeck(due, fresh, {
+      onboardingMode,
+      explicitLimit: limit,
+      absenceDays,
+      now,
     });
+    const items: SrsCard[] = governed.activeItems.map(({ lastReviewedAt: _lr, ...rest }) => rest);
+    return {
+      serverTime: now.toISOString(),
+      dueCount: due.length,
+      newCount: fresh.length,
+      totalCount: due.length + fresh.length,
+      items,
+      recoveryMode: governed.recoveryMode,
+      deferredCount: governed.deferredCount,
+      dailyCap: governed.dailyCap,
+      profileCalibrated: Boolean(profileRow && Number(profileRow.sample_count) >= 50),
+    };
   }
 
   async function review(principal: Principal, input: SrsReview): Promise<SrsCard> {

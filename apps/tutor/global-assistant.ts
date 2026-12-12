@@ -36,6 +36,14 @@ import type { DocumentQuestion, DocumentAnswer } from "./document-provider.js";
 
 const hash = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
+const PRODUCT_SCOPE_REVISION = `product:${hash(
+  productHelpTopics.map((topic) => [
+    topic,
+    productGuide(topic, "vi"),
+    productGuide(topic, "en"),
+    productGuide(topic, "zh"),
+  ]),
+)}`;
 const id = { type: "string", format: "uuid" };
 const revision = stringSchema(120);
 const scopeSchema = {
@@ -127,6 +135,7 @@ export async function registerGlobalAssistant(
   },
 ) {
   const { db, secret } = deps;
+  const lastCleanupAt = new Map<string, number>();
   await db.migrate(
     "tutor-003",
     `
@@ -152,6 +161,10 @@ export async function registerGlobalAssistant(
     CREATE INDEX IF NOT EXISTS assistant_threads_user_created_idx ON assistant_threads(user_id, created_at DESC);
     `,
   );
+  await db.migrate(
+    "tutor-indexes-v6-001",
+    "CREATE INDEX IF NOT EXISTS assistant_messages_user_recent_idx ON assistant_messages(user_id, created_at DESC, id DESC) WHERE response IS NOT NULL;",
+  );
   async function resolve(
     scope: AssistantScope,
     p: Principal,
@@ -166,7 +179,7 @@ export async function registerGlobalAssistant(
     if (scope.kind === "product")
       return {
         scope: { kind: "product" } as AssistantScope,
-        scopeRevision: `product:${hash(productHelpTopics.map((topic) => [topic, productGuide(topic, "vi"), productGuide(topic, "en"), productGuide(topic, "zh")]))}`,
+        scopeRevision: PRODUCT_SCOPE_REVISION,
       };
     if (scope.kind === "lesson") {
       const lesson = await deps.lesson(scope.lessonId, p, scope.version);
@@ -353,14 +366,14 @@ export async function registerGlobalAssistant(
       },
     }),
   );
-  const history = async (p: Principal, thread: Thread) => {
+  const history = async (p: Principal, thread: Thread, skipAllowCheck = false) => {
     const rows = (
       await db.query<StoredMessage>(
         "SELECT * FROM assistant_messages WHERE user_id=$1 AND thread_id=$2 AND response IS NOT NULL ORDER BY created_at,id LIMIT 100",
         [p.userId, thread.id],
       )
     ).rows;
-    await deps.allowHelp(p);
+    if (!skipAllowCheck) await deps.allowHelp(p);
     return {
       threadId: thread.id,
       scope: thread.scope,
@@ -387,10 +400,9 @@ export async function registerGlobalAssistant(
           [p.userId, JSON.stringify(resolved.scope)],
         )
       ).rows[0];
-      await deps.allowHelp(p);
       return {
         data: thread
-          ? await history(p, thread)
+          ? await history(p, thread, true)
           : {
               threadId: null,
               scope: resolved.scope,
@@ -503,16 +515,18 @@ export async function registerGlobalAssistant(
               return { data: prior.response };
             }
             await deps.consumeRate(p);
-            await db.query(
-              "DELETE FROM assistant_messages WHERE user_id=$1 AND response IS NULL AND created_at<clock_timestamp()-interval '30 days'",
-              [p.userId],
-            );
+            await Promise.all([
+              db.query(
+                "DELETE FROM assistant_messages WHERE user_id=$1 AND response IS NULL AND created_at<clock_timestamp()-interval '30 days'",
+                [p.userId],
+              ),
+              db.query(
+                "DELETE FROM assistant_daily_requests WHERE user_id=$1 AND day<(clock_timestamp() AT TIME ZONE 'UTC')::date-35",
+                [p.userId],
+              ),
+            ]);
             await db.query(
               "DELETE FROM assistant_threads t WHERE user_id=$1 AND NOT EXISTS(SELECT 1 FROM assistant_messages m WHERE m.thread_id=t.id)",
-              [p.userId],
-            );
-            await db.query(
-              "DELETE FROM assistant_daily_requests WHERE user_id=$1 AND day<(clock_timestamp() AT TIME ZONE 'UTC')::date-35",
               [p.userId],
             );
             const count = (

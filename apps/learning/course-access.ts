@@ -4,7 +4,7 @@ import type {
   Grade,
 } from "../../packages/contracts/index.js";
 import type { ContentLesson } from "./content.js";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import type { CourseAccessState } from "../../packages/contracts/course-checkpoint.js";
 import { diagnosticLevel } from "./diagnostic.js";
@@ -20,13 +20,7 @@ export function isZeroStartCourse(courseId: string): boolean {
 }
 
 export async function hasCourseAccessSchema(client: SqlClient) {
-  return (
-    (
-      await client.query(
-        "SELECT 1 FROM schema_migrations WHERE version='learning-010'",
-      )
-    ).rows.length > 0
-  );
+  return hasMigration(client, "learning-010");
 }
 
 export async function entryAssessmentRequired(

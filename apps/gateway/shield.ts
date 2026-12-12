@@ -16,7 +16,7 @@ export function gatewayGroup(url: string): Group {
   try { path = new URL(decodeURIComponent(new URL(url, "http://gateway.invalid").pathname), "http://gateway.invalid").pathname; }
   catch { path = url.split("?")[0]!; }
   if (/^\/api\/v1\/auth(?:\/|$)/.test(path)) return "auth";
-  if (/^\/api\/v1\/(?:vault|mock-exams|mock-attempts|library\/(?:search|save))(?:\/|$)/.test(path)) return "heavy";
+  if (/^\/api\/v1\/(?:vault|mock-exams|mock-attempts|lessons\/search|library\/(?:search|save))(?:\/|$)/.test(path)) return "heavy";
   if (/^\/api\/v1\/tutor\/(?:chat|help)(?:\/|$)/.test(path)) return "ai";
   if (/^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|handwriting|writing)$/.test(path) ||
       /^\/api\/v1\/(?:media|tutor\/(?:speaking|pronunciation))(?:\/|$)/.test(path) ||
@@ -55,7 +55,13 @@ export class TokenBuckets {
 }
 
 export function installGatewayShield(app: FastifyInstance) {
-  const buckets = new TokenBuckets();
+  const groupBuckets: Record<Group, TokenBuckets> = {
+    auth: new TokenBuckets(),
+    heavy: new TokenBuckets(),
+    media: new TokenBuckets(),
+    ai: new TokenBuckets(),
+    ordinary: new TokenBuckets(),
+  };
   const groups: Record<Group, number> = { auth: 0, heavy: 0, media: 0, ai: 0, ordinary: 0 };
   const ips = new Map<string, number>(), users = new Map<string, number>();
   const requests = new WeakMap<FastifyRequest, { group: Group; released: boolean; done: boolean; pending: number; user?: string }>();
@@ -83,7 +89,7 @@ export function installGatewayShield(app: FastifyInstance) {
   };
   app.addHook("onRequest", async (request, reply) => {
     const group = gatewayGroup(request.url), policy = policies[group];
-    const wait = buckets.take(`ip:${group}:${request.ip}`, policy.ip);
+    const wait = groupBuckets[group].take(`ip:${group}:${request.ip}`, policy.ip);
     if (wait) deny(reply, wait);
     const length = request.headers["content-length"];
     if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > gatewayBodyLimit(request.url)))
@@ -122,7 +128,7 @@ export function installGatewayShield(app: FastifyInstance) {
     user(request: FastifyRequest, reply: FastifyReply, userId: string) {
       const state = requests.get(request);
       if (!state || state.released) return;
-      const wait = buckets.take(`user:${state.group}:${userId}`, policies[state.group].user);
+      const wait = groupBuckets[state.group].take(`user:${state.group}:${userId}`, policies[state.group].user);
       if (wait) deny(reply, wait);
       if ((users.get(userId) ?? 0) >= 24) deny(reply, 1, "GATEWAY_BUSY");
       state.user = userId;

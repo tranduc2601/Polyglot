@@ -22,6 +22,26 @@ export async function streakClock(tx: SqlClient, p: Principal) {
   return { now, timezone: row.timezone, revision: row.revision, day: streakDate(now, row.timezone) };
 }
 
+export async function readStreakClock(client: SqlClient, p: Principal) {
+  const row = (
+    await client.query<{ timezone: string; revision: number; at: Date }>(
+      "SELECT timezone,revision,clock_timestamp() AS at FROM learning_streak_accounts WHERE user_id=$1",
+      [p.userId],
+    )
+  ).rows[0];
+  if (row) {
+    const incomingZone = p.ianaTimezone ? ianaTimezone(p.ianaTimezone) : null;
+    const incomingRev = p.timezoneRevision ?? 0;
+    const timezone =
+      incomingZone !== null && incomingRev >= row.revision ? incomingZone : row.timezone;
+    const revision = incomingZone !== null && incomingRev > row.revision ? incomingRev : row.revision;
+    return { now: row.at, timezone, revision, day: streakDate(row.at, timezone) };
+  }
+  const now = (await client.query<{ at: Date }>("SELECT clock_timestamp() AS at")).rows[0]!.at;
+  const timezone = ianaTimezone(p.ianaTimezone ?? "Asia/Saigon");
+  return { now, timezone, revision: p.timezoneRevision ?? 0, day: streakDate(now, timezone) };
+}
+
 export async function recordStreakActivity(tx: SqlClient, principal: Principal, kind: "lesson" | "checkpoint" | "srs" | "mock", sourceId: string,
   options: { legacyActivityId?: string; acceptedAt?: Date; acceptedTimezone?: string } = {}) {
   const clock = await streakClock(tx, principal);

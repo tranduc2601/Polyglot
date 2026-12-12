@@ -8,7 +8,7 @@ import type {
   ExamObservation,
   ObservationAppendAck,
 } from "../../packages/contracts/exam-observation.js";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { normalizeAnswer, type ContentLesson } from "./content.js";
 import { fourSkillOutcome } from "./placement-four-skills.js";
@@ -147,7 +147,8 @@ export async function finalizePlacementIntegrity(
   );
   if (!reason) return { integrity };
   const suppressGatedAbandonedReview =
-    reason === "abandoned" && Boolean(row.content.placementAccess);
+    (reason === "abandoned" || reason === "tab-switch-limit") &&
+    Boolean(row.content.placementAccess);
   const result: Grade = {
     attemptId: id,
     score: 0,
@@ -178,13 +179,7 @@ export async function finalizePlacementIntegrity(
     "UPDATE learning_attempts SET submitted_at=clock_timestamp(),payload_hash=$3 WHERE id=$1 AND user_id=$2",
     [id, principal.userId, payloadHash],
   );
-  if (
-    (
-      await tx.query(
-        "SELECT 1 FROM schema_migrations WHERE version='learning-011'",
-      )
-    ).rows.length
-  )
+  if (await hasMigration(tx, "learning-011"))
     await tx.query(
       "UPDATE learning_attempts SET observation_answered_ids=$3 WHERE id=$1 AND user_id=$2",
       [

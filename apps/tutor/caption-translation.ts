@@ -1,3 +1,5 @@
+import { assertLocalOllamaUrl } from "./ai-security.js";
+
 export type CaptionTranslator = (input: {
   text: string;
   sourceLanguage: "en" | "zh" | "vi";
@@ -13,13 +15,7 @@ export function localCaptionTranslator(config?: {
   const url = config?.url ?? process.env.TUTOR_OLLAMA_URL,
     model = config?.model ?? process.env.TUTOR_OLLAMA_MODEL;
   if (!url || !model) return;
-  const endpoint = new URL("/api/chat", url);
-  if (
-    !["http:", "https:"].includes(endpoint.protocol) ||
-    endpoint.username ||
-    endpoint.password
-  )
-    throw new Error("Invalid caption translator URL");
+  const endpoint = new URL("/api/chat", assertLocalOllamaUrl(url));
   const schema = {
     type: "object",
     properties: {
@@ -33,7 +29,7 @@ export function localCaptionTranslator(config?: {
     const response = await fetch(endpoint, {
       method: "POST",
       redirect: "error",
-      signal: input.signal,
+      signal: AbortSignal.any([input.signal, AbortSignal.timeout(25_000)]),
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         model,

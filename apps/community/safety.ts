@@ -1,4 +1,4 @@
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 
 export async function migrateRoomSafety(db: Database) {
   await db.migrate("community-room-safety-v5a-001", `
@@ -12,7 +12,7 @@ export async function migrateRoomSafety(db: Database) {
 export async function freezeRoomSafety(tx: SqlClient, match: { id: string; user_a: string; user_b: string; state: string; mode: string }, actor: string, reason: "report" | "camera_off") {
   const events = (await tx.query("SELECT id,user_id,client_id,created_at FROM room_messages WHERE match_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1024", [match.id])).rows;
   const messageEventCount = Number((await tx.query<{ count: string }>("SELECT count(*)::text AS count FROM room_messages WHERE match_id=$1", [match.id])).rows[0]!.count);
-  const mediaPresent = (await tx.query("SELECT 1 FROM schema_migrations WHERE version='community-media-room-001'")).rows.length > 0;
+  const mediaPresent = await hasMigration(tx, "community-media-room-001");
   const sessions = mediaPresent ? (await tx.query("SELECT user_id,session_epoch,lease_until,closed,signal_count,description_count FROM community_room_media_sessions WHERE room_id=$1 ORDER BY user_id", [match.id])).rows : [];
   const signalReceipts = mediaPresent ? (await tx.query("SELECT sender_id,sender_epoch,request_id,payload_hash,sequence,received_at FROM community_room_media_signal_receipts WHERE room_id=$1 ORDER BY sequence LIMIT 4096", [match.id])).rows : [];
   const room = { id: match.id, userA: match.user_a, userB: match.user_b, mode: match.mode, state: match.state };
@@ -43,7 +43,7 @@ export async function freezeRoomSafety(tx: SqlClient, match: { id: string; user_
     await tx.query("UPDATE community_room_media_sessions SET closed=true,lease_until=LEAST(lease_until,clock_timestamp()) WHERE room_id=$1", [match.id]);
     await tx.query("UPDATE community_room_media SET consent_revision=consent_revision+1 WHERE room_id=$1 AND consent_revision<2147483647", [match.id]);
     await tx.query("DELETE FROM community_room_media_signals WHERE room_id=$1", [match.id]);
-    if ((await tx.query("SELECT 1 FROM schema_migrations WHERE version='community-media-recording-001'")).rows.length)
+    if (await hasMigration(tx, "community-media-recording-001"))
       await tx.query("UPDATE community_room_recording_requests SET state='stopped',revision=revision+1 WHERE room_id=$1 AND state IN ('requested','approved','recording')", [match.id]);
   }
   await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1 AND state IN ('offered','active')", [match.id]);

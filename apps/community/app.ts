@@ -1,4 +1,4 @@
-import type { Database } from "../../packages/runtime/database.js";
+import { hasMigration, type Database } from "../../packages/runtime/database.js";
 import {
   createService,
   authorizeRequests,
@@ -60,25 +60,13 @@ export async function createCommunityApp({
   );
   registerCommunityMediaRoutes(app, secret, async () => mediaStore, ice);
   const observationSchema =
-    examObservations.enabled ||
-    (
-      await db.query(
-        "SELECT 1 FROM schema_migrations WHERE version='community-004'",
-      )
-    ).rows.length > 0;
+    examObservations.enabled || (await hasMigration(db, "community-004"));
   let observationStore = observationSchema
     ? createCommunityObservations(db)
     : undefined;
   if (observationStore) await observationStore;
   registerObservationRoutes(app, secret, "/v1/matches", async () => {
-    if (
-      !observationStore &&
-      (
-        await db.query(
-          "SELECT 1 FROM schema_migrations WHERE version='community-004'",
-        )
-      ).rows.length
-    )
+    if (!observationStore && (await hasMigration(db, "community-004")))
       observationStore ??= createCommunityObservations(db);
     return observationStore ?? null;
   });

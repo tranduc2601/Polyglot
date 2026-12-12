@@ -110,14 +110,18 @@ export async function migratePet(db: Database): Promise<void> {
   );
 }
 
+let cachedHasDailyCredits: boolean | undefined;
 async function hasDailyCreditsTable(tx: SqlClient): Promise<boolean> {
-  return Boolean(
+  if (cachedHasDailyCredits === true) return true;
+  const exists = Boolean(
     (
       await tx.query<{ exists: boolean }>(
         "SELECT to_regclass('public.daily_credits') IS NOT NULL AS exists",
       )
     ).rows[0]?.exists,
   );
+  if (exists) cachedHasDailyCredits = true;
+  return exists;
 }
 
 async function incrementMissionProgress(

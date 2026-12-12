@@ -24,13 +24,14 @@ import type {
 } from "../../packages/contracts/curriculum-release.js";
 import { seededLessonRevisions } from "./curriculum/seed-revisions.js";
 import { courseDescription } from "./course-description.js";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
-import type {
-  Enrollment,
-  Grade,
-  Course,
-  Attempt,
+import {
+  publicQuestion,
+  type Enrollment,
+  type Grade,
+  type Course,
+  type Attempt,
 } from "../../packages/contracts/index.js";
 import {
   courses,
@@ -203,7 +204,7 @@ import {
   type LessonSearchResponse,
 } from "../../packages/contracts/multilingual-search.js";
 
-const MAX_LESSON_SEARCH_CACHE = 4096;
+const MAX_LESSON_SEARCH_CACHE = 1024;
 
 export async function installZeroStartCourses(db: Database) {
   await db.transaction(async (tx) => {
@@ -371,13 +372,19 @@ export async function createLearningRepository(
   await db.query("INSERT INTO learning_streak_accounts(user_id,timezone) SELECT user_id,timezone FROM learner_timezones ON CONFLICT(user_id) DO NOTHING");
   await db.migrate("learning-streak-attempt-zone-v5a-001", "ALTER TABLE learning_attempts ADD COLUMN streak_timezone TEXT,ADD COLUMN streak_timezone_revision INTEGER");
   await migratePet(db);
-  await db.migrate(
-    "learning-adaptive-preferences-001",
-    `CREATE TABLE IF NOT EXISTS learning_adaptive_preferences (
+  await db.migrate("learning-adaptive-preferences-001", `CREATE TABLE IF NOT EXISTS learning_adaptive_preferences (
       user_id UUID PRIMARY KEY,
       onboarding_mode TEXT NOT NULL DEFAULT 'zero_start' CHECK (onboarding_mode IN ('zero_start','standard')),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-    )`,
+    )`);
+  await db.migrate(
+    "learning-indexes-v6-001",
+    `
+    CREATE INDEX IF NOT EXISTS learning_attempts_active_exam_idx ON learning_attempts(user_id, expires_at DESC) WHERE mode IN ('exam','placement') AND submitted_at IS NULL AND cancelled_at IS NULL;
+    CREATE INDEX IF NOT EXISTS learning_attempts_user_course_lesson_idx ON learning_attempts(user_id, course_id, lesson_id);
+    CREATE INDEX IF NOT EXISTS learning_attempts_placement_hist_idx ON learning_attempts(user_id, course_id, created_at DESC, id DESC) WHERE mode='placement';
+    CREATE INDEX IF NOT EXISTS pet_activity_receipts_lookup_idx ON pet_activity_receipts(user_id, event_kind, created_at DESC);
+    `,
   );
   let vaultPublishedSignature: string | undefined;
   let vaultInstallation: Promise<number> | undefined;
@@ -407,12 +414,7 @@ export async function createLearningRepository(
   async function checkpointRepository() {
     if (checkpointEngine) return checkpointEngine;
     const present =
-      checkpointOptions.enabled ||
-      (
-        await db.query(
-          "SELECT 1 FROM schema_migrations WHERE version='learning-010'",
-        )
-      ).rows.length > 0;
+      checkpointOptions.enabled || (await hasMigration(db, "learning-010"));
     if (!present) return null;
     return (checkpointEngine ??= createCourseCheckpointRepository(db, {
       publicRoot: checkpointOptions.publicRoot,
@@ -740,7 +742,11 @@ export async function createLearningRepository(
           "ATTEMPT_NOT_FINISHED",
           "Finish this placement before reviewing its answers.",
         );
-      if (row.result.outcome === "abandoned" && row.content.placementAccess)
+      if (
+        (row.result.outcome === "abandoned" ||
+          row.result.outcome === "tab-switch-limit") &&
+        row.content.placementAccess
+      )
         throw new AppError(
           403,
           "REVIEW_UNAVAILABLE",
@@ -893,18 +899,15 @@ export async function createLearningRepository(
       const release = await effectiveRelease(db, id, principal?.userId);
       if (!release)
         throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
-      const units = await releaseLessons(db, release.id);
-      const supplemental = await supplementalLessons(
-        db,
-        id,
-        1,
-        8,
-        principal?.userId,
-      );
+      const [units, supplemental, access] = await Promise.all([
+        releaseLessons(db, release.id),
+        supplementalLessons(db, id, 1, 8, principal?.userId),
+        courseAccessState(db, principal?.userId, id),
+      ]);
       return {
         ...release.course,
         description: courseDescription(release.course),
-        access: await courseAccessState(db, principal?.userId, id),
+        access,
         checkpointAvailable: Boolean(
           checkpoints && courses.some((course) => course.id === id),
         ),
@@ -930,6 +933,56 @@ export async function createLearningRepository(
     ): Promise<LessonSearchResponse> {
       const limit = Math.min(30, Math.max(1, input.limit ?? 12));
       const langFilter = input.language ?? null;
+      const rawQ = input.q?.trim() ?? "";
+      const toHit = (
+        row: { course_id: string; course: Course; lesson: ContentLesson },
+        score: number,
+        strictMatch: boolean,
+      ): LessonSearchHit => ({
+        lessonId: row.lesson.id,
+        courseId: row.course_id,
+        courseTitle: row.course.title,
+        courseLanguage: row.course.language,
+        courseLevel: row.course.level,
+        title: row.lesson.title,
+        skill: row.lesson.skill,
+        level: row.lesson.level,
+        minutes: row.lesson.minutes,
+        position: row.lesson.position,
+        snippet: row.lesson.text.slice(0, 140),
+        score,
+        strictMatch,
+      });
+
+      if (!rawQ) {
+        const starterRows = (
+          await db.query<{
+            course_id: string;
+            course: Course;
+            lesson: ContentLesson;
+          }>(
+            `SELECT h.course_id, r.course, v.content AS lesson
+             FROM curriculum_heads h
+             LEFT JOIN enrollments e ON e.course_id = h.course_id AND e.user_id = $1
+             JOIN curriculum_releases r ON r.id = COALESCE(e.release_id, h.release_id) AND r.sealed
+             JOIN courses c ON c.id = h.course_id
+             JOIN languages l ON l.code = c.language
+             JOIN curriculum_release_lessons s ON s.release_id = r.id
+             JOIN lesson_revisions v ON v.lesson_id = s.lesson_id AND v.version = s.lesson_version
+             WHERE c.published AND l.state = 'published'
+               AND ($2::text IS NULL OR c.language = $2)
+             ORDER BY (v.content->>'level')::int, (v.content->>'position')::int, h.course_id, s.ordinal
+             LIMIT $3`,
+            [principal?.userId ?? null, langFilter, Math.min(6, limit)],
+          )
+        ).rows;
+        return {
+          items: [],
+          fallbackSuggestions: starterRows.map((row) => toHit(row, 0, false)),
+          expandedTerms: [],
+        };
+      }
+
       const rows = (
         await db.query<{
           course_id: string;
@@ -953,38 +1006,9 @@ export async function createLearningRepository(
         )
       ).rows;
 
-      const toHit = (
-        row: { course_id: string; course: Course; lesson: ContentLesson },
-        score: number,
-        strictMatch: boolean,
-      ): LessonSearchHit => ({
-        lessonId: row.lesson.id,
-        courseId: row.course_id,
-        courseTitle: row.course.title,
-        courseLanguage: row.course.language,
-        courseLevel: row.course.level,
-        title: row.lesson.title,
-        skill: row.lesson.skill,
-        level: row.lesson.level,
-        minutes: row.lesson.minutes,
-        position: row.lesson.position,
-        snippet: row.lesson.text.slice(0, 140),
-        score,
-        strictMatch,
-      });
-
       const starterFallback = rows
         .slice(0, Math.min(6, limit))
         .map((row) => toHit(row, 0, false));
-
-      const rawQ = input.q?.trim() ?? "";
-      if (!rawQ) {
-        return {
-          items: [],
-          fallbackSuggestions: starterFallback,
-          expandedTerms: [],
-        };
-      }
 
       const expanded = expandMultilingualQuery(rawQ);
       const scored = rows
@@ -1515,8 +1539,8 @@ export async function createLearningRepository(
         return checkpoints.submit(principal, id, answers, deadlineOnly);
       return db.transaction(async (tx) => {
         const attempt = (
-          await tx.query<AttemptRow>(
-            "SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
+          await tx.query<AttemptRow & { valid: boolean }>(
+            "SELECT *, expires_at>clock_timestamp() AS valid FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
             [id, principal.userId],
           )
         ).rows[0];
@@ -1526,13 +1550,7 @@ export async function createLearningRepository(
             "ATTEMPT_NOT_FOUND",
             "Không tìm thấy lượt bài.",
           );
-        const cancelled = (
-          await tx.query<{ cancelled_at: Date | null }>(
-            "SELECT cancelled_at FROM learning_attempts WHERE id=$1",
-            [id],
-          )
-        ).rows[0]!.cancelled_at;
-        if (cancelled)
+        if (attempt.cancelled_at)
           throw new AppError(
             409,
             "ATTEMPT_CANCELLED",
@@ -1562,19 +1580,9 @@ export async function createLearningRepository(
               "ALREADY_SUBMITTED",
               "Lượt bài đã được nộp với đáp án khác.",
             );
-          return (
-            await tx.query<{ result: Grade }>(
-              "SELECT result FROM learning_results WHERE attempt_id=$1",
-              [id],
-            )
-          ).rows[0]!.result;
+          return existing;
         }
-        const alive = (
-          await tx.query<{ valid: boolean }>(
-            "SELECT expires_at>clock_timestamp() AS valid FROM learning_attempts WHERE id=$1",
-            [id],
-          )
-        ).rows[0]!.valid;
+        const alive = attempt.valid;
         if (alive && deadlineOnly)
           throw new AppError(
             409,
@@ -1640,13 +1648,7 @@ export async function createLearningRepository(
           "UPDATE learning_attempts SET submitted_at=now(),payload_hash=$2,lesson_submitted_answers=$3 WHERE id=$1",
           [id, payloadHash, JSON.stringify(answers)],
         );
-        if (
-          (
-            await tx.query(
-              "SELECT 1 FROM schema_migrations WHERE version='learning-011'",
-            )
-          ).rows.length
-        )
+        if (await hasMigration(tx, "learning-011"))
           await tx.query(
             "UPDATE learning_attempts SET observation_answered_ids=$2 WHERE id=$1",
             [
@@ -1841,17 +1843,20 @@ export async function createLearningRepository(
           [principal.userId],
         )
       ).rows;
-      return rows.map((row) => ({
-        id: row.id,
-        courseId: row.course_id,
-        lessonId: row.lesson_id,
-        mistakes: row.mistakes,
-        dueAt: new Date(row.due_at).toISOString(),
-        title: row.content.title,
-        question: publicLesson(row.content).questions.find(
+      return rows.map((row) => {
+        const q = row.content.questions.find(
           (question) => question.id === row.question_id,
-        ),
-      }));
+        );
+        return {
+          id: row.id,
+          courseId: row.course_id,
+          lessonId: row.lesson_id,
+          mistakes: row.mistakes,
+          dueAt: new Date(row.due_at).toISOString(),
+          title: row.content.title,
+          question: q ? publicQuestion(q) : undefined,
+        };
+      });
     },
     async history(principal: Principal) {
       const rows = (
@@ -1894,27 +1899,27 @@ export async function createLearningRepository(
       }));
     },
     async dashboard(principal: Principal) {
-      const enrollmentRows = (
-        await db.query<EnrollmentRow>(
-          `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at`,
-          [principal.userId],
-        )
-      ).rows;
-      const activities = (
-        await db.query<{ count: string }>(
-          "SELECT count(*)::text AS count FROM activity_events WHERE user_id=$1",
-          [principal.userId],
-        )
-      ).rows[0]!.count;
-      const calendar = await streakCalendar(db, principal);
-      const due = Number(
-        (
-          await db.query<{ count: string }>(
+      const [enrollmentRows, activities, calendar, due] = await Promise.all([
+        db
+          .query<EnrollmentRow>(
+            `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at`,
+            [principal.userId],
+          )
+          .then((r) => r.rows),
+        db
+          .query<{ count: string }>(
+            "SELECT count(*)::text AS count FROM activity_events WHERE user_id=$1",
+            [principal.userId],
+          )
+          .then((r) => r.rows[0]!.count),
+        streakCalendar(db, principal),
+        db
+          .query<{ count: string }>(
             "SELECT count(*)::text AS count FROM review_items WHERE user_id=$1 AND due_at<=now()",
             [principal.userId],
           )
-        ).rows[0]!.count,
-      );
+          .then((r) => Number(r.rows[0]!.count)),
+      ]);
       return {
         enrollments: enrollmentRows.map(viewEnrollment),
         completed: enrollmentRows.reduce(
@@ -1933,7 +1938,7 @@ export async function createLearningRepository(
       return (
         (
           await db.query(
-            "SELECT id FROM learning_attempts WHERE user_id=$1 AND mode IN ('exam','placement') AND submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>now()",
+            "SELECT id FROM learning_attempts WHERE user_id=$1 AND mode IN ('exam','placement') AND submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>now() LIMIT 1",
             [principal.userId],
           )
         ).rows.length > 0

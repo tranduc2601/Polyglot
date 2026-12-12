@@ -94,6 +94,7 @@ export function registerRoomCaptions(
     translationScheduler = new FairScheduler(1, 4),
     roomLimit = options.maxRooms ?? 1000;
   const translating = new Map<string, Promise<string>>();
+  let lastPruneAt = -Infinity;
   const idleTtl = 15 * 60_000,
     captionTtl = 120_000,
     maxRevokedPerUser = 64,
@@ -135,8 +136,18 @@ export function registerRoomCaptions(
     revokedPerUser.set(userId, userKeys);
     revoked.set(key, { until, userId });
   }
-  function prune() {
+  function prune(force = false) {
     const at = now();
+    if (
+      !force &&
+      at - lastPruneAt < 2000 &&
+      rooms.size < roomLimit &&
+      rates.size < 4000 &&
+      revoked.size < maxRevokedGlobal
+    ) {
+      return;
+    }
+    lastPruneAt = at;
     for (const [id, room] of rooms) {
       if (room.touched + idleTtl <= at) {
         rooms.delete(id);

@@ -4,6 +4,7 @@ import {
   unavailableAnswer,
 } from "./provider-response.js";
 import type { Locale } from "../../packages/contracts/index.js";
+import { sanitizeTutorPayloadForExternalAi } from "./ai-security.js";
 
 export interface DocumentQuestion {
   title: string;
@@ -150,7 +151,7 @@ export const remoteDocumentAnswer =
             store: false,
             max_output_tokens: 350,
             instructions: instructions(input.locale),
-            input: JSON.stringify(prepared.data),
+            input: JSON.stringify(sanitizeTutorPayloadForExternalAi(prepared.data)),
             text: {
               format: {
                 type: "json_schema",

@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify";
 import type { Database } from "../../packages/runtime/database.js";
 import {
   createService,
@@ -9,7 +10,7 @@ import {
 } from "../../packages/runtime/http.js";
 import { AppError, constantTimeEqual } from "../../packages/runtime/security.js";
 import { createIdentityRepository } from "./repository.js";
-import type { ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
+import type { ThemeMode, PresentationMode, User } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
 
 export async function createIdentityApp({
@@ -23,6 +24,13 @@ export async function createIdentityApp({
 }) {
   const repository = await createIdentityRepository(db);
   const app = createService("identity", db, 262144, { internalSecret: secret });
+  const requestUsers = new WeakMap<FastifyRequest, User>();
+  app.addHook("preHandler", async (request) => {
+    if (!request.headers.authorization) return;
+    const p = principalOf(request, secret);
+    const user = await repository.current(p);
+    requestUsers.set(request, user);
+  });
   authorizeRequests(app, secret, async (p) => {
     const user = await repository.current(p);
     return { ...p, role: user.role, ianaTimezone: user.timezone, timezoneRevision: user.timezoneRevision ?? 0 };
@@ -153,7 +161,7 @@ export async function createIdentityApp({
     },
   );
   app.get("/v1/me", async (request) => ({
-    data: await repository.current(principalOf(request, secret)),
+    data: requestUsers.get(request) ?? (await repository.current(principalOf(request, secret))),
   }));
   app.patch<{
     Body: {

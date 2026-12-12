@@ -24,11 +24,32 @@ export interface Database extends SqlClient {
   close(): Promise<void>;
 }
 
+const migrationPresenceByClient = new WeakMap<object, Map<string, boolean>>();
+
+export async function hasMigration(
+  client: SqlClient,
+  version: string,
+): Promise<boolean> {
+  const cache = migrationPresenceByClient.get(client);
+  if (cache?.get(version)) return true;
+  const exists =
+    (
+      await client.query(
+        "SELECT 1 FROM schema_migrations WHERE version=$1",
+        [version],
+      )
+    ).rows.length > 0;
+  if (exists && cache) cache.set(version, true);
+  return exists;
+}
+
 export async function openDatabase(options: {
   name: string;
   dataDir?: string;
   postgresUrl?: string;
 }): Promise<Database> {
+  const appliedMigrations = new Map<string, string>();
+  const migrationPresence = new Map<string, boolean>();
   let query: SqlClient["query"];
   let exec: SqlClient["exec"];
   let transaction: Database["transaction"];
@@ -49,6 +70,9 @@ export async function openDatabase(options: {
       idleTimeoutMillis: 30000,
       connectionTimeoutMillis: 5000,
       statement_timeout: 10000,
+      lock_timeout: 5000,
+      query_timeout: 12000,
+      keepAlive: true,
       idle_in_transaction_session_timeout: 15000,
       application_name: `polyglot-${options.name}`.slice(0, 63),
       ...(ssl ? { ssl } : {}),
@@ -63,7 +87,10 @@ export async function openDatabase(options: {
     exec = async (sql) => {
       await pool.query(sql);
     };
-    const makePgTx = (connection: pg.PoolClient, depth: number): SqlClient => {
+    const makePgTx = (
+      connection: pg.PoolClient,
+      seqRef: { value: number },
+    ): SqlClient => {
       const client: SqlClient = {
         exec: async (sql) => {
           await connection.query(sql);
@@ -76,15 +103,16 @@ export async function openDatabase(options: {
           };
         },
         transaction: async (nestedWork) => {
-          const savepoint = `sp_pg_${depth + 1}`;
+          const savepoint = `sp_pg_${++seqRef.value}`;
           await connection.query(`SAVEPOINT ${savepoint}`);
           try {
-            const value = await nestedWork(makePgTx(connection, depth + 1));
+            const value = await nestedWork(makePgTx(connection, seqRef));
             await connection.query(`RELEASE SAVEPOINT ${savepoint}`);
             return value;
           } catch (nestedErr) {
             try {
               await connection.query(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+              await connection.query(`RELEASE SAVEPOINT ${savepoint}`);
             } catch {
               // Let outer transaction handle broken connection cleanup.
             }
@@ -92,14 +120,19 @@ export async function openDatabase(options: {
           }
         },
       };
+      migrationPresenceByClient.set(client, migrationPresence);
       return client;
     };
     transaction = async (work) => {
       const connection = await pool.connect();
+      const onClientError = (err: Error) => {
+        console.error(`[db:${options.name}] tx client error:`, err.message);
+      };
+      connection.on("error", onClientError);
       let releaseError: Error | undefined;
       try {
         await connection.query("BEGIN");
-        const result = await work(makePgTx(connection, 0));
+        const result = await work(makePgTx(connection, { value: 0 }));
         await connection.query("COMMIT");
         return result;
       } catch (error) {
@@ -113,6 +146,7 @@ export async function openDatabase(options: {
         }
         throw error;
       } finally {
+        connection.off("error", onClientError);
         connection.release(releaseError);
       }
     };
@@ -135,37 +169,42 @@ export async function openDatabase(options: {
     };
     const makePgliteTx = (
       tx: Parameters<Parameters<typeof embedded.transaction>[0]>[0],
-      depth: number,
-    ): SqlClient => ({
-      exec: async (sql) => {
-        await tx.exec(sql);
-      },
-      query: async <T>(sql: string, parameters: unknown[] = []) => {
-        const result = await tx.query<T>(sql, parameters);
-        return {
-          rows: result.rows,
-          rowCount: result.rows.length || result.affectedRows || 0,
-        };
-      },
-      transaction: async (nestedWork) => {
-        const savepoint = `sp_pgl_${depth + 1}`;
-        await tx.exec(`SAVEPOINT ${savepoint}`);
-        try {
-          const value = await nestedWork(makePgliteTx(tx, depth + 1));
-          await tx.exec(`RELEASE SAVEPOINT ${savepoint}`);
-          return value;
-        } catch (nestedErr) {
+      seqRef: { value: number },
+    ): SqlClient => {
+      const client: SqlClient = {
+        exec: async (sql) => {
+          await tx.exec(sql);
+        },
+        query: async <T>(sql: string, parameters: unknown[] = []) => {
+          const result = await tx.query<T>(sql, parameters);
+          return {
+            rows: result.rows,
+            rowCount: result.rows.length || result.affectedRows || 0,
+          };
+        },
+        transaction: async (nestedWork) => {
+          const savepoint = `sp_pgl_${++seqRef.value}`;
+          await tx.exec(`SAVEPOINT ${savepoint}`);
           try {
-            await tx.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);
-          } catch {
-            // Propagate original error if connection rolled back.
+            const value = await nestedWork(makePgliteTx(tx, seqRef));
+            await tx.exec(`RELEASE SAVEPOINT ${savepoint}`);
+            return value;
+          } catch (nestedErr) {
+            try {
+              await tx.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+              await tx.exec(`RELEASE SAVEPOINT ${savepoint}`);
+            } catch {
+              // Propagate original error if connection rolled back.
+            }
+            throw nestedErr;
           }
-          throw nestedErr;
-        }
-      },
-    });
+        },
+      };
+      migrationPresenceByClient.set(client, migrationPresence);
+      return client;
+    };
     transaction = (work) =>
-      embedded.transaction((tx) => work(makePgliteTx(tx, 0)));
+      embedded.transaction((tx) => work(makePgliteTx(tx, { value: 0 })));
     close = () => embedded.close();
   }
   const db: Database = {
@@ -176,6 +215,13 @@ export async function openDatabase(options: {
     close,
     async migrate(version, sql) {
       const checksum = createHash("sha256").update(sql).digest("hex");
+      const cached = appliedMigrations.get(version);
+      if (cached !== undefined) {
+        if (cached !== checksum) {
+          throw new Error(`Migration checksum mismatch for ${version}`);
+        }
+        return;
+      }
       await transaction(async (tx) => {
         if (options.postgresUrl)
           await tx.query("SELECT pg_advisory_xact_lock(734510)");
@@ -190,6 +236,8 @@ export async function openDatabase(options: {
         if (prior) {
           if (prior.checksum !== checksum)
             throw new Error(`Migration checksum mismatch for ${version}`);
+          appliedMigrations.set(version, checksum);
+          migrationPresence.set(version, true);
           return;
         }
         // Migrations are trusted code. Parameters never contain executable SQL.
@@ -198,8 +246,11 @@ export async function openDatabase(options: {
           "INSERT INTO schema_migrations(version,checksum) VALUES ($1,$2)",
           [version, checksum],
         );
+        appliedMigrations.set(version, checksum);
+        migrationPresence.set(version, true);
       });
     },
   };
+  migrationPresenceByClient.set(db, migrationPresence);
   return db;
 }

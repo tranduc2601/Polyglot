@@ -119,6 +119,13 @@ export async function createObservationStore(
       FOR EACH ROW EXECUTE FUNCTION immutable_retained_observation_summary();
   `,
   );
+  await db.migrate(
+    `${options.migrationVersion}-indexes-v6`,
+    `
+    CREATE INDEX IF NOT EXISTS exam_observation_epochs_lookup_idx ON exam_observation_epochs(resource_id, user_id, started_at, session_epoch);
+    CREATE INDEX IF NOT EXISTS exam_observation_epochs_started_idx ON exam_observation_epochs(started_at);
+    `,
+  );
   type Summary = ReturnType<typeof summarizeObservations> & {
     rawRetained: boolean;
     retainedAt: string | null;
@@ -393,28 +400,46 @@ export async function createObservationStore(
           unique.set(event.sequence, event);
           ids.set(event.eventId, event);
         }
+        const uniqueList = [...unique.values()];
         const newEvents: ExamObservation[] = [];
-        for (const event of unique.values()) {
-          const existing = (
+        if (uniqueList.length > 0) {
+          const existingRows = (
             await tx.query<{
               session_epoch: string;
               sequence: number;
+              event_id: string;
               input_hash: string;
             }>(
-              "SELECT session_epoch,sequence,input_hash FROM exam_observation_events WHERE resource_id=$1 AND user_id=$2 AND ((session_epoch=$3 AND sequence=$4) OR event_id=$5)",
-              [id, p.userId, batch.sessionEpoch, event.sequence, event.eventId],
+              "SELECT session_epoch,sequence,event_id,input_hash FROM exam_observation_events WHERE resource_id=$1 AND user_id=$2 AND ((session_epoch=$3 AND sequence=ANY($4::int[])) OR event_id=ANY($5::uuid[]))",
+              [
+                id,
+                p.userId,
+                batch.sessionEpoch,
+                uniqueList.map((e) => e.sequence),
+                uniqueList.map((e) => e.eventId),
+              ],
             )
           ).rows;
-          if (
-            existing.some(
-              (e) =>
-                e.session_epoch !== batch.sessionEpoch ||
-                e.sequence !== event.sequence ||
-                e.input_hash !== eventHash(event),
-            )
-          )
-            return fail("OBSERVATION_CONFLICT");
-          if (!existing.length) newEvents.push(event);
+          for (const event of uniqueList) {
+            const hash = eventHash(event);
+            let matched = false;
+            for (const e of existingRows) {
+              if (
+                (e.session_epoch === batch.sessionEpoch && e.sequence === event.sequence) ||
+                e.event_id === event.eventId
+              ) {
+                if (
+                  e.session_epoch !== batch.sessionEpoch ||
+                  e.sequence !== event.sequence ||
+                  e.input_hash !== hash
+                ) {
+                  return fail("OBSERVATION_CONFLICT");
+                }
+                matched = true;
+              }
+            }
+            if (!matched) newEvents.push(event);
+          }
         }
         const ack = {
           sessionEpoch: batch.sessionEpoch,
@@ -445,21 +470,25 @@ export async function createObservationStore(
               +epoch.started_at,
           ),
         );
-        for (const event of newEvents) {
-          const elapsedMs = Math.min(event.elapsedMs, windowMs);
+        if (newEvents.length > 0) {
+          const eventIds: string[] = [];
+          const sequences: number[] = [];
+          const hashes: string[] = [];
+          const payloads: string[] = [];
+          const clamped: boolean[] = [];
+          for (const event of newEvents) {
+            const elapsedMs = Math.min(event.elapsedMs, windowMs);
+            eventIds.push(event.eventId);
+            sequences.push(event.sequence);
+            hashes.push(eventHash(event));
+            payloads.push(JSON.stringify({ ...event, elapsedMs }));
+            clamped.push(elapsedMs !== event.elapsedMs);
+          }
           await tx.query(
-            "INSERT INTO exam_observation_events(resource_id,user_id,session_epoch,event_id,sequence,input_hash,payload,clock_clamped,received_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-            [
-              id,
-              p.userId,
-              batch.sessionEpoch,
-              event.eventId,
-              event.sequence,
-              eventHash(event),
-              JSON.stringify({ ...event, elapsedMs }),
-              elapsedMs !== event.elapsedMs,
-              stamp,
-            ],
+            `INSERT INTO exam_observation_events(resource_id,user_id,session_epoch,event_id,sequence,input_hash,payload,clock_clamped,received_at)
+             SELECT $1,$2,$3,t.event_id,t.sequence,t.input_hash,t.payload,t.clock_clamped,$9
+             FROM unnest($4::uuid[],$5::int[],$6::text[],$7::jsonb[],$8::boolean[]) AS t(event_id,sequence,input_hash,payload,clock_clamped)`,
+            [id, p.userId, batch.sessionEpoch, eventIds, sequences, hashes, payloads, clamped, stamp],
           );
         }
         const ended = newEvents.some((e) => e.kind === "session-end");

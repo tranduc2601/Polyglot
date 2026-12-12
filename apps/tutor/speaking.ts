@@ -358,7 +358,6 @@ export async function registerSpeaking(
           [p.userId, lessonId ?? null, lessonVersion ?? null, taskId ?? null],
         )
       ).rows.map((row) => row.response);
-      await options.allowHelp(p);
       return { data };
     },
   );

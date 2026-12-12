@@ -46,6 +46,7 @@ type IndexedCatalog = {
   cjkCharDocs: Map<string, number[]>;
   vocabKeys: string[];
   groupFieldMaskCache: Map<NormalizedGroup, Uint8Array>;
+  defaultFacets: VaultPage["facets"];
 };
 
 const HAN_CHECK_RE = /[\u3007\u3400-\u9FFF\uF900-\uFAFF\uD840-\uD8BF]/;
@@ -306,7 +307,7 @@ function buildCandidateMasks(
 }
 
 const ANSWER_KEY_HEADING =
-  /^(?:section\s*\d*\s*[:\-–.]?\s*|phần\s*\d*\s*[:\-–.]?\s*)?(?:answer\s*key|answers?\s*(?:&|and)?\s*explanations?|đáp\s*án(?:\s*và\s*giải\s*thích)?|giải\s*thích\s*đáp\s*án|bài\s*mẫu|model\s*(?:defense|answer|solution)|sample\s*(?:answer|response)|scoring\s*(?:rubric|key)|rubric|transcript\s*&\s*key)\b/i;
+  /^(?:(?:section|part|phần)\s*5\b|(?:fifth\s+part|第五部分)\b|(?:\d+[.):]\s*)?(?:(?:section|part|phần)\s*\d*\s*[:\-–.]?\s*)?(?:(?:comprehensive|analytical|detailed)\s+)?(?:(?:reading|listening)\s+comprehension\s+)?(?:answer\s*key|answers?\s*(?:&|and)?\s*(?:explanations?|rationales?)|bảng\s*(?:tra\s*cứu\s*)?đáp\s*án|đáp\s*án(?:\s*(?:phân\s*tích|và|giải\s*thích|\())?|giải\s*thích\s*đáp\s*án|câu\s*hỏi\s*\d+\s*:\s*đáp\s*án\s*đúng|bài\s*(?:luận|viết)\s*mẫu|bài\s*mẫu(?:\s*(?:tham\s*khảo|chuẩn))?|(?:benchmark|exemplary|candidate)\s+(?:band\s*\d+\s+)?model\s+(?:essay|defense|answer|solution)|model\s*(?:defense|answer|solution)(?:\s*response)?|sample\s*(?:high-scoring\s*)?(?:answer|response)|band\s*\d+(?:\.\d+)?\s*exemplar\s+response|phân\s*tích\s*chuyên\s*gia\s*\(model\s*answer\)|(?:band\s*\d+\s+)?(?:scoring|assessment)\s*(?:rubric|key)|tiêu\s*chí\s*chấm\s*điểm|rubric|transcript\s*&\s*key)\b|(?:.*?(?:参考答案|标准答案|答案与解析|参考范文|详尽解析答案|\((?:analytical\s+answer\s+key|mcq\s+answer\s+key|model\s+answer|benchmark\s+model\s+essay)[^)]*\))))/i;
 
 export function sanitizeVaultMarkdown(
   markdown: string,
@@ -514,6 +515,12 @@ function resolveRegexCategory(
   item: VaultResource,
   normTopic: string,
 ): VaultCategory {
+  if (
+    item.category === "exam-testbank" ||
+    /^testbank-/i.test(item.sourcePath.replaceAll("\\", "/").split("/").pop() ?? "")
+  ) {
+    return "exam-testbank";
+  }
   if (/dirac|semimetal/i.test(normTopic)) {
     return "quantum-deep-science";
   }
@@ -619,27 +626,49 @@ function normalizeVaultCatalogItem(
 
   const qualityTier = inferQualityTier(item, category);
   const readingMinutes = estimateReadingMinutes(item, qualityTier);
+  const excerpt = sanitizeVaultExcerpt(item.excerpt);
 
-  return category === item.category &&
-    level === item.level &&
-    levels === item.levels &&
-    qualityTier === item.qualityTier &&
-    readingMinutes === item.readingMinutes
-    ? item
-    : { ...item, category, level, levels, qualityTier, readingMinutes };
+  return { ...item, excerpt, category, level, levels, qualityTier, readingMinutes };
 }
 
 function publicResource(item: VaultResource): VaultResource {
-  return {
-    ...item,
-    excerpt: sanitizeVaultExcerpt(item.excerpt),
+  return item;
+}
+
+function computeVaultFacets(matched: readonly VaultResource[]): VaultPage["facets"] {
+  const facets: VaultPage["facets"] = {
+    languages: vaultLanguages.map((value) => ({ value, count: 0 })),
+    levels: vaultLevels.map((value) => ({ value, count: 0 })),
+    categories: vaultCategories.map((value) => ({ value, count: 0 })),
+    skills: vaultSkills.map((value) => ({ value, count: 0 })),
   };
+  const langMap = new Map(facets.languages.map((f) => [f.value, f]));
+  const catMap = new Map(facets.categories.map((f) => [f.value, f]));
+  const levelMap = new Map(facets.levels.map((f) => [f.value, f]));
+  const skillMap = new Map(facets.skills.map((f) => [f.value, f]));
+  for (let i = 0; i < matched.length; i++) {
+    const item = matched[i]!;
+    const langFacet = langMap.get(item.language);
+    if (langFacet) langFacet.count++;
+    const catFacet = catMap.get(item.category);
+    if (catFacet) catFacet.count++;
+    for (let j = 0; j < item.levels.length; j++) {
+      const f = levelMap.get(item.levels[j]!);
+      if (f) f.count++;
+    }
+    for (let j = 0; j < item.skillTags.length; j++) {
+      const f = skillMap.get(item.skillTags[j]!);
+      if (f) f.count++;
+    }
+  }
+  return facets;
 }
 
 export function createVaultStore({
   root = fileURLToPath(new URL("../../data/vault/", import.meta.url)),
 } = {}) {
   let pending: Promise<IndexedCatalog> | undefined;
+  const markdownCache = new Map<string, string>();
   async function catalog() {
     pending ??= readFile(join(root, "catalog.json"), "utf8")
       .then((text) => {
@@ -752,6 +781,7 @@ export function createVaultStore({
           cjkCharDocs,
           vocabKeys: Array.from(tokenDocs.keys()),
           groupFieldMaskCache: new Map<NormalizedGroup, Uint8Array>(),
+          defaultFacets: computeVaultFacets(items),
         };
       })
       .catch(() => {
@@ -871,29 +901,18 @@ export function createVaultStore({
           })
           .map((entry) => entry.item);
       }
-      const facets: VaultPage["facets"] = {
-        languages: vaultLanguages.map((value) => ({ value, count: 0 })),
-        levels: vaultLevels.map((value) => ({ value, count: 0 })),
-        categories: vaultCategories.map((value) => ({ value, count: 0 })),
-        skills: vaultSkills.map((value) => ({ value, count: 0 })),
-      };
-      const langMap = new Map(facets.languages.map((f) => [f.value, f]));
-      const catMap = new Map(facets.categories.map((f) => [f.value, f]));
-      for (let i = 0; i < matched.length; i++) {
-        const item = matched[i]!;
-        const langFacet = langMap.get(item.language);
-        if (langFacet) langFacet.count++;
-        const catFacet = catMap.get(item.category);
-        if (catFacet) catFacet.count++;
-        for (let j = 0; j < facets.levels.length; j++) {
-          const facet = facets.levels[j]!;
-          if (item.levels.includes(facet.value)) facet.count++;
-        }
-        for (let j = 0; j < facets.skills.length; j++) {
-          const facet = facets.skills[j]!;
-          if (item.skillTags.includes(facet.value)) facet.count++;
-        }
-      }
+      const isUnfilteredDefault =
+        (!expanded || !expanded.normalizedQuery) &&
+        !languages.length &&
+        !levels.length &&
+        !categories.length &&
+        !skills.length &&
+        !qualityTiers.length &&
+        includeAcademicDrafts &&
+        !query.kind;
+      const facets = isUnfilteredDefault
+        ? data.defaultFacets
+        : computeVaultFacets(matched);
       return {
         revision: data.revision,
         items: matched
@@ -912,25 +931,38 @@ export function createVaultStore({
       const data = await catalog(),
         item = data.byId.get(id);
       if (!item) throw missing();
-      let markdown: string;
-      try {
-        markdown = (
-          await readFile(
-            join(root, "documents", `${item.sourceHash}.md`),
-            "utf8",
+      const cacheKey = `${id}:${item.sourceHash}:${item.startLine}:${item.endLine}:${item.category}`;
+      let sanitized = markdownCache.get(cacheKey);
+      if (sanitized !== undefined) {
+        markdownCache.delete(cacheKey);
+        markdownCache.set(cacheKey, sanitized);
+      } else {
+        let markdown: string;
+        try {
+          markdown = (
+            await readFile(
+              join(root, "documents", `${item.sourceHash}.md`),
+              "utf8",
+            )
           )
-        )
-          .split("\n")
-          .slice(item.startLine - 1, item.endLine)
-          .join("\n")
-          .trim();
-      } catch {
-        throw unavailable();
+            .split("\n")
+            .slice(item.startLine - 1, item.endLine)
+            .join("\n")
+            .trim();
+        } catch {
+          throw unavailable();
+        }
+        sanitized = sanitizeVaultMarkdown(markdown, item.category);
+        if (markdownCache.size >= 128) {
+          const oldest = markdownCache.keys().next().value;
+          if (oldest !== undefined) markdownCache.delete(oldest);
+        }
+        markdownCache.set(cacheKey, sanitized);
       }
       return {
         ...publicResource(item),
         revision: data.revision,
-        markdown: sanitizeVaultMarkdown(markdown, item.category),
+        markdown: sanitized,
       };
     },
   };
@@ -1025,7 +1057,6 @@ export function registerVaultRoutes(
       reply.header("cache-control", "private, no-store");
       const detail = await store.resource(request.params.id);
       if (
-        detail.category === "exam-testbank" &&
         options.isSourceLockedForUser &&
         (await options.isSourceLockedForUser(principal.userId, detail.sourceHash))
       )

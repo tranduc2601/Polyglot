@@ -120,7 +120,7 @@ export function createGatewayApp(options: {
         ?.slice(cookieName.length + 1) ?? null
     );
   }
-  async function call(
+  async function callRaw(
     service: keyof ServiceUrls,
     path: string,
     method = "GET",
@@ -168,10 +168,13 @@ export function createGatewayApp(options: {
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
+      const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
+      const rawBody = Buffer.from(await response.arrayBuffer());
       return {
         status: response.status,
         retryAfter: response.headers.get("retry-after"),
-        payload: (await response.json()) as RemoteResponse,
+        contentType,
+        rawBody,
       };
     } catch (error) {
       app.log.warn(
@@ -189,6 +192,22 @@ export function createGatewayApp(options: {
         "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
       );
     } finally { completed(); }
+  }
+  async function call(
+    service: keyof ServiceUrls,
+    path: string,
+    method = "GET",
+    body?: unknown,
+    headers: Record<string, string> = {},
+    clientSignal?: AbortSignal,
+    request?: FastifyRequest,
+  ) {
+    const res = await callRaw(service, path, method, body, headers, clientSignal, request);
+    return {
+      status: res.status,
+      retryAfter: res.retryAfter,
+      payload: JSON.parse(res.rawBody.toString("utf8")) as RemoteResponse,
+    };
   }
   async function inspect(token: string, request: FastifyRequest) {
     const response = await call(
@@ -360,7 +379,7 @@ export function createGatewayApp(options: {
     };
     reply.raw.once("close", disconnected);
     try {
-      const response = await call(
+      const response = await callRaw(
         service,
         `/v1${path}`,
         request.method,
@@ -369,16 +388,17 @@ export function createGatewayApp(options: {
         controller.signal,
         request,
       );
-      if (
-        response.status === 429 &&
-        ["OBSERVATIONS_BUSY", "MEDIA_BUSY"].includes(
-          response.payload.error?.code ?? "",
-        )
-      )
-        reply.header("retry-after", "1");
-      if (response.status === 429 && response.retryAfter && /^\d{1,8}$/.test(response.retryAfter))
-        reply.header("retry-after", response.retryAfter);
-      return reply.status(response.status).send(response.payload);
+      if (response.status === 429) {
+        let errorCode = "";
+        try {
+          errorCode = (JSON.parse(response.rawBody.toString("utf8")) as RemoteResponse).error?.code ?? "";
+        } catch {}
+        if (["OBSERVATIONS_BUSY", "MEDIA_BUSY"].includes(errorCode))
+          reply.header("retry-after", "1");
+        if (response.retryAfter && /^\d{1,8}$/.test(response.retryAfter))
+          reply.header("retry-after", response.retryAfter);
+      }
+      return reply.status(response.status).type(response.contentType).send(response.rawBody);
     } finally {
       reply.raw.removeListener("close", disconnected);
     }

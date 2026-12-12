@@ -57,12 +57,12 @@ console.log(
   `${name}: ready on ${process.env.PORT ?? ports[name]} (${db?.mode ?? "gateway"})`,
 );
 let closing = false;
-async function shutdown() {
+async function shutdown(initialExit = 0) {
   if (closing) return;
   closing = true;
   const forced = setTimeout(() => process.exit(1), 10000);
   forced.unref();
-  let exitCode = 0;
+  let exitCode = initialExit;
   try {
     await app.close();
   } catch (err) {
@@ -78,5 +78,13 @@ async function shutdown() {
   clearTimeout(forced);
   process.exit(exitCode);
 }
-process.on("SIGINT", () => void shutdown());
-process.on("SIGTERM", () => void shutdown());
+process.on("SIGINT", () => void shutdown(0));
+process.on("SIGTERM", () => void shutdown(0));
+process.on("unhandledRejection", (reason) => {
+  console.error(`${name}: unhandled rejection`, reason);
+  void shutdown(1);
+});
+process.on("uncaughtException", (err) => {
+  console.error(`${name}: uncaught exception`, err);
+  void shutdown(1);
+});

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { AppError } from "../../packages/runtime/security.js";
 import {
   objectSchema,
   principalOf,
@@ -48,6 +49,10 @@ export async function migrateContentTelemetry(db: Database): Promise<void> {
       PRIMARY KEY (user_id, content_kind, content_id)
     );
     `,
+  );
+  await db.migrate(
+    "learning-telemetry-indexes-v6-001",
+    "CREATE INDEX IF NOT EXISTS content_quality_user_reports_content_idx ON content_quality_user_reports(content_kind, content_id);",
   );
 }
 
@@ -156,8 +161,27 @@ export async function registerContentTelemetryRoutes(
     async (request) => {
       const principal = principalOf(request, secret);
       const { contentKind, contentId, reason } = request.body;
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,199}$/.test(contentId)) {
+        throw new AppError(400, "INVALID_INPUT", "Invalid contentId format.");
+      }
       return {
         data: await db.transaction(async (tx) => {
+          const dailyCount = Number(
+            (
+              await tx.query<{ count: string }>(
+                `SELECT count(*)::text AS count FROM content_quality_user_reports
+                 WHERE user_id=$1 AND created_at >= clock_timestamp() - interval '24 hours'`,
+                [principal.userId],
+              )
+            ).rows[0]?.count ?? 0,
+          );
+          if (dailyCount >= 20) {
+            throw new AppError(
+              429,
+              "RATE_LIMITED",
+              "Daily content quality report limit reached.",
+            );
+          }
           const inserted = await tx.query<{ user_id: string }>(
             `INSERT INTO content_quality_user_reports(user_id, content_kind, content_id, reason)
              VALUES ($1, $2, $3, $4)

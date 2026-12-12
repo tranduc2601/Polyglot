@@ -1,4 +1,4 @@
-import type { Database } from "../../packages/runtime/database.js";
+import { hasMigration, type Database } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
   createService,
@@ -122,25 +122,13 @@ export async function createLearningApp({
       placement.pronunciation ?? (await createPlacementPronunciation(db)),
   });
   const observationSchema =
-    examObservations.enabled ||
-    (
-      await db.query(
-        "SELECT 1 FROM schema_migrations WHERE version='learning-011'",
-      )
-    ).rows.length > 0;
+    examObservations.enabled || (await hasMigration(db, "learning-011"));
   let observationStore = observationSchema
     ? createLearningObservations(db)
     : undefined;
   if (observationStore) await observationStore;
   registerObservationRoutes(app, secret, "/v1/attempts", async () => {
-    if (
-      !observationStore &&
-      (
-        await db.query(
-          "SELECT 1 FROM schema_migrations WHERE version='learning-011'",
-        )
-      ).rows.length
-    )
+    if (!observationStore && (await hasMigration(db, "learning-011")))
       observationStore ??= createLearningObservations(db);
     return observationStore ?? null;
   });

@@ -1,11 +1,12 @@
 import { randomUUID, createHash, randomBytes } from "node:crypto";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
-  lessons,
+  EN_INTRODUCTIONS_QUESTIONS,
   normalizeAnswer,
-  type ContentQuestion,
-} from "../learning/content.js";
+  type StarterQuestion,
+} from "../../packages/contracts/starter-snippets.js";
+type ContentQuestion = StarterQuestion;
 import { chineseRankedQuestions, selectRankedQuestions } from "./questions.js";
 import { publicQuestion } from "../../packages/contracts/index.js";
 import { migrateAntiChurn, matchmakingCooldown, requireMatchmakingAvailable, recordChurn } from "./anti-churn.js";
@@ -149,6 +150,14 @@ export async function createCommunityRepository(db: Database) {
   );
   await migrateAntiChurn(db);
   await migrateRoomSafety(db);
+  await db.migrate(
+    "community-indexes-v6-001",
+    `
+    CREATE INDEX IF NOT EXISTS matches_ranked_finished_pair_idx ON matches(LEAST(user_a, user_b), GREATEST(user_a, user_b), language, created_at DESC) WHERE mode='ranked' AND state='finished';
+    CREATE INDEX IF NOT EXISTS blocks_target_user_idx ON blocks(target_id, user_id);
+    CREATE INDEX IF NOT EXISTS match_safety_events_actor_created_idx ON match_safety_events(actor, created_at DESC);
+    `,
+  );
   await db.migrate(
     "community-indexes-v5c-001",
     `
@@ -314,16 +323,22 @@ export async function createCommunityRepository(db: Database) {
       return work(tx, m);
     });
   }
+  const lastSweepByMode = new Map<string, number>();
   async function withMatchmakingLock<T>(
     mode: string,
+    language: string | null | undefined,
     work: (tx: SqlClient) => Promise<T>,
   ): Promise<T> {
     return db.transaction(async (tx) => {
       await tx.query(
         "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
-        [`matchmaking:${mode}`],
+        [`matchmaking:${mode}:${language ?? "any"}`],
       );
-      await sweepExpiredBatch(tx, 50);
+      const nowMs = Date.now();
+      if (nowMs - (lastSweepByMode.get(mode) ?? 0) >= 2000) {
+        lastSweepByMode.set(mode, nowMs);
+        await sweepExpiredBatch(tx, 50);
+      }
       return work(tx);
     });
   }
@@ -697,7 +712,7 @@ export async function createCommunityRepository(db: Database) {
           ? selectRankedQuestions(
               language,
               avgRating,
-              lessons.find((l) => l.id === "en-introductions")!.questions,
+              [...EN_INTRODUCTIONS_QUESTIONS],
             )
           : [];
       const matchId = randomUUID();
@@ -773,17 +788,17 @@ export async function createCommunityRepository(db: Database) {
       p: Principal,
       input: { mode: "practice" | "ranked"; language: string | null },
     ) {
-      return withMatchmakingLock(input.mode, (tx) => enqueue(tx, p, input));
+      return withMatchmakingLock(input.mode, input.language, (tx) => enqueue(tx, p, input));
     },
     async cancel(p: Principal) {
       const pre = (
-        await db.query<{ mode: string }>(
-          "SELECT mode FROM queue_tickets WHERE user_id=$1 AND state IN ('queued','offered','accepted')",
+        await db.query<{ mode: string; language: string | null }>(
+          "SELECT mode,language FROM queue_tickets WHERE user_id=$1 AND state IN ('queued','offered','accepted')",
           [p.userId],
         )
       ).rows[0];
       if (!pre) return { cancelled: true };
-      return withMatchmakingLock(pre.mode, async (tx) => {
+      return withMatchmakingLock(pre.mode, pre.language, async (tx) => {
         const ticket = (
           await tx.query<Ticket>(
             "SELECT * FROM queue_tickets WHERE user_id=$1 AND state IN ('queued','offered','accepted') FOR UPDATE",
@@ -813,9 +828,19 @@ export async function createCommunityRepository(db: Database) {
     },
     async ready(p: Principal, id: string) {
       return withMatchLock(p, id, async (tx, m) => {
-        await checkRestriction(tx, p.userId);
-        await checkRestriction(tx, m.user_a);
-        await checkRestriction(tx, m.user_b);
+        if (
+          (
+            await tx.query(
+              "SELECT 1 FROM restrictions WHERE user_id=ANY($1::uuid[]) AND until_at>now() LIMIT 1",
+              [[p.userId, m.user_a, m.user_b]],
+            )
+          ).rows.length
+        )
+          throw new AppError(
+            403,
+            "COMMUNITY_RESTRICTED",
+            "Quyền cộng đồng đang bị hạn chế. Học cá nhân vẫn sử dụng được.",
+          );
         if (m.state === "active") return publicMatch(m);
         if (m.state !== "offered")
           throw new AppError(409, "OFFER_ENDED", "Lời mời đã kết thúc.");
@@ -828,13 +853,7 @@ export async function createCommunityRepository(db: Database) {
         );
         const updated = await ownedMatch(tx, p, id);
         if (updated.ready_a && updated.ready_b) {
-          if (
-            (
-              await tx.query(
-                "SELECT 1 FROM schema_migrations WHERE version='community-004'",
-              )
-            ).rows.length
-          )
+          if (await hasMigration(tx, "community-004"))
             await tx.query(
               "WITH stamp AS (SELECT clock_timestamp() AS at) UPDATE matches SET state='active',activated_at=stamp.at,exam_started_at=stamp.at,deadline=stamp.at+interval '10 minutes' FROM stamp WHERE id=$1",
               [id],
@@ -937,13 +956,7 @@ export async function createCommunityRepository(db: Database) {
           "INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,$3,$4)",
           [id, p.userId, score, digest],
         );
-        if (
-          (
-            await tx.query(
-              "SELECT 1 FROM schema_migrations WHERE version='community-004'",
-            )
-          ).rows.length
-        )
+        if (await hasMigration(tx, "community-004"))
           await tx.query(
             "UPDATE match_submissions SET observation_answered_ids=$3 WHERE match_id=$1 AND user_id=$2",
             [
@@ -962,20 +975,27 @@ export async function createCommunityRepository(db: Database) {
     },
     async messages(p: Principal, id: string, _after: string | null) {
       const row = (
-        await db.query<{ m: Match; at: Date }>(
-          "SELECT to_jsonb(matches.*) AS m, clock_timestamp() AS at FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2)",
+        await db.query<{
+          mode: string;
+          state: string;
+          deadline: Date;
+          at: Date;
+        }>(
+          "SELECT mode,state,deadline,clock_timestamp() AS at FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2)",
           [id, p.userId],
         )
       ).rows[0];
       if (!row) throw new AppError(404, "ROOM_NOT_FOUND", "Không tìm thấy phòng.");
-      let m = row.m;
+      let state = row.state;
+      const mode = row.mode;
       if (
-        ["offered", "active"].includes(m.state) &&
-        +new Date(m.deadline) <= +new Date(row.at)
+        ["offered", "active"].includes(state) &&
+        +new Date(row.deadline) <= +new Date(row.at)
       ) {
-        m = await withMatchLock(p, id, async (_tx, refreshed) => refreshed);
+        const refreshed = await withMatchLock(p, id, async (_tx, m) => m);
+        state = refreshed.state;
       }
-      if (m.mode === "practice" && !["active", "offered"].includes(m.state))
+      if (mode === "practice" && !["active", "offered"].includes(state))
         return [];
       return (
         await db.query(
@@ -1039,7 +1059,13 @@ export async function createCommunityRepository(db: Database) {
       });
     },
     async skip(p: Principal, id: string) {
-      return withMatchmakingLock("practice", async (tx) => {
+      const langRow = (
+        await db.query<{ language: string | null }>(
+          "SELECT language FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2)",
+          [id, p.userId],
+        )
+      ).rows[0];
+      return withMatchmakingLock("practice", langRow?.language ?? null, async (tx) => {
         await checkRestriction(tx, p.userId);
         const m = await ownedMatch(tx, p, id);
         if (m.mode !== "practice")
@@ -1137,7 +1163,6 @@ export async function createCommunityRepository(db: Database) {
           [id, p.userId, input.targetId, input.matchId, input.reason],
         );
         await freezeRoomSafety(tx, m, p.userId, "report");
-        await purgePracticeMessages(tx, m);
         return { id, state: "open" };
       });
     },

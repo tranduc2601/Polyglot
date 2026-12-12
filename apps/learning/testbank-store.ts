@@ -131,6 +131,8 @@ export function createTestbankStore({
   let pending: Promise<IndexedCatalog> | undefined;
   let pendingErrata: Promise<TestbankErrataOverlay | null> | undefined;
 
+  const formCache = new Map<string, CompiledTestbankForm>();
+
   async function errata(): Promise<TestbankErrataOverlay | null> {
     if (!errataPath) return null;
     pendingErrata ??= readFile(errataPath, "utf8")
@@ -146,7 +148,10 @@ export function createTestbankStore({
         }
         return parsed;
       })
-      .catch(() => null);
+      .catch(() => {
+        pendingErrata = undefined;
+        return null;
+      });
     return pendingErrata;
   }
   async function catalog() {
@@ -245,6 +250,13 @@ export function createTestbankStore({
       if (!item) throw missing();
       if (item.revision !== revision)
         throw new AppError(409, "MOCK_EXAM_STALE", "Đề đã được cập nhật.");
+      const cacheKey = `${item.id}:${item.revision}`;
+      let form = formCache.get(cacheKey);
+      if (form) {
+        formCache.delete(cacheKey);
+        formCache.set(cacheKey, form);
+        return applyTestbankErrata(form, await errata());
+      }
       try {
         const path = join(root, "forms", `${item.id}.${item.revision}.json`),
           info = await stat(path);
@@ -255,7 +267,7 @@ export function createTestbankStore({
           item.contentSha256
         )
           throw unavailable();
-        const form = JSON.parse(bytes.toString("utf8")) as CompiledTestbankForm;
+        form = JSON.parse(bytes.toString("utf8")) as CompiledTestbankForm;
         if (
           form.id !== item.id ||
           !validMockAdaptive(form) ||
@@ -270,6 +282,11 @@ export function createTestbankStore({
           )
         )
           throw unavailable();
+        if (formCache.size >= 48) {
+          const oldest = formCache.keys().next().value;
+          if (oldest !== undefined) formCache.delete(oldest);
+        }
+        formCache.set(cacheKey, form);
         return applyTestbankErrata(form, await errata());
       } catch (error) {
         if (error instanceof AppError) throw error;

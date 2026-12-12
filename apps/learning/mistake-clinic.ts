@@ -23,6 +23,7 @@ const candidates = `WITH mistakes AS (
   FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id AND r.user_id=a.user_id
   CROSS JOIN LATERAL jsonb_array_elements(a.content->'questions') q
   WHERE a.user_id=$1 AND a.submitted_at IS NOT NULL AND a.cancelled_at IS NULL
+    AND NOT (a.mode='placement' AND a.content ? 'placementAccess' AND r.result->>'outcome' IN ('abandoned','tab-switch-limit'))
     AND EXISTS(SELECT 1 FROM jsonb_array_elements(r.result->'feedback') f WHERE f->>'questionId'=q->>'id' AND f->>'correct'='false')
   UNION ALL
   SELECT md5('mock:'||a.id::text||':'||(q->>'id')),'mock',a.id::text,q->>'id',
