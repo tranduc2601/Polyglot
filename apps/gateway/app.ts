@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { createService } from "../../packages/runtime/http.js";
 import {
   AppError,
@@ -9,6 +11,31 @@ import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
 import { installGatewayShield } from "./shield.js";
 import { gatewayFingerprint } from "./fingerprint.js";
 import type { FastifyRequest } from "fastify";
+
+class UpstreamBreaker {
+  private failures = 0;
+  private openUntil = 0;
+  constructor(
+    private readonly failureThreshold = 5,
+    private readonly cooldownMs = 10_000,
+  ) {}
+  canAttempt(now = Date.now()): boolean {
+    return this.failures < this.failureThreshold || now >= this.openUntil;
+  }
+  recordSuccess(): void {
+    this.failures = 0;
+    this.openUntil = 0;
+  }
+  recordFailure(now = Date.now()): void {
+    this.failures += 1;
+    if (this.failures >= this.failureThreshold) {
+      this.openUntil = now + this.cooldownMs;
+    }
+  }
+}
+
+const ETAG_CACHEABLE_GET_RE =
+  /^\/api\/v1\/(?:courses|capabilities|tutor\/product-help)(?:$|\?)/;
 
 export type ServiceUrls = Partial<
   Record<"identity" | "learning" | "community" | "tutor", string>
@@ -48,6 +75,7 @@ export function createGatewayApp(options: {
   secureCookies?: boolean;
   trustProxy?: boolean | string | string[];
   internalMetricsAuth?: boolean;
+  breakerCooldownMs?: number;
 }) {
   const requireMetricsKey =
     options.internalMetricsAuth ??
@@ -96,6 +124,16 @@ export function createGatewayApp(options: {
       contexts.set(request, gatewayFingerprint(options.secret, request.ip, request.headers.cookie, options.secureCookies ?? false));
   });
   const shield = installGatewayShield(app);
+  const breakerCooldown = options.breakerCooldownMs ?? 10_000;
+  const upstreamBreakers = new Map<string, UpstreamBreaker>();
+  const breakerFor = (service: string) => {
+    let b = upstreamBreakers.get(service);
+    if (!b) {
+      b = new UpstreamBreaker(5, breakerCooldown);
+      upstreamBreakers.set(service, b);
+    }
+    return b;
+  };
   app.addHook("onSend", async (req, reply, payload) => {
     const deviceCookie = contexts.get(req)?.setCookie;
     if (deviceCookie) {
@@ -108,7 +146,50 @@ export function createGatewayApp(options: {
       req.url.startsWith("/api/v1/pet")
     )
       reply.header("cache-control", "private, no-store");
-    return payload;
+
+    let out = payload;
+    if (
+      reply.statusCode === 200 &&
+      (typeof out === "string" || Buffer.isBuffer(out))
+    ) {
+      const rawBuf = Buffer.isBuffer(out) ? out : Buffer.from(out, "utf8");
+      if (req.method === "GET" && ETAG_CACHEABLE_GET_RE.test(req.url)) {
+        const etag = `W/"${createHash("sha256").update(rawBuf).digest("hex").slice(0, 16)}"`;
+        reply.header("etag", etag);
+        const inm = req.headers["if-none-match"];
+        if (typeof inm === "string" && inm.split(",").some((t) => t.trim() === etag)) {
+          reply.code(304);
+          reply.removeHeader("content-length");
+          return "";
+        }
+      }
+      if (!reply.hasHeader("content-encoding") && rawBuf.byteLength >= 2048) {
+        const ctype = String(reply.getHeader("content-type") ?? "");
+        if (/json|text\/plain|javascript/i.test(ctype)) {
+          const ae = String(req.headers["accept-encoding"] ?? "").toLowerCase();
+          if (/\bbr\b/.test(ae)) {
+            const br = brotliCompressSync(rawBuf, {
+              params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 },
+            });
+            if (br.byteLength < rawBuf.byteLength) {
+              reply.header("content-encoding", "br");
+              reply.header("vary", "accept-encoding");
+              reply.removeHeader("content-length");
+              out = br;
+            }
+          } else if (/\bgzip\b/.test(ae)) {
+            const gz = gzipSync(rawBuf, { level: 5 });
+            if (gz.byteLength < rawBuf.byteLength) {
+              reply.header("content-encoding", "gzip");
+              reply.header("vary", "accept-encoding");
+              reply.removeHeader("content-length");
+              out = gz;
+            }
+          }
+        }
+      }
+    }
+    return out;
   });
   const cookieName = "polyglot_session";
   function sessionToken(cookie: string | undefined): string | null {
@@ -136,6 +217,14 @@ export function createGatewayApp(options: {
         "SERVICE_UNAVAILABLE",
         "Chức năng này chưa sẵn sàng.",
       );
+    const breaker = breakerFor(String(service));
+    if (!breaker.canAttempt()) {
+      throw new AppError(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+      );
+    }
     const completed = request ? shield.begin(request) : () => {};
     const pathname = path.split("?")[0]!;
     const timeoutMs =
@@ -168,6 +257,8 @@ export function createGatewayApp(options: {
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
+      if (response.status === 503) breaker.recordFailure();
+      else breaker.recordSuccess();
       const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
       const rawBody = Buffer.from(await response.arrayBuffer());
       return {
@@ -177,6 +268,7 @@ export function createGatewayApp(options: {
         rawBody,
       };
     } catch (error) {
+      if (!clientSignal?.aborted) breaker.recordFailure();
       app.log.warn(
         {
           service,

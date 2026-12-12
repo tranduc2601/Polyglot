@@ -145,7 +145,14 @@ export function createService(
     else row.buckets[4]++;
     measurements.set(key, row);
   });
-  app.get("/metrics", async (request) => {
+  app.addHook("onSend", async (request, reply, payload) => {
+    if (!reply.hasHeader("x-request-id")) reply.header("x-request-id", request.id);
+    if (!reply.hasHeader("server-timing")) {
+      reply.header("server-timing", `app;dur=${reply.elapsedTime.toFixed(1)}`);
+    }
+    return payload;
+  });
+  app.get<{ Querystring: { format?: string } }>("/metrics", async (request, reply) => {
     if (options.internalSecret !== undefined) {
       const internalKey = request.headers["x-internal-key"];
       if (
@@ -157,24 +164,62 @@ export function createService(
         throw new AppError(403, "FORBIDDEN", "Internal access required.");
       }
     }
+    const uptimeSeconds = Math.round(process.uptime());
+    const rows = Array.from(measurements, ([route, m]) => ({
+      route,
+      requests: m.requests,
+      serverErrors: m.errors,
+      averageMs: Math.round(m.totalMs / m.requests),
+      maxMs: Math.round(m.maxMs),
+      latencyBuckets: {
+        le25ms: m.buckets[0],
+        le100ms: m.buckets[1],
+        le250ms: m.buckets[2],
+        le1000ms: m.buckets[3],
+        gt1000ms: m.buckets[4],
+      },
+    }));
+    const wantProm =
+      request.query?.format === "prometheus" ||
+      (typeof request.headers.accept === "string" &&
+        request.headers.accept.includes("text/plain"));
+    if (wantProm) {
+      const esc = (s: string) => s.replaceAll("\\", "\\\\").replaceAll('"', '\\"').replaceAll("\n", " ");
+      const svc = esc(name);
+      const lines = [
+        "# HELP polyglot_uptime_seconds Service process uptime in seconds.",
+        "# TYPE polyglot_uptime_seconds gauge",
+        `polyglot_uptime_seconds{service="${svc}"} ${uptimeSeconds}`,
+        "# HELP polyglot_http_requests_total Total HTTP requests handled.",
+        "# TYPE polyglot_http_requests_total counter",
+        "# HELP polyglot_http_errors_total Total HTTP 5xx responses.",
+        "# TYPE polyglot_http_errors_total counter",
+        "# HELP polyglot_http_request_duration_ms_bucket HTTP request latency histogram buckets.",
+        "# TYPE polyglot_http_request_duration_ms_bucket histogram",
+      ];
+      for (const r of rows) {
+        const routeLabel = esc(r.route);
+        const labels = `service="${svc}",route="${routeLabel}"`;
+        lines.push(`polyglot_http_requests_total{${labels}} ${r.requests}`);
+        lines.push(`polyglot_http_errors_total{${labels}} ${r.serverErrors}`);
+        const b0 = r.latencyBuckets.le25ms;
+        const b1 = b0 + r.latencyBuckets.le100ms;
+        const b2 = b1 + r.latencyBuckets.le250ms;
+        const b3 = b2 + r.latencyBuckets.le1000ms;
+        lines.push(`polyglot_http_request_duration_ms_bucket{${labels},le="25"} ${b0}`);
+        lines.push(`polyglot_http_request_duration_ms_bucket{${labels},le="100"} ${b1}`);
+        lines.push(`polyglot_http_request_duration_ms_bucket{${labels},le="250"} ${b2}`);
+        lines.push(`polyglot_http_request_duration_ms_bucket{${labels},le="1000"} ${b3}`);
+        lines.push(`polyglot_http_request_duration_ms_bucket{${labels},le="+Inf"} ${r.requests}`);
+      }
+      reply.header("content-type", "text/plain; version=0.0.4; charset=utf-8");
+      return lines.join("\n") + "\n";
+    }
     return {
       data: {
         service: name,
-        uptimeSeconds: Math.round(process.uptime()),
-        routes: Array.from(measurements, ([route, m]) => ({
-          route,
-          requests: m.requests,
-          serverErrors: m.errors,
-          averageMs: Math.round(m.totalMs / m.requests),
-          maxMs: Math.round(m.maxMs),
-          latencyBuckets: {
-            le25ms: m.buckets[0],
-            le100ms: m.buckets[1],
-            le250ms: m.buckets[2],
-            le1000ms: m.buckets[3],
-            gt1000ms: m.buckets[4],
-          },
-        })),
+        uptimeSeconds,
+        routes: rows,
       },
     };
   });
