@@ -68,7 +68,11 @@ export async function createIdentityApp({
     activeEncRing,
     oauthExchanger,
   );
-  const app = createService("identity", db, 262144, { internalSecret: secret });
+  const oauthCache = createAppCache({ name: "identity-oauth", maxEntries: 16, defaultTtlMs: 60_000 });
+  const app = createService("identity", db, 262144, {
+    internalSecret: secret,
+    metricsProviders: { caches: () => [oauthCache.stats()] },
+  });
   const requestUsers = new WeakMap<FastifyRequest, User>();
   authorizeRequests(app, secret, async (p) => {
     const user = await repository.current(p);
@@ -242,7 +246,6 @@ export async function createIdentityApp({
       }),
     }),
   );
-  const oauthCache = createAppCache({ name: "identity-oauth", maxEntries: 16, defaultTtlMs: 60_000 });
   app.get("/v1/auth/oauth/providers", async () => ({
     data: await oauthCache.getOrSet("providers", async () => ({ providers: oauthStore.listProviders() })),
   }));

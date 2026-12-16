@@ -100,7 +100,11 @@ export async function createLearningApp({
   const work = await createProductiveWorkRepository(db);
   await migrateIdempotencyStore(db);
   const catalogCache = createAppCache({ name: "learning-catalog", maxEntries: 256, defaultTtlMs: 30_000 });
-  const app = createService("learning", db, 262144, { internalSecret: secret, requestTimeout: 22000 });
+  const app = createService("learning", db, 262144, {
+    internalSecret: secret,
+    requestTimeout: 22000,
+    metricsProviders: { caches: () => [catalogCache.stats()] },
+  });
   authorizeRequests(
     app,
     secret,

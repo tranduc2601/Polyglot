@@ -14,6 +14,7 @@ import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
 import { installGatewayShield } from "./shield.js";
 import { gatewayFingerprint } from "./fingerprint.js";
 import { CircuitBreaker, resilientFetch } from "../../packages/runtime/resilience.js";
+import { getTraceHeaders } from "../../packages/runtime/observability.js";
 import {
   appendVaryHeader as appendVary,
   createCorsOriginAllowlist,
@@ -49,11 +50,19 @@ export function createGatewayApp(options: {
     options.internalMetricsAuth ??
     (process.env.NODE_ENV === "production" ||
       process.env.METRICS_REQUIRE_INTERNAL_KEY === "1");
+  const upstreamBreakers = new Map<string, CircuitBreaker>();
   const app = createService("gateway", undefined, 1400000, {
     trustProxy: options.trustProxy ?? false,
     requestTimeout: 35000,
     stripExternalHeaders: true,
     ...(requireMetricsKey ? { internalSecret: options.secret } : {}),
+    metricsProviders: {
+      circuitBreakers: () =>
+        Array.from(upstreamBreakers, ([target, breaker]) => ({
+          target,
+          state: breaker.getState(),
+        })),
+    },
     readinessCheck: async () => {
       const checks = await Promise.all(
         Object.entries(options.services).map(async ([svc, base]) => {
@@ -91,7 +100,6 @@ export function createGatewayApp(options: {
   });
   const shield = installGatewayShield(app);
   const breakerCooldown = options.breakerCooldownMs ?? 10_000;
-  const upstreamBreakers = new Map<string, CircuitBreaker>();
   const breakerFor = (service: string) => {
     let b = upstreamBreakers.get(service);
     if (!b) {
@@ -222,6 +230,7 @@ export function createGatewayApp(options: {
           signal: clientSignal,
           redirect: "error",
           headers: {
+            ...getTraceHeaders(),
             ...headers,
             ...(request ? { "x-request-id": request.id } : {}),
             ...(body === undefined ? {} : { "content-type": "application/json" }),
@@ -320,7 +329,10 @@ export function createGatewayApp(options: {
             const response = await fetch(`${base}/health/ready`, {
               signal: AbortSignal.timeout(1000),
               redirect: "error",
-              headers: { "x-request-id": request.id },
+              headers: {
+                ...getTraceHeaders(),
+                "x-request-id": request.id,
+              },
             });
             return {
               name,

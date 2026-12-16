@@ -5,6 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 import { buildPostgresSslConfig } from "./tls.js";
 import { recordRequestDbTime } from "./runtime-safety.js";
+import { recordTraceSpan } from "./observability.js";
 
 export interface QueryResult<T> {
   rows: T[];
@@ -314,6 +315,7 @@ export async function openDatabase(options: {
       const result = await targetPool.query(sql, parameters);
       const elapsedMs = performance.now() - started;
       recordRequestDbTime(elapsedMs);
+      recordTraceSpan({ name: "db.query", kind: "db", durationMs: elapsedMs, status: "ok" });
       const durationMs = Math.round(elapsedMs);
       if (durationMs >= slowQueryMs) {
         logDbEvent("warn", "db_slow_query", options.name, {
@@ -447,6 +449,7 @@ export async function openDatabase(options: {
       const result = await embedded.query<T>(sql, parameters);
       const elapsedMs = performance.now() - started;
       recordRequestDbTime(elapsedMs);
+      recordTraceSpan({ name: "db.query", kind: "db", durationMs: elapsedMs, status: "ok" });
       const durationMs = Math.round(elapsedMs);
       if (durationMs >= slowQueryMs) {
         logDbEvent("warn", "db_slow_query", options.name, {

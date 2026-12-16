@@ -1,4 +1,5 @@
 import { AppError } from "./security.js";
+import { getTraceHeaders } from "./observability.js";
 
 export interface RetryOptions<T> {
   maxRetries?: number;
@@ -216,7 +217,18 @@ export async function resilientFetch(
         const signal = callerSignal
           ? AbortSignal.any([timeoutSignal, callerSignal])
           : timeoutSignal;
-        return fetcher(url, { ...init, signal });
+        const traceHeaders = getTraceHeaders();
+        const callerHeaders =
+          init.headers && !Array.isArray(init.headers) && !(init.headers instanceof Headers)
+            ? (init.headers as Record<string, string>)
+            : init.headers instanceof Headers
+              ? Object.fromEntries(init.headers.entries())
+              : {};
+        return fetcher(url, {
+          ...init,
+          headers: { ...traceHeaders, ...callerHeaders },
+          signal,
+        });
       },
       {
         maxRetries: canRetry ? (options.maxRetries ?? 1) : 0,

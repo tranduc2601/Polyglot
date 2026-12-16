@@ -1,0 +1,67 @@
+{
+  "title": "Polyglot Platform — RED, DB, Cache & Resilience",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Request Rate (RPS by Service)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "sum by (service) (rate(polyglot_http_requests_total[1m]))" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "5xx Error Ratio (%)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "100 * sum by (service) (rate(polyglot_http_errors_total[5m])) / clamp_min(sum by (service) (rate(polyglot_http_requests_total[5m])), 1)" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "P99 & P95 HTTP Latency (ms)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "histogram_quantile(0.99, sum by (service, le) (rate(polyglot_http_request_duration_ms_bucket[5m])))" },
+        { "expr": "histogram_quantile(0.95, sum by (service, le) (rate(polyglot_http_request_duration_ms_bucket[5m])))" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "PostgreSQL Pool Connections (Total / Idle / Waiting)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "polyglot_db_pool_connections" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Cache Hit Ratio (%)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "100 * sum by (service, cache) (rate(polyglot_cache_hits_total[5m])) / clamp_min(sum by (service, cache) (rate(polyglot_cache_hits_total[5m]) + rate(polyglot_cache_misses_total[5m])), 1)" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Circuit Breakers & Queue DLQ Depth",
+      "type": "stat",
+      "targets": [
+        { "expr": "polyglot_circuit_breaker_state" },
+        { "expr": "polyglot_queue_depth{status=\"dead_letter\"}" }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "V8 Heap Used (MB) & Event-Loop Lag (ms)",
+      "type": "timeseries",
+      "targets": [
+        { "expr": "polyglot_process_heap_used_bytes / 1048576" },
+        { "expr": "polyglot_event_loop_lag_ms" }
+      ]
+    }
+  ]
+}

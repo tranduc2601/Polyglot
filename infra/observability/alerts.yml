@@ -1,0 +1,102 @@
+groups:
+  - name: polyglot_slo_availability
+    rules:
+      # SLO: 99.9% monthly error budget -> 0.1% allowable 5xx ratio
+      - record: job:polyglot_http_errors:ratio5m
+        expr: |
+          sum by (service) (rate(polyglot_http_errors_total[5m]))
+          / clamp_min(sum by (service) (rate(polyglot_http_requests_total[5m])), 1)
+
+      - record: job:polyglot_http_errors:ratio1h
+        expr: |
+          sum by (service) (rate(polyglot_http_errors_total[1h]))
+          / clamp_min(sum by (service) (rate(polyglot_http_requests_total[1h])), 1)
+
+      - alert: PolyglotErrorBudgetFastBurn
+        expr: |
+          job:polyglot_http_errors:ratio5m > 0.0144
+          and
+          job:polyglot_http_errors:ratio1h > 0.0144
+        for: 2m
+        labels:
+          severity: critical
+          slo: availability_99_9
+        annotations:
+          summary: "Fast error-budget burn (>14.4x) on {{ $labels.service }}"
+          runbook: "docs/runbooks/oncall-triage.md#sev1-gateway-502-503-cascade"
+
+      - alert: PolyglotErrorBudgetSlowBurn
+        expr: |
+          sum by (service) (rate(polyglot_http_errors_total[30m]))
+          / clamp_min(sum by (service) (rate(polyglot_http_requests_total[30m])), 1) > 0.006
+        for: 15m
+        labels:
+          severity: warning
+          slo: availability_99_9
+        annotations:
+          summary: "Elevated error-budget burn (6x) on {{ $labels.service }}"
+
+  - name: polyglot_sli_latency_and_resources
+    rules:
+      # SLO: P99 HTTP latency <= 1000ms
+      - alert: PolyglotHighP99Latency
+        expr: |
+          histogram_quantile(
+            0.99,
+            sum by (service, le) (rate(polyglot_http_request_duration_ms_bucket[5m]))
+          ) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          slo: latency_p99_1000ms
+        annotations:
+          summary: "P99 latency > 1000ms on {{ $labels.service }}"
+          runbook: "docs/runbooks/oncall-triage.md#db-lock-or-pool-exhaustion"
+
+      - alert: PolyglotDbPoolExhaustion
+        expr: |
+          polyglot_db_pool_connections{state="waiting"} > 3
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PostgreSQL pool clients waiting on {{ $labels.service }}"
+          runbook: "docs/runbooks/oncall-triage.md#db-lock-or-pool-exhaustion"
+
+      - alert: PolyglotCircuitBreakerOpen
+        expr: |
+          polyglot_circuit_breaker_state >= 2
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Upstream circuit breaker OPEN on {{ $labels.service }} -> {{ $labels.target }}"
+          runbook: "docs/runbooks/oncall-triage.md#sev1-gateway-502-503-cascade"
+
+      - alert: PolyglotDlqDepthHigh
+        expr: |
+          polyglot_queue_depth{status="dead_letter"} > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dead-letter queue buildup in {{ $labels.service }} ({{ $labels.queue }})"
+
+      - alert: PolyglotEventLoopLagHigh
+        expr: |
+          polyglot_event_loop_lag_ms > 1000
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Node.js event-loop lag on {{ $labels.service }}"
+          runbook: "docs/runbooks/oncall-triage.md#heap-and-backpressure-overload"
+
+      - alert: PolyglotBackpressureSheddingActive
+        expr: |
+          rate(polyglot_backpressure_shed_total[2m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Service {{ $labels.service }} is shedding load (503 SERVICE_OVERLOADED)"

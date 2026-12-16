@@ -1,5 +1,6 @@
 import { unavailableAnswer } from "./provider-response.js";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { getTraceHeaders } from "../../packages/runtime/observability.js";
+import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import type { Principal } from "../../packages/runtime/security.js";
 import { signAssertion, AppError } from "../../packages/runtime/security.js";
 import {
@@ -66,7 +67,7 @@ export async function createTutorApp(options: {
   pronunciationProvider?: PronunciationProvider;
 }) {
   const { db, secret } = options;
-  const app = createService("tutor", db, 262144, { internalSecret: secret });
+  const app = createService("tutor", db, 262144, { internalSecret: secret, requestTimeout: 32000 });
   authorizeRequests(
     app,
     secret,
@@ -97,9 +98,11 @@ export async function createTutorApp(options: {
     try {
       const response = await fetch(`${base}/v1${path}`, {
         signal: AbortSignal.timeout(1000),
-        headers: p
-          ? { authorization: `Bearer ${signAssertion(p, secret)}` }
-          : {},
+        redirect: "error",
+        headers: {
+          ...getTraceHeaders(),
+          ...(p ? { authorization: `Bearer ${signAssertion(p, secret)}` } : {}),
+        },
       });
       if (response.status === 404 && path.startsWith("/lessons/"))
         throw new AppError(
@@ -180,7 +183,9 @@ export async function createTutorApp(options: {
       )
     ).rows[0]!.count;
     if (rate > 20)
-      throw new AppError(429, "HELP_RATE_LIMIT", "Wait before asking again.");
+      throw new AppError(429, "HELP_RATE_LIMIT", "Wait before asking again.", {
+        retryAfterSeconds: 60,
+      });
     if (Date.now() - lastRatePrune > 60000) {
       lastRatePrune = Date.now();
       await db.query(
@@ -218,20 +223,34 @@ export async function createTutorApp(options: {
           "Không còn đủ thời gian gọi AI. Hãy thử lại sau.",
         );
       try {
-        answer = await provider.answer({
-          lesson,
-          question: question,
-          locale: locale,
-          signal,
-          practiceQuestion,
-          userId,
-        });
-        source = provider.grounded
-          ? "ai_selected_curriculum"
-          : provider.kind === "local"
-            ? "local_ai"
-            : "remote_ai";
-        liveAI = true;
+        if (provider.answerDetailed) {
+          const detailed = await provider.answerDetailed({
+            lesson,
+            question,
+            locale,
+            signal,
+            practiceQuestion,
+            userId,
+          });
+          answer = detailed.answer;
+          source = detailed.source;
+          liveAI = detailed.liveAI;
+        } else {
+          answer = await provider.answer({
+            lesson,
+            question: question,
+            locale: locale,
+            signal,
+            practiceQuestion,
+            userId,
+          });
+          source = provider.grounded
+            ? "ai_selected_curriculum"
+            : provider.kind === "local"
+              ? "local_ai"
+              : "remote_ai";
+          liveAI = true;
+        }
         failures = 0;
       } catch (error) {
         alive(signal);
@@ -489,9 +508,10 @@ export async function createTutorApp(options: {
             };
             await db.transaction(async (tx) => {
               alive(signal);
+              await advisoryLock(tx, db.mode, `tutor:${p.userId}`);
               await preserveHistory(tx, p.userId, generation);
               await tx.query(
-                "INSERT INTO tutor_history(id,user_id,lesson_id,lesson_version,question,response,request_id,input_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+                "INSERT INTO tutor_history(id,user_id,lesson_id,lesson_version,question,response,request_id,input_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (user_id,request_id) WHERE request_id IS NOT NULL DO NOTHING",
                 [
                   randomUUID(),
                   p.userId,
@@ -504,7 +524,7 @@ export async function createTutorApp(options: {
                 ],
               );
               await tx.query(
-                "DELETE FROM tutor_history WHERE user_id=$1 AND id NOT IN(SELECT id FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100)",
+                "DELETE FROM tutor_history WHERE user_id=$1 AND id IN(SELECT id FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC,id DESC OFFSET 100)",
                 [p.userId],
               );
               alive(signal);

@@ -102,6 +102,10 @@ export class BoundedLruCache<K, V> {
 export interface RequestContext {
   requestId: string;
   traceId: string;
+  spanId?: string;
+  parentSpanId?: string;
+  traceFlags?: string;
+  tracestate?: string;
   service: string;
   userId?: string;
   startedAt: number;

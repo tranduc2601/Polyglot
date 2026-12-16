@@ -4,7 +4,6 @@ import Fastify, {
   type FastifyInstance,
   type FastifyServerOptions,
 } from "fastify";
-import { randomUUID } from "node:crypto";
 import type { Database } from "./database.js";
 import {
   AppError,
@@ -29,6 +28,13 @@ import {
   requestContextStore,
   type BackpressureOptions,
 } from "./runtime-safety.js";
+import {
+  buildLoggerConfig,
+  createTraceContextFromHeaders,
+  formatExtraPrometheusMetrics,
+  getTraceHeaders,
+  type ObservabilityMetricsProviders,
+} from "./observability.js";
 
 export interface ServiceOptions {
   trustProxy?: FastifyServerOptions["trustProxy"];
@@ -37,6 +43,7 @@ export interface ServiceOptions {
   internalSecret?: string;
   stripExternalHeaders?: boolean;
   backpressure?: BackpressureOptions;
+  metricsProviders?: ObservabilityMetricsProviders;
 }
 
 export { getRequestContext };
@@ -63,48 +70,34 @@ export function createService(
     bodyLimit,
     requestIdHeader: "x-request-id",
     ...(options.trustProxy !== undefined ? { trustProxy: options.trustProxy } : {}),
-    logger: {
-      level:
-        process.env.LOG_LEVEL ??
-        (process.env.NODE_ENV === "production" ? "info" : "warn"),
-      base: { service: name },
-      redact: {
-        paths: [
-          "req.headers.authorization",
-          "req.headers.cookie",
-          'req.headers["x-internal-key"]',
-          'req.headers["x-api-key"]',
-          'req.headers["x-goog-api-key"]',
-          "res.headers.set-cookie",
-          "*.password",
-          "*.currentPassword",
-          "*.newPassword",
-          "*.token",
-          "*.sessionToken",
-          "*.apiKey",
-          "*.secret",
-          "*.email",
-        ],
-        censor: "[REDACTED]",
-      },
-    },
+    logger: buildLoggerConfig(name, [
+      "*.password",
+      "*.token",
+      "*.sessionToken",
+      "*.apiKey",
+      "*.secret",
+      "*.email",
+    ]),
     requestTimeout: options.requestTimeout ?? 15000,
     ajv: { customOptions: { removeAdditional: false } },
   };
   const app = Fastify(fastifyOptions);
   app.addHook("onRequest", async (request) => {
-    const traceHeader = request.headers["x-trace-id"];
-    const traceId = typeof traceHeader === "string" && traceHeader.trim() ? traceHeader.trim() : randomUUID();
+    const trace = createTraceContextFromHeaders(request.headers);
     requestContextStore.enterWith({
       requestId: request.id,
-      traceId,
+      traceId: trace.traceId,
+      spanId: trace.spanId,
+      parentSpanId: trace.parentSpanId,
+      traceFlags: trace.traceFlags,
+      tracestate: trace.tracestate,
       service: name,
       startedAt: performance.now(),
       dbMs: 0,
       dbQueries: 0,
     });
   });
-  installBackpressureGuard(app, {
+  const backpressureGuard = installBackpressureGuard(app, {
     enableLoopMonitor: db?.mode !== "embedded",
     ...options.backpressure,
   });
@@ -207,9 +200,16 @@ export function createService(
     const started = performance.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
+      let migrationsApplied: number | undefined;
       await Promise.race([
         (async () => {
-          if (db) await db.query("SELECT 1");
+          if (db) {
+            await db.query("SELECT 1");
+            const migRow = await db
+              .query<{ n: number }>("SELECT count(*)::int AS n FROM schema_migrations")
+              .catch(() => ({ rows: [{ n: 0 }] }));
+            migrationsApplied = Number(migRow.rows[0]?.n ?? 0);
+          }
           if (options.readinessCheck) await options.readinessCheck();
         })(),
         new Promise<never>((_, reject) => {
@@ -227,7 +227,7 @@ export function createService(
           uptimeSeconds: Math.round(process.uptime()),
           timestamp: new Date().toISOString(),
           checks: {
-            ...(db ? { db: "ok" } : {}),
+            ...(db ? { db: "ok", migrations: migrationsApplied ?? 0 } : {}),
             ...(db?.poolStats ? { dbPool: db.poolStats() } : {}),
           },
         },
@@ -342,6 +342,16 @@ export function createService(
       reply.header("x-api-version", "1");
     }
     if (!reply.hasHeader("x-request-id")) reply.header("x-request-id", request.id);
+    const traceOut = getRequestContext();
+    if (traceOut?.traceId) {
+      if (!reply.hasHeader("x-trace-id")) reply.header("x-trace-id", traceOut.traceId);
+      if (traceOut.spanId && /^[0-9a-f]{32}$/i.test(traceOut.traceId) && !reply.hasHeader("traceparent")) {
+        reply.header(
+          "traceparent",
+          `00-${traceOut.traceId}-${traceOut.spanId}-${traceOut.traceFlags ?? "01"}`,
+        );
+      }
+    }
     if (!reply.hasHeader("server-timing")) {
       const ctx = getRequestContext();
       const dbMs = ctx?.dbMs ?? 0;
@@ -403,6 +413,17 @@ export function createService(
         gt1000ms: m.buckets[4],
       },
     }));
+    const mem = process.memoryUsage();
+    const bp = backpressureGuard.metrics();
+    const dbPool = db?.poolStats ? db.poolStats() : undefined;
+    const runtimeMetrics = {
+      heapUsedBytes: mem.heapUsed,
+      heapTotalBytes: mem.heapTotal,
+      rssBytes: mem.rss,
+      eventLoopLagMs: bp.eventLoopLagMs,
+      inFlight: bp.inFlight,
+      shedCount: bp.shedCount,
+    };
     const wantProm =
       request.query?.format === "prometheus" ||
       (typeof request.headers.accept === "string" &&
@@ -438,15 +459,31 @@ export function createService(
         lines.push(`polyglot_http_request_duration_ms_sum{${labels}} ${Math.round(r.averageMs * r.requests)}`);
         lines.push(`polyglot_http_request_duration_ms_count{${labels}} ${r.requests}`);
       }
+      const extraLines = await formatExtraPrometheusMetrics({
+        service: name,
+        runtime: runtimeMetrics,
+        dbPool,
+        providers: options.metricsProviders,
+      });
+      lines.push(...extraLines);
       reply.header("content-type", "text/plain; version=0.0.4; charset=utf-8");
       return lines.join("\n") + "\n";
     }
+    const caches = options.metricsProviders?.caches?.();
+    const circuitBreakers = options.metricsProviders?.circuitBreakers?.();
+    const queueDepth = options.metricsProviders?.queueDepth
+      ? await options.metricsProviders.queueDepth()
+      : undefined;
     return {
       data: {
         service: name,
         release,
         uptimeSeconds,
-        ...(db?.poolStats ? { dbPool: db.poolStats() } : {}),
+        runtime: runtimeMetrics,
+        ...(dbPool ? { dbPool } : {}),
+        ...(caches && caches.length > 0 ? { caches } : {}),
+        ...(circuitBreakers && circuitBreakers.length > 0 ? { circuitBreakers } : {}),
+        ...(queueDepth && queueDepth.length > 0 ? { queueDepth } : {}),
         routes: rows,
       },
     };
@@ -482,6 +519,7 @@ export function identityValidator(
             signal: AbortSignal.timeout(1000),
             redirect: "error",
             headers: {
+              ...getTraceHeaders(),
               authorization: `Bearer ${signAssertion(p, secret)}`,
               ...(requestId ? { "x-request-id": requestId } : {}),
             },
