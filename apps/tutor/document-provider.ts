@@ -5,6 +5,7 @@ import {
 } from "./provider-response.js";
 import type { Locale } from "../../packages/contracts/index.js";
 import { sanitizeTutorPayloadForExternalAi } from "./ai-security.js";
+import { safeFetch } from "../../packages/runtime/ssrf.js";
 
 export interface DocumentQuestion {
   title: string;
@@ -138,14 +139,15 @@ export const remoteDocumentAnswer =
     signal.throwIfAborted();
     const body = await readProviderResponse(
       () =>
-        fetch("https://api.openai.com/v1/responses", {
-          method: "POST",
-          redirect: "error",
-          signal,
-          headers: {
-            authorization: `Bearer ${key}`,
-            "content-type": "application/json",
-          },
+        safeFetch(
+          "https://api.openai.com/v1/responses",
+          {
+            method: "POST",
+            signal,
+            headers: {
+              authorization: `Bearer ${key}`,
+              "content-type": "application/json",
+            },
           body: JSON.stringify({
             model,
             store: false,
@@ -161,7 +163,9 @@ export const remoteDocumentAnswer =
               },
             },
           }),
-        }),
+        },
+        { allowedHosts: new Set(["api.openai.com"]), timeoutMs: 5000 },
+      ),
       signal,
     );
     const text = completedResponseText(body, 14000);

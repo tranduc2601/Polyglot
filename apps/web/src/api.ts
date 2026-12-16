@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { Attempt } from "../../../packages/contracts/index.js";
-import type { SrsCard, SrsDeck, SrsReview } from "../../../packages/contracts/srs.js";
+import type { SrsCard, SrsCardState, SrsDeck, SrsReview } from "../../../packages/contracts/srs.js";
 import type { ClinicMistakes, ClinicResolution } from "../../../packages/contracts/mistake-clinic.js";
 import type {
   PlacementEvidenceCommand,
@@ -69,6 +69,7 @@ async function executeApiRequest<T>(
       signal,
       headers: {
         "accept-language": document.documentElement.lang || "en",
+        "x-requested-with": "polyglot-web",
         ...(body === undefined ? {} : { "content-type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -212,7 +213,8 @@ export async function api<T>(
 export function useData<T>(path: string, revision = 0) {
   const [data, setData] = useState<T | null>(null),
     [error, setError] = useState<DisplayError>(""),
-    [loading, setLoading] = useState(true);
+    [loading, setLoading] = useState(true),
+    [retryBump, setRetryBump] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     if (!path) {
@@ -234,8 +236,9 @@ export function useData<T>(path: string, revision = 0) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [path, revision]);
-  return { data, error, loading };
+  }, [path, revision, retryBump]);
+  const onRetry = () => setRetryBump((n) => n + 1);
+  return { data, error, loading, onRetry };
 }
 
 export function vaultQueryPath(query: VaultQuery = {}) {
@@ -320,20 +323,38 @@ export interface PlacementCapabilities {
 export const getPlacementCapabilities = (signal?: AbortSignal) =>
   api<PlacementCapabilities>("/placement/capabilities", "GET", undefined, signal);
 
-export function getSrsDeck(courseId?: string, limit = 12, signal?: AbortSignal) {
+export function getSrsDeck(
+  courseId?: string,
+  limit = 12,
+  signal?: AbortSignal,
+  options?: { cram?: boolean; includeSuspended?: boolean },
+) {
   const query = new URLSearchParams({ limit: String(limit) });
   if (courseId) query.set("courseId", courseId);
+  if (options?.cram) query.set("cram", "1");
+  if (options?.includeSuspended) query.set("includeSuspended", "1");
   return api<SrsDeck>(`/srs/deck?${query}`, "GET", undefined, signal);
 }
 export const reviewSrsCard = (command: SrsReview, signal?: AbortSignal) =>
   api<SrsCard>("/srs/review", "POST", command, signal);
-export function getClinicMistakes(language?: string, limit = 20, signal?: AbortSignal) {
+export const undoSrsReview = (signal?: AbortSignal) =>
+  api<{ undone: boolean; itemId: string; card: SrsCard }>("/srs/review/undo", "POST", {}, signal);
+export const setSrsCardState = (
+  itemId: string,
+  state: SrsCardState,
+  signal?: AbortSignal,
+) => api<{ itemId: string; state: SrsCardState; buriedUntil: string | null }>(`/srs/cards/${encodeURIComponent(itemId)}/state`, "POST", { state }, signal);
+export function getClinicMistakes(language?: string, limit = 20, signal?: AbortSignal, filters?: { skill?: string; sourceType?: string }) {
   const query = new URLSearchParams({ limit: String(limit) });
   if (language) query.set("language", language);
+  if (filters?.skill) query.set("skill", filters.skill);
+  if (filters?.sourceType) query.set("sourceType", filters.sourceType);
   return api<ClinicMistakes>(`/clinic/mistakes?${query}`, "GET", undefined, signal);
 }
 export const resolveClinicMistake = (id: string, signal?: AbortSignal) =>
   api<ClinicResolution>(`/clinic/mistakes/${encodeURIComponent(id)}/resolve`, "POST", {}, signal);
+export const bulkResolveClinicMistakes = (ids: string[], signal?: AbortSignal) =>
+  api<{ resolvedCount: number; totalRequested: number }>("/clinic/mistakes/bulk-resolve", "POST", { ids }, signal);
 
 export const getPetSnapshot = (signal?: AbortSignal) =>
   api<PetSnapshot>("/pet", "GET", undefined, signal);
@@ -387,7 +408,7 @@ export function searchLessons(
 }
 
 export function getAdaptiveDailySession(
-  language?: "en" | "zh",
+  language?: "en" | "zh" | "vi",
   signal?: AbortSignal,
 ) {
   const query = language ? `?language=${encodeURIComponent(language)}` : "";
@@ -395,7 +416,7 @@ export function getAdaptiveDailySession(
 }
 
 export function getAdaptiveMastery(
-  language?: "en" | "zh",
+  language?: "en" | "zh" | "vi",
   lessonId?: string,
   signal?: AbortSignal,
 ) {
@@ -415,7 +436,7 @@ export function getAdaptiveMastery(
 export function completeAdaptiveDailySession(
   input: {
     sessionId: string;
-    language?: "en" | "zh";
+    language?: "en" | "zh" | "vi";
     conceptId?: string;
     accuracy?: number;
   },
@@ -429,6 +450,79 @@ export function completeAdaptiveDailySession(
     weekKey: string;
   }>("/adaptive/daily-session/complete", "POST", input, signal);
 }
+
+export interface LearningNote {
+  targetKind: "lesson" | "vault" | "general";
+  targetId: string;
+  content: string;
+  updatedAt: string;
+}
+
+export function getNotes(
+  targetKind?: "lesson" | "vault" | "general",
+  targetId?: string,
+  signal?: AbortSignal,
+) {
+  const query = new URLSearchParams();
+  if (targetKind) query.set("targetKind", targetKind);
+  if (targetId) query.set("targetId", targetId);
+  const qs = query.size ? `?${query}` : "";
+  return api<LearningNote[]>(`/notes${qs}`, "GET", undefined, signal);
+}
+
+export const saveNote = (
+  input: { targetKind: "lesson" | "vault" | "general"; targetId: string; content: string },
+  signal?: AbortSignal,
+) => api<LearningNote>("/notes", "PUT", input, signal);
+
+export const deleteNote = (
+  targetKind: "lesson" | "vault" | "general",
+  targetId: string,
+  signal?: AbortSignal,
+) => api<{ deleted: boolean }>(`/notes/${encodeURIComponent(targetKind)}/${encodeURIComponent(targetId)}`, "DELETE", undefined, signal);
+
+export interface StudyAnalyticsPayload {
+  range: "30d" | "90d" | "365d";
+  streak: number;
+  freezeAvailable: number;
+  lastFreezeDay: string | null;
+  heatmap: Array<{ day: string; count: number; intensity: 0 | 1 | 2 | 3 | 4 }>;
+  skills: Record<string, { accuracy: number; count: number }>;
+  serverTime: string;
+}
+
+export const getStudyAnalytics = (range: "30d" | "90d" | "365d" = "90d", signal?: AbortSignal) =>
+  api<StudyAnalyticsPayload>(`/analytics/study?range=${range}`, "GET", undefined, signal);
+
+export const streakFreeze = (action: "use" | "claim" = "use", signal?: AbortSignal) =>
+  api<{ availableCount: number; lastUsedDay: string | null; activeToday?: boolean }>(
+    "/streak/freeze",
+    "POST",
+    { action },
+    signal,
+  );
+
+export const exportMyData = (signal?: AbortSignal) =>
+  api<{
+    exportedAt: string;
+    userId: string;
+    enrollments: unknown[];
+    history: unknown[];
+    notes: LearningNote[];
+    srsCards: Array<{ item_id: string; card: SrsCard; due_at: string; state?: string }>;
+    pet: { species: string; pet_name: string; bond_xp: number } | null;
+  }>("/me/export", "GET", undefined, signal);
+
+export const getMySessions = (signal?: AbortSignal) =>
+  api<Array<{ id: string; createdAt: string; lastSeenAt?: string; userAgent?: string; current?: boolean }>>("/me/sessions", "GET", undefined, signal);
+
+export const revokeMySession = (id: string, signal?: AbortSignal) =>
+  api<{ revoked: boolean }>(`/me/sessions/${encodeURIComponent(id)}`, "DELETE", undefined, signal);
+
+export const changeMyPassword = (
+  input: { currentPassword: string; newPassword: string },
+  signal?: AbortSignal,
+) => api<{ changed: boolean }>("/me/password", "POST", input, signal);
 
 export function reportContentQuality(
   input: {

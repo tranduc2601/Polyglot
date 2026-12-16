@@ -1,0 +1,127 @@
+# Production TLS reverse-proxy template (mount certificates at /etc/nginx/tls/ and set ENABLE_HTTPS=true).
+# Local localhost HTTP dev continues using infra/nginx.conf unmodified.
+
+limit_conn_zone $binary_remote_addr zone=polyglot_conn:10m;
+limit_req_zone $binary_remote_addr zone=polyglot_api:10m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=polyglot_auth:10m rate=6r/m;
+
+upstream gateway_pool {
+  server gateway:4100;
+  keepalive 32;
+}
+
+server {
+  listen 8080;
+  server_name ${POLYGLOT_TLS_SERVER_NAME};
+  server_tokens off;
+  location = /healthz { return 200 "ok"; }
+  location / { return 301 https://$host$request_uri; }
+}
+
+server {
+  listen 8443 ssl;
+  http2 on;
+  server_name ${POLYGLOT_TLS_SERVER_NAME};
+  server_tokens off;
+  root /usr/share/nginx/html;
+
+  ssl_certificate /etc/nginx/tls/fullchain.pem;
+  ssl_certificate_key /etc/nginx/tls/privkey.pem;
+  ssl_protocols TLSv1.2 TLSv1.3;
+  ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+  ssl_prefer_server_ciphers off;
+  ssl_session_timeout 1d;
+  ssl_session_cache shared:SSL:10m;
+  ssl_session_tickets off;
+  # OCSP stapling (uncomment with CA-signed chain + resolver):
+  # ssl_stapling on;
+  # ssl_stapling_verify on;
+  # ssl_trusted_certificate /etc/nginx/tls/chain.pem;
+
+  client_max_body_size 2m;
+  client_header_timeout 10s;
+  client_body_timeout 15s;
+  send_timeout 15s;
+  keepalive_timeout 30s;
+  large_client_header_buffers 4 8k;
+  limit_conn_status 429;
+  limit_req_status 429;
+  limit_conn polyglot_conn 40;
+
+  if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) {
+    return 405;
+  }
+  if ($http_user_agent ~* (sqlmap|nikto|nessus|masscan|zgrab|acunetix|dirbuster)) {
+    return 403;
+  }
+
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header X-Frame-Options DENY always;
+  add_header Referrer-Policy strict-origin-when-cross-origin always;
+  add_header Cross-Origin-Opener-Policy same-origin always;
+  add_header Cross-Origin-Resource-Policy same-origin always;
+  add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;
+  add_header Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'" always;
+
+  location ~ ^/api/v1/(?:auth|session)/ {
+    limit_req zone=polyglot_auth burst=12 nodelay;
+    proxy_pass http://gateway_pool;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Request-ID $request_id;
+    proxy_set_header X-Internal-Key "";
+    proxy_set_header X-User-ID "";
+    proxy_set_header X-User-Role "";
+    proxy_set_header X-Client-IP "";
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 15s;
+  }
+  location ~ ^/api/v1/(?:tutor/|attempts/[^/]+/placement/speaking) {
+    limit_req zone=polyglot_api burst=40 nodelay;
+    proxy_pass http://gateway_pool;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Request-ID $request_id;
+    proxy_set_header X-Internal-Key "";
+    proxy_set_header X-User-ID "";
+    proxy_set_header X-User-Role "";
+    proxy_set_header X-Client-IP "";
+    proxy_connect_timeout 2s;
+    proxy_read_timeout 35s;
+  }
+  location /api/ {
+    limit_req zone=polyglot_api burst=40 nodelay;
+    proxy_pass http://gateway_pool;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Request-ID $request_id;
+    proxy_set_header X-Internal-Key "";
+    proxy_set_header X-User-ID "";
+    proxy_set_header X-User-Role "";
+    proxy_set_header X-Client-IP "";
+    proxy_connect_timeout 2s;
+    proxy_send_timeout 15s;
+    proxy_read_timeout 15s;
+  }
+  location = /healthz {
+    access_log off;
+    default_type application/json;
+    return 200 '{"status":"ok"}';
+  }
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+}

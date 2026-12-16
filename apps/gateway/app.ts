@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
-import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
+import { promisify } from "node:util";
+import { brotliCompress, constants as zlibConstants, gzip } from "node:zlib";
+const brotliCompressAsync = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
 import { createService } from "../../packages/runtime/http.js";
 import {
   AppError,
@@ -10,23 +13,36 @@ import type { User } from "../../packages/contracts/index.js";
 import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
 import { installGatewayShield } from "./shield.js";
 import { gatewayFingerprint } from "./fingerprint.js";
+import { isSafeToRetryMethod, withRetry } from "../../packages/runtime/resilience.js";
+import {
+  appendVaryHeader as appendVary,
+  createCorsOriginAllowlist,
+  enforceEdgeCsrfAndCors,
+} from "../../packages/runtime/edge-security.js";
 import type { FastifyRequest } from "fastify";
 
 class UpstreamBreaker {
   private failures = 0;
   private openUntil = 0;
+  private halfOpenProbeActive = false;
   constructor(
     private readonly failureThreshold = 5,
     private readonly cooldownMs = 10_000,
   ) {}
   canAttempt(now = Date.now()): boolean {
-    return this.failures < this.failureThreshold || now >= this.openUntil;
+    if (this.failures < this.failureThreshold) return true;
+    if (now < this.openUntil) return false;
+    if (this.halfOpenProbeActive) return false;
+    this.halfOpenProbeActive = true;
+    return true;
   }
   recordSuccess(): void {
     this.failures = 0;
     this.openUntil = 0;
+    this.halfOpenProbeActive = false;
   }
   recordFailure(now = Date.now()): void {
+    this.halfOpenProbeActive = false;
     this.failures += 1;
     if (this.failures >= this.failureThreshold) {
       this.openUntil = now + this.cooldownMs;
@@ -35,7 +51,9 @@ class UpstreamBreaker {
 }
 
 const ETAG_CACHEABLE_GET_RE =
-  /^\/api\/v1\/(?:courses|capabilities|tutor\/product-help)(?:$|\?)/;
+  /^\/api\/v1\/(?:courses|capabilities|tutor\/product-help|lessons\/search)(?:$|\?)/;
+const PUBLIC_CACHEABLE_CONTROL_RE =
+  /^\/api\/v1\/(?:courses|tutor\/product-help|lessons\/search)(?:$|\?)/;
 
 export type ServiceUrls = Partial<
   Record<"identity" | "learning" | "community" | "tutor", string>
@@ -45,33 +63,12 @@ type RemoteResponse = {
   error?: { code: string; message: string };
 };
 
-function hasUnsafePath(url: string): boolean {
-  const rawPath = url.split("?")[0] ?? "/";
-  if (
-    rawPath.includes("\\") ||
-    rawPath.includes("//") ||
-    rawPath.includes("\0") ||
-    /%(?:2e|2f|5c|00)/i.test(rawPath) ||
-    rawPath.split("/").some((segment) => segment === "." || segment === "..")
-  )
-    return true;
-  try {
-    const decoded = decodeURIComponent(rawPath);
-    return (
-      decoded.includes("\\") ||
-      decoded.includes("//") ||
-      decoded.includes("\0") ||
-      decoded.split("/").some((segment) => segment === "." || segment === "..")
-    );
-  } catch {
-    return true;
-  }
-}
-
 export function createGatewayApp(options: {
   services: ServiceUrls;
   secret: string;
   origin: string;
+  extraOrigins?: readonly string[];
+  enableHttps?: boolean;
   secureCookies?: boolean;
   trustProxy?: boolean | string | string[];
   internalMetricsAuth?: boolean;
@@ -84,42 +81,40 @@ export function createGatewayApp(options: {
   const app = createService("gateway", undefined, 1400000, {
     trustProxy: options.trustProxy ?? false,
     requestTimeout: 35000,
+    stripExternalHeaders: true,
     ...(requireMetricsKey ? { internalSecret: options.secret } : {}),
     readinessCheck: async () => {
-      const response = await fetch(`${options.services.identity}/health/ready`, {
-        signal: AbortSignal.timeout(1500),
-        redirect: "error",
-      });
-      if (!response.ok)
-        throw new Error(`identity readiness returned ${response.status}`);
+      const checks = await Promise.all(
+        Object.entries(options.services).map(async ([svc, base]) => {
+          if (!base) return [svc, false] as const;
+          const response = await fetch(`${base}/health/ready`, {
+            signal: AbortSignal.timeout(1500),
+            redirect: "error",
+          });
+          return [svc, response.ok] as const;
+        }),
+      );
+      const down = checks.filter(([, ok]) => !ok).map(([svc]) => svc);
+      if (down.length > 0) {
+        throw new Error(`upstream readiness failed: ${down.join(", ")}`);
+      }
     },
   });
-  const origins = new Set([new URL(options.origin).origin]);
-  const configuredOrigin = new URL(options.origin);
-  if (
-    !options.secureCookies &&
-    ["localhost", "127.0.0.1"].includes(configuredOrigin.hostname)
-  ) {
-    configuredOrigin.hostname =
-      configuredOrigin.hostname === "localhost" ? "127.0.0.1" : "localhost";
-    origins.add(configuredOrigin.origin);
-  }
+  const origins = createCorsOriginAllowlist({
+    primaryOrigin: options.origin,
+    extraOrigins: options.extraOrigins,
+    allowLocalhostSiblings: !options.secureCookies && !options.enableHttps,
+  });
   const contexts = new WeakMap<FastifyRequest, ReturnType<typeof gatewayFingerprint>>();
   app.addHook("onRequest", async (request, reply) => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
     reply.header("cache-control", "no-store");
-    if (hasUnsafePath(request.raw.url ?? request.url))
-      throw new AppError(400, "INVALID_INPUT", "Đường dẫn yêu cầu không hợp lệ.");
-    if (
-      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
-      !origins.has(request.headers.origin ?? "")
-    ) {
-      throw new AppError(
-        403,
-        "INVALID_ORIGIN",
-        "Nguồn yêu cầu chưa được cho phép.",
-      );
-    }
+    const preflightHandled = enforceEdgeCsrfAndCors(request, reply, {
+      origins,
+      secureCookies: options.secureCookies ?? false,
+      enableHttps: options.enableHttps,
+    });
+    if (preflightHandled) return reply;
     if (request.url.startsWith("/api/"))
       contexts.set(request, gatewayFingerprint(options.secret, request.ip, request.headers.cookie, options.secureCookies ?? false));
   });
@@ -154,6 +149,15 @@ export function createGatewayApp(options: {
     ) {
       const rawBuf = Buffer.isBuffer(out) ? out : Buffer.from(out, "utf8");
       if (req.method === "GET" && ETAG_CACHEABLE_GET_RE.test(req.url)) {
+        if (PUBLIC_CACHEABLE_CONTROL_RE.test(req.url)) {
+          if (req.headers.cookie) {
+            reply.header("cache-control", "private, no-store");
+          } else {
+            reply.header("cache-control", "public, max-age=60, stale-while-revalidate=300");
+            reply.header("cdn-cache-control", "public, max-age=300, stale-while-revalidate=600");
+            appendVary(reply, "Accept-Language");
+          }
+        }
         const etag = `W/"${createHash("sha256").update(rawBuf).digest("hex").slice(0, 16)}"`;
         reply.header("etag", etag);
         const inm = req.headers["if-none-match"];
@@ -168,20 +172,20 @@ export function createGatewayApp(options: {
         if (/json|text\/plain|javascript/i.test(ctype)) {
           const ae = String(req.headers["accept-encoding"] ?? "").toLowerCase();
           if (/\bbr\b/.test(ae)) {
-            const br = brotliCompressSync(rawBuf, {
+            const br = await brotliCompressAsync(rawBuf, {
               params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 },
             });
             if (br.byteLength < rawBuf.byteLength) {
               reply.header("content-encoding", "br");
-              reply.header("vary", "accept-encoding");
+              appendVary(reply, "Accept-Encoding");
               reply.removeHeader("content-length");
               out = br;
             }
           } else if (/\bgzip\b/.test(ae)) {
-            const gz = gzipSync(rawBuf, { level: 5 });
+            const gz = await gzipAsync(rawBuf, { level: 5 });
             if (gz.byteLength < rawBuf.byteLength) {
               reply.header("content-encoding", "gzip");
-              reply.header("vary", "accept-encoding");
+              appendVary(reply, "Accept-Encoding");
               reply.removeHeader("content-length");
               out = gz;
             }
@@ -243,30 +247,44 @@ export function createGatewayApp(options: {
             ? 10000
             : 5000;
     try {
-      const response = await fetch(`${base}${path}`, {
-        method,
-        signal: AbortSignal.any([
-          AbortSignal.timeout(timeoutMs),
-          ...(clientSignal ? [clientSignal] : []),
-        ]),
-        redirect: "error",
-        headers: {
-          ...headers,
-          ...(request ? { "x-request-id": request.id } : {}),
-          ...(body === undefined ? {} : { "content-type": "application/json" }),
+      const canRetry = isSafeToRetryMethod(method, Boolean(headers["idempotency-key"]));
+      const outcome = await withRetry(
+        async () => {
+          const response = await fetch(`${base}${path}`, {
+            method,
+            signal: AbortSignal.any([
+              AbortSignal.timeout(timeoutMs),
+              ...(clientSignal ? [clientSignal] : []),
+            ]),
+            redirect: "error",
+            headers: {
+              ...headers,
+              ...(request ? { "x-request-id": request.id } : {}),
+              ...(body === undefined ? {} : { "content-type": "application/json" }),
+            },
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          });
+          const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
+          const rawBody = Buffer.from(await response.arrayBuffer());
+          return {
+            status: response.status,
+            retryAfter: response.headers.get("retry-after"),
+            contentType,
+            rawBody,
+          };
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      if (response.status === 503) breaker.recordFailure();
+        {
+          maxRetries: canRetry ? 1 : 0,
+          baseDelayMs: 60,
+          maxDelayMs: 180,
+          signal: clientSignal,
+          shouldRetry: (_res, err) =>
+            canRetry && err !== undefined && !clientSignal?.aborted,
+        },
+      );
+      if (outcome.status === 502 || outcome.status === 503 || outcome.status === 504) breaker.recordFailure();
       else breaker.recordSuccess();
-      const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
-      const rawBody = Buffer.from(await response.arrayBuffer());
-      return {
-        status: response.status,
-        retryAfter: response.headers.get("retry-after"),
-        contentType,
-        rawBody,
-      };
+      return outcome;
     } catch (error) {
       if (!clientSignal?.aborted) breaker.recordFailure();
       app.log.warn(
@@ -295,10 +313,20 @@ export function createGatewayApp(options: {
     request?: FastifyRequest,
   ) {
     const res = await callRaw(service, path, method, body, headers, clientSignal, request);
+    let payload: RemoteResponse;
+    try {
+      payload = JSON.parse(res.rawBody.toString("utf8")) as RemoteResponse;
+    } catch {
+      throw new AppError(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+      );
+    }
     return {
       status: res.status,
       retryAfter: res.retryAfter,
-      payload: JSON.parse(res.rawBody.toString("utf8")) as RemoteResponse,
+      payload,
     };
   }
   async function inspect(token: string, request: FastifyRequest) {
@@ -325,22 +353,38 @@ export function createGatewayApp(options: {
   app.get("/api/v1/status", async (request) => {
     const completed = shield.begin(request);
     try {
-      const statuses = await Promise.all(
+      const probes = await Promise.all(
         Object.entries(options.services).map(async ([name, base]) => {
+          const started = performance.now();
           try {
             const response = await fetch(`${base}/health/ready`, {
               signal: AbortSignal.timeout(1000),
+              redirect: "error",
               headers: { "x-request-id": request.id },
             });
-            return [name, response.ok ? "ready" : "unavailable"];
+            return {
+              name,
+              state: response.ok ? "ready" : "unavailable",
+              latencyMs: Math.round(performance.now() - started),
+            };
           } catch {
-            return [name, "unavailable"];
+            return {
+              name,
+              state: "unavailable",
+              latencyMs: Math.round(performance.now() - started),
+            };
           }
         }),
       );
+      const services = Object.fromEntries(probes.map((p) => [p.name, p.state]));
+      const latenciesMs = Object.fromEntries(probes.map((p) => [p.name, p.latencyMs]));
+      const degraded = probes.filter((p) => p.state !== "ready").map((p) => p.name);
       return {
         data: {
-          services: Object.fromEntries(statuses),
+          services,
+          latenciesMs,
+          healthy: degraded.length === 0,
+          degraded,
           serverTime: new Date().toISOString(),
         },
       };
@@ -447,8 +491,13 @@ export function createGatewayApp(options: {
       /^\/me(?:\/|$)/.test(pathname) ||
       /^\/feedback(?:\/|$)/.test(pathname) ||
       /^\/admin\/(?:accounts|feedback)(?:\/|$)/.test(pathname)
-    )
-      service = "identity";
+    ) {
+      if (pathname === "/me/export" && request.method === "GET") {
+        service = "learning";
+      } else {
+        service = "identity";
+      }
+    }
     else if (
       /^\/(?:matchmaking|matches|rooms|rankings|blocks|reports|media)(?:\/|$)/.test(
         pathname,

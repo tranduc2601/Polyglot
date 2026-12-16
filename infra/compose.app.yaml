@@ -2,8 +2,11 @@ x-domain: &domain
   build:
     context: ..
     dockerfile: infra/Dockerfile.service
-  image: polyglot-service:local
+  image: polyglot-service:${POLYGLOT_IMAGE_TAG:-local}
   init: true
+  stop_grace_period: 15s
+  security_opt:
+    - no-new-privileges:true
   depends_on:
     postgres:
       condition: service_healthy
@@ -15,9 +18,15 @@ x-domain: &domain
     retries: 10
 x-environment: &environment
   INTERNAL_SECRET: ${INTERNAL_SECRET:?Run npm run dev to initialize .env}
+  INTERNAL_SECRET_PREVIOUS: ${INTERNAL_SECRET_PREVIOUS:-}
   NODE_ENV: production
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  SECURE_COOKIES: ${SECURE_COOKIES:-0}
+  ENABLE_HTTPS: ${ENABLE_HTTPS:-false}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+  DATABASE_SSL: ${DATABASE_SSL:-disable}
   HOST: 0.0.0.0
-  WEB_ORIGIN: http://localhost:8088
+  WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8088}
   IDENTITY_URL: http://identity:4101
   LEARNING_URL: http://learning:4102
   COMMUNITY_URL: http://community:4103
@@ -114,10 +123,19 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile.web
-    image: polyglot-web:local
+    image: polyglot-web:${POLYGLOT_IMAGE_TAG:-local}
+    init: true
+    stop_grace_period: 15s
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       gateway:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
     ports:
       - "127.0.0.1:8088:8080"
     volumes:

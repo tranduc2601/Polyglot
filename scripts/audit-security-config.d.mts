@@ -6,3 +6,4 @@ export interface SecurityConfigAuditReport {
 }
 
 export function runSecurityConfigAudit(repoRoot?: string): Promise<SecurityConfigAuditReport>;
+export function auditSqlTemplatesInSource(source: string, relPath: string): string[];

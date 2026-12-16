@@ -1,5 +1,6 @@
 import { pcm16WavDuration } from "../../packages/runtime/pcm-wav.js";
 import { AppError } from "../../packages/runtime/security.js";
+import { safeFetch } from "../../packages/runtime/ssrf.js";
 import {
   assertLocalOllamaUrl,
   sanitizeTutorPayloadForExternalAi,
@@ -247,6 +248,16 @@ export interface TutorProvider {
       userId?: string;
     },
   ): Promise<string>;
+  answerDetailed?(
+    input: TutorQuestion & {
+      signal?: AbortSignal;
+      userId?: string;
+    },
+  ): Promise<{
+    answer: string;
+    source: "curriculum" | "local_ai" | "remote_ai" | "static_fallback";
+    liveAI: boolean;
+  }>;
 }
 export function openAIProvider(config?: {
   key: string;
@@ -270,14 +281,15 @@ export function openAIProvider(config?: {
       requestSignal.throwIfAborted();
       const data = await readProviderResponse(
         () =>
-          fetch("https://api.openai.com/v1/responses", {
-            method: "POST",
-            signal: requestSignal,
-            redirect: "error",
-            headers: {
-              authorization: `Bearer ${key}`,
-              "content-type": "application/json",
-            },
+          safeFetch(
+            "https://api.openai.com/v1/responses",
+            {
+              method: "POST",
+              signal: requestSignal,
+              headers: {
+                authorization: `Bearer ${key}`,
+                "content-type": "application/json",
+              },
             body: JSON.stringify({
               model,
               store: false,
@@ -296,7 +308,9 @@ export function openAIProvider(config?: {
                 }),
               ),
             }),
-          }),
+            },
+            { allowedHosts: new Set(["api.openai.com"]), timeoutMs: 2500 },
+          ),
         requestSignal,
       );
       const answer = completedResponseText(data);

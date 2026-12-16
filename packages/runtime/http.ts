@@ -13,12 +13,15 @@ import {
 } from "./security.js";
 import { errorMessage, requestLocale } from "../contracts/errors.js";
 import { getReleaseMetadata } from "../contracts/release.js";
+import { installEdgeWaf } from "./edge-security.js";
+import { SECURITY_HEADERS } from "./security-headers.js";
 
 export interface ServiceOptions {
   trustProxy?: FastifyServerOptions["trustProxy"];
   readinessCheck?: () => Promise<void>;
   requestTimeout?: number;
   internalSecret?: string;
+  stripExternalHeaders?: boolean;
 }
 
 export function createService(
@@ -60,6 +63,7 @@ export function createService(
     ajv: { customOptions: { removeAdditional: false } },
   };
   const app = Fastify(fastifyOptions);
+  installEdgeWaf(app, { stripExternalHeaders: options.stripExternalHeaders });
   app.setErrorHandler((error, request, reply) => {
     const locale = requestLocale(request.headers["accept-language"]);
     if (error instanceof AppError) {
@@ -263,6 +267,9 @@ export function createService(
     }
   });
   app.addHook("onSend", async (request, reply, payload) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+      if (!reply.hasHeader(name)) reply.header(name, value);
+    }
     if (!reply.hasHeader("x-request-id")) reply.header("x-request-id", request.id);
     if (!reply.hasHeader("server-timing")) {
       reply.header("server-timing", `app;dur=${reply.elapsedTime.toFixed(1)}`);

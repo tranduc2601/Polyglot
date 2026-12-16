@@ -2,6 +2,13 @@ import type { Database } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { randomUUID } from "node:crypto";
 import { FOUNDATION_STUDY_NOTES } from "../../packages/contracts/starter-snippets.js";
+import { safeFetch } from "../../packages/runtime/ssrf.js";
+
+const WIKI_ALLOWED_HOSTS = new Set([
+  "en.wikipedia.org",
+  "zh.wikipedia.org",
+  "vi.wikipedia.org",
+]);
 type Resource = {
   id: string;
   title: string;
@@ -89,30 +96,56 @@ async function wiki(
     return cached.data;
   }
   checkWikiQuota(userId);
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(2500),
-    redirect: "error",
-    headers: {
-      "user-agent": "PolyglotStudyLocal/0.1 (educational development)",
-    },
-  });
-  if (
-    !response.ok ||
-    !(response.headers.get("content-type") ?? "").includes("application/json")
-  )
+  let data: WikiPayload;
+  try {
+    const response = await safeFetch(
+      url,
+      {
+        headers: {
+          "user-agent": "PolyglotStudyLocal/0.1 (educational development)",
+        },
+      },
+      { allowedHosts: WIKI_ALLOWED_HOSTS, timeoutMs: 2500 },
+    );
+    if (
+      !response.ok ||
+      !(response.headers.get("content-type") ?? "").includes("application/json") ||
+      !response.body
+    ) {
+      throw new AppError(
+        503,
+        "SEARCH_UNAVAILABLE",
+        "Nguồn tài liệu đang gián đoạn.",
+      );
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    let bytes = 0;
+    let text = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value.byteLength;
+      if (bytes > 524_288) {
+        await reader.cancel().catch(() => {});
+        throw new AppError(
+          503,
+          "SEARCH_UNAVAILABLE",
+          "Nguồn tài liệu vượt giới hạn kích thước.",
+        );
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+    data = JSON.parse(text) as WikiPayload;
+  } catch (err) {
+    if (err instanceof AppError) throw err;
     throw new AppError(
       503,
       "SEARCH_UNAVAILABLE",
       "Nguồn tài liệu đang gián đoạn.",
     );
-  const text = await response.text();
-  if (Buffer.byteLength(text, "utf8") > 524_288)
-    throw new AppError(
-      503,
-      "SEARCH_UNAVAILABLE",
-      "Nguồn tài liệu vượt giới hạn kích thước.",
-    );
-  const data = JSON.parse(text) as WikiPayload;
+  }
   if (wikiCache.size >= WIKI_CACHE_MAX) {
     const oldestKey = wikiCache.keys().next().value;
     if (oldestKey) wikiCache.delete(oldestKey);

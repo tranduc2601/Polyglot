@@ -45,6 +45,43 @@ function extractLocationBlocks(nginxText, prefix) {
   return blocks;
 }
 
+const STATIC_SQL_INTERPOLATIONS = new Set([
+  "savepoint",
+  "candidates",
+  "PUBLIC_USER_COLS",
+  'PUBLIC_USER_COLS.replaceAll("u.", "")',
+  'p.userId === m.user_a ? "ready_a" : "ready_b"',
+  'requestId ? "AND request_id=$2" : ""',
+  'lock ? " FOR UPDATE" : ""',
+  'lock ? " FOR SHARE OF c,l" : ""',
+  'lockHead ? " FOR SHARE OF h" : ""',
+  'lessonId !== undefined ? " AND v.content->>\'id\'=$2" : ""',
+  "MEDIA_LIMITS.signalPage",
+]);
+
+export function auditSqlTemplatesInSource(source, relPath) {
+  const errors = [];
+  const cleaned = stripComments(source);
+  const templateRe = /`([^`]*)`/g;
+  let match;
+  while ((match = templateRe.exec(cleaned)) !== null) {
+    const body = match[1] ?? "";
+    if (!/\$\{/.test(body)) continue;
+    if (!/\b(?:SELECT\b[\s\S]*\bFROM|INSERT\s+INTO|UPDATE\b[\s\S]*\bSET|DELETE\s+FROM|SAVEPOINT)\b/i.test(body)) {
+      continue;
+    }
+    const exprRe = /\$\{([^}]+)\}/g;
+    let exprMatch;
+    while ((exprMatch = exprRe.exec(body)) !== null) {
+      const expr = (exprMatch[1] ?? "").trim();
+      if (!STATIC_SQL_INTERPOLATIONS.has(expr)) {
+        errors.push(`UNSAFE_SQL_INTERPOLATION: ${expr} in ${relPath}`);
+      }
+    }
+  }
+  return errors;
+}
+
 export async function runSecurityConfigAudit(repoRoot = ".") {
   const root = resolve(repoRoot);
   const errors = [];
@@ -61,7 +98,12 @@ export async function runSecurityConfigAudit(repoRoot = ".") {
     ["frame-ancestors 'none'", "nginx CSP frame-ancestors"],
     ["object-src 'none'", "nginx CSP object-src"],
     ["script-src 'self'", "nginx CSP script-src self"],
+    ["base-uri 'none'", "nginx CSP base-uri none"],
+    ["limit_conn_zone", "nginx limit_conn_zone"],
+    ["limit_req_zone", "nginx limit_req_zone"],
     ['proxy_set_header X-Internal-Key ""', "nginx strips external X-Internal-Key"],
+    ['proxy_set_header X-User-ID ""', "nginx strips external X-User-ID"],
+    ['proxy_set_header X-User-Role ""', "nginx strips external X-User-Role"],
   ]) {
     assertIncludes(errors, nginxText, needle, desc);
   }
@@ -75,6 +117,18 @@ export async function runSecurityConfigAudit(repoRoot = ".") {
     }
     if (block.includes("add_header") && !block.includes("Content-Security-Policy")) {
       errors.push("NGINX_HEADER_DROP: /audio location defines add_header without repeating Content-Security-Policy");
+    }
+    if (block.includes("add_header") && !block.includes("Cross-Origin-Opener-Policy same-origin always")) {
+      errors.push("NGINX_HEADER_DROP: /audio location defines add_header without repeating Cross-Origin-Opener-Policy");
+    }
+    if (block.includes("add_header") && !block.includes("Cross-Origin-Resource-Policy same-origin always")) {
+      errors.push("NGINX_HEADER_DROP: /audio location defines add_header without repeating Cross-Origin-Resource-Policy");
+    }
+  }
+  const assetBlocks = extractLocationBlocks(nginxText, "/assets");
+  for (const block of assetBlocks) {
+    if (block.includes("add_header") && !block.includes("Cross-Origin-Opener-Policy same-origin always")) {
+      errors.push("NGINX_HEADER_DROP: /assets location defines add_header without repeating Cross-Origin-Opener-Policy");
     }
   }
   checks.push({ id: "nginx", audioLocations: audioBlocks.length });
@@ -105,6 +159,7 @@ export async function runSecurityConfigAudit(repoRoot = ".") {
   }
   assertIncludes(errors, composeApp, "/usr/share/nginx/html/audio:ro", "compose.app.yaml mounts audio on web");
   assertIncludes(errors, composeApp, "/app/apps/web/public/audio:ro", "compose.app.yaml mounts audio on learning");
+  assertIncludes(errors, composeApp, "http://127.0.0.1:8080/healthz", "compose.app.yaml web healthcheck");
   checks.push({ id: "compose-app" });
 
   // 5. Service Worker privacy invariants
@@ -149,6 +204,26 @@ export async function runSecurityConfigAudit(repoRoot = ".") {
     }
   }
   checks.push({ id: "web-xss-scan", scannedFiles: webFiles.length, allowlistedSvgFilterAssignments });
+
+  // 7. Production TLS template guard
+  const tlsTemplate = await readFile(join(root, "infra/nginx.tls.conf.template"), "utf8");
+  assertIncludes(errors, tlsTemplate, "TLSv1.2 TLSv1.3", "nginx.tls.conf.template enforces TLSv1.2/TLSv1.3");
+  assertIncludes(errors, tlsTemplate, "Strict-Transport-Security", "nginx.tls.conf.template enables HSTS");
+  checks.push({ id: "nginx-tls-template" });
+
+  // 8. Static SQL template interpolation scan across services and packages
+  const sqlRoots = ["apps/identity", "apps/learning", "apps/community", "apps/tutor", "packages"];
+  const sqlFiles = (
+    await Promise.all(sqlRoots.map((dir) => walkFiles(join(root, dir))))
+  )
+    .flat()
+    .filter((f) => /\.(ts|mjs|js)$/i.test(f));
+  for (const file of sqlFiles) {
+    const rawContent = await readFile(file, "utf8");
+    const rel = relative(root, file).replaceAll(sep, "/");
+    errors.push(...auditSqlTemplatesInSource(rawContent, rel));
+  }
+  checks.push({ id: "sql-injection-scan", scannedFiles: sqlFiles.length });
 
   return {
     ok: errors.length === 0,
