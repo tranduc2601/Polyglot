@@ -1,11 +1,15 @@
 import { readFile } from "node:fs/promises";
+import { BoundedLruCache } from "../../packages/runtime/runtime-safety.js";
 import { courses, type ContentLesson } from "./content.js";
 import {
   validateCheckpointBank,
   type CheckpointBank,
 } from "./checkpoint-bank.js";
 
-const rawBankCache = new Map<string, CheckpointBank>();
+const rawBankCache = new BoundedLruCache<string, CheckpointBank>({
+  maxEntries: 64,
+  ttlMs: 30 * 60_000,
+});
 
 export async function loadCheckpointBank(
   courseId: string,
@@ -26,10 +30,6 @@ export async function loadCheckpointBank(
           "utf8",
         ),
       ) as CheckpointBank;
-      if (rawBankCache.size >= 32) {
-        const oldest = rawBankCache.keys().next().value;
-        if (oldest !== undefined) rawBankCache.delete(oldest);
-      }
       rawBankCache.set(variant, bank);
     }
     const selected = {

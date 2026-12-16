@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package polyglot.internal.v1;
+
+// Latency-sensitive internal boundary contract blueprint (Gateway <-> Identity / Learning).
+// Polyglot executes JSON over HTTP/2 keepalive today (see docs/architecture.md §17 ADR);
+// this contract locks field semantics for zero-ambiguity codegen if a gRPC hop is introduced.
+
+service IdentityAuthority {
+  rpc VerifySession (VerifySessionRequest) returns (VerifySessionResponse);
+  rpc VerifyAssertion (VerifyAssertionRequest) returns (VerifyAssertionResponse);
+}
+
+service LearningGrading {
+  rpc CheckActiveExamLock (ActiveExamLockRequest) returns (ActiveExamLockResponse);
+}
+
+message Principal {
+  string user_id = 1;
+  string session_id = 2;
+  string role = 3;
+  string iana_timezone = 4;
+  int32 timezone_revision = 5;
+}
+
+message VerifySessionRequest {
+  string session_token_hash = 1;
+}
+
+message VerifySessionResponse {
+  bool valid = 1;
+  Principal principal = 2;
+}
+
+message VerifyAssertionRequest {
+  string bearer_token = 1;
+}
+
+message VerifyAssertionResponse {
+  bool valid = 1;
+  Principal principal = 2;
+}
+
+message ActiveExamLockRequest {
+  string user_id = 1;
+}
+
+message ActiveExamLockResponse {
+  bool locked = 1;
+  string attempt_id = 2;
+  string mode = 3;
+}

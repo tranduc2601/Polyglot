@@ -14,6 +14,7 @@ import { mediaIceOptionsFromEnv } from "./media-ice.js";
 import type { RankingPreferenceInput } from "../../packages/contracts/ranking.js";
 import { createCommunityObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
+import { createRealtimeHub } from "../../packages/runtime/realtime-webhooks.js";
 import {
   createCommunityMediaStore,
   identityMediaTimezone,
@@ -39,7 +40,11 @@ export async function createCommunityApp({
     ? (media.ice ?? mediaIceOptionsFromEnv())
     : undefined;
   const r = await createCommunityRepository(db),
-    app = createService("community", db, 262144, { internalSecret: secret });
+    app = createService("community", db, 262144, { internalSecret: secret }),
+    realtimeHub = createRealtimeHub();
+  app.addHook("onClose", async () => {
+    realtimeHub.close();
+  });
   const uuid = { type: "string", format: "uuid" };
   const mediaStore = media.enabled
     ? await createCommunityMediaStore(db, {
@@ -136,16 +141,16 @@ export async function createCommunityApp({
       ),
     }),
   );
-  app.get<{ Params: { id: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { after?: string } }>(
     "/v1/rooms/:id/messages",
     {
       schema: {
         ...params,
-        querystring: objectSchema({}, []),
+        querystring: objectSchema({ after: stringSchema(64) }, []),
       },
     },
     async (req) => ({
-      data: await r.messages(principalOf(req, secret), req.params.id, null),
+      data: await r.messages(principalOf(req, secret), req.params.id, req.query.after ?? null),
     }),
   );
   app.post<{
@@ -162,9 +167,55 @@ export async function createCommunityApp({
         }),
       },
     },
-    async (req) => ({
-      data: await r.send(principalOf(req, secret), req.params.id, req.body),
-    }),
+    async (req) => {
+      const sent = await r.send(principalOf(req, secret), req.params.id, req.body);
+      realtimeHub.broadcast(`room:${req.params.id}`, "room_message", sent);
+      return { data: sent };
+    },
+  );
+  app.get<{
+    Params: { id: string };
+    Querystring: { after?: string; mode?: "sse" | "poll"; timeoutMs?: number };
+  }>(
+    "/v1/rooms/:id/events",
+    {
+      schema: {
+        ...params,
+        querystring: objectSchema(
+          {
+            after: { type: "string", pattern: "^[0-9]{1,12}$" },
+            mode: { type: "string", enum: ["sse", "poll"] },
+            timeoutMs: { type: "integer", minimum: 20, maximum: 15000 },
+          },
+          [],
+        ),
+      },
+    },
+    async (req, reply) => {
+      const principal = principalOf(req, secret);
+      await r.match(principal, req.params.id);
+      const afterSeq = req.query.after ? Number(req.query.after) : 0;
+      const accept = String(req.headers.accept ?? "");
+      if (req.query.mode === "sse" || accept.includes("text/event-stream")) {
+        realtimeHub.attachSseStream(req, reply, {
+          channel: `room:${req.params.id}`,
+          userId: principal.userId,
+          afterSeq,
+        });
+        return;
+      }
+      const ac = new AbortController();
+      req.raw.once("close", () => ac.abort());
+      const events = await realtimeHub.waitForChannelEvents(
+        `room:${req.params.id}`,
+        {
+          afterSeq,
+          timeoutMs: req.query.timeoutMs ?? 1000,
+          signal: ac.signal,
+        },
+      );
+      return { data: { events } };
+    },
   );
   app.post<{ Params: { id: string } }>(
     "/v1/rooms/:id/skip",

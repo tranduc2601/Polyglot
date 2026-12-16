@@ -1,0 +1,288 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { monitorEventLoopDelay } from "node:perf_hooks";
+import type { FastifyInstance } from "fastify";
+import { AppError } from "./security.js";
+
+export interface BoundedLruCacheStats {
+  size: number;
+  maxEntries: number;
+  hits: number;
+  misses: number;
+  evictions: number;
+  expirations: number;
+}
+
+/**
+ * Bounded LRU + optional TTL in-memory cache using monotonic `performance.now()`
+ * so clock jumps cannot extend or prematurely expire cached entries.
+ */
+export class BoundedLruCache<K, V> {
+  private readonly entries = new Map<K, { value: V; expiresAt?: number }>();
+  private readonly maxEntries: number;
+  private readonly ttlMs?: number;
+  private readonly now: () => number;
+  private hits = 0;
+  private misses = 0;
+  private evictions = 0;
+  private expirations = 0;
+
+  constructor(options: {
+    maxEntries: number;
+    ttlMs?: number;
+    now?: () => number;
+  }) {
+    this.maxEntries = Math.max(1, Math.trunc(options.maxEntries));
+    this.ttlMs =
+      options.ttlMs !== undefined ? Math.max(1, Math.trunc(options.ttlMs)) : undefined;
+    this.now = options.now ?? (() => performance.now());
+  }
+
+  get(key: K): V | undefined {
+    const entry = this.entries.get(key);
+    if (!entry) {
+      this.misses += 1;
+      return undefined;
+    }
+    if (entry.expiresAt !== undefined && this.now() >= entry.expiresAt) {
+      this.entries.delete(key);
+      this.expirations += 1;
+      this.misses += 1;
+      return undefined;
+    }
+    this.entries.delete(key);
+    this.entries.set(key, entry);
+    this.hits += 1;
+    return entry.value;
+  }
+
+  set(key: K, value: V, customTtlMs?: number): void {
+    if (this.entries.has(key)) {
+      this.entries.delete(key);
+    } else if (this.entries.size >= this.maxEntries) {
+      const oldest = this.entries.keys().next().value;
+      if (oldest !== undefined) {
+        this.entries.delete(oldest);
+        this.evictions += 1;
+      }
+    }
+    const effectiveTtl = customTtlMs ?? this.ttlMs;
+    const expiresAt =
+      effectiveTtl !== undefined ? this.now() + Math.max(1, effectiveTtl) : undefined;
+    this.entries.set(key, { value, expiresAt });
+  }
+
+  has(key: K): boolean {
+    return this.get(key) !== undefined;
+  }
+
+  delete(key: K): boolean {
+    return this.entries.delete(key);
+  }
+
+  clear(): void {
+    this.entries.clear();
+  }
+
+  get size(): number {
+    return this.entries.size;
+  }
+
+  stats(): BoundedLruCacheStats {
+    return {
+      size: this.entries.size,
+      maxEntries: this.maxEntries,
+      hits: this.hits,
+      misses: this.misses,
+      evictions: this.evictions,
+      expirations: this.expirations,
+    };
+  }
+}
+
+export interface RequestContext {
+  requestId: string;
+  traceId: string;
+  service: string;
+  userId?: string;
+  startedAt: number;
+}
+
+export const requestContextStore = new AsyncLocalStorage<RequestContext>();
+
+export function getRequestContext(): RequestContext | undefined {
+  return requestContextStore.getStore();
+}
+
+export function runWithRequestContext<T>(
+  ctx: RequestContext,
+  fn: () => T,
+): T {
+  return requestContextStore.run(ctx, fn);
+}
+
+export interface BackpressureOptions {
+  maxInFlight?: number;
+  maxEventLoopLagMs?: number;
+  maxHeapBytes?: number;
+  retryAfterSeconds?: number;
+  lagWindowMs?: number;
+  enableLoopMonitor?: boolean;
+  heapUsageFn?: () => number;
+  eventLoopLagFn?: () => number;
+}
+
+/**
+ * Runtime load-shedding guard inspecting in-flight concurrency, rolling event-loop delay,
+ * and V8 heap pressure before rejecting excess traffic with `503` + `Retry-After`.
+ */
+export function createBackpressureGuard(options: BackpressureOptions = {}) {
+  const maxInFlight = Math.max(1, Math.trunc(options.maxInFlight ?? (Number(process.env.MAX_IN_FLIGHT) || 512)));
+  const maxEventLoopLagMs = Math.max(5, Number(options.maxEventLoopLagMs ?? (Number(process.env.MAX_EVENT_LOOP_LAG_MS) || 2000)));
+  const defaultHeapMb = Number(process.env.MAX_HEAP_MB) || 1536;
+  const maxHeapBytes = Math.max(1024 * 1024, Math.trunc(options.maxHeapBytes ?? defaultHeapMb * 1024 * 1024));
+  const retryAfterSeconds = Math.max(1, Math.trunc(options.retryAfterSeconds ?? 3));
+  const lagWindowMs = Math.max(1000, Math.trunc(options.lagWindowMs ?? 5000));
+  const heapUsageFn = options.heapUsageFn ?? (() => process.memoryUsage().heapUsed);
+  const customLagFn = options.eventLoopLagFn;
+
+  let inFlight = 0;
+  let shedCount = 0;
+  let windowStartedAt = performance.now();
+  let eld: ReturnType<typeof monitorEventLoopDelay> | null = null;
+  if (options.enableLoopMonitor !== false && !customLagFn) {
+    try {
+      eld = monitorEventLoopDelay({ resolution: 20 });
+      eld.enable();
+    } catch {
+      eld = null;
+    }
+  }
+
+  function sampleLoopLag(): { p99Ms: number; meanMs: number; samples: number } {
+    if (customLagFn) {
+      const value = Math.max(0, Number(customLagFn()) || 0);
+      return { p99Ms: value, meanMs: value, samples: 20 };
+    }
+    if (!eld) return { p99Ms: 0, meanMs: 0, samples: 0 };
+    const now = performance.now();
+    if (now - windowStartedAt >= lagWindowMs) {
+      eld.reset();
+      windowStartedAt = now;
+      return { p99Ms: 0, meanMs: 0, samples: 0 };
+    }
+    if (eld.count === 0) return { p99Ms: 0, meanMs: 0, samples: 0 };
+    const p99 = Number(eld.percentile(99)) / 1e6;
+    const mean = Number(eld.mean) / 1e6;
+    return {
+      p99Ms: Number.isFinite(p99) ? Math.max(0, p99) : 0,
+      meanMs: Number.isFinite(mean) ? Math.max(0, mean) : 0,
+      samples: eld.count,
+    };
+  }
+
+  function eventLoopLagMs(): number {
+    return sampleLoopLag().p99Ms;
+  }
+
+  function tryEnter():
+    | { admitted: true; release: () => void }
+    | { admitted: false; reason: string; retryAfterSeconds: number } {
+    if (inFlight >= maxInFlight) {
+      shedCount += 1;
+      return { admitted: false, reason: "max_in_flight", retryAfterSeconds };
+    }
+    const heap = heapUsageFn();
+    if (heap > maxHeapBytes) {
+      shedCount += 1;
+      return { admitted: false, reason: "heap_pressure", retryAfterSeconds };
+    }
+    if (customLagFn) {
+      if (sampleLoopLag().p99Ms > maxEventLoopLagMs) {
+        shedCount += 1;
+        return { admitted: false, reason: "event_loop_lag", retryAfterSeconds };
+      }
+    } else {
+      const lag = sampleLoopLag();
+      // Require sustained overload within the active rolling window so single startup/GC jitter cannot poison future traffic.
+      if (
+        lag.samples >= 20 &&
+        lag.p99Ms > maxEventLoopLagMs &&
+        lag.meanMs >= maxEventLoopLagMs * 0.5
+      ) {
+        shedCount += 1;
+        return { admitted: false, reason: "event_loop_lag", retryAfterSeconds };
+      }
+    }
+    inFlight += 1;
+    let released = false;
+    return {
+      admitted: true,
+      release: () => {
+        if (released) return;
+        released = true;
+        inFlight = Math.max(0, inFlight - 1);
+      },
+    };
+  }
+
+  return {
+    tryEnter,
+    metrics: () => ({
+      inFlight,
+      shedCount,
+      heapUsedBytes: heapUsageFn(),
+      eventLoopLagMs: Number(eventLoopLagMs().toFixed(2)),
+    }),
+    close: () => {
+      if (eld) {
+        try {
+          eld.disable();
+        } catch {}
+        eld = null;
+      }
+    },
+  };
+}
+
+/** Attaches Backpressure load shedding globally on Fastify (always bypassing `/health/*` probes). */
+export function installBackpressureGuard(
+  app: FastifyInstance,
+  options: BackpressureOptions = {},
+) {
+  const guard = createBackpressureGuard(options);
+  const activeReleases = new WeakMap<object, () => void>();
+
+  app.addHook("onRequest", async (request, reply) => {
+    const rawPath = (request.raw.url ?? request.url).split("?")[0] ?? "/";
+    if (rawPath === "/health/live" || rawPath === "/health/ready" || rawPath === "/healthz") {
+      return;
+    }
+    const gate = guard.tryEnter();
+    if (!gate.admitted) {
+      reply.header("retry-after", String(gate.retryAfterSeconds));
+      throw new AppError(
+        503,
+        "SERVICE_OVERLOADED",
+        "Hệ thống đang quá tải tạm thời. Vui lòng thử lại sau.",
+        { reason: gate.reason, retryAfterSeconds: gate.retryAfterSeconds },
+      );
+    }
+    activeReleases.set(request, gate.release);
+  });
+
+  app.addHook("onResponse", async (request) => {
+    activeReleases.get(request)?.();
+    activeReleases.delete(request);
+  });
+
+  app.addHook("onError", async (request) => {
+    activeReleases.get(request)?.();
+    activeReleases.delete(request);
+  });
+
+  app.addHook("onClose", async () => {
+    guard.close();
+  });
+
+  return guard;
+}

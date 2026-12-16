@@ -13,42 +13,13 @@ import type { User } from "../../packages/contracts/index.js";
 import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
 import { installGatewayShield } from "./shield.js";
 import { gatewayFingerprint } from "./fingerprint.js";
-import { isSafeToRetryMethod, withRetry } from "../../packages/runtime/resilience.js";
+import { CircuitBreaker, resilientFetch } from "../../packages/runtime/resilience.js";
 import {
   appendVaryHeader as appendVary,
   createCorsOriginAllowlist,
   enforceEdgeCsrfAndCors,
 } from "../../packages/runtime/edge-security.js";
 import type { FastifyRequest } from "fastify";
-
-class UpstreamBreaker {
-  private failures = 0;
-  private openUntil = 0;
-  private halfOpenProbeActive = false;
-  constructor(
-    private readonly failureThreshold = 5,
-    private readonly cooldownMs = 10_000,
-  ) {}
-  canAttempt(now = Date.now()): boolean {
-    if (this.failures < this.failureThreshold) return true;
-    if (now < this.openUntil) return false;
-    if (this.halfOpenProbeActive) return false;
-    this.halfOpenProbeActive = true;
-    return true;
-  }
-  recordSuccess(): void {
-    this.failures = 0;
-    this.openUntil = 0;
-    this.halfOpenProbeActive = false;
-  }
-  recordFailure(now = Date.now()): void {
-    this.halfOpenProbeActive = false;
-    this.failures += 1;
-    if (this.failures >= this.failureThreshold) {
-      this.openUntil = now + this.cooldownMs;
-    }
-  }
-}
 
 const ETAG_CACHEABLE_GET_RE =
   /^\/api\/v1\/(?:courses|capabilities|tutor\/product-help|lessons\/search)(?:$|\?)/;
@@ -120,11 +91,11 @@ export function createGatewayApp(options: {
   });
   const shield = installGatewayShield(app);
   const breakerCooldown = options.breakerCooldownMs ?? 10_000;
-  const upstreamBreakers = new Map<string, UpstreamBreaker>();
+  const upstreamBreakers = new Map<string, CircuitBreaker>();
   const breakerFor = (service: string) => {
     let b = upstreamBreakers.get(service);
     if (!b) {
-      b = new UpstreamBreaker(5, breakerCooldown);
+      b = new CircuitBreaker({ failureThreshold: 5, cooldownMs: breakerCooldown });
       upstreamBreakers.set(service, b);
     }
     return b;
@@ -222,13 +193,6 @@ export function createGatewayApp(options: {
         "Chức năng này chưa sẵn sàng.",
       );
     const breaker = breakerFor(String(service));
-    if (!breaker.canAttempt()) {
-      throw new AppError(
-        503,
-        "SERVICE_UNAVAILABLE",
-        "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
-      );
-    }
     const completed = request ? shield.begin(request) : () => {};
     const pathname = path.split("?")[0]!;
     const timeoutMs =
@@ -247,46 +211,38 @@ export function createGatewayApp(options: {
             ? 10000
             : 5000;
     try {
-      const canRetry = isSafeToRetryMethod(method, Boolean(headers["idempotency-key"]));
-      const outcome = await withRetry(
-        async () => {
-          const response = await fetch(`${base}${path}`, {
-            method,
-            signal: AbortSignal.any([
-              AbortSignal.timeout(timeoutMs),
-              ...(clientSignal ? [clientSignal] : []),
-            ]),
-            redirect: "error",
-            headers: {
-              ...headers,
-              ...(request ? { "x-request-id": request.id } : {}),
-              ...(body === undefined ? {} : { "content-type": "application/json" }),
-            },
-            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-          });
-          const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
-          const rawBody = Buffer.from(await response.arrayBuffer());
-          return {
-            status: response.status,
-            retryAfter: response.headers.get("retry-after"),
-            contentType,
-            rawBody,
-          };
+      const response = await resilientFetch(
+        `${base}${path}`,
+        {
+          method,
+          signal: clientSignal,
+          redirect: "error",
+          headers: {
+            ...headers,
+            ...(request ? { "x-request-id": request.id } : {}),
+            ...(body === undefined ? {} : { "content-type": "application/json" }),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         },
         {
-          maxRetries: canRetry ? 1 : 0,
+          timeoutMs,
+          maxRetries: 1,
           baseDelayMs: 60,
           maxDelayMs: 180,
-          signal: clientSignal,
-          shouldRetry: (_res, err) =>
-            canRetry && err !== undefined && !clientSignal?.aborted,
+          breaker,
+          idempotencyKey: headers["idempotency-key"],
+          retryStatuses: new Set(),
         },
       );
-      if (outcome.status === 502 || outcome.status === 503 || outcome.status === 504) breaker.recordFailure();
-      else breaker.recordSuccess();
-      return outcome;
+      const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
+      const rawBody = Buffer.from(await response.arrayBuffer());
+      return {
+        status: response.status,
+        retryAfter: response.headers.get("retry-after"),
+        contentType,
+        rawBody,
+      };
     } catch (error) {
-      if (!clientSignal?.aborted) breaker.recordFailure();
       app.log.warn(
         {
           service,

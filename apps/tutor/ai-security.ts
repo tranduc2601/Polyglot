@@ -91,44 +91,21 @@ export function sanitizeTutorPayloadForExternalAi<T>(payload: T): T {
   return payload;
 }
 
-export interface CircuitBreakerOptions {
-  failureThreshold?: number;
-  cooldownMs?: number;
-  now?: () => number;
-}
+import {
+  CircuitBreaker as SharedCircuitBreaker,
+  type CircuitBreakerOptions,
+} from "../../packages/runtime/resilience.js";
 
-export class CircuitBreaker {
-  private readonly failureThreshold: number;
-  private readonly cooldownMs: number;
-  private readonly now: () => number;
-  private failures = 0;
-  private openUntil = 0;
+export type { CircuitBreakerOptions };
 
+/** Tutor-default CircuitBreaker delegating to shared monotonic `packages/runtime/resilience.ts`. */
+export class CircuitBreaker extends SharedCircuitBreaker {
   constructor(options: CircuitBreakerOptions = {}) {
-    this.failureThreshold = Math.max(1, options.failureThreshold ?? 3);
-    this.cooldownMs = Math.max(100, options.cooldownMs ?? 30_000);
-    this.now = options.now ?? (() => Date.now());
-  }
-
-  canAttempt(): boolean {
-    if (this.failures < this.failureThreshold) return true;
-    return this.now() >= this.openUntil;
-  }
-
-  recordSuccess(): void {
-    this.failures = 0;
-    this.openUntil = 0;
-  }
-
-  recordFailure(): void {
-    this.failures += 1;
-    if (this.failures >= this.failureThreshold) {
-      this.openUntil = this.now() + this.cooldownMs;
-    }
-  }
-
-  state(): "closed" | "open" | "half_open" {
-    if (this.failures < this.failureThreshold) return "closed";
-    return this.now() >= this.openUntil ? "half_open" : "open";
+    super({
+      failureThreshold: options.failureThreshold ?? 3,
+      cooldownMs: options.cooldownMs ?? 30_000,
+      halfOpenSuccesses: options.halfOpenSuccesses ?? 1,
+      now: options.now,
+    });
   }
 }

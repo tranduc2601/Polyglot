@@ -1,8 +1,10 @@
 import Fastify, {
+  type FastifyReply,
   type FastifyRequest,
   type FastifyInstance,
   type FastifyServerOptions,
 } from "fastify";
+import { randomUUID } from "node:crypto";
 import type { Database } from "./database.js";
 import {
   AppError,
@@ -21,6 +23,12 @@ import {
   requireInternalServiceAccess,
   requireRoles,
 } from "./iam.js";
+import {
+  getRequestContext,
+  installBackpressureGuard,
+  requestContextStore,
+  type BackpressureOptions,
+} from "./runtime-safety.js";
 
 export interface ServiceOptions {
   trustProxy?: FastifyServerOptions["trustProxy"];
@@ -28,6 +36,21 @@ export interface ServiceOptions {
   requestTimeout?: number;
   internalSecret?: string;
   stripExternalHeaders?: boolean;
+  backpressure?: BackpressureOptions;
+}
+
+export { getRequestContext };
+
+/** Marks a versioned HTTP route deprecated using standard RFC Deprecation & Sunset headers. */
+export function markRouteDeprecated(
+  reply: FastifyReply,
+  options: { sunsetIso: string; successorPath?: string },
+): void {
+  reply.header("deprecation", "true");
+  reply.header("sunset", new Date(options.sunsetIso).toUTCString());
+  if (options.successorPath) {
+    reply.header("link", `<${options.successorPath}>; rel="successor-version"`);
+  }
 }
 
 export function createService(
@@ -69,6 +92,20 @@ export function createService(
     ajv: { customOptions: { removeAdditional: false } },
   };
   const app = Fastify(fastifyOptions);
+  app.addHook("onRequest", async (request) => {
+    const traceHeader = request.headers["x-trace-id"];
+    const traceId = typeof traceHeader === "string" && traceHeader.trim() ? traceHeader.trim() : randomUUID();
+    requestContextStore.enterWith({
+      requestId: request.id,
+      traceId,
+      service: name,
+      startedAt: performance.now(),
+    });
+  });
+  installBackpressureGuard(app, {
+    enableLoopMonitor: db?.mode !== "embedded",
+    ...options.backpressure,
+  });
   installEdgeWaf(app, { stripExternalHeaders: options.stripExternalHeaders });
   app.setErrorHandler((error, request, reply) => {
     const locale = requestLocale(request.headers["accept-language"]);
@@ -275,6 +312,10 @@ export function createService(
   app.addHook("onSend", async (request, reply, payload) => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       if (!reply.hasHeader(name)) reply.header(name, value);
+    }
+    const rawPath = (request.raw.url ?? request.url).split("?")[0] ?? "/";
+    if ((rawPath.startsWith("/api/v1/") || rawPath.startsWith("/v1/")) && !reply.hasHeader("x-api-version")) {
+      reply.header("x-api-version", "1");
     }
     if (!reply.hasHeader("x-request-id")) reply.header("x-request-id", request.id);
     if (!reply.hasHeader("server-timing")) {
