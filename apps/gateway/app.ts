@@ -335,7 +335,7 @@ export function createGatewayApp(options: {
       "/v1/auth/session",
       "POST",
       { token },
-      { "x-internal-key": options.secret },
+      { "x-internal-key": options.secret, "x-service-name": "gateway" },
       undefined,
       request,
     );
@@ -415,6 +415,7 @@ export function createGatewayApp(options: {
             ? {
                 "x-client-ip": request.ip,
                 "x-internal-key": options.secret,
+                "x-service-name": "gateway",
               }
             : {}),
         },
@@ -431,7 +432,7 @@ export function createGatewayApp(options: {
         try {
           shield.user(request, reply, data.user.id);
         } catch (error) {
-          const revoked = await call("identity", "/v1/auth/logout", "POST", { token: data.sessionToken }, { "x-internal-key": options.secret }, undefined, request);
+          const revoked = await call("identity", "/v1/auth/logout", "POST", { token: data.sessionToken }, { "x-internal-key": options.secret, "x-service-name": "gateway" }, undefined, request);
           if (revoked.status >= 300)
             throw new AppError(503, "SERVICE_UNAVAILABLE", "Session cleanup is temporarily unavailable.");
           throw error;
@@ -454,7 +455,7 @@ export function createGatewayApp(options: {
         } catch (error) {
           if (!(error instanceof AppError && error.status === 401)) throw error;
         }
-        await call("identity", "/v1/auth/logout", "POST", { token }, { "x-internal-key": options.secret }, undefined, request);
+        await call("identity", "/v1/auth/logout", "POST", { token }, { "x-internal-key": options.secret, "x-service-name": "gateway" }, undefined, request);
       }
       reply.header(
         "set-cookie",

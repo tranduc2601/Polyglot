@@ -63,16 +63,27 @@ async function emitIdentityAudit(
 ) {
   if (!identityUrl) return;
   try {
-    await fetch(`${identityUrl.replace(/\/+$/, "")}/v1/internal/audit`, {
+    const res = await fetch(`${identityUrl.replace(/\/+$/, "")}/v1/internal/audit`, {
       method: "POST",
+      redirect: "error",
       headers: {
         "content-type": "application/json",
         "x-internal-key": secret,
+        "x-service-name": "learning",
       },
       body: JSON.stringify({ actor, target, action }),
       signal: AbortSignal.timeout(2000),
     });
-  } catch {}
+    if (!res.ok) {
+      process.stderr.write(
+        `${JSON.stringify({ ts: new Date().toISOString(), level: "warn", service: "learning", event: "exam_devtools_audit_failed", status: res.status })}\n`,
+      );
+    }
+  } catch (err) {
+    process.stderr.write(
+      `${JSON.stringify({ ts: new Date().toISOString(), level: "warn", service: "learning", event: "exam_devtools_audit_error", message: err instanceof Error ? err.message : String(err) })}\n`,
+    );
+  }
 }
 
 export async function registerExamDevToolsRoutes(

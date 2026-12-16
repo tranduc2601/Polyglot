@@ -1,10 +1,11 @@
 import { resolve } from "node:path";
 import { openDatabase } from "../packages/runtime/database.js";
 import {
-  assertSafeInternalServiceUrl,
   readSecretEnv,
   readSecretRotationSet,
+  validateServiceSecrets,
 } from "../packages/runtime/secrets.js";
+import { assertInternalServiceTransport } from "../packages/runtime/tls.js";
 import { parseTrustedProxyCidrs } from "../packages/runtime/edge-security.js";
 
 function logServiceEvent(
@@ -29,8 +30,10 @@ const ports: Record<string, number> = {
 if (!name || !ports[name])
   throw new Error("Choose identity, learning, community, tutor or gateway.");
 const serviceName: string = name;
+const validatedSecrets = validateServiceSecrets({ service: serviceName, requireDbUrl: false });
 const secrets = readSecretRotationSet("INTERNAL_SECRET", "INTERNAL_SECRET_PREVIOUS", 32);
 const secret = secrets[0]!;
+const previousSecrets = validatedSecrets.internalSecrets.slice(1);
 const dbUrl =
   name === "gateway"
     ? undefined
@@ -61,13 +64,14 @@ const services = Object.fromEntries(
     const url =
       process.env[`${service.toUpperCase()}_URL`] ??
       `http://127.0.0.1:${ports[service]}`;
-    assertSafeInternalServiceUrl(url, `${service.toUpperCase()}_URL`);
+    assertInternalServiceTransport(url, { label: `${service.toUpperCase()}_URL` });
     return [service, url];
   }),
 );
 const app = await factory({
   db,
   secret,
+  previousSecrets,
   origin: process.env.WEB_ORIGIN ?? "http://localhost:5173",
   extraOrigins,
   enableHttps,

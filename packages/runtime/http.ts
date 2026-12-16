@@ -15,6 +15,12 @@ import { errorMessage, requestLocale } from "../contracts/errors.js";
 import { getReleaseMetadata } from "../contracts/release.js";
 import { installEdgeWaf } from "./edge-security.js";
 import { SECURITY_HEADERS } from "./security-headers.js";
+import {
+  assertResourceOwnership,
+  assertRoomMembership,
+  requireInternalServiceAccess,
+  requireRoles,
+} from "./iam.js";
 
 export interface ServiceOptions {
   trustProxy?: FastifyServerOptions["trustProxy"];
@@ -456,16 +462,17 @@ export function principalOf(
     throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
   return principal;
 }
+export {
+  assertResourceOwnership,
+  assertRoomMembership,
+  requireInternalServiceAccess,
+  requireRoles,
+};
 export function requireRole(
   principal: Principal,
   role: "admin" | "editor",
 ): void {
-  if (principal.role !== "admin" && principal.role !== role)
-    throw new AppError(
-      403,
-      "FORBIDDEN",
-      "Bạn không có quyền thực hiện thao tác này.",
-    );
+  requireRoles(principal, role);
 }
 export const objectSchema = (
   properties: Record<string, unknown>,

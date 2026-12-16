@@ -5,35 +5,75 @@ import {
   authorizeRequests,
   objectSchema,
   principalOf,
+  requireInternalServiceAccess,
   requireRole,
   stringSchema,
 } from "../../packages/runtime/http.js";
-import { AppError, constantTimeEqual } from "../../packages/runtime/security.js";
+import { AppError, constantTimeEqual, hashToken } from "../../packages/runtime/security.js";
+import {
+  createEncryptionKeyRingFromEnv,
+  type EncryptionKeyRing,
+} from "../../packages/runtime/crypto-at-rest.js";
+import { createJwtKeyRingFromEnv, type JwtKeyRing } from "../../packages/runtime/jwt.js";
+import {
+  loadOAuthProvidersFromEnv,
+  type OAuthCodeExchanger,
+  type OAuthProviderConfig,
+} from "../../packages/runtime/oauth.js";
 import { createIdentityRepository } from "./repository.js";
+import { createIdentityTokenStore } from "./tokens.js";
+import { createIdentityOAuthStore } from "./oauth.js";
 import type { ThemeMode, PresentationMode, User } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
 
 export async function createIdentityApp({
   db,
   secret,
+  previousSecrets = [],
   requireInternalLogout,
+  jwtKeyRing,
+  encryptionKeyRing,
+  oauthProviders,
+  oauthExchanger,
 }: {
   db: Database;
   secret: string;
+  previousSecrets?: readonly string[];
   requireInternalLogout?: boolean;
+  jwtKeyRing?: JwtKeyRing;
+  encryptionKeyRing?: EncryptionKeyRing;
+  oauthProviders?: ReadonlyMap<string, OAuthProviderConfig>;
+  oauthExchanger?: OAuthCodeExchanger;
 }) {
+  const internalSecrets = [secret, ...previousSecrets].filter(Boolean);
+  // shortcut: allow legacy unit-test fixtures passing short dummy `secret` in non-prod to derive a 64-hex dev fallback; production enforces full 32+ char entropy via validateServiceSecrets/createJwtKeyRingFromEnv.
+  const devFallbacks =
+    process.env.NODE_ENV === "production"
+      ? internalSecrets
+      : internalSecrets.map((s) => (s.length >= 32 ? s : hashToken(`polyglot-dev:${s}`)));
+  const activeJwtRing =
+    jwtKeyRing ?? createJwtKeyRingFromEnv(process.env, devFallbacks);
+  const activeEncRing =
+    encryptionKeyRing ?? createEncryptionKeyRingFromEnv(process.env, devFallbacks[0]);
+  const activeOAuthProviders =
+    oauthProviders ?? loadOAuthProvidersFromEnv(process.env);
   const repository = await createIdentityRepository(db);
+  const tokenStore = await createIdentityTokenStore(db);
+  const oauthStore = await createIdentityOAuthStore(
+    db,
+    activeOAuthProviders,
+    activeEncRing,
+    oauthExchanger,
+  );
   const app = createService("identity", db, 262144, { internalSecret: secret });
   const requestUsers = new WeakMap<FastifyRequest, User>();
-  app.addHook("preHandler", async (request) => {
-    if (!request.headers.authorization) return;
-    const p = principalOf(request, secret);
-    const user = await repository.current(p);
-    requestUsers.set(request, user);
-  });
   authorizeRequests(app, secret, async (p) => {
     const user = await repository.current(p);
     return { ...p, role: user.role, ianaTimezone: user.timezone, timezoneRevision: user.timezoneRevision ?? 0 };
+  });
+  app.addHook("preHandler", async (request) => {
+    if (!request.headers.authorization || request.url !== "/v1/me") return;
+    // Note: authorizeRequests already verified principal & loaded active session; cache only on /v1/me when needed
   });
   app.get("/v1/auth/assertion", async (request) => ({
     data: principalOf(request, secret),
@@ -127,14 +167,9 @@ export async function createIdentityApp({
     "/v1/auth/session",
     { schema: { body: objectSchema({ token: stringSchema(128) }) } },
     async (request) => {
-      const internalKey = request.headers["x-internal-key"];
-      if (
-        !constantTimeEqual(
-          typeof internalKey === "string" ? internalKey : undefined,
-          secret,
-        )
-      )
-        throw new AppError(403, "FORBIDDEN", "Internal access required.");
+      requireInternalServiceAccess(request.headers, internalSecrets, {
+        allowedCallers: ["gateway"],
+      });
       return { data: await repository.inspect(request.body.token) };
     },
   );
@@ -147,22 +182,108 @@ export async function createIdentityApp({
         requireInternalLogout ??
         (process.env.NODE_ENV === "production" ||
           process.env.IDENTITY_REQUIRE_INTERNAL_LOGOUT === "1");
-      if (
-        (enforceLogoutKey || internalKey !== undefined) &&
-        !constantTimeEqual(
-          typeof internalKey === "string" ? internalKey : undefined,
-          secret,
-        )
-      ) {
-        throw new AppError(403, "FORBIDDEN", "Internal access required.");
+      if (enforceLogoutKey || internalKey !== undefined) {
+        requireInternalServiceAccess(request.headers, internalSecrets, {
+          allowedCallers: ["gateway"],
+        });
       }
       await repository.logout(request.body.token);
       return { data: { loggedOut: true } };
     },
   );
+  app.post<{ Body: { ttlSeconds?: number } }>(
+    "/v1/auth/token/issue",
+    {
+      schema: {
+        body: {
+          ...objectSchema({ ttlSeconds: { type: "integer", minimum: 60, maximum: 3600 } }, []),
+        },
+      },
+    },
+    async (request) => ({
+      data: await tokenStore.issueTokenPair(principalOf(request, secret), activeJwtRing, {
+        ttlSeconds: request.body?.ttlSeconds,
+      }),
+    }),
+  );
+  app.post<{ Body: { refreshToken: string; ttlSeconds?: number } }>(
+    "/v1/auth/token/refresh",
+    {
+      schema: {
+        body: objectSchema(
+          {
+            refreshToken: stringSchema(256, 16),
+            ttlSeconds: { type: "integer", minimum: 60, maximum: 3600 },
+          },
+          ["refreshToken"],
+        ),
+      },
+    },
+    async (request) => ({
+      data: await tokenStore.rotateRefreshToken(request.body.refreshToken, activeJwtRing, {
+        ttlSeconds: request.body.ttlSeconds,
+      }),
+    }),
+  );
+  app.get("/v1/auth/oauth/providers", async () => ({
+    data: { providers: oauthStore.listProviders() },
+  }));
+  app.post<{ Params: { provider: string } }>(
+    "/v1/auth/oauth/:provider/start",
+    { schema: { params: objectSchema({ provider: stringSchema(32, 2) }) } },
+    async (request) => ({
+      data: await oauthStore.startAuthorization(request.params.provider),
+    }),
+  );
+  app.post<{
+    Params: { provider: string };
+    Body: { state: string; code: string };
+  }>(
+    "/v1/auth/oauth/:provider/callback",
+    {
+      schema: {
+        params: objectSchema({ provider: stringSchema(32, 2) }),
+        body: objectSchema({
+          state: stringSchema(256, 8),
+          code: stringSchema(512, 4),
+        }),
+      },
+    },
+    async (request) => ({
+      data: await oauthStore.completeCallback({
+        providerId: request.params.provider,
+        state: request.body.state,
+        code: request.body.code,
+      }),
+    }),
+  );
   app.get("/v1/me", async (request) => ({
     data: requestUsers.get(request) ?? (await repository.current(principalOf(request, secret))),
   }));
+  app.get("/v1/me/sessions", async (request) => ({
+    data: await repository.sessions(principalOf(request, secret)),
+  }));
+  app.delete<{ Params: { id: string } }>(
+    "/v1/me/sessions/:id",
+    { schema: { params: objectSchema({ id: { type: "string", format: "uuid" } }) } },
+    async (request) => ({
+      data: await repository.revokeSession(principalOf(request, secret), request.params.id),
+    }),
+  );
+  app.post<{ Body: { currentPassword: string; newPassword: string } }>(
+    "/v1/me/password",
+    {
+      schema: {
+        body: objectSchema({
+          currentPassword: stringSchema(256, 1),
+          newPassword: stringSchema(256, 10),
+        }),
+      },
+    },
+    async (request) => ({
+      data: await repository.changePassword(principalOf(request, secret), request.body),
+    }),
+  );
   app.patch<{
     Body: {
       uiLocale?: string;
@@ -225,15 +346,9 @@ export async function createIdentityApp({
       },
     },
     async (request) => {
-      const internalKey = request.headers["x-internal-key"];
-      if (
-        !constantTimeEqual(
-          typeof internalKey === "string" ? internalKey : undefined,
-          secret,
-        )
-      ) {
-        throw new AppError(403, "FORBIDDEN", "Internal access required.");
-      }
+      requireInternalServiceAccess(request.headers, internalSecrets, {
+        allowedCallers: ["learning", "gateway"],
+      });
       await repository.recordInternalAudit(
         request.body.actor,
         request.body.target,

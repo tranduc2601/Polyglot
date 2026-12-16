@@ -82,6 +82,24 @@ export function auditSqlTemplatesInSource(source, relPath) {
   return errors;
 }
 
+export function scanTrackedSecretsInSource(source, relPath) {
+  const errors = [];
+  const rules = [
+    { name: "openai_key", re: /\bsk-(?:proj-)?[A-Za-z0-9_-]{24,}\b/ },
+    { name: "github_pat", re: /\b(?:ghp|gho|ghu|ghs)_[A-Za-z0-9]{30,}\b/ },
+    { name: "aws_access_key", re: /\bAKIA[0-9A-Z]{16}\b/ },
+    { name: "stripe_live_key", re: /\bsk_live_[A-Za-z0-9]{20,}\b/ },
+    { name: "slack_token", re: /\bxox[baprs]-[A-Za-z0-9-]{12,}\b/ },
+    { name: "private_key_block", re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/ },
+  ];
+  for (const rule of rules) {
+    if (rule.re.test(source)) {
+      errors.push(`HARDCODED_SECRET_FOUND: ${rule.name} in ${relPath}`);
+    }
+  }
+  return errors;
+}
+
 export async function runSecurityConfigAudit(repoRoot = ".") {
   const root = resolve(repoRoot);
   const errors = [];
@@ -224,6 +242,36 @@ export async function runSecurityConfigAudit(repoRoot = ".") {
     errors.push(...auditSqlTemplatesInSource(rawContent, rel));
   }
   checks.push({ id: "sql-injection-scan", scannedFiles: sqlFiles.length });
+
+  // 9. Tracked secrets scan & .gitignore safety rules
+  const gitignoreText = await readFile(join(root, ".gitignore"), "utf8");
+  for (const pattern of [".env", ".env.*", ".data/", "backups/", "*.pem", "*.key", "*.p12", "*.pfx", "*.dump"]) {
+    assertIncludes(errors, gitignoreText, pattern, `.gitignore ignores ${pattern}`);
+  }
+  const secretScanRoots = ["apps", "packages", "infra", "scripts"];
+  const secretScanFiles = (
+    await Promise.all(secretScanRoots.map((dir) => walkFiles(join(root, dir))))
+  )
+    .flat()
+    .filter((f) => /\.(ts|tsx|mts|js|mjs|cjs|json|ya?ml|conf|sh|sql)$/i.test(f));
+  const scannerSelfAllowlist = new Set([
+    "scripts/audit-security-config.mjs",
+    "scripts/ci-guardrails.mjs",
+  ]);
+  for (const file of secretScanFiles) {
+    const rel = relative(root, file).replaceAll(sep, "/");
+    if (scannerSelfAllowlist.has(rel)) continue;
+    const rawContent = await readFile(file, "utf8");
+    errors.push(...scanTrackedSecretsInSource(rawContent, rel));
+  }
+  checks.push({ id: "secrets-and-gitignore", scannedFiles: secretScanFiles.length });
+
+  // 10. Least-privilege PostgreSQL role blueprint
+  const pgLpSql = await readFile(join(root, "infra/postgres-least-privilege.sql"), "utf8");
+  assertIncludes(errors, pgLpSql, "NOSUPERUSER", "postgres-least-privilege.sql enforces NOSUPERUSER");
+  assertIncludes(errors, pgLpSql, "REVOKE CREATE ON SCHEMA public", "postgres-least-privilege.sql locks public schema DDL");
+  assertIncludes(errors, pgLpSql, "SELECT, INSERT, UPDATE, DELETE", "postgres-least-privilege.sql restricts runtime to DML");
+  checks.push({ id: "postgres-least-privilege" });
 
   return {
     ok: errors.length === 0,
