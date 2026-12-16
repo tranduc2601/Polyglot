@@ -105,6 +105,8 @@ export interface RequestContext {
   service: string;
   userId?: string;
   startedAt: number;
+  dbMs?: number;
+  dbQueries?: number;
 }
 
 export const requestContextStore = new AsyncLocalStorage<RequestContext>();
@@ -118,6 +120,14 @@ export function runWithRequestContext<T>(
   fn: () => T,
 ): T {
   return requestContextStore.run(ctx, fn);
+}
+
+/** Records a completed database query duration onto the active request context if present. */
+export function recordRequestDbTime(durationMs: number): void {
+  const ctx = requestContextStore.getStore();
+  if (!ctx || !Number.isFinite(durationMs) || durationMs < 0) return;
+  ctx.dbMs = (ctx.dbMs ?? 0) + durationMs;
+  ctx.dbQueries = (ctx.dbQueries ?? 0) + 1;
 }
 
 export interface BackpressureOptions {

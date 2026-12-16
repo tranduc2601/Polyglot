@@ -8,6 +8,7 @@ export type SpeechProvider = ((input: {
   wav: string;
   language: string;
   signal: AbortSignal;
+  userId?: string;
 }) => Promise<{
   transcript: string;
   engine: string;
@@ -23,6 +24,8 @@ const hashes: Record<string, string> = {
   "silero_vad.onnx":
     "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6",
 };
+const verifiedSpeechChecks = new Map<string, boolean>();
+
 export function localSpeechProvider(config?: {
   python?: string;
 }): SpeechProvider | undefined {
@@ -33,22 +36,32 @@ export function localSpeechProvider(config?: {
     resolve(".data/tools/audio-python/python.exe");
   const models = resolve(".data/speech-models"),
     worker = resolve("scripts/transcribe-speech.py");
-  if (!existsSync(python) || !existsSync(worker)) return;
-  for (const [path, hash] of Object.entries(hashes)) {
-    const file = join(models, path);
-    if (
-      !existsSync(file) ||
-      createHash("sha256").update(readFileSync(file)).digest("hex") !== hash
-    )
+  const cachedReady = verifiedSpeechChecks.get(python);
+  if (cachedReady === false) return;
+  if (cachedReady === undefined) {
+    if (!existsSync(python) || !existsSync(worker)) {
+      verifiedSpeechChecks.set(python, false);
       return;
+    }
+    for (const [path, hash] of Object.entries(hashes)) {
+      const file = join(models, path);
+      if (
+        !existsSync(file) ||
+        createHash("sha256").update(readFileSync(file)).digest("hex") !== hash
+      ) {
+        verifiedSpeechChecks.set(python, false);
+        return;
+      }
+    }
+    const check = spawnSync(python, ["-X", "utf8", worker, "--check"], {
+      windowsHide: true,
+      timeout: 5000,
+      maxBuffer: 4096,
+    });
+    const ok = check.status === 0 && check.stdout.toString().includes('"ready": true');
+    verifiedSpeechChecks.set(python, ok);
+    if (!ok) return;
   }
-  const check = spawnSync(python, ["-X", "utf8", worker, "--check"], {
-    windowsHide: true,
-    timeout: 5000,
-    maxBuffer: 4096,
-  });
-  if (check.status !== 0 || !check.stdout.toString().includes('"ready": true'))
-    return;
   return (input) =>
     new Promise((resolveResult, reject) => {
       if (input.signal.aborted)

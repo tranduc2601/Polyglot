@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 import { buildPostgresSslConfig } from "./tls.js";
+import { recordRequestDbTime } from "./runtime-safety.js";
 
 export interface QueryResult<T> {
   rows: T[];
@@ -311,7 +312,9 @@ export async function openDatabase(options: {
     const runPoolQuery = async <T>(targetPool: pg.Pool, sql: string, parameters: unknown[] = []) => {
       const started = performance.now();
       const result = await targetPool.query(sql, parameters);
-      const durationMs = Math.round(performance.now() - started);
+      const elapsedMs = performance.now() - started;
+      recordRequestDbTime(elapsedMs);
+      const durationMs = Math.round(elapsedMs);
       if (durationMs >= slowQueryMs) {
         logDbEvent("warn", "db_slow_query", options.name, {
           durationMs,
@@ -371,7 +374,9 @@ export async function openDatabase(options: {
           await connection.query(sql);
         },
         query: async <T>(sql: string, parameters: unknown[] = []) => {
+          const started = performance.now();
           const response = await connection.query(sql, parameters);
+          recordRequestDbTime(performance.now() - started);
           return {
             rows: response.rows as T[],
             rowCount: response.rowCount ?? 0,
@@ -440,7 +445,9 @@ export async function openDatabase(options: {
     query = async <T>(sql: string, parameters: unknown[] = []) => {
       const started = performance.now();
       const result = await embedded.query<T>(sql, parameters);
-      const durationMs = Math.round(performance.now() - started);
+      const elapsedMs = performance.now() - started;
+      recordRequestDbTime(elapsedMs);
+      const durationMs = Math.round(elapsedMs);
       if (durationMs >= slowQueryMs) {
         logDbEvent("warn", "db_slow_query", options.name, {
           durationMs,
@@ -464,7 +471,9 @@ export async function openDatabase(options: {
           await tx.exec(sql);
         },
         query: async <T>(sql: string, parameters: unknown[] = []) => {
+          const started = performance.now();
           const result = await tx.query<T>(sql, parameters);
+          recordRequestDbTime(performance.now() - started);
           return {
             rows: result.rows,
             rowCount: result.rows.length || result.affectedRows || 0,

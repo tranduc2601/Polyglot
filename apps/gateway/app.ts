@@ -121,7 +121,7 @@ export function createGatewayApp(options: {
       const rawBuf = Buffer.isBuffer(out) ? out : Buffer.from(out, "utf8");
       if (req.method === "GET" && ETAG_CACHEABLE_GET_RE.test(req.url)) {
         if (PUBLIC_CACHEABLE_CONTROL_RE.test(req.url)) {
-          if (req.headers.cookie) {
+          if (req.headers.cookie || req.headers.authorization) {
             reply.header("cache-control", "private, no-store");
           } else {
             reply.header("cache-control", "public, max-age=60, stale-while-revalidate=300");
@@ -138,7 +138,11 @@ export function createGatewayApp(options: {
           return "";
         }
       }
-      if (!reply.hasHeader("content-encoding") && rawBuf.byteLength >= 2048) {
+      if (
+        !reply.hasHeader("content-encoding") &&
+        rawBuf.byteLength >= 2048 &&
+        rawBuf.byteLength <= 2 * 1024 * 1024
+      ) {
         const ctype = String(reply.getHeader("content-type") ?? "");
         if (/json|text\/plain|javascript/i.test(ctype)) {
           const ae = String(req.headers["accept-encoding"] ?? "").toLowerCase();

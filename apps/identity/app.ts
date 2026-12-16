@@ -24,6 +24,7 @@ import { createIdentityRepository } from "./repository.js";
 import { createIdentityTokenStore } from "./tokens.js";
 import { createIdentityOAuthStore } from "./oauth.js";
 import { handleIdempotentRequest, migrateIdempotencyStore } from "../../packages/runtime/idempotency.js";
+import { createAppCache } from "../../packages/runtime/cache.js";
 import type { ThemeMode, PresentationMode, User } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
 
@@ -241,8 +242,9 @@ export async function createIdentityApp({
       }),
     }),
   );
+  const oauthCache = createAppCache({ name: "identity-oauth", maxEntries: 16, defaultTtlMs: 60_000 });
   app.get("/v1/auth/oauth/providers", async () => ({
-    data: { providers: oauthStore.listProviders() },
+    data: await oauthCache.getOrSet("providers", async () => ({ providers: oauthStore.listProviders() })),
   }));
   app.post<{ Params: { provider: string } }>(
     "/v1/auth/oauth/:provider/start",

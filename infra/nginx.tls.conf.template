@@ -61,6 +61,13 @@ server {
     return 403;
   }
 
+  gzip on;
+  gzip_vary on;
+  gzip_min_length 1024;
+  gzip_comp_level 5;
+  gzip_types text/plain text/css application/json application/javascript text/xml application/xml image/svg+xml;
+  etag on;
+
   add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
   add_header Alt-Svc 'h3=":443"; ma=86400' always;
   add_header X-Content-Type-Options nosniff always;
@@ -133,6 +140,110 @@ server {
     access_log off;
     default_type application/json;
     return 200 '{"status":"ok"}';
+  }
+  location = /index.html {
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'" always;
+    add_header Cache-Control "no-cache, must-revalidate" always;
+    add_header CDN-Cache-Control "no-store" always;
+    try_files $uri =404;
+  }
+  location = /sw.js {
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'" always;
+    add_header Cache-Control "no-cache, must-revalidate" always;
+    add_header CDN-Cache-Control "no-store" always;
+    try_files $uri =404;
+  }
+  location ^~ /assets/ {
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;
+    add_header Content-Security-Policy "default-src 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'" always;
+    add_header Vary "Accept-Encoding" always;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header CDN-Cache-Control "public, max-age=31536000, immutable" always;
+    try_files $uri =404;
+  }
+  location = /audio/manifest.json {
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+    add_header Cache-Control "no-cache" always;
+    try_files $uri =404;
+  }
+  location ^~ /audio/ {
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+    add_header Vary "Accept-Encoding" always;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header CDN-Cache-Control "public, max-age=31536000, immutable" always;
+    try_files $uri =404;
+  }
+  location = /audio-compressed/audio-compressed-manifest.json {
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+    add_header Cache-Control "no-cache" always;
+    try_files $uri =404;
+  }
+  location ^~ /audio-compressed/ {
+    types {
+      audio/ogg ogg opus;
+      audio/mp4 m4a;
+      application/json json;
+    }
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Resource-Policy same-origin always;
+    add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=(), payment=(), usb=()" always;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+    add_header Vary "Accept-Encoding" always;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    add_header CDN-Cache-Control "public, max-age=31536000, immutable" always;
+    try_files $uri =404;
   }
   location / {
     try_files $uri $uri/ /index.html;

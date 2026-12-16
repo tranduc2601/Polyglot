@@ -100,3 +100,17 @@ Một lượt full suite trên Windows Node 24.16.0 đã abort native ở V8/WAS
      `node scripts/backup-check.mjs`
   4. Kiểm tra failover Read Replica / Gateway upstream: cấu hình `READ_DATABASE_URL` trỏ `127.0.0.1:5449`, ngắt `postgres-replica` và xác nhận `queryRead` tự chuyển về primary + Nginx `max_fails=3` ngắt upstream lỗi mà không retry `POST`.
 
+
+---
+
+## 4. Serverless Limits & Cost Optimization ($0 Baseline)
+
+- **Bounded Runtime / Serverless Ceilings:**
+  - **Payload & Body Caps:** Nginx `client_max_body_size 2m`, Gateway `bodyLimit 1.4 MB`, downstream domain services `256 KB`.
+  - **Request & DB Timeouts:** HTTP `requestTimeout` `15s–35s` (Nginx `proxy_read_timeout 15s`, AI/Tutor `32s–35s`), PostgreSQL `statement_timeout` `10s` (`DB_STATEMENT_TIMEOUT_MS`), `lock_timeout` `5s`, `idle_in_transaction_session_timeout` `15s`.
+  - **Connection Pool & Load Shedding:** `DB_POOL_MAX` `10–50`, Gateway/service backpressure `MAX_IN_FLIGHT=512`, `MAX_HEAP_MB=1536`, rolling `MAX_EVENT_LOOP_LAG_MS=2000`, ephemeral disk limited to build/temp dirs (`backups/`, `.data/`, `data/vault/`, `data/testbank/`, `apps/web/public/audio*/` stay external/volume-mounted).
+- **Cost Optimization Levers ($0 Stack):**
+  - **Audio Bandwidth Compression:** Active audio uses `48 kHz` Ogg Opus `32 kbps` (`-91.3%` byte reduction vs WAV) with `public, max-age=31536000, immutable` Edge Caching and optional zero-code CDN offload via `VITE_CDN_BASE_URL` (note: external CDN domains require either same-origin routing or extending Nginx CSP `connect-src`/`media-src`).
+  - **Read-Through + Stampede-Coalesced Caching:** Public curriculum catalog/languages & OAuth provider lists use `createAppCache` (`packages/runtime/cache.ts`, `CACHE_BACKEND=memory` by default, Redis/Valkey adapter pluggable without app edits) and deterministic tag invalidation on admin writes.
+  - **Cold-Start & Eager-Allocation Elimination:** Heavy local speech/ONNX providers (`apps/tutor/local-speech.ts`) lazy-load via dynamic `import()` only when `SPEECH_LOCAL=1` and cache binary SHA-256 verification per process.
+  - **AI & Storage Cost Caps:** Hybrid AI routes enforce per-user daily quotas (`tutor-010`) + PII scrubbing + curriculum fallback before remote calls; expired sessions, idempotency keys, DLQ entries, and product feedback obey bounded retention pruning (`scripts/prune-expired-records.mjs`).

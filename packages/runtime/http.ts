@@ -100,6 +100,8 @@ export function createService(
       traceId,
       service: name,
       startedAt: performance.now(),
+      dbMs: 0,
+      dbQueries: 0,
     });
   });
   installBackpressureGuard(app, {
@@ -262,6 +264,7 @@ export function createService(
   for (const healthPath of ["/health/ready", "/health", "/readyz"]) {
     app.get(healthPath, readinessHandler);
   }
+  const MAX_LATENCY_SAMPLES = 256;
   const measurements = new Map<
     string,
     {
@@ -269,6 +272,10 @@ export function createService(
       errors: number;
       totalMs: number;
       maxMs: number;
+      totalDbMs: number;
+      totalDbQueries: number;
+      samples: number[];
+      sampleCursor: number;
       buckets: [number, number, number, number, number];
     }
   >();
@@ -282,13 +289,28 @@ export function createService(
       errors: 0,
       totalMs: 0,
       maxMs: 0,
+      totalDbMs: 0,
+      totalDbQueries: 0,
+      samples: [],
+      sampleCursor: 0,
       buckets: [0, 0, 0, 0, 0],
     };
     row.requests++;
     if (reply.statusCode >= 500) row.errors++;
     const ms = reply.elapsedTime;
+    const ctx = getRequestContext();
+    const dbMs = ctx?.dbMs ?? 0;
+    const dbQueries = ctx?.dbQueries ?? 0;
     row.totalMs += ms;
     row.maxMs = Math.max(row.maxMs, ms);
+    row.totalDbMs += dbMs;
+    row.totalDbQueries += dbQueries;
+    if (row.samples.length < MAX_LATENCY_SAMPLES) {
+      row.samples.push(ms);
+    } else {
+      row.samples[row.sampleCursor] = ms;
+      row.sampleCursor = (row.sampleCursor + 1) % MAX_LATENCY_SAMPLES;
+    }
     if (ms <= 25) row.buckets[0]++;
     else if (ms <= 100) row.buckets[1]++;
     else if (ms <= 250) row.buckets[2]++;
@@ -304,6 +326,8 @@ export function createService(
           route: request.routeOptions.url ?? "unknown",
           statusCode: reply.statusCode,
           durationMs: Math.round(ms),
+          dbMs: Math.round(dbMs),
+          dbQueries,
         },
         "slow request",
       );
@@ -319,7 +343,14 @@ export function createService(
     }
     if (!reply.hasHeader("x-request-id")) reply.header("x-request-id", request.id);
     if (!reply.hasHeader("server-timing")) {
-      reply.header("server-timing", `app;dur=${reply.elapsedTime.toFixed(1)}`);
+      const ctx = getRequestContext();
+      const dbMs = ctx?.dbMs ?? 0;
+      const dbQueries = ctx?.dbQueries ?? 0;
+      const timing =
+        dbQueries > 0
+          ? `app;dur=${reply.elapsedTime.toFixed(1)}, db;dur=${dbMs.toFixed(1)};desc="q=${dbQueries}"`
+          : `app;dur=${reply.elapsedTime.toFixed(1)}`;
+      reply.header("server-timing", timing);
     }
     return payload;
   });
@@ -347,12 +378,22 @@ export function createService(
       }
       return Math.round(maxMs);
     };
+    const sampleQuantile = (samples: readonly number[], q: number) => {
+      if (samples.length === 0) return 0;
+      const sorted = [...samples].sort((a, b) => a - b);
+      const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil(sorted.length * q) - 1));
+      return Number(sorted[idx]!.toFixed(2));
+    };
     const rows = Array.from(measurements, ([route, m]) => ({
       route,
       requests: m.requests,
       serverErrors: m.errors,
       averageMs: Math.round(m.totalMs / m.requests),
+      avgDbMs: Number((m.totalDbMs / m.requests).toFixed(2)),
       maxMs: Math.round(m.maxMs),
+      p50Ms: sampleQuantile(m.samples, 0.5),
+      p95Ms: sampleQuantile(m.samples, 0.95),
+      p99Ms: sampleQuantile(m.samples, 0.99),
       p95ApproxMs: p95Estimate(m.buckets, m.requests, m.maxMs),
       latencyBuckets: {
         le25ms: m.buckets[0],

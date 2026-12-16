@@ -28,6 +28,32 @@ function hex(bytes: ArrayBuffer): string {
     value.toString(16).padStart(2, "0"),
   ).join("");
 }
+/**
+ * Resolves static/audio asset paths against optional `VITE_CDN_BASE_URL` while rejecting
+ * unsafe protocols so local relative delivery remains zero-config and $0 by default.
+ */
+export function resolveCdnAssetUrl(path: string, cdnBase?: string): string {
+  if (/^https?:\/\//i.test(path)) return path;
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+  const rawBase =
+    (cdnBase ?? (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_CDN_BASE_URL)?.trim() ??
+    "";
+  if (!rawBase) return path;
+  try {
+    const parsed = new URL(rawBase);
+    const isLocalHttp =
+      parsed.protocol === "http:" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+    if (parsed.protocol !== "https:" && !isLocalHttp) {
+      return path;
+    }
+    const basePath = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.origin}${basePath}${normalizedPath}`;
+  } catch {
+    return path;
+  }
+}
+
 export async function readVerifiedAudio(
   src: string,
   sha256: string,
@@ -37,7 +63,7 @@ export async function readVerifiedAudio(
   if (!SHA256_HEX_RE.test(sha256)) {
     throw new Error("Invalid audio SHA-256 reference");
   }
-  const response = await fetch(src, {
+  const response = await fetch(resolveCdnAssetUrl(src), {
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
     cache: "no-cache",
   });
@@ -208,7 +234,7 @@ export function resetCompressedAudioManifestCacheForTests(): void {
  */
 export function loadCompressedAudioManifest(): Promise<CompressedAudioManifest | null> {
   compressedAudioManifestPromise ??= fetch(
-    "/audio-compressed/audio-compressed-manifest.json",
+    resolveCdnAssetUrl("/audio-compressed/audio-compressed-manifest.json"),
     {
       cache: "no-cache",
       signal: AbortSignal.timeout(5000),
@@ -237,7 +263,7 @@ export function loadCompressedAudioManifest(): Promise<CompressedAudioManifest |
  * Single-flight loader for the verified local audio manifest (`/audio/manifest.json`).
  */
 export function loadAudioCatalog(): Promise<unknown> {
-  audioCatalogPromise ??= fetch("/audio/manifest.json", {
+  audioCatalogPromise ??= fetch(resolveCdnAssetUrl("/audio/manifest.json"), {
     cache: "no-cache",
     signal: AbortSignal.timeout(10000),
   })
