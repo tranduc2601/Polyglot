@@ -1,4 +1,3 @@
-import type { FastifyRequest } from "fastify";
 import type { Database } from "../../packages/runtime/database.js";
 import {
   createService,
@@ -25,7 +24,7 @@ import { createIdentityTokenStore } from "./tokens.js";
 import { createIdentityOAuthStore } from "./oauth.js";
 import { handleIdempotentRequest, migrateIdempotencyStore } from "../../packages/runtime/idempotency.js";
 import { createAppCache } from "../../packages/runtime/cache.js";
-import type { ThemeMode, PresentationMode, User } from "../../packages/contracts/index.js";
+import type { ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
 
 export async function createIdentityApp({
@@ -73,14 +72,9 @@ export async function createIdentityApp({
     internalSecret: secret,
     metricsProviders: { caches: () => [oauthCache.stats()] },
   });
-  const requestUsers = new WeakMap<FastifyRequest, User>();
   authorizeRequests(app, secret, async (p) => {
     const user = await repository.current(p);
     return { ...p, role: user.role, ianaTimezone: user.timezone, timezoneRevision: user.timezoneRevision ?? 0 };
-  });
-  app.addHook("preHandler", async (request) => {
-    if (!request.headers.authorization || request.url !== "/v1/me") return;
-    // Note: authorizeRequests already verified principal & loaded active session; cache only on /v1/me when needed
   });
   app.get("/v1/auth/assertion", async (request) => ({
     data: principalOf(request, secret),
@@ -279,7 +273,7 @@ export async function createIdentityApp({
     }),
   );
   app.get("/v1/me", async (request) => ({
-    data: requestUsers.get(request) ?? (await repository.current(principalOf(request, secret))),
+    data: await repository.current(principalOf(request, secret)),
   }));
   app.get("/v1/me/sessions", async (request) => ({
     data: await repository.sessions(principalOf(request, secret)),

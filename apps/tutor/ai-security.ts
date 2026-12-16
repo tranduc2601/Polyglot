@@ -1,5 +1,9 @@
 import { isIP } from "node:net";
 import { AppError } from "../../packages/runtime/security.js";
+import {
+  CircuitBreaker as SharedCircuitBreaker,
+  type CircuitBreakerOptions,
+} from "../../packages/runtime/resilience.js";
 
 export const ALLOWED_REMOTE_AI_HOSTS = new Set<string>([
   "api.openai.com",
@@ -90,11 +94,6 @@ export function sanitizeTutorPayloadForExternalAi<T>(payload: T): T {
   }
   return payload;
 }
-
-import {
-  CircuitBreaker as SharedCircuitBreaker,
-  type CircuitBreakerOptions,
-} from "../../packages/runtime/resilience.js";
 
 export type { CircuitBreakerOptions };
 
