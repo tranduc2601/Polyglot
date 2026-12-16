@@ -7,6 +7,11 @@ import {
 } from "../packages/runtime/secrets.js";
 import { assertInternalServiceTransport } from "../packages/runtime/tls.js";
 import { parseTrustedProxyCidrs } from "../packages/runtime/edge-security.js";
+import {
+  resolveServiceUrls,
+  SERVICE_DEFAULT_PORTS,
+  type DomainServiceName,
+} from "../packages/runtime/service-discovery.js";
 
 function logServiceEvent(
   level: "info" | "error",
@@ -20,16 +25,10 @@ function logServiceEvent(
 }
 
 const name = process.argv[2];
-const ports: Record<string, number> = {
-  identity: 4101,
-  learning: 4102,
-  community: 4103,
-  tutor: 4104,
-  gateway: 4100,
-};
-if (!name || !ports[name])
+const ports = SERVICE_DEFAULT_PORTS;
+if (!name || !(name in ports))
   throw new Error("Choose identity, learning, community, tutor or gateway.");
-const serviceName: string = name;
+const serviceName = name as DomainServiceName;
 const validatedSecrets = validateServiceSecrets({ service: serviceName, requireDbUrl: false });
 const secrets = readSecretRotationSet("INTERNAL_SECRET", "INTERNAL_SECRET_PREVIOUS", 32);
 const secret = secrets[0]!;
@@ -67,15 +66,10 @@ const extraOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? "")
   .split(",")
   .map((o) => o.trim())
   .filter(Boolean);
-const services = Object.fromEntries(
-  ["identity", "learning", "community", "tutor"].map((service) => {
-    const url =
-      process.env[`${service.toUpperCase()}_URL`] ??
-      `http://127.0.0.1:${ports[service]}`;
-    assertInternalServiceTransport(url, { label: `${service.toUpperCase()}_URL` });
-    return [service, url];
-  }),
-);
+const services = resolveServiceUrls(process.env);
+for (const [service, url] of Object.entries(services)) {
+  assertInternalServiceTransport(url, { label: `${service.toUpperCase()}_URL` });
+}
 const app = await factory({
   db,
   secret,
@@ -90,11 +84,11 @@ const app = await factory({
   services,
 });
 await app.listen({
-  port: Number(process.env.PORT ?? ports[name]),
+  port: Number(process.env.PORT ?? ports[serviceName]),
   host: process.env.HOST ?? "127.0.0.1",
 });
 logServiceEvent("info", name, "service_ready", {
-  port: Number(process.env.PORT ?? ports[name]),
+  port: Number(process.env.PORT ?? ports[serviceName]),
   dbMode: db?.mode ?? "gateway",
   secureCookies,
 });

@@ -182,3 +182,13 @@ Mỗi microservice giữ DB riêng (zero cross-DB joins/FKs). Phân ranh nhất 
 - **Queues, DLQ, Pub/Sub & Singleton Cron:** `runtime_jobs` (`FOR UPDATE SKIP LOCKED` trên PG18 + mutex trên PGlite) cách ly poison message vào `dead_letter`; `createEventBus` hỗ trợ `LISTEN/NOTIFY` hoặc `EventEmitter` local; `createLeaderCronRunner` đảm bảo tác vụ bảo trì chạy duy nhất trên node giữ lease.
 - **Realtime, Webhooks & Clock Skew:** `createRealtimeHub` hỗ trợ phòng chat auth-gated qua WebSocket/SSE (`text/event-stream`) và Long-Polling fallback (`GET /v1/rooms/:id/events`) kèm rate-limit & backpressure drop. Webhooks ký HMAC-SHA256 kiểm tra cửa sổ lệch đồng hồ ±300s qua `safeFetch`. Thời lượng dùng đồng hồ đơn điệu `performance.now()`. WebRTC dùng UDP ICE ưu tiên và fallback sang TCP/TLS `turns:` khi mạng chặn UDP.
 - **API Versioning & ADR (gRPC vs Fastify HTTP/2 JSON):** API giữ tiền tố `/api/v1` + header `X-API-Version: 1` (`markRouteDeprecated` hỗ trợ RFC `Deprecation`/`Sunset`). Contract `.proto` nội bộ nằm tại `packages/contracts/internal-rpc.proto`. **Quyết định:** giữ Fastify + Nginx keepalive/HTTP/2 JSON cho hiện tại để tránh rewrite nặng và duy trì zero-dependency overhead; chỉ bật gRPC codegen từ `internal-rpc.proto` khi profiling xác nhận JSON parsing trở thành bottleneck > 25% CPU tại biên Gateway <-> Identity.
+
+## 18. Multi-Region Active-Passive Deployment & Failover Runbook (Phase 8)
+
+- **IaC Layout (`infra/helm/polyglot/`, `infra/k8s/`, `infra/terraform/`):**
+  - Primary region serves read/write PostgreSQL 18 + local read replica + Gateway/domain pods (`RollingUpdate` `maxUnavailable: 0`, `PodDisruptionBudget minAvailable: 1`, `readOnlyRootFilesystem: true`, `cap_drop: [ALL]`).
+  - Passive DR region maintains a continuous cross-region PostgreSQL 18 read replica (`READ_DATABASE_URL`) and cross-region replicated audio/vault object bucket (`VITE_CDN_BASE_URL`).
+- **Regional Failover Sequence:**
+  1. Confirm primary region outage via `node scripts/check-slo-health.mjs --base-url=...` and DNS `/health/ready` health checks (`max 60s`).
+  2. Promote standby cross-region PostgreSQL 18 replica (`pg_ctl promote` / managed failover) and switch active DNS/WAF weight to passive region endpoints (`scripts/deploy/blue-green-switch.mjs` / DNS failover).
+  3. Verify `GET /api/v1/status`, `/health/ready`, and `node scripts/check-slo-health.mjs` report `ok: true`; keep emergency `FEATURE_KILL_ALL` / `FEATURE_KILL_<FLAG>` available if degraded services need load shedding.

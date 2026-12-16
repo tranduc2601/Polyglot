@@ -1,0 +1,84 @@
+image:
+  serviceRepository: polyglot-service
+  webRepository: polyglot-web
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+serviceDiscoveryMode: k8s
+ingress:
+  enabled: true
+  tlsSecretName: polyglot-tls
+
+services:
+  gateway:
+    port: 4100
+    command: ["gateway"]
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 8
+    cpuRequest: "150m"
+    cpuLimit: "1000m"
+    memoryRequest: "256Mi"
+    memoryLimit: "768Mi"
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  identity:
+    port: 4101
+    command: ["identity"]
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: "100m"
+    cpuLimit: "1000m"
+    memoryRequest: "256Mi"
+    memoryLimit: "768Mi"
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  learning:
+    port: 4102
+    command: ["learning"]
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 8
+    cpuRequest: "150m"
+    cpuLimit: "1000m"
+    memoryRequest: "384Mi"
+    memoryLimit: "1024Mi"
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  community:
+    port: 4103
+    command: ["community"]
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: "100m"
+    cpuLimit: "1000m"
+    memoryRequest: "256Mi"
+    memoryLimit: "768Mi"
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  tutor:
+    port: 4104
+    command: ["tutor"]
+    replicas: 1
+    minReplicas: 1
+    maxReplicas: 4
+    cpuRequest: "150m"
+    cpuLimit: "1500m"
+    memoryRequest: "384Mi"
+    memoryLimit: "1536Mi"
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  web:
+    port: 8080
+    isWeb: true
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: "50m"
+    cpuLimit: "500m"
+    memoryRequest: "64Mi"
+    memoryLimit: "256Mi"
+    livenessPath: /healthz
+    readinessPath: /healthz

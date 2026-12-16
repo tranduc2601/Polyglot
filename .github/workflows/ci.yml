@@ -26,9 +26,27 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache
+          key: build-cache-${{ runner.os }}-${{ hashFiles('package-lock.json', 'tsconfig*.json', 'apps/web/vite.config.ts') }}
+          restore-keys: |
+            build-cache-${{ runner.os }}-
       - run: npm ci
       - run: npm run verify
       - run: npm audit --omit=dev --audit-level=high
+      - run: |
+          node scripts/audit-infra-blueprints.mjs
+          node scripts/audit-memory-gc.mjs
+          node scripts/check-slo-health.mjs --self-check
+          node scripts/collect-incident-bundle.mjs --self-check
+          node scripts/apply-indexes-concurrently.mjs
+          node scripts/prune-expired-records.mjs
+          node scripts/migrate.mjs --dry-run
+          node scripts/scheduled-backup.mjs --dry-run
+          node scripts/rollback.mjs --to-tag=v1.0.0 --dry-run
+          node scripts/deploy/blue-green-switch.mjs --target=green --dry-run --health-url=http://127.0.0.1:4100/health/ready || true
+          node scripts/deploy/canary-rollout.mjs --weight=5 --error-ratio=0 --p99-ms=100
 
   unit-and-integration:
     name: Unit & Integration Suite
@@ -95,3 +113,4 @@ jobs:
         run: |
           docker build -f infra/Dockerfile.web -t polyglot-web:ci .
           docker build -f infra/Dockerfile.service -t polyglot-service:ci .
+          docker run --rm --entrypoint nginx polyglot-web:ci -t

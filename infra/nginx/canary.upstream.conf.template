@@ -1,0 +1,7 @@
+# Canary weighted upstream template rendered by scripts/deploy/canary-rollout.mjs (5% -> 25% -> 100%)
+upstream gateway_pool {
+  least_conn;
+  server ${STABLE_HOST}:${STABLE_PORT} weight=${STABLE_WEIGHT} max_fails=3 fail_timeout=15s;
+  server ${CANARY_HOST}:${CANARY_PORT} weight=${CANARY_WEIGHT} max_fails=2 fail_timeout=10s;
+  keepalive 32;
+}

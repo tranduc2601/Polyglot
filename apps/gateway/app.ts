@@ -15,6 +15,7 @@ import { installGatewayShield } from "./shield.js";
 import { gatewayFingerprint } from "./fingerprint.js";
 import { CircuitBreaker, resilientFetch } from "../../packages/runtime/resilience.js";
 import { getTraceHeaders } from "../../packages/runtime/observability.js";
+import { createFeatureFlags } from "../../packages/runtime/feature-flags.js";
 import {
   appendVaryHeader as appendVary,
   createCorsOriginAllowlist,
@@ -316,6 +317,10 @@ export function createGatewayApp(options: {
       );
     return response.payload.data as { principal: Principal; user: User };
   }
+  const flags = createFeatureFlags();
+  app.get("/api/v1/flags", async () => ({
+    data: { flags: await flags.evaluateAll() },
+  }));
   app.get("/api/v1/time", async () => ({
     data: { serverTime: new Date().toISOString() },
   }));

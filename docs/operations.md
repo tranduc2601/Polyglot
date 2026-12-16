@@ -114,3 +114,15 @@ Một lượt full suite trên Windows Node 24.16.0 đã abort native ở V8/WAS
   - **Read-Through + Stampede-Coalesced Caching:** Public curriculum catalog/languages & OAuth provider lists use `createAppCache` (`packages/runtime/cache.ts`, `CACHE_BACKEND=memory` by default, Redis/Valkey adapter pluggable without app edits) and deterministic tag invalidation on admin writes.
   - **Cold-Start & Eager-Allocation Elimination:** Heavy local speech/ONNX providers (`apps/tutor/local-speech.ts`) lazy-load via dynamic `import()` only when `SPEECH_LOCAL=1` and cache binary SHA-256 verification per process.
   - **AI & Storage Cost Caps:** Hybrid AI routes enforce per-user daily quotas (`tutor-010`) + PII scrubbing + curriculum fallback before remote calls; expired sessions, idempotency keys, DLQ entries, and product feedback obey bounded retention pruning (`scripts/prune-expired-records.mjs`).
+
+---
+
+## 5. Horizontal vs Vertical Scaling & Stateless Verification
+
+- **Stateless Verification in PostgreSQL 18 Mode (`SERVICE_DISCOVERY_MODE=docker|k8s`):**
+  - `gateway` (stateless proxy, in-memory `UpstreamBreaker` + shared PG rate-limit fallback, scales horizontally `2..12` pods at `65-70%` CPU).
+  - `identity` (JWT key-ring verification + PG `sessions`/`refresh_tokens`, stateless horizontally `2..8` pods).
+  - `learning` (catalog cache auto-expiring 30s or pluggable `CACHE_BACKEND=external` + PG locks/idempotency, scales horizontally `2..12` pods; mount read-only `data/` + `audio/` volumes cleanly).
+  - `community` (PG matchmaking locks + WebSocket/SSE sticky-session or external pub/sub, scales `2..8` pods).
+  - `tutor` (scales **vertically** (`memory: 1536Mi`, `cpu: 1.5`) when local speech/Ollama models run; scales horizontally `1..6` pods for stateless remote hybrid quotas).
+- **Leader-Elected Singletons:** Cron pruning and DLQ dispatchers acquire PG advisory leases (`packages/runtime/leader-election.ts`), preventing duplicate execution across replicas.

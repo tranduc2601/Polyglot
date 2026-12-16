@@ -15,6 +15,8 @@ import type { RankingPreferenceInput } from "../../packages/contracts/ranking.js
 import { createCommunityObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
 import { createRealtimeHub } from "../../packages/runtime/realtime-webhooks.js";
+import { createFeatureFlags } from "../../packages/runtime/feature-flags.js";
+import { AppError } from "../../packages/runtime/security.js";
 import {
   createCommunityMediaStore,
   identityMediaTimezone,
@@ -41,6 +43,7 @@ export async function createCommunityApp({
     : undefined;
   const r = await createCommunityRepository(db),
     app = createService("community", db, 262144, { internalSecret: secret }),
+    featureFlags = createFeatureFlags({ db }),
     realtimeHub = createRealtimeHub();
   app.addHook("onClose", async () => {
     realtimeHub.close();
@@ -92,9 +95,17 @@ export async function createCommunityApp({
         }),
       },
     },
-    async (req) => ({
-      data: await r.enqueue(principalOf(req, secret), req.body),
-    }),
+    async (req) => {
+      const principal = principalOf(req, secret);
+      if (!(await featureFlags.isEnabled("community_matchmaking", principal.userId))) {
+        throw new AppError(
+          503,
+          "FEATURE_DISABLED",
+          "Ghép cặp trực tiếp đang tạm tắt để bảo trì.",
+        );
+      }
+      return { data: await r.enqueue(principal, req.body) };
+    },
   );
   app.post("/v1/matchmaking/cancel", async (req) => ({
     data: await r.cancel(principalOf(req, secret)),
