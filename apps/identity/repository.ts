@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { withTransaction } from "../../packages/runtime/concurrency.js";
 import {
   AppError,
   checkPassword,
@@ -170,21 +171,36 @@ export async function createIdentityRepository(db: Database) {
     },
     async login(input: { email: string; password: string }, address: string) {
       const email = input.email.trim().toLowerCase();
-      const limitKey = hashToken(`${address}:${email}`);
-      const attempts = (
-        await db.query<{ attempts: number }>(
+      const ipEmailKey = hashToken(`${address}:${email}`);
+      const emailOnlyKey = hashToken(`email:${email}`);
+      const [ipAttempts, accountAttempts] = await Promise.all([
+        db.query<{ attempts: number; seconds: number }>(
           `INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
         ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN auth_limits.window_start<now()-interval '10 minutes' THEN 1 ELSE auth_limits.attempts+1 END,
-        window_start=CASE WHEN auth_limits.window_start<now()-interval '10 minutes' THEN now() ELSE auth_limits.window_start END RETURNING attempts`,
-          [limitKey],
-        )
-      ).rows[0]!.attempts;
-      if (attempts > 20)
+        window_start=CASE WHEN auth_limits.window_start<now()-interval '10 minutes' THEN now() ELSE auth_limits.window_start END
+        RETURNING attempts, GREATEST(1, ceil(extract(epoch FROM (window_start + interval '10 minutes') - clock_timestamp())))::int AS seconds`,
+          [ipEmailKey],
+        ).then((r) => r.rows[0]!),
+        db.query<{ attempts: number; seconds: number }>(
+          `INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
+        ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN auth_limits.window_start<now()-interval '15 minutes' THEN 1 ELSE auth_limits.attempts+1 END,
+        window_start=CASE WHEN auth_limits.window_start<now()-interval '15 minutes' THEN now() ELSE auth_limits.window_start END
+        RETURNING attempts, GREATEST(1, ceil(extract(epoch FROM (window_start + interval '15 minutes') - clock_timestamp())))::int AS seconds`,
+          [emailOnlyKey],
+        ).then((r) => r.rows[0]!),
+      ]);
+      if (ipAttempts.attempts > 20 || accountAttempts.attempts > 40) {
+        const retryAfterSeconds = Math.max(
+          ipAttempts.attempts > 20 ? ipAttempts.seconds : 0,
+          accountAttempts.attempts > 40 ? accountAttempts.seconds : 0,
+        );
         throw new AppError(
           429,
           "LOGIN_COOLDOWN",
           "Hãy đợi một chút rồi đăng nhập lại.",
+          { retryAfterSeconds },
         );
+      }
       const row = (
         await db.query<UserRow>("SELECT * FROM users WHERE email=$1", [email])
       ).rows[0];
@@ -200,7 +216,7 @@ export async function createIdentityRepository(db: Database) {
           "INVALID_CREDENTIALS",
           "Email hoặc mật khẩu chưa đúng.",
         );
-      await db.query("DELETE FROM auth_limits WHERE key=$1 OR window_start < now() - interval '1 hour'", [limitKey]);
+      await db.query("DELETE FROM auth_limits WHERE key IN ($1,$2) OR window_start < now() - interval '1 hour'", [ipEmailKey, emailOnlyKey]);
       return createSession(userView(row));
     },
     inspect,
@@ -289,7 +305,9 @@ export async function createIdentityRepository(db: Database) {
       const zone = requestedZone === undefined ? undefined : ianaTimezone(requestedZone);
       if (input.ianaTimezone !== undefined && input.timezone !== undefined && ianaTimezone(input.ianaTimezone) !== ianaTimezone(input.timezone))
         throw new AppError(400, "INVALID_TIMEZONE", "Conflicting timezone fields.");
-      return db.transaction(async tx => {
+      return withTransaction(
+        db,
+        async (tx) => {
         const current = (
           await tx.query<UserRow>(
             `SELECT ${PUBLIC_USER_COLS.replaceAll("u.", "")} FROM users WHERE id=$1 AND status='active' FOR UPDATE`,
@@ -322,14 +340,93 @@ export async function createIdentityRepository(db: Database) {
             [randomUUID(), principal.userId, principal.userId, "dob.updated"],
           );
         }
-        return userView(row);
-      });
+          return userView(row);
+        },
+        { lockKeys: [`user-pref:${principal.userId}`] },
+      );
     },
     async recordInternalAudit(actor: string, target: string, action: string) {
       await db.query(
         "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,$4)",
         [randomUUID(), actor, target, action],
       );
+    },
+    async sessions(principal: Principal) {
+      return (
+        await db.query<{ id: string; created_at: Date; expires_at: Date }>(
+          `SELECT id, created_at, expires_at
+           FROM sessions
+           WHERE user_id=$1 AND revoked_at IS NULL AND expires_at > now()
+           ORDER BY created_at DESC
+           LIMIT 50`,
+          [principal.userId],
+        )
+      ).rows.map((s) => ({
+        id: s.id,
+        current: s.id === principal.sessionId,
+        createdAt: new Date(s.created_at).toISOString(),
+        expiresAt: new Date(s.expires_at).toISOString(),
+      }));
+    },
+    async revokeSession(principal: Principal, sessionId: string) {
+      if (sessionId === principal.sessionId) {
+        throw new AppError(409, "SELF_MODIFICATION", "Use logout to end the current session.");
+      }
+      const res = await db.query(
+        "UPDATE sessions SET revoked_at=now() WHERE id=$1 AND user_id=$2 AND revoked_at IS NULL RETURNING id",
+        [sessionId, principal.userId],
+      );
+      if (!res.rows.length) {
+        throw new AppError(404, "SESSION_NOT_FOUND", "Session not found.");
+      }
+      return { revoked: true, id: sessionId };
+    },
+    async changePassword(
+      principal: Principal,
+      input: { currentPassword: string; newPassword: string },
+    ) {
+      const nextHash = await hashPassword(input.newPassword);
+      const pwdLimitKey = hashToken(`pwd:${principal.userId}`);
+      const attempt = (
+        await db.query<{ attempts: number; seconds: number }>(
+          `INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
+           ON CONFLICT(key) DO UPDATE SET
+             attempts=CASE WHEN auth_limits.window_start<now()-interval '15 minutes' THEN 1 ELSE auth_limits.attempts+1 END,
+             window_start=CASE WHEN auth_limits.window_start<now()-interval '15 minutes' THEN now() ELSE auth_limits.window_start END
+           RETURNING attempts, GREATEST(1, ceil(extract(epoch FROM (window_start + interval '15 minutes') - clock_timestamp())))::int AS seconds`,
+          [pwdLimitKey],
+        )
+      ).rows[0]!;
+      if (attempt.attempts > 10) {
+        throw new AppError(
+          429,
+          "RATE_LIMITED",
+          "Quá nhiều lần thử đổi mật khẩu. Hãy đợi rồi thử lại.",
+          { retryAfterSeconds: attempt.seconds },
+        );
+      }
+      return db.transaction(async (tx) => {
+        const user = (
+          await tx.query<{ id: string; password_hash: string }>(
+            "SELECT id, password_hash FROM users WHERE id=$1 AND status='active' FOR UPDATE",
+            [principal.userId],
+          )
+        ).rows[0];
+        if (!user) throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
+        const valid = await checkPassword(input.currentPassword, user.password_hash);
+        if (!valid) throw new AppError(401, "INVALID_CREDENTIALS", "Mật khẩu hiện tại chưa đúng.");
+        await tx.query("UPDATE users SET password_hash=$2 WHERE id=$1", [principal.userId, nextHash]);
+        await tx.query("DELETE FROM auth_limits WHERE key=$1", [pwdLimitKey]);
+        await tx.query(
+          "UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND id<>$2 AND revoked_at IS NULL",
+          [principal.userId, principal.sessionId],
+        );
+        await tx.query(
+          "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,$4)",
+          [randomUUID(), principal.userId, principal.userId, "password.changed"],
+        );
+        return { changed: true };
+      });
     },
   };
 }

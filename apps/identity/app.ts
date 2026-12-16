@@ -23,6 +23,7 @@ import {
 import { createIdentityRepository } from "./repository.js";
 import { createIdentityTokenStore } from "./tokens.js";
 import { createIdentityOAuthStore } from "./oauth.js";
+import { handleIdempotentRequest, migrateIdempotencyStore } from "../../packages/runtime/idempotency.js";
 import type { ThemeMode, PresentationMode, User } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
 
@@ -58,6 +59,7 @@ export async function createIdentityApp({
   const activeOAuthProviders =
     oauthProviders ?? loadOAuthProvidersFromEnv(process.env);
   const repository = await createIdentityRepository(db);
+  await migrateIdempotencyStore(db);
   const tokenStore = await createIdentityTokenStore(db);
   const oauthStore = await createIdentityOAuthStore(
     db,
@@ -138,8 +140,22 @@ export async function createIdentityApp({
         ),
       },
     },
-    async (request, reply) =>
-      reply.status(201).send({ data: await repository.register(request.body) }),
+    async (request, reply) => {
+      const data = await handleIdempotentRequest(
+        db,
+        request,
+        reply,
+        {
+          userId: `register:${request.body.email.trim().toLowerCase()}`,
+          scope: "POST:/v1/auth/register",
+          payload: request.body,
+          statusCode: 201,
+        },
+        () => repository.register(request.body),
+      );
+      if (!reply.statusCode || reply.statusCode === 200) void reply.status(201);
+      return reply.send({ data });
+    },
   );
   app.post<{ Body: { email: string; password: string } }>(
     "/v1/auth/login",

@@ -9,11 +9,20 @@ export const CONCURRENT_INDEX_GROUPS = {
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS auth_limits_window_idx ON auth_limits(window_start)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS account_audit_actor_idx ON account_audit(actor, created_at DESC)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS product_feedback_retention ON product_feedback(created_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS product_feedback_recent_idx ON product_feedback(created_at DESC, id DESC)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS users_created_at_idx ON users(created_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS refresh_tokens_family_idx ON refresh_tokens(family_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS refresh_tokens_user_active_idx ON refresh_tokens(user_id, revoked_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS oauth_accounts_user_idx ON oauth_accounts(user_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS api_idempotency_keys_expires_idx ON api_idempotency_keys(expires_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS transactional_outbox_pending_idx ON transactional_outbox(next_attempt_at, created_at) WHERE status IN ('pending', 'failed')",
   ],
   learning: [
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_attempts_active_idx ON learning_attempts(user_id, course_id, created_at DESC) WHERE submitted_at IS NULL AND cancelled_at IS NULL",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_attempts_active_exam_idx ON learning_attempts(user_id, expires_at DESC) WHERE mode IN ('exam','placement') AND submitted_at IS NULL AND cancelled_at IS NULL",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_attempts_active_lesson_idx ON learning_attempts(user_id, lesson_id, created_at DESC, id DESC) WHERE submitted_at IS NULL AND cancelled_at IS NULL AND mode <> 'placement'",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_attempts_submitted_idx ON learning_attempts(user_id, submitted_at DESC) WHERE submitted_at IS NOT NULL AND cancelled_at IS NULL",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_attempts_placement_lang_submitted_idx ON learning_attempts(user_id, language, submitted_at DESC, id DESC) WHERE mode='placement' AND submitted_at IS NOT NULL AND cancelled_at IS NULL",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_attempts_user_course_lesson_idx ON learning_attempts(user_id, course_id, lesson_id)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_attempts_placement_hist_idx ON learning_attempts(user_id, course_id, created_at DESC, id DESC) WHERE mode='placement'",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_results_user_created_idx ON learning_results(user_id, created_at DESC, attempt_id DESC)",
@@ -21,15 +30,39 @@ export const CONCURRENT_INDEX_GROUPS = {
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS review_items_user_due_idx ON review_items(user_id, due_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS enrollments_user_created_idx ON enrollments(user_id, created_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS lessons_course_version_idx ON lessons(course_id, version DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS lesson_revisions_course_id_idx ON lesson_revisions((content->>'courseId'), lesson_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS curriculum_upgrades_owner_rev_idx ON curriculum_upgrades(user_id, enrollment_id, after_revision DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS vault_course_lesson_id ON vault_course_lessons(lesson_id, lesson_version)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_streak_day ON learning_streak_events(user_id, credit_day)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_work_owner_idx ON learning_work(user_id, updated_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_work_commands_time_idx ON learning_work_commands(user_id, created_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_work_feedback_owner ON learning_work_feedback(user_id, work_id, revision DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_exam_devtools_user_idx ON learning_exam_devtools_flags(user_id, updated_at DESC)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS mock_attempts_open_expiry_idx ON learning_mock_attempts(user_id, expires_at) WHERE result IS NULL",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_mock_attempts_submitted_idx ON learning_mock_attempts(user_id, submitted_at DESC) WHERE submitted_at IS NOT NULL AND result IS NOT NULL",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS mock_attempt_owner_desc_idx ON learning_mock_attempts(user_id, created_at DESC, id DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS mock_attempts_open_source_hash_idx ON learning_mock_attempts(user_id, (content->>'sourceHash'), expires_at) WHERE submitted_at IS NULL AND result IS NULL",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_mock_issue_commands_created_idx ON learning_mock_issue_commands(created_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_srs_cards_user_due_idx ON learning_srs_cards(user_id, due_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_srs_cards_active_due_idx ON learning_srs_cards(user_id, due_at) WHERE state = 'active'",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_srs_commands_created_idx ON learning_srs_commands(created_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_signals_user_lang_idx ON learning_skill_signals(user_id, language, created_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_signals_weak_idx ON learning_skill_signals(user_id, language, created_at DESC) WHERE accuracy < 0.7",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_srs_log_user_idx ON learning_srs_review_log(user_id, reviewed_at DESC)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS pet_mission_user_period ON pet_mission_progress(user_id, period_key)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS pet_activity_receipts_lookup_idx ON pet_activity_receipts(user_id, event_kind, created_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS pet_commands_created_idx ON pet_commands(created_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS content_quality_user_reports_content_idx ON content_quality_user_reports(content_kind, content_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS content_quality_user_reports_user_time_idx ON content_quality_user_reports(user_id, created_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS content_quality_stats_flags_idx ON content_quality_stats(flag_count DESC, updated_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS content_quality_flags_status_idx ON content_quality_flags(editorial_status, content_kind, content_id)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS exam_observation_epochs_lookup_idx ON exam_observation_epochs(resource_id, user_id, started_at, session_epoch)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS exam_observation_epochs_started_idx ON exam_observation_epochs(started_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_notes_user_updated_idx ON learning_notes(user_id, updated_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_srs_cards_user_course_due_idx ON learning_srs_cards(user_id, course_id, due_at) WHERE state = 'active'",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_streak_freezes_updated_idx ON learning_streak_freezes(updated_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS api_idempotency_keys_expires_idx ON api_idempotency_keys(expires_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS transactional_outbox_pending_idx ON transactional_outbox(next_attempt_at, created_at) WHERE status IN ('pending', 'failed')",
   ],
   community: [
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS matches_active_deadline ON matches(deadline) WHERE state IN ('offered','active')",
@@ -48,9 +81,21 @@ export const CONCURRENT_INDEX_GROUPS = {
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS reports_recent ON reports(created_at DESC)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS ranking_standings_board ON ranking_standings(language, ruleset, points DESC, matches DESC, user_id)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS ranking_ratings_board ON ranking_ratings(language, ruleset, rating DESC, wins DESC, user_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS ranking_preferences_optin_idx ON ranking_preferences(user_id) INCLUDE (display_mode, display_name, anonymous_label) WHERE opt_in = true",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS purged_chat_usage_created_idx ON purged_chat_usage(created_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS cooldowns_until_idx ON cooldowns(until_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS matchmaking_device_cooldowns_until_idx ON matchmaking_device_cooldowns(until_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS matchmaking_ip_cooldowns_until_idx ON matchmaking_ip_cooldowns(until_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS moderation_audit_created_idx ON moderation_audit(created_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS community_room_media_signals_expires_idx ON community_room_media_signals(expires_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS community_room_media_receipts_expires_idx ON community_room_media_signal_receipts(expires_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS cancellations_device_time ON cancellations(device_fingerprint, created_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS cancellations_ip_time ON cancellations(ip_fingerprint, created_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS exam_observation_epochs_lookup_idx ON exam_observation_epochs(resource_id, user_id, started_at, session_epoch)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS exam_observation_epochs_started_idx ON exam_observation_epochs(started_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS exam_observation_reviews_queue ON exam_observation_reviews(updated_at DESC, resource_id, user_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS api_idempotency_keys_expires_idx ON api_idempotency_keys(expires_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS transactional_outbox_pending_idx ON transactional_outbox(next_attempt_at, created_at) WHERE status IN ('pending', 'failed')",
   ],
   tutor: [
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS assistant_messages_thread_id_idx ON assistant_messages(thread_id)",
@@ -58,6 +103,9 @@ export const CONCURRENT_INDEX_GROUPS = {
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS assistant_threads_user_created_idx ON assistant_threads(user_id, created_at DESC)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS saved_resources_user_created_idx ON saved_resources(user_id, created_at DESC)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS tutor_speaking_user_created_idx ON tutor_speaking(user_id, created_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS tutor_speaking_rate_expiry ON tutor_speaking_rate(bucket)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS tutor_ai_user_daily_usage_day_idx ON tutor_ai_user_daily_usage(day)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS api_idempotency_keys_expires_idx ON api_idempotency_keys(expires_at)",
   ],
 };
 
@@ -66,9 +114,19 @@ async function applyGroup(serviceName, connectionString, statements) {
     connectionString,
     application_name: `polyglot-index-rollout-${serviceName}`,
     max: 1,
+    statement_timeout: 0,
+    lock_timeout: 30000,
   });
   try {
     for (const sql of statements) {
+      const tableMatch = /\bON\s+([a-zA-Z0-9_]+)\s*\(/.exec(sql);
+      if (tableMatch) {
+        const reg = await pool.query("SELECT to_regclass($1) AS name", [tableMatch[1]]);
+        if (!reg.rows[0]?.name) {
+          console.log(`[${serviceName}] SKIP (missing table ${tableMatch[1]})`);
+          continue;
+        }
+      }
       await pool.query(sql);
       console.log(`[${serviceName}] OK: ${sql.split(" ON ")[0]}`);
     }

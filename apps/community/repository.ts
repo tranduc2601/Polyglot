@@ -1,5 +1,6 @@
 import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { withTransaction } from "../../packages/runtime/concurrency.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
   EN_INTRODUCTIONS_QUESTIONS,
@@ -234,29 +235,42 @@ export async function createCommunityRepository(db: Database) {
     ON CONFLICT (language, ruleset, user_id) DO NOTHING;
     `,
   );
+  await db.migrate(
+    "community-perf-001",
+    `
+    CREATE INDEX IF NOT EXISTS ranking_preferences_optin_idx ON ranking_preferences(user_id) INCLUDE (display_mode, display_name, anonymous_label) WHERE opt_in = true;
+    CREATE INDEX IF NOT EXISTS purged_chat_usage_created_idx ON purged_chat_usage(created_at);
+    CREATE INDEX IF NOT EXISTS cooldowns_until_idx ON cooldowns(until_at);
+    CREATE INDEX IF NOT EXISTS matchmaking_device_cooldowns_until_idx ON matchmaking_device_cooldowns(until_at);
+    CREATE INDEX IF NOT EXISTS matchmaking_ip_cooldowns_until_idx ON matchmaking_ip_cooldowns(until_at);
+    CREATE INDEX IF NOT EXISTS moderation_audit_created_idx ON moderation_audit(created_at DESC);
+    DROP INDEX IF EXISTS ranked_results_board;
+    `,
+  );
   async function expireSingleMatch(tx: SqlClient, m: Match) {
     await purgePracticeMessages(tx, m);
     if (m.state === "active" && m.mode === "ranked") {
-      for (const userId of [m.user_a, m.user_b])
-        await tx.query(
-          "INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,0,'timeout') ON CONFLICT DO NOTHING",
-          [m.id, userId],
-        );
+      await tx.query(
+        "INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,0,'timeout'),($1,$3,0,'timeout') ON CONFLICT DO NOTHING",
+        [m.id, m.user_a, m.user_b],
+      );
       await settle(tx, m);
     } else if (m.state === "offered") {
       await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
         m.id,
       ]);
-      for (const [userId, ready] of [
-        [m.user_a, m.ready_a],
-        [m.user_b, m.ready_b],
-      ] as const) {
-        await tx.query(
-          "UPDATE queue_tickets SET state=$3,match_id=NULL,expires_at=now()+interval '5 minutes' WHERE match_id=$1 AND user_id=$2",
-          [m.id, userId, ready ? "queued" : "expired"],
-        );
-        if (!ready) await strike(tx, userId);
-      }
+      await tx.query(
+        "UPDATE queue_tickets SET state=CASE WHEN user_id=$2 THEN $4 ELSE $5 END,match_id=NULL,expires_at=now()+interval '5 minutes' WHERE match_id=$1 AND user_id IN ($2,$3)",
+        [
+          m.id,
+          m.user_a,
+          m.user_b,
+          m.ready_a ? "queued" : "expired",
+          m.ready_b ? "queued" : "expired",
+        ],
+      );
+      if (!m.ready_a) await strike(tx, m.user_a);
+      if (!m.ready_b) await strike(tx, m.user_b);
     } else if (m.state === "active") {
       await tx.query("UPDATE matches SET state='cancelled' WHERE id=$1", [
         m.id,
@@ -329,18 +343,22 @@ export async function createCommunityRepository(db: Database) {
     language: string | null | undefined,
     work: (tx: SqlClient) => Promise<T>,
   ): Promise<T> {
-    return db.transaction(async (tx) => {
-      await tx.query(
-        "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
-        [`matchmaking:${mode}:${language ?? "any"}`],
-      );
-      const nowMs = Date.now();
-      if (nowMs - (lastSweepByMode.get(mode) ?? 0) >= 2000) {
-        lastSweepByMode.set(mode, nowMs);
-        await sweepExpiredBatch(tx, 50);
-      }
-      return work(tx);
-    });
+    const lockKey =
+      mode === "practice"
+        ? "matchmaking:practice"
+        : `matchmaking:${mode}:${language ?? "any"}`;
+    return withTransaction(
+      db,
+      async (tx) => {
+        const nowMs = Date.now();
+        if (nowMs - (lastSweepByMode.get(mode) ?? 0) >= 2000) {
+          lastSweepByMode.set(mode, nowMs);
+          await sweepExpiredBatch(tx, 50);
+        }
+        return work(tx);
+      },
+      { lockKeys: [lockKey] },
+    );
   }
   async function checkRestriction(tx: SqlClient, userId: string) {
     if (
@@ -487,14 +505,13 @@ export async function createCommunityRepository(db: Database) {
       }
       if (insertedRows.length === 2) {
         const orderedIds = [m.user_a, m.user_b].sort();
-        for (const uid of orderedIds) {
-          await tx.query(
-            `INSERT INTO ranking_ratings(language,ruleset,user_id,rating,rd,matches,wins,draws,losses,win_streak,best_streak,recent_form)
-             VALUES($1,'foundation-v1',$2,$3,$4,0,0,0,0,0,0,'[]'::jsonb)
-             ON CONFLICT(language,ruleset,user_id) DO NOTHING`,
-            [m.language, uid, INITIAL_RATING, INITIAL_RD],
-          );
-        }
+        await tx.query(
+          `INSERT INTO ranking_ratings(language,ruleset,user_id,rating,rd,matches,wins,draws,losses,win_streak,best_streak,recent_form)
+           SELECT $1,'foundation-v1',uid,$3,$4,0,0,0,0,0,0,'[]'::jsonb
+           FROM unnest($2::uuid[]) AS uid
+           ON CONFLICT(language,ruleset,user_id) DO NOTHING`,
+          [m.language, orderedIds, INITIAL_RATING, INITIAL_RD],
+        );
         const ratingRows = (
           await tx.query<{
             user_id: string;
@@ -527,7 +544,8 @@ export async function createCommunityRepository(db: Database) {
                  AND mode='ranked'
                  AND state='finished'
                  AND language=$4
-                 AND ((user_a=$2 AND user_b=$3) OR (user_a=$3 AND user_b=$2))
+                 AND LEAST(user_a, user_b) = LEAST($2::uuid, $3::uuid)
+                 AND GREATEST(user_a, user_b) = GREATEST($2::uuid, $3::uuid)
                  AND created_at>=now()-interval '24 hours'`,
               [m.id, m.user_a, m.user_b, m.language],
             )
@@ -781,8 +799,23 @@ export async function createCommunityRepository(db: Database) {
             if (locked) await expireSingleMatch(tx, locked);
           }
         });
+        return state(db, p);
       }
-      return state(db, p);
+      const cooldown = await matchmakingCooldown(db, p);
+      return {
+        ticket: publicTicket(ticket ?? null),
+        match: match
+          ? {
+              ...publicMatch(match),
+              partnerId: p.userId === match.user_a ? match.user_b : match.user_a,
+            }
+          : null,
+        cooldownUntil: cooldown
+          ? new Date(cooldown.until_at).toISOString()
+          : null,
+        cooldownReason: cooldown?.reason ?? null,
+        serverTime: new Date(nowRow.at).toISOString(),
+      };
     },
     async enqueue(
       p: Principal,
@@ -847,28 +880,31 @@ export async function createCommunityRepository(db: Database) {
         await requireMatchmakingAvailable(tx, p);
         if (await isBlocked(tx, m.user_a, m.user_b))
           throw new AppError(409, "PARTNER_BLOCKED", "Không thể kết nối.");
-        await tx.query(
-          `UPDATE matches SET ${p.userId === m.user_a ? "ready_a" : "ready_b"}=true WHERE id=$1`,
-          [id],
-        );
-        const updated = await ownedMatch(tx, p, id);
+        const updated = (
+          await tx.query<Match>(
+            `UPDATE matches SET ${p.userId === m.user_a ? "ready_a" : "ready_b"}=true WHERE id=$1 RETURNING *`,
+            [id],
+          )
+        ).rows[0]!;
         if (updated.ready_a && updated.ready_b) {
-          if (await hasMigration(tx, "community-004"))
-            await tx.query(
-              "WITH stamp AS (SELECT clock_timestamp() AS at) UPDATE matches SET state='active',activated_at=stamp.at,exam_started_at=stamp.at,deadline=stamp.at+interval '10 minutes' FROM stamp WHERE id=$1",
-              [id],
-            );
-          else
-            await tx.query(
-              "UPDATE matches SET state='active',activated_at=clock_timestamp(),deadline=clock_timestamp()+interval '10 minutes' WHERE id=$1",
-              [id],
-            );
+          const activated = (
+            (await hasMigration(tx, "community-004"))
+              ? await tx.query<Match>(
+                  "WITH stamp AS (SELECT clock_timestamp() AS at) UPDATE matches SET state='active',activated_at=stamp.at,exam_started_at=stamp.at,deadline=stamp.at+interval '10 minutes' FROM stamp WHERE id=$1 RETURNING matches.*",
+                  [id],
+                )
+              : await tx.query<Match>(
+                  "UPDATE matches SET state='active',activated_at=clock_timestamp(),deadline=clock_timestamp()+interval '10 minutes' WHERE id=$1 RETURNING *",
+                  [id],
+                )
+          ).rows[0]!;
           await tx.query(
             "UPDATE queue_tickets SET state='accepted' WHERE match_id=$1",
             [id],
           );
+          return publicMatch(activated);
         }
-        return publicMatch(await ownedMatch(tx, p, id));
+        return publicMatch(updated);
       });
     },
     async match(p: Principal, id: string) {
@@ -952,16 +988,15 @@ export async function createCommunityRepository(db: Database) {
             m.questions.length) *
             100,
         );
-        await tx.query(
-          "INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,$3,$4)",
-          [id, p.userId, score, digest],
-        );
-        if (await hasMigration(tx, "community-004"))
+        const hasObservationCol = await hasMigration(tx, "community-004");
+        if (hasObservationCol) {
           await tx.query(
-            "UPDATE match_submissions SET observation_answered_ids=$3 WHERE match_id=$1 AND user_id=$2",
+            "INSERT INTO match_submissions(match_id,user_id,score,payload_hash,observation_answered_ids) VALUES($1,$2,$3,$4,$5)",
             [
               id,
               p.userId,
+              score,
+              digest,
               JSON.stringify(
                 m.questions
                   .filter((q) => answers[q.id]?.trim())
@@ -969,11 +1004,17 @@ export async function createCommunityRepository(db: Database) {
               ),
             ],
           );
+        } else {
+          await tx.query(
+            "INSERT INTO match_submissions(match_id,user_id,score,payload_hash) VALUES($1,$2,$3,$4)",
+            [id, p.userId, score, digest],
+          );
+        }
         await settle(tx, m);
         return { score, submitted: true };
       });
     },
-    async messages(p: Principal, id: string, _after: string | null) {
+    async messages(p: Principal, id: string, after: string | null) {
       const row = (
         await db.query<{
           mode: string;
@@ -997,6 +1038,14 @@ export async function createCommunityRepository(db: Database) {
       }
       if (mode === "practice" && !["active", "offered"].includes(state))
         return [];
+      if (after && !Number.isNaN(Date.parse(after))) {
+        return (
+          await db.query(
+            'SELECT id,user_id AS "userId",text,created_at AS "createdAt" FROM room_messages WHERE match_id=$1 AND created_at > $2::timestamptz ORDER BY created_at ASC,id ASC LIMIT 100',
+            [id, new Date(after).toISOString()],
+          )
+        ).rows;
+      }
       return (
         await db.query(
           'SELECT * FROM (SELECT id,user_id AS "userId",text,created_at AS "createdAt" FROM room_messages WHERE match_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100) recent ORDER BY "createdAt",id',
@@ -1044,6 +1093,7 @@ export async function createCommunityRepository(db: Database) {
             429,
             "CHAT_RATE_LIMIT",
             "Gửi quá nhanh. Hãy chờ một chút.",
+            { retryAfterSeconds: 60 },
           );
         await tx.query(
           "INSERT INTO room_messages(id,match_id,user_id,client_id,text) VALUES($1,$2,$3,$4,$5)",
@@ -1097,13 +1147,23 @@ export async function createCommunityRepository(db: Database) {
       if (p.userId === targetId)
         throw new AppError(400, "SELF_BLOCK", "Không thể chặn chính mình.");
       return db.transaction(async (tx) => {
+        const currentCount = Number(
+          (
+            await tx.query<{ n: string }>(
+              "SELECT count(*)::text AS n FROM blocks WHERE user_id=$1",
+              [p.userId],
+            )
+          ).rows[0]?.n ?? 0,
+        );
+        if (currentCount >= 500)
+          throw new AppError(429, "BLOCK_LIMIT_REACHED", "Đã đạt giới hạn danh sách chặn (500).");
         await tx.query(
           "INSERT INTO blocks(user_id,target_id) VALUES($1,$2) ON CONFLICT DO NOTHING",
           [p.userId, targetId],
         );
         const active = (
           await tx.query<Match>(
-            "SELECT * FROM matches WHERE state IN ('active','offered') AND ((user_a=$1 AND user_b=$2) OR (user_a=$2 AND user_b=$1)) ORDER BY id FOR UPDATE",
+            "SELECT id,user_a,user_b,mode,language,state,ready_a,ready_b,'[]'::jsonb AS questions,deadline,created_at FROM matches WHERE state IN ('active','offered') AND ((user_a=$1 AND user_b=$2) OR (user_a=$2 AND user_b=$1)) ORDER BY id FOR UPDATE",
             [p.userId, targetId],
           )
         ).rows;
@@ -1116,7 +1176,7 @@ export async function createCommunityRepository(db: Database) {
     async blocks(p: Principal) {
       return (
         await db.query(
-          'SELECT target_id AS "targetId",created_at AS "createdAt" FROM blocks WHERE user_id=$1',
+          'SELECT target_id AS "targetId",created_at AS "createdAt" FROM blocks WHERE user_id=$1 ORDER BY created_at DESC LIMIT 500',
           [p.userId],
         )
       ).rows;
@@ -1156,6 +1216,7 @@ export async function createCommunityRepository(db: Database) {
             429,
             "REPORT_RATE_LIMIT",
             "Đã gửi nhiều báo cáo; yêu cầu đang được xem xét.",
+            { retryAfterSeconds: 300 },
           );
         const id = randomUUID();
         await tx.query(
@@ -1185,7 +1246,7 @@ export async function createCommunityRepository(db: Database) {
         );
         const matches = (
           await tx.query<Match>(
-            "SELECT * FROM matches WHERE state IN ('active','offered') AND (user_a=$1 OR user_b=$1) ORDER BY id FOR UPDATE",
+            "SELECT id,user_a,user_b,mode,language,state,ready_a,ready_b,'[]'::jsonb AS questions,deadline,created_at FROM matches WHERE state IN ('active','offered') AND (user_a=$1 OR user_b=$1) ORDER BY id FOR UPDATE",
             [input.userId],
           )
         ).rows;
@@ -1337,9 +1398,42 @@ export async function createCommunityRepository(db: Database) {
       const pref = publicPreference(prefRow);
       const personalRating = Number(ratingRow?.rating ?? INITIAL_RATING);
       const personalTier = tierForRating(personalRating);
+      const personalPoints = Number(standingRow?.points ?? 0);
       const personalMatches = Number(
         standingRow?.matches ?? ratingRow?.matches ?? 0,
       );
+      if (selfRank === null && pref.optIn && (standingRow || ratingRow)) {
+        const personalName =
+          pref.displayMode === "anonymous"
+            ? pref.anonymousLabel ?? ""
+            : pref.displayName;
+        const aheadRow = (
+          await db.query<{ ahead: string }>(
+            `SELECT count(*)::text AS ahead
+             FROM ranking_standings s
+             JOIN ranking_preferences p2 ON p2.user_id=s.user_id AND p2.opt_in=true
+             LEFT JOIN ranking_ratings r ON r.language=s.language AND r.ruleset=s.ruleset AND r.user_id=s.user_id
+             WHERE s.language=$1 AND s.ruleset='foundation-v1' AND s.user_id<>$2
+               AND (
+                 COALESCE(r.rating, $3) > $4
+                 OR (COALESCE(r.rating, $3) = $4 AND s.points > $5)
+                 OR (COALESCE(r.rating, $3) = $4 AND s.points = $5 AND s.matches > $6)
+                 OR (COALESCE(r.rating, $3) = $4 AND s.points = $5 AND s.matches = $6
+                     AND (CASE WHEN p2.display_mode='anonymous' THEN p2.anonymous_label ELSE p2.display_name END) < $7)
+               )`,
+            [
+              language,
+              p.userId,
+              INITIAL_RATING,
+              personalRating,
+              personalPoints,
+              personalMatches,
+              personalName,
+            ],
+          )
+        ).rows[0];
+        if (aheadRow) selfRank = Number(aheadRow.ahead) + 1;
+      }
       const personalWins = Number(ratingRow?.wins ?? 0);
 
       return {

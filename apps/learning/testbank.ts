@@ -1,8 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { withTransaction } from "../../packages/runtime/concurrency.js";
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
+import {
+  executeExternalIdempotent,
+  migrateIdempotencyStore,
+  optionalIdempotencyKey,
+} from "../../packages/runtime/idempotency.js";
 import { withoutInlineAnswer } from "../../packages/contracts/testbank-privacy.mjs";
 import type {
   IssueMockExam,
@@ -160,6 +166,16 @@ export async function createMockExamRepository(
     "learning-mock-indexes-v5c-001",
     "CREATE INDEX IF NOT EXISTS mock_attempts_open_expiry_idx ON learning_mock_attempts(user_id, expires_at) WHERE result IS NULL;",
   );
+  await db.migrate(
+    "learning-mock-perf-001",
+    `
+    CREATE INDEX IF NOT EXISTS learning_mock_attempts_submitted_idx ON learning_mock_attempts(user_id, submitted_at DESC) WHERE submitted_at IS NOT NULL AND result IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS mock_attempt_owner_desc_idx ON learning_mock_attempts(user_id, created_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS mock_attempts_open_source_hash_idx ON learning_mock_attempts(user_id, (content->>'sourceHash'), expires_at) WHERE submitted_at IS NULL AND result IS NULL;
+    CREATE INDEX IF NOT EXISTS learning_mock_issue_commands_created_idx ON learning_mock_issue_commands(created_at);
+    `,
+  );
+  await migrateIdempotencyStore(db);
   async function hydrate(tx:SqlClient,row:Row){
     if(row.content.adaptive){const state=(await tx.query<{stage:number}>('SELECT stage FROM learning_mock_progress WHERE attempt_id=$1',[row.id])).rows[0];if(!state)throw new AppError(503,'MOCK_EXAM_UNAVAILABLE','Missing adaptive state');row.progressStage=state.stage;}
     return row;
@@ -457,9 +473,11 @@ export async function createMockExamRepository(
       );
     },
     async submit(p: Principal, id: string, command: SubmitMockExam) {
-      return db.transaction(async (tx) => {
-        const row = await owned(tx, p, id),
-          now = await clock(tx);
+      return withTransaction(
+        db,
+        async (tx) => {
+          const row = await owned(tx, p, id),
+            now = await clock(tx);
         await expire(tx, row, now);
         if(row.content.adaptive){if(row.result)return row.result;throw new AppError(409,'MOCK_STAGE_CONFLICT','Complete the active stage using advance.');}
         if (row.result) {
@@ -484,8 +502,10 @@ export async function createMockExamRepository(
             "MOCK_ANSWER_CONFLICT",
             "Bản trả lời đã thay đổi.",
           );
-        return finish(tx, row, command.answers, "submitted", now, p);
-      });
+          return finish(tx, row, command.answers, "submitted", now, p);
+        },
+        { lockKeys: [`mock-submit:${p.userId}:${id}`] },
+      );
     },
     async advance(p:Principal,id:string,command:AdvanceMockStage){
       return db.transaction(async tx=>{
@@ -509,20 +529,31 @@ export async function createMockExamRepository(
       });
     },
     async history(p: Principal, page = 1, pageSize = 20) {
-      const total = Number(
-        (
-          await db.query<{ n: string }>(
+      const [totalRow, rows] = await Promise.all([
+        db
+          .query<{ n: string }>(
             "SELECT count(*)::text AS n FROM learning_mock_attempts WHERE user_id=$1",
             [p.userId],
           )
-        ).rows[0]!.n,
-      );
-      const rows = (
-        await db.query<Row>(
-          "SELECT id,form_id,form_revision,(content-'solutionMarkdown') AS content,expires_at,result FROM learning_mock_attempts WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3",
-          [p.userId, pageSize, (page - 1) * pageSize],
-        )
-      ).rows;
+          .then((r) => r.rows[0]!),
+        db
+          .query<Row>(
+            `SELECT id,form_id,form_revision,(content-'solutionMarkdown') AS content,expires_at,
+               CASE WHEN result IS NULL THEN NULL ELSE jsonb_build_object(
+                 'score', result->'score',
+                 'correct', result->'correct',
+                 'total', result->'total',
+                 'reason', result->'reason'
+               ) END AS result
+             FROM learning_mock_attempts
+             WHERE user_id=$1
+             ORDER BY created_at DESC,id DESC
+             LIMIT $2 OFFSET $3`,
+            [p.userId, pageSize, (page - 1) * pageSize],
+          )
+          .then((r) => r.rows),
+      ]);
+      const total = Number(totalRow.n);
       return {
         items: rows.map((row) => ({
           id: row.id,
@@ -689,13 +720,35 @@ export async function registerTestbankRoutes(
         body: objectSchema({ ...draft, requestId }),
       },
     },
-    async (request) => ({
-      data: await repository.submit(
-        principalOf(request, secret),
-        request.params.id,
-        request.body,
-      ),
-    }),
+    async (request, reply) => {
+      const principal = principalOf(request, secret);
+      const idempotencyKey = optionalIdempotencyKey(request.headers["idempotency-key"]);
+      if (idempotencyKey) {
+        const res = await executeExternalIdempotent(
+          db,
+          {
+            userId: principal.userId,
+            scope: "POST:/v1/mock-attempts/:id/submit",
+            key: idempotencyKey,
+            payload: {
+              id: request.params.id,
+              answers: request.body.answers,
+              expectedRevision: request.body.expectedRevision,
+            },
+          },
+          () => repository.submit(principal, request.params.id, request.body),
+        );
+        if (res.replayed) reply.header("x-idempotent-replay", "true");
+        return { data: res.body };
+      }
+      return {
+        data: await repository.submit(
+          principal,
+          request.params.id,
+          request.body,
+        ),
+      };
+    },
   );
   app.post<{Params:{id:string};Body:AdvanceMockStage}>('/v1/mock-attempts/:id/advance',{schema:{params:attemptParams,body:objectSchema({requestId,expectedStage:{type:'integer',minimum:1,maximum:3},expectedRevision:draft.expectedRevision})}},async request=>({data:await repository.advance(principalOf(request,secret),request.params.id,request.body)}));
 }

@@ -155,3 +155,15 @@ Release gate: reviewed complete curriculum/localizations/audio per promised lang
 ## 14. Nguồn kỹ thuật đã kiểm tra
 
 [Fastify validation](https://fastify.dev/docs/latest/Reference/Validation-and-Serialization/), [Vite](https://vite.dev/guide/), [PostgreSQL schemas](https://www.postgresql.org/docs/current/ddl-schemas.html), [PostgreSQL locks](https://www.postgresql.org/docs/current/explicit-locking.html). Package versions resolved from npm registry in implementation session and pinned in lockfile. Source-specific claims/feasibility links are in module-analysis; không suy tài liệu vendor là bằng chứng runtime của sản phẩm.
+
+## 15. CAP Theorem, Consistency & Saga Boundaries
+
+Mỗi microservice giữ DB riêng (zero cross-DB joins/FKs). Phân ranh nhất quán theo miền:
+
+| Miền / Luồng | Lựa chọn CAP | Cơ chế thực thi trong code |
+|---|---|---|
+| **Auth, Sessions, JWT Refresh Reuse & DOB Lock** | **CP (Strong Consistency)** | `withTransaction` + row `FOR UPDATE` + `refresh_token_families` reuse detection; revoking session hoặc token family có hiệu lực ngay tại `identity`. |
+| **Exam / Mock-Exam / Checkpoint Grading & SRS** | **CP (Strong Consistency)** | `withTransaction` + `withDistributedLock` (`pg_advisory_xact_lock` / PGlite mutex) + `api_idempotency_keys` claim/replay (`409` on mismatch or in-flight duplicate). |
+| **Community Matchmaking & Ranked Settlement** | **CP per Match/Queue** | Deterministic lock ordering (`orderLockKeys`), `FOR UPDATE OF q SKIP LOCKED`, atomic settlement constraint. |
+| **Rankings Projection, Caches & Analytics/Telemetry** | **Eventual Consistency (AP)** | HTTP cache / projection reads; cross-domain side effects phát qua `transactional_outbox` (`dispatchOutboxBatch` retry + `dead_letter`). |
+| **Cross-Domain Multi-Step Workflows** | **Saga + Compensation** | `executeSaga` chạy tuần tự các bước và kích hoạt `compensate` theo thứ tự ngược (`i-1 .. 0`) khi bước sau lỗi (`SagaRollbackError`). |

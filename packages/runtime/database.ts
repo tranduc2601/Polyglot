@@ -31,6 +31,97 @@ export interface Database extends SqlClient {
   poolStats?: () => PoolStats;
 }
 
+const MIGRATION_VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,120}$/;
+
+/** Computes the canonical SHA-256 checksum for a schema migration script. */
+export function computeMigrationChecksum(sql: string): string {
+  return createHash("sha256").update(sql).digest("hex");
+}
+
+/** Builds tuned `pg.Pool` options with bounded pool size, statement/lock timeouts, and SSL/mTLS. */
+export function buildPgPoolConfig(options: {
+  name: string;
+  postgresUrl: string;
+  env?: NodeJS.ProcessEnv;
+}): pg.PoolConfig {
+  const env = options.env ?? process.env;
+  const rawPoolMax = Number(env.DB_POOL_MAX ?? 10);
+  const max =
+    Number.isSafeInteger(rawPoolMax) && rawPoolMax >= 1 && rawPoolMax <= 50
+      ? rawPoolMax
+      : 10;
+  const rawStmtMs = Number(env.DB_STATEMENT_TIMEOUT_MS ?? 10000);
+  const statementTimeout =
+    Number.isSafeInteger(rawStmtMs) && rawStmtMs >= 1000 && rawStmtMs <= 60000
+      ? rawStmtMs
+      : 10000;
+  const ssl = buildPostgresSslConfig(env);
+
+  return {
+    connectionString: options.postgresUrl,
+    max,
+    maxUses: 7500,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000,
+    statement_timeout: statementTimeout,
+    lock_timeout: 5000,
+    query_timeout: statementTimeout + 2000,
+    keepAlive: true,
+    idle_in_transaction_session_timeout: 15000,
+    application_name: `polyglot-${options.name}`.slice(0, 63),
+    ...(ssl ? { ssl } : {}),
+  };
+}
+
+/** Verifies every expected migration is recorded in `schema_migrations` with an untampered checksum. */
+export async function verifyAppliedMigrations(
+  db: SqlClient,
+  expected: ReadonlyArray<{ version: string; sql: string }>,
+): Promise<{
+  ok: boolean;
+  checked: number;
+  mismatches: string[];
+  missing: string[];
+}> {
+  const hasTable = (
+    await db.query(
+      "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='schema_migrations'",
+    )
+  ).rows.length > 0;
+  if (!hasTable) {
+    return {
+      ok: expected.length === 0,
+      checked: expected.length,
+      mismatches: [],
+      missing: expected.map((e) => e.version),
+    };
+  }
+  const rows = (
+    await db.query<{ version: string; checksum: string }>(
+      "SELECT version, checksum FROM schema_migrations",
+    )
+  ).rows;
+  const actual = new Map(rows.map((r) => [r.version, r.checksum]));
+  const mismatches: string[] = [];
+  const missing: string[] = [];
+  for (const item of expected) {
+    const recorded = actual.get(item.version);
+    if (!recorded) {
+      missing.push(item.version);
+      continue;
+    }
+    if (recorded !== computeMigrationChecksum(item.sql)) {
+      mismatches.push(item.version);
+    }
+  }
+  return {
+    ok: mismatches.length === 0 && missing.length === 0,
+    checked: expected.length,
+    mismatches,
+    missing,
+  };
+}
+
 function logDbEvent(
   level: "warn" | "error",
   event: string,
@@ -92,26 +183,9 @@ export async function openDatabase(options: {
   let close: Database["close"];
   let poolStats: Database["poolStats"];
   if (options.postgresUrl) {
-    const rawPoolMax = Number(process.env.DB_POOL_MAX ?? 10);
-    const poolMax =
-      Number.isSafeInteger(rawPoolMax) && rawPoolMax >= 1 && rawPoolMax <= 50
-        ? rawPoolMax
-        : 10;
-    const ssl = buildPostgresSslConfig();
-    const pool = new pg.Pool({
-      connectionString: options.postgresUrl,
-      max: poolMax,
-      maxUses: 7500,
-      idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 5000,
-      statement_timeout: 10000,
-      lock_timeout: 5000,
-      query_timeout: 12000,
-      keepAlive: true,
-      idle_in_transaction_session_timeout: 15000,
-      application_name: `polyglot-${options.name}`.slice(0, 63),
-      ...(ssl ? { ssl } : {}),
-    });
+    const pool = new pg.Pool(
+      buildPgPoolConfig({ name: options.name, postgresUrl: options.postgresUrl }),
+    );
     pool.on("error", (err) => {
       logDbEvent("error", "db_idle_client_error", options.name, { message: err.message });
     });
@@ -198,7 +272,12 @@ export async function openDatabase(options: {
         connection.release(releaseError);
       }
     };
-    close = () => pool.end();
+    let closed = false;
+    close = async () => {
+      if (closed) return;
+      closed = true;
+      await pool.end();
+    };
   } else {
     if (options.dataDir) await mkdir(options.dataDir, { recursive: true });
     const embedded = new PGlite(
@@ -261,7 +340,12 @@ export async function openDatabase(options: {
     };
     transaction = (work) =>
       embedded.transaction((tx) => work(makePgliteTx(tx, { value: 0 })));
-    close = () => embedded.close();
+    let closed = false;
+    close = async () => {
+      if (closed) return;
+      closed = true;
+      await embedded.close();
+    };
   }
   const db: Database = {
     mode: options.postgresUrl ? "postgres" : "embedded",
@@ -271,7 +355,10 @@ export async function openDatabase(options: {
     close,
     ...(poolStats ? { poolStats } : {}),
     async migrate(version, sql) {
-      const checksum = createHash("sha256").update(sql).digest("hex");
+      if (!MIGRATION_VERSION_RE.test(version)) {
+        throw new Error(`Invalid migration version identifier: ${version}`);
+      }
+      const checksum = computeMigrationChecksum(sql);
       const cached = appliedMigrations.get(version);
       if (cached !== undefined) {
         if (cached !== checksum) {

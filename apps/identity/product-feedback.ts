@@ -1,6 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Database } from "../../packages/runtime/database.js";
+import {
+  executeExternalIdempotent,
+  optionalIdempotencyKey,
+} from "../../packages/runtime/idempotency.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
   objectSchema,
@@ -86,14 +90,13 @@ export async function registerProductFeedback(
     CREATE INDEX product_feedback_retention ON product_feedback(created_at);
   `,
   );
+  await db.migrate(
+    "identity-perf-001",
+    "CREATE INDEX IF NOT EXISTS product_feedback_recent_idx ON product_feedback(created_at DESC, id DESC);",
+  );
   const purge = async () => {
-    const stale = await db.query(
-      "SELECT 1 FROM product_feedback WHERE created_at<clock_timestamp()-$1*interval '24 hours' LIMIT 1",
-      [retentionDays],
-    );
-    if (!stale.rows.length) return;
     await db.query(
-      "DELETE FROM product_feedback WHERE created_at<clock_timestamp()-$1*interval '24 hours'",
+      "DELETE FROM product_feedback WHERE id IN (SELECT id FROM product_feedback WHERE created_at<clock_timestamp()-$1*interval '24 hours' LIMIT 500)",
       [retentionDays],
     );
   };
@@ -172,59 +175,80 @@ export async function registerProductFeedback(
         .update(JSON.stringify([input.category, message, pageRef]))
         .digest("hex");
       await purge();
-      const result = await db.transaction(async (tx) => {
-        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-          `feedback:${p.userId}`,
-        ]);
-        const prior = (
-          await tx.query<Row>(
-            "SELECT * FROM product_feedback WHERE user_id=$1 AND request_id=$2",
-            [p.userId, input.requestId],
-          )
-        ).rows[0];
-        if (prior) {
-          if (prior.input_hash !== inputHash)
+      const idempotencyKey = optionalIdempotencyKey(req.headers["idempotency-key"]);
+      const runMutation = () =>
+        db.transaction(async (tx) => {
+          await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+            `feedback:${p.userId}`,
+          ]);
+          const prior = (
+            await tx.query<Row>(
+              "SELECT * FROM product_feedback WHERE user_id=$1 AND request_id=$2",
+              [p.userId, input.requestId],
+            )
+          ).rows[0];
+          if (prior) {
+            if (prior.input_hash !== inputHash)
+              throw new AppError(
+                409,
+                "FEEDBACK_REPLAY_MISMATCH",
+                "This request already has different content.",
+              );
+            return { record: view(prior), replay: true };
+          }
+          const quota = (
+            await tx.query<{ daily: string; recent: string }>(
+              "SELECT count(*) FILTER(WHERE (created_at AT TIME ZONE 'UTC')::date=(clock_timestamp() AT TIME ZONE 'UTC')::date) AS daily,count(*) FILTER(WHERE created_at>clock_timestamp()-interval '1 minute') AS recent FROM product_feedback WHERE user_id=$1 AND created_at>=clock_timestamp()-interval '24 hours'",
+              [p.userId],
+            )
+          ).rows[0]!;
+          if (Number(quota.daily) >= 20)
             throw new AppError(
-              409,
-              "FEEDBACK_REPLAY_MISMATCH",
-              "This request already has different content.",
+              429,
+              "FEEDBACK_DAILY_LIMIT",
+              "The daily feedback limit has been reached.",
+              { retryAfterSeconds: 3600 },
             );
-          return { record: view(prior), replay: true };
-        }
-        const quota = (
-          await tx.query<{ daily: string; recent: string }>(
-            "SELECT count(*) FILTER(WHERE (created_at AT TIME ZONE 'UTC')::date=(clock_timestamp() AT TIME ZONE 'UTC')::date) AS daily,count(*) FILTER(WHERE created_at>clock_timestamp()-interval '1 minute') AS recent FROM product_feedback WHERE user_id=$1 AND created_at>=clock_timestamp()-interval '24 hours'",
-            [p.userId],
-          )
-        ).rows[0]!;
-        if (Number(quota.daily) >= 20)
-          throw new AppError(
-            429,
-            "FEEDBACK_DAILY_LIMIT",
-            "The daily feedback limit has been reached.",
-          );
-        if (Number(quota.recent) >= 3)
-          throw new AppError(
-            429,
-            "FEEDBACK_RATE_LIMIT",
-            "Wait a minute before sending another suggestion.",
-          );
-        const row = (
-          await tx.query<Row>(
-            "INSERT INTO product_feedback(id,user_id,request_id,input_hash,category,message,page_ref) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",
-            [
-              randomUUID(),
-              p.userId,
-              input.requestId,
-              inputHash,
-              input.category,
-              message,
-              pageRef,
-            ],
-          )
-        ).rows[0]!;
-        return { record: view(row), replay: false };
-      });
+          if (Number(quota.recent) >= 3)
+            throw new AppError(
+              429,
+              "FEEDBACK_RATE_LIMIT",
+              "Wait a minute before sending another suggestion.",
+              { retryAfterSeconds: 60 },
+            );
+          const row = (
+            await tx.query<Row>(
+              "INSERT INTO product_feedback(id,user_id,request_id,input_hash,category,message,page_ref) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",
+              [
+                randomUUID(),
+                p.userId,
+                input.requestId,
+                inputHash,
+                input.category,
+                message,
+                pageRef,
+              ],
+            )
+          ).rows[0]!;
+          return { record: view(row), replay: false };
+        });
+
+      if (idempotencyKey) {
+        const res = await executeExternalIdempotent(
+          db,
+          {
+            userId: p.userId,
+            scope: "POST:/v1/feedback",
+            key: idempotencyKey,
+            payload: { category: input.category, message, pageRef },
+            statusCode: 201,
+          },
+          async () => (await runMutation()).record,
+        );
+        if (res.replayed) reply.header("x-idempotent-replay", "true");
+        return reply.status(res.statusCode).send({ data: res.body });
+      }
+      const result = await runMutation();
       return reply
         .status(result.replay ? 200 : 201)
         .send({ data: result.record });
