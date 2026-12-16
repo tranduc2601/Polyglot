@@ -34,7 +34,7 @@ Search gồm ghi chú do project soạn và tùy chọn Wikimedia API. Nguồn n
 node scripts/backup-check.mjs
 ```
 
-Script xác minh Docker container thuộc project `polyglot-local`, dump riêng learning vào `backups/` (gitignored), phục hồi vào DB scratch có UUID, kiểm tra đúng target và các bảng/bản ghi, sau đó xóa đúng DB scratch và file tạm trong container. File dump local được giữ. Kiểm tra hiện chỉ chứng minh learning restore, không chứng minh disaster recovery toàn bộ hệ thống. Production cần dump/backup riêng cả bốn DB, lưu object store phiên bản và mã hóa, kiểm tra consistent point giữa domain, retention, quyền truy cập, RPO/RTO đã thống nhất. Không xóa volume Docker để “reset” dữ liệu người dùng.
+Script xác minh Docker container thuộc project `polyglot-local`, dump cả bốn domain database (`identity`, `learning`, `community`, `tutor`) vào `backups/` (gitignored), phục hồi vào DB scratch có UUID, kiểm tra đúng target và các bảng/bản ghi, sau đó xóa đúng DB scratch và file tạm trong container. File dump local được giữ. Với backup định kỳ có lưu giữ theo ngày và checksum `.sha256`, dùng `npm run db:backup` (`scripts/scheduled-backup.mjs`). Production cần lưu object store phiên bản và mã hóa, kiểm tra consistent point giữa domain, retention, quyền truy cập, RPO/RTO đã thống nhất. Không xóa volume Docker để “reset” dữ liệu người dùng.
 
 ### Bản sao embedded local
 
@@ -85,3 +85,18 @@ Trong lượt kiểm tra lại ngày03/10, chạy browser E2E nhiều worker đ�
 Một lượt full suite trên Windows Node 24.16.0 đã abort native ở V8/WASM trong lúc nhiều worker PGlite/Docker chạy song song. Chưa chứng minh nguyên nhân; upstream có [báo cáo native crash khi khởi tạo PGlite đồng thời](https://github.com/electric-sql/pglite/issues/1053). Giới hạn test worker ở 2 và khởi tạo embedded domain lần lượt; các lượt giới hạn worker sau đạt 21/21, 22/22 rồi 30/30 sau sửa review. Đây là giảm áp lực/giảm tái hiện, không tuyên bố sửa bug upstream. PostgreSQL thật không dùng WASM backend và kiểm tra riêng vẫn đạt.
 
 Đã thử Browser của ứng dụng; bootstrap lỗi native bridge “browser-client is not trusted”. Không điều khiển tab/profile khác để vượt lỗi. Bộ E2E repo dùng process headless Brave riêng với context tạm và đã chạy được. Tải Chromium mặc định timeout từ CDN; không coi đó là lỗi sản phẩm. [Playwright executablePath](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-option-executable-path). CI nên cài browser chuẩn cùng version Playwright và chạy lại.
+
+## Mục tiêu RPO/RTO & Diễn tập Khôi phục Thảm họa (Disaster Recovery Drill)
+
+- **Targets (PostgreSQL 18 + Streaming Replication Overlay):**
+  - **RPO <= 15 phút** (với streaming standby `infra/compose.replication.yaml` + snapshot định kỳ có SHA-256 & AES-256-GCM).
+  - **RTO <= 60 phút** (phục hồi qua `scripts/db-restore.mjs` / promote standby `pg_ctl promote`).
+- **Checklist Diễn tập DR định kỳ (Windows PowerShell):**
+  1. Tạo backup có SHA-256 và mã hóa AES-256-GCM:
+     `node scripts/db-backup.mjs --mode=postgres --encrypt --keep-days=14` (hoặc `--mode=pglite` cho local `.data/`).
+  2. Kiểm chứng toàn vẹn SHA-256 & giải mã không đụng DB đang chạy:
+     `node scripts/db-restore.mjs --file=backups/<file>.dump.enc --database=<domain> --verify-only`
+  3. Diễn tập restore tự động vào scratch DB và đối chiếu số dòng:
+     `node scripts/backup-check.mjs`
+  4. Kiểm tra failover Read Replica / Gateway upstream: cấu hình `READ_DATABASE_URL` trỏ `127.0.0.1:5449`, ngắt `postgres-replica` và xác nhận `queryRead` tự chuyển về primary + Nginx `max_fails=3` ngắt upstream lỗi mà không retry `POST`.
+

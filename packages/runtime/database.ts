@@ -23,12 +23,123 @@ export interface PoolStats {
   idle: number;
   waiting: number;
 }
+export interface ReplicaRouterStats {
+  configured: number;
+  healthy: number;
+  failovers: number;
+}
 export interface Database extends SqlClient {
   mode: "embedded" | "postgres";
   transaction<T>(work: (tx: SqlClient) => Promise<T>): Promise<T>;
   migrate(version: string, sql: string): Promise<void>;
   close(): Promise<void>;
   poolStats?: () => PoolStats;
+  /** Runs read-only SQL against a healthy read replica when configured, failing over to primary cleanly. */
+  queryRead<T = Record<string, unknown>>(
+    sql: string,
+    parameters?: unknown[],
+  ): Promise<QueryResult<T>>;
+  replicaStats?: () => ReplicaRouterStats;
+}
+
+const TRANSIENT_CONN_CODES = new Set([
+  "57P01",
+  "57P02",
+  "57P03",
+  "08001",
+  "08003",
+  "08006",
+  "ECONNRESET",
+  "EPIPE",
+]);
+
+function isTransientConnError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = (err as { code?: unknown }).code;
+  return typeof code === "string" && TRANSIENT_CONN_CODES.has(code);
+}
+
+/** Identifies read-only SQL statements safe to dispatch to read standbys without row locks. */
+export function isReadOnlySql(sql: string): boolean {
+  const cleaned = sql
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/--.*$/gm, " ")
+    .trim();
+  if (!/^(?:SELECT|WITH|EXPLAIN)\b/i.test(cleaned)) return false;
+  if (/\bFOR\s+(?:UPDATE|NO\s+KEY\s+UPDATE|SHARE|KEY\s+SHARE)\b/i.test(cleaned)) {
+    return false;
+  }
+  if (
+    /^WITH\b/i.test(cleaned) &&
+    /\b(?:INSERT|UPDATE|DELETE|MERGE)\b/i.test(cleaned)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** Parses single or comma-separated read-replica PostgreSQL connection URLs. */
+export function parseReadReplicaUrls(raw: string | undefined): string[] {
+  if (!raw?.trim()) return [];
+  return [...new Set(raw.split(",").map((u) => u.trim()).filter(Boolean))];
+}
+
+/**
+ * Routes read-only queries round-robin across healthy replicas with automatic cooldown marking
+ * and instant primary failover on replica errors. Zero-replica mode calls primary directly.
+ */
+export function createReadWriteRouter(options: {
+  primary: Pick<SqlClient, "query">;
+  replicas: ReadonlyArray<Pick<SqlClient, "query">>;
+  cooldownMs?: number;
+  now?: () => number;
+  onFailover?: (err: unknown, replicaIndex: number) => void;
+}) {
+  const cooldownMs = Math.max(1000, Math.min(300_000, options.cooldownMs ?? 30_000));
+  const now = options.now ?? (() => Date.now());
+  const unhealthyUntil = options.replicas.map(() => 0);
+  let cursor = 0;
+  let failovers = 0;
+
+  async function queryRead<T = Record<string, unknown>>(
+    sql: string,
+    parameters: unknown[] = [],
+  ): Promise<QueryResult<T>> {
+    const count = options.replicas.length;
+    if (count === 0 || !isReadOnlySql(sql)) {
+      return options.primary.query<T>(sql, parameters);
+    }
+
+    const ts = now();
+    const startIdx = cursor;
+    cursor = (cursor + 1) % count;
+
+    for (let offset = 0; offset < count; offset++) {
+      const idx = (startIdx + offset) % count;
+      if (unhealthyUntil[idx]! > ts) continue;
+      try {
+        return await options.replicas[idx]!.query<T>(sql, parameters);
+      } catch (err) {
+        unhealthyUntil[idx] = ts + cooldownMs;
+        failovers += 1;
+        options.onFailover?.(err, idx);
+      }
+    }
+
+    return options.primary.query<T>(sql, parameters);
+  }
+
+  function stats(): ReplicaRouterStats {
+    const ts = now();
+    const healthy = unhealthyUntil.filter((until) => until <= ts).length;
+    return {
+      configured: options.replicas.length,
+      healthy,
+      failovers,
+    };
+  }
+
+  return { queryRead, stats };
 }
 
 const MIGRATION_VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{1,120}$/;
@@ -172,6 +283,7 @@ export async function openDatabase(options: {
   name: string;
   dataDir?: string;
   postgresUrl?: string;
+  readPostgresUrls?: readonly string[];
 }): Promise<Database> {
   const appliedMigrations = new Map<string, string>();
   const migrationPresence = new Map<string, boolean>();
@@ -182,6 +294,8 @@ export async function openDatabase(options: {
   let transaction: Database["transaction"];
   let close: Database["close"];
   let poolStats: Database["poolStats"];
+  let queryRead: Database["queryRead"] | undefined;
+  let replicaStats: Database["replicaStats"] | undefined;
   if (options.postgresUrl) {
     const pool = new pg.Pool(
       buildPgPoolConfig({ name: options.name, postgresUrl: options.postgresUrl }),
@@ -194,9 +308,9 @@ export async function openDatabase(options: {
       idle: pool.idleCount,
       waiting: pool.waitingCount,
     });
-    query = async <T>(sql: string, parameters: unknown[] = []) => {
+    const runPoolQuery = async <T>(targetPool: pg.Pool, sql: string, parameters: unknown[] = []) => {
       const started = performance.now();
-      const result = await pool.query(sql, parameters);
+      const result = await targetPool.query(sql, parameters);
       const durationMs = Math.round(performance.now() - started);
       if (durationMs >= slowQueryMs) {
         logDbEvent("warn", "db_slow_query", options.name, {
@@ -206,6 +320,45 @@ export async function openDatabase(options: {
       }
       return { rows: result.rows as T[], rowCount: result.rowCount ?? 0 };
     };
+    query = async <T>(sql: string, parameters: unknown[] = []) => {
+      try {
+        return await runPoolQuery<T>(pool, sql, parameters);
+      } catch (err) {
+        if (isReadOnlySql(sql) && isTransientConnError(err)) {
+          return runPoolQuery<T>(pool, sql, parameters);
+        }
+        throw err;
+      }
+    };
+    const replicaPools = (options.readPostgresUrls ?? [])
+      .filter((u) => u && u !== options.postgresUrl)
+      .map((replicaUrl, idx) => {
+        const rPool = new pg.Pool(
+          buildPgPoolConfig({ name: `${options.name}-ro-${idx}`, postgresUrl: replicaUrl }),
+        );
+        rPool.on("error", (err) => {
+          logDbEvent("error", "db_replica_idle_error", options.name, {
+            replicaIndex: idx,
+            message: err.message,
+          });
+        });
+        return rPool;
+      });
+    const router = createReadWriteRouter({
+      primary: { query },
+      replicas: replicaPools.map((rPool) => ({
+        query: <T>(sql: string, parameters: unknown[] = []) =>
+          runPoolQuery<T>(rPool, sql, parameters),
+      })),
+      onFailover: (err, idx) => {
+        logDbEvent("warn", "db_replica_failover", options.name, {
+          replicaIndex: idx,
+          message: err instanceof Error ? err.message : String(err),
+        });
+      },
+    });
+    queryRead = router.queryRead;
+    replicaStats = router.stats;
     exec = async (sql) => {
       await pool.query(sql);
     };
@@ -276,7 +429,7 @@ export async function openDatabase(options: {
     close = async () => {
       if (closed) return;
       closed = true;
-      await pool.end();
+      await Promise.allSettled([pool.end(), ...replicaPools.map((rp) => rp.end())]);
     };
   } else {
     if (options.dataDir) await mkdir(options.dataDir, { recursive: true });
@@ -354,6 +507,9 @@ export async function openDatabase(options: {
     transaction,
     close,
     ...(poolStats ? { poolStats } : {}),
+    queryRead: queryRead ?? query,
+    replicaStats:
+      replicaStats ?? (() => ({ configured: 0, healthy: 0, failovers: 0 })),
     async migrate(version, sql) {
       if (!MIGRATION_VERSION_RE.test(version)) {
         throw new Error(`Invalid migration version identifier: ${version}`);

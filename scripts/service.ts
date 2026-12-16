@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { openDatabase } from "../packages/runtime/database.js";
+import { openDatabase, parseReadReplicaUrls } from "../packages/runtime/database.js";
 import {
   readSecretEnv,
   readSecretRotationSet,
@@ -38,6 +38,13 @@ const dbUrl =
   name === "gateway"
     ? undefined
     : readSecretEnv(`${name.toUpperCase()}_DATABASE_URL`);
+const readReplicaUrls =
+  name === "gateway"
+    ? []
+    : parseReadReplicaUrls(
+        readSecretEnv(`${name.toUpperCase()}_READ_DATABASE_URL`) ??
+          process.env.READ_DATABASE_URL,
+      );
 const db =
   name === "gateway"
     ? undefined
@@ -45,6 +52,7 @@ const db =
         name,
         dataDir: resolve(".data"),
         postgresUrl: dbUrl,
+        ...(readReplicaUrls.length ? { readPostgresUrls: readReplicaUrls } : {}),
       });
 const module = await import(`../apps/${name}/app.js`);
 const factory = module[`create${name[0]!.toUpperCase()}${name.slice(1)}App`];

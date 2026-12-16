@@ -273,6 +273,18 @@ export async function runSecurityConfigAudit(repoRoot = ".") {
   assertIncludes(errors, pgLpSql, "SELECT, INSERT, UPDATE, DELETE", "postgres-least-privilege.sql restricts runtime to DML");
   checks.push({ id: "postgres-least-privilege" });
 
+  // 11. HA upstream failover & PostgreSQL 18 replication overlay
+  assertIncludes(errors, nginxText, "max_fails=3", "nginx gateway_pool max_fails=3");
+  assertIncludes(errors, nginxText, "proxy_next_upstream error timeout http_502 http_503 http_504", "nginx safe upstream failover");
+  const nginxNoComments = nginxText.replace(/#.*$/gm, "");
+  if (nginxNoComments.includes("non_idempotent")) {
+    errors.push("UNSAFE_NGINX_RETRY: infra/nginx.conf must never set proxy_next_upstream non_idempotent");
+  }
+  const replCompose = await readFile(join(root, "infra/compose.replication.yaml"), "utf8");
+  assertIncludes(errors, replCompose, "wal_level=replica", "compose.replication.yaml configures WAL replica streaming");
+  assertIncludes(errors, replCompose, "127.0.0.1:5449:5432", "compose.replication.yaml binds replica to loopback 5449");
+  checks.push({ id: "ha-failover-and-replication" });
+
   return {
     ok: errors.length === 0,
     checkedAt: new Date().toISOString(),

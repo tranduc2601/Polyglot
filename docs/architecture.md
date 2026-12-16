@@ -167,3 +167,10 @@ Mỗi microservice giữ DB riêng (zero cross-DB joins/FKs). Phân ranh nhất 
 | **Community Matchmaking & Ranked Settlement** | **CP per Match/Queue** | Deterministic lock ordering (`orderLockKeys`), `FOR UPDATE OF q SKIP LOCKED`, atomic settlement constraint. |
 | **Rankings Projection, Caches & Analytics/Telemetry** | **Eventual Consistency (AP)** | HTTP cache / projection reads; cross-domain side effects phát qua `transactional_outbox` (`dispatchOutboxBatch` retry + `dead_letter`). |
 | **Cross-Domain Multi-Step Workflows** | **Saga + Compensation** | `executeSaga` chạy tuần tự các bước và kích hoạt `compensate` theo thứ tự ngược (`i-1 .. 0`) khi bước sau lỗi (`SagaRollbackError`). |
+
+## 16. Scaling Topology: Read Replicas, Partitioning & Sharding
+
+- **Read/Write Splitting & Replica Failover:** `packages/runtime/database.ts` (`createReadWriteRouter`) định tuyến `SELECT`/`WITH`/`EXPLAIN` (không `FOR UPDATE`) sang replica trong `READ_DATABASE_URL` (hiện mặc định trống = zero-overhead single-primary) và tự failover về primary với cooldown 30s khi replica lỗi.
+- **Declarative Range Partitioning:** Bảng append-only tăng trưởng nhanh dùng `migrateAppendOnlyTable` (`PARTITION BY RANGE (created_at)` theo tháng trên PG18 kèm `ensureUpcomingMonthlyPartitions`), tự fallback về bảng phẳng có index `(created_at DESC)` trên PGlite.
+- **Logical Sharding Key:** Phân mảnh ngang tương lai dùng `user_id` làm sharding key chính qua `createConsistentHashShardRouter` (`packages/runtime/sharding.ts`, mặc định 1 shard `"primary"` zero-overhead); truy vấn liên shard (bảng xếp hạng/analytics) dùng `transactional_outbox` chiếu sang read model.
+- **Leader Election:** Singleton scheduler/outbox worker dùng `createLeaderElector` (`leader_leases` + fencing token + graceful `stepDown()`) để tránh split-brain khi chạy nhiều instance.
