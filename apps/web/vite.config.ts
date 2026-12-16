@@ -8,6 +8,12 @@ import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
 
 const PUBLIC_ROOT = fileURLToPath(new URL("./public", import.meta.url));
 const DIST_WEB_ROOT = fileURLToPath(new URL("../../dist/web", import.meta.url));
+const VITE_CACHE_DIR = fileURLToPath(new URL("../../node_modules/.cache/vite", import.meta.url));
+const APP_VERSION = (
+  JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+    version?: string;
+  }
+).version ?? "0.1.0";
 const SKIP_PUBLIC_DIRS = new Set(["audio", "audio-compressed"]);
 const AUDIO_MIME: Record<string, string> = {
   ".wav": "audio/wav",
@@ -67,6 +73,10 @@ const previewHeaders = {
 };
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
+  cacheDir: VITE_CACHE_DIR,
+  define: {
+    __POLYGLOT_VERSION__: JSON.stringify(APP_VERSION),
+  },
   plugins: [react(), copyStaticPublicExceptAudio()],
   server: {
     headers: {

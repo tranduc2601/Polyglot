@@ -2,6 +2,8 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsc/server.tsbuildinfo",
     "outDir": "dist-server",
     "rootDir": ".",
     "allowJs": true,

@@ -3,6 +3,8 @@
   "compilerOptions": {
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "incremental": true,
+    "tsBuildInfoFile": "../../node_modules/.cache/tsc/web.tsbuildinfo",
     "types": ["vite/client", "node"]
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"],

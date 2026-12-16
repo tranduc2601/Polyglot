@@ -12,6 +12,7 @@ import {
   type Principal,
 } from "./security.js";
 import { errorMessage, requestLocale } from "../contracts/errors.js";
+import { getReleaseMetadata } from "../contracts/release.js";
 
 export interface ServiceOptions {
   trustProxy?: FastifyServerOptions["trustProxy"];
@@ -31,13 +32,29 @@ export function createService(
     requestIdHeader: "x-request-id",
     ...(options.trustProxy !== undefined ? { trustProxy: options.trustProxy } : {}),
     logger: {
-      level: process.env.LOG_LEVEL ?? "warn",
-      redact: [
-        "req.headers.authorization",
-        "req.headers.cookie",
-        'req.headers["x-internal-key"]',
-        "res.headers.set-cookie",
-      ],
+      level:
+        process.env.LOG_LEVEL ??
+        (process.env.NODE_ENV === "production" ? "info" : "warn"),
+      base: { service: name },
+      redact: {
+        paths: [
+          "req.headers.authorization",
+          "req.headers.cookie",
+          'req.headers["x-internal-key"]',
+          'req.headers["x-api-key"]',
+          'req.headers["x-goog-api-key"]',
+          "res.headers.set-cookie",
+          "*.password",
+          "*.currentPassword",
+          "*.newPassword",
+          "*.token",
+          "*.sessionToken",
+          "*.apiKey",
+          "*.secret",
+          "*.email",
+        ],
+        censor: "[REDACTED]",
+      },
     },
     requestTimeout: options.requestTimeout ?? 15000,
     ajv: { customOptions: { removeAdditional: false } },
@@ -48,6 +65,18 @@ export function createService(
     if (error instanceof AppError) {
       if (error.status === 429 && error.details?.retryAfterSeconds)
         reply.header("retry-after", String(error.details.retryAfterSeconds));
+      if (error.status === 429 || error.status >= 500) {
+        app.log.warn(
+          {
+            event: "http_app_error",
+            status: error.status,
+            code: error.code,
+            route: request.routeOptions.url,
+            requestId: request.id,
+          },
+          "request rejected",
+        );
+      }
       return reply.status(error.status).send({
         error: {
           code: error.code,
@@ -75,14 +104,25 @@ export function createService(
       typeof error === "object" &&
       "validation" in error &&
       error.validation
-    )
+    ) {
+      const rawValidation = Array.isArray(error.validation) ? error.validation : [];
+      const fields = rawValidation.slice(0, 12).map((item) => {
+        const entry = item as { instancePath?: string; keyword?: string; params?: { missingProperty?: string } };
+        const basePath = entry.instancePath ? entry.instancePath.replace(/^\//, "").replaceAll("/", ".") : "";
+        const path = entry.params?.missingProperty
+          ? basePath ? `${basePath}.${entry.params.missingProperty}` : entry.params.missingProperty
+          : basePath || "body";
+        return { path, keyword: String(entry.keyword ?? "invalid") };
+      });
       return reply.status(400).send({
         error: {
           code: "INVALID_INPUT",
           message: errorMessage("INVALID_INPUT", locale),
           requestId: request.id,
+          ...(fields.length ? { fields } : {}),
         },
       });
+    }
     app.log.error(
       {
         code:
@@ -91,7 +131,7 @@ export function createService(
             : "INTERNAL_ERROR",
         errorName: error instanceof Error ? error.name : typeof error,
         errorMessage: error instanceof Error ? error.message.slice(0, 500) : undefined,
-        ...(process.env.NODE_ENV !== "production" && error instanceof Error ? { stack: error.stack } : {}),
+        ...(error instanceof Error && error.stack ? { stack: error.stack } : {}),
         requestId: request.id,
         route: request.routeOptions.url,
       },
@@ -105,14 +145,76 @@ export function createService(
       },
     });
   });
+  const release = getReleaseMetadata();
   app.get("/health/live", async () => ({
-    data: { service: name, status: "alive" },
+    data: {
+      service: name,
+      status: "alive",
+      release,
+      uptimeSeconds: Math.round(process.uptime()),
+    },
   }));
-  app.get("/health/ready", async () => {
-    if (db) await db.query("SELECT 1");
-    if (options.readinessCheck) await options.readinessCheck();
-    return { data: { service: name, status: "ready" } };
-  });
+  const readinessHandler = async (request: FastifyRequest, reply: import("fastify").FastifyReply) => {
+    const started = performance.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        (async () => {
+          if (db) await db.query("SELECT 1");
+          if (options.readinessCheck) await options.readinessCheck();
+        })(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error("Readiness probe timeout")), 2000);
+          timer.unref();
+        }),
+      ]);
+      const latencyMs = Math.round(performance.now() - started);
+      return reply.status(200).send({
+        data: {
+          service: name,
+          status: "ready",
+          release,
+          latencyMs,
+          uptimeSeconds: Math.round(process.uptime()),
+          timestamp: new Date().toISOString(),
+          checks: {
+            ...(db ? { db: "ok" } : {}),
+            ...(db?.poolStats ? { dbPool: db.poolStats() } : {}),
+          },
+        },
+      });
+    } catch (err) {
+      const latencyMs = Math.round(performance.now() - started);
+      app.log.error(
+        {
+          event: "readiness_failed",
+          service: name,
+          requestId: request.id,
+          latencyMs,
+          reason: err instanceof Error ? err.message : String(err),
+        },
+        "readiness probe failed",
+      );
+      return reply.status(503).send({
+        error: {
+          code: "NOT_READY",
+          message: "Service is not ready.",
+          requestId: request.id,
+        },
+        data: {
+          service: name,
+          status: "degraded",
+          latencyMs,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+  for (const healthPath of ["/health/ready", "/health", "/readyz"]) {
+    app.get(healthPath, readinessHandler);
+  }
   const measurements = new Map<
     string,
     {
@@ -123,6 +225,8 @@ export function createService(
       buckets: [number, number, number, number, number];
     }
   >();
+  const rawSlowRequestMs = Number(process.env.SLOW_REQUEST_MS ?? 1000);
+  const slowRequestThresholdMs = Number.isFinite(rawSlowRequestMs) && rawSlowRequestMs >= 50 ? rawSlowRequestMs : 1000;
   app.addHook("onResponse", async (request, reply) => {
     const rawKey = `${request.method} ${request.routeOptions.url ?? "unknown"}`;
     const key = measurements.has(rawKey) || measurements.size < 512 ? rawKey : "OTHER";
@@ -144,6 +248,19 @@ export function createService(
     else if (ms <= 1000) row.buckets[3]++;
     else row.buckets[4]++;
     measurements.set(key, row);
+    if (ms >= slowRequestThresholdMs) {
+      app.log.warn(
+        {
+          event: "http_slow_request",
+          requestId: request.id,
+          method: request.method,
+          route: request.routeOptions.url ?? "unknown",
+          statusCode: reply.statusCode,
+          durationMs: Math.round(ms),
+        },
+        "slow request",
+      );
+    }
   });
   app.addHook("onSend", async (request, reply, payload) => {
     if (!reply.hasHeader("x-request-id")) reply.header("x-request-id", request.id);
@@ -165,12 +282,24 @@ export function createService(
       }
     }
     const uptimeSeconds = Math.round(process.uptime());
+    const p95Estimate = (b: [number, number, number, number, number], reqs: number, maxMs: number) => {
+      if (!reqs) return 0;
+      const target = Math.ceil(reqs * 0.95);
+      const limits = [25, 100, 250, 1000];
+      let cum = 0;
+      for (let i = 0; i < 4; i++) {
+        cum += b[i]!;
+        if (cum >= target) return limits[i]!;
+      }
+      return Math.round(maxMs);
+    };
     const rows = Array.from(measurements, ([route, m]) => ({
       route,
       requests: m.requests,
       serverErrors: m.errors,
       averageMs: Math.round(m.totalMs / m.requests),
       maxMs: Math.round(m.maxMs),
+      p95ApproxMs: p95Estimate(m.buckets, m.requests, m.maxMs),
       latencyBuckets: {
         le25ms: m.buckets[0],
         le100ms: m.buckets[1],
@@ -194,8 +323,8 @@ export function createService(
         "# TYPE polyglot_http_requests_total counter",
         "# HELP polyglot_http_errors_total Total HTTP 5xx responses.",
         "# TYPE polyglot_http_errors_total counter",
-        "# HELP polyglot_http_request_duration_ms_bucket HTTP request latency histogram buckets.",
-        "# TYPE polyglot_http_request_duration_ms_bucket histogram",
+        "# HELP polyglot_http_request_duration_ms HTTP request latency histogram in milliseconds.",
+        "# TYPE polyglot_http_request_duration_ms histogram",
       ];
       for (const r of rows) {
         const routeLabel = esc(r.route);
@@ -211,6 +340,8 @@ export function createService(
         lines.push(`polyglot_http_request_duration_ms_bucket{${labels},le="250"} ${b2}`);
         lines.push(`polyglot_http_request_duration_ms_bucket{${labels},le="1000"} ${b3}`);
         lines.push(`polyglot_http_request_duration_ms_bucket{${labels},le="+Inf"} ${r.requests}`);
+        lines.push(`polyglot_http_request_duration_ms_sum{${labels}} ${Math.round(r.averageMs * r.requests)}`);
+        lines.push(`polyglot_http_request_duration_ms_count{${labels}} ${r.requests}`);
       }
       reply.header("content-type", "text/plain; version=0.0.4; charset=utf-8");
       return lines.join("\n") + "\n";
@@ -218,7 +349,9 @@ export function createService(
     return {
       data: {
         service: name,
+        release,
         uptimeSeconds,
+        ...(db?.poolStats ? { dbPool: db.poolStats() } : {}),
         routes: rows,
       },
     };
@@ -226,7 +359,7 @@ export function createService(
   return app;
 }
 const authorized = new WeakMap<FastifyRequest, Principal>();
-export type PrincipalValidator = (principal: Principal) => Promise<Principal>;
+export type PrincipalValidator = (principal: Principal, requestId?: string) => Promise<Principal>;
 export function authorizeRequests(
   app: FastifyInstance,
   secret: string,
@@ -235,7 +368,7 @@ export function authorizeRequests(
   app.addHook("preHandler", async (request) => {
     if (!request.headers.authorization) return;
     const p = principalOf(request, secret);
-    authorized.set(request, await validate(p));
+    authorized.set(request, await validate(p, request.id));
   });
 }
 export function identityValidator(
@@ -243,7 +376,7 @@ export function identityValidator(
   url = "http://127.0.0.1:4101",
 ): PrincipalValidator {
   const inflight = new Map<string, Promise<Principal>>();
-  return async (p) => {
+  return async (p, requestId) => {
     const key = `${p.sessionId}:${p.userId}:${p.role}`;
     let pending = inflight.get(key);
     if (!pending) {
@@ -252,7 +385,11 @@ export function identityValidator(
         try {
           response = await fetch(`${url}/v1/auth/assertion`, {
             signal: AbortSignal.timeout(1000),
-            headers: { authorization: `Bearer ${signAssertion(p, secret)}` },
+            redirect: "error",
+            headers: {
+              authorization: `Bearer ${signAssertion(p, secret)}`,
+              ...(requestId ? { "x-request-id": requestId } : {}),
+            },
           });
         } catch {
           throw new AppError(
@@ -299,7 +436,7 @@ export function identityValidator(
 }
 export function principalOf(
   request: FastifyRequest,
-  secret: string,
+  secret: string | readonly string[],
 ): Principal {
   const current = authorized.get(request);
   if (current) return current;
