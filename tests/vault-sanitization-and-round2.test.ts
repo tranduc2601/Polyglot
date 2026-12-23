@@ -115,5 +115,96 @@ test("Round 2 Web UI eliminates THREE.Clock, amber tokens, and CSS anti-patterns
     }
   }
   const spatialWorld = await readFile(join(srcRoot, "spatial-world.tsx"), "utf8");
-  assert.ok(spatialWorld.includes("<ThemePicker"), "SpatialWorld must include ThemePicker in 3D HUD");
+  const unifiedTopbar = await readFile(join(srcRoot, "shell", "UnifiedTopbar.tsx"), "utf8");
+  assert.ok(
+    spatialWorld.includes("<UnifiedTopbar") || spatialWorld.includes("<ThemePicker"),
+    "SpatialWorld must include UnifiedTopbar or ThemePicker in 3D HUD",
+  );
+  assert.ok(
+    unifiedTopbar.includes("<ThemePicker"),
+    "UnifiedTopbar must include ThemePicker for 3D HUD",
+  );
+});
+
+test("VaultStore excludes bookshelf map, nested 00-index, and internal mirror/control/log paths", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "vault-bookshelf-filter-"));
+  const rev = "c".repeat(64);
+  const hash = "d".repeat(64);
+  const makeItem = (idx: number, sourcePath: string, title: string) => ({
+    id: `vault-${String(idx).padStart(24, "0")}`,
+    title,
+    kind: "document",
+    language: "vi",
+    level: "C1-C2",
+    levels: ["C1-C2"],
+    inferredLevel: false,
+    category: "core-communication",
+    skillTags: ["reading"],
+    sourceId: `src-bs-${idx}`,
+    sourcePath,
+    sourceHash: hash,
+    startLine: 1,
+    endLine: 20,
+    excerpt: "Sample bookshelf excerpt",
+    searchText: `${title} ${sourcePath}`.toLowerCase(),
+  });
+  try {
+    await writeFile(
+      join(dir, "catalog.json"),
+      JSON.stringify({
+        schemaVersion: 1,
+        revision: rev,
+        items: [
+          makeItem(1, "BOOKSHELF_MAP.md", "BOOKSHELF MAP"),
+          makeItem(2, "nested/dir/bookshelf_map.MD", "Lowercase Bookshelf Map"),
+          makeItem(3, "en/reference/C2/staged_part_1/00-index.md", "Mục lục staged"),
+          makeItem(4, "trilingual/corpus/C2/vol10/00_INDEX.MD", "Uppercase Underscore Index"),
+          makeItem(5, "01_raw_mirror/en/raw-doc.md", "Raw Mirror Doc"),
+          makeItem(6, "TaiLieu/02_bookshelf/zh/doc.md", "Bookshelf Staging Doc"),
+          makeItem(7, "_control/pipeline-state.md", "Control State"),
+          makeItem(8, "TaiLieu/_logs/run-01.md", "Pipeline Log"),
+          makeItem(9, "qa/HUMAN_SPOTCHECK.md", "Human Spotcheck"),
+          makeItem(10, "meta/PROGRESS_ALL.txt", "Progress All"),
+          makeItem(11, "en/graded-readers/a1/morning-coffee.md", "Morning Coffee Graded Reader"),
+        ],
+      }),
+      "utf8",
+    );
+
+    const store = createVaultStore({ root: dir });
+    const result = await store.search({ page: 1, pageSize: 50 });
+    assert.equal(result.total, 1, "only genuine study document should remain");
+    assert.equal(result.items[0]?.sourcePath, "en/graded-readers/a1/morning-coffee.md");
+    await assert.rejects(
+      () => store.resource(`vault-${"1".padStart(24, "0")}`),
+      /Không tìm thấy học liệu/,
+    );
+    await assert.rejects(
+      () => store.resource(`vault-${"3".padStart(24, "0")}`),
+      /Không tìm thấy học liệu/,
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+
+  const prevCacheEnv = process.env.POLYGLOT_VAULT_INDEX_CACHE;
+  process.env.POLYGLOT_VAULT_INDEX_CACHE = "0";
+  try {
+    const realStore = createVaultStore();
+    const mapHits = await realStore.search({ q: "BOOKSHELF_MAP", page: 1, pageSize: 50 });
+    assert.equal(
+      mapHits.items.filter((it) => /bookshelf_map\.md$/i.test(it.sourcePath.replaceAll("\\", "/"))).length,
+      0,
+      "real data/vault store must return 0 BOOKSHELF_MAP.md hits",
+    );
+    const indexHits = await realStore.search({ q: "Mục lục", page: 1, pageSize: 100 });
+    assert.equal(
+      indexHits.items.filter((it) => /(?:^|\/)00[-_]index\.md$/i.test(it.sourcePath.replaceAll("\\", "/"))).length,
+      0,
+      "real data/vault store must return 0 00-index.md hits",
+    );
+  } finally {
+    if (prevCacheEnv === undefined) delete process.env.POLYGLOT_VAULT_INDEX_CACHE;
+    else process.env.POLYGLOT_VAULT_INDEX_CACHE = prevCacheEnv;
+  }
 });

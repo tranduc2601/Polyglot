@@ -198,34 +198,46 @@ export async function createObservationStore(
         [id, ownerId],
       )
     ).rows;
+    const eventsByEpoch = new Map<
+      string,
+      { payloads: ExamObservation[]; clockClamped: boolean }
+    >();
+    for (const ev of events) {
+      let bucket = eventsByEpoch.get(ev.session_epoch);
+      if (!bucket) {
+        bucket = { payloads: [], clockClamped: false };
+        eventsByEpoch.set(ev.session_epoch, bucket);
+      }
+      bucket.payloads.push(ev.payload);
+      if (ev.clock_clamped) bucket.clockClamped = true;
+    }
     return {
       ...answerQuality(
         subject,
         summarizeObservations(
           subject.questionIds,
           subject.answeredIds,
-          epochs.map((epoch) => ({
-            sessionEpoch: epoch.session_epoch,
-            windowMs: Math.max(
-              0,
-              Math.floor(
-                Math.min(
-                  +stamp,
-                  +epoch.lease_until,
-                  +subject.expiresAt,
-                  epoch.ended_at ? +epoch.ended_at : Infinity,
-                ) - +epoch.started_at,
+          epochs.map((epoch) => {
+            const bucket = eventsByEpoch.get(epoch.session_epoch);
+            return {
+              sessionEpoch: epoch.session_epoch,
+              windowMs: Math.max(
+                0,
+                Math.floor(
+                  Math.min(
+                    +stamp,
+                    +epoch.lease_until,
+                    +subject.expiresAt,
+                    epoch.ended_at ? +epoch.ended_at : Infinity,
+                  ) - +epoch.started_at,
+                ),
               ),
-            ),
-            events: events
-              .filter((e) => e.session_epoch === epoch.session_epoch)
-              .map((e) => e.payload),
-            clockClamped: events.some(
-              (e) => e.session_epoch === epoch.session_epoch && e.clock_clamped,
-            ),
-            droppedEvents: epoch.reported_dropped,
-            takeover: epoch.takeover,
-          })),
+              events: bucket?.payloads ?? [],
+              clockClamped: bucket?.clockClamped ?? false,
+              droppedEvents: epoch.reported_dropped,
+              takeover: epoch.takeover,
+            };
+          }),
         ),
       ),
       rawRetained: true,

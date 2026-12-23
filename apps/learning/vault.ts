@@ -10,14 +10,20 @@ import {
   vaultCategories,
   vaultSkills,
   vaultQualityTiers,
+  vaultFormats,
   type VaultQuery,
   type VaultResource,
   type VaultCategory,
   type VaultLevel,
   type VaultQualityTier,
+  type VaultFormat,
   type VaultPage,
   type VaultResourceDetail,
 } from "../../packages/contracts/vault.js";
+import {
+  classifyVaultFormat,
+  estimateVaultReadMinutes,
+} from "../../packages/contracts/vault-reader.js";
 import {
   expandMultilingualQuery,
   fieldHasGroup,
@@ -29,7 +35,7 @@ import {
   type NormalizedGroup,
 } from "../../packages/contracts/multilingual-search.js";
 
-const INDEX_CACHE_FORMAT = 2;
+const INDEX_CACHE_FORMAT = 3;
 const INDEX_CACHE_FILE = ".vault-index-v2.json";
 
 const LANG_BIT = new Map(vaultLanguages.map((v, i) => [v, 1 << i] as const));
@@ -377,6 +383,9 @@ function buildCandidateMasks(
 const ANSWER_KEY_HEADING =
   /^(?:(?:section|part|phần)\s*5\b|(?:fifth\s+part|第五部分)\b|(?:\d+[.):]\s*)?(?:(?:section|part|phần)\s*\d*\s*[:\-–.]?\s*)?(?:(?:comprehensive|analytical|detailed)\s+)?(?:(?:reading|listening)\s+comprehension\s+)?(?:answer\s*key|answers?\s*(?:&|and)?\s*(?:explanations?|rationales?)|bảng\s*(?:tra\s*cứu\s*)?đáp\s*án|đáp\s*án(?:\s*(?:phân\s*tích|và|giải\s*thích|\())?|giải\s*thích\s*đáp\s*án|câu\s*hỏi\s*\d+\s*:\s*đáp\s*án\s*đúng|bài\s*(?:luận|viết)\s*mẫu|bài\s*mẫu(?:\s*(?:tham\s*khảo|chuẩn))?|(?:benchmark|exemplary|candidate)\s+(?:band\s*\d+\s+)?model\s+(?:essay|defense|answer|solution)|model\s*(?:defense|answer|solution)(?:\s*response)?|sample\s*(?:high-scoring\s*)?(?:answer|response)|band\s*\d+(?:\.\d+)?\s*exemplar\s+response|phân\s*tích\s*chuyên\s*gia\s*\(model\s*answer\)|(?:band\s*\d+\s+)?(?:scoring|assessment)\s*(?:rubric|key)|tiêu\s*chí\s*chấm\s*điểm|rubric|transcript\s*&\s*key)\b|(?:.*?(?:参考答案|标准答案|答案与解析|参考范文|详尽解析答案|\((?:analytical\s+answer\s+key|mcq\s+answer\s+key|model\s+answer|benchmark\s+model\s+essay)[^)]*\))))/i;
 
+const EXAM_ANSWER_KEY_LINE_RE =
+  /^[\s>*-]*\*{0,2}(?:correct\s*answer|answer\s*key|answer|ans|solution|key|đáp\s*án(?:\s*đúng)?|lời\s*giải|正确答案|标准答案|答案)\*{0,2}\s*[:：].*$/gimu;
+
 export function sanitizeVaultMarkdown(
   markdown: string,
   category: string,
@@ -412,10 +421,7 @@ export function sanitizeVaultMarkdown(
   }
   return filtered
     .join("\n")
-    .replace(
-      /^[\s>*-]*\*{0,2}(?:correct\s*answer|answer\s*key|key|đáp\s*án\s*(?:đúng)?)\*{0,2}\s*[:：].*$/gim,
-      "[Redacted Answer Key]",
-    )
+    .replace(EXAM_ANSWER_KEY_LINE_RE, "[Redacted Answer Key]")
     .replace(/\s*[([]\s*(?:ĐÚNG|CORRECT(?:\s+ANSWER)?)\s*[)\]]/gi, "")
     .trim();
 }
@@ -445,7 +451,11 @@ function selections<T extends string>(
   return [...new Set(value)];
 }
 const EXCLUDED_VAULT_FILE_RE =
-  /(?:^|\/)(?:content-research-progress\.md|[^/]*progress[^/]*\.md|readme[^/]*\.md|_meta[^/]*\.md)$/iu;
+  /(?:^|\/)(?:content-research-progress\.md|[^/]*progress[^/]*\.md|readme[^/]*\.md|_meta[^/]*\.md|bookshelf_map\.md|00[-_]index\.md|human_spotcheck\.md|progress_all\.txt)$/iu;
+const EXCLUDED_VAULT_PATH_RE = new RegExp(
+  "(?:^|/)(?:01_raw_mirror|02_bookshelf|_control|_logs)/",
+  "iu",
+);
 const INTERNAL_TRACKER_RE =
   /(?:PERPETUAL\s+GOAL\s+ACTIVE|Chế\s*độ\s*vận\s*hành:\s*\/goal)/iu;
 
@@ -456,6 +466,7 @@ export function isExcludedVaultItem(item: {
 }): boolean {
   const pathNorm = item.sourcePath.replaceAll("\\", "/").trim();
   if (EXCLUDED_VAULT_FILE_RE.test(pathNorm)) return true;
+  if (EXCLUDED_VAULT_PATH_RE.test(pathNorm)) return true;
   if (
     INTERNAL_TRACKER_RE.test(item.title) ||
     INTERNAL_TRACKER_RE.test(item.excerpt)
@@ -464,9 +475,15 @@ export function isExcludedVaultItem(item: {
   return false;
 }
 
-export function sanitizeVaultExcerpt(raw: string): string {
+export function sanitizeVaultExcerpt(raw: string, category?: string): string {
   if (!raw) return "";
-  let text = raw
+  let text =
+    category === "exam-testbank"
+      ? raw
+          .replace(EXAM_ANSWER_KEY_LINE_RE, "[Redacted Answer Key]")
+          .replace(/\s*[([]\s*(?:ĐÚNG|CORRECT(?:\s+ANSWER)?)\s*[)\]]/gi, "")
+      : raw;
+  text = text
     .replace(/[A-Za-z]:\\(?:[^\s`"'<>|)\]]+)/g, "")
     .replace(/TaiLieu\/[^\s|]+/gi, "")
     .replace(/^---\s*/g, "")
@@ -694,7 +711,7 @@ function normalizeVaultCatalogItem(
 
   const qualityTier = inferQualityTier(item, category);
   const readingMinutes = estimateReadingMinutes(item, qualityTier);
-  const excerpt = sanitizeVaultExcerpt(item.excerpt);
+  const excerpt = sanitizeVaultExcerpt(item.excerpt, category);
 
   return { ...item, excerpt, category, level, levels, qualityTier, readingMinutes };
 }
@@ -974,6 +991,11 @@ export function createVaultStore({
       const categories = selections(query.category, vaultCategories),
         skills = selections(query.skillTags, vaultSkills);
       const qualityTiers = selections(query.qualityTier, vaultQualityTiers);
+      const formats = selections(query.format, vaultFormats);
+      const maxReadMinutes =
+        typeof query.maxReadMinutes === "number" && Number.isFinite(query.maxReadMinutes)
+          ? bounded(query.maxReadMinutes, 120, 120)
+          : undefined;
       const includeAcademicDrafts = query.includeAcademicDrafts !== false;
       const rawQ = query.q?.trim() ?? "";
       const data = await catalog();
@@ -987,6 +1009,8 @@ export function createVaultStore({
         qualityTiers,
         includeAcademicDrafts,
         query.kind ?? "",
+        formats,
+        maxReadMinutes ?? null,
       ]);
       let cached = data.searchCache.get(cacheKey);
       if (cached) {
@@ -1001,6 +1025,7 @@ export function createVaultStore({
         const tierMask = selectionsMask(qualityTiers, TIER_BIT);
         const disallowAcademic = !includeAcademicDrafts;
         const kindFilter = query.kind === "document" ? 0 : query.kind === "section" ? 1 : -1;
+        const formatSet = formats.length ? new Set<VaultFormat>(formats) : null;
 
         const matchesIdx = (idx: number) =>
           (langMask === 0 || (data.langBits[idx]! & langMask) !== 0) &&
@@ -1009,7 +1034,10 @@ export function createVaultStore({
           (skillMask === 0 || (data.skillBits[idx]! & skillMask) === skillMask) &&
           (tierMask === 0 || (data.tierBits[idx]! & tierMask) !== 0) &&
           (!disallowAcademic || (data.tierBits[idx]! & ACADEMIC_DRAFT_BIT) === 0) &&
-          (kindFilter === -1 || data.kindBits[idx] === kindFilter);
+          (kindFilter === -1 || data.kindBits[idx] === kindFilter) &&
+          (formatSet === null || formatSet.has(classifyVaultFormat(data.items[idx]!))) &&
+          (maxReadMinutes === undefined ||
+            estimateVaultReadMinutes(data.items[idx]!) <= maxReadMinutes);
 
         const isUnfilteredDefault =
           (!expanded || !expanded.normalizedQuery) &&
@@ -1019,7 +1047,9 @@ export function createVaultStore({
           skillMask === 0 &&
           tierMask === 0 &&
           !disallowAcademic &&
-          kindFilter === -1;
+          kindFilter === -1 &&
+          formatSet === null &&
+          maxReadMinutes === undefined;
 
         let resultIndices: Int32Array;
         const nTotal = data.items.length;
@@ -1156,6 +1186,8 @@ type VaultHttpQuery = {
   category?: string;
   skillTags?: string;
   qualityTier?: string;
+  format?: string;
+  maxReadMinutes?: number;
   includeAcademicDrafts?: boolean | string;
   kind?: "document" | "section";
   page?: number;
@@ -1167,8 +1199,43 @@ export function registerVaultRoutes(
   store = createVaultStore(),
   options: {
     isSourceLockedForUser?: (userId: string, sourceHash: string) => Promise<boolean>;
+    concurrency?: { maxGlobal?: number; maxPerAccount?: number };
   } = {},
 ) {
+  const maxGlobal = Math.max(1, Math.trunc(options.concurrency?.maxGlobal ?? 8));
+  const maxPerAccount = Math.max(
+    1,
+    Math.trunc(options.concurrency?.maxPerAccount ?? 3),
+  );
+  let activeGlobal = 0;
+  const activeByAccount = new Map<string, number>();
+
+  async function withVaultSlot<T>(
+    userId: string,
+    reply: { header(name: string, value: string): unknown },
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const accountCount = activeByAccount.get(userId) ?? 0;
+    if (activeGlobal >= maxGlobal || accountCount >= maxPerAccount) {
+      reply.header("retry-after", "1");
+      throw new AppError(
+        503,
+        "SERVICE_OVERLOADED",
+        "Hệ thống đang quá tải tạm thời. Vui lòng thử lại sau.",
+      );
+    }
+    activeGlobal++;
+    activeByAccount.set(userId, accountCount + 1);
+    try {
+      return await work();
+    } finally {
+      activeGlobal--;
+      const remaining = (activeByAccount.get(userId) ?? 1) - 1;
+      if (remaining > 0) activeByAccount.set(userId, remaining);
+      else activeByAccount.delete(userId);
+    }
+  }
+
   const filters = { type: "string", maxLength: 200 };
   app.get<{ Querystring: VaultHttpQuery }>(
     "/v1/vault",
@@ -1182,6 +1249,8 @@ export function registerVaultRoutes(
             category: filters,
             skillTags: filters,
             qualityTier: filters,
+            format: filters,
+            maxReadMinutes: { type: "integer", minimum: 1, maximum: 120 },
             includeAcademicDrafts: { type: "boolean" },
             kind: { type: "string", enum: ["document", "section"] },
             page: { type: "integer", minimum: 1, maximum: 100000 },
@@ -1192,36 +1261,40 @@ export function registerVaultRoutes(
       },
     },
     async (request, reply) => {
-      principalOf(request, secret);
+      const principal = principalOf(request, secret);
       reply.header("cache-control", "private, no-store");
-      const {
-        language,
-        level,
-        category,
-        skillTags,
-        qualityTier,
-        includeAcademicDrafts,
-        ...query
-      } = request.query;
-      const csv = (value?: string) =>
-        value === undefined ? undefined : value.split(",");
-      return {
-        data: await store.search({
-          ...query,
-          language: csv(language),
-          level: csv(level),
-          category: csv(category),
-          skillTags: csv(skillTags),
-          qualityTier: csv(qualityTier),
-          ...(includeAcademicDrafts !== undefined
-            ? {
-                includeAcademicDrafts:
-                  includeAcademicDrafts !== false &&
-                  includeAcademicDrafts !== "false",
-              }
-            : {}),
-        } as VaultQuery),
-      };
+      return withVaultSlot(principal.userId, reply, async () => {
+        const {
+          language,
+          level,
+          category,
+          skillTags,
+          qualityTier,
+          format,
+          includeAcademicDrafts,
+          ...query
+        } = request.query;
+        const csv = (value?: string) =>
+          value === undefined ? undefined : value.split(",");
+        return {
+          data: await store.search({
+            ...query,
+            language: csv(language),
+            level: csv(level),
+            category: csv(category),
+            skillTags: csv(skillTags),
+            qualityTier: csv(qualityTier),
+            format: csv(format),
+            ...(includeAcademicDrafts !== undefined
+              ? {
+                  includeAcademicDrafts:
+                    includeAcademicDrafts !== false &&
+                    includeAcademicDrafts !== "false",
+                }
+              : {}),
+          } as VaultQuery),
+        };
+      });
     },
   );
   app.get<{ Params: { id: string } }>(
@@ -1236,17 +1309,19 @@ export function registerVaultRoutes(
     async (request, reply) => {
       const principal = principalOf(request, secret);
       reply.header("cache-control", "private, no-store");
-      const detail = await store.resource(request.params.id);
-      if (
-        options.isSourceLockedForUser &&
-        (await options.isSourceLockedForUser(principal.userId, detail.sourceHash))
-      )
-        throw new AppError(
-          409,
-          "MOCK_ATTEMPT_ACTIVE",
-          "Không thể mở tài liệu nguồn khi đang làm bài thi thử tương ứng.",
-        );
-      return { data: detail };
+      return withVaultSlot(principal.userId, reply, async () => {
+        const detail = await store.resource(request.params.id);
+        if (
+          options.isSourceLockedForUser &&
+          (await options.isSourceLockedForUser(principal.userId, detail.sourceHash))
+        )
+          throw new AppError(
+            409,
+            "MOCK_ATTEMPT_ACTIVE",
+            "Không thể mở tài liệu nguồn khi đang làm bài thi thử tương ứng.",
+          );
+        return { data: detail };
+      });
     },
   );
 }

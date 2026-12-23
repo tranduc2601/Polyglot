@@ -13,6 +13,7 @@ import { ownedEnrollment } from "./enrollment-state.js";
 export const ZERO_START_COURSE_IDS = new Set([
   "en-a0-survival",
   "zh-hsk0-survival",
+  "vi-a0-survival",
 ]);
 
 export function isZeroStartCourse(courseId: string): boolean {

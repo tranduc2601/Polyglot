@@ -105,6 +105,13 @@ export async function createCommunityRoomMediaStore(db: Database) {
     CREATE INDEX community_room_recording_requester ON community_room_recording_requests(room_id,requester_id);
   `,
   );
+  await db.migrate(
+    "community-media-perf-001",
+    `
+    CREATE INDEX IF NOT EXISTS community_room_media_signals_expires_idx ON community_room_media_signals(expires_at);
+    CREATE INDEX IF NOT EXISTS community_room_media_receipts_expires_idx ON community_room_media_signal_receipts(expires_at);
+    `,
+  );
   async function locked<T>(
     p: Principal,
     roomId: string,
@@ -266,19 +273,20 @@ export async function createCommunityRoomMediaStore(db: Database) {
   ): Promise<RoomRecordingGrant> {
     let state = row.state;
     if (["requested", "approved", "recording"].includes(state)) {
-      const sessions = await Promise.all(
-        row.participants.map((peer) =>
-          session(tx, context.match.id, peer.userId),
-        ),
-      );
+      const roomSessions = (
+        await tx.query<Session>(
+          "SELECT room_id,user_id,session_epoch,auth_session_id,lease_until,closed,epochs_used,signal_count,description_count FROM community_room_media_sessions WHERE room_id=$1",
+          [context.match.id],
+        )
+      ).rows;
+      const byUser = new Map(roomSessions.map((s) => [s.user_id, s]));
       if (
         row.revision !== context.control.consent_revision ||
         +row.expires_at <= +context.at ||
-        sessions.some(
-          (current, i) =>
-            !active(current, context.at) ||
-            current!.session_epoch !== row.participants[i]!.sessionEpoch,
-        )
+        row.participants.some((peer) => {
+          const current = byUser.get(peer.userId);
+          return !active(current, context.at) || current!.session_epoch !== peer.sessionEpoch;
+        })
       )
         state = "stopped";
     }

@@ -18,6 +18,10 @@ export async function migrateTutorUserQuota(db: Database): Promise<void> {
       PRIMARY KEY (user_id, day)
     );`,
   );
+  await db.migrate(
+    "tutor-perf-001",
+    "CREATE INDEX IF NOT EXISTS tutor_ai_user_daily_usage_day_idx ON tutor_ai_user_daily_usage(day);",
+  );
 }
 
 export async function consumeUserRemoteTutorQuota(
@@ -29,7 +33,7 @@ export async function consumeUserRemoteTutorQuota(
   if (!userId || userDailyLimit <= 0) return;
   signal.throwIfAborted();
   const row = await db.query<{ requests: number }>(
-    `WITH expired AS (DELETE FROM tutor_ai_user_daily_usage WHERE day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
+    `WITH expired AS (DELETE FROM tutor_ai_user_daily_usage WHERE user_id = $1::uuid AND day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
      INSERT INTO tutor_ai_user_daily_usage(user_id, day, requests, speech_seconds)
      VALUES ($1::uuid, (clock_timestamp() AT TIME ZONE 'UTC')::date, 1, 0)
      ON CONFLICT (user_id, day) DO UPDATE
@@ -85,23 +89,45 @@ export async function createTutorProvider(
       geminiApiKey: env.GEMINI_API_KEY,
       geminiModel: env.GEMINI_MODEL,
       beforeRemoteRequest: async (signal, userId) => {
-        if (orgLimit > 0) {
-          const admitted = await db.query(
-            `WITH expired AS (DELETE FROM tutor_ai_daily_usage WHERE day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
-             INSERT INTO tutor_ai_daily_usage(day,requests) VALUES((clock_timestamp() AT TIME ZONE 'UTC')::date,1)
-             ON CONFLICT(day) DO UPDATE SET requests=tutor_ai_daily_usage.requests+1
-             WHERE tutor_ai_daily_usage.requests < $1::bigint RETURNING requests`,
-            [orgLimit],
-          );
-          if (!admitted.rows.length) {
-            throw new AppError(
-              429,
-              "HELP_AI_LIMIT",
-              "AI guidance is temporarily unavailable. The lesson remains available.",
+        await db.transaction(async (tx) => {
+          if (userId && userLimit > 0) {
+            const userAdmitted = await tx.query<{ requests: number }>(
+              `WITH expired AS (DELETE FROM tutor_ai_user_daily_usage WHERE user_id = $1::uuid AND day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
+               INSERT INTO tutor_ai_user_daily_usage(user_id, day, requests, speech_seconds)
+               VALUES ($1::uuid, (clock_timestamp() AT TIME ZONE 'UTC')::date, 1, 0)
+               ON CONFLICT (user_id, day) DO UPDATE
+                 SET requests = tutor_ai_user_daily_usage.requests + 1
+               WHERE tutor_ai_user_daily_usage.requests < $2::integer
+               RETURNING requests`,
+              [userId, userLimit],
             );
+            if (!userAdmitted.rows.length) {
+              throw new AppError(
+                429,
+                "HELP_AI_LIMIT",
+                "AI guidance is temporarily unavailable. The lesson remains available.",
+                { retryAfterSeconds: 3600 },
+              );
+            }
           }
-        }
-        await consumeUserRemoteTutorQuota(db, userId, userLimit, signal);
+          if (orgLimit > 0) {
+            const admitted = await tx.query(
+              `WITH expired AS (DELETE FROM tutor_ai_daily_usage WHERE day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
+               INSERT INTO tutor_ai_daily_usage(day,requests) VALUES((clock_timestamp() AT TIME ZONE 'UTC')::date,1)
+               ON CONFLICT(day) DO UPDATE SET requests=tutor_ai_daily_usage.requests+1
+               WHERE tutor_ai_daily_usage.requests < $1::bigint RETURNING requests`,
+              [orgLimit],
+            );
+            if (!admitted.rows.length) {
+              throw new AppError(
+                429,
+                "HELP_AI_LIMIT",
+                "AI guidance is temporarily unavailable. The lesson remains available.",
+                { retryAfterSeconds: 3600 },
+              );
+            }
+          }
+        });
       },
     });
   }

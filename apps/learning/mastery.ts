@@ -69,6 +69,14 @@ export async function migrateMastery(db: Database): Promise<void> {
       ON learning_skill_signals(user_id, language, created_at DESC);
     `,
   );
+  await db.migrate(
+    "learning-mastery-perf-001",
+    `
+    CREATE INDEX IF NOT EXISTS learning_signals_weak_idx ON learning_skill_signals(user_id, language, created_at DESC) WHERE accuracy < 0.7;
+    ALTER TABLE learning_skill_signals DROP CONSTRAINT IF EXISTS learning_skill_signals_language_check;
+    ALTER TABLE learning_skill_signals ADD CONSTRAINT learning_skill_signals_language_check CHECK (language IN ('en', 'zh', 'vi'));
+    `,
+  );
 }
 
 export async function readOnboardingMode(
@@ -88,8 +96,9 @@ export async function readOnboardingMode(
 }
 
 function inferLanguage(input: RecordSkillSignalInput): MasteryLanguage {
-  if (input.language === "en" || input.language === "zh") return input.language;
+  if (input.language === "en" || input.language === "zh" || input.language === "vi") return input.language;
   if (input.conceptId?.startsWith("zh:")) return "zh";
+  if (input.conceptId?.startsWith("vi:")) return "vi";
   return "en";
 }
 
@@ -258,7 +267,7 @@ export async function registerMasteryRoutes(
       schema: {
         querystring: objectSchema(
           {
-            language: { type: "string", enum: ["en", "zh"] },
+            language: { type: "string", enum: ["en", "zh", "vi"] },
             lessonId: stringSchema(80),
           },
           [],
@@ -286,7 +295,7 @@ export async function registerMasteryRoutes(
       schema: {
         body: objectSchema(
           {
-            language: { type: "string", enum: ["en", "zh"] },
+            language: { type: "string", enum: ["en", "zh", "vi"] },
             channel: {
               type: "string",
               enum: ["quiz", "srs", "dictation", "shadowing", "handwriting"],

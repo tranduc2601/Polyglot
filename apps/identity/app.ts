@@ -32,6 +32,7 @@ export async function createIdentityApp({
   secret,
   previousSecrets = [],
   requireInternalLogout,
+  registerMaxPerWindow,
   jwtKeyRing,
   encryptionKeyRing,
   oauthProviders,
@@ -41,6 +42,7 @@ export async function createIdentityApp({
   secret: string;
   previousSecrets?: readonly string[];
   requireInternalLogout?: boolean;
+  registerMaxPerWindow?: number;
   jwtKeyRing?: JwtKeyRing;
   encryptionKeyRing?: EncryptionKeyRing;
   oauthProviders?: ReadonlyMap<string, OAuthProviderConfig>;
@@ -58,7 +60,7 @@ export async function createIdentityApp({
     encryptionKeyRing ?? createEncryptionKeyRingFromEnv(process.env, devFallbacks[0]);
   const activeOAuthProviders =
     oauthProviders ?? loadOAuthProvidersFromEnv(process.env);
-  const repository = await createIdentityRepository(db);
+  const repository = await createIdentityRepository(db, { registerMaxPerWindow });
   await migrateIdempotencyStore(db);
   const tokenStore = await createIdentityTokenStore(db);
   const oauthStore = await createIdentityOAuthStore(
@@ -140,6 +142,19 @@ export async function createIdentityApp({
       },
     },
     async (request, reply) => {
+      const internalKey = request.headers["x-internal-key"];
+      const internalTrusted = constantTimeEqual(
+        typeof internalKey === "string" ? internalKey : undefined,
+        secret,
+      );
+      const clientIp = request.headers["x-client-ip"];
+      const effectiveIp =
+        internalTrusted &&
+        typeof clientIp === "string" &&
+        clientIp.length > 0 &&
+        clientIp.length <= 64
+          ? clientIp
+          : request.ip;
       const data = await handleIdempotentRequest(
         db,
         request,
@@ -150,7 +165,7 @@ export async function createIdentityApp({
           payload: request.body,
           statusCode: 201,
         },
-        () => repository.register(request.body),
+        () => repository.register(request.body, effectiveIp),
       );
       if (!reply.statusCode || reply.statusCode === 200) void reply.status(201);
       return reply.send({ data });
@@ -184,6 +199,7 @@ export async function createIdentityApp({
     async (request) => {
       requireInternalServiceAccess(request.headers, internalSecrets, {
         allowedCallers: ["gateway"],
+        requireCallerHeader: true,
       });
       return { data: await repository.inspect(request.body.token) };
     },
@@ -200,6 +216,7 @@ export async function createIdentityApp({
       if (enforceLogoutKey || internalKey !== undefined) {
         requireInternalServiceAccess(request.headers, internalSecrets, {
           allowedCallers: ["gateway"],
+          requireCallerHeader: true,
         });
       }
       await repository.logout(request.body.token);
@@ -363,6 +380,7 @@ export async function createIdentityApp({
     async (request) => {
       requireInternalServiceAccess(request.headers, internalSecrets, {
         allowedCallers: ["learning", "gateway"],
+        requireCallerHeader: true,
       });
       await repository.recordInternalAudit(
         request.body.actor,

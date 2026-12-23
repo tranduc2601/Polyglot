@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { createObservationStore } from "./observation-store.js";
 import type { createObservationReviewStore } from "./observation-review.js";
-import { objectSchema, principalOf } from "./http.js";
+import { objectSchema, principalOf, requireRole } from "./http.js";
 import { AppError, type Principal } from "./security.js";
 import {
   budgetLimitsFromEnv,
@@ -50,8 +50,10 @@ export function registerObservationRoutes(
       store: NonNullable<Awaited<ReturnType<typeof resolveStore>>>,
       principal: Principal,
     ) => Promise<T>,
+    requiredRole?: "admin" | "editor",
   ): Promise<T> {
     const principal = principalOf(request, secret);
+    if (requiredRole) requireRole(principal, requiredRole);
     return budget(
       principal.userId,
       async () => work(await available(), principal),
@@ -217,8 +219,10 @@ export function registerObservationRoutes(
     queuePath,
     { schema: { querystring: objectSchema({}, []) } },
     async (request) => ({
-      data: await run(request, (store, principal) =>
-        store.reviews.queue(principal),
+      data: await run(
+        request,
+        (store, principal) => store.reviews.queue(principal),
+        "admin",
       ),
     }),
   );
@@ -239,8 +243,10 @@ export function registerObservationRoutes(
       },
     },
     async (request) => ({
-      data: await run(request, (store, principal) =>
-        store.retire(principal, request.body),
+      data: await run(
+        request,
+        (store, principal) => store.retire(principal, request.body),
+        "admin",
       ),
     }),
   );

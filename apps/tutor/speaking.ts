@@ -210,6 +210,7 @@ export async function registerSpeaking(
                 429,
                 "SPEECH_RATE",
                 "Hãy chờ một phút rồi thử lại.",
+                { retryAfterSeconds: 60 },
               );
             const result = await (options.provider as SpeechProvider & ((i: {
               wav: string;
@@ -300,7 +301,7 @@ export async function registerSpeaking(
                 return existing.response;
               }
               await tx.query(
-                "DELETE FROM tutor_speaking WHERE user_id=$1 AND request_id NOT IN(SELECT request_id FROM tutor_speaking WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100)",
+                "DELETE FROM tutor_speaking WHERE user_id=$1 AND request_id IN(SELECT request_id FROM tutor_speaking WHERE user_id=$1 ORDER BY created_at DESC,request_id DESC OFFSET 100)",
                 [p.userId],
               );
               if (signal.aborted)

@@ -80,7 +80,13 @@ export function mockExamSummary(
       "passages" in form
         ? [...new Set(form.passages.map((passage) => passage.kind))]
         : form.passageKinds,
-    warningCodes: [...new Set(form.issues.map((issue) => issue.code))],
+    warningCodes: [
+      ...new Set(
+        (Array.isArray(form.issues) ? form.issues : []).map(
+          (issue) => issue.code,
+        ),
+      ),
+    ],
     provenance: form.provenance,
   };
 }
@@ -130,11 +136,24 @@ export function createTestbankStore({
 }: { root?: string; errataPath?: string | null } = {}) {
   let pending: Promise<IndexedCatalog> | undefined;
   let pendingErrata: Promise<TestbankErrataOverlay | null> | undefined;
+  let lastErrataSig: string | undefined;
 
   const formCache = new Map<string, CompiledTestbankForm>();
 
   async function errata(): Promise<TestbankErrataOverlay | null> {
     if (!errataPath) return null;
+    try {
+      const info = await stat(errataPath);
+      const sig = `${info.mtimeMs}:${info.size}`;
+      if (sig !== lastErrataSig) {
+        lastErrataSig = sig;
+        pendingErrata = undefined;
+      }
+    } catch {
+      lastErrataSig = undefined;
+      pendingErrata = undefined;
+      return null;
+    }
     pendingErrata ??= readFile(errataPath, "utf8")
       .then((text) => {
         const parsed = JSON.parse(text) as TestbankErrataOverlay;

@@ -59,16 +59,24 @@ export function signAssertion(
 }
 export function verifyAssertion(
   token: string,
-  secret: string,
+  secretOrSecrets: string | readonly string[],
   now = Math.floor(Date.now() / 1000),
 ): Principal | null {
   try {
     const [body, signature, extra] = token.split(".");
     if (!body || !signature || extra || token.length > 2000) return null;
-    const expected = createHmac("sha256", secret).update(body).digest();
+    const secrets = Array.isArray(secretOrSecrets) ? secretOrSecrets : [secretOrSecrets];
     const actual = Buffer.from(signature, "base64url");
-    if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
-      return null;
+    let matched = false;
+    for (const candidate of secrets) {
+      if (!candidate) continue;
+      const expected = createHmac("sha256", candidate).update(body).digest();
+      if (actual.length === expected.length && timingSafeEqual(actual, expected)) {
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) return null;
     const claims = JSON.parse(
       Buffer.from(body, "base64url").toString(),
     ) as Record<string, unknown>;

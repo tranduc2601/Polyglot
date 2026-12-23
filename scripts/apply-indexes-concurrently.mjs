@@ -136,12 +136,24 @@ async function applyGroup(serviceName, connectionString, statements) {
 }
 
 async function main() {
+  const args = process.argv.slice(2);
+  const apply = args.includes("--apply") && !args.includes("--dry-run");
   const envMap = {
     identity: process.env.IDENTITY_DATABASE_URL,
     learning: process.env.LEARNING_DATABASE_URL,
     community: process.env.COMMUNITY_DATABASE_URL,
     tutor: process.env.TUTOR_DATABASE_URL,
   };
+  if (!apply) {
+    console.log(
+      "Dry-run mode (pass --apply to execute CREATE INDEX CONCURRENTLY against configured *_DATABASE_URL):",
+    );
+    for (const [serviceName, statements] of Object.entries(CONCURRENT_INDEX_GROUPS)) {
+      const configured = Boolean(envMap[serviceName]);
+      console.log(`- ${serviceName}: ${statements.length} CONCURRENTLY indexes (configured=${configured})`);
+    }
+    return;
+  }
   let applied = 0;
   for (const [serviceName, statements] of Object.entries(CONCURRENT_INDEX_GROUPS)) {
     const url = envMap[serviceName];
@@ -151,7 +163,7 @@ async function main() {
   }
   if (applied === 0) {
     console.log(
-      "No *_DATABASE_URL env vars set; printing dry-run summary across 4 services:",
+      "No *_DATABASE_URL env vars set; nothing applied. Summary across 4 services:",
     );
     for (const [serviceName, statements] of Object.entries(CONCURRENT_INDEX_GROUPS)) {
       console.log(`- ${serviceName}: ${statements.length} CONCURRENTLY indexes`);

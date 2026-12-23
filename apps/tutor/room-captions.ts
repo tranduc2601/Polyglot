@@ -361,6 +361,7 @@ export function registerRoomCaptions(
                 wav: input.wav,
                 language: consent.sourceLanguage,
                 signal,
+                userId: p.userId,
               });
             } catch (error) {
               if (
@@ -445,50 +446,62 @@ export function registerRoomCaptions(
         let pending = translating.get(key);
         if (!pending) {
           rate(p.userId, "translate", 32);
-          const signal = AbortSignal.timeout(20_000);
-          pending = translationScheduler.run(
-            p.userId,
-            async () => {
-              await access(p, id);
-              live(id, caption.speakerId, value, caption.epoch);
-              let translated: string;
-              try {
-                translated = await options.translate!({
-                  text: caption.text,
-                  sourceLanguage: caption.sourceLanguage,
-                  targetLanguage: target,
-                  signal,
-                });
-              } catch (error) {
+          const disconnect = new AbortController();
+          const close = () => {
+            if (!reply.raw.writableEnded) disconnect.abort();
+          };
+          reply.raw.once("close", close);
+          const signal = AbortSignal.any([
+            disconnect.signal,
+            AbortSignal.timeout(20_000),
+          ]);
+          pending = translationScheduler
+            .run(
+              p.userId,
+              async () => {
+                live(id, caption.speakerId, value, caption.epoch);
+                let translated: string;
+                try {
+                  translated = await options.translate!({
+                    text: caption.text,
+                    sourceLanguage: caption.sourceLanguage,
+                    targetLanguage: target,
+                    signal,
+                  });
+                } catch (error) {
+                  if (
+                    error instanceof AppError &&
+                    error.status === 429 &&
+                    error.code === "CAPTIONS_RATE_LIMIT"
+                  )
+                    throw fail(429, "CAPTIONS_RATE_LIMIT");
+                  throw fail(503, "CAPTIONS_UNAVAILABLE");
+                }
+                await access(p, id);
+                live(id, caption.speakerId, value, caption.epoch);
                 if (
-                  error instanceof AppError &&
-                  error.status === 429 &&
-                  error.code === "CAPTIONS_RATE_LIMIT"
+                  signal.aborted ||
+                  Date.parse(caption.createdAt) + captionTtl <= now()
                 )
-                  throw fail(429, "CAPTIONS_RATE_LIMIT");
-                throw fail(503, "CAPTIONS_UNAVAILABLE");
-              }
-              await access(p, id);
-              live(id, caption.speakerId, value, caption.epoch);
-              if (
-                signal.aborted ||
-                Date.parse(caption.createdAt) + captionTtl <= now()
-              )
-                throw fail(409, "CAPTION_EPOCH_CHANGED");
-              if (!translated?.trim() || translated.length > 4000)
-                throw fail(503, "CAPTIONS_UNAVAILABLE");
-              if (value.captions.get(caption.speakerId)?.id === caption.id)
-                value.translations.set(key, translated.trim());
-              return translated.trim();
-            },
-            { signal },
-          );
+                  throw fail(409, "CAPTION_EPOCH_CHANGED");
+                if (!translated?.trim() || translated.length > 4000)
+                  throw fail(503, "CAPTIONS_UNAVAILABLE");
+                if (value.captions.get(caption.speakerId)?.id === caption.id)
+                  value.translations.set(key, translated.trim());
+                return translated.trim();
+              },
+              { signal },
+            )
+            .finally(() => {
+              reply.raw.removeListener("close", close);
+            });
           translating.set(key, pending);
           void pending.finally(() => translating.delete(key)).catch(() => {});
         }
         text = await pending;
+      } else {
+        await access(p, id);
       }
-      await access(p, id);
       live(id, caption.speakerId, value, caption.epoch);
       if (Date.parse(caption.createdAt) + captionTtl <= now())
         throw fail(409, "CAPTION_EPOCH_CHANGED");

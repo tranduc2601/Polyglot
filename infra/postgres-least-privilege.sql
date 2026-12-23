@@ -7,7 +7,7 @@
 \set ON_ERROR_STOP on
 
 -- Example role provisioning pattern (substitute :svc = identity | learning | community | tutor):
--- 1. Migration admin role (used ONLY during `npm run migrate`, never by runtime containers)
+-- 1. Migration admin role (used ONLY by pre-deploy migration runs, never by runtime containers)
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'polyglot_migrator') THEN

@@ -30,6 +30,7 @@ services:
         condition: service_healthy
     environment:
       PGPASSWORD: ${LOCAL_DB_PASSWORD:?Generate .env using npm run dev first}
+      PGDATA: /var/lib/postgresql/data
     ports:
       - "127.0.0.1:5449:5432"
     volumes:

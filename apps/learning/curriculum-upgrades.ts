@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { lockCourseLifecycle } from "./enrollment-state.js";
 import type {
@@ -262,10 +262,7 @@ export async function upgradeCurriculum(
     )
     .digest("hex");
   return db.transaction(async (tx) => {
-    if (db.mode === "postgres")
-      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-        `curriculum-upgrade:${principal.userId}`,
-      ]);
+    await advisoryLock(tx, db.mode, `curriculum-upgrade:${principal.userId}`);
     await owned(tx, principal, enrollmentId);
     const previous = (
       await tx.query<{

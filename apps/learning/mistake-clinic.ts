@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
-import type { Database } from "../../packages/runtime/database.js";
+import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
+import { executeIdempotent, optionalIdempotencyKey } from "../../packages/runtime/idempotency.js";
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
 import type { ClinicMistakes, ClinicResolution } from "../../packages/contracts/mistake-clinic.js";
 
@@ -55,18 +56,81 @@ export async function registerMistakeClinicRoutes(app: FastifyInstance, db: Data
     CREATE TABLE learning_clinic_resolutions(user_id UUID NOT NULL,mistake_id TEXT NOT NULL,
       resolved_at TIMESTAMPTZ NOT NULL DEFAULT now(),PRIMARY KEY(user_id,mistake_id));
   `);
-  app.get<{ Querystring: { language?: string; limit?: number } }>("/v1/clinic/mistakes", {
-    schema: { querystring: objectSchema({ language: { type: "string", enum: ["en", "zh", "vi", "trilingual"] },
-      limit: { type: "integer", minimum: 1, maximum: 100 } }, []) },
+  app.get<{ Querystring: { language?: string; skill?: string; sourceType?: string; limit?: number } }>("/v1/clinic/mistakes", {
+    schema: { querystring: objectSchema({
+      language: { type: "string", enum: ["en", "zh", "vi", "trilingual"] },
+      skill: { type: "string", enum: ["reading", "listening", "writing", "speaking", "typing"] },
+      sourceType: { type: "string", enum: ["lesson", "mock", "productive-work"] },
+      limit: { type: "integer", minimum: 1, maximum: 100 },
+    }, []) },
   }, async request => {
     const principal = principalOf(request, secret);
     const row = (await db.query<{ total_count: number; items: ClinicMistakes["items"] }>(`${candidates}, pending AS (
-      SELECT m.*,'clinic/'||m.id AS "retryRoute" FROM mistakes m WHERE ($2::text IS NULL OR m.language=$2)
+      SELECT m.*,'clinic/'||m.id AS "retryRoute" FROM mistakes m
+      WHERE ($2::text IS NULL OR m.language=$2)
+        AND ($3::text IS NULL OR m.skill=$3)
+        AND ($4::text IS NULL OR m."sourceType"=$4)
         AND NOT EXISTS(SELECT 1 FROM learning_clinic_resolutions r WHERE r.user_id=$1 AND r.mistake_id=m.id)
     ) SELECT (SELECT count(*)::int FROM pending) AS total_count,
-      (SELECT coalesce(jsonb_agg(to_jsonb(p)),'[]') FROM (SELECT * FROM pending ORDER BY "occurredAt" DESC,id LIMIT $3) p) AS items`,
-    [principal.userId, request.query.language ?? null, request.query.limit ?? 20])).rows[0]!;
+      (SELECT coalesce(jsonb_agg(to_jsonb(p)),'[]') FROM (SELECT * FROM pending ORDER BY "occurredAt" DESC,id LIMIT $5) p) AS items`,
+    [
+      principal.userId,
+      request.query.language ?? null,
+      request.query.skill ?? null,
+      request.query.sourceType ?? null,
+      request.query.limit ?? 20,
+    ])).rows[0]!;
     return { data: { totalCount: row.total_count, items: row.items } satisfies ClinicMistakes };
+  });
+  app.post<{ Body: { ids: string[] } }>("/v1/clinic/mistakes/bulk-resolve", {
+    schema: {
+      body: objectSchema({
+        ids: {
+          type: "array",
+          minItems: 1,
+          maxItems: 50,
+          items: { type: "string", pattern: "^[a-f0-9]{32}$" },
+        },
+      }),
+    },
+  }, async (request, reply) => {
+    const principal = principalOf(request, secret);
+    const uniqueIds = [...new Set(request.body.ids)];
+    const idempotencyKey = optionalIdempotencyKey(request.headers["idempotency-key"]);
+    const runBulkResolve = async (tx: SqlClient) => {
+      await tx.query("INSERT INTO learning_clinic_accounts(user_id) VALUES($1) ON CONFLICT DO NOTHING", [principal.userId]);
+      await tx.query("SELECT user_id FROM learning_clinic_accounts WHERE user_id=$1 FOR UPDATE", [principal.userId]);
+      const validIds = (
+        await tx.query<{ id: string }>(
+          `${candidates} SELECT id FROM mistakes WHERE id = ANY($2::text[])`,
+          [principal.userId, uniqueIds],
+        )
+      ).rows.map(r => r.id);
+      if (validIds.length > 0) {
+        await tx.query(
+          `INSERT INTO learning_clinic_resolutions(user_id, mistake_id)
+           SELECT $1, unnest($2::text[])
+           ON CONFLICT (user_id, mistake_id) DO NOTHING`,
+          [principal.userId, validIds],
+        );
+      }
+      return { resolvedIds: validIds, count: validIds.length };
+    };
+    if (idempotencyKey) {
+      const res = await executeIdempotent(
+        db,
+        {
+          userId: principal.userId,
+          scope: "POST:/v1/clinic/mistakes/bulk-resolve",
+          key: idempotencyKey,
+          payload: { ids: uniqueIds.slice().sort() },
+        },
+        runBulkResolve,
+      );
+      if (res.replayed) reply.header("x-idempotent-replay", "true");
+      return { data: res.body };
+    }
+    return { data: await db.transaction(runBulkResolve) };
   });
   app.get<{ Params: { id: string } }>("/v1/clinic/mistakes/:id", {
     schema: { params: objectSchema({ id: { type: "string", pattern: "^[a-f0-9]{32}$" } }) },

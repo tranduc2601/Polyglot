@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
   objectSchema,
@@ -53,6 +53,14 @@ export async function migrateContentTelemetry(db: Database): Promise<void> {
   await db.migrate(
     "learning-telemetry-indexes-v6-001",
     "CREATE INDEX IF NOT EXISTS content_quality_user_reports_content_idx ON content_quality_user_reports(content_kind, content_id);",
+  );
+  await db.migrate(
+    "learning-telemetry-perf-001",
+    `
+    CREATE INDEX IF NOT EXISTS content_quality_user_reports_user_time_idx ON content_quality_user_reports(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS content_quality_stats_flags_idx ON content_quality_stats(flag_count DESC, updated_at DESC);
+    CREATE INDEX IF NOT EXISTS content_quality_flags_status_idx ON content_quality_flags(editorial_status, content_kind, content_id);
+    `,
   );
 }
 
@@ -166,6 +174,7 @@ export async function registerContentTelemetryRoutes(
       }
       return {
         data: await db.transaction(async (tx) => {
+          await advisoryLock(tx, db.mode, `content-report:${principal.userId}`);
           const dailyCount = Number(
             (
               await tx.query<{ count: string }>(
@@ -180,6 +189,7 @@ export async function registerContentTelemetryRoutes(
               429,
               "RATE_LIMITED",
               "Daily content quality report limit reached.",
+              { retryAfterSeconds: 3600 },
             );
           }
           const inserted = await tx.query<{ user_id: string }>(

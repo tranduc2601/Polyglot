@@ -18,6 +18,7 @@ import type {
   AssistantScope,
   CheckpointPracticeContext,
 } from "../../packages/contracts/assistant.js";
+import type { VaultResourceDetail } from "../../packages/contracts/vault.js";
 import {
   productAnswer,
   productGuide,
@@ -46,6 +47,12 @@ const PRODUCT_SCOPE_REVISION = `product:${hash(
 )}`;
 const id = { type: "string", format: "uuid" };
 const revision = stringSchema(120);
+const VAULT_MAX_CONTENT_CHARS = 16_000;
+const LOCAL_PATH_RE = /[A-Za-z]:\\(?:[^\s`"'<>|)\]]+)/g;
+const EXAM_ANSWER_KEY_LINE_RE =
+  /^[\s>*-]*\*{0,2}(?:correct\s*answer|answer\s*key|answer|ans|solution|key|đáp\s*án(?:\s*đúng)?|lời\s*giải|正确答案|标准答案|答案)\*{0,2}\s*[:：].*$/gimu;
+const EXAM_ANSWER_KEY_QUERY_RE =
+  /(?:answer\s*key|correct\s*answer|solution\s*(?:letter|key|choice|option)|answer\s*(?:for|to)\s*(?:question|q\.?\s*\d)|which\s*(?:option|choice|letter|answer)\b[^.?!\n]{0,40}\b(?:is\s*)?(?:correct|right|true)|đáp\s*án(?:\s*đúng)?|chọn\s*đáp\s*án|lời\s*giải|正确答案|标准答案|答案)/iu;
 const scopeSchema = {
   anyOf: [
     objectSchema({ kind: { const: "product" } }),
@@ -67,6 +74,11 @@ const scopeSchema = {
     objectSchema({
       kind: { const: "ownedResource" },
       resourceId: id,
+      revision,
+    }),
+    objectSchema({
+      kind: { const: "vaultResource" },
+      resourceId: { type: "string", pattern: "^vault-[a-f0-9]{24}$" },
       revision,
     }),
   ],
@@ -106,6 +118,15 @@ export async function registerGlobalAssistant(
       questionId: string,
     ): Promise<CheckpointPracticeContext>;
     resource(p: Principal, id: string): Promise<AssistantResourceContext>;
+    vaultResource(
+      p: Principal,
+      id: string,
+    ): Promise<
+      Pick<
+        VaultResourceDetail,
+        "id" | "title" | "markdown" | "category" | "revision" | "sourceHash"
+      >
+    >;
     allowHelp(p: Principal, signal?: AbortSignal): Promise<void>;
     consumeRate(p: Principal): Promise<void>;
     historyGeneration(userId: string): Promise<string | null>;
@@ -174,6 +195,7 @@ export async function registerGlobalAssistant(
     lesson?: Lesson;
     course?: AssistantCourseContext;
     resource?: AssistantResourceContext;
+    vaultCategory?: VaultResourceDetail["category"];
     practiceQuestion?: Question;
   }> {
     if (scope.kind === "product")
@@ -313,6 +335,48 @@ export async function registerGlobalAssistant(
         course,
       };
     }
+    if (scope.kind === "vaultResource") {
+      const detail = await deps.vaultResource(p, scope.resourceId);
+      const currentRevision = `vault:${detail.id}:${detail.sourceHash || detail.revision}`;
+      if (scope.revision !== "current" && scope.revision !== currentRevision)
+        throw new AppError(
+          409,
+          "HELP_SCOPE_CHANGED",
+          "The vault resource changed.",
+        );
+      let safeMarkdown = (
+        typeof detail.markdown === "string" ? detail.markdown : ""
+      ).replace(LOCAL_PATH_RE, "[redacted-path]");
+      if (detail.category === "exam-testbank") {
+        safeMarkdown = safeMarkdown.replace(
+          EXAM_ANSWER_KEY_LINE_RE,
+          "[Redacted Answer Key]",
+        );
+      }
+      const truncated = safeMarkdown.length > VAULT_MAX_CONTENT_CHARS;
+      const content = truncated
+        ? safeMarkdown.slice(0, VAULT_MAX_CONTENT_CHARS)
+        : safeMarkdown;
+      const safeTitle = (detail.title || "").replace(
+        LOCAL_PATH_RE,
+        "[redacted-path]",
+      );
+      return {
+        scope: {
+          kind: "vaultResource",
+          resourceId: detail.id,
+          revision: currentRevision,
+        } as AssistantScope,
+        scopeRevision: currentRevision,
+        resource: {
+          revision: currentRevision,
+          title: safeTitle,
+          content,
+          truncated,
+        },
+        vaultCategory: detail.category,
+      };
+    }
     const resource = await deps.resource(p, scope.resourceId);
     if (scope.revision !== "current" && scope.revision !== resource.revision)
       throw new AppError(
@@ -387,9 +451,26 @@ export async function registerGlobalAssistant(
       })),
     };
   };
+  const rejectNonStringScopeResourceId = async (req: { body?: unknown }) => {
+    const body = req.body as { scope?: { resourceId?: unknown } } | undefined;
+    if (
+      body &&
+      typeof body === "object" &&
+      body.scope &&
+      typeof body.scope === "object" &&
+      "resourceId" in body.scope &&
+      body.scope.resourceId !== undefined &&
+      typeof body.scope.resourceId !== "string"
+    ) {
+      throw new AppError(400, "INVALID_INPUT", "Invalid request input.");
+    }
+  };
   app.post<{ Body: { scope: AssistantScope } }>(
     "/v1/tutor/threads/resolve",
-    { schema: { body: objectSchema({ scope: scopeSchema }) } },
+    {
+      preValidation: rejectNonStringScopeResourceId,
+      schema: { body: objectSchema({ scope: scopeSchema }) },
+    },
     async (req) => {
       const p = principalOf(req, secret);
       await deps.allowHelp(p);
@@ -435,6 +516,7 @@ export async function registerGlobalAssistant(
   app.post<{ Body: AssistantChat }>(
     "/v1/tutor/chat",
     {
+      preValidation: rejectNonStringScopeResourceId,
       schema: {
         body: objectSchema(
           {
@@ -515,20 +597,29 @@ export async function registerGlobalAssistant(
               return { data: prior.response };
             }
             await deps.consumeRate(p);
-            await Promise.all([
-              db.query(
-                "DELETE FROM assistant_messages WHERE user_id=$1 AND response IS NULL AND created_at<clock_timestamp()-interval '30 days'",
-                [p.userId],
-              ),
-              db.query(
-                "DELETE FROM assistant_daily_requests WHERE user_id=$1 AND day<(clock_timestamp() AT TIME ZONE 'UTC')::date-35",
-                [p.userId],
-              ),
-            ]);
             await db.query(
-              "DELETE FROM assistant_threads t WHERE user_id=$1 AND NOT EXISTS(SELECT 1 FROM assistant_messages m WHERE m.thread_id=t.id)",
+              "DELETE FROM assistant_messages WHERE user_id=$1 AND response IS NULL AND created_at<clock_timestamp()-interval '30 days'",
               [p.userId],
             );
+            const nowMs = Date.now();
+            const lastPruned = lastCleanupAt.get(p.userId) ?? 0;
+            if (nowMs - lastPruned >= 300_000) {
+              if (lastCleanupAt.size >= 5000) {
+                const oldest = lastCleanupAt.keys().next().value;
+                if (oldest !== undefined) lastCleanupAt.delete(oldest);
+              }
+              lastCleanupAt.set(p.userId, nowMs);
+              await Promise.all([
+                db.query(
+                  "DELETE FROM assistant_daily_requests WHERE user_id=$1 AND day<(clock_timestamp() AT TIME ZONE 'UTC')::date-35",
+                  [p.userId],
+                ),
+                db.query(
+                  "DELETE FROM assistant_threads t WHERE user_id=$1 AND NOT EXISTS(SELECT 1 FROM assistant_messages m WHERE m.thread_id=t.id)",
+                  [p.userId],
+                ),
+              ]);
+            }
             const count = (
               await db.query<{ count: number }>(
                 "INSERT INTO assistant_daily_requests(user_id,day,count) VALUES($1,(clock_timestamp() AT TIME ZONE 'UTC')::date,1) ON CONFLICT(user_id,day) DO UPDATE SET count=assistant_daily_requests.count+1 RETURNING count",
@@ -565,7 +656,7 @@ export async function registerGlobalAssistant(
                       input.question.trim(),
                       input.locale,
                     )
-                  : resolved.resource
+                  : resolved.resource && resolved.scope.kind === "ownedResource"
                     ? resourceGuidance(
                         resolved.resource,
                         input.question.trim(),
@@ -577,7 +668,9 @@ export async function registerGlobalAssistant(
                           input.question.trim(),
                           input.locale,
                         )
-                      : productAnswer(input.question.trim(), input.locale)));
+                      : resolved.scope.kind === "product"
+                        ? productAnswer(input.question.trim(), input.locale)
+                        : undefined));
             let didAsyncAnswer = false;
             let result =
               resolved.lesson && !prepared
@@ -606,7 +699,11 @@ export async function registerGlobalAssistant(
                     liveAI: false,
                   };
             let citations: AssistantReply["citations"];
-            if (resolved.resource && !prepared) {
+            const blockedExamKeyQuery =
+              resolved.scope.kind === "vaultResource" &&
+              resolved.vaultCategory === "exam-testbank" &&
+              EXAM_ANSWER_KEY_QUERY_RE.test(input.question.trim());
+            if (resolved.resource && !prepared && !blockedExamKeyQuery) {
               const excerpts = documentExcerpts(
                 resolved.resource.content,
                 input.question.trim(),
@@ -770,7 +867,7 @@ export async function registerGlobalAssistant(
                 ],
               );
               await tx.query(
-                "UPDATE assistant_messages SET question=NULL,response=NULL WHERE user_id=$1 AND response IS NOT NULL AND id NOT IN(SELECT id FROM assistant_messages WHERE user_id=$1 AND response IS NOT NULL ORDER BY created_at DESC,id DESC LIMIT 100)",
+                "UPDATE assistant_messages SET question=NULL,response=NULL WHERE user_id=$1 AND response IS NOT NULL AND id IN(SELECT id FROM assistant_messages WHERE user_id=$1 AND response IS NOT NULL ORDER BY created_at DESC,id DESC OFFSET 100)",
                 [p.userId],
               );
               signal.throwIfAborted();

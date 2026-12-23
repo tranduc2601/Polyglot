@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readFileSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 type ParsedVaultLesson = {
@@ -27,9 +27,25 @@ async function loadParsePackagedUnits(): Promise<
 
 const TAILIEU_ROOT = resolve("../..", "TaiLieu");
 
+function findTailieuFile(name: string, dir = TAILIEU_ROOT): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? findTailieuFile(name, join(dir, entry.name))
+      : entry.name === name
+        ? [join(dir, entry.name)]
+        : [],
+  );
+}
+
+function resolveTailieuFile(name: string): string {
+  const matches = findTailieuFile(name);
+  assert.equal(matches.length, 1, `Expected exactly one ${name} in TaiLieu, found ${matches.length}`);
+  return matches[0]!;
+}
+
 test("TaiLieu Cycle 31 (Personal Finance & Cross-Border E-Commerce) compiles cleanly via parsePackagedUnits", async () => {
   const parsePackagedUnits = await loadParsePackagedUnits();
-  const filePath = resolve(TAILIEU_ROOT, "master-packaged-practical-cycle-31.md");
+  const filePath = resolveTailieuFile("master-packaged-practical-cycle-31.md");
   const raw = readFileSync(filePath, "utf8");
   assert.match(raw, /\[PROVENANCE:\s*AI-SYNTHESIZED\]/);
   const sha = createHash("sha256").update(raw, "utf8").digest("hex");
@@ -50,7 +66,7 @@ test("TaiLieu Cycle 31 (Personal Finance & Cross-Border E-Commerce) compiles cle
 
 test("TaiLieu Cycle 32 (Behavioral STAR Interviews & Campus Life) compiles cleanly via parsePackagedUnits", async () => {
   const parsePackagedUnits = await loadParsePackagedUnits();
-  const filePath = resolve(TAILIEU_ROOT, "master-packaged-practical-cycle-32.md");
+  const filePath = resolveTailieuFile("master-packaged-practical-cycle-32.md");
   const raw = readFileSync(filePath, "utf8");
   assert.match(raw, /\[PROVENANCE:\s*AI-SYNTHESIZED\]/);
   const sha = createHash("sha256").update(raw, "utf8").digest("hex");
@@ -70,7 +86,7 @@ test("TaiLieu Cycle 32 (Behavioral STAR Interviews & Campus Life) compiles clean
 });
 
 test("TaiLieu Simplified vs Traditional Contrast Pack contains 12 radical rules + 100 unique lexical contrast pairs with provenance", () => {
-  const filePath = resolve(TAILIEU_ROOT, "master-traditional-simplified-contrast-pack.md");
+  const filePath = resolveTailieuFile("master-traditional-simplified-contrast-pack.md");
   const raw = readFileSync(filePath, "utf8");
   assert.match(raw, /\[PROVENANCE:\s*AI-SYNTHESIZED\]/);
 

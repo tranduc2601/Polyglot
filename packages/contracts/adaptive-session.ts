@@ -38,7 +38,7 @@ export interface AdaptiveSessionPlan {
 }
 
 export interface ComprehensionCoverageSummary {
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   masteredCoreCount: number;
   coreSetSize: number;
   estimatedCoreCoveragePct: number;
@@ -47,7 +47,7 @@ export interface ComprehensionCoverageSummary {
 }
 
 export interface AdaptiveDailySessionPayload {
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   session: AdaptiveSessionPlan;
   coverage: ComprehensionCoverageSummary;
   activeBridges: RootBridgeRecommendation[];
@@ -124,8 +124,22 @@ export const ZH_CORE_300: readonly string[] = [
   "好", "坏", "新", "旧", "快", "慢", "远", "近", "红", "绿",
 ];
 
+export const VI_CORE_100: readonly string[] = [
+  "xin chào", "chào", "tạm biệt", "cảm ơn", "xin lỗi", "không sao", "vâng", "dạ", "không", "có",
+  "tôi", "bạn", "anh", "chị", "em", "chúng tôi", "họ", "ai", "gì", "đâu",
+  "khi nào", "tại sao", "thế nào", "bao nhiêu", "nào", "này", "đó", "kia", "đây", "ở đây",
+  "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười",
+  "hôm nay", "ngày mai", "hôm qua", "bây giờ", "sáng", "trưa", "chiều", "tối", "tuần", "tháng",
+  "ăn", "uống", "đi", "đến", "về", "làm", "học", "đọc", "viết", "nói",
+  "nghe", "xem", "hiểu", "biết", "muốn", "cần", "thích", "yêu", "giúp", "mua",
+  "nước", "trà", "cà phê", "cơm", "phở", "bánh mì", "nhà", "trường", "phòng", "đường",
+  "trái", "phải", "thẳng", "gần", "xa", "tốt", "đẹp", "ngon", "nhanh", "chậm",
+  "nóng", "lạnh", "mới", "cũ", "lớn", "nhỏ", "nhiều", "ít", "vui", "khỏe",
+];
+
 const EN_CORE_SET = new Set(EN_CORE_300.map((w) => w.trim().toLowerCase()));
 const ZH_CORE_SET = new Set(ZH_CORE_300.map((w) => w.trim()));
+const VI_CORE_SET = new Set(VI_CORE_100.map((w) => w.trim().toLowerCase()));
 
 export function buildAdaptiveDailySession(
   input: AdaptiveSessionInput,
@@ -204,15 +218,16 @@ export function buildAdaptiveDailySession(
 
 export function computeComprehensionCoverage(
   masteredTerms: readonly string[],
-  language: "en" | "zh",
+  language: "en" | "zh" | "vi",
 ): ComprehensionCoverageSummary {
-  const coreSet = language === "en" ? EN_CORE_SET : ZH_CORE_SET;
+  const coreSet =
+    language === "en" ? EN_CORE_SET : language === "zh" ? ZH_CORE_SET : VI_CORE_SET;
   const matched = new Set<string>();
   for (const raw of masteredTerms) {
     const normalized =
-      language === "en"
-        ? raw.trim().toLowerCase().replace(/[.,!?;:'"()]+/g, "")
-        : raw.trim();
+      language === "zh"
+        ? raw.trim()
+        : raw.trim().toLowerCase().replace(/[.,!?;:'"()]+/g, "");
     if (normalized && coreSet.has(normalized)) {
       matched.add(normalized);
     }

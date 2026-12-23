@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { withTransaction } from "../../packages/runtime/concurrency.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { objectSchema, principalOf, stringSchema } from "../../packages/runtime/http.js";
@@ -28,6 +28,7 @@ import { hasCourseAccessSchema, isZeroStartCourse } from "./course-access.js";
 import { lessonWritingDrills } from "./writing-drills.js";
 import { migrateStreaks, recordStreakActivity } from "./streak.js";
 import { migratePet, recordPetMissionEvent } from "./pet.js";
+import { recordImplicitRecommenderOutcome } from "./recommender.js";
 
 type Stored = { card: SrsCard; last_reviewed_at: Date };
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -101,24 +102,53 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
     now: Date,
     lessonId?: string,
   ): Promise<SrsCard[]> {
-    const enrollments = (
-      await client.query<{
-        course_id: string;
-        language: string;
-        placement_level: number | null;
-        completed_lessons: string[];
-        release_id: string;
-      }>(
-        courseId
-          ? `${enrollmentReleaseSelect} WHERE e.user_id=$1 AND e.course_id=$2`
-          : `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at DESC,e.id LIMIT 20`,
-        courseId ? [principal.userId, courseId] : [principal.userId],
-      )
-    ).rows;
+    const result: SrsCard[] = [];
+    const seen = new Set<string>();
+    const appendMinedCards = async () => {
+      if ((courseId !== undefined && courseId !== "vault-mined") || lessonId !== undefined) {
+        return;
+      }
+      const minedRows = (
+        await client.query<{ card: SrsCard }>(
+          "SELECT card FROM learning_srs_cards WHERE user_id=$1 AND course_id='vault-mined' ORDER BY last_reviewed_at DESC LIMIT 200",
+          [principal.userId],
+        )
+      ).rows;
+      for (const row of minedRows) {
+        if (!row.card?.itemId || seen.has(row.card.itemId)) continue;
+        seen.add(row.card.itemId);
+        result.push(row.card);
+      }
+    };
+    if (courseId === "vault-mined") {
+      await appendMinedCards();
+      return result;
+    }
+
+    const hasLearning = await hasMigration(client, "learning-001");
+    const enrollments = hasLearning
+      ? (
+          await client.query<{
+            course_id: string;
+            language: string;
+            placement_level: number | null;
+            completed_lessons: string[];
+            release_id: string;
+          }>(
+            courseId
+              ? `${enrollmentReleaseSelect} WHERE e.user_id=$1 AND e.course_id=$2`
+              : `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at DESC,e.id LIMIT 20`,
+            courseId ? [principal.userId, courseId] : [principal.userId],
+          )
+        ).rows
+      : [];
     if (courseId && !enrollments.length) {
       throw new AppError(409, "ENROLLMENT_REQUIRED", "Hãy chọn khóa học trước.");
     }
-    if (!enrollments.length) return [];
+    if (!enrollments.length) {
+      await appendMinedCards();
+      return result;
+    }
 
     const hasAccessSchema = await hasCourseAccessSchema(client);
     const nonZeroCourseIds = enrollments
@@ -166,7 +196,10 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       }
       eligible.push(enrollment);
     }
-    if (!eligible.length) return [];
+    if (!eligible.length) {
+      await appendMinedCards();
+      return result;
+    }
 
     const releaseIds = [...new Set(eligible.map((e) => e.release_id))];
     const courseIds = eligible.map((e) => e.course_id);
@@ -212,8 +245,6 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       set.add(row.lesson_id);
     }
 
-    const result: SrsCard[] = [];
-    const seen = new Set<string>();
     for (const enrollment of eligible) {
       const completed = new Set(enrollment.completed_lessons ?? []);
       const attempted = attemptsByCourse.get(enrollment.course_id);
@@ -272,6 +303,7 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
         }
       }
     }
+    await appendMinedCards();
     return result;
   }
 
@@ -515,6 +547,19 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       }
       if (previous) await recordStreakActivity(tx, principal, "srs", input.requestId);
         await recordPetMissionEvent(tx, principal, "srs_review", input.requestId);
+        const srsLang =
+          item.language === "en" || item.language === "zh" || item.language === "vi"
+            ? item.language
+            : "en";
+        await recordImplicitRecommenderOutcome(tx, {
+          userId: principal.userId,
+          language: srsLang,
+          arm: "fsrs_due_review",
+          itemId: `srs:${item.itemId}`,
+          completed: true,
+          accuracy: ratingNum >= 3 ? 0.92 : ratingNum === 2 ? 0.65 : 0.25,
+          lapsesDelta: ratingNum === 1 ? 1 : 0,
+        });
         return card;
       },
       { lockKeys: [`srs:${principal.userId}`] },
@@ -665,4 +710,71 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
   }, async request => ({
     data: await updateCardState(principalOf(request, secret), request.params.itemId, request.body.state),
   }));
+
+  app.post<{
+    Body: {
+      term: string;
+      meaning: string;
+      language: "en" | "zh" | "vi";
+      pinyin?: string;
+      contextSentence?: string;
+      sourceId?: string;
+    };
+  }>("/v1/srs/cards/mine", {
+    schema: {
+      body: objectSchema(
+        {
+          term: stringSchema(160),
+          meaning: stringSchema(400),
+          language: { type: "string", enum: ["en", "zh", "vi"] },
+          pinyin: stringSchema(160),
+          contextSentence: stringSchema(500),
+          sourceId: stringSchema(120),
+        },
+        ["term", "meaning", "language"],
+      ),
+    },
+  }, async (request, reply) => {
+    const principal = principalOf(request, secret);
+    reply.header("cache-control", "private, no-store");
+    const term = request.body.term.trim();
+    const meaning = request.body.meaning.trim() || term;
+    const lessonId = request.body.sourceId?.trim() || "vault";
+    const itemId = hash(["vault-mined", request.body.language, term.toLowerCase(), lessonId]);
+    const saved = await withTransaction(db, async (tx) => {
+      const now = (await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")).rows[0]!.now;
+      await tx.query("INSERT INTO learning_srs_accounts(user_id) VALUES($1) ON CONFLICT DO NOTHING", [principal.userId]);
+      const card: SrsCard = {
+        itemId,
+        courseId: "vault-mined",
+        lessonId,
+        lessonVersion: 1,
+        language: request.body.language,
+        term,
+        ...(request.body.pinyin ? { pinyin: request.body.pinyin.trim() } : {}),
+        meaning: { en: meaning, vi: meaning, zh: meaning },
+        intervalDays: 0,
+        stability: 0,
+        difficulty: 5,
+        dueAt: now.toISOString(),
+        reviewCount: 0,
+        algorithm: "fsrs-lite-v1",
+        state: "active",
+        buriedUntil: null,
+        lapseCount: 0,
+        isLeech: false,
+      };
+      await tx.query(
+        `INSERT INTO learning_srs_cards(user_id,item_id,course_id,lesson_id,card,due_at,last_reviewed_at,state,buried_until,lapse_count)
+         VALUES($1,$2,'vault-mined',$3,$4,$5,$6,'active',NULL,0)
+         ON CONFLICT(user_id,item_id) DO UPDATE SET
+           card=EXCLUDED.card,
+           due_at=LEAST(learning_srs_cards.due_at, EXCLUDED.due_at),
+           state='active'`,
+        [principal.userId, itemId, lessonId, JSON.stringify(card), now.toISOString(), now.toISOString()],
+      );
+      return card;
+    });
+    return { data: { card: saved, created: true } };
+  });
 }

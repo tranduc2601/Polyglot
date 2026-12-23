@@ -3,7 +3,7 @@ syntax = "proto3";
 package polyglot.internal.v1;
 
 // Latency-sensitive internal boundary contract blueprint (Gateway <-> Identity / Learning).
-// Polyglot executes JSON over HTTP/2 keepalive today (see docs/architecture.md §17 ADR);
+// Polyglot executes JSON over HTTP/2 keepalive today (see docs/architecture/architecture.md §17 ADR);
 // this contract locks field semantics for zero-ambiguity codegen if a gRPC hop is introduced.
 
 service IdentityAuthority {

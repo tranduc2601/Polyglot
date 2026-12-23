@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { withTransaction } from "../../packages/runtime/concurrency.js";
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
@@ -281,11 +281,7 @@ export async function createMockExamRepository(
           ? await store.get(formId, command.revision)
           : undefined;
       return db.transaction(async (tx) => {
-        if (db.mode === "postgres")
-          await tx.query(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
-            ["mock-issue:" + p.userId],
-          );
+        await advisoryLock(tx, db.mode, "mock-issue:" + p.userId);
         const hash = digest({ formId, revision: command.revision });
         const previous = (
           await tx.query<{ input_hash: string; attempt_id: string }>(
@@ -529,6 +525,23 @@ export async function createMockExamRepository(
       });
     },
     async history(p: Principal, page = 1, pageSize = 20) {
+      if (
+        !Number.isInteger(page) ||
+        page < 1 ||
+        page > 200 ||
+        !Number.isInteger(pageSize) ||
+        pageSize < 1 ||
+        pageSize > 50
+      )
+        throw invalid();
+      type HistoryRow = {
+        id: string;
+        form_id: string;
+        form_revision: string;
+        content: Parameters<typeof mockExamSummary>[0];
+        expires_at: Date | string;
+        result: Pick<MockExamResult, "score" | "correct" | "total" | "reason"> | null;
+      };
       const [totalRow, rows] = await Promise.all([
         db
           .query<{ n: string }>(
@@ -537,8 +550,32 @@ export async function createMockExamRepository(
           )
           .then((r) => r.rows[0]!),
         db
-          .query<Row>(
-            `SELECT id,form_id,form_revision,(content-'solutionMarkdown') AS content,expires_at,
+          .query<HistoryRow>(
+            `SELECT id,form_id,form_revision,
+               ((content - 'questions' - 'passages' - 'subjectiveTasks' - 'solutionMarkdown') || jsonb_build_object(
+                 'questionCount', CASE
+                   WHEN jsonb_typeof(content->'questions') = 'array' THEN jsonb_array_length(content->'questions')
+                   WHEN (content->>'questionCount') ~ '^[0-9]+$' THEN (content->>'questionCount')::int
+                   ELSE 0
+                 END,
+                 'subjectiveTaskCount', CASE
+                   WHEN jsonb_typeof(content->'subjectiveTasks') = 'array' THEN jsonb_array_length(content->'subjectiveTasks')
+                   WHEN (content->>'subjectiveTaskCount') ~ '^[0-9]+$' THEN (content->>'subjectiveTaskCount')::int
+                   ELSE 0
+                 END,
+                 'passageKinds', COALESCE(
+                   (SELECT jsonb_agg(kind ORDER BY first_ord)
+                    FROM (
+                      SELECT p->>'kind' AS kind, min(ord) AS first_ord
+                      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(content->'passages') = 'array' THEN content->'passages' ELSE '[]'::jsonb END) WITH ORDINALITY AS t(p, ord)
+                      WHERE jsonb_typeof(p) = 'object' AND p ? 'kind'
+                      GROUP BY p->>'kind'
+                    ) s),
+                   CASE WHEN jsonb_typeof(content->'passageKinds') = 'array' THEN content->'passageKinds' ELSE NULL END,
+                   '[]'::jsonb
+                 )
+               )) AS content,
+               expires_at,
                CASE WHEN result IS NULL THEN NULL ELSE jsonb_build_object(
                  'score', result->'score',
                  'correct', result->'correct',
@@ -598,6 +635,10 @@ export async function registerTestbankRoutes(
     attemptParams = objectSchema({ id: { type: "string", format: "uuid" } });
   const paging = {
     page: { type: "integer", minimum: 1, maximum: 100000 },
+    pageSize: { type: "integer", minimum: 1, maximum: 50 },
+  };
+  const attemptPaging = {
+    page: { type: "integer", minimum: 1, maximum: 200 },
     pageSize: { type: "integer", minimum: 1, maximum: 50 },
   };
   const answers = {
@@ -679,7 +720,7 @@ export async function registerTestbankRoutes(
   );
   app.get<{ Querystring: { page?: number; pageSize?: number } }>(
     "/v1/mock-attempts",
-    { schema: { querystring: objectSchema(paging, []) } },
+    { schema: { querystring: objectSchema(attemptPaging, []) } },
     async (request) => ({
       data: await repository.history(
         principalOf(request, secret),

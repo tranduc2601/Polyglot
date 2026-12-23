@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { chmod, lstat, mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
@@ -281,6 +281,27 @@ export async function hasMigration(
   return exists;
 }
 
+async function clearWindowsReadOnly(dir: string, recursive: boolean): Promise<void> {
+  if (process.platform !== "win32") return;
+  const st = await lstat(dir).catch(() => null);
+  if (!st || st.isSymbolicLink() || !st.isDirectory()) return;
+  if ((st.mode & 0o200) === 0) await chmod(dir, 0o755);
+  if (!recursive) return;
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const entry of entries) {
+    if (entry.isSymbolicLink()) continue;
+    const child = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      await clearWindowsReadOnly(child, true);
+    } else if (entry.isFile()) {
+      const fst = await lstat(child).catch(() => null);
+      if (fst && !fst.isSymbolicLink() && (fst.mode & 0o200) === 0) {
+        await chmod(child, 0o644);
+      }
+    }
+  }
+}
+
 export async function openDatabase(options: {
   name: string;
   dataDir?: string;
@@ -439,10 +460,14 @@ export async function openDatabase(options: {
       await Promise.allSettled([pool.end(), ...replicaPools.map((rp) => rp.end())]);
     };
   } else {
-    if (options.dataDir) await mkdir(options.dataDir, { recursive: true });
-    const embedded = new PGlite(
-      options.dataDir ? join(options.dataDir, options.name) : undefined,
-    );
+    let embeddedPath: string | undefined;
+    if (options.dataDir) {
+      await mkdir(options.dataDir, { recursive: true });
+      embeddedPath = join(options.dataDir, options.name);
+      await clearWindowsReadOnly(options.dataDir, false);
+      await clearWindowsReadOnly(embeddedPath, true);
+    }
+    const embedded = new PGlite(embeddedPath);
     await embedded.waitReady;
     query = async <T>(sql: string, parameters: unknown[] = []) => {
       const started = performance.now();

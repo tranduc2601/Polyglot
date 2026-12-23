@@ -1,5 +1,5 @@
 import { randomUUID, createHash, randomBytes } from "node:crypto";
-import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { withTransaction } from "../../packages/runtime/concurrency.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
@@ -110,6 +110,10 @@ const publicTicket = (t: Ticket | null) =>
     : null;
 
 export async function createCommunityRepository(db: Database) {
+  const runRead: Database["query"] =
+    typeof db.queryRead === "function"
+      ? db.queryRead.bind(db)
+      : db.query.bind(db);
   await db.migrate(
     "community-001",
     `
@@ -1286,7 +1290,7 @@ export async function createCommunityRepository(db: Database) {
     },
     async ranking(language: string) {
       return (
-        await db.query(
+        await runRead(
           "SELECT CASE WHEN p.display_mode='anonymous' THEN p.anonymous_label ELSE p.display_name END AS \"name\",s.points,s.matches FROM ranking_standings s JOIN ranking_preferences p ON p.user_id=s.user_id AND p.opt_in=true WHERE s.language=$1 AND s.ruleset='foundation-v1' ORDER BY s.points DESC,s.matches DESC,\"name\" ASC LIMIT 100",
           [language],
         )
@@ -1297,7 +1301,7 @@ export async function createCommunityRepository(db: Database) {
       language: "en" | "zh",
     ): Promise<RankingInsightsResponse> {
       const rows = (
-        await db.query<{
+        await runRead<{
           is_self: boolean;
           name: string;
           points: number;
@@ -1365,34 +1369,28 @@ export async function createCommunityRepository(db: Database) {
       });
 
       const [prefRow, standingRow, ratingRow] = await Promise.all([
-        db
-          .query<RankingRow>(
-            "SELECT * FROM ranking_preferences WHERE user_id=$1",
-            [p.userId],
-          )
-          .then((res) => res.rows[0]),
-        db
-          .query<{ points: number; matches: number }>(
-            "SELECT points, matches FROM ranking_standings WHERE language=$1 AND ruleset='foundation-v1' AND user_id=$2",
-            [language, p.userId],
-          )
-          .then((res) => res.rows[0]),
-        db
-          .query<{
-            rating: number;
-            rd: number;
-            matches: number;
-            wins: number;
-            draws: number;
-            losses: number;
-            win_streak: number;
-            best_streak: number;
-            recent_form: FormResult[];
-          }>(
-            "SELECT rating, rd, matches, wins, draws, losses, win_streak, best_streak, recent_form FROM ranking_ratings WHERE language=$1 AND ruleset='foundation-v1' AND user_id=$2",
-            [language, p.userId],
-          )
-          .then((res) => res.rows[0]),
+        runRead<RankingRow>(
+          "SELECT * FROM ranking_preferences WHERE user_id=$1",
+          [p.userId],
+        ).then((res) => res.rows[0]),
+        runRead<{ points: number; matches: number }>(
+          "SELECT points, matches FROM ranking_standings WHERE language=$1 AND ruleset='foundation-v1' AND user_id=$2",
+          [language, p.userId],
+        ).then((res) => res.rows[0]),
+        runRead<{
+          rating: number;
+          rd: number;
+          matches: number;
+          wins: number;
+          draws: number;
+          losses: number;
+          win_streak: number;
+          best_streak: number;
+          recent_form: FormResult[];
+        }>(
+          "SELECT rating, rd, matches, wins, draws, losses, win_streak, best_streak, recent_form FROM ranking_ratings WHERE language=$1 AND ruleset='foundation-v1' AND user_id=$2",
+          [language, p.userId],
+        ).then((res) => res.rows[0]),
       ]);
 
       const pref = publicPreference(prefRow);
@@ -1408,7 +1406,7 @@ export async function createCommunityRepository(db: Database) {
             ? pref.anonymousLabel ?? ""
             : pref.displayName;
         const aheadRow = (
-          await db.query<{ ahead: string }>(
+          await runRead<{ ahead: string }>(
             `SELECT count(*)::text AS ahead
              FROM ranking_standings s
              JOIN ranking_preferences p2 ON p2.user_id=s.user_id AND p2.opt_in=true
@@ -1470,9 +1468,7 @@ export async function createCommunityRepository(db: Database) {
     },
     async rankingPreference(p: Principal, input: RankingPreferenceInput) {
       return db.transaction(async (tx) => {
-        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-          `ranking:${p.userId}`,
-        ]);
+        await advisoryLock(tx, db.mode, `ranking:${p.userId}`);
         const current = (
           await tx.query<RankingRow>(
             "SELECT * FROM ranking_preferences WHERE user_id=$1 FOR UPDATE",

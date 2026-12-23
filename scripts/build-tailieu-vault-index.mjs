@@ -242,7 +242,7 @@ export async function buildVault({ sourceRoot, outputRoot } = {}) {
       }
     }
     if (
-      /^master-packaged-(english-units|chinese-units|units-expansion-pack|practical-cycle-(?:2[789]|30)|practical-cycle-foundations)\.md$/.test(
+      /(?:^|\/)master-packaged-(english-units|chinese-units|units-expansion-pack|practical-cycle-(?:2[789]|30)|practical-cycle-foundations)\.md$/.test(
         sourcePath,
       )
     ) {

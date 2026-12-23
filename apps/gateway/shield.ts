@@ -6,12 +6,15 @@ import {
   MemoryRateLimitStore,
   type RateLimitPolicy,
   type RateLimitResult,
+  type RateLimitStore,
 } from "../../packages/runtime/rate-limit.js";
 
-type Group = "auth" | "forms" | "heavy" | "media" | "ai" | "devtools" | "ordinary";
+type Group = "auth" | "admin" | "forms" | "heavy" | "media" | "ai" | "devtools" | "ordinary";
+export type GatewayActor = "user" | "admin" | "bot";
 type Policy = RateLimitPolicy;
 const policies: Record<Group, { ip: Policy; user: Policy; concurrent: number }> = {
   auth: { ip: { burst: 20, perSecond: 1 / 3 }, user: { burst: 10, perSecond: 1 / 6 }, concurrent: 16 },
+  admin: { ip: { burst: 60, perSecond: 2 }, user: { burst: 40, perSecond: 1.5 }, concurrent: 24 },
   forms: { ip: { burst: 15, perSecond: 0.25 }, user: { burst: 8, perSecond: 0.1 }, concurrent: 16 },
   heavy: { ip: { burst: 120, perSecond: 2 }, user: { burst: 60, perSecond: 1 }, concurrent: 48 },
   media: { ip: { burst: 48, perSecond: 0.8 }, user: { burst: 24, perSecond: 0.4 }, concurrent: 12 },
@@ -19,22 +22,82 @@ const policies: Record<Group, { ip: Policy; user: Policy; concurrent: number }> 
   devtools: { ip: { burst: 15, perSecond: 0.25 }, user: { burst: 8, perSecond: 0.1 }, concurrent: 16 },
   ordinary: { ip: { burst: 600, perSecond: 10 }, user: { burst: 300, perSecond: 5 }, concurrent: 192 },
 };
-export function gatewayGroup(url: string): Group {
-  let path: string;
-  try { path = new URL(decodeURIComponent(new URL(url, "http://gateway.invalid").pathname), "http://gateway.invalid").pathname; }
-  catch { path = url.split("?")[0]!; }
+const botPolicy: { ip: Policy; concurrent: number } = {
+  ip: { burst: 15, perSecond: 0.5 },
+  concurrent: 4,
+};
+const BOT_USER_AGENT_RE =
+  /(?:curl|wget|python-requests|scrapy|httpclient|go-http-client|headless|crawler|spider|\bbot\b|[a-z0-9_-]bot\b)/i;
+const PUBLIC_BOT_THROTTLED_RE =
+  /^\/api\/v1\/(?:lessons\/search(?:\/|$)|courses(?:\/|$)|status(?:\/|$)|tutor\/product-help(?:\/|$))/;
+
+export function normalizePath(url: string): string {
+  try {
+    const input = url.startsWith("//") ? `/${url.replace(/^\/+/, "")}` : url;
+    let current = new URL(input, "http://gateway.invalid").pathname;
+    for (let i = 0; i < 4; i++) {
+      const decoded = decodeURIComponent(current);
+      if (decoded === current) break;
+      current = decoded;
+    }
+    const safe = `/${current.replace(/^\/+/, "")}`;
+    return new URL(safe, "http://gateway.invalid").pathname.replace(/\/{2,}/g, "/").toLowerCase();
+  } catch {
+    return (url.split("?")[0] ?? "/").toLowerCase();
+  }
+}
+
+export function gatewayGroup(url: string, method?: string): Group {
+  const path = normalizePath(url);
+  const verb = method?.toUpperCase();
   if (/^\/api\/v1\/(?:auth|me\/password)(?:\/|$)/.test(path)) return "auth";
-  if (/^\/api\/v1\/(?:feedback|reports|content-quality\/report|me\/export)(?:\/|$)/.test(path) ||
-      /^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/submit$/.test(path)) return "forms";
+  if (/^\/api\/v1\/admin(?:\/|$)/.test(path)) return "admin";
+  if (
+    /^\/api\/v1\/(?:feedback|reports|content-quality\/report|me\/export)(?:\/|$)/.test(path) ||
+    /^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/submit$/.test(path) ||
+    /^\/api\/v1\/placement\/?$/.test(path) ||
+    /^\/api\/v1\/courses\/[^/]+\/checkpoint\/attempts(?:\/|$)/.test(path) ||
+    (verb === "POST" && /^\/api\/v1\/mock-exams\/[^/]+\/attempts(?:\/|$)/.test(path))
+  ) return "forms";
   if (/^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/devtools-signal$/.test(path)) return "devtools";
   if (/^\/api\/v1\/(?:vault|mock-exams|mock-attempts|lessons\/search|library\/(?:search|save))(?:\/|$)/.test(path)) return "heavy";
-  if (/^\/api\/v1\/tutor\/(?:chat|help)(?:\/|$)/.test(path)) return "ai";
-  if (/^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|handwriting|writing)$/.test(path) ||
-      /^\/api\/v1\/(?:media|tutor\/(?:speaking|pronunciation))(?:\/|$)/.test(path) ||
-      /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/audio$/.test(path) ||
-      /\/observations(?:\/|$)/.test(path)) return "media";
+  if (
+    /^\/api\/v1\/tutor\/(?:chat|help)(?:\/|$)/.test(path) ||
+    /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/translate$/.test(path)
+  ) return "ai";
+  if (
+    /^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|handwriting|writing)$/.test(path) ||
+    /^\/api\/v1\/(?:media|tutor\/(?:speaking|pronunciation))(?:\/|$)/.test(path) ||
+    /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/audio$/.test(path) ||
+    /\/observations(?:\/|$)/.test(path)
+  ) return "media";
   return "ordinary";
 }
+
+export function classifyGatewayActor(
+  request: Pick<FastifyRequest, "url" | "method" | "headers">,
+  options?: { verifiedSession?: boolean; trustSessionHeaders?: boolean },
+): GatewayActor {
+  if (gatewayGroup(request.url, request.method) === "admin") return "admin";
+  const hasVerifiedSession = options?.verifiedSession === true;
+  const trustHeaders = options?.trustSessionHeaders ?? true;
+  const cookie = typeof request.headers.cookie === "string" ? request.headers.cookie : "";
+  const hasSessionCookie = trustHeaders && /(?:^|;\s*)polyglot_session=[^;\s]+/.test(cookie);
+  const hasAuthHeader =
+    trustHeaders &&
+    typeof request.headers.authorization === "string" &&
+    request.headers.authorization.trim().length > 0;
+  if (!hasVerifiedSession && !hasSessionCookie && !hasAuthHeader) {
+    const ua = typeof request.headers["user-agent"] === "string" ? request.headers["user-agent"].trim() : "";
+    if (BOT_USER_AGENT_RE.test(ua) || (!ua && isBotThrottledPublicPath(request.url))) return "bot";
+  }
+  return "user";
+}
+
+export function isBotThrottledPublicPath(url: string): boolean {
+  return PUBLIC_BOT_THROTTLED_RE.test(normalizePath(url));
+}
+
 export function gatewayBodyLimit(url: string) {
   return gatewayGroup(url) === "media" ? 1_400_000 : 262_144;
 }
@@ -52,20 +115,40 @@ export class TokenBuckets {
   }
 }
 
-export function installGatewayShield(app: FastifyInstance) {
-  const groupBuckets: Record<Group, TokenBuckets> = {
-    auth: new TokenBuckets(),
-    forms: new TokenBuckets(),
-    heavy: new TokenBuckets(),
-    media: new TokenBuckets(),
-    ai: new TokenBuckets(),
-    devtools: new TokenBuckets(),
-    ordinary: new TokenBuckets(),
-  };
-  const groups: Record<Group, number> = { auth: 0, forms: 0, heavy: 0, media: 0, ai: 0, devtools: 0, ordinary: 0 };
+export function installGatewayShield(
+  app: FastifyInstance,
+  options?: {
+    rateLimitStore?: RateLimitStore;
+    verifySession?: (request: FastifyRequest) => Promise<boolean>;
+  },
+) {
+  const sharedStore = options?.rateLimitStore;
+  const groupBuckets: Record<Group, TokenBuckets> | null = sharedStore
+    ? null
+    : {
+        auth: new TokenBuckets(),
+        admin: new TokenBuckets(),
+        forms: new TokenBuckets(),
+        heavy: new TokenBuckets(),
+        media: new TokenBuckets(),
+        ai: new TokenBuckets(),
+        devtools: new TokenBuckets(),
+        ordinary: new TokenBuckets(),
+      };
+  const botBuckets = sharedStore ? null : new TokenBuckets();
+  const takeRateLimit = (
+    group: Group | "bot",
+    key: string,
+    policy: Policy,
+  ): RateLimitResult | Promise<RateLimitResult> =>
+    sharedStore
+      ? sharedStore.take(key, policy)
+      : (group === "bot" ? botBuckets! : groupBuckets![group]).takeResult(key, policy);
+  const groups: Record<Group, number> = { auth: 0, admin: 0, forms: 0, heavy: 0, media: 0, ai: 0, devtools: 0, ordinary: 0 };
   const ips = new Map<string, number>(), users = new Map<string, number>();
-  const requests = new WeakMap<FastifyRequest, { group: Group; released: boolean; done: boolean; pending: number; user?: string }>();
+  const requests = new WeakMap<FastifyRequest, { group: Group; isBotPublic: boolean; released: boolean; done: boolean; pending: number; user?: string }>();
   let active = 0;
+  let botActive = 0;
   const deny = (reply: FastifyReply, wait: number, code = "RATE_LIMITED"): never => {
     reply.header("retry-after", String(wait));
     throw new AppError(429, code, "Please wait before trying again.");
@@ -75,6 +158,7 @@ export function installGatewayShield(app: FastifyInstance) {
     if (!state || state.released || !state.done || state.pending) return;
     state.released = true;
     active--; groups[state.group]--;
+    if (state.isBotPublic) botActive--;
     const remaining = (ips.get(request.ip) ?? 1) - 1;
     if (remaining) ips.set(request.ip, remaining); else ips.delete(request.ip);
     if (state.user) {
@@ -88,20 +172,47 @@ export function installGatewayShield(app: FastifyInstance) {
     release(request);
   };
   app.addHook("onRequest", async (request, reply) => {
-    const group = gatewayGroup(request.url), policy = policies[group];
-    const ipResult = groupBuckets[group].takeResult(`ip:${group}:${request.ip}`, policy.ip);
-    applyRateLimitHeaders(reply, ipResult);
-    if (!ipResult.allowed) deny(reply, ipResult.retryAfterSeconds);
+    const group = gatewayGroup(request.url, request.method), policy = policies[group];
+    const actor = classifyGatewayActor(request, { trustSessionHeaders: false });
+    let isBotPublic = actor === "bot" && isBotThrottledPublicPath(request.url);
+    if (isBotPublic) {
+      const rawBot = takeRateLimit("bot", `bot:${request.ip}`, botPolicy.ip);
+      const botResult = rawBot instanceof Promise ? await rawBot : rawBot;
+      if (request.raw.aborted || reply.raw.destroyed)
+        throw new AppError(499, "CLIENT_DISCONNECTED", "The client disconnected.");
+      if (!botResult.allowed && options?.verifySession && (await options.verifySession(request))) {
+        if (request.raw.aborted || reply.raw.destroyed)
+          throw new AppError(499, "CLIENT_DISCONNECTED", "The client disconnected.");
+        isBotPublic = false;
+      } else {
+        applyRateLimitHeaders(reply, botResult);
+        if (!botResult.allowed) deny(reply, botResult.retryAfterSeconds);
+      }
+    }
+    if (!isBotPublic) {
+      const rawIp = takeRateLimit(group, `ip:${group}:${request.ip}`, policy.ip);
+      const ipResult = rawIp instanceof Promise ? await rawIp : rawIp;
+      if (request.raw.aborted || reply.raw.destroyed)
+        throw new AppError(499, "CLIENT_DISCONNECTED", "The client disconnected.");
+      applyRateLimitHeaders(reply, ipResult);
+      if (!ipResult.allowed) deny(reply, ipResult.retryAfterSeconds);
+    }
     const length = request.headers["content-length"];
     if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > gatewayBodyLimit(request.url)))
       throw new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds the route limit.");
     if (request.headers["content-encoding"] && request.headers["content-encoding"] !== "identity")
       throw new AppError(415, "INVALID_INPUT", "Compressed request bodies are not supported.");
-    if (active >= 256 || groups[group] >= policy.concurrent || (ips.get(request.ip) ?? 0) >= 64)
+    if (
+      active >= 256 ||
+      groups[group] >= policy.concurrent ||
+      (isBotPublic && botActive >= botPolicy.concurrent) ||
+      (ips.get(request.ip) ?? 0) >= 64
+    )
       deny(reply, 1, "GATEWAY_BUSY");
     active++; groups[group]++;
+    if (isBotPublic) botActive++;
     ips.set(request.ip, (ips.get(request.ip) ?? 0) + 1);
-    requests.set(request, { group, released: false, done: false, pending: 0 });
+    requests.set(request, { group, isBotPublic, released: false, done: false, pending: 0 });
     request.raw.once("aborted", () => complete(request));
     reply.raw.once("close", () => complete(request));
   });
@@ -126,10 +237,12 @@ export function installGatewayShield(app: FastifyInstance) {
       state.pending++;
       return () => { state.pending--; release(request); };
     },
-    user(request: FastifyRequest, reply: FastifyReply, userId: string) {
+    async user(request: FastifyRequest, reply: FastifyReply, userId: string): Promise<void> {
       const state = requests.get(request);
       if (!state || state.released) return;
-      const userResult = groupBuckets[state.group].takeResult(`user:${state.group}:${userId}`, policies[state.group].user);
+      const rawUser = takeRateLimit(state.group, `user:${state.group}:${userId}`, policies[state.group].user);
+      const userResult = rawUser instanceof Promise ? await rawUser : rawUser;
+      if (state.released) return;
       applyRateLimitHeaders(reply, userResult);
       if (!userResult.allowed) deny(reply, userResult.retryAfterSeconds);
       if ((users.get(userId) ?? 0) >= 24) deny(reply, 1, "GATEWAY_BUSY");

@@ -29,11 +29,18 @@ export const vaultQualityTiers = [
   "ai-academic-draft",
   "exam-source",
 ] as const;
+export const vaultFormats = [
+  "graded-reader",
+  "study-guide",
+  "reference",
+  "exam-prep",
+] as const;
 export type VaultLanguage = (typeof vaultLanguages)[number];
 export type VaultLevel = (typeof vaultLevels)[number];
 export type VaultCategory = (typeof vaultCategories)[number];
 export type VaultSkill = (typeof vaultSkills)[number];
 export type VaultQualityTier = (typeof vaultQualityTiers)[number];
+export type VaultFormat = (typeof vaultFormats)[number];
 export interface VaultQuery {
   q?: string;
   language?: VaultLanguage[];
@@ -43,6 +50,8 @@ export interface VaultQuery {
   qualityTier?: VaultQualityTier[];
   includeAcademicDrafts?: boolean;
   kind?: "document" | "section";
+  maxReadMinutes?: number;
+  format?: VaultFormat[];
   page?: number;
   pageSize?: number;
 }

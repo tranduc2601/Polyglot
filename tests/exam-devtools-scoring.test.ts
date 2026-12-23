@@ -111,7 +111,7 @@ test("devtools signal persists manual review flag and non-PII account_audit entr
     const sessionRes = await identityApp.inject({
       method: "POST",
       url: "/v1/auth/session",
-      headers: { "x-internal-key": secret },
+      headers: { "x-internal-key": secret, "x-service-name": "gateway" },
       payload: { token: signup.json().data.sessionToken },
     });
     assert.equal(sessionRes.statusCode, 200);

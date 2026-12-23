@@ -17,7 +17,7 @@ test("complete core audio catalog covers frozen input and discloses corrected Ma
     readFileSync("scripts/audio-input.json", "utf8"),
   ) as { id: string; language: string; text: string }[];
   const scope = JSON.parse(
-    readFileSync("docs/curriculum-audio-scope-evidence.json", "utf8"),
+    readFileSync("tests/fixtures/curriculum-audio-scope-evidence.json", "utf8"),
   );
   const reviewBytes = readFileSync(
     "scripts/audio/curriculum-lexicon-review.json",

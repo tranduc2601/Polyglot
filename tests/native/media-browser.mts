@@ -65,7 +65,7 @@ function audioSnapshot() {
   let expectedManifest = owner.publishedManifestBefore;
   if (owner.status === "complete") {
     const publication = JSON.parse(
-      readFileSync("docs/curriculum-native-publication-evidence.json", "utf8"),
+      readFileSync(".history/evidence/curriculum-native-publication-evidence.json", "utf8"),
     );
     assert.equal(publication.audio.publisherNativeExit, 0);
     assert.equal(publication.audio.publicEqualsStage, true);

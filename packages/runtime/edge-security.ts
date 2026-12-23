@@ -14,6 +14,7 @@ export const ALLOWED_HTTP_METHODS = new Set([
 
 export const EXTERNAL_STRIPPED_HEADERS = [
   "x-internal-key",
+  "x-service-name",
   "x-user-id",
   "x-user-role",
   "x-client-ip",

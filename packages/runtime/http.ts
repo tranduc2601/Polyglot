@@ -1,9 +1,15 @@
+import { createRequire } from "node:module";
 import Fastify, {
   type FastifyReply,
   type FastifyRequest,
   type FastifyInstance,
   type FastifyServerOptions,
 } from "fastify";
+import type {
+  FastifyRouteSchemaDef,
+  FastifySchemaCompiler,
+  FastifySchemaControllerOptions,
+} from "fastify/types/schema.js";
 import type { Database } from "./database.js";
 import {
   AppError,
@@ -60,6 +66,38 @@ export function markRouteDeprecated(
   }
 }
 
+type ValidatorFactory = NonNullable<
+  NonNullable<FastifySchemaControllerOptions["compilersFactory"]>["buildValidator"]
+>;
+
+type AjvValidatorOptions = Record<string, unknown> & {
+  customOptions?: Record<string, unknown>;
+};
+
+type AjvValidatorBuilder = (
+  externalSchemas: Record<string, unknown>,
+  ajvOptions?: AjvValidatorOptions,
+) => FastifySchemaCompiler<unknown>;
+
+const fastifyRequire = createRequire(createRequire(import.meta.url).resolve("fastify"));
+const buildAjvValidator = fastifyRequire("@fastify/ajv-compiler")() as AjvValidatorBuilder;
+
+const buildStrictBodyValidator: AjvValidatorBuilder = (externalSchemas, ajvOptions) => {
+  const coerceValidator = buildAjvValidator(externalSchemas, ajvOptions);
+  const customOptions = ajvOptions?.customOptions ?? {};
+  const strictBodyValidator = buildAjvValidator(externalSchemas, {
+    ...ajvOptions,
+    customOptions: {
+      ...customOptions,
+      coerceTypes: false,
+    },
+  });
+  return (routeSchema: FastifyRouteSchemaDef<unknown>) =>
+    routeSchema.httpPart === "body"
+      ? strictBodyValidator(routeSchema)
+      : coerceValidator(routeSchema);
+};
+
 export function createService(
   name: string,
   db?: Database,
@@ -80,6 +118,11 @@ export function createService(
     ]),
     requestTimeout: options.requestTimeout ?? 15000,
     ajv: { customOptions: { removeAdditional: false } },
+    schemaController: {
+      compilersFactory: {
+        buildValidator: buildStrictBodyValidator as unknown as ValidatorFactory,
+      },
+    },
   };
   const app = Fastify(fastifyOptions);
   app.addHook("onRequest", async (request) => {

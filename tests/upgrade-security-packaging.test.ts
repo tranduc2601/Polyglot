@@ -133,7 +133,7 @@ test("SEC-H-01: /v1/auth/logout enforces x-internal-key and gateway forwards it"
     const allowed = await identity.inject({
       method: "POST",
       url: "/v1/auth/logout",
-      headers: { "x-internal-key": secret },
+      headers: { "x-internal-key": secret, "x-service-name": "gateway" },
       payload: { token },
     });
     assert.equal(allowed.statusCode, 200);
@@ -191,7 +191,7 @@ test("SEC-H-05: verified age_assurance locks dateOfBirth edits while auditing un
     const inspected = await app.inject({
       method: "POST",
       url: "/v1/auth/session",
-      headers: { "x-internal-key": secret },
+      headers: { "x-internal-key": secret, "x-service-name": "gateway" },
       payload: { token: signup.json().data.sessionToken },
     });
     const headers = {

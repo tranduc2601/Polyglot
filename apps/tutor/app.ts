@@ -44,6 +44,7 @@ import {
 import { registerGlobalAssistant } from "./global-assistant.js";
 import type { DocumentQuestion } from "./document-provider.js";
 import type { CheckpointPracticeContext } from "../../packages/contracts/assistant.js";
+import type { VaultResourceDetail } from "../../packages/contracts/vault.js";
 interface Context {
   lesson(id: string, principal?: Principal, version?: number): Promise<Lesson>;
   examActive(p: Principal): Promise<boolean>;
@@ -53,6 +54,15 @@ interface Context {
     attemptId: string,
     questionId: string,
   ): Promise<CheckpointPracticeContext>;
+  vaultResource?(
+    p: Principal,
+    id: string,
+  ): Promise<
+    Pick<
+      VaultResourceDetail,
+      "id" | "title" | "markdown" | "category" | "revision" | "sourceHash"
+    >
+  >;
 }
 export async function createTutorApp(options: {
   db: Database;
@@ -75,6 +85,7 @@ export async function createTutorApp(options: {
   );
   const provider = options.provider ?? (await createTutorProvider(db));
   const scheduler = new FairScheduler(provider?.kind === "local" ? 1 : 2, 4);
+  const pronunciationScheduler = new FairScheduler(2, 4);
   const library = await createLibrary(db);
   let failures = 0,
     openUntil = 0,
@@ -87,17 +98,25 @@ export async function createTutorApp(options: {
     "tutor-002",
     `ALTER TABLE tutor_history ADD COLUMN request_id UUID; ALTER TABLE tutor_history ADD COLUMN input_hash TEXT; CREATE UNIQUE INDEX tutor_replay ON tutor_history(user_id,request_id) WHERE request_id IS NOT NULL; CREATE TABLE tutor_help_rate(user_id UUID NOT NULL,bucket TIMESTAMPTZ NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(user_id,bucket)); CREATE INDEX tutor_rate_expiry ON tutor_help_rate(bucket);`,
   );
-  const remote = async (service: string, path: string, p?: Principal) => {
+  const remote = async (
+    service: string,
+    path: string,
+    p?: Principal,
+    timeoutMs = 1000,
+  ) => {
+    const isVault = path.startsWith("/vault/");
     const base = options.services?.[service];
     if (!base)
       throw new AppError(
         503,
-        "CONTEXT_UNAVAILABLE",
-        "Chưa kết nối dữ liệu bài học.",
+        isVault ? "VAULT_UNAVAILABLE" : "CONTEXT_UNAVAILABLE",
+        isVault
+          ? "Kho học liệu tạm thời không khả dụng. Hãy thử lại."
+          : "Chưa kết nối dữ liệu bài học.",
       );
     try {
       const response = await fetch(`${base}/v1${path}`, {
-        signal: AbortSignal.timeout(1000),
+        signal: AbortSignal.timeout(timeoutMs),
         redirect: "error",
         headers: {
           ...getTraceHeaders(),
@@ -130,14 +149,42 @@ export async function createTutorApp(options: {
             "Hãy mở lại câu hỏi luyện tập.",
           );
       }
+      if (!response.ok && isVault) {
+        if (response.status === 409) {
+          throw new AppError(
+            409,
+            "MOCK_ATTEMPT_ACTIVE",
+            "Không thể mở tài liệu nguồn khi đang làm bài thi thử tương ứng.",
+          );
+        }
+        if (response.status === 404)
+          throw new AppError(
+            404,
+            "VAULT_RESOURCE_NOT_FOUND",
+            "Không tìm thấy tài liệu trong kho học liệu.",
+          );
+        if (response.status === 400)
+          throw new AppError(
+            400,
+            "INVALID_INPUT",
+            "Mã tài liệu kho học liệu không hợp lệ.",
+          );
+        throw new AppError(
+          503,
+          "VAULT_UNAVAILABLE",
+          "Kho học liệu tạm thời không khả dụng. Hãy thử lại.",
+        );
+      }
       if (!response.ok) throw new Error("context unavailable");
       return ((await response.json()) as { data: unknown }).data;
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new AppError(
         503,
-        "CONTEXT_UNAVAILABLE",
-        "Chưa kiểm tra được quyền trợ giúp. Hãy thử lại.",
+        isVault ? "VAULT_UNAVAILABLE" : "CONTEXT_UNAVAILABLE",
+        isVault
+          ? "Kho học liệu tạm thời không khả dụng. Hãy thử lại."
+          : "Chưa kiểm tra được quyền trợ giúp. Hãy thử lại.",
       );
     }
   };
@@ -288,9 +335,7 @@ export async function createTutorApp(options: {
     userId: string,
     generation: string | null,
   ) => {
-    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-      `assistant:${userId}`,
-    ]);
+    await advisoryLock(tx, db.mode, `assistant:${userId}`);
     if ((await historyGeneration(userId, tx)) !== generation)
       throw new AppError(
         409,
@@ -367,6 +412,15 @@ export async function createTutorApp(options: {
         };
       }),
     resource: library.assistantContext,
+    vaultResource:
+      context.vaultResource ??
+      (async (p, id) =>
+        remote(
+          "learning",
+          `/vault/${encodeURIComponent(id)}`,
+          p,
+          2000,
+        ) as Promise<VaultResourceDetail>),
     run: (p, work, signal) => scheduler.run(p.userId, work, { signal }),
   });
   const pronunciation =
@@ -553,9 +607,7 @@ export async function createTutorApp(options: {
   app.delete("/v1/tutor/history", async (req) => {
     const { userId } = principalOf(req, secret);
     await db.transaction(async (tx) => {
-      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-        `assistant:${userId}`,
-      ]);
+      await advisoryLock(tx, db.mode, `assistant:${userId}`);
       await tx.query(
         "INSERT INTO tutor_history_generation(user_id,generation) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET generation=EXCLUDED.generation",
         [userId, randomUUID()],
@@ -592,7 +644,7 @@ export async function createTutorApp(options: {
         AbortSignal.timeout(options.requestBudgetMs ?? 3500),
       ]);
       try {
-        const data = await scheduler.run(
+        const data = await pronunciationScheduler.run(
           p.userId,
           async () => {
             await allowHelp(p, signal);

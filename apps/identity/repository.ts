@@ -46,7 +46,12 @@ const userView = (row: UserRow): User => ({
   themeMode: row.theme_mode,
   presentationMode: row.presentation_mode,
 });
-export async function createIdentityRepository(db: Database) {
+export async function createIdentityRepository(
+  db: Database,
+  options: { registerMaxPerWindow?: number } = {},
+) {
+  const rawRegisterMax = options.registerMaxPerWindow ?? Number(process.env.IDENTITY_REGISTER_MAX_PER_WINDOW || 15);
+  const maxRegisterPerWindow = Number.isFinite(rawRegisterMax) && rawRegisterMax > 0 ? Math.trunc(rawRegisterMax) : 15;
   await db.migrate(
     "identity-001",
     `
@@ -125,13 +130,16 @@ export async function createIdentityRepository(db: Database) {
     };
   }
   return {
-    async register(input: {
-      name: string;
-      email: string;
-      password: string;
-      uiLocale?: string;
-      dateOfBirth?: string;
-    }) {
+    async register(
+      input: {
+        name: string;
+        email: string;
+        password: string;
+        uiLocale?: string;
+        dateOfBirth?: string;
+      },
+      address?: string,
+    ) {
       const email = input.email.trim().toLowerCase();
       if (
         input.dateOfBirth !== undefined &&
@@ -140,6 +148,27 @@ export async function createIdentityRepository(db: Database) {
         throw new AppError(400, "INVALID_BIRTH_DATE", "Ngày sinh chưa hợp lệ.");
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !input.name.trim())
         throw new AppError(400, "INVALID_INPUT", "Tên hoặc email chưa hợp lệ.");
+      if (address) {
+        const registerIpKey = hashToken(`register-ip:${address}`);
+        const ipAttempt = (
+          await db.query<{ attempts: number; seconds: number }>(
+            `INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
+             ON CONFLICT(key) DO UPDATE SET
+               attempts=CASE WHEN auth_limits.window_start<now()-interval '10 minutes' THEN 1 ELSE auth_limits.attempts+1 END,
+               window_start=CASE WHEN auth_limits.window_start<now()-interval '10 minutes' THEN now() ELSE auth_limits.window_start END
+             RETURNING attempts, GREATEST(1, ceil(extract(epoch FROM (window_start + interval '10 minutes') - clock_timestamp())))::int AS seconds`,
+            [registerIpKey],
+          )
+        ).rows[0]!;
+        if (ipAttempt.attempts > maxRegisterPerWindow) {
+          throw new AppError(
+            429,
+            "REGISTER_COOLDOWN",
+            "Quá nhiều yêu cầu đăng ký từ địa chỉ này. Hãy đợi một chút rồi thử lại.",
+            { retryAfterSeconds: ipAttempt.seconds },
+          );
+        }
+      }
       const passwordHash = await hashPassword(input.password);
       try {
         return await db.transaction(async (tx) => {

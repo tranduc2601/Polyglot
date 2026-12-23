@@ -112,6 +112,66 @@ const A0_DRILL_BANK: Record<
     correctIndex: 2,
     explanation: "'你好' is the standard greeting for 'Hello'.",
   },
+  "vi-a0-01": {
+    prompt: "Which tone mark on 'mạ' produces the low-glottal 'nặng' tone?",
+    options: ["Dot below (mạ)", "Acute accent (má)", "Grave accent (mà)", "Tilde (mã)"],
+    correctIndex: 0,
+    explanation: "'mạ' (thanh nặng) has a dot below the vowel and drops sharply.",
+  },
+  "vi-a0-02": {
+    prompt: "How do you say 'Hello' politely in Vietnamese?",
+    options: ["Tạm biệt", "Xin chào", "Cảm ơn", "Xin lỗi"],
+    correctIndex: 1,
+    explanation: "'Xin chào' is the standard polite greeting in Vietnamese.",
+  },
+  "vi-a0-03": {
+    prompt: "Complete the self-introduction: 'Tôi ___ là Minh.' (My name is Minh.)",
+    options: ["nhà", "tên", "người", "bạn"],
+    correctIndex: 1,
+    explanation: "'Tôi tên là ...' means 'My name is ...'.",
+  },
+  "vi-a0-04": {
+    prompt: "What does 'hôm nay' mean?",
+    options: ["Yesterday", "Tomorrow", "Today", "Next week"],
+    correctIndex: 2,
+    explanation: "'hôm nay' means 'today' ('hôm qua' is yesterday, 'ngày mai' is tomorrow).",
+  },
+  "vi-a0-05": {
+    prompt: "Which polite phrase starts an order for phở or coffee?",
+    options: ["Cho tôi...", "Đi thẳng...", "Không sao...", "Tạm biệt..."],
+    correctIndex: 0,
+    explanation: "'Cho tôi...' ('Please give me...') is used when ordering food or drinks.",
+  },
+  "vi-a0-06": {
+    prompt: "How do you say 'turn right' when asking for directions?",
+    options: ["Đi thẳng", "Rẽ trái", "Rẽ phải", "Quay lại"],
+    correctIndex: 2,
+    explanation: "'rẽ phải' means turn right, while 'rẽ trái' means turn left.",
+  },
+  "vi-a0-07": {
+    prompt: "What does 'Bao nhiêu tiền?' ask when shopping?",
+    options: ["Where is it?", "What time is it?", "How much does it cost?", "Who are you?"],
+    correctIndex: 2,
+    explanation: "'Bao nhiêu tiền?' asks for the price of an item.",
+  },
+  "vi-a0-08": {
+    prompt: "Which Vietnamese word means 'family'?",
+    options: ["Bạn bè", "Gia đình", "Trường học", "Công việc"],
+    correctIndex: 1,
+    explanation: "'gia đình' means 'family'.",
+  },
+  "vi-a0-09": {
+    prompt: "What does 'thức dậy' mean in daily routines?",
+    options: ["Go to sleep", "Wake up", "Eat lunch", "Go to work"],
+    correctIndex: 1,
+    explanation: "'thức dậy' means 'wake up'.",
+  },
+  "vi-a0-10": {
+    prompt: "What polite phrase calls for urgent help in Vietnamese?",
+    options: ["Giúp tôi với!", "Chúc ngon miệng!", "Hẹn gặp lại!", "Không có gì!"],
+    correctIndex: 0,
+    explanation: "'Giúp tôi với!' means 'Help me please!' in urgent situations.",
+  },
 };
 
 function localizedTitle(title: Record<string, string>, locale: Locale): string {

@@ -14,13 +14,13 @@ import { validPhoneticAnnotations } from "../apps/learning/phonetics.js";
 
 const blueprint = JSON.parse(
   readFileSync(
-    new URL("../docs/curriculum-expansion-blueprint.json", import.meta.url),
+    new URL("./fixtures/curriculum-expansion-blueprint.json", import.meta.url),
     "utf8",
   ),
 );
 const references = JSON.parse(
   readFileSync(
-    new URL("../docs/curriculum-frameworks.json", import.meta.url),
+    new URL("./fixtures/curriculum-frameworks.json", import.meta.url),
     "utf8",
   ),
 );

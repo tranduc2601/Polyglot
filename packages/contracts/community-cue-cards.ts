@@ -4,7 +4,7 @@ export type CueCardTier = "icebreaker" | "daily" | "debate";
 
 export interface BilingualCueCard {
   id: string;
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   tier: CueCardTier;
   topic: Record<Locale, string>;
   targetPrompt: string;
@@ -298,6 +298,94 @@ export const CUE_CARD_DECKS: readonly BilingualCueCard[] = [
     },
     replyStarter: "In live dialogue, finishing the thought smoothly matters more—you can log one mistake right afterward.",
   },
+
+  // Vietnamese — Icebreaker
+  {
+    id: "vi-ice-1",
+    language: "vi",
+    tier: "icebreaker",
+    topic: { vi: "Làm quen & xưng hô", en: "Greetings & Pronouns", zh: "问候与称呼" },
+    targetPrompt: "Chào bạn, bạn tên là gì và bạn đang học tiếng Việt để làm gì?",
+    phoneticHint: "/caːw˨˩ ɓaːn˧˨ʔ | ɓaːn˧˨ʔ ten˧˧ laː˨˩ zi˨˩/",
+    translation: {
+      vi: "Chào bạn, bạn tên là gì và học tiếng Việt cho mục đích gì?",
+      en: "Hi, what is your name and what are you learning Vietnamese for?",
+      zh: "你好，你叫什么名字？学习越南语是为了什么？",
+    },
+    replyStarter: "Xin chào, mình tên là … Mình đang học tiếng Việt để du lịch và làm việc.",
+  },
+  {
+    id: "vi-ice-2",
+    language: "vi",
+    tier: "icebreaker",
+    topic: { vi: "6 thanh điệu tiếng Việt", en: "Six Vietnamese Tones", zh: "越南语六个声调" },
+    targetPrompt: "Theo bạn, thanh hỏi và thanh ngã khác nhau ở điểm nào khi phát âm nhanh?",
+    phoneticHint: "/tʰajŋ˧˧ hɔj˧˩˧ | tʰajŋ˧˧ ŋaː˧ˀ˥/",
+    translation: {
+      vi: "Phân biệt thanh hỏi (hạ rồi lên nhẹ) và thanh ngã (ngắt nhẹ giữa âm rồi vút).",
+      en: "In your view, how do the dipping hỏi and creaky ngã tones differ in fast speech?",
+      zh: "在你看来，快速说话时问声和跌声有什么区别？",
+    },
+    replyStarter: "Mình thấy thanh ngã có nhịp ngắt cổ họng rõ hơn thanh hỏi.",
+  },
+  // Vietnamese — Daily
+  {
+    id: "vi-daily-1",
+    language: "vi",
+    tier: "daily",
+    topic: { vi: "Gọi cà phê & món ăn", en: "Ordering Coffee & Phở", zh: "点咖啡与河粉" },
+    targetPrompt: "Cho mình một ly cà phê sữa đá ít ngọt và một tô phở bò tái nhé!",
+    phoneticHint: "/cɔ˧˧ mɪŋ˨˩ mot˧˨ʔ li˧˧ kaː˧˧ fe˧˧ sɨə˧ˀ˥ ɗaː˧˥/",
+    translation: {
+      vi: "Gọi đồ uống và món phở bò tái ít ngọt một cách tự nhiên.",
+      en: "Order an iced milk coffee with less sugar and a bowl of rare beef phở.",
+      zh: "地道地点一杯少糖冰奶咖啡和一碗生牛肉河粉。",
+    },
+    replyStarter: "Dạ vâng, quán có ngay ạ! Bạn dùng tại chỗ hay mang về?",
+  },
+  {
+    id: "vi-daily-2",
+    language: "vi",
+    tier: "daily",
+    topic: { vi: "Hỏi đường & di chuyển", en: "Asking Directions", zh: "问路与出行" },
+    targetPrompt: "Cô ơi, cho con hỏi đi ra ga tàu điện thì rẽ trái hay rẽ phải ạ?",
+    phoneticHint: "/ko˧˧ ɤj˧˧ | zɛ˧ˀ˥ tʂaːj˧˥ haj˧˧ zɛ˧ˀ˥ faːj˧˩˧/",
+    translation: {
+      vi: "Cách hỏi đường lịch sự với người lớn tuổi dùng xưng hô 'con — cô'.",
+      en: "Ask an older woman politely whether to turn left or right toward the station.",
+      zh: "用礼貌称呼向长辈询问前往车站该左转还是右转。",
+    },
+    replyStarter: "Con đi thẳng hai trăm mét rồi rẽ phải ở ngã tư đầu tiên nhé.",
+  },
+  // Vietnamese — Debate
+  {
+    id: "vi-deb-1",
+    language: "vi",
+    tier: "debate",
+    topic: { vi: "Giọng Bắc — Trung — Nam", en: "Regional Accents", zh: "越南南北方言" },
+    targetPrompt: "Người mới học nên nghe chuẩn một vùng trước hay làm quen nhiều giọng ngay từ đầu?",
+    phoneticHint: "/zɔŋ˧˨ʔ ɓak˧˥ | tʂuŋ˧˧ | naːm˧˧/",
+    translation: {
+      vi: "Bàn về lộ trình nghe giọng Bắc và giọng Nam cho người học tiếng Việt.",
+      en: "Should beginners master one regional accent first or hear multiple accents early?",
+      zh: "讨论初学者应该先专攻一种地区口音还是尽早适应多地口音。",
+    },
+    replyStarter: "Theo mình, nắm chắc một giọng nền trước rồi mở rộng sang giọng vùng khác sẽ đỡ rối hơn.",
+  },
+  {
+    id: "vi-deb-2",
+    language: "vi",
+    tier: "debate",
+    topic: { vi: "Xưng hô theo ngữ cảnh", en: "Contextual Pronouns", zh: "语境礼貌称呼" },
+    targetPrompt: "Khi nói chuyện ở quán ăn Việt Nam, việc dùng 'em/anh/chị/cô/chú' tạo cảm giác gần gũi ra sao?",
+    phoneticHint: "/sɨŋ˧˧ ho˧˧ tʰɛw˧˧ ŋɨ˧ˀ˥ kajŋ˧˩˧/",
+    translation: {
+      vi: "Trao đổi về cách chọn đại từ xưng hô thân thiện đúng vai vế trong tiếng Việt.",
+      en: "Discuss how choosing age-appropriate Vietnamese pronouns builds warmth in everyday shops.",
+      zh: "探讨在越南餐厅与日常交流中恰当使用称呼带来的亲切感。",
+    },
+    replyStarter: "Chọn đúng cách xưng hô giúp cuộc trò chuyện tự nhiên và lịch sự hơn hẳn.",
+  },
 ];
 
 function deterministicHash(seed: string): number {
@@ -313,7 +401,7 @@ function deterministicHash(seed: string): number {
  * Selects a deterministic 3-card bilingual deck for a Community 1:1 room & difficulty tier.
  */
 export function selectCueCardDeck(input: {
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   tier: CueCardTier;
   roomId: string;
 }): BilingualCueCard[] {

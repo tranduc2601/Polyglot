@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database } from "../../packages/runtime/database.js";
+import { advisoryLock, type Database } from "../../packages/runtime/database.js";
 import {
   executeExternalIdempotent,
   optionalIdempotencyKey,
@@ -106,13 +106,12 @@ export async function registerProductFeedback(
     admin: boolean,
     query: { status?: FeedbackStatus; before?: string; limit?: number },
   ) => {
-    await purge();
     let cursor: Row | undefined;
     if (query.before) {
       cursor = (
         await db.query<Row>(
-          "SELECT * FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2)",
-          [query.before, admin ? null : p.userId],
+          "SELECT * FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2) AND created_at>=clock_timestamp()-$3*interval '24 hours'",
+          [query.before, admin ? null : p.userId, retentionDays],
         )
       ).rows[0];
       if (!cursor)
@@ -121,13 +120,14 @@ export async function registerProductFeedback(
     const limit = query.limit ?? 20;
     const rows = (
       await db.query<Row>(
-        "SELECT * FROM product_feedback WHERE ($1::uuid IS NULL OR user_id=$1) AND ($2::text IS NULL OR status=$2) AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid)) ORDER BY created_at DESC,id DESC LIMIT $5",
+        "SELECT * FROM product_feedback WHERE ($1::uuid IS NULL OR user_id=$1) AND ($2::text IS NULL OR status=$2) AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid)) AND created_at>=clock_timestamp()-$6*interval '24 hours' ORDER BY created_at DESC,id DESC LIMIT $5",
         [
           admin ? null : p.userId,
           query.status ?? null,
           cursor?.created_at ?? null,
           cursor?.id ?? null,
           limit + 1,
+          retentionDays,
         ],
       )
     ).rows;
@@ -178,9 +178,7 @@ export async function registerProductFeedback(
       const idempotencyKey = optionalIdempotencyKey(req.headers["idempotency-key"]);
       const runMutation = () =>
         db.transaction(async (tx) => {
-          await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-            `feedback:${p.userId}`,
-          ]);
+          await advisoryLock(tx, db.mode, `feedback:${p.userId}`);
           const prior = (
             await tx.query<Row>(
               "SELECT * FROM product_feedback WHERE user_id=$1 AND request_id=$2",
@@ -277,11 +275,10 @@ export async function registerProductFeedback(
       async (req) => {
         const p = principalOf(req, secret);
         if (admin) requireRole(p, "admin");
-        await purge();
         const row = (
           await db.query<Row>(
-            "SELECT * FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2)",
-            [req.params.id, admin ? null : p.userId],
+            "SELECT * FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2) AND created_at>=clock_timestamp()-$3*interval '24 hours'",
+            [req.params.id, admin ? null : p.userId, retentionDays],
           )
         ).rows[0];
         if (!row)

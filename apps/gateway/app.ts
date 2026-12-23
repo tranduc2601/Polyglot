@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { promisify } from "node:util";
 import { brotliCompress, constants as zlibConstants, gzip } from "node:zlib";
 const brotliCompressAsync = promisify(brotliCompress);
@@ -11,7 +12,8 @@ import {
 } from "../../packages/runtime/security.js";
 import type { User } from "../../packages/contracts/index.js";
 import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
-import { installGatewayShield } from "./shield.js";
+import { installGatewayShield, normalizePath } from "./shield.js";
+import type { RateLimitStore } from "../../packages/runtime/rate-limit.js";
 import { gatewayFingerprint } from "./fingerprint.js";
 import { CircuitBreaker, resilientFetch } from "../../packages/runtime/resilience.js";
 import { getTraceHeaders } from "../../packages/runtime/observability.js";
@@ -46,6 +48,8 @@ export function createGatewayApp(options: {
   trustProxy?: boolean | string | string[];
   internalMetricsAuth?: boolean;
   breakerCooldownMs?: number;
+  statusCacheTtlMs?: number;
+  rateLimitStore?: RateLimitStore;
 }) {
   const requireMetricsKey =
     options.internalMetricsAuth ??
@@ -87,6 +91,7 @@ export function createGatewayApp(options: {
     allowLocalhostSiblings: !options.secureCookies && !options.enableHttps,
   });
   const contexts = new WeakMap<FastifyRequest, ReturnType<typeof gatewayFingerprint>>();
+  const verifiedSessions = new WeakMap<FastifyRequest, { principal: Principal; user: User }>();
   app.addHook("onRequest", async (request, reply) => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
     reply.header("cache-control", "no-store");
@@ -99,15 +104,67 @@ export function createGatewayApp(options: {
     if (request.url.startsWith("/api/"))
       contexts.set(request, gatewayFingerprint(options.secret, request.ip, request.headers.cookie, options.secureCookies ?? false));
   });
-  const shield = installGatewayShield(app);
+  const shield = installGatewayShield(app, {
+    ...(options.rateLimitStore ? { rateLimitStore: options.rateLimitStore } : {}),
+    verifySession: async (request) => {
+      const token = sessionToken(request.headers.cookie);
+      if (!token || !options.services.identity) return false;
+      try {
+        const response = await fetch(`${options.services.identity}/v1/auth/session`, {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(1000),
+          headers: {
+            "content-type": "application/json",
+            "x-internal-key": options.secret,
+            "x-service-name": "gateway",
+            "x-request-id": request.id,
+          },
+          body: JSON.stringify({ token }),
+        });
+        if (response.status !== 200) return false;
+        const payload = (await response.json()) as RemoteResponse;
+        const data = payload?.data as { principal?: { userId?: unknown; sessionId?: unknown }; user?: unknown } | undefined;
+        if (
+          typeof data?.principal?.userId !== "string" ||
+          !data.principal.userId ||
+          typeof data?.principal?.sessionId !== "string" ||
+          !data.principal.sessionId
+        ) {
+          return false;
+        }
+        verifiedSessions.set(request, data as { principal: Principal; user: User });
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  });
   const breakerCooldown = options.breakerCooldownMs ?? 10_000;
-  const breakerFor = (service: string) => {
-    let b = upstreamBreakers.get(service);
+  const breakerFor = (target: string) => {
+    let b = upstreamBreakers.get(target);
     if (!b) {
       b = new CircuitBreaker({ failureThreshold: 5, cooldownMs: breakerCooldown });
-      upstreamBreakers.set(service, b);
+      upstreamBreakers.set(target, b);
     }
     return b;
+  };
+  const isTutorAiPath = (pathname: string) =>
+    /^\/v1\/tutor\/(?:help|chat|speaking|pronunciation)(?:\/|$)/.test(pathname) ||
+    /^\/v1\/tutor\/rooms\/[^/]+\/captions\/(?:audio|translate)(?:\/|$)/.test(pathname);
+  const upstreamLane = (service: keyof ServiceUrls, pathname: string): string => {
+    if (service === "learning") {
+      return /^\/v1\/(?:vault|mock-exams|mock-attempts|placement|lessons\/search)(?:\/|$)/.test(pathname) ||
+        /^\/v1\/attempts\/[^/]+\/placement(?:\/|$)/.test(pathname) ||
+        /^\/v1\/courses\/[^/]+\/checkpoint\/attempts(?:\/|$)/.test(pathname)
+        ? "heavy"
+        : "light";
+    }
+    if (service === "tutor") return isTutorAiPath(pathname) ? "ai" : "light";
+    if (service === "community") {
+      return /^\/v1\/rooms\/[^/]+\/(?:events|media)(?:\/|$)/.test(pathname) ? "realtime" : "light";
+    }
+    return /^\/v1\/auth\/(?:login|register)(?:\/|$)/.test(pathname) ? "auth" : "core";
   };
   app.addHook("onSend", async (req, reply, payload) => {
     const deviceCookie = contexts.get(req)?.setCookie;
@@ -205,18 +262,12 @@ export function createGatewayApp(options: {
         "SERVICE_UNAVAILABLE",
         "Chức năng này chưa sẵn sàng.",
       );
-    const breaker = breakerFor(String(service));
-    const completed = request ? shield.begin(request) : () => {};
     const pathname = path.split("?")[0]!;
+    const lane = upstreamLane(service, pathname);
+    const breaker = breakerFor(`${service}:${lane}`);
+    const completed = request ? shield.begin(request) : () => {};
     const timeoutMs =
-      (service === "tutor" &&
-        ([
-          "/v1/tutor/help",
-          "/v1/tutor/chat",
-          "/v1/tutor/speaking",
-          "/v1/tutor/pronunciation",
-        ].includes(pathname) ||
-          /^\/v1\/tutor\/rooms\/[^/]+\/captions\/(?:audio|translate)$/.test(pathname)))
+      service === "tutor" && isTutorAiPath(pathname)
         ? 30000
         : service === "learning" && /^\/v1\/attempts\/[^/]+\/placement\/speaking$/.test(pathname)
           ? 20000
@@ -273,6 +324,205 @@ export function createGatewayApp(options: {
       );
     } finally { completed(); }
   }
+  async function streamSse(
+    service: keyof ServiceUrls,
+    path: string,
+    headers: Record<string, string>,
+    clientSignal: AbortSignal,
+    request: FastifyRequest,
+    reply: import("fastify").FastifyReply,
+  ): Promise<
+    | { handled: true }
+    | {
+        handled: false;
+        response: {
+          status: number;
+          retryAfter: string | null;
+          contentType: string;
+          rawBody: Buffer;
+        };
+      }
+  > {
+    const base = options.services[service];
+    if (!base)
+      throw new AppError(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Chức năng này chưa sẵn sàng.",
+      );
+    const pathname = path.split("?")[0]!;
+    const lane = upstreamLane(service, pathname);
+    const breaker = breakerFor(`${service}:${lane}`);
+    const completed = shield.begin(request);
+    const upstreamController = new AbortController();
+    const onClientAbort = () => upstreamController.abort(clientSignal.reason);
+    clientSignal.addEventListener("abort", onClientAbort, { once: true });
+    let timedOut = false;
+    const connectTimer = setTimeout(() => {
+      timedOut = true;
+      upstreamController.abort(new DOMException("Upstream SSE connect timeout", "TimeoutError"));
+    }, 5000);
+    connectTimer.unref();
+    let hijacked = false;
+    let response: Response;
+    try {
+      if (!breaker.canAttempt()) {
+        throw new AppError(
+          503,
+          "SERVICE_UNAVAILABLE",
+          "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+        );
+      }
+      response = await fetch(`${base}${path}`, {
+        method: "GET",
+        signal: upstreamController.signal,
+        redirect: "error",
+        headers: {
+          ...getTraceHeaders(),
+          ...headers,
+          "x-request-id": request.id,
+        },
+      });
+    } catch (error) {
+      clearTimeout(connectTimer);
+      clientSignal.removeEventListener("abort", onClientAbort);
+      if (clientSignal.aborted || request.raw.aborted || reply.raw.destroyed) {
+        completed();
+        return { handled: true };
+      }
+      if (timedOut || !(error instanceof AppError)) {
+        breaker.recordFailure();
+      }
+      app.log.warn(
+        {
+          service,
+          path: pathname,
+          requestId: request.id,
+          error: error instanceof Error ? error.message : String(error),
+        },
+        "upstream service request failed",
+      );
+      completed();
+      throw new AppError(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+      );
+    }
+    clearTimeout(connectTimer);
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      breaker.recordFailure();
+    } else {
+      breaker.recordSuccess();
+    }
+    const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
+    if (!response.ok || !/text\/event-stream/i.test(contentType) || !response.body) {
+      try {
+        const rawBody = Buffer.from(await response.arrayBuffer());
+        return {
+          handled: false,
+          response: {
+            status: response.status,
+            retryAfter: response.headers.get("retry-after"),
+            contentType,
+            rawBody,
+          },
+        };
+      } catch (error) {
+        if (clientSignal.aborted || request.raw.aborted || reply.raw.destroyed) {
+          return { handled: true };
+        }
+        breaker.recordFailure();
+        app.log.warn(
+          {
+            service,
+            path: pathname,
+            requestId: request.id,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          "upstream service request failed",
+        );
+        throw new AppError(
+          503,
+          "SERVICE_UNAVAILABLE",
+          "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+        );
+      } finally {
+        clientSignal.removeEventListener("abort", onClientAbort);
+        completed();
+      }
+    }
+    if (clientSignal.aborted || request.raw.aborted || reply.raw.destroyed) {
+      await response.body.cancel().catch(() => {});
+      clientSignal.removeEventListener("abort", onClientAbort);
+      completed();
+      return { handled: true };
+    }
+    const sseHeaders: Record<string, string | number | string[]> = {};
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) sseHeaders[k] = v;
+    for (const [k, v] of Object.entries(reply.getHeaders())) {
+      if (v !== undefined) sseHeaders[k.toLowerCase()] = v;
+    }
+    if (sseHeaders["x-request-id"] === undefined) sseHeaders["x-request-id"] = request.id;
+    if (sseHeaders["x-api-version"] === undefined) sseHeaders["x-api-version"] = "1";
+    const deviceCookie = contexts.get(request)?.setCookie;
+    if (deviceCookie) {
+      const existing = sseHeaders["set-cookie"];
+      sseHeaders["set-cookie"] = [
+        ...(Array.isArray(existing) ? existing : existing !== undefined ? [String(existing)] : []),
+        deviceCookie,
+      ];
+    }
+    delete sseHeaders["content-length"];
+    delete sseHeaders["content-encoding"];
+    sseHeaders["content-type"] = contentType;
+    sseHeaders["cache-control"] = "no-cache, no-store";
+    sseHeaders["connection"] = "keep-alive";
+    sseHeaders["x-accel-buffering"] = "no";
+    const onClose = () => {
+      if (!reply.raw.writableEnded) upstreamController.abort();
+    };
+    request.raw.once("aborted", onClose);
+    reply.raw.once("close", onClose);
+    const reader = response.body.getReader();
+    try {
+      reply.hijack();
+      hijacked = true;
+      reply.raw.writeHead(response.status, sseHeaders);
+      reply.raw.flushHeaders();
+      while (!upstreamController.signal.aborted && !reply.raw.destroyed && !reply.raw.writableEnded) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value && value.byteLength > 0 && !reply.raw.destroyed && !reply.raw.writableEnded) {
+          if (!reply.raw.write(value)) {
+            await once(reply.raw, "drain", { signal: upstreamController.signal }).catch(() => {});
+          }
+        }
+      }
+    } catch (error) {
+      if (!upstreamController.signal.aborted && !clientSignal.aborted && !reply.raw.destroyed) {
+        app.log.warn(
+          {
+            service,
+            path: pathname,
+            requestId: request.id,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          "upstream sse stream failed",
+        );
+      }
+    } finally {
+      clientSignal.removeEventListener("abort", onClientAbort);
+      request.raw.removeListener("aborted", onClose);
+      reply.raw.removeListener("close", onClose);
+      await reader.cancel().catch(() => {});
+      if (hijacked && !reply.raw.writableEnded && !reply.raw.destroyed) {
+        reply.raw.end();
+      }
+      completed();
+    }
+    return { handled: true };
+  }
   async function call(
     service: keyof ServiceUrls,
     path: string,
@@ -300,6 +550,8 @@ export function createGatewayApp(options: {
     };
   }
   async function inspect(token: string, request: FastifyRequest) {
+    const cached = verifiedSessions.get(request);
+    if (cached) return cached;
     const response = await call(
       "identity",
       "/v1/auth/session",
@@ -324,47 +576,73 @@ export function createGatewayApp(options: {
   app.get("/api/v1/time", async () => ({
     data: { serverTime: new Date().toISOString() },
   }));
+  const statusCacheTtlMs = Math.max(0, options.statusCacheTtlMs ?? 2500);
+  type StatusPayload = {
+    data: {
+      services: Record<string, string>;
+      latenciesMs: Record<string, number>;
+      healthy: boolean;
+      degraded: string[];
+      serverTime: string;
+    };
+  };
+  let statusCache: { expiresAt: number; value: StatusPayload } | null = null;
+  let statusInFlight: Promise<StatusPayload> | null = null;
   app.get("/api/v1/status", async (request) => {
+    if (statusCacheTtlMs > 0 && statusCache && Date.now() < statusCache.expiresAt) {
+      return statusCache.value;
+    }
     const completed = shield.begin(request);
     try {
-      const probes = await Promise.all(
-        Object.entries(options.services).map(async ([name, base]) => {
-          const started = performance.now();
-          try {
-            const response = await fetch(`${base}/health/ready`, {
-              signal: AbortSignal.timeout(1000),
-              redirect: "error",
-              headers: {
-                ...getTraceHeaders(),
-                "x-request-id": request.id,
-              },
-            });
-            return {
-              name,
-              state: response.ok ? "ready" : "unavailable",
-              latencyMs: Math.round(performance.now() - started),
-            };
-          } catch {
-            return {
-              name,
-              state: "unavailable",
-              latencyMs: Math.round(performance.now() - started),
-            };
+      if (!statusInFlight) {
+        statusInFlight = (async () => {
+          const probes = await Promise.all(
+            Object.entries(options.services).map(async ([name, base]) => {
+              const started = performance.now();
+              try {
+                const response = await fetch(`${base}/health/ready`, {
+                  signal: AbortSignal.timeout(1000),
+                  redirect: "error",
+                  headers: {
+                    ...getTraceHeaders(),
+                    "x-request-id": request.id,
+                  },
+                });
+                return {
+                  name,
+                  state: response.ok ? "ready" : "unavailable",
+                  latencyMs: Math.round(performance.now() - started),
+                };
+              } catch {
+                return {
+                  name,
+                  state: "unavailable",
+                  latencyMs: Math.round(performance.now() - started),
+                };
+              }
+            }),
+          );
+          const services = Object.fromEntries(probes.map((p) => [p.name, p.state]));
+          const latenciesMs = Object.fromEntries(probes.map((p) => [p.name, p.latencyMs]));
+          const degraded = probes.filter((p) => p.state !== "ready").map((p) => p.name);
+          const payload: StatusPayload = {
+            data: {
+              services,
+              latenciesMs,
+              healthy: degraded.length === 0,
+              degraded,
+              serverTime: new Date().toISOString(),
+            },
+          };
+          if (statusCacheTtlMs > 0) {
+            statusCache = { expiresAt: Date.now() + statusCacheTtlMs, value: payload };
           }
-        }),
-      );
-      const services = Object.fromEntries(probes.map((p) => [p.name, p.state]));
-      const latenciesMs = Object.fromEntries(probes.map((p) => [p.name, p.latencyMs]));
-      const degraded = probes.filter((p) => p.state !== "ready").map((p) => p.name);
-      return {
-        data: {
-          services,
-          latenciesMs,
-          healthy: degraded.length === 0,
-          degraded,
-          serverTime: new Date().toISOString(),
-        },
-      };
+          return payload;
+        })().finally(() => {
+          statusInFlight = null;
+        });
+      }
+      return await statusInFlight;
     } finally {
       completed();
     }
@@ -372,13 +650,14 @@ export function createGatewayApp(options: {
   app.all<{ Params: { "*": string } }>("/api/v1/*", async (request, reply) => {
     const path = request.url.slice("/api/v1".length);
     const pathname = path.split("?")[0]!;
+    const canonicalPathname = normalizePath(pathname);
     const token = sessionToken(request.headers.cookie);
     const localeHeader =
       typeof request.headers["accept-language"] === "string"
         ? request.headers["accept-language"]
         : "vi";
     if (
-      ["/auth/register", "/auth/login"].includes(pathname) &&
+      ["/auth/register", "/auth/login"].includes(canonicalPathname) &&
       request.method === "POST"
     ) {
       const response = await call(
@@ -388,13 +667,9 @@ export function createGatewayApp(options: {
         request.body,
         {
           "accept-language": localeHeader,
-          ...(pathname === "/auth/login"
-            ? {
-                "x-client-ip": request.ip,
-                "x-internal-key": options.secret,
-                "x-service-name": "gateway",
-              }
-            : {}),
+          "x-client-ip": request.ip,
+          "x-internal-key": options.secret,
+          "x-service-name": "gateway",
         },
         undefined,
         request,
@@ -407,7 +682,7 @@ export function createGatewayApp(options: {
           sessionToken: string;
         };
         try {
-          shield.user(request, reply, data.user.id);
+          await shield.user(request, reply, data.user.id);
         } catch (error) {
           const revoked = await call("identity", "/v1/auth/logout", "POST", { token: data.sessionToken }, { "x-internal-key": options.secret, "x-service-name": "gateway" }, undefined, request);
           if (revoked.status >= 300)
@@ -424,11 +699,11 @@ export function createGatewayApp(options: {
       }
       return reply.status(response.status).send(response.payload);
     }
-    if (pathname === "/auth/logout" && request.method === "POST") {
+    if (canonicalPathname === "/auth/logout" && request.method === "POST") {
       if (token) {
         try {
           const { principal } = await inspect(token, request);
-          shield.user(request, reply, principal.userId);
+          await shield.user(request, reply, principal.userId);
         } catch (error) {
           if (!(error instanceof AppError && error.status === 401)) throw error;
         }
@@ -442,22 +717,29 @@ export function createGatewayApp(options: {
     }
     const isPublic =
       request.method === "GET" &&
-      (/^\/courses(?:\/|$)/.test(pathname) ||
-        pathname === "/lessons/search" ||
-        /^\/lessons\/[^/]+$/.test(pathname) ||
-        pathname === "/tutor/product-help");
+      (/^\/courses(?:\/|$)/.test(canonicalPathname) ||
+        canonicalPathname === "/lessons/search" ||
+        /^\/lessons\/[^/]+$/.test(canonicalPathname) ||
+        canonicalPathname === "/tutor/product-help");
     let authorization: string | undefined;
     if (!isPublic) {
       if (!token)
         throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
       const { principal } = await inspect(token, request);
-      shield.user(request, reply, principal.userId);
+      await shield.user(request, reply, principal.userId);
+      if (
+        /^\/admin(?:\/|$)/.test(canonicalPathname) &&
+        principal.role !== "admin" &&
+        principal.role !== "editor"
+      ) {
+        throw new AppError(403, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.");
+      }
       const context = contexts.get(request)!;
       authorization = `Bearer ${signAssertion({ ...principal, deviceFingerprint: context.deviceFingerprint, ipFingerprint: context.ipFingerprint, ...(context.freshDevice ? { freshDevice: true } : {}) }, options.secret)}`;
-    } else if (token && /^\/(courses|lessons)(?:\/|$)/.test(pathname)) {
+    } else if (token && /^\/(courses|lessons)(?:\/|$)/.test(canonicalPathname)) {
       try {
         const { principal } = await inspect(token, request);
-        shield.user(request, reply, principal.userId);
+        await shield.user(request, reply, principal.userId);
         const context = contexts.get(request)!;
         authorization = `Bearer ${signAssertion({ ...principal, deviceFingerprint: context.deviceFingerprint, ipFingerprint: context.ipFingerprint, ...(context.freshDevice ? { freshDevice: true } : {}) }, options.secret)}`;
       } catch (error) {
@@ -466,11 +748,11 @@ export function createGatewayApp(options: {
     }
     let service: keyof ServiceUrls;
     if (
-      /^\/me(?:\/|$)/.test(pathname) ||
-      /^\/feedback(?:\/|$)/.test(pathname) ||
-      /^\/admin\/(?:accounts|feedback)(?:\/|$)/.test(pathname)
+      /^\/me(?:\/|$)/.test(canonicalPathname) ||
+      /^\/feedback(?:\/|$)/.test(canonicalPathname) ||
+      /^\/admin\/(?:accounts|feedback)(?:\/|$)/.test(canonicalPathname)
     ) {
-      if (pathname === "/me/export" && request.method === "GET") {
+      if (canonicalPathname === "/me/export" && request.method === "GET") {
         service = "learning";
       } else {
         service = "identity";
@@ -478,35 +760,63 @@ export function createGatewayApp(options: {
     }
     else if (
       /^\/(?:matchmaking|matches|rooms|rankings|blocks|reports|media)(?:\/|$)/.test(
-        pathname,
+        canonicalPathname,
       ) ||
       /^\/admin\/(?:reports|restrictions|ranked-observation-reviews)(?:\/|$)/.test(
-        pathname,
+        canonicalPathname,
       )
     )
       service = "community";
-    else if (/^\/(?:tutor|capabilities|library)(?:\/|$)/.test(pathname))
+    else if (/^\/(?:tutor|capabilities|library)(?:\/|$)/.test(canonicalPathname))
       service = "tutor";
     else service = "learning";
     const headers: Record<string, string> = { "accept-language": localeHeader };
     if (authorization) headers.authorization = authorization;
     if (typeof request.headers["idempotency-key"] === "string")
       headers["idempotency-key"] = request.headers["idempotency-key"];
+    const acceptHeader = typeof request.headers.accept === "string" ? request.headers.accept : "";
+    if (acceptHeader.includes("text/event-stream"))
+      headers.accept = acceptHeader;
+    const queryMode = (request.query as Record<string, unknown> | undefined)?.mode;
+    const wantsSse =
+      service === "community" &&
+      request.method === "GET" &&
+      /^\/rooms\/[^/]+\/events$/.test(canonicalPathname) &&
+      (queryMode === "sse" || acceptHeader.includes("text/event-stream"));
     const controller = new AbortController();
     const disconnected = () => {
       if (!reply.raw.writableEnded) controller.abort();
     };
     reply.raw.once("close", disconnected);
     try {
-      const response = await callRaw(
-        service,
-        `/v1${path}`,
-        request.method,
-        request.body,
-        headers,
-        controller.signal,
-        request,
-      );
+      let response: {
+        status: number;
+        retryAfter: string | null;
+        contentType: string;
+        rawBody: Buffer;
+      };
+      if (wantsSse) {
+        const sseResult = await streamSse(
+          service,
+          `/v1${path}`,
+          headers,
+          controller.signal,
+          request,
+          reply,
+        );
+        if (sseResult.handled) return;
+        response = sseResult.response;
+      } else {
+        response = await callRaw(
+          service,
+          `/v1${path}`,
+          request.method,
+          request.body,
+          headers,
+          controller.signal,
+          request,
+        );
+      }
       if (response.status === 429) {
         let errorCode = "";
         try {

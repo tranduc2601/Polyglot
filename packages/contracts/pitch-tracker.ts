@@ -86,6 +86,42 @@ export const ENGLISH_INTONATION_TEMPLATES: Record<
   },
 };
 
+export const VIETNAMESE_TONE_TEMPLATES: Record<
+  "ngang" | "huyen" | "sac" | "hoi" | "nga" | "nang",
+  ToneTemplate
+> = {
+  ngang: {
+    id: "vi-ngang",
+    label: { vi: "Thanh ngang (33 - Bằng đều)", en: "Ngang Tone (Mid level)", zh: "平声（中平调）" },
+    points: [3.3, 3.3, 3.3, 3.2, 3.2, 3.1],
+  },
+  huyen: {
+    id: "vi-huyen",
+    label: { vi: "Thanh huyền (21 - Xuống nhẹ)", en: "Huyền Tone (Low falling)", zh: "玄声（低降调）" },
+    points: [2.8, 2.5, 2.2, 1.9, 1.6, 1.4],
+  },
+  sac: {
+    id: "vi-sac",
+    label: { vi: "Thanh sắc (35 - Vút lên cao)", en: "Sắc Tone (High rising)", zh: "锐声（高升调）" },
+    points: [2.6, 3.0, 3.6, 4.2, 4.7, 5.0],
+  },
+  hoi: {
+    id: "vi-hoi",
+    label: { vi: "Thanh hỏi (313 - Trũng rồi lên nhẹ)", en: "Hỏi Tone (Dipping-rising)", zh: "问声（曲折调）" },
+    points: [2.9, 2.2, 1.6, 1.8, 2.3, 2.7],
+  },
+  nga: {
+    id: "vi-nga",
+    label: { vi: "Thanh ngã (325 - Ngắt giữa rồi vút)", en: "Ngã Tone (Creaky rising)", zh: "跌声（喉塞高升）" },
+    points: [3.0, 2.4, 2.9, 3.9, 4.6, 5.0],
+  },
+  nang: {
+    id: "vi-nang",
+    label: { vi: "Thanh nặng (21 - Hạ thấp dứt khoát)", en: "Nặng Tone (Low glottal stop)", zh: "重声（低短促调）" },
+    points: [2.5, 1.9, 1.3, 1.0, 1.0, 1.0],
+  },
+};
+
 function decimatePcm(pcm: Float32Array, factor: number): Float32Array {
   const outLen = Math.floor(pcm.length / factor);
   const out = new Float32Array(outLen);

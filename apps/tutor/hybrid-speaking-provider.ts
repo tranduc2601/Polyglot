@@ -2,6 +2,7 @@ import { AppError } from "../../packages/runtime/security.js";
 import { pcm16WavDuration } from "../../packages/runtime/pcm-wav.js";
 import type { SpeechProvider } from "./local-speech.js";
 import { fetchTranscription, transcriptionResult } from "./transcription.js";
+import { readProviderResponse } from "./provider-response.js";
 import { CircuitBreaker, assertAllowedRemoteAiUrl } from "./ai-security.js";
 
 export interface HybridSpeakingOptions {
@@ -81,15 +82,18 @@ export function createHybridSpeakingProvider(
       const reqSignal = AbortSignal.any([input.signal, AbortSignal.timeout(12_000)]);
       await admitRemote(reqSignal);
       try {
-        const res = await fetchTranscription(
-          { key: groqKey, model: groqModel, endpointUrl: GROQ_TRANSCRIPTION_URL },
-          input,
+        const data = await readProviderResponse(
+          () =>
+            fetchTranscription(
+              { key: groqKey, model: groqModel, endpointUrl: GROQ_TRANSCRIPTION_URL },
+              input,
+              reqSignal,
+              "speaking.wav",
+              fetchFn,
+            ),
           reqSignal,
-          "speaking.wav",
-          fetchFn,
+          131072,
         );
-        if (!res.ok) throw new Error(`Groq STT ${res.status}`);
-        const data = (await res.json()) as unknown;
         const result = transcriptionResult(data, durationSeconds);
         groqBreaker.recordSuccess();
         return result;
@@ -109,15 +113,18 @@ export function createHybridSpeakingProvider(
         const endpoint = assertAllowedRemoteAiUrl(
           `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(cfAccountId)}/ai/v1/audio/transcriptions`,
         ).toString();
-        const res = await fetchTranscription(
-          { key: cfToken, model: cfModel, endpointUrl: endpoint },
-          input,
+        const data = await readProviderResponse(
+          () =>
+            fetchTranscription(
+              { key: cfToken, model: cfModel, endpointUrl: endpoint },
+              input,
+              reqSignal,
+              "speaking.wav",
+              fetchFn,
+            ),
           reqSignal,
-          "speaking.wav",
-          fetchFn,
+          131072,
         );
-        if (!res.ok) throw new Error(`Cloudflare STT ${res.status}`);
-        const data = (await res.json()) as unknown;
         const result = transcriptionResult(data, durationSeconds);
         cfBreaker.recordSuccess();
         return result;

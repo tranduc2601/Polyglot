@@ -47,7 +47,7 @@ export function writingTask(
   id: string,
   tier: Exclude<WritingTier, "paragraph">,
   model: string,
-  language: "en" | "zh",
+  language: "en" | "zh" | "vi",
 ): Task {
   return {
     id,

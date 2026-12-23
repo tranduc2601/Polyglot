@@ -1,4 +1,4 @@
-export type MasteryLanguage = "en" | "zh";
+export type MasteryLanguage = "en" | "zh" | "vi";
 export type MasteryTier = "zero" | "foundation" | "core" | "advanced";
 export type OnboardingMode = "zero_start" | "standard";
 

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
   objectSchema,
@@ -11,20 +11,27 @@ import {
   FOOD_CATALOG,
   FOOD_KINDS,
   PET_MISSIONS,
+  PET_RECOVERY_STREAK_TARGET,
   PET_SPECIES,
   applyFeedToVitals,
-  computeDecayedVitals,
+  computePetAffinityAndLock,
   computePetStage,
   isoWeekBounds,
   isoWeekKey,
   type FoodKind,
   type PetInventory,
   type PetMissionProgress,
+  type PetProfile,
   type PetShareCard,
   type PetSnapshot,
   type PetSpecies,
 } from "../../packages/contracts/pet.js";
-import { migrateStreaks, streakClock } from "./streak.js";
+import {
+  migrateStreaks,
+  readStreakClock,
+  recordPetRecoveryStudyDay,
+  streakClock,
+} from "./streak.js";
 
 export type PetMissionEventKind =
   | "lesson_pass"
@@ -41,6 +48,28 @@ interface PetRow {
   mood_score: number;
   bond_xp: number;
   vitals_at: Date;
+  created_at: Date;
+}
+
+interface CollectionPetRow {
+  id: string;
+  user_id: string;
+  species: PetSpecies;
+  pet_name: string;
+  is_active: boolean;
+  hunger: number;
+  mood_score: number;
+  affinity: number;
+  bond_xp: number;
+  vitals_at: Date;
+  last_active_at: Date;
+  last_fed_at: Date;
+  locked_at: Date | null;
+  offline_duration_ms: number | string;
+  locked_until: Date | null;
+  recovery_streak_target: number;
+  recovery_streak_days: number;
+  last_recovery_day: string | null;
   created_at: Date;
 }
 
@@ -108,11 +137,60 @@ export async function migratePet(db: Database): Promise<void> {
     );
     `,
   );
+  await db.migrate(
+    "learning-pet-perf-001",
+    "CREATE INDEX IF NOT EXISTS pet_commands_created_idx ON pet_commands(created_at);",
+  );
+  await db.migrate(
+    "learning-pet-v2-multipet",
+    `
+    ALTER TABLE learner_pets DROP CONSTRAINT IF EXISTS learner_pets_species_check;
+    ALTER TABLE learner_pets ADD CONSTRAINT learner_pets_species_check
+      CHECK (species IN ('astra_fox', 'ink_dragon', 'celestial_owl', 'dark_emperor_dragon'));
+
+    CREATE TABLE IF NOT EXISTS learner_pet_collection (
+      id UUID PRIMARY KEY,
+      user_id UUID NOT NULL,
+      species TEXT NOT NULL CHECK (species IN ('astra_fox', 'ink_dragon', 'celestial_owl', 'dark_emperor_dragon')),
+      pet_name TEXT NOT NULL CHECK (char_length(pet_name) BETWEEN 1 AND 32),
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      hunger INTEGER NOT NULL DEFAULT 80 CHECK (hunger BETWEEN 0 AND 100),
+      mood_score INTEGER NOT NULL DEFAULT 85 CHECK (mood_score BETWEEN 0 AND 100),
+      affinity INTEGER NOT NULL DEFAULT 85 CHECK (affinity BETWEEN 0 AND 100),
+      bond_xp INTEGER NOT NULL DEFAULT 0 CHECK (bond_xp >= 0),
+      vitals_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      last_active_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      last_fed_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      locked_at TIMESTAMPTZ,
+      offline_duration_ms BIGINT NOT NULL DEFAULT 0 CHECK (offline_duration_ms >= 0),
+      locked_until TIMESTAMPTZ,
+      recovery_streak_target INTEGER NOT NULL DEFAULT 30 CHECK (recovery_streak_target >= 1),
+      recovery_streak_days INTEGER NOT NULL DEFAULT 0 CHECK (recovery_streak_days >= 0),
+      last_recovery_day TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      UNIQUE (user_id, species)
+    );
+    CREATE INDEX IF NOT EXISTS learner_pet_collection_user_active_idx
+      ON learner_pet_collection(user_id, is_active DESC, created_at ASC);
+
+    INSERT INTO learner_pet_collection (
+      id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp,
+      vitals_at, last_active_at, last_fed_at, created_at
+    )
+    SELECT
+      lp.user_id, lp.user_id, lp.species, lp.pet_name, TRUE, lp.hunger, lp.mood_score, 85, lp.bond_xp,
+      lp.vitals_at, lp.vitals_at, lp.vitals_at, lp.created_at
+    FROM learner_pets lp
+    ON CONFLICT (user_id, species) DO NOTHING;
+    `,
+  );
 }
 
-let cachedHasDailyCredits: boolean | undefined;
+const dailyCreditsTableByClient = new WeakMap<object, boolean>();
 async function hasDailyCreditsTable(tx: SqlClient): Promise<boolean> {
-  if (cachedHasDailyCredits === true) return true;
+  if (await hasMigration(tx, "learning-001")) return true;
+  const cached = dailyCreditsTableByClient.get(tx);
+  if (cached !== undefined) return cached;
   const exists = Boolean(
     (
       await tx.query<{ exists: boolean }>(
@@ -120,7 +198,7 @@ async function hasDailyCreditsTable(tx: SqlClient): Promise<boolean> {
       )
     ).rows[0]?.exists,
   );
-  if (exists) cachedHasDailyCredits = true;
+  dailyCreditsTableByClient.set(tx, exists);
   return exists;
 }
 
@@ -140,13 +218,13 @@ async function incrementMissionProgress(
   );
 }
 
-async function syncWeeklyThreeDayStreak(
-  tx: SqlClient,
+async function countWeeklyStudyDays(
+  client: SqlClient,
   userId: string,
   dayYmd: string,
-): Promise<void> {
+): Promise<{ weekKey: string; distinctDays: number }> {
   const bounds = isoWeekBounds(dayYmd);
-  const includeLegacy = await hasDailyCreditsTable(tx);
+  const includeLegacy = await hasDailyCreditsTable(client);
   const sql = includeLegacy
     ? `SELECT count(DISTINCT d)::int AS days FROM (
          SELECT credit_day AS d FROM learning_streak_events
@@ -172,9 +250,17 @@ async function syncWeeklyThreeDayStreak(
            AND period_key >= $2 AND period_key <= $3
        ) study_days`;
   const distinctDays =
-    (await tx.query<{ days: number }>(sql, [userId, bounds.startDay, bounds.endDay]))
+    (await client.query<{ days: number }>(sql, [userId, bounds.startDay, bounds.endDay]))
       .rows[0]?.days ?? 0;
+  return { weekKey: bounds.weekKey, distinctDays };
+}
 
+async function syncWeeklyThreeDayStreak(
+  tx: SqlClient,
+  userId: string,
+  dayYmd: string,
+): Promise<void> {
+  const { weekKey, distinctDays } = await countWeeklyStudyDays(tx, userId, dayYmd);
   if (distinctDays > 0) {
     await tx.query(
       `INSERT INTO pet_mission_progress(user_id, mission_id, period_key, progress, target)
@@ -184,7 +270,7 @@ async function syncWeeklyThreeDayStreak(
          pet_mission_progress.target,
          GREATEST(pet_mission_progress.progress, EXCLUDED.progress)
        )`,
-      [userId, bounds.weekKey, distinctDays],
+      [userId, weekKey, distinctDays],
     );
   }
 }
@@ -307,23 +393,155 @@ export async function recordPetMissionEvent(
   }
 
   await syncWeeklyThreeDayStreak(tx, principal.userId, clock.day);
+  if (kind === "lesson_pass" || kind === "srs_review" || kind === "adaptive_session") {
+    await recordPetRecoveryStudyDay(tx, principal.userId, clock.day, clock.now);
+  }
   return { credited: true, day: clock.day, weekKey };
+}
+
+async function hydratePetProfiles(
+  tx: SqlClient,
+  userId: string,
+  now: Date,
+): Promise<PetProfile[]> {
+  let rows = (
+    await tx.query<CollectionPetRow>(
+      `SELECT * FROM learner_pet_collection
+       WHERE user_id = $1
+       ORDER BY is_active DESC, created_at ASC`,
+      [userId],
+    )
+  ).rows;
+
+  if (!rows.length) {
+    const legacy = (
+      await tx.query<PetRow>(
+        "SELECT * FROM learner_pets WHERE user_id = $1",
+        [userId],
+      )
+    ).rows[0];
+    if (legacy) {
+      await tx.query(
+        `INSERT INTO learner_pet_collection (
+           id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp,
+           vitals_at, last_active_at, last_fed_at, created_at
+         )
+         VALUES ($1, $1, $2, $3, TRUE, $4, $5, 85, $6, $7, $7, $7, $8)
+         ON CONFLICT (user_id, species) DO NOTHING`,
+        [
+          legacy.user_id,
+          legacy.species,
+          legacy.pet_name,
+          legacy.hunger,
+          legacy.mood_score,
+          legacy.bond_xp,
+          legacy.vitals_at.toISOString(),
+          legacy.created_at.toISOString(),
+        ],
+      );
+      rows = (
+        await tx.query<CollectionPetRow>(
+          `SELECT * FROM learner_pet_collection
+           WHERE user_id = $1
+           ORDER BY is_active DESC, created_at ASC`,
+          [userId],
+        )
+      ).rows;
+    }
+  }
+
+  const profiles: PetProfile[] = [];
+  for (const row of rows) {
+    const evalState = computePetAffinityAndLock({
+      hunger: row.hunger,
+      moodScore: row.mood_score,
+      affinity: row.affinity,
+      vitalsAt: row.vitals_at,
+      lastActiveAt: row.last_active_at,
+      now,
+      lockedAt: row.locked_at,
+      offlineDurationMs: Number(row.offline_duration_ms ?? 0),
+      lockedUntil: row.locked_until,
+      recoveryStreakDays: row.recovery_streak_days,
+      recoveryStreakTarget: row.recovery_streak_target,
+      lastRecoveryDay: row.last_recovery_day,
+    });
+
+    if (evalState.justLocked && evalState.lockState.lockedAt && evalState.lockState.lockedUntil) {
+      await tx.query(
+        `UPDATE learner_pet_collection
+         SET locked_at = $2,
+             offline_duration_ms = $3,
+             locked_until = $4,
+             affinity = $5
+         WHERE id = $1 AND locked_at IS NULL`,
+        [
+          row.id,
+          evalState.lockState.lockedAt,
+          evalState.lockState.offlineDurationMs,
+          evalState.lockState.lockedUntil,
+          evalState.affinity,
+        ],
+      );
+    } else if (row.locked_at && !evalState.lockState.isLocked) {
+      await tx.query(
+        `UPDATE learner_pet_collection
+         SET locked_at = NULL,
+             offline_duration_ms = 0,
+             locked_until = NULL,
+             recovery_streak_days = 0,
+             last_recovery_day = NULL,
+             affinity = GREATEST(affinity, 50),
+             hunger = GREATEST(hunger, 60),
+             mood_score = GREATEST(mood_score, 65),
+             vitals_at = $2,
+             last_active_at = $2
+         WHERE id = $1`,
+        [row.id, now.toISOString()],
+      );
+    }
+
+    const stageInfo = computePetStage(row.bond_xp);
+    profiles.push({
+      id: row.id,
+      species: row.species,
+      petName: row.pet_name,
+      isActive: Boolean(row.is_active),
+      hunger: evalState.hunger,
+      moodScore: evalState.moodScore,
+      mood: evalState.mood,
+      affinity: evalState.affinity,
+      bondXp: row.bond_xp,
+      stage: stageInfo.stage,
+      nextStageXp: stageInfo.nextStageXp,
+      vitalsAt: new Date(row.vitals_at).toISOString(),
+      lastActiveAt: new Date(row.last_active_at).toISOString(),
+      lastFedAt: new Date(row.last_fed_at).toISOString(),
+      warningLevel: evalState.warningLevel,
+      warningReasons: evalState.warningReasons,
+      lockState: evalState.lockState,
+      createdAt: new Date(row.created_at).toISOString(),
+    });
+  }
+
+  return profiles;
 }
 
 async function buildPetSnapshot(
   tx: SqlClient,
   principal: Principal,
   clock: { now: Date; timezone: string; day: string },
+  options: { readOnly?: boolean } = {},
 ): Promise<PetSnapshot> {
   const weekKey = isoWeekKey(clock.day);
-  await syncWeeklyThreeDayStreak(tx, principal.userId, clock.day);
+  let liveWeeklyDays = 0;
+  if (options.readOnly) {
+    liveWeeklyDays = (await countWeeklyStudyDays(tx, principal.userId, clock.day)).distinctDays;
+  } else {
+    await syncWeeklyThreeDayStreak(tx, principal.userId, clock.day);
+  }
 
-  const petRow = (
-    await tx.query<PetRow>(
-      "SELECT * FROM learner_pets WHERE user_id = $1",
-      [principal.userId],
-    )
-  ).rows[0];
+  const pets = await hydratePetProfiles(tx, principal.userId, clock.now);
 
   const invRows = (
     await tx.query<{ food_kind: FoodKind; quantity: number }>(
@@ -364,7 +582,10 @@ async function buildPetSnapshot(
   const missions: PetMissionProgress[] = PET_MISSIONS.map((def) => {
     const periodKey = def.cadence === "daily" ? clock.day : weekKey;
     const row = progressMap.get(`${def.id}::${periodKey}`);
-    const progress = row?.progress ?? 0;
+    const progress =
+      def.id === "weekly_three_day_streak" && options.readOnly
+        ? Math.min(def.target, Math.max(row?.progress ?? 0, liveWeeklyDays))
+        : (row?.progress ?? 0);
     const claimedAt = row?.claimed_at ? row.claimed_at.toISOString() : null;
     return {
       ...def,
@@ -375,10 +596,17 @@ async function buildPetSnapshot(
     };
   });
 
-  if (!petRow) {
+  const ownedSpecies = pets.map((p) => p.species);
+  const availableSpecies = PET_SPECIES.filter((sp) => !ownedSpecies.includes(sp));
+
+  if (!pets.length) {
     return {
       adopted: false,
       pet: null,
+      pets: [],
+      activePetId: null,
+      ownedSpecies: [],
+      availableSpecies: [...PET_SPECIES],
       inventory,
       missions,
       serverTime: clock.now.toISOString(),
@@ -388,28 +616,15 @@ async function buildPetSnapshot(
     };
   }
 
-  const decayed = computeDecayedVitals({
-    hunger: petRow.hunger,
-    moodScore: petRow.mood_score,
-    lastUpdatedAt: petRow.vitals_at,
-    now: clock.now,
-  });
-  const stageInfo = computePetStage(petRow.bond_xp);
+  const activePet = pets.find((p) => p.isActive) ?? pets[0]!;
 
   return {
     adopted: true,
-    pet: {
-      species: petRow.species,
-      petName: petRow.pet_name,
-      hunger: decayed.hunger,
-      moodScore: decayed.moodScore,
-      mood: decayed.mood,
-      bondXp: petRow.bond_xp,
-      stage: stageInfo.stage,
-      nextStageXp: stageInfo.nextStageXp,
-      vitalsAt: petRow.vitals_at.toISOString(),
-      createdAt: petRow.created_at.toISOString(),
-    },
+    pet: activePet,
+    pets,
+    activePetId: activePet.id,
+    ownedSpecies,
+    availableSpecies,
     inventory,
     missions,
     serverTime: clock.now.toISOString(),
@@ -429,10 +644,8 @@ export async function registerPetRoutes(
   app.get("/v1/pet", async (request, reply) => {
     const principal = principalOf(request, secret);
     reply.header("cache-control", "private, no-store");
-    const data = await db.transaction(async (tx) => {
-      const clock = await streakClock(tx, principal);
-      return buildPetSnapshot(tx, principal, clock);
-    });
+    const clock = await readStreakClock(db, principal);
+    const data = await buildPetSnapshot(db, principal, clock, { readOnly: true });
     return { data };
   });
 
@@ -460,14 +673,31 @@ export async function registerPetRoutes(
 
       const data = await db.transaction(async (tx) => {
         const clock = await streakClock(tx, principal);
+        const nowIso = clock.now.toISOString();
         const inserted = await tx.query<{ user_id: string }>(
           `INSERT INTO learner_pets(user_id, species, pet_name, vitals_at, created_at)
            VALUES ($1, $2, $3, $4, $4)
            ON CONFLICT (user_id) DO NOTHING
            RETURNING user_id`,
-          [principal.userId, request.body.species, cleanName, clock.now.toISOString()],
+          [principal.userId, request.body.species, cleanName, nowIso],
         );
         if (inserted.rows.length > 0) {
+          await tx.query(
+            `INSERT INTO learner_pet_collection(
+               id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp,
+               vitals_at, last_active_at, last_fed_at, recovery_streak_target, created_at
+             )
+             VALUES ($1, $2, $3, $4, TRUE, 80, 85, 85, 0, $5, $5, $5, $6, $5)
+             ON CONFLICT (user_id, species) DO NOTHING`,
+            [
+              randomUUID(),
+              principal.userId,
+              request.body.species,
+              cleanName,
+              nowIso,
+              PET_RECOVERY_STREAK_TARGET,
+            ],
+          );
           await tx.query(
             `INSERT INTO pet_food_inventory(user_id, food_kind, quantity)
              VALUES ($1, 'star_kibble', 2)
@@ -476,6 +706,193 @@ export async function registerPetRoutes(
             [principal.userId],
           );
         }
+        return buildPetSnapshot(tx, principal, clock);
+      });
+      return { data };
+    },
+  );
+
+  app.post<{ Body: { species: PetSpecies; petName: string; setActive?: boolean } }>(
+    "/v1/pet/collection/adopt",
+    {
+      schema: {
+        body: objectSchema(
+          {
+            species: { type: "string", enum: [...PET_SPECIES] },
+            petName: stringSchema(64, 1),
+            setActive: { type: "boolean" },
+          },
+          ["species", "petName"],
+        ),
+      },
+    },
+    async (request, reply) => {
+      const principal = principalOf(request, secret);
+      reply.header("cache-control", "private, no-store");
+      const cleanName = request.body.petName.trim().replace(/\s+/g, " ");
+      if (
+        cleanName.length < 1 ||
+        cleanName.length > 32 ||
+        /[\u0000-\u001F\u007F]/.test(cleanName)
+      ) {
+        throw new AppError(400, "INVALID_INPUT", "Invalid pet name.");
+      }
+
+      const data = await db.transaction(async (tx) => {
+        await advisoryLock(tx, db.mode, `pet:${principal.userId}`);
+        const clock = await streakClock(tx, principal);
+        const nowIso = clock.now.toISOString();
+        const existing = (
+          await tx.query<CollectionPetRow>(
+            "SELECT * FROM learner_pet_collection WHERE user_id = $1 FOR UPDATE",
+            [principal.userId],
+          )
+        ).rows;
+        if (existing.some((r) => r.species === request.body.species)) {
+          throw new AppError(
+            409,
+            "PET_SPECIES_ALREADY_OWNED",
+            "This companion species is already in your collection.",
+          );
+        }
+        const currentActive = existing.find((r) => r.is_active) ?? existing[0];
+        if (currentActive) {
+          const evalActive = computePetAffinityAndLock({
+            hunger: currentActive.hunger,
+            moodScore: currentActive.mood_score,
+            affinity: currentActive.affinity,
+            vitalsAt: currentActive.vitals_at,
+            lastActiveAt: currentActive.last_active_at,
+            now: clock.now,
+            lockedAt: currentActive.locked_at,
+            offlineDurationMs: Number(currentActive.offline_duration_ms ?? 0),
+            lockedUntil: currentActive.locked_until,
+            recoveryStreakDays: currentActive.recovery_streak_days,
+            recoveryStreakTarget: currentActive.recovery_streak_target,
+            lastRecoveryDay: currentActive.last_recovery_day,
+          });
+          if (evalActive.lockState.isLocked) {
+            throw new AppError(
+              423,
+              "PET_LOCKED",
+              "Your companion is currently locked. Complete your recovery streak to unlock.",
+            );
+          }
+        }
+
+        const makeActive = existing.length === 0 || request.body.setActive !== false;
+        if (makeActive && existing.length > 0) {
+          await tx.query(
+            "UPDATE learner_pet_collection SET is_active = FALSE WHERE user_id = $1",
+            [principal.userId],
+          );
+        }
+        const newId = randomUUID();
+        await tx.query(
+          `INSERT INTO learner_pet_collection(
+             id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp,
+             vitals_at, last_active_at, last_fed_at, recovery_streak_target, created_at
+           )
+           VALUES ($1, $2, $3, $4, $5, 80, 85, 85, 0, $6, $6, $6, $7, $6)`,
+          [
+            newId,
+            principal.userId,
+            request.body.species,
+            cleanName,
+            makeActive,
+            nowIso,
+            PET_RECOVERY_STREAK_TARGET,
+          ],
+        );
+        if (makeActive) {
+          await tx.query(
+            `INSERT INTO learner_pets(user_id, species, pet_name, hunger, mood_score, bond_xp, vitals_at, created_at)
+             VALUES ($1, $2, $3, 80, 85, 0, $4, $4)
+             ON CONFLICT (user_id) DO UPDATE SET
+               species = EXCLUDED.species,
+               pet_name = EXCLUDED.pet_name,
+               hunger = EXCLUDED.hunger,
+               mood_score = EXCLUDED.mood_score,
+               bond_xp = EXCLUDED.bond_xp,
+               vitals_at = EXCLUDED.vitals_at`,
+            [principal.userId, request.body.species, cleanName, nowIso],
+          );
+        }
+        if (existing.length === 0) {
+          await tx.query(
+            `INSERT INTO pet_food_inventory(user_id, food_kind, quantity)
+             VALUES ($1, 'star_kibble', 2)
+             ON CONFLICT (user_id, food_kind)
+             DO UPDATE SET quantity = pet_food_inventory.quantity + 2`,
+            [principal.userId],
+          );
+        }
+        return buildPetSnapshot(tx, principal, clock);
+      });
+      return { data };
+    },
+  );
+
+  app.post<{ Body: { species?: PetSpecies; petId?: string } }>(
+    "/v1/pet/active",
+    {
+      schema: {
+        body: objectSchema(
+          {
+            species: { type: "string", enum: [...PET_SPECIES] },
+            petId: { type: "string", format: "uuid" },
+          },
+          [],
+        ),
+      },
+    },
+    async (request, reply) => {
+      const principal = principalOf(request, secret);
+      reply.header("cache-control", "private, no-store");
+      if (!request.body?.species && !request.body?.petId) {
+        throw new AppError(400, "INVALID_INPUT", "Provide species or petId.");
+      }
+
+      const data = await db.transaction(async (tx) => {
+        await advisoryLock(tx, db.mode, `pet:${principal.userId}`);
+        const clock = await streakClock(tx, principal);
+        const rows = (
+          await tx.query<CollectionPetRow>(
+            "SELECT * FROM learner_pet_collection WHERE user_id = $1 FOR UPDATE",
+            [principal.userId],
+          )
+        ).rows;
+        const target = rows.find((r) =>
+          request.body.petId ? r.id === request.body.petId : r.species === request.body.species,
+        );
+        if (!target) {
+          throw new AppError(404, "PET_NOT_FOUND", "Companion not found in collection.");
+        }
+        await tx.query(
+          "UPDATE learner_pet_collection SET is_active = (id = $2) WHERE user_id = $1",
+          [principal.userId, target.id],
+        );
+        await tx.query(
+          `INSERT INTO learner_pets(user_id, species, pet_name, hunger, mood_score, bond_xp, vitals_at, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+           ON CONFLICT (user_id) DO UPDATE SET
+             species = EXCLUDED.species,
+             pet_name = EXCLUDED.pet_name,
+             hunger = EXCLUDED.hunger,
+             mood_score = EXCLUDED.mood_score,
+             bond_xp = EXCLUDED.bond_xp,
+             vitals_at = EXCLUDED.vitals_at`,
+          [
+            principal.userId,
+            target.species,
+            target.pet_name,
+            target.hunger,
+            target.mood_score,
+            target.bond_xp,
+            new Date(target.vitals_at).toISOString(),
+            new Date(target.created_at).toISOString(),
+          ],
+        );
         return buildPetSnapshot(tx, principal, clock);
       });
       return { data };
@@ -509,6 +926,7 @@ export async function registerPetRoutes(
 
       const fingerprint = hashPayload(["claim", missionId, periodKey]);
       const data = await db.transaction(async (tx) => {
+        await advisoryLock(tx, db.mode, `pet:${principal.userId}`);
         const clock = await streakClock(tx, principal);
         await tx.query(
           "SELECT user_id FROM learner_pets WHERE user_id = $1 FOR UPDATE",
@@ -575,20 +993,26 @@ export async function registerPetRoutes(
           [principal.userId, missionId, periodKey],
         );
 
-        for (const reward of mission.rewards) {
+        if (mission.rewards.length > 0) {
           await tx.query(
             `INSERT INTO pet_food_inventory(user_id, food_kind, quantity)
-             VALUES ($1, $2, $3)
+             SELECT $1, r.food_kind, r.quantity
+             FROM UNNEST($2::text[], $3::integer[]) AS r(food_kind, quantity)
              ON CONFLICT (user_id, food_kind)
              DO UPDATE SET quantity = pet_food_inventory.quantity + EXCLUDED.quantity`,
-            [principal.userId, reward.foodKind, reward.quantity],
+            [
+              principal.userId,
+              mission.rewards.map((r) => r.foodKind),
+              mission.rewards.map((r) => r.quantity),
+            ],
           );
         }
 
         const snapshot = await buildPetSnapshot(tx, principal, clock);
         await tx.query(
           `INSERT INTO pet_commands(user_id, request_id, payload_hash, result)
-           VALUES ($1, $2, $3, $4)`,
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (user_id, request_id) DO NOTHING`,
           [principal.userId, requestId, fingerprint, JSON.stringify(snapshot)],
         );
         return snapshot;
@@ -618,12 +1042,16 @@ export async function registerPetRoutes(
       const fingerprint = hashPayload(["feed", foodKind]);
       const data = await db.transaction(async (tx) => {
         const clock = await streakClock(tx, principal);
-        const petRow = (
-          await tx.query<PetRow>(
-            "SELECT * FROM learner_pets WHERE user_id = $1 FOR UPDATE",
+        const collectionRows = (
+          await tx.query<CollectionPetRow>(
+            `SELECT * FROM learner_pet_collection
+             WHERE user_id = $1
+             ORDER BY is_active DESC, created_at ASC
+             FOR UPDATE`,
             [principal.userId],
           )
-        ).rows[0];
+        ).rows;
+        const activeRow = collectionRows.find((r) => r.is_active) ?? collectionRows[0];
 
         const receipt = (
           await tx.query<{ payload_hash: string; result: PetSnapshot }>(
@@ -642,21 +1070,47 @@ export async function registerPetRoutes(
           return receipt.result;
         }
 
-        if (!petRow) {
+        if (!activeRow) {
           throw new AppError(404, "PET_NOT_FOUND", "Adopt a companion pet first.");
         }
 
-        const invRow = (
-          await tx.query<{ quantity: number }>(
-            "SELECT quantity FROM pet_food_inventory WHERE user_id = $1 AND food_kind = $2 FOR UPDATE",
-            [principal.userId, foodKind],
-          )
-        ).rows[0];
-        if (!invRow || invRow.quantity < 1) {
+        const nowAfter = (
+          await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")
+        ).rows[0]!.now;
+
+        const evalState = computePetAffinityAndLock({
+          hunger: activeRow.hunger,
+          moodScore: activeRow.mood_score,
+          affinity: activeRow.affinity,
+          vitalsAt: activeRow.vitals_at,
+          lastActiveAt: activeRow.last_active_at,
+          now: nowAfter,
+          lockedAt: activeRow.locked_at,
+          offlineDurationMs: Number(activeRow.offline_duration_ms ?? 0),
+          lockedUntil: activeRow.locked_until,
+          recoveryStreakDays: activeRow.recovery_streak_days,
+          recoveryStreakTarget: activeRow.recovery_streak_target,
+          lastRecoveryDay: activeRow.last_recovery_day,
+        });
+        if (evalState.lockState.isLocked) {
+          if (evalState.justLocked && evalState.lockState.lockedAt && evalState.lockState.lockedUntil) {
+            await tx.query(
+              `UPDATE learner_pet_collection
+               SET locked_at = $2, offline_duration_ms = $3, locked_until = $4, affinity = $5
+               WHERE id = $1 AND locked_at IS NULL`,
+              [
+                activeRow.id,
+                evalState.lockState.lockedAt,
+                evalState.lockState.offlineDurationMs,
+                evalState.lockState.lockedUntil,
+                evalState.affinity,
+              ],
+            );
+          }
           throw new AppError(
-            409,
-            "INSUFFICIENT_FOOD",
-            "Insufficient food in inventory.",
+            423,
+            "PET_LOCKED",
+            "Pet is locked due to starvation or inactivity. Complete your 30-day recovery streak to unlock.",
           );
         }
 
@@ -675,35 +1129,33 @@ export async function registerPetRoutes(
           );
         }
 
-        const nowAfter = (
-          await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")
-        ).rows[0]!.now;
-        const decayed = computeDecayedVitals({
-          hunger: petRow.hunger,
-          moodScore: petRow.mood_score,
-          lastUpdatedAt: petRow.vitals_at,
-          now: nowAfter,
-        });
         const fed = applyFeedToVitals(
           {
-            hunger: decayed.hunger,
-            moodScore: decayed.moodScore,
-            bondXp: petRow.bond_xp,
+            hunger: evalState.hunger,
+            moodScore: evalState.moodScore,
+            bondXp: activeRow.bond_xp,
           },
           foodKind,
+        );
+        const nextAffinity = Math.min(
+          100,
+          evalState.affinity + Math.round(FOOD_CATALOG[foodKind].moodDelta * 0.8),
+        );
+        const nowIso = nowAfter.toISOString();
+
+        await tx.query(
+          `UPDATE learner_pet_collection
+           SET hunger = $2, mood_score = $3, affinity = $4, bond_xp = $5,
+               vitals_at = $6, last_active_at = $6, last_fed_at = $6
+           WHERE id = $1`,
+          [activeRow.id, fed.hunger, fed.moodScore, nextAffinity, fed.bondXp, nowIso],
         );
 
         await tx.query(
           `UPDATE learner_pets
            SET hunger = $2, mood_score = $3, bond_xp = $4, vitals_at = $5
            WHERE user_id = $1`,
-          [
-            principal.userId,
-            fed.hunger,
-            fed.moodScore,
-            fed.bondXp,
-            nowAfter.toISOString(),
-          ],
+          [principal.userId, fed.hunger, fed.moodScore, fed.bondXp, nowIso],
         );
 
         const snapshot = await buildPetSnapshot(tx, principal, {
@@ -712,7 +1164,8 @@ export async function registerPetRoutes(
         });
         await tx.query(
           `INSERT INTO pet_commands(user_id, request_id, payload_hash, result)
-           VALUES ($1, $2, $3, $4)`,
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (user_id, request_id) DO NOTHING`,
           [principal.userId, requestId, fingerprint, JSON.stringify(snapshot)],
         );
         return snapshot;
@@ -826,6 +1279,7 @@ export async function registerPetRoutes(
       const fingerprint = hashPayload(["activity", kind, roundsCompleted]);
 
       const data = await db.transaction(async (tx) => {
+        await advisoryLock(tx, db.mode, `pet:${principal.userId}`);
         const clock = await streakClock(tx, principal);
         const receipt = (
           await tx.query<{
@@ -857,7 +1311,8 @@ export async function registerPetRoutes(
         const result = { snapshot, credited: recorded.credited };
         await tx.query(
           `INSERT INTO pet_commands(user_id, request_id, payload_hash, result)
-           VALUES ($1, $2, $3, $4)`,
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (user_id, request_id) DO NOTHING`,
           [principal.userId, requestId, fingerprint, JSON.stringify(result)],
         );
         return result;

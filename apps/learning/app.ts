@@ -42,7 +42,8 @@ import type { ContentLesson } from "./content.js";
 import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
 import { createLearningObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
-import { registerVaultRoutes } from "./vault.js";
+import { createVaultStore, registerVaultRoutes } from "./vault.js";
+import { registerVaultProgressRoutes } from "./vault-progress.js";
 import {
   registerPlacementEvidence,
   type PlacementPronunciation,
@@ -51,6 +52,7 @@ import type { SpeechProvider } from "../tutor/local-speech.js";
 import { createPlacementPronunciation } from "./placement-pronunciation.js";
 import { registerMasteryRoutes } from "./mastery.js";
 import { registerAdaptiveSessionRoutes } from "./adaptive-session.js";
+import { registerRecommenderRoutes } from "./recommender.js";
 import { registerContentTelemetryRoutes } from "./content-telemetry.js";
 import { registerTestbankRoutes } from "./testbank.js";
 import { registerSrsRoutes } from "./srs.js";
@@ -87,6 +89,11 @@ export async function createLearningApp({
   zeroStart?: { enabled: boolean };
   testbank?: { root?: string; errataPath?: string | null };
 }) {
+  const runRead: Database["query"] =
+    typeof db.queryRead === "function"
+      ? db.queryRead.bind(db)
+      : db.query.bind(db);
+  const readClient = { ...db, query: runRead };
   const repository = await createLearningRepository(
     db,
     courseCheckpoints,
@@ -111,7 +118,9 @@ export async function createLearningApp({
     authorize ?? identityValidator(secret, services?.identity),
   );
   await registerTestbankRoutes(app, db, secret, testbank);
-  registerVaultRoutes(app, secret, undefined, {
+  const vaultStore = createVaultStore();
+  await registerVaultProgressRoutes(app, db, secret, vaultStore);
+  registerVaultRoutes(app, secret, vaultStore, {
     isSourceLockedForUser: async (userId, sourceHash) => {
       const active = await db.query(
         `SELECT 1 FROM learning_mock_attempts
@@ -129,6 +138,11 @@ export async function createLearningApp({
   await registerExamDevToolsRoutes(app, db, secret, services?.identity);
   await registerMasteryRoutes(app, db, secret);
   await registerAdaptiveSessionRoutes(app, db, secret);
+  await registerRecommenderRoutes(app, db, secret, {
+    enrollZeroStart: async (principal, courseId, goal) => {
+      await repository.enroll(principal, { courseId, goals: [goal] });
+    },
+  });
   await registerContentTelemetryRoutes(app, db, secret);
   let resolvedSpeech = placement.speech;
   if (!resolvedSpeech && process.env.SPEECH_LOCAL === "1") {
@@ -860,10 +874,12 @@ export async function createLearningApp({
     "/v1/admin/courses/:id/releases/validate",
     { schema: { body: publishCurriculumSchema } },
     async (request, reply) => {
+      const principal = principalOf(request, secret);
+      requireRole(principal, "editor");
       reply.header("cache-control", "private, no-store");
       return {
         data: await repository.checkCurriculumRelease(
-          principalOf(request, secret),
+          principal,
           request.params.id,
           request.body,
         ),
@@ -1022,32 +1038,26 @@ export async function createLearningApp({
       const rangeDays =
         request.query.range === "30d" ? 30 : request.query.range === "365d" ? 365 : 90;
       const [clock, calendar, freezeRow, eventCounts, signalStats] = await Promise.all([
-        readStreakClock(db, principal),
+        readStreakClock(readClient, principal),
         streakCalendar(db, principal),
-        db
-          .query<{ available_count: number; last_used_day: string | null }>(
-            "SELECT available_count, last_used_day FROM learning_streak_freezes WHERE user_id=$1",
-            [principal.userId],
-          )
-          .then((r) => r.rows[0]),
-        db
-          .query<{ day: string; count: number }>(
-            `SELECT credit_day AS day, count(*)::int AS count
-             FROM learning_streak_events
-             WHERE user_id=$1 AND credit_day >= ((clock_timestamp() AT TIME ZONE 'UTC')::date - $2::int)::text
-             GROUP BY credit_day`,
-            [principal.userId, rangeDays + 2],
-          )
-          .catch(() => ({ rows: [] as Array<{ day: string; count: number }> })),
-        db
-          .query<{ channel: string; avg_acc: number; total: number }>(
-            `SELECT channel, avg(accuracy)::float AS avg_acc, count(*)::int AS total
-             FROM learning_skill_signals
-             WHERE user_id=$1
-             GROUP BY channel`,
-            [principal.userId],
-          )
-          .catch(() => ({ rows: [] as Array<{ channel: string; avg_acc: number; total: number }> })),
+        runRead<{ available_count: number; last_used_day: string | null }>(
+          "SELECT available_count, last_used_day FROM learning_streak_freezes WHERE user_id=$1",
+          [principal.userId],
+        ).then((r) => r.rows[0]),
+        runRead<{ day: string; count: number }>(
+          `SELECT credit_day AS day, count(*)::int AS count
+           FROM learning_streak_events
+           WHERE user_id=$1 AND credit_day >= ((clock_timestamp() AT TIME ZONE 'UTC')::date - $2::int)::text
+           GROUP BY credit_day`,
+          [principal.userId, rangeDays + 2],
+        ).catch(() => ({ rows: [] as Array<{ day: string; count: number }> })),
+        runRead<{ channel: string; avg_acc: number; total: number }>(
+          `SELECT channel, avg(accuracy)::float AS avg_acc, count(*)::int AS total
+           FROM learning_skill_signals
+           WHERE user_id=$1 AND created_at >= clock_timestamp() - make_interval(days => $2::int)
+           GROUP BY channel`,
+          [principal.userId, rangeDays],
+        ).catch(() => ({ rows: [] as Array<{ channel: string; avg_acc: number; total: number }> })),
       ]);
       const countMap = new Map<string, number>();
       for (const row of eventCounts.rows) {
@@ -1273,31 +1283,25 @@ export async function createLearningApp({
     const [enrollments, history, notes, hasSrs, hasPet] = await Promise.all([
       repository.enrollments(principal),
       repository.history(principal),
-      db
-        .query<{ target_kind: string; target_id: string; content: string; updated_at: Date }>(
-          "SELECT target_kind, target_id, content, updated_at FROM learning_notes WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 200",
-          [principal.userId],
-        )
-        .then((r) => r.rows),
+      runRead<{ target_kind: string; target_id: string; content: string; updated_at: Date }>(
+        "SELECT target_kind, target_id, content, updated_at FROM learning_notes WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 200",
+        [principal.userId],
+      ).then((r) => r.rows),
       hasMigration(db, "learning-srs-001"),
-      hasMigration(db, "learning-pet-001"),
+      hasMigration(db, "learning-pet-v1"),
     ]);
     const [srsCards, petRow] = await Promise.all([
       hasSrs
-        ? db
-            .query<{ item_id: string; card: unknown; due_at: Date; state: string }>(
-              "SELECT item_id, card, due_at, state FROM learning_srs_cards WHERE user_id=$1 ORDER BY due_at ASC LIMIT 2000",
-              [principal.userId],
-            )
-            .then((r) => r.rows)
+        ? runRead<{ item_id: string; card: unknown; due_at: Date; state: string }>(
+            "SELECT item_id, card, due_at, state FROM learning_srs_cards WHERE user_id=$1 ORDER BY due_at ASC LIMIT 2000",
+            [principal.userId],
+          ).then((r) => r.rows)
         : Promise.resolve([]),
       hasPet
-        ? db
-            .query<{ species: string; pet_name: string; bond_xp: number }>(
-              "SELECT species, pet_name, bond_xp FROM learner_pets WHERE user_id=$1",
-              [principal.userId],
-            )
-            .then((r) => r.rows[0] ?? null)
+        ? runRead<{ species: string; pet_name: string; bond_xp: number }>(
+            "SELECT species, pet_name, bond_xp FROM learner_pets WHERE user_id=$1",
+            [principal.userId],
+          ).then((r) => r.rows[0] ?? null)
         : Promise.resolve(null),
     ]);
     return {

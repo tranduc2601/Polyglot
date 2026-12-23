@@ -8,6 +8,8 @@ import {
   curriculumLessons,
   zeroStartCourses,
   zeroStartLessons,
+  vietnameseCourses,
+  vietnameseLessons,
 } from "./curriculum/index.js";
 import { withWritingProgression } from "./curriculum/writing-progression.js";
 import { withFoundationWriting } from "./curriculum/foundation-writing.js";
@@ -456,9 +458,10 @@ for (const course of courses) {
   course.description = courseDescription(course);
 }
 
-export { zeroStartCourses, zeroStartLessons };
+export { zeroStartCourses, zeroStartLessons, vietnameseCourses, vietnameseLessons };
 export const annotatedZeroStartLessons: ContentLesson[] =
   zeroStartLessons.map(withPhoneticAnnotations);
+export const annotatedVietnameseLessons: ContentLesson[] = vietnameseLessons;
 export const allCourses: Course[] = [
   ...zeroStartCourses.map((course) => ({ ...course })),
   ...courses,
