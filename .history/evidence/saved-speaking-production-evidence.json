@@ -1,0 +1,326 @@
+{
+  "verifiedAt": "2026-10-24T16:11:52.652689+00:00",
+  "classification": "progress",
+  "goalComplete": false,
+  "baseCommit": "9f63ffe0ff5bddda4e76fe6bb966f3c8326e036f",
+  "change": "Actual saved-speaking recorder supports explicit bounded server transcription without learner-machine model dependency; defaults off and requires matching external-processing consent",
+  "implementation": {
+    "selection": [
+      "off (default)",
+      "explicit local existing worker",
+      "explicit openai/key/model/positive allowance"
+    ],
+    "leftoverLocalFlagsKeysOrCacheActivate": false,
+    "launcherCachedSpeechAutoSelectionRemoved": true,
+    "migration": "conditional tutor-009",
+    "usageColumns": [
+      "day",
+      "seconds"
+    ],
+    "retentionDays": 30,
+    "audioSeconds": [
+      0.5,
+      30
+    ],
+    "charge": "ceil(validated duration) before network; first-clip guard included",
+    "refundUncertainReservation": false,
+    "monetaryBudgetOrDistributedFairnessExactlyOnceBilling": false,
+    "providerSignalMs": 12000,
+    "routeSignalMs": 18000,
+    "wholeHttpLatencySlo": false,
+    "acceptedBodyBytes": 65536,
+    "clientAutomaticUploadOrRetryAdded": false,
+    "processorBoundRemoteConsent": true,
+    "legacyAbsentProcessorDigestPreserved": true,
+    "acceptedReplayFree": true,
+    "staleProcessorStatus": 409,
+    "quotaStatus": 429,
+    "noClearSpeechStatus": 422,
+    "providerFaultStatus": 503,
+    "providerFaultCircuit": "3failures/30seconds; quotas/input/empty speech excluded",
+    "rawWavPersistedInAppDB": false,
+    "recognizedHistory": "Existing owned pinned tutor_speaking history, max100/account",
+    "pronunciationScoreInvented": false,
+    "captionSharedHelper": "Multipart/model compatibility/normalized text only; original6s/5s/24KiB/admission/circuit preserved"
+  },
+  "checks": {
+    "red": {
+      "tests": 8,
+      "pass": 0,
+      "fail": 8,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 13733.0106
+    },
+    "firstGreen": {
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 14780.8832
+    },
+    "initialAffectedBeforeExplicitLocalCase": {
+      "tests": 27,
+      "pass": 27,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 39458.6054
+    },
+    "newPolicyCases": 12,
+    "nativeSavedSpeaking": {
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 2909.0657
+    },
+    "nativeSavedProof": {
+      "startedAt": "2026-10-24T15:24:30.550Z",
+      "database": "coreqa_speaking_policy_1315074b650f",
+      "scope": "New disposable saved-speaking DB only; mocked provider transport",
+      "nativeExit": 0,
+      "lockWaitCancellation": {
+        "observedLock": true,
+        "externalCalls": 0,
+        "reservedSecondsRetained": 2
+      },
+      "independentPools": {
+        "distinctBackendPids": true,
+        "competingRequests": 8,
+        "admittedRequests": 3,
+        "admittedSeconds": 3,
+        "mockedProviderCalls": 3,
+        "realExternalProviderCalls": 0
+      },
+      "originalDatabaseOidsRetained": true,
+      "status": "passed",
+      "disposableDatabaseDropped": true,
+      "finishedAt": "2026-10-24T15:24:34.351Z",
+      "artifactDirectory": ".data/saved-speaking-production-20261024/native-3ff7b9e8"
+    },
+    "nativeCaption": {
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 3114.027
+    },
+    "nativeCaptionProof": {
+      "startedAt": "2026-10-24T15:24:35.290Z",
+      "database": "coreqa_caption_6cd7ea946a1f",
+      "scope": "New disposable native database only; external providers mocked",
+      "nativeExit": 0,
+      "nativeLockWaitCancellation": {
+        "observedLock": true,
+        "externalCalls": 0,
+        "reservedUnitsRetained": 2
+      },
+      "originalDatabaseOidsRetained": true,
+      "independentPools": true,
+      "serverClockForgedClientClockTest": true,
+      "status": "passed",
+      "disposableDatabaseDropped": true,
+      "finishedAt": "2026-10-24T15:24:38.969Z"
+    },
+    "browser": {
+      "startedAt": "2026-10-24T16:06:53.717Z",
+      "scope": "Real consent components; synthetic oscillator recording and intercepted API; no microphone/provider/user data",
+      "cases": [
+        {
+          "locale": "en",
+          "realLocalRecorder": true,
+          "cloudConsentNamed": true,
+          "automaticUploads": 0,
+          "explicitUploads": 1,
+          "boundProcessor": true,
+          "originalClipKept": true
+        },
+        {
+          "locale": "vi",
+          "realLocalRecorder": true,
+          "cloudConsentNamed": true,
+          "automaticUploads": 0,
+          "explicitUploads": 1,
+          "boundProcessor": true,
+          "originalClipKept": true
+        },
+        {
+          "locale": "zh",
+          "realLocalRecorder": true,
+          "cloudConsentNamed": true,
+          "automaticUploads": 0,
+          "explicitUploads": 1,
+          "boundProcessor": true,
+          "originalClipKept": true
+        }
+      ],
+      "processorChangeClearsConsent": true,
+      "status": "passed",
+      "finishedAt": "2026-10-24T16:07:01.763Z",
+      "artifactDirectory": "D:\\Desktop\\t-i-2\\outputs\\polyglot-platform\\.data\\saved-speaking-production-20261024\\browser-2e9b139a"
+    },
+    "browserScope": "Real UI/components/IndexedDB/PCM conversion; synthetic oscillator, forbidden device capture and intercepted API; no provider or hardware quality proof",
+    "finalFullSource": {
+      "tests": 613,
+      "pass": 611,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 572970.4525
+    },
+    "sourceConcurrency": 1,
+    "resourceAdmission": {
+      "freePhysicalGiB": 4.452106475830078,
+      "freeCommitGiB": 7.902912139892578,
+      "physicalFloorGiB": 4,
+      "commitFloorGiB": 6
+    },
+    "existingSkips": "Two checkpoint native-clock cases; unrelated native tests do not implicitly clear them",
+    "finalTypecheckExit": 0,
+    "buildExit": 0,
+    "buildSeconds": 36.26,
+    "mainChunkKB": "1626.34",
+    "warnings": [
+      "Existing chunk size warning",
+      "Vite callback timing notice"
+    ],
+    "composeConfigExit": 0,
+    "dockerStartedOrImageBuilt": false,
+    "externalProviderTransport": "Mocked; browser API intercepted",
+    "realExternalModelProviderCalls": 0,
+    "liveModelProviderHumanQualityAccepted": false
+  },
+  "selfAudit": {
+    "initialNativeAdaptation": "Copied helper initially imported wrong pronunciation module; failed before DB access, corrected import/protocol body and actual runs passed",
+    "positiveFixtureAssertionsLoosened": false,
+    "newSkips": 0,
+    "consent": "Local-only recording and remote analysis are separate; cloud provider named in3locales, processor changes clear checkbox/pending work, backend rejects missing/mismatched processor before paid work",
+    "normalization": "Discard returned scores/extra fields; reject non-string/overlong text and invalid UTF8/JSON; empty speech is uncertain, not a fabricated result"
+  },
+  "protection": {
+    "protectedPaths": 89,
+    "allHashesAndDeletionStateRetained": true,
+    "manualSHA256": "3e90f753ae29ef382c53ce5b6cef7fa90debb68530786c35dc53bf15fefc3230",
+    "noOriginalQaRestartOrMigration": true,
+    "noOriginalAccountGradeResetOrAudioEnvProducerChange": true,
+    "noModelDependencyDownloadOrLocalModelStart": true,
+    "noPaidActivationPublicDeploymentPushPurchaseOrGlobalMemoryWrite": true
+  },
+  "availability": {
+    "checkedAt": "2026-10-24T16:04:12.662Z",
+    "cases": [
+      {
+        "port": 5196,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false,
+        "savedRecognition": false
+      },
+      {
+        "port": 5196,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false,
+        "savedRecognition": false
+      },
+      {
+        "port": 5199,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false,
+        "savedRecognition": false
+      },
+      {
+        "port": 5199,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false,
+        "savedRecognition": false
+      }
+    ],
+    "runtime": [
+      {
+        "label": "p09",
+        "pid": 1684,
+        "origin": "http://127.0.0.1:5196",
+        "createdAtUtc": "2026-10-24T08:25:38.218359+00:00",
+        "ai": "off"
+      },
+      {
+        "label": "p10",
+        "pid": 17172,
+        "origin": "http://127.0.0.1:5199",
+        "createdAtUtc": "2026-10-24T08:25:41.403181+00:00",
+        "ai": "off"
+      }
+    ],
+    "postgres": {
+      "pid": 15796,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 259,
+      "live": true,
+      "createdAtUtc": "2026-10-24T08:21:29.967840+00:00",
+      "cpuSeconds": 19.171875
+    },
+    "postgresSystemId": "7693119617659604532",
+    "noRuntimeChangesThisTurn": true,
+    "noLocalModelStarted": true,
+    "usageMigration": [
+      {
+        "index": 0,
+        "tutor009Applied": false
+      },
+      {
+        "index": 1,
+        "tutor009Applied": false
+      }
+    ]
+  },
+  "codeSHA256": {
+    ".env.example": "5938688f21f2187781a8277f6b7661508990e299f2e1f2d40ff651e5556a736b",
+    "infra/compose.app.yaml": "14f97f08f4740b71eb1138fe8696a7803165db5192b3c408be4030ac6b134b0c",
+    "apps/tutor/app.ts": "a9b988f081a0a83f801e86afbc3a50e29e16016711f86b498cbc9239393da5c4",
+    "apps/tutor/caption-providers.ts": "890efa591bf364aa2b9afb100dd6c600127c1e0d1354b4563fa687605f39ce6f",
+    "apps/tutor/local-speech.ts": "816291d19533622b9109e777dfe830bcede095cc1b56c927fe5ad3736c857ae2",
+    "apps/tutor/speaking.ts": "0ab455d1e0086a9756a3a0ced6c0b958513d30f0b9efb3baefe5270e18d4ab7c",
+    "apps/tutor/speaking-provider.ts": "3eed007ed5887031acf6d94611673b182cbe9d0c6b54bcf8f4d34510fac0380a",
+    "apps/tutor/transcription.ts": "739a6674af60e6284522161931a3f2f0224a75a1ccd5abf1a941ad887a537754",
+    "apps/web/src/local-speaking.tsx": "55b62a2e7bf26c9d3449f9cbc7ed06b7926031897ccd4979811d455171c66cbb",
+    "apps/web/src/speaking-feedback.tsx": "57f415360862a6454c40b6bfaf0500303536dbdae5376830f266bca557732b78",
+    "packages/contracts/speaking-feedback.ts": "9300c1da917fd46a65f90999fd1d02d6288d155513100ee51dafb6aa01def534",
+    "packages/contracts/errors.ts": "39e72073f9612ead364aa75a96353bae35d02b42cef7fcadf69ed674d9ecb7e9",
+    "scripts/dev.mjs": "dcae9ffb0d6484004a39bbf8ce8cfc2e5ef2581bd07fa76a46a746c968fa4d04",
+    "tests/speaking-provider-policy.test.ts": "134259013edcae291066e49b0358d3bb7cb3403537ec5f0d90796f0e5fb1dc6d",
+    "tests/native/speaking-provider-policy.mts": "66272291ae06633dac582d325af85336276722ae494a16fd0ea389c93cdeb78a",
+    "tests/native/speaking-consent.mts": "6fffc53a94c24779116e0e8a7f9a8ef828e48b0c345baf479ddaa2a917a33f8b"
+  },
+  "open": [
+    "Actual provider credentials/access, chosen financial/retention/region policy and human transcription/CCquality",
+    "Hardware permissions/IME/fullscreen/mic/camera/TURN and N05calibration",
+    "Distributed concurrency/fairness/currency limits and unknown in-flight retry billing",
+    "P09/P10/P11/Eand complete goal"
+  ],
+  "sources": [
+    "https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create"
+  ],
+  "rawEvidence": ".data/saved-speaking-production-20261024 (ignored local receipts)"
+}

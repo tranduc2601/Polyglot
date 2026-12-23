@@ -1,0 +1,96 @@
+{
+  "verifiedAt": "2026-10-24T02:16:33.340788+00:00",
+  "classification": "progress",
+  "goalComplete": false,
+  "userDirection": {
+    "source": "Direct reply24/10/2026",
+    "productionFirst": true,
+    "minimizeAi": true,
+    "noUserMachineModelDependency": true,
+    "localOllamaRestoration": "stopped",
+    "exactReply": "hãy hướng tới môi trường production, lên production thì không chạy AI local được nên chú ý phần nay, hạn chế lạm dụng AI"
+  },
+  "finding": {
+    "id": "TUTOR-REMOTE-REDUNDANT-CALL",
+    "severity": "medium",
+    "status": "fixed",
+    "before": "A complete authored explanation still caused one remote-provider request",
+    "after": "Curriculum complete request and identical replay make zero provider requests; one history row",
+    "naturalAndCompoundRequestsStillRouted": true
+  },
+  "checks": {
+    "red": {
+      "tests": 2,
+      "passCount": 1,
+      "fail": 1
+    },
+    "green": {
+      "tests": 2,
+      "passCount": 2,
+      "fail": 0
+    },
+    "related": {
+      "files": 15,
+      "tests": 60,
+      "passCount": 60,
+      "fail": 0,
+      "skipped": 0,
+      "milliseconds": 38248.3261,
+      "exitCode": 0
+    },
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "buildSeconds": 23.59,
+    "chunkKB": 1624.22,
+    "existingWarnings": [
+      "chunk >500kB",
+      "callback timing"
+    ],
+    "realExternalAiCalls": 0,
+    "remoteTransportMocked": true,
+    "fullSourceBeforeProviderChange": {
+      "tests": 551,
+      "pass": 549,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 2,
+      "todo": 0,
+      "exitCode": 0,
+      "milliseconds": 279179.6511,
+      "skips": "Two native-clock cases; prior separate native evidence retained, not rerun this turn"
+    },
+    "fullSourceRerunAfterProviderChange": false
+  },
+  "productionAudit": {
+    "containerEntrypoint": "scripts/service.ts; no automatic local model launcher",
+    "remoteTutorAdapter": "existing; configured using server credentials",
+    "captionTranslation": "only local Ollama adapter today; remote production adapter still missing",
+    "globalBudget": "not implemented; current schedulers are process-local",
+    "sharedCaptionState": "not implemented; sticky routing/shared store needed before multiple replicas",
+    "livePaidProvider": "not configured or tested in this change",
+    "deployment": "not performed"
+  },
+  "preservation": {
+    "protectedExistingFiles": 32,
+    "protectedHashesUnchanged": true,
+    "unrelatedDeletedScriptStillDeleted": true,
+    "originalQaAccountsOrGradesReset": false,
+    "producerConfigAudioChanged": false,
+    "modelsOrDependenciesDownloaded": false,
+    "manualFile": {
+      "path": "D:\\Desktop\\Polyglot-kiem-tra-thu-cong.txt",
+      "backup": "D:\\Desktop\\Polyglot-kiem-tra-thu-cong-truoc-cap-nhat-20261024-Ollama.txt",
+      "beforeSha256": "66b2e977a8ea7e09d3c759a3d7dc0f191d35d8f9279b43036efb4026cb0d0cfe",
+      "afterSha256": "22f761ab707efce9793d75623b6fe7b413a39ea66abe5801b6e8ad89cdfe7e4d",
+      "originalBytesRetainedAsExactSuffix": true
+    }
+  },
+  "placementRepairCommit": "f9a203d3",
+  "plan": "docs/plans/2026-10-24-production-ai-boundaries.md",
+  "raw": ".data/goal-placement-recovery-20261024",
+  "open": [
+    "Production remote CC/ASR adapter and data-handling/provider budget decisions",
+    "Shared budget/quota before multiple replicas",
+    "P09/P10 hardware/humanCC/TURN, N05/P11/E gates"
+  ]
+}

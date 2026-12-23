@@ -1,0 +1,160 @@
+{
+  "verifiedAt": "2026-10-23T03:02:56.570Z",
+  "status": "Two current Basic FE backend-contract cases and two native application observation cases passed; physical P09/device/Cinematic acceptance remains open",
+  "frontendSourceCommit": "635e70cb46081993c2453e7b0c65c0953db3a266",
+  "frontendSourceTree": "cafc706b8a0f8f69525e44ab977a94a5ea4f8dcc",
+  "browser": "Installed Chrome156.0.8078.47 headless with disable-gpu",
+  "origin": "http://127.0.0.1:5198",
+  "ephemeralGateway": "http://127.0.0.1:4209",
+  "domainServices": "Existing owned QA4201/4202/4203 plus fixed candidateTutor4206",
+  "frontendImplementationChanged": false,
+  "sourceFilesCleanAfterRun": true,
+  "contractSmoke": {
+    "nativeExit": 0,
+    "cases": 2,
+    "proof": ".data/task5-probes/p09-current-fe-contract-1792723449811.json",
+    "receipt": ".data/task5-probes/p09-current-fe-contract-run-exit.json",
+    "checks": [
+      "Actual formal issue and root DOM fullscreen",
+      "20 question navigation buttons and A/B/C/D choices",
+      "Accepted answers survive reload; server deadline and10% fixture grade retained",
+      "Formal exam Tutor request rejected403",
+      "Real owner observation summary remains client-reported"
+    ],
+    "workspaceScreenshotsOpened": true
+  },
+  "nativeObservation": {
+    "nativeExit": 0,
+    "cases": [
+      {
+        "courseId": "en-everyday",
+        "viewportCssPixels": [
+          1280,
+          900
+        ],
+        "trustedHiddenWitnesses": 1,
+        "serverHiddenEpisodes": 1,
+        "consoleHiddenBeforeSubmit": 0,
+        "eventCount": 15,
+        "quality": "partial",
+        "meanAnswerMs": null,
+        "fullscreenExits": 1,
+        "secondTabWriterDenied": true,
+        "exactStoredBatchReplay": true,
+        "leaseReacquiredAfterReloadMs": 40174,
+        "serverClockRetained": true,
+        "gradeIndependent": true,
+        "pageErrors": [],
+        "workspaceScreenshot": ".data/task5-probes/p09-current-fe-contract-en-everyday.png"
+      },
+      {
+        "courseId": "zh-foundations",
+        "viewportCssPixels": [
+          320,
+          900
+        ],
+        "trustedHiddenWitnesses": 0,
+        "serverHiddenEpisodes": 0,
+        "consoleHiddenBeforeSubmit": 0,
+        "eventCount": 10,
+        "quality": "observed-estimate",
+        "meanAnswerMs": 1208,
+        "fullscreenExits": 1,
+        "secondTabWriterDenied": true,
+        "exactStoredBatchReplay": null,
+        "leaseReacquiredAfterReloadMs": null,
+        "serverClockRetained": true,
+        "gradeIndependent": true,
+        "pageErrors": [],
+        "workspaceScreenshot": ".data/task5-probes/p09-current-fe-contract-zh-foundations.png"
+      }
+    ],
+    "proof": ".data/task5-probes/p09-current-fe-observation-1792724471416.json",
+    "receipt": ".data/task5-probes/p09-current-fe-observation-run-exit.json",
+    "originalAssertStatementsPreserved": 20,
+    "originalExpectStatementsPreserved": 16,
+    "additionalInitialWitnessPrecondition": true,
+    "assertionsLoosened": false,
+    "syntheticVisibilityEvents": false,
+    "visibilityPropertyOverrides": false,
+    "networkFault": "English first acknowledgement aborted only after actual backend storage200; exact original event IDs/payload replayed",
+    "oldHarnessSha256": "8ec49f9a250fcbe716fcdfd18604665aa776939f3c61512cc9297d569401e24f",
+    "currentHarnessSha256": "9e60bd8fb2f7c1329f9c268c91ab60849ba952bd6eb7f8b2e616079c39afb777",
+    "nativeHookSha256": "6b269f506f01475d9c0ed4baf876087645daaefa59c74c8c9a2ae237e4a7c77a"
+  },
+  "measurementRepairs": [
+    {
+      "id": "P09-WITNESS-INIT-01",
+      "scope": "Introduced only in the new diagnostic harness, not product source",
+      "cause": "tsx serialized an inner function with __name metadata unavailable in the browser",
+      "redProof": ".data/task5-probes/p09-witness-hook-serialization-1792724020387.json",
+      "greenProof": ".data/task5-probes/p09-witness-hook-serialization-1792724087580.json",
+      "fix": "Read plain JS init content and require an initial witness before starting an assessment"
+    },
+    {
+      "id": "P09-WITNESS-UNLOAD-02",
+      "cause": "Console and exposed async binding lost the native hidden event during HTTP reload while synchronous storage retained it",
+      "reproduction": ".data/task5-probes/p09-http-reload-witness-1792724396540.json",
+      "fix": "Independent test-only synchronous localStorage witness records actual native visibilityState/isTrusted before old document destruction",
+      "applicationProof": "English stored trustedHidden1 = serverHidden1 while consoleHidden0; Chinese actual0 = server0",
+      "failedIntermediateProofs": [
+        ".data/task5-probes/p09-current-fe-observation-1792723813498.json",
+        ".data/task5-probes/p09-current-fe-observation-1792724108087.json"
+      ],
+      "originalFailureRetained": ".data/task5-probes/p09-main-browser-1792699888215.json"
+    }
+  ],
+  "admission": {
+    "startupPhysicalFloorKiB": 5242880,
+    "browserPhysicalFloorKiB": 4194304,
+    "commitFloorKiB": 6291456,
+    "beforeBrowser": {
+      "FreePhysicalMemory": 6814988,
+      "FreeVirtualMemory": 17311360
+    },
+    "floorsLowered": false,
+    "priorRefusal": ".data/task5-probes/p09-current-fe-contract-1792723214903.json"
+  },
+  "audio": {
+    "before": {
+      "producerPid": 20068,
+      "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+      "sourcePosition": 5753,
+      "publicUnchanged": true,
+      "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd"
+    },
+    "after": {
+      "producerPid": 20068,
+      "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+      "sourcePosition": 5753,
+      "publicUnchanged": true,
+      "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd"
+    },
+    "completeProducerReceiptAndPublicationPhaseChecked": true,
+    "producerRestarted": false
+  },
+  "preservation": {
+    "nativeExit": 0,
+    "proof": ".data/task5-probes/tutor-natural-postboot-existing-data-historical-after-current-fe.json",
+    "receipt": ".data/task5-probes/p09-current-fe-preservation-exit.json",
+    "fourOriginalOidsAndMigrationChecksumsRetained": true,
+    "originalDurableColumnProjectionsRetained": 53,
+    "all55OriginalValuesExact": false,
+    "originalEphemeralRateHashesUnreconstructable": 3,
+    "scope": "Same previously qualified2own quota changes and3ephemeral rate exceptions; retained original learning/grade/attempt/grant/history rows. Only normal own QA account/practice/assessment API activity."
+  },
+  "runtime": {
+    "proof": ".data/task5-probes/p09-current-fe-final-owners.json",
+    "originalQaPostgresModelWebAndCandidateBirthsUnchanged": true,
+    "ephemeralPorts5198And4209Closed": true,
+    "userFrontendNotRestarted": true,
+    "newSchemaOrMediaActivation": false
+  },
+  "limits": [
+    "Source635e70cb snapshot only; later concurrent FE edits and current Cinematic are not accepted by this run",
+    "320CSSpx is viewport testing, not Android/iOS hardware",
+    "No physical Escape/tab/minimize, native IME, permission dialogs or other-engine acceptance",
+    "Browser witness is test evidence; production observation assurance remains client-reported and never automatically changes grades or bans learners",
+    "P09/N12 stays in_progress; ordered canonicalP10/P11/E gates are not bypassed"
+  ]
+}

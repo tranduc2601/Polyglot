@@ -1,0 +1,62 @@
+{
+  "recordedAt": "2026-10-20T09:54:00Z",
+  "stage": "P09 source and bounded fixture verification; actual QA activation and full acceptance remain pending",
+  "reference": "https://fullscreen.spec.whatwg.org/",
+  "behavior": [
+    "Native requestFullscreen is invoked synchronously from the start click before issuing placement, lesson-exam, formal course checkpoint or ranked ready requests",
+    "Unsupported, refused or interrupted fullscreen produces localized validation; practice remains available",
+    "Fullscreen exit preserves answers and the running server deadline, with a localized explicit return control",
+    "Checkpoint unknown-ack recovery reads an immutable owner-and-course-bound receipt; loading the page does not POST another issue request",
+    "Observation heartbeats do not dispatch assessment-change events or trigger Tutor policy reloads",
+    "Updated paused Learning/Community nodes lazily discover an already installed observation schema while default-off nodes do not install one"
+  ],
+  "actualRedToGreen": [
+    "Pure missing fullscreen preflight and return component assertions",
+    "Three observation mutations incorrectly dispatched assessment-change events",
+    "Chrome placement issued with document.fullscreenElement false; unsupported browser issued instead of showing validation",
+    "Native checkpoint receipt GET returned 404",
+    "Native pre-migration paused node returned 503 after another node installed observation schema"
+  ],
+  "nativeCheckpointRun": ".data/task5-probes/p08-native-race-observation-paused-discovery-green-5ebfa93bacb0-exit.json",
+  "nativeCheckpointLogSha256": "4eeb725d555ee45b5346981515c6e6f54472a3393943727dfbfdce6de003144b",
+  "nativeCheckpointChecksPassed": 1,
+  "nativeCheckpointScope": "Actual checkpoint issue, owned/private read-only receipt, actual snapshot observation claim, migrated paused-node recovery, accepted saved answers, immutable grade 70 and unchanged grant. Controlled Tutor provider and fixture PCM; new isolated native database only.",
+  "browser": {
+    "engine": "Installed Google Chrome on Windows, headless, one worker, --disable-gpu",
+    "placementRegressionRun": ".data/task5-probes/p09-browser-placement-regression-exit.json",
+    "placementChecksPassed": 8,
+    "placementSeconds": 30.8,
+    "receiptRecoveryRun": ".data/task5-probes/p09-browser-checkpoint-receipt-exit.json",
+    "receiptRecoveryChecksPassed": 1,
+    "receiptRecoverySeconds": 16.8,
+    "audioOwner": "Same producer 7444/birth2026-10-20T09:38:42.407053Z remained live; no restart",
+    "resourceGuard": "Before every run at least 4GiB physical and 6GiB commit headroom; unique validated task-owned Playwright cleanup path",
+    "earlierRefusal": "One exit test launch was refused below the memory floor. A later fresh check passed the same floor before the successful three-test run.",
+    "initialRuntimeFailure": "Default downloaded Playwright shell was absent. Used the already installed Chrome executable; no browser installation."
+  },
+  "pureProtocolAndMarkupChecksPassed": 4,
+  "typescript": "Backend and frontend passed",
+  "notYetVerified": [
+    "Graphical Chrome physical Escape, real minimize, permission popup and actual OS IME",
+    "Actual mobile hardware, Safari and Firefox",
+    "Canonical Gateway/Identity browser flow and published20unit media integration"
+  ],
+  "assurance": "Fullscreen and observations are client-reported browser behavior, not server attestation of exam integrity or control of another device",
+  "p09Complete": false,
+  "currentWholePlacementBrowserRegression": {
+    "recordedAt": "2026-10-20T15:05:46.886989+00:00",
+    "proof": ".data/task5-probes/p09-browser-placement-full-eleven-exit.json",
+    "passed": 11,
+    "durationSeconds": 37.2,
+    "scope": "Whole placement component browser fixture, installed Chrome155 software rendering, one worker; controlled HTTP, not canonical QA",
+    "audio": "Exact audio7 producer23924 birth verified before/after; unchanged public manifest; no concurrent inference producer",
+    "verified": [
+      "Native fullscreen before issue and unsupported preflight without starting an exam clock",
+      "Explicit return preserves draft/deadline, monotonic private observations and bounded submit",
+      "Lost observation ack/reload stable original event identities, one writer across two real pages without answer-save blocking",
+      "Final-second answers, continuous typing saves, transport time excluded from displayed budget, late local draft retained with result validation",
+      "Read-only preparation and lost issue acknowledgement recover the original deadline without another issue"
+    ],
+    "remaining": "Physical Escape/minimize/permissions/OS IME/mobile/other engines and canonical P07/P08 integration"
+  }
+}

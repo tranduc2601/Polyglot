@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-10-23T13:48:30.687241+00:00",
+  "sourceBaseline": "75c5d0fcbec9382feb1682e35294550f67161a43",
+  "status": "two-editorial-regressions-fixed-isolated-full-source-types-build-verified",
+  "scope": "Isolated committed source; no concurrent FE or running backend acceptance",
+  "baseline": {
+    "command": "npm test",
+    "nativeExit": 1,
+    "tests": 502,
+    "pass": 498,
+    "fail": 2,
+    "skipped": 2,
+    "durationMs": 218749.5117,
+    "failures": [
+      "phonetic-annotations first preservation test: 5 !== 4",
+      "placement-options authored binding: en-c1-05-q1 has 3 rather than 4 choices"
+    ],
+    "skipReasons": [
+      "Real PostgreSQL row-lock and independent transaction clocks required",
+      "Actual PostgreSQL transaction clock boundary required"
+    ],
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "buildWarnings": [
+      "Large generated chunks",
+      "Vite prepare-out-dir callback timing"
+    ],
+    "rawDirectory": ".data/r00-evidence"
+  },
+  "findings": [
+    {
+      "id": "R03-PLACEMENT-EDITORIAL-BINDING",
+      "severity": "high",
+      "status": "fixed-in-isolated-source",
+      "cause": "The authored distractor was bound only to the original passage hash, so editorial v5 lost its fourth option.",
+      "change": "Retain the original binding and add one exact reviewed successor hash; do not relax passage/question/answer/options hashing.",
+      "review": "Assistant compared both complete passages and unchanged question; the original rationale remains applicable. Not independent pedagogical calibration.",
+      "retainedOriginalAuthoredRecords": 176,
+      "additions": [
+        {
+          "lessonId": "en-c1-05",
+          "questionId": "en-c1-05-q1",
+          "hashes": [
+            "127d880114be6f14f01b99973787c7118c9ab7830feb39c98e14974468a58a77"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "R00",
+      "severity": "medium",
+      "status": "fixed-in-isolated-source",
+      "cause": "Phonetic preservation checks compare final editorial successors to pre-editorial sources.",
+      "change": "Apply the original byte-retained preservation assertions to preEditorialLessons; add a final-publication test preserving every exact pronunciation/annotation/task/question. Existing independent editorial source/version/history tests remain unchanged."
+    }
+  ],
+  "verification": {
+    "placementAndDiagnostic": {
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0,
+      "nativeExit": 0,
+      "durationMs": 26492.9397
+    },
+    "typecheckExit": 0,
+    "prettierCheckExit": 0,
+    "originalAuthoredDataRetainedExactly": true,
+    "existingPlacementTestAssertionsUnchanged": true,
+    "fullSuiteAfterBothFixes": {
+      "command": "npm test",
+      "nativeExit": 0,
+      "tests": 504,
+      "pass": 502,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0,
+      "durationMs": 214451.1098,
+      "scope": "Isolated baseline HEAD75c5d0fc plus two fixes, not concurrent user FE or physical/native acceptance"
+    },
+    "nativeMigrationsDown": "UNVERIFIED; no down migration command; protected native databases untouched",
+    "lint": "No lint script; scoped Prettier check passed",
+    "finalTypecheck": {
+      "command": "npm.cmd run typecheck",
+      "nativeExit": 0,
+      "durationSeconds": 2.4613965999997163,
+      "startedAt": "2026-10-23T13:47:00.765620+00:00",
+      "memoryBefore": {
+        "FreePhysicalMemory": 4993156,
+        "FreeVirtualMemory": 16550832
+      }
+    },
+    "finalBuild": {
+      "command": "npm.cmd run build",
+      "nativeExit": 0,
+      "durationSeconds": 22.32079369999701,
+      "startedAt": "2026-10-23T13:47:03.574779+00:00",
+      "memoryBefore": {
+        "FreePhysicalMemory": 4993312,
+        "FreeVirtualMemory": 16559540
+      }
+    },
+    "assertionPreservationAndMutations": {
+      "allOriginalFirstTestAssertionsRetainedExactly": true,
+      "remainingOriginalTestBodiesUnchanged": true,
+      "originalFirstTestSha256": "7c3ecf6b6652aa8823abc5c6c97e1de9b2e3329b3c7ab1f97b10e46b4aeed14a",
+      "mutations": {
+        "final-annotation": {
+          "nativeExit": 1,
+          "expectedFailureDetected": true,
+          "selectedNamePattern": "pre-editorial phonetic|published editorial successors",
+          "scope": "Negative mutation probe, filtered tests; not a passing suite"
+        },
+        "pre-editorial-version": {
+          "nativeExit": 1,
+          "expectedFailureDetected": true,
+          "selectedNamePattern": "pre-editorial phonetic|published editorial successors",
+          "scope": "Negative mutation probe, filtered tests; not a passing suite"
+        }
+      }
+    },
+    "phoneticAndEditorialRelatedSuite": {
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0,
+      "nativeExit": 0,
+      "durationMs": 19853.0965
+    }
+  },
+  "selfDiscoveredErrors": [
+    {
+      "kind": "test-fixture",
+      "evidence": ".data/r00-evidence/placement-green.log",
+      "description": "Initial answer mutation selected the already-correct second choice, so it did not alter source evidence.",
+      "resolution": "Select a different answer and assert that each mutation changes the fixture; expected rejection assertions retained.",
+      "finalEvidence": ".data/r00-evidence/placement-green-v2.log"
+    },
+    {
+      "kind": "environment-admission",
+      "description": "A recovery preflight ran while final build was still finishing; 3549840KiB physical memory was below the 4194304KiB floor, so it refused before starting PostgreSQL or writing an owner record.",
+      "resolution": "Wait for the confirmed terminal build and recheck memory before recovery; never lower the floor.",
+      "databaseChanges": false
+    }
+  ],
+  "boundaries": [
+    "No source lesson/revision/history/answer/rationale/audio changes",
+    "No user FE or protected runtime changes",
+    "P09/P10 physical acceptance and N05 calibration remain open",
+    "Baseline isolated HEAD build is not current concurrent FE acceptance",
+    "Fresh OS boot15:47+07 invalidated old process IDs; QA5196/5199 currently unavailable. External manual checklist now explicitly says not to start hardware checks until fresh readiness/login proof.",
+    "Main R00 has a separate uncommitted patch from another owner; preserved, not overwritten or claimed as this verified isolated test candidate. R03 alone is integrated."
+  ],
+  "rawLogSha256": {
+    "baseline-build.log": "e0039aa8b958769780223961b1dc4a4d41ef0bd45f930db47649c00875ae415e",
+    "baseline-full-test.log": "ea6000dfd0ed004b25a73add183ec38a307ed8a854a56847d07d88ff93e38012",
+    "baseline-typecheck.log": "fd581fb5295439797167defd65925567da128559f6b6fc1ff81b81f59465b482",
+    "final-annotation.log": "ce56dbcd0dd8839f89d527446801a2b5df6e409521eae74db47ec721a09485d4",
+    "final-build.log": "eb61bb2ea263c98c697826768bb17c0c8857c3cc7b79dbb6cc858760669b808b",
+    "final-full-test.log": "602607dd2001e9f10ea80c6f77733633c1f521a069173b972ddb7390bff4d641",
+    "final-typecheck.log": "fd581fb5295439797167defd65925567da128559f6b6fc1ff81b81f59465b482",
+    "phonetics-green.log": "5da9b9c9b7ab74b392f081eb13b76f668120b4d062b775744095b6bdb88b7988",
+    "placement-green-v2.log": "55433ef12b6474ef6301aa7f662059c3c23479e6a03af380565e58d8736b8c8c",
+    "placement-green.log": "98d50524efe20fe8f224dab425bb4e17464216cab98ef6f34bae46d1d0deac6a",
+    "placement-red.log": "14e217696233f8053847e70839ed56356cb6a11c7e3724b93159c9455d848744",
+    "placement-typecheck.log": "bab9c3c12b8883371ff4dbf988213d4c0db0a21d9f3a7206f4515d30672320ae",
+    "pre-editorial-version.log": "e1f71987849c1b6e1c0361b6bc2a869e19f45be700f67816003719b112a55586"
+  },
+  "integration": {
+    "checkedAt": "2026-10-23T13:50:40.000898+00:00",
+    "head": "a50437f76bec4a8d53dcfcbf4780ddd5644fe0da",
+    "R03Integrated": true,
+    "R00IsolatedCommit": "6d20aadc",
+    "R00MainIntegration": "deferred: concurrent main test patch discovered; preserved exactly",
+    "concurrentPhoneticTestSha256": "f239912f5531732f41355ace366d0825032d7d4c826536e0d4f87ad9dba09169",
+    "concurrentFrontendDiffSha256": "ec0b0b4e22350cafde919ab7397f7b8b0d763f94a06c260d91ee2244f5623173",
+    "affectedPlacementAndLearningSourceMatchesVerifiedBranch": true
+  }
+}

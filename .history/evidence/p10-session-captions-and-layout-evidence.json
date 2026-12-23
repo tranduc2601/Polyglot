@@ -1,0 +1,363 @@
+{
+  "verifiedAt": "2026-10-23T18:32:22.805404+00:00",
+  "scope": "Current user P10 layout/session captions and representative global wrapping repair; not full project release acceptance",
+  "checks": {
+    "broadSourceBeforeLastSafetyUiFixes": {
+      "tests": 547,
+      "pass": 545,
+      "fail": 0,
+      "skipped": 2,
+      "milliseconds": 405541.7862
+    },
+    "finalAffectedSource": {
+      "tests": 26,
+      "pass": 26,
+      "fail": 0,
+      "skipped": 0
+    },
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "buildWarnings": [
+      "Main JavaScript chunk 1624.56kB; existing chunk-size and callback-timing warnings"
+    ],
+    "nativePostgresPracticeLifecycle": {
+      "tests": 5,
+      "pass": 5,
+      "originalOidsRetained": true,
+      "disposableDatabaseDropped": true
+    },
+    "globalLayoutFixtures": {
+      "cases": 36,
+      "pass": 36,
+      "notEveryLivePageProof": true
+    },
+    "p10NativeBrowserFixture": {
+      "tests": 1,
+      "pass": 1
+    },
+    "captionNativeHookFixture": {
+      "verifiedAt": "2026-10-23T18:29:12.834Z",
+      "injectedProtocol": true,
+      "noModelCalls": true,
+      "findings": [
+        {
+          "name": "processor emits exactly four seconds and suppresses silence",
+          "passed": true
+        },
+        {
+          "name": "default off, explicit voice consent, actual worklet WAV, revoke preserves capture track",
+          "passed": true
+        },
+        {
+          "name": "room change requires fresh consent without transient enable",
+          "passed": true
+        },
+        {
+          "name": "CC off resets consent and transcript; ended room clears both slots",
+          "passed": true
+        },
+        {
+          "name": "translation stays sequential and completes speaker pairs during new ASR chunks",
+          "passed": true
+        },
+        {
+          "name": "expired or revoked captions cannot return from the local translation cache",
+          "passed": true
+        },
+        {
+          "name": "translation cache expires by server time while newer speech keeps the same epoch",
+          "passed": true
+        },
+        {
+          "name": "no uncaught native browser errors",
+          "passed": true
+        }
+      ]
+    }
+  },
+  "actualTwoSessionApiPostgresRtcAsrTranslationRecording": {
+    "startedAt": "2026-10-23T18:25:06.911Z",
+    "scope": "Two isolated Chrome contexts, actual QA API/native PostgreSQL/WebRTC/MediaRecorder/IndexedDB, synthetic capture only",
+    "physicalHardwareVerified": false,
+    "cases": [
+      "isolated owners; no default capture; both explicit synthetic cameras/mics and RMS signal",
+      "same real matched room and incoming RTP audio/video on both independent sessions",
+      "actual four-second browser mic stream -> local Whisper -> local Qwen translation under both speaker panels",
+      "revoking speech-sharing removes own caption for both viewers",
+      "explicit request/peer allow/separate start; actual nonempty local clip; other account has no clip",
+      "peer revoke stops recording and prevents saving unsaved clip",
+      "delete saved clip; ending closes both peers and erases both chat caches",
+      "same pair gets new room with empty chat/CC; Skip erases second session for both and requeues once"
+    ],
+    "roomId": "8d01b7a2-f162-4b41-b636-0b0eeef03f15",
+    "rtp": [
+      {
+        "tracks": [
+          "ended",
+          "live",
+          "live"
+        ],
+        "peers": [
+          "connected"
+        ],
+        "recorders": [],
+        "bytes": 0,
+        "incoming": [
+          {
+            "kind": "audio",
+            "bytes": 3292
+          },
+          {
+            "kind": "video",
+            "bytes": 33126
+          }
+        ]
+      },
+      {
+        "tracks": [
+          "ended",
+          "live",
+          "live"
+        ],
+        "peers": [
+          "connected"
+        ],
+        "recorders": [],
+        "bytes": 0,
+        "incoming": [
+          {
+            "kind": "audio",
+            "bytes": 2994
+          },
+          {
+            "kind": "video",
+            "bytes": 11890
+          }
+        ]
+      }
+    ],
+    "captions": [
+      "Miss Lan. Allow I am a student. My name isChị Lan. Cho phép tôi là một sinh viên. Tên tôi là",
+      "I am a student. My name is Lan. Allow. I am a student.Tôi là một sinh viên. Tên tôi là Lan. Cho phép. Tôi là một sinh viên."
+    ],
+    "saved": [
+      {
+        "bytes": 5985,
+        "owner": "154a4976-9890-44ad-8fd5-8d396ca617e7",
+        "roomId": "8d01b7a2-f162-4b41-b636-0b0eeef03f15",
+        "kind": "audio"
+      }
+    ],
+    "status": "passed",
+    "finishedAt": "2026-10-23T18:26:08.976Z"
+  },
+  "realModels": {
+    "startedAt": "2026-10-23T18:08:07.778Z",
+    "realInstalledModels": true,
+    "noDownloads": true,
+    "qualityHumanAccepted": false,
+    "results": [
+      {
+        "source": "en",
+        "transcript": "Allow I am a student, my name is Lan.",
+        "translation": "Cho tôi, tôi là một sinh viên, tên tôi là Lan.",
+        "asrMs": 1924.8305,
+        "translationMs": 7396.923199999999
+      },
+      {
+        "source": "zh",
+        "transcript": "你好,我叫小明,很高兴认识你",
+        "translation": "Xin chào, tôi tên là Xiao Ming, rất vui được gặp bạn",
+        "asrMs": 1689.497300000001,
+        "translationMs": 1232.8004999999994
+      },
+      {
+        "source": "vi",
+        "translation": "I am learning English with you.",
+        "translationMs": 775.8605000000007
+      }
+    ],
+    "status": "passed",
+    "finishedAt": "2026-10-23T18:08:20.799Z"
+  },
+  "vietnamese": {
+    "verifiedAt": "2026-10-23T17:55:52.927Z",
+    "source": {
+      "courses": {
+        "en": 7,
+        "zh": 10
+      },
+      "vietnameseCourses": 0,
+      "vietnameseLessons": 0
+    },
+    "qa": {
+      "languages": [
+        {
+          "code": "en",
+          "name": "English",
+          "state": "published"
+        },
+        {
+          "code": "vi",
+          "name": "Tiếng Việt",
+          "state": "draft"
+        },
+        {
+          "code": "zh",
+          "name": "中文",
+          "state": "published"
+        }
+      ],
+      "catalog": [
+        {
+          "language": "en",
+          "courses": 21,
+          "lessons": 439
+        },
+        {
+          "language": "zh",
+          "courses": 10,
+          "lessons": 200
+        }
+      ],
+      "published": {
+        "en": 7,
+        "zh": 10
+      }
+    }
+  },
+  "preservation": {
+    "backups": 5,
+    "schemaProjections": 8,
+    "originalApplicationRowsAndColumnsRetained": true,
+    "changedOriginalTables": [
+      {
+        "target": "p09-community",
+        "table": "schema_migrations",
+        "before": 7,
+        "after": 8,
+        "allOriginalRowsPresent": true
+      },
+      {
+        "target": "p10-1",
+        "table": "schema_migrations",
+        "before": 6,
+        "after": 7,
+        "allOriginalRowsPresent": true
+      }
+    ],
+    "checkedBeforeDedicatedSyntheticAccounts": true
+  },
+  "manualFile": {
+    "path": "D:\\Desktop\\Polyglot-kiem-tra-thu-cong.txt",
+    "backup": "D:\\Desktop\\Polyglot-kiem-tra-truoc-P10-CC-20261024.txt",
+    "allOriginalBytesRetained": true,
+    "beforeSha256": "33320fd4ae2c402232d207caebe1a59367bbed9fdb3c57be9d1003ef08d38caf",
+    "afterSha256": "66b2e977a8ea7e09d3c759a3d7dc0f191d35d8f9279b43036efb4026cb0d0cfe"
+  },
+  "live": {
+    "checkedAt": "2026-10-23T18:30:46.443Z",
+    "http": [
+      {
+        "port": 5196,
+        "path": "/",
+        "status": 200
+      },
+      {
+        "port": 5196,
+        "path": "/api/v1/status",
+        "status": 200
+      },
+      {
+        "port": 5199,
+        "path": "/",
+        "status": 200
+      },
+      {
+        "port": 5199,
+        "path": "/api/v1/status",
+        "status": 200
+      }
+    ],
+    "processes": [
+      {
+        "pid": 20208,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-23T18:10:34.494307+00:00",
+        "cpuSeconds": 31.46875
+      },
+      {
+        "pid": 17684,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-23T18:18:58.802113+00:00",
+        "cpuSeconds": 47.0625
+      },
+      {
+        "pid": 19412,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-23T16:16:31.549070+00:00",
+        "cpuSeconds": 7.28125
+      },
+      {
+        "pid": 21536,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-23T18:07:29.512562+00:00",
+        "cpuSeconds": 3.421875
+      },
+      {
+        "pid": 11824,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-23T17:30:26.583601+00:00",
+        "cpuSeconds": 3.796875
+      }
+    ],
+    "labels": [
+      "p09",
+      "p10",
+      "existingPostgres",
+      "ownedModelServer",
+      "twoPhysicalWindowManager"
+    ]
+  },
+  "physicalHardwareVerified": false,
+  "turnNatVerified": false,
+  "humanCaptionQualityAccepted": false,
+  "vietnameseAsrAudioQualityVerified": false,
+  "rawReceiptsDirectory": ".data\\p10-layout-captions-20261024",
+  "failedReceiptsRetained": [
+    "actual-two-sessions-first-selector.json",
+    "actual-two-sessions-second-disclosure.json",
+    "../task5-probes/p10-layout-native-20261024.json"
+  ],
+  "finalSourceSha256": {
+    "apps/community/app.ts": "930f9339c7d38e3fd08cd3781543a57b4365d9056abc373df802fd10ef40aec3",
+    "apps/community/repository.ts": "9f763699dca688b6de8b97f0fc9f4c5b2ca7f85505277be6cf1acab4e8e5b7a9",
+    "apps/tutor/app.ts": "d3ab83465b8d5c88864834c9ede5d1672c40f2a9ac3a3fe566e4642b6d55635e",
+    "apps/tutor/room-captions.ts": "18b4a086ab952c1e1c285817a22efce3d34cdef138876fc80ab15212405676c4",
+    "apps/tutor/caption-translation.ts": "41b0c1030574cfd912dff56d16dae42a9b7d558ef40f45f640e346a23b3c19f1",
+    "apps/gateway/app.ts": "174091a20ebfb49e532f52f92c19e51f08b08553d7cd2a9a3305e871e243cd3f",
+    "apps/web/src/community.tsx": "d0e5534a62fda0cb4932819023e6772ae9eb7126f0eeb65b1c2f438f9972702a",
+    "apps/web/src/media-preflight.tsx": "6c343841fe006c204c805c5814cb2718a04cfc891f406e3ede7fb0356fe77b73",
+    "apps/web/src/media-controls.css": "b0194f23d5397b503b90600f244098b3d6538314e712d9af8c4ede0b1ba8e361",
+    "apps/web/src/layout-repairs.css": "a916cfcb29e7cd7ac0e15717a3da202d7c9e34666554db3aa0330c8bb74a45b0",
+    "apps/web/src/caption-audio.ts": "99ab71b7475b6a01f2bd58ffdc55172f14e4abbb69922a1977cf73c221194448",
+    "apps/web/src/caption-processor.js": "e834a635eb1620bfd4336caa689d95d84a14f587d6a110db4b1642d23e6a3af7",
+    "apps/web/src/use-room-captions.tsx": "cfacf0360586a8e2dda0d2e685d65061fe49638d6c5a2c0747f86c7c593cbe72",
+    "apps/web/src/room-captions.css": "41eb98e41b33ffba7e4545bc27408d5fad71c315f3e6a029930ca72ce6894296"
+  }
+}

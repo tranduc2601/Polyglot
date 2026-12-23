@@ -1,0 +1,238 @@
+{
+  "verifiedAt": "2026-10-24T09:43:07.488767+00:00",
+  "classification": "progress",
+  "goalComplete": false,
+  "findings": [
+    {
+      "id": "TUTOR-NONE-FALLTHROUGH",
+      "status": "fixed",
+      "red": "None with leftover credentials advertised live remoteAI",
+      "after": "None/off/unset always curriculum; remote additionally needs explicit mode and positive allowance"
+    },
+    {
+      "id": "DEV-MODE-AUTOSELECTION",
+      "status": "fixed",
+      "red": "No selection rewrote itself to Ollama from cached fixture; explicit local mode refused compatible reuse",
+      "after": "Local probes/startup require explicit local selection"
+    },
+    {
+      "id": "TUTOR-REMOTE-ADMISSION",
+      "status": "implemented",
+      "scope": "Shared UTC daily network-attempt ceiling for lesson and owned-document help; not currency budget"
+    },
+    {
+      "id": "TUTOR-QUOTA-CONTEXT-ERROR",
+      "status": "fixed",
+      "red": "Exhausted quota misreported as422context miss",
+      "after": "Translated429preserved; curriculum works and circuit not poisoned"
+    }
+  ],
+  "implementation": {
+    "default": "none / zero remote units",
+    "remoteOptIn": "openai + positive daily allowance + server key/model",
+    "storage": "tutor-007 / tutor_ai_daily_usage(day,requests)",
+    "reserveImmediatelyBeforeFetch": true,
+    "invalidDocumentAndPreAbortFree": true,
+    "acceptedReplayAndCompleteCurriculumFree": true,
+    "possiblyBilledFailuresRefunded": false,
+    "sharedPools": true,
+    "monetaryBudget": false,
+    "distributedFairnessOrExactlyOnceBilling": false,
+    "providerTimeoutMilliseconds": 2500,
+    "wholeHttpLatencySlo": false,
+    "localModelProbes": "mocked in owned temporary cache; no process started"
+  },
+  "checks": {
+    "initialRed": {
+      "tests": 10,
+      "fail": 9,
+      "passCount": 1,
+      "passWasFalsePositive": "Generic missing-factory assertion matched loose malformed-config predicate; strengthened before final GREEN"
+    },
+    "firstImplementation": {
+      "tests": 10,
+      "passCount": 9,
+      "fail": 1,
+      "realFailure": "422instead429"
+    },
+    "focused": {
+      "tests": 10,
+      "passCount": 10,
+      "fail": 0
+    },
+    "fullSource": {
+      "tests": 576,
+      "pass": 574,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0,
+      "todo": 0,
+      "milliseconds": 433857.9272,
+      "exitCode": 0,
+      "concurrency": 1,
+      "skips": "Existing checkpoint native-clock cases; these remain separate from new Tutor/caption native tests"
+    },
+    "nativeTutor": {
+      "tests": 8,
+      "passCount": 8,
+      "fail": 0,
+      "skipped": 0,
+      "milliseconds": 1891.6647,
+      "extraLocks": [
+        {
+          "kind": "lesson",
+          "observedLock": true,
+          "externalCalls": 0,
+          "reservedRequestsRetained": 2
+        },
+        {
+          "kind": "document",
+          "observedLock": true,
+          "externalCalls": 0,
+          "reservedRequestsRetained": 2
+        }
+      ],
+      "originalDatabaseOidsRetained": true,
+      "disposableDatabaseDropped": true
+    },
+    "captionCleanupRegression": {
+      "tests": 13,
+      "passCount": 13,
+      "extraLock": {
+        "observedLock": true,
+        "externalCalls": 0,
+        "reservedUnitsRetained": 2
+      },
+      "disposableDatabaseDropped": true
+    },
+    "initialTypecheck": "TS7016missing mjs declaration; fixed with local declaration",
+    "finalTypecheckExit": 0,
+    "buildExit": 0,
+    "buildSeconds": 21.88,
+    "mainChunkKB": "1,624.51",
+    "warnings": [
+      "Existing chunk-size warning",
+      "Vite callback timing notice"
+    ],
+    "composeStructure": {
+      "parsed": true,
+      "tutorOnly": true,
+      "defaultMode": "none",
+      "defaultAllowance": 0,
+      "existingParserNoInstall": true
+    },
+    "composeConfigExit": 0,
+    "containerImageBuilt": false,
+    "remoteTransport": "mocked",
+    "realExternalProviderCalls": 0,
+    "providerQualityAccepted": false
+  },
+  "protection": {
+    "protectedPaths": 89,
+    "allHashesRetained": true,
+    "noRealQaMigration": [
+      {
+        "index": 0,
+        "tutor007Applied": false
+      },
+      {
+        "index": 1,
+        "tutor007Applied": false
+      }
+    ],
+    "noRuntimeRestart": true,
+    "noAccountOrGradeReset": true,
+    "noPrivateEnvAudioProducerChange": true,
+    "noModelsOrDependenciesDownloaded": true,
+    "nativeHelperFailureCleanup": "Abort all controllers, close pools while mocked, restore fetch last; inferred failure risk tightened, no actual outbound leakage observed"
+  },
+  "availability": {
+    "checkedAt": "2026-10-24T09:40:13.961Z",
+    "cases": [
+      {
+        "port": 5196,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5196,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5199,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5199,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      }
+    ],
+    "runtime": [
+      {
+        "label": "p09",
+        "pid": 1684,
+        "origin": "http://127.0.0.1:5196",
+        "createdAtUtc": "2026-10-24T08:25:38.218359+00:00",
+        "ai": "off"
+      },
+      {
+        "label": "p10",
+        "pid": 17172,
+        "origin": "http://127.0.0.1:5199",
+        "createdAtUtc": "2026-10-24T08:25:41.403181+00:00",
+        "ai": "off"
+      }
+    ],
+    "postgres": {
+      "pid": 15796,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 259,
+      "live": true,
+      "createdAtUtc": "2026-10-24T08:21:29.967840+00:00",
+      "cpuSeconds": 4.09375
+    },
+    "postgresSystemId": "7693119617659604532",
+    "noRuntimeChangesThisTurn": true,
+    "noLocalModelStarted": true,
+    "usageMigration": [
+      {
+        "index": 0,
+        "tutor007Applied": false
+      },
+      {
+        "index": 1,
+        "tutor007Applied": false
+      }
+    ]
+  },
+  "manual": {
+    "path": "D:\\Desktop\\t-i-2\\polyglot-workspace\\Polyglot-kiem-tra-thu-cong.txt",
+    "sha256": "3e90f753ae29ef382c53ce5b6cef7fa90debb68530786c35dc53bf15fefc3230",
+    "writtenThisTurn": false
+  },
+  "raw": ".data/tutor-production-policy-20261024",
+  "documentation": "docs/tutor-production-policy.md",
+  "plan": "docs/plans/2026-10-24-tutor-production-policy.md",
+  "open": [
+    "Real provider access, output quality, chosen monetary/provider data-handling policy",
+    "Distributed concurrency/fairness/in-flight dedupe and paid pronunciation-assessment controls",
+    "P09/P10 physical/fullscreen/IME/camera/mic/TURN",
+    "N05/P11/E release gates"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "status": "main-owned-QA-activation-and-legacy-data-preservation-verified; canonical-workflows-and-browser-open",
+  "activatedAt": "2026-10-22T16:57:43.320807Z",
+  "sourceCommit": "e0a68e0d",
+  "runtime": { "pid": 16868, "managerPid": 15424, "publicDeployment": false, "sixReadinessStatuses": [200, 200, 200, 200, 200, 200] },
+  "flags": { "courseCheckpoints": true, "localTutor": true, "examObservations": false, "communityMedia": false, "speechInference": false },
+  "migration": { "onlyAddedVersion": "learning-010", "checksumFromVerifiedNativeFixture": true, "fourDatabaseIdentitiesPreserved": true, "otherMigrationChecksumsPreserved": true, "proof": ".data/task5-probes/p08-main-database-identities-after.json" },
+  "preservationBeforeNewLearnerActivity": { "oldTables": 22, "allOriginalColumnValuesUnchanged": true, "enrollments": 834, "results": 1143, "exactLegacyAccessGrants": 834, "newTables": 3, "checkpointReceiptsAndEvidenceEmpty": true, "before": ".data/task5-probes/p08-main-columns-before.json", "after": ".data/task5-probes/p08-main-columns-after.json" },
+  "freshBackups": { "learningSha256": "272938de4953d70b61d87aa28bc19133206c81cb5ee6524139407fb7da03dae5", "tutorSha256": "c1080c3102b64b5a0e36d134c73913ba836e30e4651e5c180f89386ca4416f41", "dumpAndListNativeExit": 0, "proof": ".data/task5-probes/p08-preactivation-backups.json" },
+  "preactivationValidation": { "sourcePassed": 94, "sourceFailed": 0, "sourceNativeOnlySkips": 2, "nativeHttpPassed": 1, "nativeRepositoryPassed": 13, "nativeUpgradeRacePassed": 1, "nativeCourseAccessPassed": 1, "nativeSkips": 0, "typesPassed": true, "canonicalReadonlyForms": 34, "canonicalReadonlyCourses": 17, "computedMinutesRange": [26, 166] },
+  "publishedAudioManifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+  "openGates": ["Canonical earned-completion to checkpoint/pass/fail/retake/grant HTTP flow", "Actual native browser, server-clock/reload/account isolation and real listening playback", "P09-P11 and E00-E06; N05 calibration remains separate"],
+  "scope": "Controlled owned local QA. Activation and original data preservation are verified; this does not certify learner proficiency, production capacity, physical media or overall goal completion."
+}

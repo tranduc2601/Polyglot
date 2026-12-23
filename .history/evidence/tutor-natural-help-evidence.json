@@ -1,0 +1,130 @@
+{
+  "verifiedAt": "2026-10-23T01:45:56.090525+00:00",
+  "status": "Two grounded Tutor natural-help defects fixed and integrated; original P09 physical/browser gate remains open",
+  "findingIds": [
+    "TUTOR-NATURAL-HELP-01",
+    "TUTOR-NATURAL-HELP-02"
+  ],
+  "before": {
+    "proof": ".data\\task5-probes\\tutor-natural-help-1792701209651.json",
+    "ordinaryVietnameseAndEnglishExerciseHelpReturned422": true,
+    "chineseSelfReferenceMisreadAsPronunciationOfWo": true
+  },
+  "fix": [
+    "Recognize bounded ordinary references to the owned exercise while preserving the natural learner request as separate text",
+    "Retrieve the actual prompt first; distractor options only supply fallback candidates",
+    "Use Intl sentence segmentation for short exact source excerpts rather than whole-passage copying",
+    "Include already retrieved authored localized guidance when a supported selection otherwise contains only target-language sentences; empty model selection remains empty",
+    "Explicit quoted word/definition requests keep their actual intent; mixed practice requests stop before foundation I am or 我 evidence fallback",
+    "No client payload, database schema, grading, exam-assistance policy, provider concurrency or dependencies changed"
+  ],
+  "sourceCandidate": "b871624394ff303f5c98c46ffc42b0c0b527276a",
+  "mainFixCommits": [
+    "5275c14dc0676e20062c0ed57129a34bf0b817c8",
+    "10e800f63ec4ae79d4258ab40ab4329a1a3e6544"
+  ],
+  "observedMainCommit": "10e800f63ec4ae79d4258ab40ab4329a1a3e6544",
+  "sourceFingerprints": {
+    "apps/tutor/providers.ts": "002517d8e607d88858d99d31eca5016f0e5f95e512cee1b6ea775813718567a7",
+    "tests/tutor-provider.test.ts": "f2c5ba6a9eb94f38158785ab64bd4e76b2ae78f85cacfbaeccedcf9d49497805"
+  },
+  "validation": {
+    "sourceTests": {
+      "files": 12,
+      "passed": 42,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": 63447.5306,
+      "receipt": ".data\\task5-probes\\tutor-natural-source-final-exit.json",
+      "logSha256": "c4334b4a494dcad734cff1754e8139f3ab73114cd8c90e1b7634020e4b105267"
+    },
+    "backendTypecheck": {
+      "nativeExit": 0,
+      "receipt": ".data\\task5-probes\\tutor-natural-main-types-exit.json"
+    },
+    "realCandidateApi": {
+      "nativeExit": 0,
+      "positiveCases": 4,
+      "negativeQuestionsPerCase": 4,
+      "proof": ".data\\task5-probes\\tutor-natural-help-1792719541824.json",
+      "receipt": ".data\\task5-probes\\tutor-natural-candidate-api-final-flow-exit.json",
+      "gatewayPort": 4207,
+      "tutorPort": 4206,
+      "actualCachedModel": "qwen3:4b-instruct",
+      "modelDigest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+      "noMocks": true,
+      "answersReadSemantically": true,
+      "wordCountsForMeasuredRouteAndLift": [
+        67,
+        13
+      ],
+      "exactReplayAndSingleScopedHistory": true,
+      "noNewHistoryForRejectedQuestions": true
+    }
+  },
+  "postbootRecovery": {
+    "observedOsBoot": "2026-10-23T08:07:22.5+07:00",
+    "oldProcessesConfirmedAbsent": true,
+    "pgProof": ".data\\task5-probes\\tutor-natural-postboot-pg-start-exit.json",
+    "postgresSystemId": "7693119617659604532",
+    "postmasterPid": 8248,
+    "postmasterBirth": "2026-10-23T01:17:50.112494+00:00",
+    "sqlStarted": "2026-10-23T01:17:50.250Z",
+    "sameFourDatabaseOids": true,
+    "noReinitializationOrRestore": true,
+    "normalWalRecoveryObserved": true,
+    "modelProof": ".data\\task5-probes\\tutor-natural-postboot-model-owner.json",
+    "fiveCachedBlobsRehashed": true,
+    "noDownloads": true,
+    "beProof": ".data\\task5-probes\\tutor-natural-postboot-be-adopted.json",
+    "originalRecoveredBePid": 10316,
+    "adoptedManagerPid": 21076,
+    "initialManagerExitedBeforeFinalReadyRecord": true,
+    "adoptionVerifiedNativeBirthAndAllFiveEndpoints": true,
+    "webProof": ".data\\task5-probes\\tutor-natural-postboot-web-owner.json",
+    "webPort": 5196,
+    "originalQaUsesPreviousFrozenProvider": true,
+    "candidateRunsSeparatelyOn4206And4207": true
+  },
+  "preservation": {
+    "proof": ".data\\task5-probes\\tutor-natural-postboot-existing-data-historical-after-candidate.json",
+    "latestPrebootSnapshot": ".data\\task5-probes\\p09-existing-data-historical-post-media-fixtures.json",
+    "strictlyRetainedDurableTableProjections": 53,
+    "originalLearningHistoryAndGradeRowsRetained": true,
+    "verifiedOwnDailyQuotaCounterChanges": [
+      {
+        "ownerId": "4634f370-7d5c-4841-9da1-8e0bc8c13030",
+        "day": "2026-10-22",
+        "before": 3,
+        "after": 5,
+        "scope": "Previously recorded own QA learner; only monotonic daily help quota counter changed during authenticated natural-language probes"
+      },
+      {
+        "ownerId": "10c52a15-6475-4806-b20c-45f1b13766fc",
+        "day": "2026-10-22",
+        "before": 4,
+        "after": 8,
+        "scope": "Previously recorded own QA learner; only monotonic daily help quota counter changed during authenticated natural-language probes"
+      }
+    ],
+    "ephemeralRateRowMembership": {
+      "status": "original-row-membership-unverified",
+      "missingOriginalDigests": [
+        "34e9d4e38cc3f8caac53ebcfecc2320aab253a1b8762e625fa52f0ed6030deea",
+        "5bffbc7b0caa13b3a08e80d9cd4e81e51e704a3e01947b4304b9249299054844",
+        "b8dd9c54ad90c49a47c07464427cb721417c6234baa7ece3a17b9f9e3ff40cde"
+      ],
+      "policySource": "apps/tutor/app.ts consumeRate deletes minute counters older than two minutes during normal help requests; original baseline only retained hashes, so their former buckets cannot be reconstructed from that baseline",
+      "scope": "This exception is limited to ephemeral tutor_help_rate; no durable learning, grades, attempts, grants, messages or history table is exempted"
+    },
+    "allOriginalValuesUnchanged": false
+  },
+  "limitations": [
+    "Current original QA5196/4200 still uses frozen42a125ec product modules; new Tutor is verified on separate4207 and in main source, not silently hot-patched into that runtime",
+    "No current Cinematic frontend, physical Escape/IME/mobile or whole-project completion claim",
+    "No general freeform/compound teaching certification or guarantee every response is concise; sample Chinese answer still repeats an authored explanation",
+    "Generic mixed requests remain fail-closed and may need a specific follow-up; explicit vocabulary questions retain prior behavior",
+    "Three original ephemeral two-minute rate-counter row hashes no longer occur; former buckets cannot be reconstructed from the hash-only baseline, so no full55table exact-value preservation claim",
+    "No public deployment, purchase, external provider/model download or global memory write"
+  ]
+}

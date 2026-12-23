@@ -1,0 +1,330 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "en-a1",
+  "sourceFile": "apps/learning/curriculum/expansion/en-a1.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/english-candidate.ts",
+  "candidateSha256": "5955f5c3c4712c7aa7d060c9be894d1b77b5703d1e4630a2c2cb3fe537e0a15b",
+  "originalLessons": 12,
+  "additionalLessons": 8,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 16,
+  "questions": 40,
+  "productiveTasks": 16,
+  "lessons": [
+    {
+      "id": "en-a1-13",
+      "position": 13,
+      "title": {
+        "vi": "Hỏi lại trước khi điền phiếu",
+        "en": "Checking an instruction before writing",
+        "zh": "填写前确认指令"
+      },
+      "words": 106,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Hỏi để làm rõ một chỉ dẫn chưa chắc chắn.",
+          "en": "Ask to clarify an instruction you are unsure about.",
+          "zh": "不确定指令时提问确认。"
+        },
+        {
+          "vi": "Nhắc lại hai thông tin và thực hiện đúng vị trí.",
+          "en": "Repeat two details and put information in the right place.",
+          "zh": "复述两条信息并填入正确位置。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Do I write my name here?"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Do I write my name here?",
+          "notation": "duː aɪ raɪt maɪ neɪm hɪr"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a1-14",
+      "position": 14,
+      "title": {
+        "vi": "Đối chiếu giá và tiền thừa",
+        "en": "Checking a price and the change",
+        "zh": "核对价格和找零"
+      },
+      "words": 99,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đối chiếu món đã chọn với đúng nhãn giá.",
+          "en": "Match a chosen item with its correct price tag.",
+          "zh": "将所选物品与正确价签对应。"
+        },
+        {
+          "vi": "Nhờ kiểm tra lại tiền thừa một cách lịch sự.",
+          "en": "Ask politely for the change to be checked.",
+          "zh": "礼貌地请对方核对找零。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The change is six dollars."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The change is six dollars.",
+          "notation": "ðə tʃeɪndʒ ɪz sɪks ˈdɑlɚz"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a1-15",
+      "position": 15,
+      "title": {
+        "vi": "Đổi kế hoạch khi trời mưa",
+        "en": "A plan for a rainy day",
+        "zh": "雨天的计划"
+      },
+      "words": 103,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Chọn địa điểm phù hợp với thời tiết và lịch rảnh.",
+          "en": "Choose a place that fits the weather and availability.",
+          "zh": "根据天气和空闲时间选择地点。"
+        },
+        {
+          "vi": "Nêu lý do đơn giản bằng because.",
+          "en": "Give a simple reason using because.",
+          "zh": "用because说明简单原因。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "We can meet in the library."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "We can meet in the library.",
+          "notation": "wiː kæn miːt ɪn ðə ˈlaɪbrɛri"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a1-16",
+      "position": 16,
+      "title": {
+        "vi": "Tìm lối vào đúng theo biển chỉ dẫn",
+        "en": "Finding the right entrance",
+        "zh": "根据标识找到正确入口"
+      },
+      "words": 105,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Hiểu biển chỉ dẫn lối vào và quy định ngắn.",
+          "en": "Understand an entrance sign and a short rule.",
+          "zh": "理解入口标识和简短规定。"
+        },
+        {
+          "vi": "Phân biệt đóng một lối vào với đóng cả tòa nhà.",
+          "en": "Distinguish one closed entrance from a closed building.",
+          "zh": "区分一个入口关闭和整栋楼关闭。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Please use the side entrance."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Please use the side entrance.",
+          "notation": "pliːz juːz ðə saɪd ˈɛntrəns"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a1-17",
+      "position": 17,
+      "title": {
+        "vi": "Sửa một chữ số khi đọc số liên lạc",
+        "en": "Correcting a digit in a contact number",
+        "zh": "纠正联系号码中的数字"
+      },
+      "words": 101,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đọc số liên lạc theo từng chữ số và kiểm tra khi được nhắc lại.",
+          "en": "Give a contact number digit by digit and check its repetition.",
+          "zh": "逐位说出联系号码并核对复述。"
+        },
+        {
+          "vi": "Chỉ rõ một chữ số cần sửa bằng not.",
+          "en": "Identify one digit to correct using not.",
+          "zh": "用not说明需要纠正的某一位数字。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The last digit is seven."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The last digit is seven.",
+          "notation": "ðə læst ˈdɪdʒɪt ɪz ˈsɛvən"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a1-18",
+      "position": 18,
+      "title": {
+        "vi": "Nhắn giáo viên khi vắng học",
+        "en": "A short absence message",
+        "zh": "给老师发请假消息"
+      },
+      "words": 105,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Viết lời nhắn ngắn nêu việc vắng học và lý do.",
+          "en": "Write a short message stating an absence and a reason.",
+          "zh": "写简短消息说明不能上课及原因。"
+        },
+        {
+          "vi": "Hỏi một thông tin cụ thể để ôn lại sau.",
+          "en": "Ask for one specific detail to support later review.",
+          "zh": "询问一条具体信息以便之后复习。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I cannot come to class today."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I cannot come to class today.",
+          "notation": "aɪ ˈkænɑt kʌm tə klæs təˈdeɪ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a1-19",
+      "position": 19,
+      "title": {
+        "vi": "Chốt một lời mời cuối tuần",
+        "en": "Agreeing on a weekend invitation",
+        "zh": "商定周末邀请"
+      },
+      "words": 104,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Trả lời lời mời bằng đồng ý hoặc đề xuất ngày khác.",
+          "en": "Respond to an invitation by accepting or suggesting another day.",
+          "zh": "接受邀请或建议另一天。"
+        },
+        {
+          "vi": "Xác nhận ngày, giờ, chỗ gặp và thời gian kết thúc.",
+          "en": "Confirm a day, meeting time, place and finishing time.",
+          "zh": "确认日期、见面时间、地点和结束时间。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Sunday is better for me."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Would you like to come?",
+          "notation": "wʊd juː laɪk tə kʌm"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a1-20",
+      "position": 20,
+      "title": {
+        "vi": "Trả lời thông tin cho học viên mới",
+        "en": "Answering a new visitor's questions",
+        "zh": "回答新学员的问题"
+      },
+      "words": 110,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tìm giờ, vị trí và thứ tự việc cần làm trong tin nhắn chào đón.",
+          "en": "Find opening hours, a location and an action order in a welcome message.",
+          "zh": "在欢迎消息中找出开放时间、位置和办事顺序。"
+        },
+        {
+          "vi": "Dùng thông tin đã đọc để trả lời câu hỏi của người mới.",
+          "en": "Use the message to answer a new visitor's question.",
+          "zh": "用读到的信息回答新来者的问题。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "First, go to reception."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The reception desk is on the left.",
+          "notation": "ðə rɪˈsɛpʃən dɛsk ɪz ɑn ðə lɛft"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

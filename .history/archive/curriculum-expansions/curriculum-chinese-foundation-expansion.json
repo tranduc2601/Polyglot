@@ -1,0 +1,767 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-foundations",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-foundations.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "5e06ce3a722bdd6acaca153f3a90981271721c49c54310b86eb8b5e1be3675d2",
+  "originalLessons": 3,
+  "additionalLessons": 17,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 34,
+  "questions": 68,
+  "productiveTasks": 53,
+  "lessons": [
+    {
+      "id": "zh-foundations-04",
+      "position": 4,
+      "title": {
+        "vi": "Bốn thanh, bốn nghĩa",
+        "en": "Four tones, four meanings",
+        "zh": "四个声调，四个意思"
+      },
+      "hanCharacters": 74,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Phân biệt bốn thanh trên cùng một âm tiết.",
+          "en": "Distinguish four tones on the same syllable.",
+          "zh": "分辨同一音节的四个声调。"
+        },
+        {
+          "vi": "Nhận ra âm nhẹ trong 妈妈.",
+          "en": "Notice the light second syllable in 妈妈.",
+          "zh": "听出妈妈的第二个轻声音节。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "马"
+        },
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "妈"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "妈，麻，马，骂。",
+          "notation": "mā má mǎ mà"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-05",
+      "position": 5,
+      "title": {
+        "vi": "Hai thanh ba đi liền",
+        "en": "Two third tones together",
+        "zh": "两个三声连着读"
+      },
+      "hanCharacters": 77,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Đọc 你好 và 很好 theo biến điệu hai thanh ba.",
+          "en": "Say 你好 and 很好 with third-tone sandhi.",
+          "zh": "按三声变调读你好、很好。"
+        },
+        {
+          "vi": "Phân biệt dấu thanh gốc với cách đọc nối.",
+          "en": "Separate citation-tone notation from connected pronunciation.",
+          "zh": "区分本调标注与连读。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "你"
+        },
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "好"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "你好。很好。",
+          "notation": "nǐ hǎo hěn hǎo"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-06",
+      "position": 6,
+      "title": {
+        "vi": "Có bật hơi và ít bật hơi",
+        "en": "More and less aspiration",
+        "zh": "送气与不送气"
+      },
+      "hanCharacters": 75,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Phân biệt b/p và d/t bằng luồng hơi.",
+          "en": "Distinguish b/p and d/t through aspiration.",
+          "zh": "用气流区别b/p、d/t。"
+        },
+        {
+          "vi": "Chọn đúng giấy hoặc vé khi nghe.",
+          "en": "Choose paper or a ticket from spoken instructions.",
+          "zh": "听指令选白纸或票。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "八"
+        },
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "大"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "八，怕。大，他。",
+          "notation": "bā pà dà tā"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-07",
+      "position": 7,
+      "title": {
+        "vi": "Âm mũi n và âm bên l",
+        "en": "Nasal n and lateral l",
+        "zh": "鼻音与边音"
+      },
+      "hanCharacters": 78,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nhận ra n và l có đường thoát hơi khác nhau.",
+          "en": "Recognize different airflow paths for n and l.",
+          "zh": "认识n、l不同的气流通道。"
+        },
+        {
+          "vi": "Dùng 来 để trả lời lời gọi đơn giản.",
+          "en": "Use 来 in a simple response to a call.",
+          "zh": "用来回应简单招呼。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "来"
+        },
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "你"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "你来。我来了。",
+          "notation": "nǐ lái wǒ lái le"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-08",
+      "position": 8,
+      "title": {
+        "vi": "Đầu lưỡi phía trước và phía sau",
+        "en": "Front and back tongue-tip sounds",
+        "zh": "平舌与翘舌"
+      },
+      "hanCharacters": 78,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Phân biệt nhóm z/c/s với zh/ch/sh qua vị trí đầu lưỡi.",
+          "en": "Distinguish z/c/s from zh/ch/sh through tongue-tip position.",
+          "zh": "从舌尖位置区别z/c/s与zh/ch/sh。"
+        },
+        {
+          "vi": "Sửa nhầm số lượng bằng 不是…是….",
+          "en": "Correct a quantity with 不是…是….",
+          "zh": "用不是……是……澄清数量。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "四"
+        },
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "十"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "四，十。是四个。",
+          "notation": "sì shí shì sì gè"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-09",
+      "position": 9,
+      "title": {
+        "vi": "j/q/x và âm ü",
+        "en": "j/q/x and rounded ü",
+        "zh": "j/q/x与撮口音"
+      },
+      "hanCharacters": 81,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nhận ra j/q/x kết hợp âm ü dù viết u.",
+          "en": "Recognize the ü vowel after j/q/x despite written u.",
+          "zh": "知道j/q/x后写u时仍是ü音。"
+        },
+        {
+          "vi": "Hỏi và trả lời đi đâu bằng 去.",
+          "en": "Ask and answer where someone is going using 去.",
+          "zh": "用去问答去向。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "去"
+        },
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "女"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "去，需。女，去。",
+          "notation": "qù xū nǚ qù"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-10",
+      "position": 10,
+      "title": {
+        "vi": "Âm cuối n và ng",
+        "en": "Final n and ng",
+        "zh": "前鼻音与后鼻音"
+      },
+      "hanCharacters": 75,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "So sánh cách kết thúc âm n và ng.",
+          "en": "Compare final n and ng articulation.",
+          "zh": "比较n、ng韵尾的收音。"
+        },
+        {
+          "vi": "Nói họ và sửa một tên nghe nhầm.",
+          "en": "Give a surname and correct a misheard name.",
+          "zh": "说姓氏并纠正误听。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "林"
+        },
+        {
+          "tier": "glyph",
+          "optional": false,
+          "model": "成"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "陈，成。林，零。",
+          "notation": "chén chéng lín líng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-11",
+      "position": 11,
+      "title": {
+        "vi": "Đếm sách và chọn số lượng",
+        "en": "Counting books and choosing a quantity",
+        "zh": "数书与确认数量"
+      },
+      "hanCharacters": 80,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đếm từ một đến mười và đọc số lượng sách.",
+          "en": "Count from one to ten and read quantities of books.",
+          "zh": "数一到十，并说书的数量。"
+        },
+        {
+          "vi": "Dùng 两本 thay cho 二本 trong tình huống này.",
+          "en": "Use 两本 rather than 二本 in this context.",
+          "zh": "在本场景中用两本。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "两本书"
+        },
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "三本书"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "一，二，三，四，五，六，七，八，九，十。",
+          "notation": "yī èr sān sì wǔ liù qī bā jiǔ shí"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-12",
+      "position": 12,
+      "title": {
+        "vi": "Đọc ngày và hẹn lại",
+        "en": "Reading a date and checking a plan",
+        "zh": "读日期与核对安排"
+      },
+      "hanCharacters": 76,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đọc ngày theo thứ tự tháng rồi ngày.",
+          "en": "Read dates with month before day.",
+          "zh": "按先月后日的顺序读日期。"
+        },
+        {
+          "vi": "Nhận ra và sửa nhầm 六 với 八 trên thẻ.",
+          "en": "Identify and correct 六 versus 八 on a date card.",
+          "zh": "发现并纠正日期卡上的六、八误读。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "六月八日"
+        },
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "八月六日"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "六月八日。六，八。",
+          "notation": "liù yuè bā rì liù bā"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-13",
+      "position": 13,
+      "title": {
+        "vi": "Nhãn đồ dùng trong lớp",
+        "en": "Labels on classroom objects",
+        "zh": "教室里的物品标签"
+      },
+      "hanCharacters": 76,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nối nhãn chữ với sách, bút chì và cốc.",
+          "en": "Match written labels to books, a pencil and a cup.",
+          "zh": "把书本、铅笔、杯子的标签和实物对应。"
+        },
+        {
+          "vi": "Làm theo yêu cầu 请拿… mà không chọn vật bị phủ định.",
+          "en": "Follow 请拿… without choosing the negated object.",
+          "zh": "按请拿……取物，排除被否定的物品。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "书本"
+        },
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "铅笔"
+        },
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "杯子"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "书本，铅笔，杯子。",
+          "notation": "shū běn qiān bǐ bēi zi"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-14",
+      "position": 14,
+      "title": {
+        "vi": "Đọc thẻ tên và xác nhận",
+        "en": "Reading and checking a name card",
+        "zh": "读姓名卡并确认"
+      },
+      "hanCharacters": 77,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tách họ và tên trên thẻ tên ngắn.",
+          "en": "Separate surname and given name on a short name card.",
+          "zh": "分清短姓名卡上的姓与名。"
+        },
+        {
+          "vi": "Hỏi có phải đúng người và xác nhận bằng 是/不是.",
+          "en": "Check a person's identity with 是/不是.",
+          "zh": "用是、不是核对身份。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "王安"
+        },
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "李林"
+        },
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "姓名"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "王安。李林。你是王安吗？",
+          "notation": "wáng ān lǐ lín nǐ shì wáng ān ma"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-15",
+      "position": 15,
+      "title": {
+        "vi": "Trái, phải và hai chỉ dẫn",
+        "en": "Left, right and two-step directions",
+        "zh": "左右与两步指令"
+      },
+      "hanCharacters": 77,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phân biệt chữ 左 và 右 trong chỉ đường.",
+          "en": "Distinguish 左 and 右 in directions.",
+          "zh": "在指路中分辨左、右。"
+        },
+        {
+          "vi": "Làm theo hai bước 先…再….",
+          "en": "Follow a two-step 先…再… instruction.",
+          "zh": "执行先……再……的两步指令。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请向左走。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请看右边。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "左，右。先向左走，再看右边。",
+          "notation": "zuǒ yòu xiān xiàng zuǒ zǒu zài kàn yòu biān"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-16",
+      "position": 16,
+      "title": {
+        "vi": "Người, miệng và thành phần chữ",
+        "en": "Person, mouth and character components",
+        "zh": "人与口的字形部件"
+      },
+      "hanCharacters": 90,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tìm 人/亻 và 口 trong những ví dụ đã học.",
+          "en": "Find 人/亻 and 口 in the taught examples.",
+          "zh": "在已学例字中找人/亻、口。"
+        },
+        {
+          "vi": "Dùng thành phần làm mẹo nhớ thay vì suy nghĩa chắc chắn.",
+          "en": "Use components as memory aids without certain meaning guesses.",
+          "zh": "用部件辅助记忆，不机械猜义。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我是学生。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我吃米饭。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "人，口。你，吃。",
+          "notation": "rén kǒu nǐ chī"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-17",
+      "position": 17,
+      "title": {
+        "vi": "Khung bao và chữ miệng",
+        "en": "Enclosing frame and mouth",
+        "zh": "围字框与口字"
+      },
+      "hanCharacters": 92,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phân biệt chữ 口 với khung bao trong 回/国.",
+          "en": "Distinguish 口 from the enclosing frame in 回/国.",
+          "zh": "分辨口字与回、国的围字框。"
+        },
+        {
+          "vi": "Theo mẫu nét của chữ hoàn chỉnh khi viết tay.",
+          "en": "Follow whole-character stroke models for handwriting.",
+          "zh": "手写时跟完整字的笔顺范例。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我回家。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "这是中国。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "口，回，国。我回家。",
+          "notation": "kǒu huí guó wǒ huí jiā"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-18",
+      "position": 18,
+      "title": {
+        "vi": "Hẹn buổi nào, lúc mấy giờ",
+        "en": "Which part of the day and what time",
+        "zh": "约定时段与时间"
+      },
+      "hanCharacters": 77,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phân biệt 上午 và 下午 trong lịch hẹn.",
+          "en": "Distinguish 上午 and 下午 in appointments.",
+          "zh": "在约定中分清上午、下午。"
+        },
+        {
+          "vi": "Nhắc lại ngày, giờ và nơi để xác nhận.",
+          "en": "Repeat day, time and place to confirm.",
+          "zh": "复述日期、时间和地点来确认。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "明天下午三点见。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "在图书馆门口见。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "明天下午三点。明天见。",
+          "notation": "míng tiān xià wǔ sān diǎn míng tiān jiàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-19",
+      "position": 19,
+      "title": {
+        "vi": "Nghe chưa rõ thì hỏi lại",
+        "en": "Asking again when speech is unclear",
+        "zh": "没听清时请重说"
+      },
+      "hanCharacters": 76,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Xin nhắc lại bằng 请再说一遍.",
+          "en": "Request repetition with 请再说一遍.",
+          "zh": "用请再说一遍请求重说。"
+        },
+        {
+          "vi": "Xác nhận số phòng theo từng chữ số.",
+          "en": "Confirm a room number digit by digit.",
+          "zh": "逐位复述并确认房间号。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请再说一遍。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "二零三，对吗？"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "请再说一遍。二零三，对吗？",
+          "notation": "qǐng zài shuō yī biàn èr líng sān duì ma"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-foundations-20",
+      "position": 20,
+      "title": {
+        "vi": "Tin nhắn ngắn, làm đủ bước",
+        "en": "A short message, every step",
+        "zh": "读短消息，完成每一步"
+      },
+      "hanCharacters": 82,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tìm đúng thời gian, địa điểm và đồ dùng trong tin nhắn.",
+          "en": "Find the time, place and items in a short message.",
+          "zh": "从短消息中找时间、地点和物品。"
+        },
+        {
+          "vi": "Gõ hoặc viết câu trả lời ngắn, rồi đọc thành tiếng.",
+          "en": "Type or handwrite a short reply, then read it aloud.",
+          "zh": "打字或手写简短回复，再朗读。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "收到，明天下午三点见。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我带两本书和一支笔。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "收到，明天下午三点见。",
+          "notation": "shōu dào míng tiān xià wǔ sān diǎn jiàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

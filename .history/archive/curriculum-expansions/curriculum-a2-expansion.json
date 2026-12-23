@@ -1,0 +1,335 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "en-a2",
+  "sourceFile": "apps/learning/curriculum/expansion/en-a2.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/english-candidate.ts",
+  "candidateSha256": "37fbb32d42ef77c3e202942fcce0d14357aca49c6af4559636af4fa595ea322d",
+  "originalLessons": 12,
+  "additionalLessons": 8,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 16,
+  "questions": 48,
+  "productiveTasks": 17,
+  "lessons": [
+    {
+      "id": "en-a2-13",
+      "position": 13,
+      "title": {
+        "vi": "Xin thông tin cụ thể về đơn hàng chậm",
+        "en": "Requesting an update on a late delivery",
+        "zh": "询问延迟配送的具体情况"
+      },
+      "words": 144,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Mô tả sự chậm trễ bằng thông tin đã xác nhận.",
+          "en": "Describe a delay using confirmed information.",
+          "zh": "用已确认的信息描述延迟。"
+        },
+        {
+          "vi": "Hỏi tình trạng, thời gian dự kiến và mốc cập nhật cụ thể.",
+          "en": "Ask for status, an expected time and a specific update deadline.",
+          "zh": "询问状态、预计时间和具体回复时限。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The headphones have not arrived yet."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Could you give me an update?",
+          "notation": "kʊd juː ɡɪv miː ən ˈʌpdeɪt"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a2-14",
+      "position": 14,
+      "title": {
+        "vi": "Thói quen trước đây và hiện tại",
+        "en": "A past habit and life now",
+        "zh": "过去的习惯与现在的生活"
+      },
+      "words": 142,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Dùng used to cùng động từ nguyên dạng để nói thói quen cũ.",
+          "en": "Use used to with a base verb to describe an old habit.",
+          "zh": "用used to加动词原形描述过去的习惯。"
+        },
+        {
+          "vi": "Đối chiếu với hiện tại mà không khái quát quá mức.",
+          "en": "Contrast the present without overgeneralizing.",
+          "zh": "对比现在，同时避免过度概括。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I used to take the bus."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I used to take the bus.",
+          "notation": "aɪ juːst tə teɪk ðə bʌs"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a2-15",
+      "position": 15,
+      "title": {
+        "vi": "Hướng dẫn dùng đèn đọc sách",
+        "en": "Explaining a reading lamp's controls",
+        "zh": "说明阅读灯的操作方法"
+      },
+      "words": 142,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Giải thích các bước điều khiển từ một hướng dẫn cụ thể.",
+          "en": "Explain control steps from a particular instruction card.",
+          "zh": "根据具体说明卡解释操作步骤。"
+        },
+        {
+          "vi": "Phân biệt hành động ngắn với hành động có thời lượng.",
+          "en": "Distinguish a brief action from an action held for a duration.",
+          "zh": "区分短暂动作与持续一定时间的动作。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Hold the button for two seconds."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Press the button once.",
+          "notation": "prɛs ðə ˈbʌtən wʌns"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a2-16",
+      "position": 16,
+      "title": {
+        "vi": "Đổi chuyến theo thông báo tàu",
+        "en": "Choosing a connection after a train notice",
+        "zh": "根据列车变更通知选择换乘"
+      },
+      "words": 145,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Kết hợp giờ đến mới với thời gian chuyển sân ga.",
+          "en": "Combine a revised arrival time with platform transfer time.",
+          "zh": "结合新到达时间和换站台所需时间。"
+        },
+        {
+          "vi": "Chọn chuyến khả thi thay vì chỉ nhìn giờ chạy sớm nhất.",
+          "en": "Choose a feasible connection rather than only the earliest departure.",
+          "zh": "选择赶得上的车，而不只看最早发车时间。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I will take the eleven o'clock train."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The train leaves from platform three.",
+          "notation": "ðə treɪn liːvz frəm ˈplætfɔrm θriː"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a2-17",
+      "position": 17,
+      "title": {
+        "vi": "Hỏi đúng chỗ chưa hiểu",
+        "en": "Asking a precise learning question",
+        "zh": "准确地提出学习问题"
+      },
+      "words": 148,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Trích đúng câu và nêu phần gây khó khi xin trợ giúp.",
+          "en": "Quote the sentence and identify the difficult part when requesting help.",
+          "zh": "求助时引用原句并指出具体难点。"
+        },
+        {
+          "vi": "Phân biệt khoảng thời gian với mốc bắt đầu trong ví dụ.",
+          "en": "Distinguish a duration from a starting point in the examples.",
+          "zh": "在例句中区分时长与起始时间。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I have waited for two hours."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I have waited for two hours.",
+          "notation": "aɪ hæv ˈweɪtɪd fɔr tuː aʊɚz"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a2-18",
+      "position": 18,
+      "title": {
+        "vi": "Một lời hứa có điều kiện",
+        "en": "A conditional promise for a shared task",
+        "zh": "共同任务中的有条件承诺"
+      },
+      "words": 150,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Nêu điều kiện và kết quả hứa làm bằng if.",
+          "en": "State a condition and a promised result using if.",
+          "zh": "用if说明条件和承诺的结果。"
+        },
+        {
+          "vi": "Xác định cả thời hạn lẫn phạm vi của một lời hứa.",
+          "en": "Identify both the deadline and scope of a promise.",
+          "zh": "识别承诺的期限与范围。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "If you send it, I will check it."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "If you send it, I will check it.",
+          "notation": "ɪf juː sɛnd ɪt aɪ wɪl tʃɛk ɪt"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a2-19",
+      "position": 19,
+      "title": {
+        "vi": "Đọc đánh giá dịch vụ có chọn lọc",
+        "en": "Comparing service reviews carefully",
+        "zh": "审慎比较服务评价"
+      },
+      "words": 154,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Dẫn lại ý kiến của người đánh giá mà không biến thành kết luận chung.",
+          "en": "Report a reviewer's opinion without turning it into a universal conclusion.",
+          "zh": "转述评价者意见而不将其变成普遍结论。"
+        },
+        {
+          "vi": "So sánh độ mới của thông tin và xác định điều cần hỏi thêm.",
+          "en": "Compare how recent information is and identify what still needs checking.",
+          "zh": "比较信息新旧并确定还需核实的问题。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "One reviewer says the service is slow."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "One review says the service is slow.",
+          "notation": "wʌn rɪˈvjuː sɛz ðə ˈsɝvɪs ɪz sloʊ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-a2-20",
+      "position": 20,
+      "title": {
+        "vi": "Kết hợp hai nguồn để viết email đi học",
+        "en": "A practical email from two short sources",
+        "zh": "根据两份简短资料写出行邮件"
+      },
+      "words": 154,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Ghép thông tin chi phí, giờ đến và yêu cầu từ hai nguồn.",
+          "en": "Combine fare, arrival and event requirements from two sources.",
+          "zh": "结合两份资料中的费用、到达时间和活动要求。"
+        },
+        {
+          "vi": "Soạn email ngắn có đề xuất cùng các chi tiết được nguồn hỗ trợ.",
+          "en": "Write a short email containing a suggestion and supported details.",
+          "zh": "写出包含建议及有资料支持细节的简短邮件。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Take the six-dollar bus and bring a notebook."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Hi Kim, I suggest the bus because it costs six dollars. It reaches the station at nine ten. We can walk to the venue and register from nine thirty. Please bring a notebook. See you there."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The bus is cheaper than the train.",
+          "notation": "ðə bʌs ɪz ˈtʃiːpɚ ðæn ðə treɪn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

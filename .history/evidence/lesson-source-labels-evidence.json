@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-10-19T14:00:37.939744+00:00",
+  "baseCommit": "322451eb",
+  "scope": "Learner-facing reference names and section heading; immutable lesson metadata and links retained",
+  "changes": [
+    "Four exact official source URLs receive concise VI/EN/ZH interface labels",
+    "Reference heading uses References/Nguồn tham khảo/参考资料",
+    "Unknown titles retain original attribution"
+  ],
+  "red": "Unit helper absent; real native EN/ZH page assertions failed on legacy authoring titles. After link fix, native assertions also exposed Authoring references in the heading; heading corrected in all3locales.",
+  "verification": {
+    "sourceTests": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "durationMs": 435.4554,
+      "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-7-source-labels-green.log"
+    },
+    "native": {
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 16.2,
+      "scope": "English+Chinese lesson, eachVI/EN/ZH UI at375x812; original version,text,sourcearray,href and sourcecount equal before/after",
+      "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-7-source-labels-native-green.log"
+    },
+    "mainTypecheck": "passed after actual first Chinese2draft resolved its import",
+    "webTypecheck": "passed",
+    "build": {
+      "seconds": 22.2,
+      "javascriptKB": 539.95,
+      "gzipKB": 171.15,
+      "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-7-source-labels-build.log"
+    },
+    "publicBuildGitIntegrity": {
+      "verifiedAt": "2026-10-19T13:59:26.866804+00:00",
+      "manifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+      "sourceAssets": 3267,
+      "referencedPublicBuildGitFiles": 6535,
+      "bytes": 1912998125,
+      "nonAudioPublicBuildFiles": 108,
+      "audioChanged": false,
+      "privateDataTracked": false
+    }
+  },
+  "screenshots": [
+    "docs/screenshots/lesson-sources-en-everyday-en-375.png",
+    "docs/screenshots/lesson-sources-en-everyday-vi-375.png",
+    "docs/screenshots/lesson-sources-en-everyday-zh-375.png",
+    "docs/screenshots/lesson-sources-zh-1-en-375.png",
+    "docs/screenshots/lesson-sources-zh-1-vi-375.png",
+    "docs/screenshots/lesson-sources-zh-1-zh-375.png"
+  ],
+  "visualReview": "All6 section screenshots inspected; localized names wrap and keep ordinary bibliographic links, no authoring heading/note visible",
+  "preservation": "No release,lessonrevision,sourcehash,sourceURL,audio,grading or exam payload changed. No backend restart or migration. Unknown/credited resource titles are not rewritten.",
+  "limits": "This is targeted UI/source/native/build evidence. Full232source pass predates this fix; Chinese2 authoring currently1of10uncommitted with intentional batch gate incomplete. No new whole-goal completion claim."
+}

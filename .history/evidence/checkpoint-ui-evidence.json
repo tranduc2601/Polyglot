@@ -1,0 +1,16 @@
+{
+  "recordedAt": "2026-10-20T14:54:39.749288+00:00",
+  "proof": ".data/task5-probes/p09-browser-checkpoint-all-source-flows-exit.json",
+  "passed": 5,
+  "durationSeconds": 20.3,
+  "scope": "Actual installed software-rendered Chrome component/UI protocol, mocked HTTP; not canonical QA or live model/Gateway browser proof",
+  "verified": [
+    "Fullscreen preflight and listening-only formal exam; failed result and exact-source remediation at320px",
+    "Lost start acknowledgement recovers persisted immutable receipt after reload without another issuePOST",
+    "VI/EN/ZH UI keeps the course-language question and pre-issued duration",
+    "Assisted practice binds selected question to owned attempt, clears previous chat, and uses correct locale",
+    "Explicit dated placement reuse avoids another assessment or fabricated lesson completions"
+  ],
+  "resourceGuard": "Fresh4GiB physical/6GiB commit floor, one worker, unique validated path, sole audio7 PID/birth unchanged before and after",
+  "canonicalP08Complete": false
+}

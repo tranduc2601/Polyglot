@@ -1,0 +1,124 @@
+{
+  "stage": "P10 source/native loopback and actual authenticated Practice UI saved AUDIO+VIDEO contributors verified; physical/motion/TURN/full-app/canonical gates open",
+  "source": "apps/web/src/room-peer.ts",
+  "tests": "tests/room-peer.test.ts",
+  "actualRedToGreen": [
+    "Missing peer factory produced seven failures before implementation",
+    "Repeated remote audio tracks remained live0stops instead of expected1; replacement now releases prior same-kind owned remote track"
+  ],
+  "checks": {
+    "peerCases": 14,
+    "combinedAffectedCases": 27,
+    "combinedDurationMs": 1093.5066,
+    "backendFrontendTypes": "exit0",
+    "diffCheck": "exit0"
+  },
+  "verified": [
+    "Explicit live stream and receive choices determine two native transceiver directions; initial inactive state cannot infer device permission",
+    "Offer/answer uses native local-description generation; polite collision delegates implicit rollback; impolite collision ignores offer and associated ICE until accepted answer",
+    "Early ICE waits for remote description; outgoing signal gets immutable UUID and exact target epoch; foreign/malformed/changed-body signals fail closed",
+    "Exact duplicate accepted identity does not repeat native side effects;32pending per inbound/outbound queue and128accepted connection-lifetime signals bound memory/work",
+    "One applying publish update plus latest desired snapshot coalesces rapid choices; close suppresses late async native output and removes callbacks",
+    "Owned remote tracks are stopped on close/replacement; local capture ownership stays with capture owner; projection follows local receive choice",
+    "Authenticated send failure returns generic validation instead of private native SDP/candidate/IP error text"
+  ],
+  "reference": "https://www.w3.org/TR/webrtc/#perfect-negotiation-example",
+  "limits": [
+    "Original controlled peer tests alone did not prove native ICE/DTLS/codecs/glare; later actual two-page native loopback transport and authenticated Practice UI/HTTP/nativePG integration passed in their linked scoped evidence.",
+    "Exact UI-saved AUDIO and VIDEO blobs contain both synthetic participant sources; actual physical devices/OS dialogs/unplug/mobile/SafariFirefox/TURN/cross-network/motion/full-app/canonical acceptance remain open.",
+    "No server/provider purchased/deployed; STUN/TURN credentials/configuration have separate contract-only evidence, not a successful real relay call.",
+    "Main QA flags/migrations remain off; N13 and ordered P07-P11 acceptance remain incomplete."
+  ],
+  "n13Complete": false,
+  "nativeTwoPageAttempt": {
+    "recordedAt": "2026-10-20T18:57:17.370Z",
+    "proof": ".data/task5-probes/p09-browser-native-peer-two-page-first-exit.json",
+    "nativeExit": 1,
+    "passed": 0,
+    "failed": 1,
+    "caseSeconds": 5.7,
+    "scope": "Actual two pages in one installed Chrome, native RTCPeerConnection, native getUserMedia with Chrome fake camera/mic, in-memory relay, no ICE servers",
+    "observedBeforeFailure": [
+      "Both peers emitted offers and reached connected with live remote audio/video tracks and no reported helper error",
+      "Full bidirectional nonzero inbound RTP assertion did not pass within5seconds"
+    ],
+    "cause": "Not yet established; no helper fix or native connectivity acceptance claimed",
+    "nextDiagnostic": "Tracked fixture keeps relay active during RTP polling and checks BOTH endpoints before either closes; safe stats only, no SDP/candidate/IP output",
+    "nextRun": "p09-run-preflight-browser.ps1 -Phase native-peer-two-page-diagnostic -Pattern 'native two-page peers' -TestFile media-native-transport.spec.ts",
+    "rerunStatus": "Corrected diagnostic now passed; original first-failure cause was not separately isolated and no speculative peer implementation fix was made",
+    "limits": [
+      "First fixture closed first page before checking second, corrected fixture ordering without weakening media assertions; this alone is not established as the first failure cause",
+      "No actual product UI/account signaling HTTP, two separate networks, TURN, physical webcam/mic, recording bytes or production capability follows"
+    ]
+  },
+  "nativeTwoPageDiagnostic": {
+    "proof": ".data/task5-probes/p09-browser-native-peer-two-page-diagnostic-exit.json",
+    "nativeExit": 0,
+    "sourceHeadAtRecord": "4a9e457cdd39fdfa1dfe9b0a2ff6cc66f0e39938",
+    "oneWorkerSoftwareChrome": true,
+    "beforeFreePhysicalKiB": 4955528,
+    "beforeFreeCommitKiB": 12374884,
+    "sameAudioProducerBeforeAfter": true,
+    "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-native-peer-two-page-diagnostic.log",
+    "logSha256": "cd75d96fec4d1dcfed8f6de44dd2e569dc2f6af366650f3785a4b3b72d9fba94",
+    "passed": 1,
+    "suiteSeconds": 16.6,
+    "caseSeconds": 1.1,
+    "verified": [
+      "Two actual pages/native RTCPeerConnection with fake native camera/mic, simultaneous offers, connected/current two live remote kinds and no helper error",
+      "Actual nonzero inbound RTP audio AND video on BOTH endpoints while relay continues",
+      "Both peer transports and all owned local/remote tracks ended after explicit cleanup"
+    ],
+    "limits": [
+      "Local native host connection and in-memory signaling only; no actual account HTTP signaling UI, physical devices, cross-network/TURN or production throughput acceptance",
+      "Original first test failure preserved; later fixture correction success does not isolate which earlier fixture defect caused the first failure"
+    ]
+  },
+  "nativeScopedControlFollowup": {
+    "proof": ".data/task5-probes/p09-browser-native-peer-scoped-control-first-exit.json",
+    "passed": 1,
+    "nativeExit": 0,
+    "suiteSeconds": 12.9,
+    "caseSeconds": 1.3,
+    "baseHead": "7dc92d33a46d88fdf50c9cfc5a4d3d9b182d5863",
+    "actualTestSha256": "c23d9c98f8e8c23341c9a8e8301b3d20a7f063c567d201f1fc648ebea30f1c38",
+    "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-native-peer-scoped-control-first.log",
+    "logSha256": "2ea739b7d61eb1505424599e26720e31a5b689c60eb8927fac75781e03ce554a",
+    "beforeFreePhysicalKiB": 7663364,
+    "beforeFreeCommitKiB": 15853052,
+    "sameAudioProducerBeforeAfter": true,
+    "scope": "Actual two-page native RTCPeerConnection/fake-device media AND negotiated RTCDataChannel: both-direction nonzero inbound audio/video; scoped request revoke delivered once in EACH direction, duplicate native send ignored by receiver; both channels/transports/tracks cleanly closed. In-memory signaling/current-epoch fixture; no actual HTTP room UI/recorder integration or cross-network/TURN/physical-device guarantee."
+  },
+  "recordedRtpAudioContributorFollowup": {
+    "evidence": "media-recording-graph-evidence.json#rtpAudioContributorFollowup",
+    "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-audio-playback-sink-exit.json",
+    "nativeExit": 0,
+    "scope": "One installed Chrome, two pages, actual production peer/native loopback RTP, in-memory signaling. After original both-kind RTP checks, replace negotiated audio senders with distinct local440Hz/remote997Hz sources. Record at pageA through unchanged production graph and native codec, decode and measure both plus each-source-only negative controls. Recording graph release preserves both live inputs. Existing simultaneous offers, both native recording-revoke directions/dedupe and full local/remote cleanup still passed. Not authenticated HTTP consent/full app, physical speech quality, remote video pixels, TURN/cross-network/mobile/canonical acceptance. Strengthened existing case, not an additional unique case."
+  },
+  "recordedRtpVideoContributorFollowup": {
+    "evidence": "media-recording-graph-evidence.json#rtpVideoContributorFollowup",
+    "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-video-live-frames-exit.json",
+    "nativeExit": 0,
+    "scope": "Existing native two-page simultaneous-offer/both-kind RTP/bidirectional revoke+dedupe/cleanup case strengthened with synthetic red landscape local and blue portrait remote RTP senders. Actual unchanged production graph -> native MediaRecorder -> codec bytes -> video decode/seek0.3s -> RGB samples proves both contributors and aspect boxing; remote-only recording independently lacks red contributor. Audio local/remote frequency negative controls also pass in same run. Original preview/remote tracks stay live after graph release; both endpoint original+calibration tracks ended and both calibration AudioContexts closed on teardown. In-memory signaling/loopback fixture, not authenticated HTTP UI or physical camera/speech/TURN/cross-network/mobile/motion fidelity/canonical acceptance. Not a new unique case."
+  },
+  "authenticatedUiAudioContributorFollowup": {
+    "evidence": "media-browser-integration-evidence.json#authenticatedUiAudioContributorFollowup",
+    "proof": ".data/task5-probes/p08-native-race-media-http-contributors-diagnostic-ebe6aa8416f4-exit.json",
+    "nativeExit": 0,
+    "scope": "Existing actual two-account Practice UI, real Gateway/Identity/Community HTTP/nativePG/nativeRTC, explicit mutual consent and Start, UI Stop and explicit browser Save. Exact owned saved blob decoded for accountA440Hz and accountB997Hz via RTP, with absent677Hz control. Exact owner/room/request/revision verified against recording-time read-only DB snapshot. Second VIDEO peer-revoke <=3s/no unsaved Save/prior audio preserved/Delete/Leave/ranked rows unchanged still pass. One strengthened existing case, not an additional unique case. Not full-app login/nav, physical speech/camera/TURN/cross-network/mobile/authenticated-video-contributor/motion/canonical acceptance."
+  },
+  "sourceCheckpointStage": "P10 source native peer negotiation owner, controlled platform-shaped fixtures only",
+  "limitsAtSourceCheckpoint": [
+    "Controlled Peer and EventTarget fixtures do not establish actual native ICE/DTLS/codecs/media, browser permissions, actual glare timing or two-browser connectivity",
+    "Authenticated polling, conservative lease renewal/expiry, UI, capture lifecycle integration, recording control message, recorder bytes and local clip storage remain pending",
+    "Construction must be called only after explicit Connect; this source has not yet been wired into the product UI",
+    "STUN/TURN configuration and cross-network relay remain unverified; no server/provider was purchased or deployed",
+    "Main QA flags and migrations remain off; N13 and ordered P07-P11 acceptance remain incomplete"
+  ],
+  "authenticatedUiVideoContributorFollowup": {
+    "evidence": "media-browser-integration-evidence.json#authenticatedUiVideoContributorFollowup",
+    "proof": ".data/task5-probes/p08-native-race-media-http-video-contributors-9d99cc6ac28c-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual authenticated two-account Practice UI/HTTP/nativePG loopback saved AUDIO spectral and VIDEO RGB/aspect contributor proof; synthetic native inputs, not physical/TURN/cross-network/motion/canonical acceptance."
+  }
+}

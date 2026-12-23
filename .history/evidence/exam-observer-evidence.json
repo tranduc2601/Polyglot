@@ -1,0 +1,113 @@
+{
+  "recordedAt": "2026-10-20T14:52:03.073096+00:00",
+  "stage": "P09 source integration; browser end-to-end acceptance remains pending",
+  "sourceChecksPassed": 28,
+  "sourceDurationMs": 448.6362,
+  "typescript": "Backend and frontend passed after observer integration",
+  "implemented": [
+    "Account/resource/question bound observer wired to placement, course checkpoint, lesson exam and Community ranked forms",
+    "Ranked requests use Community routes and storage rather than Learning",
+    "Only native visibility and fullscreen events; no blur-to-hidden inference, typed answers, clipboard, other-site data or client wall-clock authority",
+    "Question revisits, initial visibility, bounded heartbeat once per minute, lease renewals at most every ten seconds",
+    "Unknown-ack snapshots retain exact event IDs; stored old epochs are retried sealed and never written with a new monotonic clock",
+    "Submit telemetry flush waits at most 800ms; telemetry failure cannot indefinitely block grading",
+    "Logout invalidates in-flight responses and clears only that account's observation packets while retaining answer drafts and other accounts",
+    "Long suspension records bounded dropped telemetry instead of throwing during cleanup or fabricating time"
+  ],
+  "redToGreen": [
+    "Missing native-event observer factory",
+    "Long suspension cleanup threw Invalid observation event",
+    "Missing account-wide observation cleanup helper"
+  ],
+  "alreadyPassingAddedRegression": "Logout while replaying an older epoch already passed on its first run; no product fix or RED-to-GREEN is claimed for this case.",
+  "browser": {
+    "firstAttempt": "Refused below the memory floor; no browser acceptance claimed",
+    "postRebootRed": ".data/task5-probes/p09-browser-observer-red-postboot-exit.json",
+    "postRebootRedFinding": "No observation batches were emitted before the integration existed",
+    "integrationRun": ".data/task5-probes/p09-browser-observer-green-exit.json",
+    "integrationRunExit": 1,
+    "integrationRunFinding": "The test received an initial observation batch, then timed out looking for Get result. The actual normal submit button is Submit; the fixture selector was corrected afterward.",
+    "correctedFixtureRerun": ".data/task5-probes/p09-browser-observer-corrected-exit.json: 1/1 passed in 14.2s after actual audio6 terminal failure freed model resources",
+    "completePlacementRegression": ".data/task5-probes/p09-browser-observer-summary-regression-exit.json: 9/9 passed in 26.0s; one software-rendered Chrome worker, validated unique output path, fresh 5779668KiB physical memory, audio6 verified terminal both before and after",
+    "resourceState": "The initial run passed the existing launch floor. Physical memory later fell below it while an unrelated WSL VM consumed about 5.5GiB; that workload was not changed. No causal claim about the browser failure is made.",
+    "reloadAndTwoPages": {
+      "proof": ".data/task5-probes/p09-browser-observer-reload-two-pages-corrected-exit.json",
+      "passed": 2,
+      "durationSeconds": 17.4,
+      "verified": [
+        "Lost acknowledgement then actual reload replays identical old event IDs, sequence, elapsed and payload; legitimate native unload hidden/fullscreen events may extend the sealed batch",
+        "Controlled server event map deduplicates original events without changing them; old writer conflict does not block answer save or grade100; issued deadline unchanged",
+        "Two real pages in the same browser context share one account/resource and controlled server writer lease; one accepted writing epoch, other receives409; each page saves its selected answer independently",
+        "No answer text in observation packets"
+      ],
+      "initialRun": ".data/task5-probes/p09-browser-observer-reload-two-pages-exit.json: 1/2 passed; reload assertion wrongly required whole batch equality although native unload legitimately appended a hidden event",
+      "correction": "Retained exact comparison of every original event; separately allows only legitimate native hidden/fullscreen-exit suffix; server asserts identical payload for every duplicate ID. No product code changed for this test correction.",
+      "boundaries": "Actual browser pages and DOM/fullscreen; mocked HTTP lease/store. Actual native lease race evidence is separate; this is not canonical Gateway browser proof."
+    }
+  },
+  "postRebootNativeRegression": {
+    "run": ".data/task5-probes/p08-native-race-postboot-observation-adapters-86c1eccc963b-exit.json",
+    "checksPassed": 6,
+    "logSha256": "25656f3289818ed3c4158d5b3724c90d860040386e922e8926b1cd57edd5fd32",
+    "runnerSha256": "9afe59b3fe1098f28875366eab193c30e2fd165362aa2d7958f8d551043464bd",
+    "ownedClusterPid": 19136,
+    "existingDatabasesPreserved": true,
+    "scope": "New native fixture database only; separate domain schemas and controlled identities, not live Gateway/Identity integration"
+  },
+  "remaining": [
+    "Missing/drop/reload/two-tab/logout/real IME browser matrix",
+    "Retention and review/appeal workflow",
+    "Admin review interface and native/network integration of the new learner result summary",
+    "Actual QA activation after P07/P08 preservation gates"
+  ],
+  "learnerSummary": {
+    "implemented": "Placement, lesson-exam, course-checkpoint and ranked results show observed elapsed time separately from active time, nullable mean, hidden/fullscreen episode counts and per-question time in all three UI locales. Labels identify estimates and missing timing; no grade consequence or cheating assertion.",
+    "sourceChecks": "3 RED-to-GREEN cases: missing localized summary, independent mean/active values, malformed/null/nonfinite/over-capacity response guard",
+    "fixtureCorrection": "The finite-duration fixture originally retained eventCount0 while claiming four seconds active. It was corrected to include real observations; product did not fabricate zero for absent timing.",
+    "browserLimits": "The complete browser run includes result rendering and the private-event flow, but does not assert every new statistic or real Gateway/Identity data. Backend summary/grade behavior has separate native evidence."
+  },
+  "p09Complete": false,
+  "supportMatrix": "docs/exam-observation-support.md",
+  "currentWholePlacementBrowserRegression": {
+    "recordedAt": "2026-10-20T15:05:46.886989+00:00",
+    "proof": ".data/task5-probes/p09-browser-placement-full-eleven-exit.json",
+    "passed": 11,
+    "durationSeconds": 37.2,
+    "scope": "Whole placement component browser fixture, installed Chrome155 software rendering, one worker; controlled HTTP, not canonical QA",
+    "audio": "Exact audio7 producer23924 birth verified before/after; unchanged public manifest; no concurrent inference producer",
+    "verified": [
+      "Native fullscreen before issue and unsupported preflight without starting an exam clock",
+      "Explicit return preserves draft/deadline, monotonic private observations and bounded submit",
+      "Lost observation ack/reload stable original event identities, one writer across two real pages without answer-save blocking",
+      "Final-second answers, continuous typing saves, transport time excluded from displayed budget, late local draft retained with result validation",
+      "Read-only preparation and lost issue acknowledgement recover the original deadline without another issue"
+    ],
+    "remaining": "Physical Escape/minimize/permissions/OS IME/mobile/other engines and canonical P07/P08 integration"
+  },
+  "sealedEpochTransientRetryFollowup": {
+    "recordedAt": "2026-10-20T15:34:24.998979+00:00",
+    "actualRed": "New pure test observed oldCalls1 instead of2 after a restored sealed packet received temporary429 on its first replay; recover had already marked itself done",
+    "fix": "Keep recovery pending when a restored epoch send fails transiently. Next existing tick rereads and retries original IDs/sequence/elapsed/payload. Definitive closed/retained/unknown-epoch refusals still clear obsolete packets.",
+    "combinedSourcePassed": 38,
+    "combinedSourceDurationMs": 1146.9208,
+    "typescript": "Backend and frontend passed",
+    "browserTest": "tests/e2e/placement-timing.spec.ts lost observation acknowledgement case now adds429 on the first restored send and requires the next ten-second tick to retry the identical batch",
+    "newBrowserRun": "Not yet run: current physical memory below unchanged4GiB guard while sole audio8 worker is active. Existing11case browser proof predates this additional outage assertion and one-line recovery fix.",
+    "changesDeadlineOrGrade": false
+  },
+  "restoredEpochTemporaryPressureFollowup": {
+    "recordedAt": "2026-10-20T18:52:05.957Z",
+    "sourceCommit": "eb07e43e",
+    "proof": ".data/task5-probes/p09-browser-observer-old-epoch-pressure-audio9-exit.json",
+    "nativeExit": 0,
+    "passed": 1,
+    "durationSeconds": 24.1,
+    "caseSeconds": 12.1,
+    "browser": "Installed Chrome155 single software-rendered worker",
+    "physicalHeadroomKiB": 4549604,
+    "commitHeadroomKiB": 14258632,
+    "exactAudio9BirthLiveBeforeAndAfter": true,
+    "verified": "Lost observation acknowledgement survives reload, first restored send429, next10second tick retries same epoch/event IDs/sequence/elapsed/body; existing answer and submit remain independent of old writer lease",
+    "limits": "Mocked HTTP observation protocol in native Chrome. Actual physical Escape/minimize/IME/mobile/SafariFirefox and canonical P07/P08/P09 acceptance remain pending."
+  }
+}

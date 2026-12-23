@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "en-b2",
+  "sourceFile": "apps/learning/curriculum/expansion/en-b2.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/english-candidate.ts",
+  "candidateSha256": "ab413bae5eb61310fc9cfaddad38946c04506f87039cf2068a1c8f2797655fbe",
+  "originalLessons": 12,
+  "additionalLessons": 8,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 16,
+  "questions": 64,
+  "productiveTasks": 24,
+  "lessons": [
+    {
+      "id": "en-b2-13",
+      "position": 13,
+      "title": {
+        "vi": "Đọc thông số theo nhu cầu thực tế",
+        "en": "Reading specifications against a real need",
+        "zh": "按实际需求解读产品规格"
+      },
+      "words": 313,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đối chiếu điều kiện đo thông số với nhu cầu sử dụng.",
+          "en": "Compare specification test conditions with actual use requirements.",
+          "zh": "对照规格测试条件与实际需求。"
+        },
+        {
+          "vi": "Khuyến nghị sản phẩm có điều kiện và nêu phép thử còn thiếu.",
+          "en": "Make a conditional recommendation and identify a missing test.",
+          "zh": "提出有条件的推荐并指出待补测试。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The recommendation depends on a successful classroom trial."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "I recommend borrowing the RoomTalk Go before approving a purchase. The centre needs four hours away from a socket, a wired connection to its existing laptop and a manageable load for one volunteer. At one hundred and ten dollars with the cable included, this model fits the connection requirement and leaves ten dollars within the stated budget. The Mini is lighter and has a lower headline price. However, its necessary adapter raises the total to one hundred and twenty-five dollars, and the required software has not been tested on our laptop. Its eight-hour battery claim also comes from specified settings rather than our classroom. The second model is therefore a stronger trial candidate, although its extra weight deserves attention. During the loan, we should test spoken-word clarity in a noisy room, battery endurance and carrying comfort with the usual books. If any required criterion fails, we should keep looking. This recommendation supports a trial, not an unconditional order."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "We should test the claim before we commit.",
+          "notation": "wi ʃʊd tɛst ðə kleɪm bɪˈfɔr wi kəˈmɪt"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b2-14",
+      "position": 14,
+      "title": {
+        "vi": "Hai email, một lịch họp",
+        "en": "Two emails, one meeting schedule",
+        "zh": "两封邮件与同一会议安排"
+      },
+      "words": 337,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Hợp nhất lịch và email theo phạm vi thẩm quyền.",
+          "en": "Reconcile schedules and emails by the sender's decision scope.",
+          "zh": "按发件人决策范围核对日程与邮件。"
+        },
+        {
+          "vi": "Tóm tắt điều thay đổi và điều giữ nguyên.",
+          "en": "Summarize changed and unchanged instructions.",
+          "zh": "概括已更改与保持不变的指令。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Only the location has changed; the time and deadline remain unchanged."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Hello everyone. Please keep Thursday's original two-to-three afternoon slot for the review. The confirmed location is now Room Two, not Room Four or Room Seven. The building assistant correctly reported that Room Four would be unavailable for lighting repairs and suggested Room Seven after three. However, that suggestion concerned room availability; it did not approve a new meeting time. The forwarded subject line created the confusion. Sara has clarified that moving to three would exclude a remote participant with a fixed appointment. She has therefore reserved Room Two for our original slot. The online link is unchanged, and short reports are still due at noon on Wednesday. Please check the updated calendar invitation issued by Sara and amend the location in your notes. If you cannot see that invitation, or its details differ from this message, ask Sara for confirmation before changing your plans. Thank you for checking both the time and the room."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Only the location has changed.",
+          "notation": "ˈoʊnli ðə loʊˈkeɪʃən hæz tʃeɪndʒd"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b2-15",
+      "position": 15,
+      "title": {
+        "vi": "Kết quả đi cùng nhau chưa chứng minh nguyên nhân",
+        "en": "Association is not proof of cause",
+        "zh": "相关结果不等于因果证明"
+      },
+      "words": 333,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Phân biệt chênh điểm cuối với chênh mức tiến bộ.",
+          "en": "Distinguish final-score gaps from differences in gains.",
+          "zh": "区分最终分差与进步幅度差。"
+        },
+        {
+          "vi": "Giới hạn kết luận khi có tự chọn nhóm và dữ liệu thiếu.",
+          "en": "Limit conclusions when selection and missing data affect a comparison.",
+          "zh": "在自选组与缺失数据下限定结论。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The observed association does not establish a causal effect."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "The fictional reading study found an association between discussion attendance and improvement, but it did not establish a causal benefit. Eighteen discussion participants completed both tests, with their average rising from sixty-four to seventy-two. The independent group's twenty learners improved from sixty to sixty-six. Thus, the difference in gains was two points, rather than the six-point difference between final averages. Several limitations affect the interpretation. Participants selected their own groups, so motivation or available time may have influenced both participation and outcomes. Discussion participants also reported more outside reading, which the study could not separate from the meetings. Two discussion participants missed the final test after their work shifts changed; their results remain unknown, not zero. Some learners valued feeling more confident when explaining passages, and that experience should not be dismissed. A follow-up should record practice consistently, compare like measures and report missing data. For now, the observed pattern supports further investigation rather than a guaranteed improvement claim."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The evidence suggests a link, not a guarantee.",
+          "notation": "ðə ˈɛvɪdəns səˈdʒɛsts ə lɪŋk nɑt ə ˌɡærənˈti"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b2-16",
+      "position": 16,
+      "title": {
+        "vi": "So số đếm, tỉ lệ và điều kiện đo",
+        "en": "Comparing counts, rates and measurement conditions",
+        "zh": "比较计数、比例与测量条件"
+      },
+      "words": 346,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Chọn mẫu số đúng để so mức sử dụng.",
+          "en": "Choose an appropriate denominator for a use comparison.",
+          "zh": "选择合适分母比较使用情况。"
+        },
+        {
+          "vi": "Viết mô tả số liệu giả định mà không suy người dùng hay nhân quả vượt nguồn.",
+          "en": "Describe fictional data without inventing user counts or causal effects.",
+          "zh": "描述虚构数据而不虚构独立人数或因果作用。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Total visits increased, whereas the hourly rate remained constant."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Both fictional reading rooms recorded more visits after the campaign, although the measures show different patterns. East rose from one hundred to one hundred and thirty visits, a thirty per cent increase. West rose from two hundred to two hundred and twenty, an increase of ten per cent. However, East's opening time also expanded from ten to thirteen hours. Consequently, its rate remained at ten visits per hour, whereas West's increased from ten to eleven across unchanged opening hours. The combined total grew by fifty visits from a base of three hundred, approximately sixteen point seven per cent. Averaging the two percentage increases would incorrectly produce twenty per cent because the starting totals differ. Additional East visits may still represent valuable access, even without an hourly rise. The counts are visits, not unique readers, and the report covers only two Saturdays. More observations and information about other local conditions are needed before crediting the campaign with either change."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The rate remained constant, whereas the total increased.",
+          "notation": "ðə reɪt rɪˈmeɪnd ˈkɑnstənt wɛrˈæz ðə ˈtoʊtəl ɪnˈkrist"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b2-17",
+      "position": 17,
+      "title": {
+        "vi": "Phản hồi khiếu nại với biện pháp có giới hạn",
+        "en": "Responding to a complaint with a bounded remedy",
+        "zh": "以有边界的方案回应投诉"
+      },
+      "words": 348,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phân biệt lời xin lỗi, biện pháp và cam kết chờ duyệt.",
+          "en": "Distinguish an apology, a remedy and a decision awaiting approval.",
+          "zh": "区分道歉、补救与待批决定。"
+        },
+        {
+          "vi": "Đề xuất phản hồi tương xứng, không tự hứa vượt quyền.",
+          "en": "Propose a proportionate response without making unauthorized promises.",
+          "zh": "提出相称处理而不越权承诺。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The request has been referred to the manager for approval."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Dear Daniel, thank you for sending the course reference, payment confirmation and your earlier assignment email. I have checked our records and can confirm that the final two sessions were cancelled and that your fifth-week work has not yet received feedback. I am sorry both for the interruption and for the unclear update about replacement dates. I understand that this has made childcare arrangements difficult. We have arranged for your outstanding assignment to be reviewed by Friday. I have also referred a proposed thirty-dollar refund to the manager, representing two of the six equally priced sessions. This remains a proposal because I do not have authority to approve payments. The manager will decide on the request by Friday, and I will contact you separately with the outcome and any processing details. The usefulness of the earlier classes does not remove the need to address the missing sessions. Thank you for giving us the opportunity to resolve the specific issues you have raised."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I can confirm the review, but approval is pending.",
+          "notation": "aɪ kæn kənˈfɜrm ðə rɪˈvju bʌt əˈpruvəl ɪz ˈpɛndɪŋ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b2-18",
+      "position": 18,
+      "title": {
+        "vi": "Tổng hợp hai quan điểm về học số",
+        "en": "Synthesizing two views on digital learning",
+        "zh": "综合数字学习的两种观点"
+      },
+      "words": 349,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Tổng hợp lợi ích và điều kiện mà không dựng đối lập giả.",
+          "en": "Synthesize benefits and conditions without inventing a false opposition.",
+          "zh": "综合益处与条件而不制造虚假对立。"
+        },
+        {
+          "vi": "Quy nguồn phát biểu và tách đề xuất khỏi kết quả đã xác minh.",
+          "en": "Attribute statements and separate a proposal from verified outcomes.",
+          "zh": "注明发言来源并区分提案与已验证结果。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The speakers agree on the potential benefit but raise different conditions."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Elena and Ravi address different aspects of digital practice rather than simply taking opposite sides. Elena describes how immediate hints may reduce waiting and help a learner make another attempt. Ravi accepts the possible benefit but asks whether shared devices and weak connections prevent equal participation. He also warns that a successful assisted record should not automatically be treated as evidence of independent mastery. Both speakers support familiar-language explanations alongside visible target-language tasks, and neither claims that every automated answer is reliable. A reasonable follow-up would test a limited set of checked hints, offer low-data materials and provide opportunities to use shared computers. It should distinguish assisted practice from a later task completed without hints and give learners a way to report unclear explanations. This remains a proposal, not a verified outcome. Evaluation should consider actual access and explanation quality as well as response speed, while preserving the potential learning benefit that motivated the trial."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The proposal could help, provided access is fair.",
+          "notation": "ðə prəˈpoʊzəl kʊd hɛlp prəˈvaɪdɪd ˈæksɛs ɪz fɛr"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b2-19",
+      "position": 19,
+      "title": {
+        "vi": "Từ tin nhắn vội sang bản tin chuyên nghiệp",
+        "en": "From a rushed message to a professional briefing",
+        "zh": "把匆忙消息改写为专业简报"
+      },
+      "words": 342,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Chuyển tin nhắn mơ hồ thành bản tin có dữ kiện, hành động và hạn cập nhật.",
+          "en": "Turn a vague message into a briefing with facts, action and an update time.",
+          "zh": "把模糊消息改为含事实、行动与更新时间的简报。"
+        },
+        {
+          "vi": "Giữ rõ tính khẩn và bất định trong giọng chuyên nghiệp.",
+          "en": "Preserve urgency and uncertainty in professional register.",
+          "zh": "在专业语域中保留紧迫与不确定。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Four files remain unavailable, and the cause is under investigation."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "At ten past ten, thirty-six of the forty submitted course files were available. The original transfer completed thirty-four files and failed on six. A manual retry restored two, leaving four still unavailable. The transfer log does not identify the cause. Although the new tool was introduced yesterday, that timing alone does not establish responsibility, so the cause remains under investigation. I am prioritizing the four outstanding files and will identify the affected materials for the teaching team. I will send another progress update at ten twenty, including any unresolved items. This is an update commitment, not a guarantee that all transfers will be repaired by then. Teachers need the complete set by ten thirty and should have a fallback using the materials already available if the remaining files cannot be restored in time. Please use these confirmed figures for planning rather than the earlier description of a few missing files. Further conclusions about the cause should wait for evidence."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I will report progress, even if the issue remains unresolved.",
+          "notation": "aɪ wɪl rɪˈpɔrt ˈprɑɡrɛs ˈivən ɪf ðə ˈɪʃu rɪˈmeɪnz ˌʌnrɪˈzɑlvd"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b2-20",
+      "position": 20,
+      "title": {
+        "vi": "Chọn ưu tiên bằng tiêu chí và ngoại lệ",
+        "en": "Prioritizing with criteria and exceptions",
+        "zh": "依据标准与例外确定优先事项"
+      },
+      "words": 354,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Bảo vệ lựa chọn ưu tiên theo mục đích, tiền và giờ.",
+          "en": "Defend a priority choice against purpose, money and time criteria.",
+          "zh": "按目的、资金与时间标准论证优先选择。"
+        },
+        {
+          "vi": "Giữ ngoại lệ và rà soát mà không phủ nhận nhu cầu chưa chọn.",
+          "en": "Allow exceptions and review without dismissing unselected needs.",
+          "zh": "保留例外与复核，不否定未选需求。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The combined pilot fits the budget and addresses unmet access needs."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "I support combining the printed packs with the morning study group for the one-week pilot. The two proposals cost eighty dollars each and require one and two volunteer hours respectively, so their combined cost and time fit the club's limits exactly. The main reason is the access criterion agreed before the decision. Pack applicants report unreliable home connections, while morning applicants work during current evening provision. The additional conversation session has more expressions of interest and should remain a future option. However, its applicants can already use a regular weekday session, so popularity alone does not override the stated priority. We should not add twelve and eight and report twenty unique beneficiaries because the request groups may overlap. The committee should explain these reasons, check who actually gains access and review the result after the week. Members need a route to correct misunderstood circumstances, and urgent needs outside the two categories should receive separate consideration rather than automatic rejection."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Given these limits, we should review the decision after the pilot.",
+          "notation": "ˈɡɪvən ðiz ˈlɪmɪts wi ʃʊd rɪˈvju ðə dɪˈsɪʒən ˈæftər ðə ˈpaɪlət"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

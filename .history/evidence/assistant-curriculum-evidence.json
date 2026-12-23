@@ -1,0 +1,45 @@
+{
+  "scope": "P07 assistant release adapter checkpoint; not P07 completion",
+  "source": {
+    "passed": 211,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 186837.5295
+  },
+  "nativePostgres": {
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "freshDatabases": 3,
+    "durationMs": 5277.0295,
+    "limits": "Learning and Tutor real; independent matchmaking policy and ASR substituted. No ASR calibration or human voice quality claim."
+  },
+  "browser": {
+    "passed": 4,
+    "failed": 0,
+    "durationSeconds": 47.2
+  },
+  "typechecks": {
+    "main": 0,
+    "web": 0
+  },
+  "migration": {
+    "tutor005Checksum": "1ec694e10e86a924f037d415398c536ff92115b9ff15677d347ba2bb91cd8ced",
+    "unchangedLegacyTables": 9,
+    "originalThreads": 53,
+    "originalMessages": 68,
+    "backupSha256": "a70a2c7b0d61ccbb85df10faa2526c5ae94f9449baa3ec9252ae7c763092c33f"
+  },
+  "build": {
+    "seconds": 16.87,
+    "unchangedReferencedAudioFiles": 6535,
+    "audioBytes": 1912998125,
+    "manifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546"
+  },
+  "pending": [
+    "171 substantive additional lessons",
+    "final full audio export/validation/atomic publication",
+    "actual learner-accessible >=340 lessons",
+    "P08-P11"
+  ]
+}

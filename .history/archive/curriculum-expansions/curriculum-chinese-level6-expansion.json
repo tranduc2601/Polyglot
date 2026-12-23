@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-6",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-6.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "7e3940d3495c2adfb4d75853c30f2b71fe501bc8ad814a3dd83159c474143376",
+  "originalLessons": 10,
+  "additionalLessons": 10,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 20,
+  "questions": 70,
+  "productiveTasks": 40,
+  "lessons": [
+    {
+      "id": "zh-6-11",
+      "position": 11,
+      "title": {
+        "vi": "Nhận ra một từ đổi nghĩa trong lập luận",
+        "en": "A term changing meaning inside an argument",
+        "zh": "分析论证中同一词语的含义转换"
+      },
+      "hanCharacters": 622,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đối chiếu hai định nghĩa để tìm điểm đổi nghĩa trong suy luận.",
+          "en": "Compare definitions to locate a meaning shift within an inference.",
+          "zh": "对照两处定义，找出推论中的含义转换。"
+        },
+        {
+          "vi": "Phê bình tiền đề thiếu mà không tự kết luận ngược hay đoán động cơ.",
+          "en": "Critique a missing premise without asserting the opposite or inventing motive.",
+          "zh": "批评缺失前提，不自动肯定反面或猜测动机。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "拥有选择权不等于从不求助。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "相同词语不能代替充分论据。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "评论开头把自主定义为目标范围内调节顺序、速度和薄弱点，甚至允许看解释；后半却把它变成完全不借支持。选择权的价值不能直接证明从不求助的必要，结论还缺连接两义的论据。但这不证明所有帮助好，也不足断定作者故意欺骗。应区分澄清、示范与代答，以及练习和独立测试目的。可以建议按需解释并用复述、新任务检查理解，但替代建议同样需要观察效果。批评要针对定义和推论，不能凭同词反复就认定逻辑一致，也不能凭一个缺口断定作者整个人。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "拥有选择权，不等于必须从不求助。",
+          "notation": "yōng yǒu xuǎn zé quán bù děng yú bì xū cóng bù qiú zhù"
+        },
+        {
+          "text": "相同词语不能替代含义一致和证据充分。",
+          "notation": "xiāng tóng cí yǔ bù néng tì dài hán yì yī zhì hé zhèng jù chōng fèn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-6-12",
+      "position": 12,
+      "title": {
+        "vi": "Tóm tắt nghiên cứu hư cấu với nhiều cách giải thích",
+        "en": "Summarizing competing research explanations",
+        "zh": "概括虚构研究讨论中的竞争解释"
+      },
+      "hanCharacters": 595,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Tóm tắt quan sát, giả thuyết và dữ liệu cần thêm thành ba tầng.",
+          "en": "Summarize observations, hypotheses and needed evidence at separate levels.",
+          "zh": "分层概括观察、假说与所需资料。"
+        },
+        {
+          "vi": "Giữ nguồn các cách giải thích và tránh chọn nguyên nhân trước chứng cứ.",
+          "en": "Attribute competing explanations and avoid premature causal selection.",
+          "zh": "保留解释来源，避免先于证据选定原因。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "分组并非随机，时长记录不完整。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "摘要应保留观察和解释分歧。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "三周内，复述组六十升七十六，个人组六十二升六十八，全部完成任务人数分别五与三。甲提出追问促进补充表达，乙提醒自选、动力和时间差异，丙指出后测形式熟悉；这些解释未被当前材料选定为唯一原因，也不因尚未排除就支持程度相等。后续需补时长与选组原因，用可比而不只重复熟悉形式的任务，并查长期保持。摘要既不能把甲的假说写成效果已证明，也不因个人组进步就断定追问无用。应分别列观察、解释与待收资料，不把计划当作已完成检验。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "分组不是随机的，练习时间也没有完整记录。",
+          "notation": "fēn zǔ bù shì suí jī de liàn xí shí jiān yě méi yǒu wán zhěng jì lù"
+        },
+        {
+          "text": "未排除其他解释，不等于所有解释同样可能。",
+          "notation": "wèi pái chú qí tā jiě shì bù děng yú suǒ yǒu jiě shì tóng yàng kě néng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-6-13",
+      "position": 13,
+      "title": {
+        "vi": "Giải thích quy trình chuyên môn, giữ điều kiện ngoại lệ",
+        "en": "Explaining a process while preserving exceptions",
+        "zh": "解释专业流程并保留例外条件"
+      },
+      "hanCharacters": 594,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giải thích quy trình thường và ngoại lệ theo điều kiện, phạm vi, quyền hạn.",
+          "en": "Explain a normal process and exception through triggers, scope and authority.",
+          "zh": "按触发、范围和权限解释常规与例外。"
+        },
+        {
+          "vi": "Tách bản nháp, đã duyệt và cách quay lại xử lý mâu thuẫn.",
+          "en": "Separate draft and approved states and explain recovery from conflicting information.",
+          "zh": "区分草稿与已确认状态，并说明冲突后的回退。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "放宽先后不等于取消确认。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "草稿保留，冲突日期仍待核查。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "常规稿要检查资料、责任编辑核对、作者修改及主编确认后排期。急件须先获主编书面同意，才可核查与版面草稿并行，但发布前仍需核查完成和作者确认。小陈只有作者说急，尚无入口许可；即使有，也不能先发后核日期。正文与附件截止日不同，应暂停待发并附来源请责任编辑核实，保留排版草稿而不标正式稿。修改还应留前版，已发更正注明信息而不改原发布时间。解释要说明常规、条件、有限放宽、不变底线和回退，不把效率例外变成无限权限。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "即使获准并行，发布前仍须完成核查。",
+          "notation": "jí shǐ huò zhǔn bìng xíng fā bù qián réng xū wán chéng hé chá"
+        },
+        {
+          "text": "草稿可以保留，但不能当作正式发布。",
+          "notation": "cǎo gǎo kě yǐ bǎo liú dàn bù néng dàng zuò zhèng shì fā bù"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-6-14",
+      "position": 14,
+      "title": {
+        "vi": "So hai góc kể văn học về một sự kiện",
+        "en": "Comparing literary views of one event",
+        "zh": "比较同一事件的两种文学视角"
+      },
+      "hanCharacters": 566,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "So sự kiện chung và chi tiết được chọn để lý giải hai giọng kể.",
+          "en": "Compare shared events and selected details to explain two narrative voices.",
+          "zh": "比较共同事件与细节选择，解释两种叙述声音。"
+        },
+        {
+          "vi": "Giữ diễn tiến cảm xúc và tách cảm nhận với dữ liệu sự kiện.",
+          "en": "Preserve emotional development and distinguish impressions from factual data.",
+          "zh": "保留情绪变化，区分感受与事实资料。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "同一场雨在两段里作用不同。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "个人感受不能代表所有听众。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "两段都写雨后转到走廊并继续朗读。甲选名单、急促手势与十分钟，表现组织者的责任压力；乙原想远站，却在窄空间、纸巾和对视中感到被接纳。雨的叙述功能因此不同，不必判一方说谎。甲后来看见让位给后面人，焦虑也有松动，不能只概括为失败。乙的个人贴近不证明全体满意，甲的似乎少人也非计数。比较应列共享事件、引用词语、解释感受及变化，再注明未知人数与总体效果，不用成败标签或情绪平均替代文本。各自的经验有意义，但不足独立回答活动总体好坏。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "同一场雨在两段里承担不同叙述作用。",
+          "notation": "tóng yī chǎng yǔ zài liǎng duàn lǐ chéng dān bù tóng xù shù zuò yòng"
+        },
+        {
+          "text": "个人感受不能直接代表所有听众的判断。",
+          "notation": "gè rén gǎn shòu bù néng zhí jiē dài biǎo suǒ yǒu tīng zhòng de pàn duàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-6-15",
+      "position": 15,
+      "title": {
+        "vi": "Thương lượng sửa bài mà không nhận khẳng định thiếu chứng cứ",
+        "en": "Negotiating edits without unsupported claims",
+        "zh": "协商编辑修改而不接受无据主张"
+      },
+      "hanCharacters": 564,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Tách chỉnh cấu trúc chấp nhận được với mệnh đề cần căn cứ.",
+          "en": "Separate acceptable structural edits from claims needing support.",
+          "zh": "区分可接受结构修改与需要依据的主张。"
+        },
+        {
+          "vi": "Đưa câu thay khả thi, giữ phạm vi giữa tiêu đề và thân bài.",
+          "en": "Offer a workable alternative and align headline and body scope.",
+          "zh": "提出可行替代表达，使标题与正文范围一致。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "结构可以调整，数字不能捏造。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "标题不能超过正文证据范围。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "我同意缩短开头、把采访办法简移末尾，但材料只有五人短谈，三人较清楚、两人仍绕行，没有全校满意度量表，不能补九成五。也没有每人时间记录或排除熟悉路线，不能写导致人人更快；只换伴随而保留夸大标题仍不准确。建议用试用者谈新指示牌：方向较清楚，绕行仍待解决。刊出前数字连到原记录，引语另核对，未来采访以后可更新但不能提前使用。拒一个无据主张不是拒所有编辑，清楚结构与可信范围可以同时做到。标题与正文的每项主张都要一起核对，而不只改某一个动词。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "结构可以调整，未经核实的数字不能补写。",
+          "notation": "jié gòu kě yǐ tiáo zhěng wèi jīng hé shí de shù zì bù néng bǔ xiě"
+        },
+        {
+          "text": "把因果改成伴随，不代表可以保留夸大标题。",
+          "notation": "bǎ yīn guǒ gǎi chéng bàn suí bù dài biǎo kě yǐ bǎo liú kuā dà biāo tí"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-6-16",
+      "position": 16,
+      "title": {
+        "vi": "Dịch giải thích thực hành và giữ ranh giới trách nhiệm",
+        "en": "Translating an explanation with responsibility boundaries",
+        "zh": "翻译实用说明并保留责任边界"
+      },
+      "hanCharacters": 603,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Dịch hành động đi cùng người có quyền xác nhận, không thêm bảo đảm.",
+          "en": "Translate actions with the proper confirming party without inventing guarantees.",
+          "zh": "行动与确认者一起翻译，不增添保证。"
+        },
+        {
+          "vi": "Làm rõ chỗ chưa biết, kiểm nói lại và giữ điều kiện đồng ý thay thế.",
+          "en": "Clarify unknowns, check retelling and retain consent to substitution.",
+          "zh": "澄清未知、检查复述，并保留替代同意条件。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "同类替代仍需借用人确认。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "未知步骤应问清并注明来源。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "请周三五点前提交申请，但表单不保留器材，须等服务台列明编号、日期和地点的确认邮件才领取。替代型号要告知连接要求并获本人同意，不能说所有电脑兼容。具体调试由技术人员指导，带离原地点另需批准。译者负责准确保留这些安排，未知接口与按钮先记录向服务台核实，再注明补充来源，不能按别台经验编步骤，也不能靠仅供参考掩盖错误。复述若误解成必须接受替代，还要解释同意条件。边界是明确谁确认什么，不是推卸译文准确责任。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "提交申请不等于已经借到设备。",
+          "notation": "tí jiāo shēn qǐng bù děng yú yǐ jīng jiè dào shè bèi"
+        },
+        {
+          "text": "译者负责准确传达，型号和兼容需服务台核实。",
+          "notation": "yì zhě fù zé zhǔn què chuán dá xíng hào hé jiān róng xū fú wù tái hé shí"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-6-17",
+      "position": 17,
+      "title": {
+        "vi": "Phê bình có cấu trúc và tiêu chuẩn chứng cứ rõ",
+        "en": "A structured critique with explicit evidence standards",
+        "zh": "提出有结构且证据标准明确的评议"
+      },
+      "hanCharacters": 619,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Ghép từng loại khẳng định với loại bằng chứng thích hợp.",
+          "en": "Match each claim type to an appropriate kind of evidence.",
+          "zh": "为不同类型主张匹配相应证据。"
+        },
+        {
+          "vi": "Viết phê bình theo khẳng định–tiêu chuẩn–dữ liệu–giới hạn–bước sau.",
+          "en": "Structure a critique through claim, standard, evidence, limit and next step.",
+          "zh": "按主张、标准、资料、限制、下一步组织评议。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "证据标准要与主张范围匹配。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "预计耗时不能当作实际记录。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "方案目标值得试，八人记录也能定位手机按钮障碍，不能说全是空话。但六人电脑完成不证明各设备都方便，四人喜欢不证明不同水平口语已提升，半小时估计也不等于实测长期人力。便利应用具体任务与设备检查，学习需相关且可比表现，人力需任务量响应和实际耗时。建议保留两人失败并重测手机，小组练习记录协调工作，再作合适口语检查。标准随主张范围用途匹配，不要求按钮回答全部长期问题，也不让按钮测试冒充学习证明。每项列标准、资料、限制、下一步，便于回应。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "证据标准应与主张的范围和用途相匹配。",
+          "notation": "zhèng jù biāo zhǔn yīng yǔ zhǔ zhāng de fàn wéi hé yòng tú xiāng pǐ pèi"
+        },
+        {
+          "text": "能完成操作不等于已经证明学习提升。",
+          "notation": "néng wán chéng cāo zuò bù děng yú yǐ jīng zhèng míng xué xí tí shēng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-6-18",
+      "position": 18,
+      "title": {
+        "vi": "Đọc phạm vi quy tắc thay vì chỉ ví dụ gây chú ý",
+        "en": "A policy rule versus its motivating example",
+        "zh": "区分规则适用范围与引发关注的例子"
+      },
+      "hanCharacters": 596,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Phân biệt phạm vi chủ câu với ví dụ không liệt kê hết.",
+          "en": "Separate the main clause's scope from a non-exhaustive example.",
+          "zh": "区分主句范围与非穷尽例子。"
+        },
+        {
+          "vi": "Suy đúng điều kiện đồng ý, quyền còn giữ và điều cần làm rõ.",
+          "en": "Derive consent conditions and retained eligibility while identifying open details.",
+          "zh": "正确推出同意条件和保留资格，并标出待澄清细节。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "事先告知不等于已经同意。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "例子没有列尽规则适用范围。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "主句要求多人对话录制先告知并获全体同意，公开可识别声音图像还需另同意。视频公开群只是说明例子，不能缩成私存音频免问；但主句限多人，也不能扩大为所有独处练习都禁止。告知未回应不等于已同意，拒录仍保留文字练习资格。中途改变意愿时存档怎样处理，条文未细说，应问负责者，不自行假设继续用或已承诺删除。解释宜分文本、例子、可推结论与待澄清，目的帮助理解而不允许任意加减限制。例子促进理解，但不能成为删掉明确要求的借口。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "例子说明一个场景，不列尽规则的适用范围。",
+          "notation": "lì zi shuō míng yī gè chǎng jǐng bù liè jìn guī zé de shì yòng fàn wéi"
+        },
+        {
+          "text": "事先告知不等于已经取得同意。",
+          "notation": "shì xiān gào zhī bù děng yú yǐ jīng qǔ dé tóng yì"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-6-19",
+      "position": 19,
+      "title": {
+        "vi": "Cân bằng khả thi và công bằng trong phản hồi dài",
+        "en": "Balancing feasibility and fairness in an extended response",
+        "zh": "在长篇回应中权衡可行性与公平"
+      },
+      "hanCharacters": 622,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phản hồi cả ràng buộc nguồn lực và khác biệt cơ hội thực tế.",
+          "en": "Address resource constraints and differences in actual opportunity.",
+          "zh": "同时回应资源约束与实际机会差异。"
+        },
+        {
+          "vi": "Nêu phương án có đánh đổi, giữ chỗ đã chốt và hẹn kiểm lại.",
+          "en": "Propose a trade-off, preserve confirmed places and specify review.",
+          "zh": "提出有取舍方案，保留已确认位置并安排复核。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "程序相同不保证机会相同。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "不能暗中取消已确认的位置。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "每周两场各八，仅十六位不能同时覆盖二十四人，现有人手也不能无限扩。先点规则形式相同，却不照顾八位晚间工作者和不便看群的人。可先试两周，保留周一，另一场轮换周四晚与周六上午；两天申请窗，每轮一人一位，超额按公布规则抽签并候补，取消及时释放，特殊情况可说明，不凭一次缺席定恶意。不能保证每人最想要时间，也不能暗中取消他人已确认位。之后查持续落空群体、候补落实与协调负荷，再调整。公平、可行、程序和真实机会都要给出取舍依据。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "可行性和公平要分别说明，再一起权衡。",
+          "notation": "kě xíng xìng hé gōng píng yào fēn bié shuō míng zài yī qǐ quán héng"
+        },
+        {
+          "text": "程序相同不保证每个人的参与机会相同。",
+          "notation": "chéng xù xiāng tóng bù bǎo zhèng měi gè rén de cān yù jī huì xiāng tóng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-6-20",
+      "position": 20,
+      "title": {
+        "vi": "Tổng hợp ghi chú nguồn thành đề xuất quyết định ngắn",
+        "en": "A concise decision brief from source notes",
+        "zh": "综合来源笔记写简明决策说明"
+      },
+      "hanCharacters": 610,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Gán hạn, nhu cầu và điều kiện giao hàng về đúng nguồn.",
+          "en": "Attribute deadlines, needs and delivery conditions to the correct sources.",
+          "zh": "把期限、需求与交付条件对应到正确来源。"
+        },
+        {
+          "vi": "Viết đề xuất ngắn giữ căn cứ, người phụ trách và việc chưa xác nhận.",
+          "en": "Write a concise recommendation preserving evidence, ownership and pending matters.",
+          "zh": "简明建议保留依据、责任人与待确认事项。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "交付有条件，档期仍待确认。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "简报应保留依据和责任人。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "迎新周五九点，路线说明周四五点前要可发。十二人反馈仅提示部分无稳定手机网络，建议纸本五十份补充电子版，但可用性仍待测。印刷周四四点交付须周三中午前有双语校对完文件，现在草稿与档期均未确认。两位校对者周三十点回复，排版检查两页后再确认印刷；另一人测手机与离线。中午不能定稿就及时向活动者提替代，不再保证周四。详细来源旁附，三项待办是校对、档期、电子测试，不把希望写成已实现，也不把十二人偏好扩大成全体能力。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "交付时间有条件，不能写成印刷已经落实。",
+          "notation": "jiāo fù shí jiān yǒu tiáo jiàn bù néng xiě chéng yìn shuā yǐ jīng luò shí"
+        },
+        {
+          "text": "简报保留依据、责任人和待确认事项。",
+          "notation": "jiǎn bào bǎo liú yī jù zé rèn rén hé dài què rèn shì xiàng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+# Source100 adaptive practice completion
+
+Status: VERIFIED_LOCAL; actual source100, server protocol and final serial current-artifact runtime/browser certification passed. See v3-evidence/completion-audit.md.
+
+Original source had35actual questions and65outline placeholders. Its immutable raw source is frozen in tests/fixtures/adaptive-original-35.md for regression; the compiler must continue to preserve partial source honestly.
+
+Fresh evidence changed the implementation decision: Antigravity QUEUE20 completed100actual questions. Codex kept TaiLieu read-only and did not start a competing authoring producer. A proposed separate100-item assembly was prototyped and removed before product/catalog integration; the product uses the actual completed source. Current SHA4aeffb4b6f851c4b18dccddc4c533994e7a8aac412a5e8a6b37097d1ebcbe8fd; form revision68f780534a69b09709489bd728cfa6178c5de4a75e254e46346457d7f119db04. Source100numbers/options/keys/rationales and current corpus hashes verified in docs/v3-evidence/adaptive-source.json and testbank-corpus-check.json. Never present unreviewed IRT parameters as calibrated measurement.
+
+Implement the source's30/40/30stages with server-only progression: advance after18/30and32/40; otherwise finish practice early. Do not infer CEFR/HSK certification from these thresholds. Public snapshots expose only the active stage's items; future answers are rejected. Stage completion freezes server-saved answers and uses the existing DB deadline and owner lock. Reload/replay cannot reset or skip stages. Progress and receipts use new additive tables; never edit applied learning-mock-exams-001 or rewrite existing attempt content.
+
+Typed advance command and localized stage UI retain ordinary mock contracts. Protocol fixtures are explicitly test-only; they cannot count as100authored product questions. Required evidence: parser verifies100actual distinct source items with keys/rationales, SQL/HTTP ownership/CAS/expiry/early-exit/full-progression/replay tests, actual Vault/Assessment browser flow, final typecheck/build and current-source12configuration E2E. Keep the Goal active until source, implementation and verification all satisfy the requirement.
+
+Checkpoint04:21UTC: compiler26+ordinaryAPI4+adaptiveAPI2+policy2+media2=36pass; new stage/progress tables applied through graceful own Learning reload, original learner data retained. Actual native100/100score succeeded but autosave503 made overall browser run FAILED; retained failure is not acceptance. Static route108states no text overflow but3HTTP503 under concurrent Chrome; deep production exposed unsupported8hex HanziWriter color. Narrow rgba adapter unit1/1/typecheck0 and guarded stable-source build0 completed; strict serial browser reruns pending. No A CSS edited, no console suppression or timeout inflation.
+
+Final 2026-10-27T15:49:01.945Z: real known-source100/100, stages30/40/30, stage2reload and unchangedserverdeadline,0console/HTTP/overflow. SQL/HTTP early-exit/CAS/ownership/expiry/replay tests remain covered by latest721-test suite. No proficiency or calibration inference.

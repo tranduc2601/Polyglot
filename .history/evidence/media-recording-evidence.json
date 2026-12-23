@@ -1,0 +1,107 @@
+{
+  "recordedAt": "2026-10-20T16:46:42.659Z",
+  "stage": "P10 source two-party recording authorization store and real Gateway/Identity/Community HTTP; no browser recording bytes yet",
+  "nativeProof": ".data/task5-probes/p08-native-race-recording-store-final-301742b66812-exit.json",
+  "nativeExit": 0,
+  "passed": 3,
+  "durationMs": 7676.8363,
+  "sourceBundleSha256": "d0b124cd67e8ca84dcc2a279c04858a7c4499b34c0f77eff0d8073ab02a46e1d",
+  "nativeTestSha256": "1041f9862474f5d1e37f78d6080a874489185b891b058e52933768fe5e9f93c8",
+  "nativeLogSha256": "38e53a9cf2979e435b6b8259a5475a76fe7532cbaeb66add85becb4c10a4a9cd",
+  "runnerSha256": "adc04730847097db4f2ea084632295ca3d50d3504e3c07038afa3593c64d655e",
+  "migrations": [
+    {
+      "version": "community-media-recording-001",
+      "checksum": "e6c40e16d0500d214fba551ec14611b59f0eaa9d786a690ca643f3e494f68b2d"
+    },
+    {
+      "version": "community-media-room-001",
+      "checksum": "4275d058dc63dcc693ea86f954693151625539955e748c77a737fed5178501ca"
+    }
+  ],
+  "migrationsFrozenAfterNativeFixtures": true,
+  "mainMediaAndObservation004NotInstalled": true,
+  "actualRedToGreen": [
+    "Native transition test observed missing requestRecording function, then passed after real database implementation"
+  ],
+  "verified": [
+    "Actual active owned matches and current Identity-bound media epochs; requester cannot approve on behalf of peer, peer cannot start requester's recorder",
+    "At most one active request under actual room lock; concurrent opposite requests have one winner; each member retains eight creation requests for room lifetime",
+    "Original30second request window is not extended by approval; Start requires current two-party approvals/revision/epochs and receives at most120seconds clamped to room deadline; exact Start retry retains expiry",
+    "Immutable creation/decision retries and changed-payload conflict; revoked positive Start replay refused; approval replay returns terminal state instead of reviving consent",
+    "Actual concurrent approval/stop and Start/stop finish stopped; both members may withdraw despite exhausted creation quota",
+    "Real elapsed database expiry fixture, explicit close/new peer epoch and expired peer lease all invalidate live approval; state projects expired/stale grant as stopped",
+    "Existing room HTTP, directed signaling/leases and exact historical two grades/two ranking rows remain valid"
+  ],
+  "sourceChecks": {
+    "passed": 7,
+    "durationMs": 1049.1037,
+    "typescript": "Backend/frontend and explicit nativeMTS passed",
+    "diffCheck": "exit0"
+  },
+  "limits": [
+    "No recording HTTP route, native MediaRecorder start/stop, actual recorded bytes, local clip save, UI, physical device or TURN proof is claimed",
+    "Server lease bounds stale peer authority to15seconds; a peer logout is not immediate server-side camera or consent attestation before its lease expires",
+    "Server metadata cannot prevent malicious clients or OS screen recording; browser control messages and polling must still be implemented",
+    "Expired grant state may be projected stopped until explicit stop/new request/session invalidation persists its terminal state; no background cleanup SLA",
+    "Main QA media remains off; P07-P08-P09-P10-P11 and later E gates remain open"
+  ],
+  "n13Complete": false,
+  "httpFollowup": {
+    "recordedAt": "2026-10-20T16:49:27.761580+00:00",
+    "actualRedToGreen": "Actual authenticated request route first404; after implementation full native3 and preference regression2 pass",
+    "nativeProofs": [
+      {
+        "path": ".data/task5-probes/p08-native-race-recording-http-first-14dad0c11b9d-exit.json",
+        "nativeExit": 0,
+        "passed": 3,
+        "durationMs": 6869.5637,
+        "sourceBundleSha256": "44b83244b19a17fbcf2ce30d05a5e496da1cb25bae387e5e35ffa9aae0cbf420",
+        "testSourceSha256": "5ce86b7640c1859ca29a0514243efef34d4b5ae9d6ee5dc61bf0ba713be4dd55",
+        "logSha256": "6167ea242c6f2004620d01473eed153274f3e042aa921e44256f9d0b9b77701d"
+      },
+      {
+        "path": ".data/task5-probes/p08-native-race-recording-http-prefs-regression-3684e6e8d9ee-exit.json",
+        "nativeExit": 0,
+        "passed": 2,
+        "durationMs": 2399.2966,
+        "sourceBundleSha256": "939bb50814fcfb6ab60534e52b8640c1e7de4b057c0acae6a1ecd36fbd715059",
+        "testSourceSha256": "86783cf31815867a4f67634fb8370f6444633826083e506b6d3dd9f3eeee831a",
+        "logSha256": "832cfa94177ebd9d43976881fecca965f838910810ab8c098c1c07278087aff2"
+      }
+    ],
+    "sourceChecks": {
+      "passed": 7,
+      "durationMs": 983.1477,
+      "typescript": "Backend/frontend and both explicit nativeMTS passed",
+      "diffCheck": "exit0"
+    },
+    "verified": [
+      "Real HTTP request→pending Start refused→peer allow→explicit requester Start→same Start retry→peer Stop→old positive Start replay409, localized Vietnamese validation",
+      "Requester self-approval403, foreign owner404, string true consent and string revision400 before AJV coercion, participant overposting400, 1KiB body limit413",
+      "All four recording operations share same4total/2account media admission with preference reads;429 Retry-After1/private-no-store and unrelated grading unaffected; pressure assertions passed first run"
+    ],
+    "limits": [
+      "Server HTTP grant alone establishes authorization metadata. Later actual native MediaRecorder/peer revoke and saved bytes were verified by currentIntegrationFollowup; physical and cross-network assurance remain separate.",
+      "Own Identity current-session validation plus peer leased authority is bounded15seconds; no instantaneous remote logout or camera attestation promise"
+    ]
+  },
+  "postbootNativeRegression": {
+    "proof": ".data/task5-probes/p08-native-race-postboot-room-media-consent-62a8c8a0a514-exit.json",
+    "postmasterPid": 15612,
+    "nativeExit": 0,
+    "passed": 3,
+    "durationMs": 6504.3516,
+    "allPreexistingDatabaseOidsPreserved": true,
+    "sourceBundleSha256": "44b83244b19a17fbcf2ce30d05a5e496da1cb25bae387e5e35ffa9aae0cbf420",
+    "nativeLogSha256": "a834e4f0328bd51d7a7b1b4d9cfa15459b8aedbe0ad930aa22ae80c73e1a9f13",
+    "runnerSha256": "6272db26a4fc2c94a38834a28e54d6e3600905ae6ce597a074db3e2a98026d63"
+  },
+  "currentIntegrationFollowup": {
+    "evidence": "media-browser-integration-evidence.json",
+    "sourceCommit": "d8603a80",
+    "proof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual two-account Practice UI, HTTP Gateway/Identity/Community/nativePG, native fake-device RTC/audio-video/consent/record/explicit Save/revoke/delete/Leave passed; full-app login/navigation and physical/TURN/cross-network/canonical gates remain separate"
+  }
+}

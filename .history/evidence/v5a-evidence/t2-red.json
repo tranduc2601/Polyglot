@@ -1,0 +1,16 @@
+{
+  "phase": "T2 baseline before production changes",
+  "receipt": "polyglot-workspace/v5a-20261028/check-20261028T024738Z-1793155658377546500.json",
+  "sandbox": "Docker network-none/read-only/empty allowlisted env/bounded scratch and resources",
+  "tests": 3,
+  "pass": 0,
+  "fail": 3,
+  "skipped": 0,
+  "exitCode": 1,
+  "failures": [
+    "Three actual queue cancellations must start cooldown: actual null",
+    "Report must close active match: actual active",
+    "Camera withdrawal must close both signaling sessions: actual [false,false], expected [true,true]"
+  ],
+  "notClaimed": "physical camera shutdown, production provider behavior or real-device acceptance"
+}

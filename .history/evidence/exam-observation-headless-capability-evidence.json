@@ -1,0 +1,38 @@
+{
+  "checkedAt": "2026-10-23T02:28:06.189Z",
+  "status": "No native hidden witness in the five tested headless paths; P09 browser acceptance remains incomplete",
+  "browser": "Installed Chrome156.0.8078.47, headless, disable-gpu",
+  "proof": ".data/task5-probes/p09-headless-visibility-capabilities-1792722486189.json",
+  "runner": ".data/task5-probes/p09-headless-visibility-capabilities.mts",
+  "earlierImmediateSnapshotProbe": ".data/task5-probes/p09-headless-visibility-capabilities-1792722403211.json",
+  "scope": "Separate about:blank capability diagnostic only; no application, accounts, API, database, media assets, desktop input or permission prompts",
+  "admissionKiB": {
+    "physicalAvailable": 5152088,
+    "physicalFloor": 4194304,
+    "commitAvailable": 15518776,
+    "commitFloor": 6291456,
+    "floorsLowered": false
+  },
+  "eventSettleMsPerSnapshot": 250,
+  "observations": [
+    { "operation": "Bring second headless tab to front", "primaryVisibility": "visible", "primaryHasFocus": true, "visibilityEvents": [] },
+    { "operation": "Disable focus emulation in both tabs, then bring second tab to front", "primaryVisibility": "visible", "primaryHasFocus": false, "visibilityEvents": [] },
+    { "operation": "Request Browser.setWindowBounds minimized through CDP", "primaryVisibility": "visible", "primaryHasFocus": false, "visibilityEvents": [] },
+    { "operation": "Request normal window bounds and bring primary tab to front", "primaryVisibility": "visible", "primaryHasFocus": true, "visibilityEvents": [] },
+    { "operation": "Request Page.setWebLifecycleState frozen then active", "primaryVisibility": "visible", "primaryHasFocus": true, "visibilityEvents": [] }
+  ],
+  "interpretation": "These tested CDP/headless operations did not produce a native hidden transition. A focus change alone does not establish visibility. This supports keeping the old hidden-witness precondition unfulfilled; it does not prove a product observation defect or universal headless-browser impossibility.",
+  "notPerformed": [
+    "No visibilityState JavaScript override or synthetic visibility event",
+    "No physical Escape, tab click, minimize/restore or OS IME input",
+    "No graphical permission or mobile/other-engine acceptance",
+    "No audio publication or producer-integrity assertion in this about:blank probe"
+  ],
+  "unchangedAcceptance": {
+    "oldFailedBrowserProof": ".data/task5-probes/p09-main-browser-1792699888215.json",
+    "oldNativeExit": 1,
+    "assertionsLoosened": false,
+    "fullP09PassingSuiteClaimed": false,
+    "canonicalP10Activated": false
+  }
+}

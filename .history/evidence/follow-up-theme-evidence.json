@@ -1,0 +1,79 @@
+{
+  "status": "complete",
+  "task": "P01",
+  "focusedBrowserPassed": 7,
+  "fullSource": {
+    "passed": 159,
+    "failed": 0,
+    "skipped": 0,
+    "durationMilliseconds": 126343.8642
+  },
+  "expandedBrowser": {
+    "passed": 26,
+    "failed": 0,
+    "skipped": 0,
+    "duration": "2.4m"
+  },
+  "typecheckExit": 0,
+  "buildExit": 0,
+  "buildIntegrity": {
+    "verifiedAt": "2026-10-17T15:47:20.503558+00:00",
+    "manifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+    "sourceAssets": 3267,
+    "referencedPublicBuildGitFiles": 6535,
+    "bytes": 1912998125,
+    "nonAudioPublicBuildFiles": 108,
+    "audioChanged": false,
+    "privateDataTracked": false
+  },
+  "capabilities": {
+    "vi": {
+      "reducedTransparencyEmulated": true,
+      "hostReducedTransparency": true,
+      "forcedColorsTested": true,
+      "glassScrollFrameMilliseconds": {
+        "p50": 16.699999999999818,
+        "p95": 16.799999999999727
+      },
+      "rendering": "Brave headless with software rendering",
+      "enlargement": "640x406 CSS pixels at DPR2, equivalent physical1280x812 responsive layout; not native browser chrome zoom"
+    },
+    "en": {
+      "reducedTransparencyEmulated": true,
+      "hostReducedTransparency": true,
+      "forcedColorsTested": true,
+      "glassScrollFrameMilliseconds": {
+        "p50": 16.699999999999818,
+        "p95": 16.799999999999727
+      },
+      "rendering": "Brave headless with software rendering",
+      "enlargement": "640x406 CSS pixels at DPR2, equivalent physical1280x812 responsive layout; not native browser chrome zoom"
+    },
+    "zh": {
+      "reducedTransparencyEmulated": true,
+      "hostReducedTransparency": true,
+      "forcedColorsTested": true,
+      "glassScrollFrameMilliseconds": {
+        "p50": 16.699999999999818,
+        "p95": 16.799999999999727
+      },
+      "rendering": "Brave headless with software rendering",
+      "enlargement": "640x406 CSS pixels at DPR2, equivalent physical1280x812 responsive layout; not native browser chrome zoom"
+    }
+  },
+  "screenshots": {
+    "vi-dark-320-lesson.png": "97f8fd62764b3fc5374fafd68b3911abd98a5d6d8f3cb4802b4fbc0877eb1b9d",
+    "zh-light-1280-lesson.png": "32bc98cab4b38371a04ab2dad32d99e696754530809c94ab9845151962fdacbc",
+    "en-dark-320-assistant.png": "021f69857232c9dfe47985ddc27e37f7e7f161f90a8ff9f4691fc2dca52a1c6f",
+    "en-dark-320-admin.png": "a259fe25232013c60af1d0239d49857201c1a37b6bdd2d4a226f0b5c454c2190",
+    "en-forced-colors.png": "da3eb46b809452388b3d2504abe73955d19eb1daab4ed3f68806f56626a84b9d"
+  },
+  "limits": [
+    "Sampled contrast, not full WCAG certification",
+    "Software rendering, not GPU capacity certification",
+    "DPR2 and narrowed CSS viewport, not native browser chrome zoom",
+    "No public deployment; restrictive CSP integration pending hosting configuration"
+  ],
+  "codeCommit": "cb0c745274027e371c2f4d637f5a6ea08b4794aa",
+  "verifiedAt": "2026-10-17T15:51:23.668883+00:00"
+}

@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-9",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-9.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "ecded1dcb4976ff8501de5a791892be010034367d509e97ee78359ea9dbcb920",
+  "originalLessons": 10,
+  "additionalLessons": 10,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 20,
+  "questions": 70,
+  "productiveTasks": 40,
+  "lessons": [
+    {
+      "id": "zh-9-11",
+      "position": 11,
+      "title": {
+        "vi": "Cây cầu trong truyện và cây cầu của cách đọc",
+        "en": "The story's bridge and the reader's bridge",
+        "zh": "故事里的桥与读法中的桥"
+      },
+      "hanCharacters": 1033,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phân biệt sự việc tả thực với cách đọc ẩn dụ có căn cứ.",
+          "en": "Distinguish literal events from an evidenced allegorical reading.",
+          "zh": "区分现实事件与有依据的寓意解读。"
+        },
+        {
+          "vi": "Dùng chi tiết phản chứng để giới hạn kết luận về nhân vật và kết thúc.",
+          "en": "Use challenging details to qualify conclusions about character and ending.",
+          "zh": "用反向细节限定人物与结局判断。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "照亮不等于能够通行。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "结尾没有写桥已经修好。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "现实层面，守灯人一直擦灯却不走过桥，女孩雨后受阻，他后来看到断板，立牌仍没有解决通行问题。结尾只写放低牌、坐下，不能补桥修好或女孩原谅。寓意层面，灯与牌都提供可见的方向，却不等于能走过去，支持抽象善意与实际承担之间距离的读法。鞋中水声先于辩解，表现观察位置从桥头转入自身经验。但湿叶盛碗的比喻使守灯人不只是冷漠者，他可能想照料，只把照料留在熟悉范围。因此不能把他等同所有知识者，把女孩等同所有弱者，更不能让她承担必然修复的责任。第一位读者抓到象征可能，却把分类与结局说得过满。较稳妥的解读说明每个推断来自哪个重复或对照，也承认坐下可能开始承担或继续等待，文本没有交代内心。现实故事仍可讨论失职与受阻，不靠一张固定寓意表才有价值。不同读法可以比较哪一种解释更多细节、需要补入更少情节，而不是因开放就断言所有联想都一样成立。尤其陌生的树收信保留了温柔和距离同时存在的语言张力，应让这处细节有机会反过来修改我们的最初判断。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "照亮道路并不等于保证每个人能够通行。",
+          "notation": "zhào liàng dào lù bìng bù děng yú bǎo zhèng měi gè rén néng gòu tōng xíng"
+        },
+        {
+          "text": "多种解读需要具体细节，而不是任意联想。",
+          "notation": "duō zhǒng jiě dú xū yào jù tǐ xì jié ér bú shì rèn yì lián xiǎng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-9-12",
+      "position": 12,
+      "title": {
+        "vi": "Khi kết luận đi xa hơn tư liệu được chọn",
+        "en": "When a conclusion outruns selected evidence",
+        "zh": "结论如何越过所选证据"
+      },
+      "hanCharacters": 1000,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Kiểm tra chỉ số, mẫu số và thời gian trong một kết luận.",
+          "en": "Inspect the indicator, denominator and timeframe of a claim.",
+          "zh": "检查结论的指标、分母与时间范围。"
+        },
+        {
+          "vi": "Sửa báo cáo nhưng giữ giá trị có giới hạn của dữ liệu.",
+          "en": "Revise a report while retaining the data's bounded usefulness.",
+          "zh": "修订报告，同时保留资料的有限价值。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "答卷者不代表全校学生。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "同题重做尚未证明迁移。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "上月八十名自愿参加者中六十人填问卷，五十四人选有帮助，应准确称九成答卷者的体验，不能写全校九成能力提高。未答二十人仍未知，三句热情留言不代表一致意见，时段不便与速度过快也应进入改进分析，同时保护未同意公开者身份。前后练习同文章五题，第二次讲解后立即完成，分数变化可记录，却未分熟悉题目、记忆讲解与新任务迁移，也没有延迟证据或一致评分说明。因此不宜宣布长期因果效果或立即替代全校辅导。可保留体验反馈用于调整速度时段，继续小范围试行，并预先明确比较对象、任务、评分、随访与选择方式。资料有限不是全无价值，补二十份答卷也不解决自愿选择和重复题问题。最终摘要把观察、解释、建议分开，为每种结论说明指标、分母、时间边界。正面体验是可确认亮点，不必靠删负面反馈或夸大长期作用来宣传；以后若取得新文章、延迟表现与更合适比较，建议可再修订。研究设计名称也不能代替实施记录，应让读者知道还有哪些解释尚未被区分。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "主观帮助不自动等于长期能力的提高。",
+          "notation": "zhǔ guān bāng zhù bù zì dòng děng yú cháng qī néng lì de tí gāo"
+        },
+        {
+          "text": "资料可以有用，但结论仍需限定范围。",
+          "notation": "zī liào kě yǐ yǒu yòng dàn jié lùn réng xū xiàn dìng fàn wéi"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-9-13",
+      "position": 13,
+      "title": {
+        "vi": "Giữ lực yêu cầu khi đổi văn phong",
+        "en": "Preserving a request across registers",
+        "zh": "语体变化中的请求力度"
+      },
+      "hanCharacters": 1012,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giữ hành động giao tiếp và điều kiện khi đổi văn phong.",
+          "en": "Preserve communicative action and conditions across registers.",
+          "zh": "改变语体时保留交际行为与执行条件。"
+        },
+        {
+          "vi": "Phân biệt lịch sự, hạn nộp và thẩm quyền gia hạn.",
+          "en": "Distinguish courtesy, deadline and extension authority.",
+          "zh": "区分礼貌、期限与延期权限。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "告知不等于获准延期。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "客气没有取消原定期限。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "请各组周三中午前提交图片说明终稿，供当天下午排版；若预计不能完成，请在周二下班前说明缺项与可交时间，延期由协调人确认。这是给新成员的完整转述，保了对象、交付物、期限、迟交告知和确认人，不增加今晚或取消资格。聊天有空帮我看一下可以缓和同事关系，但随后周三中午并未消失，就好也不把终稿降为任意草稿。新成员没有共享背景，所以把说一声展开为具体告知内容。正式邮件的烦请仍是本场景的工作请求，不宜译成完全自选；也不必为有效而变成生硬命令。若回复，可写我能周三上午交，署名待核，周二仍未解决会按要求报缺项与时间，请协调人确认，不写已经获延期。改语体应先核事实条件与权限，再调称呼词序。原信若无期限应询问，本例已明示便不能借文化差异删掉。追加说明要标明，不能把译者自己的承诺放进发信人话里。这样既保礼貌，也让接收者按原安排采取行动，不以流畅或专业外观掩盖责任变化。关键安排适度复述，也能使对方发现并及时纠正不同理解，避免只有收到的表面一致。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "客气的请求仍然可以带有明确期限。",
+          "notation": "kè qi de qǐng qiú réng rán kě yǐ dài yǒu míng què qī xiàn"
+        },
+        {
+          "text": "告知预计时间，并不表示已经获准延期。",
+          "notation": "gào zhī yù jì shí jiān bìng bù biǎo shì yǐ jīng huò zhǔn yán qī"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-9-14",
+      "position": 14,
+      "title": {
+        "vi": "Bản tin ghi ngày, hồi ức giữ tiếng còi",
+        "en": "A dated report and a remembered whistle",
+        "zh": "有日期的报道与记忆里的汽笛"
+      },
+      "hanCharacters": 1008,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "So sánh phạm vi chứng cứ của bản tin và hồi ức.",
+          "en": "Compare the evidential scope of a report and a recollection.",
+          "zh": "比较报道与回忆的证据范围。"
+        },
+        {
+          "vi": "Giữ giọng hồi ức mà không biến nó thành sự thật công cộng chưa xác nhận.",
+          "en": "Retain a recollection's voice without inventing public historical certainty.",
+          "zh": "保留回忆声音，不制造未经确认的公共历史定论。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "当时计划不等于后来执行。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "好像保留了儿童的感受。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "旧报抄件记一九八四年十月十二日试开阅览室，二十六人登记，四家店借家具，拟每周开三天。这些是当时报载，不等于全镇只有二十六名读者或以后始终三天。许宁三十年后回想雪后随父亲到场，好像全镇都来，桐油与汽笛、松手和封面使儿童经验与成年疑问交叠。好像不应删成普查事实，父亲看封面也未证不识字，作者未及问原因。雪与报载日期尚未对应，可是另次到访或记忆变化，需要其他材料，不能因一方有日期就抹另一方感受。回忆的第一间、人人平等与改变一代，需查此前空间、实际进入与不同人的经历；四店支持不等于全镇一致，缺声也不能直接定蓄意删除。展板可保个人语言，另注日期差异和资料范围，历史叙述分事实计划推测缺口。互补不是把矛盾删平，而是让当时记录与个人经验各提出问题，说明由声音到公共判断还缺什么。这样读者既能理解书与路的感情联系，又不会把有力的比喻误认作已经完成的社会成效证明。对无法回答的问题保留出处与缺口，比用客观口气填满更诚实。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "回忆保留个人声音，历史判断仍需核查。",
+          "notation": "huí yì bǎo liú gè rén shēng yīn lì shǐ pàn duàn réng xū hé chá"
+        },
+        {
+          "text": "当时的计划不等于后来始终得到执行。",
+          "notation": "dāng shí de jì huà bù děng yú hòu lái shǐ zhōng dé dào zhí xíng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-9-15",
+      "position": 15,
+      "title": {
+        "vi": "Phản biện mạnh mà vẫn giữ lý do chính đáng của bên kia",
+        "en": "A firm critique that preserves the other side's case",
+        "zh": "有力度的批评与站得住的反方"
+      },
+      "hanCharacters": 1015,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Trình bày lý do chính đáng của đối phương trước khi phản biện.",
+          "en": "State the opponent's defensible reason before critiquing it.",
+          "zh": "批评前准确陈述反方站得住的理由。"
+        },
+        {
+          "vi": "Phân tích được mất của hai cách sửa theo tiêu chuẩn rõ.",
+          "en": "Analyze two revisions' gains and costs against an explicit criterion.",
+          "zh": "按明确标准分析两种修改的得失。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "目标合理不代表办法全对。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "字幕可以不补人物动机。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "导演希望新观众跟上情节，也回应后排听不清，这是应认真对待的目标，不能改写成怕人思考。但我认为保足够信息与保未定张力可以兼顾，需区分两种修改。准确字幕呈现原有台词和声音，未必增加动机；最后母亲已原谅的旁白则把身份、情感与告别完成确定下来。原稿明天再说、未封信封和若听见后的无声反复保留未完成，新增解释让部分人更易连贯，也失去这层关系。批评应说清该代价，而非称所有字幕讨好、所有解释毁艺术。若本次就是明确家庭故事的改编，可承认新版本选择，不宣称原文唯一如此；若仍保悬置，先改听辨条件、做不补动机字幕和不预告原谅的短介绍。不同需要观众应参与反馈，不能保证一种格式支持全部。试排可问动作是否清楚和意义是否仍开放，不只统计喜欢。我不保证替代一定成功，却认为它回应导演真问题而不必接受全部办法。坚定立场应让标准、细节、收益、损失与条件可核，给反方指出联系有误的机会，而不是逼他替从没说过的动机辩护。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "承认对方的问题，不等于接受全部办法。",
+          "notation": "chéng rèn duì fāng de wèn tí bù děng yú jiē shòu quán bù bàn fǎ"
+        },
+        {
+          "text": "明确批评标准，才能比较修改的得失。",
+          "notation": "míng què pī píng biāo zhǔn cái néng bǐ jiào xiū gǎi de dé shī"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-9-16",
+      "position": 16,
+      "title": {
+        "vi": "Hòa giải tranh chấp nghề nghiệp khi hồ sơ còn thiếu",
+        "en": "Mediating a professional dispute with incomplete records",
+        "zh": "资料不全时调解专业分歧"
+      },
+      "hanCharacters": 1004,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tổng hợp ba nguồn mà không biến thiếu hồ sơ thành phán quyết.",
+          "en": "Synthesize three sources without turning missing records into a verdict.",
+          "zh": "综合三方材料，不把缺记录变成定责。"
+        },
+        {
+          "vi": "Tách sửa việc trước mắt khỏi kết luận chi phí và thẩm quyền.",
+          "en": "Separate immediate repair from cost conclusions and authority.",
+          "zh": "区分眼前修复、费用结论与决定权限。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "提交不等于确认采用。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "费用责任需要另行核对。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "三方目前确认三处名称与现行展示稿不符，周五需要可用音频。甲称周一十四点交二版，乙称只确认一版且未单独获通知，平台有同名上传但无当时下载与采用确认，因此上传不独证送达采用，乙的旧稿印象也不独证平台故障。请保存相关确认、通知和副本，分已核记录、双方陈述与未知，不公开无关私聊。先固定现行编号和名称清单，双方核三处及相邻句，由录音估时、编辑指定确认者，文本确认后准备补录。这是修复准备，不构成费用责任最终承认。费用由有权负责人另核原安排与更版采用过程，整理者不承诺全免或全收。其余五段仍按约检查，未列差异不是已合格；若来不及，是否暂不播相应段落由主办方决定。邮件应写谁何时供哪项资料和下一确认点，回应截止不是保证届时争议结束。合作修复可与保留异议并存，新证据来再修判断，不能用各半责任当中立。这样展览团队知道能依赖什么，同时看清尚不能承诺的费用与交付条件。记录缺口可继续补查，不是今天材料不足就永远无法判断。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "提交记录不等于对方已经确认采用。",
+          "notation": "tí jiāo jì lù bù děng yú duì fāng yǐ jīng què rèn cǎi yòng"
+        },
+        {
+          "text": "修复可以并行，费用判断仍需核对依据。",
+          "notation": "xiū fù kě yǐ bìng xíng fèi yòng pàn duàn réng xū hé duì yī jù"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-9-17",
+      "position": 17,
+      "title": {
+        "vi": "Sửa lời giới thiệu mà giữ giọng văn",
+        "en": "Editing an introduction without flattening its voice",
+        "zh": "修改导读而不磨平声音"
+      },
+      "hanCharacters": 1027,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giữ giọng, hình ảnh và trạng thái chưa quyết khi viết lời dẫn.",
+          "en": "Preserve voice, imagery and unresolved stance in an introduction.",
+          "zh": "导读改写保留声音、意象与未决口气。"
+        },
+        {
+          "vi": "Phân biệt định hướng đọc với tuyên ngôn tác giả chưa đưa ra.",
+          "en": "Distinguish a directed reading from an invented authorial manifesto.",
+          "zh": "区分阅读引导与替作者编出的宣言。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "便利与不安可以同时存在。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "导读不能替原文制造宣言。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "一只伸向栏杆的手与突然追来的栗香，让回家既熟悉又需要重新学习。作者在新路上慢走，看到母亲推车不必绕远，也留下口袋里握紧的手；便利没有消除全部未安。可以邀请读者问，环境变后身体怎样辨认家，而不宣布作者反对一切更新。这个导读保手、香味、步速的关系和问题口气，并非替作者续写内心。原稿也许以童年身高修比较，河若记得又会记错使拟人自怀疑，差点叫叔叔保熟悉与陌生错位。栗子人不在原桥下不等于永久离开，一人经验不等于全居民失归属。来源乙删迟疑、补全体毁灭与唯一真实过去，虽然鲜明却改了作品。短版仍应保一便利与一迟疑，引用不把也许偷偷换当然，版面分原句、编辑说明与阅读问题。要补城市背景另查，不能把散文修辞当史料。保声音不是字字不动，而是改后犹疑、转折、节奏和看问题位置仍起作用，读者愿进入，也可找到依据来修订导读给的方向。尤其开头伸手遇冷面与末尾把手握在口袋里，可以保身体动作的呼应，不必改成全知心理说明。读者能在这些联系中形成自己的理解，而非只接受编辑给的标签。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "迟疑与转折本来就是作品声音的一部分。",
+          "notation": "chí yí yǔ zhuǎn zhé běn lái jiù shì zuò pǐn shēng yīn de yí bù fen"
+        },
+        {
+          "text": "导读可以引导，但不能替原文制造宣言。",
+          "notation": "dǎo dú kě yǐ yǐn dǎo dàn bù néng tì yuán wén zhì zào xuān yán"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-9-18",
+      "position": 18,
+      "title": {
+        "vi": "Dùng phép ví von để nối hiểu biết, không thay quy tắc",
+        "en": "An analogy as a bridge, not a replacement for rules",
+        "zh": "类比搭桥，但不代替规则"
+      },
+      "hanCharacters": 1064,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Nêu điểm tương ứng và giới hạn của phép ví von.",
+          "en": "Identify an analogy's correspondences and limits.",
+          "zh": "指出类比的对应关系与边界。"
+        },
+        {
+          "vi": "Giải thích cho hai nhóm nghe mà giữ nguyên nghĩa vụ và quyền.",
+          "en": "Explain to two audiences while preserving duties and rights.",
+          "zh": "向两类听众说明，保义务与权利一致。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "类比不能代替完整规则。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "解释深度不应改变退出权。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "给新访客可说，像接力是帮助记住交给指定下一人，不是比赛；班次可协商、人可退出，无人接就联系管理人，不能放门外，并提供完整规则入口。给合作人要列接收角色、借归记录核对、备用钥匙管理与无人接处理，说明甲已规定而乙尚待确认，不假造共同流程。两版深度不同，义务与退出权不能一版有一版没。接力只合前后接手和交清楚，不带入胜负、唯一棒与必须一直参赛；跑快不等于核账准确。换成漂流书也可能误暗示自由交任何人，所以亲切比方仍要核范围。误解需看本次类比未限、规则未给和先前经验，不能推成民族天生集体或个人性格。最后请听者复述交谁、无人接怎么办、能否退出，使错误联想可见。跨文化沟通可用熟悉图像搭桥，却须回规则，不把共享词当共享全部义务。不同书屋具体制度另问，差异保留，理解在共同可核行动上建立。解释者也应允许对方指出比方不合用处，必要时舍弃比方而直接讲清步骤，不把形象本身当成必须维护的正确答案。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "类比只选部分关系，不能代替完整规则。",
+          "notation": "lèi bǐ zhǐ xuǎn bù fen guān xi bù néng dài tì wán zhěng guī zé"
+        },
+        {
+          "text": "听众不同，解释深度与权利不能混为一谈。",
+          "notation": "tīng zhòng bù tóng jiě shì shēn dù yǔ quán lì bù néng hùn wéi yì tán"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-9-19",
+      "position": 19,
+      "title": {
+        "vi": "Tách nguyên nhân, tiêu chí và lựa chọn trong một bản tổng hợp",
+        "en": "Separating causes, criteria and choices in a synthesis",
+        "zh": "综合中分清原因、标准与选择"
+      },
+      "hanCharacters": 1047,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phân biệt giải thích nguyên nhân, chọn tiêu chí và quyết định hành động.",
+          "en": "Distinguish causal explanation, evaluative criteria and action choice.",
+          "zh": "区分原因解释、评价标准与行动选择。"
+        },
+        {
+          "vi": "Tổng hợp tư liệu theo từng bước suy luận có thể kiểm tra.",
+          "en": "Synthesize through separately checkable inference steps.",
+          "zh": "按可分别核查的推理步骤综合材料。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "总量下降不等于每场变少。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "评价标准需要说明理由。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "记录上月六场九十次、本月三场六十次，是总到场而非去重人数，每场平均十五变二十。场地检修、主题与考试也变，满意未记，不能把总下降直接归新主持。六份访谈提示准备、等候、稳定与挑战，选择不代表总体，亦不解释所有缺席。什么算好需要委员会说明标准，初学敢说、熟练挑战和支付能力不同者能进都可能重要且冲突，不由数据自动选优先。分组收费是待评方案，或改善匹配出席，亦可能少互助、增人手或挡参与，不能叫已证公平。混合加准备、部分分组可比较，也未批准。报告先列单位与限制，再归关切，明示标准理由，最后比较收益代价未知；若合总分要说明权重，不平均出看似客观答案。试行先定检查目标、时长与会促修订的结果，不只问喜欢。新证据能改原因解释和可行性，却未必消除价值分歧。让每一步可核比用因此黏成必然链更有用，读者可分别质疑统计、推断或优先，而不必把整套叙事全盘接受或拒绝。比如稳定每周一次和题目更难可以分别检查，不把总喜欢当两项都完成的证据。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "原因解释与评价标准不是同一个问题。",
+          "notation": "yuán yīn jiě shì yǔ píng jià biāo zhǔn bú shì tóng yí gè wèn tí"
+        },
+        {
+          "text": "新的证据可以修正解释，却不自动决定取舍。",
+          "notation": "xīn de zhèng jù kě yǐ xiū zhèng jiě shì què bù zì dòng jué dìng qǔ shě"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-9-20",
+      "position": 20,
+      "title": {
+        "vi": "Sửa lập trường sau một phản bác thực chất",
+        "en": "Revising a position after a substantive objection",
+        "zh": "在实质反对后修订立场"
+      },
+      "hanCharacters": 1020,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Chỉ ra phản bác đã thay đổi giả định và kết luận nào.",
+          "en": "Identify the assumption and conclusion changed by an objection.",
+          "zh": "指出反对改变了哪项假设与结论。"
+        },
+        {
+          "vi": "Trình bày bản sửa có thể lần theo mà không tuyên bố thành công chưa kiểm.",
+          "en": "Present a traceable revision without claiming untested success.",
+          "zh": "给出可追溯修订，不宣称未经验证的成功。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "改变手段不等于放弃目标。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "新版本尚未证明已经成功。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "我原提每周公开录音作为及格必要条件，认为会促自律与互学，却没有证据证明公开是认真口语的唯一路。小林不否定练习和自愿分享，而指出展示个人声音经历、长期访问与选择权问题，强制及格不能称自愿。这反对触及目标与手段未证联系，所以我撤强制全班公开，保定期口语及反馈，提私下给指定评价者与另设可选分享。访问用途保留退出要先明，分享许可与评价分开，不拒公开就扣分；具体保护仍需审，不因说清就宣称足够。也不把文字任务自动当发音已达，口语目标可研究短、自选内容与支持下单独评价，工作量可行待核。修订明写原目标、受挑战假设、撤保与新问题，不偷偷换稿或只说接受建议。一句太差需追理由，不能与实质反对同等当有据。以后公开若有收益仍要权衡，不自动复强制；保目标也不冻原形式。最后由有权课程组评估试行，查目标对齐反馈及时与退出实际可行，我不称新版成功，而让后续证据继续改变承诺范围。讨论中的样例不能直接当作已获公开授权的真实学生资料。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "修改结论需要说明哪项理由改变了判断。",
+          "notation": "xiū gǎi jié lùn xū yào shuō míng nǎ xiàng lǐ yóu gǎi biàn le pàn duàn"
+        },
+        {
+          "text": "保留学习目标，并不等于坚持原来的强制办法。",
+          "notation": "bǎo liú xué xí mù biāo bìng bù děng yú jiān chí yuán lái de qiáng zhì bàn fǎ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

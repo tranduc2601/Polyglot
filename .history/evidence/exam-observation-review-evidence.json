@@ -1,0 +1,101 @@
+{
+  "recordedAt": "2026-10-20T14:46:52.019423+00:00",
+  "stage": "P09 source, learner/admin review UI and isolated actual Gateway/Identity/Community chain verified; canonical QA activation and browser support matrix remain pending",
+  "nativeFinalRun": ".data/task5-probes/p08-native-race-observation-review-freeze-green-1963ce6587d2-exit.json",
+  "nativeFinalLogSha256": "5522eac3e96e93ef9e7c47dc6e2c4958ffb49e803ef62fbb5075a48484a1d311",
+  "nativeChecks": 1,
+  "nativeDurationMs": 6470.8758,
+  "sourceBundleBeforeAfterSha256": "3634af7fb7d9fd9cc67234033f9b43b7e7e4fed98ccc357512484d33af573972",
+  "runnerSha256": "c1603c7cad6345e1bfa2750fc6dc1121f46f862755eeb386662deb29e4620840",
+  "redToGreen": [
+    "Missing manual review factory",
+    "Missing owned Learning HTTP route returned404",
+    "Concurrent actor/request UUID reuse across two different exams raised an internal unique violation instead of an idempotency conflict",
+    "A changed source/deadline was silently accepted when reading an old case",
+    "The frozen reviewed summary could be updated directly"
+  ],
+  "verified": [
+    "Only admins open or decide cases; owners can read and explain or appeal; foreign learners and editors cannot acquire another learner's case",
+    "Only a closed actual server-owned examination with a persisted observation subject can receive a case",
+    "Frozen server-derived summary and source hash; source/summary/creation identity and monotonic revision protected in PostgreSQL",
+    "Immutable action audit and UUID response receipts; identical requests replay their original response, changed payloads conflict",
+    "Per-request PostgreSQL advisory lock prevents cross-resource UUID races; unrelated request identities remain independent",
+    "Competing admin decisions use expected-revision compare-and-set; exactly one commits",
+    "Case action storage bounded at16; a learner cannot consume the final slot needed for an admin resolution",
+    "Actual placement grade remains byte-equivalent after review and explanation actions",
+    "Learning HTTP private/no-store get/action/admin queue, owner/admin authorization and strict payload privacy",
+    "Default-off existing QA observation schema remains unactivated"
+  ],
+  "adapterRegression": {
+    "run": ".data/task5-probes/p08-native-race-observation-review-adapter-regression-d0bbb59e922e-exit.json",
+    "checksPassed": 6,
+    "durationMs": 8581.9977,
+    "logSha256": "12fdc9c153f86d073a5f2bb790680f53e152af0eabc49d27c5aa3548342d4bc6"
+  },
+  "typescript": "Backend/frontend and explicit native review .mts passed after UI and network test additions",
+  "boundaries": [
+    "Manual review never writes grades, grants, streaks or moderation restrictions",
+    "Loopback actual Identity/Community integration is not canonical QA deployment or browser end-to-end proof",
+    "The three UI browser cases use mocked HTTP; real OS IME, hardware Escape/minimize/permission dialogs and mobile engines remain unverified",
+    "Retention has separate native evidence in docs/exam-observation-retention-evidence.json; no existing QA/user raw records were purged",
+    "P07 full audio publication/preservation and P08 actual acceptance still precede P09 acceptance",
+    "P09 browser support matrix, actual canonical QA gates and whole-followup review remain incomplete",
+    "Historical native fixture databases are retained and not reused after migration changes"
+  ],
+  "p09Complete": false,
+  "ui": {
+    "browserProof": ".data/task5-probes/p09-browser-review-explicit-all-labels-exit.json",
+    "passed": 3,
+    "durationSeconds": 17.1,
+    "scope": "One installed software-rendered Chrome worker with mocked HTTP protocol; resource guard verified audio7 exact live PID/birth before and after",
+    "verified": [
+      "Lost acknowledgement then reload retries the identical persisted command UUID/body and preserves the explanation",
+      "Account switch/logout cannot display or replay the previous learner explanation; answer drafts and other accounts remain independent",
+      "Three independent UI locales, course language unchanged, narrow 320px viewport without horizontal overflow",
+      "Admin revision conflict refreshes current case while preserving the note; manual resubmit uses a new UUID and current revision",
+      "Switching Learning/Community aborts prior maintenance and resets selected case and retention cursor",
+      "Explicit labels retain stable input/select associations across nonempty textarea remounts and service selection"
+    ],
+    "initialFailures": [
+      "First browser run2/3 failed label lookup after reload/conflict; diagnostic DOM confirmed preserved notes rather than data loss",
+      "After textarea explicit label fix2/3 passed; remaining exact service label lookup included nested select option text",
+      "Explicit useId/htmlFor labels fixed both associations; original exact label assertions retained; final3/3 passed"
+    ]
+  },
+  "gatewayCommunityIntegration": {
+    "proof": ".data/task5-probes/p08-native-race-observation-review-gateway-a9fe28dd1cb1-exit.json",
+    "passed": 1,
+    "durationMs": 1172.0919,
+    "sourceBundleBeforeAfterSha256": "4d60ce5d1585d893b1f29a31b0f4c34d4bccc553ce81a9c2e20181766795126e",
+    "logSha256": "efa339198e15e8fadb820077d12ccb771d1b81041ceaacb528024b9f2697f049",
+    "scope": "Real Gateway handler, actual HTTP loopback Identity and Community services, real sessions/registration and identityValidator; separate schemas in one new isolated native database, not canonical QA",
+    "verified": [
+      "Ranked queue/ready/observation claim/append/submit pass through authenticated Gateway",
+      "Admin manual open and exact replay, owner explanation and exact replay, peer cannot inspect foreign case, learner cannot use admin queue",
+      "Ranked review admin routing and metadata-only queue, revision2 admin decision and owner chronological3-action history",
+      "Recent match retention examines without retiring; no actual old QA data is purged",
+      "Exact before/after match submissions, ranked results, restrictions and moderation audit preserved; score replay unchanged",
+      "Gateway no-store responses; revoked actual session denied401; Community database has no Learning migrations"
+    ],
+    "allPreexistingDatabaseOidsPreserved": true,
+    "newDatabaseRetained": true
+  },
+  "metadataQueueRegression": ".data/task5-probes/p08-native-race-observation-review-queue-green-0445d60c3af8-exit.json",
+  "combinedPureRegression": {
+    "passed": 33,
+    "durationMs": 577.4807
+  },
+  "combinedNativeFollowup": {
+    "proof": ".data/task5-probes/p08-native-race-review-combined-schema-fixed-079be286518f-exit.json",
+    "passed": 2,
+    "durationMs": 7495.6887,
+    "networkCaseMs": 1232.1592,
+    "learningReviewCaseMs": 5008.0935,
+    "testSourceBeforeAfterSha256": "e804bd42513ed8617337af35228d0ae9354f801dd10f6523d5fbc5e1d219064d",
+    "logSha256": "45e84b9ec1723574bf0dcf4953fdc98620f0254bccffb284a6aefb5d682cdea2",
+    "allPreexistingDatabaseOidsPreserved": true,
+    "isolationCorrection": "First combined2-case run1/2 failed because the new Community network fixture used the public schema that the existing Learning case then reused, causing relation exam_observation_subjects already exists. The Community fixture now uses its own schema, Identity another schema, Learning public; no product migration changed.",
+    "initialFailureProof": ".data/task5-probes/p08-native-race-review-combined-isolation-a8c4779f3db9-exit.json",
+    "boundaries": "Fresh isolated native database; actual Identity/Community HTTP and Learning service case, not canonical QA or historical user-data activation"
+  }
+}

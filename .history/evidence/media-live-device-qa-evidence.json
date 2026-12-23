@@ -1,0 +1,74 @@
+{
+  "checkedAt": "2026-10-23T05:11:24.517603+00:00",
+  "status": "Private P10 QA ready for human physical-device checks; not hardware or production acceptance",
+  "origin": "http://127.0.0.1:5199",
+  "database": "coreqa_p10_live_7fe2c20e415c",
+  "sourceHead": "635e70cb46081993c2453e7b0c65c0953db3a266",
+  "services": {
+    "identity": "http://127.0.0.1:61726",
+    "learning": "http://127.0.0.1:61728",
+    "community": "http://127.0.0.1:61731",
+    "tutor": "http://127.0.0.1:61733"
+  },
+  "gateway": "http://127.0.0.1:61734",
+  "health": {
+    "identity": 200,
+    "learning": 200,
+    "community": 200,
+    "tutor": 200,
+    "gateway": 200,
+    "frontend": 200
+  },
+  "sourceScope": "Pinned full Basic application and actual five services; separate new native PostgreSQL database, four service schemas; originalQA5196 and userFE5173 not modified",
+  "supervision": {
+    "session": 19291,
+    "inJob": true,
+    "lifetime": "Retained Codex exec session; not guaranteed to survive Codex or job termination",
+    "owners": {
+      "manager": {
+        "pid": 8116,
+        "createdAtUtc": "2026-10-23T04:57:18.550535+00:00"
+      },
+      "native": {
+        "pid": 20504,
+        "createdAtUtc": "2026-10-23T05:05:51.261999+00:00"
+      },
+      "backend": {
+        "pid": 17744,
+        "createdAtUtc": "2026-10-23T05:05:52.463449+00:00"
+      }
+    }
+  },
+  "smoke": {
+    "status": "passed",
+    "proof": ".data/task5-probes/p10-live-qa-smoke-1792732099257.json",
+    "actualUiRegistration": true,
+    "actualUiNavigation": true,
+    "defaultCaptureRequests": 0,
+    "logoutRevokedSession": true,
+    "loggedPageErrors": 0,
+    "physicalCaptureRequested": false
+  },
+  "preservation": {
+    "proof": ".data/task5-probes/p10-live-qa-ready-verified.json",
+    "sevenOriginalOwnerBirthsRetained": true,
+    "preexistingDatabaseOidsRetained": true,
+    "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd"
+  },
+  "manual": {
+    "guide": "docs/media-device-qa.md",
+    "feedback": "pending",
+    "p09RemainsOpen": true,
+    "physicalHardwareVerified": false,
+    "turnRelayVerified": false,
+    "currentUserCinematicVerified": false
+  },
+  "startup": {
+    "warmupMs": 36723,
+    "resourceAdmission": ".data/task5-probes/p10-live-qa-admission.json",
+    "startupPhysicalFloorKiB": 5242880,
+    "commitFloorKiB": 6291456,
+    "floorsLowered": false,
+    "nonFatalNotice": "Installed Vite reports envFile deprecated in favor of envDir:false; actual startup/smoke succeeded. No source hot-swap or restart performed to silence the warning."
+  }
+}

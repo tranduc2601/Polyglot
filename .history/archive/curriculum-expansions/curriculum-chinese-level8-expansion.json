@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-8",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-8.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "a978481f946274608ddd6260bce523a58f94ed1b52e5254d2a782c831c58298a",
+  "originalLessons": 10,
+  "additionalLessons": 10,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 20,
+  "questions": 70,
+  "productiveTasks": 40,
+  "lessons": [
+    {
+      "id": "zh-8-11",
+      "position": 11,
+      "title": {
+        "vi": "Người kể chưa đáng tin và khoảng mơ hồ cần giữ",
+        "en": "An unreliable narrator and ambiguity left open",
+        "zh": "分析不可靠叙述者并保留未解含混"
+      },
+      "hanCharacters": 883,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nhận ra giọng tự vệ, sửa lời và suy quá phạm vi mà không đảo mọi câu.",
+          "en": "Identify defence, revision and overreach without reversing every statement.",
+          "zh": "识别自辩、改口与越界推断，不把每句反读。"
+        },
+        {
+          "vi": "Tách nghi đáng tin, sự kiện nguồn hỗ trợ và kết quả còn mơ hồ.",
+          "en": "Separate warranted doubt, supported events and unresolved outcomes.",
+          "zh": "区分有据怀疑、来源支持事件与未解结果。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "声音不能证明他始终没抬头。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "不可靠不等于反面每句都真。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "甲以当然、没什么可说开头却长篇辩解，又由没碰改至少非故意，并用电话声推出管理员始终没抬头，显示反复把有限线索扩大为确定解释，也在控制道歉含义。这些使叙述值得质疑，不证明所有句子反面都真，更不直接证明故意打杯。乙只记无姓名、碎杯和未标钥匙，没有清洁员时点、钥匙归属与落地过程，档案口气也非全知。无名与按时放回有张力却非绝对不能同真。应区分可靠度线索、可核事件、未知机制，考虑自辩、记忆重构或表达等解释而不作心理诊断，不补监控或后来承认。保留含混不是放弃判断，未知也不等于各假说等可能或人物全无责任。分析应让怀疑强度对应措辞，而不以全错标签消除作品的复杂关系。尤其钥匙放处模糊与记得清楚的并置，也可用来分析他怎样控制确信程度，而非补出钥匙身份。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "不可靠不等于每句话的反面都是真的。",
+          "notation": "bù kě kào bù děng yú měi jù huà de fǎn miàn dōu shì zhēn de"
+        },
+        {
+          "text": "保留含混不是放弃判断，而是区分证据限度。",
+          "notation": "bǎo liú hán hùn bù shì fàng qì pàn duàn ér shì qū fēn zhèng jù xiàn dù"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-8-12",
+      "position": 12,
+      "title": {
+        "vi": "So hai bản dịch của đoạn văn gốc",
+        "en": "Comparing translations of an original passage",
+        "zh": "比较原创短段的两种译法"
+      },
+      "hanCharacters": 856,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "So phần gốc, suy luận thêm và tác động của nhịp trong hai bản dịch.",
+          "en": "Compare source facts, added inferences and rhythm across translations.",
+          "zh": "比较原文事实、新增推断及两种译文节奏。"
+        },
+        {
+          "vi": "Đánh giá theo mục đích, giữ lời giải thích tách khỏi sự kiện chưa có.",
+          "en": "Evaluate by purpose while keeping explanations separate from unprovided events.",
+          "zh": "按目的评议，把解释与未给事件分开。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "熟悉情节不能代替原文证据。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "解释应标成可能而不是事件。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "甲为初学解释补生日蛋糕、道歉和立即原谅，原文只有今天、纸盒、沉默与收话，这些是熟悉故事填入的假说，不是事实。压在舌下未说与已经质问也不同，笑问不单独确定愉快或生气。乙保未知较好，但忍住与收住怎样表达、句末延迟怎样影响节奏仍需修，不是少加就每处最佳。可把甲的有助假说另列注释并标可能，正文保线索空白；朗读比较词序只分析表达，不能证盒内物。评议应分事实范围、语气程度、动作、节奏与用途，不靠直译意译标签二选一。忠实让目标读者接近原文可知与未定，不用译者未声明确信补完结局，也不把开放都改成无意义。尤其乙保留她没接话，不替她解释为何沉默，和他目光落盒又收住形成动作次序，读者先问再看见再停。若把原谅提前，关系便改变，须具体说明而非笼统说更流畅。初译可以修改其事实范围，保留有助新手的解释在旁边而不冒充正文。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "熟悉的情节不能代替原文没有给出的事实。",
+          "notation": "shú xī de qíng jié bù néng dài tì yuán wén méi yǒu gěi chū de shì shí"
+        },
+        {
+          "text": "少加事实不等于每处措辞都已经最佳。",
+          "notation": "shǎo jiā shì shí bù děng yú měi chù cuò cí dōu yǐ jīng zuì jiā"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-8-13",
+      "position": 13,
+      "title": {
+        "vi": "Sửa luận văn ngắn: tiền đề ngầm và mạch nối",
+        "en": "Editing assumptions and cohesion in an argument",
+        "zh": "修改论述中的隐含前提与衔接"
+      },
+      "hanCharacters": 866,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tìm tiền đề ngầm, đổi thước đo và bước suy không được hỗ trợ.",
+          "en": "Identify hidden premises, shifted measures and unsupported inferences.",
+          "zh": "识别隐含前提、计量转换与无据推论。"
+        },
+        {
+          "vi": "Sửa quan hệ và phạm vi trước từ nối, giữ loại sửa và dữ liệu chờ.",
+          "en": "Repair relations and scope before connectors, labelling changes and pending evidence.",
+          "zh": "先修关系范围再改衔接，标修改类型和待收资料。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "衔接顺畅不等于推论成立。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "次数与人数要先区分口径。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "原稿以一百进入次数比二十到场人，混单位且跨主题日期，五倍无基础；进入更多也不证明学习更好。维护预算可说明成本一部分，不说明每人喜欢在家，线上支持费用仍未比较。设备让步只说自理，未核替代能否取得使用承受，不能就称最公平。应先列主张和隐含前提，删夸比，写成有线上接入线索而实际规模效果未可比；再提保留不同入口、在共同目标下补参与、表现、家庭设备与两类成本。新方案也待验证，原稿不足不证明线下全优。可读性可改，但显然因此换也许而仍留所有必定不足，需修范围和推论。预算留在适当段，未来计划另标，不用流畅粉饰无据桥梁。还须恢复被删学生求助，而非把困难写成可忽略附注；他们需要场所的声音是结论应处理的反例，不能仅由一个不过带过，还应核实。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "连接词更自然，不代表隐含前提已经成立。",
+          "notation": "lián jiē cí gèng zì rán bù dài biǎo yǐn hán qián tí yǐ jīng chéng lì"
+        },
+        {
+          "text": "让步要回应反例，而不只是加一个不过。",
+          "notation": "ràng bù yào huí yìng fǎn lì ér bù zhǐ shì jiā yī gè bù guò"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-8-14",
+      "position": 14,
+      "title": {
+        "vi": "Giải thích khái niệm cho hai nhóm, giữ cùng giới hạn",
+        "en": "Explaining a concept to two audiences without distorting limits",
+        "zh": "向两类听众解释概念而不歪曲边界"
+      },
+      "hanCharacters": 880,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giải thích một lõi cho hai nhóm bằng độ sâu khác, không mâu thuẫn giới hạn.",
+          "en": "Explain one core at different depths without contradictory limits.",
+          "zh": "用不同深度讲同一核心而不矛盾边界。"
+        },
+        {
+          "vi": "Giữ danh tính thao tác, trạng thái khác và ranh giới cơ chế.",
+          "en": "Preserve operation identity, distinct states and the mechanism's boundary.",
+          "zh": "保留操作身份、状态区别和机制范围。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "回应未到不等于记录未存。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "判重不是批准或全局保证。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "给新生可用留号回柜台查询作比：不明保存结果先查原号，别抽新号开多份，但例子不保证所有柜台如此。仍需知道改内容可能冲突、拒绝权限等须处理。给技术组再说明编号绑定所有者与载荷，匹配返回原结果、不同内容拒绝，测重试冲突和丢回应读回。两版共同保回应不明非未存、同号不可任意换内容、判重非批准或所有外部环节一次保证。绑定在服务端核对，不要求把隐私编码公开号。技术可分层，边界不可分裂；请两组复述纠正忽略错误与公开敏感内容的误解。术语或比喻都不替测试，课堂设计不宣称现有产品已运行。简化减少词负担并增加可执行判断，不能用更强承诺换好懂，也不以专业词堆出可靠感。若仍不清结果，应指向相应查询与负责者，而不是让使用者反复新开编号。学习者知道何时停下来问，比记住一个恰好一次名称更有实际帮助。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "回应未到不等于记录未存，先查原编号。",
+          "notation": "huí yìng wèi dào bù děng yú jì lù wèi cún xiān chá yuán biān hào"
+        },
+        {
+          "text": "判重不等于批准，机制范围也需要说明。",
+          "notation": "pàn chóng bù děng yú pī zhǔn jī zhì fàn wéi yě xū yào shuō míng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-8-15",
+      "position": 15,
+      "title": {
+        "vi": "Đánh giá đề xuất khi điều kiện đổi và dữ liệu chưa đủ",
+        "en": "A recommendation under changing conditions and incomplete evidence",
+        "zh": "在条件变化和证据不全时评估建议"
+      },
+      "hanCharacters": 873,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "So căn cứ cũ với điều kiện mới, tách yêu cầu giữ và điều cần đổi.",
+          "en": "Compare earlier evidence with changed conditions, separating constants and revisions.",
+          "zh": "比较旧依据与新条件，区分不变要求和须改安排。"
+        },
+        {
+          "vi": "Khuyến nghị hành động có phụ thuộc, xác nhận, người làm và mốc thông tin.",
+          "en": "Recommend action with dependencies, confirmation, ownership and update timing.",
+          "zh": "行动建议写清依赖、确认、负责人和沟通时点。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "条件变化需要重新复核建议。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "未确认场地不能写成已落实。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "周一三十人和短雨信息下可理解优先四十位花园，但周四三十八报名、强雨可能与通道封闭使原后备不足，乙仍二十五。修建议不必然否定全部旧依据，也不能等真下雨才看容量。丙四十未批且收费缺预算，应中午前核权限资金人手，另核通道，两点发真实安排。未落实就诚实标备选与下一次通知，不把通知期限当批准。立即停全部可进乙的矛盾承诺，不能悄悄排人。可协商拆场改时而保持清楚选择，说明负责人和未查问题，不作绝对安全保证。决定记录旧依据、新变化、依赖、行动节点，使建议可随资料调整而不靠同样肯定口气，参与者应收到变化而不自己猜冲突公告。周一把雨明显再搬作为条件，却没有给三十八人的足额后备，条件更新也使这种算术需要公开说明。两点发布前仍缺确认时，决定者要说谁继续核实、何时再通知，不让未定一直藏在已承诺语气里。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "条件变化就要复核建议，不必冻结旧结论。",
+          "notation": "tiáo jiàn biàn huà jiù yào fù hé jiàn yì bù bì dòng jié jiù jié lùn"
+        },
+        {
+          "text": "场地未确认，不能为让人安心就写成已落实。",
+          "notation": "chǎng dì wèi què rèn bù néng wèi ràng rén ān xīn jiù xiě chéng yǐ luò shí"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-8-16",
+      "position": 16,
+      "title": {
+        "vi": "Phân biệt lời dẫn, lời nửa trực tiếp và thái độ người viết",
+        "en": "Reported and free indirect speech versus writer stance",
+        "zh": "区分转述、自由间接话语与写作者立场"
+      },
+      "hanCharacters": 895,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Dùng quan hệ câu để tách giọng nhân vật, kể và cách đọc gần ý thức.",
+          "en": "Use sentence relations to distinguish character, narrator and consciousness-adjacent readings.",
+          "zh": "据句间关系区分人物、叙述及贴近意识读法。"
+        },
+        {
+          "vi": "So ba cách dẫn lời theo nguồn đánh giá, kiến thức và khoảng cách biểu đạt.",
+          "en": "Compare discourse forms through attribution, knowledge and expressive distance.",
+          "zh": "按评价归属、知识范围和表达距离比较三种话语。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "无引号不等于作者立场。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "事实指控与挫败感应分层。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "甲的对同伴说明确角色发言，没看材料是她未证指控。又是和难道问句无她想，却接受挫评价及三晚投入，可读作自由间接话语，不能只凭无引号给作者。铃响折纸属外叙，后来具体意见与只印首页修正读者对指控依据，不证明反馈充分或全部程序合理，更不否定所有感受。纯转述明确她认为却减沉浸，直接内心引语加她想又改融合节奏；要比谁评价、谁知、距离而非数符号。乙把所有声音合成作者一声、把后证变情绪全错，应拆开。可关心反馈入口也可质疑角色概括，不强选完全同情或嘲笑。译文若为清楚加主体，也须说明效果取舍，术语是本段读法非所有语言机械规则。安的无引号全属作者方法同时误归问句和动作，需要分别查主体、情绪、时间、知道范围，不因归属讨论就删去作品并置这些声音的作用。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "无引号不等于作者亲自肯定了那项判断。",
+          "notation": "wú yǐn hào bù děng yú zuò zhě qīn zì kěn dìng le nà xiàng pàn duàn"
+        },
+        {
+          "text": "事实指控和挫败感应分层讨论。",
+          "notation": "shì shí zhǐ kòng hé cuò bài gǎn yīng fēn céng tǎo lùn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-8-17",
+      "position": 17,
+      "title": {
+        "vi": "Thương lượng lời giải thích công khai sau quyết định gây tranh luận",
+        "en": "Negotiating a public explanation after a disputed decision",
+        "zh": "争议决定后协商公开说明"
+      },
+      "hanCharacters": 904,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Sửa đồng thuận/không thiệt quá mức bằng phạm vi ghi chép và giai đoạn xác nhận.",
+          "en": "Repair inflated consensus/no-loss claims using records and confirmation stages.",
+          "zh": "据记录范围和确认阶段修正共识与无损失夸断。"
+        },
+        {
+          "vi": "Viết giải thích công khai có trách nhiệm, giữ riêng tư mà không giấu vấn đề.",
+          "en": "Write an accountable public explanation preserving privacy without hiding issues.",
+          "zh": "写负责公开说明，保护隐私而不隐瞒问题。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "部分支持不能写成全体共识。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "保护个人不等于隐藏不利事实。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "先前全体同意及没有损失不准确：八代表中五支持尝试、三提电源搬运仍未答，一组租屏费用未知；空间可用不等于配套完成。应立即更正而不必等全部解决，同时暂不自动取消原位的安排须负责人确认，起草者不能代许。正文说明事件、更正、当前措施与更新点，旁列无身份的已核处理中待决事项。周五中午联系各组、三点发方案，缺答也说明谁继续查与下选择。费用只收相关凭证，不公开整封私信也不先保证全退或无损。保隐私不删不利事实，致歉在具体更正后，不能用重视替行动。不同意不是全部问题原因，按时通知非问题已解，公开要给受影响者可核进度和真实选择。代表人数也不自动变成小组数量，若分布未明应先核，不添所有人意见。更正、暂停提议与执行批准分别写清，避免用新公告制造另一层未落实保证。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "部分支持不能改写成全体共识。",
+          "notation": "bù fen zhī chí bù néng gǎi xiě chéng quán tǐ gòng shí"
+        },
+        {
+          "text": "保护个人不意味着隐藏对决定不利的事实。",
+          "notation": "bǎo hù gè rén bù yì wèi zhe yǐn cáng duì jué dìng bù lì de shì shí"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-8-18",
+      "position": 18,
+      "title": {
+        "vi": "Viết đánh giá phê bình gắn nhận xét với lời cụ thể",
+        "en": "A critical review anchored in specific language",
+        "zh": "把评论判断连到具体语言"
+      },
+      "hanCharacters": 925,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Gắn tính từ đánh giá với chi tiết, cơ chế hiệu ứng và phạm vi.",
+          "en": "Connect evaluative terms to details, effect and scope.",
+          "zh": "把评价词连接到细节、效果与范围。"
+        },
+        {
+          "vi": "Nêu mục đích có căn cứ, đối kiến và cái giá mà không đoán tâm tác giả.",
+          "en": "State a supported purpose, counterreading and cost without inventing author psychology.",
+          "zh": "提出有据目的、异读和代价，不猜作者心理。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "引文之后仍要解释相关性。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "个人感动不能代表全部观众。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "我认为片段用物与停顿有效形成离校前犹豫，但不是所有年轻人完整心理。取奖状留浅块使经历经缺位显现，丢盒又放和快了却差一点让行动与拖延紧张，最后敲门停手保未决时刻。应说明这些关系，不只用深刻或堆引文。观众未能联想物件可能难进入，是代价而非导演必没想；若目的判门外身份则确实资料不足，若呈现未决可有作用，但目的须由安排支持，不任意免批。异读可把浅块当整理痕迹，应再对放盒停手比较。个人感动不证明人人必感，留白不替所有缺失辩护，直译意象也不需个个同一象征。评论让判断从语言走出，列范围、依据、作用与限制，保持可争论而非靠声量定成败。甲的完整真实与乙的全失败都超出脚本，前者以个人效果推广所有，后者从未交代推作者未思；两者需要各自修正，不能只选一边强词。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "引文之后还要说明它怎样支持评价。",
+          "notation": "yǐn wén zhī hòu hái yào shuō míng tā zěn yàng zhī chí píng jià"
+        },
+        {
+          "text": "个人感动不能证明所有观众必然感动。",
+          "notation": "gè rén gǎn dòng bù néng zhèng míng suǒ yǒu guān zhòng bì rán gǎn dòng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-8-19",
+      "position": 19,
+      "title": {
+        "vi": "Giải thích câu đùa có dấu văn hóa trong bối cảnh",
+        "en": "Mediating culturally marked humor in context",
+        "zh": "结合语境解释带文化标记的幽默"
+      },
+      "hanCharacters": 866,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giải hài theo đối lập lời–cảnh, hành động qua lại và nhu cầu lúc đó.",
+          "en": "Explain humor through word-scene contrast, reciprocal action and present needs.",
+          "zh": "据话语情境反差、互动和当前需要解释幽默。"
+        },
+        {
+          "vi": "Chọn giải ngắn/chú giải, giữ phạm vi và chỗ cho trải nghiệm khác.",
+          "en": "Choose a brief explanation or gloss while preserving scope and different experiences.",
+          "zh": "选简短提示或注释，保留范围及不同体验。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "自谦用法要结合当前场合。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "解释幽默不保证每个人都笑。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "八盘与随便两个菜将就有反差，主人笑、熟人关系、后续吃饭和客人把随便接成忙，支持自谦与轻趣读法。甲只按虚报和揭穿读，漏交往功能；乙较合场景，仍不调查全体感受或推广所有中文饭局。可给当下同伴短提示并留问，笔记保原词与关系。直译可能像食物不好，解释式又可能变说教；换其他文化成语需说得失，不宣称等效。自谦不能取消过敏者成分或份量问题的准确要求，文化也不要求被冒犯者必须接受。解释帮助理解可能在做什么，不保证人人笑，不以定型取代语气关系和具体需要；笑声不是全体同体验的证明。主人推碗说先吃，也是后续关系线索，不要只剪一句词典直译就断指控。若另换目标语熟语，应说明改动与损失，并让学习者仍能看见原句，而不把译者选的笑点说成所有人本来同一意图。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "解释幽默不等于替每个人保证友好感受。",
+          "notation": "jiě shì yōu mò bù děng yú tì měi gè rén bǎo zhèng yǒu hǎo gǎn shòu"
+        },
+        {
+          "text": "客气用法不能取消具体成分问题的准确要求。",
+          "notation": "kè qi yòng fǎ bù néng qǔ xiāo jù tǐ chéng fèn wèn tí de zhǔn què yāo qiú"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-8-20",
+      "position": 20,
+      "title": {
+        "vi": "Tổng hợp tranh luận thành lựa chọn, giữ bất đồng quan trọng",
+        "en": "Synthesizing a debate without erasing disagreements",
+        "zh": "把辩论综合成选项并保留实质分歧"
+      },
+      "hanCharacters": 941,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tổng hợp mục tiêu chung và khác biệt thực mà không tạo đồng thuận giả.",
+          "en": "Synthesize common aims and material differences without manufacturing consensus.",
+          "zh": "综合共同目标和实质分歧，不制造假共识。"
+        },
+        {
+          "vi": "Đưa lựa chọn phân tích kèm điều kiện, dữ liệu chờ và quyền quyết định.",
+          "en": "Offer analytical options with conditions, pending evidence and decision authority.",
+          "zh": "提出分析选项，附条件、待补资料和决定权限。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "共同目标不等于方案已有共识。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "资料更全也可能仍有价值分歧。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "甲要三晚两小时轮班试需确认人手同意与白天代价；乙一晚预约保留非即时未覆盖，另有手机未测，不能拼为三晚无成本且预约全解。共同仅是更好取资料与资源可说明，争点仍在三一晚、即时预约、日间整理夜间使用。可列甲条件版、乙条件版、暂不延而补送三项，每项查人力等待需求，不说第三零成本。补分时独立用户、任务量、换班意愿、手机与替代响应，写谁供何时回会，但数据更全未必消价值取舍。纪要区分原话、可核记录、分析、待批，不替有权者决定，也不平均成中值假共识。后来若选需说舍什么谁受影响、保异议复核。总结澄清真实选择，让下一步能回应分歧而非把它写没。对没有出席的人，还应保留条件对应的发言来源，使他们能核对预约只是一个有限替代，而不是所有临时需要已经解决。记录需求也须区分独立使用者与重复取阅次数，否则新增数字仍可能夸大某个方案的覆盖范围。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "共同目标不等于具体方案已经取得共识。",
+          "notation": "gòng tóng mù biāo bù děng yú jù tǐ fāng àn yǐ jīng qǔ dé gòng shí"
+        },
+        {
+          "text": "总结澄清选项和条件，不代替有权者决定。",
+          "notation": "zǒng jié chéng qīng xuǎn xiàng hé tiáo jiàn bù dài tì yǒu quán zhě jué dìng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "stage": "P10 scoped source/native checks plus later real two-account loopback integration passed; physical/TURN/canonical acceptance remains open",
+  "sources": [
+    "apps/community/media-ice.ts",
+    "packages/contracts/media-ice.ts",
+    "apps/community/media.ts",
+    "apps/community/app.ts",
+    "apps/web/src/room-call.ts"
+  ],
+  "observedRedToGreen": [
+    "Four new cases failed on missing issuer/contract before implementation",
+    "Array-valued policy incorrectly passed client contract (true instead of false); strict string guard fixed it",
+    "Received server ICE configuration was undefined at peer constructor; validated copied native configuration now reaches it"
+  ],
+  "checks": {
+    "affectedSourcePassed": 32,
+    "affectedDurationMs": 1010.8402,
+    "latestCallPassed": 23,
+    "latestCallDurationMs": 348.462,
+    "typescript": "backend/frontend and explicit native MTS exit0",
+    "localBuild": {
+      "nativeExit": 0,
+      "seconds": 16.79,
+      "mainJsKB": 649.64,
+      "gzipKB": 204.73,
+      "cssKB": 36.43,
+      "warning": "Existing500kB chunk warning retained; no measured CWV or deployment claim"
+    },
+    "diffCheck": "exit0"
+  },
+  "mechanisms": [
+    "Media-enabled Community parses explicitly configured bounded JSONarray<=8 URLs/256chars from operator env; no implicit public STUN, no browser URL or policy override. Invalid enabled config fails with generic error without echoing env/secret. Disabled media ignores ICE env",
+    "Existing owned session claim/state must succeed before temporary credentials are minted; existing identity validation, room/epoch/lease checks, private no-store and optional4total/2account admission remain",
+    "DB serverTime, not Date.now, determines20minute expiry. Coturn REST timestamp:opaque HMAC-scope username and HMAC-SHA1/Base64 credential; original IDs and master secret excluded. No provider call or media bytes from issuance",
+    "All/relay policy and URL/credential/count/expiry shape validated by browser contract before only native fields are copied to explicit peer creation; invalid/stale config fails closed without peer creation",
+    "Existing10minute room duration is unchanged;20minute issued credentials outlive it. Session heartbeat may issue fresh metadata; established peer is not forced into an ICE restart"
+  ],
+  "nativeHttp": {
+    "proof": ".data/task5-probes/p08-native-race-room-ice-configuration-e414c0b207b1-exit.json",
+    "log": ".data/task5-probes/p08-native-race-room-ice-configuration-e414c0b207b1.log",
+    "database": "coreqa_p08_race_e414c0b207b1",
+    "nativeExit": 0,
+    "passed": 1,
+    "caseDurationMs": 1549.6892,
+    "suiteDurationMs": 3986.963,
+    "sourceBundleSha256": "e06a51a3ac9720a936b0c1521bec822d9a2f4b201195a9278c3a378ccecaca42",
+    "sourceFilesUnchangedDuringRun": true,
+    "allPreexistingDatabaseOidsPreserved": true,
+    "scope": "Actual source call adapter -> Gateway -> real HTTP Identity -> real HTTP Community -> fresh native PostgreSQL fixture: owned credential response/coturn HMAC/no original ID/master secret/client override400, existing foreign-admin404 and current identity/revoke/recording checks; received configuration reaches inert peer factory. No actual browser/ICE/DTLS/TURN traffic."
+  },
+  "browserDiagnosticWait": {
+    "seconds": 45,
+    "launched": false,
+    "lastFreePhysicalKiB": 3091496,
+    "lastFreeCommitKiB": 7393252,
+    "scope": "Bounded observation only; unchanged4GiBphysical/6GiBcommit guard never admitted a browser; not a test pass"
+  },
+  "reference": "https://github.com/coturn/coturn/wiki/turnserver",
+  "limits": [
+    "No TURN provider configured, purchased, publicly provisioned or contacted. Credentials here used fixture secret and reserved.invalid hosts only with inert peer",
+    "Temporary credentials are bearer tokens until expiry, not TURN-enforced room ACL or instant revocation. Provider clock sync, bandwidth/allocation quotas and actual relay/network failure assurance remain deployment gates",
+    "This source/isolated fixture did not establish complete room UI behavior. Subsequent actual two-account loopback integration passed as scoped in currentIntegrationFollowup; physical devices/TURN/cross-network and ordered canonical acceptance remain open.",
+    "Main QA services/media flag/migrations remain off; full audio0 and ordered P07-P11 acceptance precede E work; N13 incomplete"
+  ],
+  "n13Complete": false,
+  "currentIntegrationFollowup": {
+    "evidence": "media-browser-integration-evidence.json",
+    "sourceCommit": "d8603a80",
+    "proof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual two-account Practice UI, HTTP Gateway/Identity/Community/nativePG, native fake-device RTC/audio-video/consent/record/explicit Save/revoke/delete/Leave passed; full-app login/navigation and physical/TURN/cross-network/canonical gates remain separate"
+  },
+  "sourceCheckpointStage": "P10 operator ICE configuration source and actual authenticated HTTP verified; TURN/media acceptance pending",
+  "limitsAtSourceCheckpoint": [
+    "No TURN provider configured, purchased, publicly provisioned or contacted. Credentials here used fixture secret and reserved.invalid hosts only with inert peer",
+    "Temporary credentials are bearer tokens until expiry, not TURN-enforced room ACL or instant revocation. Provider clock sync, bandwidth/allocation quotas and actual relay/network failure assurance remain deployment gates",
+    "Original native RTP first failure remains without isolated cause; subsequent corrected local diagnostic1/preflight7/storage4/recorder3 passed. Actual integrated two-account room recording UI, physical devices/mobile/TURN/cross-network and canonical acceptance remain pending",
+    "Main QA services/media flag/migrations remain off; full audio0 and ordered P07-P11 acceptance precede E work; N13 incomplete"
+  ]
+}

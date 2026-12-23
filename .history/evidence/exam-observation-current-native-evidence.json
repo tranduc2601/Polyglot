@@ -1,0 +1,169 @@
+{
+  "verifiedAt": "2026-10-22T19:54:09.583927+00:00",
+  "stage": "Canonical backend21scope HTTP verified; current635e70cb Basic FE headless application assertions verified; physical/device/Cinematic gate remains open",
+  "sourceHead": "508c5b17a087f3cfe0ed5b6d4606aa4641b3b5cf",
+  "sourceTests": {
+    "passed": 11,
+    "failed": 0,
+    "skipped": 0,
+    "files": [
+      "tests/exam-observation.test.ts",
+      "tests/observation-http-budget.test.ts"
+    ],
+    "receipt": ".data\\task5-probes\\p09-backend-source-exit.json"
+  },
+  "backendTypecheckExit": 0,
+  "nativeTests": {
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "fixtures": [
+      {
+        "path": ".data\\task5-probes\\p09-native-observation-adapters-ed58800ff674-exit.json",
+        "passed": 6,
+        "testCase": "tests/native/exam-observation-adapters.mts",
+        "database": "coreqa_p08_race_ed58800ff674",
+        "logSha256": "4044e855d6f83dd4dbbfd1e135da2067d411f1e83021a4764983330b35696313",
+        "sourceBundleSha256": "ad03b6308031753afd58f8a67217d633b99eed1af12f31a0bbbb04449fb50217"
+      },
+      {
+        "path": ".data\\task5-probes\\p09-native-observation-retention-998461b73c0e-exit.json",
+        "passed": 1,
+        "testCase": "tests/native/exam-observation-retention.mts",
+        "database": "coreqa_p08_race_998461b73c0e",
+        "logSha256": "79b9c600c8497f8e4bae1be0ded1ae5384f344f58f7dc12a44d2d768708d6f82",
+        "sourceBundleSha256": "4fb305d6d9e504bfdd5d6722b22cd08871aa1a21b3f9a550d45e41143e604d68"
+      },
+      {
+        "path": ".data\\task5-probes\\p09-native-observation-review-7e555ca8554a-exit.json",
+        "passed": 2,
+        "testCase": "tests/native/exam-observation-review.mts",
+        "database": "coreqa_p08_race_7e555ca8554a",
+        "logSha256": "a922f12be1df3d354c0298b52d1ed3ff9a5ad41c76f8a92a55b2980ae9764b6b",
+        "sourceBundleSha256": "6e29b7a3e741628147fb2725374db2011056514e2d910d6de90c1fec37c79fc8"
+      },
+      {
+        "path": ".data\\task5-probes\\p09-native-observation-store-39f8912022ec-exit.json",
+        "passed": 9,
+        "testCase": "tests/native/exam-observation-store.mts",
+        "database": "coreqa_p08_race_39f8912022ec",
+        "logSha256": "6aed992bc5b6ffe4fbb6a1c590fb0d97df6b5077226e7b2299836b5e9be6b72a",
+        "sourceBundleSha256": "7a48e37d242082454d07a3a16a6d89bd94c8564cccf770c48dd869f7776a64ed"
+      }
+    ]
+  },
+  "activation": {
+    "owner": ".data\\task5-probes\\p09-activate-owned-be-owner.json",
+    "runtimePid": 15748,
+    "runtimeNativeBirth": "2026-10-22T19:50:06.743708+00:00",
+    "managerPid": 10464,
+    "originalTablesByDomain": {
+      "identity": 6,
+      "learning": 25,
+      "community": 14,
+      "tutor": 10
+    },
+    "before": ".data\\task5-probes\\p09-existing-data-before.json",
+    "after": ".data\\task5-probes\\p09-existing-data-after.json",
+    "allOriginalColumnValuesExact": true,
+    "expectedMigrations": {
+      "identity": [],
+      "learning": [
+        "learning-011",
+        "learning-observation-review-001",
+        "learning-observations-001",
+        "learning-observations-001-retention-001"
+      ],
+      "community": [
+        "community-004",
+        "community-observation-review-001",
+        "community-observations-001",
+        "community-observations-001-retention-001"
+      ],
+      "tutor": []
+    },
+    "backups": ".data\\task5-probes\\p09-preactivation-backups.json",
+    "postgresAndModelRestarted": false,
+    "userRuntimeRestarted": false,
+    "verificationVitePaused": true
+  },
+  "limitations": [
+    "Synthetic/native telemetry tests do not prove physical fullscreen/IME/mobile support",
+    "User FE is concurrent and outside frozen-source acceptance",
+    "No production capacity or general anti-cheating attestation",
+    "User ports4100/5173 responded earlier but are now closed; no authenticated FE workflow accepted",
+    "P09 remains incomplete until canonical integration and remaining relevant gates pass; P10/P11/E remain ordered"
+  ],
+  "canonicalHttp": {
+    "proof": ".data/task5-probes/p09-main-observation-flow-1792699097208.json",
+    "receipt": ".data/task5-probes/p09-integration-main-flow-exit.json",
+    "nativeExit": 0,
+    "canonicalCourses": 17,
+    "otherScopes": [
+      "placement",
+      "lesson-exam",
+      "ranked-en",
+      "ranked-zh"
+    ],
+    "eventsPerCase": 13,
+    "assurance": "client-reported",
+    "scope": "Actual network/Identity/Gateway/domain/PostgreSQL with synthetic observations, not native browser visibility",
+    "checks": [
+      "Single writer409 and foreign resource404/admin-only owner override403",
+      "Real two-answer checkpoint10% and exact saved answer/submit/observation replay without grade changes",
+      "Privacy whitelist rejects typed answer/blur/oversize batch",
+      "Visible/revisited two-question timing mean and unvisited nullable estimates",
+      "Closed resources accept exact replay and reject new data/session",
+      "Active exam blocks Tutor, deadline unchanged, learner cannot open admin review",
+      "Ranked peer has private empty summary; both language matches settle normally"
+    ],
+    "sourceSqlWrites": false,
+    "admission": {
+      "beforePhysicalKiB": 6990680,
+      "beforeCommitKiB": 18009344,
+      "physicalFloorKiB": 4194304,
+      "commitFloorKiB": 6291456,
+      "thresholdChanged": false
+    }
+  },
+  "historicalPreservation": {
+    "proof": ".data/task5-probes/p09-existing-data-historical.json",
+    "allOriginalRowsRetained": true,
+    "originalTables": 55,
+    "originalObservationMetadataRemainsNull": true,
+    "scope": "Every original row digest and multiplicity of the pre-migration column projection retained across all four databases; only own legitimate API activity appended",
+    "postBrowserProof": ".data/task5-probes/p09-existing-data-historical-post-browser.json",
+    "postMediaFixtureProof": ".data/task5-probes/p09-existing-data-historical-post-media-fixtures.json"
+  },
+  "browserAcceptance": {
+    "status": "headless-current-fe-passed-physical-device-incomplete",
+    "sourceHead": "635e70cb46081993c2453e7b0c65c0953db3a266",
+    "latestReceipt": ".data/task5-probes/p09-current-fe-observation-run-exit.json",
+    "nativeExit": 0,
+    "latestProof": ".data/task5-probes/p09-current-fe-observation-1792724471416.json",
+    "record": "docs/p09-current-frontend-evidence.json",
+    "historicalIncompleteRun": {
+      "status": "incomplete",
+      "latestReceipt": ".data/task5-probes/p09-main-browser-native-visibility-exit.json",
+      "nativeExit": 1,
+      "latestProof": ".data/task5-probes/p09-main-browser-1792699888215.json",
+      "reason": "Native visibility-transition precondition could not be established reliably in headless Chrome. No passing whole-browser suite or product fix is asserted.",
+      "partialSuccessfulCase": ".data/task5-probes/p09-main-browser-1792699642904.json",
+      "partialScope": "English case passed its per-case assertions inside an overall failed run; this is not a passing full integration suite",
+      "observations": [
+        "Real fullscreen before issue; programmatic exit/return preserves answers and server deadline",
+        "Lost actual storage acknowledgement replays original event IDs after reload;30-40second native writer lease reacquisition observed",
+        "Second page gets409writer conflict while assessment remains usable",
+        "Chinese headless second-page switch left primary visibilityState=visible and correctly reported0hidden episodes; no physical-tab guarantee follows",
+        "Summary reads may return429OBSERVATIONS_BUSY with Retry-After1 while result remains10%; one bounded retry is part of the API contract",
+        "Current helper could not reliably capture a native hidden-transition witness around reload; physical Escape/minimize/IME/mobile still require direct evidence"
+      ],
+      "frontendFilesChanged": false
+    },
+    "physicalDeviceAcceptance": false,
+    "frontendImplementationChanged": false
+  },
+  "latestReviewedAt": "2026-10-23T03:02:56.570Z",
+  "currentRuntimeEvidence": ".data/task5-probes/p09-current-fe-final-owners.json",
+  "historicalRuntimeScope": "Older activation/runtime snapshots retain their historical values and preboot PIDs. Use currentRuntimeEvidence for live owner identity, not those older fields."
+}

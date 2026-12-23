@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "status": "source-revisions-applied-media-and-native-validation-pending",
+  "scope": "Known source wording clarification to complete before the P07 expanded native publication gate; no frozen producer input, source or public audio changed by this record.",
+  "items": [
+    {
+      "lessonId": "en-c1-05",
+      "currentSourceVersion": 5,
+      "status": "source-corrected-media-and-native-validation-pending",
+      "finding": "The English phrase an available option may imply that venue availability was confirmed, although the same passage says that availability was never checked. Vietnamese and Chinese describe an uninvestigated option without asserting availability.",
+      "from": "an available option",
+      "to": "a possible alternative",
+      "affectedFields": [
+        "text",
+        "unit.readingTranslation.en"
+      ],
+      "unchangedLocales": [
+        "vi",
+        "zh"
+      ],
+      "requiredProcedure": [
+        "Wait for the currently owned 5751-source producer to exit; never edit its frozen input/config/preparer/model or start a competing producer.",
+        "RED-to-GREEN: add an immutable semantic lesson revision preserving the original source, every historical revision and existing enrollment pin. Do not mutate the old 169 writing/annotation baseline or already-applied SQL.",
+        "Update the unpublished C1 checkpoint item's source binding and evidence to the clarified source; retain the same related teaching objectives.",
+        "Perform one separately ledgered corrective retained-audio append after all queued wording checks. Combined read-only plan p07-editorial-batch-plan.json now predicts 5751 retained plus two new readings (English C1 and Chinese8), 5753 total; the earlier C1-only5752 plan is superseded. Preserve all old IDs/text/WAV/timings and validate every actual final source before the public switch.",
+        "Refresh the exact input/review/config evidence and native catalog assertions for the real final count without weakening the old-source retention or acoustic quality gates.",
+        "Only then perform final native seed/publication/preservation and learner checks. This review item must not remain pending at the P07 completion claim."
+      ],
+      "planningEvidence": ".data/task5-probes/p07-c1-05-editorial-plan.json",
+      "limitations": "Read-only planning and author-level clarification; no independent pedagogy or score-calibration approval claimed.",
+      "previousSourceVersion": 4,
+      "bankRevision": "p08-en-c1-items-2",
+      "appliedSourceEvidence": "56/56 scoped source/editorial/catalog/bank/form/eligibility checks; immutable predecessor pairs retained, actual native database not seeded"
+    },
+    {
+      "lessonId": "zh-8-20",
+      "currentSourceVersion": 2,
+      "status": "source-corrected-media-and-native-validation-pending",
+      "finding": "The intended frequency is three evenings per week versus one evening per week, as the later Chinese discussion and Vietnamese/English renditions explain. 每周三晚 and 每周一晚 can instead be read as Wednesday evening and Monday evening. Make the numbers explicit before publication.",
+      "substitutions": [
+        {
+          "fromText": "每周三晚",
+          "toText": "每周三个晚上"
+        },
+        {
+          "fromText": "每周一晚",
+          "toText": "每周一个晚上"
+        }
+      ],
+      "affectedFields": [
+        "text",
+        "unit.readingTranslation.zh"
+      ],
+      "unchangedLocales": [
+        "vi",
+        "en"
+      ],
+      "requiredProcedure": [
+        "Wait for the same currently owned 5751-source producer to exit; no frozen input/config/preparer/worker/model edits or duplicate producer.",
+        "Add an immutable v2 semantic clarification after v1 with RED-to-GREEN source/revision/pin preservation. Do not silently edit the frozen v1 source or historical snapshots.",
+        "Rebind the unpublished Chinese8 checkpoint bank to the actually clarified source with a versioned bank revision and updated evidence.",
+        "Batch with C1 clarification in the same corrective retained append: current read-only total5753, one additional Mandarin reading and one additional English reading. Preserve all5751tuples/IDs and WAVs; re-run actual transcript/PCM/edge/acoustic/scoped-dictionary and old-public retention gates before publication.",
+        "Keep original phonetic provenance and source-scope decisions honest; new Mandarin source must use the verified appropriate dictionary, not inherit a foreign source hash or bypass native alignment.",
+        "Refresh actual input/config/review/native catalog count and hash evidence from the corrected final material; do not weaken the current live5751 guards."
+      ],
+      "planningEvidence": ".data/task5-probes/p07-editorial-batch-plan.json",
+      "limitations": "Author-level phrasing clarification and read-only plan, not applied source/audio/native changes or independent pedagogy validation.",
+      "previousSourceVersion": 1,
+      "bankRevision": "p08-zh-8-items-2",
+      "appliedSourceEvidence": "56/56 scoped source/editorial/catalog/bank/form/eligibility checks; immutable predecessor pairs retained, actual native database not seeded"
+    }
+  ],
+  "planningEvidence": ".data/task5-probes/p07-editorial-batch-plan.json",
+  "plannedRetainedSources": 5751,
+  "plannedFinalSources": 5753,
+  "verifiedAt": "2026-10-20T03:57:20.161926+00:00",
+  "actualExportProof": {
+    "inputSources": 5753,
+    "retainedPreCorrectionSources": 5751,
+    "publishedBaselineSources": 3267,
+    "inputSha256": "dbf6d953f43e76ab9a5cf0240672e2f6126e2717fae63d2ddc31dc3124f6b7ad",
+    "newSourceIds": [
+      "en-c1-05--1654fa4c33143920bfb32f83e95865ed9eb5672c83a52405a2c5bb02ef9e6bc4",
+      "zh-8-20--1d85fd70f75f05cda0011793f9a955b3a19794d031818e93dfcf3a27f09b18ac"
+    ],
+    "publicManifestUnchangedSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546"
+  }
+}

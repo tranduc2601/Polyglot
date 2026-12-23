@@ -1,0 +1,137 @@
+{
+  "verifiedAt": "2026-10-24T02:09:50.014813+00:00",
+  "classification": "progress",
+  "goalComplete": false,
+  "finding": {
+    "id": "PLACEMENT-DEADLINE-OBSERVATION-ACK",
+    "status": "fixed",
+    "rootCause": "Post-deadline session-close observation cannot be acknowledged; browser previously never called finish",
+    "productChange": "At synchronized zero, best-effort bounded observation flush does not gate authoritative finish",
+    "earlySubmitAcknowledgementStillRequired": true,
+    "serverGradingOrPenaltyChanged": false
+  },
+  "checks": {
+    "deadlineRed": {
+      "cases": 2,
+      "fail": 2,
+      "productSource": "original HEAD"
+    },
+    "deadlineGreen": {
+      "cases": 3,
+      "passCount": 3,
+      "seconds": 23.1
+    },
+    "nativeBrowserRecovery": {
+      "cases": 10,
+      "passCount": 10,
+      "fail": 0,
+      "minutes": 2.4,
+      "exitCode": 0,
+      "hardwareProof": false
+    },
+    "fullSource": {
+      "tests": 551,
+      "pass": 549,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 2,
+      "todo": 0,
+      "exitCode": 0,
+      "milliseconds": 279179.6511,
+      "skips": "Two native-clock cases; prior separate native evidence retained, not rerun this turn"
+    },
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "buildSeconds": 31.67,
+    "buildWarnings": [
+      "Existing main chunk >500kB",
+      "Vite callback timing notice"
+    ],
+    "availability": {
+      "cases": [
+        {
+          "port": 5196,
+          "account": "A",
+          "loginMeLogoutPassed": true
+        },
+        {
+          "port": 5196,
+          "account": "B",
+          "loginMeLogoutPassed": true
+        },
+        {
+          "port": 5199,
+          "account": "A",
+          "loginMeLogoutPassed": true
+        },
+        {
+          "port": 5199,
+          "account": "B",
+          "loginMeLogoutPassed": true
+        }
+      ],
+      "runtime": [
+        {
+          "label": "p09",
+          "origin": "http://127.0.0.1:5196",
+          "pid": 23272,
+          "createdAtUtc": "2026-10-24T01:39:00.594831+00:00"
+        },
+        {
+          "label": "p10",
+          "origin": "http://127.0.0.1:5199",
+          "pid": 21532,
+          "createdAtUtc": "2026-10-24T01:39:20.584438+00:00"
+        }
+      ],
+      "postgresOriginalBirthRetained": true,
+      "translationModel": {
+        "ready": false,
+        "priorNativeProcessLive": false,
+        "expectedBinaryExists": false,
+        "status": "unavailable_binary_missing",
+        "restorationAttemptExit": 1,
+        "userIntentClarificationPending": false,
+        "notAClaimThatTranslationWorks": true,
+        "userDirection": "Production first; no user-machine dependency; minimize AI; local restoration stopped"
+      }
+    }
+  },
+  "harnessRepairs": [
+    "Actual fullscreen control before answering",
+    "Accept only beforeunload for explicitly requested reload; performance.timeOrigin proves reload",
+    "Close first writer and wait existing30second lease before conflict resolution",
+    "Fresh account explicitly starts its own placement preview"
+  ],
+  "failuresRetained": [
+    "baseline.log: old fixtures6fail2pass",
+    "pre-fix.log: real deadline issue remains",
+    "first-fix.log: reload helper race/beforeunload dismissal",
+    "availability.log: all-process-ready assertion failed because Ollama disappeared",
+    "Model restore attempt exit1: expected installed executable absent"
+  ],
+  "protection": {
+    "protectedTrackedCount": 33,
+    "protectedHashesUnchanged": true,
+    "deletedAuditScriptRemainsDeleted": true,
+    "originalAccountsAndGradesNotReset": true,
+    "onlyNewQaAttemptsShortened": true,
+    "noSchemaMigration": true,
+    "noProducerConfigOrAudioChanges": true,
+    "noPublicDeploymentOrDownload": true
+  },
+  "manualFile": {
+    "path": "D:\\Desktop\\Polyglot-kiem-tra-thu-cong.txt",
+    "backup": "D:\\Desktop\\Polyglot-kiem-tra-thu-cong-truoc-cap-nhat-20261024-Ollama.txt",
+    "beforeSha256": "66b2e977a8ea7e09d3c759a3d7dc0f191d35d8f9279b43036efb4026cb0d0cfe",
+    "afterSha256": "22f761ab707efce9793d75623b6fe7b413a39ea66abe5801b6e8ad89cdfe7e4d",
+    "originalBytesRetainedAsExactSuffix": true
+  },
+  "raw": ".data/goal-placement-recovery-20261024",
+  "open": [
+    "Production CC provider integration not implemented; local restoration superseded by user production-first/minimize-AI direction",
+    "P09 physical tab/fullscreen/IME/mobile",
+    "P10 physical camera/mic/recording/consent/CCquality/TURN",
+    "N05/P11/E release gates"
+  ]
+}

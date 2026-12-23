@@ -1,0 +1,403 @@
+{
+  "stage": "P10 source/native loopback and actual authenticated Practice UI saved AUDIO+VIDEO contributors verified; physical/motion/TURN/full-app/canonical gates open",
+  "source": "apps/web/src/room-recording-graph.ts",
+  "tests": "tests/room-recording-graph.test.ts",
+  "actualRedToGreen": [
+    "Missing native composition factory produced six failures before implementation",
+    "Suspending an active native-shaped AudioContext left output live; context state-change cleanup now ends composed output"
+  ],
+  "checks": {
+    "graphCases": 7,
+    "combinedRecorderGraphCases": 20,
+    "combinedDurationMs": 401.5429,
+    "backendFrontendTypes": "exit0",
+    "diffCheck": "exit0"
+  },
+  "verified": [
+    "Two participant audio tracks are cloned and mixed into one destination with gain1/inputcount; graph does not connect to speakers",
+    "Video kind uses one1280x720 canvas capture at20fps with two aspect-preserving participant views, plus at most one mixed audio track",
+    "Audio-only never clones video or allocates video elements; video-only does not allocate AudioContext; sources bounded2 and per-source audio/video bounded1each",
+    "Output graph owns only clones/destination/canvas tracks; idempotent release stops owned tracks, disconnects nodes, pauses/clears video elements, cancels50ms draw timer and closes AudioContext while original preview/peer tracks remain live",
+    "Abort during resume/play cancels pending work and releases partial graph; native play errors are generic; input track end and interrupted context stop output",
+    "Resume/play awaits bounded3seconds and already-aborted/missing chosen media/extra participant inputs fail before graph allocation"
+  ],
+  "testCorrections": "Callback type annotations initially referred to inner fixture classes outside scope; replaced with explicit fixture shapes and typecheck passed",
+  "referencesInspected": [
+    "https://www.w3.org/TR/webaudio/#MediaStreamAudioDestinationNode",
+    "https://www.w3.org/TR/mediacapture-fromelement/#dom-htmlcanvaselement-capturestream"
+  ],
+  "limits": [
+    "Distinct LOCAL and two-page loopback RTP mixed/single-source controls pass. Exact UI-saved AUDIO spectral contributors and VIDEO RGB/aspect contributors after actual two-account Practice/HTTP/nativePG consent now pass. Physical speech/camera, motion fidelity, mobile/TURN/cross-network/full-app and ordered canonical acceptance remain open.",
+    "This source/isolated fixture did not establish complete room UI behavior. Subsequent actual two-account loopback integration passed as scoped in currentIntegrationFollowup; physical devices/TURN/cross-network and ordered canonical acceptance remain open.",
+    "Native two-page RTP diagnostic passed with actual inbound audio/video both directions; strengthened native control rerun also passed. Local/in-memory signaling only, original first-failure cause not isolated"
+  ],
+  "n13Complete": false,
+  "nativeCodecFollowup": {
+    "evidence": "media-recorder-evidence.json",
+    "proof": ".data/task5-probes/p09-browser-native-recording-bytes-runtime-first-exit.json",
+    "nativeExit": 0,
+    "passed": 3,
+    "suiteSeconds": 16.6,
+    "scope": "Actual MediaRecorder/audio decode/video1280x720 decode/output cleanup/original previews preserved/explicit IndexedDB SHA256 roundtrip/revoke under controlled grant and two local fake capture sources; not HTTP remote-partner end-to-end, subjective audibility or distinct-source pixel/frequency calibration"
+  },
+  "currentIntegrationFollowup": {
+    "evidence": "media-browser-integration-evidence.json",
+    "sourceCommit": "d8603a80",
+    "proof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual two-account Practice UI, HTTP Gateway/Identity/Community/nativePG, native fake-device RTC/audio-video/consent/record/explicit Save/revoke/delete/Leave passed; full-app login/navigation and physical/TURN/cross-network/canonical gates remain separate"
+  },
+  "sourceCheckpointStage": "P10 source two-party WebAudio/canvas composition with controlled platform-shaped fixtures; no native audibility/video-byte acceptance yet",
+  "limitsAtSourceCheckpoint": [
+    "Controlled unit graph fixtures alone do not establish native bytes. Three subsequent native codec cases now verify decodable audio and1280x720 video and real owned cleanup; separately calibrated two-frequency mix, participant frame content, subjective audibility, physical/mobile behavior remain unverified",
+    "Parent source now wires current permitted tracks and explicit recording authorization; actual HTTP call adapter and separate native graph/recorder cases passed, but integrated real two-account browser room recording UI remains pending",
+    "Native two-page RTP diagnostic passed with actual inbound audio/video both directions; strengthened native control rerun also passed. Local/in-memory signaling only, original first-failure cause not isolated",
+    "Scoped native revoke delivery, native codec bytes, explicit IndexedDB persistence and preflight native fixtures passed as separate scopes. Integrated real two-account room UI and physical/TURN/cross-network/canonical acceptance remain pending"
+  ],
+  "distinctAudioContributors": {
+    "checkedAt": "2026-10-21T01:51:44.025219+00:00",
+    "proof": ".data/task5-probes/p09-browser-native-distinct-audio-media-clock-exit.json",
+    "test": "tests/e2e/media-native-recording.spec.ts",
+    "testSourceSha256": "6ebdd02f1da2bb765aeafb0dbf2f42b8a29715b8ba21be7dd06ced6f553339e7",
+    "productionSourceSha256": "cdfe1aa22ef49ed97552ca3ff45f13f26d14b08a189547df5634bc5f9e072e27",
+    "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-native-distinct-audio-media-clock.log",
+    "logSha256": "f1dcdde31e373b81c4a7bf6a4ac7e26fda192a6889bda9a33f082623abd25442",
+    "nativeExit": 0,
+    "passed": 1,
+    "caseSeconds": 4.7,
+    "suiteSeconds": 16.3,
+    "frequenciesHz": [440, 997, 677],
+    "measurementsBothThenFirstOnlyThenSecondOnly": [
+      {
+        "bytes": 18249,
+        "duration": 1.14,
+        "amplitudes": [
+          0.07542429724627932, 0.10040935780258178, 0.00026144776249291185
+        ]
+      },
+      {
+        "bytes": 19215,
+        "duration": 1.2,
+        "amplitudes": [
+          0.20002240988496783, 1.2442866839672712e-7, 8.727514944772075e-7
+        ]
+      },
+      {
+        "bytes": 19215,
+        "duration": 1.2,
+        "amplitudes": [
+          7.537111307325287e-7, 0.19981486713856272, 1.6423868234660302e-6
+        ]
+      }
+    ],
+    "assertions": {
+      "eachTargetInMixGreaterThan": 0.02,
+      "presentSingleInputGreaterThan": 0.04,
+      "absentInputAndControlLessThan": 0.005
+    },
+    "scope": "Two LOCAL synthetic WebAudio oscillator inputs passed through actual production graph -> native MediaRecorder -> codec bytes -> decode -> Hann-windowed frequency measurement. Single-input captures independently show absent partner frequency;677Hz is neither input. Not real speech, remote-RTP source calibration or physical listening approval. No product code changed.",
+    "fixtureCorrection": {
+      "failedProofs": [
+        ".data/task5-probes/p09-browser-native-distinct-audio-contributors-exit.json",
+        ".data/task5-probes/p09-browser-native-distinct-audio-diagnostic-exit.json"
+      ],
+      "diagnostic": "1.2s wall timer produced0.48s decoded audio/sourceClock0.6s while context running; failed existing minimum analysis window.",
+      "fix": "Record until SOURCE AudioContext advances1.2s, keeping same5s per-record hard deadline and minimum decoded window. No product change or weakened threshold."
+    },
+    "resources": {
+      "physicalKiB": 7177636,
+      "commitKiB": 15018848
+    },
+    "sameLiveAudioProducerBeforeAfter": true
+  },
+  "distinctVideoContributors": {
+    "checkedAt": "2026-10-21T05:36:39.562920+00:00",
+    "proof": ".data/task5-probes/p09-browser-native-distinct-video-contributors-exit.json",
+    "test": "tests/e2e/media-native-recording.spec.ts",
+    "testSourceSha256": "78c6473adb55ac43b46bc22cb9a0019cfad44939437a7af034b944c5f4612dfd",
+    "productionGraphSha256": "cdfe1aa22ef49ed97552ca3ff45f13f26d14b08a189547df5634bc5f9e072e27",
+    "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-native-distinct-video-contributors.log",
+    "logSha256": "591173ab7b89dbb70655c5d3a2c605e22f6d555603ae018afd3ba0fc30a89a7c",
+    "nativeExit": 0,
+    "passed": 1,
+    "caseSeconds": 2.8,
+    "suiteSeconds": 14.8,
+    "localInputs": [
+      {
+        "dimensions": [320, 180],
+        "rgb": [237, 38, 56]
+      },
+      {
+        "dimensions": [180, 320],
+        "rgb": [38, 77, 228]
+      }
+    ],
+    "decodedNativeResult": {
+      "reports": [
+        {
+          "bytes": 27515,
+          "dimensions": [1280, 720],
+          "frameTime": 0.3,
+          "samples": [
+            [228, 40, 55],
+            [33, 78, 222],
+            [25, 20, 43],
+            [27, 22, 45]
+          ]
+        },
+        {
+          "bytes": 19713,
+          "dimensions": [1280, 720],
+          "frameTime": 0.3,
+          "samples": [
+            [33, 78, 222],
+            [25, 20, 43],
+            [11, 26, 39]
+          ]
+        }
+      ],
+      "previewsPreserved": true
+    },
+    "assertions": {
+      "outputDimensions": [1280, 720],
+      "frameTimeSeconds": 0.3,
+      "maximumRgbChannelErrorExclusive": 25,
+      "twoInputPixelLocations": [
+        [320, 360],
+        [960, 360],
+        [320, 40],
+        [660, 360]
+      ],
+      "twoInputExpected": ["red", "blue", "background", "background"],
+      "blueOnlyControlPixelLocations": [
+        [640, 360],
+        [320, 360],
+        [1180, 360]
+      ],
+      "blueOnlyControlExpected": ["blue", "background", "background"],
+      "originalPreviewsRemainLive": true
+    },
+    "resources": {
+      "physicalKiB": 8756908,
+      "commitKiB": 21613824
+    },
+    "audioOwnerBeforeAfter": {
+      "attempt": 10,
+      "producerPid": 20068,
+      "born": "2026-10-21T05:28:39.1606677Z",
+      "sameBirth": true,
+      "samePid": true
+    },
+    "scope": "Two LOCAL synthetic canvas video inputs of different colors/aspect ratios -> actual unchanged production graph -> native MediaRecorder/codec bytes -> video element seek/decode -> canvas RGB samples. Both images and letter/pillarboxing verified; blue-only native recording independently shows absence of red image. Does not verify motion fidelity, remote-RTP participant separation, physical cameras/devices/mobile/TURN/cross-network or canonical integration. No product code change."
+  },
+  "rtpAudioContributorFollowup": {
+    "checkedAt": "2026-10-21T06:14:12.8310842Z",
+    "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-audio-playback-sink-exit.json",
+    "nativeExit": 0,
+    "passed": 1,
+    "caseSeconds": 5.7,
+    "suiteSeconds": 16.5,
+    "test": "tests/e2e/media-native-transport.spec.ts",
+    "testSourceSha256": "668794456c7294065289fb542f696330c43b0c239f47a1b68e1ba51bde33ad8f",
+    "sharedMeasurementFixture": "tests/fixtures/media/recorded-audio.ts",
+    "sharedMeasurementFixtureSha256": "928978d2a1f0bfa023500800dad4d79bb783a479580c093e262784de53070836",
+    "productionGraphSha256": "cdfe1aa22ef49ed97552ca3ff45f13f26d14b08a189547df5634bc5f9e072e27",
+    "productionPeerSha256": "0ec8dec1a2e2d0056f472284f5fc78fafd1557e2846b339dcb1365aaa88526ee",
+    "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-native-rtp-recorded-audio-playback-sink.log",
+    "logSha256": "cb7a4999c142510b341235830a37c7474d8d40258f45dce0d1fbd0dcafa47e4b",
+    "frequenciesHz": [440, 997, 677],
+    "measurements": {
+      "reports": [
+        {
+          "bytes": 19529,
+          "duration": 1.2,
+          "amplitudes": [
+            0.09986022896897484, 0.09938137316367004, 3.479007326220906e-7
+          ]
+        },
+        {
+          "bytes": 19215,
+          "duration": 1.2,
+          "amplitudes": [
+            0.20074020025704653, 1.7512079180944243e-7, 1.821769075319745e-6
+          ]
+        },
+        {
+          "bytes": 18897,
+          "duration": 1.2,
+          "amplitudes": [
+            1.2067931791691389e-5, 0.19985786479415646, 1.686929470909909e-5
+          ]
+        }
+      ],
+      "inputStates": ["live", "live"]
+    },
+    "thresholds": {
+      "bothPresentGreaterThan": 0.02,
+      "singlePresentGreaterThan": 0.04,
+      "absentAndNeitherInputLessThan": 0.005
+    },
+    "scope": "One installed Chrome, two pages, actual production peer/native loopback RTP, in-memory signaling. After original both-kind RTP checks, replace negotiated audio senders with distinct local440Hz/remote997Hz sources. Record at pageA through unchanged production graph and native codec, decode and measure both plus each-source-only negative controls. Recording graph release preserves both live inputs. Existing simultaneous offers, both native recording-revoke directions/dedupe and full local/remote cleanup still passed. Not authenticated HTTP consent/full app, physical speech quality, remote video pixels, TURN/cross-network/mobile/canonical acceptance. Strengthened existing case, not an additional unique case.",
+    "fixtureDiagnosis": [
+      {
+        "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-audio-contributors-exit.json",
+        "observed": "Failed before calibration: native connection stayed new after existing bounded negotiation loop. Exact cause not isolated; no timeout extension or peer fix claimed."
+      },
+      {
+        "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-audio-diagnostic-exit.json",
+        "observed": "Native both-kind RTP connected but recorded remote frequency absent."
+      },
+      {
+        "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-audio-energy-exit.json",
+        "observed": "Sender source energy positive but receiver totalSamplesDuration and totalAudioEnergy0; remote-only native capture silent. Bare transport fixture did not attach remote playout sink, unlike actual UI StreamPreview element.play(). Added explicit zero-volume HTML audio playback to fixture; same thresholds then pass. No product code changed."
+      }
+    ],
+    "sharedLocalCalibrationRegression": {
+      "proof": ".data/task5-probes/p09-browser-native-local-audio-shared-calibrator-exit.json",
+      "nativeExit": 0,
+      "passed": 1,
+      "caseSeconds": 4.8,
+      "suiteSeconds": 15.8,
+      "scope": "Existing local both/source-only controls passed after extracting the exact native codec/measurement helper; same original cutoffs."
+    },
+    "headroomAndOwnership": {
+      "beforeFreePhysicalKiB": 7033932,
+      "beforeFreeCommitKiB": 15939156,
+      "audioBefore": {
+        "cpu": 399.375,
+        "pid": 20068,
+        "born": "2026-10-21T05:28:39.1606677Z"
+      },
+      "audioAfter": {
+        "cpu": 399.375,
+        "pid": 20068,
+        "born": "2026-10-21T05:28:39.1606677Z"
+      },
+      "softwareRendering": true,
+      "workers": 1
+    },
+    "n13Complete": false
+  },
+  "rtpVideoContributorFollowup": {
+    "checkedAt": "2026-10-21T06:21:22.5493436Z",
+    "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-video-live-frames-exit.json",
+    "nativeExit": 0,
+    "passed": 1,
+    "caseSeconds": 8.7,
+    "suiteSeconds": 20.0,
+    "test": "tests/e2e/media-native-transport.spec.ts",
+    "testSourceSha256": "672f3f09923609ac1e878903b5a420f111f422d8e0a057b42ce3a9122b61d316",
+    "sharedMeasurementFixture": "tests/fixtures/media/recorded-video.ts",
+    "sharedMeasurementFixtureSha256": "b7fafd5e005de22af3995f29e02752a32ca6a947599e8d2dc65b9d162da7238c",
+    "productionGraphSha256": "cdfe1aa22ef49ed97552ca3ff45f13f26d14b08a189547df5634bc5f9e072e27",
+    "productionPeerSha256": "0ec8dec1a2e2d0056f472284f5fc78fafd1557e2846b339dcb1365aaa88526ee",
+    "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-native-rtp-recorded-video-live-frames.log",
+    "logSha256": "81af6cba0bc0c16785babe3ffda1b07a0c9253978ab7691ac4a8b19baad56e10",
+    "inputColorsRgb": {
+      "localRed": [237, 38, 56],
+      "remoteBlue": [38, 77, 228],
+      "boxingBackground": [17, 24, 39]
+    },
+    "inputVideoDimensions": [
+      [320, 180],
+      [180, 320]
+    ],
+    "videoMeasurements": {
+      "reports": [
+        {
+          "bytes": 28874,
+          "dimensions": [1280, 720],
+          "frameTime": 0.3,
+          "samples": [
+            [228, 40, 55],
+            [35, 80, 224],
+            [13, 26, 41],
+            [14, 27, 42]
+          ]
+        },
+        {
+          "bytes": 21941,
+          "dimensions": [1280, 720],
+          "frameTime": 0.3,
+          "samples": [
+            [35, 80, 224],
+            [14, 27, 42],
+            [22, 23, 39]
+          ]
+        }
+      ],
+      "previewsPreserved": true
+    },
+    "audioMeasurementsInSameRun": {
+      "reports": [
+        {
+          "bytes": 19215,
+          "duration": 1.2,
+          "amplitudes": [
+            0.09977732024274012, 0.09318523370466823, 9.047080444837999e-5
+          ]
+        },
+        {
+          "bytes": 18897,
+          "duration": 1.2,
+          "amplitudes": [
+            0.1995965670269952, 2.72917089072755e-7, 5.455534186714136e-7
+          ]
+        },
+        {
+          "bytes": 18897,
+          "duration": 1.2,
+          "amplitudes": [
+            8.213613820498723e-6, 0.1791759924251775, 3.987723769568055e-5
+          ]
+        }
+      ],
+      "inputStates": ["live", "live"]
+    },
+    "maxAbsoluteRgbChannelErrorExclusive": 25,
+    "recordingPage": "A",
+    "headroomAndOwnership": {
+      "beforeFreePhysicalKiB": 7289640,
+      "beforeFreeCommitKiB": 15546776,
+      "audioBefore": {
+        "born": "2026-10-21T05:28:39.1606677Z",
+        "cpu": 400.21875,
+        "pid": 20068
+      },
+      "audioAfter": {
+        "born": "2026-10-21T05:28:39.1606677Z",
+        "cpu": 400.25,
+        "pid": 20068
+      },
+      "softwareRendering": true,
+      "workers": 1
+    },
+    "scope": "Existing native two-page simultaneous-offer/both-kind RTP/bidirectional revoke+dedupe/cleanup case strengthened with synthetic red landscape local and blue portrait remote RTP senders. Actual unchanged production graph -> native MediaRecorder -> codec bytes -> video decode/seek0.3s -> RGB samples proves both contributors and aspect boxing; remote-only recording independently lacks red contributor. Audio local/remote frequency negative controls also pass in same run. Original preview/remote tracks stay live after graph release; both endpoint original+calibration tracks ended and both calibration AudioContexts closed on teardown. In-memory signaling/loopback fixture, not authenticated HTTP UI or physical camera/speech/TURN/cross-network/mobile/motion fidelity/canonical acceptance. Not a new unique case.",
+    "fixtureCorrection": {
+      "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-video-contributors-exit.json",
+      "nativeExit": 1,
+      "observed": "Static canvas replacement sources passed remote audio controls but video graph preparation hit existing bounded MEDIA_RECORDING_UNAVAILABLE. Fixture now draws and requests a native canvas video frame every50ms, matching a continuing camera feed. Same production graph,3s preparation bound, native codec and RGB25 cutoff then pass; no product change or timeout relaxation."
+    },
+    "sharedLocalVideoRegression": {
+      "proof": ".data/task5-probes/p09-browser-native-local-video-shared-calibrator-exit.json",
+      "nativeExit": 0,
+      "passed": 1,
+      "caseSeconds": 2.8,
+      "suiteSeconds": 14.3,
+      "scope": "Existing local video/aspect/remote-only-shaped negative control passes after extracting identical measurement helper. Both recordings retain original exact27515/19713bytes and RGB samples."
+    },
+    "n13Complete": false
+  },
+  "authenticatedUiAudioContributorFollowup": {
+    "evidence": "media-browser-integration-evidence.json#authenticatedUiAudioContributorFollowup",
+    "proof": ".data/task5-probes/p08-native-race-media-http-contributors-diagnostic-ebe6aa8416f4-exit.json",
+    "nativeExit": 0,
+    "scope": "Existing actual two-account Practice UI, real Gateway/Identity/Community HTTP/nativePG/nativeRTC, explicit mutual consent and Start, UI Stop and explicit browser Save. Exact owned saved blob decoded for accountA440Hz and accountB997Hz via RTP, with absent677Hz control. Exact owner/room/request/revision verified against recording-time read-only DB snapshot. Second VIDEO peer-revoke <=3s/no unsaved Save/prior audio preserved/Delete/Leave/ranked rows unchanged still pass. One strengthened existing case, not an additional unique case. Not full-app login/nav, physical speech/camera/TURN/cross-network/mobile/authenticated-video-contributor/motion/canonical acceptance."
+  },
+  "authenticatedUiVideoContributorFollowup": {
+    "evidence": "media-browser-integration-evidence.json#authenticatedUiVideoContributorFollowup",
+    "proof": ".data/task5-probes/p08-native-race-media-http-video-contributors-9d99cc6ac28c-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual authenticated two-account Practice UI/HTTP/nativePG loopback saved AUDIO spectral and VIDEO RGB/aspect contributor proof; synthetic native inputs, not physical/TURN/cross-network/motion/canonical acceptance."
+  }
+}

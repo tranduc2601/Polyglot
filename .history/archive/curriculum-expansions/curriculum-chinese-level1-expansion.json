@@ -1,0 +1,456 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-1",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-1.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "83131e62c2c76351cd6f96a7c9a120e46e469b650a02aafd5e46c0775e57fa7a",
+  "originalLessons": 10,
+  "additionalLessons": 10,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 20,
+  "questions": 70,
+  "productiveTasks": 30,
+  "lessons": [
+    {
+      "id": "zh-1-11",
+      "position": 11,
+      "title": {
+        "vi": "Trời mưa, chọn hoạt động trong nhà",
+        "en": "Rain and an indoor plan",
+        "zh": "下雨天选室内活动"
+      },
+      "hanCharacters": 85,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nói thời tiết đơn giản và chọn hoạt động phù hợp tình huống.",
+          "en": "Describe simple weather and choose an activity for the situation.",
+          "zh": "说简单天气，并按情境选择活动。"
+        },
+        {
+          "vi": "Dùng 想 nêu mong muốn và 可以 hỏi phương án.",
+          "en": "Use 想 for a wish and 可以 to ask about an option.",
+          "zh": "用想说愿望，用可以询问选择。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我想去图书馆。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "雨停以后再去公园。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "我想看书。可以去图书馆吗？",
+          "notation": "wǒ xiǎng kàn shū kě yǐ qù tú shū guǎn ma"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-1-12",
+      "position": 12,
+      "title": {
+        "vi": "Đọc số và sửa một chữ số nghe nhầm",
+        "en": "Giving a number and correcting one digit",
+        "zh": "说号码并纠正一个数字"
+      },
+      "hanCharacters": 92,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Đọc số theo từng chữ số và nhóm ngắn.",
+          "en": "Read a number digit by digit in short groups.",
+          "zh": "按数字逐位、分短组读号码。"
+        },
+        {
+          "vi": "Sửa một chữ số bằng 不是…是… và đọc lại xác nhận.",
+          "en": "Correct a digit with 不是…是… and repeat to confirm.",
+          "zh": "用不是……是……纠正数字，再复述确认。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "不是八，是六。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请再说一遍。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "二五六七。不是八，是六。",
+          "notation": "èr wǔ liù qī bù shì bā shì liù"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-1-13",
+      "position": 13,
+      "title": {
+        "vi": "Hỏi bạn nhắc chậm lại",
+        "en": "Asking a classmate for a slower repeat",
+        "zh": "请同学慢一点重说"
+      },
+      "hanCharacters": 91,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nhờ bạn nhắc lại chậm và lịch sự khi nghe thiếu thông tin.",
+          "en": "Politely ask a classmate to repeat more slowly when information is unclear.",
+          "zh": "信息没听清时礼貌地请同学慢一点重说。"
+        },
+        {
+          "vi": "Đọc lại thời gian và nơi để kiểm hiểu đúng.",
+          "en": "Repeat time and place to check understanding.",
+          "zh": "复述时间、地点来确认理解。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请再说一遍，慢一点。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "下午三点在门口见。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "请再说一遍，慢一点。",
+          "notation": "qǐng zài shuō yī biàn màn yī diǎn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-1-14",
+      "position": 14,
+      "title": {
+        "vi": "Muốn ăn gì và chọn suất",
+        "en": "Food preferences and choosing an order",
+        "zh": "想吃什么与选择份量"
+      },
+      "hanCharacters": 88,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Dùng 想说 mong muốn và 要 chọn món trong tình huống.",
+          "en": "Use 想 to express a preference and 要 to select an order in context.",
+          "zh": "用想说愿望，用要在情境中点餐。"
+        },
+        {
+          "vi": "Đọc số lượng món với 碗 và 份.",
+          "en": "Read food quantities with 碗 and 份.",
+          "zh": "用碗、份表达食物数量。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我想吃米饭和鸡蛋。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我要一份青菜。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "我想吃面条。那我要一碗米饭。",
+          "notation": "wǒ xiǎng chī miàn tiáo nà wǒ yào yī wǎn mǐ fàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-1-15",
+      "position": 15,
+      "title": {
+        "vi": "Màu và cỡ áo khoác",
+        "en": "Coat colours and sizes",
+        "zh": "外套的颜色与大小"
+      },
+      "hanCharacters": 96,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Mô tả áo bằng màu và cỡ, không chỉ một thuộc tính.",
+          "en": "Describe a coat by colour and size rather than one property alone.",
+          "zh": "用颜色和大小描述外套，不只看一个特点。"
+        },
+        {
+          "vi": "Dùng 的 chỉ đồ thuộc người nào khi đã biết danh từ.",
+          "en": "Use 的 to indicate ownership when the noun is understood.",
+          "zh": "名词明确时用的说明归属。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我的外套是蓝色小号。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请先看大小。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "我的是蓝色小号。小林的是红色。",
+          "notation": "wǒ de shì lán sè xiǎo hào xiǎo lín de shì hóng sè"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-1-16",
+      "position": 16,
+      "title": {
+        "vi": "Kể thứ tự buổi sáng",
+        "en": "A morning sequence",
+        "zh": "说早上的先后顺序"
+      },
+      "hanCharacters": 86,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Kể hành động theo thứ tự bằng 先、再、然后.",
+          "en": "Sequence actions with 先, 再 and 然后.",
+          "zh": "用先、再、然后叙述行动顺序。"
+        },
+        {
+          "vi": "Nêu việc cần làm trước để tránh quên đồ trong tình huống.",
+          "en": "Identify a first step that prevents the forgotten item in the situation.",
+          "zh": "按情境说先做什么以免忘东西。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "先洗脸，再吃早饭。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "明天先检查书包。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "先洗脸，再吃早饭，然后出门。",
+          "notation": "xiān xǐ liǎn zài chī zǎo fàn rán hòu chū mén"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-1-17",
+      "position": 17,
+      "title": {
+        "vi": "Đọc thông báo và chuẩn bị đúng",
+        "en": "Reading a notice and preparing correctly",
+        "zh": "读通知并按要求准备"
+      },
+      "hanCharacters": 87,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tìm thời gian, nơi và đồ phải mang trong thông báo ngắn.",
+          "en": "Find time, place and required items in a short notice.",
+          "zh": "从短通知找时间、地点和要带物品。"
+        },
+        {
+          "vi": "Dùng thông tin mới để sửa lựa chọn tầng và kiểm đồ.",
+          "en": "Use the new information to correct a floor choice and check supplies.",
+          "zh": "用新信息纠正楼层选择并检查物品。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "明天上午九点上课。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请带一本书和一支笔。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "我有两支笔，可以给你一支。",
+          "notation": "wǒ yǒu liǎng zhī bǐ kě yǐ gěi nǐ yī zhī"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-1-18",
+      "position": 18,
+      "title": {
+        "vi": "Cần bao nhiêu, còn thiếu bao nhiêu",
+        "en": "How many are needed and how many are missing",
+        "zh": "需要多少，还差多少"
+      },
+      "hanCharacters": 95,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Hỏi số cần, số đã có và số còn thiếu.",
+          "en": "Ask about required, existing and missing quantities.",
+          "zh": "询问需要、已有和还差的数量。"
+        },
+        {
+          "vi": "Dùng 每、一共、还差 để giải thích số lượng đơn giản.",
+          "en": "Use 每, 一共 and 还差 for simple quantity explanations.",
+          "zh": "用每、一共、还差说明简单数量。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "一共需要六个杯子。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "已经有四个，还差两个。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "已经有四个，还差两个杯子。",
+          "notation": "yǐ jīng yǒu sì gè hái chà liǎng gè bēi zi"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-1-19",
+      "position": 19,
+      "title": {
+        "vi": "Giới thiệu bạn và hẹn gặp",
+        "en": "Introducing a visitor and making a plan",
+        "zh": "介绍朋友并约定见面"
+      },
+      "hanCharacters": 100,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giới thiệu người bằng 这是 và quan hệ với mình.",
+          "en": "Introduce someone using 这是 and their relationship to you.",
+          "zh": "用这是介绍别人及与自己的关系。"
+        },
+        {
+          "vi": "Nêu giờ, nơi gặp và thứ tự kế hoạch đơn giản.",
+          "en": "Give a meeting time, place and a simple sequence.",
+          "zh": "说见面时间地点及简单计划顺序。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "这位是我的朋友。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "下午两点在门口见。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "这位是王明，他是我的朋友。",
+          "notation": "zhè wèi shì wáng míng tā shì wǒ de péng you"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-1-20",
+      "position": 20,
+      "title": {
+        "vi": "Tin nhắn có giờ, nơi và đồ cần mang",
+        "en": "A message with time, place and supplies",
+        "zh": "消息里的时间地点与物品"
+      },
+      "hanCharacters": 89,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tìm ngày, buổi, giờ, nơi và đồ trong tin nhắn ngắn.",
+          "en": "Find day, part of day, hour, place and items in a short message.",
+          "zh": "从短消息找日期、时段、时刻、地点和物品。"
+        },
+        {
+          "vi": "Hỏi mượn đồ thiếu và xác nhận đã nhận tin.",
+          "en": "Ask about a missing item and acknowledge a message.",
+          "zh": "询问缺少物品并回复收到。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "星期六下午两点见。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请带一瓶水和一顶帽子。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "星期六下午两点，公园门口见。",
+          "notation": "xīng qī liù xià wǔ liǎng diǎn gōng yuán mén kǒu jiàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

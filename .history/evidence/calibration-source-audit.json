@@ -1,0 +1,390 @@
+{
+  "checkedAt": "2026-10-20T04:21:18.590336+00:00",
+  "status": "metadata-audited-not-audio-model-calibration",
+  "verifiedPinnedFiles": 22,
+  "files": [
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "LICENSE",
+      "sha256": "9e5f1b3c610b9c2da5c313bf81d577a7d1acec686bdb0384edefa6df0f90cd94"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "README.md",
+      "sha256": "107d0d7564dcc4256eedf496cf244980543bf3cf9d62955e439e9f612c5a9d45"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "native_scores.json",
+      "sha256": "c68cc7018a01824281e7312940e0f13a00f8cceeb9f9c9ed9a5cd3e9a50611e1"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "non-native_scores.json",
+      "sha256": "5b63ec228135603e8edb7c9e0e5711ad5cdc30116567f0bf03e4b88810add28a"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "test/test_1_scores.json",
+      "sha256": "dac5a2bd97bc8665ca49cf5001ba0eb384a6c822037f77fdb62bf7143a540724"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "test/test_2_scores.json",
+      "sha256": "2d6c9319cd76b6bd6ef09847826d59eab2dc48e191fa95241ff8035d0c9a1867"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "test/test_3_scores.json",
+      "sha256": "971675e0a973bce82fc1f7cb3a286f7c37760695bdef309f0432f499c7939963"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "test/test_4_scores.json",
+      "sha256": "a99ed6010fdf7e9cce79a9b47f1d989870cc5caadb2c627907c0f2a9af363678"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "test/test_5_scores.json",
+      "sha256": "2d2f2d2eaea728ed9dbec3ec3a0aafc5c911b499461a58959a067110b197c7a3"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "train/train_1_scores.json",
+      "sha256": "f290c8dc861f8c72ca5a530c2e759a6d178c08fc29f75ea19a0fe7c80fab1400"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "train/train_2_scores.json",
+      "sha256": "74b8dd49d5e86ff9cff06214d24057952abe86b575ad00678d9684e1df55e427"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "train/train_3_scores.json",
+      "sha256": "45576c64375a2a6c8a1bf7e112b5dd2c5150e07f73bf2160c101a71cd508e22e"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "train/train_4_scores.json",
+      "sha256": "14095464ec97e565379d8edac884f31a2d6e138a95b09640fae02aded6d73c66"
+    },
+    {
+      "repository": "phantomhsieh/OMPAL-corpus",
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "path": "train/train_5_scores.json",
+      "sha256": "045d49cf6dea4a54d25e59dba096c3e5f948c05b60ac8ee566e637c2ed7f26d5"
+    },
+    {
+      "repository": "jimbozhang/speechocean762",
+      "commit": "613968e3b0b789fc33936fb5eba1973176ba7d11",
+      "path": "README.md",
+      "sha256": "4f29e91dda24a591bbb7c99b52a9b874779fda6ad4c3346a7430f51e957da3c2"
+    },
+    {
+      "repository": "jimbozhang/speechocean762",
+      "commit": "613968e3b0b789fc33936fb5eba1973176ba7d11",
+      "path": "resource/scores.json",
+      "sha256": "31c847b8ee29d61d8fe338bcbb1d4c4721425f05481d2144ad57cd19ea1159f8"
+    },
+    {
+      "repository": "jimbozhang/speechocean762",
+      "commit": "613968e3b0b789fc33936fb5eba1973176ba7d11",
+      "path": "test/spk2age",
+      "sha256": "bcc719f23f2352b76f3cec80f12a02f97d775ecfa7b77646be136159caf036d3"
+    },
+    {
+      "repository": "jimbozhang/speechocean762",
+      "commit": "613968e3b0b789fc33936fb5eba1973176ba7d11",
+      "path": "test/spk2gender",
+      "sha256": "4c59b3694169b84a2e69b44632c03d2cfb3ef309f29633a40a729b54d5b77485"
+    },
+    {
+      "repository": "jimbozhang/speechocean762",
+      "commit": "613968e3b0b789fc33936fb5eba1973176ba7d11",
+      "path": "test/utt2spk",
+      "sha256": "061291f397f8c281ff1bf6bf388e875ab9c4cc0de66f37d8559e690af08964be"
+    },
+    {
+      "repository": "jimbozhang/speechocean762",
+      "commit": "613968e3b0b789fc33936fb5eba1973176ba7d11",
+      "path": "train/spk2age",
+      "sha256": "783be59032da6a140c143fde9c850da1148d48a3aadd27745f2e1b412f981a02"
+    },
+    {
+      "repository": "jimbozhang/speechocean762",
+      "commit": "613968e3b0b789fc33936fb5eba1973176ba7d11",
+      "path": "train/spk2gender",
+      "sha256": "a49aa195c66b0bf5082c0621907c2597abb66231f77a187df2930196cf292232"
+    },
+    {
+      "repository": "jimbozhang/speechocean762",
+      "commit": "613968e3b0b789fc33936fb5eba1973176ba7d11",
+      "path": "train/utt2spk",
+      "sha256": "e83546f91fa7444547b8c690ef004ad514eee1f7066d38ec87f7a6c847c84737"
+    }
+  ],
+  "promptNormalization": "NFKC/casefold/whitespace only; no transliteration or semantic matching",
+  "OMPAL": {
+    "nativeUtterances": 82,
+    "learnerUtterances": 1768,
+    "wavTreeEntries": 1850,
+    "nativeSpeakers": 3,
+    "learnerSpeakers": 46,
+    "speakerMappingGitTreeProof": {
+      "commit": "c3aaa9e892e4b1c2a25b637401f52f6e35b53e74",
+      "rootGitTree": "889019d0a8621821cf2e4340224eeb12d71361bf",
+      "verifiedTrees": 53,
+      "commitMetadataSha256": "b17399e919c883283f19d6241a301d0fe6050a63efb3ac5828743e72bce16468",
+      "recursiveTreeSha256": "a20ca9e474fcca5f8d628d7a27e2291c7a351902040bf10139834cd279c36319"
+    },
+    "uniqueLearnerSpeakersTestedAcrossFiveFolds": 18,
+    "sentenceLabelRanges": {
+      "accuracy": {
+        "rows": 1768,
+        "missingOrNonFinite": 0,
+        "minimum": 1,
+        "maximum": 5,
+        "distinctValues": 13
+      },
+      "fluency": {
+        "rows": 1768,
+        "missingOrNonFinite": 0,
+        "minimum": 1.33,
+        "maximum": 5,
+        "distinctValues": 12
+      },
+      "prosody": {
+        "rows": 1768,
+        "missingOrNonFinite": 0,
+        "minimum": 1.67,
+        "maximum": 5,
+        "distinctValues": 11
+      }
+    },
+    "wordLabelCounts": {
+      "phoneme_consonant": {
+        "1": 19405,
+        "0": 370
+      },
+      "phoneme_vowel": {
+        "1": 19428,
+        "0": 347
+      },
+      "tone": {
+        "1": 17208,
+        "0": 2567
+      }
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "trainUtterances": 1604,
+        "testUtterances": 193,
+        "trainSpeakers": 42,
+        "testSpeakers": 5,
+        "testLearnerSpeakers": 4,
+        "testNativeSpeakers": 1,
+        "utteranceOverlap": 0,
+        "speakerOverlap": 0,
+        "missingLearnerUtterances": 0,
+        "nativeTrainUtterances": 0,
+        "nativeTestUtterances": 29,
+        "unknownIds": 0,
+        "rowsDifferentFromRootLabels": 0,
+        "trainUniquePrompts": 84,
+        "testUniquePrompts": 82,
+        "sharedNormalizedPrompts": 82,
+        "testUtterancesWithSeenPrompt": 193
+      },
+      {
+        "fold": 2,
+        "trainUtterances": 1637,
+        "testUtterances": 160,
+        "trainSpeakers": 42,
+        "testSpeakers": 5,
+        "testLearnerSpeakers": 4,
+        "testNativeSpeakers": 1,
+        "utteranceOverlap": 0,
+        "speakerOverlap": 0,
+        "missingLearnerUtterances": 0,
+        "nativeTrainUtterances": 0,
+        "nativeTestUtterances": 29,
+        "unknownIds": 0,
+        "rowsDifferentFromRootLabels": 0,
+        "trainUniquePrompts": 84,
+        "testUniquePrompts": 82,
+        "sharedNormalizedPrompts": 82,
+        "testUtterancesWithSeenPrompt": 160
+      },
+      {
+        "fold": 3,
+        "trainUtterances": 1604,
+        "testUtterances": 193,
+        "trainSpeakers": 42,
+        "testSpeakers": 5,
+        "testLearnerSpeakers": 4,
+        "testNativeSpeakers": 1,
+        "utteranceOverlap": 0,
+        "speakerOverlap": 0,
+        "missingLearnerUtterances": 0,
+        "nativeTrainUtterances": 0,
+        "nativeTestUtterances": 29,
+        "unknownIds": 0,
+        "rowsDifferentFromRootLabels": 0,
+        "trainUniquePrompts": 84,
+        "testUniquePrompts": 82,
+        "sharedNormalizedPrompts": 82,
+        "testUtterancesWithSeenPrompt": 193
+      },
+      {
+        "fold": 4,
+        "trainUtterances": 1604,
+        "testUtterances": 193,
+        "trainSpeakers": 42,
+        "testSpeakers": 5,
+        "testLearnerSpeakers": 4,
+        "testNativeSpeakers": 1,
+        "utteranceOverlap": 0,
+        "speakerOverlap": 0,
+        "missingLearnerUtterances": 0,
+        "nativeTrainUtterances": 0,
+        "nativeTestUtterances": 29,
+        "unknownIds": 0,
+        "rowsDifferentFromRootLabels": 0,
+        "trainUniquePrompts": 84,
+        "testUniquePrompts": 82,
+        "sharedNormalizedPrompts": 82,
+        "testUtterancesWithSeenPrompt": 193
+      },
+      {
+        "fold": 5,
+        "trainUtterances": 1604,
+        "testUtterances": 184,
+        "trainSpeakers": 42,
+        "testSpeakers": 5,
+        "testLearnerSpeakers": 4,
+        "testNativeSpeakers": 1,
+        "utteranceOverlap": 0,
+        "speakerOverlap": 0,
+        "missingLearnerUtterances": 0,
+        "nativeTrainUtterances": 0,
+        "nativeTestUtterances": 20,
+        "unknownIds": 0,
+        "rowsDifferentFromRootLabels": 0,
+        "trainUniquePrompts": 84,
+        "testUniquePrompts": 82,
+        "sharedNormalizedPrompts": 82,
+        "testUtterancesWithSeenPrompt": 184
+      }
+    ]
+  },
+  "speechocean762": {
+    "scoredUtterances": 5000,
+    "speakerCount": 250,
+    "utteranceOverlap": 0,
+    "speakerOverlap": 0,
+    "unmappedScoreRows": 0,
+    "sharedNormalizedPrompts": 52,
+    "testUtterancesWithSeenPrompt": 52,
+    "splits": {
+      "train": {
+        "utterances": 2500,
+        "speakers": 125,
+        "uniquePrompts": 2500,
+        "ageBelow18Speakers": 58,
+        "age18OrOlderSpeakers": 67,
+        "genderCategorySpeakerCounts": {
+          "m": 58,
+          "f": 67
+        }
+      },
+      "test": {
+        "utterances": 2500,
+        "speakers": 125,
+        "uniquePrompts": 2499,
+        "ageBelow18Speakers": 64,
+        "age18OrOlderSpeakers": 61,
+        "genderCategorySpeakerCounts": {
+          "m": 67,
+          "f": 58
+        }
+      }
+    },
+    "sentenceLabelRanges": {
+      "accuracy": {
+        "rows": 5000,
+        "missingOrNonFinite": 0,
+        "minimum": 1,
+        "maximum": 10,
+        "distinctValues": 9
+      },
+      "completeness": {
+        "rows": 5000,
+        "missingOrNonFinite": 0,
+        "minimum": 0,
+        "maximum": 10,
+        "distinctValues": 12
+      },
+      "fluency": {
+        "rows": 5000,
+        "missingOrNonFinite": 0,
+        "minimum": 0,
+        "maximum": 10,
+        "distinctValues": 11
+      },
+      "prosodic": {
+        "rows": 5000,
+        "missingOrNonFinite": 0,
+        "minimum": 0,
+        "maximum": 10,
+        "distinctValues": 11
+      },
+      "total": {
+        "rows": 5000,
+        "missingOrNonFinite": 0,
+        "minimum": 0,
+        "maximum": 10,
+        "distinctValues": 11
+      }
+    },
+    "observedCompletenessValues": [
+      0,
+      1.7,
+      5,
+      6,
+      6.7,
+      7.1,
+      7.5,
+      8,
+      8.6,
+      8.9,
+      9,
+      10
+    ]
+  },
+  "metadataIssues": [],
+  "notVerified": [
+    "WAV bytes and acoustic quality",
+    "per-rater reliability",
+    "model predictions or calibration",
+    "Vietnamese-L1 or unseen-device external validity",
+    "CEFR/IELTS/TOEIC/HSK score linking"
+  ],
+  "privateAuditArtifactSha256": "ec31effd8422aeeb3dec077fa65ff9d7d94f9626b68fd5ce65dda4483697276a",
+  "protocol": "calibration-protocol.md",
+  "runtimeEvaluationPerformed": false,
+  "N05Status": "pending_validation"
+}

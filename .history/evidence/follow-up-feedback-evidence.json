@@ -1,0 +1,77 @@
+{
+  "status": "complete",
+  "task": "P05",
+  "base": "7db8068502669c596ed4ba5aff35c9e0012795db",
+  "focusedSource": {
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 22044.6594
+  },
+  "fullSource": {
+    "status": "passed",
+    "commit": "5525d88",
+    "passed": 194,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 245097.3737
+  },
+  "nativeBrowser": {
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "duration": "1.2m",
+    "scope": [
+      "5 actual feedback workflows including VI/EN/ZH lost-ACK/reload and account isolation",
+      "Administrator triage/close and editor denial",
+      "7 theme/handwriting/mobile/admin compatibility cases",
+      "P04 Settings history-clear compatibility"
+    ]
+  },
+  "typecheckExit": 0,
+  "webTypecheckExit": 0,
+  "migration": "identity-005",
+  "retention": {
+    "environment": "PRODUCT_FEEDBACK_RETENTION_DAYS",
+    "defaultDays": 365,
+    "minDays": 30,
+    "maxDays": 3650,
+    "purge": "indexed startup and feedback operations; inactive services purge on next operation"
+  },
+  "screenshots": {
+    "product-feedback-vi-375.png": "20342249b8190a2dc651d4d25a50b633a457370d8992e1ce28c3cdf5388094f6",
+    "product-feedback-admin-375.png": "96787bdebd6e30f5b458a69da0a39109ab5ca962c9e5dcfdf439eb677b279e62"
+  },
+  "redGreen": [
+    "Missing HTTP routes404 -> persisted submission201",
+    "Native Gateway/Identity routing404 ->201",
+    "NFC/trimmed five astral characters plus spaces initially caused SQL constraint500 -> localized400 after Unicode codepoint validation",
+    "Lost ACK retry retains request UUID and one stored record; replay200 before quotas",
+    "Simulated commit failure500 rolls back and subsequent same-UUID request succeeds201"
+  ],
+  "initialNativeRun": {
+    "passed": 1,
+    "failed": 4,
+    "cause": "Exact raw-label selection of prefilled textarea and select option text, plus ambiguous status locator during history reload; tests now query accessible control roles and the exact confirmation status. Data restoration and administrator updates were already visible in failure snapshots."
+  },
+  "limits": [
+    "No public deployment, email or external-provider calls",
+    "Native software-rendered browser and emulated375px viewport, not physical-device or human accessibility certification",
+    "Pending draft restoration after reload depends on browser storage",
+    "Retention maintenance is activity-driven; exact-clock production erasure requires a maintenance schedule",
+    "HTTP quota/body/page bounds are implemented; production capacity is not certified"
+  ],
+  "verifiedAt": "2026-10-18T07:50:57.097806+00:00",
+  "codeCommit": "5525d88",
+  "buildExit": 0,
+  "buildIntegrity": {
+    "verifiedAt": "2026-10-18T07:45:06.118167+00:00",
+    "manifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+    "sourceAssets": 3267,
+    "referencedPublicBuildGitFiles": 6535,
+    "bytes": 1912998125,
+    "nonAudioPublicBuildFiles": 108,
+    "audioChanged": false,
+    "privateDataTracked": false
+  }
+}

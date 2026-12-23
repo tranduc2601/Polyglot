@@ -1,0 +1,85 @@
+{
+  "status": "complete",
+  "task": "P02",
+  "base": "69a43ffabc8774c76781a8c9eb2e318b3cea41e0",
+  "fullSource": {
+    "status": "passed",
+    "passed": 172,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 146799.0725
+  },
+  "nativeBrowser": {
+    "passed": 32,
+    "failed": 0,
+    "skipped": 0,
+    "duration": "2.6m"
+  },
+  "strokeComponents": {
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0
+  },
+  "legacyWorkComponents": {
+    "passed": 28,
+    "failed": 0,
+    "skipped": 0
+  },
+  "typecheckExit": 0,
+  "buildExit": 0,
+  "buildIntegrity": {
+    "verifiedAt": "2026-10-17T17:08:38.751597+00:00",
+    "manifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+    "sourceAssets": 3267,
+    "referencedPublicBuildGitFiles": 6535,
+    "bytes": 1912998125,
+    "nonAudioPublicBuildFiles": 108,
+    "audioChanged": false,
+    "privateDataTracked": false
+  },
+  "curriculumAudit": {
+    "verifiedAt": "2026-10-17T16:35:37.641Z",
+    "canonicalLessons": 169,
+    "exactCurrentRevisions": 169,
+    "retainedNonCanonical": [],
+    "readOnly": true
+  },
+  "authClock": {
+    "fixCommit": "124939c",
+    "before": {
+      "passed": 1442,
+      "failed": 10
+    },
+    "after": {
+      "passed": 7212,
+      "failed": 0
+    },
+    "nativeNegatives": {
+      "verifiedAt": "2026-10-17T17:05:35.662Z",
+      "active": 200,
+      "wrongSignature": 401,
+      "futureIssued": 401,
+      "expired": 401,
+      "invalidAuthority": 503,
+      "capturedAfterLogout": 401,
+      "usesFreshOwnedQaActor": true,
+      "originalFailedActorUnchanged": true
+    },
+    "verifierToleranceAdded": false,
+    "accountSessionLifetimeChanged": false,
+    "temporaryDiagnosticsRemoved": true
+  },
+  "screenshots": {
+    "latin-375.png": "ffe476f3256c9730468067d871f2f0296ebc2be67867062c97ab9be0c28cde51",
+    "hanzi-320.png": "2c2de88c2d9685b8221d5e0b1871515827a955c03db72ca4f6a818cfca5fe24e",
+    "optional-paragraph-1280.png": "b402aaa1e3712a2d3455133a5b7a5912fbd04c374a6b02edb078cd5a9f992004"
+  },
+  "limits": [
+    "Software-rendered Brave; browser-protocol touch and composition events, not physical device or installed OS IME certification",
+    "Typed NFC similarity and assisted Han stroke evidence are separate; freehand Latin has no recognition score",
+    "No production capacity or proficiency certification claim; P11 storage assessment remains",
+    "Original failed traces retained; current clock-boundary failure class reproduced and fixed without inventing old internal diagnostics"
+  ],
+  "verifiedAt": "2026-10-17T17:25:01.422701+00:00",
+  "codeCommit": "28264d9"
+}

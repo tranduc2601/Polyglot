@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "en-c2",
+  "sourceFile": "apps/learning/curriculum/expansion/en-c2.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/english-candidate.ts",
+  "candidateSha256": "989254884d7d3154adf53d33ac00f089b3db31ce4d3b0ed202ec84c71026a8f1",
+  "originalLessons": 12,
+  "additionalLessons": 8,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 16,
+  "questions": 64,
+  "productiveTasks": 24,
+  "lessons": [
+    {
+      "id": "en-c2-13",
+      "position": 13,
+      "title": {
+        "vi": "Giọng khen và khoảng cách trong bài phê bình",
+        "en": "Praise and distance in a fictional review",
+        "zh": "虚构评论中的赞语与距离"
+      },
+      "words": 582,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Suy giọng mỉa từ quan hệ lời và ngữ cảnh, không từ nhãn tính cách.",
+          "en": "Infer ironic distance from words in context rather than personality labels.",
+          "zh": "从词语与语境关系推断反讽距离，不贴性格标签。"
+        },
+        {
+          "vi": "Giữ phần khen thật và giới hạn suy động cơ khi tóm tắt phê bình.",
+          "en": "Preserve genuine praise and limits on motive inference in a review summary.",
+          "zh": "摘要评论时保留真赞美与动机推断界限。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The review values the recording while questioning the promise of welcome."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Rowan's review creates distance from the museum's claim to welcome everyone without rejecting every part of the exhibition. The entrance offers an equal view of stairs, but the democratic adjective exposes a gap between seeing the same obstacle and being equally able to enter. Likewise, generous applies to places where a bench can only be imagined. The absent rest changes the force of apparent praise. These relations provide a textual basis for irony; the interpretation does not need a claim that Rowan is habitually hostile. The lighting and recording, however, receive particular approval that should remain visible. Calling the whole review sarcastic would flatten its discrimination. The volunteer's response adds the staged reopening, future seating and work undertaken with contributors. That context may qualify an impression of neglect, but it does not establish that seats existed during the opening visit. Nor does it prove a private intention to attack staff. The accounts address different parts of the situation. A direct complaint could preserve the access concern while losing the review's distinctive test of publicity against experience. Conversely, extracting only the praise for a newsletter could make Rowan appear to endorse the assurance under challenge. An accurate summary should retain this tension, attach each evaluation to its object and distinguish a defensible account of textual stance from speculation about personal motive."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The praise is specific; the endorsement is withheld.",
+          "notation": "ðə preɪz ɪz spəˈsɪfɪk ðə ɪnˈdɔrsmənt ɪz wɪðˈhɛld"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c2-14",
+      "position": 14,
+      "title": {
+        "vi": "Cùng điều kiện, ba văn phong và lực lời",
+        "en": "One condition, three registers and pragmatic force",
+        "zh": "同一条件、三种语域与语用力量"
+      },
+      "words": 581,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "So lực lời qua chat, email và ghi chú mà giữ điều kiện tiến hành.",
+          "en": "Compare pragmatic force across chat, email and a note while preserving the prerequisite.",
+          "zh": "比较聊天、邮件与记录的语用力量并保留前提。"
+        },
+        {
+          "vi": "Đổi văn phong theo người nhận mà không thêm đe dọa, duyệt hoặc hạn chưa có.",
+          "en": "Adapt register without inventing threats, approval or an unavailable deadline.",
+          "zh": "改语域而不虚构威胁、批准或未提供期限。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The wording is courteous, while the prerequisite remains in force."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "The chat, partner email and planning note share a condition on release, although they distribute interpersonal and operational detail differently. Let's hold off proposes a joint delay in familiar language, and until names the event that can end it. The colleague's acknowledgement commits to keeping the draft offline, not to certifying the whole exhibition. The email's would be grateful form is courteous, but the before clause remains consequential within the earlier agreement. Reducing it to a weak optional suggestion would lose that context; calling it an ultimatum would invent a threat. The internal note foregrounds the decision as conditional, yet its impersonal form does not identify the person responsible for checking. It is explicit about status without being a complete work instruction. None of the three messages says that the contributor list has already been confirmed. For the public, a suitable reformulation is that the notice will follow once the list is confirmed. This retains the condition while omitting an unnecessary internal exchange and an unavailable date. For Mara, the message should name the check and ask when completion is feasible, rather than presume that a deadline has been accepted. Pragmatic interpretation must remain accountable to the wording, prior agreement and response. Changing register adjusts the social fit of an expression; it need not change the action requested or the strength of the actual commitment."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The request is courteous, but the condition remains.",
+          "notation": "ðə rɪˈkwɛst ɪz ˈkɜrtiəs bʌt ðə kənˈdɪʃən rɪˈmeɪnz"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c2-15",
+      "position": 15,
+      "title": {
+        "vi": "Dịch mà không giải hộ mọi điều còn mở",
+        "en": "Translating without settling every open question",
+        "zh": "翻译而不替原文决定所有悬念"
+      },
+      "words": 568,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Giữ chủ thể chưa nêu và lực lời mời còn mở khi dịch.",
+          "en": "Preserve unspecified agency and an invitation's open force in translation.",
+          "zh": "翻译中保留未明施事与邀请的开放力量。"
+        },
+        {
+          "vi": "Giải thích quyết định nhịp và từ mà không tuyên bố biết ý định ẩn.",
+          "en": "Explain rhythm and wording choices without claiming hidden intention as fact.",
+          "zh": "解释节奏措辞选择，不把隐意断言为事实。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The actions are clear, while their emotional relation remains open."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "My rendering preserves the actions while leaving their emotional relation open. Arun returns, a lamp has changed position, an additional cup appears and Lea offers him the possibility of staying. These details can support a careful welcome: the light may guide him, the cup may anticipate company and the condition gives him choice. They can also support a more reserved encounter, particularly through the coat he does not remove and the pause before if you like. Neither reading proves that Lea wants him gone or that the household has arranged a reunion. I would retain the passive opening rather than name Lea as the person who moved the lamp. Supplying that agent would attach a potentially welcoming gesture to her without explicit evidence. I would likewise avoid a version equivalent to only if you insist, which adds reluctance and pressure. My spoken rendering keeps a brief pause before the condition, but does not perform it as a conclusive hostile silence. That timing is an interpretation and may still make the offer sound more hesitant than another defensible performance. The note should acknowledge this risk rather than claim access to a single hidden intention. Ambiguity here is bounded: preserving it does not require obscuring the stated actions. The aim is to retain the evidence on which readers can continue deciding how the details belong together."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "A pause may invite a reading without proving it.",
+          "notation": "ə pɔz meɪ ɪnˈvaɪt ə ˈridɪŋ wɪˈðaʊt ˈpruvɪŋ ɪt"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c2-16",
+      "position": 16,
+      "title": {
+        "vi": "Phê bình câu chuyện nhân quả mà giữ điều đã thấy",
+        "en": "Questioning a causal story without erasing its observations",
+        "zh": "质疑因果叙事而不抹除观察"
+      },
+      "words": 573,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giữ quan sát và biểu tượng trong khi chất vấn chuỗi nhân quả.",
+          "en": "Retain observations and symbolic meaning while challenging a causal sequence.",
+          "zh": "保留观察与象征，同时质疑因果链。"
+        },
+        {
+          "vi": "Dùng dòng thời gian để giới hạn quy kết mà không bịa chủ ý lừa.",
+          "en": "Use chronology to bound attribution without inventing deceptive intent.",
+          "zh": "用时间线限定归因，不编欺骗意图。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The clock may symbolize changes without being their sole demonstrated cause."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "The commemorative article gives the repaired clock an attractive causal role: when it began striking, the town supposedly remembered how to keep promises. The image links practical coordination to a moral recovery, but the contemporary notices complicate the common beginning it supplies. The bus timetable changed on the first of March, and the committee's start moved from nine to quarter past nine on the fifteenth. Both preceded the repair on the twentieth. These dates do not quantify either scheduling change's effect, but they weaken the presentation of the clock as a single origin. Regular bus arrivals and fewer apologies in late March may remain accurate observations. A later meeting, however, changes what counts as lateness, and a revised timetable offers a separate explanation for transport regularity. The clock could still have helped coordination, although its contribution is not isolated. I would retain it as a visible symbol and occasion for recognizing improvements already under way. This preserves the article's sounds and doorway scenes without treating an evocative sequence as sufficient causal evidence. Accusing the writer of inventing the whole recovery to flatter the council would overreach in another direction, since chronology does not establish private motive. A precise revision should narrow attribution, acknowledge other work and keep the distinction between symbolic importance and demonstrated practical origin."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "A compelling story can outrun the evidence for its cause.",
+          "notation": "ə kəmˈpɛlɪŋ ˈstɔri kən ˌaʊtˈrʌn ðə ˈɛvɪdəns fɔr ɪts kɔz"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c2-17",
+      "position": 17,
+      "title": {
+        "vi": "Đổi đối tượng mà giữ điều kiện kỹ thuật",
+        "en": "Recasting a technical argument for different readers",
+        "zh": "为不同读者重述技术论证而保留条件"
+      },
+      "words": 582,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đổi đường giải thích theo giả định độc giả mà giữ bảo đảm thật.",
+          "en": "Change the explanatory route for audience assumptions while preserving actual guarantees.",
+          "zh": "按读者假设改解释路线，同时保真实保证。"
+        },
+        {
+          "vi": "Tách lịch dự kiến, tín hiệu hoàn tất và điều chứng cứ chưa chứng minh.",
+          "en": "Separate schedules, completion signals and limits of the evidence.",
+          "zh": "区分计划、完成信号与证据未证明之事。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "A completed release does not establish that the search build has finished."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "For contributors, I would explain that a released record can be opened through its direct link even when search does not yet return it. Search may still reflect an earlier completed build. The next useful step is to check the recorded release status and use the direct link, rather than assume the record is lost. I would avoid appears soon because the scenario supplies no measured finishing time. For engineers, the explanation must retain the separate claims established by release and build completion. A successful release acknowledgement does not prove that search has incorporated the record. A record released after the content for a build was collected need not appear in that build, and scheduled hourly starts are not completion signals. The version should name observable evidence for the operation being discussed. Both accounts should avoid an absolute assurance that loss is impossible. The stated process explains why one absent search result is insufficient evidence of loss, not why every possible problem has been excluded. The public version begins with a usable record and a next check, while the specialist version begins with operational distinctions. This changes the route through the argument without changing its condition. Audience adaptation is successful when each reader can act on an accurate boundary between what has completed and what is merely expected, without needing irrelevant detail or receiving an invented guarantee."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Change the explanation, but preserve the underlying condition.",
+          "notation": "tʃeɪndʒ ðə ˌɛkspləˈneɪʃən bʌt prɪˈzɜrv ðə ˌʌndərˈlaɪɪŋ kənˈdɪʃən"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c2-18",
+      "position": 18,
+      "title": {
+        "vi": "Phá thế chỉ có hai đường mà vẫn giữ khan hiếm",
+        "en": "Beyond a false dilemma without wishing away scarcity",
+        "zh": "突破虚假两难而不抹去资源稀缺"
+      },
+      "words": 573,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Chỉ ra khung hai lựa chọn chưa đủ theo đúng mục tiêu đang xét.",
+          "en": "Identify an incomplete binary relative to the goal actually being considered.",
+          "zh": "相对于实际目标识别未穷尽的二分。"
+        },
+        {
+          "vi": "Đề xuất lựa chọn có chứng cứ mà giữ chi phí và nguồn chưa chắc.",
+          "en": "Construct an evidenced alternative retaining costs and unsecured resources.",
+          "zh": "构造有证替代，同时保成本与未确定资源。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The alternative is feasible only with its changed scope made explicit."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "The chair's argument is incomplete if the question is whether any viable festival can take place. Source A confirms that the full twelve-thousand-dollar programme lacks four thousand, but Source B supplies an affordable two-afternoon version costing the eight thousand already secured. This does not reveal a costless way to retain the unchanged programme. It changes the scope and reduces performance opportunities, so the response should acknowledge that it is answering a wider question. I recommend the smaller version unless a verified acceptable offer arrives before bookings close. The donation proposal has only five hundred dollars in confirmed pledges, while a negotiated branding arrangement is not yet an offer. Exploring them is reasonable; counting them as secured funds is not. The branding debate also needs precision, since concern about a prominent stage identity is not automatically opposition to every form of business acknowledgement. Before reducing the programme, organizers should explain the consequences to performers, discuss affected plans and state how remaining opportunities will be allocated. Provisional wording does not erase the practical expectations people formed. The choice can therefore be widened without pretending that every valued feature survives. A defensible alternative retains the budget, deadline and costs while separating existing evidence from hoped-for resources. Exposing a false dilemma should produce a more honest decision, not an imaginary abundance that makes the difficult parts disappear."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "A wider choice set does not remove the resource limit.",
+          "notation": "ə ˈwaɪdər tʃɔɪs sɛt dʌz nɑt rɪˈmuv ðə ˈrisɔrs ˈlɪmɪt"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c2-19",
+      "position": 19,
+      "title": {
+        "vi": "Trả lời khi lời trích bị hiểu là tán thành",
+        "en": "Responding when quotation is mistaken for endorsement",
+        "zh": "回应把引语误当赞同的阅读"
+      },
+      "words": 583,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tách người được trích, lời vọng mỉa và khen thật trong cùng cột.",
+          "en": "Separate quoted voice, ironic echo and genuine praise within one column.",
+          "zh": "区分同篇引述声音、反讽回声与真赞。"
+        },
+        {
+          "vi": "Viết hồi đáp sửa hàm ý sai mà không nhận tán thành chưa nói hoặc đổ độc giả.",
+          "en": "Write a reply correcting false endorsement without accepting it or blaming the reader.",
+          "zh": "回复纠正虚假认可，不认未作赞同也不责读者。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The extract reports the director's assurance rather than the columnist's endorsement."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Thank you for writing about the impression created by the magazine's promotion. The phrase puts people first was the service director's assurance quoted at the start of my column. Displaying it beside my name without that attribution could make it appear to be my own endorsement, and the extract should be corrected. In the full text, the director's words are placed beside the requirement for four attachments. My comment that everything important now fits in the attachments echoes the one-page promise to question whether effort has merely moved elsewhere. It does not recommend additional paperwork. A separate evaluation praises the volunteer who patiently explains the sequence, and that approval is genuine. Recognizing helpful work does not mean the whole process is simple, just as the attachment example does not establish that every element of the revision is useless. The column is more limited than either of those conclusions. I have asked the editor to restore the director's attribution and link the displayed words to their relevant context. A reply claiming that any careful reader should hear the irony would ignore the relation our own extract removed. Equally, apologizing for recommending the process would accept an opinion I did not express. The appropriate correction concerns quotation and apparent endorsement. It should make the evidence and voices clear rather than ask readers to rely on an unsupported assurance about what I secretly intended."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The words are quoted; the endorsement is not established.",
+          "notation": "ðə wɜrdz ɑr ˈkwoʊtɪd ðə ɪnˈdɔrsmənt ɪz nɑt ɪˈstæblɪʃt"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c2-20",
+      "position": 20,
+      "title": {
+        "vi": "Đọc văn chương cùng số liệu mà không ép cùng một chứng cứ",
+        "en": "Reading literary and analytical evidence without flattening either",
+        "zh": "并读文学与分析证据而不压平任一方"
+      },
+      "words": 592,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Kết hợp nguồn văn chương và nguồn đếm theo đúng câu hỏi mỗi bên.",
+          "en": "Combine literary and counted evidence according to the question each addresses.",
+          "zh": "按各自所答问题结合文学与计数证据。"
+        },
+        {
+          "vi": "Viết đáp dài giữ trải nghiệm, số đo, giá trị và điều kiện chưa xác minh.",
+          "en": "Write an extended response retaining experience, measures, values and unverified conditions.",
+          "zh": "长答保留体验、测量、价值与未核条件。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The sources address different questions and do not establish staffing savings."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "The reading-room sources should inform the same decision without being forced to supply the same kind of evidence. Source B records thirty entries in the final two hours on six observed evenings, compared with ninety in the preceding two hours. That supports lower recorded late use in the sample, not a full measure of unique visitors, unmet demand or staffing savings. Source A gives a particular account of what the late opportunity means to Sera after work. The window keeping a little evening makes the space seem to hold time for her, while the desk going away expresses the loss of usable access. It is not evidence that staff remove the furniture. Such imagery can reveal a cost that counts do not measure, but it does not make Sera representative of everyone or fund the retention of every hour. Conversely, lower use does not establish that each remaining need is negligible. I would recommend wider observations and invitations to late users and people unable to attend, alongside actual staffing information. A limited retained evening could be tested if coverage is confirmed and the arrangement clearly explained. Evaluation should examine usable access and real resource effects as well as entries. This is a proposal requiring evidence, not a demonstrated solution. The synthesis should preserve the report's bounded finding, the prose's situated experience and the values involved in deciding what to protect, while stating what remains unknown."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Different evidence can inform one decision without becoming identical.",
+          "notation": "ˈdɪfərənt ˈɛvɪdəns kən ɪnˈfɔrm wʌn dɪˈsɪʒən wɪˈðaʊt bɪˈkʌmɪŋ aɪˈdɛntɪkəl"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

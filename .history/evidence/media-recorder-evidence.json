@@ -1,0 +1,96 @@
+{
+  "stage": "P10 source/native loopback and actual authenticated Practice UI saved AUDIO+VIDEO contributors verified; physical/motion/TURN/full-app/canonical gates open",
+  "source": "apps/web/src/room-recorder.ts",
+  "test": "tests/room-recorder.test.ts",
+  "actualRedToGreen": [
+    "Missing authorized recorder factory produced nine failures before implementation",
+    "Refresh accepted replaced participant epochs with copied request/revision and did not release graph0; checking original grant against current participants now releases1 and stops"
+  ],
+  "checks": {
+    "recorderCases": 12,
+    "combinedAffectedCases": 52,
+    "combinedDurationMs": 1155.607,
+    "backendFrontendTypes": "exit0",
+    "diffCheck": "exit0"
+  },
+  "verified": [
+    "Construction and preview/approved/wrong-owner/stale-revision/expired states do not prepare media or construct recorder; explicit Start requires exact current two-party recording authorization",
+    "Late authorization/composition after Stop/dispose is discarded; composed stream arriving after conservative lease expiry is released before recorder construction",
+    "Current lease refresh may extend recording only within original fixed grant expiry and120second cap; late refresh cannot revive expired monotonic authority",
+    "Capture starts250ms chunks with native MIME capability choice; retained blob memory32MiB, oversize refused before append, generic track/recorder failures release owned graph",
+    "Only explicit local Stop may expose bounded owned pending bytes; owner/room/request/revision/kind metadata retained; take/discard are explicit, no upload or IndexedDB save occurs",
+    "Revoke clears unsaved bytes and obsoletes old callbacks; concurrent Start creates one recorder; stopped callback cannot overwrite a newer recording"
+  ],
+  "limits": [
+    "Controlled recorder unit fixtures alone are not native bytes evidence; three subsequent native browser cases now verify actual MediaRecorder bytes/decoding/composition and explicit persistence as scoped below, not audible quality or physical-device support",
+    "Native WebAudio/canvas graph has actual codec/composition checks and later authenticated Practice UI exact saved AUDIO/VIDEO contributor calibration. Inputs remain synthetic/fake-device; physical devices, human speech/camera quality and network/device gates remain open.",
+    "This source/isolated fixture did not establish complete room UI behavior. Subsequent actual two-account loopback integration passed as scoped in currentIntegrationFollowup; physical devices/TURN/cross-network and ordered canonical acceptance remain open.",
+    "Native two-page RTP diagnostic passed after fixture corrections with both inbound kinds and cleanup; local/in-memory signaling only, original first failure retained without isolated cause, N13 still incomplete",
+    "No OS-screen-recorder or malicious-client prevention and no immediate execution guarantee during suspended browser process"
+  ],
+  "n13Complete": false,
+  "acquisitionAndFlushFollowup": {
+    "implemented": "Stop/dispose/authority expiry abort pending work; local Stop has bounded2second finalization before discard; late results cannot restore bytes",
+    "passed": 13,
+    "durationMs": 330.3522,
+    "typescript": "backend/frontend exit0",
+    "limit": "Controlled callback/clock fixtures; actual native AudioContext and MediaRecorder cancellation/flush remain browser integration work",
+    "actualRed": "Unresolved composition did not receive abort at lease deadline; wired same AbortSignal into authorization/prepare, armed lease timer before composition, then native-shaped case passed"
+  },
+  "nativeBrowserCases": {
+    "file": "tests/e2e/media-native-recording.spec.ts",
+    "authored": 3,
+    "discoveredByPlaywrightList": 3,
+    "actuallyRun": 3,
+    "typescript": "backend/frontend exit0 after test authoring; one misplaced video cleanup statement in audio branch was caught by compiler and corrected before this exit0",
+    "launch": "Actually executed with unchanged4GiBphysical/6GiBcommit floor, one installed software Chrome worker; prior native-recording-bytes-first refusal was not an execution",
+    "cases": [
+      "Actual native audio recorder/graph with two fake microphone streams; explicit trusted Start gesture, decodeAudioData sample/duration checks, stopped output and preserved original preview tracks; no automatic persistence; explicit IndexedDB save/read SHA256 equality, owner/room/request/revision isolation, delete and final track cleanup",
+      "Actual native video recorder/canvas graph with two fake camera+microphone streams; HTMLVideoElement decode1280x720, owned stop and explicit save/read/hash/delete checks",
+      "Actual recording revoke followed by delayed native event window leaves no pending bytes or IndexedDB media and ends graph output while preserving capture owner until final disposal"
+    ],
+    "scope": "Three browser codec/composition/storage cases passed. Authorization snapshot is controlled; both sources are local Chrome fake devices, not actual remote partner tracks. Native audio decoding and video1280x720 decoding, exact explicit saved Blob SHA256, ownership metadata, stopped output/preserved preview/final cleanup and revoke followed by late events are verified. Real HTTP consent was verified separately; no real two-account UI/end-to-end recording, physical device, audibility quality, mobile or TURN assurance follows.",
+    "passed": 3,
+    "suiteSeconds": 16.6,
+    "caseSeconds": [1.9, 1.7, 1.1],
+    "runtimeEvidence": {
+      "proof": ".data/task5-probes/p09-browser-native-recording-bytes-runtime-first-exit.json",
+      "nativeExit": 0,
+      "sourceHeadAtRecord": "4a9e457cdd39fdfa1dfe9b0a2ff6cc66f0e39938",
+      "oneWorkerSoftwareChrome": true,
+      "beforeFreePhysicalKiB": 7498460,
+      "beforeFreeCommitKiB": 15737444,
+      "sameAudioProducerBeforeAfter": true,
+      "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-native-recording-bytes-runtime-first.log",
+      "logSha256": "736cb683cd5ddc3274bbf8f60a53c947005194170801d08a552a3382177f93ed"
+    }
+  },
+  "currentIntegrationFollowup": {
+    "evidence": "media-browser-integration-evidence.json",
+    "sourceCommit": "d8603a80",
+    "proof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual two-account Practice UI, HTTP Gateway/Identity/Community/nativePG, native fake-device RTC/audio-video/consent/record/explicit Save/revoke/delete/Leave passed; full-app login/navigation and physical/TURN/cross-network/canonical gates remain separate"
+  },
+  "sourceCheckpointStage": "P10 source explicit authorized recorder owner with controlled MediaRecorder/clock/stream fixtures; no native recorded-media acceptance yet",
+  "limitsAtSourceCheckpoint": [
+    "Controlled recorder unit fixtures alone are not native bytes evidence; three subsequent native browser cases now verify actual MediaRecorder bytes/decoding/composition and explicit persistence as scoped below, not audible quality or physical-device support",
+    "Native WebAudio/canvas graph source now has three native browser codec/composition cases; media-recording-graph-evidence.json retains separate controlled-source scope, and physical/real-partner browser integration remains pending",
+    "Recording-start/current-state transport, scoped revoke, preflight and store source are implemented. Native preflight7/IndexedDB4/recorder3 cases now passed in their controlled fixtures; actual integrated account HTTP room recording remains pending",
+    "Parent source now wires room/account/route disposal and current authorization refresh/revoke; actual integrated learner recording events and native bytes still require runtime acceptance",
+    "Native two-page RTP diagnostic passed after fixture corrections with both inbound kinds and cleanup; local/in-memory signaling only, original first failure retained without isolated cause, N13 still incomplete",
+    "No OS-screen-recorder or malicious-client prevention and no immediate execution guarantee during suspended browser process"
+  ],
+  "authenticatedUiAudioContributorFollowup": {
+    "evidence": "media-browser-integration-evidence.json#authenticatedUiAudioContributorFollowup",
+    "proof": ".data/task5-probes/p08-native-race-media-http-contributors-diagnostic-ebe6aa8416f4-exit.json",
+    "nativeExit": 0,
+    "scope": "Existing actual two-account Practice UI, real Gateway/Identity/Community HTTP/nativePG/nativeRTC, explicit mutual consent and Start, UI Stop and explicit browser Save. Exact owned saved blob decoded for accountA440Hz and accountB997Hz via RTP, with absent677Hz control. Exact owner/room/request/revision verified against recording-time read-only DB snapshot. Second VIDEO peer-revoke <=3s/no unsaved Save/prior audio preserved/Delete/Leave/ranked rows unchanged still pass. One strengthened existing case, not an additional unique case. Not full-app login/nav, physical speech/camera/TURN/cross-network/mobile/authenticated-video-contributor/motion/canonical acceptance."
+  },
+  "authenticatedUiVideoContributorFollowup": {
+    "evidence": "media-browser-integration-evidence.json#authenticatedUiVideoContributorFollowup",
+    "proof": ".data/task5-probes/p08-native-race-media-http-video-contributors-9d99cc6ac28c-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual authenticated two-account Practice UI/HTTP/nativePG loopback saved AUDIO spectral and VIDEO RGB/aspect contributor proof; synthetic native inputs, not physical/TURN/cross-network/motion/canonical acceptance."
+  }
+}

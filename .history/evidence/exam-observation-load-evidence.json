@@ -1,0 +1,58 @@
+{
+  "recordedAt": "2026-10-20T15:25:00Z",
+  "stage": "P09 source admission control verified; not a production throughput benchmark or canonical QA acceptance",
+  "ruling": "Optional examination statistics, review reads/writes and retention maintenance share a small per-service admission budget so they cannot occupy all ten connections in that process's PostgreSQL pool. Do not add a queue that makes stale statistics wait in memory. Return temporary429 and preserve exact pending identities for retry.",
+  "policy": {
+    "maximumConcurrentObservationOperationsPerProcess": 4,
+    "maximumConcurrentObservationOperationsPerAccount": 2,
+    "waitingQueue": 0,
+    "errorCode": "OBSERVATIONS_BUSY",
+    "retryAfterSeconds": 1,
+    "scope": "Claim, append, summary, review get/open/action/queue and explicit raw retention for each registered service-local route set",
+    "release": "finally releases counters after successful work, failed discovery or thrown service errors; inactive account entries are removed"
+  },
+  "redToGreen": [
+    "A third simultaneous observation for one account originally entered the store and returned200 instead of429",
+    "Gateway preserved downstream429/error code but dropped Retry-After; browser retry hint was undefined until Gateway forwarded the bounded one-second observation hint"
+  ],
+  "verified": [
+    "Two held operations from one account reject a third before store discovery; four held operations across accounts reject additional work without a memory queue",
+    "Grade route returns its result while the observation budget is full; no global request throttle was introduced",
+    "Completion and repeated store failures release capacity; account maps do not retain finished work",
+    "Gateway preserves temporary429 and one-second Retry-After for this error; other grade requests still succeed",
+    "Transient pressure leaves pending observation IDs/payload unchanged; the next scheduled tick retries the same events",
+    "Localized VI/EN/ZH validation; no grade, accepted-answer, grant or moderation mutation dependency"
+  ],
+  "checks": {
+    "combinedSourcePassed": 37,
+    "combinedSourceDurationMs": 1067.9356,
+    "typescript": "Backend and frontend passed with exit gating after correcting fixture UUID/string annotations",
+    "nativeAdapterRegression": ".data/task5-probes/p08-native-race-observation-budget-adapters-85bdb829387f-exit.json:6/6 passed5828.1537ms",
+    "nativeRetentionRegression": ".data/task5-probes/p08-native-race-observation-budget-retention-81db37ff59ea-exit.json:1/1 passed1484.2266ms",
+    "nativeFinalReviewAndActualNetwork": ".data/task5-probes/p08-native-race-admission-gateway-final-21b8321c14cb-exit.json:2/2 passed6752.3179ms",
+    "nativeFinalLogSha256": "f1dbdfbfb07625c4f0ad2af6df16c67f2c998ddbaeda57d349ceb4be29046a5f",
+    "nativeFinalAllPreexistingDatabaseOidsPreserved": true,
+    "admissionTest": "tests/observation-http-budget.test.ts",
+    "retryTest": "tests/exam-observer.test.ts"
+  },
+  "limits": [
+    "This is concurrent admission per service process, not an account requests-per-second limiter or distributed attack-prevention system",
+    "Body parsing and current-session validation occur before this domain operation budget; Identity load requires separate capacity planning",
+    "Four operation slots bound this route family's simultaneous database work; other product work can still saturate the remaining pool and needs independent capacity budgets",
+    "Retry-After is a lower-bound hint, not a throughput or recovery promise; the current observer retries on its existing ten-second tick rather than adding an aggressive retry loop",
+    "The HTTP pressure test uses a controlled held store and controlled loopback services; native integration separately exercises real Identity/Community/Learning and grade independence",
+    "No production concurrency/latency claims, automatic scaling or canonical QA activation are established",
+    "Whole browser fixture proofs remain valid for unchanged UI; no physical OS IME/mobile/permission-dialog claim follows"
+  ],
+  "p09Complete": false,
+  "networkSourceBindingFollowup": {
+    "proof": ".data/task5-probes/p08-native-race-admission-network-source-bound-ef66bce29e7f-exit.json",
+    "runnerSha256": "df2a56a47b0b824d33190d5a34520ef1f642d21be72473d0005774d5d6cdc52d",
+    "sourceBundleBeforeAfterSha256": "ba80ad2aebaf125288dbbeb402ed8cfab42b71215faf71ee8e52f96bfb8754d6",
+    "logSha256": "3c1131e5abad1c55b38dbd8953ce576d255be6b60c07ea9ba2c093690283c4f0",
+    "passed": 2,
+    "durationMs": 8131.1242,
+    "reason": "The earlier runner fingerprint covered Learning/Community/Tutor/runtime/contracts but not the newly exercised Identity/Gateway source. Current runner now explicitly pins both services and nativeMTS in the source bundle; old runs remain narrower historical evidence.",
+    "allPreexistingDatabaseOidsPreserved": true
+  }
+}

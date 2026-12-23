@@ -1,0 +1,717 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-10-22T03:28:26.767715+00:00",
+  "status": "canonical-native-publication-and-required-P07-integration-verified",
+  "sourceHead": "50580ac4f21fa9f2429e60da2b3fd845dff591dc",
+  "sourceSha256": "71ddbf7c4061cb120939f55ebcd49d63a160fe034d596530b770a70932076889",
+  "sourceCatalog": {
+    "courses": 17,
+    "lessons": 340,
+    "existingNoncanonicalQaLessonsPreserved": 299
+  },
+  "audio": {
+    "verifiedAt": "2026-10-22T01:48:04.432191+00:00",
+    "publisherNativeExit": 0,
+    "publisherFinishedAt": "2026-10-22T01:45:29.658974+00:00",
+    "assets": 5753,
+    "verifiedPublicFiles": 11506,
+    "retainedSourceMetadata": 3267,
+    "publicEqualsStage": true,
+    "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+    "oldManifestPreservedSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+    "scope": "Current full public ordered source and actual WAV/alignment byte integrity; no additional synthesis or acoustic re-verification, DB change, deployment or canonical-course acceptance"
+  },
+  "productionBuildAudio": {
+    "verifiedAt": "2026-10-22T02:18:42.246806+00:00",
+    "builtCatalogSources": 5753,
+    "verifiedBuiltFiles": 11506,
+    "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+    "builtEqualsPublic": true,
+    "scope": "Current production build audio manifest and every referenced WAV/alignment byte; no browser or load claim"
+  },
+  "publication": {
+    "checkedAt": "2026-10-22T02:14:15.312Z",
+    "exact17ReplaysUnchanged": true,
+    "audioManifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+    "courses": [
+      {
+        "courseId": "en-everyday",
+        "releaseId": "efd14fe1-507f-4fc5-ace6-4c6379f7f149",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-foundations",
+        "releaseId": "f70a15d1-9441-4e37-a28e-b647c2738cd5",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "en-a1",
+        "releaseId": "5440c580-f89a-4b30-8d2f-7c6dac371212",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "en-a2",
+        "releaseId": "6653b2b9-aa3d-41dc-8cfb-6d69c871c0b9",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "en-b1",
+        "releaseId": "c4990b67-7c89-4c3d-99f9-05e2e8ddb8a6",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "en-b2",
+        "releaseId": "cb78bfde-92bd-44b6-a7ff-70e7f432c234",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "en-c1",
+        "releaseId": "ab8773e7-7308-46e8-b5d1-d61dffc3c9db",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "en-c2",
+        "releaseId": "2ff2262c-9201-40bd-b901-3288dd9d843c",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-1",
+        "releaseId": "66c05180-d4e3-4508-8ddd-9991f487fdc0",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-2",
+        "releaseId": "eb1a0993-5a53-4747-ae21-3317a78334e8",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-3",
+        "releaseId": "7eff6827-8a71-4b7f-8e10-d986ca5b3087",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-4",
+        "releaseId": "870598d1-603b-4589-bd1a-3d741551eea7",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-5",
+        "releaseId": "83d1d2e0-5d46-4717-9161-1fb7599bc2c1",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-6",
+        "releaseId": "05997279-949b-43c5-b2fa-06384b27c2db",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-7",
+        "releaseId": "bc5a78f9-c5cc-40df-8815-a45e8ed4f811",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-8",
+        "releaseId": "3c8a1eb6-4091-4f36-9837-25a3b219eb80",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      },
+      {
+        "courseId": "zh-9",
+        "releaseId": "5e841cfb-cfd2-4b96-aadc-2281a1238ac5",
+        "headRevision": 2,
+        "requiredLessons": 20,
+        "publicStatus": 200
+      }
+    ],
+    "lessonSamples": [
+      {
+        "id": "en-introductions",
+        "courseId": "en-everyday",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-everyday-20",
+        "courseId": "en-everyday",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-greetings",
+        "courseId": "zh-foundations",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-foundations-20",
+        "courseId": "zh-foundations",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-a1-01",
+        "courseId": "en-a1",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-a1-20",
+        "courseId": "en-a1",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-a2-01",
+        "courseId": "en-a2",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-a2-20",
+        "courseId": "en-a2",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-b1-01",
+        "courseId": "en-b1",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-b1-20",
+        "courseId": "en-b1",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-b2-01",
+        "courseId": "en-b2",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-b2-20",
+        "courseId": "en-b2",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-c1-01",
+        "courseId": "en-c1",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-c1-20",
+        "courseId": "en-c1",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-c2-01",
+        "courseId": "en-c2",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "en-c2-20",
+        "courseId": "en-c2",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-1-01",
+        "courseId": "zh-1",
+        "version": 5,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-1-20",
+        "courseId": "zh-1",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-2-01",
+        "courseId": "zh-2",
+        "version": 5,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-2-20",
+        "courseId": "zh-2",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-3-01",
+        "courseId": "zh-3",
+        "version": 5,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-3-20",
+        "courseId": "zh-3",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-4-01",
+        "courseId": "zh-4",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-4-20",
+        "courseId": "zh-4",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-5-01",
+        "courseId": "zh-5",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-5-20",
+        "courseId": "zh-5",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-6-01",
+        "courseId": "zh-6",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-6-20",
+        "courseId": "zh-6",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-7-01",
+        "courseId": "zh-7",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-7-20",
+        "courseId": "zh-7",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-8-01",
+        "courseId": "zh-8",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-8-20",
+        "courseId": "zh-8",
+        "version": 2,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-9-01",
+        "courseId": "zh-9",
+        "version": 4,
+        "position": 1,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      },
+      {
+        "id": "zh-9-20",
+        "courseId": "zh-9",
+        "version": 1,
+        "position": 20,
+        "status": 200,
+        "translatedLocales": [
+          "vi",
+          "en",
+          "zh"
+        ]
+      }
+    ],
+    "scope": "Current native SQL sealed releases/CAS plus real public Gateway course and first/last lesson API, not browser/media/model/load acceptance",
+    "commandRows": 17,
+    "canonicalLessons": 340,
+    "firstPublicationMaximumMs": 1924.6531000000014,
+    "firstPublicationMinimumMs": 413.28979999999996,
+    "replayMaximumMs": 21.006
+  },
+  "strictPreservationBeforeNewLearnerActivity": {
+    "baseline": "D:\\Desktop\\t-i-2\\outputs\\polyglot-platform\\.data\\task5-probes\\p07-canonical-preservation-before-1792633929132.json",
+    "after": "D:\\Desktop\\t-i-2\\outputs\\polyglot-platform\\.data\\task5-probes\\p07-canonical-preservation-after-1792635030911.json",
+    "tables": 22,
+    "passed": true,
+    "enrollmentsUnchanged": 760,
+    "resultsUnchanged": 703,
+    "immutableHistoryPreserved": true
+  },
+  "nativeServices": {
+    "gateway": "http://127.0.0.1:4200",
+    "web": "http://127.0.0.1:5196",
+    "health": {
+      "identity": 200,
+      "learning": 200,
+      "community": 200,
+      "tutor": 200,
+      "gateway": 200,
+      "web": 200
+    },
+    "mainDatabaseIdentitiesAndMigrationChecksumsUnchanged": true,
+    "futureCheckpointObservationMediaFeaturesEnabled": false,
+    "localModelAndSpeechInferenceEnabledDuringPublication": false
+  },
+  "validation": {
+    "typecheckNativeExit": 0,
+    "curriculumContractTests": {
+      "passed": 7,
+      "failed": 0,
+      "skipped": 0,
+      "proof": ".data/task5-probes/p07-current-curriculum-tests-exit.json"
+    },
+    "buildNativeExit": 0,
+    "warnings": [
+      "Existing JS bundle649.83kB exceeds500kB warning threshold",
+      "Vite reports public-output preparation callback time; no browser-performance claim"
+    ]
+  },
+  "currentNativeAudioBrowser": {
+    "initialRun": {
+      "passed": 40,
+      "failed": 2,
+      "nativeExit": 1,
+      "proof": ".data/task5-probes/p07-current-native-audio-exit.json"
+    },
+    "finding": "P07-BROWSER-LOCATOR-01: positional selector chose hidden optional writing instead of speaking",
+    "focusedRecheck": {
+      "passed": 2,
+      "failed": 0,
+      "nativeExit": 0,
+      "proof": ".data/task5-probes/p07-speaking-audio-locator-exit.json"
+    },
+    "distinctCasesCovered": 42,
+    "singleFullGreenRun": true,
+    "postReflowFullRun": {
+      "passed": 42,
+      "failed": 0,
+      "nativeExit": 0,
+      "proof": ".data/task5-probes/p07-audio-full-after-reflow-exit.json"
+    },
+    "repairCommit": "f21c8708",
+    "scope": "Installed Chrome, actual published WAV and owned native Gateway/Identity/Learning; no physical microphone or human pronunciation inference"
+  },
+  "publishedNativeBrowser": {
+    "allCourseLocales": {
+      "courses": 17,
+      "firstLastLessons": 34,
+      "uiExplanationCombinations": 102,
+      "passed": 17,
+      "failed": 0,
+      "nativeExit": 0,
+      "proof": ".data/task5-probes/p07-published-all-course-locales-exit.json"
+    },
+    "placementWritingExamHistory": {
+      "passed": 9,
+      "failed": 0,
+      "nativeExit": 0,
+      "proof": ".data/task5-probes/p07-learning-final-contract-exit.json"
+    },
+    "administratorCurrentReleasesAndAccessDenial": {
+      "courses": 17,
+      "passed": 1,
+      "failed": 0,
+      "nativeExit": 0,
+      "proof": ".data/task5-probes/p07-published-admin-access-exit.json"
+    },
+    "actualHighlightReflow": {
+      "redFailed": 2,
+      "greenPassed": 2,
+      "nativeExit": 0,
+      "proof": ".data/task5-probes/p07-highlight-reflow-green-exit.json",
+      "repairCommit": "c8727348"
+    },
+    "postReflowBuild": {
+      "typecheckNativeExit": 0,
+      "buildNativeExit": 0,
+      "proof": ".data/task5-probes/p07-highlight-types-build-exit.json",
+      "builtByteIntegrity": ".data/task5-probes/p07-highlight-built-audio-integrity.json",
+      "verifiedBuiltFiles": 11506,
+      "jsKilobytes": 649.93,
+      "jsGzipKilobytes": 204.79
+    },
+    "scope": "Controlled installed Chrome and real owned native services; no route/media replacement for canonical UI and published playback, no physical-device or capacity claim"
+  },
+  "openGates": [
+    "Ordered P08-P11 followed by E00-E06",
+    "Formal exam/teaching calibration and physical-device/production acceptance are not inferred from P07"
+  ],
+  "scope": "Actual controlled loopback native SQL/API/public byte/build evidence only. Timings are not production capacity, human speech approval, physical-device, browser or whole-goal acceptance.",
+  "canonicalWholeCourseIntegration": {
+    "courses": 17,
+    "pinnedLessonsRead": 340,
+    "completedLessons": 340,
+    "exactGradeReplays": 340,
+    "nativeExit": 0,
+    "proof": ".data/task5-probes/p07-canonical-twenty-unit-1792638609630.json",
+    "receipt": ".data/task5-probes/p07-canonical-twenty-unit-attempt4-exit.json"
+  },
+  "currentNativeTutorIntegration": {
+    "nativeExit": 0,
+    "model": "qwen3:4b-instruct",
+    "modelManifestSha256": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "actualContextualAnswers": 2,
+    "exactReplays": 2,
+    "bilingualDirectAnswerWithoutModel": true,
+    "foreignHistoryHidden": true,
+    "examHelpAndHistoryBlocked": true,
+    "proof": ".data/task5-probes/p07-main-tutor-context-1792639397502.json",
+    "receipt": ".data/task5-probes/p07-main-tutor-context-exit.json",
+    "relatedTestsPassed": 20,
+    "relatedTestsFailed": 0,
+    "scope": "Authenticated owned main-QA HTTP plus actual pinned local model; responses remain lengthy authored excerpts, not general pedagogical calibration"
+  },
+  "qaRefreshPreservation": {
+    "before": ".data/task5-probes/p07-canonical-preservation-before-1792638863831.json",
+    "after": ".data/task5-probes/p07-canonical-preservation-after-1792639245122.json",
+    "tables": 22,
+    "passed": true,
+    "enrollments": 833,
+    "results": 1142,
+    "fourDatabaseIdentitiesAndMigrationChecksumsUnchanged": true,
+    "proof": ".data/task5-probes/p07-qa-tutor-identities-after.json"
+  }
+}

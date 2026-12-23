@@ -1,0 +1,38 @@
+{
+  "recordedAt": "2026-10-20T09:30:00Z",
+  "stage": "P09 source-only; actual QA activation and UI acceptance remain pending",
+  "nativeRunnerSha256": "f243ef071760732d3793ee7dca2129272ec3fab01bf7797e2639bc9b35b3ce13",
+  "nativeAdapterRun": ".data/task5-probes/p08-native-race-observation-adapters-final-91515d72132e-exit.json",
+  "nativeAdapterLogSha256": "acd2f7f239ee582a90bb628bc4f7e75dbee164ce7717e560ce251978a96277b4",
+  "adapterChecksPassed": 6,
+  "nativeStoreRegressionRun": ".data/task5-probes/p08-native-race-observation-store-adapters-ef792786dbb4-exit.json",
+  "nativeStoreChecksPassed": 9,
+  "sourceBundleBeforeAndAfterSha256": "9f209a01307983a77346053f3fdd55f1d5b870f393c1358f6f10c018ec5c41dd",
+  "pureChecksPassed": 8,
+  "typescript": "backend, frontend and explicit native .mts checks passed",
+  "actualRedToGreen": [
+    "Missing actual-domain adapter assertion",
+    "Incorrect but answered placement IDs were null; lesson-exam mean was null",
+    "Ranked actual exam start was unrecorded",
+    "HTTP summary was 404",
+    "Historical missing accepted answers incorrectly advertised observed-estimate"
+  ],
+  "verified": [
+    "Default-off apps do not install learning-011/community-004 or observation stores",
+    "Real Learning repository placement and lesson-exam submissions atomically retain answered IDs including incorrect answers",
+    "Real Community ready transition records one server clock for actual start/deadline; each participant owns an independent writer epoch",
+    "Actual HTTP claim/append/summary, competing writer rejection, private cache control, strict payload privacy, owner and admin authorization",
+    "Existing migrated schema remains recoverable with feature flag off",
+    "Historical missing accepted answer metadata is explicitly partial with null mean",
+    "Existing grade result and idempotent replay remain unchanged",
+    "All preexisting database OIDs preserved; all selected fixture databases newly created and retained"
+  ],
+  "limits": [
+    "Learning and Community use separate schemas inside a new isolated native fixture database; this is not proof of deployed separate-database integration",
+    "Admin/learner identities use a controlled validator, not the live Gateway/Identity chain",
+    "Course-checkpoint snapshot adapter is implemented but this suite does not exercise actual checkpoint issuance/grading",
+    "Historical start times and answered IDs are not fabricated or backfilled",
+    "Fullscreen, browser outbox, incident review, appeal, retention and actual UI support matrix remain pending",
+    "P07/P08 acceptance gates remain unmet and existing actual QA observation migrations remain off"
+  ]
+}

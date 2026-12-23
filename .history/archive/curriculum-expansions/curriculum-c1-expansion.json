@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "en-c1",
+  "sourceFile": "apps/learning/curriculum/expansion/en-c1.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/english-candidate.ts",
+  "candidateSha256": "bf3e293e7ee56f5106469fdb60d523f58885fdf4c7c2204b7a67be9678080cce",
+  "originalLessons": 12,
+  "additionalLessons": 8,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 16,
+  "questions": 64,
+  "productiveTasks": 24,
+  "lessons": [
+    {
+      "id": "en-c1-13",
+      "position": 13,
+      "title": {
+        "vi": "Diễn giải bản tóm tắt cho độc giả không chuyên",
+        "en": "Mediating an abstract for a public audience",
+        "zh": "向非专业读者转述研究摘要"
+      },
+      "words": 423,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giải nghĩa thuật ngữ cho người không chuyên mà giữ điều kiện của kết quả.",
+          "en": "Explain specialist terms for non-specialists while retaining result conditions.",
+          "zh": "通俗解释术语，同时保留结果条件。"
+        },
+        {
+          "vi": "Phân biệt mẫu, phân nhóm ngẫu nhiên và dữ liệu theo dõi thiếu.",
+          "en": "Distinguish sampling, random allocation and missing follow-up data.",
+          "zh": "区分抽样、随机分配与随访缺失。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The finding concerns returning adult volunteers in a two-week task."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Could illustrated signs help visitors remember plant names? In a fictional teaching study, sixty-four adult volunteers were randomly placed into two groups. They saw the same names for the same amount of time, but one group had pictures alongside the text. Two weeks later, twenty-eight people from that group and thirty-one from the plain-text group returned for a twenty-item recall task. Their average scores were fourteen and twelve respectively. This suggests a possible benefit under the study's conditions. However, the averages cover returning participants rather than everyone originally assigned, and the documents do not explain the five missing responses or provide an uncertainty interval. Random assignment strengthens the comparison within this sample without making it representative of children or every garden visitor. The task measured plant-name recall after two weeks, not all lasting learning. We are considering a limited trial of illustrated signs in another display and will check how visitors use them. That proposal builds on a useful finding while keeping its boundaries clear; it is not a guarantee that every individual will remember more."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "A useful finding can remain limited in scope.",
+          "notation": "ə ˈjusfəl ˈfaɪndɪŋ kən rɪˈmeɪn ˈlɪmɪtɪd ɪn skoʊp"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c1-14",
+      "position": 14,
+      "title": {
+        "vi": "Bàn giao chưa đồng nghĩa được mở đăng ký",
+        "en": "Handover does not mean approval to open",
+        "zh": "交接不等于获准开放报名"
+      },
+      "words": 429,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tách nhận vai trò điều phối với phê duyệt điều kiện còn chờ.",
+          "en": "Separate accepting coordination from approving pending conditions.",
+          "zh": "区分接受协调职责与批准待决条件。"
+        },
+        {
+          "vi": "Thương lượng chủ việc, hạn và đường báo phụ thuộc chưa giải quyết.",
+          "en": "Negotiate ownership, deadlines and escalation for unresolved dependencies.",
+          "zh": "协商负责人、期限及未决依赖的上报。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I accept coordination, while publication remains subject to approval."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Dear Nadia, thank you for preparing the workshop pack. I will take over coordination on Monday and check that the draft timetable, trainer information, room plan and registration text are complete enough to continue the work. My acknowledgement confirms receipt and responsibility for coordination; it does not approve public registration. Publication remains subject to the manager's final fee decision, confirmation of the room's accessible entrance and a settled trainer timetable. I understand that only the Saturday morning trainer session is currently confirmed. Please ask the facilities lead to confirm whether a Monday noon check is feasible, and the manager to specify when the fee decision can be made. If a required confirmation is missing, I will report the unresolved dependency and propose postponement rather than assume consent. I will also investigate the suggested alternative room before describing it as a confirmed fallback. Please flag any missing document while you remain available for questions. I understand that your support ends on Tuesday afternoon, so later decisions will need clear ownership within the receiving team."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The handover is conditional on a completed test.",
+          "notation": "ðə ˈhændˌoʊvər ɪz kənˈdɪʃənəl ɑn ə kəmˈplitɪd tɛst"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c1-15",
+      "position": 15,
+      "title": {
+        "vi": "Đọc tuyên bố dịch chính xác theo đúng phép thử",
+        "en": "Reading a translation claim against its actual test",
+        "zh": "按实际测试理解翻译准确率主张"
+      },
+      "words": 424,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Đối chiếu phần trăm chấp nhận với hướng dịch, loại nhiệm vụ và tiêu chí.",
+          "en": "Compare acceptability percentages with direction, task and criteria.",
+          "zh": "把可接受百分比放回语言方向、任务与标准中。"
+        },
+        {
+          "vi": "Giữ đúng điều kiện, mốc quá trình và mức cam kết khi dịch.",
+          "en": "Preserve conditions, process stages and commitment strength in translation.",
+          "zh": "翻译中保留条件、流程阶段与承诺强度。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The result supports a limited trial, not a universal accuracy claim."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "The supplier's demonstration provides a useful but narrowly defined result. Two bilingual reviewers accepted twenty-seven of thirty English-to-Chinese outputs for routine notices under an agreed task-based checklist. This does not establish word-level perfection, performance in the reverse direction or suitability for every subject. The three rejected outputs changed details with practical consequences: a negative condition, a weekday and a tentative commitment. In the reproduced example, confirmation after receipt became confirmation after sending, so fluent wording concealed a different instruction. I recommend a limited monitored trial rather than either a universal approval or a rejection of every automated output. The original should remain alongside the translation, uncertainty should be reportable, and notices determining access or deadlines should receive staff review. These are proposed safeguards, not features already proved effective by the demonstration. Evaluation should therefore examine how users notice problems, obtain corrections and act on the messages. A percentage can summarize a defined test, but the programme needs evidence about the actual workflow before relying on it more widely."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "A fluent sentence may still change the condition.",
+          "notation": "ə ˈfluənt ˈsɛntəns meɪ stɪl tʃeɪndʒ ðə kənˈdɪʃən"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c1-16",
+      "position": 16,
+      "title": {
+        "vi": "Hai lời giải thích cho cùng một xu hướng",
+        "en": "Two explanations for one economic pattern",
+        "zh": "同一经济趋势的两种解释"
+      },
+      "words": 450,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "So sánh hai giả thuyết có thể cùng đúng với cùng dữ kiện.",
+          "en": "Compare two potentially compatible explanations against the same observations.",
+          "zh": "用同一观察比较可能兼容的两种解释。"
+        },
+        {
+          "vi": "Tách trung bình giao dịch, giá cả và số người riêng.",
+          "en": "Separate average transaction value, prices and unique-customer counts.",
+          "zh": "区分平均交易额、价格与独立顾客人数。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Both explanations fit the pattern, but neither contribution is quantified."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "The fictional cooperative's records show a rise in card transactions from four hundred to four hundred and fifty alongside a fall in their value from ten thousand to nine thousand dollars. Average card transaction value therefore declined from twenty-five dollars to twenty. Source A proposes that discounts and inexpensive bundles encouraged activity while reducing receipts per transaction. Source B suggests that delayed deliveries of expensive product ranges changed the mix of purchases and postponed some larger orders. Both mechanisms are compatible with the averages and may contribute together. Neither source quantifies its contribution, so the figures do not isolate a general price fall or prove that the promotion succeeded. The transaction count also does not identify unique shoppers, and cash purchases are excluded. The newsletter's claim that people are abandoning the cooperative consequently exceeds the evidence. A revised account should retain the measured pattern, present both explanations as hypotheses and request records on product mix, discounts, availability and postponed orders. Cash data would be needed before describing total trading activity. The next step is a more precise investigation, not a more confident story about customer motives."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Both accounts fit the pattern without settling the cause.",
+          "notation": "boʊθ əˈkaʊnts fɪt ðə ˈpætərn wɪˈðaʊt ˈsɛtəlɪŋ ðə kɔz"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c1-17",
+      "position": 17,
+      "title": {
+        "vi": "Dữ kiện không tự chọn giá trị ưu tiên",
+        "en": "Observations do not choose our priorities",
+        "zh": "观察事实不自动决定价值优先"
+      },
+      "words": 447,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phân biệt quan sát thực tế với nguyên tắc nên ưu tiên.",
+          "en": "Distinguish observations from principles about what should take priority.",
+          "zh": "区分事实观察与应优先事项的原则。"
+        },
+        {
+          "vi": "Nêu khuyến nghị có chi phí, giá trị và điều kiện rà soát rõ.",
+          "en": "Recommend with explicit values, costs and review conditions.",
+          "zh": "提出价值、成本与复核条件明确的建议。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The recommendation combines observed demand with an explicit access priority."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "I recommend a four-week trial with two published quiet evenings and four evenings under the current flexible system. Source A shows that social activities account for seventy of one hundred bookings; Source B records twelve residents requesting predictable quiet study. These figures use different units and do not provide a complete measure of individual preferences. The recommendation therefore rests partly on an explicit value: the centre should offer usable opportunities to needs not well served by its existing arrangement. This does not make social activity unimportant or the trial costless. Current groups may lose preferred slots, so the centre should identify affected bookings, publish proposed dates and provide a way to discuss conflicts. During the trial it should record actual use, unmet requests and whether the schedule is understandable. Low early turnout should lead to questions about notice and access before judgments about sincerity. Expressions of interest alone would also be insufficient proof of success. After four weeks the centre should review the evidence and the balance of priorities, explaining any changes rather than describing its original choice as neutral or inevitable."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Our recommendation reflects a value as well as an observation.",
+          "notation": "ˈaʊər ˌrɛkəmɛnˈdeɪʃən rɪˈflɛkts ə ˈvælju æz wɛl æz ən ˌɑbzərˈveɪʃən"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c1-18",
+      "position": 18,
+      "title": {
+        "vi": "Phản biện mà giữ lý do mạnh của đối phương",
+        "en": "Counterargument with a defensible concession",
+        "zh": "保留对方有力理由的反驳"
+      },
+      "words": 445,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Trình bày lý do mạnh nhất của đối phương mà không gán động cơ.",
+          "en": "Represent the opposing case strongly without inventing motives.",
+          "zh": "准确陈述反方有力理由，不编造动机。"
+        },
+        {
+          "vi": "Nhượng bộ mục đích, phản biện cách làm và nêu phép thử làm đổi ý.",
+          "en": "Concede an aim, challenge the means and state a test that could change the recommendation.",
+          "zh": "承认目标、质疑手段并说明可改变建议的检验。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I accept the aim while questioning whether exclusion is the best means."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "The facilitator is right to protect uninterrupted attention. Repeated arrivals can make speakers pause and reduce the value of a seminar for people who arrive promptly. However, excluding everyone who misses the first ten minutes may impose a much greater participation cost than necessary, particularly when an evening worker's connection is delayed. This experience does not establish how often the problem occurs, but it identifies an access issue worth testing. I propose limited entry at the first scheduled pause, with a small number of entrance-side seats where the layout permits discreet access. Those arriving would wait until that pause, while later arrivals would use existing catch-up material and ask about another session. I accept the objection that extra volunteer support is not always available. The trial should therefore begin on two already-supported evenings, recording interruptions and missed participation together. If disturbance persists or the support requirement is not feasible, the arrangement should be revised. This alternative retains a boundary and the original aim of protecting attention while examining whether total exclusion is necessary."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I accept the concern, while questioning the proposed means.",
+          "notation": "aɪ əkˈsɛpt ðə kənˈsɜrn waɪl ˈkwɛstʃənɪŋ ðə prəˈpoʊzd minz"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c1-19",
+      "position": 19,
+      "title": {
+        "vi": "Chỉnh bài giới thiệu bằng chứng cụ thể",
+        "en": "Editing a personal statement with specific evidence",
+        "zh": "用具体证据修改个人陈述"
+      },
+      "words": 442,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Chỉnh văn phong mà không phóng đại vai trò hoặc tác động.",
+          "en": "Edit register without enlarging responsibility or impact.",
+          "zh": "改语域而不夸大责任或影响。"
+        },
+        {
+          "vi": "Nối đóng góp, suy ngẫm và mục tiêu học bằng quan hệ ý thật.",
+          "en": "Link contribution, reflection and study goals through real relationships.",
+          "zh": "以真实关系连接贡献、反思与学习目标。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I co-facilitated two sessions and learned to check my explanations."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "My interest in learning support developed through a six-week community language group. I attended all six sessions and co-facilitated two as part of a small volunteer team. I also helped rewrite a registration sheet and drafted bilingual instructions, which another volunteer checked before use. One learner later described the revised sheet as easier to understand. That response was encouraging, although we did not measure the programme's overall impact. The most useful difficulty was discovering that a sentence I considered simple did not make the next action clear to a new participant. Revising it with another volunteer helped me distinguish familiar vocabulary from a clear sequence of instructions. I now want to learn how to check explanations systematically and adapt them without losing important conditions. This course is relevant because it would let me examine that question more carefully rather than rely only on my own sense of clarity. My contribution was limited and collaborative, but it gave me concrete experience to reflect on and a specific reason for further study."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Specific evidence makes the contribution credible.",
+          "notation": "spəˈsɪfɪk ˈɛvɪdəns meɪks ðə ˌkɑntrɪˈbjuʃən ˈkrɛdəbəl"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-c1-20",
+      "position": 20,
+      "title": {
+        "vi": "Tổng hợp nguồn thành khuyến nghị kiểm được",
+        "en": "From competing sources to a checkable recommendation",
+        "zh": "从相互竞争的来源形成可检验建议"
+      },
+      "words": 457,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tổng hợp nguồn khác vai trò mà không bịa đồng thuận hoặc đối lập.",
+          "en": "Synthesize role-specific sources without inventing consensus or opposition.",
+          "zh": "综合不同角色来源，不制造共识或对立。"
+        },
+        {
+          "vi": "Đề xuất gia hạn có mục đích đo, điều kiện và tiêu chí đổi kế hoạch.",
+          "en": "Recommend an extension with evaluation aims, conditions and revision criteria.",
+          "zh": "提出含评价目的、条件与修订标准的延期建议。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The extension should test benefits, access and maintenance capacity together."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "I recommend a six-week extension of the fictional tool-lending pilot without an immediate stock increase. Source A reports borrowing by twenty-four of forty registered households and a possible benefit: fifteen of eighteen voluntary respondents said they delayed a purchase. This is useful experience, not a measured neighbourhood-wide buying reduction. Source B identifies increasing maintenance time and asks who will support expansion; it does not reject sharing. Source C likewise supports borrowing while questioning whether Wednesday afternoon collection is usable for working residents. These sources should be synthesized as benefit, workload and access questions rather than a simple conflict between enthusiasts and opponents. During the extension, an alternative slot should be tested only with confirmed volunteer coverage, while actual borrowing and repair capacity are recorded. Survey invitations should reach borrowers and registered non-borrowers without assuming they have the same experience. If maintenance capacity is inadequate or the alternative slot fails to improve usable access, the later expansion plan should be revised. The recommendation is a bounded investigation with conditions, not an announcement that wider benefits and low extra costs have already been proved."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "The sources support a trial, subject to confirmed coverage.",
+          "notation": "ðə ˈsɔrsɪz səˈpɔrt ə ˈtraɪəl ˈsʌbdʒɪkt tu kənˈfɜrmd ˈkʌvərɪdʒ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

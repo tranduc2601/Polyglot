@@ -1,0 +1,92 @@
+{
+  "recordedAt": "2026-10-20T16:11:55.793Z",
+  "stage": "P10 source account preferences and server-day warning implemented and verified through actual Identity/Gateway/Community; no peer media transport or recording yet",
+  "baseCommit": "5debb00a9d329389129e8e71a394b7a538af6cf1",
+  "brief": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-10-brief.md",
+  "design": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-10-design.md",
+  "implementationPlan": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-10-implementation.md",
+  "schedulingRuling": "P06 is the existing P10 dependency and is complete. Independent source/fresh-native work may overlap P07 audio, without enabling media or installing migrations on existing QA. Ordered P07-P08-P09-P10-P11 acceptance remains mandatory and E work remains pending.",
+  "sourceChecks": {
+    "passed": 3,
+    "durationMs": 281.7563,
+    "typescript": "Backend and frontend passed with exit gating",
+    "actualRedToGreen": [
+      "Missing strict media contract",
+      "Malformed recording kind with an object-valued toString threw instead of refusing authorization; exact string comparisons now fail closed"
+    ],
+    "verified": [
+      "Immutable default preferences have camera send/receive, microphone and recordingRequested allfalse; missing/coerced/extra fields refused",
+      "Offer/answer kinds match their description, exact UUID request/peer-epoch identities, UTF8 wire-byte SDP limit and bounded ICE candidate fields; unsupported payload properties refused",
+      "Recording requires approved/recording state, same room/current two distinct participants/current epochs and consent revision, both allowed, requester ownership and unexpired explicit serverTime context",
+      "Client Date2099 does not become the pure authorization function's clock; peer replacement/reload, revocation, closed room, malformed expiry and another requester cannot borrow approval"
+    ]
+  },
+  "limits": [
+    "Settings and server warning are implemented; room signaling, current-party recording transitions, native browser peer transport, local clip bytes and UI remain to be implemented",
+    "Pure recordingGrantIsCurrent validates supplied current server context only; room database locks and actual consent endpoints are not yet enforced",
+    "No device permission, captured stream, recorder bytes or TURN/cross-network result is claimed",
+    "Main QA services remain stopped and media/observation flags and migrations remain off; P07/P08/P09 actual acceptance precedes P10 acceptance"
+  ],
+  "references": [
+    "https://www.w3.org/TR/webrtc/",
+    "https://www.w3.org/TR/mediacapture-streams/",
+    "https://www.w3.org/TR/mediastream-recording/"
+  ],
+  "n13Complete": false,
+  "serverPreferencesFollowup": {
+    "migration": {
+      "version": "community-media-001",
+      "checksum": "2b8b1920a9bc7d8588ec331b4e802d95174a1b4f063a0ce162964166fcaf490b"
+    },
+    "migrationFrozenAfterNativeFixtures": true,
+    "actualMainCommunityHasNoMediaOrObservation004Migration": true,
+    "nativeProof": ".data/task5-probes/p08-native-race-media-budget-preferences-8435e4995360-exit.json",
+    "passed": 2,
+    "durationMs": 2468.6067,
+    "nativeLogSha256": "b5e23f0fce4f829d9a0eca3afc1c70a37ac1d43c8127b57e8420a7f2c846dcfa",
+    "nativeTestSourceSha256": "86783cf31815867a4f67634fb8370f6444633826083e506b6d3dd9f3eeee831a",
+    "allPreexistingDatabaseOidsPreserved": true,
+    "verified": [
+      "Default-off503 does not install tables; an explicit paused flag stays503 even when media tables already exist",
+      "Preferences are owner-scoped defaults until explicit revisioned write, exact UUID retry is immutable, payload reuse conflicts and concurrent same-revision choices have exactly one winner",
+      "Actual database clock plus authoritative current account timezone determines server-day and next local midnight; client Date2099 does not extend a repeated acknowledgement",
+      "Suppression belongs to account plus random device, timezone/day changes invalidate it, stale day/timezone409 does not silently acknowledge a new day",
+      "At most8 active device rows per account; expired own metadata reclaimed; preference receipts bounded128rolling-day and7day activity cleanup; another account's quota does not block an exact owned replay",
+      "Real Gateway routing to Community and actual Identity HTTP timezone reload after changing account timezone to Pacific/Honolulu; real login cookie and current-session validation",
+      "Revoked actual session denied401 through Gateway and directly in Community using a previously signed assertion; current authority cannot be bypassed",
+      "Private/no-store, strict body/query ownership, extra recording/timezone authority fields rejected, raw string true cannot become affirmative mic preference",
+      "Daily acknowledgement and device preferences never produce recording permission or invoke a browser device API"
+    ],
+    "actualRedToGreen": [
+      "Missing Community media store",
+      "Fastify schema coercion originally accepted string true and returned200; pre-validation now rejects400 before boolean conversion",
+      "Two held optional media reads originally admitted a third acknowledgement200; shared bounded operation helper now returns429 before store work"
+    ],
+    "earlierProofs": [
+      ".data/task5-probes/p08-native-race-media-preferences-red-73bfb1306188-exit.json",
+      ".data/task5-probes/p08-native-race-media-preferences-coercion-red-9a4bf725fce2-exit.json",
+      ".data/task5-probes/p08-native-race-media-preferences-coercion-green-138063e02c5e-exit.json"
+    ],
+    "limits": [
+      "Native current-date next-midnight/timezone behavior is verified; DST-transition and actual next-day browser scenarios remain separately pending",
+      "Timezone callback injection is used only in one native test; the other native case uses real Identity and current-session HTTP validation",
+      "Optional operation budget is per registered route family:4total/2account/no queue. Community observation plus media may together use8operations, not a globally shared four-operation promise",
+      "Authority validation/body parse precede domain admission; no production throughput or distributed rate-limit guarantee follows",
+      "Receipt/expired-device cleanup is activity-driven, not a background deletion SLA",
+      "No current QA media activation, browser capture, local recording, peer connection or TURN route is proved by these settings endpoints"
+    ]
+  },
+  "combinedAffectedSource": {
+    "passed": 42,
+    "durationMs": 1390.4147,
+    "typescript": "Backend/frontend and explicit nativeMTS checks passed"
+  },
+  "sharedBudgetRegression": {
+    "mediaPressureTest": "tests/media-http-budget.test.ts",
+    "observationBudgetTest": "tests/observation-http-budget.test.ts",
+    "actualReviewNetworkProof": ".data/task5-probes/p08-native-race-media-budget-observation-review-b704ed3100d7-exit.json",
+    "actualRetentionProof": ".data/task5-probes/p08-native-race-media-budget-observation-retention-03a375977bb2-exit.json",
+    "defaultOffAdapterProof": ".data/task5-probes/p08-native-race-media-default-off-observation-regression-4d88df32ea5b-exit.json:6/6 passed6333.0876ms",
+    "code": "Shared minimal operation helper has real observation and media consumers; identical4/2 limits, no waiting queue, finally releases on all errors; distinct temporary codes preserve retry hints through Gateway"
+  }
+}

@@ -1,0 +1,152 @@
+{
+  "verifiedAt": "2026-10-20T03:57:20.161926+00:00",
+  "status": "source-preparation-only",
+  "canonicalCourses": 17,
+  "authoredCourseBanks": 17,
+  "missingCourseBanks": 0,
+  "authoredUnits": 340,
+  "authoredItems": 680,
+  "banks": [
+    {
+      "courseId": "en-a1",
+      "revision": "p08-en-a1-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "1f93c2242e73f8a4031c717f70285768ffec496dde50d76075d78e22da49a798"
+    },
+    {
+      "courseId": "en-a2",
+      "revision": "p08-en-a2-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "051b9c1d60721b6699dc98076cb3fb629f04410bd38494c0d3327c7587054511"
+    },
+    {
+      "courseId": "en-b1",
+      "revision": "p08-en-b1-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "86160d0788eeff1b829a42b1de5519fde3a065a1e59c4d5384c7f713c77ca416"
+    },
+    {
+      "courseId": "en-b2",
+      "revision": "p08-en-b2-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "4e7fdbf36246934e61564691c73cd7c4e4d9de5f6c17a180e762641394fafd1b"
+    },
+    {
+      "courseId": "en-c1",
+      "revision": "p08-en-c1-items-2",
+      "units": 20,
+      "items": 40,
+      "sha256": "15e3c026804d6397580253f5d3fa3372e7785d19489c5dcec011a1137cc470ba"
+    },
+    {
+      "courseId": "en-c2",
+      "revision": "p08-en-c2-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "75d099ce7f82e24828e976289923b825df02efffc3b86fe2ce9b48c17ccea522"
+    },
+    {
+      "courseId": "en-everyday",
+      "revision": "p08-en-everyday-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "47b68ff94267b54f53f2927ac13c9a4788455dceb9f7e942cb54bcfdd14004ab"
+    },
+    {
+      "courseId": "zh-1",
+      "revision": "p08-zh-1-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "8f019a52432483b5cdf66e3cc28642b3fb6d9d43a958b31efd897f9fde16815a"
+    },
+    {
+      "courseId": "zh-2",
+      "revision": "p08-zh-2-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "8eb4777ef876c6b399e8033741c81a775e8e80e2fdac03eeb72ec9de4b530076"
+    },
+    {
+      "courseId": "zh-3",
+      "revision": "p08-zh-3-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "13534e97aa9c2a4b9758a3163722b3d367fa31c6c2ee9fe4b73ea57be5a76825"
+    },
+    {
+      "courseId": "zh-4",
+      "revision": "p08-zh-4-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "9f7a272b6c236b3f543e5a5a2c0b8da36e8112a9174ff2f98aa71109ea3b8a1f"
+    },
+    {
+      "courseId": "zh-5",
+      "revision": "p08-zh-5-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "4dce1c0d01be8af3f63602c6b61f88d966e9f10bc1c2f07d1e938ba9719ca07c"
+    },
+    {
+      "courseId": "zh-6",
+      "revision": "p08-zh-6-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "e1571c5ecd6d75b8df7bc8cb018e8beabaf358c22fd105ed81a891018da9ddee"
+    },
+    {
+      "courseId": "zh-7",
+      "revision": "p08-zh-7-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "a11a28894c5b3e2117a2bc35561c820eeaec699973b7bbf15ad2fe8cbdef9682"
+    },
+    {
+      "courseId": "zh-8",
+      "revision": "p08-zh-8-items-2",
+      "units": 20,
+      "items": 40,
+      "sha256": "ca65f5a5de8fd3ab688c2d32587883f65f99e0c731a68b8951e114e34034e17b"
+    },
+    {
+      "courseId": "zh-9",
+      "revision": "p08-zh-9-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "ef2059bbebf8e4c89c5f05b1265b0b5c6ce0b48d1448befcde80e4d2d2d74058"
+    },
+    {
+      "courseId": "zh-foundations",
+      "revision": "p08-zh-foundations-items-1",
+      "units": 20,
+      "items": 40,
+      "sha256": "fd8f3a7a978657a72ba72f0aa70bfc3ea3dbb471991c3929117f4c64b9f4ad91"
+    }
+  ],
+  "checks": {
+    "scopedTests": 56,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 1800.4063,
+    "mainTypesPassed": true,
+    "scope": "Source/editorial/catalog/bank/form/projection/eligibility checks; not actual native/audio integration",
+    "allCurrentCoursesPairedForms": {
+      "courses": 17,
+      "forms": 34,
+      "uniqueItemIds": 680,
+      "readingPerForm": 10,
+      "listeningPerForm": 10,
+      "nativeAudioVerified": false
+    }
+  },
+  "limitations": [
+    "Author/source checks only, not independent language/psychometric equivalence validation",
+    "No runtime-issued assessment, grading, grants, HTTP/UI/schema or native checkpoint concurrency activated; pure form/projection helpers exist",
+    "P07 actual audio/publication/native preservation gates still precede P08 runtime integration"
+  ],
+  "pendingSourceClarifications": "Both source revisions applied and banks rebound (en-c1-05v5,zh-8-20v2); actual audio and native preservation/publication validation pending in docs/curriculum-editorial-review.json"
+}

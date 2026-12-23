@@ -1,0 +1,456 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-2",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-2.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "38b5b1dfa52c31de0a81c8ebd514786de250f83f1ae09dc6dbae93a9106cdffb",
+  "originalLessons": 10,
+  "additionalLessons": 10,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 20,
+  "questions": 70,
+  "productiveTasks": 30,
+  "lessons": [
+    {
+      "id": "zh-2-11",
+      "position": 11,
+      "title": {
+        "vi": "Đến muộn và giải thích lý do",
+        "en": "Explaining a late arrival",
+        "zh": "迟到后说明原因"
+      },
+      "hanCharacters": 156,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Xin lỗi, nêu lý do và nói cách bù phần học bị lỡ.",
+          "en": "Apologize, give a reason and explain how to catch up on missed work.",
+          "zh": "道歉、说明原因并说怎样补上漏学内容。"
+        },
+        {
+          "vi": "Dùng 因为、所以 nối nguyên nhân với kết quả trong câu.",
+          "en": "Use 因为 and 所以 to link cause and result in a sentence.",
+          "zh": "用因为、所以连接原因与结果。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "因为修路，所以我迟到了。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我课后再补练习。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "因为修路，所以我迟到了十分钟。",
+          "notation": "yīn wèi xiū lù suǒ yǐ wǒ chí dào le shí fēn zhōng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-2-12",
+      "position": 12,
+      "title": {
+        "vi": "Nêu vấn đề phòng và xin đổi",
+        "en": "Describing a room problem and requesting a change",
+        "zh": "说明房间问题并请求换房"
+      },
+      "hanCharacters": 140,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Nêu hiện tượng cụ thể và xin phương án bằng 能…吗.",
+          "en": "Describe an observed problem and request an option with 能…吗.",
+          "zh": "说明具体现象，用能……吗请求方案。"
+        },
+        {
+          "vi": "Kiểm phòng thay thế trước khi chuyển và kể đúng các bước.",
+          "en": "Check the alternative room before moving and retell the sequence.",
+          "zh": "搬之前查看新房，并按顺序复述。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "能换一个安静的房间吗？"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我先看看，再搬行李。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "窗户不能关好，外面很吵。",
+          "notation": "chuāng hu bù néng guān hǎo wài miàn hěn chǎo"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-2-13",
+      "position": 13,
+      "title": {
+        "vi": "So hai đường đi cả thời gian đi bộ",
+        "en": "Comparing routes including the walk",
+        "zh": "比较路线时算上步行"
+      },
+      "hanCharacters": 149,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "So tổng thời gian, không chỉ quãng đi xe.",
+          "en": "Compare total journey time rather than the vehicle portion alone.",
+          "zh": "比较总时间，不只看车程。"
+        },
+        {
+          "vi": "Nêu lựa chọn theo thời gian đi bộ và đồ đang mang.",
+          "en": "Explain a route choice using walking time and the bag being carried.",
+          "zh": "按步行时间和随身物品说明路线选择。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "算上走路，一共三十五分钟。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我带着大包，想少走路。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "地铁二十分钟，还要走十五分钟。",
+          "notation": "dì tiě èr shí fēn zhōng hái yào zǒu shí wǔ fēn zhōng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-2-14",
+      "position": 14,
+      "title": {
+        "vi": "Mời bạn và cùng đổi giờ",
+        "en": "Inviting a friend and revising the time",
+        "zh": "邀请朋友并商量改时间"
+      },
+      "hanCharacters": 150,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đề xuất giờ mới sau khi nghe lịch và thời gian di chuyển.",
+          "en": "Propose a revised time after considering work and travel.",
+          "zh": "结合工作和路程时间提新约定。"
+        },
+        {
+          "vi": "Phân biệt giờ gặp với giờ bắt đầu hoạt động.",
+          "en": "Distinguish meeting time from the activity's start.",
+          "zh": "分清见面时间与活动开始时间。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我们改成九点的一场。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "八点五十分在门口见。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "八点五十分见，九点开场。",
+          "notation": "bā diǎn wǔ shí fēn jiàn jiǔ diǎn kāi chǎng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-2-15",
+      "position": 15,
+      "title": {
+        "vi": "Nói rõ chỗ chưa hiểu",
+        "en": "Explaining a learning difficulty",
+        "zh": "说清哪里不明白"
+      },
+      "hanCharacters": 161,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Nêu lỗi cụ thể, xin ví dụ và nhắc lại cách luyện.",
+          "en": "Name a specific error, ask for an example and restate the practice method.",
+          "zh": "说明具体错误，请求例子并复述练习办法。"
+        },
+        {
+          "vi": "Phân biệt 十五 và 五十 bằng thứ tự nghe được.",
+          "en": "Distinguish 十五 and 五十 by the order heard.",
+          "zh": "根据听到的顺序区分十五和五十。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请再举一个例子。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我先听，再写时间。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "请再读一次，十五和五十有什么不同？",
+          "notation": "qǐng zài dú yī cì shí wǔ hé wǔ shí yǒu shén me bù tóng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-2-16",
+      "position": 16,
+      "title": {
+        "vi": "Trước đây và hiện nay",
+        "en": "Then and now",
+        "zh": "以前和现在"
+      },
+      "hanCharacters": 166,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "So sánh thói quen và điều kiện trước/sau bằng chi tiết.",
+          "en": "Compare past and present routines using specific details.",
+          "zh": "用具体信息比较以前和现在的生活。"
+        },
+        {
+          "vi": "Nêu cả bất lợi và lợi ích với 虽然…但是….",
+          "en": "Use 虽然…但是… to state a drawback and a benefit.",
+          "zh": "用虽然……但是……同时说明不足和好处。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "以前坐车，现在走路。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "虽然房间小，但是离学校近。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "以前坐车四十分钟，现在走路十五分钟。",
+          "notation": "yǐ qián zuò chē sì shí fēn zhōng xiàn zài zǒu lù shí wǔ fēn zhōng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-2-17",
+      "position": 17,
+      "title": {
+        "vi": "Đọc thông báo giao hàng và hỏi lại",
+        "en": "Clarifying a delivery update",
+        "zh": "看送货消息再问清楚"
+      },
+      "hanCharacters": 168,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tách giờ dự kiến cũ, giờ thay đổi và giờ đã xác nhận.",
+          "en": "Separate the original estimate, revised proposal and confirmed time.",
+          "zh": "分清原预计时间、变更建议和确认时间。"
+        },
+        {
+          "vi": "Hỏi đổi lịch rồi nêu thao tác cần làm để xác nhận.",
+          "en": "Request a schedule change and explain the action needed to confirm it.",
+          "zh": "请求改时间，并说明确认前要做的操作。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请改到明天下午四点以后。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我已经收到确认消息。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "请改到明天下午四点以后送。",
+          "notation": "qǐng gǎi dào míng tiān xià wǔ sì diǎn yǐ hòu sòng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-2-18",
+      "position": 18,
+      "title": {
+        "vi": "Nghe và nhắc lại cách dùng máy giặt",
+        "en": "Following and relaying washing-machine instructions",
+        "zh": "听懂并转述洗衣机步骤"
+      },
+      "hanCharacters": 175,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Nghe và chuyển lại chuỗi thao tác theo đúng thứ tự.",
+          "en": "Hear and relay a procedure in the correct order.",
+          "zh": "听懂并按顺序转述操作步骤。"
+        },
+        {
+          "vi": "Phân biệt thời gian dự kiến với trạng thái đã bắt đầu.",
+          "en": "Distinguish an estimated duration from a started state.",
+          "zh": "区分预计时长与已经启动的状态。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "先关好门，再选择程序。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "这只是预计时间。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "关好门，选择普通程序，最后按开始。",
+          "notation": "guān hǎo mén xuǎn zé pǔ tōng chéng xù zuì hòu àn kāi shǐ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-2-19",
+      "position": 19,
+      "title": {
+        "vi": "Kể trải nghiệm sở thích bằng chi tiết",
+        "en": "Supporting a hobby story with details",
+        "zh": "用细节说爱好经历"
+      },
+      "hanCharacters": 172,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Kể tiến bộ kèm thời gian, tần suất và ví dụ quan sát được.",
+          "en": "Describe progress with a timeline, frequency and an observable example.",
+          "zh": "用时间、频率和可观察的例子说明进步。"
+        },
+        {
+          "vi": "Phân biệt 已经 và 还 để nói điều làm được và chưa làm được.",
+          "en": "Use 已经 and 还 to separate an achievement from a remaining limitation.",
+          "zh": "用已经和还区分已做到的事和仍有的不足。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我每周三练一次羽毛球。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我想继续练脚步。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "我已经能接球，还想继续练脚步。",
+          "notation": "wǒ yǐ jīng néng jiē qiú hái xiǎng jì xù liàn jiǎo bù"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-2-20",
+      "position": 20,
+      "title": {
+        "vi": "Lên lịch đi chơi và chia việc",
+        "en": "Planning a group outing and sharing roles",
+        "zh": "安排小组出游并分工"
+      },
+      "hanCharacters": 181,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tóm tắt giờ đã chốt, nơi gặp và trách nhiệm từng người.",
+          "en": "Summarize the confirmed time, meeting place and each person's role.",
+          "zh": "概括确认时间、集合地点和每个人的分工。"
+        },
+        {
+          "vi": "Nêu phương án nếu điều kiện thay đổi bằng 如果…就….",
+          "en": "Use 如果…就… for a plan triggered by a changed condition.",
+          "zh": "用如果……就……说明条件变化后的办法。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "小林负责查路线。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "如果早上下雨，就再商量。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "九点半在学校门口集合，请回复确认。",
+          "notation": "jiǔ diǎn bàn zài xué xiào mén kǒu jí hé qǐng huí fù què rèn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "stage": "P10 scoped source/native checks plus later real two-account loopback integration passed; physical/TURN/canonical acceptance remains open",
+  "sources": [
+    "apps/web/src/local-recordings.ts",
+    "apps/web/src/media-preflight.tsx"
+  ],
+  "observedRed": "tests/local-room-recordings.test.ts failed because saveRoomRecording was undefined before implementation",
+  "checks": {
+    "sourceCasesPassed": 2,
+    "initialMarkupLocalesPassed": 3,
+    "combinedDurationMs": 354.404,
+    "typescript": "backend/frontend exit0",
+    "localBuild": {
+      "nativeExit": 0,
+      "seconds": 16.92,
+      "mainJsKB": 647.99,
+      "gzipKB": 204.16,
+      "cssKB": 36.43,
+      "warning": "Existing chunk above500kB remains; no threshold relaxation or measured CWV claim"
+    },
+    "scope": "Invalid-input rejection before IndexedDB, accepted MIME and exact32MiB/120s boundaries reaching already-aborted storage, independent legacy3MiB/180s/50MiB constants, three SSR initial room-history labels without any pending Save/Download. These do not exercise native IndexedDB transactions or UI event handlers."
+  },
+  "sourceMechanisms": [
+    "Additive database version2 preserves existing clips/indexes and adds room-clips with owner and chronological owner/room scope; no forged lesson ID",
+    "Room clip UUID owner/room/request/id, positive consent revision, matching audio/video MIME, nonempty<=32MiB and<=120s plus canonical ISO metadata; Date is metadata rather than permission authority",
+    "Lesson and room saves read both owner cursors and add inside ONE readwrite transaction spanning both stores; shared50MiB account limit, insert-only duplicate IDs, no array of every blob for quota reads",
+    "Room history bounded20 descending records per page including equal timestamp ID ordering; scope-bound owner/room list and delete",
+    "Open/upgrade wait bounded5s; AbortSignal cancels open and insertion. Abandoned late upgrade aborts and late opened connection closes; existing tabs close on versionchange",
+    "Explicit Save button only; no recorder completion auto-persistence or upload. Save failure preserves pending clip for Download/Retry. Save/discard/revoke/room/account cleanup and scoped UI generation guards; saved legitimate bytes are not promised to be erased by later revoke",
+    "VI/EN/ZH history, playback, download/delete/load more and objectURL cleanup wired in existing media section"
+  ],
+  "nativeBrowser": {
+    "file": "tests/e2e/local-room-recordings.spec.ts",
+    "authored": 4,
+    "actuallyRun": 4,
+    "launch": "Actually executed after fresh unchanged resource guard admitted one software Chrome; prior refused attempt remains historical, not a test run",
+    "cases": [
+      "Real version1 upgrade preserves exact old Blob bytes; explicit room bytes, duplicate rejection, owner/room isolation, already-aborted save and owned delete",
+      "Simultaneous lesson/room saves via independent DB connections cannot both cross shared quota; another owner unaffected; delete restores capacity",
+      "Blocked version upgrade cancellation leaves no late room bytes and preserves original lesson bytes",
+      "Chronological history20+1 with tied timestamps has no duplicate or cross-room entries"
+    ],
+    "fixtureCorrection": "Existing unit-work seed opens current DB version rather than requesting version1 downgrade; separate upgrade fixtures deliberately create fresh version1 DBs",
+    "passed": 4,
+    "suiteSeconds": 11.8,
+    "runtimeEvidence": {
+      "proof": ".data/task5-probes/p09-browser-local-room-storage-runtime-first-exit.json",
+      "nativeExit": 0,
+      "sourceHeadAtRecord": "4a9e457cdd39fdfa1dfe9b0a2ff6cc66f0e39938",
+      "oneWorkerSoftwareChrome": true,
+      "beforeFreePhysicalKiB": 6787808,
+      "beforeFreeCommitKiB": 15085260,
+      "sameAudioProducerBeforeAfter": true,
+      "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-local-room-storage-runtime-first.log",
+      "logSha256": "97be2bf50dd13be20bc8a92c48fb27cbb7bd0d745d94fe671f6756debb2f50e3"
+    }
+  },
+  "reference": "https://www.w3.org/TR/IndexedDB/#transaction-scheduling",
+  "limits": [
+    "Four native IndexedDB cases now verify old lesson Blob preservation through version1->2, owner/room/duplicate/abort isolation, mixed-store quota via independent DB connections, delete capacity recovery and20+1 timestamp-tie pagination. This is not actual two-account learner Save/delete/revoke UI proof.",
+    "Three separate native recorder cases now verify decoded audio/video and explicit Blob hash roundtrip; controlled authorization/two local fake sources, no real partner HTTP UI or physical/TURN/cross-network/production capacity proof",
+    "Existing main QA services/migrations remain off; ordered P07-P11 and N13 acceptance incomplete"
+  ],
+  "n13Complete": false,
+  "currentIntegrationFollowup": {
+    "evidence": "media-browser-integration-evidence.json",
+    "sourceCommit": "d8603a80",
+    "proof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual two-account Practice UI, HTTP Gateway/Identity/Community/nativePG, native fake-device RTC/audio-video/consent/record/explicit Save/revoke/delete/Leave passed; full-app login/navigation and physical/TURN/cross-network/canonical gates remain separate"
+  },
+  "sourceCheckpointStage": "P10 source and four native IndexedDB cases verified; integrated learner room Save/recording acceptance pending"
+}

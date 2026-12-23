@@ -34,6 +34,8 @@ polyglot-workspace/
 *.sql.gz
 .DS_Store
 Thumbs.db
+.tmp/
+Microsoft/
 
 # Generated local media & compiled corpus caches
 data/vault/
@@ -42,3 +44,17 @@ data/testbank-errata/
 apps/web/public/audio/
 apps/web/public/audio-compressed/*
 !apps/web/public/audio-compressed/.gitkeep
+
+# Generated TypeScript declaration artifacts in scripts
+scripts/*.d.mts
+
+# Externalized Option 1A pet master models & non-egg renders
+apps/web/public/pets/models/*_v8_master.glb
+apps/web/public/pets/2d/*.png
+apps/web/public/pets/2d/*.webp
+apps/web/public/pets/3d/*.png
+apps/web/public/pets/3d/*.webp
+!apps/web/public/pets/2d/*-egg.png
+!apps/web/public/pets/2d/*-egg.webp
+!apps/web/public/pets/3d/*-egg.png
+!apps/web/public/pets/3d/*-egg.webp

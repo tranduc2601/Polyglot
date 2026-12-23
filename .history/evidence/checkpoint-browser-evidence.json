@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-10-20T07:51:52.589183+00:00",
+  "scope": "Owned component/protocol fixtures in one headless software-rendered Brave/Chromium worker; no real Gateway/Identity/backend model",
+  "runs": [
+    {
+      "caseCount": 5,
+      "passed": 4,
+      "failed": 1,
+      "elapsedSeconds": 52.6,
+      "failure": "Exact getByLabel selector failed despite visible Assessment mode combobox in actual accessibility snapshot; no product change required",
+      "metadata": {
+        "checkedAt": "2026-10-20T07:48:00.1505837Z",
+        "nativeExit": 1,
+        "head": "adb440812e1c189c3b362b8d942387a85e4060c3",
+        "beforeFreePhysicalKiB": 4534544,
+        "beforeFreeCommitKiB": 8344948,
+        "softwareRendering": true,
+        "workers": 1,
+        "fixtureSourceSha256": "c757dff01009f6691cd10b7db9d61f5f480fe1123ba45c898d703de057a94a4d",
+        "logSha256": "ca7fec95afff0648c4cc2e4a63f959429209e037c4ccd50982a5d52d2c841e4a",
+        "audioBefore": {
+          "ownerStatus": "running",
+          "attempt": 3,
+          "producer": {
+            "pid": 25448,
+            "handleOpened": true,
+            "querySucceeded": true,
+            "exitCode": 259,
+            "live": true,
+            "createdAtUtc": "2026-10-20T13:35:35.95245+07:00",
+            "cpuSeconds": 402.890625
+          },
+          "producerBirthMatches": true,
+          "manager": {
+            "pid": 25504,
+            "handleOpened": true,
+            "querySucceeded": true,
+            "exitCode": 259,
+            "live": true,
+            "createdAtUtc": "2026-10-20T13:35:35.738152+07:00",
+            "cpuSeconds": 0.21875
+          },
+          "managerBirthMatches": true,
+          "sourcePosition": 4613,
+          "expectedSources": 5753,
+          "progress": {
+            "preparedSourceId": "zh-4-12-vocabulary-12",
+            "totalEntries": 5753,
+            "pendingAcousticChunks": 71,
+            "manifestPublished": false
+          },
+          "progressMtime": 1792482267.5601199,
+          "logBytes": 9782,
+          "logTail": [
+            "",
+            "Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.",
+            "",
+            "Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.",
+            ""
+          ],
+          "publicManifestUnchanged": true,
+          "nativeExit": null
+        },
+        "audioAfter": {
+          "ownerStatus": "running",
+          "attempt": 3,
+          "producer": {
+            "pid": 25448,
+            "handleOpened": true,
+            "querySucceeded": true,
+            "exitCode": 259,
+            "live": true,
+            "createdAtUtc": "2026-10-20T13:35:35.95245+07:00",
+            "cpuSeconds": 403.140625
+          },
+          "producerBirthMatches": true,
+          "manager": {
+            "pid": 25504,
+            "handleOpened": true,
+            "querySucceeded": true,
+            "exitCode": 259,
+            "live": true,
+            "createdAtUtc": "2026-10-20T13:35:35.738152+07:00",
+            "cpuSeconds": 0.21875
+          },
+          "managerBirthMatches": true,
+          "sourcePosition": 4613,
+          "expectedSources": 5753,
+          "progress": {
+            "preparedSourceId": "zh-4-12-vocabulary-12",
+            "totalEntries": 5753,
+            "pendingAcousticChunks": 71,
+            "manifestPublished": false
+          },
+          "progressMtime": 1792482267.5601199,
+          "logBytes": 9855,
+          "logTail": [
+            "",
+            "Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.",
+            "",
+            "Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.",
+            ""
+          ],
+          "publicManifestUnchanged": true,
+          "nativeExit": null
+        },
+        "actualGatewayOrModelQuality": false
+      }
+    },
+    {
+      "caseCount": 1,
+      "passed": 1,
+      "failed": 0,
+      "elapsedSeconds": 22.4,
+      "selection": "only previously failed assisted-practice case",
+      "fix": "Use observed accessible combobox role/name instead of exact raw wrapped-label selector",
+      "metadata": {
+        "checkedAt": "2026-10-20T07:50:10.8882621Z",
+        "nativeExit": 0,
+        "head": "adb440812e1c189c3b362b8d942387a85e4060c3",
+        "beforeFreePhysicalKiB": 5464316,
+        "beforeFreeCommitKiB": 8853128,
+        "softwareRendering": true,
+        "workers": 1,
+        "fixtureSourceSha256": "0bf514351d2b8cea3293d8af617860ac504397146925abe7371b874d4474ed4a",
+        "logSha256": "d64a227ef8f591a635e9bdf512e6f9ffee510212afcc9d5330a51613553b1175",
+        "audioBefore": {
+          "ownerStatus": "running",
+          "attempt": 3,
+          "producer": {
+            "pid": 25448,
+            "handleOpened": true,
+            "querySucceeded": true,
+            "exitCode": 259,
+            "live": true,
+            "createdAtUtc": "2026-10-20T13:35:35.95245+07:00",
+            "cpuSeconds": 403.40625
+          },
+          "producerBirthMatches": true,
+          "manager": {
+            "pid": 25504,
+            "handleOpened": true,
+            "querySucceeded": true,
+            "exitCode": 259,
+            "live": true,
+            "createdAtUtc": "2026-10-20T13:35:35.738152+07:00",
+            "cpuSeconds": 0.21875
+          },
+          "managerBirthMatches": true,
+          "sourcePosition": 4619,
+          "expectedSources": 5753,
+          "progress": {
+            "preparedSourceId": "zh-4-12-example-2-1",
+            "totalEntries": 5753,
+            "pendingAcousticChunks": 13,
+            "manifestPublished": false
+          },
+          "progressMtime": 1792482577.4281814,
+          "logBytes": 10220,
+          "logTail": [
+            "",
+            "Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.",
+            "",
+            "Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.",
+            ""
+          ],
+          "publicManifestUnchanged": true,
+          "nativeExit": null
+        },
+        "audioAfter": {
+          "ownerStatus": "running",
+          "attempt": 3,
+          "producer": {
+            "pid": 25448,
+            "handleOpened": true,
+            "querySucceeded": true,
+            "exitCode": 259,
+            "live": true,
+            "createdAtUtc": "2026-10-20T13:35:35.95245+07:00",
+            "cpuSeconds": 403.453125
+          },
+          "producerBirthMatches": true,
+          "manager": {
+            "pid": 25504,
+            "handleOpened": true,
+            "querySucceeded": true,
+            "exitCode": 259,
+            "live": true,
+            "createdAtUtc": "2026-10-20T13:35:35.738152+07:00",
+            "cpuSeconds": 0.21875
+          },
+          "managerBirthMatches": true,
+          "sourcePosition": 4621,
+          "expectedSources": 5753,
+          "progress": {
+            "preparedSourceId": "zh-4-12-writing-1-model",
+            "totalEntries": 5753,
+            "pendingAcousticChunks": 15,
+            "manifestPublished": false
+          },
+          "progressMtime": 1792482603.2714515,
+          "logBytes": 10366,
+          "logTail": [
+            "",
+            "Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.",
+            "",
+            "Setting `pad_token_id` to `eos_token_id`:2150 for open-end generation.",
+            ""
+          ],
+          "publicManifestUnchanged": true,
+          "nativeExit": null
+        },
+        "actualGatewayOrModelQuality": false
+      }
+    }
+  ],
+  "coverage": [
+    "320pxformalread/listen/no transcript/no hints and no formal Tutor resolve requests",
+    "Failed result four productive skills remain unassessed; exact retained version3 remediation/explanationVI and course scope restored afterclose",
+    "Lost start acknowledgment reload repeats same persisted requestUUID; browserDate.now2099doesnotextend/expiremonotonicserver timer",
+    "All three UI locales keep question in its course language and disclose99minute/pass70beforeissue",
+    "Assisted practice sends owned attempt+selected question scope, uses enrolled VI fallback, one bubble, separate chat on question switch",
+    "Explicit dated placement reuse opens access via sourceattempt only, no second placement request/copy of completed lessons"
+  ],
+  "interpretation": "Five distinct flows verified across a4passed/1failed run and one successful affected-case rerun; do not report a single5/5green suite at this commit. Initial pre-change3/3evidence remains historical.",
+  "limits": [
+    "Fixtures use short mock questions and fake audio src; not real canonical20question/audio/Identity/Gateway acceptance",
+    "Controlled fake Tutor response cannot establish live model answer quality or human-perceived voice quality",
+    "Resource exception limited to one software worker with immediate4GiBphysical/6GiBcommit floor; no inference/new audio producer/locked pipeline file changes"
+  ],
+  "audioGuard": "Both runs retained exact same25448/25504born native audio owner and public manifest unchanged; full audio not finished"
+}

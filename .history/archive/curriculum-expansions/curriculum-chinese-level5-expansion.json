@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-5",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-5.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "521ddeb6ef285d009861ac4c6fd9ac8c593cb200af38d8f3154310916800b8de",
+  "originalLessons": 10,
+  "additionalLessons": 10,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 20,
+  "questions": 70,
+  "productiveTasks": 40,
+  "lessons": [
+    {
+      "id": "zh-5-11",
+      "position": 11,
+      "title": {
+        "vi": "Đọc phạm vi thỏa thuận công việc hư cấu",
+        "en": "Reading the scope of a fictional work agreement",
+        "zh": "读清虚构岗位约定的适用范围"
+      },
+      "hanCharacters": 444,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tách nhiệm vụ cố định, điều kiện thỏa thuận thêm và phần chưa nêu.",
+          "en": "Separate fixed duties, conditional extra arrangements and omissions.",
+          "zh": "区分固定职责、另行确认条件与未说明事项。"
+        },
+        {
+          "vi": "Giữ giới hạn dữ liệu và đặt câu hỏi cụ thể trước nhận việc.",
+          "en": "Preserve the stated data limit and formulate a specific clarification before starting.",
+          "zh": "保留资料限制，并在开始前提出具体澄清问题。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "周末协助需双方另行确认。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "准备时间是否计入还要问清。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "节选把固定职责列为整理书目、说明借阅流程，周二、周四、周五每晚两小时，共六小时。周末协助不在固定安排内，需要至少提前两天提出并由双方另确认，不能仅凭协助活动就认定每次必到。交班记录和资料限制已明确，方便不使复制限制失效。准备时间是否计入则未写，应在开始前向负责人问清并记录补充约定。解释时既不扩大成无限义务，也不把空白自动当成没有责任。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "周末协助不包含在固定安排中，需双方另行确认。",
+          "notation": "zhōu mò xié zhù bù bāo hán zài gù dìng ān pái zhōng xū shuāng fāng lìng xíng què rèn"
+        },
+        {
+          "text": "准备时间是否计入，还需要进一步说明。",
+          "notation": "zhǔn bèi shí jiān shì fǒu jì rù hái xū yào jìn yī bù shuō míng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-5-12",
+      "position": 12,
+      "title": {
+        "vi": "So bản tin với báo cáo phía sau",
+        "en": "Comparing a news summary with its report",
+        "zh": "把新闻摘要与原报告对照阅读"
+      },
+      "hanCharacters": 483,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Đối chiếu con số, đối tượng và phạm vi giữa tin với báo cáo.",
+          "en": "Compare quantities, participants and scope between a news item and its report.",
+          "zh": "对照新闻与报告中的数量、对象和适用范围。"
+        },
+        {
+          "vi": "Giữ quan sát có ích mà không phóng thành quan hệ nguyên nhân đã chứng minh.",
+          "en": "Retain useful observations without inflating them into proven causation.",
+          "zh": "保留有用观察，不扩大成已证明的因果关系。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "减半的是路段，不是全程。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "这次观察还不能代表全市。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "附件跟踪十名自愿者在两个晴天的试骑，全程平均由二十降到十六分钟，其中改造路段八降到四，其余仍十二。因此减半只适用于一个路段，不能写成全市通勤减半。观察也没有排除流量变化，不能确定全部减少都由新路线造成。报告建议增加日期、天气和出发地观察，不是所有人立即改线。摘要应保留这些具体变化及限制，并标明附件出处，不因标题过宽而抹掉记录价值。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "一个路段用时减半，不等于全程减半。",
+          "notation": "yī gè lù duàn yòng shí jiǎn bàn bù děng yú quán chéng jiǎn bàn"
+        },
+        {
+          "text": "样本只有十人，且是在两个晴天观察。",
+          "notation": "yàng běn zhǐ yǒu shí rén qiě shì zài liǎng gè qíng tiān guān chá"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-5-13",
+      "position": 13,
+      "title": {
+        "vi": "Nhận ra thái độ qua chi tiết người kể chọn",
+        "en": "Inferring narrator stance from selected details",
+        "zh": "从叙述者选择的细节辨认态度"
+      },
+      "hanCharacters": 433,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Dẫn lựa chọn chi tiết, ẩn dụ và thay đổi để xác định giọng kể.",
+          "en": "Use selected details, metaphor and change to identify narrative stance.",
+          "zh": "用细节取舍、比喻和变化辨认叙述态度。"
+        },
+        {
+          "vi": "Tách người kể với tác giả thật, giữ suy luận trong văn bản.",
+          "en": "Separate narrator and real author while keeping inference within the text.",
+          "zh": "区分叙述者与真实作者，把推断限定在文本内。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "结尾的细节使态度缓和。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "叙述者不等于真实作者。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "开头把整齐招牌比作相同答案，又写叙述者摸旧票、想起老板问候，形成怀念与疏离感。站久而咽回话语，进一步表现犹豫。但后街老板说明租金低、能早回家后，叙述者松眉，还留着新店优惠卡，态度有所缓和。因此不能概括为反对所有新店，也不能把文本中的我直接当作真实作者的居住记录。分析要跟随被选择的细节，不只抽一个比喻下永久判断。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "开头带有疏离感，结尾的态度有所缓和。",
+          "notation": "kāi tóu dài yǒu shū lí gǎn jié wěi de tài dù yǒu suǒ huǎn hé"
+        },
+        {
+          "text": "叙述者的经历不能直接证明作者的经历。",
+          "notation": "xù shù zhě de jīng lì bù néng zhí jiē zhèng míng zuò zhě de jīng lì"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-5-14",
+      "position": 14,
+      "title": {
+        "vi": "Chuyển đề cương buổi nói thành ghi chú có cấu trúc",
+        "en": "Turning a lecture outline into structured notes",
+        "zh": "把讲座提纲整理成分层学习笔记"
+      },
+      "hanCharacters": 466,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Chuyển mục tiêu, bước và ví dụ vào đúng tầng ghi chú.",
+          "en": "Place aims, steps and examples at the correct note hierarchy.",
+          "zh": "把目标、步骤和例子放入正确笔记层级。"
+        },
+        {
+          "vi": "Tách kế hoạch thử, cảnh báo và kết quả thực đã có.",
+          "en": "Distinguish a proposed test, a warning and an actual result.",
+          "zh": "区分拟做测试、提醒与已取得结果。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "先记录问题，再制作小样。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "例子不是已经实施的结果。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "总目标是帮助初来者找到目的地。第一步了解新生、访客和常驻者需要，熟悉者知道图书馆只是解释例子；第二步走路线，记录缺提示和名称不一致；第三步制作小样，观察错路和问人。红牌是不要过早决定的提醒，不是有效结论，三群体也不是已测样本。安可另列一周路线试用计划，并向管理者确认位置。笔记须保留这些层次、顺序和身份，不能把关键词混成已发生事实。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "提纲中的例子不是已经实施的结果。",
+          "notation": "tí gāng zhōng de lì zi bù shì yǐ jīng shí shī de jié guǒ"
+        },
+        {
+          "text": "先了解对象，再观察路线，最后制作小样。",
+          "notation": "xiān liǎo jiě duì xiàng zài guān chá lù xiàn zuì hòu zhì zuò xiǎo yàng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-5-15",
+      "position": 15,
+      "title": {
+        "vi": "Đánh giá công nghệ ngôn ngữ theo giới hạn đã nêu",
+        "en": "Evaluating language technology within stated limits",
+        "zh": "依据已说明的限制评估语言技术"
+      },
+      "hanCharacters": 466,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Tách chuyển âm thành chữ với đánh giá âm và thanh điệu.",
+          "en": "Distinguish transcription from sound and tone assessment.",
+          "zh": "区分语音转写与音节声调评估。"
+        },
+        {
+          "vi": "Dựa giới hạn chức năng để sửa cả kết luận tích cực lẫn tiêu cực quá mức.",
+          "en": "Use feature limits to repair both overpositive and overnegative judgments.",
+          "zh": "依据功能限制修正正反两向的过度判断。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "转写正确不等于声调都正确。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "先检查录音条件，再判断。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "这个工具说明只提供转写，没有逐音节声调评分验证。两种读音得到相同文字，表明转写可能没有呈现部分声音差异，不能因全文正确就给发音满分。另一方面，噪声下漏词、安静重录识别出来，也不支持一次错误就判不会读。可以用文字回顾表达内容，但若要排名或完整评估，还需相关人群、录音条件、参照和误差资料。应保留录音并寻求具体反馈，不让推广用语替代证据。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "转写正确不等于每个声调都正确。",
+          "notation": "zhuǎn xiě zhèng què bù děng yú měi gè shēng diào dōu zhèng què"
+        },
+        {
+          "text": "一次漏词未必表示不会读，还要检查录音条件。",
+          "notation": "yī cì lòu cí wèi bì biǎo shì bù huì dú hái yào jiǎn chá lù yīn tiáo jiàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-5-16",
+      "position": 16,
+      "title": {
+        "vi": "Đề nghị chính thức kèm lý do và phương án khả thi",
+        "en": "A formal request with reasons and an alternative",
+        "zh": "有理由和可行替代办法的正式请求"
+      },
+      "hanCharacters": 487,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Viết yêu cầu chính thức gồm lịch cũ, lý do, giờ mới và tác động.",
+          "en": "Write a formal request with the original arrangement, reason, replacement and effects.",
+          "zh": "正式请求写清原安排、理由、新时段和影响。"
+        },
+        {
+          "vi": "Đề xuất thay thế có điều kiện, giữ trách nhiệm và trạng thái chưa duyệt.",
+          "en": "Offer a conditional alternative while preserving duties and pending approval.",
+          "zh": "提出有条件替代办法，保留责任和待批状态。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请核实时段是否可以使用。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "调整仍待批准，责任不变。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "老师您好，我们原约周五两点至四点布置，但运输改为当晚六点到书，申请调整为周六九点到十一点，周日十点开放不变。公开日程似乎空闲，仍请核实是否能使用。我们负责搬运、恢复桌椅和清洁；如不能调整，愿保留周五搭架，再申请周日开放前半小时补书。两种方案都请确认，尽量周四四点前回复方便组织。附件有改期和预约记录，若时段不合适愿继续协商。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "申请已发出，但调整仍待批准。",
+          "notation": "shēn qǐng yǐ fā chū dàn tiáo zhěng réng dài pī zhǔn"
+        },
+        {
+          "text": "如替代时段不合适，我们愿意再协商。",
+          "notation": "rú tì dài shí duàn bù hé shì wǒ men yuàn yì zài xié shāng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-5-17",
+      "position": 17,
+      "title": {
+        "vi": "Phân biệt nhượng bộ lập luận và thừa nhận sự kiện",
+        "en": "Rhetorical concession versus factual agreement",
+        "zh": "区分论证让步与事实承认"
+      },
+      "hanCharacters": 471,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tách hiểu mục tiêu, thừa nhận sự kiện và giả định 即使.",
+          "en": "Separate understanding a goal, accepting a fact and the 即使 hypothetical.",
+          "zh": "区分理解目标、承认事实和即使提出的假设。"
+        },
+        {
+          "vi": "Chuyển lời giữ điều kiện và đúng đối tượng phản biện.",
+          "en": "Report an argument while preserving conditions and the actual objection.",
+          "zh": "转述时保留条件和真正反驳的对象。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "理解目标不等于承认事实。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "即使人数增加，也要看内容。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "小林理解吸引学生的目标，但未承认视频已增加参观，更没有嫌增加不够。他指出播放统计口径与到场对照缺失。即使人数增加是让步假设，不是观察报告；后面仍要求看观众理解和继续了解。他建议小试并在一周后查传播与参观资料，不是全面反对视频。摘要应分开目标、待证事实和前提成立后仍需考虑的问题，保留条件与真正反驳对象，不剪引语制造立场。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "即使观看人数增加，也不能只看播放量。",
+          "notation": "jí shǐ guān kàn rén shù zēng jiā yě bù néng zhǐ kàn bō fàng liàng"
+        },
+        {
+          "text": "理解目标不等于承认事实判断。",
+          "notation": "lǐ jiě mù biāo bù děng yú chéng rèn shì shí pàn duàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-5-18",
+      "position": 18,
+      "title": {
+        "vi": "Chuyển thông báo công cộng cho đúng người cần",
+        "en": "Adapting public information for a specific audience",
+        "zh": "为特定读者改写公共通知"
+      },
+      "hanCharacters": 491,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Sắp thông báo theo hành động và từ vựng phù hợp người đọc.",
+          "en": "Reorganize a notice by action and vocabulary suitable for its reader.",
+          "zh": "按读者行动和理解程度重排通知。"
+        },
+        {
+          "vi": "Giữ thời gian, vị trí và phương án lỗi, kiểm hiểu bằng nói lại.",
+          "en": "Preserve timing, location and failure handling and check comprehension through retelling.",
+          "zh": "保留时间地点和失败办法，用复述检查理解。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请保留机器打印的凭条。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "机器不接收，就把书带回。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "小陈，周二六点后甲馆关闭，请去乙馆东门外左边雨棚下的还书机器。投入前看屏幕书名是否正确，拿好打印的凭条。账户可能等下一工作时段才更新，不必把延后显示直接当成失败。若机器不收，把书带回，不要放旁边，先填写线上问题表，人工恢复后再答复。能查目录也不能进甲馆取书。请再说一遍地点、要留什么和拒收怎么办，确认没有混淆，也不要把查询当作入馆许可。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "能查目录不代表可以进馆，别把两件事混淆。",
+          "notation": "néng chá mù lù bù dài biǎo kě yǐ jìn guǎn bié bǎ liǎng jiàn shì hùn xiáo"
+        },
+        {
+          "text": "机器拒收就把书带回，人工恢复后再答复。",
+          "notation": "jī qì jù shōu jiù bǎ shū dài huí rén gōng huī fù hòu zài dá fù"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-5-19",
+      "position": 19,
+      "title": {
+        "vi": "Dịch theo bối cảnh mà không phổ quát một ví dụ văn hóa",
+        "en": "Cultural translation without universalizing one example",
+        "zh": "结合情境翻译而不把一个例子普遍化"
+      },
+      "hanCharacters": 497,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Chọn cách dịch theo hành động, giọng và lời trước sau.",
+          "en": "Choose a translation using actions, tone and surrounding speech.",
+          "zh": "依据行动、语气和前后话语选择译法。"
+        },
+        {
+          "vi": "Giới hạn một ví dụ, giữ ý gốc mà không thêm lời hứa hay khuôn mẫu.",
+          "en": "Bound a single example and preserve intent without adding promises or stereotypes.",
+          "zh": "限定单个用例，保留原意而不加承诺或文化定型。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "一个用例不代表所有人的习惯。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "传达意图不能增加承诺。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "本例发生在志愿者搬完桌椅后，说话人微笑，后面又明确感谢，所以把辛苦了理解为认可付出比只说身体疲劳更合情境。译文不能再加每个人都获奖励的承诺，因为原文没有。这个用例也不能证明所有中文说话者永远间接，关系、语气和前后话语仍会影响重点。学习材料可以解释意图并用短注保留原词，必要时礼貌确认，不寻找适用所有人的固定口号。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "这里是在感谢付出，不一定是在判断疲劳。",
+          "notation": "zhè lǐ shì zài gǎn xiè fù chū bù yī dìng shì zài pàn duàn pí láo"
+        },
+        {
+          "text": "一个用例不代表所有人的固定习惯。",
+          "notation": "yī gè yòng lì bù dài biǎo suǒ yǒu rén de gù dìng xí guàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-5-20",
+      "position": 20,
+      "title": {
+        "vi": "Khuyến nghị có điều kiện và hẹn đánh giá lại",
+        "en": "A conditional recommendation with a review point",
+        "zh": "带明确复核时点的有条件建议"
+      },
+      "hanCharacters": 494,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Viết khuyến nghị nêu điều kiện, nguồn lực và tiêu chí kiểm.",
+          "en": "Write a recommendation with conditions, resource limits and checks.",
+          "zh": "建议写清条件、资源限制和检查标准。"
+        },
+        {
+          "vi": "Hẹn đánh giá lại, điều kiện dừng và mức kết luận phù hợp dữ liệu.",
+          "en": "Specify a review point, stopping conditions and evidence-appropriate conclusions.",
+          "zh": "明确复核时点、停止条件和与资料相符的结论程度。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "复核后再决定是否扩大。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "回应不足就调整，不把缺失算完成。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "建议六人自愿试两周，每周各一段一分钟内录音、给两位同伴问题，个人总投入不超过二十分钟，协调者每周一小时处理缺回应，不编反馈。两周后周一复核，每周十二条问题至少十条两天内收到，并检查是否针对内容、是否负担过重。回应不足则减任务、改配对或暂停。过程可行也只支持再试一轮，不等于已提高所有人口语或达到考试等级，扩大应等新资料。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "建议有条件试行，两周后按约定复核。",
+          "notation": "jiàn yì yǒu tiáo jiàn shì xíng liǎng zhōu hòu àn yuē dìng fù hé"
+        },
+        {
+          "text": "参与意愿不等于已经改善能力。",
+          "notation": "cān yù yì yuàn bù děng yú yǐ jīng gǎi shàn néng lì"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

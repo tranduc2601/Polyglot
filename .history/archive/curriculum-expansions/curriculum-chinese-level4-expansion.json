@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-4",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-4.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "595645db0423ee3011b9cb4340139d521bb91d32776f73645b3f55c8482715b3",
+  "originalLessons": 10,
+  "additionalLessons": 10,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 20,
+  "questions": 70,
+  "productiveTasks": 40,
+  "lessons": [
+    {
+      "id": "zh-4-11",
+      "position": 11,
+      "title": {
+        "vi": "Đọc khảo sát và nêu đúng nhóm được hỏi",
+        "en": "Reading a survey within its population",
+        "zh": "读调查并说明受访范围"
+      },
+      "hanCharacters": 353,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nêu cỡ mẫu, cách chọn người và ưu tiên được hỏi.",
+          "en": "Identify sample size, recruitment and the priority actually asked about.",
+          "zh": "说出样本数量、招募方式和实际询问的优先需要。"
+        },
+        {
+          "vi": "Sửa kết luận vượt nhóm trả lời và đề xuất kiểm tra tiếp.",
+          "en": "Repair a conclusion beyond the respondents and propose a further check.",
+          "zh": "修正超出受访群体的结论，并提出后续核查。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "这只代表受访新生的选择。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "先试用两周，再收集意见。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "这次问卷由迎新活动中四十名自愿参加的新生填写，其中二十四人优先选安静区。但没有问到高年级学生和活动外的新生，单选也不能证明完全不需要讨论空间。因此可以先试开安静室两周，记录到场和使用时段，同时收集其他学生意见，再决定怎样分配空间，不能现在就永久取消讨论区。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "这是受访新生的选择，不代表全校意见。",
+          "notation": "zhè shì shòu fǎng xīn shēng de xuǎn zé bù dài biǎo quán xiào yì jiàn"
+        },
+        {
+          "text": "先试用两周，再记录实际情况。",
+          "notation": "xiān shì yòng liǎng zhōu zài jì lù shí jì qíng kuàng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-4-12",
+      "position": 12,
+      "title": {
+        "vi": "Làm rõ lời hẹn với 就 và 才",
+        "en": "Clarifying a promise with 就 and 才",
+        "zh": "用就和才说明承诺的条件"
+      },
+      "hanCharacters": 362,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Diễn giải 就 theo hành động bắt đầu, không biến thành hoàn thành.",
+          "en": "Interpret 就 with its start action rather than inventing completion.",
+          "zh": "结合开始动作理解就，不改成已完成。"
+        },
+        {
+          "vi": "Tách điều kiện 才、hạn phản hồi và hạn nộp vẫn có hiệu lực.",
+          "en": "Separate the 才 condition, feedback deadline and unchanged submission deadline.",
+          "zh": "区分才的前提、反馈时限和仍有效的提交期限。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我下课就开始检查。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "资料齐了才可以提交。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "请大家分清三件事：小林周四三点下课后开始检查，八点前发意见；方案原定周五六点前上传；资料齐全是提交前的条件。王明有一项费用还等场地回复，不能把估计数当成确认数。我们先向老师询问能否标注暂定，收到答复再决定提交办法，不能自行改期限。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "我下课就开始检查，八点前发意见。",
+          "notation": "wǒ xià kè jiù kāi shǐ jiǎn chá bā diǎn qián fā yì jiàn"
+        },
+        {
+          "text": "资料齐了才提交，期限没有自动改变。",
+          "notation": "zī liào qí le cái tí jiāo qī xiàn méi yǒu zì dòng gǎi biàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-4-13",
+      "position": 13,
+      "title": {
+        "vi": "Tóm tắt mở đầu nghiên cứu khi chưa có kết luận",
+        "en": "Summarizing an introduction before results",
+        "zh": "概括研究引言而不补出结论"
+      },
+      "hanCharacters": 363,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nhận ra câu hỏi, kế hoạch và giới hạn chỉ số trong mở đầu.",
+          "en": "Identify the question, proposed method and indicator limit in an introduction.",
+          "zh": "识别引言中的问题、拟用办法和指标限制。"
+        },
+        {
+          "vi": "Giữ mức chắc chắn của 准备、是否 khi tóm tắt.",
+          "en": "Preserve the uncertainty of 准备 and 是否 in a summary.",
+          "zh": "摘要保留准备、是否表达的未确定性。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "作者准备比较两个时段。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "这里还没有报告结果。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "这段引言提出在相近条件下，早晚练习的短期回忆是否不同。作者准备招募三十名学生，先了解基础，再让每个人在两个时段练难度相近的不同词表，并记录睡眠和额外复习。文本还没有结果，不能说已证明哪种方法更好。短期指标也不代表全部长期语言能力，摘要应保留这些限制。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "作者准备比较两个时段，还没有报告结果。",
+          "notation": "zuò zhě zhǔn bèi bǐ jiào liǎng gè shí duàn hái méi yǒu bào gào jié guǒ"
+        },
+        {
+          "text": "短期回忆不能单独代表长期能力。",
+          "notation": "duǎn qī huí yì bù néng dān dú dài biǎo cháng qī néng lì"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-4-14",
+      "position": 14,
+      "title": {
+        "vi": "Đối chiếu hai cách giải thích việc chậm trễ",
+        "en": "Comparing explanations for a service delay",
+        "zh": "比较服务延迟的两种解释"
+      },
+      "hanCharacters": 377,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đối chiếu thời gian và phạm vi giải thích của hai nguồn.",
+          "en": "Compare the timelines and explanatory scope of two sources.",
+          "zh": "对照两个来源的时间和解释范围。"
+        },
+        {
+          "vi": "Giữ các nguyên nhân khả dĩ mà không tự chia tỷ lệ tác động.",
+          "en": "Retain possible contributing causes without inventing their shares.",
+          "zh": "保留可能因素，不自行分配影响比例。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "两份说明关注不同环节。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "原因比例还需要查记录。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "讲座比原定晚二十分钟。服务台报告打印机故障，志愿者记录排队和窗口增加较晚，两份说明关注不同环节，可能同时有影响。但没有每位听众完成手续的时间，也缺少等候决定的记录，现在不能精确分出各因素造成几分钟。可以提前测试设备并检查人手安排，同时补查记录，不把两个办法写成原因各占一半。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "两份说明关注不同环节，可能同时有影响。",
+          "notation": "liǎng fèn shuō míng guān zhù bù tóng huán jié kě néng tóng shí yǒu yǐng xiǎng"
+        },
+        {
+          "text": "改进办法不等于已经证明原因比例。",
+          "notation": "gǎi jìn bàn fǎ bù děng yú yǐ jīng zhèng míng yuán yīn bǐ lì"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-4-15",
+      "position": 15,
+      "title": {
+        "vi": "Suy luận tính cách từ lời văn",
+        "en": "Supporting a character inference with wording",
+        "zh": "用文中措辞支持人物判断"
+      },
+      "hanCharacters": 347,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Dẫn hành động, lời nói cụ thể để hỗ trợ nhận xét nhân vật.",
+          "en": "Support a character interpretation with specific actions and wording.",
+          "zh": "引用具体行动和措辞支持人物理解。"
+        },
+        {
+          "vi": "Giới hạn suy luận trong hoàn cảnh được kể và xét bằng chứng ngược.",
+          "en": "Limit inference to the narrated setting and consider counterevidence.",
+          "zh": "把推断限定于所写场合，并考虑相反依据。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "她谨慎，却提出了具体问题。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "愿意修正不等于没有主见。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "阿岚在第一次读书会里表达谨慎，从可能只是我读漏了和发言前补字可以看出。但她主动提出结尾与承诺的不一致，还找出页码，不能说没有自己的意见。别人指出人物不同后，她翻回确认再修正，说明愿意接受新信息。结论应限定在本次陌生场合，不把一次表现当作所有场合的永久性格。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "她表达谨慎，却愿意提出有依据的问题。",
+          "notation": "tā biǎo dá jǐn shèn què yuàn yì tí chū yǒu yī jù de wèn tí"
+        },
+        {
+          "text": "确认以后再修正，不等于没有主见。",
+          "notation": "què rèn yǐ hòu zài xiū zhèng bù děng yú méi yǒu zhǔ jiàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-4-16",
+      "position": 16,
+      "title": {
+        "vi": "Giải thích hướng dẫn kỹ thuật cho người mới",
+        "en": "Mediating a technical instruction for a beginner",
+        "zh": "向初学者转述技术操作说明"
+      },
+      "hanCharacters": 338,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giải thích thuật ngữ bằng hành động dễ hiểu mà giữ điều kiện gốc.",
+          "en": "Explain a technical term through accessible actions while preserving its conditions.",
+          "zh": "用易懂动作解释术语，同时保留原有条件。"
+        },
+        {
+          "vi": "Kiểm sản phẩm thực và nhờ người mới nói lại để xác nhận hiểu.",
+          "en": "Check the actual output and use a beginner's retelling to verify understanding.",
+          "zh": "检查实际输出，并请初学者复述以确认理解。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "改文件名不等于改变格式。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "检查完整以后再发送附件。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "请先保存原稿，再按本课软件菜单选择导出，格式选PDF，范围选全部页面。这会另外生成文件，不是只把名字改成PDF，也不应该覆盖原稿。打开新文件后要检查两页和表格是否完整。如果右边截掉，回原稿调整版式再导出。确认后发送附件，原稿保留方便修改；换软件时还要对照相应说明。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "改文件名不等于导出，原稿仍要保留。",
+          "notation": "gǎi wén jiàn míng bù děng yú dǎo chū yuán gǎo réng yào bǎo liú"
+        },
+        {
+          "text": "先检查两页是否完整，再作为附件发送。",
+          "notation": "xiān jiǎn chá liǎng yè shì fǒu wán zhěng zài zuò wéi fù jiàn fā sòng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-4-17",
+      "position": 17,
+      "title": {
+        "vi": "Chọn gợi ý học trực tuyến theo nhu cầu rõ",
+        "en": "Testing a learning recommendation against needs",
+        "zh": "按明确需要评估网课推荐"
+      },
+      "hanCharacters": 361,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "So đề xuất với giờ, thời lượng, nhiệm vụ và thiết bị đã nêu.",
+          "en": "Compare a recommendation with stated timing, task and device needs.",
+          "zh": "按时间、时长、任务和设备需要比较推荐。"
+        },
+        {
+          "vi": "Đánh dấu phù hợp một phần và chưa rõ, rồi chọn cách thử.",
+          "en": "Mark partial fit and unknowns, then choose a useful trial.",
+          "zh": "标明部分符合和未知项，再选择核查办法。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "人数多不等于适合我。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "先看反馈样例，再试任务。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "安晚上八点半后才空，每次最多二十分钟，想开口练且手机空间有限。甲七点九十分钟直播不合时间，录像不能恢复现场提问。乙的小任务和在线播放较合适，但两天内反馈不是即时帮助，质量尚未确认。因此建议先看反馈样例，再在手机提交一次录音检查操作和意见是否有用，不只按人数或课程名称决定。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "时间比较合适，但反馈质量还需要核查。",
+          "notation": "shí jiān bǐ jiào hé shì dàn fǎn kuì zhì liàng hái xū yào hé chá"
+        },
+        {
+          "text": "两天内给意见，不等于随时马上回答。",
+          "notation": "liǎng tiān nèi gěi yì jiàn bù děng yú suí shí mǎ shàng huí dá"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-4-18",
+      "position": 18,
+      "title": {
+        "vi": "Sửa khẳng định quá rộng với 未必 và 不见得",
+        "en": "Repairing a broad claim with 未必 and 不见得",
+        "zh": "用未必和不见得修正过宽判断"
+      },
+      "hanCharacters": 362,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Dùng 不见得、未必 để phủ định tính tất yếu, giữ nghĩa không chắc.",
+          "en": "Use 不见得 and 未必 to deny necessity without claiming the opposite.",
+          "zh": "用不见得、未必否定必然性，而不肯定相反结果。"
+        },
+        {
+          "vi": "Giữ phạm vi của một phản ví dụ và chỉ ra điều cần kiểm thêm.",
+          "en": "Keep a counterexample within scope and name what still needs checking.",
+          "zh": "限定反例适用范围，并指出仍需核查的内容。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "不见面，不见得没有交流。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "有回应也未必提高得快。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "不能说录音任务都没有交流。甲让同伴提问并补充回答，说明异步任务也可以有来回回应，但乙只上传，没有这种安排。另一方面，有回应未必提高得快。还要检查问题是否针对内容、是否能追问、修改后是否得到具体反馈，并观察学生有没有再练。一个反例能修正原来过宽的话，不能证明所有课程都有效。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "不见面，不见得没有交流。",
+          "notation": "bù jiàn miàn bù jiàn de méi yǒu jiāo liú"
+        },
+        {
+          "text": "有回应也未必提高得快，还要观察效果。",
+          "notation": "yǒu huí yìng yě wèi bì tí gāo de kuài hái yào guān chá xiào guǒ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-4-19",
+      "position": 19,
+      "title": {
+        "vi": "Thương lượng thay việc mà giữ trách nhiệm và hạn",
+        "en": "Changing a task while preserving responsibility",
+        "zh": "协商调整分工并保留责任和期限"
+      },
+      "hanCharacters": 371,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nêu rõ việc chuyển, đầu vào và điều kiện người nhận đồng ý.",
+          "en": "Specify the transferred task, inputs and acceptance condition.",
+          "zh": "明确转交任务、所需材料和接手条件。"
+        },
+        {
+          "vi": "Giữ trách nhiệm còn lại và hạn tổng sau khi đổi phân công.",
+          "en": "Preserve remaining responsibilities and the overall deadline after reassignment.",
+          "zh": "调整后保留其余责任和总期限。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "调整分工，但总期限不变。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请逐项回复确认接手范围。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "小陈接两页排版，条件是周二八点前收到可用图片和最新文字，周三中午给预览。小林继续核对文字，王明周二六点前供图。安整理文件、八点前检查齐全，并在周三一点前参与审看。总期限仍是周三五点交印刷店，缺图片须及时报告。请各人逐项确认，文件已发送不代表有人接受了全部工作。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "调整分工，但总期限不变。",
+          "notation": "tiáo zhěng fēn gōng dàn zǒng qī xiàn bù biàn"
+        },
+        {
+          "text": "收到文件不等于已经接受全部工作。",
+          "notation": "shōu dào wén jiàn bù děng yú yǐ jīng jiē shòu quán bù gōng zuò"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-4-20",
+      "position": 20,
+      "title": {
+        "vi": "Đánh giá đợt thử bằng chứng cứ và giới hạn",
+        "en": "Reviewing a small pilot with evidence and limits",
+        "zh": "依据证据和限制评议小型试用"
+      },
+      "hanCharacters": 391,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Viết đánh giá đúng mẫu số tham gia, phản hồi và bài kiểm tra.",
+          "en": "Review participation, feedback and quizzes using the correct populations.",
+          "zh": "用正确群体范围评议参加、反馈和小测。"
+        },
+        {
+          "vi": "Tách thay đổi quan sát, nguyên nhân chưa chắc và cải tiến đề xuất.",
+          "en": "Separate observed change, uncertain cause and proposed improvement.",
+          "zh": "区分观察变化、未证实原因和改进建议。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "八人回复，其中六人说有帮助。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "前后题目是否可比还不清楚。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "十二人报名，十人到过，六人全程参加。八份反馈中六人说有帮助，两人觉得太赶，不能把这写成所有人满意。六名全程参加者后测答对更多，但题不同且难度相当未说明，还不能单独证明活动提高能力。下一轮建议延长讨论并了解缺席和未回复者的障碍，同时设计可比检查。既保留积极观察，也说明资料范围。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "八人回复，其中六人认为讨论有帮助。",
+          "notation": "bā rén huí fù qí zhōng liù rén rèn wéi tǎo lùn yǒu bāng zhù"
+        },
+        {
+          "text": "观察到变化，不等于已经证明活动效果。",
+          "notation": "guān chá dào biàn huà bù děng yú yǐ jīng zhèng míng huó dòng xiào guǒ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

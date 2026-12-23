@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-10-19T10:00:08.435079+00:00",
+  "scope": "Authoring sources for pronunciation explanations; not learner pronunciation calibration, independent linguistic review, or HSK score equivalence",
+  "sources": [
+    {
+      "id": "hanyu-pinyin-scheme-1958",
+      "sourceUrl": "https://www.moe.gov.cn/ewebeditor/uploadfile/2015/03/02/20150302165814246.pdf",
+      "version": "1958 scheme; official MOE scan",
+      "bytes": 2586611,
+      "sha256": "8b834d15c7456ce5def7b2c8c0d88cb7ed6ddd61db7b8ea508f9314a6c3edfa9",
+      "verification": "Scheme pages4-5 visually checked: j/q/x with ü dot omission, n/l retention, four tone marks and neutral-tone omission. This is the historical scheme, not a newly revised2026 edition."
+    },
+    {
+      "id": "tsinghua-language-arts-second-edition",
+      "sourceUrl": "https://www.tup.tsinghua.edu.cn/upload/books/yz/074983-03.pdf",
+      "version": "语言艺术训练, 第二版, sample074983-03",
+      "bytes": 5420364,
+      "sha256": "874b4697d446b8eecba70a32f9371bc210998127eaa9d0c4907439eae6a55831",
+      "verification": "Cover visually checked; phonetics sample text extracted and read for aspiration, articulator position, n/l and nasal finals. Original instructions paraphrase facts; passages are not reproduced textbook exercises."
+    },
+    {
+      "id": "shandong-connected-speech",
+      "sourceUrl": "https://jc.sdbi.edu.cn/info/1028/1650.htm",
+      "version": "University teaching-page snapshot2026-10-19",
+      "verification": "Primary institutional page read, especially two-third-tone change and 一/不 changes. Longer third-tone sequences are expressly not reduced to a universal two-tone rule. No new normative edition or calibration claimed."
+    }
+  ],
+  "notationPolicy": "Per-character source-bound pinyin records citation tones. Localized guides explain connected-speech changes; no automatic rewriting of the displayed citation annotations. Neutral syllables are unmarked where authored. Han text is used for recorded models; no Latin pinyin is sent as a Chinese spoken model.",
+  "writingPolicy": "Glyph choice first, then words and short sentences; all targets checked against installed hanzi-writer-data2.0.1. 回/国 closing-bottom order inspected in native median arrays. Visual mnemonics do not claim historical etymology.",
+  "pending": "Native rendered new-unit review and recordings after full catalog integration; independent pedagogy/phonetics calibration remains separate.",
+  "unusedDownload": "GB/T16159-2012 PDF850ee681d2d01ff6f0683c642b734f30d4a8712766513c86d797adda5a3c3712 was downloaded but is image-only and not reviewed. It is not used as proof of current orthography rules."
+}

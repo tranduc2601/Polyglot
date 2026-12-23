@@ -1,0 +1,258 @@
+{
+  "verifiedAt": "2026-10-22T17:49:26.268314+00:00",
+  "status": "P08/N11 complete for verified canonical checkpoint and earned-entry scope; N05 remains pending_validation",
+  "testedSourceCommit": "e0a68e0d8fd02eb34ce1d23aec2ac28d91fed3bc",
+  "worktree": ".worktrees/p08-verification",
+  "currentMainCommits": {
+    "externalCinematicCandidate": "f6cfe5223e40c8405263c0e9d1d5f76e12643a12",
+    "ignoreWorktree": "288568aaf4d1f1c167b8a9ff8b52afd553bb59de"
+  },
+  "runtime": {
+    "parentPid": 18732,
+    "nativeBirthUtc": "2026-10-22T17:34:14.308594Z",
+    "postgresPid": 14488,
+    "sameFourDatabases": true,
+    "migrationsChangedByIsolation": false,
+    "checkpointEnabled": true,
+    "localTutorEnabled": true,
+    "observationsMediaSpeechEnabled": false
+  },
+  "isolation": {
+    "ownLockedDependencies": true,
+    "sharedAudioJunction": "Frozen apps/web/public/audio -> original apps/web/public/audio",
+    "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+    "audioCopiedOrGenerated": false,
+    "cleanupRule": "Unlink the Junction before any worktree recursive removal; retain original audio"
+  },
+  "http": {
+    "nativeExit": 0,
+    "proof": ".data/task5-probes/p08-main-canonical-flow-1792690685188.json",
+    "courseCount": 17,
+    "earnedLessonGrades": 238,
+    "checkpointFormsGraded": 34,
+    "scoresPerCourse": [
+      0,
+      100
+    ],
+    "eligibility": "13/20 denied; 14/20 eligible",
+    "retake": "Complementary form, 20 disjoint question IDs per pair",
+    "realAudio": "17 actual HTTP WAV samples with exact sha256 and RIFF/WAVE signatures; all public listening durations positive",
+    "recovery": "Issue request/receipt replay, accepted-answer save/read, deadline unchanged, identical submit/result replay",
+    "access": "Failure yields remediation and no grant; successful independent assessment grants next course; final EN/ZH courses have no target",
+    "privacy": "Foreign attempt404, foreign receipt null, foreign history empty; active exam Tutor history denied403; no answer keys/feedback/pinyin/listening transcript in public questions",
+    "skillEvidence": "Reading/listening assessed; writing/speaking/typing/handwriting unassessed"
+  },
+  "browser": {
+    "nativeExit": 0,
+    "proof": ".data/task5-probes/p08-main-browser-1792691021632.json",
+    "runtime": "Installed Chrome, headless, software rendering, one browser",
+    "nativeApiMocking": false,
+    "coursePreviews": 17,
+    "uiLocales": [
+      "vi",
+      "en",
+      "zh"
+    ],
+    "previewCombinations": 51,
+    "fullInteractiveCourses": [
+      "en-everyday",
+      "zh-foundations"
+    ],
+    "viewports": [
+      1280,
+      320
+    ],
+    "checks": [
+      "Actual issued20-question assessments",
+      "Server-issued duration and70/100 disclosed before issue",
+      "Lost start acknowledgement through real backend issue followed by transport abort; reload issues no duplicate POST",
+      "2099 device clock shift preserves server-timed exam",
+      "Accepted answer survives reload with same expiry",
+      "Actual listening audio currentTime advances and decoded duration matches pinned media",
+      "Listening source has no target transcript",
+      "Wrong answers submitted in UI produce0% and four unassessed productive skills",
+      "Remediation opens exact owned historical lesson version",
+      "Assisted practice100% kept separate from independent0%; practice grants no new access"
+    ],
+    "playback": [
+      {
+        "course": "en-everyday",
+        "currentTime": 0.254222,
+        "duration": 3.285624,
+        "readyState": 4
+      },
+      {
+        "course": "zh-foundations",
+        "currentTime": 0.380563,
+        "duration": 10.4,
+        "readyState": 4
+      }
+    ],
+    "screenshots": [
+      ".data/task5-probes/p08-main-en-everyday-result.png",
+      ".data/task5-probes/p08-main-zh-foundations-result.png"
+    ],
+    "visualReview": "Initial narrow-title clipping reproduced in2/18native geometry cases; responsive CSS fix passed18/18; fixed mobile screenshot opened. Course checkpoint component regression5/5 passed."
+  },
+  "preservation": {
+    "proof": ".data/task5-probes/p08-historical-row-preservation-with-work-after-1792696334092.json",
+    "allOriginalRowsRetained": true,
+    "tables": 25,
+    "originalEnrollments": 834,
+    "currentEnrollments": 899,
+    "originalResults": 1143,
+    "currentResults": 1750,
+    "lessonsUnchanged": 639,
+    "lessonRevisionsUnchanged": 1198,
+    "newRows": "Scoped QA accounts, legitimately graded attempts and owned practice writing only; every original historical row retained"
+  },
+  "testHarnessCorrections": [
+    {
+      "id": "P08-VERIFICATION-MEDIA-02",
+      "red": "Sparse worktree lacks import-relative public audio: actual503CHECKPOINT_MEDIA_UNAVAILABLE after14earned lessons",
+      "fix": "Local directory Junction to original manifest/WAVs; no product change or regenerated audio",
+      "green": "Identical canonical flow passed all17courses"
+    },
+    {
+      "id": "P08-TEST-CONTRACT-03",
+      "red": "Browser helper incorrectly expected coaching.scope.attemptId; actual DTO exposes attemptId, question and lesson at top level",
+      "fix": "Bind actual attemptId, question.id and source-bound lesson.id; cancel only retained own unfinished practice via API",
+      "green": "Same native browser workflow passed EN/ZH detailed cases plus all17course previews"
+    }
+  ],
+  "limitations": [
+    "No production/load or physical mobile acceptance",
+    "No external proficiency-score equivalence or psychometric duration calibration",
+    "No unlimited or independently equivalent retake forms inferred from finite authored bank",
+    "No broad AI answer quality claim from opening practice context",
+    "Current main Cinematic build and identity006 are outside this verified frozen-source result",
+    "P09/P10/P11 and later E gates remain open; N05 remains pending_validation. P08 completion is not whole-project completion."
+  ],
+  "responsiveFix": {
+    "id": "P08-MOBILE-HEADING-02",
+    "testedFrozenCommit": "2303c07c",
+    "red": {
+      "nativeExit": 1,
+      "cases": 18,
+      "failed": 2,
+      "width": 320,
+      "locale": "en",
+      "fontSize": "76px",
+      "availableWidth": 238,
+      "textScrollWidth": 275
+    },
+    "green": {
+      "nativeExit": 0,
+      "cases": 18,
+      "failed": 0
+    },
+    "coverage": "EN/ZH courses x VI/EN/ZH UI x320/375/1280px",
+    "fix": "Existing result title uses responsive CSS clamp plus safe word wrapping; desktop76px preserved",
+    "fixtureRegression": {
+      "nativeExit": 0,
+      "passed": 5,
+      "failed": 0,
+      "skipped": 0,
+      "durationSeconds": 6.9
+    },
+    "proofs": [
+      ".data/task5-probes/p08-heading-red.json",
+      ".data/task5-probes/p08-heading-green.json",
+      ".data/task5-probes/p08-checkpoint-ui-regression-exit.json"
+    ],
+    "screenshotsOpened": [
+      ".data/task5-probes/p08-heading-zh-foundations-green.png"
+    ]
+  },
+  "openFindings": [
+    {
+      "id": "P08-EARNED-ENTRY-03",
+      "status": "fixed_verified",
+      "severity": "High",
+      "reproduction": "Existing fresh QA learner earned en-a1 checkpoint grant; access.state=granted, placementLevel=null; issuing its first practice lesson returns409PLACEMENT_REQUIRED instead of201",
+      "proof": ".data/task5-probes/p08-earned-entry-red.json",
+      "scope": "Lesson issue, productive work, checkpoint readiness/issue, study plan and course UI all use unconditional null-placement guards; preserve unassessed placement and legacy initial-placement requirements when repairing",
+      "closure": "See earnedEntryRepair; actual next-course lesson/work and UI continuation verified"
+    }
+  ],
+  "closure": {
+    "verifiedAt": "2026-10-22T19:18:14.183953+00:00",
+    "testedBackendBaselineCommit": "508c5b17a087f3cfe0ed5b6d4606aa4641b3b5cf",
+    "mainBackendIntegrationCommit": "2a5f89032254e31ac110c430b024952bfc0b4222",
+    "runtimeParentPid": 20112,
+    "runtimeNativeBirthUtc": "2026-10-22T18:59:00.881044Z",
+    "runtimeManagerPid": 11736,
+    "sameFourSchemas": true,
+    "all25TablesExactAroundReload": true,
+    "noPublicDeployment": true,
+    "scope": "Frozen source/dependencies; preserve user-owned concurrent FE; external Cinematic candidate is outside this acceptance"
+  },
+  "earnedEntryRepair": {
+    "id": "P08-EARNED-ENTRY-03",
+    "status": "fixed_verified",
+    "sourceCommit": "98655d573328f0fb203f568a07851771c1addb0e",
+    "mainCommit": "f91bde79",
+    "sourcePassed": 103,
+    "sourceNativeOnlySkipped": 2,
+    "sourceFiles": 20,
+    "nativePassed": 16,
+    "nativeSkipped": 0,
+    "canonicalCourses": 17,
+    "gradedForms": 34,
+    "earnedNextCourseLessonWorkEntries": 15,
+    "placementEvidence": "Remains null in the target course; no invented placement score",
+    "nativeUiCourses": [
+      "en-everyday",
+      "zh-foundations"
+    ],
+    "browserNativeExit": 0,
+    "proofs": [
+      ".data/task5-probes/p08-earned-entry-main-flow-1792693462354.json",
+      ".data/task5-probes/p08-earned-entry-main-browser-1792693835615.json"
+    ]
+  },
+  "scopedCoachingRepair": {
+    "id": "P08-PRACTICE-INTENT-04",
+    "status": "fixed_verified",
+    "red": {
+      "proof": ".data/task5-probes/p08-main-practice-tutor-1792694151563.json",
+      "behavior": "Actual cached model answered hours but omitted the route; JSON-encoded practice metadata had replaced the natural learner question for retrieval"
+    },
+    "fix": "Keep the actual learner question as text and pass question/options in a separate typed context field. Direct authored answers and unrelated-query preflight use actual learner intent. Only explicit references to this question may use its context as retrieval fallback.",
+    "sourceCommit": "508c5b17a087f3cfe0ed5b6d4606aa4641b3b5cf",
+    "mainCommit": "2a5f89032254e31ac110c430b024952bfc0b4222",
+    "sourcePassed": 38,
+    "sourceSkipped": 0,
+    "nativeHttpPassed": 1,
+    "nativeHttpSkipped": 0,
+    "realMainApiCases": 3,
+    "realMainBrowserChatCases": 3,
+    "actualLocalModelCasesPerRun": 2,
+    "authoredBilingualCasesPerRun": 1,
+    "checks": [
+      "Both requested English source facts, including usable route",
+      "Chinese reason for revised publication requirement and preserved speaking goal",
+      "Recognized Vietnamese request returns authored English-Vietnamese explanation",
+      "Same request exact replay without duplicate history",
+      "Foreign scope404 and other-question history empty",
+      "Unrelated request422 with no stored answer",
+      "Visible actual browser chat text and owned attempt/question/locale payload"
+    ],
+    "singleApiObservationsMs": [
+      5800.9,
+      4074.6,
+      55.2
+    ],
+    "timingLimit": "Single local observations only; no capacity or general latency claim",
+    "proofs": [
+      ".data/task5-probes/p08-main-practice-tutor-typed-1792695577394.json",
+      ".data/task5-probes/p08-main-practice-chat-browser-1792695995640.json"
+    ],
+    "screenshotsOpened": [
+      ".data/task5-probes/p08-practice-chat-zh.png",
+      ".data/task5-probes/p08-practice-chat-vi.png"
+    ],
+    "answerLimit": "Context-relevant authored excerpts remain lengthy; no general adaptive/freeform teaching quality or productive assessment certification claim"
+  },
+  "openP08Findings": []
+}

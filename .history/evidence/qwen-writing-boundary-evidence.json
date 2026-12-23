@@ -1,0 +1,36 @@
+{
+  "recordedAt": "2026-10-20T14:03:00Z",
+  "preparerSha256": "f40942702a79b6ce813fcce68ac7ca3bd600799c177d4b7aea6d2ff8ca27ab19",
+  "scope": "Add only two exact new source IDs/full-text hashes to the existing reviewed-boundary map; subdivide three native-rejected leading-punctuation fragments while preserving all text. Two short-word chunks retain the unchanged maintained bounded candidate policy.",
+  "actualFailure": ".data/task5-probes/p07-qwen-catalog-attempt6-exit.json: native1,638.796s; public unchanged",
+  "audits": [
+    ".data/task5-probes/p07-attempt6-edge-audit.json",
+    ".data/task5-probes/p07-attempt6-all-batch-edges.json",
+    ".data/task5-probes/p07-attempt6-batch-source-aliases.json"
+  ],
+  "auditScope": "All64 raw native jobs rebuilt from exact source, raw SHA and WAV SHA;5 strict edge failures,59 passes; source aliases restricted to four new sources",
+  "sources": ["zh-4-16-writing-extended-model", "zh-4-16-speaking-model", "zh-4-17-vocabulary-6", "zh-4-17-vocabulary-11"],
+  "actualNativeFourSourcePipeline": {
+    "script": ".data/task5-probes/p07-attempt6-repair-pipeline.py",
+    "report": ".data/task5-probes/p07-attempt6-repair/report.json",
+    "exit": ".data/task5-probes/p07-attempt6-repair/exit.json",
+    "nativeExit": 0,
+    "actualVerifyOnly": true,
+    "seconds": 231.203,
+    "shortWords": "导师 and 样例 both passed the maintained seed41+short-terminator candidate; no unbounded seeds or manual long-fragment suffix"
+  },
+  "cacheImport": {
+    "proof": ".data/task5-probes/p07-attempt6-repair-cache-import.json",
+    "verifiedImportedFiles": 46,
+    "retainedValidatedKeys": 1,
+    "rejectedArchives": 5,
+    "publishedWaveReplacementForbidden": true,
+    "publicUnchanged": true,
+    "preliminaryImportFailure": "Windows path length prevented the first archive copy before any live cache replacement. The empty/partial archive was preserved; archive members now use short names and existing evidence must match its SHA before reuse. No recursive deletion."
+  },
+  "sourceTestsPassed": 6,
+  "retainedPublishedSourcePlansUnchanged": 3267,
+  "unchanged": ["source characters", "other fragments", "input catalog", "model", "speaker", "worker", "bounded candidates", "mapper", "dictionary", "quality thresholds", "public audio"],
+  "full5753CatalogVerified": false,
+  "publicPublished": false
+}

@@ -1,0 +1,94 @@
+{
+  "stage": "P10 scoped source/native checks plus later real two-account loopback integration passed; physical/TURN/canonical acceptance remains open",
+  "sources": [
+    "apps/web/src/media-preflight.tsx",
+    "apps/web/src/community.tsx",
+    "apps/web/src/style.css"
+  ],
+  "actualRedToGreen": [
+    "Missing MediaPreflight component caused three SSR locale cases to fail before implementation",
+    "Call publish before/during explicit claim wait closed owner1 instead of0; bounded latest preview choices now wait for authority without opening peer/HTTP before explicit Start"
+  ],
+  "checks": {
+    "initialMarkupLocalesPassed": 3,
+    "latestMarkupDurationMs": 360.9754,
+    "combinedAffectedSourcePassed": 71,
+    "combinedDurationMs": 635.8722,
+    "typescript": "backend/frontend exit0 after latest UI outage recovery and cancellation guards",
+    "localBuild": {
+      "nativeExit": 0,
+      "seconds": 16.77,
+      "mainJsKB": 642.79,
+      "mainJsGzipKB": 202.69,
+      "cssKB": 36.43,
+      "scope": "Local Vite build after outage recovery; no deployment, QA service constructor or audio publication",
+      "warning": "Existing single application chunk exceeds500kB; warning not hidden or threshold changed. No measured initial-load/CWV claim."
+    },
+    "diffCheck": "exit0"
+  },
+  "sourceWiring": [
+    "Camera/mic actual capture controls, explicit use of stored desired device choices, receive/listen choices, native local/remote previews and actual local track indicators; no device/recorder/peer opened by render or savedtrue alone",
+    "Owned explicit call connect/hangup; keyed account cleanup plus room/route/leave/block release, current server state/lease callbacks, immediate scoped revoke and explicit two-party Request/Allow/Deny/Start/Stop",
+    "DBday/accounttimezone warning through fresh preferences and exact acknowledgement; Turn off precedes awaited ACK, stale-day409 refreshes prompt without implicit acknowledgement, native dialog Cancel/Escape resolvesfalse",
+    "Before matching cancels unresolved device acquisition; late cancelled capture cannot save stale device choices; native fake-device event cases now passed",
+    "Ranked Ready retains synchronous native fullscreen request BEFORE awaited optional-media preflight; cancelling warning exits only fullscreen entered for that Ready action",
+    "Actual recorder/owned WebAudio+canvas graph wired after exact recording Start authorization; permission label describes allowed recording rather than pretending server state attests a running recorder",
+    "Requester normal Stop can expose owned bounded pending clip for explicit Download/Discard; unsaved bytes on revoke/room/account cleanup discarded; no auto upload/download/persistence",
+    "VI/EN/ZH controls and validation, current CSS tokens,44px controls and declared640px preview collapse; removed hard-coded OFF labels and untranslated decorative room-heading text"
+  ],
+  "browserCases": {
+    "file": "tests/e2e/media-preflight.spec.ts",
+    "authored": 7,
+    "actuallyRun": 7,
+    "launch": "Actually admitted with unchanged4GiBphysical/6GiBcommit floor after earlier resource refusals; installed Chrome/software/one worker",
+    "scopes": [
+      "Savedtrue never captures until explicit use; native fake tracks ended on unmount",
+      "Late permission/account switch cannot write another account or retain native fake tracks",
+      "Matching cancels pending device opening and late capture",
+      "Device Stop before delayed daily ACK; Date2099 does not become server-day authority",
+      "Stale-day409 does not silently acknowledge next day",
+      "Optional media outage stops devices and permits text matching; explicit retry restores controls without reacquiring devices or writing preferences",
+      "Permission denial, three UI locales and320px overflow"
+    ],
+    "fixtureIsolation": "UUID account IDs only in new view=practice; prior one/two IDs preserved for other fixture views",
+    "passed": 7,
+    "suiteSeconds": 17.8,
+    "runtimeEvidence": {
+      "proof": ".data/task5-probes/p09-browser-media-preflight-events-first-exit.json",
+      "nativeExit": 0,
+      "sourceHeadAtRecord": "4a9e457cdd39fdfa1dfe9b0a2ff6cc66f0e39938",
+      "oneWorkerSoftwareChrome": true,
+      "beforeFreePhysicalKiB": 7519796,
+      "beforeFreeCommitKiB": 15723032,
+      "sameAudioProducerBeforeAfter": true,
+      "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-media-preflight-events-first.log",
+      "logSha256": "836615b042b82b3f24f6f9ad5d49fdc8d80ae3c0d6473c29872795f3f7bec534"
+    }
+  },
+  "testCorrections": "SSR runner transpiled JSX with classic React scope; explicit React import matches existing SSR-tested components. No global React injection/config relaxation. Native RTP fixture keeps relay active during RTP verification and checks both endpoints before closing; corrected diagnostic now passed, without separately isolating the original first-failure cause.",
+  "limits": [
+    "SSR proves initial markup/default-off labels only, not native device permissions, event handlers, cleanup, visual layout or recording bytes",
+    "Four native IndexedDB cases subsequently passed, including v1->v2 preservation and mixed quota transactions; integrated explicit Save/delete/revoke UI also passed as scoped in currentIntegrationFollowup.",
+    "No physical camera/mic/OS permission/mobile/SafariFirefox/TURN/cross-network assurance or production throughput guarantee",
+    "Main QA media flag/migrations and services remain off; actual P07-P08-P09-P10-P11 acceptance precedes E work, N13 incomplete",
+    "Seven preflight native fake-device cases passed with controlled account preference/day/API responses; actual OS permission dialogs, hardware unplug and real two-account room recording UI remain pending",
+    "Separate native two-page RTP diagnostic passed after fixture corrections; local host/in-memory relay only, no original first-failure cause or TURN assurance inferred"
+  ],
+  "n13Complete": false,
+  "currentIntegrationFollowup": {
+    "evidence": "media-browser-integration-evidence.json",
+    "sourceCommit": "d8603a80",
+    "proof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual two-account Practice UI, HTTP Gateway/Identity/Community/nativePG, native fake-device RTC/audio-video/consent/record/explicit Save/revoke/delete/Leave passed; full-app login/navigation and physical/TURN/cross-network/canonical gates remain separate"
+  },
+  "sourceCheckpointStage": "P10 learner preflight seven native fake-device cases passed; integrated room recording/physical/canonical acceptance pending",
+  "limitsAtSourceCheckpoint": [
+    "SSR proves initial markup/default-off labels only, not native device permissions, event handlers, cleanup, visual layout or recording bytes",
+    "Additive room IndexedDB/shared50MiB quota and explicit Save/history now have a source follow-up in media-local-storage-evidence.json; native migration, transactions and integrated Save UI remain unverified",
+    "No physical camera/mic/OS permission/mobile/SafariFirefox/TURN/cross-network assurance or production throughput guarantee",
+    "Main QA media flag/migrations and services remain off; actual P07-P08-P09-P10-P11 acceptance precedes E work, N13 incomplete",
+    "Seven preflight native fake-device cases passed with controlled account preference/day/API responses; actual OS permission dialogs, hardware unplug and real two-account room recording UI remain pending",
+    "Separate native two-page RTP diagnostic passed after fixture corrections; local host/in-memory relay only, no original first-failure cause or TURN assurance inferred"
+  ]
+}

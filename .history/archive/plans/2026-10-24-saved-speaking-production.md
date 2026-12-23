@@ -1,0 +1,36 @@
+# Production recognition for the actual saved-speaking recorder
+
+Inline under the existing autonomous authorization. Previous pronunciation milestone9f63ffe0was verified progress; full goal stays active. No new agent/early P11 review, paid activation, actual provider call, model/dependency download, user-file replacement, QA restart or original data migration. Protect89user paths; clean speaking recorder files may receive only the required consent/API plumbing, preserving markup/classes.
+
+## Current evidence and decision
+
+The actual consented saved-recorder /v1/tutor/speaking supports recognition only via localSpeechProvider. This prevents production use without the configured local models. scripts/dev.mjs also silently sets SPEECH_LOCAL=1when cached files exist. Existing server/task/version/consent/exam/replay/history/rate protections must remain. Recognition produces text plus authored/rule-based feedback, never a fabricated pronunciation score.
+
+Official transcription reference fetched24/10/2026: https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create . It documents multipart file/model/language and JSON text. Reuse the existing four compatible caption model IDs, without picking a default model or expanding models. Preserve explicit language, no prompt carrying authored answers, no timestamps/diarization/streaming or retries.
+
+## Implementation boundaries
+
+- Extract the existing caption raw transcription transport/normalization to a small remote-speech helper shared with saved speaking. Preserve caption6s/5s timeout/engine/errors and its own admission; saved speaking uses canonical0.5–30s, bounded JSON/UTF8 and a12s provider signal within the existing18s route. No copying a second complete ASR transport or adding an SDK.
+- createSpeakingProvider(db,env) controls assembly: SPEAKING_PROVIDER defaults off; explicit openai requires SPEAKING_API_KEY, SPEAKING_MODEL and positive SPEAKING_MAX_SECONDS_PER_DAY. Explicit local may use existing configured local worker; default/off must ignore SPEECH_LOCAL, leftover unrelated keys and model cache. Remove launcher auto-selection; no model restored/started in this work.
+- Conditional Tutor009table tutor_speaking_usage(day,seconds) stores UTC aggregates only,30day expiry. Atomic ceil-second admission, including initial clip>cap rejection, shared pools/restart/consistent lowered caps and conservative failure reservations. Per-process3failure/30s circuit; input errors and quota429do not poison it. No currency/distributed/exactly-once guarantee.
+- Extend SpeechProvider with optional processor metadata; configured remote returns openai, explicit local returns local. Expose actual processor in capabilities; no key/model on the client. Existing trusted test injection remains possible.
+- Add optional processor to SpeakingCommand/schema/digest without changing old absent-field hashes. A new remote operation requires processor=openai; mismatched selection fails before inference/admission with SPEECH_PROCESSOR_CHANGED409. Preserve accepted owned replay/history without new upstream work and all exam/version/task checks.
+- Existing recorder's server-analysis checkbox shows localized OpenAI audio-processing consent when actual capability is remote; account retains recognized text/feedback, not raw audio in the app DB. Do not promise external-provider erasure. Bind the submitted command to the displayed processor and reset consent on processor changes. Preserve local-only recording consent, local download/playback/storage and old local analysis behavior; no automatic upload. Provider retention/region/financial/privacy policy and actual quality remain activation gates.
+- Capabilities/HTTP/readiness off when not selected; source examples and Compose default off/zero. Keep pronunciation/caption/Tutor budgets separate and do not activate any actual config.
+
+## Gate
+
+- [x] RED explicit selection and no cache/key auto-activation, full30s multipart contract, shared admission, malformed/oversized output and cancellation.
+- [x] Implement common raw helper, selector/admission/circuit, assembly and processor-bound consent through actual API/client. Keep current correct unit assertions.
+- [x] GREEN actual consented recorder route: authenticated owned pinned task, free accepted replay, rate/exam/post-exam/history and quota, no invented score, no provider call without matching consent, no raw audio persistence.
+- [x] Guarded disposable native pools/UTC/row-lock cancellation; caption regression; appropriate source/types/build/Compose and focused browser contract if available, preserving physical/provider-quality gates. Fresh hashes/selective commit/state/work-log/queue, never overall completion from mocks.
+
+## Execution notes
+
+RED8/0pass/8fail; initial implementation8/8. Expanded affected27/27covered saved-speaking, existing pinned recorder semantics and all13caption cases. Added canonical body/late cancellation/empty-result cases, plus an explicit local-worker-unavailable case without probing or launching any real model. Native harness initially referenced the pronunciation module while being adapted; import failed before DB access, corrected to speaking module/body, then actual native runs passed. New helper extracts only multipart construction/model compatibility and normalized text; caption retains its24KiB reader/5second boundary and separate existing reservation/circuit semantics.
+
+Actual consent UI tested in an isolated Vite/Chrome harness importing the real LocalSpeaking/RecordingFeedback components, actual IndexedDB recording storage and actual PCM conversion. It uses a synthetic WebAudio oscillator (no microphone), intercepts all API calls, and never calls a provider or touches user profiles. EN/VI/ZH show OpenAI consent,0automatic uploads,1explicit upload with processor=openai and canonical WAV, original local clip retained. Changing processor clears consent and disables sending. Physical permission/device and actual provider quality are still not established by this fixture.
+
+Local-recording consent remains local-only; server-analysis consent names the actual remote processor. General speech-unavailable/quota messages now describe speaking feedback, so transcription does not falsely imply a pronunciation score or falsely claim the student's local recording was not saved. The dev launcher no longer selects cached speech models automatically. App assembly explicitly defaults off, regardless of legacy SPEECH_LOCAL/model cache.
+
+Final verification:613tests/611pass/0fail/2existing checkpoint native-clock skips,572970.4525ms; native saved-speaking12/12plus actual lock cancellation and distinct pools (8competing/cap3/admit3), caption native13/13plus lock cancellation. Real-component browser3locale full-recorder cases plus processor-reset case passed with synthetic oscillator audio, actual IndexedDB/PCM conversion and intercepted API; no microphone or real model/provider quality proof. Types0/build0/36.26s/1626.34kBchunk with existing chunk/callback notices. Compose config0without Docker/image start. All89protected paths and external checklist retained hashes; no original QA migration/restart or paid activation.

@@ -1,0 +1,312 @@
+{
+  "verifiedAt": "2026-10-24T11:07:19.589026+00:00",
+  "classification": "progress",
+  "goalComplete": false,
+  "baseCommit": "0312e195876f33ffc356873de53991262d871c6d",
+  "findings": [
+    {
+      "id": "PRONUNCIATION-CREDENTIAL-OPTIN",
+      "status": "fixed",
+      "before": "Credentials alone advertised paid assessment; no explicit mode/allowance",
+      "after": "Default off/zero; explicit azure/key/region/positive seconds required"
+    },
+    {
+      "id": "PRONUNCIATION-CONSENT-ADMISSION",
+      "status": "fixed",
+      "before": "Server accepted missing consent and had no daily audio ceiling",
+      "after": "Required consent and shared UTC ceil-second admission, server rate/account admission and cancellation"
+    },
+    {
+      "id": "PRONUNCIATION-WAV-BOUNDARIES",
+      "status": "fixed",
+      "before": "Header-only/missing data accepted; exact30s rejected by header-length mismatch",
+      "after": "Shared strict canonical PCM16mono16k, pronunciation0.5to30s, unchanged captions0.5to6s"
+    },
+    {
+      "id": "PRONUNCIATION-REST-SCORE",
+      "status": "fixed",
+      "before": "Read SDK-shaped nested score from a flat REST API",
+      "after": "Documented flat PronScore, finite0to100; bounded JSON and no fabricated score"
+    }
+  ],
+  "implementation": {
+    "default": "off/zero",
+    "migration": "conditional tutor-008",
+    "storage": [
+      "day",
+      "seconds"
+    ],
+    "aggregateRetentionDays": 30,
+    "chargedUnits": "ceil(validated WAV seconds) per network attempt",
+    "firstClipCannotExceedEntireCap": true,
+    "refundOnUncertainFailure": false,
+    "monetaryBudget": false,
+    "distributedConcurrencyFairnessOrExactlyOnceBilling": false,
+    "acceptedResultReplayCache": false,
+    "providerSignalMs": 3500,
+    "wholeHttpLatencySlo": false,
+    "acceptedBodyBytes": 65536,
+    "localCircuit": "3providerfailures/30seconds; quotas excluded",
+    "consentContract": "Required true; clean client adds only this field within the existing consent checkbox flow",
+    "perAccountRate": "Existing20requests/minute help bucket shared by pronunciation",
+    "examPolicyRecheckedBeforePublication": true,
+    "newRawAudioTranscriptHistoryOrGradePersistence": false,
+    "captionValidationBehaviorChanged": false,
+    "realQaMigrated": false
+  },
+  "checks": {
+    "originalRed": {
+      "tests": 9,
+      "pass": 0,
+      "fail": 9,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 8550.3333
+    },
+    "partialFirstImplementation": {
+      "tests": 9,
+      "pass": 7,
+      "fail": 2,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 8585.6344
+    },
+    "firstFullBeforeFinalParserGuard": {
+      "tests": 601,
+      "pass": 599,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 448559.1014
+    },
+    "NBestShapeRed": {
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 1043.2573
+    },
+    "firstClipOverflowRed": {
+      "tests": 1,
+      "pass": 0,
+      "fail": 1,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 2522.0856
+    },
+    "focused": {
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 15008.032
+    },
+    "nativePronunciation": {
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 2417.5887
+    },
+    "nativeLockProof": {
+      "startedAt": "2026-10-24T11:00:06.617Z",
+      "database": "coreqa_pronunciation_4b4d213b9767",
+      "scope": "New disposable pronunciation DB only; mocked provider transport",
+      "nativeExit": 0,
+      "lockWaitCancellation": {
+        "observedLock": true,
+        "externalCalls": 0,
+        "reservedSecondsRetained": 2
+      },
+      "independentPools": {
+        "distinctBackendPids": true,
+        "competingRequests": 8,
+        "admittedRequests": 3,
+        "admittedSeconds": 3,
+        "mockedProviderCalls": 3,
+        "realExternalProviderCalls": 0
+      },
+      "originalDatabaseOidsRetained": true,
+      "status": "passed",
+      "disposableDatabaseDropped": true,
+      "finishedAt": "2026-10-24T11:00:09.700Z",
+      "artifactDirectory": ".data/pronunciation-production-20261024/native-c5a61a7f"
+    },
+    "nativeCaption": {
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 2340.9351
+    },
+    "nativeCaptionProof": {
+      "startedAt": "2026-10-24T10:41:39.962Z",
+      "database": "coreqa_caption_0d398c882661",
+      "scope": "New disposable native database only; external providers mocked",
+      "nativeExit": 0,
+      "nativeLockWaitCancellation": {
+        "observedLock": true,
+        "externalCalls": 0,
+        "reservedUnitsRetained": 2
+      },
+      "originalDatabaseOidsRetained": true,
+      "independentPools": true,
+      "serverClockForgedClientClockTest": true,
+      "status": "passed",
+      "disposableDatabaseDropped": true,
+      "finishedAt": "2026-10-24T10:41:42.745Z"
+    },
+    "fullSource": {
+      "tests": 601,
+      "pass": 599,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 497155.383
+    },
+    "sourceConcurrency": 1,
+    "existingSkips": "Two checkpoint native-clock cases; unrelated native tests do not implicitly clear them",
+    "firstTypecheck": "TS7006two test mock parameters, fixed with explicit types",
+    "finalTypecheckExit": 0,
+    "buildExit": 0,
+    "buildSeconds": 26.5,
+    "warnings": [
+      "Existing main chunk size warning",
+      "Vite callback timing notice"
+    ],
+    "composeConfigExit": 0,
+    "composeImageBuiltOrDockerStarted": false,
+    "providerTransport": "mocked except actual loopback HTTP client cancellation",
+    "realExternalModelProviderCalls": 0,
+    "providerOutputQualityOrHardwareAccepted": false,
+    "mainChunkKB": "1625.38"
+  },
+  "selfAudit": {
+    "partialScript": "Missing exact source marker stopped before app/client/config writes; service tests remained red and were preserved",
+    "firstInsertBug": "Initial new upsert capped conflicts only; failing first-clip test led to guarded INSERT SELECT",
+    "NBestShape": "Final audit reproduced object-shaped NBest acceptance; added Array.isArray guard and retained original negative assertion",
+    "nativeHarnessImport": "Unique artifact-directory update initially lacked mkdirSync; failed before DB access, fixed and actual native14rerun passed",
+    "assertionsLoosened": false,
+    "newSkips": 0
+  },
+  "protection": {
+    "paths": 89,
+    "allHashesAndDeletionStateRetained": true,
+    "manualSHA256": "3e90f753ae29ef382c53ce5b6cef7fa90debb68530786c35dc53bf15fefc3230",
+    "noOriginalQaRestartOrAccountGradeReset": true,
+    "noPrivateEnvAudioProducerModelDependencyChange": true,
+    "noPaidActivationPublicPushDeploymentOrPurchase": true
+  },
+  "availability": {
+    "checkedAt": "2026-10-24T10:49:50.346Z",
+    "cases": [
+      {
+        "port": 5196,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5196,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5199,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5199,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      }
+    ],
+    "runtime": [
+      {
+        "label": "p09",
+        "pid": 1684,
+        "origin": "http://127.0.0.1:5196",
+        "createdAtUtc": "2026-10-24T08:25:38.218359+00:00",
+        "ai": "off"
+      },
+      {
+        "label": "p10",
+        "pid": 17172,
+        "origin": "http://127.0.0.1:5199",
+        "createdAtUtc": "2026-10-24T08:25:41.403181+00:00",
+        "ai": "off"
+      }
+    ],
+    "postgres": {
+      "pid": 15796,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 259,
+      "live": true,
+      "createdAtUtc": "2026-10-24T08:21:29.967840+00:00",
+      "cpuSeconds": 6.90625
+    },
+    "postgresSystemId": "7693119617659604532",
+    "noRuntimeChangesThisTurn": true,
+    "noLocalModelStarted": true,
+    "usageMigration": [
+      {
+        "index": 0,
+        "tutor008Applied": false
+      },
+      {
+        "index": 1,
+        "tutor008Applied": false
+      }
+    ]
+  },
+  "codeSHA256": {
+    ".env.example": "c25f70beb87c6242e9aabea9514d41e747481d894fae1aea876a25489f6c1c9e",
+    "infra/compose.app.yaml": "50612089a71b4441f245ccccc3c93f83eaf551aba6eb9c05f7f4ee54440c40c5",
+    "apps/tutor/app.ts": "0b4f3d94b4a2bbafb590600b87297d43c8e4a142450743fbe4138af4f3687194",
+    "apps/tutor/providers.ts": "1a46112c653073050da3aa2f78da6841a063dfd2f973425ffba7dfb92ffeafcd",
+    "apps/tutor/pronunciation-provider.ts": "95aae92e83e79a901a68ea40b265e44461c60e50f093968e80bf1f0d601b18ad",
+    "apps/tutor/room-captions.ts": "f1f9484d5e3661bdd10363e2b99d0d403ad4256ac73a1f9071fe54bde15e2056",
+    "apps/web/src/speech.tsx": "777c0f28c6c984352c5ddc774b3e2ca7f2c7b8e1c67d215d6cdb9065975c74e6",
+    "packages/runtime/pcm-wav.ts": "da75a03923b6063dfabbe50ecba43cd206b1fdc353ec817a1c4f9beee89f8830",
+    "packages/contracts/errors.ts": "2b46d8ffce2bc1e82a34a922ec117055e4311b6490670d9780e1b6edda795d97",
+    "tests/pronunciation-production.test.ts": "225680a11771ebffd74f506b19a7a7206830378342654662e865b9ec334bc6a6",
+    "tests/native/pronunciation-production.mts": "63af9a313d2e10452c94ac0110dc22500544f699dcf76826fef3024cec41f072"
+  },
+  "open": [
+    "Actual Azure access, chosen region/retention/financial policy and human pronunciation quality/calibration",
+    "Separate production saved-speaking recognition provider remains unchanged",
+    "Global currency budget, distributed fairness/concurrency and unknown upstream replay outcomes",
+    "P09/P10physical fullscreen/IME/camera/mic/permissions/TURN",
+    "N05/P11/Eand full platform release"
+  ],
+  "sources": [
+    "https://learn.microsoft.com/en-us/azure/ai-services/speech-service/rest-speech-to-text-short"
+  ],
+  "rawEvidence": ".data/pronunciation-production-20261024 (ignored)"
+}

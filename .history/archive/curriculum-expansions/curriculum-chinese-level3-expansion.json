@@ -1,0 +1,456 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-3",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-3.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "c86204d6b028c3a6cc2ccfdf711f86566803ae80a9b34010a055408556e0cd4c",
+  "originalLessons": 10,
+  "additionalLessons": 10,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 20,
+  "questions": 70,
+  "productiveTasks": 30,
+  "lessons": [
+    {
+      "id": "zh-3-11",
+      "position": 11,
+      "title": {
+        "vi": "Đọc tin thuê phòng và hỏi phần còn thiếu",
+        "en": "Clarifying a room notice",
+        "zh": "读租房通知并问清未说明的事"
+      },
+      "hanCharacters": 255,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tách thông tin đã ghi và điều cần hỏi thêm trong tin thuê.",
+          "en": "Separate stated rental information from terms needing clarification.",
+          "zh": "区分通知已写信息和仍需询问的条件。"
+        },
+        {
+          "vi": "Hỏi chi phí và thời hạn bằng 是否、至少 mà không tự suy.",
+          "en": "Clarify costs and duration with 是否 and 至少 without inventing terms.",
+          "zh": "用是否、至少询问费用和期限，不自行补出条件。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "水电费是否包括在房租里？"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我看完房再决定。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "水电费是否包括在房租里？",
+          "notation": "shuǐ diàn fèi shì fǒu bāo kuò zài fáng zū lǐ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-3-12",
+      "position": 12,
+      "title": {
+        "vi": "Đã thử nhưng chưa làm được",
+        "en": "Explaining an unsuccessful attempt",
+        "zh": "说明试过但没成功的事"
+      },
+      "hanCharacters": 241,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Dùng bổ ngữ kết quả tách hành động đã thử với kết quả đạt được.",
+          "en": "Use result complements to distinguish an attempted action from its outcome.",
+          "zh": "用结果补语区分做过动作和取得结果。"
+        },
+        {
+          "vi": "Kể ba lần thử đúng lý do và bằng chứng kết quả.",
+          "en": "Retell three attempts with their causes and evidence of the outcome.",
+          "zh": "按顺序说明三次尝试的原因和结果依据。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "报告写完了，可是还没交成。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我把提交编号记下来了。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "报告写完了，可是还没交成。",
+          "notation": "bào gào xiě wán le kě shì hái méi jiāo chéng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-3-13",
+      "position": 13,
+      "title": {
+        "vi": "Đọc quảng cáo cùng hai nhận xét",
+        "en": "Comparing an advert and two comments",
+        "zh": "比较广告和两条使用评价"
+      },
+      "hanCharacters": 256,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Gán nhận định cho đúng quảng cáo hay người nhận xét.",
+          "en": "Attribute each claim to the advert or the correct customer.",
+          "zh": "把说法归给广告或正确的评价者。"
+        },
+        {
+          "vi": "Nêu giới hạn khi hai trải nghiệm có điều kiện khác nhau.",
+          "en": "Explain limits when experiences use different conditions.",
+          "zh": "说明两次体验条件不同带来的限制。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "二百克是空杯的重量。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "两次体验的条件不一样。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "二百克是空杯的重量，不是装满后的重量。",
+          "notation": "èr bǎi kè shì kōng bēi de zhòng liàng bù shì zhuāng mǎn hòu de zhòng liàng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-3-14",
+      "position": 14,
+      "title": {
+        "vi": "Nêu ý kiến và thừa nhận ngoại lệ",
+        "en": "An opinion with an exception",
+        "zh": "表达意见并承认例外"
+      },
+      "hanCharacters": 262,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nêu lập trường kèm lý do và giới hạn phạm vi.",
+          "en": "State a position with a reason and a clear scope.",
+          "zh": "表达立场、理由及适用范围。"
+        },
+        {
+          "vi": "Thừa nhận ngoại lệ và sửa đề xuất cho nhu cầu khác.",
+          "en": "Acknowledge an exception and refine a proposal for another need.",
+          "zh": "承认例外，按不同需要调整建议。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我反对的是影响别人。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "需要接电话，就暂时出去。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "我反对的是影响别人，不是所有手机用途。",
+          "notation": "wǒ fǎn duì de shì yǐng xiǎng bié rén bù shì suǒ yǒu shǒu jī yòng tú"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-3-15",
+      "position": 15,
+      "title": {
+        "vi": "Kể sự việc, tách điều biết và đoán",
+        "en": "Events, observations and guesses",
+        "zh": "按顺序说事实并区分猜测"
+      },
+      "hanCharacters": 264,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Kể thứ tự bằng mốc giờ và điều trực tiếp quan sát.",
+          "en": "Retell a sequence using times and direct observations.",
+          "zh": "用时间和直接观察到的事复述经过。"
+        },
+        {
+          "vi": "Gắn nhãn 猜、没看清 cho điều chưa xác nhận.",
+          "en": "Mark unconfirmed information with 猜 and 没看清.",
+          "zh": "用猜、没看清标明尚未确认的信息。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我没看清他拿了什么。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "这只是猜测，还没有确认。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "我没看清他拿了什么，所以还不能确定。",
+          "notation": "wǒ méi kàn qīng tā ná le shén me suǒ yǐ hái bù néng què dìng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-3-16",
+      "position": 16,
+      "title": {
+        "vi": "Tóm tắt buổi chia sẻ cho bạn vắng",
+        "en": "Summarizing a talk for an absent classmate",
+        "zh": "为缺席同学概括短讲"
+      },
+      "hanCharacters": 285,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tóm tắt nhiệm vụ, hạn và yêu cầu thay vì lặp nguyên văn.",
+          "en": "Summarize the task, timing and requirements instead of repeating verbatim.",
+          "zh": "概括任务、时间和要求，而不是逐字重复。"
+        },
+        {
+          "vi": "Báo điều không nhớ rõ bằng 还没确认 thay vì tự điền.",
+          "en": "Use 还没确认 for uncertain recall instead of filling a gap.",
+          "zh": "用还没确认说明记忆不清，不自行补全。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "展示不能超过五分钟。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "打印要求还没有确认。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "展示不超过五分钟，打印要求还没确认。",
+          "notation": "zhǎn shì bù chāo guò wǔ fēn zhōng dǎ yìn yāo qiú hái méi què rèn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-3-17",
+      "position": 17,
+      "title": {
+        "vi": "Đọc quy trình dịch vụ và tìm bước thiếu",
+        "en": "Finding a missing step in a service process",
+        "zh": "读服务流程并找出漏掉的步骤"
+      },
+      "hanCharacters": 271,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đối chiếu hành động với quy trình để tìm bước còn thiếu.",
+          "en": "Compare actions with a procedure to locate an omitted step.",
+          "zh": "对照操作与流程，找出缺少的一步。"
+        },
+        {
+          "vi": "Dùng 才说明 điều kiện phải xong trước khi mang đồ đi.",
+          "en": "Use 才 to express the condition required before taking an item.",
+          "zh": "用才说明带走物品前须完成的条件。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我还要填写编号和日期。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "双方确认后才可以带走。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "双方确认后才可以带走，归还时也要检查。",
+          "notation": "shuāng fāng què rèn hòu cái kě yǐ dài zǒu guī huán shí yě yào jiǎn chá"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-3-18",
+      "position": 18,
+      "title": {
+        "vi": "Hẹn học với cam kết có điều kiện",
+        "en": "Negotiating a conditional study plan",
+        "zh": "用有条件的承诺商量学习时间"
+      },
+      "hanCharacters": 265,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Tách lời hẹn chắc với đề xuất chứa 如果.",
+          "en": "Separate a confirmed appointment from a proposal containing 如果.",
+          "zh": "区分确定约定与带如果的建议。"
+        },
+        {
+          "vi": "Chốt giờ chung, cách xác nhận và lịch dự phòng rõ ràng.",
+          "en": "Confirm a shared time, confirmation method and clear additional option.",
+          "zh": "明确共同时间、确认办法和额外安排。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "周六加练还需要确认。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "收到回复以后再出发。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "周六加练需再确认，周日十点正式练习。",
+          "notation": "zhōu liù jiā liàn xū zài què rèn zhōu rì shí diǎn zhèng shì liàn xí"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-3-19",
+      "position": 19,
+      "title": {
+        "vi": "Viết phản ánh kèm yêu cầu cụ thể",
+        "en": "A practical complaint with a specific request",
+        "zh": "说明问题并提出具体处理请求"
+      },
+      "hanCharacters": 276,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Viết phản ánh gồm lựa chọn ban đầu, sai khác và yêu cầu.",
+          "en": "Compose a complaint with the order, discrepancy and requested remedy.",
+          "zh": "写清原选择、实际差异和希望的处理办法。"
+        },
+        {
+          "vi": "Hỏi chi tiết còn thiếu mà không coi lời hẹn trả lời là đã xác nhận.",
+          "en": "Ask about missing details without treating a promised reply as confirmation.",
+          "zh": "询问缺失细节，不把答应回复当成已经确认。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "收到的是灰色，请换成蓝色中号。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请先说明地址和运费安排。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "请换成蓝色中号，并说明寄回的办法。",
+          "notation": "qǐng huàn chéng lán sè zhōng hào bìng shuō míng jì huí de bàn fǎ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-3-20",
+      "position": 20,
+      "title": {
+        "vi": "Ghép hai thông báo thành kế hoạch hành động",
+        "en": "An action summary from two notices",
+        "zh": "综合两则通知形成行动摘要"
+      },
+      "hanCharacters": 296,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tổng hợp giờ, nơi và giấy xác nhận từ hai nguồn ngắn.",
+          "en": "Integrate timing, location and confirmation requirements from two short sources.",
+          "zh": "综合两个短来源中的时间、地点和确认要求。"
+        },
+        {
+          "vi": "Giữ khoảng đệm khi nguồn nói 约 và tách đổi phòng với hoãn giờ.",
+          "en": "Allow a margin for 约 and distinguish a room change from a delay.",
+          "zh": "看到约时留出余量，区分换教室与延期。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "课程换教室，但时间不变。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "我们九点二十分在西出口会合。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "九点四十五分签到，十点在乙教室开课。",
+          "notation": "jiǔ diǎn sì shí wǔ fēn qiān dào shí diǎn zài yǐ jiào shì kāi kè"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

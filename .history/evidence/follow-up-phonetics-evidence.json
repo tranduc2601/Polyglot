@@ -1,0 +1,72 @@
+{
+  "status": "complete",
+  "task": "P03",
+  "base": "28264d9a78679214464a9b7bab8191a02e998099",
+  "codeCommit": "2592dc2",
+  "fullSource": {
+    "status": "passed",
+    "passed": 178,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 173804.6057
+  },
+  "nativeBrowser": {
+    "passed": 36,
+    "failed": 0,
+    "skipped": 0,
+    "duration": "3.4m"
+  },
+  "legacyWorkComponents": {
+    "passed": 28,
+    "failed": 0,
+    "skipped": 0,
+    "duration": "1.1m"
+  },
+  "typecheckExit": 0,
+  "buildExit": 0,
+  "buildIntegrity": {
+    "verifiedAt": "2026-10-18T01:35:54.262986+00:00",
+    "manifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+    "sourceAssets": 3267,
+    "referencedPublicBuildGitFiles": 6535,
+    "bytes": 1912998125,
+    "nonAudioPublicBuildFiles": 108,
+    "audioChanged": false,
+    "privateDataTracked": false
+  },
+  "curriculumAudit": {
+    "verifiedAt": "2026-10-18T01:35:51.602Z",
+    "canonicalLessons": 169,
+    "exactCurrentRevisions": 169,
+    "exactWritingHistory": 169,
+    "pronunciationItems": 315,
+    "annotations": 2266,
+    "readOnly": true
+  },
+  "screenshots": {
+    "phonetics-en-375.png": "8aac7a83e65e685414d750324759ffe8fed5dfed8da46e0306778da02753576c",
+    "phonetics-sentence-375.png": "2c51b88b567d64b702b2055b89974e3b29991e7d657f84c10a5b74423ffaa724",
+    "phonetics-zh-375.png": "ba6a6b945fbe65e616e6dc3bda2bcca5a669283e7b28f74b75f52302d299a111"
+  },
+  "scope": [
+    "315 pronunciation sources across169 canonical lessons",
+    "2266 source-aligned word/character spans",
+    "NFC exact-text SHA256 and UTF16 span validation",
+    "Nullable enrollment preference inherits old disabled pinyin choice",
+    "Exam/ranked question field projection tested against injected legacy snapshot hints",
+    "Native375px and320px at200% root text size; independent locale/reload persistence and failed-save rollback"
+  ],
+  "limits": [
+    "Broad authored General American citation forms; not all dialectal and connected-speech variants",
+    "Pinyin preserves authored lexical/surface tone choices; coaching explains connected tone changes",
+    "Native browser software rendering; browser-protocol touch/composition tests, not physical device, OS IME, human AT or production capacity certification",
+    "Public study lessons remain public; hint-free exam DTO is not a claim to prevent outside research"
+  ],
+  "verifiedAt": "2026-10-18T01:43:54.833816+00:00",
+  "firstSourceRun": {
+    "passed": 177,
+    "failed": 1,
+    "cause": "Static curriculum version expectation; fixture now verifies preserved canonical and subsequent editor revisions",
+    "focusedRepairPassed": 2
+  }
+}
