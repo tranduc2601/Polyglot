@@ -1,57 +1,92 @@
 {
-  "schemaVersion": 1,
-  "releaseTag": "assets-v1.0.0",
-  "defaultBaseUrl": "https://github.com/tranduc2601/Polyglot/releases/download/assets-v1.0.0",
-  "bundles": [
-    {
-      "id": "vault-testbank",
-      "filename": "polyglot-vault-testbank-v1.tar.zst",
-      "sha256": "fe10b375bc15f092b759d8da4dbe3ef08a852eb39b6f63cc164d545849de4c4e",
-      "bytes": 37139676,
-      "targetDir": "data",
-      "extractFormat": "tar.zst",
-      "requiredFor": ["vault", "testbank"],
-      "sentinels": ["vault/catalog.json", "testbank/index.json", "testbank-errata/overlay.json"]
-    },
-    {
-      "id": "audio-opus",
-      "filename": "polyglot-audio-opus-v1.tar.zst",
-      "sha256": "8199e44ddac7efbc213ce711b32045af0e345dfe6cc71458dd42282cab245c3e",
-      "bytes": 307722164,
-      "targetDir": "apps/web/public",
-      "extractFormat": "tar.zst",
-      "requiredFor": ["audio"],
-      "profile": "opus",
-      "sentinels": [
-        "audio/manifest.json",
-        "audio-compressed/audio-compressed-manifest.json"
-      ]
-    },
-    {
-      "id": "audio-wav-en",
-      "filename": "polyglot-audio-wav-en-v1.tar.zst",
-      "sha256": "85670c5827e8b74fdd758a96f0b8ecca13e5e3081357916295d1d1c621db4305",
-      "bytes": 1113309328,
-      "targetDir": "apps/web/public",
-      "extractFormat": "tar.zst",
-      "optional": true,
-      "requiredFor": ["audio-wav"],
-      "sentinels": [
-        "audio/en/8fbfc5583e66d798f54430ae33ccae652e4b30c21cbaf64393a12cd3d949ca0a.wav"
-      ]
-    },
-    {
-      "id": "audio-wav-zh",
-      "filename": "polyglot-audio-wav-zh-v1.tar.zst",
-      "sha256": "70efffe02c32aca414b476162d016fa24cc2a626e5c97579c29f61dd3193c658",
-      "bytes": 1503266454,
-      "targetDir": "apps/web/public",
-      "extractFormat": "tar.zst",
-      "optional": true,
-      "requiredFor": ["audio-wav"],
-      "sentinels": [
-        "audio/zh/b5ab714dee7fb8b226c243f5d15e9294a5887290311e11009c1e18a9460c4af0.wav"
-      ]
-    }
-  ]
+    "schemaVersion":  1,
+    "releaseTag":  "assets-v1.0.0",
+    "defaultBaseUrl":  "https://github.com/tranduc2601/Polyglot/releases/download/assets-v1.0.0",
+    "bundles":  [
+                    {
+                        "id":  "vault-testbank",
+                        "filename":  "polyglot-vault-testbank-v1.tar.zst",
+                        "sha256":  "fe10b375bc15f092b759d8da4dbe3ef08a852eb39b6f63cc164d545849de4c4e",
+                        "bytes":  37139676,
+                        "targetDir":  "data",
+                        "extractFormat":  "tar.zst",
+                        "requiredFor":  [
+                                            "vault",
+                                            "testbank"
+                                        ],
+                        "sentinels":  [
+                                          "vault/catalog.json",
+                                          "testbank/index.json",
+                                          "testbank-errata/overlay.json"
+                                      ]
+                    },
+                    {
+                        "id":  "audio-opus",
+                        "filename":  "polyglot-audio-opus-v1.tar.zst",
+                        "sha256":  "8199e44ddac7efbc213ce711b32045af0e345dfe6cc71458dd42282cab245c3e",
+                        "bytes":  307722164,
+                        "targetDir":  "apps/web/public",
+                        "extractFormat":  "tar.zst",
+                        "requiredFor":  [
+                                            "audio"
+                                        ],
+                        "profile":  "opus",
+                        "sentinels":  [
+                                          "audio/manifest.json",
+                                          "audio-compressed/audio-compressed-manifest.json"
+                                      ]
+                    },
+                    {
+                        "id":  "audio-wav-en",
+                        "filename":  "polyglot-audio-wav-en-v1.tar.zst",
+                        "sha256":  "85670c5827e8b74fdd758a96f0b8ecca13e5e3081357916295d1d1c621db4305",
+                        "bytes":  1113309328,
+                        "targetDir":  "apps/web/public",
+                        "extractFormat":  "tar.zst",
+                        "optional":  true,
+                        "requiredFor":  [
+                                            "audio-wav"
+                                        ],
+                        "sentinels":  [
+                                          "audio/en/8fbfc5583e66d798f54430ae33ccae652e4b30c21cbaf64393a12cd3d949ca0a.wav"
+                                      ]
+                    },
+                    {
+                        "id":  "audio-wav-zh",
+                        "filename":  "polyglot-audio-wav-zh-v1.tar.zst",
+                        "sha256":  "70efffe02c32aca414b476162d016fa24cc2a626e5c97579c29f61dd3193c658",
+                        "bytes":  1503266454,
+                        "targetDir":  "apps/web/public",
+                        "extractFormat":  "tar.zst",
+                        "optional":  true,
+                        "requiredFor":  [
+                                            "audio-wav"
+                                        ],
+                        "sentinels":  [
+                                          "audio/zh/b5ab714dee7fb8b226c243f5d15e9294a5887290311e11009c1e18a9460c4af0.wav"
+                                      ]
+                    },
+                    {
+                        "id":  "pets-master",
+                        "filename":  "polyglot-pets-master-v1.tar.zst",
+                        "sha256":  "68e15a22a724a0d4170a46dd62740f8f5382539ac3a99dcc8971f973fcb757aa",
+                        "bytes":  100928295,
+                        "targetDir":  "apps/web/public/pets",
+                        "extractFormat":  "tar.zst",
+                        "requiredFor":  [
+                                            "pets"
+                                        ],
+                        "sentinels":  [
+                                          "models/astra_fox_adult_v8_master.glb",
+                                          "models/astra_fox_hatchling_v8_master.glb",
+                                          "models/celestial_owl_adult_v8_master.glb",
+                                          "models/celestial_owl_hatchling_v8_master.glb",
+                                          "models/dragon_dark_emperor_v8_master.glb",
+                                          "models/ink_dragon_adult_v8_master.glb",
+                                          "models/ink_dragon_hatchling_v8_master.glb",
+                                          "2d/dark_emperor_dragon.png",
+                                          "3d/dark_emperor_dragon.png"
+                                      ]
+                    }
+                ]
 }

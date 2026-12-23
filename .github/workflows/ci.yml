@@ -60,6 +60,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run assets:sync -- --only=pets
       - run: npm run test:ci
 
   postgres-18-native:

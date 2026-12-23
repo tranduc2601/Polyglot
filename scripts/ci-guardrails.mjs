@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { runDocsCheck } from "./docs-check.mjs";
 
 const FORBIDDEN_TRACKED_PREFIXES = [
   ".data/",
@@ -136,12 +137,20 @@ export async function runCiGuardrails(repoRoot = ".") {
     }
   }
 
+  // 6. Documentation integrity check (broken links, paths, orphans, lifecycle metadata, OpenAPI parity)
+  const docsReport = await runDocsCheck(root);
+  if (!docsReport.ok) {
+    errors.push(...docsReport.errors);
+  }
+
   return {
     ok: errors.length === 0,
     checkedAt: new Date().toISOString(),
     trackedFiles: tracked.length,
     scannedSources,
     scannedTests,
+    checkedDocs: docsReport.checkedDocs,
+    checkedOpenApiRoutes: docsReport.checkedRoutes,
     warnings,
     errors,
   };
