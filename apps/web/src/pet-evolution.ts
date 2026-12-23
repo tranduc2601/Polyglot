@@ -168,6 +168,13 @@ export function speciesLoreSubtitle(species: PetSpecies, tierIndex: number, loca
         ? `${tier.labels.zh} · 墨玉游龙`
         : `${tier.labels.en} · Jade Ink Dragon`;
   }
+  if (species === "dark_emperor_dragon") {
+    return locale === "vi"
+      ? `${tier.labels.vi} · Hắc Đế Long`
+      : locale === "zh"
+        ? `${tier.labels.zh} · 暗黑帝龙`
+        : `${tier.labels.en} · Dark Emperor Dragon`;
+  }
   return locale === "vi"
     ? `${tier.labels.vi} · Cú Thiên Văn`
     : locale === "zh"

@@ -26,10 +26,13 @@ test("TRUE3D-01: pet-assets exposes canonical GLB paths, heights, and non-amber 
       assert.equal(FORBIDDEN_AMBER_HEXES.has(val), false, `Forbidden amber hex 0x${val.toString(16)} in ${species}`);
     }
     for (const stage of PET_STAGES) {
-      assert.equal(
-        PetAssets.getPetModelPath(species, stage),
-        `/pets/models/${species}-${stage}.glb`,
-      );
+      const expectedPath =
+        species === "dark_emperor_dragon"
+          ? "/pets/models/dragon_dark_emperor_v8_master.glb"
+          : stage === "egg"
+            ? `/pets/models/${species}-egg.glb`
+            : `/pets/models/${species}_${stage === "hatchling" ? "hatchling" : "adult"}_v8_master.glb`;
+      assert.equal(PetAssets.getPetModelPath(species, stage), expectedPath);
       assert.ok(PetAssets.PET_MODEL_HEIGHT_BY_STAGE[stage] >= 1.2);
     }
   }
@@ -179,13 +182,16 @@ interface ManifestModelEntry {
   depth: number;
   minY: number;
   extensionsUsed: string[];
+  qualityTier?: "master" | "standard";
+  animations?: string[];
 }
 
 function readAndAssertCspGlb(modelsDir: string, key: string, meta: ManifestModelEntry): Buffer {
   const filePath = path.join(modelsDir, meta.file);
   assert.equal(fs.existsSync(filePath), true, `Missing GLB file ${meta.file} for ${key}`);
   const buf = fs.readFileSync(filePath);
-  assert.ok(buf.byteLength <= 1_600_000, `${meta.file} exceeds 1.6 MB budget: ${buf.byteLength}`);
+  const maxBytes = meta.qualityTier === "master" ? 20_000_000 : 1_600_000;
+  assert.ok(buf.byteLength <= maxBytes, `${meta.file} exceeds ${maxBytes} B budget: ${buf.byteLength}`);
   assert.equal(buf.readUInt32LE(0), 0x46546c67, `${meta.file} missing glTF magic`);
   assert.equal(buf.readUInt32LE(4), 2, `${meta.file} is not glTF v2`);
 
@@ -196,10 +202,16 @@ function readAndAssertCspGlb(modelsDir: string, key: string, meta: ManifestModel
   const gltf = JSON.parse(buf.subarray(20, 20 + chunkLen).toString("utf8")) as {
     extensionsUsed?: string[];
     extensionsRequired?: string[];
-    images?: Array<{ uri?: string }>;
+    images?: Array<{ uri?: string; bufferView?: number }>;
+    textures?: Array<{ source?: number }>;
+    bufferViews?: Array<{ byteLength?: number }>;
     buffers?: Array<{ uri?: string }>;
+    materials?: Array<{ emissiveTexture?: { index?: number }; pbrMetallicRoughness?: unknown }>;
+    skins?: Array<{ joints?: number[] }>;
+    animations?: Array<{ name?: string }>;
   };
 
+  assert.equal((gltf.extensionsUsed ?? []).length, 0, `${meta.file} has non-empty glTF extensionsUsed`);
   for (const ext of [...(gltf.extensionsUsed ?? []), ...(gltf.extensionsRequired ?? [])]) {
     assert.equal(FORBIDDEN_GLTF_EXTENSIONS.has(ext), false, `${meta.file} contains forbidden extension ${ext}`);
   }
@@ -211,6 +223,25 @@ function readAndAssertCspGlb(modelsDir: string, key: string, meta: ManifestModel
   }
   assert.ok(meta.height >= 1.2, `${meta.file} height invalid: ${meta.height}`);
   assert.ok(Math.abs(meta.minY) <= 0.002, `${meta.file} minY not grounded at 0: ${meta.minY}`);
+
+  if (meta.qualityTier === "master") {
+    assert.ok((gltf.materials ?? []).length >= 1, `${meta.file} missing PBR materials`);
+    const emissiveMat = (gltf.materials ?? []).find((m) => Boolean(m.emissiveTexture));
+    assert.ok(emissiveMat, `${meta.file} master model must preserve emissiveTexture`);
+    const texIdx = emissiveMat.emissiveTexture?.index;
+    const imgIdx = typeof texIdx === "number" ? gltf.textures?.[texIdx]?.source : undefined;
+    const bvIdx = typeof imgIdx === "number" ? gltf.images?.[imgIdx]?.bufferView : undefined;
+    const bvBytes = typeof bvIdx === "number" ? gltf.bufferViews?.[bvIdx]?.byteLength ?? 0 : 0;
+    assert.ok(bvBytes > 100, `${meta.file} master emissiveTexture bufferView is unexpectedly empty (${bvBytes} B)`);
+    assert.ok(
+      (gltf.skins ?? []).some((s) => (s.joints ?? []).length >= 15),
+      `${meta.file} master model must preserve skeletal rig`,
+    );
+    const clipNames = (gltf.animations ?? []).map((a) => a.name ?? "");
+    for (const reqClip of ["Idle", "Pet", "Play"]) {
+      assert.ok(clipNames.includes(reqClip), `${meta.file} missing required animation clip ${reqClip}`);
+    }
+  }
   return buf;
 }
 
@@ -273,7 +304,7 @@ test("TRUE3D-05: PetCompanion3D renders cleanly under SSR, obeys static craft ru
   spatialAudio.playPetEvolveSound();
 });
 
-test("TRUE3D-06: all 12 canonical species x stage volumetric GLBs exist in manifest and pass strict glTF 2.0 / CSP / size / grounding invariants", () => {
+test("TRUE3D-06: all 16 canonical species x stage volumetric GLBs exist in manifest and pass strict glTF 2.0 / CSP / size / grounding invariants", () => {
   const modelsDir = path.join(process.cwd(), "apps/web/public/pets/models");
   const manifestPath = path.join(modelsDir, "manifest.json");
   assert.equal(fs.existsSync(manifestPath), true, "Missing models/manifest.json");
@@ -285,22 +316,32 @@ test("TRUE3D-06: all 12 canonical species x stage volumetric GLBs exist in manif
   assert.equal(manifest.version, 1);
 
   const expectedTotal = PET_SPECIES.length * PET_STAGES.length;
-  assert.equal(expectedTotal, 12);
+  assert.equal(expectedTotal, 16);
 
   for (const species of PET_SPECIES) {
     for (const stage of PET_STAGES) {
       const key = `${species}-${stage}`;
       const meta = manifest.models?.[key];
       assert.ok(meta, `Manifest missing canonical model ${key}`);
-      assert.equal(meta.file, `${key}.glb`, `Unexpected filename for ${key}: ${meta.file}`);
+      const expectedFile =
+        species === "dark_emperor_dragon"
+          ? "dragon_dark_emperor_v8_master.glb"
+          : stage === "egg"
+            ? `${species}-egg.glb`
+            : `${species}_${stage === "hatchling" ? "hatchling" : "adult"}_v8_master.glb`;
+      assert.equal(meta.file, expectedFile, `Unexpected filename for ${key}: ${meta.file}`);
       const buf = readAndAssertCspGlb(modelsDir, key, meta);
       assert.ok(buf.byteLength >= 100_000, `${key}.glb unexpectedly small: ${buf.byteLength}`);
       assert.equal(meta.bytes, buf.byteLength, `Manifest byte count mismatch for ${key}`);
       assert.ok(meta.triangles >= 5000, `${key}.glb triangle count too low: ${meta.triangles}`);
-      assert.ok(
-        Math.abs(meta.height - PetAssets.PET_MODEL_HEIGHT_BY_STAGE[stage]) <= 0.02,
-        `${key}.glb height ${meta.height} does not match canonical ${PetAssets.PET_MODEL_HEIGHT_BY_STAGE[stage]}`,
-      );
+      if (meta.qualityTier !== "master") {
+        assert.ok(
+          Math.abs(meta.height - PetAssets.PET_MODEL_HEIGHT_BY_STAGE[stage]) <= 0.02,
+          `${key}.glb height ${meta.height} does not match canonical ${PetAssets.PET_MODEL_HEIGHT_BY_STAGE[stage]}`,
+        );
+      } else {
+        assert.ok(meta.height >= 1.5, `${key}.glb master height invalid: ${meta.height}`);
+      }
       assert.ok(Array.isArray(meta.extensionsUsed) && meta.extensionsUsed.length === 0, `${key}.glb has non-empty extensionsUsed`);
     }
   }

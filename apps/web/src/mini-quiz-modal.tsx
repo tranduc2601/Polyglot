@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle, Sparkle, X } from "@phosphor-icons/react";
 import type { LessonSummary, Locale } from "../../../packages/contracts/index.js";
 import { buildMiniQuizForLessons } from "../../../packages/contracts/learner-progression.js";
@@ -58,6 +58,32 @@ export function MiniQuizModal({
       setFinished(true);
     }
   };
+
+  useEffect(() => {
+    if (!open || questions.length === 0) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (finished) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          onClose();
+        }
+        return;
+      }
+      if (selected === null && current) {
+        const idx = ["1", "2", "3", "4"].indexOf(e.key);
+        if (idx >= 0 && idx < current.options.length) {
+          e.preventDefault();
+          submitAnswer(idx);
+        }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        nextQuestion();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, finished, selected, step, current?.options.length]);
 
   return (
     <AccessibleModal

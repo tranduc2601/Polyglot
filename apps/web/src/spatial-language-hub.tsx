@@ -4,7 +4,6 @@ import { useApp } from "./context.js";
 import {
   ArrowsClockwise,
   Cube,
-  Eye,
   SpeakerHigh,
   Compass,
   Planet,
@@ -34,7 +33,6 @@ export function SpatialLanguageHub({
   const [activeFocus, setActiveFocus] = useState<LanguageFocus>(initialFocus);
   const [autoRotate, setAutoRotate] = useState(true);
   const [explodeRatio, setExplodeRatio] = useState(0.4);
-  const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const [webglError, setWebglError] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState(0);
   const [selectedNode, setSelectedNode] = useState<{
@@ -460,7 +458,7 @@ export function SpatialLanguageHub({
       prevPointerY = e.clientY;
 
       rootGroup.rotation.y += deltaX * 0.01;
-      rootGroup.rotation.x += deltaY * 0.01;
+      rootGroup.rotation.x = Math.max(-0.55, Math.min(0.55, rootGroup.rotation.x + deltaY * 0.01));
       loop.invalidate();
     };
 
@@ -508,6 +506,7 @@ export function SpatialLanguageHub({
     };
 
     const onWheel = (e: WheelEvent) => {
+      if (!isModal && !e.ctrlKey) return;
       e.preventDefault();
       targetCamPos.z = Math.max(8, Math.min(24, targetCamPos.z + e.deltaY * 0.015));
       loop.invalidate();
@@ -657,41 +656,81 @@ export function SpatialLanguageHub({
       refs.targetCamPos.set(0, 3.6, 19.2);
       refs.targetLookAt.set(0, -0.25, 0);
       setSelectedNode({
-        title: "Language Atlas 3D",
+        title: locale === "vi" ? "Bản đồ Ngôn ngữ 3D" : locale === "zh" ? "3D 多语语言图谱" : "Language Atlas 3D",
         ipa: "/'pɒliɡlɒt/",
-        meaning: "Không gian kết nối đa ngữ: Tiếng Việt • English • 中文",
+        meaning:
+          locale === "vi"
+            ? "Không gian kết nối đa ngữ: Tiếng Việt • English • 中文"
+            : locale === "zh"
+              ? "三语对比实验室：越南语 • 英语 • 中文"
+              : "Connected multilingual lab: Tiếng Việt • English • 中文",
         lang: "vi",
-        detail: "Tương tác ba chiều với thanh điệu, cấu trúc câu và phép phân tích bộ thủ Hán tự.",
+        detail:
+          locale === "vi"
+            ? "Tương tác ba chiều với thanh điệu, cấu trúc câu và phép phân tích bộ thủ Hán tự."
+            : locale === "zh"
+              ? "三维交互探索声调轮廓、重音节奏与汉字偏旁拆解。"
+              : "Interactive 3D exploration of pitch contours, word stress, and Hanzi radical decomposition.",
       });
     } else if (focus === "vi") {
       refs.targetCamPos.set(-6.0, 2.1, 7.8);
       refs.targetLookAt.set(-6.0, 0.9, 0);
       setSelectedNode({
-        title: "Thanh điệu Tiếng Việt (6 Cung Bậc)",
+        title: locale === "vi" ? "Thanh điệu Tiếng Việt (6 Cung Bậc)" : locale === "zh" ? "越南语六声调图谱" : "Vietnamese Six-Tone Profile",
         ipa: "[a] [á] [à] [ả] [ã] [ạ]",
-        meaning: "Hệ thống thanh điệu âm vực cao - trầm tạo giai điệu cho tiếng nói",
+        meaning:
+          locale === "vi"
+            ? "Hệ thống thanh điệu âm vực cao - trầm tạo giai điệu cho tiếng nói"
+            : locale === "zh"
+              ? "高低抑扬的六个独立声调决定词汇语义"
+              : "Six contrastive pitch & voice-quality contours distinguishing syllable meaning",
         lang: "vi",
-        detail: "Mỗi thanh điệu mang đường cong cao độ (F0 contour) đặc thù biểu thị ý nghĩa độc lập.",
+        detail:
+          locale === "vi"
+            ? "Mỗi thanh điệu mang đường cong cao độ (F0 contour) đặc thù biểu thị ý nghĩa độc lập."
+            : locale === "zh"
+              ? "每个声调拥有独特的 F0 音高曲线与发声态。"
+              : "Each tone follows a distinct fundamental frequency (F0) contour across the syllable.",
       });
     } else if (focus === "en") {
       refs.targetCamPos.set(0, 2.0, 7.8);
       refs.targetLookAt.set(0, 0, 0);
       setSelectedNode({
-        title: "English Linguistic Core",
+        title: locale === "vi" ? "Trọng tâm Ngữ âm Tiếng Anh" : locale === "zh" ? "英语重音与语调核心" : "English Linguistic Core",
         ipa: "/ˈɪŋɡlɪʃ ˈsɪntæks/",
-        meaning: "Stress-timed rhythm, Germanic roots, and Greek-Latin prefixes",
+        meaning:
+          locale === "vi"
+            ? "Nhịp điệu theo trọng âm, gốc từ German & tiền tố Hy-La"
+            : locale === "zh"
+              ? "重音计时节奏与日耳曼/拉丁词根"
+              : "Stress-timed rhythm, Germanic roots, and Greek-Latin prefixes",
         lang: "en",
-        detail: "Vowel reduction (Schwa /ə/) and connected speech assimilation in real dialogue.",
+        detail:
+          locale === "vi"
+            ? "Hiện tượng giảm âm nguyên âm (Schwa /ə/) và nối âm tự nhiên trong hội thoại."
+            : locale === "zh"
+              ? "自然对话中的央元音弱读 (Schwa /ə/) 与连读同化。"
+              : "Vowel reduction (Schwa /ə/) and connected speech assimilation in real dialogue.",
       });
     } else if (focus === "zh" || focus === "explode") {
       refs.targetCamPos.set(5.85, 2.0, 7.8);
       refs.targetLookAt.set(5.85, 0.72, 0);
       setSelectedNode({
-        title: "Hán tự 3D: Bộ Ngôn 讠+ Ngũ 五 + Khẩu 口 = Ngữ 语",
+        title: locale === "vi" ? "Hán tự 3D: Bộ Ngôn 讠+ Ngũ 五 + Khẩu 口 = Ngữ 语" : locale === "zh" ? "3D 汉字拆解：讠+ 五 + 口 = 语" : "3D Hanzi: 讠+ 五 + 口 = 语",
         ipa: "/y²¹⁴/ (yǔ)",
-        meaning: "Phân rã không gian 3 chiều của cấu trúc chữ hình thanh",
+        meaning:
+          locale === "vi"
+            ? "Phân rã không gian 3 chiều của cấu trúc chữ hình thanh"
+            : locale === "zh"
+              ? "形声字声旁与形旁的三维结构拆解"
+              : "3D decomposition of phono-semantic Hanzi components",
         lang: "zh",
-        detail: "Bộ Ngôn chỉ ý nghĩa (lời nói), Ngũ chỉ âm đọc, Khẩu diễn tả cơ quan phát âm.",
+        detail:
+          locale === "vi"
+            ? "Bộ Ngôn chỉ ý nghĩa (lời nói), Ngũ chỉ âm đọc, Khẩu diễn tả cơ quan phát âm."
+            : locale === "zh"
+              ? "言字旁表意（言语），五与口组合构字记录音韵。"
+              : "Speech radical (讠) carries meaning while phonetic components anchor pronunciation.",
       });
     }
   };
@@ -700,11 +739,6 @@ export function SpatialLanguageHub({
   useEffect(() => {
     sceneRefs.current?.invalidate();
   }, [activeFocus, autoRotate, explodeRatio]);
-
-  const toggleCardFlip = (id: string) => {
-    spatialAudio.playClickSound();
-    setFlippedCards((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   return (
     <div className={`spatial-hub-wrapper ${isModal ? "spatial-hub-modal-mode" : ""}`}>
@@ -866,124 +900,6 @@ export function SpatialLanguageHub({
         <div className="canvas-instruction-pill" data-liquid-glass="pill">
           <Compass size={14} weight="bold" />
           <span>Kéo chuột để xoay 3D • Cuộn để phóng to</span>
-        </div>
-      </div>
-
-      {/* Interactive 3D Flip Flashcards Row */}
-      <div className="spatial-flashcards-grid">
-        {/* Flashcard 1: Tiếng Việt */}
-        <div
-          className={`flip-card-3d ${flippedCards["card-vi"] ? "flipped" : ""}`}
-          onClick={() => toggleCardFlip("card-vi")}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCardFlip("card-vi"); }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label="Thẻ lật 3D Tiếng Việt"
-        >
-          <div className="flip-card-inner">
-            <div className="flip-card-front">
-              <span className="card-lang-badge vi-badge">TIẾNG VIỆT</span>
-              <div className="glyph-3d-symbol">Trí</div>
-              <h5>Trí tuệ</h5>
-              <p className="card-phonetic">/ʈi³⁵ twe³²ˀ/</p>
-              <div className="flip-prompt">
-                <Eye size={14} />
-                <span>Nhấn để lật 3D xem ngữ nghĩa</span>
-              </div>
-            </div>
-            <div className="flip-card-back">
-              <span className="card-lang-badge vi-badge">PHÂN TÍCH THANH ĐIỆU</span>
-              <p className="card-definition">
-                <strong>Trí</strong>: Thanh sắc (cao độ 35). Khả năng hiểu biết sâu rộng.
-              </p>
-              <div className="tone-contour-visual">
-                <span className="tone-bar bar-low" />
-                <span className="tone-bar bar-mid" />
-                <span className="tone-bar bar-high" />
-              </div>
-              <small className="example-sentence">
-                "Học một ngày đàng, học một sàng trí khôn."
-              </small>
-            </div>
-          </div>
-        </div>
-
-        {/* Flashcard 2: English */}
-        <div
-          className={`flip-card-3d ${flippedCards["card-en"] ? "flipped" : ""}`}
-          onClick={() => toggleCardFlip("card-en")}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCardFlip("card-en"); }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label="Thẻ lật 3D English"
-        >
-          <div className="flip-card-inner">
-            <div className="flip-card-front">
-              <span className="card-lang-badge en-badge">ENGLISH</span>
-              <div className="glyph-3d-symbol">Break</div>
-              <h5>Breakthrough</h5>
-              <p className="card-phonetic">/ˈbreɪkˌθruː/</p>
-              <div className="flip-prompt">
-                <Eye size={14} />
-                <span>Nhấn để lật 3D xem nguồn gốc</span>
-              </div>
-            </div>
-            <div className="flip-card-back">
-              <span className="card-lang-badge en-badge">ETYMOLOGY & ROOTS</span>
-              <p className="card-definition">
-                Compound of <em>break</em> (OE brecan) + <em>through</em> (OE þurh).
-              </p>
-              <div className="tone-contour-visual">
-                <span className="tone-bar bar-stress" />
-                <span className="tone-bar bar-unstress" />
-              </div>
-              <small className="example-sentence">
-                "A significant breakthrough in spatial language models."
-              </small>
-            </div>
-          </div>
-        </div>
-
-        {/* Flashcard 3: Chinese */}
-        <div
-          className={`flip-card-3d ${flippedCards["card-zh"] ? "flipped" : ""}`}
-          onClick={() => toggleCardFlip("card-zh")}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCardFlip("card-zh"); }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label="Thẻ lật 3D 中文"
-        >
-          <div className="flip-card-inner">
-            <div className="flip-card-front">
-              <span className="card-lang-badge zh-badge">中文</span>
-              <div className="glyph-3d-symbol"><ruby>语<rt>yǔ</rt></ruby></div>
-              <h5>语言 (Ngữ ngôn)</h5>
-              <p className="card-phonetic">yǔ yán</p>
-              <div className="flip-prompt">
-                <Eye size={14} />
-                <span>Nhấn để lật 3D xem cấu trúc bộ thủ</span>
-              </div>
-            </div>
-            <div className="flip-card-back">
-              <span className="card-lang-badge zh-badge">BỘ THỦ HÌNH THANH</span>
-              <p className="card-definition">
-                <strong>语</strong>: Gồm bộ <em>Ngôn 讠</em> (ý niệm lời nói) kết hợp chữ <em>Ngô 吾</em> (ngũ 五 + khẩu 口).
-              </p>
-              <div className="tone-contour-visual">
-                <span className="tone-bar bar-zh3" />
-                <span className="tone-bar bar-zh2" />
-              </div>
-              <small className="example-sentence">
-                "学一门语言，打开一扇世界的窗。"
-              </small>
-            </div>
-          </div>
         </div>
       </div>
     </div>

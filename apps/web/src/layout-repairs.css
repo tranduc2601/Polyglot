@@ -3089,6 +3089,123 @@ details[open] .toggle-chevron {
   box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.25) !important;
 }
 
+.auth-field-group {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  text-align: left !important;
+}
+
+.auth-password-field {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.auth-password-field input {
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 12px 48px 12px 16px !important;
+  background: var(--input-bg, rgba(11, 18, 34, 0.72)) !important;
+  border: 1px solid var(--border-strong, rgba(96, 165, 250, 0.28)) !important;
+  border-radius: 12px !important;
+  color: var(--ink, #F8FAFC) !important;
+  font-size: 14.5px !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  transition: all 0.2s ease !important;
+}
+
+.auth-password-field input:focus {
+  border-color: var(--accent, #F43F5E) !important;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.25) !important;
+}
+
+.auth-field-label input[aria-invalid="true"],
+.auth-password-field input[aria-invalid="true"] {
+  border-color: var(--danger, #F43F5E) !important;
+}
+
+.auth-password-toggle {
+  position: absolute !important;
+  right: 6px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  color: var(--muted, #94A3B8) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  cursor: pointer !important;
+  transition: color 0.15s ease, background-color 0.15s ease !important;
+}
+
+.auth-password-toggle:hover {
+  transform: translateY(-50%) !important;
+  background: rgba(148, 163, 184, 0.16) !important;
+  color: var(--ink, #F8FAFC) !important;
+  box-shadow: none !important;
+}
+
+.auth-password-toggle:active {
+  transform: translateY(-50%) scale(0.95) !important;
+}
+
+.auth-password-toggle:focus-visible {
+  outline: 2px solid var(--accent, #F43F5E) !important;
+  outline-offset: 2px !important;
+  color: var(--ink, #F8FAFC) !important;
+}
+
+.auth-inline-error {
+  display: inline-flex !important;
+  align-items: flex-start !important;
+  gap: 6px !important;
+  margin: 2px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #FB7185 !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
+  text-align: left !important;
+}
+
+.auth-inline-error svg {
+  flex-shrink: 0 !important;
+  margin-top: 2px !important;
+}
+
+:root[data-theme="light"] .auth-inline-error,
+:root:not([data-theme="dark"]) .auth-inline-error {
+  color: #BE123C !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .auth-inline-error {
+    color: #FB7185 !important;
+  }
+}
+
 /* Self-declared Date of Birth Input */
 .auth-dob-label input[type="date"] {
   color-scheme: dark !important;
@@ -3097,12 +3214,21 @@ details[open] .toggle-chevron {
   letter-spacing: 0.05em !important;
 }
 :root[data-theme="light"] .auth-field-label input,
+:root[data-theme="light"] .auth-password-field input,
 :root[data-theme="light"] .auth-dob-label input[type="date"],
 :root[data-theme="light"] :is(input, select, textarea):not(.picker-control select) {
   background: var(--input-bg, #FFFFFF) !important;
   color: var(--text, #0A1124) !important;
   border-color: var(--border-strong, rgba(10, 17, 36, 0.22)) !important;
   color-scheme: light !important;
+}
+:root[data-theme="light"] .auth-password-toggle {
+  color: #475569 !important;
+}
+:root[data-theme="light"] .auth-password-toggle:hover,
+:root[data-theme="light"] .auth-password-toggle:focus-visible {
+  background: rgba(15, 23, 42, 0.08) !important;
+  color: #0A1124 !important;
 }
 :root[data-theme="light"] :is(input, textarea)::placeholder {
   color: var(--muted, #64748B) !important;

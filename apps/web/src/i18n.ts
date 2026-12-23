@@ -36,6 +36,11 @@ const copy = {
     name: "Tên hiển thị",
     email: "Email",
     password: "Mật khẩu",
+    confirmPassword: "Nhập lại mật khẩu",
+    confirmPasswordPlaceholder: "Nhập lại mật khẩu để xác nhận",
+    passwordMismatch: "Mật khẩu xác nhận không khớp.",
+    showPassword: "Hiện mật khẩu",
+    hidePassword: "Ẩn mật khẩu",
     dateOfBirth: "Ngày sinh",
     welcome: "Một chút mỗi ngày.",
     intro: "Học những điều vừa sức. Giữ lại những điều đã biết.",
@@ -169,6 +174,11 @@ const copy = {
     name: "Display name",
     email: "Email",
     password: "Password",
+    confirmPassword: "Confirm password",
+    confirmPasswordPlaceholder: "Re-enter password",
+    passwordMismatch: "Passwords do not match.",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     dateOfBirth: "Date of birth",
     welcome: "A little every day.",
     intro: "Learn at your level. Keep what you already know.",
@@ -299,6 +309,11 @@ const copy = {
     name: "显示名称",
     email: "Email",
     password: "密码",
+    confirmPassword: "确认密码",
+    confirmPasswordPlaceholder: "请再次输入密码",
+    passwordMismatch: "两次输入的密码不一致。",
+    showPassword: "显示密码",
+    hidePassword: "隐藏密码",
     dateOfBirth: "出生日期",
     welcome: "每天学一点。",
     intro: "从适合自己的程度开始，记住已经学会的内容。",
@@ -397,5 +412,5 @@ export const translator =
   (locale: Locale) =>
   (key: CopyKey): string =>
     copy[locale][key];
-export const text = (record: Record<string, string>, locale: string) =>
-  record[locale] ?? record.vi ?? record.en ?? Object.values(record)[0] ?? "";
+export const text = (record: Record<string, string> | undefined, locale: string) =>
+  record ? (record[locale] ?? record.vi ?? record.en ?? Object.values(record)[0] ?? "") : "";

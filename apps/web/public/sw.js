@@ -1,10 +1,17 @@
 // Polyglot Offline-First App Shell Service Worker
 // HARD SECURITY INVARIANT: Never cache authenticated API calls, testbanks, vault content, or user PII.
 
-const CACHE_VERSION = "polyglot-shell-v1";
+const CACHE_VERSION = "polyglot-shell-v3";
 const STATIC_FILES = new Set([
   "/site.webmanifest",
   "/favicon.svg",
+  "/favicons/favicon-light-32x32.png",
+  "/favicons/favicon-light-64x64.png",
+  "/favicons/favicon-dark-32x32.png",
+  "/favicons/favicon-dark-64x64.png",
+  "/apple-touch-icon.png",
+  "/icon-192.png",
+  "/icon-512.png",
   "/og-cover.svg",
   "/theme-init.js",
 ]);
@@ -43,6 +50,16 @@ self.addEventListener("fetch", (event) => {
 
   // 4. Network-only bypass for API, Testbank, and Vault endpoints (SEC-05 pre-submit privacy)
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/data/")) return;
+
+  // Navigation requests fall back to cached app shell when offline
+  if (request.mode === "navigate") {
+    event.respondWith(
+      fetch(request).catch(() =>
+        caches.match("/index.html").then((cached) => cached || caches.match("/").then((root) => root || new Response("Offline", { status: 503, statusText: "Offline" }))),
+      ),
+    );
+    return;
+  }
 
   // 5. Cache-first for immutable hashed Vite JS/CSS chunks (bounded LRU-like trim)
   if (url.pathname.startsWith("/assets/")) {

@@ -16,3 +16,20 @@ export function studyDays(serverTime: string, timeZone: string): string[] {
     return day.toISOString().slice(0, 10);
   });
 }
+
+export const DAILY_GOAL_LESSONS = 3;
+
+export function heatmapLevelColor(intensity: 0 | 1 | 2 | 3 | 4): string {
+  switch (intensity) {
+    case 4:
+      return "#059669";
+    case 3:
+      return "#10B981";
+    case 2:
+      return "#34D399";
+    case 1:
+      return "#A7F3D0";
+    default:
+      return "var(--border)";
+  }
+}

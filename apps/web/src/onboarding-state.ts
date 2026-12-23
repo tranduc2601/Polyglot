@@ -3,6 +3,7 @@ export type OnboardingMode = "zero_start" | "standard";
 export const ZERO_START_COURSE_IDS = new Set([
   "en-a0-survival",
   "zh-hsk0-survival",
+  "vi-a0-survival",
 ]);
 
 export const ZERO_START_UNLOCK_THRESHOLD = 5;

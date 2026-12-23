@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Locale } from "../../../packages/contracts/index.js";
 import type {
   AssistantScope,
@@ -66,9 +67,13 @@ export function StudyAssistant({
     revision = useRef(0),
     threadId = useRef<string | null>(null),
     pending = useRef<AssistantChat | null>(null);
-  const show = () => {
+  const show = (ev?: Event) => {
     revision.current++;
     focusOnOpen.current = true;
+    const prefill = (ev as CustomEvent<{ prompt?: string }> | undefined)?.detail?.prompt;
+    if (typeof prefill === "string" && prefill.trim()) {
+      setQuestion(prefill.trim().slice(0, 600));
+    }
     setEntries([]);
     setLoading(!publicMode);
     setOpen(true);
@@ -220,6 +225,23 @@ export function StudyAssistant({
       window.removeEventListener("polyglot.assessment-change", check);
     };
   }, [open, publicMode]);
+  useEffect(() => {
+    if (initialOpen) setOpen(true);
+  }, [initialOpen]);
+  useEffect(() => {
+    if (!open) return;
+    const onDocKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        focusOnOpen.current = false;
+        setOpen(false);
+        bubble.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", onDocKeyDown, true);
+    return () => document.removeEventListener("keydown", onDocKeyDown, true);
+  }, [open]);
   const close = () => {
     focusOnOpen.current = false;
     setOpen(false);
@@ -339,41 +361,29 @@ export function StudyAssistant({
       }
     }
   }
-  return (
-    <>
-      <button
-        ref={bubble}
-        type="button"
-        className="assistant-bubble"
-        aria-label={title}
-        aria-expanded={open}
-        aria-controls="lesson-assistant"
-        onClick={() => (open ? close() : show())}
-      >
-        <AppIcon name="message" size={24} color="currentColor" aria-hidden="true" />
-      </button>
-      {open && (
-        <div
-          ref={panel}
-          id="lesson-assistant"
-          className={`assistant-panel${viewport && viewport.bottom > 0 ? " assistant-keyboard" : ""}`}
-          role="dialog"
-          aria-label={title}
-          style={
-            viewport && viewport.bottom > 0
-              ? {
-                  bottom: viewport.bottom + 12,
-                  maxHeight: Math.max(120, viewport.height - 24),
-                }
-              : undefined
-          }
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              close();
+  const panelNode = open ? (
+    <div
+      ref={panel}
+      id="lesson-assistant"
+      className={`assistant-panel${viewport && viewport.bottom > 0 ? " assistant-keyboard" : ""}`}
+      role="dialog"
+      aria-label={title}
+      style={
+        viewport && viewport.bottom > 0
+          ? {
+              bottom: viewport.bottom + 12,
+              maxHeight: Math.max(120, viewport.height - 24),
             }
-          }}
-        >
+          : undefined
+      }
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }
+      }}
+    >
           <header className="chat-header">
             <div className="chat-header-info">
               <span className="chat-header-avatar" aria-hidden="true">
@@ -616,8 +626,25 @@ export function StudyAssistant({
               </div>
             )
           )}
-        </div>
-      )}
+    </div>
+  ) : null;
+  return (
+    <>
+      <button
+        ref={bubble}
+        type="button"
+        className="assistant-bubble"
+        aria-label={title}
+        aria-expanded={open}
+        aria-controls="lesson-assistant"
+        onClick={() => (open ? close() : show())}
+      >
+        <AppIcon name="message" size={24} color="currentColor" aria-hidden="true" />
+      </button>
+      {panelNode &&
+        (typeof document !== "undefined"
+          ? createPortal(panelNode, document.body)
+          : panelNode)}
     </>
   );
 }

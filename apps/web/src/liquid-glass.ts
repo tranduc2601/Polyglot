@@ -624,11 +624,15 @@ export function initLiquidGlass(): () => void {
           const reduced = isReducedMode(reducedTransparencyQuery, forcedColorsQuery);
           if (reduced) return;
           const refractActive = canRefract && !reduced;
-          for (const entry of entries) {
-            const target = entry.target;
-            if (target instanceof HTMLElement && trackedElements.has(target)) {
-              applyElementGlass(target, refractActive);
-            }
+          const metrics = entries
+            .map((entry) =>
+              entry.target instanceof HTMLElement && trackedElements.has(entry.target)
+                ? readGlassMetric(entry.target, refractActive)
+                : null,
+            )
+            .filter((m): m is NonNullable<typeof m> => m !== null);
+          for (const metric of metrics) {
+            commitGlassMetric(metric, refractActive);
           }
         })
       : null;

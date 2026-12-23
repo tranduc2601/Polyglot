@@ -49,6 +49,8 @@ export function initSmoothScroll(): () => void {
         orientation: "vertical",
         gestureOrientation: "vertical",
         smoothWheel: true,
+        allowNestedScroll: true,
+        naiveDimensions: true,
         touchMultiplier: 1.75,
         wheelMultiplier: 1.0,
         prevent: (node) =>

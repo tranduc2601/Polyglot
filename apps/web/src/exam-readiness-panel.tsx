@@ -73,21 +73,23 @@ export function ExamReadinessPanel({
 
   return (
     <section
-      className="card"
+      className="card exam-readiness-card"
       data-testid="exam-readiness-panel"
       data-liquid-glass="card"
       style={{
         display: "grid",
         gap: "14px",
-        padding: "18px",
-        borderRadius: "var(--radius, 16px)",
+        padding: "20px 24px",
+        borderRadius: "16px",
         background: "var(--surface)",
         border: "1px solid var(--border)",
         color: "var(--ink)",
+        width: "100%",
+        boxSizing: "border-box",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, flex: "1 1 260px" }}>
           <span
             style={{
               width: 36,
@@ -96,35 +98,27 @@ export function ExamReadinessPanel({
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              background: "rgba(225, 29, 72, 0.14)",
-              color: "#F43F5E",
+              flexShrink: 0,
+              background: "var(--accent-soft)",
+              color: "var(--accent-text)",
             }}
           >
-            <AppIcon name="target" tone="crimson" size={18} />
+            <AppIcon name="target" size={18} />
           </span>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>{copy.title}</h3>
-            <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "var(--muted)" }}>{copy.subtitle}</p>
+            <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "var(--muted)" }}>{copy.subtitle}</p>
           </div>
         </div>
 
-        <div style={{ display: "inline-flex", gap: "6px" }} role="group" aria-label="Target Exam">
+        <div className="exam-readiness-tabs" role="group" aria-label="Target Exam">
           {(["ielts", "hsk", "vstep"] as const).map((ex) => (
             <button
               key={ex}
               type="button"
+              className={targetExam === ex ? "exam-tab-btn is-active" : "exam-tab-btn"}
               onClick={() => setTargetExam(ex)}
               aria-pressed={targetExam === ex}
-              style={{
-                minHeight: 36,
-                padding: "4px 12px",
-                borderRadius: "9px",
-                border: "1px solid var(--border)",
-                background: targetExam === ex ? "rgba(225, 29, 72, 0.2)" : "transparent",
-                color: "var(--ink)",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
             >
               {ex.toUpperCase()}
             </button>

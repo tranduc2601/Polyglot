@@ -29,12 +29,14 @@ test("presentation mode defaults to basic, switches to cinematic, and preserves 
   // Account defaults to basic mode
   await expect(page.locator("html")).toHaveAttribute("data-presentation-mode", "basic");
 
-  const picker = page.locator("select[data-presentation-picker]").first();
-  await expect(picker).toHaveValue("basic");
+  const picker = page.locator("button[data-presentation-picker]").first();
+  await expect(picker).toHaveAttribute("data-presentation-value", "basic");
+  await expect(picker).toHaveAttribute("aria-pressed", "false");
 
-  // Switch to cinematic 3D mode
-  await picker.selectOption("cinematic");
+  await picker.click();
   await expect(page.locator("html")).toHaveAttribute("data-presentation-mode", "cinematic");
+  await expect(picker).toHaveAttribute("data-presentation-value", "cinematic");
+  await expect(picker).toHaveAttribute("aria-pressed", "true");
 
   // Check 3D scene container presence
   const sceneContainer = page.locator(".cinematic-scene-container");
@@ -51,10 +53,13 @@ test("presentation mode defaults to basic, switches to cinematic, and preserves 
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-presentation-mode", "cinematic");
 
-  // Switch back to Basic mode
-  const topbarPicker = page.locator("select[data-presentation-picker]").first();
-  await topbarPicker.selectOption("basic");
+  const topbarPicker = page.locator("button[data-presentation-picker]").first();
+  await expect(topbarPicker).toHaveAttribute("data-presentation-value", "cinematic");
+  await expect(topbarPicker).toHaveAttribute("aria-pressed", "true");
+  await topbarPicker.click();
   await expect(page.locator("html")).toHaveAttribute("data-presentation-mode", "basic");
+  await expect(topbarPicker).toHaveAttribute("data-presentation-value", "basic");
+  await expect(topbarPicker).toHaveAttribute("aria-pressed", "false");
 
   // Basic mode hides the 3D scene and 3D hero banner
   await expect(page.locator(".cinematic-hero-banner")).not.toBeVisible();

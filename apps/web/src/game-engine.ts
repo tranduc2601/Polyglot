@@ -9,11 +9,13 @@ export type GameMode =
 export type GameDifficulty = "chill" | "standard" | "master";
 export type GameGrade = "S" | "A" | "B" | "C";
 
+export type ArenaLanguage = "en" | "zh" | "vi";
+
 export interface ArenaWord {
   term: string;
   meaning: string;
   pinyin?: string;
-  language: "en" | "zh";
+  language: ArenaLanguage;
 }
 
 export interface WordMasteryRecord {
@@ -38,7 +40,7 @@ export interface StorageLike {
 type StarterEntry = {
   term: string;
   pinyin?: string;
-  language: "en" | "zh";
+  language: ArenaLanguage;
   meanings: Record<Locale, string>;
 };
 
@@ -59,9 +61,17 @@ export const STARTER_ARENA_WORDS: ReadonlyArray<StarterEntry> = [
   { term: "memory", language: "en", meanings: { vi: "trí nhớ", en: "ability to recall", zh: "记忆力" } },
   { term: "focus", language: "en", meanings: { vi: "tập trung", en: "centered attention", zh: "专注" } },
   { term: "insight", language: "en", meanings: { vi: "hiểu biết sâu sắc", en: "deep understanding", zh: "洞察力" } },
+  { term: "xin chào", language: "vi", meanings: { vi: "lời chào lịch sự", en: "hello", zh: "你好" } },
+  { term: "cảm ơn", language: "vi", meanings: { vi: "lòng biết ơn", en: "thank you", zh: "谢谢" } },
+  { term: "học tập", language: "vi", meanings: { vi: "rèn luyện kiến thức", en: "to study", zh: "学习" } },
+  { term: "bạn bè", language: "vi", meanings: { vi: "người bạn thân thiết", en: "friends", zh: "朋友" } },
+  { term: "giáo viên", language: "vi", meanings: { vi: "người giảng dạy", en: "teacher", zh: "老师" } },
+  { term: "hôm nay", language: "vi", meanings: { vi: "ngày hiện tại", en: "today", zh: "今天" } },
+  { term: "kiên trì", language: "vi", meanings: { vi: "bền bỉ không bỏ cuộc", en: "persevere", zh: "坚持" } },
+  { term: "tiến bộ", language: "vi", meanings: { vi: "phát triển tốt hơn", en: "progress", zh: "进步" } },
 ];
 
-export function starterArenaWords(language: "en" | "zh", locale: Locale): ArenaWord[] {
+export function starterArenaWords(language: ArenaLanguage, locale: Locale): ArenaWord[] {
   return STARTER_ARENA_WORDS.filter((w) => w.language === language).map((w) => ({
     term: w.term,
     pinyin: w.pinyin,
@@ -72,7 +82,7 @@ export function starterArenaWords(language: "en" | "zh", locale: Locale): ArenaW
 
 export function mergeArenaWords(
   lessonWords: Array<{ term: string; meaning: string; pinyin?: string }>,
-  language: "en" | "zh",
+  language: ArenaLanguage,
   locale: Locale,
   minCount = 6,
 ): ArenaWord[] {
@@ -114,17 +124,33 @@ export function wordPriorityWeight(
   return Number((1 + (1 - accuracy) * 3 + recentlyMissed + streakPenalty + lowEase).toFixed(3));
 }
 
+export function dailyChallengeDateSeed(date = new Date()): number {
+  const iso = date.toISOString().slice(0, 10);
+  let h = 2166136261;
+  for (let i = 0; i < iso.length; i += 1) {
+    h ^= iso.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
 export function selectArenaDeck(
   words: ArenaWord[],
   mastery: Record<string, WordMasteryRecord>,
   count: number,
   focusMissedTerms: string[] = [],
   nowMs = Date.now(),
+  dailySeed?: number,
 ): ArenaWord[] {
   const focusSet = new Set(focusMissedTerms);
   const ranked = [...words].sort((a, b) => {
     const focusA = focusSet.has(a.term) ? 100 : 0;
     const focusB = focusSet.has(b.term) ? 100 : 0;
+    if (dailySeed !== undefined && focusA === focusB) {
+      const ha = ((dailySeed ^ a.term.charCodeAt(0) * 2654435761) >>> 0) % 997;
+      const hb = ((dailySeed ^ b.term.charCodeAt(0) * 2654435761) >>> 0) % 997;
+      if (hb !== ha) return hb - ha;
+    }
     const weightA = focusA + wordPriorityWeight(mastery[a.term], nowMs);
     const weightB = focusB + wordPriorityWeight(mastery[b.term], nowMs);
     if (weightB !== weightA) return weightB - weightA;

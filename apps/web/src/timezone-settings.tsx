@@ -180,11 +180,6 @@ export function TimezoneSettings({ user, locale, onUpdateUser }: TimezoneSetting
       className="timezone-settings-section"
       data-testid="timezone-settings-section"
       style={{
-        marginTop: "16px",
-        padding: "16px 18px",
-        borderRadius: "14px",
-        background: "var(--surface-muted)",
-        border: "1px solid var(--border)",
         display: "grid",
         gap: "12px",
       }}

@@ -1,5 +1,6 @@
 import {
   useContext,
+  useId,
   useState,
   type ComponentProps,
   type ReactNode,
@@ -15,6 +16,7 @@ export function ValidatedForm({
   ...props
 }: ComponentProps<"form">) {
   const [error, setError] = useState<DisplayError>("");
+  const errorId = useId();
   return (
     <form
       {...props}
@@ -31,6 +33,7 @@ export function ValidatedForm({
             field.disabled
           )
             continue;
+          field.removeAttribute("aria-invalid");
           const minimum = "minLength" in field ? field.minLength : -1;
           const maximum = "maxLength" in field ? field.maxLength : -1;
           const code =
@@ -44,6 +47,8 @@ export function ValidatedForm({
                     ? "INVALID_INPUT"
                     : null;
           if (code) {
+            field.setAttribute("aria-invalid", "true");
+            field.setAttribute("aria-describedby", errorId);
             setError(new ApiError(400, code, code));
             field.focus();
             return;
@@ -54,16 +59,20 @@ export function ValidatedForm({
       }}
     >
       {children}
-      <Alert>{error}</Alert>
+      <div id={errorId} aria-live="polite">
+        <Alert onDismiss={error ? () => setError("") : undefined}>{error}</Alert>
+      </div>
     </form>
   );
 }
 export function Alert({
   children,
   locale,
+  onDismiss,
 }: {
   children: ReactNode | Error;
   locale?: Locale;
+  onDismiss?: () => void;
 }) {
   const context = useContext(AppContext);
   const content =
@@ -74,11 +83,21 @@ export function Alert({
         )
       : children;
   return children ? (
-    <div role="alert" className="alert">
+    <div role="alert" className="alert" style={onDismiss ? { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" } : undefined}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
         <AppIcon name="warning" tone="rose" size={16} />
         <span>{content}</span>
       </span>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss alert"
+          style={{ minWidth: 32, minHeight: 32, padding: "4px", borderRadius: "9999px" }}
+        >
+          <AppIcon name="close" size={14} />
+        </button>
+      )}
     </div>
   ) : null;
 }
@@ -106,9 +125,11 @@ export function PageHeader({
 export function LoadState({
   loading,
   error,
+  onRetry,
 }: {
   loading: boolean;
   error: DisplayError;
+  onRetry?: () => void;
 }) {
   const { t } = useApp();
   return loading ? (
@@ -118,11 +139,27 @@ export function LoadState({
       <span className="skeleton-line is-short" aria-hidden="true" />
     </div>
   ) : error ? (
-    <Alert>{error}</Alert>
+    <div style={{ display: "grid", gap: "8px" }}>
+      <Alert>{error}</Alert>
+      {onRetry && (
+        <div>
+          <button type="button" onClick={onRetry} data-testid="load-state-retry-btn">
+            {t("retry")}
+          </button>
+        </div>
+      )}
+    </div>
   ) : null;
 }
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty">{children}</div>;
+  return (
+    <div className="empty" style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
+      <span aria-hidden="true" style={{ display: "inline-flex" }}>
+        <AppIcon name="sparkles" size={18} />
+      </span>
+      <span>{children}</span>
+    </div>
+  );
 }
 export function AppLoader({
   variant = "route",

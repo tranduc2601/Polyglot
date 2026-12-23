@@ -266,7 +266,7 @@ class SpatialAudioEngine {
   /**
    * Soft species-tuned two-note affectionate chime when petting companion
    */
-  public playPetPurrSound(species: "astra_fox" | "ink_dragon" | "celestial_owl") {
+  public playPetPurrSound(species: "astra_fox" | "ink_dragon" | "celestial_owl" | "dark_emperor_dragon") {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -275,7 +275,9 @@ class SpatialAudioEngine {
         ? [523.25, 659.25]
         : species === "ink_dragon"
           ? [392.0, 523.25]
-          : [440.0, 587.33];
+          : species === "dark_emperor_dragon"
+            ? [293.66, 440.0]
+            : [440.0, 587.33];
 
     try {
       const now = ctx.currentTime;
@@ -284,7 +286,7 @@ class SpatialAudioEngine {
         const end = start + 0.16;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = species === "ink_dragon" ? "triangle" : "sine";
+        osc.type = species === "ink_dragon" || species === "dark_emperor_dragon" ? "triangle" : "sine";
         osc.frequency.setValueAtTime(freq, start);
         osc.frequency.exponentialRampToValueAtTime(freq * 1.04, end);
 

@@ -40,8 +40,8 @@
   line-height: 1.8;
   color: var(--text);
   overflow-y: auto;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
+  overflow-x: clip;
+  overscroll-behavior: auto;
   overflow-wrap: break-word;
   word-break: break-word;
   box-sizing: border-box;
@@ -54,18 +54,19 @@
   outline-offset: 2px;
 }
 
-/* Highlight từ đang phát âm */
 .audio-token {
-  display: inline-block;
-  padding: 1px 3px;
+  display: inline;
+  padding: 0;
   border-radius: var(--radius-xs, 4px);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
   transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .audio-token[data-current="true"] {
   background: var(--word-active-bg, #ffe18f);
   color: var(--word-active-text, #31270f);
-  font-weight: 600;
+  font-weight: inherit;
   border-radius: var(--radius-xs, 4px);
   box-shadow: 0 0 0 2px var(--word-active-bg, #ffe18f);
 }
@@ -113,14 +114,23 @@
   border-color: var(--border);
 }
 
-.audio-controls button:first-child {
-  background: var(--ink);
+.audio-controls button:first-child,
+.audio-controls .audio-play-btn {
+  background: var(--accent);
   color: var(--on-ink);
-  border-color: var(--ink);
+  border-color: var(--accent-border, var(--accent));
 }
 
-.audio-controls button:first-child:hover:not(:disabled) {
-  background: var(--primary-hover);
+.audio-controls button:first-child:hover:not(:disabled),
+.audio-controls .audio-play-btn:hover:not(:disabled) {
+  background: var(--accent-hover, var(--primary-hover));
+  color: var(--on-ink);
+}
+
+.audio-controls .audio-play-btn[data-playing="true"] {
+  background: var(--accent-hover, var(--accent));
+  color: var(--on-ink);
+  border-color: var(--accent-border, var(--accent));
 }
 
 .audio-controls button:disabled {

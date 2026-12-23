@@ -4,6 +4,10 @@ import {
   useData,
   searchVault,
   getVaultResource,
+  getVaultProgress,
+  saveVaultProgress,
+  getVaultRecommendations,
+  type VaultRecommendationsPayload,
   type DisplayError,
 } from "./api.js";
 import { useApp } from "./context.js";
@@ -12,17 +16,24 @@ import { unlockAllFeaturesLabel } from "./onboarding-state.js";
 import { Alert, Empty, LoadState, ValidatedForm } from "./ui.js";
 import type {
   VaultCategory,
+  VaultFormat,
   VaultLanguage,
   VaultLevel,
   VaultResource,
   VaultResourceDetail,
   VaultSkill,
 } from "../../../packages/contracts/vault.js";
-import { vaultSkills } from "../../../packages/contracts/vault.js";
-import { SafeMarkdown } from "./safe-markdown.js";
+import { vaultFormats, vaultSkills } from "../../../packages/contracts/vault.js";
+import {
+  classifyVaultFormat,
+  estimateVaultReadMinutes,
+} from "../../../packages/contracts/vault-reader.js";
+import { VaultActiveReader } from "./vault-active-reader.js";
 import {
   formatVaultDisplayTitle,
+  formatVaultCardTitleCase,
   formatVaultDisplayExcerpt,
+  stripLeadingDecorativeSymbols,
   stripVaultReaderMetadata,
 } from "./vault-display.js";
 import {
@@ -31,16 +42,12 @@ import {
 } from "../../../packages/contracts/multilingual-search.js";
 import { playDialogueSpeech } from "./dialogue-speech.js";
 import { AccessibleModal } from "./accessible-modal.js";
-import {
-  ClickToMineText,
-  MinedCardTray,
-  readMinedCards,
-  removeMinedCard,
-  saveMinedCards,
-} from "./click-to-mine.js";
+import { readMinedCards } from "./click-to-mine.js";
 import type { MinedCard } from "../../../packages/contracts/sentence-mining.js";
 import {
+  ArrowLeft,
   MagnifyingGlass,
+  BookOpen,
   BookOpenText,
   BookmarkSimple,
   ChatTeardropText,
@@ -51,12 +58,12 @@ import {
   Certificate,
   CaretLeft,
   CaretRight,
+  FolderOpen,
   X,
   SpeakerHigh,
   DownloadSimple,
   ChatCenteredDots,
   Compass,
-  PencilSimple,
   CircleNotch,
   Check,
 } from "@phosphor-icons/react";
@@ -421,25 +428,42 @@ export function Library() {
     t,
     locale,
     go,
+    user,
     activeCourseLanguage,
     beginnerDisclosureActive,
     changeOnboardingMode,
   } = useApp();
+  const mineUserId = user?.id ?? "guest";
   const c = copy[locale] || copy.vi;
   const searchInputId = useId();
-  const courseLang: VaultLanguage = activeCourseLanguage === "zh" ? "zh" : "en";
+  const courseLang: VaultLanguage =
+    activeCourseLanguage === "zh"
+      ? "zh"
+      : activeCourseLanguage === "vi"
+        ? "vi"
+        : "en";
 
   // --- Search & Filter State ---
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
+  const [degradedFallback, setDegradedFallback] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedSearchTerm(searchTerm), 220);
+    return () => clearTimeout(id);
+  }, [searchTerm]);
   const [activeCategory, setActiveCategory] = useState<VaultCategory | "all">("all");
   const [activeLanguage, setActiveLanguage] = useState<VaultLanguage | "all">("all");
   const [activeLevelGroup, setActiveLevelGroup] = useState<
     "all" | "foundation" | "intermediate" | "advanced"
   >("all");
+  const [activeFormat, setActiveFormat] = useState<VaultFormat | "all">("all");
+  const [maxReadMinutes, setMaxReadMinutes] = useState<number | null>(null);
   const [selectedSkills, setSelectedSkills] = useState<VaultSkill[]>([]);
   const [showSkillsPanel, setShowSkillsPanel] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 12;
+  const [vaultRecs, setVaultRecs] = useState<VaultRecommendationsPayload | null>(null);
+  const [serverSections, setServerSections] = useState<Record<string, number>>({});
 
   // --- Vault Query Results ---
   const [vaultResources, setVaultResources] = useState<VaultResource[]>(CURATED_FALLBACKS);
@@ -453,8 +477,41 @@ export function Library() {
   const [activeDetailId, setActiveDetailId] = useState<string | null>(null);
   const [detailData, setDetailData] = useState<VaultResourceDetail | null>(null);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
-  const [mineMode, setMineMode] = useState(false);
-  const [minedCards, setMinedCards] = useState<MinedCard[]>(() => readMinedCards("guest"));
+  const [minedCards, setMinedCards] = useState<MinedCard[]>(() => readMinedCards(mineUserId));
+  const [folderTags, setFolderTags] = useState<Record<string, string>>(() => {
+    try {
+      const raw = localStorage.getItem(`polyglot.vault.tags.${mineUserId}`);
+      return raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [activeTagFilter, setActiveTagFilter] = useState<string>("all");
+  const [readProgress, setReadProgress] = useState<Record<string, number>>(() => {
+    try {
+      const raw = localStorage.getItem(`polyglot.vault.progress.${mineUserId}`);
+      return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  });
+  const drawerBodyRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setMinedCards(readMinedCards(mineUserId));
+  }, [mineUserId]);
+
+  function assignFolderTag(resourceId: string, tag: string) {
+    setFolderTags((prev) => {
+      const next = { ...prev };
+      if (!tag) delete next[resourceId];
+      else next[resourceId] = tag;
+      try {
+        localStorage.setItem(`polyglot.vault.tags.${mineUserId}`, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }
 
   // --- Legacy Saved Resources State (Preserves All Automated Tests) ---
   const [revision, setRevision] = useState(0);
@@ -463,6 +520,7 @@ export function Library() {
 
   const searchController = useRef<AbortController | null>(null);
   const detailController = useRef<AbortController | null>(null);
+  const progressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const downloads = useRef(new Set<AbortController>());
   const alive = useRef(true);
 
@@ -473,12 +531,47 @@ export function Library() {
         alive.current = false;
         searchController.current?.abort();
         detailController.current?.abort();
+        if (progressTimer.current) clearTimeout(progressTimer.current);
         for (const ctrl of downloads.current) ctrl.abort();
         downloads.current.clear();
       };
     },
     [],
   );
+
+  // Hydrate server reading progress + guided discovery shelves when signed in
+  useEffect(() => {
+    if (!user?.id) {
+      setVaultRecs(null);
+      return;
+    }
+    const controller = new AbortController();
+    const recLang = courseLang === "zh" || courseLang === "vi" ? courseLang : "en";
+    void getVaultProgress(controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted || !alive.current) return;
+        const pctMap: Record<string, number> = {};
+        const secMap: Record<string, number> = {};
+        for (const item of res.items) {
+          pctMap[item.resourceId] = item.percent;
+          secMap[item.resourceId] = item.sectionIndex;
+        }
+        setReadProgress((prev) => ({ ...prev, ...pctMap }));
+        setServerSections((prev) => ({ ...prev, ...secMap }));
+      })
+      .catch(() => {
+        // Guest or offline: keep local progress quietly
+      });
+    void getVaultRecommendations(recLang, controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted || !alive.current) return;
+        setVaultRecs(res);
+      })
+      .catch(() => {
+        // Ignore on 401 or degraded 503
+      });
+    return () => controller.abort();
+  }, [user?.id, courseLang]);
 
   // Execute Vault Query
   async function fetchVault() {
@@ -500,7 +593,7 @@ export function Library() {
       levels = ["A1-A2", "B1-B2", "HSK1-3", "HSK4-6"];
     }
 
-    const queryQ = searchTerm.trim() ? searchTerm.trim().slice(0, 160) : undefined;
+    const queryQ = debouncedSearchTerm.trim() ? debouncedSearchTerm.trim().slice(0, 160) : undefined;
     const safePageSize = Math.min(100, Math.max(1, pageSize));
 
     try {
@@ -511,6 +604,8 @@ export function Library() {
           language: activeLanguage !== "all" ? [activeLanguage] : undefined,
           level: levels,
           skillTags: selectedSkills.length ? selectedSkills : undefined,
+          format: activeFormat !== "all" ? [activeFormat] : undefined,
+          ...(maxReadMinutes !== null ? { maxReadMinutes } : {}),
           ...(beginnerDisclosureActive ? { includeAcademicDrafts: false } : {}),
           page,
           pageSize: safePageSize,
@@ -524,6 +619,7 @@ export function Library() {
         setTotalCount(result.total);
         setPageCount(Math.max(1, result.pageCount));
         setIsUnauthorized(false);
+        setDegradedFallback(false);
       }
     } catch (err: unknown) {
       if (controller.signal.aborted) return;
@@ -534,8 +630,10 @@ export function Library() {
         apiErr?.message?.includes("Unauthorized")
       ) {
         setIsUnauthorized(true);
+        setDegradedFallback(false);
       } else {
         setIsUnauthorized(false);
+        setDegradedFallback(true);
       }
       // Fallback adapter: Filter curated items locally
       let filtered = CURATED_FALLBACKS;
@@ -554,6 +652,12 @@ export function Library() {
         filtered = filtered.filter((i) =>
           selectedSkills.every((s) => i.skillTags && i.skillTags.includes(s)),
         );
+      }
+      if (activeFormat !== "all") {
+        filtered = filtered.filter((i) => classifyVaultFormat(i) === activeFormat);
+      }
+      if (maxReadMinutes !== null) {
+        filtered = filtered.filter((i) => estimateVaultReadMinutes(i) <= maxReadMinutes);
       }
       if (searchTerm.trim()) {
         const expanded = expandMultilingualQuery(searchTerm);
@@ -591,13 +695,13 @@ export function Library() {
     }
   }
 
-  // Trigger search on filter change
+  // Trigger search on filter change (debounced search term)
   useEffect(() => {
     void fetchVault();
     return () => {
       searchController.current?.abort();
     };
-  }, [searchTerm, activeCategory, activeLanguage, activeLevelGroup, selectedSkills, page, beginnerDisclosureActive]);
+  }, [debouncedSearchTerm, activeCategory, activeLanguage, activeLevelGroup, activeFormat, maxReadMinutes, selectedSkills, page, beginnerDisclosureActive]);
 
   // Reset page to 1 when filters change
   function updateFilter<T>(setter: (val: T) => void, val: T) {
@@ -618,6 +722,7 @@ export function Library() {
     const displayTitle = formatVaultDisplayTitle(resource, pillar, locale);
     const displayExcerpt = formatVaultDisplayExcerpt(resource, pillar, locale);
     setActiveDetailId(resource.id);
+    setLiveReaderProgressPct(null);
     setDetailData(null);
     setIsLoadingDetail(true);
 
@@ -702,17 +807,27 @@ export function Library() {
     setActiveCategory("all");
     setActiveLanguage("all");
     setActiveLevelGroup("all");
+    setActiveFormat("all");
+    setMaxReadMinutes(null);
     setSelectedSkills([]);
     setShowSkillsPanel(false);
     setPage(1);
   }
 
   const isSyncedToCourse = activeLanguage === courseLang;
+  const advancedFilterCount =
+    (activeCategory !== "all" ? 1 : 0) +
+    (maxReadMinutes !== null ? 1 : 0) +
+    selectedSkills.length;
+  const advancedFiltersLabel =
+    locale === "vi" ? "Bộ lọc" : locale === "zh" ? "筛选" : "Filters";
   const hasActiveFilters =
     Boolean(searchTerm.trim()) ||
     activeCategory !== "all" ||
     activeLanguage !== "all" ||
     activeLevelGroup !== "all" ||
+    activeFormat !== "all" ||
+    maxReadMinutes !== null ||
     selectedSkills.length > 0;
   const skillLabel = (sk: VaultSkill) =>
     sk === "reading"
@@ -726,6 +841,48 @@ export function Library() {
             : sk === "vocabulary"
               ? (locale === "vi" ? "Từ vựng" : locale === "zh" ? "词汇" : "Vocab")
               : (locale === "vi" ? "Ngữ pháp" : locale === "zh" ? "语法" : "Grammar");
+  const formatLabel = (fmt: VaultFormat) =>
+    fmt === "graded-reader"
+      ? (locale === "vi" ? "Bài đọc phân cấp" : locale === "zh" ? "分级阅读" : "Graded Readers")
+      : fmt === "reference"
+        ? (locale === "vi" ? "Ngữ pháp & Tra cứu" : locale === "zh" ? "语法与参考" : "Grammar & Reference")
+        : fmt === "exam-prep"
+          ? (locale === "vi" ? "Luyện đề thi" : locale === "zh" ? "考级真题" : "Exam Prep")
+          : (locale === "vi" ? "Hướng dẫn học" : locale === "zh" ? "学习指南" : "Study Guides");
+  const intentCounts = vaultResources.reduce<Record<VaultFormat, number>>(
+    (acc, item) => {
+      const fmt = classifyVaultFormat(item);
+      acc[fmt] += 1;
+      return acc;
+    },
+    { "graded-reader": 0, reference: 0, "exam-prep": 0, "study-guide": 0 },
+  );
+  const backToLibraryLabel =
+    locale === "vi" ? "Quay lại thư viện" : locale === "zh" ? "返回资料库" : "Back to library";
+  const folderTagLabel =
+    locale === "vi" ? "Gắn nhãn thư mục" : locale === "zh" ? "分类标签" : "Folder tag";
+  const [liveReaderProgressPct, setLiveReaderProgressPct] = useState<number | null>(null);
+  const currentProgressPct = detailData
+    ? (liveReaderProgressPct ?? readProgress[detailData.id] ?? 0)
+    : 0;
+  const nextRecommendedResource: VaultResource | null = detailData
+    ? (() => {
+        const recCandidate = vaultRecs?.recommendedForLevel.find((item) => item.id !== detailData.id);
+        if (recCandidate) return recCandidate;
+        const currentIdx = vaultResources.findIndex((item) => item.id === detailData.id);
+        if (currentIdx >= 0 && currentIdx + 1 < vaultResources.length) {
+          return vaultResources[currentIdx + 1] ?? null;
+        }
+        return vaultResources.find((item) => item.id !== detailData.id) ?? null;
+      })()
+    : null;
+  const nextRecommendedTitle = nextRecommendedResource
+    ? formatVaultDisplayTitle(
+        nextRecommendedResource,
+        TOPIC_PILLARS.find((p) => p.id === nextRecommendedResource.category),
+        locale,
+      )
+    : undefined;
 
   return (
     <div className="smart-vault-container">
@@ -737,16 +894,6 @@ export function Library() {
             <p className="vault-hero-desc">{c.heroDesc}</p>
           </div>
           <div className="vault-course-ribbon" role="region" aria-label={locale === "vi" ? "Liên kết khóa học" : locale === "zh" ? "关联课程" : "Active Course Link"}>
-            <div className="vault-course-ribbon-info">
-              <span className="vault-course-dot" aria-hidden="true" />
-              <span>
-                {locale === "vi"
-                  ? `Khóa học hiện tại: ${courseLang === "zh" ? "Tiếng Trung (ZH)" : "Tiếng Anh (EN)"}`
-                  : locale === "zh"
-                    ? `当前学习课程：${courseLang === "zh" ? "中文 (ZH)" : "英语 (EN)"}`
-                    : `Active Course: ${courseLang === "zh" ? "Chinese (ZH)" : "English (EN)"}`}
-              </span>
-            </div>
             <div className="vault-course-ribbon-actions">
               <button
                 type="button"
@@ -756,22 +903,22 @@ export function Library() {
               >
                 {isSyncedToCourse
                   ? locale === "vi"
-                    ? "Đang lọc theo khóa học"
+                    ? `Đang lọc: ${courseLang.toUpperCase()}`
                     : locale === "zh"
-                      ? "已按当前课程筛选"
-                      : "Filtered to Course"
+                      ? `已筛选: ${courseLang.toUpperCase()}`
+                      : `Filtered: ${courseLang.toUpperCase()}`
                   : locale === "vi"
-                    ? "Lọc theo khóa học"
+                    ? `Lọc theo ${courseLang.toUpperCase()}`
                     : locale === "zh"
-                      ? "按当前课程筛选"
-                      : "Filter to Course"}
+                      ? `筛选 ${courseLang.toUpperCase()}`
+                      : `Filter ${courseLang.toUpperCase()}`}
               </button>
               <button
                 type="button"
                 className="vault-ribbon-courses-btn"
                 onClick={() => go("courses")}
               >
-                <BookOpenText size={14} weight="bold" />
+                <BookOpen size={16} weight="bold" aria-hidden="true" />
                 <span>{t("courses")}</span>
               </button>
               {beginnerDisclosureActive && changeOnboardingMode && (
@@ -846,109 +993,187 @@ export function Library() {
             )}
           </select>
 
-          <button
-            type="button"
-            className={`vault-skills-toggle-btn ${showSkillsPanel || selectedSkills.length > 0 ? "is-open" : ""}`}
-            aria-expanded={showSkillsPanel}
-            onClick={() => setShowSkillsPanel((v) => !v)}
+          <select
+            className="vault-select-control"
+            data-testid="vault-format-filter"
+            aria-label={locale === "vi" ? "Định dạng học liệu" : locale === "zh" ? "资料格式" : "Format"}
+            value={activeFormat}
+            onChange={(e) => updateFilter(setActiveFormat, e.target.value as VaultFormat | "all")}
           >
-            <span>{c.skillsLabel.replace(/[:：]\s*$/, "")}</span>
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 12 12"
-              fill="none"
-              aria-hidden="true"
-              style={{
-                flexShrink: 0,
-                opacity: 0.92,
-                transform: showSkillsPanel ? "rotate(180deg)" : "none",
-                transition: "transform 160ms ease",
-              }}
-            >
-              <path
-                d="M3 4.5L6 7.5L9 4.5"
-                stroke="currentColor"
-                strokeWidth="1.7"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            {selectedSkills.length > 0 && (
-              <span className="vault-skill-count-badge">{selectedSkills.length}</span>
-            )}
-          </button>
+            <option value="all">{locale === "vi" ? "Mọi định dạng" : locale === "zh" ? "全部格式" : "All formats"}</option>
+            {vaultFormats.map((fmt) => (
+              <option key={fmt} value={fmt}>
+                {fmt === "graded-reader"
+                  ? (locale === "vi" ? "Bài đọc phân cấp" : locale === "zh" ? "分级阅读" : "Graded Reader")
+                  : fmt === "reference"
+                    ? (locale === "vi" ? "Tra cứu ngữ pháp" : locale === "zh" ? "语法参考" : "Reference")
+                    : fmt === "exam-prep"
+                      ? (locale === "vi" ? "Luyện đề" : locale === "zh" ? "考级练习" : "Exam Prep")
+                      : (locale === "vi" ? "Hướng dẫn học" : locale === "zh" ? "学习指南" : "Study Guide")}
+              </option>
+            ))}
+          </select>
 
           <div className="search-stats-pill">
             <span>{c.foundStats(totalCount)}</span>
           </div>
         </div>
 
-        {/* 6 Topic Pillars Horizontal Rail (preserves .pillar-tab-btn hook) */}
-        <div className="pillar-tabs-track" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeCategory === "all"}
-            style={{ flexShrink: 0, width: "max-content", maxWidth: "none" }}
-            className={`pillar-tab-btn ${activeCategory === "all" ? "active" : ""}`}
-            onClick={() => updateFilter(setActiveCategory, "all")}
-          >
-            <BookOpenText size={16} weight="bold" />
-            <span>{c.allTopics}</span>
-          </button>
+        <details className="vault-more-filters" data-testid="vault-advanced-filters">
+          <summary className="vault-more-filters-summary">
+            <span>{advancedFiltersLabel}</span>
+            {advancedFilterCount > 0 && (
+              <span className="vault-skill-count-badge">{advancedFilterCount}</span>
+            )}
+          </summary>
 
-          {TOPIC_PILLARS.map((p) => {
-            const Icon = p.icon;
-            const isSelected = activeCategory === p.id;
-            return (
+          <div className="vault-more-filters-body">
+            <div className="vault-more-filters-row">
+              <select
+                className="vault-select-control"
+                data-testid="vault-time-filter"
+                aria-label={locale === "vi" ? "Thời lượng đọc" : locale === "zh" ? "阅读时长" : "Read time"}
+                value={maxReadMinutes === null ? "all" : String(maxReadMinutes)}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  updateFilter(setMaxReadMinutes, v === "all" ? null : Number(v));
+                }}
+              >
+                <option value="all">{locale === "vi" ? "Mọi thời lượng" : locale === "zh" ? "全部时长" : "Any length"}</option>
+                <option value="5">{"<= 5m"}</option>
+                <option value="10">{"<= 10m"}</option>
+                <option value="20">{"<= 20m"}</option>
+              </select>
+
               <button
                 type="button"
-                key={p.id}
-                role="tab"
-                aria-selected={isSelected}
-                className={`pillar-tab-btn ${isSelected ? "active" : ""}`}
-                style={
-                  {
-                    flexShrink: 0,
-                    width: "max-content",
-                    maxWidth: "none",
-                    "--pillar-accent": p.color,
-                    "--pillar-light-accent": p.lightColor,
-                    "--pillar-bg": p.badgeBg,
-                  } as React.CSSProperties
-                }
-                onClick={() => updateFilter(setActiveCategory, p.id)}
+                className={`vault-skills-toggle-btn ${showSkillsPanel || selectedSkills.length > 0 ? "is-open" : ""}`}
+                aria-expanded={showSkillsPanel}
+                onClick={() => setShowSkillsPanel((v) => !v)}
               >
-                <Icon size={16} weight="bold" />
-                <span>{p.name[locale] || p.name.vi}</span>
+                <span>{c.skillsLabel.replace(/[:：]\s*$/, "")}</span>
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 12 12"
+                  fill="none"
+                  aria-hidden="true"
+                  style={{
+                    flexShrink: 0,
+                    opacity: 0.92,
+                    transform: showSkillsPanel ? "rotate(180deg)" : "none",
+                    transition: "transform 160ms ease",
+                  }}
+                >
+                  <path
+                    d="M3 4.5L6 7.5L9 4.5"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                {selectedSkills.length > 0 && (
+                  <span className="vault-skill-count-badge">{selectedSkills.length}</span>
+                )}
               </button>
-            );
-          })}
-        </div>
+            </div>
 
-        {/* Collapsible Skill Tags Drawer */}
-        {(showSkillsPanel || selectedSkills.length > 0) && (
-          <div className="vault-skill-drawer">
-            <div className="filter-pill-group skill-tags-group" role="group" aria-label={c.skillsLabel}>
-              <span className="filter-group-label">{c.skillsLabel}</span>
-              {vaultSkills.map((sk) => {
-                const isSelected = selectedSkills.includes(sk);
+            <div
+              className="vault-intent-strip"
+              role="group"
+              aria-label={locale === "vi" ? "Nhóm mục tiêu tự học" : locale === "zh" ? "学习目标分组" : "Study intent"}
+              data-testid="vault-intent-strip"
+            >
+              <button
+                type="button"
+                className={`vault-intent-pill ${activeFormat === "all" ? "is-active" : ""}`}
+                aria-pressed={activeFormat === "all"}
+                onClick={() => updateFilter(setActiveFormat, "all")}
+              >
+                <span>{locale === "vi" ? "Tất cả mục tiêu" : locale === "zh" ? "全部类型" : "All study modes"}</span>
+              </button>
+              {vaultFormats.map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  className={`vault-intent-pill ${activeFormat === fmt ? "is-active" : ""}`}
+                  aria-pressed={activeFormat === fmt}
+                  onClick={() => updateFilter(setActiveFormat, activeFormat === fmt ? "all" : fmt)}
+                >
+                  <span>{formatLabel(fmt)}</span>
+                  {intentCounts[fmt] > 0 && (
+                    <span className="vault-intent-count">{intentCounts[fmt]}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+
+            <div className="pillar-tabs-track" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeCategory === "all"}
+                style={{ flexShrink: 0, width: "max-content", maxWidth: "none" }}
+                className={`pillar-tab-btn ${activeCategory === "all" ? "active" : ""}`}
+                onClick={() => updateFilter(setActiveCategory, "all")}
+              >
+                <BookOpenText size={16} weight="bold" />
+                <span>{c.allTopics}</span>
+              </button>
+
+              {TOPIC_PILLARS.map((p) => {
+                const Icon = p.icon;
+                const isSelected = activeCategory === p.id;
                 return (
                   <button
                     type="button"
-                    key={sk}
-                    aria-pressed={isSelected}
-                    className={`filter-pill-btn skill-pill ${isSelected ? "active" : ""}`}
-                    onClick={() => toggleSkill(sk)}
+                    key={p.id}
+                    role="tab"
+                    aria-selected={isSelected}
+                    className={`pillar-tab-btn ${isSelected ? "active" : ""}`}
+                    style={
+                      {
+                        flexShrink: 0,
+                        width: "max-content",
+                        maxWidth: "none",
+                        "--pillar-accent": p.color,
+                        "--pillar-light-accent": p.lightColor,
+                        "--pillar-bg": p.badgeBg,
+                      } as React.CSSProperties
+                    }
+                    onClick={() => updateFilter(setActiveCategory, p.id)}
                   >
-                    {skillLabel(sk)}
+                    <Icon size={16} weight="bold" />
+                    <span>{p.name[locale] || p.name.vi}</span>
                   </button>
                 );
               })}
             </div>
+
+            {(showSkillsPanel || selectedSkills.length > 0) && (
+              <div className="vault-skill-drawer">
+                <div className="filter-pill-group skill-tags-group" role="group" aria-label={c.skillsLabel}>
+                  <span className="filter-group-label">{c.skillsLabel}</span>
+                  {vaultSkills.map((sk) => {
+                    const isSelected = selectedSkills.includes(sk);
+                    return (
+                      <button
+                        type="button"
+                        key={sk}
+                        aria-pressed={isSelected}
+                        className={`filter-pill-btn skill-pill ${isSelected ? "active" : ""}`}
+                        onClick={() => toggleSkill(sk)}
+                      >
+                        {skillLabel(sk)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </details>
 
         {/* Active Filters Summary & 1-Click Reset */}
         {hasActiveFilters && (
@@ -1052,46 +1277,143 @@ export function Library() {
       )}
 
       <Alert>{searchError}</Alert>
+      {degradedFallback && (
+        <div role="status" className="alert" data-testid="vault-degraded-banner">
+          {locale === "vi"
+            ? "Đang hiển thị kho học liệu dự phòng cục bộ do kết nối máy chủ gián đoạn."
+            : locale === "zh"
+              ? "服务器连接暂时中断，正在展示本地精选备用资料。"
+              : "Showing cached starter vault items because the live search service is temporarily unreachable."}
+        </div>
+      )}
+      <div className="visually-hidden" aria-live="polite" data-testid="vault-live-count">
+        {totalCount}
+      </div>
 
       {/* 4. Smart Resource Grid (12 Cards per Page) */}
+      {Object.keys(folderTags).length > 0 && (
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center", marginBottom: "10px" }}>
+          {(["all", "To Review", "Grammar", "Vocab"] as const).map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              className={`mini-pill ${activeTagFilter === tag ? "active" : ""}`}
+              onClick={() => setActiveTagFilter(tag)}
+            >
+              {tag === "all" ? (locale === "vi" ? "Tất cả thẻ" : locale === "zh" ? "全部标签" : "All tags") : tag}
+            </button>
+          ))}
+        </div>
+      )}
+      {/* Guided Discovery Shelves (Continue Reading, Recommended for Level, Guided Packs) */}
+      {vaultRecs && !hasActiveFilters && page === 1 && (
+        <section className="vault-shelves-stack" aria-label={locale === "vi" ? "Kệ khám phá thông minh" : locale === "zh" ? "智能引导书架" : "Guided Discovery Shelves"}>
+          {vaultRecs.continueReading.length > 0 && (
+            <div className="vault-shelf-block vault-resume-strip" data-testid="vault-shelf-continue">
+              {vaultRecs.continueReading.slice(0, 2).map(({ resource, progress }) => (
+                <button
+                  key={resource.id}
+                  type="button"
+                  className="card vault-resume-bar"
+                  onClick={() => void openDetail(resource)}
+                >
+                  <span className="vault-resume-label">
+                    {locale === "vi" ? "Đọc tiếp từ chỗ dừng" : locale === "zh" ? "继续上次阅读" : "Continue reading"}
+                  </span>
+                  <strong className="vault-resume-title">
+                    {formatVaultCardTitleCase(
+                      formatVaultDisplayTitle(resource, TOPIC_PILLARS.find((p) => p.id === resource.category), locale),
+                    )}
+                  </strong>
+                  <span className="badge vault-resume-pct">{progress.percent}%</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {vaultRecs.recommendedForLevel.length > 0 && (
+            <div className="vault-shelf-block" data-testid="vault-shelf-recommended">
+              <div className="vault-shelf-head">
+                <strong>
+                  {locale === "vi"
+                    ? `Đề xuất cho trình độ ${vaultRecs.learnerLevelBand}`
+                    : locale === "zh"
+                      ? `匹配 ${vaultRecs.learnerLevelBand} 推荐精读`
+                      : `Recommended for ${vaultRecs.learnerLevelBand}`}
+                </strong>
+              </div>
+              <div className="vault-shelf-row vault-shelf-recommended-grid">
+                {vaultRecs.recommendedForLevel.slice(0, 3).map((rec) => (
+                  <button
+                    key={rec.id}
+                    type="button"
+                    className="card vault-shelf-card"
+                    onClick={() => void openDetail(rec)}
+                  >
+                    <span className="muted" style={{ fontSize: "0.78rem" }}>{rec.level} · ~{estimateVaultReadMinutes(rec)}m</span>
+                    <strong>
+                      {formatVaultCardTitleCase(
+                        formatVaultDisplayTitle(rec, TOPIC_PILLARS.find((p) => p.id === rec.category), locale),
+                      )}
+                    </strong>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {vaultRecs.continueReading.length === 0 && vaultRecs.readingPacks.length > 0 && (
+            <div className="vault-shelf-block" data-testid="vault-shelf-packs">
+              <div className="vault-shelf-head">
+                <strong>{locale === "vi" ? "Gói đọc theo lộ trình" : locale === "zh" ? "结构化主题读本包" : "Guided reading packs"}</strong>
+              </div>
+              <div className="vault-shelf-row">
+                {vaultRecs.readingPacks.slice(0, 3).map((pack) => (
+                  <button
+                    key={pack.id}
+                    type="button"
+                    className="card vault-pack-card"
+                    onClick={() => {
+                      const firstDoc = pack.items[0];
+                      if (firstDoc) void openDetail(firstDoc);
+                    }}
+                  >
+                    <span className="muted" style={{ fontSize: "0.78rem" }}>{pack.itemCount} · ~{pack.totalMinutes}m</span>
+                    <strong>{stripLeadingDecorativeSymbols(pack.title)}</strong>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       <div className="resource-grid smart-vault-grid" role="region" aria-label="Vault Resources">
-        {vaultResources.map((r) => {
+        {vaultResources.filter((r) => activeTagFilter === "all" || folderTags[r.id] === activeTagFilter).map((r) => {
           const pillar = TOPIC_PILLARS.find((p) => p.id === r.category);
           const isPinned = pinnedIds.has(r.id);
-          const displayTitle = formatVaultDisplayTitle(r, pillar, locale);
+          const displayTitle = formatVaultCardTitleCase(formatVaultDisplayTitle(r, pillar, locale));
           const displayExcerpt = formatVaultDisplayExcerpt(r, pillar, locale);
+          const estMinutes = estimateVaultReadMinutes(r);
+          const docFormat = classifyVaultFormat(r);
+          const docProgress = readProgress[r.id] ?? 0;
 
           return (
             <article className="card vault-resource-card" key={r.id}>
-              {/* Card Badges */}
-              <div className="vault-card-badges">
-                {pillar && (
-                  <span
-                    className="vault-pillar-tag"
-                    style={
-                      {
-                        "--pillar-accent": pillar.color,
-                        "--pillar-light-accent": pillar.lightColor,
-                        "--pillar-bg": pillar.badgeBg,
-                      } as React.CSSProperties
-                    }
-                  >
-                    {pillar.name[locale] || pillar.name.vi}
-                  </span>
-                )}
-                <span className="vault-level-tag">{r.level}</span>
-                <span className="vault-lang-tag">
-                  {r.language === "en"
-                    ? "EN"
-                    : r.language === "zh"
-                      ? "ZH"
-                      : r.language === "vi"
-                        ? "VI"
-                        : "EN · ZH · VI"}
+              <div
+                className="vault-card-badges"
+                style={{ alignItems: "center", justifyContent: "space-between", gap: "8px" }}
+              >
+                <span className="vault-format-tag">{formatLabel(docFormat)}</span>
+                <span
+                  className="muted"
+                  style={{ fontSize: "0.78rem", whiteSpace: "nowrap" }}
+                  title={locale === "vi" ? "Trình độ và thời gian đọc ước tính" : locale === "zh" ? "难度与预计阅读时长" : "Level and estimated reading time"}
+                >
+                  {r.level} · {docProgress > 0 ? `${docProgress}% · ~${estMinutes}m` : `~${estMinutes}m`}
                 </span>
               </div>
 
-              {/* Title & Excerpt */}
               <h3 className="vault-card-title">{displayTitle}</h3>
               <p className="vault-card-excerpt">{displayExcerpt}</p>
 
@@ -1165,130 +1487,218 @@ export function Library() {
       {activeDetailId && (
         <AccessibleModal
           open
+          modal3d
           labelledBy="vault-drawer-title"
           className="vault-drawer-overlay"
-          dialogClassName="vault-drawer-panel"
+          dialogClassName="vault-drawer-panel vault-study-workspace"
           onClose={() => setActiveDetailId(null)}
         >
-            {/* Drawer Header */}
-            <div className="drawer-header">
-              <div className="drawer-title-box">
-                <span className="drawer-badge-tag">
-                  <BookmarkSimple size={12} weight="fill" color="#60A5FA" />
-                  <span>{c.drawerTag}</span>
-                </span>
-                <h2 className="drawer-title" id="vault-drawer-title">
-                  {detailData?.title || c.loadingDetail}
-                </h2>
-                {detailData && (
-                  <p className="drawer-source-path">
-                    {detailData.level} · {detailData.language.toUpperCase()}
-                  </p>
-                )}
+            <header className="drawer-header vault-reader-header">
+              <div className="vault-reader-header-left">
+                <button
+                  type="button"
+                  className="vault-reader-icon-btn"
+                  title={backToLibraryLabel}
+                  aria-label={backToLibraryLabel}
+                  onClick={() => setActiveDetailId(null)}
+                  data-testid="vault-reader-back-btn"
+                >
+                  <ArrowLeft size={18} weight="bold" aria-hidden="true" />
+                </button>
+                <div className="drawer-title-box">
+                  <h2 className="drawer-title" id="vault-drawer-title">
+                    {detailData?.title || c.loadingDetail}
+                  </h2>
+                  <div className="vault-reader-meta-row">
+                    {detailData ? (
+                      <>
+                        <span className="drawer-source-path">
+                          {formatLabel(classifyVaultFormat(detailData))} · {detailData.level} · {detailData.language.toUpperCase()} · ~{estimateVaultReadMinutes(detailData)}m
+                        </span>
+                        <span className="vault-reader-progress-row">
+                          <progress
+                            className="vault-reader-progress-bar"
+                            value={currentProgressPct}
+                            max={100}
+                            aria-label={locale === "vi" ? "Tiến độ đọc" : locale === "zh" ? "阅读进度" : "Reading progress"}
+                          />
+                          <span className="vault-reader-progress-pct">{currentProgressPct}%</span>
+                        </span>
+                      </>
+                    ) : (
+                      <span className="drawer-source-path">{c.drawerTag}</span>
+                    )}
+                  </div>
+                </div>
               </div>
-              <button
-                type="button"
-                className="drawer-close-btn"
-                title={c.drawerClose}
-                aria-label={c.drawerClose}
-                onClick={() => setActiveDetailId(null)}
-              >
-                <X size={20} weight="bold" />
-              </button>
-            </div>
 
-            {/* Drawer Toolbar */}
-            {detailData && (
-              <div className="drawer-action-toolbar">
-                {detailData.sourcePath.split('/').at(-1)?.startsWith('testbank-') && (
-                  <button type="button" className="drawer-toolbar-btn primary" onClick={() => go(`mock-exams/${encodeURIComponent(detailData.sourcePath)}`)}>
-                    {locale === 'vi' ? 'Làm đề thi thử' : locale === 'zh' ? '开始模拟练习' : 'Practice Test'}
+              <div className="vault-reader-actions" role="toolbar" aria-label={c.drawerTag}>
+                {detailData && detailData.sourcePath.split("/").at(-1)?.startsWith("testbank-") && (
+                  <button
+                    type="button"
+                    className="drawer-toolbar-btn primary"
+                    onClick={() => go(`mock-exams/${encodeURIComponent(detailData.sourcePath)}`)}
+                  >
+                    {locale === "vi" ? "Làm đề thi thử" : locale === "zh" ? "开始模拟练习" : "Practice Test"}
                   </button>
                 )}
+                {detailData && (
+                  <>
+                    <button
+                      type="button"
+                      className="vault-reader-icon-btn"
+                      aria-label={c.listenAudio}
+                      title={c.listenAudio}
+                      onClick={() => playDialogueSpeech((detailData.excerpt || detailData.title).slice(0, 300))}
+                      data-testid="vault-reader-audio-btn"
+                    >
+                      <SpeakerHigh size={18} weight="bold" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="vault-reader-icon-btn"
+                      aria-label={c.askAI}
+                      title={c.askAI}
+                      onClick={() => {
+                        const path = `library/${detailData.id}`;
+                        if (location.hash.slice(1) !== path) go(path);
+                        window.dispatchEvent(new Event("polyglot.open-assistant"));
+                      }}
+                      data-testid="vault-reader-ai-btn"
+                    >
+                      <ChatCenteredDots size={18} weight="bold" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="vault-reader-icon-btn"
+                      aria-label={c.downloadMd}
+                      title={c.downloadMd}
+                      onClick={() => downloadMarkdown(detailData)}
+                      data-testid="vault-reader-download-btn"
+                    >
+                      <DownloadSimple size={18} weight="bold" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className={`vault-reader-icon-btn ${pinnedIds.has(detailData.id) ? "is-active" : ""}`}
+                      aria-pressed={pinnedIds.has(detailData.id)}
+                      aria-label={pinnedIds.has(detailData.id) ? c.pinned : c.pinToPath}
+                      title={pinnedIds.has(detailData.id) ? c.pinned : c.pinToPath}
+                      onClick={() => void pinResource(detailData.id)}
+                      data-testid="vault-reader-pin-btn"
+                    >
+                      {pinnedIds.has(detailData.id) ? (
+                        <Check size={18} weight="bold" aria-hidden="true" />
+                      ) : (
+                        <BookmarkSimple size={18} weight="bold" aria-hidden="true" />
+                      )}
+                    </button>
+                    <span
+                      className={`icon-select-control vault-reader-tag-select ${folderTags[detailData.id] ? "is-active" : ""}`}
+                      title={folderTags[detailData.id] ? `${folderTagLabel}: ${folderTags[detailData.id]}` : folderTagLabel}
+                    >
+                      <FolderOpen size={18} weight="bold" aria-hidden="true" />
+                      <select
+                        aria-label={folderTagLabel}
+                        title={folderTags[detailData.id] ? `${folderTagLabel}: ${folderTags[detailData.id]}` : folderTagLabel}
+                        value={folderTags[detailData.id] ?? ""}
+                        onChange={(e) => assignFolderTag(detailData.id, e.target.value)}
+                      >
+                        <option value="">{folderTagLabel}</option>
+                        <option value="To Review">To Review</option>
+                        <option value="Grammar">Grammar</option>
+                        <option value="Vocab">Vocab</option>
+                      </select>
+                    </span>
+                  </>
+                )}
                 <button
                   type="button"
-                  className="drawer-toolbar-btn"
-                  onClick={() => playDialogueSpeech((detailData.excerpt || detailData.title).slice(0, 300))}
+                  className="drawer-close-btn vault-reader-icon-btn"
+                  title={c.drawerClose}
+                  aria-label={c.drawerClose}
+                  onClick={() => setActiveDetailId(null)}
                 >
-                  <SpeakerHigh size={16} weight="bold" color="#38BDF8" />
-                  <span>{c.listenAudio}</span>
-                </button>
-                <button
-                  type="button"
-                  className="drawer-toolbar-btn"
-                  onClick={() => downloadMarkdown(detailData)}
-                >
-                  <DownloadSimple size={16} weight="bold" color="#F43F5E" />
-                  <span>{c.downloadMd}</span>
-                </button>
-                <button
-                  type="button"
-                  className="drawer-toolbar-btn"
-                  onClick={() => {
-                    const path = `library/${detailData.id}`;
-                    if (location.hash.slice(1) === path)
-                      window.dispatchEvent(new Event("polyglot.open-assistant"));
-                    else go(path);
-                  }}
-                >
-                  <ChatCenteredDots size={16} weight="bold" color="#10B981" />
-                  <span>{c.askAI}</span>
-                </button>
-                <button
-                  type="button"
-                  className="drawer-toolbar-btn primary"
-                  onClick={() => void pinResource(detailData.id)}
-                >
-                  <BookmarkSimple size={16} weight="bold" />
-                  <span>{c.pinToPath}</span>
-                </button>
-                <button
-                  type="button"
-                  className="drawer-toolbar-btn"
-                  aria-pressed={mineMode}
-                  onClick={() => setMineMode((v) => !v)}
-                >
-                  <PencilSimple size={16} weight="bold" color="#F43F5E" />
-                  <span>{locale === "zh" ? "点击采句" : locale === "en" ? "Sentence Mining" : "Khai thác từ vựng"}</span>
+                  <X size={18} weight="bold" aria-hidden="true" />
                 </button>
               </div>
-            )}
+            </header>
 
-            {/* Drawer Body with Clean Markdown Viewport */}
-            <div className="drawer-body">
+            <div
+              className="drawer-body vault-reader-scroll-body"
+              data-lenis-prevent
+              ref={drawerBodyRef}
+            >
               {isLoadingDetail ? (
                 <div className="drawer-loading-state">
-                  <CircleNotch size={24} weight="bold" className="spinning-sparkle" />
+                  <CircleNotch size={24} weight="bold" className="spinning-sparkle" aria-hidden="true" />
                   <p>{c.loadingDetail}</p>
                 </div>
               ) : detailData ? (
-                mineMode ? (
-                  <div className="markdown-reading-viewport" style={{ display: "grid", gap: "14px" }}>
-                    <ClickToMineText
-                      text={stripVaultReaderMetadata(detailData.markdown, detailData.title)}
-                      language={detailData.language === "zh" ? "zh" : "en"}
-                      locale={locale}
-                      sourceTitle={detailData.title}
-                      onCardMined={(_card, nextQueue) => setMinedCards(nextQueue)}
-                    />
-                    <MinedCardTray
-                      cards={minedCards}
-                      locale={locale}
-                      onRemove={(id) => {
-                        const next = removeMinedCard(minedCards, id);
-                        saveMinedCards("guest", next);
-                        setMinedCards(next);
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <div className="markdown-reading-viewport">
-                    <SafeMarkdown
-                      content={stripVaultReaderMetadata(detailData.markdown, detailData.title)}
-                      locale={locale}
-                    />
-                  </div>
-                )
+                <VaultActiveReader
+                  detail={detailData}
+                  cleanMarkdown={stripVaultReaderMetadata(detailData.markdown, detailData.title)}
+                  locale={locale}
+                  userId={mineUserId}
+                  initialSectionIndex={serverSections[detailData.id] ?? 0}
+                  minedCards={minedCards}
+                  nextResource={nextRecommendedResource}
+                  nextResourceTitle={nextRecommendedTitle}
+                  scrollContainerRef={drawerBodyRef}
+                  onOpenResource={(res) => void openDetail(res)}
+                  onMinedCardsChange={setMinedCards}
+                  onProgressSnapshot={(pct) => setLiveReaderProgressPct(pct)}
+                  onProgressChange={(sectionIdx, totalSecs, pct, completed) => {
+                    setLiveReaderProgressPct(pct);
+                    setServerSections((prev) => ({ ...prev, [detailData.id]: sectionIdx }));
+                    setReadProgress((prev) => {
+                      const next = { ...prev, [detailData.id]: pct };
+                      try {
+                        localStorage.setItem(`polyglot.vault.progress.${mineUserId}`, JSON.stringify(next));
+                      } catch {}
+                      return next;
+                    });
+                    if (user?.id) {
+                      if (progressTimer.current) clearTimeout(progressTimer.current);
+                      const lang: "en" | "zh" | "vi" =
+                        detailData.language === "zh"
+                          ? "zh"
+                          : detailData.language === "vi"
+                            ? "vi"
+                            : "en";
+                      progressTimer.current = setTimeout(() => {
+                        void saveVaultProgress(detailData.id, {
+                          sectionIndex: sectionIdx,
+                          totalSections: totalSecs,
+                          percent: pct,
+                          completed,
+                          language: lang,
+                        }).catch(() => {});
+                      }, 180);
+                    }
+                  }}
+                  onAskTutorSection={(sectionHeading, sectionPreview) => {
+                    const prompt =
+                      locale === "vi"
+                        ? `Giải thích đơn giản đoạn "${sectionHeading}" trong bài "${detailData.title}": ${sectionPreview}`
+                        : locale === "zh"
+                          ? `请用通俗的话讲解《${detailData.title}》中的“${sectionHeading}”部分：${sectionPreview}`
+                          : `Explain simply the section "${sectionHeading}" from "${detailData.title}": ${sectionPreview}`;
+                    const path = `library/${detailData.id}`;
+                    const dispatchOpen = () =>
+                      window.dispatchEvent(
+                        new CustomEvent("polyglot.open-assistant", {
+                          detail: { prompt },
+                        }),
+                      );
+                    if (location.hash.slice(1) === path) {
+                      dispatchOpen();
+                    } else {
+                      go(path);
+                      setTimeout(dispatchOpen, 120);
+                    }
+                  }}
+                />
               ) : null}
             </div>
         </AccessibleModal>

@@ -147,12 +147,13 @@ function FeedbackRows({
   children?: (item: ProductFeedback) => ReactNode;
 }) {
   const copy = feedbackCopy(locale);
+  const safeItems = Array.isArray(items) ? items : [];
   return (
     <div className="feedback-list">
-      {items.length === 0 ? (
+      {safeItems.length === 0 ? (
         <Empty>{copy.empty}</Empty>
       ) : (
-        items.map((item) => (
+        safeItems.map((item) => (
           <article className="feedback-item" key={item.id}>
             <div className="feedback-meta">
               <span className="feedback-category-badge">

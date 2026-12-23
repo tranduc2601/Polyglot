@@ -65,7 +65,7 @@ function mineCopy(locale: Locale) {
 
 export interface ClickToMineTextProps {
   text: string;
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   locale?: Locale;
   sourceTitle?: string;
   userId?: string;

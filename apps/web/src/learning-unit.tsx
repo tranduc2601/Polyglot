@@ -8,8 +8,6 @@ import { useState } from "react";
 import { writingCopy } from "./writing-copy.js";
 import { PhoneticText } from "./phonetic-text.js";
 import { lessonSourceTitle } from "./lesson-sources.js";
-import { Cube, X } from "@phosphor-icons/react";
-import { SpatialLanguageHub } from "./deferred-scenes.js";
 import {
   ChineseScriptVariantSwitch,
   formatWithScriptVariant,
@@ -17,7 +15,14 @@ import {
 } from "./chinese-script-variants.js";
 import { MorphemeInspectorModal } from "./morpheme-inspector-modal.js";
 import { parseDialogueLine, SpeakerBadge } from "./dialogue-speech.js";
-import { AccessibleModal } from "./accessible-modal.js";
+
+function isSafeHttpsUrl(raw: string): boolean {
+  try {
+    return new URL(raw).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 function WritingChoices(props: {
   lesson: Lesson;
@@ -93,14 +98,14 @@ export function LearningUnitView({
   showPhonetics?: boolean;
   language: string;
 }) {
-  const { locale, user, presentationMode } = useApp(),
+  const { locale, user } = useApp(),
     copy = unitCopy(locale),
     unit = lesson.unit;
-  const [spatialFocus, setSpatialFocus] = useState<"vi" | "en" | "zh" | null>(null);
   const [inspectingTerm, setInspectingTerm] = useState<string | null>(null);
   const [variant] = useChineseScriptVariant();
   if (!unit) return null;
-  const shortWriting = unit.tasks.filter(
+  const unitTasks = Array.isArray(unit.tasks) ? unit.tasks : [];
+  const shortWriting = unitTasks.filter(
     (task) =>
       task.kind === "writing" &&
       task.practiceTier &&
@@ -181,7 +186,7 @@ export function LearningUnitView({
       >
         <h2>{copy.objectives}</h2>
         <ul>
-          {unit.objectives.map((objective, i) => (
+          {(unit.objectives ?? []).map((objective, i) => (
             <li key={i}>{text(objective, explanation)}</li>
           ))}
         </ul>
@@ -214,7 +219,7 @@ export function LearningUnitView({
         className="card"
       >
         <h2>{copy.teaching}</h2>
-        {unit.teachingPoints.map((point, i) => (
+        {(unit.teachingPoints ?? []).map((point, i) => (
           <article key={i} className="teaching-point-card">
             <h3>{text(point.title, explanation)}</h3>
             {secondary && secondary !== explanation ? (
@@ -235,7 +240,7 @@ export function LearningUnitView({
             ) : (
               <p>{text(point.explanation, explanation)}</p>
             )}
-            {point.examples.map((example, j) => (
+            {(point.examples ?? []).map((example, j) => (
               <div className="unit-example" key={j}>
                 {(() => {
                   const dialogue = parseDialogueLine(example.text);
@@ -283,7 +288,7 @@ export function LearningUnitView({
         className="card"
       >
         <h2>{copy.pronunciation}</h2>
-        {unit.pronunciation.map((item, i) => (
+        {(unit.pronunciation ?? []).map((item, i) => (
           <article className="unit-pronunciation" key={i}>
             <h3 lang={lesson.audioLocale} className="phonetic-source">
               <PhoneticText
@@ -300,34 +305,6 @@ export function LearningUnitView({
             />
           </article>
         ))}
-        {presentationMode === "cinematic" && (
-          <div className="spatial-lesson-trigger-bar">
-            <button
-              type="button"
-              className="spatial-pill-btn"
-              onClick={() =>
-                setSpatialFocus(
-                  language === "zh" ? "zh" : language === "vi" ? "vi" : "en",
-                )
-              }
-            >
-              <Cube size={16} weight="bold" color="#38bdf8" />
-              <span>
-                {language === "zh"
-                  ? locale === "vi"
-                    ? "Tách bộ thủ 3D Hán tự"
-                    : "3D Hanzi Radical Exploder"
-                  : language === "vi"
-                    ? locale === "vi"
-                      ? "Mô phỏng 3D Cung bậc Thanh điệu"
-                      : "3D Tone Contour"
-                    : locale === "vi"
-                      ? "Khảo sát 3D Trọng âm Ngữ âm"
-                      : "3D Phonetic Stress Chamber"}
-              </span>
-            </button>
-          </div>
-        )}
       </section>
       <div className="productive-grid">
         {shortWriting.length > 0 && (
@@ -336,7 +313,7 @@ export function LearningUnitView({
             {...{ lesson, explanation, language }}
           />
         )}
-        {unit.tasks
+        {unitTasks
           .filter((task) => !shortWriting.includes(task))
           .map((task) =>
             task.optional ? (
@@ -367,47 +344,27 @@ export function LearningUnitView({
       >
         <h2>{copy.review}</h2>
         <ol>
-          {unit.review.map((item, i) => (
+          {(unit.review ?? []).map((item, i) => (
             <li key={i}>{text(item, explanation)}</li>
           ))}
         </ol>
         <details>
           <summary>{copy.sources}</summary>
           <ul>
-            {unit.sources.map((source) => (
+            {(unit.sources ?? []).map((source) => (
               <li key={source.url}>
-                <a href={source.url} rel="noreferrer" target="_blank">
-                  {lessonSourceTitle(source, locale)}
-                </a>
+                {isSafeHttpsUrl(source.url) ? (
+                  <a href={source.url} rel="noopener noreferrer" target="_blank">
+                    {lessonSourceTitle(source, locale)}
+                  </a>
+                ) : (
+                  <span>{lessonSourceTitle(source, locale)}</span>
+                )}
               </li>
             ))}
           </ul>
         </details>
       </section>
-      {spatialFocus && (
-        <AccessibleModal
-          open
-          modal3d
-          label="3D Spatial Studio"
-          className="spatial-modal-overlay"
-          dialogClassName="spatial-modal-content"
-          onClose={() => setSpatialFocus(null)}
-        >
-          <button
-            type="button"
-            className="spatial-modal-close"
-            onClick={() => setSpatialFocus(null)}
-            aria-label="Đóng 3D Studio"
-          >
-            <X size={20} weight="bold" />
-          </button>
-          <SpatialLanguageHub
-            initialFocus={spatialFocus}
-            isModal
-            onClose={() => setSpatialFocus(null)}
-          />
-        </AccessibleModal>
-      )}
       {inspectingTerm && (
         <MorphemeInspectorModal
           term={inspectingTerm}

@@ -85,6 +85,9 @@ export default defineConfig({
     },
     port: 5173,
     strictPort: true,
+    watch: {
+      ignored: ["**/public/audio/**", "**/public/audio-compressed/**"],
+    },
     fs: {
       deny: [
         ".env", ".env.*", "*.{crt,pem,key,p12,pfx,cer,der}", ".npmrc", ".yarnrc.yml", "**/.git/**",

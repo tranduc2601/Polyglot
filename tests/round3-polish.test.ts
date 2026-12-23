@@ -15,7 +15,7 @@ import { translator } from "../apps/web/src/i18n.js";
 
 const WEB_SRC = join(process.cwd(), "apps", "web", "src");
 
-test("R3-01: SpatialDock shows quick pills on home and collapses to compact Menu on scrollable sub-routes", async () => {
+test("R3-01: SpatialDock keeps is-subroute class on sub-routes and renders all 5 primary tabs + Menu consistently with home", async () => {
   const dockModulePath = "../apps/web/src/spatial-dock.js";
   const { SpatialDock } = (await import(dockModulePath)) as {
     SpatialDock: React.ComponentType<any>;
@@ -28,10 +28,12 @@ test("R3-01: SpatialDock shows quick pills on home and collapses to compact Menu
       presentationMode: "cinematic",
     }),
   );
-  assert.ok(homeHtml.includes("Overview"));
-  assert.ok(homeHtml.includes("Courses"));
-  assert.ok(homeHtml.includes("Menu"));
   assert.equal(homeHtml.includes("is-subroute"), false);
+  const homePillSection = homeHtml.slice(homeHtml.indexOf('class="spatial-control-pill"'));
+  for (const label of ["Overview", "Courses", "Companion", "Workshop", "Library", "Menu"]) {
+    assert.ok(homePillSection.includes(label), `Missing home dock label: ${label}`);
+  }
+  assert.ok(homePillSection.includes("spatial-dock-divider"));
 
   const subRouteHtml = renderToStaticMarkup(
     React.createElement(SpatialDock, {
@@ -42,15 +44,12 @@ test("R3-01: SpatialDock shows quick pills on home and collapses to compact Menu
     }),
   );
   assert.ok(subRouteHtml.includes("is-subroute"));
-  assert.ok(subRouteHtml.includes("Menu"));
-  assert.equal(
-    subRouteHtml.includes('class="spatial-control-pill" aria-label="Spatial navigation"><button type="button" onClick'),
-    false,
-  );
-  const pillSection = subRouteHtml.slice(subRouteHtml.indexOf('class="spatial-control-pill"'));
-  assert.equal(pillSection.includes("<span>Overview</span>"), false);
-  assert.equal(pillSection.includes("<span>Courses</span>"), false);
-  assert.ok(pillSection.includes("<span>Menu</span>"));
+  const subPillSection = subRouteHtml.slice(subRouteHtml.indexOf('class="spatial-control-pill"'));
+  for (const label of ["Overview", "Courses", "Companion", "Workshop", "Library", "Menu"]) {
+    assert.ok(subPillSection.includes(label), `Missing sub-route dock label: ${label}`);
+  }
+  assert.ok(subPillSection.includes("spatial-dock-divider"));
+  assert.ok(subPillSection.includes('aria-current="page"'));
 
   const cinematicCss = readFileSync(join(WEB_SRC, "cinematic.css"), "utf8");
   assert.ok(cinematicCss.includes("white-space: nowrap !important"));

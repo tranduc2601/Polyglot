@@ -252,7 +252,7 @@ export function MicroDrillModal({
                     onClick={() =>
                       playDialogueSpeech(
                         currentStep.speakText || currentStep.expectedAnswer,
-                        currentStep.language === "zh" ? "zh-CN" : "en-US",
+                        currentStep.language === "zh" ? "zh-CN" : currentStep.language === "vi" ? "vi-VN" : "en-US",
                       )
                     }
                     style={{ minHeight: 38, display: "inline-flex", alignItems: "center", gap: "6px" }}

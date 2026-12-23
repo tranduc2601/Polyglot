@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { ClinicMistake, ClinicMistakes } from "../../../packages/contracts/mistake-clinic.js";
-import { useData, resolveClinicMistake } from "./api.js";
+import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
+import { bulkResolveClinicMistakes, useData, resolveClinicMistake } from "./api.js";
+import { readMinedCards, saveMinedCards } from "./click-to-mine.js";
 import { useApp } from "./context.js";
 import { Alert, LoadState, PageHeader } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
@@ -14,17 +16,64 @@ const copy = {
 
 export function MistakeClinicPage({ id }: { id?: string }) {
   const { locale, go, user } = useApp(), c = copy[locale];
-  const [language, setLanguage] = useState(""), [revision, refresh] = useState(0);
+  const [language, setLanguage] = useState(""),
+    [skill, setSkill] = useState(""),
+    [sourceType, setSourceType] = useState(""),
+    [revision, refresh] = useState(0);
   const [error, setError] = useState<Error | null>(null), [busy, setBusy] = useState<string | null>(null);
   const [resolved, setResolved] = useState(new Set<string>());
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [exportedIds, setExportedIds] = useState<Set<string>>(() => new Set());
   const [rescueOpen, setRescueOpen] = useState(false);
-  const state = useData<ClinicMistakes | ClinicMistake>(id ? `/clinic/mistakes/${encodeURIComponent(id)}` : `/clinic/mistakes?limit=20${language ? `&language=${language}` : ""}`, revision);
+  const qs = new URLSearchParams({ limit: "20" });
+  if (language) qs.set("language", language);
+  if (skill) qs.set("skill", skill);
+  if (sourceType) qs.set("sourceType", sourceType);
+  const state = useData<ClinicMistakes | ClinicMistake>(id ? `/clinic/mistakes/${encodeURIComponent(id)}` : `/clinic/mistakes?${qs}`, revision);
   const items = state.data ? ("items" in state.data ? state.data.items : [state.data]).filter(item => !resolved.has(item.id)) : [];
   return <div style={{ display: "grid", gap: 16, minWidth: 0, overflowWrap: "anywhere" }}>
     <PageHeader title={c.title} description={c.note} />
     {id ? <button onClick={() => go("clinic")}>{c.back}</button> : (
       <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
         <select aria-label={c.all} value={language} onChange={event => setLanguage(event.target.value)}><option value="">{c.all}</option><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select>
+        <select aria-label="Skill" value={skill} onChange={event => setSkill(event.target.value)}>
+          <option value="">{locale === "vi" ? "Mọi kỹ năng" : locale === "zh" ? "全部技能" : "All skills"}</option>
+          <option value="reading">Reading</option>
+          <option value="listening">Listening</option>
+          <option value="writing">Writing</option>
+          <option value="speaking">Speaking</option>
+          <option value="typing">Typing</option>
+        </select>
+        <select aria-label="Source" value={sourceType} onChange={event => setSourceType(event.target.value)}>
+          <option value="">{locale === "vi" ? "Mọi nguồn" : locale === "zh" ? "全部来源" : "All sources"}</option>
+          <option value="lesson">{locale === "vi" ? "Bài học" : locale === "zh" ? "课程" : "Lesson"}</option>
+          <option value="mock">{locale === "vi" ? "Đề thi thử" : locale === "zh" ? "模拟测验" : "Mock Exam"}</option>
+        </select>
+        {selectedIds.size > 0 && (
+          <button
+            type="button"
+            data-testid="clinic-bulk-resolve-btn"
+            disabled={busy !== null}
+            onClick={async () => {
+              const ids = Array.from(selectedIds);
+              setBusy("bulk");
+              setError(null);
+              try {
+                await bulkResolveClinicMistakes(ids);
+                setResolved((old) => new Set([...old, ...ids]));
+                setSelectedIds(new Set());
+                window.dispatchEvent(new Event("polyglot:review-change"));
+                refresh((v) => v + 1);
+              } catch (cause) {
+                setError(cause as Error);
+              } finally {
+                setBusy(null);
+              }
+            }}
+          >
+            {locale === "vi" ? `Đánh dấu đã sửa (${selectedIds.size})` : locale === "zh" ? `批量标记解决 (${selectedIds.size})` : `Resolve selected (${selectedIds.size})`}
+          </button>
+        )}
         {items.length > 0 && (
           <button
             type="button"
@@ -76,7 +125,26 @@ export function MistakeClinicPage({ id }: { id?: string }) {
     )}
     <div className="clinic-grid">
     {!state.loading && !state.error && items.map(item => <article className="card clinic-error-card" key={item.id} data-testid="clinic-server-item" style={{ display: "grid", gap: 12, minWidth: 0 }}>
-      <h2 style={{ display: "flex", alignItems: "center", gap: "8px" }}><AppIcon name="stethoscope" tone="crimson" size={18} /><span>{c.original}</span></h2><p>{item.prompt}</p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+        <h2 style={{ display: "flex", alignItems: "center", gap: "8px", margin: 0 }}><AppIcon name="stethoscope" tone="crimson" size={18} /><span>{c.original}</span></h2>
+        {!id && (
+          <input
+            type="checkbox"
+            aria-label={`Select ${item.id}`}
+            checked={selectedIds.has(item.id)}
+            onChange={(e) => {
+              setSelectedIds((prev) => {
+                const next = new Set(prev);
+                if (e.target.checked) next.add(item.id);
+                else next.delete(item.id);
+                return next;
+              });
+            }}
+            style={{ width: "auto" }}
+          />
+        )}
+      </div>
+      <p>{item.prompt}</p>
       {!!item.context?.text && <blockquote data-testid="clinic-pinned-context" style={{margin:0,whiteSpace:"pre-wrap"}}>{item.context.text}</blockquote>}
       {item.context?.audio && /^\/audio\/[a-zA-Z0-9/_.-]+$/u.test(item.context.audio.src) && <audio controls preload="none" src={item.context.audio.src} />}
       <div className="mock-exam-meta-chips"><span className="icon-chip"><AppIcon name="globe" tone="sapphire" size={13} /><span>{item.language.toUpperCase()} · {item.skill}</span></span></div>
@@ -85,6 +153,26 @@ export function MistakeClinicPage({ id }: { id?: string }) {
       {id ? <ClinicRetry item={item} /> : <button className="primary" onClick={() => go(item.retryRoute)}><AppIcon name="rotate-ccw" size={15} /><span>{c.retry}</span></button>}
       <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
         <button onClick={() => go(item.sourceRoute)}><AppIcon name="book-open" size={15} /><span>{item.sourceType === "mock" ? c.source : locale === "vi" ? "Mở bài học" : locale === "zh" ? "打开课程" : "Open lesson"}</span></button>
+        <button
+          type="button"
+          data-testid={`clinic-export-srs-${item.id}`}
+          disabled={exportedIds.has(item.id)}
+          onClick={() => {
+            const lang: "en" | "zh" | "vi" = item.language === "zh" ? "zh" : item.language === "vi" ? "vi" : "en";
+            const card = createMinedCard({
+              term: item.expectedAnswer.slice(0, 80) || item.prompt.slice(0, 60),
+              sentence: item.prompt,
+              language: lang,
+              sourceTitle: c.title,
+              meaningVi: item.rationale,
+              meaningEn: item.rationale,
+            });
+            saveMinedCards(user.id, upsertMinedCard(readMinedCards(user.id), card));
+            setExportedIds((old) => new Set([...old, item.id]));
+          }}
+        >
+          <span>{exportedIds.has(item.id) ? "✓ SRS" : "+ SRS"}</span>
+        </button>
         <button disabled={busy !== null} onClick={async () => {
           setBusy(item.id); setError(null);
           try { await resolveClinicMistake(item.id); setResolved(old => new Set([...old, item.id])); window.dispatchEvent(new Event("polyglot:review-change")); refresh(value => value + 1); }

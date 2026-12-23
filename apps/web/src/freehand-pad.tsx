@@ -8,16 +8,31 @@ export function FreehandPad({
   onChange,
   disabled,
   locale,
+  guideText,
+  onNext,
+  nextLabel,
 }: {
   strokes: Point[][];
   onChange: (strokes: Point[][]) => void;
   disabled: boolean;
   locale: Locale;
+  guideText?: string;
+  onNext?: () => void;
+  nextLabel?: string;
 }) {
   const c = writingCopy(locale),
     active = useRef<{ id: number; points: Point[] } | null>(null);
   const [preview, setPreview] = useState<Point[]>([]),
     [limit, setLimit] = useState(false);
+  const cleanGuide = guideText?.trim() ?? "";
+  const guideFontSize =
+    cleanGuide.length <= 2
+      ? 68
+      : cleanGuide.length <= 6
+        ? 52
+        : cleanGuide.length <= 10
+          ? 38
+          : 28;
   const point = (event: PointerEvent<SVGSVGElement>): Point => {
     const rect = event.currentTarget.getBoundingClientRect();
     const coordinate = (value: number) =>
@@ -123,6 +138,21 @@ export function FreehandPad({
             strokeDasharray="3 5"
             opacity="0.38"
           />
+          {cleanGuide && (
+            <text
+              x="160"
+              y="108"
+              textAnchor="middle"
+              className="freehand-trace-guide"
+              data-testid="freehand-trace-guide"
+              fontSize={guideFontSize}
+              fontWeight="500"
+              fill="var(--text, #24221F)"
+              opacity="0.16"
+            >
+              {cleanGuide}
+            </text>
+          )}
         </g>
         {[...strokes, ...(preview.length ? [preview] : [])].map(
           (stroke, index) => (
@@ -151,6 +181,17 @@ export function FreehandPad({
         >
           {c.clear}
         </button>
+        {onNext && (
+          <button
+            type="button"
+            className="primary"
+            data-testid="workshop-draw-next"
+            disabled={disabled}
+            onClick={onNext}
+          >
+            {nextLabel ?? (locale === "vi" ? "Hoàn thành & Tiếp" : locale === "zh" ? "完成并继续" : "Done & Next")}
+          </button>
+        )}
       </div>
       {limit && <p role="alert">{c.limit}</p>}
     </div>

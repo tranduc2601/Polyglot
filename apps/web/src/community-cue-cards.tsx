@@ -52,7 +52,7 @@ function cueCopy(locale: Locale) {
 }
 
 export interface CommunityCueCardsProps {
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   roomId: string;
   locale: Locale;
   onInsertReply: (text: string) => void;
@@ -163,7 +163,7 @@ export function CommunityCueCards({
             {activeCard.topic[locale]}
           </div>
           <div style={{ fontSize: "1.02rem", fontWeight: 700 }}>{activeCard.targetPrompt}</div>
-          <div style={{ fontSize: "0.84rem", color: "#60A5FA" }}>{activeCard.phoneticHint}</div>
+          <div style={{ fontSize: "0.84rem", color: "var(--info, #2F45BC)" }}>{activeCard.phoneticHint}</div>
           <div style={{ fontSize: "0.86rem", color: "var(--muted)" }}>{activeCard.translation[locale]}</div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "4px" }}>
             <button
@@ -171,7 +171,7 @@ export function CommunityCueCards({
               onClick={() =>
                 playDialogueSpeech(
                   activeCard.targetPrompt,
-                  language === "zh" ? "zh-CN" : "en-US",
+                  language === "zh" ? "zh-CN" : language === "vi" ? "vi-VN" : "en-US",
                 )
               }
               style={{ minHeight: 36, display: "inline-flex", alignItems: "center", gap: "6px" }}

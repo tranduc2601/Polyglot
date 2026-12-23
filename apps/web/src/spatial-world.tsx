@@ -18,9 +18,7 @@ import type {
 } from "../../../packages/contracts/index.js";
 import {
   Compass,
-  Globe,
   X,
-  SignIn,
   GraduationCap,
   CaretRight,
   ArrowsInSimple,
@@ -29,15 +27,15 @@ import {
 } from "@phosphor-icons/react";
 import { Auth } from "./auth-form.js";
 import { api } from "./api.js";
-import { PresentationPicker } from "./presentation-picker.js";
-import { ThemePicker } from "./theme-picker.js";
-import { SpatialAudioToggle } from "./spatial-audio-toggle.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 import { spatialAudio } from "./spatial-audio.js";
 import { translator } from "./i18n.js";
 import { SpatialDock } from "./spatial-dock.js";
 import { SpatialLearningDeck } from "./spatial-learning-deck.js";
+import { UnifiedTopbar } from "./shell/UnifiedTopbar.js";
 import { AppContext } from "./context.js";
+import { BootLoadingOverlay } from "./boot-loading-overlay.js";
+import { isRepeatVisitFastPath, type LoadingPhase } from "./loading-progress.js";
 import {
   VIETNAM_BORDER_RINGS,
   CHINA_BORDER_RINGS,
@@ -47,6 +45,7 @@ import {
 } from "./geo-borders.js";
 import { buildBorderPositions, fitGlobeDistance } from "./geo-coords.js";
 import { sanitizeNightCityLightsTexture } from "./earth-night-sanitize.js";
+import { cacheEarthImage, getCachedEarthImage } from "./cinematic-earth.js";
 export { fitGlobeDistance };
 
 const SCRATCH_AXIS_Y = new THREE.Vector3(0, 1, 0);
@@ -66,6 +65,7 @@ export interface SpatialWorldProps {
   presentationMode: PresentationMode;
   changePresentationMode: (p: PresentationMode) => void;
   pendingPreferences: number;
+  streakDays?: number;
   onUser?: (u: User) => void;
   user?: User | null;
   onNavigate?: (route: string) => void;
@@ -489,12 +489,14 @@ export function SpatialWorld({
   presentationMode,
   changePresentationMode,
   pendingPreferences,
+  streakDays: propStreakDays,
   onUser,
   user,
   onNavigate,
   onLogout,
 }: SpatialWorldProps) {
   const app = useContext(AppContext);
+  const effectiveStreakDays = propStreakDays ?? app?.streakDays ?? 0;
   const containerRef = useRef<HTMLDivElement>(null);
   const globeInputRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
@@ -526,6 +528,18 @@ export function SpatialWorld({
   const [publishedCourses, setPublishedCourses] = useState<Course[] | null>(null);
   const [catalogError, setCatalogError] = useState(false);
   const [catalogRevision, setCatalogRevision] = useState(0);
+  const [worldReady, setWorldReady] = useState<boolean>(() => isRepeatVisitFastPath());
+  const [worldProgress, setWorldProgress] = useState<number>(() => (isRepeatVisitFastPath() ? 100 : 15));
+  const [worldPhase, setWorldPhase] = useState<LoadingPhase>("assets");
+  useEffect(() => {
+    if (worldReady) return;
+    const timer = window.setTimeout(() => {
+      setWorldProgress(100);
+      setWorldPhase("ready");
+      setWorldReady(true);
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [worldReady]);
   const [motionPref, setMotionPref] = useState<Motion3dPreference>(() => readMotion3dPreference());
   const [osReducedMotion, setOsReducedMotion] = useState(() =>
     typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
@@ -581,6 +595,7 @@ export function SpatialWorld({
   // Smooth rotation state with 360-degree tumbling via Quaternions
   const stateRef = useRef({
     activeCountry: "en" as LearningCountry,
+    courseCapsuleOpen: true,
     targetCamDist: 430,
     currentCamDist: 430,
     isInteracting: false,
@@ -590,7 +605,8 @@ export function SpatialWorld({
     pinHeightOffset: 0,
   });
   stateRef.current.activeCountry = activeCountry;
-  useEffect(() => invalidateScene.current(), [activeCountry]);
+  stateRef.current.courseCapsuleOpen = courseCapsuleOpen;
+  useEffect(() => invalidateScene.current(), [activeCountry, courseCapsuleOpen]);
 
   // Rotation controller reference for smooth orientation updates
   const rotationControl = useRef<{
@@ -694,6 +710,12 @@ export function SpatialWorld({
 
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.95);
     scene.add(ambientLight);
+    const daylightHemi = new THREE.HemisphereLight(
+      0xfaf8f4,
+      0xdcd8ce,
+      document.documentElement.dataset.theme === "light" ? 1.55 : 0.2,
+    );
+    scene.add(daylightHemi);
 
     // 4. Photorealistic Starfield
     const starCount = 1800;
@@ -762,14 +784,53 @@ export function SpatialWorld({
       return fallbackTextures;
     };
 
-    // High-Resolution NASA Texture Loader
-    const textureLoader = new THREE.TextureLoader();
+    // High-Resolution NASA Texture Loader wired to THREE.LoadingManager
+    const loadingManager = new THREE.LoadingManager();
+    loadingManager.onProgress = (_url, loaded, total) => {
+      if (disposed || total <= 0) return;
+      setWorldPhase("assets");
+      setWorldProgress(Math.min(90, Math.max(15, Math.round((loaded / total) * 90))));
+    };
+    loadingManager.onLoad = () => {
+      if (disposed) return;
+      setWorldPhase("shaders");
+      setWorldProgress(94);
+      const finishWarmup = () => {
+        if (disposed) return;
+        setWorldProgress(100);
+        setWorldPhase("ready");
+        setWorldReady(true);
+      };
+      if (renderer && typeof renderer.compileAsync === "function") {
+        void renderer.compileAsync(scene, camera).then(
+          () => {
+            if (!disposed) {
+              renderer?.render(scene, camera);
+              finishWarmup();
+            }
+          },
+          finishWarmup,
+        );
+      } else {
+        renderer?.compile(scene, camera);
+        finishWarmup();
+      }
+    };
+    const textureLoader = new THREE.TextureLoader(loadingManager);
 
+    const cachedColorImg = getCachedEarthImage("earth-blue-marble.jpg");
+    const cachedColorTexture = cachedColorImg ? new THREE.Texture(cachedColorImg) : null;
+    if (cachedColorTexture) {
+      cachedColorTexture.colorSpace = THREE.SRGBColorSpace;
+      cachedColorTexture.needsUpdate = true;
+    }
     const colorTexture = textureLoader.load(
       "/textures/earth-blue-marble.jpg",
       (tex) => {
         if (disposed) { tex.dispose(); return; }
+        cacheEarthImage("earth-blue-marble.jpg", tex.image);
         tex.colorSpace = THREE.SRGBColorSpace;
+        earthMat.map = tex;
         earthMat.needsUpdate = true;
         invalidateScene.current();
       },
@@ -787,6 +848,7 @@ export function SpatialWorld({
       "/textures/earth-topology.png",
       (tex) => {
         if (disposed) { tex.dispose(); return; }
+        cacheEarthImage("earth-topology.png", tex.image);
         earthMat.needsUpdate = true;
         invalidateScene.current();
       },
@@ -803,6 +865,7 @@ export function SpatialWorld({
       "/textures/earth-water.png",
       (tex) => {
         if (disposed) { tex.dispose(); return; }
+        cacheEarthImage("earth-water.png", tex.image);
         earthMat.needsUpdate = true;
         invalidateScene.current();
       },
@@ -820,6 +883,7 @@ export function SpatialWorld({
       "/textures/earth-night.jpg",
       (tex) => {
         if (disposed) { tex.dispose(); return; }
+        cacheEarthImage("earth-night.jpg", tex.image);
         const sanitized = sanitizeNightCityLightsTexture(tex);
         if (sanitized) {
           cleanNightTexture?.dispose();
@@ -843,6 +907,7 @@ export function SpatialWorld({
       "/textures/earth-clouds.png",
       (tex) => {
         if (disposed) { tex.dispose(); return; }
+        cacheEarthImage("earth-clouds.png", tex.image);
         cloudMat.needsUpdate = true;
         invalidateScene.current();
       },
@@ -857,10 +922,9 @@ export function SpatialWorld({
       }
     );
 
-    // High-Polygon Solid Earth Sphere
     const earthGeo = new THREE.SphereGeometry(GLOBE_RADIUS, 96, 64);
     const earthMat = new THREE.MeshStandardMaterial({
-      map: colorTexture,
+      map: cachedColorTexture ?? colorTexture,
       bumpMap: bumpTexture,
       bumpScale: 2.6,
       roughnessMap: waterTexture,
@@ -1016,6 +1080,8 @@ export function SpatialWorld({
     globeGroup.add(new THREE.Mesh(outerHaloGeo, outerHaloMat));
 
     // Great-Circle Learning Flight Arcs + Traveling Pulse Orbs (VI <-> ZH <-> EN)
+    const arcsGroup = new THREE.Group();
+    globeGroup.add(arcsGroup);
     const isLightMode = document.documentElement.dataset.theme === "light";
     const arcPairs: Array<[LearningCountry, LearningCountry, number, number]> = [
       ["vi", "zh", 0x34d399, 0x047857],
@@ -1029,11 +1095,11 @@ export function SpatialWorld({
       const toData = COUNTRIES_DATA[toCode];
       const pStart = latLngToVector3(fromData.lat, fromData.lng, GLOBE_RADIUS + 1.5);
       const pEnd = latLngToVector3(toData.lat, toData.lng, GLOBE_RADIUS + 1.5);
-      const midA = pStart.clone().lerp(pEnd, 0.33).normalize().multiplyScalar(GLOBE_RADIUS + 26);
-      const apex = pStart.clone().add(pEnd).multiplyScalar(0.5).normalize().multiplyScalar(GLOBE_RADIUS + 34);
-      const midB = pStart.clone().lerp(pEnd, 0.67).normalize().multiplyScalar(GLOBE_RADIUS + 26);
+      const midA = pStart.clone().lerp(pEnd, 0.33).normalize().multiplyScalar(GLOBE_RADIUS + 13);
+      const apex = pStart.clone().add(pEnd).multiplyScalar(0.5).normalize().multiplyScalar(GLOBE_RADIUS + 18);
+      const midB = pStart.clone().lerp(pEnd, 0.67).normalize().multiplyScalar(GLOBE_RADIUS + 13);
       const curve = new THREE.CatmullRomCurve3([pStart, midA, apex, midB, pEnd]);
-      const arcGeo = new THREE.TubeGeometry(curve, 56, 0.72, 8, false);
+      const arcGeo = new THREE.TubeGeometry(curve, 56, 0.6, 8, false);
       const arcMat = new THREE.MeshBasicMaterial({
         color: isLightMode ? lightColor : darkColor,
         transparent: true,
@@ -1042,12 +1108,12 @@ export function SpatialWorld({
         depthWrite: false,
       });
       arcMaterials.push({ mat: arcMat, darkHex: darkColor, lightHex: lightColor });
-      globeGroup.add(new THREE.Mesh(arcGeo, arcMat));
+      arcsGroup.add(new THREE.Mesh(arcGeo, arcMat));
       const orb = new THREE.Mesh(
-        new THREE.SphereGeometry(1.25, 14, 14),
+        new THREE.SphereGeometry(1.15, 14, 14),
         new THREE.MeshBasicMaterial({ color: isLightMode ? 0x1d4ed8 : 0xe0f2fe, transparent: true, opacity: 0.9 }),
       );
-      globeGroup.add(orb);
+      arcsGroup.add(orb);
       learningArcOrbs.push({ curve, mesh: orb, phase: 0.36 + idx * 0.18, speed: 0.11 + idx * 0.02 });
     });
 
@@ -1406,8 +1472,8 @@ export function SpatialWorld({
     // 7. Quaternion-Based 360-Degree Continuous Tumbling & Orientation (North upright, showcases Eurasia + East Sea cleanly)
     const targetQuaternion = new THREE.Quaternion();
     const initialCountry = COUNTRIES_DATA[stateRef.current.activeCountry];
-    const showcaseLat = stateRef.current.activeCountry === "en" ? 20 : initialCountry.lat;
-    const showcaseLng = stateRef.current.activeCountry === "en" ? 76 : initialCountry.lng;
+    const showcaseLat = stateRef.current.activeCountry === "en" ? 8 : initialCountry.lat;
+    const showcaseLng = stateRef.current.activeCountry === "en" ? 142 : initialCountry.lng;
     targetQuaternion.copy(createUprightGlobeQuaternion(showcaseLat, showcaseLng));
     globeGroup.quaternion.copy(targetQuaternion);
 
@@ -1546,7 +1612,7 @@ export function SpatialWorld({
     };
 
     const onClick = (e: MouseEvent) => {
-      if (stateRef.current.dragDistance > 6) return;
+      if (stateRef.current.dragDistance > 6 || !pinsGroup.visible) return;
       const rect = domElement.getBoundingClientRect();
       mouseCoord.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseCoord.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1638,14 +1704,17 @@ export function SpatialWorld({
       // GPU cloth wave time uniform (0 CPU trig / buffer uploads)
       flagWaveTime.value = reducedMotion ? 0 : currentElapsed;
 
-      // Update traveling great-circle learning orbs (stay gracefully in mid-arc flight)
-      learningArcOrbs.forEach((arcOrb) => {
-        const u = 0.14 + ((arcOrb.phase + currentElapsed * arcOrb.speed) % 0.72);
-        arcOrb.curve.getPointAt(u, arcOrb.mesh.position);
-      });
+      const showSurfaceMarkers = !stateRef.current.courseCapsuleOpen;
+      pinsGroup.visible = showSurfaceMarkers;
+      arcsGroup.visible = showSurfaceMarkers;
+      if (showSurfaceMarkers) {
+        learningArcOrbs.forEach((arcOrb) => {
+          const u = 0.14 + ((arcOrb.phase + currentElapsed * arcOrb.speed) % 0.72);
+          arcOrb.curve.getPointAt(u, arcOrb.mesh.position);
+        });
+      }
 
-      // Update flags (camera-facing broadside orientation; VI flag extends West inland clear of East Sea)
-      flagMeshes.forEach((item) => {
+      if (showSurfaceMarkers) flagMeshes.forEach((item) => {
         item.root.updateMatrixWorld();
         item.root.worldToLocal(_camLocal.copy(camera.position));
         if (Math.hypot(_camLocal.x, _camLocal.z) > 0.001) {
@@ -1684,6 +1753,11 @@ export function SpatialWorld({
       const nowLight = document.documentElement.dataset.theme === "light";
       if (nowLight !== lastThemeIsLight) {
         lastThemeIsLight = nowLight;
+        daylightHemi.intensity = nowLight ? 1.55 : 0.2;
+        sunLight.intensity = nowLight ? 2.15 : 2.9;
+        cosmicRimLight.color.setHex(nowLight ? 0xeae7e0 : 0x38bdf8);
+        cosmicRimLight.intensity = nowLight ? 1.2 : 1.35;
+        earthMat.emissiveIntensity = nowLight ? 0.08 : 0.72;
         for (const item of arcMaterials) {
           item.mat.color.setHex(nowLight ? item.lightHex : item.darkHex);
           item.mat.opacity = nowLight ? 0.74 : 0.46;
@@ -1771,6 +1845,7 @@ export function SpatialWorld({
               fallbackTextures.nightMap,
             ]
           : []),
+        ...(cachedColorTexture ? [cachedColorTexture] : []),
         colorTexture,
         bumpTexture,
         waterTexture,
@@ -1813,6 +1888,9 @@ export function SpatialWorld({
       className="spatial-world-universe"
       aria-label={locale === "vi" ? "Thế giới ngôn ngữ 3D" : locale === "zh" ? "3D 语言世界" : "3D Language World"}
     >
+      <a href="#main-content" className="visually-hidden skip-link">
+        {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
+      </a>
       <div
         ref={globeInputRef}
         className="spatial-globe-input"
@@ -1848,146 +1926,131 @@ export function SpatialWorld({
           </button>
         </section>
       )}
-      <header
-        ref={headerRef}
-        className="spatial-hud-topbar"
-        data-liquid-glass="pill"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="spatial-hud-brand">
-          <a className="wordmark" href="#home">
-            polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
-          </a>
-          <span className="spatial-glint-badge">EARTH 3D</span>
-        </div>
+      {(() => {
+        const langNames: Record<string, string> = {
+          en: "English",
+          zh: "中文",
+          vi: "Tiếng Việt",
+        };
+        const learningTooltip =
+          locale === "vi"
+            ? `Ngôn ngữ đang học: ${langNames[activeCountry] ?? activeCountry}`
+            : locale === "zh"
+              ? `正在学习的课程语言：${langNames[activeCountry] ?? activeCountry}`
+              : `Learning language: ${langNames[activeCountry] ?? activeCountry}`;
+        const localeTooltip =
+          locale === "vi"
+            ? `Ngôn ngữ giao diện: ${langNames[locale] ?? locale}`
+            : locale === "zh"
+              ? `系统界面语言：${langNames[locale] ?? locale}`
+              : `Interface language: ${langNames[locale] ?? locale}`;
+        const motionLabel =
+          locale === "vi"
+            ? motionActive
+              ? "Tạm dừng chuyển động 3D"
+              : "Bật chuyển động 3D"
+            : locale === "zh"
+              ? motionActive
+                ? "暂停 3D 旋转"
+                : "开启 3D 旋转"
+              : motionActive
+                ? "Pause 3D motion"
+                : "Play 3D motion";
+        const motionTooltip =
+          locale === "vi"
+            ? motionActive
+              ? "Tạm dừng xoay Trái Đất & hạt 3D"
+              : "Bật xoay Trái Đất & hạt 3D"
+            : locale === "zh"
+              ? motionActive
+                ? "暂停地球与星辰旋转"
+                : "开启地球与星辰旋转"
+              : motionActive
+                ? "Pause 3D Earth & particle motion"
+                : "Play 3D Earth & particle motion";
+        const signedInLabel = user
+          ? locale === "vi"
+            ? `Đã đăng nhập: ${user.name}`
+            : locale === "zh"
+              ? `已登录：${user.name}`
+              : `Signed in: ${user.name}`
+          : "";
 
-        {/* Balanced Language Selection Pills on Topbar */}
-        <div
-          className="spatial-country-pills"
-          role="group"
-          aria-label={
-            locale === "vi"
-              ? "Chọn ngôn ngữ học tập"
-              : locale === "zh"
-                ? "选择学习语言"
-                : "Choose learning language"
-          }
-        >
-          {(["en", "zh", "vi"] as LearningCountry[]).map((c) => {
-            const data = COUNTRIES_DATA[c];
-            const isSelected = activeCountry === c;
-            return (
-              <button
-                key={c}
-                type="button"
-                aria-pressed={isSelected}
-                className={`country-pill-btn ${isSelected ? "active" : ""}`}
-                onClick={() => selectCountry(c)}
-              >
-                <span className="flag-icon">
-                  <MiniCountryFlag country={c} />
-                </span>
-                <span className="country-name">{c === "en" ? "English" : c === "zh" ? "中文" : "Tiếng Việt"}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Global Preference Controls */}
-        <div className="spatial-hud-controls header-controls">
-          <label className="locale-picker picker-control" title="Ngôn ngữ giao diện">
-            <span className="picker-label">
-              <Globe size={15} weight="bold" className="picker-icon" />
-            </span>
-            <select
-              aria-label="Ngôn ngữ giao diện"
-              value={locale}
-              disabled={pendingPreferences > 0}
-              onChange={(e) => void changeLocale(e.target.value as Locale)}
-            >
-              <option value="vi">Tiếng Việt</option>
-              <option value="en">English</option>
-              <option value="zh">中文</option>
-            </select>
-          </label>
-
-          <ThemePicker
-            locale={locale}
-            mode={_themeMode}
-            onChange={_changeTheme}
-            disabled={pendingPreferences > 0}
-          />
-
-          <PresentationPicker
-            locale={locale}
-            mode={presentationMode}
-            onChange={changePresentationMode}
-            disabled={pendingPreferences > 0}
-          />
-
-          <button
-            type="button"
-            className={`spatial-motion-btn picker-control ${motionActive ? "active" : "muted"}`}
-            data-testid="spatial-motion-toggle"
-            aria-pressed={motionActive}
-            onClick={toggle3dMotion}
-            title={
-              locale === "vi"
-                ? motionActive
-                  ? "Tạm dừng xoay Trái Đất & hạt 3D"
-                  : "Bật xoay Trái Đất & hạt 3D"
-                : locale === "zh"
-                  ? motionActive
-                    ? "暂停地球与星辰旋转"
-                    : "开启地球与星辰旋转"
-                  : motionActive
-                    ? "Pause 3D Earth & particle motion"
-                    : "Play 3D Earth & particle motion"
-            }
-            aria-label={
-              locale === "vi"
-                ? motionActive
-                  ? "Tạm dừng chuyển động 3D"
-                  : "Bật chuyển động 3D"
-                : "Toggle 3D motion"
-            }
-          >
-            {motionActive ? <Pause size={14} weight="bold" /> : <Play size={14} weight="fill" />}
-          </button>
-
-          <SpatialAudioToggle
-            presentationMode={presentationMode}
-            locale={locale}
-          />
-
-          {user ? (
-            <div
-              className="spatial-user-pill"
-              title={
-                locale === "vi"
-                  ? `Đã đăng nhập: ${user.name}`
-                  : locale === "zh"
-                    ? `已登录：${user.name}`
-                    : `Signed in: ${user.name}`
+        return (
+          <>
+            <UnifiedTopbar
+              className="spatial-hud-topbar"
+              headerRef={headerRef}
+              dataLiquidGlass="pill"
+              onClick={(e) => e.stopPropagation()}
+              locale={locale}
+              activeCourseLanguage={activeCountry}
+              streakDays={effectiveStreakDays}
+              themeMode={_themeMode}
+              onChangeTheme={_changeTheme}
+              presentationMode={presentationMode}
+              onChangePresentationMode={changePresentationMode}
+              preferencesBusy={pendingPreferences > 0}
+              user={user}
+              signedInLabel={signedInLabel}
+              onOpenAuth={() => setAuthModalOpen(true)}
+              onOpenProfile={
+                user && onNavigate ? () => onNavigate("settings") : undefined
               }
-            >
-              <span className="user-avatar-tag">{user.name.slice(0, 2).toUpperCase()}</span>
-              <span className="user-name-text">{user.name}</span>
-            </div>
-          ) : (
+              learningSelectSlot={
+                <select
+                  data-testid="learning-language-select"
+                  aria-label={
+                    locale === "vi"
+                      ? "Chọn ngôn ngữ học"
+                      : locale === "zh"
+                        ? "选择学习语言"
+                        : "Choose learning language"
+                  }
+                  title={learningTooltip}
+                  value={activeCountry}
+                  onChange={(e) => selectCountry(e.target.value as LearningCountry)}
+                >
+                  <option value="en">English</option>
+                  <option value="zh">中文</option>
+                  <option value="vi">Tiếng Việt</option>
+                </select>
+              }
+              localeSelectSlot={
+                <select
+                  aria-label="Ngôn ngữ giao diện"
+                  title={localeTooltip}
+                  value={locale}
+                  disabled={pendingPreferences > 0}
+                  onChange={(e) => void changeLocale(e.target.value as Locale)}
+                >
+                  <option value="vi">Tiếng Việt</option>
+                  <option value="en">English</option>
+                  <option value="zh">中文</option>
+                </select>
+              }
+            />
             <button
               type="button"
-              className="spatial-auth-toggle-btn"
-              onClick={() => setAuthModalOpen(true)}
-              title={locale === "vi" ? "Đăng nhập / Bắt đầu" : locale === "zh" ? "登录 / 开始" : "Sign in / Get started"}
-              aria-label={locale === "vi" ? "Đăng nhập / Bắt đầu" : locale === "zh" ? "登录 / 开始" : "Sign in / Get started"}
+              className={`spatial-motion-btn spatial-stage-motion-btn picker-control header-icon-btn ${motionActive ? "active" : "muted"}`}
+              data-testid="spatial-motion-toggle"
+              aria-pressed={motionActive}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggle3dMotion();
+              }}
+              title={motionTooltip}
+              aria-label={motionLabel}
             >
-              <SignIn size={16} weight="bold" />
-              <span>{t("login")}</span>
+              {motionActive ? (
+                <Pause size={18} weight="bold" aria-hidden="true" />
+              ) : (
+                <Play size={18} weight="fill" aria-hidden="true" />
+              )}
             </button>
-          )}
-        </div>
-      </header>
+          </>
+        );
+      })()}
 
       {/* Non-intrusive 1-click prompt when OS prefers-reduced-motion pauses the globe */}
       {osReducedMotion && motionPref === "auto" && (
@@ -2048,7 +2111,9 @@ export function SpatialWorld({
             </button>
           </div>
 
-          <SpatialLearningDeck key={`${user?.id ?? "guest"}:${activeCountry}`} userId={user?.id} language={activeCountry} locale={locale} course={primaryCourse} go={onNavigate ?? (() => {})} onAuth={() => setAuthModalOpen(true)} revision={app?.revision} />
+          <main id="main-content" tabIndex={-1} style={{ display: "contents" }}>
+            <SpatialLearningDeck key={`${user?.id ?? "guest"}:${activeCountry}`} userId={user?.id} language={activeCountry} locale={locale} course={primaryCourse} go={onNavigate ?? (() => {})} onAuth={() => setAuthModalOpen(true)} revision={app?.revision} />
+          </main>
           {/* Integrated course list drawer trigger (clean footer styling, no dangling link) */}
           <details className="spatial-course-options">
             <summary>
@@ -2106,9 +2171,10 @@ export function SpatialWorld({
           </details>
         </aside>
       ) : (
-        <button
-          type="button"
-          className="spatial-course-toggle-pill"
+        <main id="main-content" tabIndex={-1} style={{ display: "contents" }}>
+          <button
+            type="button"
+            className="spatial-course-toggle-pill"
           data-liquid-glass="pill"
           onClick={() => setCourseCapsuleOpen(true)}
           title={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
@@ -2122,6 +2188,7 @@ export function SpatialWorld({
             <Compass size={14} weight="fill" color="#60A5FA" />
           </span>
         </button>
+        </main>
       )}
 
       {/* Celestial Moon Widget at Bottom-Left Corner */}
@@ -2181,6 +2248,14 @@ export function SpatialWorld({
         <StudyAssistant
           scope={{ kind: "product" }}
           explanation={locale}
+          locale={locale}
+        />
+      )}
+      {!worldReady && (
+        <BootLoadingOverlay
+          variant="stage"
+          progress={worldProgress}
+          phase={worldPhase}
           locale={locale}
         />
       )}

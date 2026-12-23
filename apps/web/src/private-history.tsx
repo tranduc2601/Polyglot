@@ -92,13 +92,13 @@ function AccountHistory() {
   );
   const copy = labels[locale],
     practice = unitCopy(locale);
-  const visibleAttempts = attempts.data?.filter(
+  const visibleAttempts = (Array.isArray(attempts.data) ? attempts.data : []).filter(
     (item) => !language || item.language === language,
   );
-  const visibleWork = work.data?.filter(
+  const visibleWork = (Array.isArray(work.data) ? work.data : []).filter(
     (item) => !language || item.language === language,
   );
-  const visibleSpeaking = speaking.data?.filter(
+  const visibleSpeaking = (Array.isArray(speaking.data) ? speaking.data : []).filter(
     (item) => !language || item.language === language,
   );
 
@@ -171,18 +171,29 @@ function AccountHistory() {
           >
             <span>中文</span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={language === "vi"}
+            className={`history-pill-btn ${language === "vi" ? "active" : ""}`}
+            onClick={() => setLanguage("vi")}
+          >
+            <span>Tiếng Việt</span>
+          </button>
         </div>
 
         {/* Hidden fallback select for assistive tech & existing automated checks */}
         <label className="history-select-fallback">
           <span className="sr-only">{copy.language}</span>
           <select
+            tabIndex={-1}
             value={language}
             onChange={(event) => setLanguage(event.target.value)}
           >
             <option value="">{copy.all}</option>
             <option value="en">English</option>
             <option value="zh">中文</option>
+            <option value="vi">Tiếng Việt</option>
           </select>
         </label>
       </div>
@@ -231,7 +242,7 @@ function AccountHistory() {
             }}
           />
         ) : (
-          <div className="clinic-empty-card card glass-card">
+          <div className="clinic-empty-card">
             <span className="clinic-empty-icon"><AppIcon name="check-circle" tone="emerald" size={20} /></span>
             <p className="clinic-empty-text">
               {locale === "vi"

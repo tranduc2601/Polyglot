@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Locale } from "../../../packages/contracts/index.js";
 import { AppIcon } from "./app-icons.js";
 import {
@@ -32,7 +32,7 @@ const TOUR_STEPS: Record<string, readonly TourStep[]> = {
       },
     },
     {
-      selector: '[data-testid="basic-floating-dock"], .spatial-dock',
+      selector: '[data-testid="basic-floating-dock"], .spatial-dock, .celestial-moon-widget',
       title: {
         vi: "Điều hướng gọn nhẹ bên dưới",
         en: "Clean Navigation Dock",
@@ -175,6 +175,7 @@ export function GuidedTour({
   const [active, setActive] = useState<TourTrigger | null>(null);
   const [stepIndex, setStepIndex] = useState(0);
   const [spotlightRect, setSpotlightRect] = useState<DOMRect | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (examMode || studyFocus || !userId) {
@@ -204,8 +205,17 @@ export function GuidedTour({
     };
     update();
     window.addEventListener("resize", update, { passive: true });
-    return () => window.removeEventListener("resize", update);
+    window.addEventListener("scroll", update, { passive: true, capture: true });
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, { capture: true });
+    };
   }, [active, currentStep, examMode, studyFocus]);
+
+  useEffect(() => {
+    if (!active || examMode || studyFocus) return;
+    popoverRef.current?.focus();
+  }, [active, stepIndex, examMode, studyFocus]);
 
   const finish = () => {
     if (userId && active) {
@@ -218,7 +228,27 @@ export function GuidedTour({
   useEffect(() => {
     if (!active || examMode || studyFocus) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") finish();
+      if (event.key === "Escape") {
+        finish();
+        return;
+      }
+      if (event.key === "Tab" && popoverRef.current) {
+        const focusables = Array.from(
+          popoverRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (!focusables.length) return;
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -263,7 +293,7 @@ export function GuidedTour({
           }}
         />
       )}
-      <div className="guided-tour-popover">
+      <div className="guided-tour-popover" ref={popoverRef} tabIndex={-1}>
         <div className="guided-tour-head">
           <span className="guided-tour-pill">
             <AppIcon name="compass" size={15} />

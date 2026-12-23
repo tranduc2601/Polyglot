@@ -81,6 +81,7 @@ export function GlobalLookupPalette({
 
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [activeIdx, setActiveIdx] = useState(0);
   const [savedNotice, setSavedNotice] = useState("");
   const [selectionPill, setSelectionPill] = useState<{
     text: string;
@@ -232,8 +233,9 @@ export function GlobalLookupPalette({
 
   const commandHits = hits.filter((h): h is GlobalCommandItem => h.kind === "command");
   const lexiconHits = hits.filter((h): h is HanziQuickHit | EnglishMorphNote => h.kind !== "command");
+  const clampedActiveIdx = commandHits.length > 0 ? Math.min(activeIdx, commandHits.length - 1) : 0;
 
-  const handleSaveTerm = (term: string, sentence: string, language: "en" | "zh", meaning?: string) => {
+  const handleSaveTerm = (term: string, sentence: string, language: "en" | "zh" | "vi", meaning?: string) => {
     const queue = readMinedCards(userId);
     const card = createMinedCard({
       term,
@@ -315,9 +317,10 @@ export function GlobalLookupPalette({
               type="button"
               onClick={closePalette}
               aria-label={c.close}
-              style={{ minHeight: 36, padding: "4px 12px", borderRadius: "10px" }}
+              title={c.close}
+              style={{ minWidth: 36, minHeight: 36, padding: "6px", borderRadius: "9999px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
             >
-              {c.close}
+              <AppIcon name="close" size={16} />
             </button>
           </div>
 
@@ -331,10 +334,22 @@ export function GlobalLookupPalette({
               if (e.key === "Escape") {
                 e.preventDefault();
                 closePalette();
+              } else if (e.key === "ArrowDown" && commandHits.length > 0) {
+                e.preventDefault();
+                setActiveIdx((prev) => (prev + 1) % commandHits.length);
+              } else if (e.key === "ArrowUp" && commandHits.length > 0) {
+                e.preventDefault();
+                setActiveIdx((prev) => (prev - 1 + commandHits.length) % commandHits.length);
+              } else if (e.key === "Enter" && commandHits[clampedActiveIdx]) {
+                e.preventDefault();
+                const target = commandHits[clampedActiveIdx]!;
+                closePalette();
+                onNavigate(target.route);
               }
             }}
             onChange={(e) => {
               setQuery(e.currentTarget.value);
+              setActiveIdx(0);
               setSavedNotice("");
             }}
             style={{
@@ -349,7 +364,7 @@ export function GlobalLookupPalette({
           />
 
           {savedNotice && (
-            <div role="status" style={{ fontSize: "0.84rem", color: "#10B981", fontWeight: 600 }}>
+            <div role="status" style={{ fontSize: "0.84rem", color: "var(--success, #1C7E55)", fontWeight: 600 }}>
               {savedNotice}
             </div>
           )}
@@ -369,15 +384,16 @@ export function GlobalLookupPalette({
                 <div style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--muted)", textTransform: "uppercase" }}>
                   {c.commandsHeading}
                 </div>
-                {commandHits.map((cmd) => (
+                {commandHits.map((cmd, cmdIdx) => (
                   <button
                     key={cmd.id}
                     type="button"
+                    data-active={cmdIdx === clampedActiveIdx ? "true" : undefined}
                     onClick={() => {
                       closePalette();
                       onNavigate(cmd.route);
                     }}
-                    className="lookup-hit-btn"
+                    className={`lookup-hit-btn${cmdIdx === clampedActiveIdx ? " selected" : ""}`}
                     style={{
                       textAlign: "left",
                       padding: "10px 12px",
@@ -387,6 +403,7 @@ export function GlobalLookupPalette({
                       justifyContent: "space-between",
                       gap: "12px",
                       cursor: "pointer",
+                      borderColor: cmdIdx === clampedActiveIdx ? "var(--accent-border)" : undefined,
                     }}
                   >
                     <span>
@@ -422,9 +439,9 @@ export function GlobalLookupPalette({
                           {item.traditional && item.traditional !== item.char && (
                             <span style={{ fontSize: "0.92rem", color: "var(--muted)" }}>({item.traditional})</span>
                           )}
-                          <span style={{ fontSize: "0.88rem", color: "#60A5FA" }}>{item.pinyin}</span>
+                          <span style={{ fontSize: "0.88rem", color: "var(--info, #2F45BC)" }}>{item.pinyin}</span>
                           {item.sinoVietnamese && (
-                            <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "#10B981" }}>
+                            <span style={{ fontSize: "0.82rem", fontWeight: 700, color: "var(--success, #1C7E55)" }}>
                               [{item.sinoVietnamese}]
                             </span>
                           )}

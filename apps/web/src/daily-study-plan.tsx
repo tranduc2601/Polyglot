@@ -3,10 +3,11 @@ import type { Lesson } from "../../../packages/contracts/index.js";
 import type { StudyPlan, StudyPlanEnrollment } from "../../../packages/contracts/study-plan.js";
 import { scheduleFsrs5Review, type FsrsScheduleResult } from "../../../packages/contracts/fsrs-engine.js";
 import { AppContext, useApp } from "./context.js";
-import { ApiError, useData, reviewSrsCard, completeAdaptiveDailySession, type DisplayError } from "./api.js";
-import type { SrsCard as PersistentSrsCard, SrsDeck, SrsReview } from "../../../packages/contracts/srs.js";
+import { ApiError, useData, reviewSrsCard, undoSrsReview, setSrsCardState, completeAdaptiveDailySession, type DisplayError } from "./api.js";
+import type { SrsCard as PersistentSrsCard, SrsDeck, SrsRating, SrsReview } from "../../../packages/contracts/srs.js";
 import type { AdaptiveDailySessionPayload } from "../../../packages/contracts/adaptive-session.js";
-import { readMinedCards } from "./click-to-mine.js";
+import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
+import { readMinedCards, saveMinedCards } from "./click-to-mine.js";
 import { text } from "./i18n.js";
 import { unitCopy } from "./unit-copy.js";
 import { Alert, Badge, LoadState, Empty, PageHeader } from "./ui.js";
@@ -116,12 +117,27 @@ const srsCopy = {
     tapToBack: "Chạm để quay lại mặt trước",
     listenPronunciation: "Nghe phát âm",
     ratingTitle: "Đánh giá mức độ nhớ của bạn:",
+    again: "Lại",
+    againSub: "< 1 phút",
     forgot: "Quên",
     forgotSub: "lặp lại",
-    hard: "Hơi nhớ",
-    hardSub: "Lịch ôn thích ứng",
-    easy: "Thuộc lòng",
-    easySub: "Lịch ôn thích ứng",
+    hard: "Khó",
+    hardSub: "Ôn sớm",
+    good: "Nhớ tốt",
+    goodSub: "Đúng hạn",
+    easy: "Rất dễ",
+    easySub: "Giãn dài",
+    autoAudioLabel: "Tự phát âm",
+    cramLabel: "Ôn tổng hợp (Cram)",
+    undoLabel: "Hoàn tác (Z)",
+    buryLabel: "Ẩn hôm nay",
+    suspendLabel: "Tạm dừng thẻ",
+    leechBadge: "Thẻ hay quên",
+    filterAll: "Tất cả",
+    filterDue: "Đến hạn",
+    filterMined: "Đã lưu câu",
+    filterHanzi: "Chữ Hán",
+    reDrillBtn: "Ôn lại thẻ khó/quên",
     roundComplete: "Hoàn Thành Khởi Động Trí Nhớ!",
     roundCompleteDesc: "Bạn đã kích hoạt xuất sắc toàn bộ thẻ nhớ của bài hôm nay.",
     reviewedCards: "Số thẻ đã ôn",
@@ -156,12 +172,27 @@ const srsCopy = {
     tapToBack: "Tap to flip back to front",
     listenPronunciation: "Listen",
     ratingTitle: "Rate your recall quality:",
+    again: "Again",
+    againSub: "Reset",
     forgot: "Forgot",
     forgotSub: "repeat",
     hard: "Hard",
-    hardSub: "Adaptive schedule",
-    easy: "Mastered",
-    easySub: "Adaptive schedule",
+    hardSub: "Shorter gap",
+    good: "Good",
+    goodSub: "FSRS schedule",
+    easy: "Easy",
+    easySub: "Bonus interval",
+    autoAudioLabel: "Auto audio",
+    cramLabel: "Cram all",
+    undoLabel: "Undo (Z)",
+    buryLabel: "Bury today",
+    suspendLabel: "Suspend",
+    leechBadge: "Leech",
+    filterAll: "All",
+    filterDue: "Due",
+    filterMined: "Mined",
+    filterHanzi: "Hanzi",
+    reDrillBtn: "Re-drill missed",
     roundComplete: "Memory Warm-up Complete!",
     roundCompleteDesc: "You have successfully activated all memory cards for today's lesson.",
     reviewedCards: "Cards reviewed",
@@ -196,12 +227,27 @@ const srsCopy = {
     tapToBack: "点击返回正面",
     listenPronunciation: "朗读发音",
     ratingTitle: "评估你的记忆掌握度：",
+    again: "重来",
+    againSub: "重新记忆",
     forgot: "忘记",
     forgotSub: "重新复习",
-    hard: "模糊",
-    hardSub: "自适应复习安排",
-    easy: "牢记",
-    easySub: "自适应复习安排",
+    hard: "困难",
+    hardSub: "缩短间隔",
+    good: "记得",
+    goodSub: "标准间隔",
+    easy: "轻松",
+    easySub: "延长间隔",
+    autoAudioLabel: "自动朗读",
+    cramLabel: "考前突击 (Cram)",
+    undoLabel: "撤销 (Z)",
+    buryLabel: "今日延后",
+    suspendLabel: "暂停卡片",
+    leechBadge: "难点卡",
+    filterAll: "全部",
+    filterDue: "到期",
+    filterMined: "采词本",
+    filterHanzi: "汉字",
+    reDrillBtn: "重练遗忘/困难卡",
     roundComplete: "记忆热身顺利达成！",
     roundCompleteDesc: "你已成功激活今日课程的核心记忆卡片。",
     reviewedCards: "已复习卡片",
@@ -415,9 +461,21 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
 
   const [deckRevision, setDeckRevision] = useState(0);
   const [microCardIds, setMicroCardIds] = useState<string[] | null>(null);
+  const [deckFilter, setDeckFilter] = useState<"all" | "due" | "mined" | "hanzi">("all");
+  const [cramMode, setCramMode] = useState(false);
+  const [reDrillIds, setReDrillIds] = useState<string[] | null>(null);
+  const [canUndoLocal, setCanUndoLocal] = useState(false);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [autoPlayAudio, setAutoPlayAudio] = useState<boolean>(() => {
+    try {
+      return typeof localStorage !== "undefined" && localStorage.getItem("polyglot.srs.autoplay") === "1";
+    } catch {
+      return false;
+    }
+  });
   const deckState = useData<SrsDeck>(
     selectedEnrollment?.courseId
-      ? `/srs/deck?courseId=${encodeURIComponent(selectedEnrollment.courseId)}&limit=12`
+      ? `/srs/deck?courseId=${encodeURIComponent(selectedEnrollment.courseId)}&limit=${cramMode ? 30 : 12}${cramMode ? "&cram=1" : ""}`
       : "",
     revision + deckRevision,
   );
@@ -441,6 +499,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
       ? readMinedCards(currentUserId)
           .filter(m => m.language === activeLang)
           .filter(m => {
+            if (cramMode) return true;
             const sched = minedFsrs[m.id];
             return !sched || Date.parse(sched.dueAt) <= nowMs;
           })
@@ -473,7 +532,18 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
             };
           })
       : [];
-    const combined = [...serverCards, ...dueMined];
+    let combined = [...serverCards, ...dueMined];
+    if (deckFilter === "due") {
+      combined = combined.filter((item) => Date.parse(item.dueAt) <= nowMs || item.reviewCount === 0);
+    } else if (deckFilter === "mined") {
+      combined = combined.filter((item) => item.source === "mined");
+    } else if (deckFilter === "hanzi") {
+      combined = combined.filter((item) => item.category === "hanzi");
+    }
+    if (reDrillIds && reDrillIds.length > 0) {
+      const subset = combined.filter((item) => reDrillIds.includes(item.itemId));
+      if (subset.length > 0) return subset;
+    }
     const filtered = microCardIds
       ? combined.filter(item => microCardIds.includes(item.itemId))
       : combined;
@@ -482,6 +552,9 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
     deckState.data,
     selectedEnrollment?.courseId,
     microCardIds,
+    reDrillIds,
+    deckFilter,
+    cramMode,
     activeLessonState.data,
     activeLang,
     activeLessonId,
@@ -497,7 +570,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
   // Flashcards state
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
-  const [ratings, setRatings] = useState<Record<number, "forgot" | "hard" | "easy">>({});
+  const [ratings, setRatings] = useState<Record<string, SrsRating>>({});
   const [isComplete, setIsComplete] = useState(false);
 
   // Word Reflex Mini-game state (lesson-driven with fixed defaults fallback)
@@ -535,6 +608,40 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
           },
           correctTokens: ["坚持", "练习", "就会", "取得", "进步"],
           bank: ["放弃", "进步", "练习", "就会", "坚持", "取得", "可能"],
+        },
+      ];
+    }
+    if (activeLang === "vi") {
+      return [
+        {
+          id: "vi-ref-1",
+          targetMeaning: {
+            vi: "Cho tôi một ly cà phê sữa đá nhé.",
+            en: "Please give me one iced milk coffee.",
+            zh: "请给我一杯冰奶咖啡。",
+          },
+          correctTokens: ["Cho", "tôi", "một", "ly", "cà", "phê"],
+          bank: ["ly", "Cho", "không", "tôi", "phê", "một", "cà"],
+        },
+        {
+          id: "vi-ref-2",
+          targetMeaning: {
+            vi: "Hôm nay trời đẹp và rất mát mẻ.",
+            en: "Today the weather is nice and very cool.",
+            zh: "今天天气很好而且很凉爽。",
+          },
+          correctTokens: ["Hôm", "nay", "trời", "rất", "mát", "mẻ"],
+          bank: ["mát", "Hôm", "hôm", "rất", "mẻ", "nay", "trời"],
+        },
+        {
+          id: "vi-ref-3",
+          targetMeaning: {
+            vi: "Xin chào, rất vui được làm quen bạn.",
+            en: "Hello, nice to get to know you.",
+            zh: "你好，很高兴认识你。",
+          },
+          correctTokens: ["Xin", "chào", "rất", "vui", "gặp", "bạn"],
+          bank: ["vui", "Xin", "quên", "chào", "bạn", "gặp", "rất"],
         },
       ];
     }
@@ -608,29 +715,36 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
     return () => clearInterval(interval);
   }, [mode, reflexComplete, timerActive]);
 
-  // Keyboard navigation for 3D card
+  // Keyboard navigation for 3D card (prevent scroll; flip handled by window listener)
   const handleCardKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      setIsFlipped((prev) => !prev);
-    } else if (isFlipped) {
-      if (e.key === "1") rateCard("forgot");
-      else if (e.key === "2") rateCard("hard");
-      else if (e.key === "3") rateCard("easy");
     }
   };
 
-  const rateCard = async (rating: "forgot" | "hard" | "easy") => {
+  const toggleAutoPlayAudio = () => {
+    setAutoPlayAudio((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("polyglot.srs.autoplay", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
+
+  const rateCard = async (rating: SrsRating) => {
     const item = cards[currentIndex];
     if (!item || saveLock.current) return;
-    if (item.source === "mined") {
-      const fsrsRating = rating === "forgot" ? "again" : rating === "easy" ? "good" : "hard";
-      const elapsedDays = item.fsrsState
-        ? Math.max(0, (Date.now() - Date.parse(item.dueAt)) / 86_400_000 + item.intervalDays)
-        : 0;
-      const nextSched = scheduleFsrs5Review(item, fsrsRating, elapsedDays, new Date());
-      writeLocalMinedFsrsEntry(currentUserId, item.itemId, nextSched);
-      setRatings(prev => ({ ...prev, [currentIndex]: rating }));
+    const futureCramPreview = cramMode && item.reviewCount > 0 && Date.parse(item.dueAt) > Date.now();
+    if (item.source === "mined" || futureCramPreview) {
+      if (item.source === "mined") {
+        const elapsedDays = item.fsrsState
+          ? Math.max(0, (Date.now() - Date.parse(item.dueAt)) / 86_400_000 + item.intervalDays)
+          : 0;
+        const nextSched = scheduleFsrs5Review(item, rating, elapsedDays, new Date());
+        writeLocalMinedFsrsEntry(currentUserId, item.itemId, nextSched);
+      }
+      setRatings(prev => ({ ...prev, [item.itemId]: rating }));
       setIsFlipped(false);
       if (currentIndex + 1 < cards.length) setCurrentIndex(currentIndex + 1);
       else setIsComplete(true);
@@ -638,7 +752,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
     }
     const command = pendingReview.current ??= {
       itemId: item.itemId, courseId: item.courseId, lessonId: item.lessonId,
-      rating: rating === "forgot" ? "again" : rating === "easy" ? "good" : "hard",
+      rating,
       requestId: crypto.randomUUID(),
     };
     saveLock.current = true;
@@ -648,7 +762,9 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
       await reviewSrsCard(command);
       if (!mounted.current) return;
       pendingReview.current = null;
-      setRatings(prev => ({ ...prev, [currentIndex]: command.rating === "again" ? "forgot" : command.rating === "good" ? "easy" : "hard" }));
+      setCanUndoLocal(true);
+      setActionNotice(null);
+      setRatings(prev => ({ ...prev, [item.itemId]: rating }));
       setIsFlipped(false);
       if (currentIndex + 1 < cards.length) setCurrentIndex(currentIndex + 1);
       else setIsComplete(true);
@@ -669,7 +785,51 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
     }
   };
 
+  const handleUndo = async () => {
+    if (saveLock.current || !(canUndoLocal || deckState.data?.canUndo)) return;
+    saveLock.current = true;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await undoSrsReview();
+      if (!mounted.current) return;
+      setCanUndoLocal(false);
+      setIsComplete(false);
+      setIsFlipped(false);
+      setCurrentIndex((prev) => Math.max(0, prev - 1));
+      setDeckRevision((v) => v + 1);
+      setActionNotice(c.undoLabel);
+      window.dispatchEvent(new Event("polyglot:review-change"));
+    } catch (error) {
+      if (mounted.current) setSaveError(error as Error);
+    } finally {
+      saveLock.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  };
+
+  const handleCardLifecycle = async (nextState: "buried" | "suspended") => {
+    const item = cards[currentIndex];
+    if (!item || item.source === "mined" || saveLock.current) return;
+    saveLock.current = true;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await setSrsCardState(item.itemId, nextState);
+      if (!mounted.current) return;
+      setIsFlipped(false);
+      setDeckRevision((v) => v + 1);
+      setActionNotice(nextState === "buried" ? c.buryLabel : c.suspendLabel);
+    } catch (error) {
+      if (mounted.current) setSaveError(error as Error);
+    } finally {
+      saveLock.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  };
+
   const restartFlashcards = () => {
+    setReDrillIds(null);
     setCurrentIndex(0);
     setIsFlipped(false);
     setRatings({});
@@ -729,9 +889,52 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
     setReflexComplete(false);
   };
 
-  const easyCount = Object.values(ratings).filter((r) => r === "easy").length;
-  const masteryPercent = cards.length ? Math.round((easyCount / cards.length) * 100) : 0;
+  const ratingValues = Object.values(ratings);
+  const againCount = ratingValues.filter((r) => r === "again").length;
+  const hardCount = ratingValues.filter((r) => r === "hard").length;
+  const goodCount = ratingValues.filter((r) => r === "good").length;
+  const easyCount = ratingValues.filter((r) => r === "easy").length;
+  const masteredCount = goodCount + easyCount;
+  const masteryPercent = cards.length ? Math.round((masteredCount / cards.length) * 100) : 0;
+  const missedCardIds = Object.entries(ratings)
+    .filter(([, r]) => r === "again" || r === "hard")
+    .map(([id]) => id);
   const app = useContext(AppContext);
+
+  useEffect(() => {
+    if (autoPlayAudio && mode === "flashcards" && !isComplete && isFlipped && currentCard) {
+      playSrsSpeech(currentCard.term, activeLang);
+    }
+  }, [autoPlayAudio, mode, isComplete, isFlipped, currentCard?.itemId, activeLang]);
+
+  useEffect(() => {
+    if (mode !== "flashcards" || isComplete || !currentCard) return;
+    const onWindowKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) return;
+      if (target && ["BUTTON", "A"].includes(target.tagName) && !target.classList.contains("srs-card-perspective-box")) {
+        if (e.key === " " || e.key === "Enter") return;
+      }
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        setIsFlipped((prev) => !prev);
+      } else if (e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        playSrsSpeech(currentCard.term, activeLang);
+      } else if (e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        void handleUndo();
+      } else if (isFlipped) {
+        if (e.key === "1") { e.preventDefault(); void rateCard("again"); }
+        else if (e.key === "2") { e.preventDefault(); void rateCard("hard"); }
+        else if (e.key === "3") { e.preventDefault(); void rateCard("good"); }
+        else if (e.key === "4") { e.preventDefault(); void rateCard("easy"); }
+      }
+    };
+    window.addEventListener("keydown", onWindowKey);
+    return () => window.removeEventListener("keydown", onWindowKey);
+  }, [mode, isComplete, currentCard?.itemId, isFlipped, activeLang, saving, canUndoLocal, deckState.data?.canUndo]);
 
   useEffect(() => {
     return () => {
@@ -769,30 +972,32 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
               {c.tabReflex}
             </button>
           </div>
-          {app?.setStudyFocus && (
-            <button
-              type="button"
-              data-testid="srs-focus-toggle"
-              className={`study-focus-btn ${app.studyFocus ? "is-active" : ""}`}
-              aria-pressed={!!app.studyFocus}
-              onClick={() => app.setStudyFocus?.(!app.studyFocus)}
-            >
-              <AppIcon name="target" size={14} />
-              <span>
-                {app.studyFocus
-                  ? locale === "vi"
-                    ? "Thoát tập trung"
-                    : locale === "zh"
-                      ? "退出专注"
-                      : "Exit focus"
-                  : locale === "vi"
-                    ? "Tập trung"
-                    : locale === "zh"
-                      ? "专注"
-                      : "Focus"}
-              </span>
-            </button>
-          )}
+          {app?.setStudyFocus && (() => {
+            const focusLabel = app.studyFocus
+              ? locale === "vi"
+                ? "Thoát tập trung"
+                : locale === "zh"
+                  ? "退出专注"
+                  : "Exit focus"
+              : locale === "vi"
+                ? "Tập trung"
+                : locale === "zh"
+                  ? "专注"
+                  : "Focus";
+            return (
+              <button
+                type="button"
+                data-testid="srs-focus-toggle"
+                className={`study-focus-btn ${app.studyFocus ? "is-active" : ""}`}
+                aria-pressed={!!app.studyFocus}
+                aria-label={focusLabel}
+                title={focusLabel}
+                onClick={() => app.setStudyFocus?.(!app.studyFocus)}
+              >
+                <AppIcon name="target" size={18} />
+              </button>
+            );
+          })()}
         </div>
 
         <h3 className="srs-widget-title">{c.widgetTitle}</h3>
@@ -818,6 +1023,65 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                 {e.language.toUpperCase()} · {text(e.title, locale)}
               </button>
             ))}
+          </div>
+        )}
+        <div className="srs-studio-controls" style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "10px", alignItems: "center" }}>
+          {(["all", "due", "mined", ...(activeLang === "zh" ? ["hanzi" as const] : [])] as const).map((f) => (
+            <button
+              key={f}
+              type="button"
+              className={`mini-pill ${deckFilter === f ? "active" : ""}`}
+              aria-pressed={deckFilter === f}
+              onClick={() => {
+                setDeckFilter(f);
+                setReDrillIds(null);
+                setCurrentIndex(0);
+                setIsFlipped(false);
+                setIsComplete(false);
+              }}
+            >
+              {f === "all" ? c.filterAll : f === "due" ? c.filterDue : f === "mined" ? c.filterMined : c.filterHanzi}
+            </button>
+          ))}
+          <button
+            type="button"
+            data-testid="srs-cram-toggle"
+            className={`mini-pill ${cramMode ? "active" : ""}`}
+            aria-pressed={cramMode}
+            onClick={() => {
+              setCramMode((v) => !v);
+              setCurrentIndex(0);
+              setIsFlipped(false);
+              setIsComplete(false);
+            }}
+          >
+            {c.cramLabel}
+          </button>
+          <button
+            type="button"
+            data-testid="srs-autoplay-toggle"
+            className={`mini-pill ${autoPlayAudio ? "active" : ""}`}
+            aria-pressed={autoPlayAudio}
+            onClick={toggleAutoPlayAudio}
+          >
+            <AppIcon name="volume" size={13} />
+            <span>{c.autoAudioLabel}</span>
+          </button>
+          {(canUndoLocal || deckState.data?.canUndo) && (
+            <button
+              type="button"
+              data-testid="srs-undo-btn"
+              className="mini-pill"
+              disabled={saving}
+              onClick={() => void handleUndo()}
+            >
+              {c.undoLabel}
+            </button>
+          )}
+        </div>
+        {actionNotice && (
+          <div role="status" className="muted" style={{ fontSize: "0.78rem", marginTop: "4px" }}>
+            {actionNotice}
           </div>
         )}
       </div>
@@ -909,7 +1173,12 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                             ? c.categoryIdiom
                             : c.categoryVocab}
                       </span>
-                      <span style={{ fontSize: "12px", color: "#94A3B8" }}>
+                      <span style={{ fontSize: "12px", color: "var(--muted)", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                        {currentCard.isLeech && (
+                          <span data-testid="srs-leech-badge" className="badge" style={{ background: "rgba(244,63,94,0.16)", color: "#E11D48" }}>
+                            {c.leechBadge}
+                          </span>
+                        )}
                         #{currentIndex + 1}
                       </span>
                     </div>
@@ -970,35 +1239,66 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
                 </div>
               </div>
 
-              {/* 3 Rating Buttons */}
+              {/* 4-Grade FSRS Rating Buttons */}
               <div className="srs-rating-container">
-                <div className="srs-rating-label">{c.ratingTitle}</div>
-                <div className="srs-rating-grid">
+                <div className="srs-rating-label" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <span>{c.ratingTitle}</span>
+                  {currentCard.source === "server" && (
+                    <span style={{ display: "inline-flex", gap: "6px" }}>
+                      <button
+                        type="button"
+                        className="mini-pill"
+                        disabled={saving || !!pendingReview.current}
+                        onClick={() => void handleCardLifecycle("buried")}
+                      >
+                        {c.buryLabel}
+                      </button>
+                      <button
+                        type="button"
+                        className="mini-pill"
+                        disabled={saving || !!pendingReview.current}
+                        onClick={() => void handleCardLifecycle("suspended")}
+                      >
+                        {c.suspendLabel}
+                      </button>
+                    </span>
+                  )}
+                </div>
+                <div className="srs-rating-grid" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
                   <button
                     type="button"
                     className="srs-rate-btn srs-rate-forgot"
                     disabled={saving || !!pendingReview.current}
-                    onClick={() => rateCard("forgot")}
+                    onClick={() => void rateCard("again")}
                   >
-                    <strong><span className="score-status-dot" style={{ backgroundColor: "#F87171" }} /> {c.forgot}</strong>
-                    <span>({c.forgotSub})</span>
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#F87171" }} /> 1 · {c.again}</strong>
+                    <span>({c.againSub})</span>
                   </button>
                   <button
                     type="button"
                     className="srs-rate-btn srs-rate-hard"
                     disabled={saving || !!pendingReview.current}
-                    onClick={() => rateCard("hard")}
+                    onClick={() => void rateCard("hard")}
                   >
-                    <strong><span className="score-status-dot" style={{ backgroundColor: "#F43F5E" }} /> {c.hard}</strong>
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#FB923C" }} /> 2 · {c.hard}</strong>
                     <span>({c.hardSub})</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="srs-rate-btn srs-rate-good"
+                    disabled={saving || !!pendingReview.current}
+                    onClick={() => void rateCard("good")}
+                  >
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#38BDF8" }} /> 3 · {c.good}</strong>
+                    <span>({c.goodSub})</span>
                   </button>
                   <button
                     type="button"
                     className="srs-rate-btn srs-rate-easy"
                     disabled={saving || !!pendingReview.current}
-                    onClick={() => rateCard("easy")}
+                    onClick={() => void rateCard("easy")}
                   >
-                    <strong><span className="score-status-dot" style={{ backgroundColor: "#34D399" }} /> {c.easy}</strong>
+                    <strong><span className="score-status-dot" style={{ backgroundColor: "#34D399" }} /> 4 · {c.easy}</strong>
                     <span>({c.easySub})</span>
                   </button>
                 </div>
@@ -1007,29 +1307,59 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
           ) : (
             <div className="srs-complete-card">
               <div className="srs-celebrate-icon"><AppIcon name="trophy" size={38} tone="rose" /></div>
-              <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "1.4rem", color: "#F43F5E" }}>
+              <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "1.4rem", color: "var(--accent-text)" }}>
                 {c.roundComplete}
               </h4>
-              <p style={{ margin: "0 0 1rem 0", color: "#CBD5E1" }}>
+              <p style={{ margin: "0 0 1rem 0", color: "var(--text-secondary)" }}>
                 {c.roundCompleteDesc}
               </p>
 
               <div className="srs-complete-stats">
                 <div className="srs-stat-box">
                   <span className="metric">{cards.length}</span>
-                  <span style={{ fontSize: "12.5px", color: "#94A3B8" }}>
+                  <span style={{ fontSize: "12.5px", color: "var(--muted)" }}>
                     {c.reviewedCards}
                   </span>
                 </div>
                 <div className="srs-stat-box">
                   <span className="metric">{masteryPercent}%</span>
-                  <span style={{ fontSize: "12.5px", color: "#94A3B8" }}>
+                  <span style={{ fontSize: "12.5px", color: "var(--muted)" }}>
                     {c.masteryRate}
                   </span>
                 </div>
               </div>
+              <div style={{ display: "flex", gap: "8px", justifyContent: "center", flexWrap: "wrap", fontSize: "0.82rem", marginBottom: "12px" }}>
+                <span>{c.again}: <strong>{againCount}</strong></span>
+                <span>{c.hard}: <strong>{hardCount}</strong></span>
+                <span>{c.good}: <strong>{goodCount}</strong></span>
+                <span>{c.easy}: <strong>{easyCount}</strong></span>
+              </div>
 
               <div className="srs-complete-actions">
+                {missedCardIds.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="srs-redrill-missed"
+                    onClick={() => {
+                      setReDrillIds(missedCardIds);
+                      setCurrentIndex(0);
+                      setIsFlipped(false);
+                      setRatings({});
+                      setIsComplete(false);
+                    }}
+                    style={{
+                      background: "rgba(244, 63, 94, 0.16)",
+                      color: "var(--ink)",
+                      fontWeight: 700,
+                      padding: "0.65rem 1.2rem",
+                      borderRadius: "12px",
+                      border: "1px solid rgba(244, 63, 94, 0.45)",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {c.reDrillBtn} ({missedCardIds.length})
+                  </button>
+                )}
                 <button
                   type="button"
                   style={{
@@ -1070,7 +1400,7 @@ function ReadyQuickSrsWarmup({ enrollments, locale, revision = 0 }: QuickSrsWarm
             <>
               <div className="reflex-header-bar">
                 <span className="reflex-timer-pill" style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}><AppIcon name="timer" size={14} tone="cyan" />{timer}s</span>
-                <span style={{ fontSize: "13px", color: "#94A3B8" }}>
+                <span style={{ fontSize: "13px", color: "var(--muted)" }}>
                   {c.cardOf} {reflexIndex + 1} / {reflexChallenges.length}
                 </span>
                 <span className="reflex-score-pill">
@@ -1251,7 +1581,7 @@ function AdaptiveDailyLoopCard({
   revision,
   go,
 }: {
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   locale: "vi" | "en" | "zh";
   revision: number;
   go: (route: string) => void;
@@ -1264,7 +1594,7 @@ function AdaptiveDailyLoopCard({
     revision + localRev,
   );
   const payload = adaptiveState.data;
-  if (!payload || adaptiveState.loading || adaptiveState.error) return null;
+  if (!payload || !payload.session || !payload.session.counts || !payload.coverage || adaptiveState.loading || adaptiveState.error) return null;
 
   const t =
     locale === "vi"
@@ -1352,7 +1682,7 @@ function AdaptiveDailyLoopCard({
     <div
       className="card adaptive-daily-loop-card"
       data-testid="adaptive-daily-session-card"
-      style={{ marginBottom: "16px", padding: "16px" }}
+      style={{ marginBottom: 0, padding: "20px", display: "grid", gap: "14px" }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
         <h3 style={{ display: "inline-flex", alignItems: "center", gap: "8px", margin: 0 }}>
@@ -1371,26 +1701,14 @@ function AdaptiveDailyLoopCard({
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "10px" }}>
+      <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
         <Badge>{t.consolidation}: {payload.session.counts.consolidation}</Badge>
         <Badge>{t.frontier}: {payload.session.counts.frontier}</Badge>
         <Badge>{t.rescue}: {payload.session.counts.rescue}</Badge>
       </div>
 
-      {payload.activeBridges.length > 0 && (
-        <div
-          style={{
-            marginTop: "12px",
-            padding: "10px 12px",
-            borderRadius: "10px",
-            border: "1px solid var(--border)",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: "10px",
-            flexWrap: "wrap",
-          }}
-        >
+      {(payload.activeBridges ?? []).length > 0 && (
+        <div className="adaptive-bridge-row">
           <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
             <AppIcon name="zap" size={16} />
             <strong>{t.bridgeTitle}:</strong> {payload.activeBridges[0]!.prerequisiteConceptId}
@@ -1405,9 +1723,9 @@ function AdaptiveDailyLoopCard({
         </div>
       )}
 
-      {payload.session.slots.length > 0 && (
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "12px" }}>
-          {payload.session.slots.slice(0, 5).map((slot) => (
+      {(payload.session.slots ?? []).length > 0 && (
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {(payload.session.slots ?? []).slice(0, 5).map((slot) => (
             <button
               key={slot.id}
               type="button"
@@ -1421,7 +1739,7 @@ function AdaptiveDailyLoopCard({
         </div>
       )}
 
-      <div style={{ marginTop: "14px", paddingTop: "12px", borderTop: "1px solid var(--border)" }}>
+      <div style={{ marginTop: "4px", paddingTop: "14px", borderTop: "1px solid var(--border)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
             <AppIcon name="star" size={15} />
@@ -1467,59 +1785,65 @@ function AccountStudyPlan({
   const [retry, setRetry] = useState(0);
   const state = useData<StudyPlan>("/study-plan", revision + retry);
   const c = copy[locale];
-  return (
-    <>
-      {isRoute && (
-        <PageHeader
-          title={locale === "vi" ? "Ôn tập SRS & Kế hoạch ngày" : locale === "zh" ? "SRS 间隔复习与学习计划" : "SRS Review & Daily Study Plan"}
-          description={c.intro}
-        />
+  const enrollments = Array.isArray(state.data?.enrollments) ? state.data.enrollments : [];
+  const content = (
+    <section
+      className="daily-plan-shell daily-plan"
+      aria-label={c.title}
+      style={{
+        display: "grid",
+        gap: isRoute ? "20px" : "14px",
+        marginTop: isRoute ? "16px" : undefined,
+      }}
+    >
+      {!isRoute && <p className="muted" style={{ margin: 0 }}>{c.intro}</p>}
+      <LoadState {...state} />
+      {state.error && (
+        <div className="action-row">
+          <button onClick={() => setRetry((n) => n + 1)}>{c.retry}</button>
+        </div>
       )}
-      <section className="card daily-plan" aria-label={c.title}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px" }}><h2>{c.title}</h2></div>
-        <p>{c.intro}</p>
-        <LoadState {...state} />
-        {state.error && (
-          <div className="action-row">
-            <button onClick={() => setRetry((n) => n + 1)}>{c.retry}</button>
-          </div>
-        )}
-        {state.data && !state.loading && !state.error && (
-          <>
-            <p>
-              <time dateTime={state.data.day}>{state.data.day}</time> ·{" "}
-              {state.data.timezone}
-            </p>
-            {!state.data.enrollments.length && (
-              <div className="srs-empty-state">
-                <Empty>{c.empty}</Empty>
-                <button
-                  type="button"
-                  className="primary"
-                  onClick={() => go("courses")}
-                >
-                  {locale === "vi" ? "Mở khóa học" : locale === "zh" ? "浏览课程" : "Open Courses"}
-                </button>
-              </div>
-            )}
+      {state.data && !state.loading && !state.error && (
+        <>
+          <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
+            <time dateTime={state.data.day}>{state.data.day}</time> ·{" "}
+            {state.data.timezone}
+          </p>
+          {!enrollments.length && (
+            <div className="srs-empty-state">
+              <Empty>{c.empty}</Empty>
+              <button
+                type="button"
+                className="primary"
+                onClick={() => go("courses")}
+              >
+                {locale === "vi" ? "Mở khóa học" : locale === "zh" ? "浏览课程" : "Open Courses"}
+              </button>
+            </div>
+          )}
 
-          {/* Quick SRS & Word Reflex 60s Warm-Up Widget */}
-          {state.data.enrollments.length > 0 && (
+          {enrollments.length > 0 && (
             <AdaptiveDailyLoopCard
-              language={state.data.enrollments[0]!.language === "zh" ? "zh" : "en"}
+              language={
+                enrollments[0]!.language === "zh"
+                  ? "zh"
+                  : enrollments[0]!.language === "vi"
+                    ? "vi"
+                    : "en"
+              }
               locale={locale}
               revision={revision}
               go={go}
             />
           )}
           <QuickSrsWarmup
-            enrollments={state.data.enrollments}
+            enrollments={enrollments}
             locale={locale}
             revision={revision}
           />
 
           <div className="course-grid">
-            {state.data.enrollments.map((e) => (
+            {enrollments.map((e) => (
               <article key={e.enrollmentId}>
                 <Badge>{e.language.toUpperCase()}</Badge>
                 <h3>{text(e.title, locale)}</h3>
@@ -1571,11 +1895,11 @@ function AccountStudyPlan({
                         ))}
                     </div>
                   </div>
-                ) : e.weakSkills.length > 0 ? (
+                ) : (e.weakSkills ?? []).length > 0 ? (
                   <>
                     <h4>{c.weak}</h4>
                     <p>
-                      {e.weakSkills
+                      {(e.weakSkills ?? [])
                         .map((s) => `${c[s.skill]} · ${s.score}%`)
                         .join(" / ")}
                     </p>
@@ -1595,10 +1919,10 @@ function AccountStudyPlan({
                   </>
                 ) : (
                   <>
-                    {e.review.length > 0 && (
+                    {(e.review ?? []).length > 0 && (
                       <>
                         <h4>{c.review}</h4>
-                        {e.review.map((r) => (
+                        {(e.review ?? []).map((r) => (
                           <button
                             className="review-row"
                             key={r.id}
@@ -1642,14 +1966,33 @@ function AccountStudyPlan({
                   onClick={() => go(`courses/${e.courseId}`)}
                   title={c.preferences}
                 >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><AppIcon name="settings" size={14} />{c.preferences}</span>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}><AppIcon name="settings" size={16} />{c.preferences}</span>
                 </button>
               </article>
             ))}
           </div>
         </>
       )}
-      </section>
+    </section>
+  );
+  return (
+    <>
+      {isRoute && (
+        <PageHeader
+          title={locale === "vi" ? "Ôn tập SRS & Kế hoạch ngày" : locale === "zh" ? "SRS 间隔复习与学习计划" : "SRS Review & Daily Study Plan"}
+          description={c.intro}
+        />
+      )}
+      {isRoute ? (
+        content
+      ) : (
+        <details className="home-secondary-details" data-testid="home-daily-plan-details">
+          <summary className="home-details-summary">
+            <span>{c.title}</span>
+          </summary>
+          <div className="home-secondary-details-body">{content}</div>
+        </details>
+      )}
     </>
   );
 }

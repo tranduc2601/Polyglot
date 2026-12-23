@@ -8,13 +8,22 @@ import type { AssistantScope } from "../../../packages/contracts/assistant.js";
 import { api, type DisplayError } from "./api.js";
 import { StudyAssistant } from "./lesson-assistant.js";
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VAULT_ID_RE = /^vault-[a-f0-9]{24}$/;
+
 function routeScope(path: string): AssistantScope | null {
   const [page, id] = path.split("/");
   if (page === "lesson" && id) return null;
   if (page === "courses" && id)
     return { kind: "course", courseId: id, releaseId: "current" };
-  if (page === "library" && id)
-    return { kind: "ownedResource", resourceId: id, revision: "current" };
+  if (page === "library" && id) {
+    if (UUID_RE.test(id))
+      return { kind: "ownedResource", resourceId: id, revision: "current" };
+    if (VAULT_ID_RE.test(id))
+      return { kind: "vaultResource", resourceId: id, revision: "current" };
+    return { kind: "product" };
+  }
   return { kind: "product" };
 }
 export function GlobalAssistant({

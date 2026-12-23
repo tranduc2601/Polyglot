@@ -9,6 +9,7 @@ import type {
 import type {
   VaultQuery,
   VaultPage,
+  VaultResource,
   VaultResourceDetail,
   SupplementalLessonPage,
 } from "../../../packages/contracts/vault.js";
@@ -28,6 +29,17 @@ import type {
   RootBridgeRecommendation,
   OnboardingMode,
 } from "../../../packages/contracts/mastery-graph.js";
+import type {
+  LearnerContextFeatures,
+  OnboardingEntryPath,
+  OnboardingGoal,
+  OnboardingProfile,
+  PolicySummary,
+  RankedRecommendation,
+  RecommendationArm,
+  RecommenderGuardrailSummary,
+  RecommenderLanguage,
+} from "../../../packages/contracts/self-evolving-recommender.js";
 export type DisplayError = string | Error;
 export class ApiError extends Error {
   constructor(
@@ -364,6 +376,16 @@ export const adoptPet = (
   signal?: AbortSignal,
 ) => api<PetSnapshot>("/pet/adopt", "POST", input, signal);
 
+export const adoptAdditionalPet = (
+  input: { species: PetSpecies; petName: string; setActive?: boolean },
+  signal?: AbortSignal,
+) => api<PetSnapshot>("/pet/collection/adopt", "POST", input, signal);
+
+export const switchActivePet = (
+  input: { species?: PetSpecies; petId?: string },
+  signal?: AbortSignal,
+) => api<PetSnapshot>("/pet/active", "POST", input, signal);
+
 export const claimPetMission = (
   input: { missionId: string; periodKey: string; requestId: string },
   signal?: AbortSignal,
@@ -539,3 +561,157 @@ export function reportContentQuality(
     signal,
   );
 }
+
+export interface OnboardingProfilePayload {
+  profile: OnboardingProfile;
+  needsOnboarding: boolean;
+  enrollmentCount: number;
+}
+
+export interface WayfindingMilestone {
+  id: string;
+  title: Record<string, string>;
+  level: number;
+  minutes: number;
+  completed: boolean;
+  current: boolean;
+}
+
+export interface NextRecommendationsPayload {
+  language: RecommenderLanguage;
+  whereAmI: {
+    stageLabel: string;
+    overallMasteryPct: number;
+    completedLessons: number;
+    totalLessons: number;
+    skills: Array<{ channel: string; accuracyPct: number; samples: number }>;
+  };
+  activeTrack: {
+    courseId: string;
+    currentLessonTitle: Record<string, string> | null;
+    milestones: WayfindingMilestone[];
+  };
+  bestNextAction: RankedRecommendation | null;
+  alternatives: RankedRecommendation[];
+  guardrails: RecommenderGuardrailSummary;
+  context: LearnerContextFeatures;
+  policySummary: PolicySummary;
+  onboardingProfile: OnboardingProfile;
+}
+
+export const getOnboardingProfile = (signal?: AbortSignal) =>
+  api<OnboardingProfilePayload>("/onboarding/profile", "GET", undefined, signal);
+
+export const saveOnboardingProfile = (
+  input: {
+    targetLanguage: RecommenderLanguage;
+    goal: OnboardingGoal;
+    dailyMinutes: number;
+    entryPath: OnboardingEntryPath;
+  },
+  signal?: AbortSignal,
+) =>
+  api<{
+    profile: OnboardingProfile;
+    onboardingMode: OnboardingMode;
+    autoEnrolledCourseId: string | null;
+  }>("/onboarding/profile", "PUT", input, signal);
+
+export const getNextRecommendations = (
+  language?: RecommenderLanguage,
+  signal?: AbortSignal,
+) => {
+  const qs = language ? `?language=${encodeURIComponent(language)}` : "";
+  return api<NextRecommendationsPayload>(`/recommendations/next${qs}`, "GET", undefined, signal);
+};
+
+export interface VaultProgressItem {
+  resourceId: string;
+  sectionIndex: number;
+  totalSections: number;
+  percent: number;
+  completed: boolean;
+  lastReadAt: string;
+}
+
+export interface VaultReadingPack {
+  id: string;
+  title: string;
+  language: VaultResource["language"];
+  levelBand: string;
+  category: VaultResource["category"];
+  totalMinutes: number;
+  itemCount: number;
+  items: VaultResource[];
+}
+
+export interface VaultRecommendationsPayload {
+  language: "en" | "zh" | "vi";
+  learnerLevelBand: string;
+  continueReading: Array<{ resource: VaultResource; progress: VaultProgressItem }>;
+  recommendedForLevel: VaultResource[];
+  readingPacks: VaultReadingPack[];
+}
+
+export const getVaultProgress = (signal?: AbortSignal) =>
+  api<{ items: VaultProgressItem[] }>("/vault/progress", "GET", undefined, signal);
+
+export const saveVaultProgress = (
+  resourceId: string,
+  input: {
+    sectionIndex: number;
+    totalSections: number;
+    percent: number;
+    completed?: boolean;
+    language?: "en" | "zh" | "vi";
+  },
+  signal?: AbortSignal,
+) =>
+  api<{ item: VaultProgressItem }>(
+    `/vault/progress/${encodeURIComponent(resourceId)}`,
+    "PUT",
+    input,
+    signal,
+  );
+
+export const getVaultRecommendations = (
+  language?: "en" | "zh" | "vi",
+  signal?: AbortSignal,
+) => {
+  const qs = language ? `?language=${encodeURIComponent(language)}` : "";
+  return api<VaultRecommendationsPayload>(`/vault/recommendations${qs}`, "GET", undefined, signal);
+};
+
+export const saveMinedCardToSrs = (
+  input: {
+    term: string;
+    meaning: string;
+    language: "en" | "zh" | "vi";
+    pinyin?: string;
+    contextSentence?: string;
+    sourceId?: string;
+  },
+  signal?: AbortSignal,
+) =>
+  api<{ card: unknown; created: boolean }>("/srs/cards/mine", "POST", input, signal);
+
+export const sendRecommendationFeedback = (
+  input: {
+    language?: RecommenderLanguage;
+    arm: RecommendationArm;
+    itemId?: string;
+    completed: boolean;
+    skipped?: boolean;
+    accuracy?: number;
+    responseTimeMs?: number;
+    lapsesDelta?: number;
+    context?: Partial<LearnerContextFeatures>;
+  },
+  signal?: AbortSignal,
+) =>
+  api<{ updated: boolean; policySummary: PolicySummary | null }>(
+    "/recommendations/feedback",
+    "POST",
+    input,
+    signal,
+  );

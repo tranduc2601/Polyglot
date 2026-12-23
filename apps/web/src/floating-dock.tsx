@@ -1,42 +1,27 @@
 import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import {
-  BookOpen,
-  ClockCounterClockwise,
-  DotsThreeOutline,
-  FolderOpen,
-  Gear,
-  House,
   MagnifyingGlass,
-  PawPrint,
-  PencilLine,
   SignOut,
   Sparkle,
   SquaresFour,
-  Trophy,
-  UsersThree,
+  X,
 } from "@phosphor-icons/react";
 import type { Locale, User } from "../../../packages/contracts/index.js";
-import { AppIcon } from "./app-icons.js";
 import { AppContext } from "./context.js";
-import { translator, type CopyKey } from "./i18n.js";
+import { translator } from "./i18n.js";
 import { unlockAllFeaturesLabel } from "./onboarding-state.js";
+import {
+  SHELL_DOCK_ICON_SIZE,
+  SHELL_MENU_ICON,
+  SHELL_POPOVER_ICON_SIZE,
+  SHELL_POPOVER_SECONDARY_ITEMS,
+  SHELL_PRIMARY_DOCK_ITEMS,
+  SHELL_SECONDARY_ROUTE_SET,
+  resolveDockRouteLabel,
+  usePetAttentionCount,
+} from "./shell/dock-config.js";
 
-const PRIMARY_ITEMS: [string, CopyKey, typeof House][] = [
-  ["home", "home", House],
-  ["courses", "courses", BookOpen],
-  ["pet", "pet", PawPrint],
-  ["workshop", "games", PencilLine],
-  ["library", "library", FolderOpen],
-];
-
-const SECONDARY_ITEMS: [string, CopyKey, typeof House][] = [
-  ["practice", "practice", UsersThree],
-  ["history", "history", ClockCounterClockwise],
-  ["rankings", "ranking", Trophy],
-  ["settings", "settings", Gear],
-];
-
-const SECONDARY_ROUTE_SET = new Set(["practice", "history", "rankings", "settings", "admin"]);
+const MenuIcon = SHELL_MENU_ICON;
 
 export interface FloatingGlassDockProps {
   page: string;
@@ -58,16 +43,17 @@ export function FloatingGlassDock({
   const appContext = useContext(AppContext);
   const beginnerOnly = Boolean(appContext?.beginnerDisclosureActive);
   const visibleSecondaryItems = beginnerOnly
-    ? SECONDARY_ITEMS.filter(
-        ([route]) => route !== "rankings" && route !== "mock-exams",
+    ? SHELL_POPOVER_SECONDARY_ITEMS.filter(
+        ([route]) => route !== "rankings" && route !== "exams" && route !== "mock-exams",
       )
-    : SECONDARY_ITEMS;
+    : SHELL_POPOVER_SECONDARY_ITEMS;
   const t = translator(locale);
   const [menuOpen, setMenuOpen] = useState(false);
   const dockRef = useRef<HTMLElement>(null);
   const popoverId = useId();
-  const normalizedPage = page === "dashboard" ? "home" : page;
-  const secondaryActive = SECONDARY_ROUTE_SET.has(normalizedPage);
+  const normalizedPage = !page || page === "dashboard" ? "home" : page;
+  const secondaryActive = SHELL_SECONDARY_ROUTE_SET.has(normalizedPage);
+  const petAttention = usePetAttentionCount();
 
   const closeMenu = () => {
     setMenuOpen(false);
@@ -139,14 +125,17 @@ export function FloatingGlassDock({
               onClick={closeMenu}
               aria-label={locale === "vi" ? "Đóng menu" : locale === "zh" ? "关闭菜单" : "Close menu"}
             >
-              <AppIcon name="close" size={15} />
+              <X size={18} weight="bold" aria-hidden="true" />
             </button>
           </div>
 
           <div className="basic-popover-grid">
             {visibleSecondaryItems.map(([route, labelKey, Icon]) => {
-              const active = normalizedPage === route;
-              const text = t(labelKey);
+              const active =
+                normalizedPage === route ||
+                (route === "exams" && normalizedPage === "mock-exams") ||
+                (route === "mock-exams" && normalizedPage === "exams");
+              const text = resolveDockRouteLabel(route, labelKey, locale, t);
               return (
                 <button
                   key={route}
@@ -158,7 +147,7 @@ export function FloatingGlassDock({
                     go(route);
                   }}
                 >
-                  <Icon size={17} weight={active ? "fill" : "bold"} aria-hidden="true" />
+                  <Icon size={SHELL_POPOVER_ICON_SIZE} weight={active ? "fill" : "bold"} aria-hidden="true" />
                   <span>{text}</span>
                 </button>
               );
@@ -173,7 +162,7 @@ export function FloatingGlassDock({
                   go("admin");
                 }}
               >
-                <SquaresFour size={17} weight={normalizedPage === "admin" ? "fill" : "bold"} aria-hidden="true" />
+                <SquaresFour size={SHELL_POPOVER_ICON_SIZE} weight={normalizedPage === "admin" ? "fill" : "bold"} aria-hidden="true" />
                 <span>{t("admin")}</span>
               </button>
             )}
@@ -191,7 +180,7 @@ export function FloatingGlassDock({
               aria-label={lookupLabel}
               title={lookupLabel}
             >
-              <MagnifyingGlass size={17} weight="bold" aria-hidden="true" />
+              <MagnifyingGlass size={SHELL_POPOVER_ICON_SIZE} weight="bold" aria-hidden="true" />
             </button>
             {beginnerOnly && appContext?.changeOnboardingMode && (
               <button
@@ -205,7 +194,7 @@ export function FloatingGlassDock({
                 aria-label={unlockAllFeaturesLabel(locale)}
                 title={unlockAllFeaturesLabel(locale)}
               >
-                <Sparkle size={17} weight="bold" aria-hidden="true" />
+                <Sparkle size={SHELL_POPOVER_ICON_SIZE} weight="bold" aria-hidden="true" />
               </button>
             )}
             <button
@@ -219,23 +208,16 @@ export function FloatingGlassDock({
               aria-label={t("logout")}
               title={t("logout")}
             >
-              <SignOut size={17} weight="bold" aria-hidden="true" />
+              <SignOut size={SHELL_POPOVER_ICON_SIZE} weight="bold" aria-hidden="true" />
             </button>
           </div>
         </div>
       )}
 
       <div className="basic-floating-dock-pill">
-        {PRIMARY_ITEMS.map(([route, labelKey, Icon]) => {
+        {SHELL_PRIMARY_DOCK_ITEMS.map(([route, labelKey, Icon]) => {
           const active = normalizedPage === route;
-          const label =
-            route === "workshop"
-              ? locale === "vi"
-                ? "Xưởng viết"
-                : locale === "zh"
-                  ? "书写工坊"
-                  : "Workshop"
-              : t(labelKey);
+          const label = resolveDockRouteLabel(route, labelKey, locale, t);
           return (
             <button
               key={route}
@@ -249,7 +231,10 @@ export function FloatingGlassDock({
                 go(route);
               }}
             >
-              <Icon size={18} weight={active ? "fill" : "bold"} aria-hidden="true" />
+              <Icon size={SHELL_DOCK_ICON_SIZE} weight={active ? "fill" : "bold"} aria-hidden="true" />
+              {route === "pet" && petAttention > 0 && (
+                <span className="dock-attention-dot" data-testid="dock-pet-attention" aria-hidden="true" />
+              )}
               <span className="basic-dock-label">{label}</span>
             </button>
           );
@@ -266,7 +251,7 @@ export function FloatingGlassDock({
           title={moreLabel}
           onClick={() => setMenuOpen((prev) => !prev)}
         >
-          <DotsThreeOutline size={18} weight={menuOpen ? "fill" : "bold"} aria-hidden="true" />
+          <MenuIcon size={SHELL_DOCK_ICON_SIZE} weight={menuOpen ? "fill" : "bold"} aria-hidden="true" />
           <span className="basic-dock-label">{moreLabel}</span>
         </button>
       </div>

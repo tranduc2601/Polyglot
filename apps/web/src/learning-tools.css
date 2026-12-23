@@ -1175,9 +1175,14 @@ label.hanzi-guided input {
 }
 
 .drawer-toolbar-btn.primary {
-  background: rgba(244, 63, 94, 0.16) !important;
+  background: rgba(244, 63, 94, 0.14) !important;
   border-color: rgba(244, 63, 94, 0.45) !important;
-  color: #FDA4AF !important;
+  color: #be123c !important;
+}
+
+html[data-theme="dark"] .drawer-toolbar-btn.primary {
+  background: rgba(244, 63, 94, 0.18) !important;
+  color: #fda4af !important;
 }
 
 .drawer-body {
@@ -2810,22 +2815,22 @@ label.hanzi-guided input {
 }
 
 .mock-exam-catalog form.card {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.72) 0%, rgba(30, 41, 59, 0.58) 100%) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-radius: 14px !important;
+  background: var(--card-bg, var(--surface)) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 16px !important;
   padding: 20px 24px !important;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  box-shadow: var(--card-shadow) !important;
 }
 
 .mock-exam-catalog form.card input,
 .mock-exam-catalog form.card select {
   background: var(--input-bg) !important;
   border: 1px solid var(--border-strong) !important;
-  border-radius: 12px !important;
+  border-radius: 10px !important;
   color: var(--text) !important;
-  padding: 10px 14px !important;
+  padding: 0 14px !important;
 }
 
 .mock-exam-catalog form.card input:focus-visible,
@@ -2837,26 +2842,25 @@ label.hanzi-guided input {
 }
 
 .mock-exam-catalog form.card button[type="submit"] {
-  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%) !important;
+  background: var(--accent) !important;
   color: var(--on-ink) !important;
   font-weight: 700 !important;
   border: 1px solid var(--accent-border) !important;
   border-radius: 10px !important;
-  padding: 10px 20px !important;
-  box-shadow: 0 4px 14px var(--accent-soft) !important;
+  padding: 0 20px !important;
+  box-shadow: none !important;
   cursor: pointer !important;
   width: fit-content !important;
 }
 
-/* 2. THẺ ĐỀ THI THỬ (MOCK EXAM CARD) */
 article.card.mock-exam-card {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.78) 0%, rgba(30, 41, 59, 0.62) 100%) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: var(--card-bg, var(--surface)) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+  border: 1px solid var(--border) !important;
   border-radius: 16px !important;
   padding: 24px !important;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;
+  box-shadow: var(--card-shadow) !important;
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease !important;
   position: relative !important;
   overflow: hidden !important;
@@ -5393,13 +5397,13 @@ article.card.mock-exam-card button.primary:hover {
 }
 
 .intonation-example {
-  background: rgba(15, 23, 42, 0.7) !important;
+  background: rgba(15, 23, 42, 0.72) !important;
   padding: 5px 8px !important;
   border-radius: 6px !important;
   color: #38BDF8 !important;
   font-size: 12.5px !important;
   font-family: inherit !important;
-  border-left: 2px solid #38BDF8 !important;
+  border: 1px solid rgba(56, 189, 248, 0.35) !important;
 }
 
 /* Responsive Overrides (<= 768px and <= 420px) */

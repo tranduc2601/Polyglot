@@ -113,7 +113,7 @@ test("QUEUE-77: ThemePicker renders inline crisp SVGs and preserves 100% data-te
 // -----------------------------------------------------------------------------
 // PresentationPicker Parity
 // -----------------------------------------------------------------------------
-test("QUEUE-77: PresentationPicker preserves data-presentation-picker and select options", () => {
+test("QUEUE-77: PresentationPicker preserves data-presentation-picker as 1-click toggle with Phosphor Cube icon", () => {
   const html = renderToStaticMarkup(
     React.createElement(PresentationPicker, {
       locale: "vi",
@@ -121,8 +121,8 @@ test("QUEUE-77: PresentationPicker preserves data-presentation-picker and select
       onChange: () => {},
     }),
   );
-  assert.match(html, /data-presentation-picker/);
-  assert.match(html, /value="basic"/);
-  assert.match(html, /value="cinematic"/);
-  assert.match(html, /<svg[^>]+width="14"[^>]+height="14"/);
+  assert.match(html, /<button[^>]+data-presentation-picker/);
+  assert.match(html, /data-presentation-value="cinematic"/);
+  assert.match(html, /aria-pressed="true"/);
+  assert.match(html, /<svg[^>]+width="18"[^>]+height="18"/);
 });

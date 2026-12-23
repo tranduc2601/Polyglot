@@ -54,8 +54,8 @@ function roleplayCopy(locale: Locale) {
 
 export interface RoleplayStudioProps {
   locale?: Locale;
-  initialLanguage?: "en" | "zh";
-  onSavePhrase?: (phrase: string, language: "en" | "zh") => void;
+  initialLanguage?: "en" | "zh" | "vi";
+  onSavePhrase?: (phrase: string, language: "en" | "zh" | "vi") => void;
 }
 
 export function RoleplayStudio({

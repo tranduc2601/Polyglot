@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react";
+import React, { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson } from "../../../packages/contracts/index.js";
 import {
   activeAudioToken,
@@ -17,8 +17,11 @@ import {
 } from "./audio-data.js";
 import {
   SpeakerBadge,
-  parseDialogueTurns,
-  parseDialogueLine,
+  computeDialogueTurnSpans,
+  computeFullPassageProgressRatio,
+  estimateTurnDurationMs,
+  mapProgressRatioToTurn,
+  parseDialogueTurnsWithOffsets,
   playDialogueSpeech,
 } from "./dialogue-speech.js";
 import { PhoneticText } from "./phonetic-text.js";
@@ -31,10 +34,51 @@ import {
 type SampleLesson = Pick<Lesson, "text" | "audioLocale"> &
   Partial<Pick<Lesson, "vocabulary" | "unit">>;
 
-const SampleText = memo(function SampleText({
+export interface ActiveCharRange {
+  startOffset: number;
+  endOffset: number;
+}
+
+function splitParagraphSpans(text: string): { startOffset: number; endOffset: number }[] {
+  if (!/\n\s*\n/.test(text)) {
+    return [{ startOffset: 0, endOffset: text.length }];
+  }
+  const spans: { startOffset: number; endOffset: number }[] = [];
+  const separator = /\n\s*\n+/g;
+  let cursor = 0;
+  for (const match of text.matchAll(separator)) {
+    const end = match.index ?? cursor;
+    const raw = text.slice(cursor, end);
+    const lead = raw.length - raw.trimStart().length;
+    const trimmed = raw.trim();
+    if (trimmed) {
+      spans.push({
+        startOffset: cursor + lead,
+        endOffset: cursor + lead + trimmed.length,
+      });
+    }
+    cursor = end + match[0].length;
+  }
+  if (cursor < text.length) {
+    const raw = text.slice(cursor);
+    const lead = raw.length - raw.trimStart().length;
+    const trimmed = raw.trim();
+    if (trimmed) {
+      spans.push({
+        startOffset: cursor + lead,
+        endOffset: cursor + lead + trimmed.length,
+      });
+    }
+  }
+  return spans.length > 0 ? spans : [{ startOffset: 0, endOffset: text.length }];
+}
+
+export const SampleText = memo(function SampleText({
   text,
   alignment,
   current,
+  activeTurnIndex = -1,
+  activeCharRange = null,
   lesson,
   showPhonetics,
   pinyinReady: _pinyinReady,
@@ -42,74 +86,187 @@ const SampleText = memo(function SampleText({
   text: string;
   alignment: AudioAlignment | null;
   current: number;
+  activeTurnIndex?: number;
+  activeCharRange?: ActiveCharRange | null;
   lesson: SampleLesson;
   showPhonetics?: boolean;
   pinyinReady?: boolean;
 }) {
-  const renderAnnotatedChunk = (chunk: string) => {
-    if (!showPhonetics) return chunk;
-    const ann = extractLessonPhoneticAnnotations(chunk, lesson as Lesson);
-    if (ann.length === 0) return chunk;
-    return <PhoneticText text={chunk} annotations={ann} show={true} />;
+  const activeAlignmentToken =
+    alignment && current >= 0 ? alignment.tokens[current] ?? null : null;
+
+  const isRangeActive = (startOffset: number, endOffset: number): boolean => {
+    if (
+      activeAlignmentToken &&
+      activeAlignmentToken.startOffset < endOffset &&
+      activeAlignmentToken.endOffset > startOffset
+    ) {
+      return true;
+    }
+    if (
+      activeCharRange &&
+      activeCharRange.startOffset < endOffset &&
+      activeCharRange.endOffset > startOffset
+    ) {
+      return true;
+    }
+    return false;
   };
 
-  if (!alignment || (showPhonetics && current < 0)) {
-    const turns = parseDialogueTurns(text);
-    if (turns.length > 1) {
+  const renderPlainSegment = (segStart: number, segEnd: number, keyPrefix: string) => {
+    if (segEnd <= segStart) return null;
+    const sliceTokens = alignment
+      ? alignment.tokens.filter(
+          (token) => token.startOffset < segEnd && token.endOffset > segStart,
+        )
+      : [];
+
+    if (sliceTokens.length > 0) {
+      let cursor = segStart;
       return (
-        <div className="dialogue-sample-list">
-          {turns.map((turn, i) =>
-            turn.speaker ? (
-              <div className="dialogue-turn-row" key={i}>
-                <SpeakerBadge speaker={turn.speaker} />
-                <span className="dialogue-turn-content">
-                  {renderAnnotatedChunk(turn.text)}
+        <>
+          {sliceTokens.map((token) => {
+            const tokStart = Math.max(segStart, token.startOffset);
+            const tokEnd = Math.min(segEnd, token.endOffset);
+            const gap = text.slice(cursor, tokStart);
+            cursor = tokEnd;
+            return (
+              <Fragment key={`${keyPrefix}-t-${tokStart}`}>
+                {gap}
+                <span
+                  className="audio-token"
+                  data-current={isRangeActive(tokStart, tokEnd) ? "true" : undefined}
+                >
+                  {text.slice(tokStart, tokEnd)}
                 </span>
-              </div>
-            ) : (
-              <p className="dialogue-intro-prose" key={i}>
-                {renderAnnotatedChunk(turn.text)}
-              </p>
-            ),
-          )}
-        </div>
+              </Fragment>
+            );
+          })}
+          {text.slice(cursor, segEnd)}
+        </>
       );
     }
-    const singleMatch = parseDialogueLine(text);
-    if (singleMatch) {
-      return (
-        <div className="dialogue-turn-row">
-          <SpeakerBadge speaker={singleMatch.speaker} />
-          <span className="dialogue-turn-content">
-            {renderAnnotatedChunk(singleMatch.text)}
-          </span>
-        </div>
-      );
-    }
-    return <>{renderAnnotatedChunk(text)}</>;
-  }
-  let offset = 0;
-  const parts = alignment.tokens.map((token, index) => {
-    const gap = text.slice(offset, token.startOffset);
-    offset = token.endOffset;
+
+    const segmentText = text.slice(segStart, segEnd);
+    const wordMatches = [...segmentText.matchAll(/[\p{L}\p{N}'’-]+/gu)];
+    if (wordMatches.length === 0) return segmentText;
+    let cursor = 0;
     return (
-      <span key={token.startOffset}>
-        {gap}
-        <span
-          className="audio-token"
-          data-current={index === current ? "true" : undefined}
-        >
-          {text.slice(token.startOffset, token.endOffset)}
-        </span>
-      </span>
+      <>
+        {wordMatches.map((match) => {
+          const localStart = match.index ?? 0;
+          const localEnd = localStart + match[0].length;
+          const gap = segmentText.slice(cursor, localStart);
+          cursor = localEnd;
+          const absStart = segStart + localStart;
+          const absEnd = segStart + localEnd;
+          return (
+            <Fragment key={`${keyPrefix}-w-${absStart}`}>
+              {gap}
+              <span
+                className="audio-token"
+                data-current={isRangeActive(absStart, absEnd) ? "true" : undefined}
+              >
+                {match[0]}
+              </span>
+            </Fragment>
+          );
+        })}
+        {segmentText.slice(cursor)}
+      </>
     );
-  });
-  return (
-    <>
-      {parts}
-      {text.slice(offset)}
-    </>
-  );
+  };
+
+  const renderUnifiedSlice = (sliceStart: number, sliceEnd: number, keyPrefix: string) => {
+    if (sliceEnd <= sliceStart) return null;
+    if (!showPhonetics) {
+      return renderPlainSegment(sliceStart, sliceEnd, keyPrefix);
+    }
+    const sliceText = text.slice(sliceStart, sliceEnd);
+    const annotations = extractLessonPhoneticAnnotations(sliceText, lesson as Lesson);
+    if (annotations.length === 0) {
+      return renderPlainSegment(sliceStart, sliceEnd, keyPrefix);
+    }
+    let cursor = sliceStart;
+    return (
+      <>
+        {annotations.map((ann, idx) => {
+          const annStart = sliceStart + ann.startOffset;
+          const annEnd = sliceStart + ann.endOffset;
+          const prefix = renderPlainSegment(cursor, annStart, `${keyPrefix}-p-${idx}`);
+          cursor = annEnd;
+          const wordText = text.slice(annStart, annEnd);
+          return (
+            <Fragment key={`${keyPrefix}-r-${annStart}`}>
+              {prefix}
+              <span
+                className="audio-token audio-ruby-token"
+                data-current={isRangeActive(annStart, annEnd) ? "true" : undefined}
+              >
+                <PhoneticText
+                  text={wordText}
+                  annotations={[{ ...ann, startOffset: 0, endOffset: wordText.length }]}
+                  show={true}
+                />
+              </span>
+            </Fragment>
+          );
+        })}
+        {renderPlainSegment(cursor, sliceEnd, `${keyPrefix}-tail`)}
+      </>
+    );
+  };
+
+  const turns = parseDialogueTurnsWithOffsets(text);
+  const hasStructuredDialogue =
+    turns.length > 1 || (turns.length === 1 && Boolean(turns[0]?.speaker));
+
+  if (hasStructuredDialogue) {
+    return (
+      <div className="dialogue-sample-list">
+        {turns.map((turn, i) => {
+          const isTurnActive =
+            i === activeTurnIndex ||
+            (activeTurnIndex < 0 && isRangeActive(turn.startOffset, turn.endOffset));
+          return turn.speaker ? (
+            <div
+              className="dialogue-turn-row"
+              data-active-turn={isTurnActive ? "true" : undefined}
+              key={i}
+            >
+              <SpeakerBadge speaker={turn.speaker} />
+              <span className="dialogue-turn-content">
+                {renderUnifiedSlice(turn.startOffset, turn.endOffset, `turn-${i}`)}
+              </span>
+            </div>
+          ) : (
+            <p
+              className="dialogue-intro-prose"
+              data-active-turn={isTurnActive ? "true" : undefined}
+              key={i}
+            >
+              {renderUnifiedSlice(turn.startOffset, turn.endOffset, `intro-${i}`)}
+            </p>
+          );
+        })}
+      </div>
+    );
+  }
+
+  const paragraphs = splitParagraphSpans(text);
+  if (paragraphs.length > 1) {
+    return (
+      <div className="reading-prose-list">
+        {paragraphs.map((span, idx) => (
+          <p className="reading-prose-paragraph" key={idx}>
+            {renderUnifiedSlice(span.startOffset, span.endOffset, `para-${idx}`)}
+          </p>
+        ))}
+      </div>
+    );
+  }
+
+  return <>{renderUnifiedSlice(0, text.length, "prose")}</>;
 });
 
 export function AudioSample({
@@ -139,9 +296,46 @@ export function AudioSample({
     pending = useRef<AbortController | null>(null),
     cancelTtsRef = useRef<(() => void) | null>(null);
   const [ttsPlaying, setTtsPlaying] = useState(false);
+  const [ttsUnavailable, setTtsUnavailable] = useState(false);
+  const [activeTurnIndex, setActiveTurnIndex] = useState(-1);
+  const [activeCharRange, setActiveCharRange] = useState<ActiveCharRange | null>(null);
   const [pinyinReady, setPinyinReady] = useState(isHanziPinyinLoaded);
-  const sourceText = lesson.text.normalize("NFC").trim();
-  const current = alignment ? activeAudioToken(alignment, seconds) : -1;
+  const ttsProgressRef = useRef({
+    turnIndex: -1,
+    startedAt: 0,
+    charRatio: 0,
+    lastRatio: 0,
+  });
+  const sourceText = String(lesson.text ?? "").normalize("NFC").trim();
+  const dialogueTurns = useMemo(
+    () => parseDialogueTurnsWithOffsets(sourceText),
+    [sourceText],
+  );
+  const turnSpans = useMemo(
+    () => computeDialogueTurnSpans(dialogueTurns),
+    [dialogueTurns],
+  );
+  const estimatedTotalDurationSeconds = useMemo(() => {
+    if (!dialogueTurns.length) return 1;
+    const totalMs = dialogueTurns.reduce(
+      (sum, turn) => sum + estimateTurnDurationMs(turn.text, rate, lesson.audioLocale) + 260,
+      0,
+    );
+    return Math.max(1, totalMs / 1000);
+  }, [dialogueTurns, rate, lesson.audioLocale]);
+  const effectiveDuration = asset?.durationSeconds ?? estimatedTotalDurationSeconds;
+  const hasMultiSpeakerDialogue = useMemo(() => {
+    const speakers = new Set(
+      dialogueTurns
+        .filter((turn) => Boolean(turn.speaker))
+        .map((turn) => turn.speaker.trim().toLowerCase()),
+    );
+    return speakers.size >= 2;
+  }, [dialogueTurns]);
+  const speechAvailable =
+    typeof window !== "undefined" && "speechSynthesis" in window;
+  const preferDialogueTts = (!asset || failed) && hasMultiSpeakerDialogue && speechAvailable && !ttsUnavailable;
+  const current = !ttsPlaying && alignment ? activeAudioToken(alignment, seconds) : -1;
   useEffect(() => {
     if (!showPhonetics || pinyinReady || !/\p{Script=Han}/u.test(sourceText)) {
       return;
@@ -156,9 +350,12 @@ export function AudioSample({
   }, [showPhonetics, pinyinReady, sourceText]);
   useEffect(() => {
     const region = reader.current;
-    if (!region || current < 0) return;
+    if (!region || (current < 0 && activeTurnIndex < 0)) return;
     const follow = () => {
-      const marker = region.querySelector<HTMLElement>('[data-current="true"]');
+      if (region.scrollHeight <= region.clientHeight + 2) return;
+      const marker =
+        region.querySelector<HTMLElement>('[data-current="true"]') ??
+        region.querySelector<HTMLElement>('[data-active-turn="true"]');
       if (!marker) return;
       const area = region.getBoundingClientRect(),
         word = marker.getBoundingClientRect();
@@ -172,10 +369,17 @@ export function AudioSample({
     const resize = new ResizeObserver(follow);
     resize.observe(region);
     return () => resize.disconnect();
-  }, [current, alignment]);
+  }, [current, activeTurnIndex, alignment]);
   useEffect(() => {
     let active = true;
     const resolving = new AbortController();
+    cancelTtsRef.current?.();
+    cancelTtsRef.current = null;
+    setTtsPlaying(false);
+    setTtsUnavailable(false);
+    setActiveTurnIndex(-1);
+    setActiveCharRange(null);
+    ttsProgressRef.current = { turnIndex: -1, startedAt: 0, charRatio: 0, lastRatio: 0 };
     setAsset(null);
     setAlignment(null);
     setPlaying(false);
@@ -228,7 +432,7 @@ export function AudioSample({
     };
   }, [asset]);
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || ttsPlaying) return;
     let frame: number;
     let lastEmit = 0;
     const follow = (now: number) => {
@@ -240,7 +444,28 @@ export function AudioSample({
     };
     frame = requestAnimationFrame(follow);
     return () => cancelAnimationFrame(frame);
-  }, [playing]);
+  }, [playing, ttsPlaying]);
+  useEffect(() => {
+    if (!ttsPlaying || activeTurnIndex < 0 || !turnSpans.length) return;
+    let frame: number;
+    const follow = (now: number) => {
+      const state = ttsProgressRef.current;
+      const turn = dialogueTurns[activeTurnIndex];
+      const span = turnSpans[activeTurnIndex];
+      if (turn && span) {
+        const estMs = estimateTurnDurationMs(turn.text, rate, lesson.audioLocale);
+        const elapsedFraction = state.startedAt > 0 ? Math.min(0.98, (now - state.startedAt) / estMs) : 0;
+        const turnFraction = Math.max(state.charRatio, elapsedFraction);
+        const rawRatio = computeFullPassageProgressRatio(turnSpans, activeTurnIndex, turnFraction);
+        const nextRatio = Math.max(state.lastRatio, Math.min(span.endRatio, rawRatio));
+        state.lastRatio = nextRatio;
+        setSeconds(nextRatio * effectiveDuration);
+      }
+      frame = requestAnimationFrame(follow);
+    };
+    frame = requestAnimationFrame(follow);
+    return () => cancelAnimationFrame(frame);
+  }, [ttsPlaying, activeTurnIndex, turnSpans, dialogueTurns, rate, lesson.audioLocale, effectiveDuration]);
   useEffect(() => {
     return () => {
       cancelTtsRef.current?.();
@@ -250,36 +475,120 @@ export function AudioSample({
   const sync = () => {
     if (audio.current) setSeconds(audio.current.currentTime);
   };
-  async function play(restart = false) {
-    const element = audio.current;
-    if (!asset || !element || failed) {
-      if (ttsPlaying) {
-        cancelTtsRef.current?.();
-        cancelTtsRef.current = null;
+  const stopDialogueTts = () => {
+    cancelTtsRef.current?.();
+    cancelTtsRef.current = null;
+    setTtsPlaying(false);
+    setPlaying(false);
+    setActiveTurnIndex(-1);
+    setActiveCharRange(null);
+  };
+
+  const startDialogueTts = (startTurnIndex = 0, speechRate = rate, preserveSeekRatio = false) => {
+    cancelTtsRef.current?.();
+    cancelTtsRef.current = null;
+    audio.current?.pause();
+    const clampedStart = Math.max(0, Math.min(startTurnIndex, Math.max(0, turnSpans.length - 1)));
+    const startSpan = turnSpans[clampedStart];
+    const startRatio = startSpan ? startSpan.startRatio : 0;
+    ttsProgressRef.current = {
+      turnIndex: clampedStart,
+      startedAt: 0,
+      charRatio: 0,
+      lastRatio: preserveSeekRatio ? Math.max(startRatio, Math.min(startSpan?.endRatio ?? 1, ttsProgressRef.current.lastRatio)) : startRatio,
+    };
+    setTtsPlaying(true);
+    setPlaying(true);
+    setActiveTurnIndex(clampedStart);
+    setActiveCharRange(null);
+    setSeconds(ttsProgressRef.current.lastRatio * effectiveDuration);
+    let failedSync = false;
+    const cancel = playDialogueSpeech(
+      sourceText,
+      lesson.audioLocale,
+      () => {
         setTtsPlaying(false);
         setPlaying(false);
-        return;
-      }
-      setTtsPlaying(true);
-      setPlaying(true);
-      cancelTtsRef.current = playDialogueSpeech(
-        sourceText,
-        lesson.audioLocale,
-        () => {
-          setTtsPlaying(false);
-          setPlaying(false);
-          cancelTtsRef.current = null;
+        setActiveTurnIndex(-1);
+        setActiveCharRange(null);
+        ttsProgressRef.current = {
+          turnIndex: -1,
+          startedAt: 0,
+          charRatio: 1,
+          lastRatio: 1,
+        };
+        setSeconds(effectiveDuration);
+        cancelTtsRef.current = null;
+      },
+      () => {
+        failedSync = true;
+        setTtsUnavailable(true);
+        setTtsPlaying(false);
+        setPlaying(false);
+        setActiveTurnIndex(-1);
+        setActiveCharRange(null);
+        ttsProgressRef.current = { turnIndex: -1, startedAt: 0, charRatio: 0, lastRatio: 0 };
+        setSeconds(0);
+        cancelTtsRef.current = null;
+        if (asset && audio.current && !failed) {
+          void playStaticAsset(false);
+        }
+      },
+      {
+        rate: speechRate,
+        startTurnIndex: clampedStart,
+        onTurnChange: (turnIdx) => {
+          setActiveTurnIndex(turnIdx);
+          if (turnIdx >= 0 && turnSpans[turnIdx]) {
+            const span = turnSpans[turnIdx]!;
+            const nextRatio = Math.max(ttsProgressRef.current.lastRatio, span.startRatio);
+            ttsProgressRef.current = {
+              turnIndex: turnIdx,
+              startedAt: 0,
+              charRatio: 0,
+              lastRatio: nextRatio,
+            };
+            setSeconds(nextRatio * effectiveDuration);
+          }
         },
-        () => {
-          setTtsPlaying(false);
-          setPlaying(false);
-          cancelTtsRef.current = null;
+        onTurnStart: (turnIdx) => {
+          const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+          if (ttsProgressRef.current.turnIndex !== turnIdx || ttsProgressRef.current.startedAt === 0) {
+            ttsProgressRef.current.turnIndex = turnIdx;
+            ttsProgressRef.current.startedAt = now;
+          }
         },
-        { rate },
-      );
-      return;
+        onBoundary: (range) => {
+          setActiveCharRange(
+            range
+              ? { startOffset: range.startOffset, endOffset: range.endOffset }
+              : null,
+          );
+          if (range && turnSpans[range.turnIndex] && dialogueTurns[range.turnIndex]) {
+            const turn = dialogueTurns[range.turnIndex]!;
+            const span = turnSpans[range.turnIndex]!;
+            const turnLen = Math.max(1, turn.endOffset - turn.startOffset);
+            const charFraction = Math.max(0, Math.min(1, (range.startOffset - turn.startOffset) / turnLen));
+            const nextRatio = Math.max(
+              ttsProgressRef.current.lastRatio,
+              computeFullPassageProgressRatio(turnSpans, range.turnIndex, charFraction),
+            );
+            ttsProgressRef.current.charRatio = Math.max(ttsProgressRef.current.charRatio, charFraction);
+            ttsProgressRef.current.lastRatio = Math.min(span.endRatio, nextRatio);
+            setSeconds(ttsProgressRef.current.lastRatio * effectiveDuration);
+          }
+        },
+      },
+    );
+    if (!failedSync) {
+      cancelTtsRef.current = cancel;
     }
-    if (playing && !restart) {
+  };
+
+  async function playStaticAsset(restart = false) {
+    const element = audio.current;
+    if (!asset || !element) return;
+    if (playing && !ttsPlaying && !restart) {
       element.pause();
       return;
     }
@@ -322,6 +631,20 @@ export function AudioSample({
       }
     }
   }
+
+  async function play(restart = false) {
+    const element = audio.current;
+    if (!asset || !element || failed) {
+      if (ttsPlaying && !restart) {
+        stopDialogueTts();
+        return;
+      }
+      startDialogueTts(0, rate);
+      return;
+    }
+    await playStaticAsset(restart);
+  }
+  const isAudioActive = playing || ttsPlaying;
   return (
     <div className="audio-sample">
       {!hideText && (
@@ -337,6 +660,8 @@ export function AudioSample({
             text={sourceText}
             alignment={alignment}
             current={current}
+            activeTurnIndex={activeTurnIndex}
+            activeCharRange={activeCharRange}
             lesson={lesson}
             showPhonetics={showPhonetics}
             pinyinReady={pinyinReady}
@@ -382,6 +707,8 @@ export function AudioSample({
         <button
           type="button"
           className="primary audio-play-btn"
+          data-playing={isAudioActive ? "true" : undefined}
+          aria-pressed={isAudioActive}
           disabled={loading || buffering}
           onClick={() => {
             void play();
@@ -389,9 +716,9 @@ export function AudioSample({
         >
           {loading || buffering
             ? t("loading")
-            : t(playing || ttsPlaying ? "stopAudio" : "listen")}
+            : t(isAudioActive ? "stopAudio" : "listen")}
         </button>
-        {asset && (
+        {(asset || preferDialogueTts) && (
           <>
             <button
               type="button"
@@ -405,34 +732,74 @@ export function AudioSample({
             <select
               aria-label={t("audioSpeed")}
               value={rate}
-              onChange={(e) => setRate(Number(e.target.value))}
+              onChange={(e) => {
+                const nextRate = Number(e.target.value);
+                setRate(nextRate);
+                if (ttsPlaying) {
+                  startDialogueTts(Math.max(0, activeTurnIndex), nextRate, true);
+                }
+              }}
             >
               <option value={0.75}>0.75×</option>
               <option value={0.85}>0.85×</option>
               <option value={1}>1×</option>
               <option value={1.25}>1.25×</option>
             </select>
-            <input
-              className="audio-position"
-              type="range"
-              aria-label={t("audioPosition")}
-              min={0}
-              max={asset.durationSeconds}
-              step={0.01}
-              value={Math.min(seconds, asset.durationSeconds)}
-              disabled={!prepared.current || buffering}
-              onChange={(e) => {
-                if (audio.current) {
-                  audio.current.currentTime = Number(e.target.value);
-                  sync();
-                }
-              }}
-            />
+            {(asset || (preferDialogueTts && turnSpans.length > 0)) && (
+              <input
+                className="audio-position"
+                type="range"
+                aria-label={t("audioPosition")}
+                min={0}
+                max={effectiveDuration}
+                step={0.01}
+                value={Math.min(seconds, effectiveDuration)}
+                disabled={(!prepared.current && !preferDialogueTts) || buffering}
+                onChange={(e) => {
+                  const nextSec = Number(e.target.value);
+                  if (preferDialogueTts && turnSpans.length > 0) {
+                    const ratio = effectiveDuration > 0 ? Math.max(0, Math.min(1, nextSec / effectiveDuration)) : 0;
+                    const { turnIndex } = mapProgressRatioToTurn(turnSpans, ratio);
+                    ttsProgressRef.current = {
+                      turnIndex,
+                      startedAt: 0,
+                      charRatio: 0,
+                      lastRatio: ratio,
+                    };
+                    setSeconds(nextSec);
+                    if (ttsPlaying) {
+                      startDialogueTts(turnIndex, rate, true);
+                    } else {
+                      setActiveTurnIndex(turnIndex);
+                    }
+                    return;
+                  }
+                  if (audio.current) {
+                    audio.current.currentTime = nextSec;
+                    sync();
+                  }
+                }}
+              />
+            )}
           </>
         )}
       </div>
-      <small role={failed ? "status" : undefined}>
-        {failed || (!loading && !asset) ? t("audioUnavailable") : ""}
+      <small role={failed ? "status" : undefined} style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+        <span>{failed ? t("audioUnavailable") : ""}</span>
+        {failed && asset && (
+          <button
+            type="button"
+            className="mini-pill"
+            data-testid="audio-retry-btn"
+            onClick={() => {
+              setFailed(false);
+              prepared.current = "";
+              void play(true);
+            }}
+          >
+            {t("retry")}
+          </button>
+        )}
       </small>
     </div>
   );

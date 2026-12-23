@@ -23,13 +23,17 @@ const ClickToMineText = lazy(() =>
   import("./click-to-mine.js").then((m) => ({ default: m.ClickToMineText })),
 );
 import type {
+  Course,
   Lesson,
+  LessonSummary,
   Attempt,
   Grade,
   Enrollment,
   Locale,
 } from "../../../packages/contracts/index.js";
-import { api, useData, type DisplayError } from "./api.js";
+import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
+import { readMinedCards, saveMinedCards } from "./click-to-mine.js";
+import { api, useData, getNotes, saveNote, deleteNote, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Alert, Badge, ValidatedForm } from "./ui.js";
@@ -49,6 +53,7 @@ import {
   formatWithScriptVariant,
   useChineseScriptVariant,
 } from "./chinese-script-variants.js";
+import { AccessibleModal } from "./accessible-modal.js";
 import { MorphemeInspectorModal } from "./morpheme-inspector-modal.js";
 import type {
   PlacementPreparation,
@@ -56,6 +61,22 @@ import type {
 } from "../../../packages/contracts/placement.js";
 
 import { renderInteractiveHanzi } from "./interactive-hanzi.js";
+
+export function resolveLessonTargetLang(
+  data: { audioLocale?: string; language?: string } | null | undefined,
+  courseId?: string,
+): "en" | "zh" | "vi" {
+  const audioLocale = typeof data?.audioLocale === "string" ? data.audioLocale.toLowerCase() : "";
+  const language = typeof data?.language === "string" ? data.language.toLowerCase() : "";
+  const id = typeof courseId === "string" ? courseId.toLowerCase() : "";
+  if (audioLocale.startsWith("zh") || language === "zh" || id.startsWith("zh")) {
+    return "zh";
+  }
+  if (audioLocale.startsWith("vi") || language === "vi" || id.startsWith("vi")) {
+    return "vi";
+  }
+  return "en";
+}
 
 export function LessonPage({
   lessonId,
@@ -76,6 +97,36 @@ export function LessonPage({
       : "";
   const state = useData<Lesson>(lessonPath);
   const enrolled = useData<Enrollment[]>(user ? "/enrollments" : "", revision);
+  const courseDetail = useData<Course & { lessons?: LessonSummary[] }>(
+    !courseId && state.data?.courseId ? `/courses/${encodeURIComponent(state.data.courseId)}` : "",
+    revision,
+  );
+  const [noteOpen, setNoteOpen] = useState(false),
+    [noteText, setNoteText] = useState(""),
+    [noteStatus, setNoteStatus] = useState<"" | "saved" | "deleted">(""),
+    [savingNote, setSavingNote] = useState(false);
+  const [minedTerms, setMinedTerms] = useState<Set<string>>(() => new Set());
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const leaveResolver = useRef<((allowed: boolean) => void) | null>(null);
+  const resolveLeaveConfirm = (allowed: boolean) => {
+    setLeaveConfirmOpen(false);
+    const resolve = leaveResolver.current;
+    leaveResolver.current = null;
+    resolve?.(allowed);
+  };
+  useEffect(() => () => resolveLeaveConfirm(false), []);
+  useEffect(() => {
+    if (!user?.id || !lessonId) return;
+    const ac = new AbortController();
+    getNotes("lesson", lessonId, ac.signal)
+      .then((rows) => {
+        if (!ac.signal.aborted && rows[0]) {
+          setNoteText(rows[0].content);
+        }
+      })
+      .catch(() => {});
+    return () => ac.abort();
+  }, [user?.id, lessonId]);
   const [attempt, setAttempt] = useState<Attempt | null>(null),
     [result, setResult] = useState<Grade | null>(null),
     [unaccepted, setUnaccepted] = useState(false),
@@ -91,7 +142,7 @@ export function LessonPage({
   const [preparation, setPreparation] = useState<PlacementPreview | null>(null);
   const placementRequest = useRef<AbortController | null>(null);
   const placementRetake = useRef<string | undefined>(undefined);
-  const enrollment = enrolled.data?.find(
+  const enrollment = (Array.isArray(enrolled.data) ? enrolled.data : []).find(
     (e) => e.courseId === (courseId ?? state.data?.courseId),
   );
   const explain = enrollment?.explanationLocale ?? locale;
@@ -99,8 +150,30 @@ export function LessonPage({
     phoneticChoice && phoneticChoice.enrollmentId === enrollment?.id
       ? phoneticChoice!.value
       : (enrollment?.showPhonetics ?? enrollment?.showPinyin ?? false);
+  const togglePhonetics = async (nextVal: boolean) => {
+    if (!enrollment || savingPhonetics) return;
+    const previous = phoneticChoice;
+    setPhoneticChoice({ enrollmentId: enrollment.id, value: nextVal });
+    setSavingPhonetics(true);
+    try {
+      await api(`/enrollments/${enrollment.id}/preferences`, "PATCH", { showPhonetics: nextVal });
+      refresh();
+    } catch (err) {
+      setPhoneticChoice(previous);
+      setError(err as Error);
+    } finally {
+      setSavingPhonetics(false);
+    }
+  };
+  const courseLessons = courseDetail.data?.lessons ?? [];
+  const currentLessonIdx = state.data ? courseLessons.findIndex((l) => l.id === state.data!.id) : -1;
+  const nextLesson = currentLessonIdx >= 0 ? courseLessons[currentLessonIdx + 1] : undefined;
+  const lessonTargetLang = resolveLessonTargetLang(
+    state.data as (Lesson & { language?: string }) | null | undefined,
+    courseId,
+  );
   const assessment = !!courseId || attempt?.mode === "exam";
-  const examActive = !!attempt && attempt.mode === "placement" && !result;
+  const examActive = !!attempt && (attempt.mode === "placement" || attempt.mode === "exam") && !result;
   const studyAttemptActive = !!attempt && attempt.mode !== "placement" && !result;
   const practiceActive = !!attempt && attempt.mode === "practice" && !result;
   useEffect(() => {
@@ -108,7 +181,12 @@ export function LessonPage({
   }, [attempt?.id]);
   const leaveHandler = useRef<() => Promise<boolean>>(async () => false);
   leaveHandler.current = async () => {
-    if (!attempt || !window.confirm(examFeedbackCopy(locale).confirm)) return false;
+    if (!attempt) return false;
+    const confirmed = await new Promise<boolean>((resolve) => {
+      leaveResolver.current = resolve;
+      setLeaveConfirmOpen(true);
+    });
+    if (!confirmed) return false;
     await flushExamEvents(attempt.id);
     const grade = await api<Grade>(`/attempts/${attempt.id}/abandon`, "POST", {});
     setResult(grade);
@@ -117,12 +195,17 @@ export function LessonPage({
   };
   useEffect(() => {
     if (!examActive || !attempt) return;
-    setExamMode?.(true, { attemptId: attempt.id, attemptKind: "placement" });
+    setExamMode?.(
+      true,
+      attempt.mode === "placement"
+        ? { attemptId: attempt.id, attemptKind: "placement" }
+        : { attemptId: attempt.id },
+    );
     const release = installExamSession({id:attempt.id,leave:()=>leaveHandler.current()});
     const warn = (event: BeforeUnloadEvent) => {event.preventDefault();event.returnValue = "";};
     window.addEventListener("beforeunload", warn);
     return () => {release();setExamMode?.(false);window.removeEventListener("beforeunload", warn);};
-  }, [examActive, attempt?.id, setExamMode]);
+  }, [examActive, attempt?.id, attempt?.mode, setExamMode]);
   useEffect(() => {
     if (!studyAttemptActive) return;
     setStudyFocus?.(true);
@@ -264,8 +347,12 @@ export function LessonPage({
     request
       .then((value) => {
         if (!controller.signal.aborted && !courseId) {
-          setAttempt(value ?? null);
-          setResult(value?.result ?? null);
+          const activeAttempt =
+            value && typeof value === "object" && typeof value.id === "string"
+              ? value
+              : null;
+          setAttempt(activeAttempt);
+          setResult(activeAttempt?.result ?? null);
           setUnaccepted(false);
         }
       })
@@ -294,37 +381,32 @@ export function LessonPage({
       {state.data && (
         <>
           <PageHeader title={text(state.data.title, locale)}>
-            {!examActive && setStudyFocus && (
-              <button
-                type="button"
-                data-testid="study-focus-toggle"
-                className={`study-focus-btn ${studyFocus ? "is-active" : ""}`}
-                aria-pressed={!!studyFocus}
-                onClick={() => setStudyFocus(!studyFocus)}
-                title={
-                  locale === "vi"
-                    ? "Tập trung tối đa (Alt+F)"
-                    : locale === "zh"
-                      ? "专注学习模式 (Alt+F)"
-                      : "Maximum focus (Alt+F)"
-                }
-              >
-                <AppIcon name="target" size={15} />
-                <span>
-                  {studyFocus
-                    ? locale === "vi"
-                      ? "Thoát tập trung"
-                      : locale === "zh"
-                        ? "退出专注"
-                        : "Exit focus"
-                    : locale === "vi"
-                      ? "Tập trung"
-                      : locale === "zh"
-                        ? "专注模式"
-                        : "Focus mode"}
-                </span>
-              </button>
-            )}
+            {!examActive && setStudyFocus && (() => {
+              const focusLabel = studyFocus
+                ? locale === "vi"
+                  ? "Thoát tập trung (Alt+F)"
+                  : locale === "zh"
+                    ? "退出专注 (Alt+F)"
+                    : "Exit focus (Alt+F)"
+                : locale === "vi"
+                  ? "Tập trung tối đa (Alt+F)"
+                  : locale === "zh"
+                    ? "专注学习模式 (Alt+F)"
+                    : "Maximum focus (Alt+F)";
+              return (
+                <button
+                  type="button"
+                  data-testid="study-focus-toggle"
+                  className={`study-focus-btn ${studyFocus ? "is-active" : ""}`}
+                  aria-pressed={!!studyFocus}
+                  aria-label={focusLabel}
+                  onClick={() => setStudyFocus(!studyFocus)}
+                  title={focusLabel}
+                >
+                  <AppIcon name="target" size={18} />
+                </button>
+              );
+            })()}
             <button
               onClick={() => go(`courses/${courseId ?? state.data!.courseId}`)}
             >
@@ -373,7 +455,86 @@ export function LessonPage({
             </div>
           )}
           {!recovering && !assessment && (
-            <LessonNavigation lesson={state.data} />
+            <>
+              <LessonNavigation lesson={state.data} />
+              {lessonId && user?.id && (
+                <div className="lesson-quick-notes-wrap" style={{ marginBottom: "12px" }}>
+                  <button
+                    type="button"
+                    data-testid="lesson-notes-toggle"
+                    className="mini-pill"
+                    aria-expanded={noteOpen}
+                    onClick={() => setNoteOpen((v) => !v)}
+                  >
+                    <AppIcon name="book" size={14} />
+                    <span>{locale === "vi" ? "Ghi chú nhanh" : locale === "zh" ? "速记笔记" : "Quick Notes"}</span>
+                    {noteText.trim() ? <Badge>1</Badge> : null}
+                  </button>
+                  {noteOpen && (
+                    <div className="card" style={{ marginTop: "8px", padding: "12px", display: "grid", gap: "8px" }} data-testid="lesson-notes-panel">
+                      <textarea
+                        rows={3}
+                        maxLength={4000}
+                        value={noteText}
+                        onChange={(e) => {
+                          setNoteText(e.target.value);
+                          setNoteStatus("");
+                        }}
+                        placeholder={
+                          locale === "vi"
+                            ? "Ghi chú ngữ pháp, từ khóa hoặc mẹo nhớ của bài học…"
+                            : locale === "zh"
+                              ? "记录本课语法点、生词或记忆技巧……"
+                              : "Jot down grammar reminders, collocations, or memory hooks…"
+                        }
+                        aria-label={locale === "vi" ? "Ghi chú bài học" : locale === "zh" ? "课时笔记" : "Lesson notes"}
+                      />
+                      <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                        <button
+                          type="button"
+                          className="primary"
+                          disabled={savingNote || !noteText.trim()}
+                          onClick={() => {
+                            setSavingNote(true);
+                            void saveNote({ targetKind: "lesson", targetId: lessonId, content: noteText })
+                              .then(() => setNoteStatus("saved"))
+                              .catch((err) => setError(err))
+                              .finally(() => setSavingNote(false));
+                          }}
+                        >
+                          {locale === "vi" ? "Lưu ghi chú" : locale === "zh" ? "保存笔记" : "Save note"}
+                        </button>
+                        {noteText.trim() && (
+                          <button
+                            type="button"
+                            disabled={savingNote}
+                            onClick={() => {
+                              setSavingNote(true);
+                              void deleteNote("lesson", lessonId)
+                                .then(() => {
+                                  setNoteText("");
+                                  setNoteStatus("deleted");
+                                })
+                                .catch((err) => setError(err))
+                                .finally(() => setSavingNote(false));
+                            }}
+                          >
+                            {locale === "vi" ? "Xóa" : locale === "zh" ? "清空" : "Clear"}
+                          </button>
+                        )}
+                        {noteStatus && (
+                          <span role="status" className="muted" style={{ fontSize: "0.82rem" }}>
+                            {noteStatus === "saved"
+                              ? locale === "vi" ? "Đã lưu ghi chú" : locale === "zh" ? "笔记已保存" : "Saved"
+                              : locale === "vi" ? "Đã xóa ghi chú" : locale === "zh" ? "笔记已清空" : "Cleared"}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
           )}
           {recovering ? (
             <p>{t("loading")}</p>
@@ -385,13 +546,27 @@ export function LessonPage({
                 tabIndex={-1}
                 className="card reading-card"
               >
+                <div className="reading-card-toolbar">
+                  <button
+                    type="button"
+                    data-testid="reading-phonetic-toggle"
+                    className={`mini-pill ${showPhonetics ? "active" : ""}`}
+                    aria-pressed={showPhonetics}
+                    disabled={!enrollment || enrolled.loading || savingPhonetics}
+                    onClick={() => void togglePhonetics(!showPhonetics)}
+                  >
+                    <AppIcon name="keyboard" size={13} />
+                    <span>{showPhonetics ? "IPA / Pinyin: ON" : "IPA / Pinyin: OFF"}</span>
+                  </button>
+                </div>
                 <AudioSample
                   lesson={state.data}
                   hideText={practiceActive && !revealReadingInPractice}
                   showPhonetics={showPhonetics}
                   defaultRate={
                     state.data.id.startsWith("en-a0-") ||
-                    state.data.id.startsWith("zh-hsk0-")
+                    state.data.id.startsWith("zh-hsk0-") ||
+                    state.data.id.startsWith("vi-a0-")
                       ? 0.85
                       : 1
                   }
@@ -537,7 +712,7 @@ export function LessonPage({
                   </div>
                 </div>
                 <div className="vocabulary">
-                  {state.data.vocabulary.map((v) => (
+                  {(state.data.vocabulary ?? []).map((v) => (
                     <div
                       key={v.term}
                       className="vocabulary-item-interactive"
@@ -559,7 +734,29 @@ export function LessonPage({
                               playDialogueSpeech(v.term, state.data!.audioLocale);
                             }}
                           >
-                            <AppIcon name="volume" size={13} />
+                            <AppIcon name="volume" size={18} />
+                          </button>
+                          <button
+                            type="button"
+                            data-testid={`vocab-add-srs-${v.term}`}
+                            className="mini-pill"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const uid = user?.id ?? "guest";
+                              const card = createMinedCard({
+                                term: v.term,
+                                sentence: state.data!.text.slice(0, 200) || v.term,
+                                language: lessonTargetLang,
+                                sourceTitle: text(state.data!.title, locale),
+                                meaningVi: v.meaning.vi,
+                                meaningEn: v.meaning.en,
+                              });
+                              saveMinedCards(uid, upsertMinedCard(readMinedCards(uid), card));
+                              setMinedTerms((prev) => new Set([...prev, v.term]));
+                            }}
+                            title={locale === "vi" ? "Thêm vào thẻ ôn tập SRS" : locale === "zh" ? "加入 SRS 复习卡片" : "Add to SRS deck"}
+                          >
+                            {minedTerms.has(v.term) ? "✓ SRS" : "+ SRS"}
                           </button>
                           {/\p{Script=Han}/u.test(v.term) && (
                             <span className="vocab-inspect-badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
@@ -590,29 +787,7 @@ export function LessonPage({
                 style={{ flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}
                 aria-pressed={showPhonetics}
                 disabled={!enrollment || enrolled.loading || savingPhonetics}
-                onClick={async () => {
-                  if (!enrollment || savingPhonetics) return;
-                  const nextVal = !showPhonetics;
-                  const previous = phoneticChoice;
-                  setPhoneticChoice({
-                    enrollmentId: enrollment.id,
-                    value: nextVal,
-                  });
-                  setSavingPhonetics(true);
-                  try {
-                    await api(
-                      `/enrollments/${enrollment.id}/preferences`,
-                      "PATCH",
-                      { showPhonetics: nextVal },
-                    );
-                    refresh();
-                  } catch (error) {
-                    setPhoneticChoice(previous);
-                    setError(error as Error);
-                  } finally {
-                    setSavingPhonetics(false);
-                  }
-                }}
+                onClick={() => void togglePhonetics(!showPhonetics)}
               >
                 <span className="phonetic-toggle-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
                   <AppIcon name="keyboard" size={14} tone="cyan" />
@@ -706,13 +881,13 @@ export function LessonPage({
                 {activeStudioTab === "dictation" ? (
                   <DictationStudio
                     locale={locale}
-                    language={state.data.audioLocale.startsWith("zh") ? "zh" : "en"}
+                    language={state.data.audioLocale.startsWith("zh") ? "zh" : state.data.audioLocale.startsWith("vi") ? "vi" : "en"}
                     lesson={state.data}
                   />
                 ) : activeStudioTab === "shadowing" ? (
                   <ShadowingStudio
                     locale={locale}
-                    language={state.data.audioLocale.startsWith("zh") ? "zh" : "en"}
+                    language={state.data.audioLocale.startsWith("zh") ? "zh" : state.data.audioLocale.startsWith("vi") ? "vi" : "en"}
                     lessonText={state.data.text}
                     audioLocale={state.data.audioLocale}
                   />
@@ -720,7 +895,7 @@ export function LessonPage({
                   <ClickToMineText
                     userId={user.id}
                     text={state.data.text}
-                    language={state.data.audioLocale.startsWith("zh") ? "zh" : "en"}
+                    language={state.data.audioLocale.startsWith("zh") ? "zh" : state.data.audioLocale.startsWith("vi") ? "vi" : "en"}
                     sourceTitle={text(state.data.title, locale)}
                     locale={locale}
                   />
@@ -757,7 +932,7 @@ export function LessonPage({
                   aria-label={unitCopy(locale).assessmentReading}
                 >
                   <h2>{unitCopy(locale).assessmentReading}</h2>
-                  {attempt.passages.map((passage, i) => (
+                  {(attempt.passages ?? []).map((passage, i) => (
                     <article
                       id={`passage-${attempt.id}-${passage.id}`}
                       key={passage.id}
@@ -780,32 +955,11 @@ export function LessonPage({
               <AttemptForm
                 key={attempt.id}
                 attempt={attempt}
-                lesson={state.data ?? undefined}
-                targetLanguage={enrollment?.language}
+                lesson={courseId ? undefined : (state.data ?? undefined)}
+                targetLanguage={enrollment?.language ?? lessonTargetLang}
                 draftKey={`${user.id}:${attempt.id}`}
                 showPhonetics={showPhonetics}
-                onTogglePhonetics={async (val) => {
-                  if (!enrollment) return;
-                  const previous = phoneticChoice;
-                  setPhoneticChoice({
-                    enrollmentId: enrollment.id,
-                    value: val,
-                  });
-                  setSavingPhonetics(true);
-                  try {
-                    await api(
-                      `/enrollments/${enrollment.id}/preferences`,
-                      "PATCH",
-                      { showPhonetics: val },
-                    );
-                    refresh();
-                  } catch (error) {
-                    setPhoneticChoice(previous);
-                    setError(error as Error);
-                  } finally {
-                    setSavingPhonetics(false);
-                  }
-                }}
+                onTogglePhonetics={(val) => togglePhonetics(val)}
                 onResult={(grade) => {setStudyFocus?.(false);setResult(grade);refresh();}}
                 onFinish={async (unacceptedChanges) => {
                   const grade = await api<Grade>(
@@ -851,6 +1005,11 @@ export function LessonPage({
               ref={resultNode}
             >
               <Badge><AppIcon name="award" tone="crimson" size={14} /> {t("score")}</Badge>
+              {result.score >= 80 && (
+                <div className="badge" data-testid="lesson-celebration-banner" style={{ marginLeft: "8px", background: "rgba(16, 185, 129, 0.16)", color: "#10B981" }}>
+                  {locale === "vi" ? "Hoàn thành xuất sắc!" : locale === "zh" ? "表现出色！" : "Great mastery!"}
+                </div>
+              )}
               {result.outcome === "deadline" && (
                 <p>{assessmentCopy(locale).deadlineResult}</p>
               )}
@@ -884,30 +1043,55 @@ export function LessonPage({
                 {result.correct} / {result.total}
               </p>
               {attempt?.mode === "placement" && <OwnedAssessmentResultReview result={result} locale={locale} />}
-              {attempt?.mode !== "placement" && !result.review?.length && result.feedback.map((f) => (
+              {attempt?.mode !== "placement" && !result.review?.length && (result.feedback ?? []).map((f) => (
                 <p key={f.questionId}>
                   <Badge>{t(f.correct ? "correct" : "incorrect")}</Badge>{" "}
                   {f.explanation ??
-                    attempt?.questions.find((q) => q.id === f.questionId)
+                    (attempt?.questions ?? []).find((q) => q.id === f.questionId)
                       ?.prompt}
                 </p>
               ))}
-              <button
-                className="primary"
-                onClick={() =>
-                  go(`courses/${courseId ?? state.data!.courseId}`)
-                }
-              >
-                {t("backCourse")}
-              </button>
-              {courseId && attempt && (
+              <div className="action-row" style={{ flexWrap: "wrap", gap: "8px" }}>
+                {nextLesson && !courseId && (
+                  <button
+                    type="button"
+                    className="primary"
+                    data-testid="lesson-continue-next"
+                    onClick={() => go(`lesson/${nextLesson.id}`)}
+                  >
+                    {locale === "vi" ? `Bài tiếp: ${text(nextLesson.title, locale)}` : locale === "zh" ? `下一课：${text(nextLesson.title, locale)}` : `Next: ${text(nextLesson.title, locale)}`}
+                  </button>
+                )}
+                {result.correct < result.total && !courseId && (
+                  <button
+                    type="button"
+                    data-testid="lesson-retry-missed"
+                    disabled={busy}
+                    onClick={() => {
+                      setResult(null);
+                      void start("practice");
+                    }}
+                  >
+                    {locale === "vi" ? "Luyện lại câu sai" : locale === "zh" ? "重练错题" : "Retry Missed"}
+                  </button>
+                )}
                 <button
-                  disabled={busy}
-                  onClick={() => void preparePlacement(attempt.id)}
+                  className={nextLesson ? undefined : "primary"}
+                  onClick={() =>
+                    go(`courses/${courseId ?? state.data!.courseId}`)
+                  }
                 >
-                  {assessmentCopy(locale).retake}
+                  {t("backCourse")}
                 </button>
-              )}
+                {courseId && attempt && (
+                  <button
+                    disabled={busy}
+                    onClick={() => void preparePlacement(attempt.id)}
+                  >
+                    {assessmentCopy(locale).retake}
+                  </button>
+                )}
+              </div>
             </section>
           )}
         </>
@@ -920,6 +1104,23 @@ export function LessonPage({
           onClose={() => setInspectingTerm(null)}
         />
       )}
+      <AccessibleModal
+        open={leaveConfirmOpen}
+        label={examFeedbackCopy(locale).confirm}
+        onClose={() => resolveLeaveConfirm(false)}
+      >
+        <div className="card" data-testid="leave-exam-confirm-modal" style={{ padding: "20px", maxWidth: "420px", display: "grid", gap: "12px" }}>
+          <p style={{ margin: 0 }}>{examFeedbackCopy(locale).confirm}</p>
+          <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+            <button type="button" onClick={() => resolveLeaveConfirm(false)}>
+              {locale === "vi" ? "Ở lại làm bài" : locale === "zh" ? "继续作答" : "Stay"}
+            </button>
+            <button type="button" className="primary" onClick={() => resolveLeaveConfirm(true)}>
+              {locale === "vi" ? "Rời khỏi bài thi" : locale === "zh" ? "确认离开" : "Leave exam"}
+            </button>
+          </div>
+        </div>
+      </AccessibleModal>
     </>
   );
 }
@@ -954,7 +1155,7 @@ function LessonAttemptForm({
   };
   const observation = useExamObservation({
     resourceId: attempt.id,
-    questionIds: attempt.questions.map((q) => q.id),
+    questionIds: (attempt.questions ?? []).map((q) => q.id),
     enabled: attempt.mode === "exam",
     prefix: observationPrefix,
   });
@@ -977,14 +1178,16 @@ function LessonAttemptForm({
     [left, setLeft] = useState<number | null>(null),
     [composing, setComposing] = useState(false);
   useEffect(() => {
-    localStorage.setItem(`polyglot.draft.${draftKey}`, JSON.stringify(answers));
+    try {
+      localStorage.setItem(`polyglot.draft.${draftKey}`, JSON.stringify(answers));
+    } catch {}
   }, [answers, draftKey]);
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
-    let cancelled = false;
-    api<{ serverTime: string }>("/time")
+    const controller = new AbortController();
+    api<{ serverTime: string }>("/time", "GET", undefined, controller.signal)
       .then(({ serverTime }) => {
-        if (cancelled) return;
+        if (controller.signal.aborted) return;
         const start = performance.now(),
           server = Date.parse(serverTime);
         const update = () =>
@@ -1002,9 +1205,11 @@ function LessonAttemptForm({
         update();
         timer = setInterval(update, 1000);
       })
-      .catch(() => setError(t("retry")));
+      .catch(() => {
+        if (!controller.signal.aborted) setError(t("retry"));
+      });
     return () => {
-      cancelled = true;
+      controller.abort();
       clearInterval(timer);
     };
   }, [attempt.id, attempt.expiresAt]);
@@ -1067,7 +1272,7 @@ function LessonAttemptForm({
           </Badge>
         </div>
       </div>
-      {attempt.questions.map((q, i) => (
+      {(attempt.questions ?? []).map((q, i) => (
         <fieldset
           key={q.id}
           disabled={disabled}

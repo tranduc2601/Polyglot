@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
+import { Play, Stop } from "@phosphor-icons/react";
 import { api, useData } from "./api.js";
 import { useApp } from "./context.js";
 import { PageHeader, Alert, Badge } from "./ui.js";
@@ -24,6 +25,7 @@ import {
   buildDistractorOptions,
   comboMultiplier,
   computeArenaGrade,
+  dailyChallengeDateSeed,
   difficultyConfig,
   mergeArenaWords,
   normalizeArenaInput,
@@ -32,14 +34,18 @@ import {
   selectArenaDeck,
   updateWordMastery,
   writeArenaProgress,
+  type ArenaLanguage,
   type ArenaWord,
   type GameDifficulty,
   type GameMode,
 } from "./game-engine.js";
+import { playDialogueSpeech } from "./dialogue-speech.js";
+import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
+import { readMinedCards, saveMinedCards } from "./click-to-mine.js";
 
 type Preferences = {
   mode: "typing" | "drawing" | "both";
-  language: "en" | "zh";
+  language: ArenaLanguage;
   latin: string;
 };
 const workshopKey = (user: string, kind: string, target = "") =>
@@ -73,7 +79,7 @@ function workshopPreferences(user: string, activeCourseLanguage?: string): Prefe
     if (
       stored &&
       ["typing", "drawing", "both"].includes(stored.mode) &&
-      ["en", "zh"].includes(stored.language) &&
+      ["en", "zh", "vi"].includes(stored.language) &&
       /^[A-Za-z]$/.test(stored.latin)
     )
       return {
@@ -82,7 +88,14 @@ function workshopPreferences(user: string, activeCourseLanguage?: string): Prefe
         latin: stored.latin,
       };
   } catch {}
-  return { mode: "both", language: activeCourseLanguage === "en" ? "en" : "zh", latin: "I" };
+  return {
+    mode: "both",
+    language:
+      activeCourseLanguage === "en" || activeCourseLanguage === "vi"
+        ? activeCourseLanguage
+        : "zh",
+    latin: "I",
+  };
 }
 function workshopText(user: string, language: string, target: string) {
   try {
@@ -128,66 +141,247 @@ export function Workshop() {
   return <WorkshopSpace key={user.id} />;
 }
 
+type GuidedTarget = {
+  term: string;
+  phonetic?: string;
+  meaning: Record<Locale, string>;
+  example: string;
+};
+
+const GUIDED_PRACTICE_TARGETS: Record<ArenaLanguage, ReadonlyArray<GuidedTarget>> = {
+  en: [
+    {
+      term: "clarity",
+      phonetic: "/ˈklær.ə.ti/",
+      meaning: { vi: "sự rõ ràng, mạch lạc", en: "clearness of thought or expression", zh: "清晰，明晰" },
+      example: "Short sentences bring clarity to every explanation.",
+    },
+    {
+      term: "practice",
+      phonetic: "/ˈpræk.tɪs/",
+      meaning: { vi: "luyện tập hằng ngày", en: "regular exercise to build skill", zh: "练习，实践" },
+      example: "Ten minutes of daily practice builds lasting fluency.",
+    },
+    {
+      term: "routine",
+      phonetic: "/ruːˈtiːn/",
+      meaning: { vi: "thói quen đều đặn", en: "a steady daily habit", zh: "日常习惯" },
+      example: "A calm morning routine makes studying effortless.",
+    },
+    {
+      term: "fluent",
+      phonetic: "/ˈfluː.ənt/",
+      meaning: { vi: "lưu loát, tự nhiên", en: "able to speak smoothly and naturally", zh: "流利的" },
+      example: "She became fluent after reading aloud every evening.",
+    },
+    {
+      term: "dialogue",
+      phonetic: "/ˈdaɪ.ə.lɒɡ/",
+      meaning: { vi: "hội thoại giao tiếp", en: "a spoken exchange between people", zh: "对话，交谈" },
+      example: "Listen closely to the dialogue before repeating each line.",
+    },
+    {
+      term: "focus",
+      phonetic: "/ˈfəʊ.kəs/",
+      meaning: { vi: "sự tập trung", en: "centered attention on one task", zh: "专注，聚焦" },
+      example: "Keep your focus on one phrase at a time.",
+    },
+    {
+      term: "memory",
+      phonetic: "/ˈmem.ər.i/",
+      meaning: { vi: "trí nhớ, khả năng ghi nhớ", en: "the ability to recall what you learned", zh: "记忆力" },
+      example: "Writing words by hand strengthens active memory.",
+    },
+    {
+      term: "insight",
+      phonetic: "/ˈɪn.saɪt/",
+      meaning: { vi: "sự am hiểu sâu sắc", en: "a clear, deep understanding", zh: "洞察力，见解" },
+      example: "Comparing examples gave me new insight into grammar.",
+    },
+  ],
+  vi: [
+    {
+      term: "xin chào",
+      phonetic: "/sin˧˧ t͡ɕaːw˨˩/",
+      meaning: { vi: "lời chào lịch sự khi gặp mặt", en: "polite greeting / hello", zh: "你好（礼貌问候）" },
+      example: "Xin chào, rất vui được học cùng bạn hôm nay.",
+    },
+    {
+      term: "cảm ơn",
+      phonetic: "/kaːm˧˩ ɤn˧˧/",
+      meaning: { vi: "bày tỏ lòng biết ơn", en: "thank you", zh: "谢谢，感谢" },
+      example: "Cảm ơn bạn đã giải thích câu này rất dễ hiểu.",
+    },
+    {
+      term: "học tập",
+      phonetic: "/hawk͡p˧˨ʔ təp˧˨ʔ/",
+      meaning: { vi: "rèn luyện kiến thức và kỹ năng", en: "to study and learn", zh: "学习" },
+      example: "Việc học tập đều đặn giúp bạn nhớ từ lâu hơn.",
+    },
+    {
+      term: "kiên trì",
+      phonetic: "/kiən˧˧ t͡ɕi˨˩/",
+      meaning: { vi: "bền bỉ theo đuổi mục tiêu", en: "to persevere steadily", zh: "坚持不懈" },
+      example: "Chỉ cần kiên trì mỗi ngày, bạn sẽ thấy tiến bộ rõ rệt.",
+    },
+    {
+      term: "tiến bộ",
+      phonetic: "/tiən˧˥ ɓo˧˨ʔ/",
+      meaning: { vi: "phát triển tốt hơn trước", en: "to make progress", zh: "进步" },
+      example: "Phát âm của bạn đã tiến bộ nhiều sau hai tuần.",
+    },
+    {
+      term: "giao tiếp",
+      phonetic: "/zaːw˧˧ tiəp˧˥/",
+      meaning: { vi: "trao đổi thông tin với người khác", en: "communication / conversation", zh: "交流，沟通" },
+      example: "Luyện đặt câu ngắn giúp giao tiếp tự tin hơn.",
+    },
+    {
+      term: "hôm nay",
+      phonetic: "/hom˧˧ naj˧˧/",
+      meaning: { vi: "ngày hiện tại", en: "today", zh: "今天" },
+      example: "Hôm nay chúng ta sẽ ôn năm cụm từ thông dụng.",
+    },
+    {
+      term: "bạn bè",
+      phonetic: "/ɓaːn˧˨ʔ ɓɛ˨˩/",
+      meaning: { vi: "những người bạn thân thiết", en: "friends", zh: "朋友" },
+      example: "Học cùng bạn bè tạo động lực rất tốt.",
+    },
+  ],
+  zh: [
+    {
+      term: "你",
+      phonetic: "nǐ",
+      meaning: { vi: "bạn (đại từ ngôi thứ hai)", en: "you", zh: "第二人称：你" },
+      example: "你好，请问你今天有空吗？",
+    },
+    {
+      term: "好",
+      phonetic: "hǎo",
+      meaning: { vi: "tốt, khỏe, hay", en: "good / well", zh: "好，友好" },
+      example: "今天天气很好，适合散步。",
+    },
+    {
+      term: "人",
+      phonetic: "rén",
+      meaning: { vi: "con người", en: "person / people", zh: "人，人类" },
+      example: "图书馆里有很多认真学习的人。",
+    },
+    {
+      term: "我",
+      phonetic: "wǒ",
+      meaning: { vi: "tôi, mình", en: "I / me", zh: "第一人称：我" },
+      example: "我每天早上都会练习写汉字。",
+    },
+    {
+      term: "学",
+      phonetic: "xué",
+      meaning: { vi: "học tập, nghiên cứu", en: "to study / learn", zh: "学习，学问" },
+      example: "学外语最重要的是多听多写。",
+    },
+    {
+      term: "语",
+      phonetic: "yǔ",
+      meaning: { vi: "ngôn ngữ, lời nói", en: "language / speech", zh: "语言，话语" },
+      example: "语言是连接不同文化的桥梁。",
+    },
+    {
+      term: "谢",
+      phonetic: "xiè",
+      meaning: { vi: "cảm ơn", en: "to thank", zh: "感谢，谢谢" },
+      example: "谢谢你耐心地帮我纠正发音。",
+    },
+    {
+      term: "国",
+      phonetic: "guó",
+      meaning: { vi: "quốc gia, đất nước", en: "country / nation", zh: "国家" },
+      example: "每个国家都有自己独特的问候方式。",
+    },
+    {
+      term: "中",
+      phonetic: "zhōng",
+      meaning: { vi: "ở giữa, trung tâm", en: "center / middle", zh: "中间，中心" },
+      example: "请把重点词写在页面中间。",
+    },
+    {
+      term: "水",
+      phonetic: "shuǐ",
+      meaning: { vi: "nước", en: "water", zh: "水" },
+      example: "学习累了记得喝一杯温水。",
+    },
+  ],
+};
+
+function workshopCopy(locale: Locale) {
+  if (locale === "zh") {
+    return {
+      targetHeading: "当前练习目标",
+      prev: "上一个",
+      next: "下一个",
+      exampleLabel: "例句",
+      nextSample: "下一个范例",
+      doneNext: "完成并继续",
+      matched: "完全匹配",
+      startTyping: "开始输入",
+      keepTrying: "继续核对",
+      traceHint: "沿淡色轮廓描摹书写",
+    };
+  }
+  if (locale === "en") {
+    return {
+      targetHeading: "Guided Practice Target",
+      prev: "Prev",
+      next: "Next",
+      exampleLabel: "Example",
+      nextSample: "Next target",
+      doneNext: "Done & Next",
+      matched: "Matched!",
+      startTyping: "Start typing",
+      keepTrying: "Keep typing",
+      traceHint: "Trace over the faint watermark guide",
+    };
+  }
+  return {
+    targetHeading: "Mục tiêu luyện tập",
+    prev: "Trước",
+    next: "Tiếp",
+    exampleLabel: "Ví dụ",
+    nextSample: "Mẫu tiếp theo",
+    doneNext: "Hoàn thành & Tiếp",
+    matched: "Đúng rồi",
+    startTyping: "Bắt đầu gõ",
+    keepTrying: "Chưa khớp",
+    traceHint: "Đồ theo nét mờ bên trong khung tập viết",
+  };
+}
+
 function WorkshopSpace() {
   const { t, user, locale, activeCourseLanguage } = useApp();
+  const copy = workshopCopy(locale);
   const characterKey = `polyglot.hanzi-active.${encodeURIComponent(user.id)}`;
   const [preferences, setPreferences] = useState(() =>
     workshopPreferences(user.id, activeCourseLanguage),
   );
-  const { mode, language, latin } = preferences;
+  const { mode, language } = preferences;
   const [cacheFailed, setCacheFailed] = useState(false);
-  const [strokes, setStrokes] = useState(() => workshopDrawing(user.id, latin));
-  const [character, setCharacter] = useState(() => lastCharacter(characterKey)),
-    [typed, setTyped] = useState(() =>
-      workshopText(
-        user.id,
-        language,
-        language === "zh" ? lastCharacter(characterKey) : latin,
-      ),
-    ),
-    [key, setKey] = useState(""),
-    [composing, setComposing] = useState(false);
-  function cache(key: string, value: string) {
-    try {
-      localStorage.setItem(key, value);
-      setCacheFailed(false);
-    } catch {
-      setCacheFailed(true);
-    }
-  }
-  function changePreferences(patch: Partial<Preferences>) {
-    const next = { ...preferences, ...patch };
-    setPreferences(next);
-    cache(workshopKey(user.id, "preferences"), JSON.stringify(next));
-    if (next.language !== language || next.latin !== latin)
-      setTyped(
-        workshopText(
-          user.id,
-          next.language,
-          next.language === "zh" ? character : next.latin,
-        ),
-      );
-    if (next.latin !== latin) setStrokes(workshopDrawing(user.id, next.latin));
-  }
-  function chooseCharacter(next: string) {
-    setCharacter(next);
-    setTyped(workshopText(user.id, "zh", next));
-    try {
-      localStorage.setItem(characterKey, next);
-    } catch {}
-  }
+  const [character, setCharacter] = useState(() => lastCharacter(characterKey));
+  const [targetIndex, setTargetIndex] = useState(0);
+  const [typed, setTyped] = useState("");
+  const [key, setKey] = useState("");
+  const [composing, setComposing] = useState(false);
   const [activeUpgradeTab, setActiveUpgradeTab] = useState<"shadowing" | "dictation" | "graph" | "roleplay" | "voice">("shadowing");
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const plan = useData<StudyPlan>(user ? "/study-plan" : "");
-  const eligible = plan.data?.enrollments.find(
+  const eligible = (Array.isArray(plan.data?.enrollments) ? plan.data.enrollments : []).find(
     (enrollment) =>
       enrollment.language === language &&
       !["placement-required", "course-access-required", "course-unavailable"].includes(
         enrollment.status,
       ) &&
-      (enrollment.next?.id || enrollment.review[0]?.id),
+      (enrollment.next?.id || enrollment.review?.[0]?.id),
   );
-  const lessonId = eligible?.next?.id ?? eligible?.review[0]?.id;
+  const lessonId = eligible?.next?.id ?? eligible?.review?.[0]?.id;
   const lesson = useData<Lesson>(
     lessonId ? `/lessons/${encodeURIComponent(lessonId)}` : "",
   );
@@ -200,8 +394,138 @@ function WorkshopSpace() {
       })),
     [lesson.data, locale],
   );
+  const guidedTargets = useMemo(() => {
+    const base = GUIDED_PRACTICE_TARGETS[language].map((item) => ({
+      term: item.term,
+      phonetic: item.phonetic,
+      meaning: item.meaning[locale] ?? item.meaning.en,
+      example: item.example,
+    }));
+    if (language === "zh") return base;
+    const seen = new Set<string>();
+    const combined: Array<{ term: string; phonetic?: string; meaning: string; example: string }> = [];
+    for (const v of lesson.data?.vocabulary ?? []) {
+      const term = v.term.trim();
+      const meaning = text(v.meaning, locale).trim();
+      if (term.length <= 1 || !meaning) continue;
+      const keyNorm = term.toLowerCase();
+      if (seen.has(keyNorm)) continue;
+      seen.add(keyNorm);
+      combined.push({
+        term,
+        phonetic: v.pinyin,
+        meaning,
+        example: lesson.data?.text?.split(/[.!?。\n]/).find((s) => s.toLowerCase().includes(keyNorm))?.trim() ?? `${term} — ${meaning}`,
+      });
+    }
+    for (const item of base) {
+      const keyNorm = item.term.toLowerCase();
+      if (seen.has(keyNorm)) continue;
+      seen.add(keyNorm);
+      combined.push(item);
+    }
+    return combined;
+  }, [language, lesson.data, locale]);
+  const safeIndex = guidedTargets.length ? targetIndex % guidedTargets.length : 0;
+  const activeTarget = guidedTargets[safeIndex] ?? {
+    term: language === "zh" ? character : "clarity",
+    phonetic: language === "zh" ? undefined : "/ˈklær.ə.ti/",
+    meaning: "",
+    example: "",
+  };
+  const activeTerm = language === "zh" ? character : activeTarget.term;
+  const activeCue = useMemo(() => {
+    if (language !== "zh") return activeTarget;
+    const found = guidedTargets.find((item) => item.term === character);
+    if (found) return found;
+    const quick = HANZI_QUICK_CUE[character]?.[locale];
+    return {
+      term: character,
+      phonetic: quick?.split("·")[0]?.trim(),
+      meaning: quick?.split("·")[1]?.trim() ?? "",
+      example: activeTarget.example,
+    };
+  }, [language, character, guidedTargets, locale, activeTarget]);
+  const [strokes, setStrokes] = useState(() => workshopDrawing(user.id, activeTerm));
+  useEffect(() => {
+    if (language === "zh") {
+      const idx = guidedTargets.findIndex((item) => item.term === character);
+      if (idx >= 0 && idx !== targetIndex) setTargetIndex(idx);
+    } else {
+      setStrokes(workshopDrawing(user.id, activeTerm));
+    }
+  }, [language, activeTerm, user.id]);
+  function cache(key: string, value: string) {
+    try {
+      localStorage.setItem(key, value);
+      setCacheFailed(false);
+    } catch {
+      setCacheFailed(true);
+    }
+  }
+  function changePreferences(patch: Partial<Preferences>) {
+    const next = { ...preferences, ...patch };
+    setPreferences(next);
+    cache(workshopKey(user.id, "preferences"), JSON.stringify(next));
+    if (next.language !== language) {
+      setTargetIndex(0);
+      setTyped("");
+      if (next.language === "zh") {
+        const firstZh = GUIDED_PRACTICE_TARGETS.zh[0]!.term;
+        setCharacter(firstZh);
+        try {
+          localStorage.setItem(characterKey, firstZh);
+        } catch {}
+      } else {
+        const firstLatin = GUIDED_PRACTICE_TARGETS[next.language][0]!.term;
+        setStrokes(workshopDrawing(user.id, firstLatin));
+      }
+    }
+  }
+  function selectTargetByIndex(rawIndex: number) {
+    if (!guidedTargets.length) return;
+    const nextIdx = ((rawIndex % guidedTargets.length) + guidedTargets.length) % guidedTargets.length;
+    const nextItem = guidedTargets[nextIdx]!;
+    setTargetIndex(nextIdx);
+    setTyped("");
+    if (language === "zh") {
+      setCharacter(nextItem.term);
+      try {
+        localStorage.setItem(characterKey, nextItem.term);
+      } catch {}
+    } else {
+      setStrokes(workshopDrawing(user.id, nextItem.term));
+    }
+  }
+  function chooseCharacter(next: string) {
+    setCharacter(next);
+    setTyped("");
+    const idx = guidedTargets.findIndex((item) => item.term === next);
+    if (idx >= 0) setTargetIndex(idx);
+    try {
+      localStorage.setItem(characterKey, next);
+    } catch {}
+  }
+  const normalizedTarget = activeTerm.normalize("NFC");
+  const normalizedTyped = typed.normalize("NFC");
+  const targetChars = Array.from(normalizedTarget);
+  const typedChars = Array.from(normalizedTyped);
+  const isMatch =
+    normalizedTyped.trim().length > 0 &&
+    (language === "zh"
+      ? normalizedTyped.trim() === normalizedTarget
+      : normalizedTyped.trim().toLowerCase() === normalizedTarget.toLowerCase());
+  const charFeedback = targetChars.map((ch, idx) => {
+    if (idx >= typedChars.length) return { ch, state: "pending" as const };
+    const matches =
+      language === "zh"
+        ? typedChars[idx] === ch
+        : typedChars[idx]!.toLowerCase() === ch.toLowerCase();
+    return { ch, state: matches ? ("match" as const) : ("mismatch" as const) };
+  });
+  const extraTyped = typedChars.length > targetChars.length ? typedChars.slice(targetChars.length).join("") : "";
   return (
-    <>
+    <div className="workshop-page">
       <PageHeader title={t("games")} description={t("memory")} />
       <div className="workshop-top-strip">
       <details className="workshop-trilingual-details">
@@ -251,28 +575,76 @@ function WorkshopSpace() {
           >
             <option value="zh">中文</option>
             <option value="en">English</option>
+            <option value="vi">Tiếng Việt</option>
           </select>
         </label>
 
-        {language === "en" && (
+        {language !== "zh" && (
           <label className="workshop-control-pill is-latin-target">
             <span className="workshop-control-label">{writingCopy(locale).target}</span>
             <select
-              value={latin}
-              onChange={(event) =>
-                changePreferences({ latin: event.target.value })
-              }
+              aria-label={writingCopy(locale).target}
+              value={String(safeIndex)}
+              onChange={(event) => selectTargetByIndex(Number(event.target.value))}
             >
-              {"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-                .split("")
-                .map((letter) => (
-                  <option key={letter}>{letter}</option>
-                ))}
+              {guidedTargets.map((item, idx) => (
+                <option key={item.term} value={String(idx)}>
+                  {item.term}
+                </option>
+              ))}
             </select>
           </label>
         )}
       </div>
       </div>
+      <section
+        className="card workshop-briefing-bar"
+        data-testid="workshop-briefing-bar"
+        aria-label={copy.targetHeading}
+      >
+        <div className="workshop-briefing-main">
+          <div className="workshop-briefing-headline">
+            <strong className="workshop-briefing-term" data-testid="workshop-briefing-term">
+              {activeCue.term}
+            </strong>
+            {activeCue.phonetic && (
+              <span className="workshop-briefing-phonetic" data-testid="workshop-briefing-phonetic">
+                {activeCue.phonetic}
+              </span>
+            )}
+            {activeCue.meaning && (
+              <span className="workshop-briefing-meaning" data-testid="workshop-briefing-meaning">
+                {activeCue.meaning}
+              </span>
+            )}
+          </div>
+          {activeCue.example && (
+            <p className="workshop-briefing-example muted" data-testid="workshop-briefing-example">
+              <strong>{copy.exampleLabel}:</strong> {activeCue.example}
+            </p>
+          )}
+        </div>
+        <div className="workshop-briefing-nav">
+          <span className="workshop-briefing-progress" data-testid="workshop-target-progress">
+            {safeIndex + 1} / {Math.max(1, guidedTargets.length)}
+          </span>
+          <button
+            type="button"
+            data-testid="workshop-prev-target"
+            onClick={() => selectTargetByIndex(safeIndex - 1)}
+          >
+            {copy.prev}
+          </button>
+          <button
+            type="button"
+            className="primary"
+            data-testid="workshop-next-target"
+            onClick={() => selectTargetByIndex(safeIndex + 1)}
+          >
+            {copy.next}
+          </button>
+        </div>
+      </section>
       <div className="workshop-grid" data-mode={mode}>
         <section className="card workshop-panel-card" hidden={mode === "drawing"}>
           <div className="workshop-card-header">
@@ -281,28 +653,43 @@ function WorkshopSpace() {
               <span>{t("typing")}</span>
             </h2>
             <span
-              className={`badge workshop-status-pill ${
-                typed.normalize("NFC") === (language === "zh" ? character : latin)
-                  ? "is-match"
-                  : ""
-              }`}
+              className={`badge workshop-status-pill ${isMatch ? "is-match" : ""}`}
+              data-testid="workshop-typing-status"
               role="status"
               aria-live="polite"
             >
               {composing
                 ? "IME…"
-                : typed.normalize("NFC") ===
-                    (language === "zh" ? character : latin)
-                  ? t("correct")
-                  : t("incorrect")}
+                : isMatch
+                  ? copy.matched
+                  : normalizedTyped.length === 0
+                    ? copy.startTyping
+                    : copy.keepTrying}
             </span>
           </div>
-          <p className="target-text">{language === "zh" ? character : latin}</p>
-          {language === "zh" && HANZI_QUICK_CUE[character] && (
-            <p className="workshop-target-cue muted">
-              {HANZI_QUICK_CUE[character]![locale]}
-            </p>
-          )}
+          <p className="target-text">{activeTerm}</p>
+          <div
+            className="workshop-typing-feedback"
+            data-testid="workshop-typing-feedback"
+            aria-live="polite"
+          >
+            <div className="workshop-char-track">
+              {charFeedback.map((item, idx) => (
+                <span key={idx} className={`workshop-char-${item.state}`}>
+                  {item.ch === " " ? "\u00A0" : item.ch}
+                </span>
+              ))}
+              {extraTyped && <span className="workshop-char-mismatch">{extraTyped}</span>}
+            </div>
+            <button
+              type="button"
+              className={isMatch ? "primary workshop-inline-next" : "workshop-inline-next"}
+              data-testid="workshop-typing-next"
+              onClick={() => selectTargetByIndex(safeIndex + 1)}
+            >
+              {copy.nextSample}
+            </button>
+          </div>
           <ChineseInput
             enabled={language === "zh"}
             locale={locale}
@@ -312,20 +699,22 @@ function WorkshopSpace() {
                 ? locale === "vi"
                   ? "Gõ Pinyin (vd: ni hao) để chọn chữ Hán…"
                   : "Type Pinyin or Chinese characters…"
-                : locale === "vi"
-                  ? "Nhập câu tiếng Anh của bạn tại đây…"
-                  : "Type your English response here…"
+                : language === "vi"
+                  ? locale === "vi"
+                    ? `Gõ lại "${activeTerm}" tại đây…`
+                    : locale === "zh"
+                      ? `在此输入 "${activeTerm}"…`
+                      : `Type "${activeTerm}" here…`
+                  : locale === "vi"
+                    ? `Gõ lại "${activeTerm}" tại đây…`
+                    : `Type "${activeTerm}" here…`
             }
             value={typed}
             maxLength={2048}
             onChange={(e) => {
               setTyped(e.target.value);
               cache(
-                workshopKey(
-                  user.id,
-                  `text-${language}`,
-                  language === "zh" ? character : latin,
-                ),
+                workshopKey(user.id, `text-${language}`, activeTerm),
                 e.target.value,
               );
             }}
@@ -363,21 +752,37 @@ function WorkshopSpace() {
             </span>
           </div>
           {language === "zh" ? (
-            <Handwriting
-              character={character}
-              userId={user.id}
-              locale={locale}
-              onCharacterChange={chooseCharacter}
-            />
+            <>
+              <Handwriting
+                character={character}
+                userId={user.id}
+                locale={locale}
+                onCharacterChange={chooseCharacter}
+              />
+              <div className="action-row">
+                <button
+                  type="button"
+                  className="primary"
+                  data-testid="workshop-draw-next"
+                  onClick={() => selectTargetByIndex(safeIndex + 1)}
+                >
+                  {copy.doneNext}
+                </button>
+              </div>
+            </>
           ) : (
             <>
-              <p className="target-text">{latin}</p>
+              <p className="target-text">{activeTerm}</p>
+              <p className="workshop-target-cue muted">{copy.traceHint}</p>
               <FreehandPad
                 strokes={strokes}
+                guideText={activeTerm}
+                onNext={() => selectTargetByIndex(safeIndex + 1)}
+                nextLabel={copy.doneNext}
                 onChange={(value) => {
                   setStrokes(value);
                   cache(
-                    workshopKey(user.id, "latin-drawing", latin),
+                    workshopKey(user.id, "latin-drawing", activeTerm),
                     JSON.stringify(value),
                   );
                 }}
@@ -402,12 +807,11 @@ function WorkshopSpace() {
         lessonWords={lessonWords}
       />
       <details
-        className="card"
+        className="workshop-studio-accordion"
         data-testid="workshop-upgrade-studios"
         data-no-tilt
         open={upgradeOpen}
         onToggle={(e) => setUpgradeOpen((e.currentTarget as HTMLDetailsElement).open)}
-        style={{ display: "grid", gap: "12px", padding: "16px" }}
       >
         <summary className="clean-details-summary" style={{ fontWeight: 700 }}>
           <AppIcon name="chevron-right" size={14} className="details-chevron" />
@@ -447,7 +851,7 @@ function WorkshopSpace() {
             {activeUpgradeTab === "shadowing" && (
               <ShadowingStudio
                 locale={locale}
-                language={language}
+                language={language === "zh" ? "zh" : language === "vi" ? "vi" : "en"}
                 lessonText={lesson.data?.text}
                 audioLocale={lesson.data?.audioLocale}
               />
@@ -455,7 +859,7 @@ function WorkshopSpace() {
             {activeUpgradeTab === "dictation" && (
               <DictationStudio
                 locale={locale}
-                language={language}
+                language={language === "zh" ? "zh" : language === "vi" ? "vi" : "en"}
                 lesson={lesson.data}
               />
             )}
@@ -463,7 +867,10 @@ function WorkshopSpace() {
               <MorphemeKnowledgeGraph term={character} locale={locale} />
             )}
             {activeUpgradeTab === "roleplay" && (
-              <RoleplayStudio locale={locale} initialLanguage={language} />
+              <RoleplayStudio
+                locale={locale}
+                initialLanguage={language === "zh" ? "zh" : language === "vi" ? "vi" : "en"}
+              />
             )}
             {activeUpgradeTab === "voice" && (
               <VoiceProfilePicker locale={locale} />
@@ -472,7 +879,7 @@ function WorkshopSpace() {
         )}
       </details>
       <Alert>{lesson.error}</Alert>
-    </>
+    </div>
   );
 }
 
@@ -579,7 +986,7 @@ function LanguageGameArena({
   lessonWords,
 }: {
   userId: string;
-  language: "en" | "zh";
+  language: ArenaLanguage;
   locale: Locale;
   lessonWords: Array<{ term: string; meaning: string; pinyin?: string }>;
 }) {
@@ -590,9 +997,13 @@ function LanguageGameArena({
   );
   const [mode, setMode] = useState<GameMode>("match-blitz");
   const [difficulty, setDifficulty] = useState<GameDifficulty>("standard");
+  const [dailyChallenge, setDailyChallenge] = useState(false);
+  const [autoPronounce, setAutoPronounce] = useState(false);
+  const [savedMissedToSrs, setSavedMissedToSrs] = useState(false);
   const [progress, setProgress] = useState(() => readArenaProgress(userId));
   const [focusMissed, setFocusMissed] = useState<string[]>([]);
   const [roundKey, setRoundKey] = useState(0);
+  const dailySeed = dailyChallenge ? dailyChallengeDateSeed() : undefined;
   const [deck, setDeck] = useState<ArenaWord[]>(() =>
     selectArenaDeck(pool, readArenaProgress(userId).mastery, 6, []),
   );
@@ -605,6 +1016,7 @@ function LanguageGameArena({
   const [missedTerms, setMissedTerms] = useState<string[]>([]);
   const [responseTimes, setResponseTimes] = useState<number[]>([]);
   const [feedback, setFeedback] = useState("");
+  const [started, setStarted] = useState(false);
   const [finished, setFinished] = useState(false);
 
   const cfg = difficultyConfig(difficulty);
@@ -630,8 +1042,9 @@ function LanguageGameArena({
   const [typedRecall, setTypedRecall] = useState("");
   const [showTypingHint, setShowTypingHint] = useState(false);
 
-  const bestKey = `${language}:${mode}:${difficulty}`;
+  const bestKey = `${language}:${mode}:${difficulty}${dailyChallenge ? `:daily:${dailySeed}` : ""}`;
   const bestScore = progress.bestScores[bestKey] ?? 0;
+  const audioLocale = language === "zh" ? "zh-CN" : language === "vi" ? "vi-VN" : "en-US";
 
   function clearFlipTimer() {
     if (flipTimerRef.current !== null) {
@@ -652,16 +1065,17 @@ function LanguageGameArena({
     });
   }
 
-  function resetRound(
-    nextMode = mode,
+  function resetRoundState(
     nextDiff = difficulty,
     missedOverride: string[] = [],
+    autoStart = false,
   ) {
     clearFlipTimer();
     const nextCfg = difficultyConfig(nextDiff);
-    const nextDeck = selectArenaDeck(pool, progress.mastery, 6, missedOverride);
+    const nextDeck = selectArenaDeck(pool, progress.mastery, 6, missedOverride, Date.now(), dailySeed);
     setDeck(nextDeck);
     setFocusMissed(missedOverride);
+    setSavedMissedToSrs(false);
     scoreRef.current = 0;
     setScore(0);
     setCombo(0);
@@ -671,6 +1085,7 @@ function LanguageGameArena({
     setMissedTerms([]);
     setResponseTimes([]);
     setFeedback("");
+    setStarted(autoStart);
     setFinished(false);
     setTimeLeft(nextCfg.timeLimitSec);
     setLeftTerm(null);
@@ -696,16 +1111,28 @@ function LanguageGameArena({
     setTypedRecall("");
     setShowTypingHint(false);
     turnStartRef.current = Date.now();
-    setRoundKey((k) => k + 1);
+    if (autoStart) setRoundKey((k) => k + 1);
+  }
+
+  function prepareIdleRound(nextDiff = difficulty) {
+    resetRoundState(nextDiff, [], false);
+  }
+
+  function startRound(
+    _nextMode = mode,
+    nextDiff = difficulty,
+    missedOverride: string[] = [],
+  ) {
+    resetRoundState(nextDiff, missedOverride, true);
   }
 
   useEffect(() => {
-    resetRound(mode, difficulty, []);
+    prepareIdleRound(difficulty);
     return () => clearFlipTimer();
-  }, [pool, mode, difficulty]);
+  }, [pool, mode, difficulty, dailyChallenge]);
 
   useEffect(() => {
-    if (finished || cfg.timeLimitSec <= 0) return;
+    if (!started || finished || cfg.timeLimitSec <= 0) return;
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
@@ -717,7 +1144,7 @@ function LanguageGameArena({
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [finished, cfg.timeLimitSec, roundKey]);
+  }, [started, finished, cfg.timeLimitSec, roundKey]);
 
   useEffect(() => {
     if (finished) {
@@ -805,7 +1232,13 @@ function LanguageGameArena({
   reflexPickRef.current = handleReflexPick;
 
   useEffect(() => {
-    if (finished || mode !== "reflex-sprint") return;
+    if (autoPronounce && started && !finished && currentCard && (mode === "reflex-sprint" || mode === "typing-recall")) {
+      playDialogueSpeech(currentCard.term, audioLocale);
+    }
+  }, [autoPronounce, started, finished, quizIndex, mode, currentCard?.term, audioLocale]);
+
+  useEffect(() => {
+    if (!started || finished || mode !== "reflex-sprint") return;
     const onKey = (ev: globalThis.KeyboardEvent) => {
       if (
         ev.target instanceof HTMLInputElement ||
@@ -820,7 +1253,25 @@ function LanguageGameArena({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [finished, mode, quizOptions]);
+  }, [started, finished, mode, quizOptions]);
+
+  useEffect(() => {
+    const onArenaHotkey = (ev: globalThis.KeyboardEvent) => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      const t = ev.target as HTMLElement | null;
+      if (t && (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName) || t.isContentEditable)) return;
+      if (ev.key.toLowerCase() === "r" && started && !finished && currentCard) {
+        ev.preventDefault();
+        playDialogueSpeech(currentCard.term, audioLocale);
+      } else if (ev.key === "Enter" && (!started || finished)) {
+        if (t && ["BUTTON", "A"].includes(t.tagName)) return;
+        ev.preventDefault();
+        startRound(mode, difficulty, finished && missedTerms.length > 0 ? missedTerms : []);
+      }
+    };
+    window.addEventListener("keydown", onArenaHotkey);
+    return () => window.removeEventListener("keydown", onArenaHotkey);
+  }, [started, finished, currentCard?.term, audioLocale, mode, difficulty, missedTerms]);
 
   const avgMs = responseTimes.length
     ? Math.round(responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length)
@@ -867,6 +1318,25 @@ function LanguageGameArena({
             {c.modes[m]}
           </button>
         ))}
+        <button
+          type="button"
+          data-testid="arena-daily-toggle"
+          className={dailyChallenge ? "selected" : ""}
+          aria-pressed={dailyChallenge}
+          onClick={() => setDailyChallenge((v) => !v)}
+        >
+          {locale === "vi" ? "Thử thách ngày" : locale === "zh" ? "每日挑战" : "Daily Challenge"}
+        </button>
+        <button
+          type="button"
+          data-testid="arena-autopronounce-toggle"
+          className={autoPronounce ? "selected" : ""}
+          aria-pressed={autoPronounce}
+          onClick={() => setAutoPronounce((v) => !v)}
+        >
+          <AppIcon name="volume" size={14} />
+          <span>{locale === "vi" ? "Tự phát âm" : locale === "zh" ? "自动朗读" : "Auto Audio"}</span>
+        </button>
       </div>
 
       <div className="arena-hud-bar">
@@ -890,7 +1360,42 @@ function LanguageGameArena({
         )}
       </div>
 
-      {!finished && mode === "match-blitz" && (
+      {!started && !finished && (
+        <div className="arena-start-stage" data-testid="arena-start-screen">
+          <div className="arena-start-summary">
+            <strong>{c.modes[mode]}</strong>
+            <p className="muted">
+              {c.diffs[difficulty]} ·{" "}
+              {cfg.timeLimitSec > 0
+                ? `${cfg.timeLimitSec}s`
+                : locale === "vi"
+                  ? "Không giới hạn thời gian"
+                  : locale === "zh"
+                    ? "不限时"
+                    : "Untimed"}{" "}
+              · {deck.length}{" "}
+              {locale === "vi" ? "từ vựng" : locale === "zh" ? "个词汇" : "terms"}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="primary arena-start-btn"
+            data-testid="arena-start-btn"
+            onClick={() => startRound(mode, difficulty, [])}
+          >
+            <Play size={16} weight="fill" aria-hidden="true" />
+            <span>
+              {locale === "vi"
+                ? "Bắt đầu"
+                : locale === "zh"
+                  ? "开始挑战"
+                  : "Start"}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {started && !finished && mode === "match-blitz" && (
         <div className="game-columns">
           <div>
             {deck.map((w) => (
@@ -938,10 +1443,19 @@ function LanguageGameArena({
         </div>
       )}
 
-      {!finished && mode === "reflex-sprint" && currentCard && (
+      {started && !finished && mode === "reflex-sprint" && currentCard && (
         <div style={{ display: "grid", gap: "12px" }}>
-          <div className="card" style={{ textAlign: "center", padding: "18px" }}>
+          <div className="arena-prompt-stage">
             <strong style={{ fontSize: "1.6rem" }}>{currentCard.term}</strong>
+            <button
+              type="button"
+              className="mini-pill"
+              aria-label={locale === "vi" ? "Nghe phát âm (R)" : locale === "zh" ? "朗读发音 (R)" : "Listen (R)"}
+              onClick={() => playDialogueSpeech(currentCard.term, audioLocale)}
+            >
+              <AppIcon name="volume" size={14} />
+              <span>R</span>
+            </button>
             {cfg.showPinyinHint && currentCard.pinyin && (
               <div><small>{currentCard.pinyin}</small></div>
             )}
@@ -962,7 +1476,7 @@ function LanguageGameArena({
         </div>
       )}
 
-      {!finished && mode === "memory-flip" && (
+      {started && !finished && mode === "memory-flip" && (
         <div className="arena-memory-grid">
           {memoryTiles.map((tile) => {
             const isMatched = matchedTerms.includes(tile.term);
@@ -1007,7 +1521,7 @@ function LanguageGameArena({
         </div>
       )}
 
-      {!finished && mode === "typing-recall" && currentCard && (
+      {started && !finished && mode === "typing-recall" && currentCard && (
         <form
           className="arena-typing-box"
           onSubmit={(ev) => {
@@ -1015,7 +1529,7 @@ function LanguageGameArena({
             handleTypingSubmit();
           }}
         >
-          <div className="card" style={{ padding: "16px" }}>
+          <div className="arena-prompt-stage">
             <strong style={{ fontSize: "1.15rem" }}>{currentCard.meaning}</strong>
             {cfg.showPinyinHint && currentCard.pinyin && (
               <div style={{ marginTop: "6px" }}>
@@ -1060,18 +1574,61 @@ function LanguageGameArena({
               </div>
             </div>
           </div>
+            {missedTerms.length > 0 && (
+              <div className="arena-missed-review" data-testid="arena-missed-review" style={{ display: "grid", gap: "8px", marginTop: "8px" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                  {missedTerms.map((term) => {
+                    const entry = pool.find((w) => w.term === term);
+                    return (
+                      <span key={term} className="badge">
+                        <strong>{term}</strong>{entry ? ` · ${entry.meaning}` : ""}
+                      </span>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  data-testid="arena-save-missed-srs"
+                  className="mini-pill"
+                  disabled={savedMissedToSrs}
+                  onClick={() => {
+                    let q = readMinedCards(userId);
+                    for (const term of missedTerms) {
+                      const entry = pool.find((w) => w.term === term);
+                      q = upsertMinedCard(
+                        q,
+                        createMinedCard({
+                          term,
+                          sentence: entry ? `${term} — ${entry.meaning}` : term,
+                          language: language === "zh" ? "zh" : language === "vi" ? "vi" : "en",
+                          sourceTitle: c.title,
+                          meaningVi: locale === "vi" ? entry?.meaning : undefined,
+                          meaningEn: locale === "en" ? entry?.meaning : undefined,
+                        }),
+                      );
+                    }
+                    saveMinedCards(userId, q);
+                    setSavedMissedToSrs(true);
+                  }}
+                >
+                  {savedMissedToSrs
+                    ? locale === "vi" ? "✓ Đã lưu vào SRS" : locale === "zh" ? "✓ 已存入 SRS" : "✓ Saved to SRS"
+                    : locale === "vi" ? "+ Lưu từ sai vào SRS" : locale === "zh" ? "+ 错词存入 SRS" : "+ Save Missed to SRS"}
+                </button>
+              </div>
+            )}
           <div className="action-row">
             {missedTerms.length > 0 && (
               <button
                 type="button"
                 className="primary"
-                onClick={() => resetRound(mode, difficulty, missedTerms)}
+                onClick={() => startRound(mode, difficulty, missedTerms)}
               >
                 <AppIcon name="rotate-ccw" size={15} />
                 <span>{c.rematch} ({missedTerms.length})</span>
               </button>
             )}
-            <button type="button" onClick={() => resetRound(mode, difficulty, [])}>
+            <button type="button" onClick={() => startRound(mode, difficulty, [])}>
               <AppIcon name="refresh" size={15} />
               <span>{c.newRound}</span>
             </button>
@@ -1079,12 +1636,18 @@ function LanguageGameArena({
         </div>
       )}
 
-      {feedback && !finished && <p role="status">{feedback}</p>}
-      {!finished && (
-        <button type="button" onClick={() => resetRound(mode, difficulty, [])}>
-          <AppIcon name="refresh" size={15} />
-          <span>{c.newRound}</span>
-        </button>
+      {started && feedback && !finished && <p role="status">{feedback}</p>}
+      {started && !finished && (
+        <div className="action-row">
+          <button type="button" onClick={() => startRound(mode, difficulty, [])}>
+            <AppIcon name="refresh" size={15} />
+            <span>{c.newRound}</span>
+          </button>
+          <button type="button" onClick={() => prepareIdleRound(difficulty)}>
+            <Stop size={15} weight="bold" aria-hidden="true" />
+            <span>{locale === "vi" ? "Dừng" : locale === "zh" ? "结束" : "Stop"}</span>
+          </button>
+        </div>
       )}
     </section>
   );

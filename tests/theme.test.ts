@@ -77,7 +77,7 @@ test("theme preference survives independent concurrent profile edits and stays o
     const session = await app.inject({
       method: "POST",
       url: "/v1/auth/session",
-      headers: { "x-internal-key": secret },
+      headers: { "x-internal-key": secret, "x-service-name": "gateway" },
       payload: { token: signup.json().data.sessionToken },
     });
     return {

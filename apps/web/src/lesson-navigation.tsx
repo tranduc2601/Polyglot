@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import type { Lesson } from "../../../packages/contracts/index.js";
 import { useApp } from "./context.js";
 import { learnerCopy } from "./learner-copy.js";
@@ -11,7 +11,7 @@ export function focusLessonSection(target: HTMLElement | null) {
 }
 
 export function LessonNavigation({ lesson }: { lesson: Lesson }) {
-  const { locale } = useApp();
+  const { locale, user } = useApp();
   const c = learnerCopy(locale),
     unit = unitCopy(locale);
   const entries: [string, string][] = [["lesson-reading", c.reading]];
@@ -49,9 +49,62 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
   ]);
   entries.push(["lesson-questions", c.questions]);
   const [activeId, setActiveId] = useState(entries[0]?.[0] ?? "lesson-reading");
+  const storageKey = `polyglot.lesson.section.${user?.id ?? "guest"}.${lesson.id}`;
+  const [savedSection, setSavedSection] = useState<string | null>(() => {
+    try {
+      const s = localStorage.getItem(storageKey);
+      return s && entries.some(([id]) => id === s) && s !== entries[0]?.[0] ? s : null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const sections = Array.from(document.querySelectorAll<HTMLElement>("[data-lesson-section]"));
+    if (!sections.length) return;
+    const observer = new IntersectionObserver(
+      (obs) => {
+        const visible = obs
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+        if (visible?.target?.id) {
+          setActiveId(visible.target.id);
+          try {
+            localStorage.setItem(storageKey, visible.target.id);
+          } catch {}
+        }
+      },
+      { rootMargin: "-15% 0px -65% 0px", threshold: 0.01 },
+    );
+    for (const el of sections) observer.observe(el);
+    return () => observer.disconnect();
+  }, [lesson.id, storageKey, entries.length]);
+
+  const resumeLabel = entries.find(([id]) => id === savedSection)?.[1];
+
   return (
     <nav className="lesson-contents lesson-step-bar" aria-label={c.contents}>
-      <strong>{c.contents}</strong>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
+        <strong>{c.contents}</strong>
+        {savedSection && resumeLabel && savedSection !== activeId && (
+          <button
+            type="button"
+            className="mini-pill"
+            data-testid="lesson-resume-section"
+            onClick={() => {
+              setActiveId(savedSection);
+              const target = document.getElementById(savedSection);
+              const disclosure = target?.closest("details");
+              if (disclosure) disclosure.open = true;
+              focusLessonSection(target);
+              setSavedSection(null);
+            }}
+          >
+            {locale === "vi" ? `Đọc tiếp: ${resumeLabel}` : locale === "zh" ? `继续：${resumeLabel}` : `Resume: ${resumeLabel}`}
+          </button>
+        )}
+      </div>
       <div className="lesson-nav-buttons">
         {entries.map(([id, label], index) => (
           <button
@@ -61,6 +114,9 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
             aria-current={activeId === id ? "step" : undefined}
             onClick={() => {
               setActiveId(id);
+              try {
+                localStorage.setItem(storageKey, id);
+              } catch {}
               const target = document.getElementById(id),
                 disclosure = target?.closest("details");
               if (disclosure) disclosure.open = true;

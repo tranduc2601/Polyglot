@@ -1,10 +1,50 @@
-import React, { useId, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import type { Locale, User } from "../../../packages/contracts/index.js";
-import { isValidBirthDate } from "../../../packages/contracts/age.js";
+import { getBirthDateBounds, isValidBirthDate } from "../../../packages/contracts/age.js";
+import { errorMessage } from "../../../packages/contracts/errors.js";
 import { api, ApiError, type DisplayError } from "./api.js";
 import { translator } from "./i18n.js";
 import { Alert } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
+import { AuthAmbientBackdrop } from "./shell/AuthAmbientBackdrop.js";
+
+export type AuthFieldErrorCode =
+  | "INVALID_EMAIL"
+  | "INVALID_PASSWORD"
+  | "INVALID_NAME"
+  | "INVALID_BIRTH_DATE";
+
+const AUTH_FIELD_ERROR_CODES = new Set<string>([
+  "INVALID_EMAIL",
+  "INVALID_PASSWORD",
+  "INVALID_NAME",
+  "INVALID_BIRTH_DATE",
+]);
+
+export const CONFIRM_MISMATCH_DEBOUNCE_MS = 350;
+
+export function isAuthFieldErrorCode(code: string): code is AuthFieldErrorCode {
+  return AUTH_FIELD_ERROR_CODES.has(code);
+}
+
+export function getAuthFieldInvalidState(
+  fieldErrorCode: string | null | undefined,
+  showPasswordMismatch: boolean,
+): {
+  name: boolean;
+  email: boolean;
+  password: boolean;
+  confirmPassword: boolean;
+  dateOfBirth: boolean;
+} {
+  return {
+    name: fieldErrorCode === "INVALID_NAME",
+    email: fieldErrorCode === "INVALID_EMAIL",
+    password: fieldErrorCode === "INVALID_PASSWORD",
+    confirmPassword: showPasswordMismatch,
+    dateOfBirth: fieldErrorCode === "INVALID_BIRTH_DATE",
+  };
+}
 
 // Preserve non-sensitive draft across Basic/Cinematic presentation switches (never retain plaintext password)
 let authDraft = {
@@ -14,22 +54,136 @@ let authDraft = {
   dateOfBirth: "",
 };
 
+export function shouldShowPasswordMismatch({
+  register,
+  password,
+  confirmPassword,
+  confirmTouched,
+  submitted,
+}: {
+  register: boolean;
+  password: string;
+  confirmPassword: string;
+  confirmTouched: boolean;
+  submitted: boolean;
+}): boolean {
+  return (
+    register &&
+    (confirmTouched || submitted) &&
+    confirmPassword !== password
+  );
+}
+
+export function getAuthSubmitValidationError({
+  register,
+  name,
+  email,
+  password,
+  confirmPassword,
+  dateOfBirth,
+}: {
+  register: boolean;
+  name: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+  dateOfBirth: string;
+}): "INVALID_EMAIL" | "INVALID_PASSWORD" | "PASSWORD_MISMATCH" | "INVALID_NAME" | "INVALID_BIRTH_DATE" | null {
+  if (
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
+    email.trim().length > 254
+  ) {
+    return "INVALID_EMAIL";
+  }
+  if (password.length < 10 || password.length > 256) {
+    return "INVALID_PASSWORD";
+  }
+  if (register && (!name.trim() || name.trim().length > 80)) {
+    return "INVALID_NAME";
+  }
+  if (register && confirmPassword !== password) {
+    return "PASSWORD_MISMATCH";
+  }
+  if (register && !isValidBirthDate(dateOfBirth)) {
+    return "INVALID_BIRTH_DATE";
+  }
+  return null;
+}
+
 export function Auth({
   locale,
   onUser,
+  initialRegister,
 }: {
   locale: Locale;
   onUser: (u: User) => void;
+  initialRegister?: boolean;
 }) {
   const t = translator(locale);
   const errorId = useId();
-  const [register, setRegister] = useState(authDraft.register);
+  const nameErrorId = useId();
+  const emailErrorId = useId();
+  const passwordId = useId();
+  const passwordErrorId = useId();
+  const confirmPasswordId = useId();
+  const confirmErrorId = useId();
+  const dobErrorId = useId();
+  const [register, setRegister] = useState(initialRegister ?? authDraft.register);
   const [name, setName] = useState(authDraft.name);
   const [email, setEmail] = useState(authDraft.email);
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [confirmBlurred, setConfirmBlurred] = useState(false);
+  const [confirmMismatchReady, setConfirmMismatchReady] = useState(false);
+  const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [submitted, setSubmitted] = useState(false);
   const [dateOfBirth, setDateOfBirth] = useState(authDraft.dateOfBirth);
+  const [fieldError, setFieldError] = useState<AuthFieldErrorCode | null>(null);
   const [error, setError] = useState<DisplayError>("");
   const [busy, setBusy] = useState(false);
+
+  const clearConfirmTimer = () => {
+    if (confirmTimerRef.current !== null) {
+      clearTimeout(confirmTimerRef.current);
+      confirmTimerRef.current = null;
+    }
+  };
+
+  useEffect(() => clearConfirmTimer, []);
+
+  const scheduleMismatchCheck = (
+    nextPassword: string,
+    nextConfirm: string,
+    blurredOrSubmitted: boolean,
+  ) => {
+    clearConfirmTimer();
+    if (nextConfirm === nextPassword) {
+      setConfirmMismatchReady(false);
+      return;
+    }
+    if (!blurredOrSubmitted) {
+      setConfirmMismatchReady(false);
+      return;
+    }
+    setConfirmMismatchReady(false);
+    confirmTimerRef.current = setTimeout(() => {
+      confirmTimerRef.current = null;
+      setConfirmMismatchReady(true);
+    }, CONFIRM_MISMATCH_DEBOUNCE_MS);
+  };
+
+  const showPasswordMismatch = shouldShowPasswordMismatch({
+    register,
+    password,
+    confirmPassword,
+    confirmTouched: confirmMismatchReady,
+    submitted,
+  });
+
+  const fieldInvalid = getAuthFieldInvalidState(fieldError, showPasswordMismatch);
+  const birthDateBounds = getBirthDateBounds();
 
   const updateField = <K extends keyof typeof authDraft>(
     key: K,
@@ -37,13 +191,36 @@ export function Auth({
   ) => {
     authDraft[key] = val;
     if (key === "register") setRegister(val as boolean);
-    if (key === "name") setName(val as string);
-    if (key === "email") setEmail(val as string);
-    if (key === "dateOfBirth") setDateOfBirth(val as string);
+    if (key === "name") {
+      setName(val as string);
+      if (fieldError === "INVALID_NAME") setFieldError(null);
+    }
+    if (key === "email") {
+      setEmail(val as string);
+      if (fieldError === "INVALID_EMAIL") setFieldError(null);
+    }
+    if (key === "dateOfBirth") {
+      setDateOfBirth(val as string);
+      if (fieldError === "INVALID_BIRTH_DATE") setFieldError(null);
+    }
+  };
+
+  const switchMode = (nextRegister: boolean) => {
+    clearConfirmTimer();
+    updateField("register", nextRegister);
+    setConfirmPassword("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    setConfirmBlurred(false);
+    setConfirmMismatchReady(false);
+    setSubmitted(false);
+    setFieldError(null);
+    setError("");
   };
 
   return (
     <div className="auth-form auth-card-liquid">
+      <AuthAmbientBackdrop />
       <div className="auth-header">
         <h2>{t(register ? "createAccount" : "login")}</h2>
       </div>
@@ -52,7 +229,7 @@ export function Auth({
           type="button"
           aria-pressed={!register}
           className={!register ? "selected" : ""}
-          onClick={() => updateField("register", false)}
+          onClick={() => switchMode(false)}
         >
           <AppIcon name="user" size={15} />
           <span>{t("login")}</span>
@@ -61,7 +238,7 @@ export function Auth({
           type="button"
           aria-pressed={register}
           className={register ? "selected" : ""}
-          onClick={() => updateField("register", true)}
+          onClick={() => switchMode(true)}
         >
           <AppIcon name="shield" size={15} />
           <span>{t("createAccount")}</span>
@@ -73,22 +250,29 @@ export function Auth({
         onSubmit={(e) => {
           e.preventDefault();
           if (busy) return;
-          const invalid =
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
-            email.trim().length > 254
-              ? "INVALID_EMAIL"
-              : password.length < 10 || password.length > 256
-                ? "INVALID_PASSWORD"
-                : register && (!name.trim() || name.trim().length > 80)
-                  ? "INVALID_NAME"
-                  : register && !isValidBirthDate(dateOfBirth)
-                    ? "INVALID_BIRTH_DATE"
-                    : null;
+          setSubmitted(true);
+          const invalid = getAuthSubmitValidationError({
+            register,
+            name,
+            email,
+            password,
+            confirmPassword,
+            dateOfBirth,
+          });
+          if (invalid === "PASSWORD_MISMATCH") {
+            clearConfirmTimer();
+            setConfirmMismatchReady(true);
+            setFieldError(null);
+            setError("");
+            return;
+          }
           if (invalid) {
-            setError(new ApiError(400, invalid, invalid));
+            setFieldError(invalid);
+            setError("");
             return;
           }
           setBusy(true);
+          setFieldError(null);
           setError("");
           api<{ user: User }>(
             register ? "/auth/register" : "/auth/login",
@@ -104,6 +288,7 @@ export function Auth({
               : { email: email.trim(), password },
           )
             .then((r) => {
+              clearConfirmTimer();
               authDraft = {
                 register: false,
                 name: "",
@@ -111,77 +296,216 @@ export function Auth({
                 dateOfBirth: "",
               };
               setPassword("");
+              setConfirmPassword("");
+              setShowPassword(false);
+              setShowConfirmPassword(false);
+              setConfirmBlurred(false);
+              setConfirmMismatchReady(false);
+              setSubmitted(false);
+              setFieldError(null);
               onUser(r.user);
             })
-            .catch((err) => setError(err))
+            .catch((err) => {
+              if (err instanceof ApiError && isAuthFieldErrorCode(err.code)) {
+                setFieldError(err.code);
+                setError("");
+              } else {
+                setFieldError(null);
+                setError(err);
+              }
+            })
             .finally(() => setBusy(false));
         }}
       >
         {register && (
+          <div className="auth-field-group">
+            <label className="auth-field-label">
+              {t("name")}
+              <input
+                autoComplete="name"
+                required
+                maxLength={80}
+                aria-invalid={fieldInvalid.name || undefined}
+                aria-describedby={fieldInvalid.name ? nameErrorId : undefined}
+                value={name}
+                placeholder={
+                  locale === "vi"
+                    ? "Ví dụ: Nguyễn Văn An"
+                    : locale === "zh"
+                      ? "例如：张伟"
+                      : "e.g. Alex Morgan"
+                }
+                onChange={(e) => updateField("name", e.target.value)}
+              />
+            </label>
+            {fieldInvalid.name && (
+              <div id={nameErrorId} role="alert" className="auth-inline-error">
+                <AppIcon name="warning" tone="rose" size={14} />
+                <span>{errorMessage("INVALID_NAME", locale)}</span>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="auth-field-group">
           <label className="auth-field-label">
-            {t("name")}
+            {t("email")}
             <input
-              autoComplete="name"
+              type="email"
+              autoComplete="email"
               required
-              maxLength={80}
-              value={name}
+              aria-invalid={fieldInvalid.email || undefined}
+              aria-describedby={fieldInvalid.email ? emailErrorId : undefined}
+              value={email}
+              placeholder={locale === "vi" ? "ten@vi-du.com" : "name@example.com"}
+              onChange={(e) => updateField("email", e.target.value)}
+            />
+          </label>
+          {fieldInvalid.email && (
+            <div id={emailErrorId} role="alert" className="auth-inline-error">
+              <AppIcon name="warning" tone="rose" size={14} />
+              <span>{errorMessage("INVALID_EMAIL", locale)}</span>
+            </div>
+          )}
+        </div>
+        <div className="auth-field-group">
+          <label htmlFor={passwordId} className="auth-field-label">
+            {t("password")}
+          </label>
+          <div className="auth-password-field">
+            <input
+              id={passwordId}
+              type={showPassword ? "text" : "password"}
+              autoComplete={register ? "new-password" : "current-password"}
+              required
+              minLength={10}
+              maxLength={256}
+              aria-invalid={fieldInvalid.password || undefined}
+              aria-describedby={fieldInvalid.password ? passwordErrorId : undefined}
+              value={password}
               placeholder={
                 locale === "vi"
-                  ? "Ví dụ: Nguyễn Văn An"
+                  ? "Tối thiểu 10 ký tự"
                   : locale === "zh"
-                    ? "例如：张伟"
-                    : "e.g. Alex Morgan"
+                    ? "至少10个字符"
+                    : "At least 10 characters"
               }
-              onChange={(e) => updateField("name", e.target.value)}
+              onChange={(e) => {
+                const nextPassword = e.target.value;
+                setPassword(nextPassword);
+                if (fieldError === "INVALID_PASSWORD") setFieldError(null);
+                if (register) {
+                  scheduleMismatchCheck(
+                    nextPassword,
+                    confirmPassword,
+                    confirmBlurred || submitted,
+                  );
+                }
+              }}
             />
-          </label>
-        )}
-        <label className="auth-field-label">
-          {t("email")}
-          <input
-            type="email"
-            autoComplete="email"
-            required
-            aria-invalid={Boolean(error) || undefined}
-            aria-describedby={error ? errorId : undefined}
-            value={email}
-            placeholder={locale === "vi" ? "ten@vi-du.com" : "name@example.com"}
-            onChange={(e) => updateField("email", e.target.value)}
-          />
-        </label>
-        <label className="auth-field-label">
-          {t("password")}
-          <input
-            type="password"
-            autoComplete={register ? "new-password" : "current-password"}
-            required
-            minLength={10}
-            maxLength={256}
-            aria-invalid={Boolean(error) || undefined}
-            aria-describedby={error ? errorId : undefined}
-            value={password}
-            placeholder={
-              locale === "vi"
-                ? "Tối thiểu 10 ký tự"
-                : locale === "zh"
-                  ? "至少10个字符"
-                  : "At least 10 characters"
-            }
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
+            <button
+              type="button"
+              className="auth-password-toggle"
+              aria-label={t(showPassword ? "hidePassword" : "showPassword")}
+              title={t(showPassword ? "hidePassword" : "showPassword")}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((prev) => !prev)}
+            >
+              <AppIcon name={showPassword ? "eye-off" : "eye"} size={18} />
+            </button>
+          </div>
+          {fieldInvalid.password && (
+            <div id={passwordErrorId} role="alert" className="auth-inline-error">
+              <AppIcon name="warning" tone="rose" size={14} />
+              <span>{errorMessage("INVALID_PASSWORD", locale)}</span>
+            </div>
+          )}
+        </div>
         {register && (
-          <label className="auth-field-label auth-dob-label">
-            {t("dateOfBirth")}
-            <input
-              type="date"
-              required
-              min="1900-01-01"
-              max={new Date().toISOString().slice(0, 10)}
-              value={dateOfBirth}
-              onChange={(e) => updateField("dateOfBirth", e.target.value)}
-            />
-          </label>
+          <div className="auth-field-group">
+            <label htmlFor={confirmPasswordId} className="auth-field-label">
+              {t("confirmPassword")}
+            </label>
+            <div className="auth-password-field">
+              <input
+                id={confirmPasswordId}
+                type={showConfirmPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={10}
+                maxLength={256}
+                aria-invalid={fieldInvalid.confirmPassword || undefined}
+                aria-describedby={fieldInvalid.confirmPassword ? confirmErrorId : undefined}
+                value={confirmPassword}
+                placeholder={t("confirmPasswordPlaceholder")}
+                onChange={(e) => {
+                  const nextConfirm = e.target.value;
+                  setConfirmPassword(nextConfirm);
+                  scheduleMismatchCheck(
+                    password,
+                    nextConfirm,
+                    confirmBlurred || submitted,
+                  );
+                }}
+                onBlur={() => {
+                  setConfirmBlurred(true);
+                  clearConfirmTimer();
+                  setConfirmMismatchReady(
+                    Boolean(confirmPassword.length > 0 && confirmPassword !== password),
+                  );
+                }}
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                aria-label={t(
+                  showConfirmPassword ? "hidePassword" : "showPassword",
+                )}
+                title={t(
+                  showConfirmPassword ? "hidePassword" : "showPassword",
+                )}
+                aria-pressed={showConfirmPassword}
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+              >
+                <AppIcon
+                  name={showConfirmPassword ? "eye-off" : "eye"}
+                  size={18}
+                />
+              </button>
+            </div>
+            {fieldInvalid.confirmPassword && (
+              <div
+                id={confirmErrorId}
+                role={error ? undefined : "alert"}
+                className="auth-inline-error"
+              >
+                <AppIcon name="warning" tone="rose" size={14} />
+                <span>{t("passwordMismatch")}</span>
+              </div>
+            )}
+          </div>
+        )}
+        {register && (
+          <div className="auth-field-group">
+            <label className="auth-field-label auth-dob-label">
+              {t("dateOfBirth")}
+              <input
+                type="date"
+                required
+                min={birthDateBounds.min}
+                max={birthDateBounds.max}
+                aria-invalid={fieldInvalid.dateOfBirth || undefined}
+                aria-describedby={fieldInvalid.dateOfBirth ? dobErrorId : undefined}
+                value={dateOfBirth}
+                onChange={(e) => updateField("dateOfBirth", e.target.value)}
+              />
+            </label>
+            {fieldInvalid.dateOfBirth && (
+              <div id={dobErrorId} role="alert" className="auth-inline-error">
+                <AppIcon name="warning" tone="rose" size={14} />
+                <span>{errorMessage("INVALID_BIRTH_DATE", locale)}</span>
+              </div>
+            )}
+          </div>
         )}
         <div id={errorId} className="auth-error-slot" aria-live="polite">
           <Alert locale={locale}>{error}</Alert>

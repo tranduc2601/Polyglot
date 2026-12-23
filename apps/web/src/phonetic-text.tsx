@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import React, { Fragment } from "react";
 import type { PhoneticAnnotation } from "../../../packages/contracts/learning-unit.js";
 import {
   useChineseScriptVariant,

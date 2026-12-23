@@ -181,10 +181,12 @@ export function createPetMotionController(init: PetMotionInit): PetMotionControl
         return { action: "happy_spin", comboCount: 3 };
       }
 
-      startAction("petted", 0.78);
-      scaleSpring.vel -= 2.5;
-      hopSpring.vel += 2.1;
-      rollSpring.vel += (Math.sin(simTime * 13) >= 0 ? 1 : -1) * 0.9;
+      startAction("petted", 0.82);
+      scaleSpring.vel -= 3.0;
+      hopSpring.vel += 2.2;
+      rollSpring.vel += 2.6;
+      yawSpring.vel += 3.2;
+      pitchSpring.vel -= 1.8;
       return { action: "petted", comboCount: tapCombo };
     },
 
@@ -198,7 +200,7 @@ export function createPetMotionController(init: PetMotionInit): PetMotionControl
         scaleSpring.vel -= 2.8;
         hopSpring.vel += 3.6;
         yawSpring.vel += 8.5;
-      } else if (state.species === "ink_dragon") {
+      } else if (state.species === "ink_dragon" || state.species === "dark_emperor_dragon") {
         hopSpring.vel += 2.9;
         yawSpring.vel += 6.2;
         scaleSpring.vel += 1.5;
@@ -221,10 +223,10 @@ export function createPetMotionController(init: PetMotionInit): PetMotionControl
 
     triggerEvolve() {
       startAction("evolving", 1.0);
-      scaleSpring.value = 0.74;
-      scaleSpring.vel = 3.8;
-      hopSpring.vel += 3.4;
-      yawSpring.vel += 9.5;
+      scaleSpring.value = 0.84;
+      scaleSpring.vel = 2.6;
+      hopSpring.vel += 1.5;
+      yawSpring.vel += 7.2;
       excitement = 1.0;
     },
 
@@ -269,6 +271,7 @@ export function createPetMotionController(init: PetMotionInit): PetMotionControl
       if (!reducedMotion) {
         const idleBob = Math.sin(simTime * profile.breathRate) * profile.bobAmp;
         extraHopTarget = Math.max(0, idleBob);
+        scaleTarget = 1.0 + Math.sin(simTime * profile.breathRate) * profile.breathAmp * 0.35;
         if (isEgg) {
           extraRollTarget = Math.sin(simTime * 1.45) * (state.tierIndex >= 1 ? 0.048 : 0.024);
           extraHopTarget += Math.pow(Math.max(0, Math.sin(simTime * 0.9)), 18) * 0.025;
@@ -287,7 +290,15 @@ export function createPetMotionController(init: PetMotionInit): PetMotionControl
           }
         }
 
-        if (action === "eating") {
+        if (action === "petted") {
+          const p = actionElapsed / ACTION_DURATIONS.petted;
+          const arc = Math.sin(p * Math.PI);
+          extraHopTarget += arc * 0.18;
+          extraRollTarget = arc * 0.24;
+          extraPitchTarget = -0.18 * arc;
+          extraYawTarget = arc * 0.36;
+          scaleTarget = 1.0 + Math.sin(p * Math.PI * 2) * 0.09;
+        } else if (action === "eating") {
           const p = actionElapsed / ACTION_DURATIONS.eating;
           scaleTarget = 1.0 + Math.sin(actionElapsed * 22) * 0.075 * (1 - p);
           extraHopTarget += Math.abs(Math.sin(p * Math.PI * 2)) * 0.14;
@@ -299,15 +310,15 @@ export function createPetMotionController(init: PetMotionInit): PetMotionControl
         } else if (action === "play_trick") {
           const p = actionElapsed / ACTION_DURATIONS.play_trick;
           if (state.species === "ink_dragon" && !isEgg) {
-            extraHopTarget += Math.sin(p * Math.PI) * 0.34;
+            extraHopTarget += Math.sin(p * Math.PI) * 0.28;
             extraYawTarget = p * Math.PI * 2;
             extraPitchTarget = -0.12 * Math.sin(p * Math.PI * 2);
           } else if (state.species === "celestial_owl" && !isEgg) {
-            extraHopTarget += Math.sin(p * Math.PI) * 0.26;
+            extraHopTarget += Math.sin(p * Math.PI) * 0.22;
             extraRollTarget = Math.sin(p * Math.PI * 4) * 0.14;
             extraYawTarget = p * Math.PI * 2;
           } else {
-            extraHopTarget += Math.sin(p * Math.PI) * 0.22;
+            extraHopTarget += Math.sin(p * Math.PI) * 0.19;
             extraRollTarget = Math.sin(p * Math.PI * 5) * 0.16 * (1 - p);
             extraYawTarget = isEgg ? 0 : p * Math.PI * 2;
           }
@@ -317,7 +328,7 @@ export function createPetMotionController(init: PetMotionInit): PetMotionControl
           extraPitchTarget = Math.cos(actionElapsed * 13) * 0.08 * (1 - p);
         } else if (action === "evolving") {
           const p = actionElapsed / ACTION_DURATIONS.evolving;
-          extraHopTarget += Math.sin(p * Math.PI) * 0.32;
+          extraHopTarget += Math.sin(p * Math.PI) * 0.13;
           extraYawTarget = p * Math.PI * 2;
         }
       }

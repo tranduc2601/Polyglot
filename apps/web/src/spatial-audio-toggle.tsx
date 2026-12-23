@@ -46,26 +46,25 @@ export function SpatialAudioToggle({
 
   const title =
     locale === "vi"
-      ? "Bật/Tắt âm học và vi xúc giác 3D (Web Audio)"
+      ? `Bật/Tắt âm học và vi xúc giác 3D (${muted ? "Âm tắt" : "Đang bật"})`
       : locale === "zh"
-        ? "开启/关闭 3D 触觉与物理音效"
-        : "Toggle 3D spatial haptics and acoustic feedback";
+        ? `开启/关闭 3D 触觉与物理音效（${muted ? "静音" : "触感音"}）`
+        : `Toggle 3D spatial haptics and acoustic feedback (${muted ? "Muted" : "Haptics"})`;
 
   return (
     <button
       type="button"
-      className={`spatial-audio-btn picker-control ${muted ? "muted" : "active"}`}
+      className={`spatial-audio-btn picker-control header-icon-btn ${muted ? "muted" : "active"}`}
       onClick={toggle}
       aria-label={label}
       aria-pressed={!muted}
       title={title}
     >
       {muted ? (
-        <SpeakerSlash size={15} weight="bold" className="picker-icon" aria-hidden="true" />
+        <SpeakerSlash size={18} weight="bold" className="picker-icon" aria-hidden="true" />
       ) : (
-        <SpeakerHigh size={15} weight="bold" className="picker-icon" aria-hidden="true" />
+        <SpeakerHigh size={18} weight="bold" className="picker-icon" aria-hidden="true" />
       )}
-      <span className="picker-text">{label}</span>
     </button>
   );
 }

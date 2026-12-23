@@ -129,3 +129,40 @@
   word-break: break-word;
   line-height: 1.5;
 }
+
+:root[data-theme="light"] .practice-media .practice-caption {
+  background: rgba(255, 255, 255, 0.94) !important;
+  color: var(--ink, #16181E) !important;
+  border-color: var(--border, #E3DFD7) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+:root[data-theme="light"] .practice-caption p {
+  color: var(--ink, #16181E) !important;
+  text-shadow: none !important;
+}
+
+:root[data-theme="light"] .practice-caption .practice-caption-translation {
+  border-top-color: var(--border, #E3DFD7) !important;
+  color: var(--accent-text, #2F45BC) !important;
+  text-shadow: none !important;
+}
+
+:root[data-theme="light"] .practice-caption rt {
+  color: var(--danger, #C23244) !important;
+  text-shadow: none !important;
+}
+
+:root[data-theme="light"] .practice-caption-settings {
+  background: var(--surface, #FFFFFF) !important;
+  border-color: var(--border, #E3DFD7) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+:root[data-theme="light"] .practice-caption-settings > label {
+  color: var(--ink, #16181E) !important;
+}
+
+:root[data-theme="light"] .practice-caption-settings p {
+  color: var(--muted, #525866) !important;
+}

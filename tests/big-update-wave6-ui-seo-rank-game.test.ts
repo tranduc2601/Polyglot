@@ -414,8 +414,8 @@ test("W6-UI-01: design tokens, no muddy 28px fog on Basic cards, eyebrow removal
   assert.ok(styleCss.includes("#050811"));
   assert.ok(styleCss.includes("#E11D48"));
   assert.ok(styleCss.includes("#60A5FA"));
-  assert.ok(styleCss.includes("#F4F7FB"));
-  assert.ok(styleCss.includes("#BE123C"));
+  assert.ok(styleCss.includes("#F5F2EB"));
+  assert.ok(styleCss.includes("#3F444E"));
   assert.ok(styleCss.includes("accent-color:"));
   assert.ok(styleCss.includes("::selection"));
   assert.ok(styleCss.includes("caret-color:"));

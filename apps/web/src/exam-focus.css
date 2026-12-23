@@ -39,6 +39,22 @@
   min-width: 0;
 }
 
+/* Light-mode overrides for Exam Focus timer and surfaces */
+:root[data-theme="light"] .exam-focus .mock-exam-workspace > section.card:first-of-type,
+:root[data-theme="light"] .mock-exam-workspace section.card:has(output[data-testid="mock-server-timer"]) {
+  background: var(--surface-elevated, var(--surface)) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+:root[data-theme="light"] .exam-focus output[data-testid="mock-server-timer"],
+:root[data-theme="light"] output[data-testid="mock-server-timer"] {
+  background: var(--surface, #ffffff) !important;
+  border-color: var(--danger, #C23244) !important;
+  color: var(--danger, #C23244) !important;
+  box-shadow: var(--shadow-xs) !important;
+}
+
 /* Đoạn văn bài đọc thi */
 .assessment-reading .assessment-passage-body {
   max-width: 72ch;

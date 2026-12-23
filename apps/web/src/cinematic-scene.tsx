@@ -251,10 +251,11 @@ export function CinematicScene({
 
     const modalObserver = new MutationObserver(() => {
       loop.setPaused(document.documentElement.dataset["3dModalOpen"] === "true");
+      loop.invalidate();
     });
     modalObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-3d-modal-open"],
+      attributeFilter: ["data-3d-modal-open", "data-theme"],
     });
 
     return () => {

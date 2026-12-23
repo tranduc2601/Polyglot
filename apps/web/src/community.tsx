@@ -356,15 +356,8 @@ export function Practice() {
 
           {/* Fair-Play Policy Summary & Details */}
           <div
-            className="practice-fairplay-rules-panel card"
+            className="practice-fairplay-rules-panel"
             data-testid="matchmaking-rules-panel"
-            style={{
-              marginTop: "12px",
-              padding: "12px 14px",
-              fontSize: "12.5px",
-              display: "grid",
-              gap: "10px",
-            }}
           >
             <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
               <span className="icon-chip">
@@ -486,7 +479,7 @@ export function Practice() {
                     ))}
                   </div>
                   <CommunityCueCards
-                    language={match.language === "zh" ? "zh" : "en"}
+                    language={match.language === "zh" ? "zh" : match.language === "vi" ? "vi" : "en"}
                     roomId={match.id}
                     locale={locale}
                     onInsertReply={(replyText) => setMessage(replyText)}
@@ -641,8 +634,6 @@ export function Rankings() {
     active.current = true;
     const refresh = () => {
       if (!busy.current) {
-        setRows(null);
-        setLoading(true);
         setRevision((n) => n + 1);
       }
     };
@@ -856,6 +847,7 @@ export function Rankings() {
         <label className="ranking-select-fallback">
           <span className="sr-only">{t("language")}</span>
           <select
+            tabIndex={-1}
             value={language}
             disabled={saving}
             onChange={(e) => setLanguage(e.target.value)}

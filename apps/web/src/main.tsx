@@ -25,6 +25,12 @@ const GlobalLookupPalette = lazy(() =>
     default: m.GlobalLookupPalette,
   })),
 );
+const KeyboardShortcutsModal = lazy(() =>
+  import("./shortcuts-modal.js").then((m) => ({
+    default: m.KeyboardShortcutsModal,
+  })),
+);
+import { ToastViewport } from "./toast.js";
 const StudyAssistant = lazy(() =>
   import("./lesson-assistant.js").then((m) => ({ default: m.StudyAssistant })),
 );
@@ -49,6 +55,7 @@ import {
   ClockCounterClockwise,
   Trophy,
   Gear,
+  Globe,
   SquaresFour,
   SignOut,
 } from "@phosphor-icons/react";
@@ -64,6 +71,13 @@ import { translator, type CopyKey } from "./i18n.js";
 import { AppContext, type AppContextValue } from "./context.js";
 import { AppErrorBoundary } from "./error-boundary.js";
 import { Alert, AppLoader } from "./ui.js";
+import { BootLoadingOverlay } from "./boot-loading-overlay.js";
+import {
+  isRepeatVisitFastPath,
+  markAppHydratedOnce,
+  reportLoadingProgress,
+  useLoadingProgress,
+} from "./loading-progress.js";
 const Dashboard = lazy(() =>
   import("./study.js").then((m) => ({ default: m.Dashboard })),
 );
@@ -86,6 +100,7 @@ import { ThemePicker } from "./theme-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
 import {
   isThemeMode,
+  resolveTheme,
   readActiveTheme,
   readThemeMode,
   rememberTheme,
@@ -160,11 +175,6 @@ const SpatialPortalButton = lazy(() =>
     default: m.SpatialPortalButton,
   })),
 );
-const SpatialAudioToggle = lazy(() =>
-  import("./spatial-audio-toggle.js").then((m) => ({
-    default: m.SpatialAudioToggle,
-  })),
-);
 const SpatialDock = lazy(() =>
   import("./spatial-dock.js").then((m) => ({ default: m.SpatialDock })),
 );
@@ -177,15 +187,9 @@ function scrollPageToTop() {
   scrollToTopImmediate();
 }
 import { AppIcon } from "./app-icons.js";
-import { LivingFlameEffect } from "./living-flame-effect.js";
-
-const CINEMATIC_TOPBAR_ROUTES = new Set([
-  "home",
-  "courses",
-  "pet",
-  "library",
-  "rankings",
-]);
+import { UnifiedTopbar } from "./shell/UnifiedTopbar.js";
+import { StarCursorTrail } from "./shell/StarCursorTrail.js";
+import { LightSunbeamOverlay } from "./shell/LightSunbeamOverlay.js";
 
 function prefersReducedMotion(): boolean {
   return (
@@ -212,12 +216,25 @@ function transitionRoute(applyUpdate: () => void, focusMain = true): void {
     requestAnimationFrame(() => {
       const main = document.getElementById("main-content");
       if (main && document.activeElement !== main) {
+        main.dataset.programmaticFocus = "true";
+        main.addEventListener(
+          "blur",
+          () => {
+            delete main.dataset.programmaticFocus;
+          },
+          { once: true },
+        );
         main.focus({ preventScroll: true });
       }
     });
   };
+  const crossingSpatialShell =
+    document.documentElement.dataset.presentationMode === "cinematic" &&
+    (Boolean(document.querySelector(".spatial-world-universe")) ||
+      ["", "#", "#home", "#dashboard"].includes(window.location.hash));
   if (
     typeof doc.startViewTransition === "function" &&
+    !crossingSpatialShell &&
     !document.hidden &&
     !prefersReducedMotion()
   ) {
@@ -248,6 +265,58 @@ const navigation: [string, CopyKey, typeof House][] = [
   ["rankings", "ranking", Trophy],
   ["settings", "settings", Gear],
 ];
+export const CINEMATIC_TOPBAR_ROUTES = new Set(["home", "courses", "pet", "library", "rankings"]);
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  en: "English",
+  zh: "中文",
+  vi: "Tiếng Việt",
+};
+
+export function normalizeHashRoute(raw: string): string {
+  const trimmed = raw.replace(/^[#/]+/, "");
+  if (!trimmed || trimmed === "main-content") return "home";
+  if (trimmed === "exams") return "mock-exams";
+  if (trimmed.startsWith("exams/")) {
+    return `mock-exams/${trimmed.slice("exams/".length)}`;
+  }
+  if (
+    trimmed === "study" ||
+    trimmed === "study-plan" ||
+    trimmed.startsWith("study-plan/") ||
+    trimmed === "daily-study-plan"
+  ) {
+    return "srs";
+  }
+  return trimmed;
+}
+
+function toCanonicalHashRoute(route: string): string {
+  if (route === "mock-exams") return "exams";
+  if (route.startsWith("mock-exams/")) {
+    return `exams/${route.slice("mock-exams/".length)}`;
+  }
+  return route;
+}
+
+export function discardAccountVaultNotes(
+  storage: Pick<Storage, "length" | "key" | "removeItem">,
+  userId: string,
+) {
+  const rawPrefix = `polyglot.vault.note.${userId}.`;
+  const encodedPrefix = `polyglot.vault.note.${encodeURIComponent(userId)}.`;
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key && (key.startsWith(rawPrefix) || key.startsWith(encodedPrefix))) {
+        keys.push(key);
+      }
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {}
+}
+
 function App() {
   const [examMode, setExamModeState] = useState(false);
   const [examMeta, setExamMeta] = useState<{
@@ -286,7 +355,9 @@ function App() {
     [booting, setBooting] = useState(true),
     [bootError, setBootError] = useState<DisplayError>(""),
     [bootAttempt, setBootAttempt] = useState(0),
-    [path, setPath] = useState(location.hash.slice(1) || "home"),
+    [path, setPath] = useState(() =>
+      normalizeHashRoute(location.hash.slice(1).split("#")[0] || "home"),
+    ),
     [revision, setRevision] = useState(0),
     [error, setError] = useState<DisplayError>(""),
     [streakDays, setStreakDays] = useState(0);
@@ -307,7 +378,7 @@ function App() {
     () => {
       try {
         const saved = localStorage.getItem("polyglot.activeLanguage");
-        if (saved === "en" || saved === "zh") return saved;
+        if (saved === "en" || saved === "zh" || saved === "vi") return saved;
       } catch {}
       return "en";
     },
@@ -328,6 +399,9 @@ function App() {
   const beginnerDisclosureActive = navDisclosure.beginnerOnly;
 
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.matchMedia("(max-width: 820px)").matches : false,
+  );
 
   const toggleSidebar = () => {
     setIsSidebarOpen((prev) => {
@@ -343,6 +417,7 @@ function App() {
     if (typeof window === "undefined") return;
     const mq = window.matchMedia("(max-width: 820px)");
     const syncDrawer = () => {
+      setIsMobileViewport(mq.matches);
       if (mq.matches) setIsSidebarOpen(false);
     };
     syncDrawer();
@@ -373,6 +448,8 @@ function App() {
     ) {
       if (routeId.startsWith("zh-") && activeCourseLanguage !== "zh") {
         switchActiveCourseLanguage("zh");
+      } else if (routeId.startsWith("vi-") && activeCourseLanguage !== "vi") {
+        switchActiveCourseLanguage("vi");
       } else if (routeId.startsWith("en-") && activeCourseLanguage !== "en") {
         switchActiveCourseLanguage("en");
       }
@@ -513,20 +590,32 @@ function App() {
   examModeRef.current = examMode;
   const postLoginRouteRef = useRef<string | null>(null);
   const go = useCallback((next: string) => {
+    const normalizedInput = next.startsWith("#") ? next.slice(1) : next;
+    const [cleanRoute, sectionAnchor] = normalizedInput.split("#");
+    const targetRoute = normalizeHashRoute(cleanRoute || "home");
+    const publicRoute = toCanonicalHashRoute(targetRoute);
+    const canonicalHash = sectionAnchor ? `${publicRoute}#${sectionAnchor}` : publicRoute;
     if (typeof window !== "undefined" && window.innerWidth < 820) {
       setIsSidebarOpen(false);
     }
-    if (next === routeRef.current) return;
+    setError("");
+    if (targetRoute === routeRef.current && !sectionAnchor) return;
     void leaveActiveExam()
       .then((allowed) => {
         if (!allowed) return;
         const applyNav = () => {
-          routeRef.current = next;
-          location.hash = next;
-          setPath(next);
-          scrollPageToTop();
+          routeRef.current = targetRoute;
+          location.hash = canonicalHash;
+          setPath(targetRoute);
+          if (sectionAnchor) {
+            requestAnimationFrame(() => {
+              document.getElementById(sectionAnchor)?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
+          } else {
+            scrollPageToTop();
+          }
         };
-        transitionRoute(applyNav, true);
+        transitionRoute(applyNav, !sectionAnchor);
       })
       .catch(setError);
   }, []);
@@ -558,11 +647,14 @@ function App() {
   }, [user?.id, revision]);
   useEffect(() => {
     const controller = new AbortController();
+    const repeat = isRepeatVisitFastPath();
     setBooting(true);
     setBootError("");
+    reportLoadingProgress("app", repeat ? 0.6 : 0.18, "session", true);
     api<User>("/me", "GET", undefined, controller.signal)
       .then((u) => {
         if (controller.signal.aborted) return;
+        reportLoadingProgress("app", 0.72, "hydrate", true);
         account.current = u;
         setUser(u);
         setLocale(
@@ -574,6 +666,7 @@ function App() {
       .catch((err) => {
         if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.status === 401) {
+          reportLoadingProgress("app", 0.75, "hydrate", true);
           account.current = null;
           setUser(null);
           return;
@@ -581,24 +674,61 @@ function App() {
         setBootError(err instanceof Error ? err : new Error("Connection failed"));
       })
       .finally(() => {
-        if (!controller.signal.aborted) setBooting(false);
+        if (controller.signal.aborted) return;
+        reportLoadingProgress("app", 1, "ready", false);
+        markAppHydratedOnce();
+        setBooting(false);
       });
     return () => controller.abort();
   }, [bootAttempt]);
+  const appLoadState = useLoadingProgress("app");
   useEffect(() => {
+    const normalizeLegacyExamsHash = (rawValue: string) => {
+      const [rawRoute, rawAnchor] = rawValue.split("#");
+      const trimmed = (rawRoute || "").replace(/^\/+/, "");
+      if (trimmed === "mock-exams" || trimmed.startsWith("mock-exams/")) {
+        const publicRoute = toCanonicalHashRoute(trimmed);
+        const canonicalHash = rawAnchor ? `#${publicRoute}#${rawAnchor}` : `#${publicRoute}`;
+        window.history.replaceState(null, "", canonicalHash);
+      }
+    };
+    normalizeLegacyExamsHash(location.hash.slice(1));
     const change = () => {
-      const next = location.hash.slice(1) || "home";
-      if (next === routeRef.current) return;
+      const rawNext = location.hash.slice(1) || "home";
+      if (rawNext === "main-content") {
+        history.replaceState(
+          null,
+          "",
+          `${location.pathname}${location.search}#${toCanonicalHashRoute(routeRef.current)}`,
+        );
+        const main = document.getElementById("main-content");
+        if (main) {
+          main.focus({ preventScroll: false });
+          main.scrollIntoView({ block: "start" });
+        }
+        return;
+      }
+      normalizeLegacyExamsHash(rawNext);
+      const [next, sectionAnchor] = rawNext.split("#");
+      const targetRoute = normalizeHashRoute(next || "home");
+      setError("");
+      if (targetRoute === routeRef.current && !sectionAnchor) return;
       if (examModeRef.current) {
-        history.replaceState(null, "", `${location.pathname}${location.search}#${routeRef.current}`);
-        go(next);
+        history.replaceState(null, "", `${location.pathname}${location.search}#${toCanonicalHashRoute(routeRef.current)}`);
+        go(rawNext);
         return;
       }
       transitionRoute(() => {
-        routeRef.current = next;
-        setPath(next);
-        scrollPageToTop();
-      }, true);
+        routeRef.current = targetRoute;
+        setPath(targetRoute);
+        if (sectionAnchor) {
+          requestAnimationFrame(() => {
+            document.getElementById(sectionAnchor)?.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        } else {
+          scrollPageToTop();
+        }
+      }, !sectionAnchor);
     };
     const onAuthExpired = () => {
       if (!account.current) return;
@@ -675,17 +805,72 @@ function App() {
     const prefersDark =
       typeof matchMedia === "function" &&
       matchMedia("(prefers-color-scheme: dark)").matches;
-    if (typeof document !== "undefined") {
-      document.documentElement.dataset.themeSwitching = "true";
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          delete document.documentElement.dataset.themeSwitching;
-        }),
-      );
+    const prevResolved = resolveTheme(previous, prefersDark);
+    const nextResolved = resolveTheme(next, prefersDark);
+    const commitTheme = () => {
+      paintTheme(next, prefersDark);
+      rememberTheme(userId, next);
+      setThemeMode(next);
+    };
+    let usedViewTransition = false;
+    if (
+      prevResolved !== nextResolved &&
+      typeof document !== "undefined" &&
+      !document.hidden &&
+      "startViewTransition" in document
+    ) {
+      const doc = document as Document & {
+        startViewTransition?: (cb: () => void) => {
+          updateCallbackDone?: Promise<void>;
+          ready?: Promise<void>;
+          finished?: Promise<void>;
+        };
+      };
+      if (typeof doc.startViewTransition === "function") {
+        const root = document.documentElement;
+        const direction = nextResolved === "light" ? "to-light" : "to-dark";
+        const cleanup = () => {
+          root.removeAttribute("data-theme-transition");
+          delete root.dataset.themeSwitching;
+        };
+        try {
+          root.dataset.themeSwitching = "true";
+          root.setAttribute("data-theme-transition", direction);
+          const transition = doc.startViewTransition(() => {
+            paintTheme(next, prefersDark);
+            rememberTheme(userId, next);
+            try {
+              flushSync(() => {
+                setThemeMode(next);
+              });
+            } catch {
+              setThemeMode(next);
+            }
+          });
+          usedViewTransition = true;
+          void transition?.updateCallbackDone?.catch(() => {});
+          void transition?.ready?.catch(() => {});
+          if (transition?.finished && typeof transition.finished.finally === "function") {
+            void transition.finished.catch(() => {}).finally(cleanup);
+          } else {
+            cleanup();
+          }
+        } catch {
+          cleanup();
+        }
+      }
     }
-    setThemeMode(next);
-    paintTheme(next, prefersDark);
-    rememberTheme(userId, next);
+    if (!usedViewTransition) {
+      if (typeof document !== "undefined") {
+        document.documentElement.dataset.themeSwitching = "true";
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            delete document.documentElement.dataset.themeSwitching;
+          }),
+        );
+      }
+      commitTheme();
+    }
     if (userId) {
       try {
         await savePreferences({ themeMode: next });
@@ -784,37 +969,54 @@ function App() {
       }
     }
   }
+  const localeTooltip =
+    locale === "vi"
+      ? `Ngôn ngữ giao diện: ${LANGUAGE_NAMES[locale] ?? locale}`
+      : locale === "zh"
+        ? `系统界面语言：${LANGUAGE_NAMES[locale] ?? locale}`
+        : `Interface language: ${LANGUAGE_NAMES[locale] ?? locale}`;
+  const learningLangTooltip =
+    locale === "vi"
+      ? `Ngôn ngữ đang học: ${LANGUAGE_NAMES[activeCourseLanguage] ?? activeCourseLanguage}`
+      : locale === "zh"
+        ? `正在学习的课程语言：${LANGUAGE_NAMES[activeCourseLanguage] ?? activeCourseLanguage}`
+        : `Learning language: ${LANGUAGE_NAMES[activeCourseLanguage] ?? activeCourseLanguage}`;
+  const sidebarCollapseLabel =
+    locale === "vi"
+      ? "Thu gọn thanh điều hướng"
+      : locale === "zh"
+        ? "收起导航栏"
+        : "Collapse navigation sidebar";
+  const sidebarExpandLabel =
+    locale === "vi"
+      ? "Mở rộng thanh điều hướng"
+      : locale === "zh"
+        ? "展开导航栏"
+        : "Expand navigation sidebar";
+
+  const localeSelectControl = (
+    <select
+      aria-label="Ngôn ngữ giao diện"
+      title={localeTooltip}
+      value={locale}
+      disabled={pendingPreferences > 0}
+      onChange={(e) => void changeLocale(e.target.value as Locale)}
+    >
+      <option value="vi">Tiếng Việt</option>
+      <option value="en">English</option>
+      <option value="zh">中文</option>
+    </select>
+  );
+
   const localePicker = (
-    <label className="locale-picker picker-control" title="Ngôn ngữ giao diện">
+    <label
+      className="locale-picker picker-control icon-select-control"
+      title={localeTooltip}
+    >
       <span className="picker-label" aria-hidden="true">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="picker-icon text-cyan"
-          aria-hidden="true"
-          style={{ flexShrink: 0, display: "block", pointerEvents: "none" }}
-        >
-          <circle cx="12" cy="12" r="10" />
-          <line x1="2" y1="12" x2="22" y2="12" />
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-        </svg>
+        <Globe size={18} weight="bold" className="picker-icon text-cyan" aria-hidden="true" />
       </span>
-      <select
-        aria-label="Ngôn ngữ giao diện"
-        value={locale}
-        disabled={pendingPreferences > 0}
-        onChange={(e) => void changeLocale(e.target.value as Locale)}
-      >
-        <option value="vi">Tiếng Việt</option>
-        <option value="en">English</option>
-        <option value="zh">中文</option>
-      </select>
+      {localeSelectControl}
     </label>
   );
   const appContextValue = useMemo<AppContextValue | null>(
@@ -881,6 +1083,17 @@ function App() {
     return () => clearTimeout(id);
   }, [user?.id]);
 
+  const handleSkipToMain = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>) => {
+      e.preventDefault();
+      const main = document.getElementById("main-content");
+      if (main) {
+        main.focus({ preventScroll: false });
+        main.scrollIntoView({ block: "start" });
+      }
+    },
+    [],
+  );
   const handleAuthenticatedUser = (u: User) => {
     account.current = u;
     setUser(u);
@@ -892,7 +1105,17 @@ function App() {
     postLoginRouteRef.current = null;
     go(target);
   };
-  if (booting) return <AppLoader variant="fullscreen" label={t("loading")} />;
+  if (booting) {
+    return (
+      <BootLoadingOverlay
+        variant="fullscreen"
+        progress={appLoadState.progress || (isRepeatVisitFastPath() ? 65 : 20)}
+        phase={appLoadState.phase}
+        locale={locale}
+        fastRepeat={isRepeatVisitFastPath()}
+      />
+    );
+  }
   if (bootError && !user) {
     return (
       <div className="boot boot-error">
@@ -919,6 +1142,7 @@ function App() {
         try {
           discardAccountObservations(localStorage, activeUserId);
           discardAccountReviewRequests(localStorage, activeUserId);
+          discardAccountVaultNotes(localStorage, activeUserId);
           sessionStorage.removeItem("polyglot.last_placement_grade");
           sessionStorage.removeItem(`polyglot.last_placement_grade:${activeUserId}`);
         } catch {}
@@ -940,6 +1164,7 @@ function App() {
             presentationMode={presentationMode}
             changePresentationMode={changePresentationMode}
             pendingPreferences={pendingPreferences}
+            streakDays={streakDays}
             user={user ?? undefined}
             onNavigate={user ? go : undefined}
             onLogout={user ? handleLogout : undefined}
@@ -950,6 +1175,7 @@ function App() {
               <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
             </Suspense>
           )}
+          <ToastViewport locale={locale} />
         </AppErrorBoundary>
       </AppContext.Provider>
     );
@@ -957,7 +1183,11 @@ function App() {
   if (!user) {
     return (
       <div className="auth-layout">
-        <a href="#main-content" className="visually-hidden skip-link">
+        <a
+          href="#main-content"
+          className="visually-hidden skip-link"
+          onClick={handleSkipToMain}
+        >
           {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
         </a>
         <div className="auth-story">
@@ -989,6 +1219,7 @@ function App() {
               mode={presentationMode}
               onChange={changePresentationMode}
               disabled={pendingPreferences > 0}
+              iconOnly
             />
           </div>
           {recoveryNotice && (
@@ -1016,6 +1247,7 @@ function App() {
         <Suspense fallback={null}>
           <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
         </Suspense>
+        <ToastViewport locale={locale} />
       </div>
     );
   }
@@ -1047,6 +1279,9 @@ function App() {
       content = <Dashboard />;
       break;
     case "srs":
+    case "study":
+    case "study-plan":
+    case "daily-study-plan":
       content = <DailyStudyPlan key={user.id} isRoute />;
       break;
     case "clinic":
@@ -1097,7 +1332,7 @@ function App() {
       content = <Rankings key={user.id} />;
       break;
     case "settings":
-      content = <Settings />;
+      content = <Settings onLogout={handleLogout} />;
       break;
     case "admin":
       content =
@@ -1121,7 +1356,11 @@ function App() {
         data-sidebar={isSidebarOpen ? "open" : "closed"}
         data-study-surface={isStudySurface ? "active" : undefined}
       >
-        <a href="#main-content" className="visually-hidden skip-link">
+        <a
+          href="#main-content"
+          className="visually-hidden skip-link"
+          onClick={handleSkipToMain}
+        >
           {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
         </a>
         {presentationMode === "cinematic" && (
@@ -1147,6 +1386,7 @@ function App() {
         <aside
           className={`sidebar ${isSidebarOpen ? "is-open" : "is-closed"}`}
           data-sidebar={isSidebarOpen ? "open" : "closed"}
+          inert={isMobileViewport && !isSidebarOpen ? true : undefined}
         >
           <div className="sidebar-header-row">
             <a className="wordmark" href="#home">
@@ -1155,24 +1395,25 @@ function App() {
             <button
               type="button"
               className="sidebar-close-btn icon-circle-button"
-              aria-label="Thu gọn thanh điều hướng"
-              title="Thu gọn thanh điều hướng (Sidebar)"
+              aria-label={sidebarCollapseLabel}
+              title={sidebarCollapseLabel}
               onClick={toggleSidebar}
             >
               <AppIcon name="panel-left-close" size={18} />
             </button>
           </div>
-          <nav>
+          <nav aria-label={locale === "vi" ? "Điều hướng chính" : locale === "zh" ? "主导航" : "Primary navigation"}>
             {navigation
               .filter(([route]) => shouldShowNavRoute(route, navDisclosure))
               .map(([route, label, Icon]) => (
               <button
+                type="button"
                 key={route}
                 className={page === route ? "nav-item selected" : "nav-item"}
                 aria-current={page === route ? "page" : undefined}
                 onClick={() => go(route)}
               >
-                <Icon size={20} weight="bold" />
+                <Icon size={20} weight="bold" aria-hidden="true" />
                 {t(label)}
               </button>
             ))}
@@ -1183,17 +1424,18 @@ function App() {
                 data-testid="sidebar-unlock-all-btn"
                 onClick={() => changeOnboardingMode("standard")}
               >
-                <SquaresFour size={20} weight="bold" />
+                <SquaresFour size={20} weight="bold" aria-hidden="true" />
                 {unlockAllFeaturesLabel(locale)}
               </button>
             )}
             {user.role !== "learner" && (
               <button
+                type="button"
                 className={page === "admin" ? "nav-item selected" : "nav-item"}
                 aria-current={page === "admin" ? "page" : undefined}
                 onClick={() => go("admin")}
               >
-                <SquaresFour size={20} weight="bold" />
+                <SquaresFour size={20} weight="bold" aria-hidden="true" />
                 {t("admin")}
               </button>
             )}
@@ -1222,105 +1464,53 @@ function App() {
           </div>
         </aside>
         <div className="workspace" data-sidebar={isSidebarOpen ? "open" : "closed"}>
-          <header className="topbar dynamic-glass-bar" aria-label={locale === "vi" ? "Thanh điều hướng chính" : locale === "zh" ? "主导航栏" : "Primary navigation"}>
-            <div className="glass-bar-left">
+          <UnifiedTopbar
+            className="topbar dynamic-glass-bar"
+            locale={locale}
+            activeCourseLanguage={activeCourseLanguage}
+            streakDays={streakDays}
+            themeMode={themeMode}
+            onChangeTheme={changeTheme}
+            presentationMode={presentationMode}
+            onChangePresentationMode={changePresentationMode}
+            preferencesBusy={pendingPreferences > 0}
+            user={user}
+            onNavigateHome={() => go("home")}
+            onOpenProfile={() => go("settings")}
+            leadingSlot={
               <button
                 type="button"
-                className="sidebar-toggle-btn icon-circle-button"
+                className="sidebar-toggle-btn icon-circle-button header-icon-btn"
                 data-testid="sidebar-toggle-btn"
                 onClick={toggleSidebar}
-                aria-label={isSidebarOpen ? "Thu gọn thanh điều hướng" : "Mở rộng thanh điều hướng"}
-                title={isSidebarOpen ? "Thu gọn thanh điều hướng (Sidebar)" : "Mở rộng thanh điều hướng (Sidebar)"}
+                aria-label={isSidebarOpen ? sidebarCollapseLabel : sidebarExpandLabel}
+                title={isSidebarOpen ? sidebarCollapseLabel : sidebarExpandLabel}
                 aria-expanded={isSidebarOpen}
               >
-                <AppIcon name={isSidebarOpen ? "panel-left-close" : "panel-left-open"} size={20} />
+                <AppIcon name={isSidebarOpen ? "panel-left-close" : "panel-left-open"} size={18} />
               </button>
-              <a
-                className="wordmark topbar-wordmark"
-                href="#home"
-                onClick={(e) => {
-                  e.preventDefault();
-                  go("home");
-                }}
-                aria-label="Polyglot Home"
+            }
+            learningSelectSlot={
+              <select
+                data-testid="learning-language-select"
+                aria-label={
+                  locale === "vi"
+                    ? "Ngôn ngữ học"
+                    : locale === "zh"
+                      ? "学习语言"
+                      : "Learning language"
+                }
+                title={learningLangTooltip}
+                value={activeCourseLanguage}
+                onChange={(e) => switchActiveCourseLanguage(e.target.value)}
               >
-                polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
-              </a>
-              {/* 1-Tap Course Pill: Chuyển đổi ngôn ngữ học trực tiếp 1 cú chạm */}
-              <div className="course-track-pill" role="group" aria-label={locale === "vi" ? "Chuyển nhanh khóa học" : locale === "zh" ? "快捷切换课程" : "Quick track switch"}>
-                <button
-                  type="button"
-                  className={`track-btn ${activeCourseLanguage === "en" ? "active" : ""}`}
-                  onClick={() => switchActiveCourseLanguage("en")}
-                  aria-pressed={activeCourseLanguage === "en"}
-                  title={locale === "vi" ? "Khóa Tiếng Anh (English)" : locale === "zh" ? "英语课程" : "English Track"}
-                >
-                  <span className="track-flag">EN</span>
-                  <span className="track-label">English</span>
-                </button>
-                <button
-                  type="button"
-                  className={`track-btn ${activeCourseLanguage === "zh" ? "active" : ""}`}
-                  onClick={() => switchActiveCourseLanguage("zh")}
-                  aria-pressed={activeCourseLanguage === "zh"}
-                  title={locale === "vi" ? "Khóa Tiếng Trung (中文)" : locale === "zh" ? "中文课程" : "Chinese Track"}
-                >
-                  <span className="track-flag">ZH</span>
-                  <span className="track-label">中文</span>
-                </button>
-              </div>
-              <div
-                className="header-streak-indicator"
-                style={{ display: "inline-flex", alignItems: "center", marginLeft: "10px" }}
-                title={locale === "zh" ? "连续学习天数" : locale === "vi" ? "Chuỗi ngày học liên tiếp" : "Daily streak"}
-              >
-                <LivingFlameEffect streakDays={streakDays} locale={locale} size="xs" showNumber={true} />
-              </div>
-            </div>
-            {presentationMode === "cinematic" && (
-              <nav className="cinematic-topbar-routes" aria-label={locale === "vi" ? "Điều hướng nhanh 3D" : locale === "zh" ? "3D 快捷导航" : "3D route navigation"}>
-                {navigation
-                  .filter(
-                    ([route]) =>
-                      CINEMATIC_TOPBAR_ROUTES.has(route) &&
-                      shouldShowNavRoute(route, navDisclosure),
-                  )
-                  .map(([route, label, Icon]) => (
-                  <button
-                    key={route}
-                    type="button"
-                    className={`cinematic-route-pill ${page === route ? "active" : ""}`}
-                    aria-current={page === route ? "page" : undefined}
-                    onClick={() => go(route)}
-                  >
-                    <Icon size={15} weight={page === route ? "fill" : "bold"} />
-                    <span>{t(label)}</span>
-                  </button>
-                ))}
-              </nav>
-            )}
-            <div className="glass-bar-controls header-controls">
-              {localePicker}
-              <ThemePicker
-                locale={locale}
-                mode={themeMode}
-                onChange={changeTheme}
-                disabled={pendingPreferences > 0}
-              />
-              <PresentationPicker
-                locale={locale}
-                mode={presentationMode}
-                onChange={changePresentationMode}
-                disabled={pendingPreferences > 0}
-              />
-              {presentationMode === "cinematic" && (
-                <Suspense fallback={null}>
-                  <SpatialPortalButton />
-                  <SpatialAudioToggle />
-                </Suspense>
-              )}
-            </div>
-          </header>
+                <option value="en">English</option>
+                <option value="zh">中文</option>
+                <option value="vi">Tiếng Việt</option>
+              </select>
+            }
+            localeSelectSlot={localeSelectControl}
+          />
           {recoveryNotice && (
             <div
               className={`presentation-recovery-notice ${recoveryNotice.type === "warning" ? "notice-warning" : "notice-info"}`}
@@ -1341,7 +1531,7 @@ function App() {
             </div>
           )}
           <main id="main-content" tabIndex={-1}>
-            <Alert>{error}</Alert>
+            <Alert onDismiss={() => setError("")}>{error}</Alert>
             <div className="route-stage-view" key={page}>
               <AppErrorBoundary locale={locale} resetKey={path} label={`route:${page || "home"}`}>
                 <Suspense fallback={<AppLoader variant="route" label={t("loading")} />}>
@@ -1353,6 +1543,11 @@ function App() {
           <footer className="app-footer">polyglot</footer>
           {!examMode && !studyFocus && (
             <div className="global-assistant-dock">
+              {presentationMode === "cinematic" && page === "spatial-phonetics" && (
+                <Suspense fallback={null}>
+                  <SpatialPortalButton className="spatial-portal-floating" />
+                </Suspense>
+              )}
               <AppErrorBoundary locale={locale} resetKey={user.id} inline label="global-assistant">
                 <Suspense fallback={null}>
                   <GlobalAssistant
@@ -1372,6 +1567,7 @@ function App() {
                 userId={user.id}
                 onNavigate={go}
               />
+              <KeyboardShortcutsModal locale={locale} examMode={examMode} />
             </Suspense>
           </AppErrorBoundary>
           {!examMode && !studyFocus && (
@@ -1414,6 +1610,7 @@ function App() {
             />
           </Suspense>
         )}
+        <ToastViewport locale={locale} />
       </div>
     </AppContext.Provider>
   );
@@ -1421,5 +1618,7 @@ function App() {
 createRoot(document.getElementById("root")!).render(
   <AppErrorBoundary label="root">
     <App />
+    <LightSunbeamOverlay />
+    <StarCursorTrail />
   </AppErrorBoundary>,
 );

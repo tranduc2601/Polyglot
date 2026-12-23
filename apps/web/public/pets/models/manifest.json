@@ -7,42 +7,60 @@
       "file": "astra_fox-egg.glb",
       "generator": "microsoft/TRELLIS-local-rtx3050ti",
       "height": 1.48,
-      "minY": 0.0,
+      "minY": 0,
       "triangles": 20865,
       "width": 1.3123
     },
     "astra_fox-guardian": {
-      "bytes": 693144,
-      "depth": 1.7504,
+      "bytes": 12100656,
+      "depth": 1.9942,
       "extensionsUsed": [],
-      "file": "astra_fox-guardian.glb",
-      "generator": "microsoft/TRELLIS-local-rtx3050ti",
-      "height": 2.08,
-      "minY": 0.0,
-      "triangles": 21432,
-      "width": 2.1408
+      "file": "astra_fox_adult_v8_master.glb",
+      "generator": "polyglot-astra-fox-adult-v8-master",
+      "height": 1.9296,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 64993,
+      "width": 0.9258
     },
     "astra_fox-hatchling": {
-      "bytes": 582968,
-      "depth": 1.4517,
+      "bytes": 10496016,
+      "depth": 1.9945,
       "extensionsUsed": [],
-      "file": "astra_fox-hatchling.glb",
-      "generator": "microsoft/TRELLIS-local-rtx3050ti",
-      "height": 1.68,
-      "minY": 0.0,
-      "triangles": 18162,
-      "width": 1.5226
+      "file": "astra_fox_hatchling_v8_master.glb",
+      "generator": "polyglot-astra-fox-hatchling-v8-master",
+      "height": 1.8501,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 66652,
+      "width": 1.0707
     },
     "astra_fox-scholar": {
-      "bytes": 670084,
-      "depth": 1.8452,
+      "bytes": 12100656,
+      "depth": 1.9942,
       "extensionsUsed": [],
-      "file": "astra_fox-scholar.glb",
-      "generator": "microsoft/TRELLIS-local-rtx3050ti",
-      "height": 1.88,
-      "minY": 0.0,
-      "triangles": 20858,
-      "width": 1.6978
+      "file": "astra_fox_adult_v8_master.glb",
+      "generator": "polyglot-astra-fox-adult-v8-master",
+      "height": 1.9296,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 64993,
+      "width": 0.9258
     },
     "celestial_owl-egg": {
       "bytes": 581456,
@@ -51,42 +69,60 @@
       "file": "celestial_owl-egg.glb",
       "generator": "microsoft/TRELLIS-local-rtx3050ti",
       "height": 1.48,
-      "minY": 0.0,
+      "minY": 0,
       "triangles": 17006,
       "width": 1.1791
     },
     "celestial_owl-guardian": {
-      "bytes": 603520,
-      "depth": 1.1442,
+      "bytes": 11550148,
+      "depth": 1.5062,
       "extensionsUsed": [],
-      "file": "celestial_owl-guardian.glb",
-      "generator": "microsoft/TRELLIS-local-rtx3050ti",
-      "height": 2.08,
-      "minY": 0.0,
-      "triangles": 17771,
-      "width": 1.6737
+      "file": "celestial_owl_adult_v8_master.glb",
+      "generator": "polyglot-celestial-owl-adult-v8-master",
+      "height": 1.9953,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 65286,
+      "width": 1.0483
     },
     "celestial_owl-hatchling": {
-      "bytes": 679788,
-      "depth": 1.1901,
+      "bytes": 11003128,
+      "depth": 1.4087,
       "extensionsUsed": [],
-      "file": "celestial_owl-hatchling.glb",
-      "generator": "microsoft/TRELLIS-local-rtx3050ti",
-      "height": 1.68,
-      "minY": 0.0,
-      "triangles": 20630,
-      "width": 1.3487
+      "file": "celestial_owl_hatchling_v8_master.glb",
+      "generator": "polyglot-celestial-owl-hatchling-v8-master",
+      "height": 1.6052,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 62391,
+      "width": 1.9919
     },
     "celestial_owl-scholar": {
-      "bytes": 637884,
-      "depth": 1.1753,
+      "bytes": 11550148,
+      "depth": 1.5062,
       "extensionsUsed": [],
-      "file": "celestial_owl-scholar.glb",
-      "generator": "microsoft/TRELLIS-local-rtx3050ti",
-      "height": 1.88,
-      "minY": 0.0,
-      "triangles": 18938,
-      "width": 1.4981
+      "file": "celestial_owl_adult_v8_master.glb",
+      "generator": "polyglot-celestial-owl-adult-v8-master",
+      "height": 1.9953,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 65286,
+      "width": 1.0483
     },
     "ink_dragon-egg": {
       "bytes": 699316,
@@ -95,42 +131,128 @@
       "file": "ink_dragon-egg.glb",
       "generator": "microsoft/TRELLIS-local-rtx3050ti",
       "height": 1.48,
-      "minY": 0.0,
+      "minY": 0,
       "triangles": 20820,
       "width": 1.3192
     },
     "ink_dragon-guardian": {
-      "bytes": 469352,
-      "depth": 1.2397,
+      "bytes": 15116904,
+      "depth": 1.9952,
       "extensionsUsed": [],
-      "file": "ink_dragon-guardian.glb",
-      "generator": "microsoft/TRELLIS-local-rtx3050ti",
-      "height": 2.08,
-      "minY": 0.0,
-      "triangles": 11104,
-      "width": 1.2909
+      "file": "ink_dragon_adult_v8_master.glb",
+      "generator": "polyglot-ink-dragon-adult-v8-master",
+      "height": 1.6343,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 66856,
+      "width": 1.0151
     },
     "ink_dragon-hatchling": {
-      "bytes": 1369452,
-      "depth": 1.4353,
+      "bytes": 13783680,
+      "depth": 1.893,
       "extensionsUsed": [],
-      "file": "ink_dragon-hatchling.glb",
-      "generator": "trellis-community/TRELLIS",
-      "height": 1.68,
-      "minY": 0.0,
-      "triangles": 48401,
-      "width": 1.5418
+      "file": "ink_dragon_hatchling_v8_master.glb",
+      "generator": "polyglot-ink-dragon-hatchling-v8-master",
+      "height": 1.9945,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 66947,
+      "width": 1.3262
     },
     "ink_dragon-scholar": {
-      "bytes": 583784,
-      "depth": 1.0609,
+      "bytes": 15116904,
+      "depth": 1.9952,
       "extensionsUsed": [],
-      "file": "ink_dragon-scholar.glb",
-      "generator": "microsoft/TRELLIS-local-rtx3050ti",
-      "height": 1.88,
-      "minY": 0.0,
-      "triangles": 15614,
-      "width": 1.1169
+      "file": "ink_dragon_adult_v8_master.glb",
+      "generator": "polyglot-ink-dragon-adult-v8-master",
+      "height": 1.6343,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 66856,
+      "width": 1.0151
+    },
+    "dark_emperor_dragon-egg": {
+      "bytes": 13338336,
+      "depth": 1.9956,
+      "extensionsUsed": [],
+      "file": "dragon_dark_emperor_v8_master.glb",
+      "generator": "polyglot-dark-emperor-v8-master",
+      "height": 1.8737,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 63399,
+      "width": 1.9742
+    },
+    "dark_emperor_dragon-hatchling": {
+      "bytes": 13338336,
+      "depth": 1.9956,
+      "extensionsUsed": [],
+      "file": "dragon_dark_emperor_v8_master.glb",
+      "generator": "polyglot-dark-emperor-v8-master",
+      "height": 1.8737,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 63399,
+      "width": 1.9742
+    },
+    "dark_emperor_dragon-scholar": {
+      "bytes": 13338336,
+      "depth": 1.9956,
+      "extensionsUsed": [],
+      "file": "dragon_dark_emperor_v8_master.glb",
+      "generator": "polyglot-dark-emperor-v8-master",
+      "height": 1.8737,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 63399,
+      "width": 1.9742
+    },
+    "dark_emperor_dragon-guardian": {
+      "bytes": 13338336,
+      "depth": 1.9956,
+      "extensionsUsed": [],
+      "file": "dragon_dark_emperor_v8_master.glb",
+      "generator": "polyglot-dark-emperor-v8-master",
+      "height": 1.8737,
+      "minY": 0,
+      "qualityTier": "master",
+      "animations": [
+        "Idle",
+        "Pet",
+        "Play"
+      ],
+      "triangles": 63399,
+      "width": 1.9742
     }
   },
   "version": 1

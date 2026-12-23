@@ -12,6 +12,7 @@ import {
 import {
   CHINESE_TONE_TEMPLATES,
   ENGLISH_INTONATION_TEMPLATES,
+  VIETNAMESE_TONE_TEMPLATES,
   compareToneContours,
   extractPitchContour,
   normalizeToChaoScale,
@@ -59,7 +60,7 @@ function runLocalPitchAnalysis(
 
 export interface ShadowingPhrasePreset {
   id: string;
-  language: "zh" | "en";
+  language: "zh" | "en" | "vi";
   text: string;
   romanization: string;
   meaning: Record<Locale, string>;
@@ -122,11 +123,65 @@ const PRESETS: readonly ShadowingPhrasePreset[] = [
     templatePoints: ENGLISH_INTONATION_TEMPLATES.yes_no_rise.points,
     templateLabel: ENGLISH_INTONATION_TEMPLATES.yes_no_rise.label,
   },
+  {
+    id: "vi-ngang",
+    language: "vi",
+    text: "ma — Thanh ngang bằng đều",
+    romanization: "ma [33]",
+    meaning: { vi: "ma (thanh ngang: giữ đều giọng)", en: "ghost (ngang tone: mid level)", zh: "鬼（平声中平）" },
+    templatePoints: VIETNAMESE_TONE_TEMPLATES.ngang.points,
+    templateLabel: VIETNAMESE_TONE_TEMPLATES.ngang.label,
+  },
+  {
+    id: "vi-huyen",
+    language: "vi",
+    text: "mà — Thanh huyền xuống nhẹ",
+    romanization: "mà [21]",
+    meaning: { vi: "mà (thanh huyền: hạ giọng êm)", en: "but/which (huyền tone: low falling)", zh: "而（玄声低降）" },
+    templatePoints: VIETNAMESE_TONE_TEMPLATES.huyen.points,
+    templateLabel: VIETNAMESE_TONE_TEMPLATES.huyen.label,
+  },
+  {
+    id: "vi-sac",
+    language: "vi",
+    text: "má — Thanh sắc vút cao",
+    romanization: "má [35]",
+    meaning: { vi: "má (thanh sắc: đi lên cao dứt)", en: "cheek/mom (sắc tone: high rising)", zh: "母亲/脸颊（锐声高升）" },
+    templatePoints: VIETNAMESE_TONE_TEMPLATES.sac.points,
+    templateLabel: VIETNAMESE_TONE_TEMPLATES.sac.label,
+  },
+  {
+    id: "vi-hoi",
+    language: "vi",
+    text: "mả — Thanh hỏi trũng nhẹ",
+    romanization: "mả [313]",
+    meaning: { vi: "mả (thanh hỏi: hạ thấp rồi hồi nhẹ)", en: "tomb (hỏi tone: dipping-rising)", zh: "坟墓（问声曲折）" },
+    templatePoints: VIETNAMESE_TONE_TEMPLATES.hoi.points,
+    templateLabel: VIETNAMESE_TONE_TEMPLATES.hoi.label,
+  },
+  {
+    id: "vi-nga",
+    language: "vi",
+    text: "mã — Thanh ngã ngắt cổ họng",
+    romanization: "mã [325]",
+    meaning: { vi: "mã (thanh ngã: ngắt giữa rồi vút cao)", en: "horse/code (ngã tone: creaky rising)", zh: "马/编码（跌声喉塞升）" },
+    templatePoints: VIETNAMESE_TONE_TEMPLATES.nga.points,
+    templateLabel: VIETNAMESE_TONE_TEMPLATES.nga.label,
+  },
+  {
+    id: "vi-nang",
+    language: "vi",
+    text: "mạ — Thanh nặng dứt thấp",
+    romanization: "mạ [21ʔ]",
+    meaning: { vi: "mạ (thanh nặng: rơi thấp dứt gọn)", en: "rice seedling (nặng tone: low glottal)", zh: "秧苗（重声低短促）" },
+    templatePoints: VIETNAMESE_TONE_TEMPLATES.nang.points,
+    templateLabel: VIETNAMESE_TONE_TEMPLATES.nang.label,
+  },
 ];
 
 export interface ShadowingStudioProps {
   locale?: Locale;
-  language?: "zh" | "en";
+  language?: "zh" | "en" | "vi";
   initialText?: string;
   lessonText?: string;
   audioLocale?: string;
@@ -154,6 +209,8 @@ export function ShadowingStudio({
 
   const [rate, setRate] = useState<number>(0.75);
   const [loopAb, setLoopAb] = useState(false);
+  const loopAbRef = useRef(loopAb);
+  loopAbRef.current = loopAb;
   const [recording, setRecording] = useState(false);
   const [micError, setMicError] = useState("");
   const [comparison, setComparison] = useState<ToneComparisonResult | null>(null);
@@ -217,7 +274,7 @@ export function ShadowingStudio({
       ? normalizedLessonText
       : initialText?.trim() || activePreset.text.split(" — ")[0]!;
   const effectiveAudioLocale =
-    audioLocale || (language === "zh" ? "zh-CN" : "en-US");
+    audioLocale || (language === "zh" ? "zh-CN" : language === "vi" ? "vi-VN" : "en-US");
 
   useEffect(() => {
     let active = true;
@@ -302,7 +359,7 @@ export function ShadowingStudio({
         spokenPhrase,
         effectiveAudioLocale,
         () => {
-          if (loopAb) {
+          if (loopAbRef.current && mountedRef.current) {
             loopTimerRef.current = setTimeout(playOnce, 650);
           }
         },

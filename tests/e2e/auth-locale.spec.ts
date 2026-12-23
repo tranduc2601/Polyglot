@@ -10,6 +10,7 @@ for (const copy of [
     register: "Register",
     name: "Display name",
     password: "Password",
+    confirmPassword: "Confirm password",
     birth: "Date of birth",
     courses: "Courses",
     logout: "Sign out",
@@ -23,6 +24,7 @@ for (const copy of [
     register: "Đăng ký",
     name: "Tên hiển thị",
     password: "Mật khẩu",
+    confirmPassword: "Nhập lại mật khẩu",
     birth: "Ngày sinh",
     courses: "Khóa học",
     logout: "Đăng xuất",
@@ -36,6 +38,7 @@ for (const copy of [
     register: "注册",
     name: "显示名称",
     password: "密码",
+    confirmPassword: "确认密码",
     birth: "出生日期",
     courses: "课程",
     logout: "退出登录",
@@ -59,6 +62,9 @@ for (const copy of [
       await page
         .getByLabel(copy.password, { exact: true })
         .fill("long-test-password");
+      await page
+        .getByLabel(copy.confirmPassword, { exact: true })
+        .fill("long-test-password");
       await page.getByLabel(copy.birth, { exact: true }).fill("2015-01-01");
     }
     await fill();
@@ -69,6 +75,9 @@ for (const copy of [
     await expect(page.getByRole("alert")).toHaveText(copy.invalidPassword);
     await page
       .getByLabel(copy.password, { exact: true })
+      .fill("long-test-password");
+    await page
+      .getByLabel(copy.confirmPassword, { exact: true })
       .fill("long-test-password");
     await page.getByLabel(copy.birth, { exact: true }).fill("2999-01-01");
     await page
@@ -109,6 +118,9 @@ test("registration works at the numeric local address and preserves declared bir
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page
     .getByLabel("Password", { exact: true })
+    .fill("browser-test-password");
+  await page
+    .getByLabel("Confirm password", { exact: true })
     .fill("browser-test-password");
   await page.getByLabel("Date of birth", { exact: true }).fill("2000-02-29");
   await page.getByRole("button", { name: "Register", exact: true }).click();
