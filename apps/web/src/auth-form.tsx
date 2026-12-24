@@ -499,6 +499,7 @@ export function Auth({
                 onChange={(e) => updateField("dateOfBirth", e.target.value)}
               />
             </label>
+            <small className="muted auth-dob-hint">{t("dobAgeRangeHint")}</small>
             {fieldInvalid.dateOfBirth && (
               <div id={dobErrorId} role="alert" className="auth-inline-error">
                 <AppIcon name="warning" tone="rose" size={14} />

@@ -12,6 +12,9 @@ import {
   SERVICE_DEFAULT_PORTS,
   type DomainServiceName,
 } from "../packages/runtime/service-discovery.js";
+import { createRedisClientFromEnv } from "../packages/runtime/redis.js";
+import { RedisCacheStore, registerExternalCacheStore } from "../packages/runtime/cache.js";
+import { RedisRateLimitStore } from "../packages/runtime/rate-limit.js";
 
 function logServiceEvent(
   level: "info" | "error",
@@ -53,6 +56,15 @@ const db =
         postgresUrl: dbUrl,
         ...(readReplicaUrls.length ? { readPostgresUrls: readReplicaUrls } : {}),
       });
+const redis = createRedisClientFromEnv(process.env, serviceName);
+if (redis && (process.env.CACHE_BACKEND ?? "").trim().toLowerCase() !== "memory") {
+  registerExternalCacheStore(
+    ({ name: cacheName, defaultTtlMs }) =>
+      new RedisCacheStore(redis, { name: cacheName, defaultTtlMs }),
+  );
+}
+const rateLimitStore =
+  name === "gateway" && redis ? new RedisRateLimitStore(redis) : undefined;
 const module = await import(`../apps/${name}/app.js`);
 const factory = module[`create${name[0]!.toUpperCase()}${name.slice(1)}App`];
 const trustProxy = parseTrustedProxyCidrs(process.env.TRUST_PROXY_CIDRS);
@@ -81,6 +93,8 @@ const app = await factory({
   internalMetricsAuth: true,
   requireInternalLogout: true,
   ...(trustProxy?.length ? { trustProxy } : {}),
+  ...(redis ? { redis } : {}),
+  ...(rateLimitStore ? { rateLimitStore } : {}),
   services,
 });
 await app.listen({
@@ -90,6 +104,7 @@ await app.listen({
 logServiceEvent("info", name, "service_ready", {
   port: Number(process.env.PORT ?? ports[serviceName]),
   dbMode: db?.mode ?? "gateway",
+  redisEnabled: Boolean(redis),
   secureCookies,
 });
 let closing = false;
@@ -111,6 +126,15 @@ async function shutdown(initialExit = 0) {
     await db?.close();
   } catch (err) {
     logServiceEvent("error", serviceName, "db_close_error", {
+      message: err instanceof Error ? err.message : String(err),
+    });
+    exitCode = 1;
+  }
+  try {
+    rateLimitStore?.close();
+    await redis?.close();
+  } catch (err) {
+    logServiceEvent("error", serviceName, "redis_close_error", {
       message: err instanceof Error ? err.message : String(err),
     });
     exitCode = 1;

@@ -1,5 +1,6 @@
 import type { FastifyReply } from "fastify";
 import { advisoryLock, type Database } from "./database.js";
+import type { RedisClient } from "./redis.js";
 
 export interface RateLimitPolicy {
   burst: number;
@@ -171,6 +172,90 @@ export class PostgresRateLimitStore implements RateLimitStore {
         resetSeconds: Math.max(1, Math.ceil((nextAt - now) / 1000)),
       };
     });
+  }
+}
+
+const REDIS_GCRA_LUA = [
+  "local t = redis.call('TIME')",
+  "local now = (tonumber(t[1]) * 1000) + math.floor(tonumber(t[2]) / 1000)",
+  "local burst = tonumber(ARGV[1])",
+  "local interval = 1000.0 / tonumber(ARGV[2])",
+  "local windowMs = (burst - 1) * interval",
+  "local cur = tonumber(redis.call('GET', KEYS[1])) or now",
+  "local availableAt = cur - windowMs",
+  "if now < availableAt then",
+  "  local retry = math.max(1, math.ceil((availableAt - now) / 1000))",
+  "  local reset = math.max(1, math.ceil((cur - now) / 1000))",
+  "  return {0, retry, 0, reset}",
+  "end",
+  "local nextAt = math.max(now, cur) + interval",
+  "local ttlMs = math.max(5000, math.ceil(nextAt - now) + 5000)",
+  "redis.call('SET', KEYS[1], string.format('%.3f', nextAt), 'PX', ttlMs)",
+  "local used = math.ceil((nextAt - now) / interval)",
+  "local rem = math.max(0, burst - used)",
+  "local reset = math.max(1, math.ceil((nextAt - now) / 1000))",
+  "return {1, 0, rem, reset}",
+].join("\n");
+
+export class RedisRateLimitStore implements RateLimitStore {
+  private readonly fallback: MemoryRateLimitStore;
+  private readonly keyPrefix: string;
+  private readonly failClosed: boolean;
+
+  constructor(
+    private readonly redis: RedisClient,
+    options: {
+      keyPrefix?: string;
+      fallbackCapacity?: number;
+      failClosed?: boolean;
+    } = {},
+  ) {
+    this.keyPrefix = options.keyPrefix ?? "pg:rl:";
+    this.fallback = new MemoryRateLimitStore(options.fallbackCapacity ?? 10_000);
+    this.failClosed = options.failClosed ?? false;
+  }
+
+  async take(
+    key: string,
+    policy: RateLimitPolicy,
+    now?: number,
+  ): Promise<RateLimitResult> {
+    try {
+      const raw = await this.redis.eval<unknown[]>(
+        REDIS_GCRA_LUA,
+        [`${this.keyPrefix}${key}`],
+        [policy.burst, policy.perSecond],
+      );
+      if (Array.isArray(raw) && raw.length >= 4) {
+        return {
+          allowed: Number(raw[0]) === 1,
+          retryAfterSeconds: Number(raw[1]),
+          limit: policy.burst,
+          remaining: Number(raw[2]),
+          resetSeconds: Number(raw[3]),
+        };
+      }
+      throw new Error("Unexpected GCRA Lua reply");
+    } catch {
+      if (this.failClosed) {
+        return {
+          allowed: false,
+          retryAfterSeconds: 1,
+          limit: policy.burst,
+          remaining: 0,
+          resetSeconds: 1,
+        };
+      }
+      const reduced: RateLimitPolicy = {
+        burst: Math.max(1, Math.ceil(policy.burst / 4)),
+        perSecond: Math.max(0.1, policy.perSecond / 4),
+      };
+      return this.fallback.take(key, reduced, now);
+    }
+  }
+
+  close(): void {
+    this.fallback.close();
   }
 }
 

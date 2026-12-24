@@ -323,7 +323,7 @@ test("field-level aria-invalid scopes INVALID_BIRTH_DATE exclusively to DOB and 
   assert.ok(layoutCss.includes(':root[data-theme="light"] .auth-inline-error'));
 });
 
-test("signup enforces 6-120 year birth date range in validation and date input bounds", () => {
+test("signup enforces 13-120 year birth date range in validation and date input bounds", () => {
   const now = new Date();
   const y = now.getUTCFullYear();
   const m = now.getUTCMonth() + 1;
@@ -336,8 +336,8 @@ test("signup enforces 6-120 year birth date range in validation and date input b
   const todayIso = formatIso(y, m, d);
   const tomorrow = new Date(Date.UTC(y, m - 1, d + 1));
   const tomorrowIso = tomorrow.toISOString().slice(0, 10);
-  const fiveYearsAgoIso = formatIso(y - 5, m, d);
-  const sixYearsAgoIso = formatIso(y - 6, m, d);
+  const twelveYearsAgoIso = formatIso(y - 12, m, d);
+  const thirteenYearsAgoIso = formatIso(y - 13, m, d);
   const twentyFiveYearsAgoIso = formatIso(y - 25, m, d);
   const oneTwentyYearsAgoIso = formatIso(y - 120, m, d);
   const oneTwentyOneYearsAgoIso = formatIso(y - 121, m, d);
@@ -350,7 +350,7 @@ test("signup enforces 6-120 year birth date range in validation and date input b
     confirmPassword: "secure-password-1",
   };
 
-  for (const rejectedDob of [todayIso, tomorrowIso, fiveYearsAgoIso, oneTwentyOneYearsAgoIso]) {
+  for (const rejectedDob of [todayIso, tomorrowIso, twelveYearsAgoIso, oneTwentyOneYearsAgoIso]) {
     assert.equal(
       getAuthSubmitValidationError({ ...basePayload, dateOfBirth: rejectedDob }),
       "INVALID_BIRTH_DATE",
@@ -358,7 +358,7 @@ test("signup enforces 6-120 year birth date range in validation and date input b
     );
   }
 
-  for (const acceptedDob of [sixYearsAgoIso, "2015-01-01", twentyFiveYearsAgoIso, oneTwentyYearsAgoIso]) {
+  for (const acceptedDob of [thirteenYearsAgoIso, "2012-01-01", twentyFiveYearsAgoIso, oneTwentyYearsAgoIso]) {
     assert.equal(
       getAuthSubmitValidationError({ ...basePayload, dateOfBirth: acceptedDob }),
       null,
@@ -376,5 +376,5 @@ test("signup enforces 6-120 year birth date range in validation and date input b
   const dateInputMatch = html.match(/<input[^>]*type="date"[^>]*>/);
   assert.ok(dateInputMatch);
   assert.ok(dateInputMatch[0].includes(`min="${oneTwentyYearsAgoIso}"`));
-  assert.ok(dateInputMatch[0].includes(`max="${sixYearsAgoIso}"`));
+  assert.ok(dateInputMatch[0].includes(`max="${thirteenYearsAgoIso}"`));
 });

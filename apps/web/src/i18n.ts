@@ -114,7 +114,15 @@ const copy = {
     noCourse: "Chưa đăng ký khóa học.",
     clearTutor: "Xóa lịch sử trợ giúp",
     ageNotice:
-      "Ngày sinh do bạn tự khai báo. Hiện không yêu cầu xác minh tuổi.",
+      "Người học từ 13 đến 120 tuổi có thể tự học; tính năng luyện 1:1 cộng đồng dành cho người từ 16 tuổi trở lên. Ngày sinh do bạn tự khai báo.",
+    dobAgeRangeHint: "Độ tuổi đăng ký: 13–120 tuổi (luyện 1:1 yêu cầu từ 16 tuổi).",
+    communityAgeRestrictedTitle:
+      "Luyện tập 1:1 dành cho người học từ 16 tuổi trở lên",
+    communityAgeRestrictedBody:
+      "Tài khoản từ 13 đến 15 tuổi không tham gia ghép cặp hoặc phòng 1:1 để bảo vệ an toàn cộng đồng. Bạn vẫn có thể học đầy đủ các khóa tự học, Thư viện học liệu (Vault) và ôn tập SRS.",
+    communityGoCourses: "Khóa học tự học",
+    communityGoVault: "Thư viện học liệu (Vault)",
+    communityGoSrs: "Ôn tập thẻ SRS",
     languages: "Ngôn ngữ & xuất bản",
     content: "Quản lý giáo trình",
     moderation: "Báo cáo & điều tra",
@@ -251,7 +259,15 @@ const copy = {
     noCourse: "No enrolled courses yet.",
     clearTutor: "Delete help history",
     ageNotice:
-      "You declare your date of birth. Age verification is not required at this stage.",
+      "Learners aged 13–120 can use self-study; 1:1 community rooms require age 16+. Date of birth is self-declared.",
+    dobAgeRangeHint: "Signup age range: 13–120 years (1:1 community requires 16+).",
+    communityAgeRestrictedTitle:
+      "1:1 practice is available for learners aged 16 and older",
+    communityAgeRestrictedBody:
+      "Accounts aged 13 to 15 cannot join 1:1 matchmaking or live rooms for community safety. All self-study courses, the Learning Vault, and SRS reviews remain fully available.",
+    communityGoCourses: "Self-study Courses",
+    communityGoVault: "Learning Vault",
+    communityGoSrs: "SRS Review Deck",
     languages: "Languages & publication",
     content: "Curriculum management",
     moderation: "Reports & investigation",
@@ -383,7 +399,14 @@ const copy = {
     memory: "回忆学过的词语",
     noCourse: "尚未报名课程。",
     clearTutor: "删除帮助记录",
-    ageNotice: "出生日期由您自行填写，现阶段无需年龄验证。",
+    ageNotice: "13至120岁学员可使用自学功能；1对1社区练习室限16岁及以上使用。出生日期由您自行填写。",
+    dobAgeRangeHint: "注册年龄范围：13–120岁（1对1社区练习室需满16岁）。",
+    communityAgeRestrictedTitle: "1对1练习仅面向16岁及以上学员开放",
+    communityAgeRestrictedBody:
+      "为保障社区安全，13至15岁学员暂不可参与1对1匹配或实时练习室。您仍可正常使用全部自学课程、资料库（Vault）和SRS复习。",
+    communityGoCourses: "前往自学课程",
+    communityGoVault: "打开资料库（Vault）",
+    communityGoSrs: "前往SRS复习",
     languages: "语言与发布",
     content: "课程管理",
     moderation: "举报与调查",

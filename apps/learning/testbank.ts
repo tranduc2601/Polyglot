@@ -28,6 +28,7 @@ import {
 import {activeMockQuestions,gradedMockQuestions,visibleMockAnswers,mergeMockAnswers} from './mock-adaptive.js';
 import { evaluateMockSubjective } from "./mock-subjective-rubric.js";
 import { migrateStreaks, recordStreakActivity } from "./streak.js";
+import { isInternalCorpusEnabled } from "./vault.js";
 
 type Row = {
   progressStage?:number;
@@ -50,6 +51,8 @@ const iso = (date: Date | string) =>
   date instanceof Date ? date.toISOString() : new Date(date).toISOString();
 const invalid = () =>
   new AppError(400, "INVALID_INPUT", "Câu trả lời không hợp lệ.");
+const mockExamUnavailable = () =>
+  new AppError(503, "MOCK_EXAM_UNAVAILABLE", "Ngân hàng đề chưa sẵn sàng.");
 const publicQuestion = (
   question: CompiledTestbankForm["questions"][number],
 ): MockExamQuestion => ({
@@ -144,7 +147,9 @@ function validateAnswers(
 export async function createMockExamRepository(
   db: Database,
   store = createTestbankStore(),
+  options: { enabled?: boolean } = {},
 ) {
+  const isCorpusEnabled = () => options.enabled ?? isInternalCorpusEnabled();
   await migrateStreaks(db);
   await db.migrate(
     "learning-mock-exams-001",
@@ -259,9 +264,16 @@ export async function createMockExamRepository(
       await finish(tx, row, row.answers, "deadline", now);
   }
   return {
-    search: store.search,
-    summary: store.summary,
+    async search(query?: MockExamQuery) {
+      if (!isCorpusEnabled()) throw mockExamUnavailable();
+      return store.search(query);
+    },
+    async summary(id: string) {
+      if (!isCorpusEnabled()) throw mockExamUnavailable();
+      return store.summary(id);
+    },
     async issue(p: Principal, formId: string, command: IssueMockExam) {
+      if (!isCorpusEnabled()) throw mockExamUnavailable();
       const hasPrevious = (
         await db.query(
           "SELECT 1 FROM learning_mock_issue_commands WHERE user_id=$1 AND request_id=$2",
@@ -619,11 +631,12 @@ export async function registerTestbankRoutes(
   app: FastifyInstance,
   db: Database,
   secret: string,
-  options: { root?: string; errataPath?: string | null } = {},
+  options: { root?: string; errataPath?: string | null; enabled?: boolean } = {},
 ) {
   const repository = await createMockExamRepository(
     db,
     createTestbankStore(options),
+    { enabled: options.enabled },
   );
   app.addHook("onSend", async (request, reply, payload) => {
     if (/^\/v1\/mock-(?:exams|attempts)(?:[/?]|$)/.test(request.url))

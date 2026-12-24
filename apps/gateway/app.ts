@@ -14,7 +14,8 @@ import {
 import type { User } from "../../packages/contracts/index.js";
 import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
 import { installGatewayShield, normalizePath } from "./shield.js";
-import type { RateLimitStore } from "../../packages/runtime/rate-limit.js";
+import { RedisRateLimitStore, type RateLimitStore } from "../../packages/runtime/rate-limit.js";
+import type { RedisClient } from "../../packages/runtime/redis.js";
 import { gatewayFingerprint } from "./fingerprint.js";
 import { CircuitBreaker, resilientFetch } from "../../packages/runtime/resilience.js";
 import { getTraceHeaders } from "../../packages/runtime/observability.js";
@@ -86,6 +87,7 @@ export function createGatewayApp(options: {
   breakerCooldownMs?: number;
   statusCacheTtlMs?: number;
   rateLimitStore?: RateLimitStore;
+  redis?: RedisClient | null;
 }) {
   const requireMetricsKey =
     options.internalMetricsAuth ??
@@ -133,11 +135,17 @@ export function createGatewayApp(options: {
     }
     activeSseControllers.clear();
   };
+  const ownedRateLimitStore =
+    !options.rateLimitStore && options.redis
+      ? new RedisRateLimitStore(options.redis)
+      : undefined;
+  const activeRateLimitStore = options.rateLimitStore ?? ownedRateLimitStore;
   app.addHook("preClose", async () => {
     abortActiveSse();
   });
   app.addHook("onClose", async () => {
     abortActiveSse();
+    ownedRateLimitStore?.close();
   });
   const contexts = new WeakMap<FastifyRequest, ReturnType<typeof gatewayFingerprint>>();
   const verifiedSessions = new WeakMap<
@@ -160,7 +168,7 @@ export function createGatewayApp(options: {
       contexts.set(request, gatewayFingerprint(options.secret, request.ip, request.headers.cookie, options.secureCookies ?? false));
   });
   const shield = installGatewayShield(app, {
-    ...(options.rateLimitStore ? { rateLimitStore: options.rateLimitStore } : {}),
+    ...(activeRateLimitStore ? { rateLimitStore: activeRateLimitStore } : {}),
     verifySession: async (request) => {
       const token = sessionToken(request.headers.cookie);
       if (!token || !options.services.identity) return false;
@@ -179,12 +187,17 @@ export function createGatewayApp(options: {
         });
         if (response.status !== 200) return false;
         const payload = (await response.json()) as RemoteResponse;
-        const data = payload?.data as { principal?: { userId?: unknown; sessionId?: unknown }; user?: unknown } | undefined;
+        const data = payload?.data as {
+          principal?: { userId?: unknown; sessionId?: unknown; communityEligible?: unknown };
+          user?: unknown;
+        } | undefined;
         if (
           typeof data?.principal?.userId !== "string" ||
           !data.principal.userId ||
           typeof data?.principal?.sessionId !== "string" ||
-          !data.principal.sessionId
+          !data.principal.sessionId ||
+          (data.principal.communityEligible !== undefined &&
+            typeof data.principal.communityEligible !== "boolean")
         ) {
           return false;
         }

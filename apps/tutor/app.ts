@@ -21,7 +21,8 @@ import type {
 } from "../../packages/contracts/index.js";
 import type { StudyPlan } from "../../packages/contracts/study-plan.js";
 import type { AssistantCourseContext } from "./scoped-guides.js";
-import { FairScheduler } from "./scheduler.js";
+import type { RedisClient } from "../../packages/runtime/redis.js";
+import { FairScheduler, RedisAccountLease } from "./scheduler.js";
 import type { TutorProvider } from "./providers.js";
 import {
   createPronunciationProvider,
@@ -76,6 +77,7 @@ export async function createTutorApp(options: {
   speechProvider?: SpeechProvider;
   captionProviders?: CaptionProviders;
   pronunciationProvider?: PronunciationProvider;
+  redis?: RedisClient | null;
 }) {
   const { db, secret } = options;
   const app = createService("tutor", db, 262144, { internalSecret: secret, requestTimeout: 32000 });
@@ -85,8 +87,17 @@ export async function createTutorApp(options: {
     options.authorize ?? identityValidator(secret, options.services?.identity),
   );
   const provider = options.provider ?? (await createTutorProvider(db));
-  const scheduler = new FairScheduler(provider?.kind === "local" ? 1 : 2, 4);
-  const pronunciationScheduler = new FairScheduler(2, 4);
+  const accountLease = options.redis
+    ? new RedisAccountLease(options.redis)
+    : undefined;
+  const scheduler = new FairScheduler(provider?.kind === "local" ? 1 : 2, 4, {
+    scope: "tutor-help",
+    accountLease,
+  });
+  const pronunciationScheduler = new FairScheduler(2, 4, {
+    scope: "tutor-pron",
+    accountLease,
+  });
   const library = await createLibrary(db);
   let failures = 0,
     openUntil = 0,
@@ -433,6 +444,8 @@ export async function createTutorApp(options: {
     access: communityCaptionAccess(options.services?.community, secret),
     speech: captions.speech,
     translate: captions.translate,
+    redis: options.redis,
+    accountLease,
   });
   const speaking = await registerSpeaking(app, {
     db,
@@ -440,6 +453,8 @@ export async function createTutorApp(options: {
     provider: speechProvider,
     lesson: context.lesson,
     allowHelp,
+    redis: options.redis,
+    accountLease,
   });
   app.get("/v1/capabilities", async (req) => {
     principalOf(req, secret);

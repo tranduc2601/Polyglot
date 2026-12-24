@@ -43,6 +43,14 @@ import {
   type ObservabilityMetricsProviders,
 } from "./observability.js";
 
+const RUNTIME_ERROR_MESSAGES: Record<string, readonly [string, string, string]> = {
+  COMMUNITY_AGE_RESTRICTED: [
+    "Tính năng ghép cặp và phòng 1:1 chỉ dành cho người học từ 16 tuổi trở lên. Bạn vẫn có thể học các khóa tự học, Thư viện và SRS.",
+    "1:1 practice rooms and matchmaking are available for learners aged 16 and older. Self-study courses, Vault, and SRS remain available.",
+    "1对1练习室和匹配功能仅限16岁及以上学员使用。您仍可正常使用自学课程、资料库和SRS复习。",
+  ],
+};
+
 export interface ServiceOptions {
   trustProxy?: FastifyServerOptions["trustProxy"];
   readinessCheck?: () => Promise<void>;
@@ -165,10 +173,12 @@ export function createService(
           "request rejected",
         );
       }
+      const runtimeMessage =
+        RUNTIME_ERROR_MESSAGES[error.code]?.[{ vi: 0, en: 1, zh: 2 }[locale]];
       return reply.status(error.status).send({
         error: {
           code: error.code,
-          message: errorMessage(error.code, locale),
+          message: runtimeMessage ?? errorMessage(error.code, locale),
           requestId: request.id,
           ...error.details,
         },
@@ -611,7 +621,8 @@ export function identityValidator(
         verified.principal.sessionId === p.sessionId &&
         verified.principal.role === p.role &&
         verified.principal.ianaTimezone === p.ianaTimezone &&
-        verified.principal.timezoneRevision === p.timezoneRevision
+        verified.principal.timezoneRevision === p.timezoneRevision &&
+        verified.principal.communityEligible === p.communityEligible
       ) {
         if (consumedProofs.size >= 1024) pruneExpiredProofs(nowMs);
         if (!consumedProofs.has(verified.proof.jti) && consumedProofs.size < MAX_CONSUMED_PROOFS) {
@@ -625,7 +636,7 @@ export function identityValidator(
         }
       }
     }
-    const key = `${p.sessionId}:${p.userId}:${p.role}`;
+    const key = `${p.sessionId}:${p.userId}:${p.role}:${p.communityEligible ?? ""}`;
     let pending = inflight.get(key);
     if (!pending) {
       pending = (async () => {

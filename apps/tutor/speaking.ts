@@ -15,7 +15,12 @@ import {
   recognizedComparison,
 } from "../../packages/contracts/speaking-feedback.js";
 import { workFeedback } from "../../packages/runtime/work-feedback.js";
-import { FairScheduler } from "./scheduler.js";
+import type { RedisClient } from "../../packages/runtime/redis.js";
+import {
+  FairScheduler,
+  RedisAccountLease,
+  type DistributedAccountLease,
+} from "./scheduler.js";
 import type { SpeechProvider } from "./local-speech.js";
 
 export async function registerSpeaking(
@@ -30,10 +35,18 @@ export async function registerSpeaking(
       version?: number,
     ): Promise<Lesson>;
     allowHelp(p: Principal, signal?: AbortSignal): Promise<void>;
+    redis?: RedisClient | null;
+    accountLease?: DistributedAccountLease;
   },
 ) {
   const { db, secret } = options;
-  const scheduler = new FairScheduler(1, 4);
+  const accountLease =
+    options.accountLease ??
+    (options.redis ? new RedisAccountLease(options.redis) : undefined);
+  const scheduler = new FairScheduler(1, 4, {
+    scope: "tutor-speak",
+    accountLease,
+  });
   let nextRatePrune = 0;
   await db.migrate(
     "tutor-speaking-001",

@@ -15,7 +15,12 @@ import { mediaIceOptionsFromEnv } from "./media-ice.js";
 import type { RankingPreferenceInput } from "../../packages/contracts/ranking.js";
 import { createCommunityObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
-import { createRealtimeHub } from "../../packages/runtime/realtime-webhooks.js";
+import {
+  createRealtimeHub,
+  RedisRealtimeAdapter,
+  type RealtimeFanoutAdapter,
+} from "../../packages/runtime/realtime-webhooks.js";
+import type { RedisClient } from "../../packages/runtime/redis.js";
 import { createFeatureFlags } from "../../packages/runtime/feature-flags.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
@@ -29,6 +34,8 @@ export async function createCommunityApp({
   secret,
   services,
   authorize,
+  redis,
+  realtimeAdapter,
   examObservations = { enabled: process.env.EXAM_OBSERVATIONS_ENABLED === "1" },
   media = { enabled: process.env.COMMUNITY_MEDIA_ENABLED === "1" },
 }: {
@@ -36,18 +43,22 @@ export async function createCommunityApp({
   secret: string;
   services?: Record<string, string>;
   authorize?: PrincipalValidator;
+  redis?: RedisClient | null;
+  realtimeAdapter?: RealtimeFanoutAdapter;
   examObservations?: { enabled: boolean };
   media?: CommunityMediaOptions;
 }) {
   const ice = media.enabled
     ? (media.ice ?? mediaIceOptionsFromEnv())
     : undefined;
+  const adapter =
+    realtimeAdapter ?? (redis ? new RedisRealtimeAdapter(redis) : undefined);
   const r = await createCommunityRepository(db),
     app = createService("community", db, 262144, { internalSecret: secret }),
     featureFlags = createFeatureFlags({ db }),
-    realtimeHub = createRealtimeHub();
+    realtimeHub = createRealtimeHub(adapter ? { adapter } : {});
   app.addHook("onClose", async () => {
-    realtimeHub.close();
+    await realtimeHub.close();
   });
   const uuid = { type: "string", format: "uuid" };
   const mediaStore = media.enabled
@@ -67,6 +78,21 @@ export async function createCommunityApp({
     secret,
     authorize ?? identityValidator(secret, services?.identity),
   );
+  const COMMUNITY_PEER_ROUTE_RE =
+    /^\/v1\/(?:matchmaking|matches|rooms|media)(?:\/|$)/;
+  app.addHook("preHandler", async (req) => {
+    const routePath =
+      req.routeOptions?.url ?? (req.url ?? "").split("?")[0] ?? "";
+    if (!COMMUNITY_PEER_ROUTE_RE.test(routePath)) return;
+    const principal = principalOf(req, secret);
+    if (principal.communityEligible === false) {
+      throw new AppError(
+        403,
+        "COMMUNITY_AGE_RESTRICTED",
+        "1:1 community features require age 16 or older.",
+      );
+    }
+  });
   registerCommunityMediaRoutes(app, secret, async () => mediaStore, ice);
   const observationSchema =
     examObservations.enabled || (await hasMigration(db, "community-004"));
@@ -181,7 +207,7 @@ export async function createCommunityApp({
     },
     async (req) => {
       const sent = await r.send(principalOf(req, secret), req.params.id, req.body);
-      realtimeHub.broadcast(`room:${req.params.id}`, "room_message", sent);
+      await realtimeHub.broadcast(`room:${req.params.id}`, "room_message", sent);
       return { data: sent };
     },
   );
@@ -209,7 +235,7 @@ export async function createCommunityApp({
       const afterSeq = req.query.after ? Number(req.query.after) : 0;
       const accept = String(req.headers.accept ?? "");
       if (req.query.mode === "sse" || accept.includes("text/event-stream")) {
-        realtimeHub.attachSseStream(req, reply, {
+        await realtimeHub.attachSseStream(req, reply, {
           channel: `room:${req.params.id}`,
           userId: principal.userId,
           afterSeq,

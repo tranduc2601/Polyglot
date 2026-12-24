@@ -136,7 +136,7 @@ test("identity: self-declared birth date is validated, persisted and never becom
       payload: {
         ...base,
         email: "self-declared-younger@example.invalid",
-        dateOfBirth: "2015-01-01",
+        dateOfBirth: "2012-01-01",
       },
     });
     assert.equal(younger.statusCode, 201);

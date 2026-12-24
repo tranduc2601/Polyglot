@@ -7,7 +7,10 @@ import {
   type Database,
 } from "../../packages/runtime/database.js";
 import { utcDayKey } from "../../packages/runtime/iana-timezone.js";
-import { createAppCache } from "../../packages/runtime/cache.js";
+import {
+  createAppCache,
+  createCacheStoreFromEnv,
+} from "../../packages/runtime/cache.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
   executeExternalIdempotent,
@@ -50,7 +53,7 @@ import type { ContentLesson } from "./content.js";
 import type { IssueCheckpoint } from "../../packages/contracts/course-checkpoint.js";
 import { createLearningObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
-import { createVaultStore, registerVaultRoutes } from "./vault.js";
+import { createVaultStore, isInternalCorpusEnabled, registerVaultRoutes } from "./vault.js";
 import { registerVaultProgressRoutes } from "./vault-progress.js";
 import {
   registerPlacementEvidence,
@@ -80,6 +83,7 @@ export async function createLearningApp({
   examObservations = { enabled: process.env.EXAM_OBSERVATIONS_ENABLED === "1" },
   placement = { fourSkills: true },
   zeroStart = { enabled: process.env.ZERO_START_BOOT_ENABLED === "1" },
+  internalCorpus = { enabled: isInternalCorpusEnabled() },
   testbank = {},
 }: {
   db: Database;
@@ -95,6 +99,7 @@ export async function createLearningApp({
     pronunciation?: PlacementPronunciation;
   };
   zeroStart?: { enabled: boolean };
+  internalCorpus?: { enabled: boolean };
   testbank?: { root?: string; errataPath?: string | null };
 }) {
   const readClient = readClientOf(db);
@@ -110,21 +115,37 @@ export async function createLearningApp({
   void preloadWritingCharacterIndex();
   const work = await createProductiveWorkRepository(db);
   await migrateIdempotencyStore(db);
-  const catalogCache = createAppCache({ name: "learning-catalog", maxEntries: 256, defaultTtlMs: 30_000 });
+  const catalogCache = createAppCache({
+    name: "learning-catalog",
+    maxEntries: 256,
+    defaultTtlMs: 30_000,
+    store: createCacheStoreFromEnv({
+      name: "learning-catalog",
+      maxEntries: 256,
+      defaultTtlMs: 30_000,
+    }),
+  });
   const app = createService("learning", db, 262144, {
     internalSecret: secret,
     requestTimeout: 22000,
     metricsProviders: { caches: () => [catalogCache.stats()] },
+  });
+  app.addHook("onClose", async () => {
+    await catalogCache.close();
   });
   authorizeRequests(
     app,
     secret,
     authorize ?? identityValidator(secret, services?.identity),
   );
-  await registerTestbankRoutes(app, db, secret, testbank);
-  const vaultStore = createVaultStore();
+  await registerTestbankRoutes(app, db, secret, {
+    ...testbank,
+    enabled: internalCorpus.enabled,
+  });
+  const vaultStore = createVaultStore({ enabled: internalCorpus.enabled });
   await registerVaultProgressRoutes(app, db, secret, vaultStore);
   registerVaultRoutes(app, secret, vaultStore, {
+    enabled: internalCorpus.enabled,
     isSourceLockedForUser: async (userId, sourceHash) => {
       const active = await db.query(
         `SELECT 1 FROM learning_mock_attempts

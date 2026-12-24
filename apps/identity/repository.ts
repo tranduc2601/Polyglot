@@ -9,7 +9,7 @@ import {
   type Principal,
 } from "../../packages/runtime/security.js";
 import type { User, ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
-import { isValidBirthDate } from "../../packages/contracts/age.js";
+import { isEligibleForCommunity, isValidBirthDate } from "../../packages/contracts/age.js";
 
 import { ianaTimezone } from "../../packages/runtime/iana-timezone.js";
 
@@ -128,6 +128,7 @@ export async function createIdentityRepository(
     sessionId,
     ianaTimezone: row.timezone,
     timezoneRevision: row.timezone_revision,
+    communityEligible: isEligibleForCommunity(row.date_of_birth),
   });
   async function inspect(token: string) {
     const result = await db.query<UserRow & { session_id: string }>(

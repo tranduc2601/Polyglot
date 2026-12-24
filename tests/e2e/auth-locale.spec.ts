@@ -65,7 +65,7 @@ for (const copy of [
       await page
         .getByLabel(copy.confirmPassword, { exact: true })
         .fill("long-test-password");
-      await page.getByLabel(copy.birth, { exact: true }).fill("2015-01-01");
+      await page.getByLabel(copy.birth, { exact: true }).fill("2012-01-01");
     }
     await fill();
     await page.getByLabel(copy.password, { exact: true }).fill("short");
@@ -84,7 +84,7 @@ for (const copy of [
       .getByRole("button", { name: copy.register, exact: true })
       .click();
     await expect(page.getByRole("alert")).toHaveText(copy.invalidBirth);
-    await page.getByLabel(copy.birth, { exact: true }).fill("2015-01-01");
+    await page.getByLabel(copy.birth, { exact: true }).fill("2012-01-01");
     await page
       .getByRole("button", { name: copy.register, exact: true })
       .click();
@@ -92,7 +92,7 @@ for (const copy of [
       page.getByRole("button", { name: copy.courses, exact: true }),
     ).toBeVisible();
     const current = (await (await page.request.get("/api/v1/me")).json()).data;
-    expect(current.dateOfBirth).toBe("2015-01-01");
+    expect(current.dateOfBirth).toBe("2012-01-01");
     expect(current.ageAssurance).toBe("unverified");
     await page.getByRole("button", { name: copy.logout, exact: true }).click();
     await page.getByRole("button", { name: copy.create, exact: true }).click();

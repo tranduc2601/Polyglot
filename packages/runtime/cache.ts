@@ -1,4 +1,13 @@
+import { randomUUID } from "node:crypto";
+import type { RedisClient } from "./redis.js";
 import { BoundedLruCache } from "./runtime-safety.js";
+import { readSecretEnv } from "./secrets.js";
+
+export interface CacheInvalidationMessage {
+  op: "key" | "tag" | "prefix" | "clear";
+  target?: string;
+  origin?: string;
+}
 
 export interface CacheStoreAdapter {
   get<T>(key: string): Promise<T | undefined> | T | undefined;
@@ -13,6 +22,11 @@ export interface CacheStoreAdapter {
   deleteByPrefix?(prefix: string): Promise<number> | number;
   clear(): Promise<void> | void;
   size?(): number;
+  onRemoteInvalidate?(
+    listener: (msg: CacheInvalidationMessage) => void,
+  ): () => void;
+  ready?(): Promise<void>;
+  close?(): Promise<void> | void;
 }
 
 export type ExternalCacheStoreFactory = (options: {
@@ -126,6 +140,218 @@ export class MemoryCacheStore implements CacheStoreAdapter {
   }
 }
 
+const REDIS_CACHE_DELETE_TAG_LUA = [
+  "local members = redis.call('SMEMBERS', KEYS[1])",
+  "local deleted = 0",
+  "for i = 1, #members do",
+  "  deleted = deleted + redis.call('UNLINK', ARGV[1] .. members[i])",
+  "end",
+  "redis.call('UNLINK', KEYS[1])",
+  "redis.call('PUBLISH', KEYS[2], ARGV[2])",
+  "return deleted",
+].join("\n");
+
+function escapeScanGlob(value: string): string {
+  return value.replace(/[\\*?\[\]]/g, (ch) => `\\${ch}`);
+}
+
+export class RedisCacheStore implements CacheStoreAdapter {
+  private readonly name: string;
+  private readonly keyPrefix: string;
+  private readonly tagPrefix: string;
+  private readonly invChannel: string;
+  private readonly originId = randomUUID();
+  private readonly listeners = new Set<(msg: CacheInvalidationMessage) => void>();
+  private subClient: RedisClient | null = null;
+  private subReady: Promise<void> | null = null;
+  private closed = false;
+
+  constructor(
+    private readonly redis: RedisClient,
+    options: { name?: string; defaultTtlMs?: number } = {},
+  ) {
+    this.name = options.name ?? "app";
+    this.keyPrefix = `pg:cache:${this.name}:k:`;
+    this.tagPrefix = `pg:cache:${this.name}:t:`;
+    this.invChannel = `pg:cache:${this.name}:inv`;
+  }
+
+  async get<T>(key: string): Promise<T | undefined> {
+    try {
+      const raw = await this.redis.cmd<string | null>("GET", `${this.keyPrefix}${key}`);
+      if (raw === null || raw === undefined) return undefined;
+      return JSON.parse(raw) as T;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async set<T>(
+    key: string,
+    value: T,
+    ttlMs: number,
+    tags?: readonly string[],
+  ): Promise<void> {
+    try {
+      const ms = Math.max(1, Math.trunc(ttlMs));
+      const payload = JSON.stringify(value);
+      const cmds: (string | number)[][] = [
+        ["SET", `${this.keyPrefix}${key}`, payload, "PX", ms],
+      ];
+      if (tags && tags.length > 0) {
+        const tagTtl = ms + 5000;
+        for (const tag of new Set(tags)) {
+          const tagKey = `${this.tagPrefix}${tag}`;
+          cmds.push(["SADD", tagKey, key]);
+          cmds.push(["PEXPIRE", tagKey, tagTtl]);
+        }
+      }
+      await this.redis.pipeline(cmds);
+    } catch {
+      return;
+    }
+  }
+
+  async delete(key: string): Promise<boolean> {
+    try {
+      const removed = Number(
+        await this.redis.cmd<number>("UNLINK", `${this.keyPrefix}${key}`),
+      );
+      await this.publishInvalidation({ op: "key", target: key });
+      return removed > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  async deleteByTag(tag: string): Promise<number> {
+    try {
+      const payload = JSON.stringify({
+        op: "tag",
+        target: tag,
+        origin: this.originId,
+      });
+      const removed = await this.redis.eval<number>(
+        REDIS_CACHE_DELETE_TAG_LUA,
+        [`${this.tagPrefix}${tag}`, this.invChannel],
+        [this.keyPrefix, payload],
+      );
+      return Number(removed ?? 0);
+    } catch {
+      return 0;
+    }
+  }
+
+  async deleteByPrefix(prefix: string): Promise<number> {
+    try {
+      const removed = await this.scanAndUnlink(
+        `${this.keyPrefix}${escapeScanGlob(prefix)}*`,
+      );
+      await this.publishInvalidation({ op: "prefix", target: prefix });
+      return removed;
+    } catch {
+      return 0;
+    }
+  }
+
+  async clear(): Promise<void> {
+    try {
+      await this.scanAndUnlink(`pg:cache:${this.name}:*`);
+      await this.publishInvalidation({ op: "clear" });
+    } catch {
+      return;
+    }
+  }
+
+  onRemoteInvalidate(
+    listener: (msg: CacheInvalidationMessage) => void,
+  ): () => void {
+    this.listeners.add(listener);
+    if (!this.subClient && !this.closed) {
+      const client = this.redis.duplicate(`cache-inv-${this.name}`);
+      this.subClient = client;
+      this.subReady = client
+        .subscribe([this.invChannel], (_ch, payload) => {
+          this.handleInvalidation(payload);
+        })
+        .catch(() => {});
+    }
+    let active = true;
+    return () => {
+      if (!active) return;
+      active = false;
+      this.listeners.delete(listener);
+      if (this.listeners.size === 0 && this.subClient) {
+        const client = this.subClient;
+        this.subClient = null;
+        this.subReady = null;
+        void client.unsubscribe([this.invChannel]).catch(() => {}).finally(() => {
+          void client.close().catch(() => {});
+        });
+      }
+    };
+  }
+
+  async ready(): Promise<void> {
+    if (this.subReady) await this.subReady;
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    this.listeners.clear();
+    const client = this.subClient;
+    this.subClient = null;
+    this.subReady = null;
+    if (client) {
+      await client.unsubscribe([this.invChannel]).catch(() => {});
+      await client.close().catch(() => {});
+    }
+  }
+
+  private async publishInvalidation(
+    msg: Omit<CacheInvalidationMessage, "origin">,
+  ): Promise<void> {
+    await this.redis.cmd(
+      "PUBLISH",
+      this.invChannel,
+      JSON.stringify({ ...msg, origin: this.originId }),
+    );
+  }
+
+  private handleInvalidation(payload: string): void {
+    try {
+      const msg = JSON.parse(payload) as CacheInvalidationMessage;
+      if (!msg || msg.origin === this.originId) return;
+      for (const fn of [...this.listeners]) fn(msg);
+    } catch {
+      return;
+    }
+  }
+
+  private async scanAndUnlink(matchPattern: string): Promise<number> {
+    let cursor = "0";
+    let removed = 0;
+    do {
+      const reply = await this.redis.cmd<[string, string[]]>(
+        "SCAN",
+        cursor,
+        "MATCH",
+        matchPattern,
+        "COUNT",
+        100,
+      );
+      if (!Array.isArray(reply) || reply.length < 2) break;
+      cursor = String(reply[0] ?? "0");
+      const keys = Array.isArray(reply[1]) ? reply[1] : [];
+      if (keys.length > 0) {
+        removed += Number(await this.redis.cmd<number>("UNLINK", ...keys));
+      }
+    } while (cursor !== "0");
+    return removed;
+  }
+}
+
 export function createCacheStoreFromEnv(
   options: {
     name?: string;
@@ -137,9 +363,16 @@ export function createCacheStoreFromEnv(
   const env = options.env ?? process.env;
   const maxEntries = options.maxEntries ?? 512;
   const defaultTtlMs = options.defaultTtlMs ?? 30_000;
-  const backend = (env.CACHE_BACKEND ?? "memory").toLowerCase();
-  if ((backend === "external" || backend === "redis" || backend === "valkey") && registeredExternalStoreFactory) {
-    return registeredExternalStoreFactory({
+  const rawBackend = env.CACHE_BACKEND?.trim().toLowerCase();
+  const hasRedisEnv = Boolean(readSecretEnv("REDIS_URL", { env }));
+  const useExternal =
+    registeredExternalStoreFactory !== null &&
+    (rawBackend === "external" ||
+      rawBackend === "redis" ||
+      rawBackend === "valkey" ||
+      (!rawBackend && hasRedisEnv));
+  if (useExternal) {
+    return registeredExternalStoreFactory!({
       name: options.name ?? "app",
       maxEntries,
       defaultTtlMs,
@@ -173,7 +406,7 @@ export interface AppCacheStats {
 export function createAppCache(options: AppCacheOptions = {}) {
   const name = options.name ?? "default";
   const defaultTtlMs = Math.max(1, Math.trunc(options.defaultTtlMs ?? 30_000));
-  const store =
+  const store: CacheStoreAdapter =
     options.store ??
     new MemoryCacheStore({
       maxEntries: options.maxEntries ?? 512,
@@ -193,6 +426,28 @@ export function createAppCache(options: AppCacheOptions = {}) {
   function bumpKeyEpoch(key: string): void {
     keyEpochs.set(key, (keyEpochs.get(key) ?? 0) + 1);
   }
+
+  const unsubRemote = store.onRemoteInvalidate?.((msg) => {
+    if (msg.op === "key" && msg.target) {
+      bumpKeyEpoch(msg.target);
+      inFlight.delete(msg.target);
+      invalidations += 1;
+    } else if (msg.op === "tag" && msg.target) {
+      tagEpochs.set(msg.target, (tagEpochs.get(msg.target) ?? 0) + 1);
+      inFlight.clear();
+      invalidations += 1;
+    } else if (msg.op === "prefix" && msg.target) {
+      globalEpoch += 1;
+      for (const k of inFlight.keys()) {
+        if (k.startsWith(msg.target)) inFlight.delete(k);
+      }
+      invalidations += 1;
+    } else if (msg.op === "clear") {
+      globalEpoch += 1;
+      inFlight.clear();
+      invalidations += 1;
+    }
+  });
 
   function snapshotEpochs(key: string, tags: readonly string[]) {
     return {
@@ -318,6 +573,15 @@ export function createAppCache(options: AppCacheOptions = {}) {
     };
   }
 
+  async function ready(): Promise<void> {
+    await store.ready?.();
+  }
+
+  async function close(): Promise<void> {
+    unsubRemote?.();
+    await store.close?.();
+  }
+
   return {
     get,
     set,
@@ -328,6 +592,8 @@ export function createAppCache(options: AppCacheOptions = {}) {
     invalidatePrefix,
     clear,
     stats,
+    ready,
+    close,
   };
 }
 

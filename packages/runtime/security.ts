@@ -21,6 +21,7 @@ export interface Principal {
   freshDevice?: boolean;
   ianaTimezone?: string;
   timezoneRevision?: number;
+  communityEligible?: boolean;
 }
 export interface SessionProof {
   jti: string;
@@ -93,7 +94,13 @@ const scryptAsync = async (
 };
 
 function sessionProofPayload(principal: Principal, jti: string, expMs: number): string {
-  return `polyglot-session-proof:v1:${jti}:${expMs}:${principal.userId}:${principal.sessionId}:${principal.role}:${principal.ianaTimezone ?? ""}:${principal.timezoneRevision ?? ""}`;
+  const eligibility =
+    principal.communityEligible === undefined
+      ? ""
+      : principal.communityEligible
+        ? "1"
+        : "0";
+  return `polyglot-session-proof:v2:${jti}:${expMs}:${principal.userId}:${principal.sessionId}:${principal.role}:${principal.ianaTimezone ?? ""}:${principal.timezoneRevision ?? ""}:${eligibility}`;
 }
 
 export function signSessionProof(
@@ -169,7 +176,19 @@ export function signAssertion(
 ): string {
   const body = Buffer.from(
     JSON.stringify({
-      ...principal,
+      userId: principal.userId,
+      role: principal.role,
+      sessionId: principal.sessionId,
+      ...(principal.deviceFingerprint ? { deviceFingerprint: principal.deviceFingerprint } : {}),
+      ...(principal.ipFingerprint ? { ipFingerprint: principal.ipFingerprint } : {}),
+      ...(principal.freshDevice === true ? { freshDevice: true } : {}),
+      ...(principal.ianaTimezone ? { ianaTimezone: principal.ianaTimezone } : {}),
+      ...(principal.timezoneRevision !== undefined
+        ? { timezoneRevision: principal.timezoneRevision }
+        : {}),
+      ...(typeof principal.communityEligible === "boolean"
+        ? { communityEligible: principal.communityEligible }
+        : {}),
       ...(options?.sessionProof ? { sp: options.sessionProof } : {}),
       iat: now,
       exp: now + 60,
@@ -249,7 +268,8 @@ export function verifyAssertion(
       [claims.deviceFingerprint, claims.ipFingerprint].some(value => value !== undefined && (typeof value !== "string" || !/^[a-f0-9]{64}$/.test(value))) ||
       (claims.freshDevice !== undefined && typeof claims.freshDevice !== "boolean") ||
       (claims.ianaTimezone !== undefined && (typeof claims.ianaTimezone !== "string" || claims.ianaTimezone.length > 80)) ||
-      (claims.timezoneRevision !== undefined && (!Number.isSafeInteger(claims.timezoneRevision) || Number(claims.timezoneRevision) < 0))
+      (claims.timezoneRevision !== undefined && (!Number.isSafeInteger(claims.timezoneRevision) || Number(claims.timezoneRevision) < 0)) ||
+      (claims.communityEligible !== undefined && typeof claims.communityEligible !== "boolean")
     )
       return null;
     return {
@@ -261,6 +281,7 @@ export function verifyAssertion(
       ...(claims.freshDevice === true ? { freshDevice: true } : {}),
       ...(claims.ianaTimezone ? { ianaTimezone: claims.ianaTimezone as string } : {}),
       ...(claims.timezoneRevision !== undefined ? { timezoneRevision: claims.timezoneRevision as number } : {}),
+      ...(typeof claims.communityEligible === "boolean" ? { communityEligible: claims.communityEligible } : {}),
     };
   } catch {
     return null;

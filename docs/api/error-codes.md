@@ -6,7 +6,7 @@ last_verified: 2026-12-19
 
 # Mã lỗi chuẩn, Rate Limit và Chiến lược Retry
 
-Mọi dịch vụ trong Polyglot Platform dùng chung error handler tại `packages/runtime/http.ts` và lớp `AppError` tại `packages/runtime/security.ts`. Tài liệu này ghi đầy đủ toàn bộ **204 mã `AppError`** thực tế trong mã nguồn (`apps/` và `packages/`) và được đối chiếu tự động hai chiều bởi `npm run docs:check`.
+Mọi dịch vụ trong Polyglot Platform dùng chung error handler tại `packages/runtime/http.ts` và lớp `AppError` tại `packages/runtime/security.ts`. Tài liệu này ghi đầy đủ toàn bộ **205 mã `AppError`** thực tế trong mã nguồn (`apps/` và `packages/`) và được đối chiếu tự động hai chiều bởi `npm run docs:check`.
 
 ## 1. Cấu trúc JSON lỗi thống nhất
 
@@ -30,7 +30,7 @@ Các trường tiêu chuẩn:
 - `fields` (chỉ có khi lỗi validation `400 INVALID_INPUT`): mảng tối đa 12 phần tử `{ "path": "email", "keyword": "format" }`.
 - Các trường mở rộng khác (ví dụ `retryAfterSeconds`, `cooldownUntil`, `reason`) được gộp thẳng từ `error.details`.
 
-## 2. Danh mục đầy đủ 204 mã lỗi `AppError`
+## 2. Danh mục đầy đủ 205 mã lỗi `AppError`
 
 ### 2.1. Nhóm `400` / `405` / `413` / `415` / `422` — Lỗi dữ liệu đầu vào (32 mã)
 
@@ -69,10 +69,11 @@ Các trường tiêu chuẩn:
 | `422` | `WORK_PRACTICE_INVALID` | `learning` | Bài tập này không hỗ trợ dữ liệu nét vẽ. | Không retry |
 | `400` | `WORK_REVIEW_INVALID` | `learning` | Hãy đánh giá đủ các tiêu chí của bài luyện. | Không retry |
 
-### 2.2. Nhóm `401` / `403` — Lỗi xác thực và phân quyền (11 mã)
+### 2.2. Nhóm `401` / `403` — Lỗi xác thực và phân quyền (12 mã)
 
 | HTTP | Mã lỗi (`code`) | Service nguồn | Ý nghĩa / Nguyên nhân | Chiến lược Retry |
 |---:|---|---|---|---|
+| `403` | `COMMUNITY_AGE_RESTRICTED` | `community` | Tính năng ghép cặp và phòng 1:1 chỉ dành cho người học từ 16 tuổi trở lên. Học cá nhân vẫn sử dụng được. | Không retry |
 | `403` | `COMMUNITY_RESTRICTED` | `community` | Quyền cộng đồng đang bị hạn chế. Học cá nhân vẫn sử dụng được. | Không retry |
 | `403` | `COURSE_ACCESS_REQUIRED` | `learning` | Hãy kiểm tra đầu vào ở trình độ phù hợp hoặc hoàn thành kiểm tra của khóa trước để mở bài học. | Không retry |
 | `403` | `EXAM_NO_HINTS` | `learning, tutor` | Không có trợ giúp trong lượt thi. | Không retry |

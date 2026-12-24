@@ -30,7 +30,10 @@ import { createIdentityRepository } from "./repository.js";
 import { createIdentityTokenStore } from "./tokens.js";
 import { createIdentityOAuthStore } from "./oauth.js";
 import { handleIdempotentRequest, migrateIdempotencyStore } from "../../packages/runtime/idempotency.js";
-import { createAppCache } from "../../packages/runtime/cache.js";
+import {
+  createAppCache,
+  createCacheStoreFromEnv,
+} from "../../packages/runtime/cache.js";
 import type { User, ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
 
@@ -79,10 +82,22 @@ export async function createIdentityApp({
     activeEncRing,
     oauthExchanger,
   );
-  const oauthCache = createAppCache({ name: "identity-oauth", maxEntries: 16, defaultTtlMs: 60_000 });
+  const oauthCache = createAppCache({
+    name: "identity-oauth",
+    maxEntries: 16,
+    defaultTtlMs: 60_000,
+    store: createCacheStoreFromEnv({
+      name: "identity-oauth",
+      maxEntries: 16,
+      defaultTtlMs: 60_000,
+    }),
+  });
   const app = createService("identity", db, 262144, {
     internalSecret: secret,
     metricsProviders: { caches: () => [oauthCache.stats()] },
+  });
+  app.addHook("onClose", async () => {
+    await oauthCache.close();
   });
   const authorizedUsers = new WeakMap<FastifyRequest, User>();
   const consumedIdentityProofs = new Map<string, number>();
@@ -124,7 +139,8 @@ export async function createIdentityApp({
         verified.principal.sessionId === p.sessionId &&
         verified.principal.role === p.role &&
         verified.principal.ianaTimezone === p.ianaTimezone &&
-        verified.principal.timezoneRevision === p.timezoneRevision
+        verified.principal.timezoneRevision === p.timezoneRevision &&
+        verified.principal.communityEligible === p.communityEligible
       ) {
         if (consumedIdentityProofs.size >= 512) pruneIdentityProofs(nowMs);
         if (
@@ -142,6 +158,9 @@ export async function createIdentityApp({
             role: verified.principal.role,
             ianaTimezone: verified.principal.ianaTimezone,
             timezoneRevision: verified.principal.timezoneRevision ?? 0,
+            ...(typeof verified.principal.communityEligible === "boolean"
+              ? { communityEligible: verified.principal.communityEligible }
+              : {}),
           };
         }
       }

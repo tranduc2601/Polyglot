@@ -1755,6 +1755,13 @@ function makeIndexedCatalog(
   };
 }
 
+export function isInternalCorpusEnabled(
+  envValue = process.env.POLYGLOT_INTERNAL_CORPUS_ENABLED,
+): boolean {
+  const normalized = envValue?.trim().toLowerCase();
+  return normalized !== "0" && normalized !== "false";
+}
+
 export function resolveDefaultVaultDir(
   moduleUrl: string | URL = import.meta.url,
   cwd = process.cwd(),
@@ -1777,16 +1784,25 @@ export function resolveDefaultVaultDir(
 }
 
 export function createVaultStore({
-  root = resolveDefaultVaultDir(),
+  root: initialRoot,
+  enabled,
+}: {
+  root?: string;
+  enabled?: boolean;
 } = {}) {
+  const isEnabled = () => enabled ?? isInternalCorpusEnabled();
+  let resolvedRoot = initialRoot;
+  const getRoot = () => (resolvedRoot ??= resolveDefaultVaultDir());
   let pending: Promise<IndexedCatalog> | undefined;
   const markdownCache = new Map<string, { value: string; bytes: number }>();
   let markdownCacheBytes = 0;
 
   async function catalog() {
+    if (!isEnabled()) throw unavailable();
     pending ??= (async (): Promise<IndexedCatalog> => {
-      const catPath = join(root, "catalog.json");
-      const cachePath = join(root, INDEX_CACHE_FILE);
+      const activeRoot = getRoot();
+      const catPath = join(activeRoot, "catalog.json");
+      const cachePath = join(activeRoot, INDEX_CACHE_FILE);
       const useDiskCache = process.env.POLYGLOT_VAULT_INDEX_CACHE !== "0";
       const catStat = await stat(catPath);
       const catalogMtimeMs = Math.trunc(catStat.mtimeMs);
@@ -2016,6 +2032,7 @@ export function createVaultStore({
   }
   return {
     async search(query: VaultQuery = {}): Promise<VaultPage> {
+      if (!isEnabled()) throw unavailable();
       const page = bounded(query.page, 1, 100000),
         pageSize = bounded(query.pageSize, 20, 100);
       if (
@@ -2270,11 +2287,13 @@ export function createVaultStore({
       };
     },
     async resource(id: string): Promise<VaultResourceDetail> {
+      if (!isEnabled()) throw unavailable();
       if (!VAULT_ID_RE.test(id)) throw missing();
       const data = await catalog(),
         item = data.byId.get(id);
       if (!item) throw missing();
       if (!VAULT_SOURCE_HASH_RE.test(item.sourceHash)) throw unavailable();
+      const root = getRoot();
       const docsRoot = resolve(root, "documents");
       const docPath = resolve(docsRoot, `${item.sourceHash}.md`);
       if (!docPath.startsWith(docsRoot + sep)) throw unavailable();
@@ -2347,8 +2366,10 @@ export function registerVaultRoutes(
   options: {
     isSourceLockedForUser?: (userId: string, sourceHash: string) => Promise<boolean>;
     concurrency?: { maxGlobal?: number; maxPerAccount?: number };
+    enabled?: boolean;
   } = {},
 ) {
+  const isEnabled = () => options.enabled ?? isInternalCorpusEnabled();
   const maxGlobal = Math.max(1, Math.trunc(options.concurrency?.maxGlobal ?? 8));
   const maxPerAccount = Math.max(
     1,
@@ -2410,6 +2431,7 @@ export function registerVaultRoutes(
     async (request, reply) => {
       const principal = principalOf(request, secret);
       reply.header("cache-control", "private, no-store");
+      if (!isEnabled()) throw unavailable();
       return withVaultSlot(principal.userId, reply, async () => {
         const {
           language,
@@ -2456,6 +2478,7 @@ export function registerVaultRoutes(
     async (request, reply) => {
       const principal = principalOf(request, secret);
       reply.header("cache-control", "private, no-store");
+      if (!isEnabled()) throw unavailable();
       return withVaultSlot(principal.userId, reply, async () => {
         const detail = await store.resource(request.params.id);
         if (

@@ -1,5 +1,6 @@
-export const MIN_BIRTH_AGE_YEARS = 6;
+export const MIN_BIRTH_AGE_YEARS = 13;
 export const MAX_BIRTH_AGE_YEARS = 120;
+export const COMMUNITY_MIN_AGE_YEARS = 16;
 
 function shiftUtcYearsIso(today: Date, yearsAgo: number): string {
   const year = today.getUTCFullYear() - yearsAgo;
@@ -21,6 +22,7 @@ export function getBirthDateBounds(today = new Date()): {
 }
 
 export function isValidBirthDate(value: string, today = new Date()): boolean {
+  if (!Number.isFinite(today.getTime())) return false;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   if (
@@ -31,4 +33,13 @@ export function isValidBirthDate(value: string, today = new Date()): boolean {
   }
   const { min, max } = getBirthDateBounds(today);
   return value >= min && value <= max;
+}
+
+export function isEligibleForCommunity(
+  dob: string | null | undefined,
+  now = new Date(),
+): boolean {
+  if (typeof dob !== "string" || !Number.isFinite(now.getTime())) return false;
+  if (!isValidBirthDate(dob, now)) return false;
+  return dob <= shiftUtcYearsIso(now, COMMUNITY_MIN_AGE_YEARS);
 }
