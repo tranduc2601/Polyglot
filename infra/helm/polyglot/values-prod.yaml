@@ -9,6 +9,7 @@ services:
   learning:
     replicas: 3
     maxReplicas: 12
+    internalCorpusEnabled: false
   community:
     replicas: 2
     maxReplicas: 8

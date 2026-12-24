@@ -9,6 +9,29 @@ ingress:
   enabled: true
   tlsSecretName: polyglot-tls
 
+redis:
+  existingSecret: polyglot-redis
+  secretKey: REDIS_URL
+  cacheBackend: redis
+  port: 6379
+
+pgbouncer:
+  enabled: true
+  replicas: 2
+  image: edoburu/pgbouncer:v1.23.1-p0
+  port: 6432
+  poolMode: transaction
+  authType: scram-sha-256
+  maxClientConn: 600
+  maxPreparedStatements: 0
+  ignoreStartupParameters: "extra_float_digits,statement_timeout,lock_timeout,idle_in_transaction_session_timeout,application_name"
+  configMapName: polyglot-pgbouncer-config
+  existingSecret: polyglot-pgbouncer-auth
+  cpuRequest: "100m"
+  cpuLimit: "500m"
+  memoryRequest: "64Mi"
+  memoryLimit: "128Mi"
+
 services:
   gateway:
     port: 4100
@@ -23,6 +46,7 @@ services:
     nodeOptions: "--max-old-space-size=480"
     maxHeapMb: 400
     uvThreadpoolSize: 8
+    maxInFlight: 256
     livenessPath: /health/live
     readinessPath: /health/ready
   identity:
@@ -38,6 +62,8 @@ services:
     nodeOptions: "--max-old-space-size=448"
     maxHeapMb: 380
     uvThreadpoolSize: 4
+    dbPoolMax: 8
+    maxInFlight: 96
     livenessPath: /health/live
     readinessPath: /health/ready
   learning:
@@ -53,6 +79,9 @@ services:
     nodeOptions: "--max-old-space-size=680"
     maxHeapMb: 580
     uvThreadpoolSize: 8
+    dbPoolMax: 10
+    maxInFlight: 128
+    internalCorpusEnabled: true
     livenessPath: /health/live
     readinessPath: /health/ready
   community:
@@ -68,6 +97,8 @@ services:
     nodeOptions: "--max-old-space-size=480"
     maxHeapMb: 400
     uvThreadpoolSize: 6
+    dbPoolMax: 8
+    maxInFlight: 256
     livenessPath: /health/live
     readinessPath: /health/ready
   tutor:
@@ -83,6 +114,8 @@ services:
     nodeOptions: "--max-old-space-size=1024"
     maxHeapMb: 870
     uvThreadpoolSize: 8
+    dbPoolMax: 6
+    maxInFlight: 64
     livenessPath: /health/live
     readinessPath: /health/ready
   web:

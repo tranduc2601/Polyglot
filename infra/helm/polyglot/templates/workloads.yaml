@@ -52,6 +52,28 @@ spec:
               value: {{ $svc.maxHeapMb | quote }}
             - name: UV_THREADPOOL_SIZE
               value: {{ $svc.uvThreadpoolSize | quote }}
+            {{- if $svc.dbPoolMax }}
+            - name: DB_POOL_MAX
+              value: {{ $svc.dbPoolMax | quote }}
+            {{- end }}
+            {{- if $svc.maxInFlight }}
+            - name: MAX_IN_FLIGHT
+              value: {{ $svc.maxInFlight | quote }}
+            {{- end }}
+            {{- if hasKey $svc "internalCorpusEnabled" }}
+            - name: POLYGLOT_INTERNAL_CORPUS_ENABLED
+              value: {{ $svc.internalCorpusEnabled | quote }}
+            {{- end }}
+            {{- if and $root.Values.redis $root.Values.redis.existingSecret }}
+            - name: CACHE_BACKEND
+              value: {{ $root.Values.redis.cacheBackend | default "redis" | quote }}
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $root.Values.redis.existingSecret | quote }}
+                  key: {{ $root.Values.redis.secretKey | default "REDIS_URL" | quote }}
+                  optional: true
+            {{- end }}
           {{- end }}
           lifecycle:
             preStop:
@@ -138,4 +160,16 @@ spec:
     matchLabels:
       app.kubernetes.io/name: {{ $name }}
   policyTypes: ["Ingress", "Egress"]
+  egress:
+    - ports:
+        - protocol: TCP
+          port: 6432
+        - protocol: TCP
+          port: 6379
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - podSelector: {}
 {{- end }}
