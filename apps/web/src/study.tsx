@@ -27,6 +27,7 @@ import {
   api,
   ApiError,
   changeMyPassword,
+  deleteAccount,
   exportMyData,
   getMySessions,
   getStudyAnalytics,
@@ -2107,7 +2108,129 @@ export function CursorTrailToggle({ locale }: { locale: Locale }) {
   );
 }
 
-export function Settings({ onLogout }: { onLogout?: () => void } = {}) {
+export function AccountDeleteDisclosure({
+  locale,
+  onDeleted,
+}: {
+  locale: Locale;
+  onDeleted?: () => void;
+}) {
+  const [password, setPassword] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<DisplayError>("");
+  const copy =
+    locale === "vi"
+      ? {
+          summary: "Vùng nguy hiểm — Xóa tài khoản vĩnh viễn",
+          warning:
+            "Hành động này không thể hoàn tác. Tài khoản, phiên đăng nhập, ghi chú, thẻ SRS, lịch sử gia sư và dữ liệu cục bộ trên thiết bị này sẽ bị xóa vĩnh viễn.",
+          passwordLabel: "Nhập mật khẩu hiện tại để xác nhận",
+          confirmLabel:
+            "Tôi hiểu hành động xóa tài khoản là vĩnh viễn và không thể khôi phục.",
+          submit: "Xóa tài khoản vĩnh viễn",
+          deleting: "Đang xóa tài khoản...",
+        }
+      : locale === "zh"
+        ? {
+            summary: "危险操作 — 永久删除账户",
+            warning:
+              "此操作不可撤销。您的账户、登录会话、学习笔记、SRS 卡片、助教历史及本设备上的本地数据将被永久删除。",
+            passwordLabel: "请输入当前密码以确认",
+            confirmLabel: "我已了解删除账户为永久操作且无法恢复。",
+            submit: "永久删除我的账户",
+            deleting: "正在删除账户...",
+          }
+        : {
+            summary: "Danger Zone — Permanently Delete Account",
+            warning:
+              "This action cannot be undone. Your account, sessions, notes, SRS cards, tutor history, and local browser data on this device will be permanently erased.",
+            passwordLabel: "Enter your current password to confirm",
+            confirmLabel:
+              "I understand that deleting my account is permanent and cannot be undone.",
+            submit: "Delete my account permanently",
+            deleting: "Deleting account...",
+          };
+  const canSubmit = !busy && confirmed && password.trim().length > 0;
+  return (
+    <section
+      className="card settings-danger-zone"
+      data-testid="settings-danger-zone"
+    >
+      <details
+        className="settings-delete-disclosure"
+        data-testid="settings-delete-disclosure"
+      >
+        <summary className="settings-delete-summary">{copy.summary}</summary>
+        <div className="settings-delete-body">
+          <p className="settings-delete-warning">{copy.warning}</p>
+          <form
+            noValidate
+            className="settings-delete-form"
+            data-testid="settings-delete-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!canSubmit) return;
+              setBusy(true);
+              setError("");
+              void deleteAccount(password)
+                .then(() => {
+                  setPassword("");
+                  setConfirmed(false);
+                  onDeleted?.();
+                })
+                .catch((err) => setError(err as DisplayError))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <label className="settings-delete-field">
+              <span>{copy.passwordLabel}</span>
+              <input
+                type="password"
+                name="deleteAccountPassword"
+                autoComplete="current-password"
+                required
+                value={password}
+                disabled={busy}
+                onChange={(event) => setPassword(event.target.value)}
+                data-testid="settings-delete-password"
+              />
+            </label>
+            <label className="settings-delete-confirm">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                disabled={busy}
+                onChange={(event) => setConfirmed(event.target.checked)}
+                data-testid="settings-delete-confirm-checkbox"
+              />
+              <span>{copy.confirmLabel}</span>
+            </label>
+            <div className="settings-delete-actions">
+              <button
+                type="submit"
+                className="settings-delete-btn"
+                data-testid="settings-delete-submit"
+                disabled={!canSubmit}
+              >
+                {busy ? copy.deleting : copy.submit}
+              </button>
+            </div>
+            <Alert>{error}</Alert>
+          </form>
+        </div>
+      </details>
+    </section>
+  );
+}
+
+export function Settings({
+  onLogout,
+  onAccountDeleted,
+}: {
+  onLogout?: () => void;
+  onAccountDeleted?: () => void;
+} = {}) {
   const {
     t,
     user,
@@ -2363,6 +2486,10 @@ export function Settings({ onLogout }: { onLogout?: () => void } = {}) {
           </span>
         </button>
       </section>
+      <AccountDeleteDisclosure
+        locale={locale}
+        onDeleted={onAccountDeleted ?? onLogout}
+      />
     </>
   );
 }

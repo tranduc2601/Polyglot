@@ -39,7 +39,7 @@ export const examOutboxPrefix = (
   `polyglot.exam-observation.${encodeURIComponent(ownerId)}.${prefix}.${resourceId}.`;
 
 export function discardAccountObservations(
-  storage: Storage & Pick<globalThis.Storage, "length" | "key">,
+  storage: Pick<globalThis.Storage, "length" | "key" | "removeItem">,
   ownerId: string,
 ) {
   const prefix = `polyglot.exam-observation.${encodeURIComponent(ownerId)}.`;

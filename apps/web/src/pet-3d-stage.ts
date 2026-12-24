@@ -217,6 +217,14 @@ export function createPetSanctuaryStage(
   renderer: WebGLRenderer,
   init: { species: PetSpecies; tierIndex: number; isLightTheme: boolean },
 ): PetSanctuaryStageHandle {
+  const stageCanvas = renderer.domElement;
+  if (stageCanvas && typeof stageCanvas.setAttribute === "function") {
+    stageCanvas.setAttribute("role", "img");
+    stageCanvas.setAttribute(
+      "aria-label",
+      `Interactive 3D study companion stage (${init.species})`,
+    );
+  }
   const pmrem = new PMREMGenerator(renderer);
   const envScene = new RoomEnvironment();
   const envRT = pmrem.fromScene(envScene, 0.04);

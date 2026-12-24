@@ -716,21 +716,31 @@ export function LessonPage({
                     <div
                       key={v.term}
                       className="vocabulary-item-interactive"
-                      onClick={() => setInspectingTerm(v.term)}
-                      title={locale === "vi" ? "Bấm để tra cứu chiết tự & âm Hán-Việt" : "Click to inspect morpheme & etymology"}
                     >
                       <div className="vocab-term-row">
-                        <strong className="target-text">
-                          {formatWithScriptVariant(v.term, scriptVariant)}
-                        </strong>
+                        <button
+                          type="button"
+                          className="vocab-inspect-btn"
+                          onClick={() => setInspectingTerm(v.term)}
+                          title={locale === "vi" ? "Bấm để tra cứu chiết tự & âm Hán-Việt" : locale === "zh" ? "点击查看字源与构词解析" : "Click to inspect morpheme & etymology"}
+                        >
+                          <strong className="target-text">
+                            {formatWithScriptVariant(v.term, scriptVariant)}
+                          </strong>
+                          {/\p{Script=Han}/u.test(v.term) && (
+                            <span className="vocab-inspect-badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+                              <AppIcon name="search" size={12} tone="cyan" />
+                              Hán-Việt
+                            </span>
+                          )}
+                        </button>
                         <div className="vocab-chip-actions">
                           <button
                             type="button"
                             className="vocab-speak-btn"
                             aria-label={`${t("listen")}: ${v.term}`}
                             title={t("listen")}
-                            onClick={(e) => {
-                              e.stopPropagation();
+                            onClick={() => {
                               playDialogueSpeech(v.term, state.data!.audioLocale);
                             }}
                           >
@@ -740,8 +750,7 @@ export function LessonPage({
                             type="button"
                             data-testid={`vocab-add-srs-${v.term}`}
                             className="mini-pill"
-                            onClick={(e) => {
-                              e.stopPropagation();
+                            onClick={() => {
                               const uid = user?.id ?? "guest";
                               const card = createMinedCard({
                                 term: v.term,
@@ -758,12 +767,6 @@ export function LessonPage({
                           >
                             {minedTerms.has(v.term) ? "✓ SRS" : "+ SRS"}
                           </button>
-                          {/\p{Script=Han}/u.test(v.term) && (
-                            <span className="vocab-inspect-badge" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-                              <AppIcon name="search" size={12} tone="cyan" />
-                              Hán-Việt
-                            </span>
-                          )}
                         </div>
                       </div>
                       {showPhonetics && v.pinyin && (

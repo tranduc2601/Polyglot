@@ -17,6 +17,7 @@ function readinessCopy(locale: Locale) {
       confidence: "预测置信度",
       top3: "本周最高性价比提分 3 步",
       unassessed: "未测评",
+      disclaimer: "仅供学习参考，与 IELTS、HSK、VSTEP、Cambridge 或 CPE 官方机构无关。",
       skills: { reading: "阅读", listening: "听力", writing: "写作", speaking: "口语" } as Record<ReadinessSkill, string>,
     };
   }
@@ -28,6 +29,7 @@ function readinessCopy(locale: Locale) {
       confidence: "Confidence",
       top3: "Top-3 Highest-ROI Score Lifts",
       unassessed: "Unassessed",
+      disclaimer: "Study estimate only. Not affiliated with or endorsed by IELTS, HSK, VSTEP, Cambridge, or CPE.",
       skills: { reading: "Reading", listening: "Listening", writing: "Writing", speaking: "Speaking" } as Record<ReadinessSkill, string>,
     };
   }
@@ -38,6 +40,7 @@ function readinessCopy(locale: Locale) {
     confidence: "Độ tin cậy",
     top3: "3 lỗ hổng kéo điểm nhanh nhất tuần này",
     unassessed: "Chưa đánh giá",
+    disclaimer: "Ước lượng tham khảo phục vụ tự học; Polyglot không liên kết hay đại diện cho IELTS, HSK, VSTEP, Cambridge hay CPE.",
     skills: { reading: "Đọc", listening: "Nghe", writing: "Viết", speaking: "Nói" } as Record<ReadinessSkill, string>,
   };
 }
@@ -190,6 +193,12 @@ export function ExamReadinessPanel({
           </a>
         ))}
       </div>
+      <p
+        className="exam-readiness-disclaimer"
+        style={{ margin: 0, fontSize: "0.76rem", color: "var(--muted)", lineHeight: 1.45 }}
+      >
+        {copy.disclaimer}
+      </p>
     </section>
   );
 }

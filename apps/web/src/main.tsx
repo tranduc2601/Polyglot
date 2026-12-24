@@ -39,6 +39,10 @@ const StudyAssistant = lazy(() =>
 const GuidedTour = lazy(() =>
   import("./guided-tour.js").then((m) => ({ default: m.GuidedTour })),
 );
+import type { LegalPageId } from "./legal-pages.js";
+const LegalPages = lazy(() =>
+  import("./legal-pages.js").then((m) => ({ default: m.LegalPages })),
+);
 import {
   disclosureVisibility,
   readOnboardingMode,
@@ -54,7 +58,7 @@ import type {
   PresentationMode,
   UserPreferences,
 } from "../../../packages/contracts/index.js";
-import { api, ApiError, type DisplayError } from "./api.js";
+import { api, ApiError, clearApiReadCache, type DisplayError } from "./api.js";
 import { translator, type CopyKey } from "./i18n.js";
 import { AppContext, type AppContextValue } from "./context.js";
 import { AppErrorBoundary } from "./error-boundary.js";
@@ -337,6 +341,10 @@ const LANGUAGE_NAMES: Record<string, string> = {
 export function normalizeHashRoute(raw: string): string {
   const trimmed = raw.replace(/^[#/]+/, "");
   if (!trimmed || trimmed === "main-content") return "home";
+  if (trimmed === "catalog") return "courses";
+  if (trimmed.startsWith("catalog/")) {
+    return `courses/${trimmed.slice("catalog/".length)}`;
+  }
   if (trimmed === "exams") return "mock-exams";
   if (trimmed.startsWith("exams/")) {
     return `mock-exams/${trimmed.slice("exams/".length)}`;
@@ -376,6 +384,72 @@ export function discardAccountVaultNotes(
     }
     for (const key of keys) storage.removeItem(key);
   } catch {}
+}
+
+const LEGAL_PAGE_SET = new Set<string>(["privacy", "terms", "cookies", "credits"]);
+
+const GUEST_PREFERENCE_STORAGE_KEYS = new Set<string>([
+  "polyglot.locale",
+  "polyglot.theme",
+  "polyglot.themePreset",
+  "polyglot.presentation",
+  "polyglot.sidebar_open",
+  "polyglot.activeLanguage",
+  "polyglot.scriptVariant",
+  "polyglot.onboarding",
+  "polyglot.srs.autoplay",
+]);
+
+const USER_SCOPED_STORAGE_PREFIXES = [
+  "polyglot.vault.",
+  "polyglot.mined-fsrs.",
+  "polyglot.mined.",
+  "polyglot.draft.",
+  "polyglot.hanzi.",
+  "polyglot.catalog.",
+  "polyglot.mini_quiz.",
+  "polyglot.placement.",
+  "polyglot.checkpoint.",
+  "polyglot.speaking.",
+];
+
+export function purgeClientPrivacyStorage(
+  userId: string,
+  storage?: Pick<Storage, "length" | "key" | "removeItem">,
+  idb?: Pick<IDBFactory, "deleteDatabase">,
+) {
+  const targetStorage =
+    storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
+  if (targetStorage) {
+    try {
+      discardAccountObservations(targetStorage, userId);
+      discardAccountReviewRequests(targetStorage, userId);
+      discardAccountVaultNotes(targetStorage, userId);
+      const encodedUser = encodeURIComponent(userId);
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < targetStorage.length; i++) {
+        const key = targetStorage.key(i);
+        if (!key || GUEST_PREFERENCE_STORAGE_KEYS.has(key)) continue;
+        const matchesUser = key.includes(userId) || key.includes(encodedUser);
+        const matchesPrivatePrefix = USER_SCOPED_STORAGE_PREFIXES.some((prefix) =>
+          key.startsWith(prefix),
+        );
+        if (matchesUser || matchesPrivatePrefix) {
+          keysToRemove.push(key);
+        }
+      }
+      for (const key of keysToRemove) targetStorage.removeItem(key);
+    } catch {}
+  }
+  const targetIdb =
+    idb ?? (typeof indexedDB !== "undefined" ? indexedDB : undefined);
+  if (targetIdb && typeof targetIdb.deleteDatabase === "function") {
+    for (const dbName of ["polyglot.local-speaking", "polyglot-offline-srs"]) {
+      try {
+        targetIdb.deleteDatabase(dbName);
+      } catch {}
+    }
+  }
 }
 
 function App() {
@@ -1199,28 +1273,70 @@ function App() {
       </div>
     );
   }
+  const isLegalPage = LEGAL_PAGE_SET.has(page);
   const showSpatialWorld =
-    presentationMode === "cinematic" && (!user || page === "home" || page === "dashboard");
+    !isLegalPage &&
+    presentationMode === "cinematic" &&
+    (!user || page === "home" || page === "dashboard");
+  const finalizeClientSessionPurge = (activeUserId: string) => {
+    if (account.current?.id !== activeUserId) return false;
+    window.dispatchEvent(new Event("polyglot.account-leaving"));
+    try {
+      clearApiReadCache();
+      discardAccountObservations(localStorage, activeUserId);
+      discardAccountReviewRequests(localStorage, activeUserId);
+      discardAccountVaultNotes(localStorage, activeUserId);
+      purgeClientPrivacyStorage(activeUserId);
+      sessionStorage.removeItem("polyglot.last_placement_grade");
+      sessionStorage.removeItem(`polyglot.last_placement_grade:${activeUserId}`);
+    } catch {}
+    account.current = null;
+    setUser(null);
+    return true;
+  };
   const handleLogout = () => {
     if (!user) return;
     const activeUserId = user.id;
     void api("/auth/logout", "POST", {})
       .then(() => {
-        if (account.current?.id !== activeUserId) return;
-        window.dispatchEvent(new Event("polyglot.account-leaving"));
-        try {
-          discardAccountObservations(localStorage, activeUserId);
-          discardAccountReviewRequests(localStorage, activeUserId);
-          discardAccountVaultNotes(localStorage, activeUserId);
-          sessionStorage.removeItem("polyglot.last_placement_grade");
-          sessionStorage.removeItem(`polyglot.last_placement_grade:${activeUserId}`);
-        } catch {}
-        account.current = null;
-        setUser(null);
+        if (!finalizeClientSessionPurge(activeUserId)) return;
         go("home");
       })
       .catch((e) => setError(e));
   };
+  const handleAccountDeleted = () => {
+    if (!user) return;
+    const activeUserId = user.id;
+    if (!finalizeClientSessionPurge(activeUserId)) return;
+    const deletedStatus =
+      locale === "vi"
+        ? "Tài khoản và dữ liệu cá nhân của bạn đã được xóa vĩnh viễn."
+        : locale === "zh"
+          ? "您的账户及个人数据已永久删除。"
+          : "Your account and personal data have been permanently deleted.";
+    setRecoveryNotice({ type: "info", text: deletedStatus });
+    go("login");
+    window.setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent("polyglot:toast", {
+          detail: { message: deletedStatus, tone: "success" },
+        }),
+      );
+    }, 60);
+  };
+  if (!user && isLegalPage) {
+    return (
+      <AppContext.Provider value={appContextValue}>
+        <AppErrorBoundary locale={locale} resetKey={page} label={`legal:${page}`}>
+          <main id="main-content" tabIndex={-1}>
+            <Suspense fallback={<AppLoader variant="route" label={t("loading")} />}>
+              <LegalPages page={page as LegalPageId} locale={locale} />
+            </Suspense>
+          </main>
+        </AppErrorBoundary>
+      </AppContext.Provider>
+    );
+  }
   if (showSpatialWorld) {
     return (
       <AppContext.Provider value={appContextValue}>
@@ -1401,7 +1517,18 @@ function App() {
       content = <Rankings key={user.id} />;
       break;
     case "settings":
-      content = <Settings onLogout={handleLogout} />;
+      content = (
+        <Settings
+          onLogout={handleLogout}
+          onAccountDeleted={handleAccountDeleted}
+        />
+      );
+      break;
+    case "privacy":
+    case "terms":
+    case "cookies":
+    case "credits":
+      content = <LegalPages page={page} locale={locale} />;
       break;
     case "admin":
       content =
@@ -1612,7 +1739,18 @@ function App() {
               </AppErrorBoundary>
             </div>
           </main>
-          <footer className="app-footer">polyglot</footer>
+          <footer className="app-footer">
+            <span>polyglot</span>
+            <nav
+              className="app-footer-links"
+              aria-label={locale === "vi" ? "Pháp lý và ghi công" : locale === "zh" ? "法律与致谢" : "Legal and attributions"}
+            >
+              <a href="#privacy">{locale === "vi" ? "Quyền riêng tư" : locale === "zh" ? "隐私" : "Privacy"}</a>
+              <a href="#terms">{locale === "vi" ? "Điều khoản" : locale === "zh" ? "条款" : "Terms"}</a>
+              <a href="#cookies">Cookie</a>
+              <a href="#credits">{locale === "vi" ? "Ghi công" : locale === "zh" ? "致谢" : "Credits"}</a>
+            </nav>
+          </footer>
           {!examMode && !studyFocus && (
             <div className="global-assistant-dock">
               {presentationMode === "cinematic" && page === "spatial-phonetics" && (
@@ -1687,10 +1825,13 @@ function App() {
     </AppContext.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <AppErrorBoundary label="root">
-    <App />
-    <LightSunbeamOverlay />
-    <StarCursorTrail />
-  </AppErrorBoundary>,
-);
+const rootElement = typeof document !== "undefined" ? document.getElementById("root") : null;
+if (rootElement) {
+  createRoot(rootElement).render(
+    <AppErrorBoundary label="root">
+      <App />
+      <LightSunbeamOverlay />
+      <StarCursorTrail />
+    </AppErrorBoundary>,
+  );
+}

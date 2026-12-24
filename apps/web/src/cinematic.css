@@ -3695,7 +3695,7 @@ html .capsule-level-card:hover { background: var(--sage); color: var(--accent-te
 html .level-card-info { flex: 1 1 10rem; }
 html .spatial-course-capsule .level-card-info p { color: var(--text); }
 html .level-card-meta { flex-wrap: wrap; }
-html .level-card-meta .level-count-pill { white-space: normal; background: var(--sage); color: var(--accent-text); }
+html .level-card-meta .level-count-pill { white-space: normal; background: var(--surface-muted); color: var(--ink); border: 1px solid var(--border-strong); }
 html .capsule-headline-banner { background: var(--surface-muted); color: var(--text); border-color: var(--border); }
 html .capsule-start-btn { background: var(--ink); color: var(--surface); border-color: var(--control-border); }
 html .capsule-start-btn:hover { background: var(--text); }
@@ -4083,10 +4083,15 @@ html[data-presentation-mode="cinematic"][data-theme="light"] body::after {
   color: var(--on-ink) !important;
 }
 :root[data-presentation-mode="cinematic"] :is(.country-pill-btn, .moon-nav-item, .hub-btn, .nav-item, .course-language-picker button).active,
-:root[data-presentation-mode="cinematic"] :is(.spatial-glint-badge, .capsule-lang-tag, .level-count-pill) {
+:root[data-presentation-mode="cinematic"] :is(.spatial-glint-badge, .capsule-lang-tag) {
   background: var(--sage);
   border-color: var(--accent-border);
-  color: var(--accent-text);
+  color: var(--on-ink);
+}
+:root[data-presentation-mode="cinematic"] .level-card-meta > .level-count-pill {
+  background: var(--surface-muted);
+  border: 1px solid var(--border-strong);
+  color: var(--ink);
 }
 :root[data-presentation-mode="cinematic"] :is(.spatial-progress-bar, .progress-bar, progress) {
   accent-color: var(--accent);

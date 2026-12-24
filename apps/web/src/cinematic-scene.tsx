@@ -79,6 +79,7 @@ export function CinematicScene({
     }
 
     const domElement = renderer.domElement;
+    domElement.setAttribute("aria-hidden", "true");
     domElement.style.width = "100%";
     domElement.style.height = "100%";
     domElement.style.position = "fixed";

@@ -2660,7 +2660,7 @@ html[data-theme="dark"] .drawer-toolbar-btn.primary {
   gap: 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #94A3B8;
+  color: var(--text-secondary, var(--muted));
 }
 
 .bilingual-toggle-cluster {
@@ -2673,7 +2673,7 @@ html[data-theme="dark"] .drawer-toolbar-btn.primary {
 .bilingual-toggle-label {
   font-size: 12px;
   font-weight: 600;
-  color: #94A3B8;
+  color: var(--text-secondary, var(--muted));
 }
 
 .bilingual-chips-row {

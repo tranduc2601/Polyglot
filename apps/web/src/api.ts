@@ -500,6 +500,14 @@ export const changeMyPassword = (
   signal?: AbortSignal,
 ) => api<{ changed: boolean }>("/me/password", "POST", input, signal);
 
+export const deleteAccount = (password: string, signal?: AbortSignal) =>
+  api<{ erased: boolean; userId: string; status: string }>(
+    "/me",
+    "DELETE",
+    { currentPassword: password },
+    signal,
+  );
+
 
 export interface OnboardingProfilePayload {
   profile: OnboardingProfile;

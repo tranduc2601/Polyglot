@@ -63,6 +63,7 @@ export function BootLoadingOverlay({
             viewBox="0 0 44 44"
             fill="none"
             className="polyglot-boot-sigil"
+            aria-hidden="true"
           >
             <circle
               cx="22"
