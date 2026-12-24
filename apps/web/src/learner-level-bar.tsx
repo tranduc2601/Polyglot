@@ -1,4 +1,4 @@
-import { Trophy, Fire, Lightning } from "@phosphor-icons/react";
+import { AppIcon } from "./app-icons.js";
 import type { Locale } from "../../../packages/contracts/index.js";
 import { computeLearnerProgression } from "../../../packages/contracts/learner-progression.js";
 
@@ -85,7 +85,7 @@ export function LearnerLevelBar({
         }}
       >
         <div style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-          <Trophy size={20} weight="duotone" aria-hidden="true" />
+          <AppIcon name="trophy" size={20} aria-hidden="true" />
           <strong>{labelLevel}</strong>
           <span className="badge">{summary.tierLabel}</span>
         </div>
@@ -99,11 +99,11 @@ export function LearnerLevelBar({
           }}
         >
           <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-            <Lightning size={15} weight="fill" aria-hidden="true" />
+            <AppIcon name="zap" size={15} aria-hidden="true" />
             <span>{summary.xp} XP</span>
           </span>
           <span style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
-            <Fire size={15} weight="duotone" aria-hidden="true" />
+            <AppIcon name="flame" size={15} aria-hidden="true" />
             <span>{streakText}</span>
           </span>
           <span>{quizText}</span>

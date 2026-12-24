@@ -1,57 +1,81 @@
-import { useEffect, useState } from "react";
-import {
-  BookOpen,
-  ClockCounterClockwise,
-  Exam,
-  FolderOpen,
-  Gear,
-  House,
-  PawPrint,
-  PencilLine,
-  SquaresFour,
-  Trophy,
-  UsersThree,
-} from "@phosphor-icons/react";
+import React, { useEffect, useState } from "react";
 import type { Locale } from "../../../../packages/contracts/index.js";
+import { AppIcon, type AppIconName } from "../app-icons.js";
 import type { CopyKey } from "../i18n.js";
 
-export type DockTabSpec = readonly [string, CopyKey, typeof House];
+export interface DockIconProps {
+  size?: number | string;
+  weight?: "thin" | "light" | "regular" | "bold" | "fill" | "duotone";
+  className?: string;
+  "aria-hidden"?: boolean | "true" | "false";
+}
+
+export type DockIconComponent = React.FC<DockIconProps>;
+export type DockTabSpec = readonly [string, CopyKey, DockIconComponent];
 
 export const SHELL_DOCK_ICON_SIZE = 20;
 export const SHELL_POPOVER_ICON_SIZE = 20;
-export const SHELL_MENU_ICON = SquaresFour;
+
+function makeDockIcon(name: AppIconName): DockIconComponent {
+  return function DockSvgIcon({
+    size = SHELL_DOCK_ICON_SIZE,
+    weight,
+    className,
+    ...rest
+  }: DockIconProps) {
+    return React.createElement(AppIcon, {
+      name,
+      size,
+      strokeWidth: weight === "bold" || weight === "fill" ? 2 : 1.75,
+      className,
+      ...rest,
+    });
+  };
+}
+
+const HomeIcon = makeDockIcon("home");
+const BookOpenIcon = makeDockIcon("book-open");
+const PawPrintIcon = makeDockIcon("paw-print");
+const PencilLineIcon = makeDockIcon("pencil");
+const FolderOpenIcon = makeDockIcon("folder-open");
+const UsersIcon = makeDockIcon("users");
+const HistoryIcon = makeDockIcon("history");
+const TrophyIcon = makeDockIcon("trophy");
+const SettingsIcon = makeDockIcon("settings");
+const ExamIcon = makeDockIcon("exam");
+export const SHELL_MENU_ICON: DockIconComponent = makeDockIcon("squares-four");
 
 export const SHELL_PRIMARY_DOCK_ITEMS: readonly DockTabSpec[] = [
-  ["home", "home", House],
-  ["courses", "courses", BookOpen],
-  ["pet", "pet", PawPrint],
-  ["workshop", "games", PencilLine],
-  ["library", "library", FolderOpen],
+  ["home", "home", HomeIcon],
+  ["courses", "courses", BookOpenIcon],
+  ["pet", "pet", PawPrintIcon],
+  ["workshop", "games", PencilLineIcon],
+  ["library", "library", FolderOpenIcon],
 ];
 
 export const SHELL_SECONDARY_DOCK_ITEMS: readonly DockTabSpec[] = [
-  ["practice", "practice", UsersThree],
-  ["history", "history", ClockCounterClockwise],
-  ["rankings", "ranking", Trophy],
-  ["settings", "settings", Gear],
+  ["practice", "practice", UsersIcon],
+  ["history", "history", HistoryIcon],
+  ["rankings", "ranking", TrophyIcon],
+  ["settings", "settings", SettingsIcon],
 ];
 
 export const SHELL_POPOVER_SECONDARY_ITEMS: readonly DockTabSpec[] = [
-  ["exams", "examGoal", Exam],
+  ["exams", "examGoal", ExamIcon],
   ...SHELL_SECONDARY_DOCK_ITEMS,
 ];
 
 export const SHELL_ALL_DOCK_ITEMS: readonly DockTabSpec[] = [
-  ["home", "home", House],
-  ["courses", "courses", BookOpen],
-  ["pet", "pet", PawPrint],
-  ["practice", "practice", UsersThree],
-  ["workshop", "games", PencilLine],
-  ["library", "library", FolderOpen],
-  ["exams", "examGoal", Exam],
-  ["history", "history", ClockCounterClockwise],
-  ["rankings", "ranking", Trophy],
-  ["settings", "settings", Gear],
+  ["home", "home", HomeIcon],
+  ["courses", "courses", BookOpenIcon],
+  ["pet", "pet", PawPrintIcon],
+  ["practice", "practice", UsersIcon],
+  ["workshop", "games", PencilLineIcon],
+  ["library", "library", FolderOpenIcon],
+  ["exams", "examGoal", ExamIcon],
+  ["history", "history", HistoryIcon],
+  ["rankings", "ranking", TrophyIcon],
+  ["settings", "settings", SettingsIcon],
 ];
 
 export const SHELL_SECONDARY_ROUTE_SET = new Set([

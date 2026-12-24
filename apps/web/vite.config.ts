@@ -107,7 +107,6 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules/three")) return "three-vendor";
           if (id.includes("node_modules/react")) return "react-vendor";
-          if (id.includes("node_modules/@phosphor-icons")) return "icons-vendor";
           if (id.includes("node_modules/hanzi-writer")) return "hanzi-vendor";
           if (id.includes("node_modules/lenis")) return "lenis-vendor";
           return undefined;

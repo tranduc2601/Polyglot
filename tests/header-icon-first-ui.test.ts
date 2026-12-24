@@ -60,9 +60,9 @@ test("ICON-UI-01: Permanent Icon-First, Zero-Text-Bloat UI Design rule exists in
 
 test("ICON-UI-02: Header controls render icon-only in SSR with localized aria-label and title across vi/en/zh", async () => {
   const portalUrl = new URL("../apps/web/src/spatial-portal.tsx", import.meta.url).href;
-  const audioUrl = new URL("../apps/web/src/spatial-audio-toggle.tsx", import.meta.url).href;
+  const audioUrl = new URL("../apps/web/src/shell/UnifiedTopbar.tsx", import.meta.url).href;
   const { SpatialPortalButton } = await import(portalUrl);
-  const { SpatialAudioToggle } = await import(audioUrl);
+  const { ShellAudioToggle } = await import(audioUrl);
 
   for (const locale of ["vi", "en", "zh"] as const) {
     const presIconHtml = renderToStaticMarkup(
@@ -114,14 +114,13 @@ test("ICON-UI-02: Header controls render icon-only in SSR with localized aria-la
     assert.match(portalHtml, /title="[^"]+"/);
 
     const audioHtml = renderToStaticMarkup(
-      React.createElement(SpatialAudioToggle, {
+      React.createElement(ShellAudioToggle, {
         locale,
-        presentationMode: "cinematic",
       }),
     );
     assert.ok(audioHtml.includes("spatial-audio-btn"));
     assert.ok(audioHtml.includes("header-icon-btn"));
-    assert.equal(audioHtml.includes("picker-text"), false, "SpatialAudioToggle must be icon-only");
+    assert.equal(audioHtml.includes("picker-text"), false, "ShellAudioToggle must be icon-only");
     assert.match(audioHtml, /aria-label="[^"]+"/);
     assert.match(audioHtml, /title="[^"]+"/);
     assert.match(audioHtml, /aria-pressed="/);
@@ -134,14 +133,12 @@ test("ICON-UI-03: Top headers in main.tsx and spatial-world.tsx remove redundant
   const polishCss = fs.readFileSync(path.join(WEB_SRC, "impeccable-polish.css"), "utf8");
   const cinematicCss = fs.readFileSync(path.join(WEB_SRC, "cinematic.css"), "utf8");
 
-  // Redundant text labels removed from headers
   assert.equal(mainTsx.includes("picker-kind-tag"), false, "main.tsx must not render picker-kind-tag");
   assert.equal(spatialWorldTsx.includes("picker-kind-tag"), false, "spatial-world.tsx must not render picker-kind-tag");
   assert.equal(spatialWorldTsx.includes("spatial-glint-badge"), false, "spatial-world.tsx must not render EARTH 3D badge");
   assert.equal(spatialWorldTsx.includes("user-name-text"), false, "spatial-world.tsx must not render inline user-name-text in header");
   assert.equal(spatialWorldTsx.includes('<span>{t("login")}</span>'), false, "spatial-world.tsx guest auth button must be icon-only");
 
-  // Preserved required E2E/contract hooks
   assert.ok(mainTsx.includes('data-testid="learning-language-select"'));
   assert.ok(mainTsx.includes('aria-label="Ngôn ngữ giao diện"'));
   assert.ok(mainTsx.includes('data-testid="sidebar-toggle-btn"'));
@@ -149,20 +146,17 @@ test("ICON-UI-03: Top headers in main.tsx and spatial-world.tsx remove redundant
   assert.ok(spatialWorldTsx.includes('aria-label="Ngôn ngữ giao diện"'));
   assert.ok(spatialWorldTsx.includes('data-testid="spatial-motion-toggle"'));
 
-  // Multilingual labels on sidebar toggle and 3D motion toggle
   assert.ok(mainTsx.includes("Collapse navigation sidebar"));
   assert.ok(mainTsx.includes("收起导航栏"));
   assert.ok(spatialWorldTsx.includes("暂停 3D 旋转"));
   assert.ok(spatialWorldTsx.includes("Pause 3D motion"));
 
-  // Uniform CSS icon-select-control & base-select picker restoration
   assert.ok(polishCss.includes(".icon-select-control"));
   assert.ok(polishCss.includes(".icon-select-control select::picker-icon"));
   assert.ok(polishCss.includes(".icon-select-control select::picker(select)"));
   assert.ok(polishCss.includes("text-indent: 0 !important"));
   assert.ok(cinematicCss.includes(".spatial-hud-topbar :is(.header-icon-btn, .icon-select-control)"));
 
-  // Safe webkit-backdrop-filter ordering check
   const badOrderRe = /^\s*backdrop-filter:[^\r\n]+\r?\n\s*-webkit-backdrop-filter:/m;
   assert.equal(badOrderRe.test(polishCss), false);
   assert.equal(badOrderRe.test(cinematicCss), false);

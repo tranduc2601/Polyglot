@@ -43,7 +43,6 @@ h1,
 
 .auth-story p,
 .page-heading p,
-.hero-subtitle,
 .vault-hero-desc {
   text-wrap: pretty;
 }
@@ -70,7 +69,6 @@ h1,
 .flame-streak-label,
 .pill-sub,
 .focus-pill-sub,
-.focus-active-badge,
 .pinyin-attribution,
 .auth-story > small,
 .sidebar-footer small {
@@ -88,12 +86,10 @@ h1,
 
 /* Clean distinction: Static badges NEVER look like clickable CTA buttons */
 .badge,
-.focus-active-badge,
 .pet-stage-pills .badge,
 .pet-mission-rewards .badge,
 .vault-level-tag,
-.vault-lang-tag,
-.pill-status-static {
+.vault-lang-tag {
   background: color-mix(in srgb, var(--text) 6%, var(--surface-muted)) !important;
   border: 1px solid color-mix(in srgb, var(--text) 14%, transparent) !important;
   color: var(--text-secondary, var(--muted)) !important;
@@ -193,10 +189,6 @@ h1,
   overflow: visible !important;
 }
 
-.topbar :is(.picker-control, .cinematic-route-pill, .course-track-pill) {
-  box-shadow: none !important;
-}
-
 .living-flame-container .flame-aura {
   display: none !important;
 }
@@ -216,73 +208,10 @@ h1,
 .header-controls {
   display: flex !important;
   align-items: center !important;
-  gap: 6px !important;
-  flex-wrap: nowrap !important;
-  flex-shrink: 0 !important;
-}
-
-:is(
-  .cinematic-route-pill,
-  .cinematic-route-pill *,
-  .topbar-lookup-btn,
-  .topbar-lookup-btn *,
-  .topbar-kbd,
-  .topbar .picker-control,
-  .topbar .picker-control *,
-  .topbar .track-btn,
-  .topbar .track-btn *,
-  .topbar .spatial-portal-btn,
-  .topbar .spatial-audio-btn,
-  .topbar .header-streak-indicator
-) {
-  white-space: nowrap !important;
-  word-break: normal !important;
-  overflow-wrap: normal !important;
   flex-shrink: 0 !important;
 }
 
 /* Subtle inset EN/ZH course track toggle */
-.course-track-pill {
-  background: var(--surface-muted) !important;
-  border: 1px solid var(--border) !important;
-  padding: 2px !important;
-  gap: 2px !important;
-}
-
-.track-btn {
-  padding: 4px 10px !important;
-  min-height: 28px !important;
-  height: 28px !important;
-  font-size: 12px !important;
-  color: var(--muted) !important;
-}
-
-:root[data-theme="dark"] .course-track-pill .track-btn.active,
-.track-btn.active {
-  background: var(--accent) !important;
-  color: var(--on-ink) !important;
-  border-color: var(--accent-border) !important;
-  box-shadow: 0 2px 8px var(--accent-soft) !important;
-  text-shadow: none !important;
-}
-
-:root[data-theme="dark"] .course-track-pill .track-btn.active *,
-.track-btn.active * {
-  color: var(--on-ink) !important;
-  text-shadow: none !important;
-}
-
-:root[data-theme="light"] .course-track-pill .track-btn.active {
-  background: var(--accent) !important;
-  color: var(--on-ink) !important;
-  border-color: var(--accent-border) !important;
-  text-shadow: none !important;
-}
-
-:root[data-theme="light"] .course-track-pill .track-btn.active * {
-  color: var(--on-ink) !important;
-  text-shadow: none !important;
-}
 
 /* Compact icon-first topbar & header controls */
 .topbar.dynamic-glass-bar {
@@ -515,17 +444,6 @@ kbd.topbar-kbd {
   border-color: rgba(20, 23, 31, 0.08) !important;
 }
 
-:root[data-presentation-mode="cinematic"] .cinematic-route-pill {
-  padding: 4px 8px !important;
-  min-height: 30px !important;
-  gap: 4px !important;
-  font-size: 12px !important;
-}
-
-.topbar .track-label {
-  display: none !important;
-}
-
 :root[data-presentation-mode="cinematic"] .topbar kbd.topbar-kbd {
   display: none !important;
 }
@@ -559,9 +477,7 @@ kbd.topbar-kbd {
 
 /* Mobile <= 820px: uniform 30px icon controls, single-row >= 541px, crisp 2-row <= 540px down to 320px */
 @media (max-width: 820px) {
-  .workspace {
-    padding: 8px 12px 96px !important;
-  }
+  
   .topbar.dynamic-glass-bar {
     border-radius: 9999px !important;
     margin: 0 0 10px !important;
@@ -611,12 +527,7 @@ kbd.topbar-kbd {
   .header-streak-indicator {
     margin-left: 2px !important;
   }
-  :root:not([data-presentation-mode="cinematic"]) .global-assistant-dock .assistant-bubble {
-    right: 12px !important;
-    bottom: calc(14px + env(safe-area-inset-bottom)) !important;
-    width: 44px !important;
-    height: 44px !important;
-  }
+  
 }
 
 /* Narrow phones (<= 540px down to 320px): clean 2-row balanced wrap, zero horizontal overflow */
@@ -711,19 +622,6 @@ main#main-content {
 /* =========================================================
  * STEP 3: Spatial World Capsule Polish (Earth stays vivid & uncovered)
  * ========================================================= */
-.capsule-lang-tag {
-  display: inline-flex !important;
-  align-items: center;
-  width: fit-content !important;
-  max-width: max-content;
-  padding: 3px 10px !important;
-  border-radius: 999px !important;
-  font-size: 12px !important;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-bottom: 4px;
-}
 
 .spatial-review-actions .hub-btn {
   padding: 6px 12px !important;
@@ -770,7 +668,6 @@ main#main-content {
   background: transparent !important;
   border-color: var(--border-subtle, var(--border)) !important;
 }
-.focus-title-sparkle,
 .focus-rec-sparkle {
   color: var(--accent-text) !important;
 }
@@ -853,16 +750,7 @@ main#main-content {
   .focus-pill-btn:nth-child(5) {
     grid-column: span 2;
   }
-  .deck-bento-grid {
-    grid-template-columns: minmax(420px, 1.06fr) minmax(380px, 1fr) !important;
-    gap: 24px !important;
-    align-items: stretch !important;
-  }
-  .deck-bento-col-controls {
-    border-right: 1px solid var(--border) !important;
-    padding-right: 22px !important;
-    justify-content: space-between !important;
-  }
+
 }
 
 .deck-goal-banner {
@@ -916,18 +804,6 @@ main#main-content {
   .dashboard-grid {
     grid-template-columns: minmax(0, 1fr) !important;
     gap: 14px !important;
-  }
-}
-
-@media (max-width: 820px) {
-  .page-header {
-    margin-bottom: 14px !important;
-    padding-bottom: 8px !important;
-    gap: 10px !important;
-  }
-  .page-header + .direct-action-deck,
-  .page-header + .card {
-    margin-top: 8px !important;
   }
 }
 
@@ -995,12 +871,6 @@ main#main-content {
 .reading-card .vocabulary > div {
   box-shadow: none !important;
 }
-.vocab-term-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
 
 .audio-controls {
   display: flex;
@@ -1042,9 +912,7 @@ main#main-content {
 
 /* Symmetrical Workshop Toolbar & 50/50 Split Practice Grid */
 
-.arena-typing-box button[type="submit"],
-.arena-panel > button[type="button"],
-.arena-summary-actions button {
+.arena-typing-box button[type="submit"] {
   width: fit-content !important;
   justify-self: start;
 }
@@ -1445,26 +1313,6 @@ dialog.global-lookup-dialog::backdrop {
 }
 
 /* 4. Light Mode Borders (fixes white border on white card under Basic Light mode) */
-:root[data-theme="light"]:not([data-presentation-mode="cinematic"]) :is(
-  .card,
-  .panel,
-  .lesson-card,
-  .glass-card,
-  .course-card,
-  .stat-card,
-  .dialog-card,
-  .settings-card,
-  .liquid-glass-card,
-  .step-progression-card,
-  .vault-resource-card,
-  .vault-drawer-panel,
-  .keyboard-overlay,
-  .bilingual-pane,
-  .segmented-writing-mode-bar,
-  .liquid-glass-stepper
-) {
-  border-color: var(--border, rgba(15, 23, 42, 0.11)) !important;
-}
 
 :root[data-theme="light"] .presentation-recovery-notice.notice-info {
   background: var(--surface-elevated, var(--surface)) !important;
@@ -1483,10 +1331,6 @@ dialog.global-lookup-dialog::backdrop {
 }
 
 /* 5. Light Mode Contrast Parity for SafeMarkdown, Vault Drawer, Mock Exams & Lesson Tools */
-
-:root[data-theme="light"][data-presentation-mode="cinematic"] .vault-drawer-panel :is(.drawer-title, .drawer-badge-tag, .drawer-close-btn) {
-  color: var(--ink, #16181E) !important;
-}
 
 :root[data-theme="light"] .safe-markdown-viewport,
 :root[data-theme="light"] .safe-markdown-paragraph,
@@ -1673,45 +1517,20 @@ dialog.global-lookup-dialog::backdrop {
   color: #0f172a !important;
 }
 
-.vault-drawer-panel .safe-markdown-table {
-  width: 100% !important;
-  max-width: 100% !important;
-  table-layout: fixed !important;
-}
-
-.vault-drawer-panel .safe-markdown-table th,
-.vault-drawer-panel .safe-markdown-table td {
-  white-space: normal !important;
-  word-break: break-word !important;
-  padding: 8px 10px !important;
-  font-size: 12.5px !important;
-}
 @media (max-width: 820px) {
-  .page-heading {
-    margin-bottom: 6px !important;
-  }
+  
   .page-heading > div:first-child {
     flex: 0 1 auto !important;
     width: 100% !important;
     min-height: 0 !important;
   }
-  .page-header {
-    min-height: 0 !important;
-    margin-bottom: 6px !important;
-    padding-bottom: 4px !important;
-  }
+  
   .lesson-search-bar-panel {
     margin-top: 0 !important;
     padding: 8px 12px !important;
   }
-  .course-language-picker {
-    gap: 4px !important;
-  }
-  .course-language-picker button {
-    white-space: nowrap !important;
-    padding: 6px 12px !important;
-  }
-  main#main-content {
+
+main#main-content {
     align-content: start !important;
     gap: 10px !important;
     padding-bottom: 128px !important;
@@ -1728,10 +1547,7 @@ dialog.global-lookup-dialog::backdrop {
     overflow-x: clip !important;
     height: auto !important;
   }
-  .pet-sanctuary-stage {
-    gap: 14px !important;
-    padding: 14px !important;
-  }
+  
   .pet-orbit-hint {
     position: static !important;
     margin-top: 2px !important;
@@ -1996,28 +1812,9 @@ dialog.global-lookup-dialog::backdrop {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pet-2d-rig,
-  .pet-2d-ears,
-  .pet-2d-appendages,
-  .pet-2d-halo,
-  .pet-2d-sparkles,
-  .pet-2d-pat-heart {
-    animation: none !important;
-  }
-}
-
 /* 9-Tier Evolution Roadmap Strip */
 
 /* Basic #library: Course Context Ribbon, Linear Command Bar & Clean Filter Strip */
-
-.spatial-flashcards-grid .glyph-3d-symbol {
-  min-height: 3.4rem !important;
-  display: flex !important;
-  align-items: flex-end !important;
-  justify-content: center !important;
-  color: var(--ink) !important;
-}
 
 /* =========================================================
  * ROUND 2 POLISH: Contrast Bindings, Pet Alignment, Workshop/Home/Library Mobile & Reduced Transparency
@@ -2186,7 +1983,6 @@ dialog.global-lookup-dialog::backdrop {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root:not([data-presentation-mode="cinematic"]) .glass-surface:not(.basic-floating-dock-pill):not(.basic-floating-popover),
   :root:not([data-presentation-mode="cinematic"]) .global-assistant-dock .assistant-bubble {
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;
@@ -2202,10 +1998,6 @@ dialog.global-lookup-dialog::backdrop {
   .picker-control {
     border-color: var(--ink) !important;
   }
-}
-
-:root[data-presentation-mode="basic"] .sidebar-toggle-btn {
-  display: none !important;
 }
 
 :root[data-theme="dark"]:not([data-presentation-mode="cinematic"]) :is(
@@ -2357,9 +2149,7 @@ dialog.global-lookup-dialog::backdrop {
 }
 
 .mastery-step-node {
-  display: grid;
   gap: 4px;
-  text-align: left;
   padding: 12px 14px;
   border-radius: 12px;
   border: 1px solid var(--border);
@@ -2474,14 +2264,10 @@ dialog.global-lookup-dialog::backdrop {
 /* 2D Storybook Pet Stage (used in Basic mode and adoption previews) */
 
 @media (prefers-reduced-motion: reduce) {
-  .pet-diorama-frame,
-  .pet-diorama-ring.is-ring-2,
-  .pet-diorama-mote,
   .pet-storybook-2d.is-stage .pet-storybook-frame,
-  .pet-diorama-burst {
+.pet-diorama-burst {
     animation: none !important;
   }
-  .pet-diorama-card,
   .pet-storybook-frame {
     transition: none !important;
   }
@@ -2530,12 +2316,6 @@ dialog.global-lookup-dialog::backdrop {
   }
 }
 
-.attempt-card fieldset legend {
-  display: flex !important;
-  align-items: baseline !important;
-  gap: 10px !important;
-  width: 100% !important;
-}
 .attempt-card fieldset legend > span:first-child {
   white-space: nowrap !important;
   flex: 0 0 auto !important;
@@ -2562,8 +2342,6 @@ dialog.global-lookup-dialog::backdrop {
 }
 
 .lesson-bento-grid {
-  display: flex !important;
-  flex-direction: column !important;
   gap: 16px !important;
 }
 .lesson-bento-grid > .vocabulary {
@@ -2612,15 +2390,6 @@ dialog.global-lookup-dialog::backdrop {
   flex-shrink: 0;
 }
 .vocab-speak-btn {
-  width: 28px !important;
-  height: 28px !important;
-  min-height: 28px !important;
-  min-width: 28px !important;
-  padding: 0 !important;
-  border-radius: 999px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
   border: 1px solid var(--border) !important;
   background: var(--surface) !important;
   color: var(--ink) !important;
@@ -2739,13 +2508,7 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
     padding: 0 !important;
     z-index: 265 !important;
   }
-  html:root .workspace .global-assistant-dock .assistant-panel {
-    top: calc(48px + env(safe-area-inset-top)) !important;
-    bottom: auto !important;
-    right: 10px !important;
-    z-index: 270 !important;
-    max-height: calc(100dvh - 64px) !important;
-  }
+  
   :root:not([data-presentation-mode="cinematic"]) .glass-bar-left {
     padding-right: 46px !important;
     justify-content: flex-start !important;
@@ -3079,10 +2842,6 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
   width: 100% !important;
   max-width: min(1240px, 100%) !important;
   margin-inline: auto !important;
-  padding-bottom: calc(136px + env(safe-area-inset-bottom)) !important;
-}
-:root[data-presentation-mode="basic"] main#main-content {
-  padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
 /* Floating Pill Bottom Navigation Bar (Basic mode) */
@@ -3093,7 +2852,6 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
   right: 0;
   margin-inline: auto;
   width: fit-content;
-  z-index: 250;
   max-width: calc(100vw - 24px);
   display: flex;
   flex-direction: column;
@@ -3128,13 +2886,8 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
   align-items: center !important;
   justify-content: center !important;
   gap: 6px;
-  width: 42px !important;
-  min-width: 42px !important;
-  height: 42px !important;
-  min-height: 42px !important;
   padding: 0 !important;
   margin: 0 !important;
-  flex-shrink: 0 !important;
   border-radius: 9999px !important;
   border: 1px solid transparent !important;
   background: transparent !important;
@@ -3181,12 +2934,8 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
 .basic-floating-popover {
   position: absolute;
   bottom: calc(100% + 12px);
-  right: 0;
-  width: min(336px, calc(100vw - 24px));
-  padding: 14px;
   border-radius: 22px;
   display: grid;
-  gap: 12px;
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
   background: linear-gradient(155deg, rgba(255, 255, 255, 0.90), rgba(244, 246, 250, 0.80));
@@ -3232,10 +2981,6 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
   color: var(--muted);
 }
 .basic-popover-close {
-  width: 30px !important;
-  height: 30px !important;
-  min-width: 30px !important;
-  min-height: 30px !important;
   padding: 0 !important;
   border-radius: 9999px !important;
   display: inline-flex !important;
@@ -3247,8 +2992,6 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
   cursor: pointer;
 }
 .basic-popover-close svg {
-  width: 15px !important;
-  height: 15px !important;
   flex-shrink: 0 !important;
   display: block !important;
 }
@@ -3261,14 +3004,10 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
 .basic-popover-item {
   display: flex;
   align-items: center;
-  gap: 8px;
   min-width: 0;
-  padding: 9px 10px;
-  border-radius: 12px;
   border: 1px solid var(--border-subtle, var(--border));
   background: var(--surface-soft);
   color: var(--text);
-  font-size: 12.5px;
   font-weight: 600;
   text-align: left;
   white-space: nowrap;
@@ -3290,8 +3029,6 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  padding-top: 8px;
   border-top: 1px solid var(--border);
 }
 .basic-popover-utility,
@@ -3299,24 +3036,12 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  min-width: 38px;
-  min-height: 38px;
   padding: 0;
   flex-shrink: 0;
   border-radius: 9999px;
-  border: 1px solid var(--border);
-  background: var(--surface-soft);
-  color: var(--text);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-}
-.basic-popover-logout {
-  color: var(--danger);
-  border-color: var(--danger-border);
-  background: var(--danger-bg);
 }
 
 @media (max-width: 760px) {
@@ -3347,10 +3072,6 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
     gap: 2px;
   }
   .basic-dock-item {
-    width: 36px !important;
-    min-width: 36px !important;
-    height: 36px !important;
-    min-height: 36px !important;
     padding: 0 !important;
   }
   .basic-dock-item .basic-dock-label {
@@ -3415,9 +3136,7 @@ main#main-content:focus:not(:focus-visible) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .route-stage-view {
-    animation: routeStageEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
+  
   ::view-transition-old(route-stage) {
     animation: routeStageOut 180ms cubic-bezier(0.4, 0, 1, 1) both;
   }
@@ -3699,8 +3418,6 @@ progress.loading-spinner::-moz-progress-bar {
    ========================================================================== */
 
 .daily-plan-shell {
-  display: grid;
-  gap: 16px;
   padding: 0;
   margin: 0;
   border: 0 !important;
@@ -3764,7 +3481,6 @@ progress.loading-spinner::-moz-progress-bar {
 }
 
 /* Flatten nested cards / panels / boxes inside any L1 card or stage */
-.direct-action-deck :is(.deck-goal-banner, .deck-recommendations-banner, .deck-sentence-box, .action-deck-vocab-row),
 .catalog-mastery-path :is(.mastery-step-node, .self-study-routine-details),
 .course-overview .supplemental-flat-section,
 .vault-filter-panel :is(.vault-skill-drawer, .vault-active-filters),
@@ -3787,7 +3503,6 @@ progress.loading-spinner::-moz-progress-bar {
   border-radius: 0 !important;
 }
 
-.direct-action-deck :is(.deck-sentence-box, .action-deck-vocab-row),
 .course-overview .supplemental-flat-section,
 .practice-queue-card .practice-fairplay-rules-panel,
 .room-card .practice-chat-card,
@@ -3828,23 +3543,8 @@ progress.loading-spinner::-moz-progress-bar {
 }
 
 /* Global anti-nesting guard (excludes floating popovers and modal dialogs) */
-:is(.card, .glass-card, .liquid-glass-card, .pet-stage-card, .vault-filter-panel, .spatial-course-capsule)
-  :is(.card, .glass-card, .liquid-glass-card):not(.quick-settings-popover):not([role="dialog"]):not(.accessible-modal-dialog) {
-  background: transparent !important;
-  background-image: none !important;
-  box-shadow: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  border-color: var(--border-subtle, var(--border)) !important;
-}
 
 /* Ensure bottom clearance in Cinematic mode across all routes so persistent pill never overlaps content */
-:root[data-presentation-mode="cinematic"] .workspace {
-  padding-bottom: calc(136px + env(safe-area-inset-bottom)) !important;
-}
-:root[data-presentation-mode="cinematic"] main#main-content {
-  padding-bottom: calc(108px + env(safe-area-inset-bottom)) !important;
-}
 
 /* Readable Light-mode frosted header scrim on subroutes floating above dark 3D Earth canvas */
 
@@ -3875,15 +3575,6 @@ progress.loading-spinner::-moz-progress-bar {
   border: 0 !important;
   border-bottom: 1px solid var(--border-subtle, var(--border)) !important;
   border-radius: 0 !important;
-}
-
-.workshop-panel-card :is(.keyboard-overlay, .freehand-canvas-wrap) {
-  background: transparent !important;
-  box-shadow: none !important;
-  border: 0 !important;
-  border-top: 1px solid var(--border-subtle, var(--border)) !important;
-  border-radius: 0 !important;
-  padding: 12px 0 0 !important;
 }
 
 /* ============================================================================
@@ -4247,9 +3938,6 @@ progress.polyglot-boot-progress::-moz-progress-bar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
   font-size: 0.76rem;
 }
 
@@ -4264,10 +3952,6 @@ progress.polyglot-boot-progress::-moz-progress-bar {
   gap: 8px;
   width: 100%;
   min-width: 0;
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: var(--surface);
   color: var(--text);
   font-size: 0.82rem;
   text-align: left;
@@ -4276,7 +3960,6 @@ progress.polyglot-boot-progress::-moz-progress-bar {
 
 .wayfinding-milestone-row.is-current {
   border-color: var(--accent);
-  background: color-mix(in oklab, var(--accent) 12%, var(--surface));
   font-weight: 600;
 }
 
@@ -4333,9 +4016,6 @@ progress.polyglot-boot-progress::-moz-progress-bar {
   justify-content: center;
   flex-shrink: 0;
   padding: 0;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
@@ -4344,8 +4024,6 @@ progress.polyglot-boot-progress::-moz-progress-bar {
 }
 
 .wayfinding-icon-btn svg {
-  width: 16px;
-  height: 16px;
   flex-shrink: 0;
   color: currentColor;
 }
@@ -4430,48 +4108,8 @@ html[data-theme="dark"] .markdown-reading-viewport code {
   min-width: 0 !important;
 }
 
-:is(.unified-topbar, .topbar, .spatial-hud-topbar, .auth-panel-controls) :is(.header-icon-btn, .icon-select-control) {
-  width: 38px !important;
-  min-width: 38px !important;
-  max-width: 38px !important;
-  height: 38px !important;
-  min-height: 38px !important;
-  padding: 0 !important;
-  gap: 0 !important;
-  border-radius: 9999px !important;
-  flex-shrink: 0 !important;
-}
-
-:is(.unified-topbar, .topbar, .spatial-hud-topbar, .auth-panel-controls) :is(.header-icon-btn, .icon-select-control) svg,
-:is(.unified-topbar, .topbar, .spatial-hud-topbar, .auth-panel-controls) .icon-select-control .picker-icon {
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
-  min-height: 18px !important;
-  flex-shrink: 0 !important;
-  display: block !important;
-}
-
 :is(.unified-topbar, .topbar, .spatial-hud-topbar, .auth-panel-controls) .theme-picker-segmented {
-  min-height: 38px !important;
-  height: 38px !important;
-  padding: 3px !important;
-  gap: 2px !important;
   flex-shrink: 0 !important;
-}
-
-:is(.unified-topbar, .topbar, .spatial-hud-topbar, .auth-panel-controls) .theme-segment-btn {
-  width: 30px !important;
-  height: 30px !important;
-  min-width: 30px !important;
-  min-height: 30px !important;
-}
-
-:is(.unified-topbar, .topbar, .spatial-hud-topbar, .auth-panel-controls) .theme-segment-btn svg {
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
-  min-height: 18px !important;
 }
 
 .unified-topbar .spatial-user-pill {
@@ -4678,11 +4316,6 @@ html[data-theme="dark"] .markdown-reading-viewport code {
   padding-bottom: calc(120px + env(safe-area-inset-bottom)) !important;
 }
 
-:root[data-presentation-mode="basic"] main#main-content,
-:root[data-presentation-mode="cinematic"] main#main-content {
-  padding-bottom: calc(104px + env(safe-area-inset-bottom)) !important;
-}
-
 .unified-topbar.topbar.dynamic-glass-bar,
 .unified-topbar.spatial-hud-topbar {
   top: 12px !important;
@@ -4696,29 +4329,12 @@ html[data-theme="dark"] .markdown-reading-viewport code {
 }
 
 :is(.unified-topbar, .topbar, .spatial-hud-topbar, .auth-panel-controls) .theme-picker-segmented {
-  min-height: 38px !important;
-  height: 38px !important;
-  padding: 0 !important;
-  gap: 0 !important;
   border-radius: 9999px !important;
   overflow: hidden !important;
 }
 
 :is(.unified-topbar, .topbar, .spatial-hud-topbar, .auth-panel-controls) .theme-segment-btn {
-  width: 36px !important;
-  height: 36px !important;
-  min-width: 36px !important;
-  min-height: 36px !important;
-  padding: 0 !important;
-  border: 0 !important;
   border-radius: 9999px !important;
-}
-
-:is(.unified-topbar, .topbar, .spatial-hud-topbar, .auth-panel-controls) .theme-segment-btn svg {
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
-  min-height: 18px !important;
 }
 
 .wayfinding-milestone-row {
@@ -5211,7 +4827,6 @@ html:root[data-presentation-mode][data-theme] body > .vault-drawer-overlay .vaul
 .assistant-panel,
 body > .assistant-panel,
 html:root .workspace .global-assistant-dock .assistant-panel {
-  z-index: 1200 !important;
   pointer-events: auto !important;
 }
 
@@ -5231,10 +4846,6 @@ html:root .workspace .global-assistant-dock .assistant-panel {
 }
 
 .mock-exam-catalog form.card.mock-filter-bar :is(input, select, button[type="submit"]) {
-  height: 42px !important;
-  min-height: 42px !important;
-  max-height: 42px !important;
-  box-sizing: border-box !important;
   margin: 0 !important;
 }
 
@@ -5740,10 +5351,6 @@ html:root .auth-submit-btn {
   padding: 11px 18px !important;
 }
 
-html:root .auth-legal-note {
-  margin-top: 10px !important;
-}
-
 @media (max-width: 480px) {
   html:root .auth-form.auth-card-liquid {
     padding: 16px 14px !important;
@@ -6129,8 +5736,7 @@ main#main-content .page-heading,
   }
 }
 
-.workshop-page,
-.handwriting-panel {
+.workshop-page {
   padding-bottom: calc(180px + env(safe-area-inset-bottom)) !important;
 }
 

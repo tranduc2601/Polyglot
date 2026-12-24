@@ -1,0 +1,251 @@
+.curriculum-admin {
+  max-width: 64rem;
+}
+.curriculum-admin > label {
+  max-width: 36rem;
+}
+.curriculum-admin h3 {
+  margin-top: 2rem;
+}
+.curriculum-fields,
+.curriculum-selection {
+  padding: 0;
+  border: 0;
+  margin: 1.5rem 0;
+  min-width: 0;
+}
+.curriculum-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.curriculum-fields label {
+  min-width: 0;
+}
+.curriculum-selection legend {
+  margin-bottom: 1rem;
+  font-weight: 600;
+}
+.curriculum-selection label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10rem;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--border);
+}
+.curriculum-selection small {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.curriculum-selection select {
+  margin: 0;
+}
+.curriculum-issues {
+  padding: 1rem 1rem 1rem 2rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.curriculum-issues li {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.curriculum-release-history li {
+  margin-bottom: 0.65rem;
+}
+.curriculum-restore {
+  max-width: 40rem;
+  margin-top: 1.5rem;
+}
+@media (max-width: 600px) {
+  .curriculum-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .curriculum-selection label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.4rem;
+  }
+  .curriculum-selection select {
+    max-width: 100%;
+  }
+}
+
+.admin-table-wrap {
+  width: 100% !important;
+  max-width: 100% !important;
+  overflow-x: auto !important;
+  border: 1px solid rgba(56, 189, 248, 0.20) !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.80) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.40) !important;
+}
+
+.admin-glass-table {
+  width: 100% !important;
+  min-width: 540px !important;
+  border-collapse: collapse !important;
+}
+
+.admin-glass-table th {
+  padding: 14px 18px !important;
+  background: rgba(15, 23, 42, 0.70) !important;
+  color: #94A3B8 !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+  text-align: left !important;
+}
+
+.admin-table-row {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
+  transition: background-color 0.15s ease !important;
+}
+
+.admin-table-row:hover {
+  background: rgba(56, 189, 248, 0.06) !important;
+}
+
+.admin-table-row td {
+  padding: 14px 18px !important;
+  color: #F1F5F9 !important;
+  font-size: 14px !important;
+  vertical-align: middle !important;
+}
+
+.account-info-col {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+
+.account-user-name {
+  color: #F8FAFC !important;
+  font-size: 14.5px !important;
+}
+
+.account-role-status {
+  color: #94A3B8 !important;
+  font-size: 12.5px !important;
+}
+
+.account-email-cell {
+  color: #38BDF8 !important;
+  font-family: monospace !important;
+  font-size: 13px !important;
+}
+
+.admin-action-btn {
+  padding: 6px 14px !important;
+  background: rgba(244, 63, 94, 0.15) !important;
+  border: 1px solid rgba(244, 63, 94, 0.35) !important;
+  border-radius: 8px !important;
+  color: #F43F5E !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+}
+
+.admin-action-btn:hover {
+  background: rgba(244, 63, 94, 0.25) !important;
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.30) !important;
+}
+
+.curriculum-admin {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.80) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(56, 189, 248, 0.20) !important;
+  border-radius: 18px !important;
+  padding: 24px !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.40) !important;
+  margin-top: 20px !important;
+}
+
+.curriculum-selection {
+  background: rgba(15, 23, 42, 0.60) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 14px !important;
+  padding: 16px 20px !important;
+  margin: 18px 0 !important;
+}
+
+.curriculum-release-history {
+  list-style: none !important;
+  padding: 0 !important;
+  margin: 14px 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+}
+
+.curriculum-release-history li {
+  padding: 10px 14px !important;
+  background: rgba(15, 23, 42, 0.50) !important;
+  border: 1px solid rgba(56, 189, 248, 0.15) !important;
+  border-radius: 10px !important;
+  color: #E2E8F0 !important;
+  font-size: 13.5px !important;
+}
+
+.curriculum-release-history li strong {
+  color: #38BDF8 !important;
+}
+
+.admin-exam-reviews {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.70) 100%) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(56, 189, 248, 0.25) !important;
+  border-radius: 18px !important;
+  padding: 24px !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45) !important;
+  margin-top: 20px !important;
+}
+
+.review-queue-glass {
+  list-style: none !important;
+  padding: 0 !important;
+  margin: 16px 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+.review-queue-card {
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  padding: 12px 18px !important;
+  background: rgba(15, 23, 42, 0.60) !important;
+  border: 1px solid rgba(56, 189, 248, 0.20) !important;
+  border-radius: 12px !important;
+  color: #E2E8F0 !important;
+  font-size: 13.5px !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  transition: all 0.2s ease !important;
+}
+
+.review-queue-card:hover {
+  background: rgba(30, 41, 59, 0.75) !important;
+  border-color: #38BDF8 !important;
+  transform: translateY(-1px) !important;
+}
+
+.review-timestamp {
+  color: #94A3B8 !important;
+  font-size: 12.5px !important;
+}
+
+.review-resource-id {
+  color: #38BDF8 !important;
+  font-family: monospace !important;
+  font-size: 12.5px !important;
+}

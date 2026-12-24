@@ -1,14 +1,5 @@
 import React, { useEffect, useState } from "react";
-import {
-  Globe,
-  GraduationCap,
-  Monitor,
-  Moon,
-  SignIn,
-  SpeakerHigh,
-  SpeakerSlash,
-  Sun,
-} from "@phosphor-icons/react";
+import { AppIcon } from "../app-icons.js";
 import type {
   Locale,
   PresentationMode,
@@ -106,16 +97,18 @@ export function ShellAudioToggle({ locale }: { locale: Locale }) {
       title={title}
     >
       {muted ? (
-        <SpeakerSlash
+        <AppIcon
+          name="volume-x"
           size={SHELL_HEADER_ICON_SIZE}
-          weight="bold"
+          strokeWidth={2}
           className="picker-icon"
           aria-hidden="true"
         />
       ) : (
-        <SpeakerHigh
+        <AppIcon
+          name="volume"
           size={SHELL_HEADER_ICON_SIZE}
-          weight="bold"
+          strokeWidth={2}
           className="picker-icon"
           aria-hidden="true"
         />
@@ -267,9 +260,10 @@ export function UnifiedTopbar({
           dataLang={activeCourseLanguage}
           title={learningTooltip}
           icon={
-            <GraduationCap
+            <AppIcon
+              name="graduation-cap"
               size={SHELL_HEADER_ICON_SIZE}
-              weight="bold"
+              strokeWidth={2}
               className="picker-icon"
               aria-hidden="true"
             />
@@ -296,9 +290,10 @@ export function UnifiedTopbar({
           className="locale-picker"
           title={localeTooltip}
           icon={
-            <Globe
+            <AppIcon
+              name="globe"
               size={SHELL_HEADER_ICON_SIZE}
-              weight="bold"
+              strokeWidth={2}
               className="picker-icon text-cyan"
               aria-hidden="true"
             />
@@ -324,23 +319,26 @@ export function UnifiedTopbar({
             title={mobileThemeLabel}
           >
             {themeMode === "light" ? (
-              <Sun
+              <AppIcon
+                name="sun"
                 size={SHELL_HEADER_ICON_SIZE}
-                weight="bold"
+                strokeWidth={2}
                 className="picker-icon"
                 aria-hidden="true"
               />
             ) : themeMode === "dark" ? (
-              <Moon
+              <AppIcon
+                name="moon"
                 size={SHELL_HEADER_ICON_SIZE}
-                weight="bold"
+                strokeWidth={2}
                 className="picker-icon"
                 aria-hidden="true"
               />
             ) : (
-              <Monitor
+              <AppIcon
+                name="monitor"
                 size={SHELL_HEADER_ICON_SIZE}
-                weight="bold"
+                strokeWidth={2}
                 className="picker-icon"
                 aria-hidden="true"
               />
@@ -400,9 +398,10 @@ export function UnifiedTopbar({
             title={signInLabel}
             aria-label={signInLabel}
           >
-            <SignIn
+            <AppIcon
+              name="sign-in"
               size={SHELL_HEADER_ICON_SIZE}
-              weight="bold"
+              strokeWidth={2}
               aria-hidden="true"
             />
           </button>

@@ -32,7 +32,9 @@ const KeyboardShortcutsModal = lazy(() =>
 );
 import { ToastViewport } from "./toast.js";
 const StudyAssistant = lazy(() =>
-  import("./lesson-assistant.js").then((m) => ({ default: m.StudyAssistant })),
+  Promise.all([import("./learning-tools.css"), import("./lesson-assistant.js")]).then(
+    ([, m]) => ({ default: m.StudyAssistant }),
+  ),
 );
 const GuidedTour = lazy(() =>
   import("./guided-tour.js").then((m) => ({ default: m.GuidedTour })),
@@ -45,20 +47,6 @@ import {
   writeOnboardingMode,
   type OnboardingMode,
 } from "./onboarding-state.js";
-import {
-  BookOpen,
-  House,
-  PawPrint,
-  UsersThree,
-  PencilLine,
-  FolderOpen,
-  ClockCounterClockwise,
-  Trophy,
-  Gear,
-  Globe,
-  SquaresFour,
-  SignOut,
-} from "@phosphor-icons/react";
 import type {
   Locale,
   User,
@@ -79,22 +67,45 @@ import {
   useLoadingProgress,
 } from "./loading-progress.js";
 const Dashboard = lazy(() =>
-  import("./study.js").then((m) => ({ default: m.Dashboard })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./media-controls.css"),
+    import("./study.js"),
+  ]).then(([, , m]) => ({ default: m.Dashboard })),
 );
 const Catalog = lazy(() =>
-  import("./study.js").then((m) => ({ default: m.Catalog })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./media-controls.css"),
+    import("./study.js"),
+  ]).then(([, , m]) => ({ default: m.Catalog })),
 );
 const CoursePage = lazy(() =>
-  import("./study.js").then((m) => ({ default: m.CoursePage })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./exam-focus.css"),
+    import("./media-controls.css"),
+    import("./study.js"),
+  ]).then(([, , , m]) => ({ default: m.CoursePage })),
 );
 const History = lazy(() =>
-  import("./study.js").then((m) => ({ default: m.History })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./media-controls.css"),
+    import("./study.js"),
+  ]).then(([, , m]) => ({ default: m.History })),
 );
 const Settings = lazy(() =>
-  import("./study.js").then((m) => ({ default: m.Settings })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./media-controls.css"),
+    import("./study.js"),
+  ]).then(([, , m]) => ({ default: m.Settings })),
 );
 const DailyStudyPlan = lazy(() =>
-  import("./daily-study-plan.js").then((m) => ({ default: m.DailyStudyPlan })),
+  Promise.all([import("./learning-tools.css"), import("./daily-study-plan.js")]).then(
+    ([, m]) => ({ default: m.DailyStudyPlan }),
+  ),
 );
 import { ThemePicker } from "./theme-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
@@ -131,50 +142,89 @@ import { leaveActiveExam } from "./exam-session.js";
 import { applyRouteSeo } from "./seo.js";
 import { registerPolyglotServiceWorker } from "./pwa-register.js";
 import "./style.css";
-import "./exam-focus.css";
-import "./media-controls.css";
 import "./layout-repairs.css";
 import "./physics-320px-hardening.css";
 import "./specificity-theme-repair.css";
 import "./impeccable-polish.css";
 
 const MistakeClinicPage = lazy(() =>
-  import("./mistake-clinic.js").then((m) => ({ default: m.MistakeClinicPage })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./exam-focus.css"),
+    import("./media-controls.css"),
+    import("./mistake-clinic.js"),
+  ]).then(([, , , m]) => ({ default: m.MistakeClinicPage })),
 );
 const MockExamCatalog = lazy(() =>
-  import("./mock-exams.js").then((m) => ({ default: m.MockExamCatalog })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./exam-focus.css"),
+    import("./media-controls.css"),
+    import("./mock-exams.js"),
+  ]).then(([, , , m]) => ({ default: m.MockExamCatalog })),
 );
 const MockExamWorkspace = lazy(() =>
-  import("./mock-exams.js").then((m) => ({ default: m.MockExamWorkspace })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./exam-focus.css"),
+    import("./media-controls.css"),
+    import("./mock-exams.js"),
+  ]).then(([, , , m]) => ({ default: m.MockExamWorkspace })),
 );
 const LessonPage = lazy(() =>
-  import("./lesson.js").then((m) => ({ default: m.LessonPage })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./exam-focus.css"),
+    import("./media-controls.css"),
+    import("./lesson.js"),
+  ]).then(([, , , m]) => ({ default: m.LessonPage })),
 );
 const CourseCheckpointPage = lazy(() =>
-  import("./course-checkpoint.js").then((m) => ({
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./exam-focus.css"),
+    import("./media-controls.css"),
+    import("./course-checkpoint.js"),
+  ]).then(([, , , m]) => ({
     default: m.CourseCheckpointPage,
   })),
 );
 const Practice = lazy(() =>
-  Promise.all([import("./room-captions.css"), import("./community.js")]).then(
-    ([, m]) => ({ default: m.Practice }),
-  ),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./room-captions.css"),
+    import("./media-controls.css"),
+    import("./community.js"),
+  ]).then(([, , , m]) => ({ default: m.Practice })),
 );
 const Rankings = lazy(() =>
-  import("./community.js").then((m) => ({ default: m.Rankings })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./media-controls.css"),
+    import("./community.js"),
+  ]).then(([, , m]) => ({ default: m.Rankings })),
 );
 const Library = lazy(() =>
-  Promise.all([import("./vault-route.css"), import("./library.js")]).then(
-    ([, m]) => ({ default: m.Library }),
-  ),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./vault-route.css"),
+    import("./library.js"),
+  ]).then(([, , m]) => ({ default: m.Library })),
 );
 const Workshop = lazy(() =>
-  Promise.all([import("./workshop-route.css"), import("./workshop.js")]).then(
-    ([, m]) => ({ default: m.Workshop }),
-  ),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./workshop-route.css"),
+    import("./media-controls.css"),
+    import("./workshop.js"),
+  ]).then(([, , , m]) => ({ default: m.Workshop })),
 );
 const Admin = lazy(() =>
-  import("./admin.js").then((m) => ({ default: m.Admin })),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./admin-route.css"),
+    import("./admin.js"),
+  ]).then(([, , m]) => ({ default: m.Admin })),
 );
 const SpatialPortalButton = lazy(() =>
   import("./spatial-portal.js").then((m) => ({
@@ -185,16 +235,18 @@ const SpatialDock = lazy(() =>
   import("./spatial-dock.js").then((m) => ({ default: m.SpatialDock })),
 );
 const PetCompanionPage = lazy(() =>
-  Promise.all([import("./pet-route.css"), import("./pet.js")]).then(
-    ([, m]) => ({ default: m.PetCompanionPage }),
-  ),
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./pet-route.css"),
+    import("./pet.js"),
+  ]).then(([, , m]) => ({ default: m.PetCompanionPage })),
 );
 
 let loadedCinematicRuntime: typeof import("./cinematic-runtime.js") | null = null;
 function scrollPageToTop() {
   scrollToTopImmediate();
 }
-import { AppIcon } from "./app-icons.js";
+import { AppIcon, type AppIconName } from "./app-icons.js";
 import { UnifiedTopbar } from "./shell/UnifiedTopbar.js";
 import { StarCursorTrail } from "./shell/StarCursorTrail.js";
 import { LightSunbeamOverlay } from "./shell/LightSunbeamOverlay.js";
@@ -255,23 +307,24 @@ function transitionRoute(applyUpdate: () => void, focusMain = true): void {
       void transition?.finished?.then(focusTarget, () => {});
       return;
     } catch {
-      // Fall back directly when document is hidden or mid-transition
     }
   }
   applyUpdate();
   focusTarget();
 }
 
-const navigation: [string, CopyKey, typeof House][] = [
-  ["home", "home", House],
-  ["courses", "courses", BookOpen],
-  ["pet", "pet", PawPrint],
-  ["practice", "practice", UsersThree],
-  ["workshop", "games", PencilLine],
-  ["library", "library", FolderOpen],
-  ["history", "history", ClockCounterClockwise],
-  ["rankings", "ranking", Trophy],
-  ["settings", "settings", Gear],
+const PawPrintIcon: AppIconName = "paw-print";
+
+const navigation: [string, CopyKey, AppIconName][] = [
+  ["home", "home", "home"],
+  ["courses", "courses", "book-open"],
+  ["pet", "pet", PawPrintIcon],
+  ["practice", "practice", "users"],
+  ["workshop", "games", "pencil"],
+  ["library", "library", "folder-open"],
+  ["history", "history", "history"],
+  ["rankings", "ranking", "trophy"],
+  ["settings", "settings", "settings"],
 ];
 export const CINEMATIC_TOPBAR_ROUTES = new Set(["home", "courses", "pet", "library", "rankings"]);
 
@@ -1030,7 +1083,7 @@ function App() {
       title={localeTooltip}
     >
       <span className="picker-label" aria-hidden="true">
-        <Globe size={18} weight="bold" className="picker-icon text-cyan" aria-hidden="true" />
+        <AppIcon name="globe" size={18} strokeWidth={2} className="picker-icon text-cyan" aria-hidden="true" />
       </span>
       {localeSelectControl}
     </label>
@@ -1379,19 +1432,22 @@ function App() {
         >
           {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
         </a>
-        {presentationMode === "cinematic" && (
-          <CinematicScene
-            interactive={!examMode && !studyFocus}
-            staticMode={examMode || studyFocus}
-            variant={
-              page === "courses" && routeId
-                ? "course"
-                : page === "courses"
-                  ? "catalog"
-                  : "home"
-            }
-          />
-        )}
+        {presentationMode === "cinematic" &&
+          !examMode &&
+          !studyFocus &&
+          page !== "admin" && (
+            <CinematicScene
+              interactive={!examMode && !studyFocus}
+              staticMode={examMode || studyFocus}
+              variant={
+                page === "courses" && routeId
+                  ? "course"
+                  : page === "courses"
+                    ? "catalog"
+                    : "home"
+              }
+            />
+          )}
         {isSidebarOpen && presentationMode !== "cinematic" && (
           <div
             className="sidebar-backdrop"
@@ -1421,7 +1477,7 @@ function App() {
           <nav aria-label={locale === "vi" ? "Điều hướng chính" : locale === "zh" ? "主导航" : "Primary navigation"}>
             {navigation
               .filter(([route]) => shouldShowNavRoute(route, navDisclosure))
-              .map(([route, label, Icon]) => (
+              .map(([route, label, iconName]) => (
               <button
                 type="button"
                 key={route}
@@ -1429,7 +1485,7 @@ function App() {
                 aria-current={page === route ? "page" : undefined}
                 onClick={() => go(route)}
               >
-                <Icon size={20} weight="bold" aria-hidden="true" />
+                <AppIcon name={iconName} size={20} strokeWidth={2} aria-hidden="true" />
                 {t(label)}
               </button>
             ))}
@@ -1440,7 +1496,7 @@ function App() {
                 data-testid="sidebar-unlock-all-btn"
                 onClick={() => changeOnboardingMode("standard")}
               >
-                <SquaresFour size={20} weight="bold" aria-hidden="true" />
+                <AppIcon name="squares-four" size={20} strokeWidth={2} aria-hidden="true" />
                 {unlockAllFeaturesLabel(locale)}
               </button>
             )}
@@ -1451,7 +1507,7 @@ function App() {
                 aria-current={page === "admin" ? "page" : undefined}
                 onClick={() => go("admin")}
               >
-                <SquaresFour size={20} weight="bold" aria-hidden="true" />
+                <AppIcon name="squares-four" size={20} strokeWidth={2} aria-hidden="true" />
                 {t("admin")}
               </button>
             )}
@@ -1475,7 +1531,7 @@ function App() {
               aria-label={t("logout")}
               onClick={handleLogout}
             >
-              <SignOut size={20} weight="bold" />
+              <AppIcon name="sign-out" size={20} strokeWidth={2} aria-hidden="true" />
             </button>
           </div>
         </aside>
