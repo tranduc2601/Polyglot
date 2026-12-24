@@ -208,10 +208,11 @@ export async function createTutorApp(options: {
         principal,
       ) as Promise<Lesson>,
     examActive: async (p: Principal) => {
-      const results = (await Promise.all([
-        remote("learning", "/learning-policy", p),
-        remote("community", "/matchmaking/policy", p),
-      ])) as { examActive: boolean }[];
+      const checks: Promise<unknown>[] = [remote("learning", "/learning-policy", p)];
+      if (p.communityEligible !== false) {
+        checks.push(remote("community", "/matchmaking/policy", p));
+      }
+      const results = (await Promise.all(checks)) as { examActive: boolean }[];
       return results.some((r) => r.examActive);
     },
   };

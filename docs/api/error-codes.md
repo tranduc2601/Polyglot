@@ -84,6 +84,7 @@ Các trường tiêu chuẩn:
 | `403` | `INVALID_ORIGIN` | `runtime` | Nguồn yêu cầu chưa được cho phép. | Không retry |
 | `401` | `INVALID_TOKEN` | `runtime` | Access token không hợp lệ hoặc đã hết hạn. | Refresh token 1 lần |
 | `401` | `MFA_REQUIRED` | `identity` | Tài khoản yêu cầu mã xác thực hai yếu tố TOTP để đăng nhập. | Không retry |
+| `409` | `MFA_ALREADY_ENABLED` | `identity` | Phải tắt xác thực hai yếu tố TOTP hiện tại trước khi thiết lập mã bí mật mới. | Không retry |
 | `401` | `REFRESH_TOKEN_REUSE_DETECTED` | `identity` | Phát hiện sử dụng lại refresh token; toàn bộ phiên làm việc đã bị thu hồi. | Không retry |
 | `403` | `REVIEW_UNAVAILABLE` | `learning` | Không thể xem đáp án cho lượt kiểm tra đầu vào đã bỏ dở. | Không retry |
 | `401` | `SESSION_EXPIRED` | `identity, runtime` | Phiên đăng nhập đã hết hạn. | Refresh token 1 lần |

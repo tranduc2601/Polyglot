@@ -1024,6 +1024,11 @@ const messages: Record<string, readonly [string, string, string]> = {
     "Admin account requires a 6-digit authenticator code (TOTP).",
     "管理员账户需要输入 6 位动态验证码（TOTP）。",
   ],
+  MFA_ALREADY_ENABLED: [
+    "Hãy tắt xác thực 2FA hiện tại trước khi thiết lập mã bí mật mới.",
+    "Disable existing TOTP MFA before setting up a new secret.",
+    "请先关闭当前的 2FA 验证，再设置新的密钥。",
+  ],
   INVALID_MFA_CODE: [
     "Mã xác thực 6 chữ số không đúng hoặc đã sử dụng. Hãy thử mã mới.",
     "Invalid or already used 6-digit code. Enter the latest code.",

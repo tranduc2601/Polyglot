@@ -190,6 +190,28 @@ export async function createIdentityRepository(
       } satisfies Principal,
     };
   }
+  async function enforceMfaAttemptLimit(userId: string) {
+    const mfaLimitKey = authLimitKey(`mfa:${userId}`);
+    const attempt = (
+      await db.query<{ attempts: number; seconds: number }>(
+        `INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
+         ON CONFLICT(key) DO UPDATE SET
+           attempts=CASE WHEN auth_limits.window_start<now()-interval '15 minutes' THEN 1 ELSE auth_limits.attempts+1 END,
+           window_start=CASE WHEN auth_limits.window_start<now()-interval '15 minutes' THEN now() ELSE auth_limits.window_start END
+         RETURNING attempts, GREATEST(1, ceil(extract(epoch FROM (window_start + interval '15 minutes') - clock_timestamp())))::int AS seconds`,
+        [mfaLimitKey],
+      )
+    ).rows[0]!;
+    if (attempt.attempts > 10) {
+      throw new AppError(
+        429,
+        "RATE_LIMITED",
+        "Quá nhiều lần thử xác thực 2FA. Hãy đợi rồi thử lại.",
+        { retryAfterSeconds: attempt.seconds },
+      );
+    }
+    return mfaLimitKey;
+  }
   return {
     async register(
       input: {
@@ -370,13 +392,20 @@ export async function createIdentityRepository(
       const secretBase32 = generateTotpSecret();
       return db.transaction(async (tx) => {
         const user = (
-          await tx.query<{ id: string; email: string }>(
-            "SELECT id, email FROM users WHERE id=$1 AND status='active' FOR UPDATE",
+          await tx.query<{ id: string; email: string; totp_enabled: boolean }>(
+            "SELECT id, email, totp_enabled FROM users WHERE id=$1 AND status='active' FOR UPDATE",
             [principal.userId],
           )
         ).rows[0];
         if (!user) {
           throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
+        }
+        if (user.totp_enabled) {
+          throw new AppError(
+            409,
+            "MFA_ALREADY_ENABLED",
+            "Disable current TOTP MFA before setting up a new secret.",
+          );
         }
         const encrypted = encryptTotpSecret(
           secretBase32,
@@ -406,6 +435,7 @@ export async function createIdentityRepository(
       totpCode: string,
       encryptionKeyRing: EncryptionKeyRing,
     ) {
+      const mfaLimitKey = await enforceMfaAttemptLimit(principal.userId);
       return db.transaction(async (tx) => {
         const user = (
           await tx.query<{
@@ -442,6 +472,7 @@ export async function createIdentityRepository(
           "UPDATE users SET totp_enabled=true, totp_last_step=$2 WHERE id=$1",
           [user.id, checked.matchedStep],
         );
+        await tx.query("DELETE FROM auth_limits WHERE key=$1", [mfaLimitKey]);
         await tx.query(
           "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,$4)",
           [randomUUID(), principal.userId, user.id, "mfa.totp_enabled"],
@@ -454,6 +485,7 @@ export async function createIdentityRepository(
       input: { currentPassword: string; totpCode: string },
       encryptionKeyRing: EncryptionKeyRing,
     ) {
+      const mfaLimitKey = await enforceMfaAttemptLimit(principal.userId);
       return db.transaction(async (tx) => {
         const user = (
           await tx.query<{
@@ -499,6 +531,7 @@ export async function createIdentityRepository(
           "UPDATE users SET totp_secret_enc=NULL, totp_enabled=false, totp_last_step=NULL WHERE id=$1",
           [user.id],
         );
+        await tx.query("DELETE FROM auth_limits WHERE key=$1", [mfaLimitKey]);
         await tx.query(
           "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,$4)",
           [randomUUID(), principal.userId, user.id, "mfa.totp_disabled"],

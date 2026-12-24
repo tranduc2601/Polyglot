@@ -869,6 +869,13 @@ export function registerRoomCaptions(
     return payload;
   });
   async function access(p: Principal, id: string) {
+    if (p.communityEligible === false) {
+      throw new AppError(
+        403,
+        "COMMUNITY_AGE_RESTRICTED",
+        "1:1 community features require age 16 or older.",
+      );
+    }
     const match = await options.access(p, id);
     if (match.state !== "active" || match.mode !== "practice") {
       await store.closeRoom(id, [p.userId, match.partnerId]);

@@ -134,6 +134,7 @@ export async function createIdentityOAuthStore(
 
       const account = await db.transaction(async (tx) => {
         let userId = input.linkUserId;
+        let newlyCreated = false;
         if (!userId) {
           const existingLink = (
             await tx.query<{ user_id: string }>(
@@ -154,12 +155,43 @@ export async function createIdentityOAuthStore(
               userId = byEmail.id;
             } else {
               userId = randomUUID();
+              newlyCreated = true;
               const unusableHash = await hashPassword(randomBytes(32).toString("hex"));
               await tx.query(
                 "INSERT INTO users(id,name,email,password_hash) VALUES ($1,$2,$3,$4)",
                 [userId, (tokens.name ?? "Learner").slice(0, 80), safeEmail, unusableHash],
               );
             }
+          }
+        }
+
+        if (!newlyCreated) {
+          const userRow = (
+            await tx.query<{
+              id: string;
+              role: string;
+              status: string;
+              totp_enabled: boolean;
+            }>(
+              "SELECT id, role, status, totp_enabled FROM users WHERE id=$1 FOR UPDATE",
+              [userId],
+            )
+          ).rows[0];
+          if (!userRow || userRow.status !== "active") {
+            throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
+          }
+          const adminRequireMfa =
+            process.env.ADMIN_REQUIRE_MFA === "true" ||
+            process.env.ADMIN_REQUIRE_MFA === "1";
+          if (
+            Boolean(userRow.totp_enabled) ||
+            (adminRequireMfa && userRow.role === "admin")
+          ) {
+            throw new AppError(
+              401,
+              "MFA_REQUIRED",
+              "Multi-factor authentication code is required.",
+            );
           }
         }
 
