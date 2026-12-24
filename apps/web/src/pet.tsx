@@ -410,7 +410,7 @@ const SPECIES_ART_THEME: Record<
   },
 };
 
-export function PetVectorArt({
+function PetVectorArt({
   species,
   stage,
   mood,

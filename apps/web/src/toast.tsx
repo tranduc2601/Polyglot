@@ -12,7 +12,7 @@ interface ToastEntry {
 
 let nextToastId = 1;
 
-export function emitToast(message: string, tone: ToastTone = "info"): void {
+function emitToast(message: string, tone: ToastTone = "info"): void {
   if (typeof window === "undefined" || !message) return;
   window.dispatchEvent(
     new CustomEvent("polyglot:toast", { detail: { message, tone } }),

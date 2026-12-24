@@ -297,7 +297,7 @@ export function formatWithScriptVariant(
   return `${simp} (${trad})`;
 }
 
-export function getStoredChineseScriptVariant(): ChineseScriptVariant {
+function getStoredChineseScriptVariant(): ChineseScriptVariant {
   if (typeof window === "undefined") return "simplified";
   try {
     const val = localStorage.getItem(STORAGE_KEY);
@@ -308,7 +308,7 @@ export function getStoredChineseScriptVariant(): ChineseScriptVariant {
   return "simplified";
 }
 
-export function setStoredChineseScriptVariant(
+function setStoredChineseScriptVariant(
   variant: ChineseScriptVariant,
 ): void {
   if (typeof window === "undefined") return;

@@ -51,11 +51,6 @@ sharedLoader.register((parser) => {
 let cachedManifestKeys: Set<string> | null = null;
 let inflightManifestPromise: Promise<Set<string>> | null = null;
 
-export function resetPetModelManifestCache(): void {
-  cachedManifestKeys = null;
-  inflightManifestPromise = null;
-}
-
 async function fetchManifestKeys(): Promise<Set<string>> {
   if (cachedManifestKeys) return cachedManifestKeys;
   if (typeof window === "undefined" || typeof fetch !== "function") {

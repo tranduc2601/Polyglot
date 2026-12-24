@@ -253,7 +253,7 @@ export function useData<T>(path: string, revision = 0) {
   return { data, error, loading, onRetry };
 }
 
-export function vaultQueryPath(query: VaultQuery = {}) {
+function vaultQueryPath(query: VaultQuery = {}) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
     if (
@@ -285,8 +285,6 @@ export const getVaultResource = (id: string, signal?: AbortSignal) =>
     undefined,
     signal,
   );
-export const useVaultCatalog = (query: VaultQuery = {}, revision = 0) =>
-  useData<VaultPage>(vaultQueryPath(query), revision);
 export const getSupplementalLessons = (
   courseId: string,
   page = 1,
@@ -300,11 +298,6 @@ export const getSupplementalLessons = (
     signal,
   );
 
-export const startFourSkillPlacement = (
-  courseId: string,
-  options: { retakeOf?: string; previewId?: string } = {},
-  signal?: AbortSignal,
-) => api<Attempt>("/placement", "POST", { courseId, ...options }, signal);
 export const savePlacementEvidence = (
   attemptId: string,
   section: "speaking" | "handwriting",
@@ -332,8 +325,6 @@ export interface PlacementCapabilities {
   speakingMayBeSkipped: boolean;
   rawRecordingsPersisted: boolean;
 }
-export const getPlacementCapabilities = (signal?: AbortSignal) =>
-  api<PlacementCapabilities>("/placement/capabilities", "GET", undefined, signal);
 
 export function getSrsDeck(
   courseId?: string,
@@ -368,8 +359,6 @@ export const resolveClinicMistake = (id: string, signal?: AbortSignal) =>
 export const bulkResolveClinicMistakes = (ids: string[], signal?: AbortSignal) =>
   api<{ resolvedCount: number; totalRequested: number }>("/clinic/mistakes/bulk-resolve", "POST", { ids }, signal);
 
-export const getPetSnapshot = (signal?: AbortSignal) =>
-  api<PetSnapshot>("/pet", "GET", undefined, signal);
 
 export const adoptPet = (
   input: { species: PetSpecies; petName: string },
@@ -407,16 +396,6 @@ export const sharePetMilestone = (
     signal,
   );
 
-export const recordPetActivity = (
-  input: { kind: PetActivityKind; roundsCompleted: number; requestId: string },
-  signal?: AbortSignal,
-) =>
-  api<{ snapshot: PetSnapshot; credited: boolean }>(
-    "/pet/activity",
-    "POST",
-    input,
-    signal,
-  );
 
 export function searchLessons(
   q: string,
@@ -429,31 +408,6 @@ export function searchLessons(
   return api<LessonSearchResponse>(`/lessons/search?${query}`, "GET", undefined, signal);
 }
 
-export function getAdaptiveDailySession(
-  language?: "en" | "zh" | "vi",
-  signal?: AbortSignal,
-) {
-  const query = language ? `?language=${encodeURIComponent(language)}` : "";
-  return api<AdaptiveDailySessionPayload>(`/adaptive/daily-session${query}`, "GET", undefined, signal);
-}
-
-export function getAdaptiveMastery(
-  language?: "en" | "zh" | "vi",
-  lessonId?: string,
-  signal?: AbortSignal,
-) {
-  const query = new URLSearchParams();
-  if (language) query.set("language", language);
-  if (lessonId) query.set("lessonId", lessonId);
-  const qs = query.size ? `?${query}` : "";
-  return api<{
-    onboardingMode: OnboardingMode;
-    nodes: ConceptNode[];
-    edges: ConceptEdge[];
-    states: Record<string, ConceptMasteryState>;
-    activeBridges: RootBridgeRecommendation[];
-  }>(`/adaptive/mastery${qs}`, "GET", undefined, signal);
-}
 
 export function completeAdaptiveDailySession(
   input: {
@@ -546,21 +500,6 @@ export const changeMyPassword = (
   signal?: AbortSignal,
 ) => api<{ changed: boolean }>("/me/password", "POST", input, signal);
 
-export function reportContentQuality(
-  input: {
-    contentKind: "lesson" | "question" | "vault" | "testbank";
-    contentId: string;
-    reason: string;
-  },
-  signal?: AbortSignal,
-) {
-  return api<{ reported: boolean; duplicate: boolean }>(
-    "/content-quality/report",
-    "POST",
-    input,
-    signal,
-  );
-}
 
 export interface OnboardingProfilePayload {
   profile: OnboardingProfile;
@@ -599,8 +538,6 @@ export interface NextRecommendationsPayload {
   onboardingProfile: OnboardingProfile;
 }
 
-export const getOnboardingProfile = (signal?: AbortSignal) =>
-  api<OnboardingProfilePayload>("/onboarding/profile", "GET", undefined, signal);
 
 export const saveOnboardingProfile = (
   input: {
@@ -617,13 +554,6 @@ export const saveOnboardingProfile = (
     autoEnrolledCourseId: string | null;
   }>("/onboarding/profile", "PUT", input, signal);
 
-export const getNextRecommendations = (
-  language?: RecommenderLanguage,
-  signal?: AbortSignal,
-) => {
-  const qs = language ? `?language=${encodeURIComponent(language)}` : "";
-  return api<NextRecommendationsPayload>(`/recommendations/next${qs}`, "GET", undefined, signal);
-};
 
 export interface VaultProgressItem {
   resourceId: string;

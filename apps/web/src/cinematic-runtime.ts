@@ -2,7 +2,6 @@ import "./cinematic.css";
 import {
   initSmoothScroll,
   destroySmoothScroll,
-  scrollToTopImmediate,
 } from "./smooth-scroll.js";
 import { initSpatialTilt, destroySpatialTilt } from "./spatial-tilt.js";
 import {
@@ -47,8 +46,4 @@ export function stopCinematicRuntime(options: { smoothScroll?: boolean } = {}) {
   if (options.smoothScroll !== false) destroySmoothScroll();
   destroySpatialTilt();
   destroySpatialOrchestrator();
-}
-
-export function scrollCinematicTop() {
-  scrollToTopImmediate();
 }

@@ -1,6 +1,6 @@
 export const INACTIVITY_REVISIT_MS = 30 * 24 * 60 * 60 * 1000;
 
-export const TOUR_ROUTES = [
+const TOUR_ROUTES = [
   "home",
   "courses",
   "pet",
@@ -40,13 +40,13 @@ function getStorage(custom?: SimpleStorage | null): SimpleStorage | null {
   }
 }
 
-export function normalizeTourRoute(rawRoute: string): string {
+function normalizeTourRoute(rawRoute: string): string {
   const head = (rawRoute || "home").split("/")[0]?.trim().toLowerCase() || "home";
   if (head === "" || head === "dashboard") return "home";
   return head;
 }
 
-export function isSupportedTourRoute(route: string): route is TourRoute {
+function isSupportedTourRoute(route: string): route is TourRoute {
   return (TOUR_ROUTES as readonly string[]).includes(route);
 }
 

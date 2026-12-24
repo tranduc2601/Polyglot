@@ -301,7 +301,7 @@ export function computeLiquidGlassVectors(
   return { width: safeW, height: safeH, dispRgba, specRgba };
 }
 
-export function supportsSvgBackdropRefraction(): boolean {
+function supportsSvgBackdropRefraction(): boolean {
   if (
     typeof window === "undefined" ||
     typeof document === "undefined" ||

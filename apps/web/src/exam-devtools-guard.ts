@@ -68,7 +68,7 @@ export function detectConsoleTamper(targetConsole: Console = console): boolean {
   }
 }
 
-export function isMobileOrNarrowViewport(): boolean {
+function isMobileOrNarrowViewport(): boolean {
   if (typeof window === "undefined") return false;
   const w = window.innerWidth || 0;
   const h = window.innerHeight || 0;
@@ -130,7 +130,7 @@ function measureBoundedDebuggerLatencyMs(allowed: boolean): number {
   return Math.max(0, end - start);
 }
 
-export function probeDevToolsSignals(options: {
+function probeDevToolsSignals(options: {
   presentationMode: "basic" | "cinematic";
   allowDebuggerProbe: boolean;
 }): DevToolsSignalSample {

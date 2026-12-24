@@ -5,7 +5,7 @@ import {
   type VoiceProfileId,
 } from "../../../packages/contracts/voice-profiles.js";
 
-export const SPEAKER_LABEL_REGEX =
+const SPEAKER_LABEL_REGEX =
   /(?:^|(?<=[.!?]\s+)|(?<=[。！？]\s*)|(?<=\n))\s*(Speaker\s*[A-Z0-9]+|[A-ZÀ-Ỹ][a-zA-ZÀ-ỹ0-9_]*(?:\s+[A-ZÀ-Ỹ][a-zA-ZÀ-ỹ0-9_]*)?|[\u4e00-\u9fa5]{1,4}|[A-Z])\s*[:：]\s*/g;
 
 const NON_SPEAKER_LATIN = new Set([
@@ -35,7 +35,7 @@ const NON_SPEAKER_CJK_PREFIX_RE =
 const NON_SPEAKER_CJK_SUFFIX_RE =
   /(?:说|问|答|写|写道|评论|回应|回复|记|记述|介绍|解释|建议|改成|写成|是|里|了|着|过|次)$/;
 
-export function isLikelySpeakerLabel(rawLabel: string): boolean {
+function isLikelySpeakerLabel(rawLabel: string): boolean {
   const label = rawLabel.trim();
   if (!label || label.length > 20) return false;
   if (/^[\u4e00-\u9fa5]+$/.test(label)) {
@@ -291,7 +291,7 @@ export function parseDialogueLine(line: string): { speaker: string; text: string
   };
 }
 
-export function normalizeSpeechLocale(localeOrLang?: string): string {
+function normalizeSpeechLocale(localeOrLang?: string): string {
   if (!localeOrLang) return "en-US";
   if (localeOrLang.startsWith("zh")) return "zh-CN";
   if (localeOrLang.startsWith("vi")) return "vi-VN";
@@ -307,7 +307,7 @@ export function normalizeSpeechLocale(localeOrLang?: string): string {
  * - Varies pitch (0.95 male, 1.08 female) to distinguish speakers without machine reading names.
  * - Returns a cancellation cleanup callback.
  */
-export function splitSpeechChunks(text: string, maxLen = 140): string[] {
+function splitSpeechChunks(text: string, maxLen = 140): string[] {
   const clean = text.trim();
   if (!clean) return [];
   const rawParts = clean

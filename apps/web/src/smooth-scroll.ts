@@ -92,12 +92,12 @@ export function initSmoothScroll(): () => void {
   };
 }
 
-export function pauseSmoothScroll() {
+function pauseSmoothScroll() {
   activeLenis?.stop();
   stopRaf();
 }
 
-export function resumeSmoothScroll() {
+function resumeSmoothScroll() {
   if (!activeLenis) return;
   activeLenis.start();
   startRaf();
@@ -120,8 +120,4 @@ export function destroySmoothScroll() {
     activeLenis.destroy();
     activeLenis = null;
   }
-}
-
-export function getActiveLenis(): Lenis | null {
-  return activeLenis;
 }

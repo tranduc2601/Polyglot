@@ -79,7 +79,7 @@ export function setPetShaderNormalization(
   bindings.uNormOffset.value.copy(offset);
 }
 
-export function applyEyeSpecToUniforms(
+function applyEyeSpecToUniforms(
   bindings: PetShaderUniformBindings,
   eyeSpec: Pet3DEyeSpec | null,
 ): void {

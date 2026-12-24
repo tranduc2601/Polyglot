@@ -7,7 +7,7 @@ export const ZERO_START_COURSE_IDS = new Set([
 ]);
 
 export const ZERO_START_UNLOCK_THRESHOLD = 5;
-export const ONBOARDING_STORAGE_KEY_PREFIX = "polyglot_onboarding_mode:";
+const ONBOARDING_STORAGE_KEY_PREFIX = "polyglot_onboarding_mode:";
 
 export interface DisclosureVisibility {
   beginnerOnly: boolean;
@@ -18,7 +18,7 @@ export interface DisclosureVisibility {
   hiddenRoutes: Set<string>;
 }
 
-export function isOnboardingMode(value: unknown): value is OnboardingMode {
+function isOnboardingMode(value: unknown): value is OnboardingMode {
   return value === "zero_start" || value === "standard";
 }
 
