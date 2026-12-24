@@ -36,17 +36,29 @@ export function pruneOldBackups(dir, keepDays, nowMs = Date.now()) {
   return removed;
 }
 
-export function encryptBackupFile(inputPath, outPath, rawKey) {
-  const key = Buffer.from(
-    hkdfSync("sha256", Buffer.from(rawKey, "utf8"), "polyglot-backup-v1", "dump", 32),
+function deriveScheduledBackupKey(rawKey, kid = "v1") {
+  const trimmed = String(rawKey).trim();
+  if (/^[0-9a-f]{64}$/i.test(trimmed)) return Buffer.from(trimmed, "hex");
+  if (/^[A-Za-z0-9_-]{43,44}$/.test(trimmed)) {
+    const decoded = Buffer.from(trimmed, "base64url");
+    if (decoded.length === 32) return decoded;
+  }
+  return Buffer.from(
+    hkdfSync("sha256", Buffer.from(trimmed, "utf8"), "polyglot-at-rest-v1", kid, 32),
   );
+}
+
+export function encryptBackupFile(inputPath, outPath, rawKey, kid = "v1", aad) {
+  const safeKid = String(kid).trim() || "v1";
+  const key = deriveScheduledBackupKey(rawKey, safeKid);
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
+  if (aad !== undefined) cipher.setAAD(Buffer.from(aad, "utf8"));
   const plaintext = readFileSync(inputPath);
   const ct = Buffer.concat([cipher.update(plaintext), cipher.final()]);
   const tag = cipher.getAuthTag();
   const header = Buffer.from(
-    JSON.stringify({ v: 1, alg: "aes-256-gcm", iv: iv.toString("base64url"), tag: tag.toString("base64url") }),
+    JSON.stringify({ kid: safeKid, iv: iv.toString("base64url"), tag: tag.toString("base64url") }),
     "utf8",
   );
   const magic = Buffer.from("PGENC1\0", "ascii");
@@ -110,7 +122,8 @@ export async function runScheduledBackup(args = process.argv.slice(2)) {
         throw new Error("DATA_ENCRYPTION_KEY (or DATA_ENCRYPTION_KEY_FILE) >= 32 chars is required with --encrypt.");
       }
       const encFile = `${item.dumpFile}.enc`;
-      encryptBackupFile(item.dumpFile, encFile, rawKey);
+      const kid = process.env.DATA_ENCRYPTION_KEY_ID?.trim() || "v1";
+      encryptBackupFile(item.dumpFile, encFile, rawKey, kid, `backup:${item.database}`);
       unlinkSync(item.dumpFile);
       const sha256 = createHash("sha256").update(readFileSync(encFile)).digest("hex");
       writeFileSync(`${encFile}.sha256`, `${sha256}  ${encFile}\n`, "utf8");

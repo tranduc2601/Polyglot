@@ -563,7 +563,7 @@ export function Auth({
             {fieldInvalid.confirmPassword && (
               <div
                 id={confirmErrorId}
-                role={error ? undefined : "alert"}
+                role={error || fieldError ? undefined : "alert"}
                 className="auth-inline-error"
               >
                 <AppIcon name="warning" tone="rose" size={14} />
