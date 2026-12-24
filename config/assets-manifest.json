@@ -22,9 +22,9 @@
                     },
                     {
                         "id":  "audio-opus",
-                        "filename":  "polyglot-audio-opus-v1.tar.zst",
-                        "sha256":  "8199e44ddac7efbc213ce711b32045af0e345dfe6cc71458dd42282cab245c3e",
-                        "bytes":  307722164,
+                        "filename":  "polyglot-audio-opus-v2.tar.zst",
+                        "sha256":  "82c3bd244550d777a3ae12ac72af18e85cc4fe40dc2a394d4bccf3ec4d081208",
+                        "bytes":  300932299,
                         "targetDir":  "apps/web/public",
                         "extractFormat":  "tar.zst",
                         "requiredFor":  [
