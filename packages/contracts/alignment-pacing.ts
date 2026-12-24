@@ -54,14 +54,15 @@ export interface WordPacingPitchResult {
   words: WordTimingPitchMetric[];
 }
 
-interface RmsFrame {
-  startSeconds: number;
-  endSeconds: number;
-  midSeconds: number;
-  rms: number;
+interface RmsFrameBuffer {
+  count: number;
+  starts: Float64Array;
+  ends: Float64Array;
+  mids: Float64Array;
+  rms: Float64Array;
 }
 
-function percentileSorted(sorted: readonly number[], q: number): number {
+function percentileSorted(sorted: ArrayLike<number>, q: number): number {
   if (!sorted.length) return 0;
   const pos = (sorted.length - 1) * q;
   const lo = Math.floor(pos);
@@ -73,10 +74,14 @@ function percentileSorted(sorted: readonly number[], q: number): number {
 }
 
 function resolveEnergyThreshold(
-  frames: readonly RmsFrame[],
+  rmsValues: Float64Array,
+  count: number,
   rmsFloorRatio = 0.14,
 ): { threshold: number; peak: number } {
-  const sortedRms = frames.map((f) => f.rms).sort((a, b) => a - b);
+  if (count === 0) return { threshold: 0.01, peak: 0 };
+  const sortedRms = new Float64Array(count);
+  for (let i = 0; i < count; i++) sortedRms[i] = rmsValues[i]!;
+  sortedRms.sort();
   const p10 = percentileSorted(sortedRms, 0.1);
   const peak = percentileSorted(sortedRms, 0.98);
   const ambientFloor = p10 < peak * 0.25 ? p10 * 2.2 : 0;
@@ -90,44 +95,63 @@ function computeRmsFrames(
   frameMs = 20,
   hopMs = 10,
   rmsFloorRatio = 0.14,
-): { frames: RmsFrame[]; threshold: number; peak: number } {
+): { frames: RmsFrameBuffer; threshold: number; peak: number } {
   if (!Number.isFinite(sampleRate) || sampleRate <= 0 || pcm.length === 0) {
-    return { frames: [], threshold: 0.01, peak: 0 };
+    const empty = new Float64Array(0);
+    return {
+      frames: { count: 0, starts: empty, ends: empty, mids: empty, rms: empty },
+      threshold: 0.01,
+      peak: 0,
+    };
   }
   const frameSize = Math.max(64, Math.round((sampleRate * frameMs) / 1000));
   const hopSize = Math.max(32, Math.round((sampleRate * hopMs) / 1000));
-  const frames: RmsFrame[] = [];
+  const invRate = 1 / sampleRate;
 
   if (pcm.length < frameSize) {
     let sumSq = 0;
     for (let i = 0; i < pcm.length; i += 1) {
-      const v = pcm[i] ?? 0;
+      const v = pcm[i]!;
       sumSq += v * v;
     }
-    const rms = Math.sqrt(sumSq / pcm.length);
-    const dur = pcm.length / sampleRate;
-    frames.push({ startSeconds: 0, endSeconds: dur, midSeconds: dur / 2, rms });
-  } else {
-    for (let start = 0; start + frameSize <= pcm.length; start += hopSize) {
-      let sumSq = 0;
-      for (let i = 0; i < frameSize; i += 1) {
-        const v = pcm[start + i] ?? 0;
-        sumSq += v * v;
-      }
-      const rms = Math.sqrt(sumSq / frameSize);
-      const startSeconds = start / sampleRate;
-      const endSeconds = (start + frameSize) / sampleRate;
-      frames.push({
-        startSeconds,
-        endSeconds,
-        midSeconds: (startSeconds + endSeconds) / 2,
-        rms,
-      });
-    }
+    const rmsVal = Math.sqrt(sumSq / pcm.length);
+    const dur = pcm.length * invRate;
+    const starts = new Float64Array(1);
+    const ends = new Float64Array(1);
+    const mids = new Float64Array(1);
+    const rms = new Float64Array(1);
+    starts[0] = 0;
+    ends[0] = dur;
+    mids[0] = dur * 0.5;
+    rms[0] = rmsVal;
+    const { threshold, peak } = resolveEnergyThreshold(rms, 1, rmsFloorRatio);
+    return { frames: { count: 1, starts, ends, mids, rms }, threshold, peak };
   }
 
-  const { threshold, peak } = resolveEnergyThreshold(frames, rmsFloorRatio);
-  return { frames, threshold, peak };
+  const count = Math.floor((pcm.length - frameSize) / hopSize) + 1;
+  const starts = new Float64Array(count);
+  const ends = new Float64Array(count);
+  const mids = new Float64Array(count);
+  const rms = new Float64Array(count);
+  const invFrameSize = 1 / frameSize;
+  const halfFrameSec = (frameSize * 0.5) * invRate;
+
+  for (let idx = 0, start = 0; idx < count; idx++, start += hopSize) {
+    let sumSq = 0;
+    const end = start + frameSize;
+    for (let i = start; i < end; i += 1) {
+      const v = pcm[i]!;
+      sumSq += v * v;
+    }
+    const startSec = start * invRate;
+    starts[idx] = startSec;
+    ends[idx] = end * invRate;
+    mids[idx] = startSec + halfFrameSec;
+    rms[idx] = Math.sqrt(sumSq * invFrameSize);
+  }
+
+  const { threshold, peak } = resolveEnergyThreshold(rms, count, rmsFloorRatio);
+  return { frames: { count, starts, ends, mids, rms }, threshold, peak };
 }
 
 /**
@@ -159,13 +183,15 @@ export function extractAlignedWords(
 }
 
 function segmentSpeechFromRms(
-  frames: readonly RmsFrame[],
+  frames: RmsFrameBuffer,
   threshold: number,
   peak: number,
   minSilenceSec = 0.12,
   minSegSec = 0.05,
 ): SpeechActivitySegment[] {
-  if (!frames.length || peak < 0.008) return [];
+  const n = frames.count;
+  if (!n || peak < 0.008) return [];
+  const { starts, ends, rms } = frames;
 
   const runs: Array<{
     startIdx: number;
@@ -174,34 +200,36 @@ function segmentSpeechFromRms(
     endSeconds: number;
   }> = [];
 
-  for (let i = 0; i < frames.length; i += 1) {
-    const frame = frames[i]!;
-    if (frame.rms < threshold) continue;
+  for (let i = 0; i < n; i += 1) {
+    if (rms[i]! < threshold) continue;
+    const fStart = starts[i]!;
+    const fEnd = ends[i]!;
     const prev = runs[runs.length - 1];
-    if (prev && frame.startSeconds - prev.endSeconds <= minSilenceSec) {
+    if (prev && fStart - prev.endSeconds <= minSilenceSec) {
       prev.endIdx = i;
-      prev.endSeconds = Math.max(prev.endSeconds, frame.endSeconds);
+      if (fEnd > prev.endSeconds) prev.endSeconds = fEnd;
     } else {
       runs.push({
         startIdx: i,
         endIdx: i,
-        startSeconds: frame.startSeconds,
-        endSeconds: frame.endSeconds,
+        startSeconds: fStart,
+        endSeconds: fEnd,
       });
     }
   }
 
   const out: SpeechActivitySegment[] = [];
-  for (const run of runs) {
+  for (let r = 0; r < runs.length; r++) {
+    const run = runs[r]!;
     const dur = run.endSeconds - run.startSeconds;
     if (dur < minSegSec) continue;
     let rmsPeak = 0;
     let activeCount = 0;
     const spanCount = Math.max(1, run.endIdx - run.startIdx + 1);
     for (let i = run.startIdx; i <= run.endIdx; i += 1) {
-      const rms = frames[i]?.rms ?? 0;
-      if (rms > rmsPeak) rmsPeak = rms;
-      if (rms >= threshold) activeCount += 1;
+      const v = rms[i]!;
+      if (v > rmsPeak) rmsPeak = v;
+      if (v >= threshold) activeCount += 1;
     }
     out.push({
       startSeconds: Number(run.startSeconds.toFixed(4)),
@@ -310,35 +338,59 @@ export function analyzeWordLevelPacingAndPitch(input: {
         ? compareToneContours(chao, [3, 3, 3, 3, 3, 3])
         : null;
 
-  const metrics: WordTimingPitchMetric[] = words.map((w) => {
+  const frameCount = frames.count;
+  const frameMids = frames.mids;
+  const frameRms = frames.rms;
+  const contourLen = contour.length;
+  const chaoLen = chao.length;
+  let frameStartPtr = 0;
+  let contourStartPtr = 0;
+
+  const metrics: WordTimingPitchMetric[] = new Array(words.length);
+  for (let wi = 0; wi < words.length; wi++) {
+    const w = words[wi]!;
     const u0 = (w.nativeStartSeconds - firstNative) / nativeSpan;
     const u1 = (w.nativeEndSeconds - firstNative) / nativeSpan;
     const winStart = speechStartSeconds + u0 * learnerSpan;
     const winEnd = speechStartSeconds + u1 * learnerSpan;
     const winDur = Math.max(0.005, winEnd - winStart);
+    const fLo = winStart - 0.01;
+    const fHi = winEnd + 0.01;
 
+    while (frameStartPtr < frameCount && frameMids[frameStartPtr]! < fLo) {
+      frameStartPtr++;
+    }
     let framesInWindow = 0;
     let activeFramesInWindow = 0;
-    for (const frame of frames) {
-      if (frame.midSeconds >= winStart - 0.01 && frame.midSeconds <= winEnd + 0.01) {
-        framesInWindow += 1;
-        if (frame.rms >= threshold) activeFramesInWindow += 1;
-      }
+    for (let i = frameStartPtr; i < frameCount; i += 1) {
+      if (frameMids[i]! > fHi) break;
+      framesInWindow += 1;
+      if (frameRms[i]! >= threshold) activeFramesInWindow += 1;
     }
 
-    const voicedFreqs: number[] = [];
-    const voicedChao: number[] = [];
-    for (let i = 0; i < contour.length; i += 1) {
+    const cLo = winStart - 0.015;
+    const cHi = winEnd + 0.015;
+    while (contourStartPtr < contourLen && contour[contourStartPtr]!.timeSeconds < cLo) {
+      contourStartPtr++;
+    }
+    let voicedCount = 0;
+    let freqSum = 0;
+    let chaoCount = 0;
+    let chaoSum = 0;
+    for (let i = contourStartPtr; i < contourLen; i += 1) {
       const pt = contour[i]!;
-      if (pt.timeSeconds >= winStart - 0.015 && pt.timeSeconds <= winEnd + 0.015) {
-        voicedFreqs.push(pt.frequencyHz);
-        if (i < chao.length) voicedChao.push(chao[i]!);
+      if (pt.timeSeconds > cHi) break;
+      voicedCount += 1;
+      freqSum += pt.frequencyHz;
+      if (i < chaoLen) {
+        chaoCount += 1;
+        chaoSum += chao[i]!;
       }
     }
 
     const hasSignal =
       activeFramesInWindow > 0 ||
-      voicedFreqs.length > 0 ||
+      voicedCount > 0 ||
       (framesInWindow === 0 && learnerSpan > 0);
     const activityFraction =
       framesInWindow > 0 ? activeFramesInWindow / framesInWindow : hasSignal ? 1 : 0;
@@ -351,7 +403,7 @@ export function analyzeWordLevelPacingAndPitch(input: {
     );
 
     const pacingStatus: WordPacingStatus =
-      !hasSignal || (framesInWindow > 3 && activityFraction < 0.12 && voicedFreqs.length === 0)
+      !hasSignal || (framesInWindow > 3 && activityFraction < 0.12 && voicedCount === 0)
         ? "quiet"
         : durationRatio < 0.72
           ? "rushed"
@@ -360,19 +412,11 @@ export function analyzeWordLevelPacingAndPitch(input: {
             : "steady";
 
     const meanFrequencyHz =
-      voicedFreqs.length > 0
-        ? Number(
-            (voicedFreqs.reduce((s, f) => s + f, 0) / voicedFreqs.length).toFixed(1),
-          )
-        : null;
+      voicedCount > 0 ? Number((freqSum / voicedCount).toFixed(1)) : null;
     const chaoAverage =
-      voicedChao.length > 0
-        ? Number(
-            (voicedChao.reduce((s, c) => s + c, 0) / voicedChao.length).toFixed(2),
-          )
-        : null;
+      chaoCount > 0 ? Number((chaoSum / chaoCount).toFixed(2)) : null;
 
-    return {
+    metrics[wi] = {
       index: w.index,
       text: w.text,
       nativeDurationSeconds: w.nativeDurationSeconds,
@@ -381,11 +425,11 @@ export function analyzeWordLevelPacingAndPitch(input: {
       pacingStatus,
       meanFrequencyHz,
       chaoAverage,
-      voicedPointCount: voicedFreqs.length,
+      voicedPointCount: voicedCount,
       learnerWindowStartSeconds: Number(winStart.toFixed(4)),
       learnerWindowEndSeconds: Number(winEnd.toFixed(4)),
     };
-  });
+  }
 
   return {
     certifiedPronunciationGrade: false,
