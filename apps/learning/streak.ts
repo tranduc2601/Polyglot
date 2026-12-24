@@ -86,7 +86,10 @@ export async function recordPetRecoveryStudyDay(
 
   for (const row of rows) {
     if (row.locked_at) {
-      const target = Math.max(1, row.recovery_streak_target || PET_RECOVERY_STREAK_TARGET);
+      const target = Math.min(
+        PET_RECOVERY_STREAK_TARGET,
+        Math.max(1, row.recovery_streak_target || PET_RECOVERY_STREAK_TARGET),
+      );
       const step = advanceRecoveryStreak({
         currentDays: row.recovery_streak_days,
         lastRecoveryDay: row.last_recovery_day,

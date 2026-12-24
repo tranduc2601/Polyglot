@@ -6,7 +6,14 @@ export const PET_SPECIES = [
 ] as const;
 export type PetSpecies = (typeof PET_SPECIES)[number];
 
-export const PET_RECOVERY_STREAK_TARGET = 30;
+export const PET_HIBERNATION_WAKE_DAYS = 3;
+export const PET_RECOVERY_STREAK_TARGET = PET_HIBERNATION_WAKE_DAYS;
+export const PET_HIBERNATION_MAX_LOCK_MS = 24 * 3_600_000;
+export const RESTING_DECAY_MULTIPLIER = 0.25;
+export const RESTING_VITALS_FLOOR = 35;
+export const ROSTER_BONUS_STEP = 0.2;
+export const ROSTER_BONUS_MAX = 1.6;
+export const FEED_SPILLOVER_RATIO = 0.4;
 export const PET_HUNGER_WARNING_THRESHOLD = 35;
 export const PET_AFFINITY_WARNING_THRESHOLD = 45;
 export const PET_AFFINITY_LOCKOUT_THRESHOLD = 15;
@@ -234,6 +241,7 @@ export interface PetSnapshot {
   activePetId: string | null;
   ownedSpecies: PetSpecies[];
   availableSpecies: PetSpecies[];
+  rosterBonusMultiplier: number;
   inventory: PetInventory;
   missions: PetMissionProgress[];
   serverTime: string;
@@ -268,11 +276,21 @@ export function moodFromVitals(hunger: number, moodScore: number): PetMood {
   return "content";
 }
 
+export function computeRosterBonusMultiplier(ownedCount: number): number {
+  const count = Math.max(1, Math.trunc(ownedCount));
+  return Number(Math.min(ROSTER_BONUS_MAX, 1 + (count - 1) * ROSTER_BONUS_STEP).toFixed(2));
+}
+
+export function scaleRewardQuantity(quantity: number, rosterMultiplier: number): number {
+  return Math.max(1, Math.round(quantity * Math.max(1, rosterMultiplier)));
+}
+
 export function computeDecayedVitals(input: {
   hunger: number;
   moodScore: number;
   lastUpdatedAt: Date | string;
   now: Date | string;
+  isActive?: boolean;
 }): { hunger: number; moodScore: number; mood: PetMood } {
   const lastMs =
     input.lastUpdatedAt instanceof Date
@@ -284,10 +302,18 @@ export function computeDecayedVitals(input: {
     Number.isFinite(lastMs) && Number.isFinite(nowMs)
       ? Math.max(0, (nowMs - lastMs) / 3_600_000)
       : 0;
-  const hunger = Math.max(0, Math.min(100, Math.round(input.hunger - elapsedHours * 2.2)));
+  const isActive = input.isActive !== false;
+  const decayMultiplier = isActive ? 1 : RESTING_DECAY_MULTIPLIER;
+  const protectFloor = !isActive && input.hunger > 15;
+  const hungerFloor = protectFloor ? Math.min(input.hunger, RESTING_VITALS_FLOOR) : 0;
+  const moodFloor = protectFloor ? Math.min(input.moodScore, RESTING_VITALS_FLOOR) : 0;
+  const hunger = Math.max(
+    hungerFloor,
+    Math.min(100, Math.round(input.hunger - elapsedHours * 2.2 * decayMultiplier)),
+  );
   const moodScore = Math.max(
-    0,
-    Math.min(100, Math.round(input.moodScore - elapsedHours * 1.6)),
+    moodFloor,
+    Math.min(100, Math.round(input.moodScore - elapsedHours * 1.6 * decayMultiplier)),
   );
   return {
     hunger,
@@ -353,6 +379,7 @@ export function isoWeekBounds(dayYmd: string): {
 export function applyFeedToVitals(
   vitals: { hunger: number; moodScore: number; bondXp: number },
   foodKind: FoodKind,
+  rosterMultiplier = 1,
 ): {
   hunger: number;
   moodScore: number;
@@ -367,7 +394,8 @@ export function applyFeedToVitals(
     0,
     Math.min(100, Math.round(vitals.moodScore) + spec.moodDelta),
   );
-  const bondXp = Math.max(0, Math.round(vitals.bondXp) + spec.bondXpDelta);
+  const bondXpGain = Math.round(spec.bondXpDelta * Math.max(1, rosterMultiplier));
+  const bondXp = Math.max(0, Math.round(vitals.bondXp) + bondXpGain);
   const { stage, nextStageXp } = computePetStage(bondXp);
   return {
     hunger,
@@ -398,6 +426,7 @@ export function computePetAffinityAndLock(input: {
   vitalsAt: Date | string;
   lastActiveAt: Date | string;
   now: Date | string;
+  isActive?: boolean;
   lockedAt?: Date | string | null;
   offlineDurationMs?: number | null;
   lockedUntil?: Date | string | null;
@@ -416,11 +445,14 @@ export function computePetAffinityAndLock(input: {
   justLocked: boolean;
 } {
   const nowMs = toTimestampMs(input.now, Date.now());
+  const isActive = input.isActive !== false;
+  const decayMultiplier = isActive ? 1 : RESTING_DECAY_MULTIPLIER;
   const decayed = computeDecayedVitals({
     hunger: input.hunger,
     moodScore: input.moodScore,
     lastUpdatedAt: input.vitalsAt,
     now: new Date(nowMs),
+    isActive,
   });
   const lastActiveMs = toTimestampMs(input.lastActiveAt, nowMs);
   const offlineDurationMs = Math.max(0, nowMs - lastActiveMs);
@@ -430,21 +462,24 @@ export function computePetAffinityAndLock(input: {
     decayed.hunger === 0
       ? Math.max(0, offlineHours - PET_INACTIVITY_GRACE_HOURS * 0.5)
       : 0;
+  const protectFloor = !isActive && input.hunger > 15;
+  const affinityFloor = protectFloor ? Math.min(input.affinity, RESTING_VITALS_FLOOR) : 0;
   const computedAffinity = Math.max(
-    0,
+    affinityFloor,
     Math.min(
       100,
       Math.round(
         input.affinity -
-          decayHours * PET_AFFINITY_DECAY_PER_HOUR -
-          starvationHours * PET_STARVATION_AFFINITY_DECAY_PER_HOUR,
+          (decayHours * PET_AFFINITY_DECAY_PER_HOUR +
+            starvationHours * PET_STARVATION_AFFINITY_DECAY_PER_HOUR) *
+            decayMultiplier,
       ),
     ),
   );
 
-  const targetDays = Math.max(
-    1,
-    Math.trunc(input.recoveryStreakTarget ?? PET_RECOVERY_STREAK_TARGET),
+  const targetDays = Math.min(
+    PET_HIBERNATION_WAKE_DAYS,
+    Math.max(1, Math.trunc(input.recoveryStreakTarget ?? PET_HIBERNATION_WAKE_DAYS)),
   );
   const streakDays = Math.max(0, Math.trunc(input.recoveryStreakDays ?? 0));
   const lastRecoveryDay = input.lastRecoveryDay ?? null;
@@ -503,10 +538,10 @@ export function computePetAffinityAndLock(input: {
     };
   }
 
-  // Trigger lockout when affinity drops below critical threshold from starvation/inactivity
   if (computedAffinity < PET_AFFINITY_LOCKOUT_THRESHOLD && offlineDurationMs > 0) {
     const lockedAtIso = new Date(nowMs).toISOString();
-    const lockedUntilMs = nowMs + offlineDurationMs;
+    const lockDurationMs = Math.min(offlineDurationMs, PET_HIBERNATION_MAX_LOCK_MS);
+    const lockedUntilMs = nowMs + lockDurationMs;
     return {
       hunger: decayed.hunger,
       moodScore: decayed.moodScore,
@@ -520,7 +555,7 @@ export function computePetAffinityAndLock(input: {
         lockedAt: lockedAtIso,
         offlineDurationMs,
         lockedUntil: new Date(lockedUntilMs).toISOString(),
-        remainingLockMs: offlineDurationMs,
+        remainingLockMs: lockDurationMs,
         recoveryStreakTarget: targetDays,
         recoveryStreakDays: streakDays,
         lastRecoveryDay,

@@ -44,10 +44,10 @@ test("multi-pet adoption supports full 4/4 collection at egg stage, rejects dupl
     assert.equal(first.statusCode, 200);
     assert.deepEqual(first.json().data.ownedSpecies, ["ink_dragon"]);
     assert.equal(first.json().data.availableSpecies.length, 3);
+    assert.equal(first.json().data.rosterBonusMultiplier, 1);
     assert.equal(first.json().data.pet.stage, "egg");
     assert.equal(first.json().data.pet.bondXp, 0);
 
-    // Invalid name rejected (whitespace-only / control char)
     const blankName = await app.inject({
       method: "POST",
       url: "/v1/pet/collection/adopt",
@@ -64,11 +64,10 @@ test("multi-pet adoption supports full 4/4 collection at egg stage, rejects dupl
     });
     assert.equal(ctrlName.statusCode, 400);
 
-    // Adopt remaining 3 species; each starts at egg / 0 XP and switches active when setActive: true
-    for (const [sp, name] of [
-      ["astra_fox", "Sao Mai"],
-      ["celestial_owl", "Nguyệt"],
-      ["dark_emperor_dragon", "Hắc Đế"],
+    for (const [sp, name, expectedMultiplier] of [
+      ["astra_fox", "Sao Mai", 1.2],
+      ["celestial_owl", "Nguyệt", 1.4],
+      ["dark_emperor_dragon", "Hắc Đế", 1.6],
     ] as const) {
       const res = await app.inject({
         method: "POST",
@@ -82,11 +81,13 @@ test("multi-pet adoption supports full 4/4 collection at egg stage, rejects dupl
       assert.equal(data.pet.petName, name);
       assert.equal(data.pet.stage, "egg");
       assert.equal(data.pet.bondXp, 0);
+      assert.equal(data.rosterBonusMultiplier, expectedMultiplier);
       assert.equal(data.inventory.star_kibble, 2, "must not duplicate starter food");
     }
 
     const fullSnap = (await app.inject({ method: "GET", url: "/v1/pet", headers })).json().data;
     assert.equal(fullSnap.pets.length, PET_SPECIES.length);
+    assert.equal(fullSnap.rosterBonusMultiplier, 1.6);
     assert.deepEqual(fullSnap.availableSpecies, []);
 
     // Roster cap: duplicate species rejected with 409, unknown species with 400

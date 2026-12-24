@@ -18,7 +18,6 @@ import {
   Egg,
   Fire,
   Heart,
-  Lock,
   MoonStars,
   PawPrint,
   Play,
@@ -1055,15 +1054,15 @@ export function PetCompanionPage() {
               <span>
                 {snapshot.pet.warningLevel === "critical"
                   ? locale === "vi"
-                    ? "Cảnh báo khẩn: Thú đồng hành sắp kiệt sức và mất gắn kết. Hãy cho ăn hoặc học ngay để tránh bị khóa!"
+                    ? "Bạn đồng hành đang buồn ngủ và nhớ bạn. Cho ăn hoặc học 1 bài để bạn ấy tỉnh táo nhé!"
                     : locale === "zh"
-                      ? "紧急提醒：伙伴即将饥饿或亲密度跌破阈值，请立即喂食或完成学习以免锁定！"
-                      : "Critical alert: Companion affinity is near lockout threshold. Feed or study now to prevent lockout!"
+                      ? "学习伙伴有些犯困想你了，喂点食粮或完成一节课就能恢复活力！"
+                      : "Your companion is getting sleepy and misses you. Feed or study a lesson to keep them energized!"
                   : locale === "vi"
-                    ? "Nhắc nhở: Độ no hoặc gắn kết đang giảm do vắng mặt. Cho ăn hoặc học 1 bài để giữ phong độ."
+                    ? "Nhắc nhẹ: Độ no hoặc gắn kết đang giảm nhẹ. Cho ăn hoặc học 1 bài để giữ phong độ nhé."
                     : locale === "zh"
-                      ? "贴心提醒：由于暂未互动，饱腹或亲密度有所下降，喂食或学习即可恢复。"
-                      : "Heads up: Hunger or affinity is decaying from inactivity. Feed or study today to stay thriving."}
+                      ? "贴心提醒：饱腹或亲密度略有下降，喂食或学习即可恢复元气。"
+                      : "Gentle nudge: Hunger or affinity dipped a little. Feed or study today to stay thriving."}
               </span>
             </div>
           )}
@@ -1072,49 +1071,43 @@ export function PetCompanionPage() {
             <div
               className="pet-lock-recovery-card"
               role="region"
-              aria-label={locale === "vi" ? "Khôi phục bạn đồng hành bị khóa" : locale === "zh" ? "伙伴锁定恢复进度" : "Locked Companion Recovery"}
+              aria-label={locale === "vi" ? "Đánh thức bạn đồng hành đang ngủ đông" : locale === "zh" ? "唤醒休眠中的学习伙伴" : "Wake Hibernating Companion"}
               data-testid="pet-lock-recovery-card"
             >
               <div className="pet-lock-head">
                 <span className="pet-lock-badge">
-                  <Lock size={16} weight="fill" aria-hidden="true" />
+                  <MoonStars size={16} weight="fill" aria-hidden="true" />
                   <strong>
                     {locale === "vi"
-                      ? "Bạn đồng hành đang bị khóa"
+                      ? "Thú đồng hành đang ngủ đông nghỉ ngơi"
                       : locale === "zh"
-                        ? "学习伙伴已暂时锁定"
-                        : "Companion Locked"}
+                        ? "学习伙伴正在休眠小憩"
+                        : "Companion Resting in Hibernation"}
                   </strong>
                 </span>
                 <span className="pet-lock-timer" data-testid="pet-lock-remaining">
-                  {(() => {
-                    const remHours = Math.max(
-                      1,
-                      Math.ceil((snapshot.pet!.lockState.remainingLockMs || 0) / 3_600_000),
-                    );
-                    return locale === "vi"
-                      ? `Còn ~${remHours}h phạt vắng mặt`
-                      : locale === "zh"
-                        ? `剩余惩罚约 ${remHours} 小时`
-                        : `~${remHours}h penalty left`;
-                  })()}
+                  {locale === "vi"
+                    ? `Học ${snapshot.pet.lockState.recoveryStreakTarget} ngày để đánh thức bạn ấy nhé`
+                    : locale === "zh"
+                      ? `连续学习 ${snapshot.pet.lockState.recoveryStreakTarget} 天即可唤醒它`
+                      : `Study ${snapshot.pet.lockState.recoveryStreakTarget} days to wake them up`}
                 </span>
               </div>
               <div className="pet-lock-streak-row">
                 <span>
                   <Fire size={15} weight="fill" aria-hidden="true" />
                   {locale === "vi"
-                    ? `Chuỗi hồi phục: ${snapshot.pet.lockState.recoveryStreakDays} / ${snapshot.pet.lockState.recoveryStreakTarget} ngày liên tiếp`
+                    ? `Tiến độ đánh thức: ${snapshot.pet.lockState.recoveryStreakDays} / ${snapshot.pet.lockState.recoveryStreakTarget} ngày học liên tiếp`
                     : locale === "zh"
-                      ? `恢复连胜进度：${snapshot.pet.lockState.recoveryStreakDays} / ${snapshot.pet.lockState.recoveryStreakTarget} 天`
-                      : `Recovery streak: ${snapshot.pet.lockState.recoveryStreakDays} / ${snapshot.pet.lockState.recoveryStreakTarget} consecutive days`}
+                      ? `唤醒进度：${snapshot.pet.lockState.recoveryStreakDays} / ${snapshot.pet.lockState.recoveryStreakTarget} 天连续学习`
+                      : `Wake-up progress: ${snapshot.pet.lockState.recoveryStreakDays} / ${snapshot.pet.lockState.recoveryStreakTarget} consecutive days`}
                 </span>
               </div>
               <progress
                 className="polyglot-boot-progress"
                 value={snapshot.pet.lockState.recoveryStreakDays}
                 max={snapshot.pet.lockState.recoveryStreakTarget}
-                aria-label="30-day recovery streak"
+                aria-label="3-day hibernation wake-up progress"
               />
               <button
                 type="button"
@@ -1124,10 +1117,10 @@ export function PetCompanionPage() {
               >
                 <span>
                   {locale === "vi"
-                    ? "Học bài hôm nay để mở khóa"
+                    ? "Học bài hôm nay để đánh thức"
                     : locale === "zh"
-                      ? "立即开始今日学习以解锁"
-                      : "Start Today's Study Session"}
+                      ? "开始今日学习唤醒伙伴"
+                      : "Study Today to Wake Up"}
                 </span>
                 <ArrowRight size={16} weight="bold" aria-hidden="true" />
               </button>
@@ -1242,6 +1235,28 @@ export function PetCompanionPage() {
                   <MoodIcon mood={snapshot.pet.mood} />
                   <span>{copy.moods[snapshot.pet.mood]}</span>
                 </span>
+                {typeof snapshot.rosterBonusMultiplier === "number" && (
+                  <span
+                    className="badge"
+                    data-testid="pet-roster-bonus-badge"
+                    title={
+                      locale === "vi"
+                        ? "Thưởng đội hình: nhân quà nhiệm vụ, XP và chia sẻ 40% độ no cho bạn đang nghỉ"
+                        : locale === "zh"
+                          ? "伙伴队列加成：任务食粮与经验倍率，喂食时休息伙伴共享 40% 营养"
+                          : "Roster Bonus: scales mission food & XP rewards and shares 40% feeding nutrition with resting pets"
+                    }
+                  >
+                    <Sparkle size={14} weight="fill" aria-hidden="true" />
+                    <span>
+                      {locale === "vi"
+                        ? `Thưởng đội hình ×${snapshot.rosterBonusMultiplier.toFixed(1)}`
+                        : locale === "zh"
+                          ? `队列加成 ×${snapshot.rosterBonusMultiplier.toFixed(1)}`
+                          : `Roster ×${snapshot.rosterBonusMultiplier.toFixed(1)}`}
+                    </span>
+                  </span>
+                )}
               </div>
               {/* 9-Tier Evolution Ladder (shows progression up to 4,500 XP Mythic Avatar) */}
               <div className="pet-evolution-ladder" role="group" aria-label={locale === "vi" ? "Lộ trình 9 cấp tiến hóa" : locale === "zh" ? "九阶进化路线" : "9-Tier Evolution Roadmap"}>
@@ -1607,13 +1622,13 @@ export function PetCompanionPage() {
           const canAdopt = !allOwned && !activeLocked;
           const ownedLabel = locale === "vi" ? "Đã sở hữu" : locale === "zh" ? "已拥有" : "Owned";
           const availLabel = locale === "vi" ? "Có thể nhận" : locale === "zh" ? "可领养" : "Available";
-          const lockedLabel = locale === "vi" ? "Đang khóa" : locale === "zh" ? "已锁定" : "Locked";
+          const lockedLabel = locale === "vi" ? "Ngủ đông" : locale === "zh" ? "休眠中" : "Hibernating";
           const lockHint =
             locale === "vi"
-              ? "Mở khóa sau chuỗi 30 ngày"
+              ? "Học 3 ngày liên tiếp để đánh thức"
               : locale === "zh"
-                ? "完成30天连续学习解锁"
-                : "Unlock via 30-day streak";
+                ? "连续学习3天即可唤醒"
+                : "Study 3 days to wake up";
           const submitLabel = locale === "vi" ? "Nhận nuôi" : locale === "zh" ? "领养" : "Adopt";
           return (
             <div className="pet-share-modal-body pet-adopt-modal-body">
@@ -1652,13 +1667,13 @@ export function PetCompanionPage() {
 
               {!allOwned && activeLocked && (
                 <div className="pet-adopt-status-note is-locked" role="status" data-testid="adopt-locked-note">
-                  <Lock size={16} weight="fill" aria-hidden="true" />
+                  <MoonStars size={16} weight="fill" aria-hidden="true" />
                   <span>
                     {locale === "vi"
-                      ? "Thú hiện tại đang bị khóa. Hoàn thành chuỗi hồi phục 30 ngày để nhận nuôi thêm."
+                      ? "Thú đồng hành hiện tại đang ngủ đông nghỉ ngơi — học 3 ngày để đánh thức bạn ấy trước khi đón thêm bạn mới nhé."
                       : locale === "zh"
-                        ? "当前伙伴已锁定，完成30天连续学习恢复后即可领养新伙伴。"
-                        : "Your active companion is locked. Complete your 30-day recovery streak to adopt another."}
+                        ? "当前伙伴正在休眠小憩，连续学习3天唤醒后即可领养新伙伴。"
+                        : "Your active companion is resting in hibernation — study 3 days to wake them up before adopting another."}
                   </span>
                 </div>
               )}
@@ -1699,7 +1714,7 @@ export function PetCompanionPage() {
                           {isOwned ? (
                             <Check size={12} weight="bold" aria-hidden="true" />
                           ) : isBlocked ? (
-                            <Lock size={12} weight="fill" aria-hidden="true" />
+                            <MoonStars size={12} weight="fill" aria-hidden="true" />
                           ) : (
                             <Sparkle size={12} weight="fill" aria-hidden="true" />
                           )}

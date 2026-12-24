@@ -6,9 +6,16 @@ import { signAssertion, type Principal } from "../packages/runtime/security.js";
 import { createLearningApp } from "../apps/learning/app.js";
 import { recordPetRecoveryStudyDay } from "../apps/learning/streak.js";
 import {
+  FEED_SPILLOVER_RATIO,
+  FOOD_CATALOG,
+  PET_HIBERNATION_MAX_LOCK_MS,
+  PET_HIBERNATION_WAKE_DAYS,
   PET_RECOVERY_STREAK_TARGET,
+  RESTING_DECAY_MULTIPLIER,
+  RESTING_VITALS_FLOOR,
   advanceRecoveryStreak,
   computePetAffinityAndLock,
+  computeRosterBonusMultiplier,
 } from "../packages/contracts/pet.js";
 
 const secret = "pet-multipet-lockout-test-secret-32chars";
@@ -28,10 +35,14 @@ function authHeaderFor(userId: string) {
   };
 }
 
-test("PET-LOCK-01: warning thresholds, lockout duration == offlineDuration, and 30-day streak math", () => {
+test("PET-LOCK-01: warning thresholds, 24h capped hibernation lock, resting 25% decay floor at 35, and 3-day wake-up streak math", () => {
   const base = new Date("2026-11-01T00:00:00Z");
 
-  // 1. Caution warning when hunger drops below 35 or offline >= 24h
+  assert.equal(PET_HIBERNATION_WAKE_DAYS, 3);
+  assert.equal(PET_RECOVERY_STREAK_TARGET, 3);
+  assert.equal(RESTING_DECAY_MULTIPLIER, 0.25);
+  assert.equal(RESTING_VITALS_FLOOR, 35);
+
   const caution = computePetAffinityAndLock({
     hunger: 80,
     moodScore: 85,
@@ -39,12 +50,12 @@ test("PET-LOCK-01: warning thresholds, lockout duration == offlineDuration, and 
     vitalsAt: base,
     lastActiveAt: base,
     now: new Date(base.getTime() + 26 * 3_600_000),
+    isActive: true,
   });
   assert.equal(caution.warningLevel, "caution");
   assert.ok(caution.warningReasons.includes("hungry") || caution.warningReasons.includes("inactive"));
   assert.equal(caution.lockState.isLocked, false);
 
-  // 2. Critical warning before lockout threshold (affinity 15..27)
   const critical = computePetAffinityAndLock({
     hunger: 80,
     moodScore: 85,
@@ -52,11 +63,11 @@ test("PET-LOCK-01: warning thresholds, lockout duration == offlineDuration, and 
     vitalsAt: base,
     lastActiveAt: base,
     now: new Date(base.getTime() + 36 * 3_600_000),
+    isActive: true,
   });
   assert.equal(critical.warningLevel, "critical");
   assert.equal(critical.lockState.isLocked, false);
 
-  // 3. Lockout trigger when affinity drops below 15 -> lockedDuration == offlineDuration
   const offlineHours = 96;
   const offlineMs = offlineHours * 3_600_000;
   const nowLock = new Date(base.getTime() + offlineMs);
@@ -67,63 +78,88 @@ test("PET-LOCK-01: warning thresholds, lockout duration == offlineDuration, and 
     vitalsAt: base,
     lastActiveAt: base,
     now: nowLock,
+    isActive: true,
   });
   assert.equal(locked.warningLevel, "locked");
   assert.equal(locked.lockState.isLocked, true);
   assert.equal(locked.lockState.offlineDurationMs, offlineMs);
   assert.equal(
     new Date(locked.lockState.lockedUntil!).getTime() - new Date(locked.lockState.lockedAt!).getTime(),
-    offlineMs,
-    "lockedDuration must equal offlineDurationMs",
+    PET_HIBERNATION_MAX_LOCK_MS,
+    "hibernation lock duration must be capped at 24h",
   );
-  assert.equal(locked.lockState.recoveryStreakTarget, PET_RECOVERY_STREAK_TARGET);
+  assert.equal(locked.lockState.recoveryStreakTarget, PET_HIBERNATION_WAKE_DAYS);
 
-  // 4. Streak increment, idempotency, reset on missed day, and full unlock at day 30
+  const restingMid = computePetAffinityAndLock({
+    hunger: 80,
+    moodScore: 85,
+    affinity: 85,
+    vitalsAt: base,
+    lastActiveAt: base,
+    now: new Date(base.getTime() + 240 * 3_600_000),
+    isActive: false,
+  });
+  assert.equal(restingMid.hunger, RESTING_VITALS_FLOOR);
+  assert.equal(restingMid.affinity, Math.round(85 - (240 - 12) * 0.85 * RESTING_DECAY_MULTIPLIER));
+  assert.equal(restingMid.lockState.isLocked, false);
+
+  const restingSafe = computePetAffinityAndLock({
+    hunger: 80,
+    moodScore: 85,
+    affinity: 85,
+    vitalsAt: base,
+    lastActiveAt: base,
+    now: new Date(base.getTime() + 480 * 3_600_000),
+    isActive: false,
+  });
+  assert.equal(restingSafe.hunger, RESTING_VITALS_FLOOR);
+  assert.equal(restingSafe.affinity, RESTING_VITALS_FLOOR);
+  assert.equal(restingSafe.lockState.isLocked, false);
+
   let days = 0;
   let lastDay: string | null = null;
-  const start = new Date("2026-11-01T00:00:00Z");
-  for (let i = 0; i < 5; i++) {
-    const dayStr = new Date(start.getTime() + i * 86_400_000).toISOString().slice(0, 10);
-    const step = advanceRecoveryStreak({ currentDays: days, lastRecoveryDay: lastDay, studyDayYmd: dayStr });
-    assert.equal(step.incremented, true);
-    assert.equal(step.reset, false);
-    days = step.recoveryStreakDays;
-    lastDay = step.lastRecoveryDay;
-  }
-  assert.equal(days, 5);
+  const step1 = advanceRecoveryStreak({ currentDays: days, lastRecoveryDay: lastDay, studyDayYmd: "2026-11-01" });
+  assert.equal(step1.incremented, true);
+  assert.equal(step1.reset, false);
+  assert.equal(step1.recoveryStreakDays, 1);
+  assert.equal(step1.reachedTarget, false);
+  days = step1.recoveryStreakDays;
+  lastDay = step1.lastRecoveryDay;
 
-  // Same-day repeat does not double increment
-  const sameDay = advanceRecoveryStreak({ currentDays: days, lastRecoveryDay: lastDay, studyDayYmd: lastDay! });
+  const sameDay = advanceRecoveryStreak({ currentDays: days, lastRecoveryDay: lastDay, studyDayYmd: "2026-11-01" });
   assert.equal(sameDay.incremented, false);
-  assert.equal(sameDay.recoveryStreakDays, 5);
+  assert.equal(sameDay.recoveryStreakDays, 1);
 
-  // Missed a day -> resets to 1
+  const step2 = advanceRecoveryStreak({ currentDays: days, lastRecoveryDay: lastDay, studyDayYmd: "2026-11-02" });
+  assert.equal(step2.recoveryStreakDays, 2);
+  assert.equal(step2.reachedTarget, false);
+
   const missedDay = advanceRecoveryStreak({
-    currentDays: days,
-    lastRecoveryDay: lastDay,
-    studyDayYmd: "2026-11-08",
+    currentDays: step2.recoveryStreakDays,
+    lastRecoveryDay: step2.lastRecoveryDay,
+    studyDayYmd: "2026-11-05",
   });
   assert.equal(missedDay.reset, true);
   assert.equal(missedDay.recoveryStreakDays, 1);
 
-  // Advance consecutively to day 30
-  days = missedDay.recoveryStreakDays;
-  lastDay = missedDay.lastRecoveryDay;
-  let reached = false;
-  for (let i = 1; i < 30; i++) {
-    const nextStr = new Date(Date.parse(`${missedDay.lastRecoveryDay}T00:00:00Z`) + i * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
-    const step = advanceRecoveryStreak({ currentDays: days, lastRecoveryDay: lastDay, studyDayYmd: nextStr });
-    days = step.recoveryStreakDays;
-    lastDay = step.lastRecoveryDay;
-    reached = step.reachedTarget;
-  }
-  assert.equal(days, 30);
-  assert.equal(reached, true);
+  const wakeDay2 = advanceRecoveryStreak({
+    currentDays: missedDay.recoveryStreakDays,
+    lastRecoveryDay: missedDay.lastRecoveryDay,
+    studyDayYmd: "2026-11-06",
+  });
+  assert.equal(wakeDay2.recoveryStreakDays, 2);
+  assert.equal(wakeDay2.reachedTarget, false);
+
+  const wakeDay3 = advanceRecoveryStreak({
+    currentDays: wakeDay2.recoveryStreakDays,
+    lastRecoveryDay: wakeDay2.lastRecoveryDay,
+    studyDayYmd: "2026-11-07",
+  });
+  assert.equal(wakeDay3.recoveryStreakDays, 3);
+  assert.equal(wakeDay3.reachedTarget, true);
 });
 
-test("PET-LOCK-02: multi-pet adoption (including dark_emperor_dragon), switching, 423 lockout enforcement, and DB day-30 unlock", async () => {
+test("PET-LOCK-02: multi-pet roster bonus, 40% feeding spillover in 1 batched UPDATE, resting floor, 423 hibernation, and DB day-3 wake-up", async () => {
   const db = await openDatabase({ name: `pet-multipet-${randomUUID().slice(0, 8)}` });
   const app = await createLearningApp({
     db,
@@ -135,7 +171,6 @@ test("PET-LOCK-02: multi-pet adoption (including dark_emperor_dragon), switching
     const userId = randomUUID();
     const headers = authHeaderFor(userId);
 
-    // 1. Adopt initial pet
     const first = await app.inject({
       method: "POST",
       url: "/v1/pet/adopt",
@@ -144,9 +179,9 @@ test("PET-LOCK-02: multi-pet adoption (including dark_emperor_dragon), switching
     });
     assert.equal(first.statusCode, 200);
     assert.equal(first.json().data.pets.length, 1);
+    assert.equal(first.json().data.rosterBonusMultiplier, 1);
     assert.equal(first.json().data.inventory.star_kibble, 2);
 
-    // 2. Adopt dark_emperor_dragon into collection
     const second = await app.inject({
       method: "POST",
       url: "/v1/pet/collection/adopt",
@@ -158,9 +193,9 @@ test("PET-LOCK-02: multi-pet adoption (including dark_emperor_dragon), switching
     assert.equal(secondData.pet.species, "dark_emperor_dragon");
     assert.equal(secondData.pet.petName, "Ignis");
     assert.equal(secondData.pets.length, 2);
+    assert.equal(secondData.rosterBonusMultiplier, computeRosterBonusMultiplier(2));
     assert.equal(secondData.inventory.star_kibble, 2, "must not duplicate starter food");
 
-    // Duplicate species rejected 409
     const dup = await app.inject({
       method: "POST",
       url: "/v1/pet/collection/adopt",
@@ -169,7 +204,6 @@ test("PET-LOCK-02: multi-pet adoption (including dark_emperor_dragon), switching
     });
     assert.equal(dup.statusCode, 409);
 
-    // 3. Switch active pet back to astra_fox, then back to dark_emperor_dragon
     const switched = await app.inject({
       method: "POST",
       url: "/v1/pet/active",
@@ -179,7 +213,59 @@ test("PET-LOCK-02: multi-pet adoption (including dark_emperor_dragon), switching
     assert.equal(switched.statusCode, 200);
     assert.equal(switched.json().data.pet.species, "astra_fox");
 
-    // 4. Simulate 5 days of starvation/inactivity on active pet
+    await db.query(
+      `UPDATE learner_pet_collection
+       SET hunger = 50, mood_score = 50, affinity = 60, vitals_at = now(), last_active_at = now()
+       WHERE user_id = $1`,
+      [userId],
+    );
+
+    const feedRes = await app.inject({
+      method: "POST",
+      url: "/v1/pet/feed",
+      headers,
+      payload: { foodKind: "star_kibble", requestId: randomUUID() },
+    });
+    assert.equal(feedRes.statusCode, 200, feedRes.body);
+    const afterFeed = feedRes.json().data;
+    const activeAfterFeed = afterFeed.pets.find((p: any) => p.species === "astra_fox");
+    const restingAfterFeed = afterFeed.pets.find((p: any) => p.species === "dark_emperor_dragon");
+    assert.equal(activeAfterFeed.hunger, 50 + FOOD_CATALOG.star_kibble.hungerDelta);
+    assert.equal(activeAfterFeed.bondXp, Math.round(FOOD_CATALOG.star_kibble.bondXpDelta * 1.2));
+    const expectedSpillover = Math.round(FOOD_CATALOG.star_kibble.hungerDelta * FEED_SPILLOVER_RATIO);
+    assert.equal(restingAfterFeed.hunger, 50 + expectedSpillover);
+
+    for (const [sp, name] of [
+      ["ink_dragon", "Draco"],
+      ["celestial_owl", "Athena"],
+    ] as const) {
+      const addRes = await app.inject({
+        method: "POST",
+        url: "/v1/pet/collection/adopt",
+        headers,
+        payload: { species: sp, petName: name, setActive: false },
+      });
+      assert.equal(addRes.statusCode, 200);
+    }
+    const sprintRes = await app.inject({
+      method: "POST",
+      url: "/v1/pet/activity",
+      headers,
+      payload: { kind: "writing_sprint", roundsCompleted: 1, requestId: randomUUID() },
+    });
+    assert.equal(sprintRes.statusCode, 200);
+    const day = sprintRes.json().data.snapshot.day as string;
+    assert.equal(sprintRes.json().data.snapshot.rosterBonusMultiplier, 1.6);
+
+    const claimSprint = await app.inject({
+      method: "POST",
+      url: "/v1/pet/missions/claim",
+      headers,
+      payload: { missionId: "daily_writing_sprint", periodKey: day, requestId: randomUUID() },
+    });
+    assert.equal(claimSprint.statusCode, 200);
+    assert.equal(claimSprint.json().data.inventory.ink_biscuit, 2);
+
     const fiveDaysAgo = new Date(Date.now() - 120 * 3_600_000).toISOString();
     await db.query(
       `UPDATE learner_pet_collection
@@ -187,14 +273,22 @@ test("PET-LOCK-02: multi-pet adoption (including dark_emperor_dragon), switching
        WHERE user_id = $1 AND is_active = TRUE`,
       [userId, fiveDaysAgo],
     );
+    await db.query(
+      `UPDATE learner_pet_collection
+       SET hunger = 70, affinity = 70, vitals_at = $2, last_active_at = $2
+       WHERE user_id = $1 AND is_active = FALSE`,
+      [userId, fiveDaysAgo],
+    );
 
     const lockedSnap = await app.inject({ method: "GET", url: "/v1/pet", headers });
     assert.equal(lockedSnap.statusCode, 200);
     const lockedPet = lockedSnap.json().data.pet;
     assert.equal(lockedPet.lockState.isLocked, true);
-    assert.ok(lockedPet.lockState.offlineDurationMs >= 119 * 3_600_000);
+    assert.equal(lockedPet.lockState.recoveryStreakTarget, 3);
+    assert.ok(lockedPet.lockState.remainingLockMs <= PET_HIBERNATION_MAX_LOCK_MS);
+    const restingPets = lockedSnap.json().data.pets.filter((p: any) => !p.isActive);
+    assert.ok(restingPets.every((p: any) => !p.lockState.isLocked && p.hunger >= RESTING_VITALS_FLOOR && p.affinity >= RESTING_VITALS_FLOOR));
 
-    // Feeding while locked is blocked with 423 PET_LOCKED
     const blockedFeed = await app.inject({
       method: "POST",
       url: "/v1/pet/feed",
@@ -204,12 +298,11 @@ test("PET-LOCK-02: multi-pet adoption (including dark_emperor_dragon), switching
     assert.equal(blockedFeed.statusCode, 423);
     assert.equal(blockedFeed.json().error.code, "PET_LOCKED");
 
-    // 5. Simulate 29 days of recovery streak and lockedUntil in past -> still locked until day 30
-    const pastLockedAt = new Date(Date.now() - 40 * 86_400_000).toISOString();
-    const pastLockedUntil = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    const pastLockedAt = new Date(Date.now() - 48 * 3_600_000).toISOString();
+    const pastLockedUntil = new Date(Date.now() - 24 * 3_600_000).toISOString();
     await db.query(
       `UPDATE learner_pet_collection
-       SET locked_at = $2, locked_until = $3, recovery_streak_days = 29, last_recovery_day = $4
+       SET locked_at = $2, locked_until = $3, recovery_streak_days = 2, last_recovery_day = $4
        WHERE user_id = $1 AND is_active = TRUE`,
       [
         userId,

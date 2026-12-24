@@ -10,10 +10,14 @@ import { createGatewayApp } from "../apps/gateway/app.js";
 import { courses, lessons } from "../apps/learning/content.js";
 import { publishFixtureCurriculum } from "./fixtures/curriculum-head.js";
 import {
+  RESTING_DECAY_MULTIPLIER,
+  RESTING_VITALS_FLOOR,
   applyFeedToVitals,
   computeDecayedVitals,
   computePetStage,
+  computeRosterBonusMultiplier,
   isoWeekKey,
+  scaleRewardQuantity,
 } from "../packages/contracts/pet.js";
 
 const secret = "wave7-pet-feature-test-secret-32chars";
@@ -73,6 +77,37 @@ test("PET-01: pure companion math (decay, stage progression, ISO week boundaries
   assert.equal(fed.bondXp, 105);
   assert.equal(fed.stage, "hatchling");
   assert.equal(fed.mood, "thriving");
+
+  const resting24h = computeDecayedVitals({
+    hunger: 100,
+    moodScore: 100,
+    lastUpdatedAt: baseTime,
+    now: new Date(baseTime.getTime() + 24 * 3_600_000),
+    isActive: false,
+  });
+  assert.equal(resting24h.hunger, Math.round(100 - 24 * 2.2 * RESTING_DECAY_MULTIPLIER));
+  assert.equal(resting24h.moodScore, Math.round(100 - 24 * 1.6 * RESTING_DECAY_MULTIPLIER));
+
+  const restingLong = computeDecayedVitals({
+    hunger: 80,
+    moodScore: 85,
+    lastUpdatedAt: baseTime,
+    now: new Date(baseTime.getTime() + 240 * 3_600_000),
+    isActive: false,
+  });
+  assert.equal(restingLong.hunger, RESTING_VITALS_FLOOR);
+  assert.equal(restingLong.moodScore, RESTING_VITALS_FLOOR);
+
+  assert.equal(computeRosterBonusMultiplier(1), 1);
+  assert.equal(computeRosterBonusMultiplier(2), 1.2);
+  assert.equal(computeRosterBonusMultiplier(3), 1.4);
+  assert.equal(computeRosterBonusMultiplier(4), 1.6);
+  assert.equal(computeRosterBonusMultiplier(6), 1.6);
+  assert.equal(scaleRewardQuantity(2, 1.4), 3);
+  assert.equal(scaleRewardQuantity(1, 1.6), 2);
+
+  const fedRoster = applyFeedToVitals({ hunger: 50, moodScore: 50, bondXp: 0 }, "star_kibble", 1.6);
+  assert.equal(fedRoster.bondXp, Math.round(25 * 1.6));
 });
 
 test("PET-02: end-to-end adoption, lesson/SRS/sprint/share mission economy, claiming, feeding, idempotency, gateway auth, and ranking privacy preservation", async () => {

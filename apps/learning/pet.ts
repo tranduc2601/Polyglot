@@ -9,16 +9,20 @@ import {
   stringSchema,
 } from "../../packages/runtime/http.js";
 import {
+  FEED_SPILLOVER_RATIO,
   FOOD_CATALOG,
   FOOD_KINDS,
+  PET_HIBERNATION_WAKE_DAYS,
   PET_MISSIONS,
   PET_RECOVERY_STREAK_TARGET,
   PET_SPECIES,
   applyFeedToVitals,
   computePetAffinityAndLock,
   computePetStage,
+  computeRosterBonusMultiplier,
   isoWeekBounds,
   isoWeekKey,
+  scaleRewardQuantity,
   type FoodKind,
   type PetInventory,
   type PetMissionProgress,
@@ -425,9 +429,9 @@ async function hydratePetProfiles(
       await tx.query(
         `INSERT INTO learner_pet_collection (
            id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp,
-           vitals_at, last_active_at, last_fed_at, created_at
+           vitals_at, last_active_at, last_fed_at, recovery_streak_target, created_at
          )
-         VALUES ($1, $1, $2, $3, TRUE, $4, $5, 85, $6, $7, $7, $7, $8)
+         VALUES ($1, $1, $2, $3, TRUE, $4, $5, 85, $6, $7, $7, $7, $9, $8)
          ON CONFLICT (user_id, species) DO NOTHING`,
         [
           legacy.user_id,
@@ -438,6 +442,7 @@ async function hydratePetProfiles(
           legacy.bond_xp,
           legacy.vitals_at.toISOString(),
           legacy.created_at.toISOString(),
+          PET_HIBERNATION_WAKE_DAYS,
         ],
       );
       rows = (
@@ -468,6 +473,7 @@ async function hydratePetProfiles(
       vitalsAt: row.vitals_at,
       lastActiveAt: row.last_active_at,
       now,
+      isActive: Boolean(row.is_active),
       lockedAt: row.locked_at,
       offlineDurationMs: Number(row.offline_duration_ms ?? 0),
       lockedUntil: row.locked_until,
@@ -607,6 +613,7 @@ async function buildPetSnapshot(
     progressRows.map((row) => [`${row.mission_id}::${row.period_key}`, row]),
   );
 
+  const rosterBonusMultiplier = computeRosterBonusMultiplier(pets.length);
   const missions: PetMissionProgress[] = PET_MISSIONS.map((def) => {
     const periodKey = def.cadence === "daily" ? clock.day : weekKey;
     const row = progressMap.get(`${def.id}::${periodKey}`);
@@ -617,6 +624,10 @@ async function buildPetSnapshot(
     const claimedAt = row?.claimed_at ? row.claimed_at.toISOString() : null;
     return {
       ...def,
+      rewards: def.rewards.map((r) => ({
+        foodKind: r.foodKind,
+        quantity: scaleRewardQuantity(r.quantity, rosterBonusMultiplier),
+      })),
       periodKey,
       progress,
       claimedAt,
@@ -635,6 +646,7 @@ async function buildPetSnapshot(
       activePetId: null,
       ownedSpecies: [],
       availableSpecies: [...PET_SPECIES],
+      rosterBonusMultiplier,
       inventory,
       missions,
       serverTime: clock.now.toISOString(),
@@ -653,6 +665,7 @@ async function buildPetSnapshot(
     activePetId: activePet.id,
     ownedSpecies,
     availableSpecies,
+    rosterBonusMultiplier,
     inventory,
     missions,
     serverTime: clock.now.toISOString(),
@@ -792,6 +805,7 @@ export async function registerPetRoutes(
             vitalsAt: currentActive.vitals_at,
             lastActiveAt: currentActive.last_active_at,
             now: clock.now,
+            isActive: Boolean(currentActive.is_active),
             lockedAt: currentActive.locked_at,
             offlineDurationMs: Number(currentActive.offline_duration_ms ?? 0),
             lockedUntil: currentActive.locked_until,
@@ -803,7 +817,7 @@ export async function registerPetRoutes(
             throw new AppError(
               423,
               "PET_LOCKED",
-              "Your companion is currently locked. Complete your recovery streak to unlock.",
+              "Your companion is resting in hibernation. Study 3 consecutive days to wake them up.",
             );
           }
         }
@@ -1022,6 +1036,14 @@ export async function registerPetRoutes(
         );
 
         if (mission.rewards.length > 0) {
+          const ownedCount =
+            (
+              await tx.query<{ cnt: number }>(
+                "SELECT count(*)::int AS cnt FROM learner_pet_collection WHERE user_id = $1",
+                [principal.userId],
+              )
+            ).rows[0]?.cnt ?? 1;
+          const rosterMultiplier = computeRosterBonusMultiplier(ownedCount);
           await tx.query(
             `INSERT INTO pet_food_inventory(user_id, food_kind, quantity)
              SELECT $1, r.food_kind, r.quantity
@@ -1031,7 +1053,7 @@ export async function registerPetRoutes(
             [
               principal.userId,
               mission.rewards.map((r) => r.foodKind),
-              mission.rewards.map((r) => r.quantity),
+              mission.rewards.map((r) => scaleRewardQuantity(r.quantity, rosterMultiplier)),
             ],
           );
         }
@@ -1113,6 +1135,7 @@ export async function registerPetRoutes(
           vitalsAt: activeRow.vitals_at,
           lastActiveAt: activeRow.last_active_at,
           now: nowAfter,
+          isActive: Boolean(activeRow.is_active),
           lockedAt: activeRow.locked_at,
           offlineDurationMs: Number(activeRow.offline_duration_ms ?? 0),
           lockedUntil: activeRow.locked_until,
@@ -1125,20 +1148,21 @@ export async function registerPetRoutes(
             await tx.query(
               `UPDATE learner_pet_collection
                SET locked_at = $2, offline_duration_ms = $3, locked_until = $4, affinity = $5
-               WHERE id = $1 AND locked_at IS NULL`,
+               WHERE id = $1 AND user_id = $6 AND locked_at IS NULL`,
               [
                 activeRow.id,
                 evalState.lockState.lockedAt,
                 evalState.lockState.offlineDurationMs,
                 evalState.lockState.lockedUntil,
                 evalState.affinity,
+                principal.userId,
               ],
             );
           }
           throw new AppError(
             423,
             "PET_LOCKED",
-            "Pet is locked due to starvation or inactivity. Complete your 30-day recovery streak to unlock.",
+            "Your companion is resting in hibernation. Study 3 consecutive days to wake them up.",
           );
         }
 
@@ -1157,6 +1181,8 @@ export async function registerPetRoutes(
           );
         }
 
+        const rosterMultiplier = computeRosterBonusMultiplier(collectionRows.length);
+        const foodSpec = FOOD_CATALOG[foodKind];
         const fed = applyFeedToVitals(
           {
             hunger: evalState.hunger,
@@ -1164,19 +1190,76 @@ export async function registerPetRoutes(
             bondXp: activeRow.bond_xp,
           },
           foodKind,
+          rosterMultiplier,
         );
         const nextAffinity = Math.min(
           100,
-          evalState.affinity + Math.round(FOOD_CATALOG[foodKind].moodDelta * 0.8),
+          evalState.affinity + Math.round(foodSpec.moodDelta * 0.8),
         );
         const nowIso = nowAfter.toISOString();
 
+        const spilloverHunger = Math.round(foodSpec.hungerDelta * FEED_SPILLOVER_RATIO);
+        const spilloverMood = Math.round(foodSpec.moodDelta * FEED_SPILLOVER_RATIO);
+        const spilloverAffinity = Math.round(foodSpec.moodDelta * 0.8 * FEED_SPILLOVER_RATIO);
+        const feedIds: string[] = [activeRow.id];
+        const feedHungers: number[] = [fed.hunger];
+        const feedMoods: number[] = [fed.moodScore];
+        const feedAffinities: number[] = [nextAffinity];
+        const feedBondXps: number[] = [fed.bondXp];
+
+        for (const row of collectionRows) {
+          if (row.id === activeRow.id) continue;
+          const restEval = computePetAffinityAndLock({
+            hunger: row.hunger,
+            moodScore: row.mood_score,
+            affinity: row.affinity,
+            vitalsAt: row.vitals_at,
+            lastActiveAt: row.last_active_at,
+            now: nowAfter,
+            isActive: false,
+            lockedAt: row.locked_at,
+            offlineDurationMs: Number(row.offline_duration_ms ?? 0),
+            lockedUntil: row.locked_until,
+            recoveryStreakDays: row.recovery_streak_days,
+            recoveryStreakTarget: row.recovery_streak_target,
+            lastRecoveryDay: row.last_recovery_day,
+          });
+          if (restEval.lockState.isLocked) continue;
+          feedIds.push(row.id);
+          feedHungers.push(Math.min(100, restEval.hunger + spilloverHunger));
+          feedMoods.push(Math.min(100, restEval.moodScore + spilloverMood));
+          feedAffinities.push(Math.min(100, restEval.affinity + spilloverAffinity));
+          feedBondXps.push(row.bond_xp);
+        }
+
         await tx.query(
-          `UPDATE learner_pet_collection
-           SET hunger = $2, mood_score = $3, affinity = $4, bond_xp = $5,
-               vitals_at = $6, last_active_at = $6, last_fed_at = $6
-           WHERE id = $1`,
-          [activeRow.id, fed.hunger, fed.moodScore, nextAffinity, fed.bondXp, nowIso],
+          `UPDATE learner_pet_collection AS p
+           SET hunger = u.hunger,
+               mood_score = u.mood_score,
+               affinity = u.affinity,
+               bond_xp = u.bond_xp,
+               vitals_at = $6::timestamptz,
+               last_active_at = CASE WHEN p.id = $8 THEN $6::timestamptz ELSE p.last_active_at END,
+               last_fed_at = $6::timestamptz
+           FROM unnest(
+             $1::uuid[],
+             $2::integer[],
+             $3::integer[],
+             $4::integer[],
+             $5::integer[]
+           ) AS u(id, hunger, mood_score, affinity, bond_xp)
+           WHERE p.id = u.id
+             AND p.user_id = $7`,
+          [
+            feedIds,
+            feedHungers,
+            feedMoods,
+            feedAffinities,
+            feedBondXps,
+            nowIso,
+            principal.userId,
+            activeRow.id,
+          ],
         );
 
         await tx.query(
