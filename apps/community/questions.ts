@@ -1,4 +1,4 @@
-import type { ContentQuestion } from "../learning/content.js";
+import type { StarterQuestion as ContentQuestion } from "../../packages/contracts/starter-snippets.js";
 import { HIGHER_TIER_QUESTION_THRESHOLD } from "../../packages/contracts/ranking-engine.js";
 
 export const chineseRankedQuestions: ContentQuestion[] = [

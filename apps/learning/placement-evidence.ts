@@ -10,8 +10,8 @@ import type {
   PlacementEvidenceCommand,
 } from "../../packages/contracts/placement.js";
 import type { ContentLesson } from "./content.js";
-import { FairScheduler } from "../tutor/scheduler.js";
-import type { SpeechProvider } from "../tutor/local-speech.js";
+import { FairScheduler } from "../../packages/runtime/scheduler.js";
+import type { SpeechProvider } from "../../packages/runtime/local-speech.js";
 
 export type PlacementPronunciation = (input: {
   wav: string;

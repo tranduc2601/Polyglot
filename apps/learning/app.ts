@@ -59,7 +59,7 @@ import {
   registerPlacementEvidence,
   type PlacementPronunciation,
 } from "./placement-evidence.js";
-import type { SpeechProvider } from "../tutor/local-speech.js";
+import type { SpeechProvider } from "../../packages/runtime/local-speech.js";
 import { createPlacementPronunciation } from "./placement-pronunciation.js";
 import { registerMasteryRoutes } from "./mastery.js";
 import { registerAdaptiveSessionRoutes } from "./adaptive-session.js";
@@ -171,7 +171,7 @@ export async function createLearningApp({
   await registerContentTelemetryRoutes(app, db, secret);
   let resolvedSpeech = placement.speech;
   if (!resolvedSpeech && process.env.SPEECH_LOCAL === "1") {
-    const { localSpeechProvider } = await import("../tutor/local-speech.js");
+    const { localSpeechProvider } = await import("../../packages/runtime/local-speech.js");
     resolvedSpeech = localSpeechProvider();
   }
   registerPlacementEvidence(app, db, secret, {
