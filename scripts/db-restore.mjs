@@ -12,20 +12,45 @@ function assertIdent(name) {
   return name;
 }
 
-/** Verifies `.sha256` sidecar and optionally decrypts `PGENC1\0` backup file. */
+function readSecretFromEnvOrFile(envName, fileEnvName) {
+  const keyFile = process.env[fileEnvName]?.trim();
+  if (keyFile && existsSync(keyFile)) return readFileSync(keyFile, "utf8").trim() || undefined;
+  return process.env[envName]?.trim() || undefined;
+}
+
 export function verifyAndLoadBackup(filePath, options = {}) {
   const { sha256 } = verifyChecksumSidecar(filePath);
   const raw = readFileSync(filePath);
   const isEncrypted = raw.subarray(0, 7).toString("ascii") === "PGENC1\0";
   if (isEncrypted) {
-    if (!options.decryptKey) {
+    const previousFromEnv =
+      options.previousDecryptKey !== undefined
+        ? options.previousDecryptKey
+        : readSecretFromEnvOrFile("DATA_ENCRYPTION_KEY_PREVIOUS", "DATA_ENCRYPTION_KEY_PREVIOUS_FILE");
+    const candidateKeys = [
+      ...new Set(
+        [options.decryptKey, previousFromEnv, ...(options.fallbackKeys ?? [])]
+          .map((k) => (typeof k === "string" ? k.trim() : ""))
+          .filter(Boolean),
+      ),
+    ];
+    if (candidateKeys.length === 0) {
       throw new Error("Encrypted backup requires decryptKey / DATA_ENCRYPTION_KEY.");
     }
-    return {
-      sha256,
-      encrypted: true,
-      data: decryptBackupBuffer(raw, options.decryptKey, options.aad),
-    };
+    let lastError;
+    for (let i = 0; i < candidateKeys.length; i += 1) {
+      try {
+        return {
+          sha256,
+          encrypted: true,
+          decryptedWithPreviousKey: i > 0,
+          data: decryptBackupBuffer(raw, candidateKeys[i], options.aad),
+        };
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError;
   }
   return { sha256, encrypted: false, data: raw };
 }
@@ -81,10 +106,11 @@ export async function runDbRestoreCli(args = process.argv.slice(2)) {
     throw new Error("--file=<backup-file> is required.");
   }
 
-  const keyFile = process.env.DATA_ENCRYPTION_KEY_FILE?.trim();
-  const decryptKey =
-    (keyFile && existsSync(keyFile) ? readFileSync(keyFile, "utf8").trim() : process.env.DATA_ENCRYPTION_KEY?.trim()) ||
-    undefined;
+  const decryptKey = readSecretFromEnvOrFile("DATA_ENCRYPTION_KEY", "DATA_ENCRYPTION_KEY_FILE");
+  const previousDecryptKey = readSecretFromEnvOrFile(
+    "DATA_ENCRYPTION_KEY_PREVIOUS",
+    "DATA_ENCRYPTION_KEY_PREVIOUS_FILE",
+  );
 
   if (dryRun) {
     return { ok: true, dryRun: true, filePath, database: database || null, verifyOnly };
@@ -92,6 +118,7 @@ export async function runDbRestoreCli(args = process.argv.slice(2)) {
 
   const loaded = verifyAndLoadBackup(filePath, {
     decryptKey,
+    previousDecryptKey,
     aad: database ? `backup:${database}` : undefined,
   });
   if (verifyOnly) {

@@ -1,7 +1,17 @@
 export function verifyAndLoadBackup(
   filePath: string,
-  options?: { decryptKey?: string; aad?: string },
-): { sha256: string; encrypted: boolean; data: Buffer };
+  options?: {
+    decryptKey?: string;
+    previousDecryptKey?: string;
+    fallbackKeys?: string[];
+    aad?: string;
+  },
+): {
+  sha256: string;
+  encrypted: boolean;
+  decryptedWithPreviousKey?: boolean;
+  data: Buffer;
+};
 export function restorePgliteSnapshot(
   db: {
     transaction<T>(
@@ -9,7 +19,12 @@ export function restorePgliteSnapshot(
     ): Promise<T>;
   },
   filePath: string,
-  options?: { decryptKey?: string; aad?: string },
+  options?: {
+    decryptKey?: string;
+    previousDecryptKey?: string;
+    fallbackKeys?: string[];
+    aad?: string;
+  },
 ): Promise<{
   ok: boolean;
   sha256: string;

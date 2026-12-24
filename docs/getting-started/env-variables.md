@@ -32,8 +32,8 @@ Quy tắc bảo mật chung: không commit tệp `.env` lên Git, không nhúng 
 | `JWT_PREVIOUS_KEY`, `JWT_PREVIOUS_KEY_ID` | Key: Có | Không | Khi xoay khóa | Khóa JWT cũ và `kid` tương ứng dùng để xác minh token phát hành trước khi xoay khóa. |
 | `DATA_ENCRYPTION_KEY` | Có | Tùy chọn | Bắt buộc | Khóa mã hóa dữ liệu nhạy cảm và bản sao lưu (`db-backup.mjs`, `db-restore.mjs`). |
 | `DATA_ENCRYPTION_KEY_ID` | Không | Tùy chọn | Bắt buộc | Mã định danh của khóa mã hóa dữ liệu hiện hành. |
-| `DATA_ENCRYPTION_KEY_PREVIOUS`, `DATA_ENCRYPTION_KEY_PREVIOUS_ID` | Key: Có | Không | Khi xoay khóa | Khóa mã hóa cũ và `kid` tương ứng hỗ trợ giải mã bản ghi runtime (`packages/runtime/crypto-at-rest.ts`, `apps/identity/oauth.ts`). **Lưu ý:** `scripts/db-backup.mjs` và `scripts/db-restore.mjs` chỉ đọc `DATA_ENCRYPTION_KEY` (hoặc `DATA_ENCRYPTION_KEY_FILE`), không tự fallback sang biến này khi khôi phục bản sao lưu cũ. |
-| `DATA_ENCRYPTION_KEY_FILE` | Có (đường dẫn) | Không | Tùy chọn | Đường dẫn tệp chứa khóa mã hóa thay cho biến trực tiếp (dùng trong script backup/restore). |
+| `DATA_ENCRYPTION_KEY_PREVIOUS`, `DATA_ENCRYPTION_KEY_PREVIOUS_ID` | Key: Có | Không | Khi xoay khóa | Khóa mã hóa cũ và `kid` tương ứng hỗ trợ giải mã bản ghi runtime (`packages/runtime/crypto-at-rest.ts`, `apps/identity/oauth.ts`) và fallback giải mã bản sao lưu cũ trong `scripts/db-restore.mjs`. |
+| `DATA_ENCRYPTION_KEY_FILE`, `DATA_ENCRYPTION_KEY_PREVIOUS_FILE` | Có (đường dẫn) | Không | Tùy chọn | Đường dẫn tệp chứa khóa mã hóa hiện hành hoặc khóa cũ (fallback xoay khóa) dùng trong `scripts/db-backup.mjs`, `scripts/scheduled-backup.mjs`, `scripts/db-restore.mjs`. |
 | `IDENTITY_REQUIRE_INTERNAL_LOGOUT` | Không | Tùy chọn | Khuyến nghị `1` | Bắt buộc header `x-internal-key` khi gọi `/v1/auth/logout`. |
 | `IDENTITY_REGISTER_MAX_PER_WINDOW` | Không | `15` | Khuyến nghị đặt | Số lượt đăng ký tối đa theo IP trong cửa sổ 10 phút (`apps/identity/repository.ts`; vượt ngưỡng trả `429 REGISTER_COOLDOWN`). |
 | `ADMIN_REQUIRE_MFA` | Không | `false` | Khuyến nghị `true` | Bắt buộc tài khoản vai trò `admin` cung cấp mã TOTP MFA hợp lệ khi đăng nhập (`apps/identity/repository.ts`). |

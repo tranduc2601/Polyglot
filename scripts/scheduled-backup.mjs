@@ -13,7 +13,7 @@ import { join, resolve } from "node:path";
 import { loadEnvFile } from "node:process";
 import { pathToFileURL } from "node:url";
 
-export const DOMAIN_DATABASES = ["identity", "learning", "community", "tutor"];
+export const DOMAIN_DATABASES = ["learning", "community", "tutor", "identity"];
 
 function parseFlagValue(args, prefix, fallback) {
   const found = args.find((a) => a.startsWith(prefix));
