@@ -6,8 +6,11 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 
-export const sha256Json = (value: unknown): string =>
-  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+export function hashJson(value: unknown): string {
+  return createHash("sha256").update(JSON.stringify(value)).digest("hex");
+}
+
+export const sha256Json = hashJson;
 
 export interface Principal {
   userId: string;
@@ -29,6 +32,7 @@ const SCRYPT_N = 32768;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
 const SESSION_PROOF_MAX_TTL_MS = 5000;
+const BASE64URL_RE = /^[A-Za-z0-9_-]+$/;
 
 export function getScryptConcurrencyLimit(env: NodeJS.ProcessEnv = process.env): number {
   const poolSize = Number(env.UV_THREADPOOL_SIZE) || 4;
@@ -119,25 +123,31 @@ export function verifySessionProof(
   const expMs = record.expMs;
   const sig = record.sig;
   if (
+    !Number.isFinite(nowMs) ||
     typeof jti !== "string" ||
     jti.length < 8 ||
     jti.length > 64 ||
+    !BASE64URL_RE.test(jti) ||
     typeof expMs !== "number" ||
     !Number.isSafeInteger(expMs) ||
     expMs <= nowMs ||
     expMs - nowMs > SESSION_PROOF_MAX_TTL_MS + 1000 ||
     typeof sig !== "string" ||
     sig.length < 16 ||
-    sig.length > 128
+    sig.length > 128 ||
+    !BASE64URL_RE.test(sig)
   ) {
     return null;
   }
   const secrets = Array.isArray(secretOrSecrets) ? secretOrSecrets : [secretOrSecrets];
-  const actual = Buffer.from(sig, "base64url");
+  const actual = Buffer.from(sig, "utf8");
   const payload = sessionProofPayload(principal, jti, expMs);
   for (const candidate of secrets) {
     if (!candidate) continue;
-    const expected = createHmac("sha256", candidate).update(payload).digest();
+    const expected = Buffer.from(
+      createHmac("sha256", candidate).update(payload).digest("base64url"),
+      "utf8",
+    );
     if (actual.length === expected.length && timingSafeEqual(actual, expected)) {
       return { jti, expMs, sig };
     }
@@ -197,13 +207,24 @@ export function verifyAssertion(
 ): Principal | null {
   try {
     const [body, signature, extra] = token.split(".");
-    if (!body || !signature || extra || token.length > 2000) return null;
+    if (
+      !body ||
+      !signature ||
+      extra ||
+      token.length > 2000 ||
+      !BASE64URL_RE.test(body) ||
+      !BASE64URL_RE.test(signature)
+    )
+      return null;
     const secrets = Array.isArray(secretOrSecrets) ? secretOrSecrets : [secretOrSecrets];
-    const actual = Buffer.from(signature, "base64url");
+    const actual = Buffer.from(signature, "utf8");
     let matched = false;
     for (const candidate of secrets) {
       if (!candidate) continue;
-      const expected = createHmac("sha256", candidate).update(body).digest();
+      const expected = Buffer.from(
+        createHmac("sha256", candidate).update(body).digest("base64url"),
+        "utf8",
+      );
       if (actual.length === expected.length && timingSafeEqual(actual, expected)) {
         matched = true;
         break;

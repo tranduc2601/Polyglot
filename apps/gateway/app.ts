@@ -748,8 +748,11 @@ export function createGatewayApp(options: {
   });
   app.all<{ Params: { "*": string } }>("/api/v1/*", async (request, reply) => {
     const path = request.url.slice("/api/v1".length);
-    const pathname = path.split("?")[0]!;
+    const qIdx = path.indexOf("?");
+    const pathname = qIdx === -1 ? path : path.slice(0, qIdx);
+    const querySuffix = qIdx === -1 ? "" : path.slice(qIdx);
     const canonicalPathname = normalizePath(pathname);
+    const upstreamPath = `/v1${canonicalPathname}${querySuffix}`;
     const token = sessionToken(request.headers.cookie);
     const localeHeader =
       typeof request.headers["accept-language"] === "string"
@@ -761,7 +764,7 @@ export function createGatewayApp(options: {
     ) {
       const response = await call(
         "identity",
-        `/v1${path}`,
+        upstreamPath,
         request.method,
         request.body,
         {
@@ -905,7 +908,7 @@ export function createGatewayApp(options: {
       if (wantsSse) {
         const sseResult = await streamSse(
           service,
-          `/v1${path}`,
+          upstreamPath,
           headers,
           controller.signal,
           request,
@@ -916,7 +919,7 @@ export function createGatewayApp(options: {
       } else {
         response = await callRaw(
           service,
-          `/v1${path}`,
+          upstreamPath,
           request.method,
           request.body,
           headers,

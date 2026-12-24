@@ -5,6 +5,7 @@ import type { Database } from "./database.js";
 import { enqueueJob } from "./queue-pubsub-cron.js";
 import { resilientFetch } from "./resilience.js";
 import { AppError } from "./security.js";
+import { SECURITY_HEADERS } from "./security-headers.js";
 import { assertSafeExternalUrl } from "./ssrf.js";
 
 export interface RealtimeEvent {
@@ -191,8 +192,12 @@ export function createRealtimeHub(
   ): void {
     reply.hijack();
     reply.raw.writeHead(200, {
+      ...SECURITY_HEADERS,
+      "x-content-type-options": "nosniff",
+      "x-frame-options": "DENY",
+      "referrer-policy": "no-referrer",
       "content-type": "text/event-stream; charset=utf-8",
-      "cache-control": "no-cache, no-transform",
+      "cache-control": "no-cache, no-store, no-transform",
       connection: "keep-alive",
       "x-accel-buffering": "no",
     });
@@ -200,7 +205,8 @@ export function createRealtimeHub(
 
     const writeEvent = (ev: RealtimeEvent) => {
       if (reply.raw.destroyed || reply.raw.writableEnded) return;
-      reply.raw.write(`id: ${ev.seq}\nevent: ${ev.type}\ndata: ${JSON.stringify(ev.data)}\n\n`);
+      const safeType = String(ev.type).replace(/[\r\n]+/g, "");
+      reply.raw.write(`id: ${ev.seq}\nevent: ${safeType}\ndata: ${JSON.stringify(ev.data)}\n\n`);
     };
     for (const backlog of eventsSince(opts.channel, opts.afterSeq ?? 0)) {
       writeEvent(backlog);

@@ -101,8 +101,13 @@ export async function createIdentityApp({
     }
   }
 
-  authorizeRequests(app, secret, async (p, _requestId, authorizationHeader, request) => {
-    if (typeof authorizationHeader === "string" && authorizationHeader.startsWith("Bearer ")) {
+  const SENSITIVE_IDENTITY_ROUTE_RE =
+    /^\/v1\/(?:me\/(?:sessions|preferences|password)|auth\/token\/issue|admin\/accounts)(?:\/|$)/;
+
+  authorizeRequests(app, internalSecrets as unknown as string, async (p, _requestId, authorizationHeader, request) => {
+    const routePath = request?.routeOptions?.url ?? (request?.url ?? "").split("?")[0] ?? "";
+    const requireLiveVerification = SENSITIVE_IDENTITY_ROUTE_RE.test(routePath);
+    if (!requireLiveVerification && typeof authorizationHeader === "string" && authorizationHeader.startsWith("Bearer ")) {
       const nowMs = Date.now();
       const verified = extractVerifiedSessionProof(
         authorizationHeader.slice(7),
@@ -143,14 +148,14 @@ export async function createIdentityApp({
     return principal;
   });
   app.get("/v1/auth/assertion", async (request) => ({
-    data: principalOf(request, secret),
+    data: principalOf(request, internalSecrets),
   }));
   const credentials = objectSchema({
     email: stringSchema(254),
     password: stringSchema(256, 10),
   });
   app.get("/v1/admin/accounts", async (request) => {
-    requireRole(principalOf(request, secret), "admin");
+    requireRole(principalOf(request, internalSecrets), "admin");
     return { data: await repository.accounts() };
   });
   app.patch<{
@@ -167,7 +172,7 @@ export async function createIdentityApp({
       },
     },
     async (request) => {
-      const p = principalOf(request, secret);
+      const p = principalOf(request, internalSecrets);
       requireRole(p, "admin");
       const updated = await repository.accountStatus(
         p,
@@ -314,7 +319,7 @@ export async function createIdentityApp({
       },
     },
     async (request) => ({
-      data: await tokenStore.issueTokenPair(principalOf(request, secret), activeJwtRing, {
+      data: await tokenStore.issueTokenPair(principalOf(request, internalSecrets), activeJwtRing, {
         ttlSeconds: request.body?.ttlSeconds,
       }),
     }),
@@ -373,17 +378,20 @@ export async function createIdentityApp({
   app.get("/v1/me", async (request) => ({
     data:
       authorizedUsers.get(request) ??
-      (await repository.current(principalOf(request, secret))),
+      (await repository.current(principalOf(request, internalSecrets))),
   }));
   app.get("/v1/me/sessions", async (request) => ({
-    data: await repository.sessions(principalOf(request, secret)),
+    data: await repository.sessions(principalOf(request, internalSecrets)),
   }));
   app.delete<{ Params: { id: string } }>(
     "/v1/me/sessions/:id",
     { schema: { params: objectSchema({ id: { type: "string", format: "uuid" } }) } },
-    async (request) => ({
-      data: await repository.revokeSession(principalOf(request, secret), request.params.id),
-    }),
+    async (request) => {
+      const p = principalOf(request, internalSecrets);
+      const revoked = await repository.revokeSession(p, request.params.id);
+      evictProofUsersForAccount(p.userId);
+      return { data: revoked };
+    },
   );
   app.post<{ Body: { currentPassword: string; newPassword: string } }>(
     "/v1/me/password",
@@ -396,7 +404,7 @@ export async function createIdentityApp({
       },
     },
     async (request) => {
-      const p = principalOf(request, secret);
+      const p = principalOf(request, internalSecrets);
       const result = await repository.changePassword(p, request.body);
       evictProofUsersForAccount(p.userId);
       return { data: result };
@@ -438,7 +446,7 @@ export async function createIdentityApp({
       },
     },
     async (request) => {
-      const p = principalOf(request, secret);
+      const p = principalOf(request, internalSecrets);
       const updated = await repository.preferences(p, request.body);
       evictProofUsersForAccount(p.userId);
       return { data: updated };

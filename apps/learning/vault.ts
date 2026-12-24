@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
 import type { FastifyInstance } from "fastify";
@@ -37,10 +37,15 @@ import {
 
 const INDEX_CACHE_FORMAT = 4;
 const INDEX_CACHE_FILE = ".vault-index-v2.json";
+const MAX_INDEX_CACHE_FILE_BYTES = 64 * 1024 * 1024;
+const MAX_INDEX_CACHE_INFLATED_BYTES = 128 * 1024 * 1024;
+const MAX_INDEX_CACHE_SECTIONS = 16;
 const DETAIL_CACHE_MAX_ENTRIES = 32;
 const DETAIL_CACHE_MAX_BYTES = 8 * 1024 * 1024;
 const PACKED_SCORE_OFFSET = 1_000_000_000;
 const PACKED_IDX_STRIDE = 1_048_576;
+const VAULT_ID_RE = /^vault-[a-f0-9]{24}$/;
+const VAULT_SOURCE_HASH_RE = /^[a-f0-9]{64}$/;
 
 const LANG_BIT = new Map(vaultLanguages.map((v, i) => [v, 1 << i] as const));
 const CAT_BIT = new Map(vaultCategories.map((v, i) => [v, 1 << i] as const));
@@ -205,7 +210,10 @@ function encodeDeltaVarints(offsets: Int32Array, pool: Int32Array): Buffer {
   return buf.subarray(0, pos);
 }
 
-function decodeDeltaVarints(buf: Buffer): { offsets: Int32Array; pool: Int32Array } {
+function decodeDeltaVarints(
+  buf: Buffer,
+  maxDocIndex?: number,
+): { offsets: Int32Array; pool: Int32Array } {
   let pos = 0;
   const len = buf.length;
   const readVarint = () => {
@@ -213,25 +221,42 @@ function decodeDeltaVarints(buf: Buffer): { offsets: Int32Array; pool: Int32Arra
     let shift = 0;
     while (pos < len) {
       const b = buf[pos++]!;
+      if (shift === 28 && (b & 0xf0) !== 0) {
+        throw new Error("Varint overflow");
+      }
       result |= (b & 0x7f) << shift;
       if ((b & 0x80) === 0) return result >>> 0;
       shift += 7;
+      if (shift > 28) throw new Error("Varint overflow");
     }
     throw new Error("Truncated varint stream");
   };
   const count = readVarint();
   const totalPostings = readVarint();
+  const remaining = len - pos;
+  if (count > remaining || totalPostings > remaining || count + totalPostings > remaining) {
+    throw new Error("Invalid varint header bounds");
+  }
   const offsets = new Int32Array(count + 1);
   const pool = new Int32Array(totalPostings);
   let cursor = 0;
   for (let i = 0; i < count; i++) {
     offsets[i] = cursor;
     const listLen = readVarint();
+    if (listLen > totalPostings - cursor) {
+      throw new Error("Posting list exceeds pool size");
+    }
     let prev = 0;
     for (let j = 0; j < listLen; j++) {
       prev += readVarint();
+      if (maxDocIndex !== undefined && (prev < 0 || prev >= maxDocIndex)) {
+        throw new Error("Posting doc index out of bounds");
+      }
       pool[cursor++] = prev;
     }
+  }
+  if (cursor !== totalPostings || pos !== len) {
+    throw new Error("Malformed varint payload length");
   }
   offsets[count] = cursor;
   return { offsets, pool };
@@ -295,31 +320,69 @@ function packItemsCompact(items: readonly VaultResource[]): CompactItemsBlock {
 }
 
 function unpackItemsCompact(block: CompactItemsBlock): VaultResource[] {
+  if (
+    !block ||
+    !Array.isArray(block.sources) ||
+    !Array.isArray(block.levelSets) ||
+    !Array.isArray(block.skillSets) ||
+    !Array.isArray(block.rows)
+  ) {
+    throw new Error("Invalid compact items block");
+  }
   const { sources, levelSets, skillSets, rows } = block;
+  for (let i = 0; i < sources.length; i++) {
+    const src = sources[i];
+    if (
+      !Array.isArray(src) ||
+      typeof src[0] !== "string" ||
+      typeof src[1] !== "string" ||
+      typeof src[2] !== "string" ||
+      !VAULT_SOURCE_HASH_RE.test(src[2])
+    ) {
+      throw new Error("Invalid compact source entry");
+    }
+  }
   const items = new Array<VaultResource>(rows.length);
   for (let i = 0; i < rows.length; i++) {
-    const r = rows[i]!;
-    const src = sources[r[9]!]!;
-    const levels = levelSets[r[5]!]!;
-    const skillTags = skillSets[r[8]!]!;
+    const r = rows[i];
+    if (!Array.isArray(r) || r.length < 15) throw new Error("Invalid compact item row");
+    if (typeof r[0] !== "string" || typeof r[1] !== "string" || typeof r[12] !== "string") {
+      throw new Error("Invalid compact item string field");
+    }
+    const id = `vault-${r[0]}`;
+    if (!VAULT_ID_RE.test(id)) {
+      throw new Error("Invalid compact item id");
+    }
+    const src = sources[r[9]!];
+    const levels = levelSets[r[5]!];
+    const skillTags = skillSets[r[8]!];
+    const language = vaultLanguages[r[3]!];
+    const level = vaultLevels[r[4]!];
+    const category = vaultCategories[r[7]!];
     const tierIdx = r[13]!;
     const readingMinutes = r[14]!;
+    if (!src || !levels || !skillTags || !language || !level || !category) {
+      throw new Error("Out-of-bounds compact item reference");
+    }
+    if (tierIdx >= 0 && !vaultQualityTiers[tierIdx]) {
+      throw new Error("Out-of-bounds quality tier");
+    }
     items[i] = {
-      id: `vault-${r[0]!}`,
-      title: r[1]!,
+      id,
+      title: r[1],
       kind: r[2] === 1 ? "section" : "document",
-      language: vaultLanguages[r[3]!]!,
-      level: vaultLevels[r[4]!]!,
+      language,
+      level,
       levels,
       inferredLevel: r[6] === 1,
-      category: vaultCategories[r[7]!]!,
+      category,
       skillTags,
       sourceId: src[0],
       sourcePath: src[1],
       sourceHash: src[2],
       startLine: r[10]!,
       endLine: r[11]!,
-      excerpt: r[12]!,
+      excerpt: r[12],
       ...(tierIdx >= 0 ? { qualityTier: vaultQualityTiers[tierIdx]! } : {}),
       ...(readingMinutes > 0 ? { readingMinutes } : {}),
     };
@@ -347,7 +410,11 @@ function packBinarySections(sections: readonly Buffer[]): Buffer {
 }
 
 function unpackBinarySections(buf: Buffer): Buffer[] {
+  if (buf.length < 4) throw new Error("Truncated binary sections header");
   const count = buf.readUInt32LE(0);
+  if (count > MAX_INDEX_CACHE_SECTIONS) throw new Error("Too many binary sections");
+  const headerBytes = 4 + count * 4;
+  if (headerBytes > buf.length) throw new Error("Truncated binary sections table");
   const lengths = new Array<number>(count);
   let pos = 4;
   for (let i = 0; i < count; i++) {
@@ -357,9 +424,11 @@ function unpackBinarySections(buf: Buffer): Buffer[] {
   const sections = new Array<Buffer>(count);
   for (let i = 0; i < count; i++) {
     const len = lengths[i]!;
+    if (len > buf.length - pos) throw new Error("Truncated binary section payload");
     sections[i] = buf.subarray(pos, pos + len);
     pos += len;
   }
+  if (pos !== buf.length) throw new Error("Trailing binary section bytes");
   return sections;
 }
 
@@ -1025,35 +1094,120 @@ const ANSWER_KEY_HEADING =
   /^(?:(?:section|part|phần)\s*5\b|(?:fifth\s+part|第五部分)\b|(?:\d+[.):]\s*)?(?:(?:section|part|phần)\s*\d*\s*[:\-–.]?\s*)?(?:(?:comprehensive|analytical|detailed)\s+)?(?:(?:reading|listening)\s+comprehension\s+)?(?:answer\s*key|answers?\s*(?:&|and)?\s*(?:explanations?|rationales?)|bảng\s*(?:tra\s*cứu\s*)?đáp\s*án|đáp\s*án(?:\s*(?:phân\s*tích|và|giải\s*thích|\())?|giải\s*thích\s*đáp\s*án|câu\s*hỏi\s*\d+\s*:\s*đáp\s*án\s*đúng|bài\s*(?:luận|viết)\s*mẫu|bài\s*mẫu(?:\s*(?:tham\s*khảo|chuẩn))?|(?:benchmark|exemplary|candidate)\s+(?:band\s*\d+\s+)?model\s+(?:essay|defense|answer|solution)|model\s*(?:defense|answer|solution)(?:\s*response)?|sample\s*(?:high-scoring\s*)?(?:answer|response)|band\s*\d+(?:\.\d+)?\s*exemplar\s+response|phân\s*tích\s*chuyên\s*gia\s*\(model\s*answer\)|(?:band\s*\d+\s+)?(?:scoring|assessment)\s*(?:rubric|key)|tiêu\s*chí\s*chấm\s*điểm|rubric|transcript\s*&\s*key)\b|(?:.*?(?:参考答案|标准答案|答案与解析|参考范文|详尽解析答案|\((?:analytical\s+answer\s+key|mcq\s+answer\s+key|model\s+answer|benchmark\s+model\s+essay)[^)]*\))))/i;
 
 const WINDOWS_PATH_RE = /[A-Za-z]:\\(?:[^\s`"'<>|)\]]+)/g;
-const HEADING_LINE_RE = /^(#{1,6})\s+(.+?)\s*$/;
+const HEADING_LINE_RE = /^ {0,3}(#{1,6})\s+(.+?)\s*$/;
 const HEADING_STRIP_RE = /[*_`]/g;
 const INLINE_CORRECT_TAG_RE = /\s*[([]\s*(?:ĐÚNG|CORRECT(?:\s+ANSWER)?)\s*[)\]]/gi;
 const EXAM_ANSWER_KEY_SINGLE_LINE_RE =
-  /^[\s>*-]*\*{0,2}(?:correct\s*answer|answer\s*key|answer|ans|solution|key|đáp\s*án(?:\s*đúng)?|lời\s*giải|正确答案|标准答案|答案)\*{0,2}\s*[:：].*$/iu;
+  /^[ \t>*+-]*(?:\d+[.)][ \t>*+-]+)?[*_]{0,3}(?:correct[ \t]*answer|answer[ \t]*key|answer|ans|solution|key|đáp[ \t]*án(?:[ \t]*đúng)?|lời[ \t]*giải|正确答案|标准答案|答案)[*_]{0,3}[ \t]*[:：].*$/iu;
 const EXAM_ANSWER_KEY_LINE_RE =
-  /^[\s>*-]*\*{0,2}(?:correct\s*answer|answer\s*key|answer|ans|solution|key|đáp\s*án(?:\s*đúng)?|lời\s*giải|正确答案|标准答案|答案)\*{0,2}\s*[:：].*$/gimu;
+  /^[ \t>*+-]*(?:\d+[.)][ \t>*+-]+)?[*_]{0,3}(?:correct[ \t]*answer|answer[ \t]*key|answer|ans|solution|key|đáp[ \t]*án(?:[ \t]*đúng)?|lời[ \t]*giải|正确答案|标准答案|答案)[*_]{0,3}[ \t]*[:：].*$/gimu;
 
-function isFenceLine(text: string, start: number, end: number): boolean {
+type FenceLine = {
+  pos: number;
+  ch: number;
+  len: number;
+  canClose: boolean;
+};
+
+function parseFenceLine(
+  text: string,
+  start: number,
+  end: number,
+): FenceLine | null {
   let i = start;
-  while (i < end) {
-    const c = text.charCodeAt(i);
-    if (c === 32 || c === 9) i++;
-    else break;
+  let spaces = 0;
+  while (i < end && spaces < 3 && text.charCodeAt(i) === 32) {
+    i++;
+    spaces++;
   }
-  return (
-    i + 2 < end &&
-    text.charCodeAt(i) === 96 &&
-    text.charCodeAt(i + 1) === 96 &&
-    text.charCodeAt(i + 2) === 96
-  );
+  if (i + 2 >= end) return null;
+  const ch = text.charCodeAt(i);
+  if (ch !== 96 && ch !== 126) return null;
+  let count = 0;
+  while (i + count < end && text.charCodeAt(i + count) === ch) count++;
+  if (count < 3) return null;
+  let j = i + count;
+  let hasNonSpace = false;
+  while (j < end) {
+    const c = text.charCodeAt(j);
+    if (ch === 96 && c === 96) return null;
+    if (c !== 32 && c !== 9) hasNonSpace = true;
+    j++;
+  }
+  return { pos: start, ch, len: count, canClose: !hasNonSpace };
+}
+
+function collectPairedFenceRanges(text: string): Map<number, number> | null {
+  if (!text.includes("```") && !text.includes("~~~")) return null;
+  const fences: FenceLine[] = [];
+  let pos = 0;
+  const len = text.length;
+  while (pos <= len) {
+    let nl = text.indexOf("\n", pos);
+    if (nl === -1) nl = len;
+    const f = parseFenceLine(text, pos, nl);
+    if (f) fences.push(f);
+    if (nl === len) break;
+    pos = nl + 1;
+  }
+  if (fences.length < 2) return null;
+  const n = fences.length;
+  const maxCloseTick = new Int32Array(n + 1);
+  const maxCloseTilde = new Int32Array(n + 1);
+  for (let i = n - 1; i >= 0; i--) {
+    const f = fences[i]!;
+    maxCloseTick[i] =
+      f.ch === 96 && f.canClose
+        ? Math.max(f.len, maxCloseTick[i + 1]!)
+        : maxCloseTick[i + 1]!;
+    maxCloseTilde[i] =
+      f.ch === 126 && f.canClose
+        ? Math.max(f.len, maxCloseTilde[i + 1]!)
+        : maxCloseTilde[i + 1]!;
+  }
+  const paired = new Map<number, number>();
+  for (let i = 0; i < n; i++) {
+    const open = fences[i]!;
+    const maxAfter =
+      open.ch === 96 ? maxCloseTick[i + 1]! : maxCloseTilde[i + 1]!;
+    if (maxAfter < open.len) continue;
+    for (let j = i + 1; j < n; j++) {
+      const cand = fences[j]!;
+      if (cand.ch === open.ch && cand.canClose && cand.len >= open.len) {
+        paired.set(open.pos, cand.pos);
+        i = j;
+        break;
+      }
+    }
+  }
+  return paired.size > 0 ? paired : null;
+}
+
+function normalizeLineNfc(line: string): string {
+  for (let i = 0; i < line.length; i++) {
+    if (line.charCodeAt(i) > 127) return line.normalize("NFC");
+  }
+  return line;
 }
 
 function couldBeAnswerKeyLine(text: string, start: number, end: number): boolean {
   let i = start;
   while (i < end) {
     const c = text.charCodeAt(i);
-    if (c === 32 || c === 9 || c === 62 || c === 42 || c === 45) i++;
+    if (c === 32 || c === 9 || c === 62 || c === 42 || c === 45 || c === 43 || c === 95) i++;
     else break;
+  }
+  if (i < end && text.charCodeAt(i) >= 48 && text.charCodeAt(i) <= 57) {
+    let d = i;
+    while (d < end && text.charCodeAt(d) >= 48 && text.charCodeAt(d) <= 57) d++;
+    if (d < end && (text.charCodeAt(d) === 46 || text.charCodeAt(d) === 41)) {
+      i = d + 1;
+      while (i < end) {
+        const c = text.charCodeAt(i);
+        if (c === 32 || c === 9 || c === 62 || c === 42 || c === 45 || c === 43 || c === 95) i++;
+        else break;
+      }
+    }
   }
   if (i >= end) return false;
   const c = text.charCodeAt(i);
@@ -1096,10 +1250,11 @@ export function sanitizeVaultMarkdown(
   const normalized = scrubbedPaths.includes("\r")
     ? scrubbedPaths.replace(/\r\n?/g, "\n")
     : scrubbedPaths;
+  const pairedFences = collectPairedFenceRanges(normalized);
   const chunks: string[] = [];
   let chunkStart = 0;
   let skipHeadingLevel = 0;
-  let inCodeFence = false;
+  let activeFenceClosePos = -1;
   let pos = 0;
   const len = normalized.length;
 
@@ -1108,32 +1263,46 @@ export function sanitizeVaultMarkdown(
     if (nl === -1) nl = len;
     const nextPos = nl < len ? nl + 1 : len + 1;
 
-    if (isFenceLine(normalized, pos, nl)) {
-      inCodeFence = !inCodeFence;
+    if (activeFenceClosePos === -1 && pairedFences) {
+      const closePos = pairedFences.get(pos);
+      if (closePos !== undefined) activeFenceClosePos = closePos;
+    } else if (activeFenceClosePos === pos) {
+      activeFenceClosePos = -1;
     }
+    const inCodeFence = activeFenceClosePos !== -1;
 
     let dropLine = skipHeadingLevel > 0;
     let replaceLine = false;
 
-    if (!inCodeFence && pos < nl && normalized.charCodeAt(pos) === 35) {
-      const line = normalized.slice(pos, nl);
-      const heading = HEADING_LINE_RE.exec(line);
-      if (heading) {
-        const level = heading[1]!.length;
-        const headingText = heading[2]!.replace(HEADING_STRIP_RE, "").trim();
-        if (skipHeadingLevel > 0 && level <= skipHeadingLevel) {
-          skipHeadingLevel = 0;
-          dropLine = false;
-        }
-        if (skipHeadingLevel === 0 && ANSWER_KEY_HEADING.test(headingText)) {
-          skipHeadingLevel = level;
-          dropLine = true;
+    if (!inCodeFence && pos < nl) {
+      let hPos = pos;
+      let spaces = 0;
+      while (hPos < nl && spaces < 3 && normalized.charCodeAt(hPos) === 32) {
+        hPos++;
+        spaces++;
+      }
+      if (hPos < nl && normalized.charCodeAt(hPos) === 35) {
+        const line = normalized.slice(pos, nl);
+        const heading = HEADING_LINE_RE.exec(line);
+        if (heading) {
+          const level = heading[1]!.length;
+          const headingText = normalizeLineNfc(
+            heading[2]!.replace(HEADING_STRIP_RE, "").trim(),
+          );
+          if (skipHeadingLevel > 0 && level <= skipHeadingLevel) {
+            skipHeadingLevel = 0;
+            dropLine = false;
+          }
+          if (skipHeadingLevel === 0 && ANSWER_KEY_HEADING.test(headingText)) {
+            skipHeadingLevel = level;
+            dropLine = true;
+          }
         }
       }
     }
 
     if (!dropLine && couldBeAnswerKeyLine(normalized, pos, nl) && lineHasColon(normalized, pos, nl)) {
-      const line = normalized.slice(pos, nl);
+      const line = normalizeLineNfc(normalized.slice(pos, nl));
       if (EXAM_ANSWER_KEY_SINGLE_LINE_RE.test(line)) {
         replaceLine = true;
       }
@@ -1201,7 +1370,7 @@ const EXCLUDED_VAULT_PATH_RE = new RegExp(
 const INTERNAL_TRACKER_RE =
   /(?:PERPETUAL\s+GOAL\s+ACTIVE|Chế\s*độ\s*vận\s*hành:\s*\/goal)/iu;
 
-export function isExcludedVaultItem(item: {
+function isExcludedVaultItem(item: {
   sourcePath: string;
   title: string;
   excerpt: string;
@@ -1222,6 +1391,7 @@ export function sanitizeVaultExcerpt(raw: string, category?: string): string {
   let text =
     category === "exam-testbank"
       ? raw
+          .normalize("NFC")
           .replace(EXAM_ANSWER_KEY_LINE_RE, "[Redacted Answer Key]")
           .replace(/\s*[([]\s*(?:ĐÚNG|CORRECT(?:\s+ANSWER)?)\s*[)\]]/gi, "")
       : raw;
@@ -1623,6 +1793,10 @@ export function createVaultStore({
 
       if (useDiskCache) {
         try {
+          const cacheStat = await stat(cachePath);
+          if (!cacheStat.isFile() || cacheStat.size > MAX_INDEX_CACHE_FILE_BYTES) {
+            throw new Error("Cache file exceeds size limit");
+          }
           const cachedRaw = await readFile(cachePath, "utf8");
           const env = JSON.parse(cachedRaw) as Partial<DiskIndexEnvelope>;
           if (
@@ -1636,7 +1810,13 @@ export function createVaultStore({
             typeof env.payload === "string" &&
             env.defaultFacets
           ) {
-            const inflated = inflateSync(Buffer.from(env.payload, "base64"));
+            const maxInflatedBytes = Math.min(
+              MAX_INDEX_CACHE_INFLATED_BYTES,
+              Math.max(4 * 1024 * 1024, catStat.size * 4),
+            );
+            const inflated = inflateSync(Buffer.from(env.payload, "base64"), {
+              maxOutputLength: maxInflatedBytes,
+            });
             const sections = unpackBinarySections(inflated);
             if (sections.length === 7) {
               const itemsBlock = JSON.parse(
@@ -1649,10 +1829,10 @@ export function createVaultStore({
                 items.length > 0 ? sections[2]!.toString("utf8").split("\n") : [];
               const vocabStr = sections[3]!.toString("utf8");
               const vocabKeys = vocabStr.length > 0 ? vocabStr.split("\n") : [];
-              const tokenDecoded = decodeDeltaVarints(sections[4]!);
+              const tokenDecoded = decodeDeltaVarints(sections[4]!, items.length);
               const cjkStr = sections[5]!.toString("utf8");
               const cjkKeys = cjkStr.length > 0 ? cjkStr.split("\n") : [];
-              const cjkDecoded = decodeDeltaVarints(sections[6]!);
+              const cjkDecoded = decodeDeltaVarints(sections[6]!, items.length);
               if (
                 items.length === normPrimary.length &&
                 items.length === normSecondary.length &&
@@ -2090,11 +2270,14 @@ export function createVaultStore({
       };
     },
     async resource(id: string): Promise<VaultResourceDetail> {
-      if (!/^vault-[a-f0-9]{24}$/.test(id)) throw missing();
+      if (!VAULT_ID_RE.test(id)) throw missing();
       const data = await catalog(),
         item = data.byId.get(id);
       if (!item) throw missing();
-      const docPath = join(root, "documents", `${item.sourceHash}.md`);
+      if (!VAULT_SOURCE_HASH_RE.test(item.sourceHash)) throw unavailable();
+      const docsRoot = resolve(root, "documents");
+      const docPath = resolve(docsRoot, `${item.sourceHash}.md`);
+      if (!docPath.startsWith(docsRoot + sep)) throw unavailable();
       let mtimeMs: number;
       try {
         const docStat = await stat(docPath);

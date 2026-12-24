@@ -19,6 +19,7 @@ const TableIcon = ({ size = 14, color, className }: IconProps) => <AppIcon name=
 const CodeIcon = ({ size = 12, color, className }: IconProps) => <AppIcon name="code" size={size} color={color} className={className} />;
 const LightbulbIcon = ({ size = 16, color, className }: IconProps) => <AppIcon name="lightbulb" size={size} color={color} className={className} />;
 
+const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F-\u009F]/;
 const CONTROL_AND_WS_RE = /[\u0000-\u001F\u007F-\u009F\s]/g;
 const SAFE_REL_CHAR_RE = /^[a-zA-Z0-9_.~?#-]$/;
 const TABLE_SEP_RE = /^:?-+:?$/;
@@ -43,6 +44,7 @@ const ALIGN_STYLES = {
 
 export function isSafeUrl(rawUrl: string): boolean {
   if (!rawUrl || typeof rawUrl !== "string") return false;
+  if (CONTROL_CHAR_RE.test(rawUrl)) return false;
   const sanitized = rawUrl.trim().replace(CONTROL_AND_WS_RE, "");
   const lower = sanitized.toLowerCase();
 
@@ -99,8 +101,9 @@ export function parseInlineTokens(text: string): ReactNode[] {
   let noMoreDollar = false;
   let noMoreStar = false;
   let noMoreTilde = false;
-  let noMoreBracket = false;
-  let noMoreParen = false;
+  let nextNewline = -2;
+  let nextCloseBracket = -2;
+  let nextCloseParen = -2;
 
   while (i < len) {
     const c = text.charCodeAt(i);
@@ -128,8 +131,10 @@ export function parseInlineTokens(text: string): ReactNode[] {
         if (end === -1) {
           noMoreDollar = true;
         } else if (end > i + 1) {
-          const nl = text.indexOf("\n", i + 1);
-          if (nl === -1 || nl > end) {
+          if (nextNewline !== -1 && nextNewline <= i) {
+            nextNewline = text.indexOf("\n", i + 1);
+          }
+          if (nextNewline === -1 || nextNewline > end) {
             if (i > lastIndex) tokens.push(text.slice(lastIndex, i));
             const mathContent = text.slice(i + 1, end);
             tokens.push(
@@ -202,29 +207,32 @@ export function parseInlineTokens(text: string): ReactNode[] {
         }
       }
     } else if (c === 91) {
-      if (!noMoreBracket && !noMoreParen) {
-        const closeBracket = text.indexOf("]", i + 1);
-        if (closeBracket === -1) {
-          noMoreBracket = true;
-        } else if (
+      if (nextCloseBracket !== -1 && nextCloseParen !== -1) {
+        if (nextCloseBracket <= i) {
+          nextCloseBracket = text.indexOf("]", i + 1);
+        }
+        const closeBracket = nextCloseBracket;
+        if (
           closeBracket > i + 1 &&
           closeBracket + 1 < len &&
           text.charCodeAt(closeBracket + 1) === 40
         ) {
-          const closeParen = text.indexOf(")", closeBracket + 2);
-          if (closeParen === -1) {
-            noMoreParen = true;
-          } else if (closeParen > closeBracket + 2) {
+          if (nextCloseParen <= closeBracket + 1) {
+            nextCloseParen = text.indexOf(")", closeBracket + 2);
+          }
+          const closeParen = nextCloseParen;
+          if (closeParen > closeBracket + 2) {
             if (i > lastIndex) tokens.push(text.slice(lastIndex, i));
             const linkLabel = text.slice(i + 1, closeBracket);
-            const linkUrl = text.slice(closeBracket + 2, closeParen);
-            if (isSafeUrl(linkUrl)) {
+            const trimmedUrl = text.slice(closeBracket + 2, closeParen).trim();
+            if (isSafeUrl(trimmedUrl)) {
+              const lowerUrl = trimmedUrl.toLowerCase();
               const isExternal =
-                linkUrl.startsWith("http://") || linkUrl.startsWith("https://");
+                lowerUrl.startsWith("http:") || lowerUrl.startsWith("https:");
               tokens.push(
                 <a
                   key={`a-${keyIndex++}`}
-                  href={linkUrl}
+                  href={trimmedUrl}
                   className="safe-inline-link"
                   target={isExternal ? "_blank" : undefined}
                   rel={isExternal ? "noopener noreferrer" : undefined}
