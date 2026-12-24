@@ -75,6 +75,7 @@ const LEGAL_COPY: Record<Locale, LegalBundle> = {
               "Cloudflare: định tuyến mạng, bảo vệ lưu lượng và phân phối tài nguyên tĩnh.",
               "Google OAuth & GitHub OAuth: xác thực đăng nhập một chạm nếu bạn chọn đăng nhập bằng tài khoản bên thứ ba.",
               "Wikipedia: tra cứu tri thức mở và ngữ cảnh từ vựng theo yêu cầu.",
+              "Phông chữ web (Be Vietnam Pro & Lora): tự lưu trữ trực tiếp tại máy chủ Polyglot (SIL OFL 1.1), không gửi yêu cầu tải phông chữ hay theo dõi tới bên thứ ba trước khi có sự đồng ý.",
             ],
           },
           {
@@ -135,9 +136,9 @@ const LEGAL_COPY: Record<Locale, LegalBundle> = {
             ],
           },
           {
-            heading: "3. Không dùng cookie quảng cáo bên thứ ba",
+            heading: "3. Không dùng cookie quảng cáo hay theo dõi phông chữ bên thứ ba",
             paragraphs: [
-              "Polyglot không nhúng mạng quảng cáo hay cookie theo dõi hành vi liên trang. Liên hệ: contact@polyglot.study.",
+              "Polyglot không nhúng mạng quảng cáo, không dùng cookie theo dõi hành vi liên trang và tự lưu trữ hoàn toàn phông chữ web (Be Vietnam Pro, Lora) để tránh gửi địa chỉ IP sang dịch vụ phông chữ bên thứ ba. Liên hệ: contact@polyglot.study.",
             ],
           },
         ],
@@ -168,6 +169,7 @@ const LEGAL_COPY: Record<Locale, LegalBundle> = {
               "Three.js: Đồ họa WebGL 3D cho không gian học tập và thú cưng đồng hành.",
               "Lenis: Cuộn mượt tương thích cài đặt giảm chuyển động (prefers-reduced-motion).",
               "Phosphor Icons: Bộ biểu tượng sắc nét, thống nhất xuyên suốt giao diện.",
+              "Be Vietnam Pro & Lora: Phông chữ web tự lưu trữ theo giấy phép SIL Open Font License 1.1 (SIL OFL 1.1).",
             ],
           },
           {
@@ -221,6 +223,7 @@ const LEGAL_COPY: Record<Locale, LegalBundle> = {
               "Cloudflare: edge routing, traffic protection, and static asset delivery.",
               "Google OAuth & GitHub OAuth: third-party sign-in when chosen by the user.",
               "Wikipedia: open encyclopedia lookups for vocabulary context.",
+              "Web fonts (Be Vietnam Pro & Lora): self-hosted directly from Polyglot (SIL OFL 1.1) with zero pre-consent third-party font CDN requests or tracking.",
             ],
           },
           {
@@ -281,9 +284,9 @@ const LEGAL_COPY: Record<Locale, LegalBundle> = {
             ],
           },
           {
-            heading: "3. No Advertising Trackers",
+            heading: "3. No Advertising or Third-Party Font Trackers",
             paragraphs: [
-              "Polyglot does not load third-party ad networks or cross-site tracking cookies. Questions: contact@polyglot.study.",
+              "Polyglot does not load third-party ad networks, cross-site tracking cookies, or external font CDNs; web fonts (Be Vietnam Pro and Lora) are self-hosted directly from this origin. Questions: contact@polyglot.study.",
             ],
           },
         ],
@@ -314,6 +317,7 @@ const LEGAL_COPY: Record<Locale, LegalBundle> = {
               "Three.js: WebGL 3D rendering for the spatial globe and study companion.",
               "Lenis: Smooth scrolling with prefers-reduced-motion respect.",
               "Phosphor Icons: Consistent UI iconography.",
+              "Be Vietnam Pro & Lora: Self-hosted web fonts licensed under SIL Open Font License 1.1 (SIL OFL 1.1).",
             ],
           },
           {
@@ -367,6 +371,7 @@ const LEGAL_COPY: Record<Locale, LegalBundle> = {
               "Cloudflare：提供网络路由、安全防护与静态资源分发。",
               "Google OAuth 与 GitHub OAuth：当您选择第三方快捷登录时用于身份验证。",
               "Wikipedia：按需提供开放百科词条与词汇背景参考。",
+              "网页字体（Be Vietnam Pro 与 Lora）：由 Polyglot 自托管提供（SIL OFL 1.1 许可），零第三方字体 CDN 请求与追踪。",
             ],
           },
           {
@@ -427,9 +432,9 @@ const LEGAL_COPY: Record<Locale, LegalBundle> = {
             ],
           },
           {
-            heading: "3. 无第三方广告追踪",
+            heading: "3. 无第三方广告与字体追踪",
             paragraphs: [
-              "Polyglot 不加载第三方广告网络或跨站追踪 Cookie。如有疑问请联系 contact@polyglot.study。",
+              "Polyglot 不加载第三方广告网络、跨站追踪 Cookie 或外部字体 CDN；网页字体（Be Vietnam Pro 与 Lora）全部由本站自托管提供。如有疑问请联系 contact@polyglot.study。",
             ],
           },
         ],
@@ -460,6 +465,7 @@ const LEGAL_COPY: Record<Locale, LegalBundle> = {
               "Three.js：驱动 3D 地球与学习伙伴 WebGL 场景。",
               "Lenis：尊重系统减少动态效果（prefers-reduced-motion）的平滑滚动库。",
               "Phosphor Icons：统一清晰的界面图标集。",
+              "Be Vietnam Pro 与 Lora：自托管网页字体，采用 SIL Open Font License 1.1 (SIL OFL 1.1) 许可协议。",
             ],
           },
           {

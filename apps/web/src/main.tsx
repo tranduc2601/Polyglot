@@ -145,6 +145,7 @@ import { Auth } from "./auth-form.js";
 import { leaveActiveExam } from "./exam-session.js";
 import { applyRouteSeo } from "./seo.js";
 import { registerPolyglotServiceWorker } from "./pwa-register.js";
+import "./fonts.css";
 import "./style.css";
 import "./layout-repairs.css";
 import "./physics-320px-hardening.css";
@@ -452,6 +453,121 @@ export function purgeClientPrivacyStorage(
   }
 }
 
+export interface ClientErrorEntry {
+  kind: "error" | "unhandledrejection";
+  message: string;
+  source?: string;
+  timestamp: number;
+}
+
+const MAX_CLIENT_ERRORS = 30;
+const clientErrorRing: ClientErrorEntry[] = [];
+
+function sanitizeClientErrorMessage(raw: unknown): string {
+  const base =
+    raw instanceof Error
+      ? raw.message
+      : typeof raw === "string"
+        ? raw
+        : String(raw ?? "Unknown error");
+  return base
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
+    .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/\?[^\s)]+/g, "")
+    .slice(0, 240);
+}
+
+function sanitizeClientErrorSource(source: unknown): string | undefined {
+  if (typeof source !== "string" || !source.trim()) return undefined;
+  return source.split("?")[0]!.slice(0, 120);
+}
+
+export function recordClientError(
+  entry: Omit<ClientErrorEntry, "timestamp"> & { timestamp?: number },
+): void {
+  clientErrorRing.push({
+    kind: entry.kind,
+    message: sanitizeClientErrorMessage(entry.message),
+    ...(entry.source ? { source: sanitizeClientErrorSource(entry.source) } : {}),
+    timestamp: entry.timestamp ?? Date.now(),
+  });
+  while (clientErrorRing.length > MAX_CLIENT_ERRORS) {
+    clientErrorRing.shift();
+  }
+}
+
+export function getRecentClientErrors(): ClientErrorEntry[] {
+  return clientErrorRing.slice();
+}
+
+export function clearRecentClientErrorsForTests(): void {
+  clientErrorRing.length = 0;
+}
+
+export function installClientErrorListeners(
+  target?: Pick<Window, "addEventListener" | "removeEventListener">,
+): () => void {
+  const win = target ?? (typeof window !== "undefined" ? window : undefined);
+  if (!win || typeof win.addEventListener !== "function") return () => {};
+  const onError = (event: Event) => {
+    const errEvent = event as ErrorEvent;
+    recordClientError({
+      kind: "error",
+      message: sanitizeClientErrorMessage(errEvent.message || errEvent.error || "Script error"),
+      source: sanitizeClientErrorSource(errEvent.filename),
+    });
+  };
+  const onRejection = (event: Event) => {
+    const rejEvent = event as PromiseRejectionEvent;
+    recordClientError({
+      kind: "unhandledrejection",
+      message: sanitizeClientErrorMessage(rejEvent.reason ?? "Unhandled rejection"),
+    });
+  };
+  win.addEventListener("error", onError);
+  win.addEventListener("unhandledrejection", onRejection);
+  return () => {
+    win.removeEventListener("error", onError);
+    win.removeEventListener("unhandledrejection", onRejection);
+  };
+}
+
+export function NetworkStatusBanner({
+  locale,
+  reconnecting,
+  maintenance,
+}: {
+  locale: Locale;
+  reconnecting: boolean;
+  maintenance: boolean;
+}) {
+  if (!reconnecting && !maintenance) return null;
+  const copy = translator(locale);
+  const text = maintenance ? copy("networkMaintenance") : copy("networkReconnecting");
+  return (
+    <div
+      className={`presentation-recovery-notice ${maintenance ? "notice-warning" : "notice-info"}`}
+      role="status"
+      aria-live="polite"
+      data-testid="network-status-banner"
+      data-network-state={maintenance ? "maintenance" : "reconnecting"}
+    >
+      <span
+        className="notice-icon"
+        aria-hidden="true"
+        style={{ display: "inline-flex", alignItems: "center" }}
+      >
+        {maintenance ? (
+          <AppIcon name="warning" tone="rose" size={16} />
+        ) : (
+          <AppIcon name="info" tone="cyan" size={16} />
+        )}
+      </span>
+      <span className="notice-text">{text}</span>
+    </div>
+  );
+}
+
 function App() {
   const [examMode, setExamModeState] = useState(false);
   const [examMeta, setExamMeta] = useState<{
@@ -591,6 +707,23 @@ function App() {
     }
   }, [page, routeId, activeCourseLanguage, switchActiveCourseLanguage]);
 
+  const [networkStatus, setNetworkStatus] = useState<{
+    reconnecting: boolean;
+    maintenance: boolean;
+  }>({ reconnecting: false, maintenance: false });
+  useEffect(() => installClientErrorListeners(), []);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onNetworkStatus = (event: Event) => {
+      const detail = (event as CustomEvent<{ reconnecting?: boolean; maintenance?: boolean }>).detail;
+      setNetworkStatus({
+        reconnecting: Boolean(detail?.reconnecting),
+        maintenance: Boolean(detail?.maintenance),
+      });
+    };
+    window.addEventListener("polyglot:network-status", onNetworkStatus);
+    return () => window.removeEventListener("polyglot:network-status", onNetworkStatus);
+  }, []);
   const [recoveryNotice, setRecoveryNotice] = useState<{
     type: "info" | "warning";
     text: string;
@@ -1407,6 +1540,11 @@ function App() {
               iconOnly
             />
           </div>
+          <NetworkStatusBanner
+            locale={locale}
+            reconnecting={networkStatus.reconnecting}
+            maintenance={networkStatus.maintenance}
+          />
           {recoveryNotice && (
             <div
               className={`presentation-recovery-notice ${recoveryNotice.type === "warning" ? "notice-warning" : "notice-info"}`}
@@ -1709,6 +1847,11 @@ function App() {
               </select>
             }
             localeSelectSlot={localeSelectControl}
+          />
+          <NetworkStatusBanner
+            locale={locale}
+            reconnecting={networkStatus.reconnecting}
+            maintenance={networkStatus.maintenance}
           />
           {recoveryNotice && (
             <div

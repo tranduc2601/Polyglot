@@ -115,30 +115,45 @@ export interface OfflineSyncResult {
   synced: number;
   conflicts: number;
   remaining: number;
+  stoppedEarly?: boolean;
+  retryAfterMs?: number;
 }
 
 export async function flushOfflineSrsQueue(
   userId: string,
-  submitFn: (review: SrsReview) => Promise<{ status: number; code?: string }>,
+  submitFn: (
+    review: SrsReview,
+  ) => Promise<{ status: number; code?: string; retryAfterMs?: number }>,
 ): Promise<OfflineSyncResult> {
   const current = await readOfflineSrsQueue(userId);
   const keep: SrsReview[] = [];
   let synced = 0;
   let conflicts = 0;
+  let stoppedEarly = false;
+  let retryAfterMs: number | undefined;
 
-  for (const item of current) {
+  for (let i = 0; i < current.length; i++) {
+    const item = current[i]!;
     try {
       const res = await submitFn(item);
       if (res.status >= 200 && res.status < 300) {
         synced += 1;
       } else if (res.status === 409) {
-        // Idempotent duplicate or already reviewed ahead of schedule -> drop from pending queue
         conflicts += 1;
+      } else if (res.status === 0 || res.status === 429 || res.status >= 500) {
+        keep.push(...current.slice(i));
+        stoppedEarly = true;
+        if (typeof res.retryAfterMs === "number" && Number.isFinite(res.retryAfterMs)) {
+          retryAfterMs = res.retryAfterMs;
+        }
+        break;
       } else {
         keep.push(item);
       }
     } catch {
-      keep.push(item);
+      keep.push(...current.slice(i));
+      stoppedEarly = true;
+      break;
     }
   }
 
@@ -147,6 +162,8 @@ export async function flushOfflineSrsQueue(
     synced,
     conflicts,
     remaining: keep.length,
+    ...(stoppedEarly ? { stoppedEarly: true } : {}),
+    ...(retryAfterMs !== undefined ? { retryAfterMs } : {}),
   };
 }
 

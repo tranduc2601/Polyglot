@@ -57,14 +57,280 @@ type InflightGet = {
   promise: Promise<unknown>;
 };
 
+export interface ApiRequestOptions {
+  headers?: Record<string, string>;
+  idempotencyKey?: string;
+  maxRetries?: number;
+  attemptTimeoutMs?: number;
+}
+
+export interface ApiRetryConfig {
+  maxRetries: number;
+  baseDelayMs: number;
+  maxDelayMs: number;
+  maxRetryAfterMs: number;
+  attemptTimeoutMs: number;
+  budgetWindowMs: number;
+  budgetRatio: number;
+  budgetMinRetries: number;
+  now: () => number;
+  random: () => number;
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+}
+
 const inflightGets = new Map<string, InflightGet>();
 const AUTH_EXEMPT_401 = new Set(["/me", "/auth/login", "/auth/register", "/auth/logout"]);
 const READ_CACHE_TTL_MS = 10_000;
 const READ_CACHE_PATHS = new Set(["/courses", "/capabilities", "/tutor/product-help"]);
 const readCache = new Map<string, { value: unknown; expiresAt: number }>();
+const TRANSIENT_RETRY_STATUSES = new Set([429, 502, 503, 504]);
+const SAFE_RETRY_METHODS = new Set(["GET", "HEAD"]);
+
+function createAbortError(reason?: unknown): Error {
+  if (reason instanceof Error) return reason;
+  return Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
+}
+
+function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) return Promise.reject(createAbortError(signal.reason));
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(createAbortError(signal?.reason));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+const DEFAULT_RETRY_CONFIG: ApiRetryConfig = {
+  maxRetries: 2,
+  baseDelayMs: 350,
+  maxDelayMs: 4000,
+  maxRetryAfterMs: 8000,
+  attemptTimeoutMs: 15_000,
+  budgetWindowMs: 60_000,
+  budgetRatio: 0.2,
+  budgetMinRetries: 3,
+  now: () => Date.now(),
+  random: () => Math.random(),
+  sleep: defaultSleep,
+};
+
+let retryConfig: ApiRetryConfig = { ...DEFAULT_RETRY_CONFIG };
+let requestTimestamps: number[] = [];
+let retryTimestamps: number[] = [];
+let reconnectingCount = 0;
+let maintenanceActive = false;
+
+export function setApiRetryConfigForTests(overrides?: Partial<ApiRetryConfig> | null) {
+  retryConfig = overrides ? { ...DEFAULT_RETRY_CONFIG, ...overrides } : { ...DEFAULT_RETRY_CONFIG };
+  requestTimestamps = [];
+  retryTimestamps = [];
+  reconnectingCount = 0;
+  maintenanceActive = false;
+}
 
 export function clearApiReadCache() {
   readCache.clear();
+}
+
+function emitNetworkStatus(reconnecting: boolean, maintenance: boolean) {
+  if (
+    typeof window !== "undefined" &&
+    typeof window.dispatchEvent === "function" &&
+    typeof CustomEvent === "function"
+  ) {
+    window.dispatchEvent(
+      new CustomEvent("polyglot:network-status", {
+        detail: { reconnecting, maintenance },
+      }),
+    );
+  }
+}
+
+function pruneBudgetWindow(nowMs: number) {
+  const cutoff = nowMs - retryConfig.budgetWindowMs;
+  while (requestTimestamps.length > 0 && requestTimestamps[0]! < cutoff) {
+    requestTimestamps.shift();
+  }
+  while (retryTimestamps.length > 0 && retryTimestamps[0]! < cutoff) {
+    retryTimestamps.shift();
+  }
+}
+
+function recordRequestForBudget() {
+  const nowMs = retryConfig.now();
+  pruneBudgetWindow(nowMs);
+  requestTimestamps.push(nowMs);
+}
+
+function consumeRetryBudget(): boolean {
+  const nowMs = retryConfig.now();
+  pruneBudgetWindow(nowMs);
+  const allowed = Math.max(
+    retryConfig.budgetMinRetries,
+    Math.floor(requestTimestamps.length * retryConfig.budgetRatio),
+  );
+  if (retryTimestamps.length >= allowed) return false;
+  retryTimestamps.push(nowMs);
+  return true;
+}
+
+function parseRetryAfterMs(headerValue: string | null, nowMs: number): number | null {
+  if (!headerValue) return null;
+  const trimmed = headerValue.trim();
+  if (!trimmed) return null;
+  const seconds = Number(trimmed);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+  const parsedDate = Date.parse(trimmed);
+  if (Number.isFinite(parsedDate)) {
+    return Math.max(0, parsedDate - nowMs);
+  }
+  return null;
+}
+
+function hasIdempotencyKeyHeader(headers: Record<string, string>): boolean {
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === "idempotency-key" && v.trim().length > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isRetryableMethod(method: string, headers: Record<string, string>): boolean {
+  if (SAFE_RETRY_METHODS.has(method.toUpperCase())) return true;
+  return hasIdempotencyKeyHeader(headers);
+}
+
+async function runSingleAttempt<T>(
+  path: string,
+  method: string,
+  headers: Record<string, string>,
+  body: unknown,
+  signal: AbortSignal | undefined,
+  attemptTimeoutMs: number,
+): Promise<{ data: T } | { error: ApiError; retryAfterMs: number | null; maintenance: boolean }> {
+  if (signal?.aborted) {
+    throw createAbortError(signal.reason);
+  }
+  const attemptController = new AbortController();
+  let timedOut = false;
+  const onCallerAbort = () => attemptController.abort(signal?.reason);
+  signal?.addEventListener("abort", onCallerAbort, { once: true });
+  const timer =
+    attemptTimeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          attemptController.abort(new ApiError(0, "REQUEST_TIMEOUT", "Request timed out"));
+        }, attemptTimeoutMs)
+      : null;
+
+  try {
+    let response: Response;
+    try {
+      response = await fetch(`/api/v1${path}`, {
+        method,
+        credentials: "same-origin",
+        signal: attemptController.signal,
+        headers,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+    } catch (error) {
+      if (signal?.aborted) throw createAbortError(signal.reason);
+      if (timedOut) {
+        return {
+          error: new ApiError(0, "REQUEST_TIMEOUT", "Request timed out"),
+          retryAfterMs: null,
+          maintenance: false,
+        };
+      }
+      if ((error as Error)?.name === "AbortError") throw error;
+      return {
+        error: new ApiError(0, "CONNECTION_FAILED", "Connection failed"),
+        retryAfterMs: null,
+        maintenance: false,
+      };
+    }
+
+    const retryAfterHeader =
+      typeof response.headers?.get === "function" ? response.headers.get("retry-after") : null;
+    const retryAfterMs = parseRetryAfterMs(retryAfterHeader, retryConfig.now());
+
+    let payload: {
+      data: T;
+      error?: { code: string; message: string };
+    };
+    try {
+      payload = await response.json();
+    } catch (error) {
+      if (signal?.aborted) throw createAbortError(signal.reason);
+      if (timedOut) {
+        return {
+          error: new ApiError(0, "REQUEST_TIMEOUT", "Request timed out"),
+          retryAfterMs,
+          maintenance: false,
+        };
+      }
+      if ((error as Error)?.name === "AbortError") throw error;
+      return {
+        error: new ApiError(
+          response.status,
+          "SERVICE_UNAVAILABLE",
+          "Service unavailable",
+        ),
+        retryAfterMs,
+        maintenance: false,
+      };
+    }
+
+    if (!response.ok) {
+      const cleanPath = path.split("?")[0]!;
+      if (
+        response.status === 401 &&
+        !AUTH_EXEMPT_401.has(cleanPath) &&
+        typeof window !== "undefined"
+      ) {
+        inflightGets.clear();
+        readCache.clear();
+        window.dispatchEvent(
+          new CustomEvent("polyglot.auth-expired", { detail: { path } }),
+        );
+      }
+      const code = payload.error?.code ?? "ERROR";
+      return {
+        error: new ApiError(
+          response.status,
+          code,
+          payload.error?.message ?? "Connection failed",
+        ),
+        retryAfterMs,
+        maintenance: code === "MAINTENANCE_MODE",
+      };
+    }
+
+    if (
+      method !== "GET" &&
+      !/\/(?:observations|observation-session|observation-review(?:\/actions)?)$/.test(
+        path.split("?")[0]!,
+      ) &&
+      (/^\/(?:attempts|placement|matchmaking|matches)(?:\/|$)/.test(path) ||
+        /^\/courses\/[^/]+\/checkpoint\/attempts$/.test(path))
+    ) {
+      window.dispatchEvent(new Event("polyglot.assessment-change"));
+    }
+    return { data: payload.data };
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+    signal?.removeEventListener("abort", onCallerAbort);
+  }
 }
 
 async function executeApiRequest<T>(
@@ -72,67 +338,91 @@ async function executeApiRequest<T>(
   method: string,
   body?: unknown,
   signal?: AbortSignal,
+  options?: ApiRequestOptions,
 ): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`/api/v1${path}`, {
-      method,
-      credentials: "same-origin",
-      signal,
-      headers: {
-        "accept-language": document.documentElement.lang || "en",
-        "x-requested-with": "polyglot-web",
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-  } catch (error) {
-    if ((error as Error).name === "AbortError") throw error;
-    throw new ApiError(0, "CONNECTION_FAILED", "Connection failed");
-  }
-  let payload: {
-    data: T;
-    error?: { code: string; message: string };
+  const headers: Record<string, string> = {
+    "accept-language":
+      typeof document !== "undefined" ? document.documentElement.lang || "en" : "en",
+    "x-requested-with": "polyglot-web",
+    ...(body === undefined ? {} : { "content-type": "application/json" }),
+    ...(options?.headers ?? {}),
+    ...(options?.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
   };
+
+  const canRetryMethod = isRetryableMethod(method, headers);
+  const maxRetries = Math.max(0, options?.maxRetries ?? retryConfig.maxRetries);
+  const attemptTimeoutMs = options?.attemptTimeoutMs ?? retryConfig.attemptTimeoutMs;
+
+  recordRequestForBudget();
+
+  let markedReconnecting = false;
   try {
-    payload = await response.json();
-  } catch (error) {
-    if ((error as Error).name === "AbortError") throw error;
-    throw new ApiError(
-      response.status,
-      "SERVICE_UNAVAILABLE",
-      "Service unavailable",
-    );
-  }
-  if (!response.ok) {
-    const cleanPath = path.split("?")[0]!;
-    if (
-      response.status === 401 &&
-      !AUTH_EXEMPT_401.has(cleanPath) &&
-      typeof window !== "undefined"
-    ) {
-      inflightGets.clear();
-      readCache.clear();
-      window.dispatchEvent(
-        new CustomEvent("polyglot.auth-expired", { detail: { path } }),
+    for (let attempt = 0; ; attempt++) {
+      const outcome = await runSingleAttempt<T>(
+        path,
+        method,
+        headers,
+        body,
+        signal,
+        attemptTimeoutMs,
       );
+
+      if ("data" in outcome) {
+        if (maintenanceActive) {
+          maintenanceActive = false;
+          emitNetworkStatus(reconnectingCount > 0, false);
+        }
+        return outcome.data;
+      }
+
+      if (outcome.maintenance) {
+        maintenanceActive = true;
+        emitNetworkStatus(false, true);
+        throw outcome.error;
+      }
+
+      const transient =
+        outcome.error.status === 0 || TRANSIENT_RETRY_STATUSES.has(outcome.error.status);
+
+      if (!canRetryMethod || !transient || attempt >= maxRetries) {
+        throw outcome.error;
+      }
+
+      if (
+        outcome.retryAfterMs !== null &&
+        outcome.retryAfterMs > retryConfig.maxRetryAfterMs
+      ) {
+        throw outcome.error;
+      }
+
+      if (!consumeRetryBudget()) {
+        throw outcome.error;
+      }
+
+      if (!markedReconnecting) {
+        markedReconnecting = true;
+        reconnectingCount += 1;
+        if (reconnectingCount === 1) {
+          emitNetworkStatus(true, false);
+        }
+      }
+
+      const delayMs =
+        outcome.retryAfterMs !== null
+          ? Math.min(retryConfig.maxRetryAfterMs, Math.max(0, outcome.retryAfterMs))
+          : retryConfig.random() *
+            Math.min(retryConfig.maxDelayMs, retryConfig.baseDelayMs * 2 ** attempt);
+
+      await retryConfig.sleep(delayMs, signal);
     }
-    throw new ApiError(
-      response.status,
-      payload.error?.code ?? "ERROR",
-      payload.error?.message ?? "Connection failed",
-    );
+  } finally {
+    if (markedReconnecting) {
+      reconnectingCount = Math.max(0, reconnectingCount - 1);
+      if (reconnectingCount === 0) {
+        emitNetworkStatus(false, maintenanceActive);
+      }
+    }
   }
-  if (
-    method !== "GET" &&
-    !/\/(?:observations|observation-session|observation-review(?:\/actions)?)$/.test(
-      path.split("?")[0]!,
-    ) &&
-    (/^\/(?:attempts|placement|matchmaking|matches)(?:\/|$)/.test(path) ||
-      /^\/courses\/[^/]+\/checkpoint\/attempts$/.test(path))
-  )
-    window.dispatchEvent(new Event("polyglot.assessment-change"));
-  return payload.data;
 }
 
 export async function api<T>(
@@ -140,19 +430,25 @@ export async function api<T>(
   method = "GET",
   body?: unknown,
   signal?: AbortSignal,
+  options?: ApiRequestOptions,
 ): Promise<T> {
   if (signal?.aborted) {
-    throw signal.reason instanceof Error
-      ? signal.reason
-      : Object.assign(new Error("The operation was aborted."), { name: "AbortError" });
+    throw createAbortError(signal.reason);
   }
-  if (method !== "GET" || body !== undefined) {
-    readCache.clear();
-    return executeApiRequest<T>(path, method, body, signal);
+  const hasCustomOptions =
+    options !== undefined &&
+    (options.headers !== undefined ||
+      options.idempotencyKey !== undefined ||
+      options.maxRetries !== undefined ||
+      options.attemptTimeoutMs !== undefined);
+  if (method !== "GET" || body !== undefined || hasCustomOptions) {
+    if (method !== "GET" || body !== undefined) readCache.clear();
+    return executeApiRequest<T>(path, method, body, signal, options);
   }
   const cleanPath = path.split("?")[0]!;
   const cacheable = READ_CACHE_PATHS.has(cleanPath);
-  const key = `${document.documentElement.lang || "en"}::${path}`;
+  const lang = typeof document !== "undefined" ? document.documentElement.lang || "en" : "en";
+  const key = `${lang}::${path}`;
   if (cacheable) {
     const cached = readCache.get(key);
     if (cached && cached.expiresAt > Date.now()) {
@@ -201,11 +497,7 @@ export async function api<T>(
   return new Promise<T>((resolve, reject) => {
     const onAbort = () => {
       detach();
-      reject(
-        signal.reason instanceof Error
-          ? signal.reason
-          : Object.assign(new Error("The operation was aborted."), { name: "AbortError" }),
-      );
+      reject(createAbortError(signal.reason));
     };
     signal.addEventListener("abort", onAbort, { once: true });
     (entry!.promise as Promise<T>).then(

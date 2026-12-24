@@ -145,6 +145,10 @@ const copy = {
     spoken: "Luyện nói",
     speechUnavailable:
       "Chưa kết nối dịch vụ chấm phát âm. Hãy nghe mẫu để luyện; chưa có điểm phát âm.",
+    networkReconnecting:
+      "Kết nối tạm gián đoạn — đang tự động kết nối lại, bạn không cần tải lại trang…",
+    networkMaintenance:
+      "Hệ thống đang bảo trì ngắn. Vui lòng chờ trong giây lát trước khi thử lại.",
   },
   en: {
     audioConsent:
@@ -290,6 +294,10 @@ const copy = {
     spoken: "Speaking practice",
     speechUnavailable:
       "Pronunciation assessment is not connected. Listen to the sample and practice; no pronunciation score is available.",
+    networkReconnecting:
+      "Connection interrupted — reconnecting automatically, no need to refresh…",
+    networkMaintenance:
+      "The service is undergoing brief maintenance. Please wait a moment before trying again.",
   },
   zh: {
     audioConsent: "我同意将本次录音发送给发音评估服务，录音不会保存到账户。",
@@ -428,6 +436,8 @@ const copy = {
     version: "版本",
     spoken: "口语练习",
     speechUnavailable: "尚未连接发音评估服务。请听示范练习，目前没有发音分数。",
+    networkReconnecting: "连接暂时中断，正在自动重连，无需刷新页面…",
+    networkMaintenance: "系统正在短暂维护中，请稍候片刻再试。",
   },
 };
 export type CopyKey = keyof typeof copy.vi;
