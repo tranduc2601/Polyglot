@@ -203,12 +203,13 @@ export async function createLearningApp({
     return payload;
   });
   app.get("/v1/courses", async (request) => ({
-    data: request.headers.authorization
-      ? await repository.catalog(principalOf(request, secret))
-      : await catalogCache.getOrSet("catalog:public", () => repository.catalog(undefined), {
-          tags: ["catalog", "courses"],
-        }),
-  }));
+      data: request.headers.authorization
+        ? await repository.catalog(principalOf(request, secret))
+        : await catalogCache.getOrSet("catalog:public", () => repository.catalog(undefined), {
+            tags: ["catalog", "courses"],
+          }),
+    }),
+  );
   app.get<{ Params: { id: string } }>("/v1/courses/:id", async (request) => ({
     data: request.headers.authorization
       ? await repository.course(request.params.id, principalOf(request, secret))
@@ -261,8 +262,12 @@ export async function createLearningApp({
     },
     async (request) => {
       const principal = principalOf(request, secret);
-      const data = await repository.placementPreparation(principal, request.params.id, request.query.retakeOf);
-      if (data.attempt && !("result" in data.attempt && data.attempt.result)) {
+      const { attemptExpired, ...data } = await repository.placementPreparation(
+        principal,
+        request.params.id,
+        request.query.retakeOf,
+      );
+      if (attemptExpired && data.attempt && !("result" in data.attempt && data.attempt.result)) {
         try {
           const result = await repository.submit(principal, data.attempt.id, {}, true);
           return { data: { ...data, attempt: { ...data.attempt, state: "submitted" as const, result } } };

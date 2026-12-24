@@ -5,7 +5,26 @@ import { executeIdempotent, optionalIdempotencyKey } from "../../packages/runtim
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
 import type { ClinicMistakes, ClinicResolution } from "../../packages/contracts/mistake-clinic.js";
 
-const candidates = `WITH mistakes AS (
+const candidates = `WITH recent_lesson_attempts AS (
+  SELECT a.id, a.lesson_id, a.language, a.mode, a.content, a.lesson_submitted_answers, a.submitted_at, r.result
+  FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id AND r.user_id=a.user_id
+  WHERE a.user_id=$1 AND a.submitted_at IS NOT NULL AND a.cancelled_at IS NULL
+    AND NOT (a.mode='placement' AND a.content ? 'placementAccess' AND r.result->>'outcome' IN ('abandoned','tab-switch-limit'))
+  ORDER BY a.submitted_at DESC, a.id DESC
+  LIMIT 100
+), recent_mock_attempts AS (
+  SELECT a.id, a.content, a.result, a.submitted_at
+  FROM learning_mock_attempts a
+  WHERE a.user_id=$1 AND a.submitted_at IS NOT NULL AND a.result IS NOT NULL
+  ORDER BY a.submitted_at DESC, a.id DESC
+  LIMIT 100
+), recent_work_feedback AS (
+  SELECT w.id, w.lesson_id, w.task_id, w.snapshot, w.updated_at, f.revision, f.feedback
+  FROM learning_work w JOIN learning_work_feedback f ON f.work_id=w.id AND f.user_id=w.user_id
+  WHERE w.user_id=$1
+  ORDER BY w.updated_at DESC, w.id DESC, f.revision DESC
+  LIMIT 100
+), mistakes AS (
   SELECT md5('lesson:'||a.id::text||':'||(q->>'id')) AS id,'lesson' AS "sourceType",
     a.id::text AS "sourceId",q->>'id' AS "sourceItemId",a.language,q->>'skill' AS skill,
     q->>'prompt' AS prompt,
@@ -17,15 +36,13 @@ const candidates = `WITH mistakes AS (
       jsonb_build_object('text',coalesce(a.content->>'text',''))) AS context,
     coalesce(q->'options','[]') AS options,
     CASE WHEN a.lesson_submitted_answers IS NOT NULL THEN coalesce(a.lesson_submitted_answers->>(q->>'id'),'')
-      ELSE (SELECT v->>'selectedOption' FROM jsonb_array_elements(coalesce(r.result->'review','[]')) v WHERE v->>'id'=q->>'id' LIMIT 1) END AS "learnerAnswer",
-    (a.lesson_submitted_answers IS NOT NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(r.result->'review','[]')) v WHERE v->>'id'=q->>'id' AND coalesce((v->>'selectionKnown')::boolean,true))) AS "answerKnown",
+      ELSE (SELECT v->>'selectedOption' FROM jsonb_array_elements(coalesce(a.result->'review','[]')) v WHERE v->>'id'=q->>'id' LIMIT 1) END AS "learnerAnswer",
+    (a.lesson_submitted_answers IS NOT NULL OR EXISTS(SELECT 1 FROM jsonb_array_elements(coalesce(a.result->'review','[]')) v WHERE v->>'id'=q->>'id' AND coalesce((v->>'selectionKnown')::boolean,true))) AS "answerKnown",
     q->>'answer' AS "expectedAnswer",q->>'feedback' AS rationale,
     'lesson/'||a.lesson_id AS "sourceRoute",a.submitted_at AS "occurredAt"
-  FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id AND r.user_id=a.user_id
+  FROM recent_lesson_attempts a
   CROSS JOIN LATERAL jsonb_array_elements(a.content->'questions') q
-  WHERE a.user_id=$1 AND a.submitted_at IS NOT NULL AND a.cancelled_at IS NULL
-    AND NOT (a.mode='placement' AND a.content ? 'placementAccess' AND r.result->>'outcome' IN ('abandoned','tab-switch-limit'))
-    AND EXISTS(SELECT 1 FROM jsonb_array_elements(r.result->'feedback') f WHERE f->>'questionId'=q->>'id' AND f->>'correct'='false')
+  WHERE EXISTS(SELECT 1 FROM jsonb_array_elements(a.result->'feedback') f WHERE f->>'questionId'=q->>'id' AND f->>'correct'='false')
   UNION ALL
   SELECT md5('mock:'||a.id::text||':'||(q->>'id')),'mock',a.id::text,q->>'id',
     a.content->>'language',q->>'skill',q->>'prompt',
@@ -34,21 +51,30 @@ const candidates = `WITH mistakes AS (
     coalesce((SELECT o->>'text' FROM jsonb_array_elements(q->'options') o WHERE o->>'id'=q->>'submittedOption'),q->>'submittedOption',''),
     true,coalesce((SELECT o->>'text' FROM jsonb_array_elements(q->'options') o WHERE o->>'id'=q->>'correctOption'),q->>'correctOption',''),
     coalesce(q->>'rationale',''),'mock-attempt/'||a.id::text,a.submitted_at
-  FROM learning_mock_attempts a CROSS JOIN LATERAL jsonb_array_elements(a.result->'questions') q
-  WHERE a.user_id=$1 AND a.submitted_at IS NOT NULL AND a.result IS NOT NULL AND q->>'correct'='false'
+  FROM recent_mock_attempts a CROSS JOIN LATERAL jsonb_array_elements(a.result->'questions') q
+  WHERE q->>'correct'='false'
   UNION ALL
-  SELECT md5('work:'||w.id::text||':'||f.revision::text||':'||issue.ordinality::text),'productive-work',w.id::text,
-    w.task_id||':'||f.revision::text||':'||issue.ordinality::text,w.snapshot->>'language',
+  SELECT md5('work:'||w.id::text||':'||w.revision::text||':'||issue.ordinality::text),'productive-work',w.id::text,
+    w.task_id||':'||w.revision::text||':'||issue.ordinality::text,w.snapshot->>'language',
     CASE WHEN w.snapshot->'task'->>'kind'='speaking' THEN 'speaking' ELSE 'typing' END,
     coalesce(w.snapshot->'task'->'prompt'->>(w.snapshot->>'language'),w.snapshot->'task'->'prompt'->>'en',''),
     NULL::jsonb,'[]'::jsonb,
-    issue.value->>'evidence',true,coalesce(issue.value->>'replacement',f.feedback->>'model',''),
+    issue.value->>'evidence',true,coalesce(issue.value->>'replacement',w.feedback->>'model',''),
     coalesce(issue.value->'message'->>(w.snapshot->>'language'),issue.value->'message'->>'en',''),
     'lesson/'||w.lesson_id,w.updated_at
-  FROM learning_work w JOIN learning_work_feedback f ON f.work_id=w.id AND f.user_id=w.user_id
-  CROSS JOIN LATERAL jsonb_array_elements(f.feedback->'issues') WITH ORDINALITY issue(value,ordinality)
-  WHERE w.user_id=$1
+  FROM recent_work_feedback w
+  CROSS JOIN LATERAL jsonb_array_elements(w.feedback->'issues') WITH ORDINALITY issue(value,ordinality)
 )`;
+
+function runRead<T = Record<string, unknown>>(
+  db: Database,
+  sql: string,
+  parameters?: unknown[],
+) {
+  return typeof db.queryRead === "function"
+    ? db.queryRead<T>(sql, parameters)
+    : db.query<T>(sql, parameters);
+}
 
 export async function registerMistakeClinicRoutes(app: FastifyInstance, db: Database, secret: string) {
   await db.migrate("learning-clinic-001", `
@@ -65,14 +91,14 @@ export async function registerMistakeClinicRoutes(app: FastifyInstance, db: Data
     }, []) },
   }, async request => {
     const principal = principalOf(request, secret);
-    const row = (await db.query<{ total_count: number; items: ClinicMistakes["items"] }>(`${candidates}, pending AS (
-      SELECT m.*,'clinic/'||m.id AS "retryRoute" FROM mistakes m
+    const row = (await runRead<{ total_count: number; items: ClinicMistakes["items"] }>(db, candidates + `, pending AS (
+      SELECT id, "sourceType", "sourceId", "sourceItemId", language, skill, prompt, context, options, "learnerAnswer", "answerKnown", "expectedAnswer", rationale, "sourceRoute", "occurredAt", 'clinic/'||m.id AS "retryRoute" FROM mistakes m
       WHERE ($2::text IS NULL OR m.language=$2)
         AND ($3::text IS NULL OR m.skill=$3)
         AND ($4::text IS NULL OR m."sourceType"=$4)
         AND NOT EXISTS(SELECT 1 FROM learning_clinic_resolutions r WHERE r.user_id=$1 AND r.mistake_id=m.id)
     ) SELECT (SELECT count(*)::int FROM pending) AS total_count,
-      (SELECT coalesce(jsonb_agg(to_jsonb(p)),'[]') FROM (SELECT * FROM pending ORDER BY "occurredAt" DESC,id LIMIT $5) p) AS items`,
+      (SELECT coalesce(jsonb_agg(to_jsonb(p)),'[]') FROM (SELECT id, "sourceType", "sourceId", "sourceItemId", language, skill, prompt, context, options, "learnerAnswer", "answerKnown", "expectedAnswer", rationale, "sourceRoute", "occurredAt", "retryRoute" FROM pending ORDER BY "occurredAt" DESC,id LIMIT $5) p) AS items`,
     [
       principal.userId,
       request.query.language ?? null,
@@ -136,7 +162,7 @@ export async function registerMistakeClinicRoutes(app: FastifyInstance, db: Data
     schema: { params: objectSchema({ id: { type: "string", pattern: "^[a-f0-9]{32}$" } }) },
   }, async request => {
     const principal = principalOf(request, secret);
-    const item = (await db.query(`${candidates} SELECT m.*,'clinic/'||m.id AS "retryRoute" FROM mistakes m WHERE id=$2 LIMIT 1`, [principal.userId, request.params.id])).rows[0];
+    const item = (await runRead(db, candidates + ` SELECT id, "sourceType", "sourceId", "sourceItemId", language, skill, prompt, context, options, "learnerAnswer", "answerKnown", "expectedAnswer", rationale, "sourceRoute", "occurredAt", 'clinic/'||m.id AS "retryRoute" FROM mistakes m WHERE id=$2 LIMIT 1`, [principal.userId, request.params.id])).rows[0];
     if (!item) throw new AppError(404, "CLINIC_MISTAKE_NOT_FOUND", "This mistake is not in your submitted work.");
     return { data: item };
   });

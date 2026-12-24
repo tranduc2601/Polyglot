@@ -654,7 +654,9 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
   }
 
   app.get<{ Querystring: { courseId?: string; limit?: number; cram?: string; includeSuspended?: string } }>("/v1/srs/deck", {
-    schema: { querystring: objectSchema({ courseId: stringSchema(80), limit: { type: "integer", minimum: 1, maximum: 100 }, cram: { type: "string", enum: ["0", "1"] }, includeSuspended: { type: "string", enum: ["0", "1"] } }, []) },
+    schema: {
+      querystring: objectSchema({ courseId: stringSchema(80), limit: { type: "integer", minimum: 1, maximum: 100 }, cram: { type: "string", enum: ["0", "1"] }, includeSuspended: { type: "string", enum: ["0", "1"] } }, []),
+    },
   }, async request => ({
     data: await deck(principalOf(request, secret), request.query.courseId, request.query.limit, {
       cram: request.query.cram === "1",

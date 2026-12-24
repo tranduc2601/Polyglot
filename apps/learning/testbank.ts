@@ -373,9 +373,15 @@ export async function createMockExamRepository(
       });
     },
     async attempt(p: Principal, id: string) {
+      const runRead: Database["query"] = (sql, parameters) =>
+        typeof db.queryRead === "function"
+          ? db.queryRead(sql, parameters)
+          : db.query(sql, parameters);
       const readRow = (
-        await db.query<Row & { progress_stage: number | null }>(
-          `SELECT a.*, pr.stage AS progress_stage
+        await runRead<
+          Row & { progress_stage: number | null; server_now: Date | string }
+        >(
+          `SELECT a.*, pr.stage AS progress_stage, clock_timestamp() AS server_now
            FROM learning_mock_attempts a
            LEFT JOIN learning_mock_progress pr ON pr.attempt_id=a.id
            WHERE a.id=$1 AND a.user_id=$2`,
@@ -393,10 +399,10 @@ export async function createMockExamRepository(
           throw new AppError(503, "MOCK_EXAM_UNAVAILABLE", "Missing adaptive state");
         readRow.progressStage = readRow.progress_stage;
       }
-      const readNow = new Date(
-        (await db.query<{ value: Date }>("SELECT clock_timestamp() AS value"))
-          .rows[0]!.value,
-      );
+      const readNow =
+        readRow.server_now instanceof Date
+          ? readRow.server_now
+          : new Date(readRow.server_now);
       if (!readRow.result && Date.parse(iso(readRow.expires_at)) <= readNow.getTime()) {
         return db.transaction(async (tx) => {
           const row = await owned(tx, p, id),
@@ -542,53 +548,53 @@ export async function createMockExamRepository(
         expires_at: Date | string;
         result: Pick<MockExamResult, "score" | "correct" | "total" | "reason"> | null;
       };
+      const runRead: Database["query"] = (sql, parameters) =>
+        typeof db.queryRead === "function"
+          ? db.queryRead(sql, parameters)
+          : db.query(sql, parameters);
       const [totalRow, rows] = await Promise.all([
-        db
-          .query<{ n: string }>(
-            "SELECT count(*)::text AS n FROM learning_mock_attempts WHERE user_id=$1",
-            [p.userId],
-          )
-          .then((r) => r.rows[0]!),
-        db
-          .query<HistoryRow>(
-            `SELECT id,form_id,form_revision,
-               ((content - 'questions' - 'passages' - 'subjectiveTasks' - 'solutionMarkdown') || jsonb_build_object(
-                 'questionCount', CASE
-                   WHEN jsonb_typeof(content->'questions') = 'array' THEN jsonb_array_length(content->'questions')
-                   WHEN (content->>'questionCount') ~ '^[0-9]+$' THEN (content->>'questionCount')::int
-                   ELSE 0
-                 END,
-                 'subjectiveTaskCount', CASE
-                   WHEN jsonb_typeof(content->'subjectiveTasks') = 'array' THEN jsonb_array_length(content->'subjectiveTasks')
-                   WHEN (content->>'subjectiveTaskCount') ~ '^[0-9]+$' THEN (content->>'subjectiveTaskCount')::int
-                   ELSE 0
-                 END,
-                 'passageKinds', COALESCE(
-                   (SELECT jsonb_agg(kind ORDER BY first_ord)
-                    FROM (
-                      SELECT p->>'kind' AS kind, min(ord) AS first_ord
-                      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(content->'passages') = 'array' THEN content->'passages' ELSE '[]'::jsonb END) WITH ORDINALITY AS t(p, ord)
-                      WHERE jsonb_typeof(p) = 'object' AND p ? 'kind'
-                      GROUP BY p->>'kind'
-                    ) s),
-                   CASE WHEN jsonb_typeof(content->'passageKinds') = 'array' THEN content->'passageKinds' ELSE NULL END,
-                   '[]'::jsonb
-                 )
-               )) AS content,
-               expires_at,
-               CASE WHEN result IS NULL THEN NULL ELSE jsonb_build_object(
-                 'score', result->'score',
-                 'correct', result->'correct',
-                 'total', result->'total',
-                 'reason', result->'reason'
-               ) END AS result
-             FROM learning_mock_attempts
-             WHERE user_id=$1
-             ORDER BY created_at DESC,id DESC
-             LIMIT $2 OFFSET $3`,
-            [p.userId, pageSize, (page - 1) * pageSize],
-          )
-          .then((r) => r.rows),
+        runRead<{ n: string }>(
+          "SELECT count(*)::text AS n FROM learning_mock_attempts WHERE user_id=$1",
+          [p.userId],
+        ).then((r) => r.rows[0]!),
+        runRead<HistoryRow>(
+          `SELECT id,form_id,form_revision,
+             ((content - 'questions' - 'passages' - 'subjectiveTasks' - 'solutionMarkdown') || jsonb_build_object(
+               'questionCount', CASE
+                 WHEN jsonb_typeof(content->'questions') = 'array' THEN jsonb_array_length(content->'questions')
+                 WHEN (content->>'questionCount') ~ '^[0-9]+$' THEN (content->>'questionCount')::int
+                 ELSE 0
+               END,
+               'subjectiveTaskCount', CASE
+                 WHEN jsonb_typeof(content->'subjectiveTasks') = 'array' THEN jsonb_array_length(content->'subjectiveTasks')
+                 WHEN (content->>'subjectiveTaskCount') ~ '^[0-9]+$' THEN (content->>'subjectiveTaskCount')::int
+                 ELSE 0
+               END,
+               'passageKinds', COALESCE(
+                 (SELECT jsonb_agg(kind ORDER BY first_ord)
+                  FROM (
+                    SELECT p->>'kind' AS kind, min(ord) AS first_ord
+                    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(content->'passages') = 'array' THEN content->'passages' ELSE '[]'::jsonb END) WITH ORDINALITY AS t(p, ord)
+                    WHERE jsonb_typeof(p) = 'object' AND p ? 'kind'
+                    GROUP BY p->>'kind'
+                  ) s),
+                 CASE WHEN jsonb_typeof(content->'passageKinds') = 'array' THEN content->'passageKinds' ELSE NULL END,
+                 '[]'::jsonb
+               )
+             )) AS content,
+             expires_at,
+             CASE WHEN result IS NULL THEN NULL ELSE jsonb_build_object(
+               'score', result->'score',
+               'correct', result->'correct',
+               'total', result->'total',
+               'reason', result->'reason'
+             ) END AS result
+           FROM learning_mock_attempts
+           WHERE user_id=$1
+           ORDER BY created_at DESC,id DESC
+           LIMIT $2 OFFSET $3`,
+          [p.userId, pageSize, (page - 1) * pageSize],
+        ).then((r) => r.rows),
       ]);
       const total = Number(totalRow.n);
       return {
@@ -720,7 +726,11 @@ export async function registerTestbankRoutes(
   );
   app.get<{ Querystring: { page?: number; pageSize?: number } }>(
     "/v1/mock-attempts",
-    { schema: { querystring: objectSchema(attemptPaging, []) } },
+    {
+      schema: {
+        querystring: objectSchema(attemptPaging, []),
+      },
+    },
     async (request) => ({
       data: await repository.history(
         principalOf(request, secret),

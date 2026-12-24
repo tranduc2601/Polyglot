@@ -208,6 +208,16 @@ function estimateCefrStage(language: RecommenderLanguage, level: number, complet
   return `CEFR ${cefr[idx]}`;
 }
 
+function readClientOf(db: Database): SqlClient {
+  return {
+    query: <T = Record<string, unknown>>(sql: string, parameters?: unknown[]) =>
+      typeof db.queryRead === "function"
+        ? db.queryRead<T>(sql, parameters)
+        : db.query<T>(sql, parameters),
+    exec: (sql: string) => db.exec(sql),
+  };
+}
+
 export async function registerRecommenderRoutes(
   app: FastifyInstance,
   db: Database,
@@ -218,6 +228,7 @@ export async function registerRecommenderRoutes(
   } = {},
 ): Promise<void> {
   await migrateRecommender(db);
+  const readClient = readClientOf(db);
   const vaultStore = createVaultStore(
     options.vaultRoot ? { root: options.vaultRoot } : undefined,
   );
@@ -226,7 +237,7 @@ export async function registerRecommenderRoutes(
     const principal = principalOf(request, secret);
     reply.header("cache-control", "private, no-store");
     const [row, pref, enrollmentCountRow] = await Promise.all([
-      db
+      readClient
         .query<{
           target_language: RecommenderLanguage;
           goal: OnboardingGoal;
@@ -239,8 +250,8 @@ export async function registerRecommenderRoutes(
           [principal.userId],
         )
         .then((r) => r.rows[0]),
-      readOnboardingMode(db, principal.userId),
-      db
+      readOnboardingMode(readClient, principal.userId),
+      readClient
         .query<{ cnt: number }>(
           "SELECT COUNT(*)::int AS cnt FROM enrollments WHERE user_id=$1",
           [principal.userId],
@@ -358,8 +369,8 @@ export async function registerRecommenderRoutes(
       const principal = principalOf(request, secret);
       reply.header("cache-control", "private, no-store");
       const [clock, onboardingRow, adaptivePref, enrollments] = await Promise.all([
-        readStreakClock(db, principal),
-        db
+        readStreakClock(readClient, principal),
+        readClient
           .query<{
             target_language: RecommenderLanguage;
             goal: OnboardingGoal;
@@ -372,8 +383,8 @@ export async function registerRecommenderRoutes(
             [principal.userId],
           )
           .then((r) => r.rows[0]),
-        readOnboardingMode(db, principal.userId),
-        db
+        readOnboardingMode(readClient, principal.userId),
+        readClient
           .query<{
             course_id: string;
             language: RecommenderLanguage;
@@ -402,14 +413,14 @@ export async function registerRecommenderRoutes(
       const [dueRows, latestReviewRow, policyRow, cohortRows, mastery, skillRows] =
         await Promise.all([
           hasSrs && langCourseIds.length
-            ? db
+            ? readClient
                 .query<{
                   item_id: string;
                   course_id: string;
                   lesson_id: string;
-                  card: { term?: string };
+                  term: string | null;
                 }>(
-                  `SELECT item_id, course_id, lesson_id, card
+                  `SELECT item_id, course_id, lesson_id, card->>'term' AS term
                    FROM learning_srs_cards
                    WHERE user_id=$1 AND course_id = ANY($2::text[]) AND due_at <= $3 AND state='active'
                    ORDER BY due_at ASC LIMIT 20`,
@@ -418,31 +429,37 @@ export async function registerRecommenderRoutes(
                 .then((r) => r.rows)
             : Promise.resolve([]),
           hasSrs && langCourseIds.length
-            ? db
+            ? readClient
                 .query<{ latest_at: Date | null }>(
                   `SELECT MAX(last_reviewed_at) AS latest_at FROM learning_srs_cards WHERE user_id=$1 AND course_id = ANY($2::text[])`,
                   [principal.userId, langCourseIds],
                 )
                 .then((r) => r.rows[0])
             : Promise.resolve(undefined),
-          db
+          readClient
             .query<{ policy_json: unknown }>(
               "SELECT policy_json FROM learning_recommender_policy WHERE user_id=$1 AND language=$2",
               [principal.userId, language],
             )
             .then((r) => r.rows[0]),
-          db
+          readClient
             .query<{ arm: RecommendationArm; alpha: number; beta: number }>(
               "SELECT arm, alpha, beta FROM learning_recommender_cohort WHERE language=$1",
               [language],
             )
             .then((r) => r.rows),
-          getMasterySnapshot(db, principal.userId, language),
-          db
+          getMasterySnapshot(readClient, principal.userId, language),
+          readClient
             .query<{ channel: string; avg_acc: number; cnt: number }>(
-              `SELECT channel, AVG(accuracy)::float8 AS avg_acc, COUNT(*)::int AS cnt
-               FROM learning_skill_signals
-               WHERE user_id=$1 AND language=$2
+              `WITH recent_signals AS (
+                 SELECT channel, accuracy
+                 FROM learning_skill_signals
+                 WHERE user_id=$1 AND language=$2
+                 ORDER BY created_at DESC
+                 LIMIT 500
+               )
+               SELECT channel, AVG(accuracy)::float8 AS avg_acc, COUNT(*)::int AS cnt
+               FROM recent_signals
                GROUP BY channel`,
               [principal.userId, language],
             )
@@ -450,9 +467,17 @@ export async function registerRecommenderRoutes(
         ]);
 
       const unresolvedMistakeCount = hasClinic
-        ? await db
+        ? await readClient
             .query<{ cnt: number }>(
-              `SELECT COUNT(*)::int AS cnt FROM learning_results r
+              `WITH recent_results AS (
+                 SELECT r.attempt_id, r.user_id, r.result
+                 FROM learning_results r
+                 WHERE r.user_id=$1
+                 ORDER BY r.created_at DESC, r.attempt_id DESC
+                 LIMIT 200
+               )
+               SELECT COUNT(*)::int AS cnt
+               FROM recent_results r
                JOIN learning_attempts a ON a.id = r.attempt_id AND a.user_id = r.user_id
                WHERE a.user_id=$1 AND a.language=$2 AND (r.result->>'score')::int < 80`,
               [principal.userId, language],
@@ -463,12 +488,24 @@ export async function registerRecommenderRoutes(
       const releaseIds = [...new Set(langEnrollments.map((e) => e.release_id))];
       const releaseLessons = releaseIds.length
         ? (
-            await db.query<{ release_id: string; content: ContentLesson }>(
-              `SELECT p.release_id, v.content
+            await readClient.query<{
+              release_id: string;
+              lesson_id: string;
+              course_id: string;
+              title: ContentLesson["title"];
+              level: number;
+              minutes: number;
+            }>(
+              `SELECT p.release_id,
+                      v.content->>'id' AS lesson_id,
+                      v.content->>'courseId' AS course_id,
+                      v.content->'title' AS title,
+                      COALESCE((v.content->>'level')::integer, 1) AS level,
+                      COALESCE((v.content->>'minutes')::integer, 5) AS minutes
                FROM curriculum_release_lessons p
                JOIN lesson_revisions v ON v.lesson_id=p.lesson_id AND v.version=p.lesson_version
                WHERE p.release_id = ANY($1::uuid[])
-               ORDER BY (v.content->>'position')::int, v.content->>'id'`,
+               ORDER BY (v.content->>'position')::integer, v.content->>'id'`,
               [releaseIds],
             )
           ).rows
@@ -479,17 +516,17 @@ export async function registerRecommenderRoutes(
       );
       const totalLessonsInTrack = releaseLessons.length;
       const completedInTrack = releaseLessons.filter((r) =>
-        completedSet.has(r.content.id),
+        completedSet.has(r.lesson_id),
       ).length;
-      const nextLesson = releaseLessons.find((r) => !completedSet.has(r.content.id))?.content;
+      const nextLesson = releaseLessons.find((r) => !completedSet.has(r.lesson_id));
 
       const milestones = releaseLessons.slice(0, 8).map((r) => ({
-        id: r.content.id,
-        title: r.content.title,
-        level: r.content.level,
-        minutes: r.content.minutes ?? 5,
-        completed: completedSet.has(r.content.id),
-        current: nextLesson?.id === r.content.id,
+        id: r.lesson_id,
+        title: r.title,
+        level: r.level,
+        minutes: r.minutes ?? 5,
+        completed: completedSet.has(r.lesson_id),
+        current: nextLesson?.lesson_id === r.lesson_id,
       }));
 
       const learnerLevel = Math.max(
@@ -521,20 +558,20 @@ export async function registerRecommenderRoutes(
 
       if (nextLesson) {
         candidates.push({
-          id: `lesson:${nextLesson.id}`,
+          id: `lesson:${nextLesson.lesson_id}`,
           arm: "next_curriculum_lesson",
           title: {
-            vi: nextLesson.title.vi || nextLesson.title.en || nextLesson.id,
-            en: nextLesson.title.en || nextLesson.title.vi || nextLesson.id,
-            zh: nextLesson.title.zh || nextLesson.title.en || nextLesson.id,
+            vi: nextLesson.title.vi || nextLesson.title.en || nextLesson.lesson_id,
+            en: nextLesson.title.en || nextLesson.title.vi || nextLesson.lesson_id,
+            zh: nextLesson.title.zh || nextLesson.title.en || nextLesson.lesson_id,
           },
-          route: `lesson/${nextLesson.id}`,
+          route: `lesson/${nextLesson.lesson_id}`,
           estimatedMinutes: Math.max(3, nextLesson.minutes ?? 5),
           minLevel: nextLesson.level ?? 1,
           prerequisitesSatisfied: true,
           urgencyScore: 0.82,
-          courseId: nextLesson.courseId,
-          lessonId: nextLesson.id,
+          courseId: nextLesson.course_id,
+          lessonId: nextLesson.lesson_id,
         });
       } else {
         const starterId = ZERO_START_COURSE_BY_LANG[language];

@@ -1,4 +1,4 @@
-import type { Database } from "../../packages/runtime/database.js";
+import { advisoryLock, type Database } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { randomUUID } from "node:crypto";
 import { FOUNDATION_STUDY_NOTES } from "../../packages/contracts/starter-snippets.js";
@@ -265,10 +265,7 @@ export async function createLibrary(db: Database) {
       }
       const { content, ...metadata } = resource;
       return db.transaction(async (tx) => {
-        if (db.mode === "postgres")
-          await tx.query("SELECT pg_advisory_xact_lock(hashtextextended('library:' || $1,0))", [
-            p.userId,
-          ]);
+        await advisoryLock(tx, db.mode, `library:${p.userId}`);
         const existing = (
           await tx.query<{ id: string }>(
             "SELECT id FROM saved_resources WHERE user_id=$1 AND resource_id=$2",

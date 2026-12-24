@@ -451,6 +451,14 @@ async function hydratePetProfiles(
   }
 
   const profiles: PetProfile[] = [];
+  const updateIds: string[] = [];
+  const updateOps: string[] = [];
+  const updateLockedAt: (string | null)[] = [];
+  const updateOfflineMs: number[] = [];
+  const updateLockedUntil: (string | null)[] = [];
+  const updateAffinity: number[] = [];
+  const nowIso = now.toISOString();
+
   for (const row of rows) {
     const evalState = computePetAffinityAndLock({
       hunger: row.hunger,
@@ -468,37 +476,19 @@ async function hydratePetProfiles(
     });
 
     if (evalState.justLocked && evalState.lockState.lockedAt && evalState.lockState.lockedUntil) {
-      await tx.query(
-        `UPDATE learner_pet_collection
-         SET locked_at = $2,
-             offline_duration_ms = $3,
-             locked_until = $4,
-             affinity = $5
-         WHERE id = $1 AND locked_at IS NULL`,
-        [
-          row.id,
-          evalState.lockState.lockedAt,
-          evalState.lockState.offlineDurationMs,
-          evalState.lockState.lockedUntil,
-          evalState.affinity,
-        ],
-      );
+      updateIds.push(row.id);
+      updateOps.push("lock");
+      updateLockedAt.push(evalState.lockState.lockedAt);
+      updateOfflineMs.push(evalState.lockState.offlineDurationMs);
+      updateLockedUntil.push(evalState.lockState.lockedUntil);
+      updateAffinity.push(evalState.affinity);
     } else if (row.locked_at && !evalState.lockState.isLocked) {
-      await tx.query(
-        `UPDATE learner_pet_collection
-         SET locked_at = NULL,
-             offline_duration_ms = 0,
-             locked_until = NULL,
-             recovery_streak_days = 0,
-             last_recovery_day = NULL,
-             affinity = GREATEST(affinity, 50),
-             hunger = GREATEST(hunger, 60),
-             mood_score = GREATEST(mood_score, 65),
-             vitals_at = $2,
-             last_active_at = $2
-         WHERE id = $1`,
-        [row.id, now.toISOString()],
-      );
+      updateIds.push(row.id);
+      updateOps.push("unlock");
+      updateLockedAt.push(null);
+      updateOfflineMs.push(0);
+      updateLockedUntil.push(null);
+      updateAffinity.push(0);
     }
 
     const stageInfo = computePetStage(row.bond_xp);
@@ -522,6 +512,41 @@ async function hydratePetProfiles(
       lockState: evalState.lockState,
       createdAt: new Date(row.created_at).toISOString(),
     });
+  }
+
+  if (updateIds.length > 0) {
+    await tx.query(
+      `UPDATE learner_pet_collection AS p
+       SET locked_at = CASE WHEN u.op = 'lock' THEN u.locked_at ELSE NULL END,
+           offline_duration_ms = CASE WHEN u.op = 'lock' THEN u.offline_duration_ms ELSE 0 END,
+           locked_until = CASE WHEN u.op = 'lock' THEN u.locked_until ELSE NULL END,
+           recovery_streak_days = CASE WHEN u.op = 'lock' THEN p.recovery_streak_days ELSE 0 END,
+           last_recovery_day = CASE WHEN u.op = 'lock' THEN p.last_recovery_day ELSE NULL END,
+           affinity = CASE WHEN u.op = 'lock' THEN u.affinity ELSE GREATEST(p.affinity, 50) END,
+           hunger = CASE WHEN u.op = 'lock' THEN p.hunger ELSE GREATEST(p.hunger, 60) END,
+           mood_score = CASE WHEN u.op = 'lock' THEN p.mood_score ELSE GREATEST(p.mood_score, 65) END,
+           vitals_at = CASE WHEN u.op = 'lock' THEN p.vitals_at ELSE $7::timestamptz END,
+           last_active_at = CASE WHEN u.op = 'lock' THEN p.last_active_at ELSE $7::timestamptz END
+       FROM unnest(
+         $1::uuid[],
+         $2::text[],
+         $3::timestamptz[],
+         $4::bigint[],
+         $5::timestamptz[],
+         $6::integer[]
+       ) AS u(id, op, locked_at, offline_duration_ms, locked_until, affinity)
+       WHERE p.id = u.id
+         AND (u.op <> 'lock' OR p.locked_at IS NULL)`,
+      [
+        updateIds,
+        updateOps,
+        updateLockedAt,
+        updateOfflineMs,
+        updateLockedUntil,
+        updateAffinity,
+        nowIso,
+      ],
+    );
   }
 
   return profiles;

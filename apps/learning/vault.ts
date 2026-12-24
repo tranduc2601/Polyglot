@@ -1,6 +1,8 @@
+import { existsSync } from "node:fs";
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { deflateSync, inflateSync } from "node:zlib";
 import type { FastifyInstance } from "fastify";
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
 import { AppError } from "../../packages/runtime/security.js";
@@ -26,17 +28,19 @@ import {
 } from "../../packages/contracts/vault-reader.js";
 import {
   expandMultilingualQuery,
-  fieldHasGroup,
   latinSingularVariants,
   normalizeSearchText,
-  scoreMultilingualMatch,
   stripPinyinToken,
   type ExpandedMultilingualQuery,
   type NormalizedGroup,
 } from "../../packages/contracts/multilingual-search.js";
 
-const INDEX_CACHE_FORMAT = 3;
+const INDEX_CACHE_FORMAT = 4;
 const INDEX_CACHE_FILE = ".vault-index-v2.json";
+const DETAIL_CACHE_MAX_ENTRIES = 32;
+const DETAIL_CACHE_MAX_BYTES = 8 * 1024 * 1024;
+const PACKED_SCORE_OFFSET = 1_000_000_000;
+const PACKED_IDX_STRIDE = 1_048_576;
 
 const LANG_BIT = new Map(vaultLanguages.map((v, i) => [v, 1 << i] as const));
 const CAT_BIT = new Map(vaultCategories.map((v, i) => [v, 1 << i] as const));
@@ -54,19 +58,51 @@ type CachedSearchResult = {
   indices: Int32Array;
   facets: VaultPage["facets"];
 };
-type DiskIndexPayload = {
+type VaultSkill = VaultResource["skillTags"][number];
+type CompactItemTuple = [
+  string,
+  string,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+  string,
+  number,
+  number,
+];
+type CompactItemsBlock = {
+  sources: [string, string, string][];
+  levelSets: VaultLevel[][];
+  skillSets: VaultSkill[][];
+  rows: CompactItemTuple[];
+};
+type DiskIndexEnvelope = {
   formatVersion: number;
   catalogSize: number;
   catalogMtimeMs: number;
   schemaVersion: 1;
   revision: string;
-  items: VaultResource[];
-  normPrimary: string[];
-  normSecondary: string[];
-  normTags: string[];
-  tokenDocs: [string, number[]][];
-  cjkCharDocs: [string, number[]][];
   defaultFacets: VaultPage["facets"];
+  payloadEncoding: "deflate-bin-v4";
+  payload: string;
+};
+type CompiledQueryToken = {
+  tok: string;
+  isHan: boolean;
+  stripped: string | null;
+  singulars: string[];
+  allowSub: boolean;
+};
+type TrigramVocabIndex = {
+  idByGram: Map<string, number>;
+  offsets: Int32Array;
+  pool: Int32Array;
 };
 type IndexedCatalog = {
   schemaVersion: 1;
@@ -82,13 +118,372 @@ type IndexedCatalog = {
   skillBits: Uint32Array;
   tierBits: Uint8Array;
   kindBits: Uint8Array;
-  tokenDocs: Map<string, number[]>;
-  cjkCharDocs: Map<string, number[]>;
   vocabKeys: string[];
+  tokenIdByKey: Map<string, number>;
+  tokenOffsets: Int32Array;
+  tokenPool: Int32Array;
+  cjkKeys: string[];
+  cjkIdByChar: Map<string, number>;
+  cjkOffsets: Int32Array;
+  cjkPool: Int32Array;
+  trigramIndex: TrigramVocabIndex | null;
   groupFieldMaskCache: Map<NormalizedGroup, Uint8Array>;
   searchCache: Map<string, CachedSearchResult>;
   defaultFacets: VaultPage["facets"];
+  scratchStamp: Uint32Array;
+  scratchGen: number;
+  scratchUnionStamp: Uint32Array;
+  scratchUnionGen: number;
+  scratchStrictCount: Uint16Array;
+  scratchCandList: Int32Array;
+  scratchStrictPacked: Float64Array;
+  scratchFallbackPacked: Float64Array;
+  scratchExactBits: Uint32Array;
+  scratchAnyBits: Uint32Array;
+  scratchGroupBits: number[];
 };
+
+const LANG_WORDS_MAP: Record<VaultResource["language"], readonly string[]> = {
+  en: ["english"],
+  zh: ["chinese", "mandarin"],
+  vi: ["vietnamese"],
+  trilingual: ["trilingual", "english", "chinese", "vietnamese"],
+};
+
+function buildNormTagsInterned(items: readonly VaultResource[]): string[] {
+  const n = items.length;
+  const out = new Array<string>(n);
+  const intern = new Map<string, string>();
+  for (let i = 0; i < n; i++) {
+    const r = items[i]!;
+    const key = `${r.language}|${r.category}|${r.levels.join(",")}|${r.skillTags.join(",")}`;
+    let val = intern.get(key);
+    if (val === undefined) {
+      val = [
+        r.language,
+        ...(LANG_WORDS_MAP[r.language] ?? LANG_WORDS_MAP.trilingual),
+        r.category,
+        ...r.levels,
+        ...r.skillTags,
+      ]
+        .map(normalizeSearchText)
+        .filter(Boolean)
+        .join(" ");
+      intern.set(key, val);
+    }
+    out[i] = val;
+  }
+  return out;
+}
+
+function encodeDeltaVarints(offsets: Int32Array, pool: Int32Array): Buffer {
+  const count = offsets.length - 1;
+  const maxBytes = (count + pool.length + 2) * 5;
+  const buf = Buffer.allocUnsafe(maxBytes);
+  let pos = 0;
+  const writeVarint = (v: number) => {
+    let x = v >>> 0;
+    while (x >= 0x80) {
+      buf[pos++] = (x & 0x7f) | 0x80;
+      x >>>= 7;
+    }
+    buf[pos++] = x;
+  };
+  writeVarint(count);
+  writeVarint(pool.length);
+  for (let i = 0; i < count; i++) {
+    const start = offsets[i]!;
+    const end = offsets[i + 1]!;
+    writeVarint(end - start);
+    let prev = 0;
+    for (let j = start; j < end; j++) {
+      const cur = pool[j]!;
+      writeVarint(cur - prev);
+      prev = cur;
+    }
+  }
+  return buf.subarray(0, pos);
+}
+
+function decodeDeltaVarints(buf: Buffer): { offsets: Int32Array; pool: Int32Array } {
+  let pos = 0;
+  const len = buf.length;
+  const readVarint = () => {
+    let result = 0;
+    let shift = 0;
+    while (pos < len) {
+      const b = buf[pos++]!;
+      result |= (b & 0x7f) << shift;
+      if ((b & 0x80) === 0) return result >>> 0;
+      shift += 7;
+    }
+    throw new Error("Truncated varint stream");
+  };
+  const count = readVarint();
+  const totalPostings = readVarint();
+  const offsets = new Int32Array(count + 1);
+  const pool = new Int32Array(totalPostings);
+  let cursor = 0;
+  for (let i = 0; i < count; i++) {
+    offsets[i] = cursor;
+    const listLen = readVarint();
+    let prev = 0;
+    for (let j = 0; j < listLen; j++) {
+      prev += readVarint();
+      pool[cursor++] = prev;
+    }
+  }
+  offsets[count] = cursor;
+  return { offsets, pool };
+}
+
+function packItemsCompact(items: readonly VaultResource[]): CompactItemsBlock {
+  const sources: [string, string, string][] = [];
+  const sourceIdxMap = new Map<string, number>();
+  const levelSets: VaultLevel[][] = [];
+  const levelSetMap = new Map<string, number>();
+  const skillSets: VaultSkill[][] = [];
+  const skillSetMap = new Map<string, number>();
+  const rows = new Array<CompactItemTuple>(items.length);
+
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!;
+    const srcKey = `${it.sourceId}\0${it.sourcePath}\0${it.sourceHash}`;
+    let sIdx = sourceIdxMap.get(srcKey);
+    if (sIdx === undefined) {
+      sIdx = sources.length;
+      sources.push([it.sourceId, it.sourcePath, it.sourceHash]);
+      sourceIdxMap.set(srcKey, sIdx);
+    }
+    const lvKey = it.levels.join(",");
+    let lvIdx = levelSetMap.get(lvKey);
+    if (lvIdx === undefined) {
+      lvIdx = levelSets.length;
+      levelSets.push([...it.levels]);
+      levelSetMap.set(lvKey, lvIdx);
+    }
+    const skKey = it.skillTags.join(",");
+    let skIdx = skillSetMap.get(skKey);
+    if (skIdx === undefined) {
+      skIdx = skillSets.length;
+      skillSets.push([...it.skillTags]);
+      skillSetMap.set(skKey, skIdx);
+    }
+    const langIdx = vaultLanguages.indexOf(it.language);
+    const levelIdx = vaultLevels.indexOf(it.level);
+    const catIdx = vaultCategories.indexOf(it.category);
+    const tierIdx = it.qualityTier ? vaultQualityTiers.indexOf(it.qualityTier) : -1;
+    rows[i] = [
+      it.id.slice(6),
+      it.title,
+      it.kind === "section" ? 1 : 0,
+      langIdx,
+      levelIdx,
+      lvIdx,
+      it.inferredLevel ? 1 : 0,
+      catIdx,
+      skIdx,
+      sIdx,
+      it.startLine,
+      it.endLine,
+      it.excerpt,
+      tierIdx,
+      it.readingMinutes ?? 0,
+    ];
+  }
+  return { sources, levelSets, skillSets, rows };
+}
+
+function unpackItemsCompact(block: CompactItemsBlock): VaultResource[] {
+  const { sources, levelSets, skillSets, rows } = block;
+  const items = new Array<VaultResource>(rows.length);
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]!;
+    const src = sources[r[9]!]!;
+    const levels = levelSets[r[5]!]!;
+    const skillTags = skillSets[r[8]!]!;
+    const tierIdx = r[13]!;
+    const readingMinutes = r[14]!;
+    items[i] = {
+      id: `vault-${r[0]!}`,
+      title: r[1]!,
+      kind: r[2] === 1 ? "section" : "document",
+      language: vaultLanguages[r[3]!]!,
+      level: vaultLevels[r[4]!]!,
+      levels,
+      inferredLevel: r[6] === 1,
+      category: vaultCategories[r[7]!]!,
+      skillTags,
+      sourceId: src[0],
+      sourcePath: src[1],
+      sourceHash: src[2],
+      startLine: r[10]!,
+      endLine: r[11]!,
+      excerpt: r[12]!,
+      ...(tierIdx >= 0 ? { qualityTier: vaultQualityTiers[tierIdx]! } : {}),
+      ...(readingMinutes > 0 ? { readingMinutes } : {}),
+    };
+  }
+  return items;
+}
+
+function packBinarySections(sections: readonly Buffer[]): Buffer {
+  let total = 4 + sections.length * 4;
+  for (let i = 0; i < sections.length; i++) total += sections[i]!.length;
+  const out = Buffer.allocUnsafe(total);
+  let pos = 0;
+  out.writeUInt32LE(sections.length, pos);
+  pos += 4;
+  for (let i = 0; i < sections.length; i++) {
+    out.writeUInt32LE(sections[i]!.length, pos);
+    pos += 4;
+  }
+  for (let i = 0; i < sections.length; i++) {
+    const s = sections[i]!;
+    s.copy(out, pos);
+    pos += s.length;
+  }
+  return out;
+}
+
+function unpackBinarySections(buf: Buffer): Buffer[] {
+  const count = buf.readUInt32LE(0);
+  const lengths = new Array<number>(count);
+  let pos = 4;
+  for (let i = 0; i < count; i++) {
+    lengths[i] = buf.readUInt32LE(pos);
+    pos += 4;
+  }
+  const sections = new Array<Buffer>(count);
+  for (let i = 0; i < count; i++) {
+    const len = lengths[i]!;
+    sections[i] = buf.subarray(pos, pos + len);
+    pos += len;
+  }
+  return sections;
+}
+
+function buildFlatPostingsFromMap(
+  map: Map<string, number[]>,
+  sortKeys: boolean,
+): {
+  keys: string[];
+  idByKey: Map<string, number>;
+  offsets: Int32Array;
+  pool: Int32Array;
+} {
+  const keys = Array.from(map.keys());
+  if (sortKeys) keys.sort();
+  const count = keys.length;
+  const idByKey = new Map<string, number>();
+  let total = 0;
+  for (let i = 0; i < count; i++) {
+    const k = keys[i]!;
+    idByKey.set(k, i);
+    total += map.get(k)!.length;
+  }
+  const offsets = new Int32Array(count + 1);
+  const pool = new Int32Array(total);
+  let cursor = 0;
+  for (let i = 0; i < count; i++) {
+    offsets[i] = cursor;
+    const list = map.get(keys[i]!)!;
+    for (let j = 0; j < list.length; j++) {
+      pool[cursor++] = list[j]!;
+    }
+  }
+  offsets[count] = cursor;
+  return { keys, idByKey, offsets, pool };
+}
+
+function lowerBoundStrings(arr: readonly string[], target: string): number {
+  let lo = 0;
+  let hi = arr.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (arr[mid]! < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function ensureTrigramIndex(data: IndexedCatalog): TrigramVocabIndex {
+  if (data.trigramIndex) return data.trigramIndex;
+  const gramLists = new Map<string, number[]>();
+  const vocab = data.vocabKeys;
+  for (let tid = 0; tid < vocab.length; tid++) {
+    const key = vocab[tid]!;
+    const kLen = key.length;
+    if (kLen < 3) continue;
+    for (let p = 0; p <= kLen - 3; p++) {
+      const gram = key.slice(p, p + 3);
+      let list = gramLists.get(gram);
+      if (!list) {
+        gramLists.set(gram, [tid]);
+      } else if (list[list.length - 1] !== tid) {
+        list.push(tid);
+      }
+    }
+  }
+  const built = buildFlatPostingsFromMap(gramLists, false);
+  data.trigramIndex = {
+    idByGram: built.idByKey,
+    offsets: built.offsets,
+    pool: built.pool,
+  };
+  return data.trigramIndex;
+}
+
+function findVocabIdsContaining(data: IndexedCatalog, tok: string): number[] {
+  const tri = ensureTrigramIndex(data);
+  const tLen = tok.length;
+  const spans: { start: number; end: number; len: number }[] = [];
+  const seenGrams = new Set<string>();
+  for (let p = 0; p <= tLen - 3; p++) {
+    const g = tok.slice(p, p + 3);
+    if (seenGrams.has(g)) continue;
+    seenGrams.add(g);
+    const gid = tri.idByGram.get(g);
+    if (gid === undefined) return [];
+    const start = tri.offsets[gid]!;
+    const end = tri.offsets[gid + 1]!;
+    spans.push({ start, end, len: end - start });
+  }
+  if (spans.length === 0) return [];
+  spans.sort((a, b) => a.len - b.len);
+  const first = spans[0]!;
+  let acc = new Array<number>(first.len);
+  for (let i = 0; i < first.len; i++) acc[i] = tri.pool[first.start + i]!;
+
+  const maxIntersect = Math.min(spans.length, 6);
+  for (let s = 1; s < maxIntersect && acc.length > 0; s++) {
+    const sp = spans[s]!;
+    const next: number[] = [];
+    let i = 0;
+    let j = sp.start;
+    while (i < acc.length && j < sp.end) {
+      const a = acc[i]!;
+      const b = tri.pool[j]!;
+      if (a === b) {
+        next.push(a);
+        i++;
+        j++;
+      } else if (a < b) {
+        i++;
+      } else {
+        j++;
+      }
+    }
+    acc = next;
+  }
+
+  const out: number[] = [];
+  for (let i = 0; i < acc.length; i++) {
+    const tid = acc[i]!;
+    if (data.vocabKeys[tid]!.includes(tok)) out.push(tid);
+  }
+  return out;
+}
 
 function buildFacetBitArrays(items: readonly VaultResource[]) {
   const n = items.length;
@@ -178,20 +573,30 @@ function indexFieldTokensAndHanzi(
   }
 }
 
-function intersectSorted(lists: readonly (readonly number[])[]): number[] {
-  if (lists.length === 0) return [];
-  if (lists.length === 1) return [...lists[0]!];
-  const ordered = [...lists].sort((a, b) => a.length - b.length);
-  if (ordered[0]!.length === 0) return [];
-  let acc: readonly number[] = ordered[0]!;
-  for (let k = 1; k < ordered.length; k++) {
-    const next = ordered[k]!;
+function intersectPoolSpans(
+  pool: Int32Array,
+  spans: readonly { start: number; end: number }[],
+): number[] {
+  if (spans.length === 0) return [];
+  if (spans.length === 1) {
+    const s = spans[0]!;
+    const out = new Array<number>(s.end - s.start);
+    for (let i = s.start, k = 0; i < s.end; i++, k++) out[k] = pool[i]!;
+    return out;
+  }
+  const ordered = [...spans].sort((a, b) => (a.end - a.start) - (b.end - b.start));
+  const first = ordered[0]!;
+  if (first.end <= first.start) return [];
+  let acc = new Array<number>(first.end - first.start);
+  for (let i = first.start, k = 0; i < first.end; i++, k++) acc[k] = pool[i]!;
+  for (let s = 1; s < ordered.length && acc.length > 0; s++) {
+    const sp = ordered[s]!;
     const merged: number[] = [];
     let i = 0;
-    let j = 0;
-    while (i < acc.length && j < next.length) {
+    let j = sp.start;
+    while (i < acc.length && j < sp.end) {
       const aVal = acc[i]!;
-      const bVal = next[j]!;
+      const bVal = pool[j]!;
       if (aVal === bVal) {
         merged.push(aVal);
         i++;
@@ -202,20 +607,27 @@ function intersectSorted(lists: readonly (readonly number[])[]): number[] {
         j++;
       }
     }
-    if (merged.length === 0) return [];
     acc = merged;
   }
-  return acc as number[];
+  return acc;
 }
 
-function markPostingList(
-  mask: Uint8Array,
-  list: readonly number[] | Int32Array | undefined,
-) {
-  if (!list) return;
+function markPoolSpan(mask: Uint8Array, pool: Int32Array, start: number, end: number) {
+  for (let i = start; i < end; i++) {
+    mask[pool[i]!] = 1;
+  }
+}
+
+function markArray(mask: Uint8Array, list: readonly number[]) {
   for (let i = 0; i < list.length; i++) {
     mask[list[i]!] = 1;
   }
+}
+
+function markTokenKey(data: IndexedCatalog, mask: Uint8Array, key: string) {
+  const tid = data.tokenIdByKey.get(key);
+  if (tid === undefined) return;
+  markPoolSpan(mask, data.tokenPool, data.tokenOffsets[tid]!, data.tokenOffsets[tid + 1]!);
 }
 
 function extractHanChars(term: string): string[] {
@@ -224,6 +636,132 @@ function extractHanChars(term: string): string[] {
     if (HAN_CHAR_RE.test(ch)) seen.add(ch);
   }
   return [...seen];
+}
+
+function hasWholePhrase(field: string, phrase: string): boolean {
+  const fLen = field.length;
+  const pLen = phrase.length;
+  if (pLen === 0 || pLen > fLen) return false;
+  let pos = field.indexOf(phrase, 0);
+  while (pos !== -1) {
+    const leftOk = pos === 0 || field.charCodeAt(pos - 1) === 32;
+    const rightPos = pos + pLen;
+    const rightOk = rightPos === fLen || field.charCodeAt(rightPos) === 32;
+    if (leftOk && rightOk) return true;
+    pos = field.indexOf(phrase, pos + 1);
+  }
+  return false;
+}
+
+function hasPrefixWord(field: string, prefix: string): boolean {
+  const fLen = field.length;
+  const pLen = prefix.length;
+  if (pLen === 0 || pLen > fLen) return false;
+  let pos = field.indexOf(prefix, 0);
+  while (pos !== -1) {
+    if (pos === 0 || field.charCodeAt(pos - 1) === 32) return true;
+    pos = field.indexOf(prefix, pos + 1);
+  }
+  return false;
+}
+
+type CompiledGroup = {
+  shortLatin: string[];
+  longPrefix: string[];
+  multiWordLatin: string[];
+  cjkTerms: string[];
+};
+const compiledGroupCache = new WeakMap<NormalizedGroup, CompiledGroup>();
+
+function getCompiledGroup(group: NormalizedGroup): CompiledGroup {
+  let cg = compiledGroupCache.get(group);
+  if (cg) return cg;
+  const shortLatin = new Array<string>(group.paddedShortLatin.length);
+  for (let i = 0; i < group.paddedShortLatin.length; i++) {
+    shortLatin[i] = group.paddedShortLatin[i]!.slice(1, -1);
+  }
+  const longPrefix = new Array<string>(group.longPrefixLatin.length);
+  for (let i = 0; i < group.longPrefixLatin.length; i++) {
+    longPrefix[i] = group.longPrefixLatin[i]!.slice(1);
+  }
+  cg = {
+    shortLatin,
+    longPrefix,
+    multiWordLatin: group.multiWordLatin,
+    cjkTerms: group.cjkTerms,
+  };
+  compiledGroupCache.set(group, cg);
+  return cg;
+}
+
+function fieldHasGroupZeroAlloc(normField: string, cg: CompiledGroup): boolean {
+  if (!normField) return false;
+  const sl = cg.shortLatin;
+  for (let i = 0; i < sl.length; i++) {
+    if (hasWholePhrase(normField, sl[i]!)) return true;
+  }
+  const lp = cg.longPrefix;
+  for (let i = 0; i < lp.length; i++) {
+    if (hasPrefixWord(normField, lp[i]!)) return true;
+  }
+  const mw = cg.multiWordLatin;
+  for (let i = 0; i < mw.length; i++) {
+    if (hasWholePhrase(normField, mw[i]!)) return true;
+  }
+  const cjk = cg.cjkTerms;
+  for (let i = 0; i < cjk.length; i++) {
+    if (normField.includes(cjk[i]!)) return true;
+  }
+  return false;
+}
+
+function fieldHasCompiledToken(
+  normField: string,
+  ct: CompiledQueryToken,
+  canHaveExact: boolean,
+): 0 | 1 | 2 {
+  if (!normField) return 0;
+  if (ct.isHan) {
+    return normField.includes(ct.tok) ? 2 : 0;
+  }
+  if (canHaveExact) {
+    if (hasWholePhrase(normField, ct.tok)) return 2;
+    if (ct.stripped !== null && hasWholePhrase(normField, ct.stripped)) return 2;
+    const singulars = ct.singulars;
+    for (let i = 0; i < singulars.length; i++) {
+      if (hasWholePhrase(normField, singulars[i]!)) return 2;
+    }
+  }
+  if (ct.allowSub) {
+    if (normField.includes(ct.tok)) return 1;
+    const singulars = ct.singulars;
+    for (let i = 0; i < singulars.length; i++) {
+      const v = singulars[i]!;
+      if (v.length >= 3 && hasPrefixWord(normField, v)) return 1;
+    }
+  }
+  return 0;
+}
+
+function compileQueryTokens(literalTokens: readonly string[]): CompiledQueryToken[] {
+  const out = new Array<CompiledQueryToken>(literalTokens.length);
+  for (let i = 0; i < literalTokens.length; i++) {
+    const tok = literalTokens[i]!;
+    const isHan = HAN_CHAR_RE.test(tok);
+    if (isHan) {
+      out[i] = { tok, isHan: true, stripped: null, singulars: [], allowSub: false };
+    } else {
+      const s = stripPinyinToken(tok);
+      out[i] = {
+        tok,
+        isHan: false,
+        stripped: s !== tok ? s : null,
+        singulars: latinSingularVariants(tok),
+        allowSub: tok.length >= 3,
+      };
+    }
+  }
+  return out;
 }
 
 function getGroupFieldMask(
@@ -235,21 +773,14 @@ function getGroupFieldMask(
 
   const n = data.items.length;
   const candMask = new Uint8Array(n);
-  const longPrefixes: string[] = [];
 
   for (const term of group.singleLatinSet) {
-    markPostingList(candMask, data.tokenDocs.get(term));
-    if (term.length >= 5) longPrefixes.push(term);
-  }
-
-  if (longPrefixes.length > 0) {
-    for (let i = 0; i < data.vocabKeys.length; i++) {
-      const key = data.vocabKeys[i]!;
-      for (let j = 0; j < longPrefixes.length; j++) {
-        if (key.startsWith(longPrefixes[j]!)) {
-          markPostingList(candMask, data.tokenDocs.get(key));
-          break;
-        }
+    markTokenKey(data, candMask, term);
+    if (term.length >= 5) {
+      let lo = lowerBoundStrings(data.vocabKeys, term);
+      while (lo < data.vocabKeys.length && data.vocabKeys[lo]!.startsWith(term)) {
+        markPoolSpan(candMask, data.tokenPool, data.tokenOffsets[lo]!, data.tokenOffsets[lo + 1]!);
+        lo++;
       }
     }
   }
@@ -257,19 +788,38 @@ function getGroupFieldMask(
   for (const phrase of group.multiWordLatin) {
     const words = phrase.split(" ").filter(Boolean);
     if (words.length > 0) {
-      const lists = words.map((w) => data.tokenDocs.get(w) ?? []);
-      markPostingList(candMask, intersectSorted(lists));
+      const spans: { start: number; end: number }[] = [];
+      let missingWord = false;
+      for (let i = 0; i < words.length; i++) {
+        const tid = data.tokenIdByKey.get(words[i]!);
+        if (tid === undefined) {
+          missingWord = true;
+          break;
+        }
+        spans.push({ start: data.tokenOffsets[tid]!, end: data.tokenOffsets[tid + 1]! });
+      }
+      if (!missingWord) markArray(candMask, intersectPoolSpans(data.tokenPool, spans));
     }
   }
 
   for (const cjk of group.cjkTerms) {
     const hanChars = extractHanChars(cjk);
     if (hanChars.length > 0) {
-      const lists = hanChars.map((ch) => data.cjkCharDocs.get(ch) ?? []);
-      markPostingList(candMask, intersectSorted(lists));
+      const spans: { start: number; end: number }[] = [];
+      let missingChar = false;
+      for (let i = 0; i < hanChars.length; i++) {
+        const cid = data.cjkIdByChar.get(hanChars[i]!);
+        if (cid === undefined) {
+          missingChar = true;
+          break;
+        }
+        spans.push({ start: data.cjkOffsets[cid]!, end: data.cjkOffsets[cid + 1]! });
+      }
+      if (!missingChar) markArray(candMask, intersectPoolSpans(data.cjkPool, spans));
     }
   }
 
+  const cg = getCompiledGroup(group);
   const fieldMask = new Uint8Array(n);
   for (let idx = 0; idx < n; idx++) {
     if (candMask[idx] !== 1) continue;
@@ -277,153 +827,345 @@ function getGroupFieldMask(
     const tNorm = data.normTags[idx]!;
     const sNorm = data.normSecondary[idx]!;
     let bits = 0;
-    if (pNorm && fieldHasGroup(pNorm, ` ${pNorm} `, group)) bits |= 1;
-    if (tNorm && fieldHasGroup(tNorm, ` ${tNorm} `, group)) bits |= 2;
-    if (sNorm && fieldHasGroup(sNorm, ` ${sNorm} `, group)) bits |= 4;
+    if (pNorm && fieldHasGroupZeroAlloc(pNorm, cg)) bits |= 1;
+    if (tNorm && fieldHasGroupZeroAlloc(tNorm, cg)) bits |= 2;
+    if (sNorm && fieldHasGroupZeroAlloc(sNorm, cg)) bits |= 4;
     fieldMask[idx] = bits;
   }
   data.groupFieldMaskCache.set(group, fieldMask);
   return fieldMask;
 }
 
-function buildCandidateMasks(
+function collectCandidates(
   data: IndexedCatalog,
   expanded: ExpandedMultilingualQuery,
+  compiledTokens: readonly CompiledQueryToken[],
 ): {
-  unionMask: Uint8Array;
-  strictSuperMask: Uint8Array;
+  candCount: number;
   groupMasks: Uint8Array[];
+  allTokensStrictTarget: number;
+  exactTokenBits: Uint32Array;
+  anyTokenBits: Uint32Array;
 } {
-  const n = data.items.length;
-  const tokLen = expanded.literalTokens.length;
-  const tokMasks: Uint8Array[] = Array.from(
-    { length: tokLen },
-    () => new Uint8Array(n),
-  );
-  const subTargets: { tok: string; tokIdx: number }[] = [];
-  const prefixTargets: { v: string; tokIdx: number }[] = [];
+  const tokLen = compiledTokens.length;
+  const groupMasks = expanded.matchedGroups.map((g) => getGroupFieldMask(data, g));
+  const grpLen = groupMasks.length;
+
+  data.scratchUnionGen = (data.scratchUnionGen + 1) >>> 0;
+  if (data.scratchUnionGen === 0) {
+    data.scratchUnionStamp.fill(0);
+    data.scratchUnionGen = 1;
+  }
+  const unionGen = data.scratchUnionGen;
+  const unionStamp = data.scratchUnionStamp;
+  const strictCount = data.scratchStrictCount;
+  const candList = data.scratchCandList;
+  let candCount = 0;
+
+  const exactTokenBits = data.scratchExactBits;
+  const anyTokenBits = data.scratchAnyBits;
+
+  const touchTokenDoc = (docIdx: number, tokGen: number, tokBit: number, isExact: boolean) => {
+    if (unionStamp[docIdx] !== unionGen) {
+      unionStamp[docIdx] = unionGen;
+      strictCount[docIdx] = 1;
+      anyTokenBits[docIdx] = tokBit;
+      exactTokenBits[docIdx] = isExact ? tokBit : 0;
+      candList[candCount++] = docIdx;
+      data.scratchStamp[docIdx] = tokGen;
+      return;
+    }
+    if (tokBit !== 0) {
+      anyTokenBits[docIdx] = anyTokenBits[docIdx]! | tokBit;
+      if (isExact) exactTokenBits[docIdx] = exactTokenBits[docIdx]! | tokBit;
+    }
+    if (data.scratchStamp[docIdx] === tokGen) return;
+    data.scratchStamp[docIdx] = tokGen;
+    strictCount[docIdx] = strictCount[docIdx]! + 1;
+  };
+
+  const touchPoolSpan = (
+    pool: Int32Array,
+    start: number,
+    end: number,
+    tokGen: number,
+    tokBit: number,
+    isExact: boolean,
+  ) => {
+    for (let i = start; i < end; i++) {
+      touchTokenDoc(pool[i]!, tokGen, tokBit, isExact);
+    }
+  };
 
   for (let t = 0; t < tokLen; t++) {
-    const tok = expanded.literalTokens[t]!;
-    const tm = tokMasks[t]!;
-    if (HAN_CHAR_RE.test(tok)) {
-      const hanChars = extractHanChars(tok);
+    const ct = compiledTokens[t]!;
+    const tokBit = t < 31 ? 1 << t : 0;
+    data.scratchGen = (data.scratchGen + 1) >>> 0;
+    if (data.scratchGen === 0) {
+      data.scratchStamp.fill(0);
+      data.scratchGen = 1;
+    }
+    const tokGen = data.scratchGen;
+
+    if (ct.isHan) {
+      const hanChars = extractHanChars(ct.tok);
       if (hanChars.length > 0) {
-        const lists = hanChars.map((ch) => data.cjkCharDocs.get(ch) ?? []);
-        markPostingList(tm, intersectSorted(lists));
+        const spans: { start: number; end: number }[] = [];
+        let missingChar = false;
+        for (let i = 0; i < hanChars.length; i++) {
+          const cid = data.cjkIdByChar.get(hanChars[i]!);
+          if (cid === undefined) {
+            missingChar = true;
+            break;
+          }
+          spans.push({ start: data.cjkOffsets[cid]!, end: data.cjkOffsets[cid + 1]! });
+        }
+        if (!missingChar) {
+          const docs = intersectPoolSpans(data.cjkPool, spans);
+          for (let i = 0; i < docs.length; i++) touchTokenDoc(docs[i]!, tokGen, tokBit, true);
+        }
       }
       continue;
     }
 
-    markPostingList(tm, data.tokenDocs.get(tok));
-    const stripped = stripPinyinToken(tok);
-    if (stripped !== tok) {
-      markPostingList(tm, data.tokenDocs.get(stripped));
+    const exactTid = data.tokenIdByKey.get(ct.tok);
+    if (exactTid !== undefined) {
+      touchPoolSpan(
+        data.tokenPool,
+        data.tokenOffsets[exactTid]!,
+        data.tokenOffsets[exactTid + 1]!,
+        tokGen,
+        tokBit,
+        true,
+      );
     }
-    const singulars = latinSingularVariants(tok);
-    for (let i = 0; i < singulars.length; i++) {
-      const v = singulars[i]!;
-      markPostingList(tm, data.tokenDocs.get(v));
-      if (tok.length >= 3 && v.length >= 3) {
-        prefixTargets.push({ v, tokIdx: t });
+    if (ct.stripped !== null) {
+      const strippedTid = data.tokenIdByKey.get(ct.stripped);
+      if (strippedTid !== undefined) {
+        touchPoolSpan(
+          data.tokenPool,
+          data.tokenOffsets[strippedTid]!,
+          data.tokenOffsets[strippedTid + 1]!,
+          tokGen,
+          tokBit,
+          true,
+        );
       }
     }
-    if (tok.length >= 3) {
-      subTargets.push({ tok, tokIdx: t });
+    for (let i = 0; i < ct.singulars.length; i++) {
+      const v = ct.singulars[i]!;
+      const vTid = data.tokenIdByKey.get(v);
+      if (vTid !== undefined) {
+        touchPoolSpan(
+          data.tokenPool,
+          data.tokenOffsets[vTid]!,
+          data.tokenOffsets[vTid + 1]!,
+          tokGen,
+          tokBit,
+          true,
+        );
+      }
+      if (ct.allowSub && v.length >= 3) {
+        let lo = lowerBoundStrings(data.vocabKeys, v);
+        while (lo < data.vocabKeys.length && data.vocabKeys[lo]!.startsWith(v)) {
+          touchPoolSpan(
+            data.tokenPool,
+            data.tokenOffsets[lo]!,
+            data.tokenOffsets[lo + 1]!,
+            tokGen,
+            tokBit,
+            false,
+          );
+          lo++;
+        }
+      }
+    }
+    if (ct.allowSub) {
+      const matchedTids = findVocabIdsContaining(data, ct.tok);
+      for (let i = 0; i < matchedTids.length; i++) {
+        const tid = matchedTids[i]!;
+        touchPoolSpan(
+          data.tokenPool,
+          data.tokenOffsets[tid]!,
+          data.tokenOffsets[tid + 1]!,
+          tokGen,
+          tokBit,
+          false,
+        );
+      }
     }
   }
 
-  if (subTargets.length > 0 || prefixTargets.length > 0) {
-    for (let i = 0; i < data.vocabKeys.length; i++) {
-      const key = data.vocabKeys[i]!;
-      let list: number[] | undefined;
-      for (let j = 0; j < subTargets.length; j++) {
-        const target = subTargets[j]!;
-        if (key.includes(target.tok)) {
-          list ??= data.tokenDocs.get(key);
-          markPostingList(tokMasks[target.tokIdx]!, list);
-        }
-      }
-      for (let j = 0; j < prefixTargets.length; j++) {
-        const target = prefixTargets[j]!;
-        if (key.startsWith(target.v)) {
-          list ??= data.tokenDocs.get(key);
-          markPostingList(tokMasks[target.tokIdx]!, list);
-        }
-      }
-    }
-  }
-
-  const groupMasks = expanded.matchedGroups.map((g) => getGroupFieldMask(data, g));
-  const grpLen = groupMasks.length;
-  const unionMask = new Uint8Array(n);
-  const strictSuperMask = new Uint8Array(n);
-
-  for (let idx = 0; idx < n; idx++) {
-    let anyHit = false;
-    let allTokens = tokLen > 0;
-    for (let t = 0; t < tokLen; t++) {
-      if (tokMasks[t]![idx] === 1) anyHit = true;
-      else allTokens = false;
-    }
-    let allGroups = grpLen > 0;
+  if (grpLen > 0) {
+    const n = data.items.length;
     for (let g = 0; g < grpLen; g++) {
-      if (groupMasks[g]![idx] !== 0) anyHit = true;
-      else allGroups = false;
-    }
-    if (anyHit) {
-      unionMask[idx] = 1;
-      if (allTokens || allGroups) strictSuperMask[idx] = 1;
+      const gm = groupMasks[g]!;
+      for (let idx = 0; idx < n; idx++) {
+        if (gm[idx] !== 0 && unionStamp[idx] !== unionGen) {
+          unionStamp[idx] = unionGen;
+          strictCount[idx] = 0;
+          anyTokenBits[idx] = 0;
+          exactTokenBits[idx] = 0;
+          candList[candCount++] = idx;
+        }
+      }
     }
   }
 
-  return { unionMask, strictSuperMask, groupMasks };
+  return {
+    candCount,
+    groupMasks,
+    allTokensStrictTarget: tokLen,
+    exactTokenBits,
+    anyTokenBits,
+  };
 }
 
 const ANSWER_KEY_HEADING =
   /^(?:(?:section|part|phần)\s*5\b|(?:fifth\s+part|第五部分)\b|(?:\d+[.):]\s*)?(?:(?:section|part|phần)\s*\d*\s*[:\-–.]?\s*)?(?:(?:comprehensive|analytical|detailed)\s+)?(?:(?:reading|listening)\s+comprehension\s+)?(?:answer\s*key|answers?\s*(?:&|and)?\s*(?:explanations?|rationales?)|bảng\s*(?:tra\s*cứu\s*)?đáp\s*án|đáp\s*án(?:\s*(?:phân\s*tích|và|giải\s*thích|\())?|giải\s*thích\s*đáp\s*án|câu\s*hỏi\s*\d+\s*:\s*đáp\s*án\s*đúng|bài\s*(?:luận|viết)\s*mẫu|bài\s*mẫu(?:\s*(?:tham\s*khảo|chuẩn))?|(?:benchmark|exemplary|candidate)\s+(?:band\s*\d+\s+)?model\s+(?:essay|defense|answer|solution)|model\s*(?:defense|answer|solution)(?:\s*response)?|sample\s*(?:high-scoring\s*)?(?:answer|response)|band\s*\d+(?:\.\d+)?\s*exemplar\s+response|phân\s*tích\s*chuyên\s*gia\s*\(model\s*answer\)|(?:band\s*\d+\s+)?(?:scoring|assessment)\s*(?:rubric|key)|tiêu\s*chí\s*chấm\s*điểm|rubric|transcript\s*&\s*key)\b|(?:.*?(?:参考答案|标准答案|答案与解析|参考范文|详尽解析答案|\((?:analytical\s+answer\s+key|mcq\s+answer\s+key|model\s+answer|benchmark\s+model\s+essay)[^)]*\))))/i;
 
+const WINDOWS_PATH_RE = /[A-Za-z]:\\(?:[^\s`"'<>|)\]]+)/g;
+const HEADING_LINE_RE = /^(#{1,6})\s+(.+?)\s*$/;
+const HEADING_STRIP_RE = /[*_`]/g;
+const INLINE_CORRECT_TAG_RE = /\s*[([]\s*(?:ĐÚNG|CORRECT(?:\s+ANSWER)?)\s*[)\]]/gi;
+const EXAM_ANSWER_KEY_SINGLE_LINE_RE =
+  /^[\s>*-]*\*{0,2}(?:correct\s*answer|answer\s*key|answer|ans|solution|key|đáp\s*án(?:\s*đúng)?|lời\s*giải|正确答案|标准答案|答案)\*{0,2}\s*[:：].*$/iu;
 const EXAM_ANSWER_KEY_LINE_RE =
   /^[\s>*-]*\*{0,2}(?:correct\s*answer|answer\s*key|answer|ans|solution|key|đáp\s*án(?:\s*đúng)?|lời\s*giải|正确答案|标准答案|答案)\*{0,2}\s*[:：].*$/gimu;
+
+function isFenceLine(text: string, start: number, end: number): boolean {
+  let i = start;
+  while (i < end) {
+    const c = text.charCodeAt(i);
+    if (c === 32 || c === 9) i++;
+    else break;
+  }
+  return (
+    i + 2 < end &&
+    text.charCodeAt(i) === 96 &&
+    text.charCodeAt(i + 1) === 96 &&
+    text.charCodeAt(i + 2) === 96
+  );
+}
+
+function couldBeAnswerKeyLine(text: string, start: number, end: number): boolean {
+  let i = start;
+  while (i < end) {
+    const c = text.charCodeAt(i);
+    if (c === 32 || c === 9 || c === 62 || c === 42 || c === 45) i++;
+    else break;
+  }
+  if (i >= end) return false;
+  const c = text.charCodeAt(i);
+  return (
+    c === 99 ||
+    c === 67 ||
+    c === 97 ||
+    c === 65 ||
+    c === 115 ||
+    c === 83 ||
+    c === 107 ||
+    c === 75 ||
+    c === 273 ||
+    c === 272 ||
+    c === 108 ||
+    c === 76 ||
+    c === 27491 ||
+    c === 26631 ||
+    c === 31572
+  );
+}
+
+function lineHasColon(text: string, start: number, end: number): boolean {
+  for (let i = start; i < end; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 58 || c === 65306) return true;
+  }
+  return false;
+}
 
 export function sanitizeVaultMarkdown(
   markdown: string,
   category: string,
 ): string {
-  const scrubbedPaths = markdown.replace(
-    /[A-Za-z]:\\(?:[^\s`"'<>|)\]]+)/g,
-    "[redacted-path]",
-  );
+  const scrubbedPaths = markdown.includes(":\\")
+    ? markdown.replace(WINDOWS_PATH_RE, "[redacted-path]")
+    : markdown;
   if (category !== "exam-testbank") return scrubbedPaths;
 
-  const lines = scrubbedPaths.split(/\r?\n/);
-  const filtered: string[] = [];
+  const normalized = scrubbedPaths.includes("\r")
+    ? scrubbedPaths.replace(/\r\n?/g, "\n")
+    : scrubbedPaths;
+  const chunks: string[] = [];
+  let chunkStart = 0;
   let skipHeadingLevel = 0;
   let inCodeFence = false;
-  for (const line of lines) {
-    if (/^\s*```/.test(line)) inCodeFence = !inCodeFence;
-    if (!inCodeFence) {
-      const heading = /^(#{1,6})\s+(.+?)\s*$/.exec(line);
+  let pos = 0;
+  const len = normalized.length;
+
+  while (pos <= len) {
+    let nl = normalized.indexOf("\n", pos);
+    if (nl === -1) nl = len;
+    const nextPos = nl < len ? nl + 1 : len + 1;
+
+    if (isFenceLine(normalized, pos, nl)) {
+      inCodeFence = !inCodeFence;
+    }
+
+    let dropLine = skipHeadingLevel > 0;
+    let replaceLine = false;
+
+    if (!inCodeFence && pos < nl && normalized.charCodeAt(pos) === 35) {
+      const line = normalized.slice(pos, nl);
+      const heading = HEADING_LINE_RE.exec(line);
       if (heading) {
         const level = heading[1]!.length;
-        const headingText = heading[2]!.replace(/[*_`]/g, "").trim();
+        const headingText = heading[2]!.replace(HEADING_STRIP_RE, "").trim();
         if (skipHeadingLevel > 0 && level <= skipHeadingLevel) {
           skipHeadingLevel = 0;
+          dropLine = false;
         }
         if (skipHeadingLevel === 0 && ANSWER_KEY_HEADING.test(headingText)) {
           skipHeadingLevel = level;
-          continue;
+          dropLine = true;
         }
       }
     }
-    if (skipHeadingLevel > 0) continue;
-    filtered.push(line);
+
+    if (!dropLine && couldBeAnswerKeyLine(normalized, pos, nl) && lineHasColon(normalized, pos, nl)) {
+      const line = normalized.slice(pos, nl);
+      if (EXAM_ANSWER_KEY_SINGLE_LINE_RE.test(line)) {
+        replaceLine = true;
+      }
+    }
+
+    if (dropLine || replaceLine) {
+      if (pos > chunkStart) {
+        chunks.push(normalized.slice(chunkStart, pos));
+      }
+      if (replaceLine) {
+        chunks.push(nl < len ? "[Redacted Answer Key]\n" : "[Redacted Answer Key]");
+      }
+      chunkStart = nextPos;
+    }
+
+    if (nl === len) break;
+    pos = nl + 1;
   }
-  return filtered
-    .join("\n")
-    .replace(EXAM_ANSWER_KEY_LINE_RE, "[Redacted Answer Key]")
-    .replace(/\s*[([]\s*(?:ĐÚNG|CORRECT(?:\s+ANSWER)?)\s*[)\]]/gi, "")
-    .trim();
+
+  if (chunkStart <= len) {
+    chunks.push(normalized.slice(chunkStart));
+  }
+
+  let joined = chunks.length === 1 ? chunks[0]! : chunks.join("");
+  if (joined.endsWith("\n") && !normalized.endsWith("\n")) {
+    joined = joined.slice(0, -1);
+  }
+  const stripped =
+    joined.includes("(") || joined.includes("[")
+      ? joined.replace(INLINE_CORRECT_TAG_RE, "")
+      : joined;
+  return stripped.trim();
 }
 const invalid = () =>
   new AppError(400, "INVALID_INPUT", "Bộ lọc kho học liệu không hợp lệ.");
@@ -755,11 +1497,122 @@ function computeVaultFacetsFromBits(
   };
 }
 
+function sliceLineRange(text: string, startLine: number, endLine: number): string {
+  const targetStart = Math.max(1, startLine);
+  const targetEnd = Math.max(targetStart, endLine);
+  const len = text.length;
+  let lineNo = 1;
+  let pos = 0;
+  let startOffset = -1;
+  let endOffset = len;
+
+  if (targetStart === 1) startOffset = 0;
+
+  while (pos <= len) {
+    const nl = text.indexOf("\n", pos);
+    if (lineNo === targetEnd) {
+      endOffset = nl === -1 ? len : nl;
+      break;
+    }
+    if (nl === -1) break;
+    pos = nl + 1;
+    lineNo++;
+    if (lineNo === targetStart) {
+      startOffset = pos;
+    }
+  }
+
+  if (startOffset === -1 || startOffset >= endOffset) return "";
+  return text.slice(startOffset, endOffset).trim();
+}
+
+function makeIndexedCatalog(
+  schemaVersion: 1,
+  revision: string,
+  items: VaultResource[],
+  normPrimary: string[],
+  normSecondary: string[],
+  normTags: string[],
+  vocabKeys: string[],
+  tokenIdByKey: Map<string, number>,
+  tokenOffsets: Int32Array,
+  tokenPool: Int32Array,
+  cjkKeys: string[],
+  cjkIdByChar: Map<string, number>,
+  cjkOffsets: Int32Array,
+  cjkPool: Int32Array,
+  defaultFacets: VaultPage["facets"],
+): IndexedCatalog {
+  const n = items.length;
+  const byId = new Map<string, VaultResource>();
+  for (let i = 0; i < n; i++) {
+    const it = items[i]!;
+    byId.set(it.id, it);
+  }
+  const bits = buildFacetBitArrays(items);
+  return {
+    schemaVersion,
+    revision,
+    items,
+    byId,
+    normPrimary,
+    normSecondary,
+    normTags,
+    ...bits,
+    vocabKeys,
+    tokenIdByKey,
+    tokenOffsets,
+    tokenPool,
+    cjkKeys,
+    cjkIdByChar,
+    cjkOffsets,
+    cjkPool,
+    trigramIndex: null,
+    groupFieldMaskCache: new Map<NormalizedGroup, Uint8Array>(),
+    searchCache: new Map<string, CachedSearchResult>(),
+    defaultFacets,
+    scratchStamp: new Uint32Array(n),
+    scratchGen: 0,
+    scratchUnionStamp: new Uint32Array(n),
+    scratchUnionGen: 0,
+    scratchStrictCount: new Uint16Array(n),
+    scratchCandList: new Int32Array(n),
+    scratchStrictPacked: new Float64Array(n),
+    scratchFallbackPacked: new Float64Array(n),
+    scratchExactBits: new Uint32Array(n),
+    scratchAnyBits: new Uint32Array(n),
+    scratchGroupBits: [],
+  };
+}
+
+export function resolveDefaultVaultDir(
+  moduleUrl: string | URL = import.meta.url,
+  cwd = process.cwd(),
+  envDir = process.env.POLYGLOT_VAULT_DIR,
+): string {
+  const configured = envDir?.trim();
+  if (configured) return configured;
+  const candidates = [
+    fileURLToPath(new URL("../../data/vault/", moduleUrl)),
+    fileURLToPath(new URL("../../../data/vault/", moduleUrl)),
+    join(cwd, "data", "vault"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(join(candidate, "catalog.json"))) return candidate;
+  }
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return candidates[0]!;
+}
+
 export function createVaultStore({
-  root = fileURLToPath(new URL("../../data/vault/", import.meta.url)),
+  root = resolveDefaultVaultDir(),
 } = {}) {
   let pending: Promise<IndexedCatalog> | undefined;
-  const markdownCache = new Map<string, string>();
+  const markdownCache = new Map<string, { value: string; bytes: number }>();
+  let markdownCacheBytes = 0;
+
   async function catalog() {
     pending ??= (async (): Promise<IndexedCatalog> => {
       const catPath = join(root, "catalog.json");
@@ -771,52 +1624,71 @@ export function createVaultStore({
       if (useDiskCache) {
         try {
           const cachedRaw = await readFile(cachePath, "utf8");
-          const cached = JSON.parse(cachedRaw) as Partial<DiskIndexPayload>;
+          const env = JSON.parse(cachedRaw) as Partial<DiskIndexEnvelope>;
           if (
-            cached.formatVersion === INDEX_CACHE_FORMAT &&
-            cached.catalogSize === catStat.size &&
-            cached.catalogMtimeMs === catalogMtimeMs &&
-            cached.schemaVersion === 1 &&
-            typeof cached.revision === "string" &&
-            /^[a-f0-9]{64}$/.test(cached.revision) &&
-            Array.isArray(cached.items) &&
-            Array.isArray(cached.normPrimary) &&
-            Array.isArray(cached.normSecondary) &&
-            Array.isArray(cached.normTags) &&
-            cached.items.length === cached.normPrimary.length &&
-            cached.items.length === cached.normSecondary.length &&
-            cached.items.length === cached.normTags.length &&
-            Array.isArray(cached.tokenDocs) &&
-            Array.isArray(cached.cjkCharDocs) &&
-            cached.defaultFacets
+            env.formatVersion === INDEX_CACHE_FORMAT &&
+            env.catalogSize === catStat.size &&
+            env.catalogMtimeMs === catalogMtimeMs &&
+            env.schemaVersion === 1 &&
+            typeof env.revision === "string" &&
+            /^[a-f0-9]{64}$/.test(env.revision) &&
+            env.payloadEncoding === "deflate-bin-v4" &&
+            typeof env.payload === "string" &&
+            env.defaultFacets
           ) {
-            const byId = new Map<string, VaultResource>();
-            for (let i = 0; i < cached.items.length; i++) {
-              const it = cached.items[i]!;
-              byId.set(it.id, it);
+            const inflated = inflateSync(Buffer.from(env.payload, "base64"));
+            const sections = unpackBinarySections(inflated);
+            if (sections.length === 7) {
+              const itemsBlock = JSON.parse(
+                sections[0]!.toString("utf8"),
+              ) as CompactItemsBlock;
+              const items = unpackItemsCompact(itemsBlock);
+              const normPrimary =
+                items.length > 0 ? sections[1]!.toString("utf8").split("\n") : [];
+              const normSecondary =
+                items.length > 0 ? sections[2]!.toString("utf8").split("\n") : [];
+              const vocabStr = sections[3]!.toString("utf8");
+              const vocabKeys = vocabStr.length > 0 ? vocabStr.split("\n") : [];
+              const tokenDecoded = decodeDeltaVarints(sections[4]!);
+              const cjkStr = sections[5]!.toString("utf8");
+              const cjkKeys = cjkStr.length > 0 ? cjkStr.split("\n") : [];
+              const cjkDecoded = decodeDeltaVarints(sections[6]!);
+              if (
+                items.length === normPrimary.length &&
+                items.length === normSecondary.length &&
+                vocabKeys.length === tokenDecoded.offsets.length - 1 &&
+                cjkKeys.length === cjkDecoded.offsets.length - 1
+              ) {
+                const tokenIdByKey = new Map<string, number>();
+                for (let i = 0; i < vocabKeys.length; i++) {
+                  tokenIdByKey.set(vocabKeys[i]!, i);
+                }
+                const cjkIdByChar = new Map<string, number>();
+                for (let i = 0; i < cjkKeys.length; i++) {
+                  cjkIdByChar.set(cjkKeys[i]!, i);
+                }
+                const normTags = buildNormTagsInterned(items);
+                return makeIndexedCatalog(
+                  1,
+                  env.revision,
+                  items,
+                  normPrimary,
+                  normSecondary,
+                  normTags,
+                  vocabKeys,
+                  tokenIdByKey,
+                  tokenDecoded.offsets,
+                  tokenDecoded.pool,
+                  cjkKeys,
+                  cjkIdByChar,
+                  cjkDecoded.offsets,
+                  cjkDecoded.pool,
+                  env.defaultFacets,
+                );
+              }
             }
-            const tokenDocs = new Map<string, number[]>(cached.tokenDocs);
-            const cjkCharDocs = new Map<string, number[]>(cached.cjkCharDocs);
-            const bits = buildFacetBitArrays(cached.items);
-            return {
-              schemaVersion: 1,
-              revision: cached.revision,
-              items: cached.items,
-              byId,
-              normPrimary: cached.normPrimary,
-              normSecondary: cached.normSecondary,
-              normTags: cached.normTags,
-              ...bits,
-              tokenDocs,
-              cjkCharDocs,
-              vocabKeys: Array.from(tokenDocs.keys()),
-              groupFieldMaskCache: new Map<NormalizedGroup, Uint8Array>(),
-              searchCache: new Map<string, CachedSearchResult>(),
-              defaultFacets: cached.defaultFacets,
-            };
           }
         } catch {
-          // Cache miss or corrupt cache -> rebuild cleanly from catalog.json
         }
       }
 
@@ -838,10 +1710,8 @@ export function createVaultStore({
         throw unavailable();
 
       const items: VaultResource[] = [];
-      const byId = new Map<string, VaultResource>();
       const normPrimary: string[] = [];
       const normSecondary: string[] = [];
-      const normTags: string[] = [];
       const tokenDocs = new Map<string, number[]>();
       const cjkCharDocs = new Map<string, number[]>();
 
@@ -888,36 +1758,22 @@ export function createVaultStore({
         const docIdx = items.length;
         const pNorm = normalizeSearchText(resource.title);
         const sNorm = normalizeSearchText(searchText);
-        const langWords =
-          resource.language === "en"
-            ? ["english"]
-            : resource.language === "zh"
-              ? ["chinese", "mandarin"]
-              : resource.language === "vi"
-                ? ["vietnamese"]
-                : ["trilingual", "english", "chinese", "vietnamese"];
-        const tNorm = [
-          resource.language,
-          ...langWords,
-          resource.category,
-          ...resource.levels,
-          ...resource.skillTags,
-        ]
-          .map(normalizeSearchText)
-          .filter(Boolean)
-          .join(" ");
 
         items.push(resource);
-        byId.set(resource.id, resource);
         normPrimary.push(pNorm);
         normSecondary.push(sNorm);
-        normTags.push(tNorm);
 
         indexFieldTokensAndHanzi(pNorm, docIdx, tokenDocs, cjkCharDocs);
         indexFieldTokensAndHanzi(sNorm, docIdx, tokenDocs, cjkCharDocs);
-        indexFieldTokensAndHanzi(tNorm, docIdx, tokenDocs, cjkCharDocs);
       }
 
+      const normTags = buildNormTagsInterned(items);
+      for (let docIdx = 0; docIdx < normTags.length; docIdx++) {
+        indexFieldTokensAndHanzi(normTags[docIdx]!, docIdx, tokenDocs, cjkCharDocs);
+      }
+
+      const flatTokens = buildFlatPostingsFromMap(tokenDocs, true);
+      const flatCjk = buildFlatPostingsFromMap(cjkCharDocs, false);
       const bits = buildFacetBitArrays(items);
       const defaultFacets = computeVaultFacetsFromBits(
         bits.langBits,
@@ -927,45 +1783,51 @@ export function createVaultStore({
       );
 
       if (useDiskCache && items.length >= 200) {
-        const payload: DiskIndexPayload = {
+        const rawBinary = packBinarySections([
+          Buffer.from(JSON.stringify(packItemsCompact(items)), "utf8"),
+          Buffer.from(normPrimary.join("\n"), "utf8"),
+          Buffer.from(normSecondary.join("\n"), "utf8"),
+          Buffer.from(flatTokens.keys.join("\n"), "utf8"),
+          encodeDeltaVarints(flatTokens.offsets, flatTokens.pool),
+          Buffer.from(flatCjk.keys.join("\n"), "utf8"),
+          encodeDeltaVarints(flatCjk.offsets, flatCjk.pool),
+        ]);
+        const compressed = deflateSync(rawBinary, { level: 1 });
+        const envelope: DiskIndexEnvelope = {
           formatVersion: INDEX_CACHE_FORMAT,
           catalogSize: catStat.size,
           catalogMtimeMs,
           schemaVersion: 1,
           revision: data.revision,
-          items,
-          normPrimary,
-          normSecondary,
-          normTags,
-          tokenDocs: Array.from(tokenDocs.entries()),
-          cjkCharDocs: Array.from(cjkCharDocs.entries()),
           defaultFacets,
+          payloadEncoding: "deflate-bin-v4",
+          payload: compressed.toString("base64"),
         };
         const tmpPath = `${cachePath}.tmp.${process.pid}`;
         try {
-          await writeFile(tmpPath, JSON.stringify(payload), "utf8");
+          await writeFile(tmpPath, JSON.stringify(envelope), "utf8");
           await rename(tmpPath, cachePath);
         } catch {
-          // Best-effort cache write; ignore read-only environments
         }
       }
 
-      return {
-        schemaVersion: data.schemaVersion,
-        revision: data.revision,
+      return makeIndexedCatalog(
+        data.schemaVersion,
+        data.revision,
         items,
-        byId,
         normPrimary,
         normSecondary,
         normTags,
-        ...bits,
-        tokenDocs,
-        cjkCharDocs,
-        vocabKeys: Array.from(tokenDocs.keys()),
-        groupFieldMaskCache: new Map<NormalizedGroup, Uint8Array>(),
-        searchCache: new Map<string, CachedSearchResult>(),
+        flatTokens.keys,
+        flatTokens.idByKey,
+        flatTokens.offsets,
+        flatTokens.pool,
+        flatCjk.keys,
+        flatCjk.idByKey,
+        flatCjk.offsets,
+        flatCjk.pool,
         defaultFacets,
-      };
+      );
     })().catch(() => {
       pending = undefined;
       throw unavailable();
@@ -1060,47 +1922,137 @@ export function createVaultStore({
           }
           resultIndices = Int32Array.from(idxBuf);
         } else {
-          const { unionMask, strictSuperMask, groupMasks } = buildCandidateMasks(
+          const compiledTokens = compileQueryTokens(expanded.literalTokens);
+          const {
+            candCount,
+            groupMasks,
+            allTokensStrictTarget,
+            exactTokenBits,
+            anyTokenBits,
+          } = collectCandidates(
             data,
             expanded,
+            compiledTokens,
           );
-          const groupBitsBuf = new Array<number>(groupMasks.length);
-          const tagsBuf = [""];
-          const docBuf = { primary: "", secondary: "", tags: tagsBuf };
-          const scoreDoc = (idx: number) => {
-            for (let g = 0; g < groupMasks.length; g++) {
-              groupBitsBuf[g] = groupMasks[g]![idx]!;
+          const tokLen = compiledTokens.length;
+          const allTokensExactMask = tokLen > 0 && tokLen <= 31 ? (1 << tokLen) - 1 : 0;
+          const grpLen = groupMasks.length;
+          const normQuery = expanded.normalizedQuery;
+          const normPrimary = data.normPrimary;
+          const normSecondary = data.normSecondary;
+          const normTags = data.normTags;
+          const candList = data.scratchCandList;
+          const strictCountArr = data.scratchStrictCount;
+          const strictPacked = data.scratchStrictPacked;
+          const fallbackPacked = data.scratchFallbackPacked;
+          const stride = nTotal < PACKED_IDX_STRIDE ? PACKED_IDX_STRIDE : nTotal + 1;
+          let strictLen = 0;
+          let fallbackLen = 0;
+
+          const scoreDocInline = (idx: number): number => {
+            const pNorm = normPrimary[idx]!;
+            const sNorm = normSecondary[idx]!;
+            const tNorm = normTags[idx]!;
+            const eBits = exactTokenBits[idx]!;
+            const aBits = anyTokenBits[idx]!;
+            let score = 0;
+            const canExactPhrase =
+              allTokensExactMask === 0 || (eBits & allTokensExactMask) === allTokensExactMask;
+            if (canExactPhrase) {
+              if (hasWholePhrase(pNorm, normQuery)) {
+                score += 120;
+              } else if (hasWholePhrase(sNorm, normQuery) || hasWholePhrase(tNorm, normQuery)) {
+                score += 60;
+              }
             }
-            docBuf.primary = data.normPrimary[idx]!;
-            docBuf.secondary = data.normSecondary[idx]!;
-            tagsBuf[0] = data.normTags[idx]!;
-            return scoreMultilingualMatch(expanded, docBuf, true, groupBitsBuf);
+            let literalMatched = 0;
+            for (let t = 0; t < tokLen; t++) {
+              const bit = t < 31 ? 1 << t : 0;
+              if (bit !== 0 && (aBits & bit) === 0) continue;
+              const ct = compiledTokens[t]!;
+              const canExact = bit === 0 || (eBits & bit) !== 0;
+              const pHit = fieldHasCompiledToken(pNorm, ct, canExact);
+              const tHit = fieldHasCompiledToken(tNorm, ct, canExact);
+              const sHit = fieldHasCompiledToken(sNorm, ct, canExact);
+              if (pHit === 2) score += 26;
+              else if (pHit === 1) score += 14;
+              if (tHit === 2) score += 16;
+              else if (tHit === 1) score += 8;
+              if (sHit === 2) score += 12;
+              else if (sHit === 1) score += 6;
+              if ((pHit | tHit | sHit) !== 0) literalMatched++;
+            }
+            let matchedGroups = 0;
+            for (let g = 0; g < grpLen; g++) {
+              const bits = groupMasks[g]![idx]!;
+              if (bits !== 0) {
+                if ((bits & 1) !== 0) score += 42;
+                if ((bits & 2) !== 0) score += 26;
+                if ((bits & 4) !== 0) score += 20;
+                matchedGroups++;
+              }
+            }
+            const isStrict =
+              (tokLen > 0 && literalMatched === tokLen) ||
+              (grpLen > 0 && matchedGroups === grpLen);
+            if (isStrict && score > 0) {
+              return -(score + 50);
+            }
+            return score;
           };
 
-          const strictHits: { idx: number; score: number }[] = [];
-          const fallbackScored: { idx: number; score: number }[] = [];
-
-          for (let idx = 0; idx < nTotal; idx++) {
-            if (strictSuperMask[idx] !== 1 || !matchesIdx(idx)) continue;
-            const m = scoreDoc(idx);
-            if (m.score > 0) {
-              if (m.strictMatch) strictHits.push({ idx, score: m.score });
-              else fallbackScored.push({ idx, score: m.score });
+          for (let c = 0; c < candCount; c++) {
+            const idx = candList[c]!;
+            if (!matchesIdx(idx)) continue;
+            let mayBeStrict = allTokensStrictTarget > 0 && strictCountArr[idx] === allTokensStrictTarget;
+            if (!mayBeStrict && grpLen > 0) {
+              mayBeStrict = true;
+              for (let g = 0; g < grpLen; g++) {
+                if (groupMasks[g]![idx] === 0) {
+                  mayBeStrict = false;
+                  break;
+                }
+              }
+            }
+            if (!mayBeStrict) continue;
+            const res = scoreDocInline(idx);
+            if (res < 0) {
+              const sc = -res;
+              strictPacked[strictLen++] = (PACKED_SCORE_OFFSET - sc) * stride + idx;
+            } else if (res > 0) {
+              fallbackPacked[fallbackLen++] = (PACKED_SCORE_OFFSET - res) * stride + idx;
             }
           }
 
-          if (strictHits.length === 0) {
-            for (let idx = 0; idx < nTotal; idx++) {
-              if (unionMask[idx] !== 1 || strictSuperMask[idx] === 1 || !matchesIdx(idx)) continue;
-              const m = scoreDoc(idx);
-              if (m.score > 0) fallbackScored.push({ idx, score: m.score });
+          if (strictLen === 0) {
+            for (let c = 0; c < candCount; c++) {
+              const idx = candList[c]!;
+              if (!matchesIdx(idx)) continue;
+              let mayBeStrict = allTokensStrictTarget > 0 && strictCountArr[idx] === allTokensStrictTarget;
+              if (!mayBeStrict && grpLen > 0) {
+                mayBeStrict = true;
+                for (let g = 0; g < grpLen; g++) {
+                  if (groupMasks[g]![idx] === 0) {
+                    mayBeStrict = false;
+                    break;
+                  }
+                }
+              }
+              if (mayBeStrict) continue;
+              const res = scoreDocInline(idx);
+              if (res > 0) {
+                fallbackPacked[fallbackLen++] = (PACKED_SCORE_OFFSET - res) * stride + idx;
+              }
             }
           }
 
-          const pool = strictHits.length > 0 ? strictHits : fallbackScored;
-          pool.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
-          resultIndices = new Int32Array(pool.length);
-          for (let i = 0; i < pool.length; i++) resultIndices[i] = pool[i]!.idx;
+          const outLen = strictLen > 0 ? strictLen : fallbackLen;
+          const poolView = (strictLen > 0 ? strictPacked : fallbackPacked).subarray(0, outLen);
+          poolView.sort();
+          resultIndices = new Int32Array(outLen);
+          for (let i = 0; i < outLen; i++) {
+            resultIndices[i] = poolView[i]! % stride;
+          }
         }
 
         const facets = isUnfilteredDefault
@@ -1142,33 +2094,45 @@ export function createVaultStore({
       const data = await catalog(),
         item = data.byId.get(id);
       if (!item) throw missing();
-      const cacheKey = `${id}:${item.sourceHash}:${item.startLine}:${item.endLine}:${item.category}`;
-      let sanitized = markdownCache.get(cacheKey);
-      if (sanitized !== undefined) {
+      const docPath = join(root, "documents", `${item.sourceHash}.md`);
+      let mtimeMs: number;
+      try {
+        const docStat = await stat(docPath);
+        mtimeMs = Math.trunc(docStat.mtimeMs);
+      } catch {
+        throw unavailable();
+      }
+      const cacheKey = `${id}:${item.sourceHash}:${mtimeMs}:${item.startLine}:${item.endLine}:${item.category}`;
+      const hit = markdownCache.get(cacheKey);
+      let sanitized: string;
+      if (hit !== undefined) {
         markdownCache.delete(cacheKey);
-        markdownCache.set(cacheKey, sanitized);
+        markdownCache.set(cacheKey, hit);
+        sanitized = hit.value;
       } else {
         let markdown: string;
         try {
-          markdown = (
-            await readFile(
-              join(root, "documents", `${item.sourceHash}.md`),
-              "utf8",
-            )
-          )
-            .split("\n")
-            .slice(item.startLine - 1, item.endLine)
-            .join("\n")
-            .trim();
+          const rawFile = await readFile(docPath, "utf8");
+          markdown = sliceLineRange(rawFile, item.startLine, item.endLine);
         } catch {
           throw unavailable();
         }
         sanitized = sanitizeVaultMarkdown(markdown, item.category);
-        if (markdownCache.size >= 128) {
-          const oldest = markdownCache.keys().next().value;
-          if (oldest !== undefined) markdownCache.delete(oldest);
+        const entryBytes = sanitized.length * 2;
+        if (entryBytes <= DETAIL_CACHE_MAX_BYTES) {
+          while (
+            markdownCache.size >= DETAIL_CACHE_MAX_ENTRIES ||
+            markdownCacheBytes + entryBytes > DETAIL_CACHE_MAX_BYTES
+          ) {
+            const oldestKey = markdownCache.keys().next().value;
+            if (oldestKey === undefined) break;
+            const oldest = markdownCache.get(oldestKey);
+            markdownCache.delete(oldestKey);
+            if (oldest) markdownCacheBytes = Math.max(0, markdownCacheBytes - oldest.bytes);
+          }
+          markdownCache.set(cacheKey, { value: sanitized, bytes: entryBytes });
+          markdownCacheBytes += entryBytes;
         }
-        markdownCache.set(cacheKey, sanitized);
       }
       return {
         ...publicResource(item),

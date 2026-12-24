@@ -270,6 +270,13 @@ export async function createLearningRepository(
     enabled: false,
   },
 ) {
+  const readClient: SqlClient = {
+    query: <T = Record<string, unknown>>(sql: string, parameters?: unknown[]) =>
+      typeof db.queryRead === "function"
+        ? db.queryRead<T>(sql, parameters)
+        : db.query<T>(sql, parameters),
+    exec: (sql: string) => db.exec(sql),
+  };
   const lessonSearchCache = new Map<
     string,
     {
@@ -947,8 +954,12 @@ export async function createLearningRepository(
     },
     async catalog(principal?: Principal) {
       const checkpoints = await checkpointRepository();
+      const runRead: Database["query"] = (sql, parameters) =>
+        typeof db.queryRead === "function"
+          ? db.queryRead(sql, parameters)
+          : db.query(sql, parameters);
       return (
-        await db.query<{ content: Course }>(
+        await runRead<{ content: Course }>(
           `
         SELECT r.course AS content FROM curriculum_heads h
         LEFT JOIN enrollments e ON e.course_id=h.course_id AND e.user_id=$1
@@ -968,13 +979,13 @@ export async function createLearningRepository(
     async course(id: string, principal?: Principal) {
       await ensureVaultLessons();
       const checkpoints = await checkpointRepository();
-      const release = await effectiveRelease(db, id, principal?.userId);
+      const release = await effectiveRelease(readClient, id, principal?.userId);
       if (!release)
         throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
       const [units, supplemental, access] = await Promise.all([
-        releaseLessons(db, release.id),
-        supplementalLessons(db, id, 1, 8, principal?.userId),
-        courseAccessState(db, principal?.userId, id),
+        releaseLessons(readClient, release.id),
+        supplementalLessons(readClient, id, 1, 8, principal?.userId),
+        courseAccessState(readClient, principal?.userId, id),
       ]);
       return {
         ...release.course,
@@ -1223,7 +1234,8 @@ export async function createLearningRepository(
       };
     },
     async lesson(id: string, principal?: Principal) {
-      return publicLesson(await getLesson(id, principal));
+      await ensureVaultLessons();
+      return publicLesson(await getLesson(id, principal, readClient));
     },
     async supplementalLessons(
       id: string,
@@ -1314,7 +1326,7 @@ export async function createLearningRepository(
     },
     async enrollments(principal: Principal) {
       return (
-        await db.query<EnrollmentRow>(
+        await readClient.query<EnrollmentRow>(
           `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at`,
           [principal.userId],
         )
@@ -1357,7 +1369,7 @@ export async function createLearningRepository(
       updatedAt: string | null;
     }> {
       const row = (
-        await db.query<{ onboarding_mode: string; updated_at: Date }>(
+        await readClient.query<{ onboarding_mode: string; updated_at: Date }>(
           "SELECT onboarding_mode, updated_at FROM learning_adaptive_preferences WHERE user_id=$1",
           [principal.userId],
         )
@@ -1453,43 +1465,62 @@ export async function createLearningRepository(
       retakeOf?: string,
     ) {
       const course = await getCourse(courseId);
-      return db.transaction(async (tx) => {
-        await ownedEnrollment(tx, principal.userId, courseId);
-        const active = await activeAttempt(principal, { courseId }, tx);
-        if (active) return { attempt: active, preview: null };
-        const completed = (
-          await tx.query<AttemptRow & { result: Grade }>(
-            `SELECT a.*,r.result FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id WHERE a.user_id=$1 AND a.course_id=$2 AND a.mode='placement' ORDER BY a.created_at DESC,a.id DESC LIMIT 1`,
-            [principal.userId, courseId],
-          )
-        ).rows[0];
-        if (completed && retakeOf !== completed.id)
-          return {
-            attempt: {
-              ...attemptView(completed),
-              state: "submitted" as const,
-              result: completed.result,
-            },
-            preview: null,
-          };
-        if (retakeOf && !completed)
-          throw new AppError(
-            409,
-            "RETAKE_UNAVAILABLE",
-            "Hãy hoàn tất đầu vào trước khi làm lại.",
-          );
-        const snapshot = await selectedPlacement(
-          tx,
-          principal,
-          courseId,
-          course,
-          retakeOf,
-        );
+      const runRead: Database["query"] = (sql, parameters) =>
+        typeof db.queryRead === "function"
+          ? db.queryRead(sql, parameters)
+          : db.query(sql, parameters);
+      const readClient: SqlClient = {
+        query: runRead,
+        exec: db.exec.bind(db),
+      };
+      await ownedEnrollment(readClient, principal.userId, courseId);
+      const activeRow = (
+        await runRead<AttemptRow & { expired: boolean }>(
+          "SELECT *, (expires_at <= clock_timestamp()) AS expired FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND submitted_at IS NULL AND cancelled_at IS NULL AND mode='placement' ORDER BY created_at DESC,id DESC LIMIT 1",
+          [principal.userId, courseId],
+        )
+      ).rows[0];
+      if (activeRow) {
         return {
-          attempt: null,
-          preview: placementPreview(principal, courseId, snapshot, retakeOf),
+          attempt: attemptView(activeRow),
+          preview: null,
+          attemptExpired: Boolean(activeRow.expired),
         };
-      });
+      }
+      const completed = (
+        await runRead<AttemptRow & { result: Grade }>(
+          `SELECT a.*,r.result FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id WHERE a.user_id=$1 AND a.course_id=$2 AND a.mode='placement' ORDER BY a.created_at DESC,a.id DESC LIMIT 1`,
+          [principal.userId, courseId],
+        )
+      ).rows[0];
+      if (completed && retakeOf !== completed.id)
+        return {
+          attempt: {
+            ...attemptView(completed),
+            state: "submitted" as const,
+            result: completed.result,
+          },
+          preview: null,
+          attemptExpired: false,
+        };
+      if (retakeOf && !completed)
+        throw new AppError(
+          409,
+          "RETAKE_UNAVAILABLE",
+          "Hãy hoàn tất đầu vào trước khi làm lại.",
+        );
+      const snapshot = await selectedPlacement(
+        readClient,
+        principal,
+        courseId,
+        course,
+        retakeOf,
+      );
+      return {
+        attempt: null,
+        preview: placementPreview(principal, courseId, snapshot, retakeOf),
+        attemptExpired: false,
+      };
     },
     async issuePlacement(
       principal: Principal,
@@ -1990,37 +2021,44 @@ export async function createLearningRepository(
     },
     async review(principal: Principal) {
       const rows = (
-        await db.query<{
+        await readClient.query<{
           id: string;
           course_id: string;
           lesson_id: string;
           question_id: string;
           mistakes: number;
           due_at: Date;
-          content: ContentLesson;
+          title: ContentLesson["title"];
+          question: ContentLesson["questions"][number] | null;
         }>(
-          `SELECT r.*,l.content FROM review_items r JOIN lessons l ON l.id=r.lesson_id WHERE r.user_id=$1 AND r.due_at<=now() ORDER BY r.due_at LIMIT 50`,
+          `SELECT r.id,r.course_id,r.lesson_id,r.question_id,r.mistakes,r.due_at,l.content->'title' AS title,q.question
+           FROM review_items r
+           JOIN lessons l ON l.id=r.lesson_id
+           LEFT JOIN LATERAL (
+             SELECT q AS question
+             FROM jsonb_array_elements(l.content->'questions') q
+             WHERE q->>'id'=r.question_id
+             LIMIT 1
+           ) q ON true
+           WHERE r.user_id=$1 AND r.due_at<=now()
+           ORDER BY r.due_at
+           LIMIT 50`,
           [principal.userId],
         )
       ).rows;
-      return rows.map((row) => {
-        const q = row.content.questions.find(
-          (question) => question.id === row.question_id,
-        );
-        return {
-          id: row.id,
-          courseId: row.course_id,
-          lessonId: row.lesson_id,
-          mistakes: row.mistakes,
-          dueAt: new Date(row.due_at).toISOString(),
-          title: row.content.title,
-          question: q ? publicQuestion(q) : undefined,
-        };
-      });
+      return rows.map((row) => ({
+        id: row.id,
+        courseId: row.course_id,
+        lessonId: row.lesson_id,
+        mistakes: row.mistakes,
+        dueAt: new Date(row.due_at).toISOString(),
+        title: row.title,
+        question: row.question ? publicQuestion(row.question) : undefined,
+      }));
     },
     async history(principal: Principal) {
       const rows = (
-        await db.query<{
+        await readClient.query<{
           id: string;
           mode: string;
           lesson_title: ContentLesson["title"] | null;
@@ -2034,7 +2072,7 @@ export async function createLearningRepository(
           `SELECT a.id,a.mode,a.content->'title' AS lesson_title,CASE WHEN a.content ? 'version' THEN (a.content->>'version')::integer ELSE NULL END AS lesson_version,a.course_id,a.language,r.result,r.created_at,cr.course->'title' AS checkpoint_title
            FROM learning_results r JOIN learning_attempts a ON a.id=r.attempt_id
            LEFT JOIN curriculum_releases cr ON cr.id=(r.result#>>'{checkpoint,releaseId}')::uuid
-           WHERE r.user_id=$1 ORDER BY r.created_at DESC,a.id DESC LIMIT 50`,
+           WHERE r.user_id=$1 ORDER BY r.created_at DESC,r.attempt_id DESC LIMIT 50`,
           [principal.userId],
         )
       ).rows;
@@ -2061,27 +2099,27 @@ export async function createLearningRepository(
     async dashboard(principal: Principal) {
       const hasSrs = await hasMigration(db, "learning-srs-perf-001");
       const [enrollmentRows, activities, calendar, due, dueSrs] = await Promise.all([
-        db
+        readClient
           .query<EnrollmentRow>(
             `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at`,
             [principal.userId],
           )
           .then((r) => r.rows),
-        db
+        readClient
           .query<{ count: string }>(
             "SELECT count(*)::text AS count FROM activity_events WHERE user_id=$1",
             [principal.userId],
           )
           .then((r) => r.rows[0]!.count),
         streakCalendar(db, principal),
-        db
+        readClient
           .query<{ count: string }>(
             "SELECT count(*)::text AS count FROM review_items WHERE user_id=$1 AND due_at<=now()",
             [principal.userId],
           )
           .then((r) => Number(r.rows[0]!.count)),
         hasSrs
-          ? db
+          ? readClient
               .query<{ count: string }>(
                 "SELECT count(*)::text AS count FROM learning_srs_cards WHERE user_id=$1 AND due_at<=now() AND state='active' AND (buried_until IS NULL OR buried_until<=now())",
                 [principal.userId],

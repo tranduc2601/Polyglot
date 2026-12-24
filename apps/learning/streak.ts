@@ -79,6 +79,11 @@ export async function recordPetRecoveryStudyDay(
   if (!rows.length) return;
   const nowIso = now.toISOString();
   const nowMs = now.getTime();
+  const updateIds: string[] = [];
+  const updateOps: string[] = [];
+  const updateRecoveryDays: number[] = [];
+  const updateLastRecoveryDays: (string | null)[] = [];
+
   for (const row of rows) {
     if (row.locked_at) {
       const target = Math.max(1, row.recovery_streak_target || PET_RECOVERY_STREAK_TARGET);
@@ -90,51 +95,68 @@ export async function recordPetRecoveryStudyDay(
       });
       const lockedUntilMs = row.locked_until ? new Date(row.locked_until).getTime() : nowMs;
       if (step.reachedTarget && nowMs >= lockedUntilMs) {
-        await tx.query(
-          `UPDATE learner_pet_collection
-           SET locked_at = NULL,
-               offline_duration_ms = 0,
-               locked_until = NULL,
-               recovery_streak_days = 0,
-               last_recovery_day = NULL,
-               hunger = GREATEST(hunger, 60),
-               mood_score = GREATEST(mood_score, 65),
-               affinity = GREATEST(affinity, 50),
-               vitals_at = $2,
-               last_active_at = $2
-           WHERE id = $1`,
-          [row.id, nowIso],
-        );
+        updateIds.push(row.id);
+        updateOps.push("unlock");
+        updateRecoveryDays.push(0);
+        updateLastRecoveryDays.push(null);
       } else if (step.incremented || step.reset) {
-        await tx.query(
-          `UPDATE learner_pet_collection
-           SET recovery_streak_days = $2,
-               last_recovery_day = $3,
-               last_active_at = $4
-           WHERE id = $1`,
-          [row.id, step.recoveryStreakDays, step.lastRecoveryDay, nowIso],
-        );
+        updateIds.push(row.id);
+        updateOps.push("progress");
+        updateRecoveryDays.push(step.recoveryStreakDays);
+        updateLastRecoveryDays.push(step.lastRecoveryDay);
       } else {
-        await tx.query(
-          `UPDATE learner_pet_collection SET last_active_at = $2 WHERE id = $1`,
-          [row.id, nowIso],
-        );
+        updateIds.push(row.id);
+        updateOps.push("touch");
+        updateRecoveryDays.push(row.recovery_streak_days);
+        updateLastRecoveryDays.push(row.last_recovery_day);
       }
     } else if (row.last_recovery_day !== studyDayYmd) {
-      await tx.query(
-        `UPDATE learner_pet_collection
-         SET affinity = LEAST(100, affinity + 3),
-             last_recovery_day = $2,
-             last_active_at = $3
-         WHERE id = $1`,
-        [row.id, studyDayYmd, nowIso],
-      );
+      updateIds.push(row.id);
+      updateOps.push("affinity");
+      updateRecoveryDays.push(row.recovery_streak_days);
+      updateLastRecoveryDays.push(studyDayYmd);
     } else {
-      await tx.query(
-        `UPDATE learner_pet_collection SET last_active_at = $2 WHERE id = $1`,
-        [row.id, nowIso],
-      );
+      updateIds.push(row.id);
+      updateOps.push("touch");
+      updateRecoveryDays.push(row.recovery_streak_days);
+      updateLastRecoveryDays.push(row.last_recovery_day);
     }
+  }
+
+  if (updateIds.length > 0) {
+    await tx.query(
+      `UPDATE learner_pet_collection AS p
+       SET locked_at = CASE WHEN u.op = 'unlock' THEN NULL ELSE p.locked_at END,
+           offline_duration_ms = CASE WHEN u.op = 'unlock' THEN 0 ELSE p.offline_duration_ms END,
+           locked_until = CASE WHEN u.op = 'unlock' THEN NULL ELSE p.locked_until END,
+           recovery_streak_days = CASE
+             WHEN u.op = 'unlock' THEN 0
+             WHEN u.op = 'progress' THEN u.recovery_streak_days
+             ELSE p.recovery_streak_days
+           END,
+           last_recovery_day = CASE
+             WHEN u.op = 'unlock' THEN NULL
+             WHEN u.op IN ('progress', 'affinity') THEN u.last_recovery_day
+             ELSE p.last_recovery_day
+           END,
+           hunger = CASE WHEN u.op = 'unlock' THEN GREATEST(p.hunger, 60) ELSE p.hunger END,
+           mood_score = CASE WHEN u.op = 'unlock' THEN GREATEST(p.mood_score, 65) ELSE p.mood_score END,
+           affinity = CASE
+             WHEN u.op = 'unlock' THEN GREATEST(p.affinity, 50)
+             WHEN u.op = 'affinity' THEN LEAST(100, p.affinity + 3)
+             ELSE p.affinity
+           END,
+           vitals_at = CASE WHEN u.op = 'unlock' THEN $5::timestamptz ELSE p.vitals_at END,
+           last_active_at = $5::timestamptz
+       FROM unnest(
+         $1::uuid[],
+         $2::text[],
+         $3::integer[],
+         $4::text[]
+       ) AS u(id, op, recovery_streak_days, last_recovery_day)
+       WHERE p.id = u.id`,
+      [updateIds, updateOps, updateRecoveryDays, updateLastRecoveryDays, nowIso],
+    );
   }
 }
 

@@ -223,9 +223,13 @@ export async function createTutorApp(options: {
       );
   }
   async function consumeRate(p: Principal) {
+    const shouldPrune = Date.now() - lastRatePrune > 60000;
+    if (shouldPrune) lastRatePrune = Date.now();
     const rate = (
       await db.query<{ count: number }>(
-        "INSERT INTO tutor_help_rate(user_id,bucket,count) VALUES($1,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=tutor_help_rate.count+1 RETURNING count",
+        shouldPrune
+          ? "WITH pruned AS (DELETE FROM tutor_help_rate WHERE bucket<clock_timestamp()-interval '2 minutes'), bumped AS (INSERT INTO tutor_help_rate(user_id,bucket,count) VALUES($1,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=tutor_help_rate.count+1 RETURNING count) SELECT count FROM bumped"
+          : "INSERT INTO tutor_help_rate(user_id,bucket,count) VALUES($1,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=tutor_help_rate.count+1 RETURNING count",
         [p.userId],
       )
     ).rows[0]!.count;
@@ -233,12 +237,6 @@ export async function createTutorApp(options: {
       throw new AppError(429, "HELP_RATE_LIMIT", "Wait before asking again.", {
         retryAfterSeconds: 60,
       });
-    if (Date.now() - lastRatePrune > 60000) {
-      lastRatePrune = Date.now();
-      await db.query(
-        "DELETE FROM tutor_help_rate WHERE bucket<clock_timestamp()-interval '2 minutes'",
-      );
-    }
   }
   async function answerLesson(
     lesson: Lesson,
