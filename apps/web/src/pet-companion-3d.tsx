@@ -4,7 +4,15 @@ import {
   useState,
   type ReactElement,
 } from "react";
-import * as THREE from "three";
+import {
+  ACESFilmicToneMapping,
+  PerspectiveCamera,
+  Raycaster,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
   ArrowCounterClockwise,
@@ -181,7 +189,7 @@ export function PetCompanion3D({
   const uniformsRef = useRef<PetShaderUniformBindings | null>(null);
   const loadedRef = useRef<LoadedPetModel | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const cameraRef = useRef<PerspectiveCamera | null>(null);
   const loopRef = useRef<ReturnType<typeof createSceneLoop> | null>(null);
 
   const loadSeqRef = useRef(0);
@@ -193,10 +201,10 @@ export function PetCompanion3D({
   const resetAnimRef = useRef<{
     elapsed: number;
     duration: number;
-    startPos: THREE.Vector3;
-    startTarget: THREE.Vector3;
-    endPos: THREE.Vector3;
-    endTarget: THREE.Vector3;
+    startPos: Vector3;
+    startTarget: Vector3;
+    endPos: Vector3;
+    endTarget: Vector3;
   } | null>(null);
 
   const speciesRef = useRef(species);
@@ -211,8 +219,8 @@ export function PetCompanion3D({
   moodRef.current = mood;
   tierRef.current = resolvedTier;
 
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
-  const sceneRef = useRef<THREE.Scene | null>(null);
+  const rendererRef = useRef<WebGLRenderer | null>(null);
+  const sceneRef = useRef<Scene | null>(null);
   const [availability, setAvailability] = useState<ModelAvailability>(null);
   const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
   const [loadProgress, setLoadProgress] = useState<number>(10);
@@ -292,15 +300,15 @@ export function PetCompanion3D({
     const height = Math.max(220, container.clientHeight || 336);
 
     const initFraming = getPet3DFramingSpec(speciesRef.current, stagePropRef.current);
-    const scene = new THREE.Scene();
+    const scene = new Scene();
     sceneRef.current = scene;
-    const camera = new THREE.PerspectiveCamera(initFraming.fov, width / height, 0.1, 40);
+    const camera = new PerspectiveCamera(initFraming.fov, width / height, 0.1, 40);
     camera.position.set(0, initFraming.cameraHeight, initFraming.cameraDistance);
     cameraRef.current = camera;
 
-    let renderer: THREE.WebGLRenderer | null = null;
+    let renderer: WebGLRenderer | null = null;
     try {
-      renderer = new THREE.WebGLRenderer({
+      renderer = new WebGLRenderer({
         alpha: true,
         antialias: true,
         preserveDrawingBuffer: false,
@@ -308,7 +316,7 @@ export function PetCompanion3D({
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       renderer.setSize(width, height);
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMapping = ACESFilmicToneMapping;
       renderer.toneMappingExposure = 0.96;
       renderer.shadowMap.enabled = false;
       rendererRef.current = renderer;
@@ -362,8 +370,8 @@ export function PetCompanion3D({
     stageHandle.setFraming(initFraming.targetHeight, initFraming.contactShadowRadius);
     stageRef.current = stageHandle;
 
-    const raycaster = new THREE.Raycaster();
-    const pointerNdc = new THREE.Vector2();
+    const raycaster = new Raycaster();
+    const pointerNdc = new Vector2();
     let pointerDownInfo: { x: number; y: number; t: number; maxDrag: number } | null = null;
 
     const updateNdc = (clientX: number, clientY: number) => {
@@ -412,7 +420,7 @@ export function PetCompanion3D({
         const hits = meshes.length > 0 ? raycaster.intersectObjects(meshes, false) : [];
         const modelHeight = loadedRef.current?.height ?? 1.6;
         const burstPoint =
-          hits[0]?.point.clone() ?? new THREE.Vector3(0, modelHeight * 0.62, 0.35);
+          hits[0]?.point.clone() ?? new Vector3(0, modelHeight * 0.62, 0.35);
 
         const petRes = motion.triggerPet();
         loadedRef.current?.playClip("pet");
@@ -438,7 +446,7 @@ export function PetCompanion3D({
       const trick = motion.triggerPlayTrick();
       loadedRef.current?.playClip("play");
       const modelHeight = loadedRef.current?.height ?? 1.6;
-      stageHandle.spawnBurst(new THREE.Vector3(0, modelHeight * 0.72, 0.25), "sparkle");
+      stageHandle.spawnBurst(new Vector3(0, modelHeight * 0.72, 0.25), "sparkle");
       spatialAudio.playPetEvolveSound();
       setInteractionCount((c) => c + 1);
       showReaction(trick);
@@ -717,7 +725,7 @@ export function PetCompanion3D({
         if (wasLoadedBefore) {
           motion.triggerEvolve();
           nextModel.playClip("evolve");
-          stageHandle.spawnBurst(new THREE.Vector3(0, nextModel.height * 0.68, 0), "evolve");
+          stageHandle.spawnBurst(new Vector3(0, nextModel.height * 0.68, 0), "evolve");
           spatialAudio.playPetEvolveSound();
           showReaction("evolving");
         } else if (moodRef.current === "sleepy") {
@@ -758,7 +766,7 @@ export function PetCompanion3D({
         motionRef.current?.triggerEvolve();
         loadedRef.current.playClip("evolve");
         stageRef.current.spawnBurst(
-          new THREE.Vector3(0, (loadedRef.current?.height ?? 1.6) * 0.72, 0),
+          new Vector3(0, (loadedRef.current?.height ?? 1.6) * 0.72, 0),
           "evolve",
         );
         spatialAudio.playPetEvolveSound();
@@ -804,7 +812,7 @@ export function PetCompanion3D({
     loadedRef.current?.playClip("pet");
     const h = loadedRef.current?.height ?? 1.6;
     stageHandle.spawnBurst(
-      new THREE.Vector3(0, h * 0.72, 0.05),
+      new Vector3(0, h * 0.72, 0.05),
       res.action === "happy_spin" ? "sparkle" : "heart",
     );
     spatialAudio.playPetPurrSound(species);
@@ -820,7 +828,7 @@ export function PetCompanion3D({
     const trick = motion.triggerPlayTrick();
     loadedRef.current?.playClip("play");
     const h = loadedRef.current?.height ?? 1.6;
-    stageHandle.spawnBurst(new THREE.Vector3(0, h * 0.76, 0.05), "sparkle");
+    stageHandle.spawnBurst(new Vector3(0, h * 0.76, 0.05), "sparkle");
     spatialAudio.playPetEvolveSound();
     setInteractionCount((c) => c + 1);
     showReaction(trick);
@@ -849,8 +857,8 @@ export function PetCompanion3D({
         duration: 0.45,
         startPos: cam.position.clone(),
         startTarget: ctrl.target.clone(),
-        endPos: new THREE.Vector3(0, framing.cameraHeight, framing.cameraDistance),
-        endTarget: new THREE.Vector3(0, framing.lookAtY, 0),
+        endPos: new Vector3(0, framing.cameraHeight, framing.cameraDistance),
+        endTarget: new Vector3(0, framing.lookAtY, 0),
       };
       loopRef.current?.invalidate();
     }

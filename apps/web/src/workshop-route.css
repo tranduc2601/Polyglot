@@ -1,0 +1,665 @@
+.workshop-top-strip {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px 14px !important;
+  padding: 4px 0 !important;
+  margin-bottom: 12px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.workshop-top-strip .workshop-trilingual-details {
+  margin: 0 !important;
+  flex: 0 1 auto !important;
+  padding: 6px 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--border-subtle, var(--border)) !important;
+}
+
+.workshop-top-strip .workshop-trilingual-details[open] {
+  flex: 1 1 100% !important;
+}
+
+.workshop-top-strip .workshop-toolbar {
+  margin-bottom: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  flex: 1 1 auto !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+}
+
+.workshop-toolbar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px 12px !important;
+  padding: 0 !important;
+  margin-bottom: 14px !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.workshop-control-pill {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 3px 10px 3px 12px !important;
+  border-radius: 9999px !important;
+  background: var(--surface-soft) !important;
+  border: 1px solid var(--border) !important;
+  margin: 0 !important;
+}
+
+.workshop-control-label {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: var(--muted) !important;
+  white-space: nowrap !important;
+}
+
+.workshop-control-pill select {
+  border: none !important;
+  background: transparent !important;
+  color: var(--ink) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  min-height: 32px !important;
+  padding: 4px 22px 4px 4px !important;
+  box-shadow: none !important;
+}
+
+.workshop-card-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px !important;
+  padding-bottom: 10px !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+
+.workshop-card-header h2 {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  margin: 0 !important;
+  font-size: 1.08rem !important;
+}
+
+.workshop-grid {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 18px !important;
+  align-items: stretch !important;
+}
+
+.workshop-grid .workshop-panel-card,
+.workshop-grid .card {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 14px !important;
+  height: 100% !important;
+  margin: 0 !important;
+}
+
+.workshop-grid .workshop-panel-card[hidden] {
+  display: none !important;
+}
+
+@media (min-width: 960px) {
+.workshop-grid[data-mode="both"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+    gap: 20px !important;
+  }
+.workshop-grid[data-mode="typing"],
+  .workshop-grid[data-mode="drawing"] {
+    grid-template-columns: minmax(0, 760px) !important;
+    justify-content: center !important;
+  }
+.workshop-grid .card {
+    padding: 20px 22px !important;
+  }
+.workshop-grid .target-text {
+    margin: 4px 0 6px !important;
+    text-align: center !important;
+  }
+}
+
+.workshop-grid .pinyin-input,
+.workshop-grid .pinyin-input input,
+.workshop-grid .pinyin-input textarea {
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 820px) {
+.workshop-grid {
+    gap: 10px !important;
+  }
+.workshop-grid .card {
+    padding: 10px 8px !important;
+  }
+.workshop-grid .card h2 {
+    font-size: 16px !important;
+    margin-bottom: 2px !important;
+  }
+.workshop-trilingual-details {
+    padding: 8px 12px !important;
+    margin-bottom: 2px !important;
+  }
+.workshop-grid .target-text {
+    margin: 2px 0 6px !important;
+    font-size: 28px !important;
+    line-height: 1.15 !important;
+  }
+.workshop-grid .pinyin-toolbar {
+    gap: 4px 6px !important;
+    margin-top: 5px !important;
+  }
+.workshop-grid .pinyin-toolbar small.muted {
+    display: none !important;
+  }
+.workshop-grid .pinyin-status {
+    font-size: 12px !important;
+    line-height: 1.25 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+.workshop-grid .pinyin-attribution {
+    line-height: 1.25 !important;
+  }
+.workshop-grid .keyboard-overlay {
+    margin: 6px -6px !important;
+    padding: 6px 3px !important;
+    overflow-x: hidden !important;
+  }
+.workshop-grid .keyboard-overlay > div {
+    margin: 3px 0 !important;
+    gap: 1.5px !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: center !important;
+  }
+.workshop-grid .keyboard-overlay kbd {
+    padding: 0 !important;
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: 30px !important;
+    width: auto !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+}
+
+@media (max-width: 599px) {
+.workshop-top-strip {
+    padding: 8px !important;
+    gap: 6px !important;
+  }
+.workshop-control-pill {
+    padding: 3px 8px !important;
+  }
+}
+
+@media (min-width: 821px) {
+.workshop-top-strip {
+    padding: 6px 10px !important;
+    margin-bottom: 6px !important;
+  }
+}
+
+.workshop-grid .target-text {
+  font-family: var(--font-sans) !important;
+  text-align: center !important;
+}
+
+@media (min-width: 960px) {
+.workshop-grid .card {
+    padding: 14px 18px !important;
+    gap: 8px !important;
+  }
+.workshop-grid .target-text {
+    font-size: 34px !important;
+    margin: 0 !important;
+    line-height: 1.1 !important;
+  }
+}
+
+@media (min-width: 960px) and (max-height: 960px) {
+.workshop-grid .card {
+    padding: 14px 16px !important;
+    gap: 8px !important;
+  }
+.workshop-grid .workshop-card-header {
+    padding-bottom: 6px !important;
+  }
+.workshop-grid .target-text {
+    font-size: 30px !important;
+    line-height: 1.2 !important;
+    margin: 6px 0 8px !important;
+  }
+.workshop-grid .hanzi-canvas {
+    max-width: 164px !important;
+    max-height: 164px !important;
+    margin: 4px auto !important;
+  }
+.workshop-grid .hanzi-feedback {
+    margin: 2px 0 !important;
+    font-size: 12px !important;
+    line-height: 1.25 !important;
+  }
+.workshop-grid .hanzi-controls {
+    margin: 3px 0 !important;
+    gap: 6px !important;
+  }
+.workshop-grid .hanzi-controls button {
+    min-height: 30px !important;
+    padding: 4px 10px !important;
+    font-size: 12px !important;
+  }
+.workshop-grid .hanzi-guided {
+    margin: 2px 0 !important;
+    font-size: 12px !important;
+  }
+.workshop-grid .keyboard-overlay {
+    margin: 4px 0 !important;
+    padding: 6px 8px !important;
+  }
+.workshop-grid .keyboard-overlay kbd {
+    min-height: 28px !important;
+    height: 28px !important;
+    font-size: 12px !important;
+  }
+}
+
+.workshop-panel-card .target-text {
+  margin: 8px 0 10px !important;
+  line-height: 1.25 !important;
+}
+
+.workshop-target-cue {
+  margin: -4px 0 10px !important;
+  font-size: 0.9rem !important;
+  text-align: center !important;
+}
+
+.workshop-status-pill {
+  border-style: dashed !important;
+  pointer-events: none !important;
+}
+
+@media (max-width: 480px) {
+.workshop-grid .keyboard-overlay > div {
+    display: flex !important;
+    gap: 3px !important;
+    width: 100% !important;
+  }
+.workshop-grid .keyboard-overlay kbd {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    font-size: 11px !important;
+  }
+}
+
+.workshop-grid {
+  align-items: start !important;
+}
+
+.workshop-top-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 !important;
+  margin: 0 0 14px !important;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.workshop-trilingual-details {
+  padding: 8px 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--border-subtle, var(--border)) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.workshop-studio-accordion {
+  display: grid;
+  gap: 12px;
+  padding: 14px 0 0 !important;
+  margin-top: 10px;
+  border-top: 1px solid var(--border-subtle, var(--border));
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .workshop-top-strip {
+  background: rgba(250, 248, 244, 0.90) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(125%) !important;
+  backdrop-filter: blur(14px) saturate(125%) !important;
+  border: 1px solid rgba(36, 34, 31, 0.14) !important;
+  border-radius: 16px !important;
+  padding: 10px 14px !important;
+  color: #24221F !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .workshop-top-strip :is(.workshop-trilingual-details, .workshop-control-pill) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .workshop-top-strip :is(.clean-details-summary, .workshop-control-label, select) {
+  color: #0b1120 !important;
+}
+
+.workshop-page {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-bottom: calc(116px + env(safe-area-inset-bottom)) !important;
+}
+
+.workshop-top-strip {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px 14px !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.workshop-top-strip .workshop-toolbar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.workshop-control-pill {
+  display: inline-flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex: 0 1 auto !important;
+  gap: 8px !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
+  padding: 0 10px 0 12px !important;
+  margin: 0 !important;
+  border-radius: 12px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  background: var(--surface-soft) !important;
+  border: 1px solid var(--border) !important;
+}
+
+.workshop-control-pill .workshop-control-label {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+}
+
+.workshop-control-pill select {
+  flex: 0 1 auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  margin: 0 !important;
+  padding: 0 8px 0 4px !important;
+  line-height: 1.2 !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+:root .workshop-control-pill select,
+:root[data-theme="dark"] .workshop-control-pill select,
+:root[data-theme="light"] .workshop-control-pill select,
+html:root[data-theme="light"] label.workshop-control-pill select,
+:root:not([data-theme="light"]) .workshop-control-pill select {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.workshop-control-pill.is-latin-target select {
+  min-width: 0 !important;
+}
+
+:root[data-presentation-mode="cinematic"][data-theme="light"] .workshop-top-strip .workshop-control-pill {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border: 1px solid rgba(15, 23, 42, 0.14) !important;
+}
+
+:root[data-presentation-mode="cinematic"]:not([data-theme="light"]) .workshop-top-strip .workshop-control-pill {
+  background: rgba(15, 23, 42, 0.68) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(130%) !important;
+  backdrop-filter: blur(12px) saturate(130%) !important;
+}
+
+.workshop-grid {
+  align-items: stretch !important;
+}
+
+.workshop-grid .workshop-panel-card {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  height: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.workshop-grid .workshop-panel-card .keyboard-overlay,
+.workshop-grid .workshop-panel-card .freehand-practice {
+  margin-top: auto !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+@media (max-width: 639px) {
+.workshop-top-strip .workshop-toolbar {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+.workshop-control-pill {
+    flex: 1 1 auto !important;
+    justify-content: space-between !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+.workshop-control-pill select {
+    min-width: 0 !important;
+  }
+}
+
+.workshop-briefing-bar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 12px 18px !important;
+  padding: 16px 20px !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.workshop-briefing-main {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.workshop-briefing-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.workshop-briefing-term {
+  font-size: clamp(1.25rem, 2.4vw, 1.65rem);
+  line-height: 1.2;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.workshop-briefing-phonetic {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: 9999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.workshop-briefing-meaning {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.workshop-briefing-example {
+  margin: 0 !important;
+  font-size: 0.88rem !important;
+  line-height: 1.45 !important;
+  color: var(--muted) !important;
+  overflow-wrap: anywhere;
+}
+
+.workshop-briefing-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.workshop-briefing-progress {
+  font-size: 0.85rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.workshop-briefing-nav button {
+  height: 38px !important;
+  min-height: 38px !important;
+  padding: 0 14px !important;
+  border-radius: 10px !important;
+}
+
+.workshop-typing-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+}
+
+.workshop-char-track {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  min-width: 0;
+}
+
+.workshop-char-match {
+  color: var(--success);
+}
+
+.workshop-char-mismatch {
+  color: var(--danger);
+  text-decoration: underline wavy var(--danger);
+}
+
+.workshop-char-pending {
+  color: var(--muted);
+  opacity: 0.72;
+}
+
+.workshop-inline-next {
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 12px !important;
+  border-radius: 9px !important;
+  font-size: 0.84rem !important;
+  white-space: nowrap !important;
+}
+
+.workshop-status-pill.is-match {
+  background: var(--success-bg) !important;
+  border-color: var(--success-border) !important;
+  color: var(--success) !important;
+}
+
+.workshop-page {
+  padding-bottom: calc(156px + env(safe-area-inset-bottom)) !important;
+}
+
+.workshop-page .hanzi-controls {
+  padding-bottom: 20px !important;
+}

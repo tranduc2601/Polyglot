@@ -65,7 +65,7 @@ function buildSmoothCordPath(nodes: VerletNode[]): string {
   return d;
 }
 
-export function LightPullCord({
+export const LightPullCord = React.memo(function LightPullCord({
   locale,
   themeMode,
   onChangeTheme,
@@ -568,4 +568,4 @@ export function LightPullCord({
       </svg>
     </button>
   );
-}
+});

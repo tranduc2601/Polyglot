@@ -23,7 +23,7 @@ import {
   removeMinedCard,
   saveMinedCards,
 } from "./click-to-mine.js";
-import { SafeMarkdown } from "./safe-markdown.js";
+import { MemoSafeMarkdown } from "./safe-markdown.js";
 import { stripLeadingDecorativeSymbols } from "./vault-display.js";
 
 export type ReaderStudyStep = "read" | "recall" | "complete";
@@ -305,9 +305,13 @@ export function VaultActiveReader({
   const progressPct = completedDoc
     ? 100
     : Math.min(100, Math.round(((sectionIndex + 1) / totalSections) * 100));
-  const correctDrillCount = drill.reduce(
-    (sum, item, idx) => sum + (drillAnswers[idx] === item.correctIndex ? 1 : 0),
-    0,
+  const correctDrillCount = useMemo(
+    () =>
+      drill.reduce(
+        (sum, item, idx) => sum + (drillAnswers[idx] === item.correctIndex ? 1 : 0),
+        0,
+      ),
+    [drill, drillAnswers],
   );
   const savedTermCount = Object.keys(savedTerms).length + minedCards.length;
 
@@ -360,34 +364,40 @@ export function VaultActiveReader({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeStep, goToSection, sectionIndex, totalSections, viewAll]);
 
-  const handleMineTerm = async (term: string, contextSentence: string) => {
-    if (savingTerm) return;
-    setSavingTerm(term);
-    setSrsNotice("");
-    const lang: "en" | "zh" | "vi" =
-      detail.language === "zh" ? "zh" : detail.language === "vi" ? "vi" : "en";
-    try {
-      await saveMinedCardToSrs({
-        term,
-        meaning: contextSentence || term,
-        language: lang,
-        contextSentence,
-        sourceId: detail.id,
-      });
-      setSavedTerms((prev) => ({ ...prev, [term]: true }));
-      onCardSavedToSrs?.(term);
-    } catch {
-      setSrsNotice(c.guestSrsHint);
-    } finally {
-      setSavingTerm(null);
-    }
-  };
+  const handleMineTerm = useCallback(
+    async (term: string, contextSentence: string) => {
+      if (savingTerm) return;
+      setSavingTerm(term);
+      setSrsNotice("");
+      const lang: "en" | "zh" | "vi" =
+        detail.language === "zh" ? "zh" : detail.language === "vi" ? "vi" : "en";
+      try {
+        await saveMinedCardToSrs({
+          term,
+          meaning: contextSentence || term,
+          language: lang,
+          contextSentence,
+          sourceId: detail.id,
+        });
+        setSavedTerms((prev) => ({ ...prev, [term]: true }));
+        onCardSavedToSrs?.(term);
+      } catch {
+        setSrsNotice(c.guestSrsHint);
+      } finally {
+        setSavingTerm(null);
+      }
+    },
+    [c.guestSrsHint, detail.id, detail.language, onCardSavedToSrs, savingTerm],
+  );
 
   const passageMarkdown = viewAll ? cleanMarkdown : activeSection.markdown;
   const readerLang: "en" | "zh" | "vi" =
     detail.language === "zh" ? "zh" : detail.language === "vi" ? "vi" : "en";
 
-  const cleanTldr = stripLeadingDecorativeSymbols(briefing.tldr);
+  const cleanTldr = useMemo(
+    () => stripLeadingDecorativeSymbols(briefing.tldr),
+    [briefing.tldr],
+  );
 
   return (
     <div
@@ -520,7 +530,7 @@ export function VaultActiveReader({
                 </div>
               ) : (
                 <article className="markdown-reading-viewport vault-active-chunk">
-                  <SafeMarkdown content={passageMarkdown} locale={locale} />
+                  <MemoSafeMarkdown content={passageMarkdown} locale={locale} />
                 </article>
               )}
             </>

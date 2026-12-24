@@ -156,16 +156,22 @@ const CourseCheckpointPage = lazy(() =>
   })),
 );
 const Practice = lazy(() =>
-  import("./community.js").then((m) => ({ default: m.Practice })),
+  Promise.all([import("./room-captions.css"), import("./community.js")]).then(
+    ([, m]) => ({ default: m.Practice }),
+  ),
 );
 const Rankings = lazy(() =>
   import("./community.js").then((m) => ({ default: m.Rankings })),
 );
 const Library = lazy(() =>
-  import("./library.js").then((m) => ({ default: m.Library })),
+  Promise.all([import("./vault-route.css"), import("./library.js")]).then(
+    ([, m]) => ({ default: m.Library }),
+  ),
 );
 const Workshop = lazy(() =>
-  import("./workshop.js").then((m) => ({ default: m.Workshop })),
+  Promise.all([import("./workshop-route.css"), import("./workshop.js")]).then(
+    ([, m]) => ({ default: m.Workshop }),
+  ),
 );
 const Admin = lazy(() =>
   import("./admin.js").then((m) => ({ default: m.Admin })),
@@ -179,7 +185,9 @@ const SpatialDock = lazy(() =>
   import("./spatial-dock.js").then((m) => ({ default: m.SpatialDock })),
 );
 const PetCompanionPage = lazy(() =>
-  import("./pet.js").then((m) => ({ default: m.PetCompanionPage })),
+  Promise.all([import("./pet-route.css"), import("./pet.js")]).then(
+    ([, m]) => ({ default: m.PetCompanionPage }),
+  ),
 );
 
 let loadedCinematicRuntime: typeof import("./cinematic-runtime.js") | null = null;
@@ -887,6 +895,14 @@ function App() {
       }
     }
   }
+  const changeThemeRef = useRef(changeTheme);
+  changeThemeRef.current = changeTheme;
+  const stableChangeTheme = useCallback(
+    (next: ThemeMode) => changeThemeRef.current(next),
+    [],
+  );
+  const navigateHome = useCallback(() => go("home"), [go]);
+  const navigateSettings = useCallback(() => go("settings"), [go]);
   function changeThemePreset(next: ThemePreset) {
     if (!isThemePreset(next)) return;
     const userId = user?.id ?? null;
@@ -1039,7 +1055,7 @@ function App() {
             studyFocus,
             setStudyFocus,
             themeMode,
-            changeTheme,
+            changeTheme: stableChangeTheme,
             themePreset,
             changeThemePreset,
             presentationMode,
@@ -1160,7 +1176,7 @@ function App() {
             locale={locale}
             changeLocale={changeLocale}
             themeMode={themeMode}
-            changeTheme={changeTheme}
+            changeTheme={stableChangeTheme}
             presentationMode={presentationMode}
             changePresentationMode={changePresentationMode}
             pendingPreferences={pendingPreferences}
@@ -1211,7 +1227,7 @@ function App() {
             <ThemePicker
               locale={locale}
               mode={themeMode}
-              onChange={changeTheme}
+              onChange={stableChangeTheme}
               disabled={pendingPreferences > 0}
             />
             <PresentationPicker
@@ -1470,13 +1486,13 @@ function App() {
             activeCourseLanguage={activeCourseLanguage}
             streakDays={streakDays}
             themeMode={themeMode}
-            onChangeTheme={changeTheme}
+            onChangeTheme={stableChangeTheme}
             presentationMode={presentationMode}
             onChangePresentationMode={changePresentationMode}
             preferencesBusy={pendingPreferences > 0}
             user={user}
-            onNavigateHome={() => go("home")}
-            onOpenProfile={() => go("settings")}
+            onNavigateHome={navigateHome}
+            onOpenProfile={navigateSettings}
             leadingSlot={
               <button
                 type="button"

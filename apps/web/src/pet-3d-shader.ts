@@ -1,4 +1,10 @@
-import * as THREE from "three";
+import {
+  Color,
+  Material,
+  MeshStandardMaterial,
+  Vector2,
+  Vector3,
+} from "three";
 import type { PetDeformUniformValues } from "./pet-3d-motion.js";
 import type { Pet3DEyeSpec } from "./pet-3d-eyes.js";
 
@@ -15,20 +21,20 @@ export interface PetShaderUniformBindings {
   uIsEgg: { value: number };
   uExcitement: { value: number };
   uCrackGlow: { value: number };
-  uRimColor: { value: THREE.Color };
+  uRimColor: { value: Color };
   uEyeEnabled: { value: number };
-  uLeftEyePos: { value: THREE.Vector3 };
-  uLeftEyeNormal: { value: THREE.Vector3 };
-  uRightEyePos: { value: THREE.Vector3 };
-  uRightEyeNormal: { value: THREE.Vector3 };
+  uLeftEyePos: { value: Vector3 };
+  uLeftEyeNormal: { value: Vector3 };
+  uRightEyePos: { value: Vector3 };
+  uRightEyeNormal: { value: Vector3 };
   uEyeRadius: { value: number };
-  uEyeIrisColor: { value: THREE.Color };
-  uEyeGaze: { value: THREE.Vector2 };
+  uEyeIrisColor: { value: Color };
+  uEyeGaze: { value: Vector2 };
   uNormScale: { value: number };
-  uNormOffset: { value: THREE.Vector3 };
+  uNormOffset: { value: Vector3 };
 }
 
-const PATCHED_MATERIALS = new WeakSet<THREE.Material>();
+const PATCHED_MATERIALS = new WeakSet<Material>();
 
 export function createPetShaderUniforms(
   rimHex: number,
@@ -48,17 +54,17 @@ export function createPetShaderUniforms(
     uIsEgg: { value: initial.uIsEgg },
     uExcitement: { value: initial.uExcitement },
     uCrackGlow: { value: initial.uCrackGlow },
-    uRimColor: { value: new THREE.Color(rimHex) },
+    uRimColor: { value: new Color(rimHex) },
     uEyeEnabled: { value: 0 },
-    uLeftEyePos: { value: new THREE.Vector3(0, 0, 0) },
-    uLeftEyeNormal: { value: new THREE.Vector3(0, 0, 1) },
-    uRightEyePos: { value: new THREE.Vector3(0, 0, 0) },
-    uRightEyeNormal: { value: new THREE.Vector3(0, 0, 1) },
+    uLeftEyePos: { value: new Vector3(0, 0, 0) },
+    uLeftEyeNormal: { value: new Vector3(0, 0, 1) },
+    uRightEyePos: { value: new Vector3(0, 0, 0) },
+    uRightEyeNormal: { value: new Vector3(0, 0, 1) },
     uEyeRadius: { value: 0.065 },
-    uEyeIrisColor: { value: new THREE.Color(0x38bdf8) },
-    uEyeGaze: { value: new THREE.Vector2(0, 0) },
+    uEyeIrisColor: { value: new Color(0x38bdf8) },
+    uEyeGaze: { value: new Vector2(0, 0) },
     uNormScale: { value: 1 },
-    uNormOffset: { value: new THREE.Vector3(0, 0, 0) },
+    uNormOffset: { value: new Vector3(0, 0, 0) },
   };
   applyEyeSpecToUniforms(bindings, eyeSpec);
   return bindings;
@@ -67,7 +73,7 @@ export function createPetShaderUniforms(
 export function setPetShaderNormalization(
   bindings: PetShaderUniformBindings,
   scale: number,
-  offset: THREE.Vector3,
+  offset: Vector3,
 ): void {
   bindings.uNormScale.value = scale;
   bindings.uNormOffset.value.copy(offset);
@@ -132,11 +138,11 @@ export function syncPetShaderUniforms(
 }
 
 export function patchPetOrganicMaterial(
-  material: THREE.Material,
+  material: Material,
   bindings: PetShaderUniformBindings,
 ): void {
   if (PATCHED_MATERIALS.has(material)) return;
-  const std = material as THREE.MeshStandardMaterial;
+  const std = material as MeshStandardMaterial;
   if (typeof std.onBeforeCompile !== "function") return;
   PATCHED_MATERIALS.add(material);
 

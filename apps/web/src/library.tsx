@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useId } from "react";
+import React, { useEffect, useMemo, useRef, useState, useId } from "react";
 import {
   api,
   useData,
@@ -183,6 +183,8 @@ export const TOPIC_PILLARS: PillarConfig[] = [
     badgeBg: "rgba(96, 165, 250, 0.16)",
   },
 ];
+
+const TOPIC_PILLAR_BY_ID = new Map(TOPIC_PILLARS.map((p) => [p.id, p]));
 
 const copy = {
   vi: {
@@ -718,7 +720,7 @@ export function Library() {
 
   // Open Resource Detail in Drawer
   async function openDetail(resource: VaultResource) {
-    const pillar = TOPIC_PILLARS.find((p) => p.id === resource.category);
+    const pillar = TOPIC_PILLAR_BY_ID.get(resource.category);
     const displayTitle = formatVaultDisplayTitle(resource, pillar, locale);
     const displayExcerpt = formatVaultDisplayExcerpt(resource, pillar, locale);
     setActiveDetailId(resource.id);
@@ -849,13 +851,17 @@ export function Library() {
         : fmt === "exam-prep"
           ? (locale === "vi" ? "Luyện đề thi" : locale === "zh" ? "考级真题" : "Exam Prep")
           : (locale === "vi" ? "Hướng dẫn học" : locale === "zh" ? "学习指南" : "Study Guides");
-  const intentCounts = vaultResources.reduce<Record<VaultFormat, number>>(
-    (acc, item) => {
-      const fmt = classifyVaultFormat(item);
-      acc[fmt] += 1;
-      return acc;
-    },
-    { "graded-reader": 0, reference: 0, "exam-prep": 0, "study-guide": 0 },
+  const intentCounts = useMemo(
+    () =>
+      vaultResources.reduce<Record<VaultFormat, number>>(
+        (acc, item) => {
+          const fmt = classifyVaultFormat(item);
+          acc[fmt] += 1;
+          return acc;
+        },
+        { "graded-reader": 0, reference: 0, "exam-prep": 0, "study-guide": 0 },
+      ),
+    [vaultResources],
   );
   const backToLibraryLabel =
     locale === "vi" ? "Quay lại thư viện" : locale === "zh" ? "返回资料库" : "Back to library";
@@ -865,24 +871,47 @@ export function Library() {
   const currentProgressPct = detailData
     ? (liveReaderProgressPct ?? readProgress[detailData.id] ?? 0)
     : 0;
-  const nextRecommendedResource: VaultResource | null = detailData
-    ? (() => {
-        const recCandidate = vaultRecs?.recommendedForLevel.find((item) => item.id !== detailData.id);
-        if (recCandidate) return recCandidate;
-        const currentIdx = vaultResources.findIndex((item) => item.id === detailData.id);
-        if (currentIdx >= 0 && currentIdx + 1 < vaultResources.length) {
-          return vaultResources[currentIdx + 1] ?? null;
-        }
-        return vaultResources.find((item) => item.id !== detailData.id) ?? null;
-      })()
-    : null;
-  const nextRecommendedTitle = nextRecommendedResource
-    ? formatVaultDisplayTitle(
-        nextRecommendedResource,
-        TOPIC_PILLARS.find((p) => p.id === nextRecommendedResource.category),
-        locale,
-      )
-    : undefined;
+  const nextRecommendedResource: VaultResource | null = useMemo(() => {
+    if (!detailData) return null;
+    const recCandidate = vaultRecs?.recommendedForLevel.find((item) => item.id !== detailData.id);
+    if (recCandidate) return recCandidate;
+    const currentIdx = vaultResources.findIndex((item) => item.id === detailData.id);
+    if (currentIdx >= 0 && currentIdx + 1 < vaultResources.length) {
+      return vaultResources[currentIdx + 1] ?? null;
+    }
+    return vaultResources.find((item) => item.id !== detailData.id) ?? null;
+  }, [detailData, vaultRecs, vaultResources]);
+  const nextRecommendedTitle = useMemo(
+    () =>
+      nextRecommendedResource
+        ? formatVaultDisplayTitle(
+            nextRecommendedResource,
+            TOPIC_PILLAR_BY_ID.get(nextRecommendedResource.category),
+            locale,
+          )
+        : undefined,
+    [locale, nextRecommendedResource],
+  );
+  const cleanDetailMarkdown = useMemo(
+    () => (detailData ? stripVaultReaderMetadata(detailData.markdown, detailData.title) : ""),
+    [detailData],
+  );
+  const visibleVaultCards = useMemo(
+    () =>
+      vaultResources
+        .filter((r) => activeTagFilter === "all" || folderTags[r.id] === activeTagFilter)
+        .map((r) => {
+          const pillar = TOPIC_PILLAR_BY_ID.get(r.category);
+          return {
+            resource: r,
+            displayTitle: formatVaultCardTitleCase(formatVaultDisplayTitle(r, pillar, locale)),
+            displayExcerpt: formatVaultDisplayExcerpt(r, pillar, locale),
+            estMinutes: estimateVaultReadMinutes(r),
+            docFormat: classifyVaultFormat(r),
+          };
+        }),
+    [activeTagFilter, folderTags, locale, vaultResources],
+  );
 
   return (
     <div className="smart-vault-container">
@@ -1185,7 +1214,7 @@ export function Library() {
                   className="vault-filter-chip"
                   onClick={() => updateFilter(setActiveCategory, "all")}
                 >
-                  <span>{TOPIC_PILLARS.find((p) => p.id === activeCategory)?.name[locale] ?? activeCategory}</span>
+                  <span>{TOPIC_PILLAR_BY_ID.get(activeCategory)?.name[locale] ?? activeCategory}</span>
                   <X size={12} weight="bold" />
                 </button>
               )}
@@ -1322,7 +1351,7 @@ export function Library() {
                   </span>
                   <strong className="vault-resume-title">
                     {formatVaultCardTitleCase(
-                      formatVaultDisplayTitle(resource, TOPIC_PILLARS.find((p) => p.id === resource.category), locale),
+                      formatVaultDisplayTitle(resource, TOPIC_PILLAR_BY_ID.get(resource.category), locale),
                     )}
                   </strong>
                   <span className="badge vault-resume-pct">{progress.percent}%</span>
@@ -1353,7 +1382,7 @@ export function Library() {
                     <span className="muted" style={{ fontSize: "0.78rem" }}>{rec.level} · ~{estimateVaultReadMinutes(rec)}m</span>
                     <strong>
                       {formatVaultCardTitleCase(
-                        formatVaultDisplayTitle(rec, TOPIC_PILLARS.find((p) => p.id === rec.category), locale),
+                        formatVaultDisplayTitle(rec, TOPIC_PILLAR_BY_ID.get(rec.category), locale),
                       )}
                     </strong>
                   </button>
@@ -1389,13 +1418,8 @@ export function Library() {
       )}
 
       <div className="resource-grid smart-vault-grid" role="region" aria-label="Vault Resources">
-        {vaultResources.filter((r) => activeTagFilter === "all" || folderTags[r.id] === activeTagFilter).map((r) => {
-          const pillar = TOPIC_PILLARS.find((p) => p.id === r.category);
+        {visibleVaultCards.map(({ resource: r, displayTitle, displayExcerpt, estMinutes, docFormat }) => {
           const isPinned = pinnedIds.has(r.id);
-          const displayTitle = formatVaultCardTitleCase(formatVaultDisplayTitle(r, pillar, locale));
-          const displayExcerpt = formatVaultDisplayExcerpt(r, pillar, locale);
-          const estMinutes = estimateVaultReadMinutes(r);
-          const docFormat = classifyVaultFormat(r);
           const docProgress = readProgress[r.id] ?? 0;
 
           return (
@@ -1637,7 +1661,7 @@ export function Library() {
               ) : detailData ? (
                 <VaultActiveReader
                   detail={detailData}
-                  cleanMarkdown={stripVaultReaderMetadata(detailData.markdown, detailData.title)}
+                  cleanMarkdown={cleanDetailMarkdown}
                   locale={locale}
                   userId={mineUserId}
                   initialSectionIndex={serverSections[detailData.id] ?? 0}

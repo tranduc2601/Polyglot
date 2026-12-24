@@ -78,7 +78,7 @@ function drawFourPointStar(
   ctx.restore();
 }
 
-export function StarCursorTrail() {
+export const StarCursorTrail = React.memo(function StarCursorTrail() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -89,6 +89,7 @@ export function StarCursorTrail() {
     if (!ctx) return;
 
     let enabled = readCursorTrailEnabled();
+    let lightNow = isLightThemeActive();
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     let width = Math.max(window.innerWidth, canvas.clientWidth || 0);
     let height = Math.max(window.innerHeight, canvas.clientHeight || 0);
@@ -200,9 +201,11 @@ export function StarCursorTrail() {
         return;
       }
 
-      resize();
       if (canvas.width <= 0 || canvas.height <= 0) {
-        return;
+        resize();
+        if (canvas.width <= 0 || canvas.height <= 0) {
+          return;
+        }
       }
 
       const dt = Math.max(
@@ -220,7 +223,6 @@ export function StarCursorTrail() {
         }
       }
 
-      const lightNow = isLightThemeActive();
       if (trail.length >= 2) {
         ctx.save();
         ctx.lineCap = "round";
@@ -330,7 +332,6 @@ export function StarCursorTrail() {
 
     const handleMove = (x: number, y: number) => {
       if (!enabled || document.hidden) return;
-      const lightNow = isLightThemeActive();
       const palette = lightNow ? LIGHT_COLORS : DARK_COLORS;
 
       if (lastMoveX <= -900 || lastMoveY <= -900) {
@@ -430,6 +431,25 @@ export function StarCursorTrail() {
       }
     };
 
+    const themeObserver =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            lightNow = isLightThemeActive();
+          })
+        : null;
+    themeObserver?.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+    const colorSchemeMedia =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-color-scheme: dark)")
+        : null;
+    const onColorSchemeChange = () => {
+      lightNow = isLightThemeActive();
+    };
+    colorSchemeMedia?.addEventListener?.("change", onColorSchemeChange);
+
     const resizeObserver =
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(() => {
@@ -450,6 +470,8 @@ export function StarCursorTrail() {
     return () => {
       stopLoop();
       clearCanvas();
+      themeObserver?.disconnect();
+      colorSchemeMedia?.removeEventListener?.("change", onColorSchemeChange);
       resizeObserver?.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointerMove);
@@ -476,4 +498,4 @@ export function StarCursorTrail() {
       }}
     />
   );
-}
+});

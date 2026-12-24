@@ -1,14 +1,36 @@
-import * as THREE from "three";
+import {
+  CanvasTexture,
+  CircleGeometry,
+  CylinderGeometry,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  IcosahedronGeometry,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  OctahedronGeometry,
+  PMREMGenerator,
+  PointLight,
+  SRGBColorSpace,
+  Scene,
+  Sprite,
+  SpriteMaterial,
+  TorusGeometry,
+  Vector3,
+  WebGLRenderer,
+} from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { FoodKind, PetMood, PetSpecies } from "../../../packages/contracts/pet.js";
 import { disposeScene } from "./dispose-scene.js";
 import { PET_SPECIES_3D_LIGHTING } from "./pet-assets.js";
 
 export interface PetSanctuaryStageHandle {
-  petAnchor: THREE.Group;
+  petAnchor: Group;
   setAppearance(species: PetSpecies, tierIndex: number, isLightTheme: boolean): void;
   setFraming(petHeight: number, contactShadowRadius: number): void;
-  spawnBurst(worldPos: THREE.Vector3, kind: "heart" | "sparkle" | "evolve"): void;
+  spawnBurst(worldPos: Vector3, kind: "heart" | "sparkle" | "evolve"): void;
   launchFoodTreat(foodKind: FoodKind, onImpact: () => void): void;
   update(
     delta: number,
@@ -22,16 +44,16 @@ export interface PetSanctuaryStageHandle {
 }
 
 interface PooledParticle {
-  sprite: THREE.Sprite;
+  sprite: Sprite;
   active: boolean;
   age: number;
   maxAge: number;
-  vel: THREE.Vector3;
+  vel: Vector3;
   baseScale: number;
 }
 
 interface AnimatedTierProp {
-  obj: THREE.Object3D;
+  obj: Object3D;
   kind: "mote" | "ring" | "backHalo" | "crystal" | "crown";
   speed: number;
   baseY: number;
@@ -40,13 +62,13 @@ interface AnimatedTierProp {
 }
 
 interface ActiveTreat {
-  mesh: THREE.Object3D;
+  mesh: Object3D;
   age: number;
   duration: number;
   onImpact: () => void;
 }
 
-function makeSpriteTexture(kind: "heart" | "sparkle" | "sleep_z"): THREE.CanvasTexture {
+function makeSpriteTexture(kind: "heart" | "sparkle" | "sleep_z"): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 64;
   canvas.height = 64;
@@ -93,12 +115,12 @@ function makeSpriteTexture(kind: "heart" | "sparkle" | "sleep_z"): THREE.CanvasT
     ctx.fillText("z", 32, 34);
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
   return tex;
 }
 
-function makeContactShadowTexture(): THREE.CanvasTexture {
+function makeContactShadowTexture(): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 128;
@@ -112,12 +134,12 @@ function makeContactShadowTexture(): THREE.CanvasTexture {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
   return tex;
 }
 
-function makeSigilTexture(): THREE.CanvasTexture {
+function makeSigilTexture(): CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 256;
@@ -148,16 +170,16 @@ function makeSigilTexture(): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new CanvasTexture(canvas);
+  tex.colorSpace = SRGBColorSpace;
   return tex;
 }
 
-function makeFoodMesh(kind: FoodKind): THREE.Object3D {
+function makeFoodMesh(kind: FoodKind): Object3D {
   if (kind === "star_kibble") {
-    return new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.14, 0),
-      new THREE.MeshStandardMaterial({
+    return new Mesh(
+      new OctahedronGeometry(0.14, 0),
+      new MeshStandardMaterial({
         color: 0xe8cb85,
         emissive: 0xc29b45,
         emissiveIntensity: 0.45,
@@ -167,9 +189,9 @@ function makeFoodMesh(kind: FoodKind): THREE.Object3D {
     );
   }
   if (kind === "ink_biscuit") {
-    return new THREE.Mesh(
-      new THREE.CylinderGeometry(0.15, 0.15, 0.055, 8),
-      new THREE.MeshStandardMaterial({
+    return new Mesh(
+      new CylinderGeometry(0.15, 0.15, 0.055, 8),
+      new MeshStandardMaterial({
         color: 0x34d399,
         emissive: 0x059669,
         emissiveIntensity: 0.35,
@@ -178,9 +200,9 @@ function makeFoodMesh(kind: FoodKind): THREE.Object3D {
       }),
     );
   }
-  return new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.13, 0),
-    new THREE.MeshStandardMaterial({
+  return new Mesh(
+    new IcosahedronGeometry(0.13, 0),
+    new MeshStandardMaterial({
       color: 0x9eb1ff,
       emissive: 0x60a5fa,
       emissiveIntensity: 0.5,
@@ -191,11 +213,11 @@ function makeFoodMesh(kind: FoodKind): THREE.Object3D {
 }
 
 export function createPetSanctuaryStage(
-  scene: THREE.Scene,
-  renderer: THREE.WebGLRenderer,
+  scene: Scene,
+  renderer: WebGLRenderer,
   init: { species: PetSpecies; tierIndex: number; isLightTheme: boolean },
 ): PetSanctuaryStageHandle {
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = new PMREMGenerator(renderer);
   const envScene = new RoomEnvironment();
   const envRT = pmrem.fromScene(envScene, 0.04);
   envScene.dispose();
@@ -203,14 +225,14 @@ export function createPetSanctuaryStage(
   scene.environment = envRT.texture;
   scene.environmentIntensity = init.isLightTheme ? 0.56 : 0.44;
 
-  const hemi = new THREE.HemisphereLight(
+  const hemi = new HemisphereLight(
     init.isLightTheme ? 0xffffff : 0xeaf2ff,
     init.isLightTheme ? 0xcbd5e1 : 0x334155,
     init.isLightTheme ? 0.56 : 0.40,
   );
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(
+  const keyLight = new DirectionalLight(
     0xf8faff,
     init.isLightTheme ? 1.18 : 1.24,
   );
@@ -219,7 +241,7 @@ export function createPetSanctuaryStage(
   keyLight.target.position.set(0, 0.75, 0);
   scene.add(keyLight, keyLight.target);
 
-  const frontFill = new THREE.DirectionalLight(
+  const frontFill = new DirectionalLight(
     0xf5f3ff,
     init.isLightTheme ? 0.58 : 0.52,
   );
@@ -227,14 +249,14 @@ export function createPetSanctuaryStage(
   frontFill.target.position.set(0, 0.75, 0);
   scene.add(frontFill, frontFill.target);
 
-  const rimLight = new THREE.DirectionalLight(
+  const rimLight = new DirectionalLight(
     0x9eb1ff,
     init.isLightTheme ? 0.95 : 1.05,
   );
   rimLight.position.set(-2.2, 3.2, -3.4);
   scene.add(rimLight);
 
-  const backFill = new THREE.DirectionalLight(
+  const backFill = new DirectionalLight(
     0xe0f2fe,
     init.isLightTheme ? 0.44 : 0.48,
   );
@@ -242,12 +264,12 @@ export function createPetSanctuaryStage(
   backFill.target.position.set(0, 0.85, 0);
   scene.add(backFill, backFill.target);
 
-  const underGlow = new THREE.PointLight(0x60a5fa, 0.36, 5.5, 1.8);
+  const underGlow = new PointLight(0x60a5fa, 0.36, 5.5, 1.8);
   underGlow.position.set(0, 0.34, 0.85);
   scene.add(underGlow);
 
   // Subtle frontal studio eye catchlight for the 3 upgraded Master v8 species ONLY (0 on dark_emperor_dragon)
-  const eyeCatchLight = new THREE.PointLight(
+  const eyeCatchLight = new PointLight(
     0xffffff,
     init.species === "dark_emperor_dragon" ? 0 : init.isLightTheme ? 0.42 : 0.50,
     4.2,
@@ -257,36 +279,36 @@ export function createPetSanctuaryStage(
   scene.add(eyeCatchLight);
 
   // Pedestal group (top surface aligns cleanly to y = 0; compact height prevents canvas bottom clipping)
-  const pedestalGroup = new THREE.Group();
+  const pedestalGroup = new Group();
   scene.add(pedestalGroup);
 
-  const plinthMat = new THREE.MeshStandardMaterial({
+  const plinthMat = new MeshStandardMaterial({
     color: init.isLightTheme ? 0xe2e8f0 : 0x152042,
     roughness: 0.42,
     metalness: 0.28,
   });
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.18, 0.14, 48), plinthMat);
+  const plinth = new Mesh(new CylinderGeometry(1.08, 1.18, 0.14, 48), plinthMat);
   plinth.position.y = -0.072;
   plinth.receiveShadow = false;
   pedestalGroup.add(plinth);
 
-  const goldRingMat = new THREE.MeshStandardMaterial({
+  const goldRingMat = new MeshStandardMaterial({
     color: 0xe8cb85,
     roughness: 0.24,
     metalness: 0.84,
   });
-  const inlayRing = new THREE.Mesh(new THREE.TorusGeometry(1.08, 0.024, 14, 64), goldRingMat);
+  const inlayRing = new Mesh(new TorusGeometry(1.08, 0.024, 14, 64), goldRingMat);
   inlayRing.rotation.x = Math.PI / 2;
   inlayRing.position.y = 0.002;
   pedestalGroup.add(inlayRing);
 
-  const lowerDaisMat = new THREE.MeshStandardMaterial({
+  const lowerDaisMat = new MeshStandardMaterial({
     color: init.isLightTheme ? 0xcbd5e1 : 0x0f172a,
     roughness: 0.45,
     metalness: 0.22,
   });
-  const lowerDais = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.24, 1.32, 0.06, 48),
+  const lowerDais = new Mesh(
+    new CylinderGeometry(1.24, 1.32, 0.06, 48),
     lowerDaisMat,
   );
   lowerDais.position.y = -0.172;
@@ -294,26 +316,26 @@ export function createPetSanctuaryStage(
   pedestalGroup.add(lowerDais);
 
   const sigilTex = makeSigilTexture();
-  const sigilMat = new THREE.MeshBasicMaterial({
+  const sigilMat = new MeshBasicMaterial({
     map: sigilTex,
     transparent: true,
     opacity: 0.64,
     depthWrite: false,
   });
-  const sigilDisc = new THREE.Mesh(new THREE.CircleGeometry(0.94, 48), sigilMat);
+  const sigilDisc = new Mesh(new CircleGeometry(0.94, 48), sigilMat);
   sigilDisc.rotation.x = -Math.PI / 2;
   sigilDisc.position.y = 0.001;
   pedestalGroup.add(sigilDisc);
 
   const contactShadowTex = makeContactShadowTexture();
-  const contactShadowMat = new THREE.MeshBasicMaterial({
+  const contactShadowMat = new MeshBasicMaterial({
     map: contactShadowTex,
     transparent: true,
     opacity: init.isLightTheme ? 0.56 : 0.84,
     depthWrite: false,
   });
-  const contactShadowMesh = new THREE.Mesh(
-    new THREE.CircleGeometry(1, 48),
+  const contactShadowMesh = new Mesh(
+    new CircleGeometry(1, 48),
     contactShadowMat,
   );
   contactShadowMesh.rotation.x = -Math.PI / 2;
@@ -321,10 +343,10 @@ export function createPetSanctuaryStage(
   contactShadowMesh.scale.setScalar(0.78);
   pedestalGroup.add(contactShadowMesh);
 
-  const petAnchor = new THREE.Group();
+  const petAnchor = new Group();
   scene.add(petAnchor);
 
-  const tierGroup = new THREE.Group();
+  const tierGroup = new Group();
   scene.add(tierGroup);
   let animatedProps: AnimatedTierProp[] = [];
 
@@ -333,17 +355,17 @@ export function createPetSanctuaryStage(
   const sparkleTex = makeSpriteTexture("sparkle");
   const sleepZTex = makeSpriteTexture("sleep_z");
 
-  const particleGroup = new THREE.Group();
+  const particleGroup = new Group();
   scene.add(particleGroup);
   const particles: PooledParticle[] = [];
   for (let i = 0; i < 28; i++) {
-    const mat = new THREE.SpriteMaterial({
+    const mat = new SpriteMaterial({
       map: sparkleTex,
       transparent: true,
       opacity: 0,
       depthWrite: false,
     });
-    const sprite = new THREE.Sprite(mat);
+    const sprite = new Sprite(mat);
     sprite.visible = false;
     particleGroup.add(sprite);
     particles.push({
@@ -351,7 +373,7 @@ export function createPetSanctuaryStage(
       active: false,
       age: 0,
       maxAge: 1,
-      vel: new THREE.Vector3(),
+      vel: new Vector3(),
       baseScale: 0.24,
     });
   }
@@ -395,7 +417,7 @@ export function createPetSanctuaryStage(
 
     const moteCounts = [3, 4, 5, 5, 6, 7, 8, 9, 10];
     const moteCount = moteCounts[Math.min(8, Math.max(0, tierIndex))]!;
-    const moteMat = new THREE.MeshStandardMaterial({
+    const moteMat = new MeshStandardMaterial({
       color: pal.rimHex,
       emissive: pal.glowHex,
       emissiveIntensity: 0.78,
@@ -404,8 +426,8 @@ export function createPetSanctuaryStage(
     });
 
     for (let i = 0; i < moteCount; i++) {
-      const m = new THREE.Mesh(
-        new THREE.OctahedronGeometry(tierIndex >= 7 ? 0.052 : 0.042, 0),
+      const m = new Mesh(
+        new OctahedronGeometry(tierIndex >= 7 ? 0.052 : 0.042, 0),
         moteMat,
       );
       const radius = 1.18 + (i % 2) * 0.14;
@@ -429,9 +451,9 @@ export function createPetSanctuaryStage(
       tierIndex <= 1 ? 0 : tierIndex <= 3 ? 1 : tierIndex <= 6 ? 2 : 3;
     for (let r = 0; r < pedestalRingCount; r++) {
       const ringRadius = pedestalRingCount === 1 ? 1.16 : 1.14 + r * 0.09;
-      const ringMesh = new THREE.Mesh(
-        new THREE.TorusGeometry(ringRadius, 0.014, 10, 64),
-        new THREE.MeshStandardMaterial({
+      const ringMesh = new Mesh(
+        new TorusGeometry(ringRadius, 0.014, 10, 64),
+        new MeshStandardMaterial({
           color: r % 2 === 0 ? pal.ringHex : pal.fillHex,
           emissive: pal.glowHex,
           emissiveIntensity: 0.24,
@@ -458,9 +480,9 @@ export function createPetSanctuaryStage(
       const backHaloCount = tierIndex >= 7 ? 2 : 1;
       for (let h = 0; h < backHaloCount; h++) {
         const haloRadius = h === 0 ? 0.48 : 0.60;
-        const backHalo = new THREE.Mesh(
-          new THREE.TorusGeometry(haloRadius, 0.011, 10, 64),
-          new THREE.MeshStandardMaterial({
+        const backHalo = new Mesh(
+          new TorusGeometry(haloRadius, 0.011, 10, 64),
+          new MeshStandardMaterial({
             color: h === 0 ? pal.ringHex : pal.fillHex,
             emissive: pal.glowHex,
             emissiveIntensity: 0.34,
@@ -488,9 +510,9 @@ export function createPetSanctuaryStage(
     if (tierIndex >= 3) {
       const gemCount = tierIndex >= 6 ? 4 : 2;
       for (let g = 0; g < gemCount; g++) {
-        const crystal = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.085, 0),
-          new THREE.MeshStandardMaterial({
+        const crystal = new Mesh(
+          new OctahedronGeometry(0.085, 0),
+          new MeshStandardMaterial({
             color: pal.fillHex,
             emissive: pal.glowHex,
             emissiveIntensity: 0.55,
@@ -514,9 +536,9 @@ export function createPetSanctuaryStage(
 
     // Mythic crown halo floating cleanly ABOVE head for Lv 8-9
     if (tierIndex >= 7) {
-      const crown = new THREE.Mesh(
-        new THREE.TorusGeometry(0.28, 0.014, 10, 44),
-        new THREE.MeshStandardMaterial({
+      const crown = new Mesh(
+        new TorusGeometry(0.28, 0.014, 10, 44),
+        new MeshStandardMaterial({
           color: pal.ringHex,
           emissive: pal.glowHex,
           emissiveIntensity: 0.46,
@@ -542,9 +564,9 @@ export function createPetSanctuaryStage(
   rebuildTierProps(init.species, init.tierIndex, init.isLightTheme);
 
   const spawnSingleSprite = (
-    worldPos: THREE.Vector3,
-    tex: THREE.CanvasTexture,
-    vel: THREE.Vector3,
+    worldPos: Vector3,
+    tex: CanvasTexture,
+    vel: Vector3,
     baseScale: number,
     maxAge: number,
   ) => {
@@ -555,7 +577,7 @@ export function createPetSanctuaryStage(
     slot.maxAge = maxAge;
     slot.baseScale = baseScale;
     slot.vel.copy(vel);
-    const mat = slot.sprite.material as THREE.SpriteMaterial;
+    const mat = slot.sprite.material as SpriteMaterial;
     mat.map = tex;
     mat.opacity = 0;
     slot.sprite.position.copy(worldPos);
@@ -594,19 +616,19 @@ export function createPetSanctuaryStage(
       }
     },
 
-    spawnBurst(worldPos: THREE.Vector3, kind: "heart" | "sparkle" | "evolve") {
+    spawnBurst(worldPos: Vector3, kind: "heart" | "sparkle" | "evolve") {
       const count = kind === "evolve" ? 12 : 8;
       const tex = kind === "heart" ? heartTex : sparkleTex;
       for (let i = 0; i < count; i++) {
         const side = i % 2 === 0 ? 1 : -1;
         const lane = Math.floor(i / 2);
         const lateral = (kind === "evolve" ? 0.90 : 0.84) + lane * 0.10 + Math.random() * 0.10;
-        const vel = new THREE.Vector3(
+        const vel = new Vector3(
           side * (0.28 + Math.random() * 0.28),
           0.78 + Math.random() * 0.45,
           -0.08 + (Math.random() - 0.5) * 0.12,
         );
-        const jitterPos = new THREE.Vector3(
+        const jitterPos = new Vector3(
           side * lateral,
           Math.max(0.95, worldPos.y * 0.82 + 0.15 + lane * 0.14),
           -0.12 + (Math.random() - 0.5) * 0.14,
@@ -692,7 +714,7 @@ export function createPetSanctuaryStage(
           scene.remove(activeTreat.mesh);
           disposeScene(activeTreat.mesh);
           activeTreat = null;
-          this.spawnBurst(new THREE.Vector3(0, 0.98, 0.16), "sparkle");
+          this.spawnBurst(new Vector3(0, 0.98, 0.16), "sparkle");
           cb();
         }
       }
@@ -702,9 +724,9 @@ export function createPetSanctuaryStage(
         if (sleepTimer >= 1.75) {
           sleepTimer = 0;
           spawnSingleSprite(
-            new THREE.Vector3(0.24, 1.55, 0.2),
+            new Vector3(0.24, 1.55, 0.2),
             sleepZTex,
-            new THREE.Vector3(0.14, 0.65, 0.05),
+            new Vector3(0.14, 0.65, 0.05),
             0.26,
             1.35,
           );
@@ -720,9 +742,9 @@ export function createPetSanctuaryStage(
             const side = affectionStep % 2 === 0 ? 1 : -1;
             const useHeart = affectionStep % 2 === 1;
             spawnSingleSprite(
-              new THREE.Vector3(side * 0.92, Math.max(1.15, currentPetHeight * 0.88), -0.14),
+              new Vector3(side * 0.92, Math.max(1.15, currentPetHeight * 0.88), -0.14),
               useHeart ? heartTex : sparkleTex,
-              new THREE.Vector3(side * 0.18, 0.44, -0.04),
+              new Vector3(side * 0.18, 0.44, -0.04),
               0.15,
               1.3,
             );
@@ -744,7 +766,7 @@ export function createPetSanctuaryStage(
         p.sprite.position.addScaledVector(p.vel, delta);
         p.vel.multiplyScalar(0.98);
         const fade = Math.min(1, progress * 5) * (1 - progress);
-        (p.sprite.material as THREE.SpriteMaterial).opacity = fade;
+        (p.sprite.material as SpriteMaterial).opacity = fade;
         p.sprite.scale.setScalar(p.baseScale * (0.85 + 0.35 * Math.sin(progress * Math.PI)));
       }
     },

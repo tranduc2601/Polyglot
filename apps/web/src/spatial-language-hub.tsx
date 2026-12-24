@@ -1,5 +1,37 @@
 import React, { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
+import {
+  ACESFilmicToneMapping,
+  AmbientLight,
+  CanvasTexture,
+  CatmullRomCurve3,
+  CircleGeometry,
+  Color,
+  DirectionalLight,
+  DoubleSide,
+  Group,
+  IcosahedronGeometry,
+  MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  OctahedronGeometry,
+  PMREMGenerator,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PointLight,
+  Raycaster,
+  SRGBColorSpace,
+  Scene,
+  Sprite,
+  SpriteMaterial,
+  TorusGeometry,
+  TubeGeometry,
+  Vector2,
+  Vector3,
+  WebGLRenderTarget,
+  WebGLRenderer,
+} from "three";
 import { useApp } from "./context.js";
 import {
   ArrowsClockwise,
@@ -58,16 +90,16 @@ export function SpatialLanguageHub({
   const handleFocusChangeRef = useRef<(focus: LanguageFocus) => void>(() => {});
 
   const sceneRefs = useRef<{
-    scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
-    renderer: THREE.WebGLRenderer;
-    rootGroup: THREE.Group;
-    radicalGroup: THREE.Group;
-    radicalMeshes: THREE.Mesh[];
-    toneGroup: THREE.Group;
-    toneMeshes: THREE.Mesh[];
-    targetCamPos: THREE.Vector3;
-    targetLookAt: THREE.Vector3;
+    scene: Scene;
+    camera: PerspectiveCamera;
+    renderer: WebGLRenderer;
+    rootGroup: Group;
+    radicalGroup: Group;
+    radicalMeshes: Mesh[];
+    toneGroup: Group;
+    toneMeshes: Mesh[];
+    targetCamPos: Vector3;
+    targetLookAt: Vector3;
     invalidate: () => void;
   } | null>(null);
 
@@ -82,22 +114,22 @@ export function SpatialLanguageHub({
     const width = container.clientWidth || 800;
     const height = container.clientHeight || (window.innerWidth <= 900 ? 280 : 360);
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(45, width / height, 0.1, 100);
     const initialDist = width / Math.max(height, 1) < 0.9 ? 22.5 : 19.2;
     camera.position.set(0, 3.6, initialDist);
 
     const rawDpr = window.devicePixelRatio || 1;
-    let renderer: THREE.WebGLRenderer;
+    let renderer: WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({
+      renderer = new WebGLRenderer({
         antialias: rawDpr < 1.5,
         alpha: true,
         powerPreference: "high-performance",
       });
       renderer.setPixelRatio(Math.min(rawDpr, 1.5));
       renderer.setSize(width, height);
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMapping = ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.2;
       container.appendChild(renderer.domElement);
     } catch {
@@ -113,14 +145,14 @@ export function SpatialLanguageHub({
     domElement.style.touchAction = "none";
 
     // Procedural Observatory Studio Environment (adds crisp metallic/crystal specular reflections)
-    let studioEnv: THREE.WebGLRenderTarget | null = null;
+    let studioEnv: WebGLRenderTarget | null = null;
     try {
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const envScene = new THREE.Scene();
-      envScene.background = new THREE.Color(0x050914);
-      const keyPanelGeo = new THREE.PlaneGeometry(18, 8);
-      const keyPanelMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide });
-      const keyPanel = new THREE.Mesh(keyPanelGeo, keyPanelMat);
+      const pmrem = new PMREMGenerator(renderer);
+      const envScene = new Scene();
+      envScene.background = new Color(0x050914);
+      const keyPanelGeo = new PlaneGeometry(18, 8);
+      const keyPanelMat = new MeshBasicMaterial({ color: 0xe0f2fe, side: DoubleSide });
+      const keyPanel = new Mesh(keyPanelGeo, keyPanelMat);
       keyPanel.position.set(0, 12, 6);
       keyPanel.lookAt(0, 0, 0);
       envScene.add(keyPanel);
@@ -134,23 +166,23 @@ export function SpatialLanguageHub({
     }
 
     // Lighting (Studio 3-point light)
-    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+    const ambient = new AmbientLight(0xffffff, 0.72);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0x38bdf8, 2.2);
+    const keyLight = new DirectionalLight(0x38bdf8, 2.2);
     keyLight.position.set(8, 12, 10);
     scene.add(keyLight);
 
-    const fillLight = new THREE.PointLight(0x34d399, 1.9, 32);
+    const fillLight = new PointLight(0x34d399, 1.9, 32);
     fillLight.position.set(-8, -4, 6);
     scene.add(fillLight);
 
-    const rimLight = new THREE.PointLight(0xe2be68, 1.6, 32);
+    const rimLight = new PointLight(0xe2be68, 1.6, 32);
     rimLight.position.set(6, -8, -6);
     scene.add(rimLight);
 
     // Root Group
-    const rootGroup = new THREE.Group();
+    const rootGroup = new Group();
     scene.add(rootGroup);
 
     // Sculpted Concentric Observatory Compass Floor Disc
@@ -176,25 +208,25 @@ export function SpatialLanguageHub({
         dCtx.stroke();
       }
     }
-    const dialTex = new THREE.CanvasTexture(dialCanvas);
-    dialTex.colorSpace = THREE.SRGBColorSpace;
-    const observatoryDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(8.6, 64),
-      new THREE.MeshBasicMaterial({ map: dialTex, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false }),
+    const dialTex = new CanvasTexture(dialCanvas);
+    dialTex.colorSpace = SRGBColorSpace;
+    const observatoryDisc = new Mesh(
+      new CircleGeometry(8.6, 64),
+      new MeshBasicMaterial({ map: dialTex, transparent: true, opacity: 0.68, side: DoubleSide, depthWrite: false }),
     );
     observatoryDisc.rotation.x = -Math.PI / 2;
     observatoryDisc.position.y = -2.85;
-    const observatoryRim = new THREE.Mesh(
-      new THREE.TorusGeometry(8.6, 0.042, 16, 96),
-      new THREE.MeshStandardMaterial({ color: 0xe2be68, metalness: 0.9, roughness: 0.22 }),
+    const observatoryRim = new Mesh(
+      new TorusGeometry(8.6, 0.042, 16, 96),
+      new MeshStandardMaterial({ color: 0xe2be68, metalness: 0.9, roughness: 0.22 }),
     );
     observatoryRim.rotation.x = Math.PI / 2;
     observatoryRim.position.y = -2.85;
     scene.add(observatoryDisc, observatoryRim);
 
     // Central Faceted Polyglot Sphere Core + Dual Astrolabe Gimbal Rings
-    const coreGeo = new THREE.IcosahedronGeometry(2.0, 2);
-    const coreMat = new THREE.MeshPhysicalMaterial({
+    const coreGeo = new IcosahedronGeometry(2.0, 2);
+    const coreMat = new MeshPhysicalMaterial({
       color: 0x0b1224,
       emissive: 0x0284c7,
       emissiveIntensity: 0.34,
@@ -204,34 +236,34 @@ export function SpatialLanguageHub({
       clearcoatRoughness: 0.06,
       iridescence: 0.55,
     });
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    const coreMesh = new Mesh(coreGeo, coreMat);
     rootGroup.add(coreMesh);
 
-    const innerCrystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(1.15, 0),
-      new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.75, roughness: 0.08, clearcoat: 1 }),
+    const innerCrystal = new Mesh(
+      new OctahedronGeometry(1.15, 0),
+      new MeshPhysicalMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.75, roughness: 0.08, clearcoat: 1 }),
     );
     rootGroup.add(innerCrystal);
 
-    const cageGeo = new THREE.IcosahedronGeometry(2.38, 1);
-    const cageMat = new THREE.MeshBasicMaterial({
+    const cageGeo = new IcosahedronGeometry(2.38, 1);
+    const cageMat = new MeshBasicMaterial({
       color: 0x38bdf8,
       wireframe: true,
       transparent: true,
       opacity: 0.12,
     });
-    const cageMesh = new THREE.Mesh(cageGeo, cageMat);
+    const cageMesh = new Mesh(cageGeo, cageMat);
     rootGroup.add(cageMesh);
 
-    const gimbalMat = new THREE.MeshStandardMaterial({ color: 0xe2be68, metalness: 0.92, roughness: 0.18 });
-    const coreRingOuter = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.042, 16, 80), gimbalMat);
+    const gimbalMat = new MeshStandardMaterial({ color: 0xe2be68, metalness: 0.92, roughness: 0.18 });
+    const coreRingOuter = new Mesh(new TorusGeometry(2.45, 0.042, 16, 80), gimbalMat);
     coreRingOuter.rotation.set(0.55, 0.25, 0);
-    const coreRingInner = new THREE.Mesh(new THREE.TorusGeometry(2.18, 0.030, 14, 72), gimbalMat);
+    const coreRingInner = new Mesh(new TorusGeometry(2.18, 0.030, 14, 72), gimbalMat);
     coreRingInner.rotation.set(-0.62, 0.4, 0.3);
     rootGroup.add(coreRingOuter, coreRingInner);
 
     // 1. Vietnamese Tone Nodes (6 Volumetric Faceted Crystal Prisms + F0 Pitch-Contour Ribbons + Contrast Pill Labels)
-    const toneGroup = new THREE.Group();
+    const toneGroup = new Group();
     toneGroup.position.set(-6.0, 0.90, 0);
     rootGroup.add(toneGroup);
 
@@ -244,11 +276,11 @@ export function SpatialLanguageHub({
       { name: "Nặng", pitch: "21 drop", color: 0xef4444, css: "#ef4444", pos: [1.78, -1.12, 0], curve: [0.16, -0.14, -0.28] },
     ];
 
-    const toneMeshes: THREE.Mesh[] = [];
+    const toneMeshes: Mesh[] = [];
     tones.forEach((tone) => {
-      const geo = new THREE.OctahedronGeometry(0.46, 0);
+      const geo = new OctahedronGeometry(0.46, 0);
       geo.scale(0.85, 1.38, 0.85);
-      const mat = new THREE.MeshPhysicalMaterial({
+      const mat = new MeshPhysicalMaterial({
         color: tone.color,
         emissive: tone.color,
         emissiveIntensity: 0.48,
@@ -260,7 +292,7 @@ export function SpatialLanguageHub({
         clearcoatRoughness: 0.06,
         iridescence: 0.52,
       });
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new Mesh(geo, mat);
       mesh.position.set(tone.pos[0]!, tone.pos[1]!, tone.pos[2]!);
       mesh.userData.baseY = mesh.position.y;
       toneGroup.add(mesh);
@@ -270,14 +302,14 @@ export function SpatialLanguageHub({
       const px = tone.pos[0]!;
       const py = tone.pos[1]! - 0.72;
       const pz = tone.pos[2]!;
-      const f0Curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(px - 0.54, py + tone.curve[0]!, pz),
-        new THREE.Vector3(px, py + tone.curve[1]!, pz + 0.10),
-        new THREE.Vector3(px + 0.54, py + tone.curve[2]!, pz),
+      const f0Curve = new CatmullRomCurve3([
+        new Vector3(px - 0.54, py + tone.curve[0]!, pz),
+        new Vector3(px, py + tone.curve[1]!, pz + 0.10),
+        new Vector3(px + 0.54, py + tone.curve[2]!, pz),
       ]);
-      const ribbonMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(f0Curve, 22, 0.068, 12, false),
-        new THREE.MeshBasicMaterial({ color: tone.color }),
+      const ribbonMesh = new Mesh(
+        new TubeGeometry(f0Curve, 22, 0.068, 12, false),
+        new MeshBasicMaterial({ color: tone.color }),
       );
       toneGroup.add(ribbonMesh);
 
@@ -303,16 +335,16 @@ export function SpatialLanguageHub({
         lCtx.textBaseline = "middle";
         lCtx.fillText(tone.name, 182, 45);
       }
-      const lblTex = new THREE.CanvasTexture(lblCanvas);
-      lblTex.colorSpace = THREE.SRGBColorSpace;
-      const lblSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lblTex, transparent: true }));
+      const lblTex = new CanvasTexture(lblCanvas);
+      lblTex.colorSpace = SRGBColorSpace;
+      const lblSprite = new Sprite(new SpriteMaterial({ map: lblTex, transparent: true }));
       lblSprite.position.set(px, py - 0.68, pz);
       lblSprite.scale.set(2.35, 0.62, 1);
       toneGroup.add(lblSprite);
     });
 
     // 2. Chinese 3D Radical Exploder (Self-lit Face-On Hanzi CAD Plaques with Crisp Vector 讠)
-    const radicalGroup = new THREE.Group();
+    const radicalGroup = new Group();
     radicalGroup.position.set(5.85, 0.72, 0.6);
     rootGroup.add(radicalGroup);
 
@@ -327,7 +359,7 @@ export function SpatialLanguageHub({
     const UI_FONT_STACK =
       '"Inter", "Segoe UI", system-ui, -apple-system, sans-serif';
 
-    const radicalMeshes: THREE.Mesh[] = [];
+    const radicalMeshes: Mesh[] = [];
     radicalLayers.forEach((layer, idx) => {
       const canvas = document.createElement("canvas");
       canvas.width = 1024;
@@ -389,38 +421,38 @@ export function SpatialLanguageHub({
         ctx.textBaseline = "middle";
         ctx.fillText(layer.label.split(" ")[1] || "", 512, 766, 820);
       }
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
+      const texture = new CanvasTexture(canvas);
+      texture.colorSpace = SRGBColorSpace;
       texture.generateMipmaps = true;
-      const geo = new THREE.PlaneGeometry(layer.w, layer.h);
-      const plaqueMat = new THREE.MeshStandardMaterial({
+      const geo = new PlaneGeometry(layer.w, layer.h);
+      const plaqueMat = new MeshStandardMaterial({
         map: texture,
         emissiveMap: texture,
-        emissive: new THREE.Color(0xffffff),
+        emissive: new Color(0xffffff),
         emissiveIntensity: 0.65,
         color: 0xffffff,
         roughness: 0.25,
         metalness: 0.08,
         transparent: true,
         alphaTest: 0.04,
-        side: THREE.DoubleSide,
+        side: DoubleSide,
       });
-      const mesh = new THREE.Mesh(geo, plaqueMat);
+      const mesh = new Mesh(geo, plaqueMat);
       mesh.position.set(idx === 0 ? -1.35 : 1.18, idx === 0 ? -0.15 : idx === 1 ? 1.15 : -1.15, layer.zOffset);
       radicalGroup.add(mesh);
       radicalMeshes.push(mesh);
     });
 
     // Coplanar Observatory Framing Ring cleanly below all tones and plaques
-    const ringGeo = new THREE.TorusGeometry(8.8, 0.036, 16, 120);
-    const ringMat = new THREE.MeshStandardMaterial({
+    const ringGeo = new TorusGeometry(8.8, 0.036, 16, 120);
+    const ringMat = new MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0284c7,
       emissiveIntensity: 0.45,
       metalness: 0.7,
       roughness: 0.2,
     });
-    const orbitRing = new THREE.Mesh(ringGeo, ringMat);
+    const orbitRing = new Mesh(ringGeo, ringMat);
     orbitRing.rotation.x = Math.PI / 2.02;
     orbitRing.position.y = -2.75;
     rootGroup.add(orbitRing);
@@ -477,8 +509,8 @@ export function SpatialLanguageHub({
     };
 
     // Raycaster selection on click/tap
-    const raycaster = new THREE.Raycaster();
-    const mouseCoord = new THREE.Vector2();
+    const raycaster = new Raycaster();
+    const mouseCoord = new Vector2();
 
     const onCanvasClick = (e: MouseEvent) => {
       // If user dragged more than 5px, treat as rotation, not a click
@@ -520,9 +552,9 @@ export function SpatialLanguageHub({
     domElement.addEventListener("click", onCanvasClick);
 
     // Camera Targets
-    const targetCamPos = new THREE.Vector3(0, 4, initialDist);
-    const targetLookAt = new THREE.Vector3(0, 0, 0);
-    const currentLookAt = new THREE.Vector3(0, 0, 0);
+    const targetCamPos = new Vector3(0, 4, initialDist);
+    const targetLookAt = new Vector3(0, 0, 0);
+    const currentLookAt = new Vector3(0, 0, 0);
 
     sceneRefs.current = {
       scene,
@@ -572,7 +604,7 @@ export function SpatialLanguageHub({
       radicalGroup.rotation.y = -rootGroup.rotation.y;
       radicalMeshes.forEach((mesh, idx) => {
         const baseZ = idx === 0 ? -0.65 : idx === 1 ? 0.0 : 0.65;
-        mesh.position.z = THREE.MathUtils.lerp(
+        mesh.position.z = MathUtils.lerp(
           mesh.position.z,
           baseZ * (1 + hubStateRef.current.explodeRatio * 2.5),
           damping,

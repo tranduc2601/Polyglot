@@ -1,4 +1,23 @@
-import * as THREE from "three";
+import {
+  AdditiveBlending,
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  Group,
+  HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
+  Mesh,
+  MeshStandardMaterial,
+  SRGBColorSpace,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Texture,
+  TextureLoader,
+} from "three";
 import {
   WORLD_BORDER_SEGMENTS,
   VIETNAM_BORDER_RINGS,
@@ -26,18 +45,18 @@ export function cacheEarthImage(name: string, image: unknown): void {
   }
 }
 
-export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void) {
-  const group = new THREE.Group();
+export function createCinematicEarth(scene: Scene, invalidate: () => void) {
+  const group = new Group();
   group.name = "cinematic-earth";
   scene.add(group);
   let disposed = false;
-  const textures: THREE.Texture[] = [];
-  const loader = new THREE.TextureLoader();
+  const textures: Texture[] = [];
+  const loader = new TextureLoader();
   const isLightTheme = () =>
     typeof document !== "undefined" && document.documentElement.dataset.theme === "light";
   const makeTextureFromImage = (img: HTMLImageElement, color = false) => {
-    const tex = new THREE.Texture(img);
-    if (color) tex.colorSpace = THREE.SRGBColorSpace;
+    const tex = new Texture(img);
+    if (color) tex.colorSpace = SRGBColorSpace;
     tex.needsUpdate = true;
     textures.push(tex);
     return tex;
@@ -45,9 +64,9 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
   const load = (
     name: string,
     color = false,
-    onReady?: (tex: THREE.Texture) => void,
+    onReady?: (tex: Texture) => void,
     onError?: () => void,
-  ): THREE.Texture | null => {
+  ): Texture | null => {
     const cached = getCachedEarthImage(name);
     if (cached) {
       const tex = makeTextureFromImage(cached, color);
@@ -72,31 +91,31 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
         }
       },
     );
-    if (color) texture.colorSpace = THREE.SRGBColorSpace;
+    if (color) texture.colorSpace = SRGBColorSpace;
     textures.push(texture);
     return null;
   };
-  const earthMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(0xffffff),
+  const earthMat = new MeshStandardMaterial({
+    color: new Color(0xffffff),
     bumpScale: 0.14,
     roughness: 0.72,
     metalness: 0.08,
-    emissive: new THREE.Color(0xfde68a),
+    emissive: new Color(0xfde68a),
     emissiveIntensity: isLightTheme() ? 0.06 : 0.62,
   });
   group.visible = false;
-  const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(7.2, 72, 48),
+  const earth = new Mesh(
+    new SphereGeometry(7.2, 72, 48),
     earthMat,
   );
   group.add(earth);
   const cloudUniforms = {
-    uMap: { value: null as THREE.Texture | null },
+    uMap: { value: null as Texture | null },
     uOpacity: { value: 0.44 },
   };
-  const cloudLayer = new THREE.Mesh(
-    new THREE.SphereGeometry(7.26, 56, 36),
-    new THREE.ShaderMaterial({
+  const cloudLayer = new Mesh(
+    new SphereGeometry(7.26, 56, 36),
+    new ShaderMaterial({
       uniforms: cloudUniforms,
       vertexShader: `
         varying vec2 vUv;
@@ -166,10 +185,10 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
     cloudUniforms.uMap.value = loaded;
     cloudLayer.visible = true;
   });
-  const atmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(7.42, 56, 36),
-    new THREE.ShaderMaterial({
-      uniforms: {rimColor: {value: new THREE.Color(0x38bdf8)}},
+  const atmosphere = new Mesh(
+    new SphereGeometry(7.42, 56, 36),
+    new ShaderMaterial({
+      uniforms: {rimColor: {value: new Color(0x38bdf8)}},
       vertexShader: `
         varying vec3 vNormal;
         varying vec3 vView;
@@ -189,14 +208,14 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, blending: AdditiveBlending,
     }),
   );
   group.add(atmosphere);
-  const outerAtmosphere = new THREE.Mesh(
-    new THREE.SphereGeometry(7.68, 48, 32),
-    new THREE.ShaderMaterial({
-      uniforms: { rimColor: { value: new THREE.Color(0x60a5fa) } },
+  const outerAtmosphere = new Mesh(
+    new SphereGeometry(7.68, 48, 32),
+    new ShaderMaterial({
+      uniforms: { rimColor: { value: new Color(0x60a5fa) } },
       vertexShader: `
         varying vec3 vNormal;
         varying vec3 vView;
@@ -214,10 +233,10 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
           float rim = pow(max(0.55 - dot(-normalize(vNormal), normalize(vView)), 0.0), 2.8);
           gl_FragColor = vec4(rimColor, rim * 0.28);
         }`,
-      side: THREE.BackSide,
+      side: BackSide,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      blending: AdditiveBlending,
     }),
   );
   group.add(outerAtmosphere);
@@ -226,16 +245,16 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
     [VIETNAM_BORDER_RINGS, CHINA_BORDER_RINGS, UK_BORDER_RINGS, US_BORDER_RINGS],
     7.22,
   );
-  const borderGeometry = new THREE.BufferGeometry();
-  borderGeometry.setAttribute("position", new THREE.BufferAttribute(vertices, 3));
-  group.add(new THREE.LineSegments(borderGeometry, new THREE.LineBasicMaterial({color: 0xf43f5e, transparent: true, opacity: 0.22, depthWrite: false})));
-  const sunlight = new THREE.DirectionalLight(0xfff9f0, 3.1);
+  const borderGeometry = new BufferGeometry();
+  borderGeometry.setAttribute("position", new BufferAttribute(vertices, 3));
+  group.add(new LineSegments(borderGeometry, new LineBasicMaterial({color: 0xf43f5e, transparent: true, opacity: 0.22, depthWrite: false})));
+  const sunlight = new DirectionalLight(0xfff9f0, 3.1);
   sunlight.position.set(6, 10, 26);
   scene.add(sunlight);
-  const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.35);
+  const rimLight = new DirectionalLight(0x38bdf8, 1.35);
   rimLight.position.set(-14, -2, -10);
   scene.add(rimLight);
-  const daylightHemi = new THREE.HemisphereLight(0xfaf8f4, 0xdcd8ce, 0.22);
+  const daylightHemi = new HemisphereLight(0xfaf8f4, 0xdcd8ce, 0.22);
   scene.add(daylightHemi);
   let lastLight = !isLightTheme();
   const syncThemeLighting = () => {
@@ -247,10 +266,10 @@ export function createCinematicEarth(scene: THREE.Scene, invalidate: () => void)
     rimLight.color.setHex(light ? 0xeae7e0 : 0x38bdf8);
     rimLight.intensity = light ? 1.25 : 1.35;
     earthMat.emissiveIntensity = light ? 0.06 : 0.62;
-    (atmosphere.material as THREE.ShaderMaterial).uniforms.rimColor?.value.setHex(
+    (atmosphere.material as ShaderMaterial).uniforms.rimColor?.value.setHex(
       light ? 0x9aa4b2 : 0x38bdf8,
     );
-    (outerAtmosphere.material as THREE.ShaderMaterial).uniforms.rimColor?.value.setHex(
+    (outerAtmosphere.material as ShaderMaterial).uniforms.rimColor?.value.setHex(
       light ? 0xb4bcc8 : 0x60a5fa,
     );
   };

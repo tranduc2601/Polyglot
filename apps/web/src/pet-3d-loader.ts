@@ -1,4 +1,19 @@
-import * as THREE from "three";
+import {
+  AnimationAction,
+  AnimationClip,
+  AnimationMixer,
+  Box3,
+  Group,
+  Loader,
+  LoadingManager,
+  LoopOnce,
+  LoopRepeat,
+  Mesh,
+  MeshStandardMaterial,
+  SkinnedMesh,
+  TextureLoader,
+  Vector3,
+} from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { PetSpecies, PetStage } from "../../../packages/contracts/pet.js";
 import { disposeScene } from "./dispose-scene.js";
@@ -10,8 +25,8 @@ import {
 } from "./pet-3d-shader.js";
 
 export interface LoadedPetModel {
-  group: THREE.Group;
-  meshes: THREE.Mesh[];
+  group: Group;
+  meshes: Mesh[];
   height: number;
   hasSkeletalAnimation: boolean;
   clipNames: string[];
@@ -25,10 +40,10 @@ const sharedLoader = new GLTFLoader();
 // instead of ImageBitmapLoader (whose fetch(blob:) is blocked by connect-src 'self').
 sharedLoader.register((parser) => {
   const target = parser as unknown as {
-    textureLoader: THREE.Loader;
-    options: { manager: THREE.LoadingManager; crossOrigin: string };
+    textureLoader: Loader;
+    options: { manager: LoadingManager; crossOrigin: string };
   };
-  const textureLoader = new THREE.TextureLoader(target.options.manager);
+  const textureLoader = new TextureLoader(target.options.manager);
   textureLoader.setCrossOrigin(target.options.crossOrigin);
   target.textureLoader = textureLoader;
   return { name: "polyglot-csp-safe-textures" };
@@ -77,9 +92,9 @@ export async function isPetModelAvailable(
 }
 
 function findMatchingClip(
-  clips: readonly THREE.AnimationClip[],
+  clips: readonly AnimationClip[],
   candidates: readonly string[],
-): THREE.AnimationClip | undefined {
+): AnimationClip | undefined {
   for (const cand of candidates) {
     const lc = cand.toLowerCase();
     const exact = clips.find((c) => c.name.trim().toLowerCase() === lc);
@@ -156,17 +171,17 @@ export async function loadNormalizedPetModel(options: {
     throw new DOMException("Aborted", "AbortError");
   }
 
-  const rootGroup = new THREE.Group();
-  const modelPivot = new THREE.Group();
+  const rootGroup = new Group();
+  const modelPivot = new Group();
   const modelNode = gltf.scene;
   modelPivot.add(modelNode);
   rootGroup.add(modelPivot);
 
   // Measure bounding box and normalize cleanly to pedestal ground (minY = groundOffsetY) & height
   modelNode.updateMatrixWorld(true);
-  const box = new THREE.Box3().setFromObject(modelNode);
-  const size = new THREE.Vector3();
-  const center = new THREE.Vector3();
+  const box = new Box3().setFromObject(modelNode);
+  const size = new Vector3();
+  const center = new Vector3();
   box.getSize(size);
   box.getCenter(center);
 
@@ -182,21 +197,21 @@ export async function loadNormalizedPetModel(options: {
   modelPivot.rotation.y = facingYaw;
   rootGroup.updateMatrixWorld(true);
 
-  const meshes: THREE.Mesh[] = [];
+  const meshes: Mesh[] = [];
   modelNode.traverse((obj) => {
-    const mesh = obj as THREE.Mesh;
+    const mesh = obj as Mesh;
     if (!mesh.isMesh) return;
     if (mesh.geometry && !mesh.geometry.getAttribute("normal")) {
       mesh.geometry.computeVertexNormals();
     }
     mesh.castShadow = false;
     mesh.receiveShadow = false;
-    mesh.frustumCulled = !(mesh as THREE.SkinnedMesh).isSkinnedMesh;
+    mesh.frustumCulled = !(mesh as SkinnedMesh).isSkinnedMesh;
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const mat of mats) {
       if (!mat) continue;
-      if ("flatShading" in mat && (mat as THREE.MeshStandardMaterial).flatShading) {
-        (mat as THREE.MeshStandardMaterial).flatShading = false;
+      if ("flatShading" in mat && (mat as MeshStandardMaterial).flatShading) {
+        (mat as MeshStandardMaterial).flatShading = false;
         mat.needsUpdate = true;
       }
       patchPetOrganicMaterial(mat, uniforms);
@@ -206,27 +221,27 @@ export async function loadNormalizedPetModel(options: {
 
   const clips = gltf.animations ?? [];
   const clipNames = clips.map((c) => c.name);
-  let mixer: THREE.AnimationMixer | null = null;
-  const actionsByKind = new Map<PetClipAction, THREE.AnimationAction>();
-  let currentAction: THREE.AnimationAction | null = null;
-  let idleAction: THREE.AnimationAction | null = null;
+  let mixer: AnimationMixer | null = null;
+  const actionsByKind = new Map<PetClipAction, AnimationAction>();
+  let currentAction: AnimationAction | null = null;
+  let idleAction: AnimationAction | null = null;
 
-  const onMixerFinished = (ev: { action: THREE.AnimationAction }) => {
+  const onMixerFinished = (ev: { action: AnimationAction }) => {
     if (!idleAction || ev.action === idleAction || ev.action !== currentAction) return;
     ev.action.fadeOut(0.25);
-    idleAction.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.25).play();
+    idleAction.reset().setLoop(LoopRepeat, Infinity).fadeIn(0.25).play();
     currentAction = idleAction;
   };
 
   if (clips.length > 0) {
     // Master v8 skeletal models carry authored 2K eyes + lossless emissiveTexture; disable legacy procedural eye overlay
     uniforms.uEyeEnabled.value = 0;
-    mixer = new THREE.AnimationMixer(modelNode);
+    mixer = new AnimationMixer(modelNode);
     const idleClip = findMatchingClip(clips, clipMap.idle) ?? clips[0];
     if (idleClip) {
       idleAction = mixer.clipAction(idleClip);
       actionsByKind.set("idle", idleAction);
-      idleAction.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+      idleAction.reset().setLoop(LoopRepeat, Infinity).play();
       currentAction = idleAction;
       mixer.update(0);
     }
@@ -254,7 +269,7 @@ export async function loadNormalizedPetModel(options: {
       next.clampWhenFinished = false;
       next
         .reset()
-        .setLoop(isLoop ? THREE.LoopRepeat : THREE.LoopOnce, isLoop ? Infinity : 1)
+        .setLoop(isLoop ? LoopRepeat : LoopOnce, isLoop ? Infinity : 1)
         .setEffectiveTimeScale(1)
         .setEffectiveWeight(1)
         .play();
