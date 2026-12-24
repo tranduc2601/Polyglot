@@ -48,6 +48,7 @@ import { WayfindingDashboard } from "./wayfinding-dashboard.js";
 import { DailyStudyPlan } from "./daily-study-plan.js";
 import { CourseProgress } from "./course-progress.js";
 import { learnerCopy } from "./learner-copy.js";
+import { readCursorTrailEnabled } from "./shell/StarCursorTrail.js";
 import { DAILY_GOAL_LESSONS, heatmapLevelColor, studyDays } from "./study-calendar.js";
 import { ThemePicker } from "./theme-picker.js";
 import {
@@ -2012,14 +2013,7 @@ const CURSOR_TRAIL_COPY: Record<
   },
 };
 
-export function readCursorTrailEnabled(): boolean {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) return true;
-    return window.localStorage.getItem(CURSOR_TRAIL_STORAGE_KEY) !== "off";
-  } catch {
-    return true;
-  }
-}
+export { readCursorTrailEnabled };
 
 export function writeCursorTrailEnabled(enabled: boolean): boolean {
   const value = enabled ? "on" : "off";

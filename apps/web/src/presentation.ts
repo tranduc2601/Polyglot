@@ -1,4 +1,5 @@
 import type { PresentationMode } from "../../../packages/contracts/index.js";
+import { readStored } from "./storage.js";
 
 export const isPresentationMode = (value: unknown): value is PresentationMode =>
   value === "basic" || value === "cinematic";
@@ -8,26 +9,22 @@ const key = (owner: string | null) =>
     ? "polyglot.presentation.guest"
     : `polyglot.presentation.account.${owner}`;
 
-function readStored(
+function readPresentationValue(
   storageKey: string,
   storage?: Pick<Storage, "getItem">,
 ): PresentationMode {
-  try {
-    const value = (storage ?? window.localStorage).getItem(storageKey);
-    return isPresentationMode(value) ? value : "basic";
-  } catch {
-    return "basic";
-  }
+  const value = readStored(storage, storageKey);
+  return isPresentationMode(value) ? value : "basic";
 }
 
 export const readPresentationMode = (
   owner: string | null,
   storage?: Pick<Storage, "getItem">,
-): PresentationMode => readStored(key(owner), storage);
+): PresentationMode => readPresentationValue(key(owner), storage);
 
 export const readActivePresentationMode = (
   storage?: Pick<Storage, "getItem">,
-): PresentationMode => readStored("polyglot.presentation.active", storage);
+): PresentationMode => readPresentationValue("polyglot.presentation.active", storage);
 
 export function rememberPresentationMode(
   owner: string | null,

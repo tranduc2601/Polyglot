@@ -1,3 +1,4 @@
+import { clamp } from "./math.js";
 import type { VaultFormat, VaultResource } from "./vault.js";
 
 export type VaultStudyMode =
@@ -64,10 +65,6 @@ function stripMarkdownFormatting(raw: string): string {
     .trim();
 }
 
-function clamp(n: number, min: number, max: number): number {
-  if (!Number.isFinite(n)) return min;
-  return Math.min(max, Math.max(min, n));
-}
 
 /** Deterministic estimated reading time in minutes (1..60). */
 export function estimateVaultReadMinutes(

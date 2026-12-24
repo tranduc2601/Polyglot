@@ -33,7 +33,7 @@ const SPAWN_STEP = 4;
 const DARK_COLORS = ["#FFFFFF", "#E2E8F0", "#BAE6FD"];
 const LIGHT_COLORS = ["#E11D48", "#F97316", "#0284C7", "#7C3AED", "#059669", "#DB2777"];
 
-function readCursorTrailEnabled(): boolean {
+export function readCursorTrailEnabled(): boolean {
   try {
     if (typeof window === "undefined" || !window.localStorage) return true;
     return window.localStorage.getItem(STORAGE_KEY) !== "off";

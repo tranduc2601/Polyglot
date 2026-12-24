@@ -1,3 +1,4 @@
+import { clamp } from "../../../packages/contracts/math.js";
 import type { PetMood, PetSpecies, PetStage } from "../../../packages/contracts/pet.js";
 import { PET_MODEL_HEIGHT_BY_STAGE } from "./pet-assets.js";
 
@@ -71,9 +72,6 @@ const ACTION_DURATIONS: Record<Pet3DAction, number> = {
   egg_wobble: 0.9,
 };
 
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, v));
-}
 
 function stepSpring(
   spring: Spring1D,

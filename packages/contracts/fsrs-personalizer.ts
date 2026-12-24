@@ -1,5 +1,6 @@
 import { computeRetrievability } from "./fsrs-engine.js";
 import type { OnboardingMode } from "./mastery-graph.js";
+import { clamp } from "./math.js";
 
 export interface FsrsReviewLogEntry {
   rating: 1 | 2 | 3 | 4;
@@ -48,10 +49,6 @@ const SCALE_MIN = 0.65;
 const SCALE_MAX = 1.5;
 const L2_REG = 1e-3;
 
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, value));
-}
 
 function objectiveLoss(logs: readonly FsrsReviewLogEntry[], scale: number): number {
   let bce = 0;

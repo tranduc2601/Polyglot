@@ -1,4 +1,5 @@
 import type { ThemeMode } from "../../../packages/contracts/index.js";
+import { readStored } from "./storage.js";
 export const isThemeMode = (value: unknown): value is ThemeMode =>
   value === "light" || value === "dark" || value === "system";
 export function resolveTheme(
@@ -11,23 +12,19 @@ export function resolveTheme(
 }
 const key = (owner: string | null) =>
   owner === null ? "polyglot.theme.guest" : `polyglot.theme.account.${owner}`;
-function readStored(
+function readThemeValue(
   storageKey: string,
   storage?: Pick<Storage, "getItem">,
 ): ThemeMode {
-  try {
-    const value = (storage ?? window.localStorage).getItem(storageKey);
-    return isThemeMode(value) ? value : "system";
-  } catch {
-    return "system";
-  }
+  const value = readStored(storage, storageKey);
+  return isThemeMode(value) ? value : "system";
 }
 export const readThemeMode = (
   owner: string | null,
   storage?: Pick<Storage, "getItem">,
-) => readStored(key(owner), storage);
+) => readThemeValue(key(owner), storage);
 export const readActiveTheme = (storage?: Pick<Storage, "getItem">) =>
-  readStored("polyglot.theme.active", storage);
+  readThemeValue("polyglot.theme.active", storage);
 export function rememberTheme(
   owner: string | null,
   mode: ThemeMode,
@@ -81,12 +78,8 @@ function readStoredPreset(
   storageKey: string,
   storage?: Pick<Storage, "getItem">,
 ): ThemePreset {
-  try {
-    const value = (storage ?? window.localStorage).getItem(storageKey);
-    return isThemePreset(value) ? value : DEFAULT_THEME_PRESET;
-  } catch {
-    return DEFAULT_THEME_PRESET;
-  }
+  const value = readStored(storage, storageKey);
+  return isThemePreset(value) ? value : DEFAULT_THEME_PRESET;
 }
 
 export const readThemePreset = (

@@ -611,12 +611,12 @@ main#main-content {
 }
 
 .app-footer {
-  border-top: 1px solid var(--border-subtle) !important;
-  padding: 18px 24px 86px !important;
+  border-top: 1px solid var(--border-subtle);
+  padding: 14px 20px 84px;
   text-align: center;
   color: var(--muted);
-  font-size: 12px !important;
-  opacity: 0.65;
+  font-size: 0.78rem;
+  opacity: 0.9;
 }
 
 /* =========================================================

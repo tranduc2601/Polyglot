@@ -1,3 +1,5 @@
+import { clamp } from "./math.js";
+
 export const RECOMMENDATION_ARMS = [
   "fsrs_due_review",
   "next_curriculum_lesson",
@@ -105,10 +107,6 @@ const FORGETTING_FACTOR = 0.97;
 const LEARNING_RATE = 0.12;
 const WEIGHT_BOUND = 1.5;
 
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, value));
-}
 
 function defaultArmPosterior(arm: RecommendationArm): ArmPosterior {
   const priorAlpha: Record<RecommendationArm, number> = {

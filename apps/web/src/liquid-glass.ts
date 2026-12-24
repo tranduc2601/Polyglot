@@ -7,6 +7,8 @@
  * Loaded dynamically inside `cinematic-runtime.ts` (0 KB in Basic mode).
  */
 
+import { clamp } from "../../../packages/contracts/math.js";
+
 export type LiquidGlassVariant = "slab" | "card" | "pill";
 
 export interface LiquidGlassPreset {
@@ -111,9 +113,6 @@ interface FilterCacheEntry {
 const filterCache = new Map<string, FilterCacheEntry>();
 let filterSeq = 0;
 
-function clamp(v: number, min: number, max: number): number {
-  return v < min ? min : v > max ? max : v;
-}
 
 export function computeLiquidGlassVectors(
   width: number,
