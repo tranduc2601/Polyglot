@@ -23,6 +23,7 @@ import {
   type PrincipalValidator,
   objectSchema,
   principalOf,
+  requireInternalServiceAccess,
   requireRole,
   stringSchema,
 } from "../../packages/runtime/http.js";
@@ -1296,7 +1297,7 @@ export async function createLearningApp({
       repository.history(principal),
       runRead<{ target_kind: string; target_id: string; content: string; updated_at: Date }>(
         db,
-        "SELECT target_kind, target_id, content, updated_at FROM learning_notes WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 200",
+        "SELECT target_kind, target_id, content, updated_at FROM learning_notes WHERE user_id=$1 ORDER BY updated_at DESC",
         [principal.userId],
       ).then((r) => r.rows),
       hasMigration(db, "learning-srs-001"),
@@ -1306,7 +1307,7 @@ export async function createLearningApp({
       hasSrs
         ? runRead<{ item_id: string; card: unknown; due_at: Date; state: string }>(
             db,
-            "SELECT item_id, card, due_at, state FROM learning_srs_cards WHERE user_id=$1 ORDER BY due_at ASC LIMIT 2000",
+            "SELECT item_id, card, due_at, state FROM learning_srs_cards WHERE user_id=$1 ORDER BY due_at ASC",
             [principal.userId],
           ).then((r) => r.rows)
         : Promise.resolve([]),
@@ -1322,6 +1323,7 @@ export async function createLearningApp({
       data: {
         exportedAt: new Date().toISOString(),
         userId: principal.userId,
+        truncated: false,
         enrollments,
         history,
         notes: notes.map((n) => ({
@@ -1335,5 +1337,20 @@ export async function createLearningApp({
       },
     };
   });
+  app.delete<{ Params: { userId: string } }>(
+    "/v1/internal/users/:userId",
+    {
+      schema: {
+        params: objectSchema({ userId: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (request) => {
+      requireInternalServiceAccess(request.headers, secret, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      return { data: await repository.eraseUserData(request.params.userId) };
+    },
+  );
   return app;
 }

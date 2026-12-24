@@ -6425,6 +6425,193 @@ components:
           checks:
             db: "ok"
             migrations: 12
+    GatewayDeleteMeRequest:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "currentPassword"
+      properties:
+        currentPassword:
+          type: "string"
+          example: "CurrentPassword123!"
+      example:
+        currentPassword: "CurrentPassword123!"
+    GatewayDeleteMeResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "data"
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required:
+            - "erased"
+            - "userId"
+            - "status"
+          properties:
+            erased:
+              type: "boolean"
+              example: true
+            userId:
+              type: "string"
+              format: "uuid"
+              example: "00000000-0000-4000-8000-000000000001"
+            status:
+              type: "string"
+              enum:
+                - "deleted"
+              example: "deleted"
+      example:
+        data:
+          erased: true
+          userId: "00000000-0000-4000-8000-000000000001"
+          status: "deleted"
+    InternalStartErasureRequest:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "currentPassword"
+      properties:
+        currentPassword:
+          type: "string"
+          example: "CurrentPassword123!"
+      example:
+        currentPassword: "CurrentPassword123!"
+    InternalStartErasureResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "data"
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required:
+            - "started"
+            - "tombstoneUserId"
+          properties:
+            started:
+              type: "boolean"
+              example: true
+            tombstoneUserId:
+              type: "string"
+              format: "uuid"
+              example: "00000000-0000-4000-8000-000000000002"
+      example:
+        data:
+          started: true
+          tombstoneUserId: "00000000-0000-4000-8000-000000000002"
+    InternalEraseUserResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "data"
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required:
+            - "erased"
+            - "userId"
+          properties:
+            erased:
+              type: "boolean"
+              example: true
+            userId:
+              type: "string"
+              format: "uuid"
+              example: "00000000-0000-4000-8000-000000000001"
+            status:
+              type: "string"
+              example: "deleted"
+            tombstoneUserId:
+              type: "string"
+              format: "uuid"
+              example: "00000000-0000-4000-8000-000000000002"
+      example:
+        data:
+          erased: true
+          userId: "00000000-0000-4000-8000-000000000001"
+    InternalExportUserResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "data"
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          properties:
+            profile:
+              type: "object"
+              additionalProperties: false
+            sessions:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            oauthAccounts:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            feedback:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            rankingPreference:
+              type: "object"
+              additionalProperties: false
+            blocks:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            reportsAuthored:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            rankedResults:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            standings:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            ratings:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            threads:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            messages:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            history:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+            savedResources:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+      example:
+        data:
+          sessions: []
 paths:
   "/api/v1/adaptive-preferences":
     get:
@@ -10802,6 +10989,179 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/internal/users/{userId}":
+    delete:
+      tags:
+        - "Identity"
+        - "Learning"
+        - "Community"
+        - "Tutor"
+      operationId: "internal_delete_user_data"
+      summary: "Internal cross-service user data erasure"
+      x-source-file: "apps/identity/app.ts"
+      x-internal-path: "/v1/internal/users/:userId"
+      security:
+        - internalServiceKey: []
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+        - name: "tombstoneUserId"
+          in: "query"
+          required: false
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalEraseUserResponse"
+        "400":
+          description: "Validation or contract error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "403":
+          description: "Forbidden internal access"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable, circuit open, or overloaded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/internal/users/{userId}/erasure/start":
+    post:
+      tags:
+        - "Identity"
+      operationId: "identity_post_internal_user_erasure_start"
+      summary: "Verify password and start account erasure saga (Identity)"
+      x-source-file: "apps/identity/app.ts"
+      x-internal-path: "/v1/internal/users/:userId/erasure/start"
+      security:
+        - internalServiceKey: []
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InternalStartErasureRequest"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalStartErasureResponse"
+        "400":
+          description: "Validation or contract error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "401":
+          description: "Invalid credentials or expired session"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "403":
+          description: "Forbidden internal access"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "429":
+          description: "Rate limit or daily quota exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable, circuit open, or overloaded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/internal/users/{userId}/export":
+    get:
+      tags:
+        - "Identity"
+        - "Community"
+        - "Tutor"
+      operationId: "internal_get_user_export"
+      summary: "Internal per-domain personal data export"
+      x-source-file: "apps/identity/app.ts"
+      x-internal-path: "/v1/internal/users/:userId/export"
+      security:
+        - internalServiceKey: []
+      parameters:
+        - name: "userId"
+          in: "path"
+          required: true
+          schema:
+            type: "string"
+            format: "uuid"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalExportUserResponse"
+        "400":
+          description: "Validation or contract error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "403":
+          description: "Forbidden internal access"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable, circuit open, or overloaded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
   "/api/v1/learning-policy":
     get:
       tags:
@@ -11679,6 +12039,60 @@ paths:
                 $ref: "#/components/schemas/ValidationErrorEnvelope"
         "401":
           description: "Authentication required or session expired"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "429":
+          description: "Rate limit or daily quota exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable, circuit open, or overloaded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+    delete:
+      tags:
+        - "Identity"
+        - "Gateway"
+      operationId: "gateway_delete_me"
+      summary: "Erase authenticated account and PII across all four domains"
+      x-source-file: "apps/gateway/app.ts"
+      x-internal-path: "/api/v1/me"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GatewayDeleteMeRequest"
+      responses:
+        "200":
+          description: "Account erased and session cleared"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayDeleteMeResponse"
+        "400":
+          description: "Validation or contract error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "401":
+          description: "Authentication required or invalid password"
           content:
             application/json:
               schema:

@@ -6,10 +6,22 @@ declare module "*/scripts/prune-expired-records.mjs" {
     deleteSql: string;
   }
 
+  export interface RetentionSummaryEntry {
+    service: string;
+    policy?: string;
+    table?: string;
+    candidates?: number;
+    deleted?: number;
+    skipped?: boolean;
+    reason?: string;
+    [key: string]: unknown;
+  }
+
   export const RETENTION_POLICIES: {
     identity: RetentionPolicy[];
     learning: RetentionPolicy[];
     community: RetentionPolicy[];
+    tutor: RetentionPolicy[];
   };
 
   export function runRetentionPrune(options?: {
@@ -18,10 +30,17 @@ declare module "*/scripts/prune-expired-records.mjs" {
     identityUrl?: string;
     learningUrl?: string;
     communityUrl?: string;
+    tutorUrl?: string;
+    clients?: Partial<
+      Record<
+        "identity" | "learning" | "community" | "tutor",
+        { query<T = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: T[] }> }
+      >
+    >;
   }): Promise<{
     apply: boolean;
     batchSize: number;
-    summary: Array<Record<string, unknown>>;
+    summary: RetentionSummaryEntry[];
   }>;
 }
 

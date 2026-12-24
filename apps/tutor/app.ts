@@ -9,6 +9,7 @@ import {
   identityValidator,
   type PrincipalValidator,
   principalOf,
+  requireInternalServiceAccess,
   objectSchema,
   stringSchema,
 } from "../../packages/runtime/http.js";
@@ -739,6 +740,140 @@ export async function createTutorApp(options: {
     async (req) => ({
       data: await library.remove(principalOf(req, secret), req.params.id),
     }),
+  );
+  app.delete<{ Params: { userId: string } }>(
+    "/v1/internal/users/:userId",
+    {
+      schema: {
+        params: objectSchema({ userId: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (req) => {
+      requireInternalServiceAccess(req.headers, secret, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      const userId = req.params.userId;
+      await db.transaction(async (tx) => {
+        const hasTable = async (tableName: string) =>
+          Boolean(
+            (await tx.query<{ name: string | null }>("SELECT to_regclass($1) AS name", [tableName]))
+              .rows[0]?.name,
+          );
+        await tx.query("DELETE FROM assistant_messages WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM assistant_threads WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM tutor_history WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM tutor_history_generation WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM saved_resources WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM assistant_daily_requests WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM tutor_help_rate WHERE user_id=$1", [userId]);
+        if (await hasTable("tutor_speaking")) {
+          await tx.query("DELETE FROM tutor_speaking WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("tutor_speaking_rate")) {
+          await tx.query("DELETE FROM tutor_speaking_rate WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("tutor_ai_user_daily_usage")) {
+          await tx.query("DELETE FROM tutor_ai_user_daily_usage WHERE user_id=$1", [userId]);
+        }
+      });
+      return { data: { erased: true, userId } };
+    },
+  );
+  app.get<{ Params: { userId: string } }>(
+    "/v1/internal/users/:userId/export",
+    {
+      schema: {
+        params: objectSchema({ userId: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (req) => {
+      requireInternalServiceAccess(req.headers, secret, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      const userId = req.params.userId;
+      const [threads, messages, history, savedResources] = await Promise.all([
+        db
+          .query<{ id: string; scope: unknown; scope_key: string; created_at: Date }>(
+            "SELECT id, scope, scope_key, created_at FROM assistant_threads WHERE user_id=$1 ORDER BY created_at DESC",
+            [userId],
+          )
+          .then((r) =>
+            r.rows.map((t) => ({
+              id: t.id,
+              scope: t.scope,
+              scopeKey: t.scope_key,
+              createdAt: new Date(t.created_at).toISOString(),
+            })),
+          ),
+        db
+          .query<{
+            id: string;
+            thread_id: string;
+            question: string | null;
+            locale: string;
+            response: unknown;
+            created_at: Date;
+          }>(
+            "SELECT id, thread_id, question, locale, response, created_at FROM assistant_messages WHERE user_id=$1 ORDER BY created_at DESC",
+            [userId],
+          )
+          .then((r) =>
+            r.rows.map((m) => ({
+              id: m.id,
+              threadId: m.thread_id,
+              question: m.question,
+              locale: m.locale,
+              response: m.response,
+              createdAt: new Date(m.created_at).toISOString(),
+            })),
+          ),
+        db
+          .query<{
+            id: string;
+            lesson_id: string;
+            lesson_version: number;
+            question: string;
+            response: unknown;
+            created_at: Date;
+          }>(
+            "SELECT id, lesson_id, lesson_version, question, response, created_at FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC",
+            [userId],
+          )
+          .then((r) =>
+            r.rows.map((h) => ({
+              id: h.id,
+              lessonId: h.lesson_id,
+              lessonVersion: h.lesson_version,
+              question: h.question,
+              response: h.response,
+              createdAt: new Date(h.created_at).toISOString(),
+            })),
+          ),
+        db
+          .query<{
+            id: string;
+            resource_id: string;
+            metadata: unknown;
+            content: string;
+            created_at: Date;
+          }>(
+            "SELECT id, resource_id, metadata, content, created_at FROM saved_resources WHERE user_id=$1 ORDER BY created_at DESC",
+            [userId],
+          )
+          .then((r) =>
+            r.rows.map((s) => ({
+              id: s.id,
+              resourceId: s.resource_id,
+              metadata: s.metadata,
+              content: s.content,
+              createdAt: new Date(s.created_at).toISOString(),
+            })),
+          ),
+      ]);
+      return { data: { threads, messages, history, savedResources } };
+    },
   );
   return app;
 }

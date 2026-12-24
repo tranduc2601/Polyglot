@@ -4,7 +4,7 @@ import { promisify } from "node:util";
 import { brotliCompress, constants as zlibConstants, gzip } from "node:zlib";
 const brotliCompressAsync = promisify(brotliCompress);
 const gzipAsync = promisify(gzip);
-import { createService } from "../../packages/runtime/http.js";
+import { createService, objectSchema, stringSchema } from "../../packages/runtime/http.js";
 import {
   AppError,
   signAssertion,
@@ -746,12 +746,112 @@ export function createGatewayApp(options: {
       completed();
     }
   });
+  app.delete<{ Body: { currentPassword: string } }>(
+    "/api/v1/me",
+    {
+      schema: {
+        body: objectSchema({ currentPassword: stringSchema(256, 1) }),
+      },
+    },
+    async (request, reply) => {
+      const token = sessionToken(request.headers.cookie);
+      if (!token) {
+        throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
+      }
+      const localeHeader =
+        typeof request.headers["accept-language"] === "string"
+          ? request.headers["accept-language"]
+          : "vi";
+      const { principal } = await inspect(token, request);
+      await shield.user(request, reply, principal.userId);
+      const internalHeaders = {
+        "accept-language": localeHeader,
+        "x-internal-key": options.secret,
+        "x-service-name": "gateway",
+      };
+      const startRes = await call(
+        "identity",
+        `/v1/internal/users/${encodeURIComponent(principal.userId)}/erasure/start`,
+        "POST",
+        { currentPassword: request.body.currentPassword },
+        internalHeaders,
+        undefined,
+        request,
+      );
+      if (startRes.status >= 300) {
+        if (startRes.status === 429 && startRes.retryAfter && RETRY_AFTER_RE.test(startRes.retryAfter)) {
+          reply.header("retry-after", startRes.retryAfter);
+        }
+        return reply.status(startRes.status).send(startRes.payload);
+      }
+      const tombstoneUserId = (startRes.payload.data as { tombstoneUserId?: string } | undefined)
+        ?.tombstoneUserId;
+      const downstreamServices: Array<"tutor" | "community" | "learning"> = [
+        "tutor",
+        "community",
+        "learning",
+      ];
+      for (const svc of downstreamServices) {
+        if (!options.services[svc]) continue;
+        const suffix =
+          svc === "community" && tombstoneUserId
+            ? `?tombstoneUserId=${encodeURIComponent(tombstoneUserId)}`
+            : "";
+        const res = await call(
+          svc,
+          `/v1/internal/users/${encodeURIComponent(principal.userId)}${suffix}`,
+          "DELETE",
+          undefined,
+          internalHeaders,
+          undefined,
+          request,
+        );
+        if (res.status >= 300) {
+          throw new AppError(
+            503,
+            "SERVICE_UNAVAILABLE",
+            "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+          );
+        }
+      }
+      const finalizeRes = await call(
+        "identity",
+        `/v1/internal/users/${encodeURIComponent(principal.userId)}`,
+        "DELETE",
+        undefined,
+        internalHeaders,
+        undefined,
+        request,
+      );
+      if (finalizeRes.status >= 300) {
+        throw new AppError(
+          503,
+          "SERVICE_UNAVAILABLE",
+          "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+        );
+      }
+      reply.header(
+        "set-cookie",
+        `${cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${options.secureCookies ? "; Secure" : ""}`,
+      );
+      return {
+        data: {
+          erased: true,
+          userId: principal.userId,
+          status: "deleted",
+        },
+      };
+    },
+  );
   app.all<{ Params: { "*": string } }>("/api/v1/*", async (request, reply) => {
     const path = request.url.slice("/api/v1".length);
     const qIdx = path.indexOf("?");
     const pathname = qIdx === -1 ? path : path.slice(0, qIdx);
     const querySuffix = qIdx === -1 ? "" : path.slice(qIdx);
     const canonicalPathname = normalizePath(pathname);
+    if (canonicalPathname === "/internal" || canonicalPathname.startsWith("/internal/")) {
+      throw new AppError(403, "FORBIDDEN", "Internal access required.");
+    }
     const upstreamPath = `/v1${canonicalPathname}${querySuffix}`;
     const token = sessionToken(request.headers.cookie);
     const localeHeader =
@@ -867,6 +967,83 @@ export function createGatewayApp(options: {
       } catch (error) {
         if (!(error instanceof AppError && error.status === 401)) throw error;
       }
+    }
+    if (canonicalPathname === "/me/export" && request.method === "GET") {
+      if (!token) {
+        throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
+      }
+      const { principal } = await inspect(token, request);
+      const internalHeaders = {
+        "accept-language": localeHeader,
+        "x-internal-key": options.secret,
+        "x-service-name": "gateway",
+      };
+      const learningHeaders: Record<string, string> = { "accept-language": localeHeader };
+      if (authorization) learningHeaders.authorization = authorization;
+      const encodedUserId = encodeURIComponent(principal.userId);
+      const [learningRes, identityRes, communityRes, tutorRes] = await Promise.all([
+        options.services.learning
+          ? call("learning", "/v1/me/export", "GET", undefined, learningHeaders, undefined, request)
+          : Promise.resolve(null),
+        call(
+          "identity",
+          `/v1/internal/users/${encodedUserId}/export`,
+          "GET",
+          undefined,
+          internalHeaders,
+          undefined,
+          request,
+        ),
+        options.services.community
+          ? call(
+              "community",
+              `/v1/internal/users/${encodedUserId}/export`,
+              "GET",
+              undefined,
+              internalHeaders,
+              undefined,
+              request,
+            )
+          : Promise.resolve(null),
+        options.services.tutor
+          ? call(
+              "tutor",
+              `/v1/internal/users/${encodedUserId}/export`,
+              "GET",
+              undefined,
+              internalHeaders,
+              undefined,
+              request,
+            )
+          : Promise.resolve(null),
+      ]);
+      for (const upstream of [learningRes, identityRes, communityRes, tutorRes]) {
+        if (upstream && upstream.status >= 300) {
+          return reply.status(upstream.status).send(upstream.payload);
+        }
+      }
+      const learningData =
+        (learningRes?.payload.data as Record<string, unknown> | undefined) ?? {
+          exportedAt: new Date().toISOString(),
+          userId: principal.userId,
+          truncated: false,
+          enrollments: [],
+          history: [],
+          notes: [],
+          srsCards: [],
+          pet: null,
+        };
+      return {
+        data: {
+          ...learningData,
+          exportedAt: learningData.exportedAt ?? new Date().toISOString(),
+          userId: principal.userId,
+          truncated: learningData.truncated ?? false,
+          identity: identityRes.payload.data ?? null,
+          community: communityRes?.payload.data ?? null,
+          tutor: tutorRes?.payload.data ?? null,
+        },
+      };
     }
     let service: keyof ServiceUrls;
     if (IDENTITY_ROUTE_RE.test(canonicalPathname)) {

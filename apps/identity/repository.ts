@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { readClientOf, runRead, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { withTransaction } from "../../packages/runtime/concurrency.js";
 import {
@@ -48,10 +48,16 @@ const userView = (row: UserRow): User => ({
 });
 export async function createIdentityRepository(
   db: Database,
-  options: { registerMaxPerWindow?: number } = {},
+  options: { registerMaxPerWindow?: number; authLimitSecret?: string } = {},
 ) {
   const rawRegisterMax = options.registerMaxPerWindow ?? Number(process.env.IDENTITY_REGISTER_MAX_PER_WINDOW || 15);
   const maxRegisterPerWindow = Number.isFinite(rawRegisterMax) && rawRegisterMax > 0 ? Math.trunc(rawRegisterMax) : 15;
+  const authLimitSecret =
+    options.authLimitSecret ||
+    process.env.INTERNAL_SECRET ||
+    "polyglot-auth-limit-default";
+  const authLimitKey = (label: string) =>
+    createHmac("sha256", authLimitSecret).update(label).digest("hex");
   await db.migrate(
     "identity-001",
     `
@@ -100,6 +106,13 @@ export async function createIdentityRepository(
   await db.migrate(
     "identity-indexes-v6-001",
     "CREATE INDEX IF NOT EXISTS users_created_at_idx ON users(created_at DESC);",
+  );
+  await db.migrate(
+    "identity-erasure-v1",
+    `
+    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check;
+    ALTER TABLE users ADD CONSTRAINT users_status_check CHECK(status IN ('active','disabled','deleting','deleted'));
+    `,
   );
   async function createSession(user: User, client: SqlClient = db) {
     const sessionToken = randomBytes(32).toString("base64url");
@@ -172,7 +185,7 @@ export async function createIdentityRepository(
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !input.name.trim())
         throw new AppError(400, "INVALID_INPUT", "Tên hoặc email chưa hợp lệ.");
       if (address) {
-        const registerIpKey = hashToken(`register-ip:${address}`);
+        const registerIpKey = authLimitKey(`register-ip:${address}`);
         const ipAttempt = (
           await db.query<{ attempts: number; seconds: number }>(
             `INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
@@ -223,8 +236,8 @@ export async function createIdentityRepository(
     },
     async login(input: { email: string; password: string }, address: string) {
       const email = input.email.trim().toLowerCase();
-      const ipEmailKey = hashToken(`${address}:${email}`);
-      const emailOnlyKey = hashToken(`email:${email}`);
+      const ipEmailKey = authLimitKey(`${address}:${email}`);
+      const emailOnlyKey = authLimitKey(`email:${email}`);
       const [ipAttempts, accountAttempts] = await Promise.all([
         db.query<{ attempts: number; seconds: number }>(
           `INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
@@ -428,7 +441,7 @@ export async function createIdentityRepository(
       input: { currentPassword: string; newPassword: string },
     ) {
       const nextHash = await hashPassword(input.newPassword);
-      const pwdLimitKey = hashToken(`pwd:${principal.userId}`);
+      const pwdLimitKey = authLimitKey(`pwd:${principal.userId}`);
       const attempt = (
         await db.query<{ attempts: number; seconds: number }>(
           `INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
@@ -469,6 +482,188 @@ export async function createIdentityRepository(
         );
         return { changed: true };
       });
+    },
+    async beginErasure(userId: string, currentPassword: string) {
+      const eraseLimitKey = authLimitKey(`erase:${userId}`);
+      const attempt = (
+        await db.query<{ attempts: number; seconds: number }>(
+          `INSERT INTO auth_limits(key,attempts) VALUES ($1,1)
+           ON CONFLICT(key) DO UPDATE SET
+             attempts=CASE WHEN auth_limits.window_start<now()-interval '15 minutes' THEN 1 ELSE auth_limits.attempts+1 END,
+             window_start=CASE WHEN auth_limits.window_start<now()-interval '15 minutes' THEN now() ELSE auth_limits.window_start END
+           RETURNING attempts, GREATEST(1, ceil(extract(epoch FROM (window_start + interval '15 minutes') - clock_timestamp())))::int AS seconds`,
+          [eraseLimitKey],
+        )
+      ).rows[0]!;
+      if (attempt.attempts > 10) {
+        throw new AppError(
+          429,
+          "RATE_LIMITED",
+          "Quá nhiều lần thử xóa tài khoản. Hãy đợi rồi thử lại.",
+          { retryAfterSeconds: attempt.seconds },
+        );
+      }
+      return db.transaction(async (tx) => {
+        const user = (
+          await tx.query<{ id: string; password_hash: string; status: string }>(
+            "SELECT id, password_hash, status FROM users WHERE id=$1 FOR UPDATE",
+            [userId],
+          )
+        ).rows[0];
+        if (!user || user.status !== "active") {
+          throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
+        }
+        const valid = await checkPassword(currentPassword, user.password_hash);
+        if (!valid) {
+          throw new AppError(401, "INVALID_CREDENTIALS", "Mật khẩu hiện tại chưa đúng.");
+        }
+        await tx.query("UPDATE users SET status='deleting' WHERE id=$1", [userId]);
+        await tx.query(
+          "UPDATE sessions SET revoked_at=COALESCE(revoked_at, now()) WHERE user_id=$1 AND revoked_at IS NULL",
+          [userId],
+        );
+        const hasFamilies = (
+          await tx.query<{ name: string | null }>("SELECT to_regclass('refresh_token_families') AS name")
+        ).rows[0]?.name;
+        if (hasFamilies) {
+          await tx.query(
+            "UPDATE refresh_token_families SET revoked_at=COALESCE(revoked_at, now()), revoke_reason=COALESCE(revoke_reason, 'account_erasure') WHERE user_id=$1 AND revoked_at IS NULL",
+            [userId],
+          );
+          await tx.query(
+            "UPDATE refresh_tokens SET revoked_at=COALESCE(revoked_at, now()) WHERE user_id=$1 AND revoked_at IS NULL",
+            [userId],
+          );
+        }
+        await tx.query("DELETE FROM auth_limits WHERE key=$1", [eraseLimitKey]);
+        return { started: true, tombstoneUserId: randomUUID() };
+      });
+    },
+    async finalizeErasure(userId: string) {
+      const scrubbedHash = await hashPassword(randomBytes(32).toString("hex"));
+      const redactedEmail = `deleted-${userId}@redacted.invalid`;
+      return db.transaction(async (tx) => {
+        const user = (
+          await tx.query<{ id: string }>("SELECT id FROM users WHERE id=$1 FOR UPDATE", [userId])
+        ).rows[0];
+        if (!user) {
+          throw new AppError(404, "ACCOUNT_NOT_FOUND", "Không tìm thấy tài khoản.");
+        }
+        const hasTable = async (tableName: string) =>
+          Boolean(
+            (await tx.query<{ name: string | null }>("SELECT to_regclass($1) AS name", [tableName]))
+              .rows[0]?.name,
+          );
+        if (await hasTable("oauth_accounts")) {
+          await tx.query("DELETE FROM oauth_accounts WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("refresh_tokens")) {
+          await tx.query("DELETE FROM refresh_tokens WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("refresh_token_families")) {
+          await tx.query("DELETE FROM refresh_token_families WHERE user_id=$1", [userId]);
+        }
+        await tx.query("DELETE FROM sessions WHERE user_id=$1", [userId]);
+        if (await hasTable("product_feedback")) {
+          await tx.query("DELETE FROM product_feedback WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("api_idempotency_keys")) {
+          await tx.query("DELETE FROM api_idempotency_keys WHERE user_id=$1::text", [userId]);
+        }
+        await tx.query(
+          "UPDATE users SET email=$2, name='Deleted User', date_of_birth=NULL, password_hash=$3, status='deleted' WHERE id=$1",
+          [userId, redactedEmail, scrubbedHash],
+        );
+        await tx.query(
+          "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,'account_erased')",
+          [randomUUID(), userId, userId],
+        );
+        return { erased: true, userId, status: "deleted" as const };
+      });
+    },
+    async exportUserData(userId: string) {
+      const hasTable = async (tableName: string) =>
+        Boolean(
+          (await runRead<{ name: string | null }>(db, "SELECT to_regclass($1) AS name", [tableName]))
+            .rows[0]?.name,
+        );
+      const userRow = (
+        await runRead<UserRow & { created_at: Date }>(
+          db,
+          `SELECT ${PUBLIC_USER_COLS},u.created_at FROM users u WHERE u.id=$1`,
+          [userId],
+        )
+      ).rows[0];
+      if (!userRow) {
+        throw new AppError(404, "ACCOUNT_NOT_FOUND", "Không tìm thấy tài khoản.");
+      }
+      const [sessions, hasOAuth, hasFeedback] = await Promise.all([
+        runRead<{ id: string; created_at: Date; expires_at: Date; revoked_at: Date | null }>(
+          db,
+          "SELECT id, created_at, expires_at, revoked_at FROM sessions WHERE user_id=$1 ORDER BY created_at DESC",
+          [userId],
+        ).then((r) =>
+          r.rows.map((s) => ({
+            id: s.id,
+            createdAt: new Date(s.created_at).toISOString(),
+            expiresAt: new Date(s.expires_at).toISOString(),
+            revokedAt: s.revoked_at ? new Date(s.revoked_at).toISOString() : null,
+          })),
+        ),
+        hasTable("oauth_accounts"),
+        hasTable("product_feedback"),
+      ]);
+      const [oauthAccounts, feedback] = await Promise.all([
+        hasOAuth
+          ? runRead<{ id: string; provider: string; created_at: Date; updated_at: Date }>(
+              db,
+              "SELECT id, provider, created_at, updated_at FROM oauth_accounts WHERE user_id=$1 ORDER BY created_at DESC",
+              [userId],
+            ).then((r) =>
+              r.rows.map((o) => ({
+                id: o.id,
+                provider: o.provider,
+                createdAt: new Date(o.created_at).toISOString(),
+                updatedAt: new Date(o.updated_at).toISOString(),
+              })),
+            )
+          : Promise.resolve([]),
+        hasFeedback
+          ? runRead<{
+              id: string;
+              category: string;
+              message: string;
+              page_ref: string | null;
+              status: string;
+              revision: number;
+              created_at: Date;
+            }>(
+              db,
+              "SELECT id, category, message, page_ref, status, revision, created_at FROM product_feedback WHERE user_id=$1 ORDER BY created_at DESC",
+              [userId],
+            ).then((r) =>
+              r.rows.map((f) => ({
+                id: f.id,
+                category: f.category,
+                message: f.message,
+                pageRef: f.page_ref,
+                status: f.status,
+                revision: f.revision,
+                createdAt: new Date(f.created_at).toISOString(),
+              })),
+            )
+          : Promise.resolve([]),
+      ]);
+      return {
+        profile: {
+          ...userView(userRow),
+          status: userRow.status,
+          createdAt: new Date(userRow.created_at).toISOString(),
+        },
+        sessions,
+        oauthAccounts,
+        feedback,
+      };
     },
   };
 }

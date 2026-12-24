@@ -40,21 +40,10 @@ Toàn bộ khóa lưu trữ web được gom thành 4 nhóm rõ ranh giới sở
 3. **Bản nháp bài thi (`mock-exam-state.ts`, `course-checkpoint.tsx`):**
    - Autosave lên server kèm `answer_revision` (optimistic locking). Nếu trả `409`, bản ghi trên server thắng — client bắt buộc tải lại bản mới nhất thay vì ghi đè mù.
 
-## 4. Chính sách Dọn dẹp khi Đăng xuất & Lỗ hổng Thiết bị dùng chung (P0 Gap)
+## 4. Chính sách Dọn dẹp khi Đăng xuất & Xóa tài khoản
 
-> **Cảnh báo nợ kỹ thuật (P0 — Shared-Device PII Leak):** Kiểm tra trực tiếp hàm `handleLogout` tại `apps/web/src/main.tsx` cho thấy khi người dùng đăng xuất, ứng dụng **chỉ xóa 4 mục**:
-> - `discardAccountObservations(localStorage, activeUserId)` (`polyglot.exam-observation.<userId>.*`)
-> - `discardAccountReviewRequests(localStorage, activeUserId)`
-> - `discardAccountVaultNotes(localStorage, activeUserId)` (`polyglot.vault.note.<userId>.*`)
-> - `sessionStorage.removeItem("polyglot.last_placement_grade")` và `polyglot.last_placement_grade:<userId>`
->
-> **Những dữ liệu KHÔNG bị xóa khi đăng xuất hiện tại:**
-> 1. **IndexedDB `polyglot.local-speaking`** (chứa bản ghi âm giọng nói thô `Blob` của tài khoản cũ — chỉ lọc theo `owner` khi hiển thị nhưng vẫn nằm nguyên trong ổ đĩa trình duyệt).
-> 2. **IndexedDB `polyglot-offline-srs`** (chứa hàng đợi SRS offline chưa đồng bộ của tài khoản cũ).
-> 3. **~32 họ khóa `localStorage` gắn `userId` còn lại và ghi chú `polyglot.vault.note.guest.*`** (bản nháp bài viết tự do, bản nháp bài thi, `polyglot.hanzi-draft.`, `polyglot.hanzi-active.`, `polyglot.workshop.`, `polyglot.mined-cards.`, `polyglot.lesson.section.`, `polyglot.speaking-mode.`, `polyglot.checkpoint-issue.`, tiến độ vault, từ vựng đã đào, cấu hình thiết bị media).
-
-**Yêu cầu khắc phục trước khi mở public (đặc biệt môi trường máy tính dùng chung / lớp học):**
-- Bổ sung hàm `clearUserClientStorage(userId)` gọi trong `handleLogout` (và khi phát hiện đổi `userId` tại `handleAuthenticatedUser`):
-  1. Xóa toàn bộ bản ghi thuộc `owner === userId` trong IndexedDB `polyglot.local-speaking` và xóa/flush hàng đợi thuộc `userId` trong `polyglot-offline-srs`.
-  2. Quét và xóa theo **danh sách tiền tố tường minh** trên cả `localStorage` và `sessionStorage` (không chỉ lọc chuỗi `<userId>` vì dễ bỏ sót khóa không nhúng `userId` hoặc có `encodeURIComponent`/`JSON.stringify`): (a) mọi khóa chứa `<userId>` hoặc `encodeURIComponent(userId)`, (b) mọi khóa bắt đầu bằng `polyglot.feedback.` (nháp góp ý gắn theo `id`), `polyglot.last_placement_grade`, `polyglot.vault.note.`, `polyglot.hanzi.`, `polyglot.hanzi-active.`, `polyglot.hanzi-draft.`, `polyglot.workshop.`, `polyglot.mined-cards.`, `polyglot.lesson.section.`, `polyglot.speaking-mode.`, `polyglot.checkpoint-issue.`, `polyglot.exam-review.`, `polyglot.course-checkpoint.`, và (c) cả 3 nhóm tiền tố gạch dưới `polyglot_mini_quiz_passed:`, `polyglot_onboarding_mode:`, `polyglot_tour_state:` — chỉ giữ lại danh sách allowlist tùy chọn giao diện toàn thiết bị (`polyglot.theme.active`, `polyglot.themePreset.active`, `polyglot.presentation.active`, `polyglot.locale`, `polyglot.motion3d`, `polyglot.sidebar_open`, `polyglot.spatial-audio.muted`).
-- Không bao giờ lưu JWT, session token hay OAuth token vào `localStorage`/`IndexedDB` (hiện đã tuân thủ: phiên dùng cookie `HttpOnly`).
+`apps/web/src/main.tsx` thực thi `purgeClientPrivacyStorage(activeUserId)` qua `finalizeClientSessionPurge` trong cả hai luồng `handleLogout` và `handleAccountDeleted` (sau khi `DELETE /api/v1/me` hoàn tất):
+1. Xóa cả 2 cơ sở dữ liệu IndexedDB (`polyglot.local-speaking` và `polyglot-offline-srs`) qua `indexedDB.deleteDatabase`.
+2. Xóa các bản ghi outbox/review/vault note theo `userId` (`discardAccountObservations`, `discardAccountReviewRequests`, `discardAccountVaultNotes`) cùng `sessionStorage` (`polyglot.last_placement_grade` và `polyglot.last_placement_grade:<userId>`).
+3. Quét `localStorage` xóa mọi khóa chứa `<userId>` / `encodeURIComponent(userId)` hoặc khớp danh sách tiền tố dữ liệu người dùng (`polyglot.vault.`, `polyglot.mined-fsrs.`, `polyglot.mined.`, `polyglot.draft.`, `polyglot.hanzi.`, `polyglot.catalog.`, `polyglot.mini_quiz.`, `polyglot.placement.`, `polyglot.checkpoint.`, `polyglot.speaking.`), đồng thời giữ lại allowlist tùy chọn giao diện toàn thiết bị (`polyglot.locale`, `polyglot.theme`, `polyglot.themePreset`, `polyglot.presentation`, `polyglot.sidebar_open`, `polyglot.activeLanguage`, `polyglot.scriptVariant`, `polyglot.onboarding`, `polyglot.srs.autoplay`).
+4. Không bao giờ lưu JWT, session token hay OAuth token vào `localStorage`/`IndexedDB` (phiên dùng cookie `HttpOnly` `polyglot_session` và `polyglot_device`).

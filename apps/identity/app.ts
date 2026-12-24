@@ -67,7 +67,10 @@ export async function createIdentityApp({
     encryptionKeyRing ?? createEncryptionKeyRingFromEnv(process.env, devFallbacks[0]);
   const activeOAuthProviders =
     oauthProviders ?? loadOAuthProvidersFromEnv(process.env);
-  const repository = await createIdentityRepository(db, { registerMaxPerWindow });
+  const repository = await createIdentityRepository(db, {
+    registerMaxPerWindow,
+    authLimitSecret: secret,
+  });
   await migrateIdempotencyStore(db);
   const tokenStore = await createIdentityTokenStore(db);
   const oauthStore = await createIdentityOAuthStore(
@@ -482,6 +485,59 @@ export async function createIdentityApp({
         request.body.action,
       );
       return { data: { recorded: true } };
+    },
+  );
+  app.post<{ Params: { userId: string }; Body: { currentPassword: string } }>(
+    "/v1/internal/users/:userId/erasure/start",
+    {
+      schema: {
+        params: objectSchema({ userId: { type: "string", format: "uuid" } }),
+        body: objectSchema({ currentPassword: stringSchema(256, 1) }),
+      },
+    },
+    async (request) => {
+      requireInternalServiceAccess(request.headers, internalSecrets, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      const result = await repository.beginErasure(
+        request.params.userId,
+        request.body.currentPassword,
+      );
+      evictProofUsersForAccount(request.params.userId);
+      return { data: result };
+    },
+  );
+  app.delete<{ Params: { userId: string } }>(
+    "/v1/internal/users/:userId",
+    {
+      schema: {
+        params: objectSchema({ userId: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (request) => {
+      requireInternalServiceAccess(request.headers, internalSecrets, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      const result = await repository.finalizeErasure(request.params.userId);
+      evictProofUsersForAccount(request.params.userId);
+      return { data: result };
+    },
+  );
+  app.get<{ Params: { userId: string } }>(
+    "/v1/internal/users/:userId/export",
+    {
+      schema: {
+        params: objectSchema({ userId: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (request) => {
+      requireInternalServiceAccess(request.headers, internalSecrets, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      return { data: await repository.exportUserData(request.params.userId) };
     },
   );
   return app;

@@ -1575,5 +1575,173 @@ export async function createCommunityRepository(db: Database) {
           ).rows.length > 0,
       };
     },
+    async eraseUserData(userId: string, tombstoneUserId: string = randomUUID()) {
+      return db.transaction(async (tx) => {
+        const hasTable = async (tableName: string) =>
+          Boolean(
+            (await tx.query<{ name: string | null }>("SELECT to_regclass($1) AS name", [tableName]))
+              .rows[0]?.name,
+          );
+        if (await hasTable("community_room_media_signal_receipts")) {
+          await tx.query("DELETE FROM community_room_media_signal_receipts WHERE sender_id=$1", [userId]);
+        }
+        if (await hasTable("community_room_media_signals")) {
+          await tx.query(
+            "DELETE FROM community_room_media_signals WHERE sender_id=$1 OR recipient_id=$1",
+            [userId],
+          );
+        }
+        if (await hasTable("community_room_media_sessions")) {
+          await tx.query("DELETE FROM community_room_media_sessions WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("community_room_media_epochs")) {
+          await tx.query("DELETE FROM community_room_media_epochs WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("community_media_commands")) {
+          await tx.query("DELETE FROM community_media_commands WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("community_media_preferences")) {
+          await tx.query("DELETE FROM community_media_preferences WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("community_media_warning_ack")) {
+          await tx.query("DELETE FROM community_media_warning_ack WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("exam_observation_events")) {
+          await tx.query("DELETE FROM exam_observation_events WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("exam_observation_epochs")) {
+          await tx.query("DELETE FROM exam_observation_epochs WHERE user_id=$1", [userId]);
+        }
+        await tx.query("DELETE FROM queue_tickets WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM blocks WHERE user_id=$1 OR target_id=$1", [userId]);
+        await tx.query("DELETE FROM cooldowns WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM cancellations WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM purged_chat_usage WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM practice_skips WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM ranking_preferences WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM ranking_ratings WHERE user_id=$1", [userId]);
+        await tx.query(
+          "DELETE FROM match_safety_pairs WHERE user_low=$1 OR user_high=$1",
+          [userId],
+        );
+        await tx.query(
+          "UPDATE room_messages SET user_id=$2, text='' WHERE user_id=$1 AND match_id NOT IN (SELECT match_id FROM match_safety_events) AND match_id NOT IN (SELECT match_id FROM reports WHERE state='open')",
+          [userId, tombstoneUserId],
+        );
+        await tx.query(
+          "UPDATE match_submissions SET user_id=$2 WHERE user_id=$1 AND match_id NOT IN (SELECT match_id FROM match_safety_events) AND match_id NOT IN (SELECT match_id FROM reports WHERE state='open')",
+          [userId, tombstoneUserId],
+        );
+        await tx.query(
+          "UPDATE match_endings SET user_id=$2 WHERE user_id=$1 AND match_id NOT IN (SELECT match_id FROM match_safety_events) AND match_id NOT IN (SELECT match_id FROM reports WHERE state='open')",
+          [userId, tombstoneUserId],
+        );
+        await tx.query(
+          "UPDATE ranked_results SET user_id=$2 WHERE user_id=$1 AND match_id NOT IN (SELECT match_id FROM match_safety_events) AND match_id NOT IN (SELECT match_id FROM reports WHERE state='open')",
+          [userId, tombstoneUserId],
+        );
+        const remainingHeldRanked = (
+          await tx.query<{ n: number }>(
+            "SELECT count(*)::int AS n FROM ranked_results WHERE user_id=$1",
+            [userId],
+          )
+        ).rows[0]?.n ?? 0;
+        if (remainingHeldRanked === 0) {
+          await tx.query("UPDATE ranking_standings SET user_id=$2 WHERE user_id=$1", [
+            userId,
+            tombstoneUserId,
+          ]);
+        } else {
+          await tx.query("DELETE FROM ranking_standings WHERE user_id=$1", [userId]);
+          await tx.query(
+            "INSERT INTO ranking_standings(language,ruleset,user_id,points,matches) SELECT language,ruleset,user_id,sum(points)::integer,count(*)::integer FROM ranked_results WHERE user_id IN ($1,$2) GROUP BY language,ruleset,user_id ON CONFLICT (language,ruleset,user_id) DO UPDATE SET points=EXCLUDED.points,matches=EXCLUDED.matches",
+            [userId, tombstoneUserId],
+          );
+        }
+        if (await hasTable("community_room_recording_requests")) {
+          await tx.query(
+            "UPDATE community_room_recording_requests SET requester_id=CASE WHEN requester_id=$1 THEN $2 ELSE requester_id END, participants=(SELECT jsonb_agg(CASE WHEN elem=$1::text THEN to_jsonb($2::text) ELSE to_jsonb(elem) END) FROM jsonb_array_elements_text(participants) AS elem) WHERE (requester_id=$1 OR participants ? $1::text) AND room_id NOT IN (SELECT match_id FROM match_safety_events) AND room_id NOT IN (SELECT match_id FROM reports WHERE state='open')",
+            [userId, tombstoneUserId],
+          );
+        }
+        await tx.query(
+          "UPDATE matches SET user_a=CASE WHEN user_a=$1 THEN $2 ELSE user_a END, user_b=CASE WHEN user_b=$1 THEN $2 ELSE user_b END WHERE (user_a=$1 OR user_b=$1) AND id NOT IN (SELECT match_id FROM match_safety_events) AND id NOT IN (SELECT match_id FROM reports WHERE state='open')",
+          [userId, tombstoneUserId],
+        );
+        return { erased: true, userId, tombstoneUserId };
+      });
+    },
+    async exportUserData(userId: string) {
+      const [prefRow, blocks, reports, rankedResults, standings, ratings] = await Promise.all([
+        runRead<RankingRow>(
+          db,
+          "SELECT * FROM ranking_preferences WHERE user_id=$1",
+          [userId],
+        ).then((r) => r.rows[0]),
+        runRead<{ target_id: string; created_at: Date }>(
+          db,
+          "SELECT target_id, created_at FROM blocks WHERE user_id=$1 ORDER BY created_at DESC",
+          [userId],
+        ).then((r) =>
+          r.rows.map((b) => ({
+            targetId: b.target_id,
+            createdAt: new Date(b.created_at).toISOString(),
+          })),
+        ),
+        runRead<{ id: string; match_id: string; reason: string; state: string; created_at: Date }>(
+          db,
+          "SELECT id, match_id, reason, state, created_at FROM reports WHERE reporter=$1 ORDER BY created_at DESC",
+          [userId],
+        ).then((r) =>
+          r.rows.map((rp) => ({
+            id: rp.id,
+            matchId: rp.match_id,
+            reason: rp.reason,
+            state: rp.state,
+            createdAt: new Date(rp.created_at).toISOString(),
+          })),
+        ),
+        runRead<{ match_id: string; language: string; ruleset: string; score: number; points: number }>(
+          db,
+          "SELECT match_id, language, ruleset, score, points FROM ranked_results WHERE user_id=$1",
+          [userId],
+        ).then((r) =>
+          r.rows.map((rr) => ({
+            matchId: rr.match_id,
+            language: rr.language,
+            ruleset: rr.ruleset,
+            score: rr.score,
+            points: rr.points,
+          })),
+        ),
+        runRead<{ language: string; ruleset: string; points: number; matches: number }>(
+          db,
+          "SELECT language, ruleset, points, matches FROM ranking_standings WHERE user_id=$1",
+          [userId],
+        ).then((r) => r.rows),
+        runRead<{
+          language: string;
+          ruleset: string;
+          rating: number;
+          rd: number;
+          matches: number;
+          wins: number;
+          draws: number;
+          losses: number;
+        }>(
+          db,
+          "SELECT language, ruleset, rating, rd, matches, wins, draws, losses FROM ranking_ratings WHERE user_id=$1",
+          [userId],
+        ).then((r) => r.rows),
+      ]);
+      return {
+        rankingPreference: publicPreference(prefRow),
+        blocks,
+        reportsAuthored: reports,
+        rankedResults,
+        standings,
+        ratings,
+      };
+    },
   };
 }

@@ -5,6 +5,7 @@ import {
   identityValidator,
   type PrincipalValidator,
   principalOf,
+  requireInternalServiceAccess,
   requireRole,
   objectSchema,
   stringSchema,
@@ -361,6 +362,39 @@ export async function createCommunityApp({
     async (req) => ({
       data: await r.rankingPreference(principalOf(req, secret), req.body),
     }),
+  );
+  app.delete<{ Params: { userId: string }; Querystring: { tombstoneUserId?: string } }>(
+    "/v1/internal/users/:userId",
+    {
+      schema: {
+        params: objectSchema({ userId: uuid }),
+        querystring: objectSchema({ tombstoneUserId: uuid }, []),
+      },
+    },
+    async (req) => {
+      requireInternalServiceAccess(req.headers, secret, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      return {
+        data: await r.eraseUserData(req.params.userId, req.query.tombstoneUserId),
+      };
+    },
+  );
+  app.get<{ Params: { userId: string } }>(
+    "/v1/internal/users/:userId/export",
+    {
+      schema: {
+        params: objectSchema({ userId: uuid }),
+      },
+    },
+    async (req) => {
+      requireInternalServiceAccess(req.headers, secret, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      return { data: await r.exportUserData(req.params.userId) };
+    },
   );
   return app;
 }
