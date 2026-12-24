@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { runRead, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import { executeIdempotent, optionalIdempotencyKey } from "../../packages/runtime/idempotency.js";
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
@@ -65,16 +65,6 @@ const candidates = `WITH recent_lesson_attempts AS (
   FROM recent_work_feedback w
   CROSS JOIN LATERAL jsonb_array_elements(w.feedback->'issues') WITH ORDINALITY issue(value,ordinality)
 )`;
-
-function runRead<T = Record<string, unknown>>(
-  db: Database,
-  sql: string,
-  parameters?: unknown[],
-) {
-  return typeof db.queryRead === "function"
-    ? db.queryRead<T>(sql, parameters)
-    : db.query<T>(sql, parameters);
-}
 
 export async function registerMistakeClinicRoutes(app: FastifyInstance, db: Database, secret: string) {
   await db.migrate("learning-clinic-001", `

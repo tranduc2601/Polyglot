@@ -24,34 +24,6 @@ export async function migrateTutorUserQuota(db: Database): Promise<void> {
   );
 }
 
-export async function consumeUserRemoteTutorQuota(
-  db: Database,
-  userId: string | undefined,
-  userDailyLimit: number,
-  signal: AbortSignal,
-): Promise<void> {
-  if (!userId || userDailyLimit <= 0) return;
-  signal.throwIfAborted();
-  const row = await db.query<{ requests: number }>(
-    `WITH expired AS (DELETE FROM tutor_ai_user_daily_usage WHERE user_id = $1::uuid AND day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
-     INSERT INTO tutor_ai_user_daily_usage(user_id, day, requests, speech_seconds)
-     VALUES ($1::uuid, (clock_timestamp() AT TIME ZONE 'UTC')::date, 1, 0)
-     ON CONFLICT (user_id, day) DO UPDATE
-       SET requests = tutor_ai_user_daily_usage.requests + 1
-     WHERE tutor_ai_user_daily_usage.requests < $2::integer
-     RETURNING requests`,
-    [userId, userDailyLimit],
-  );
-  signal.throwIfAborted();
-  if (!row.rows.length) {
-    throw new AppError(
-      429,
-      "HELP_AI_LIMIT",
-      "AI guidance is temporarily unavailable. The lesson remains available.",
-    );
-  }
-}
-
 export async function createTutorProvider(
   db: Database,
   env: Record<string, string | undefined> = process.env,

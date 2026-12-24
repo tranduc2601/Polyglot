@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { readClientOf, runRead, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { withTransaction } from "../../packages/runtime/concurrency.js";
 import {
   AppError,
@@ -130,9 +130,9 @@ export async function createIdentityRepository(
       principal: principalFromRow(row, row.session_id),
     };
   }
-  async function verifySessionPrincipal(principal: Principal) {
+  async function verifySessionPrincipal(principal: Principal, client: SqlClient = db) {
     const row = (
-      await db.query<UserRow & { session_id: string }>(
+      await client.query<UserRow & { session_id: string }>(
         `SELECT ${PUBLIC_USER_COLS},s.id AS session_id FROM users u JOIN sessions s ON s.user_id=u.id
         WHERE u.id=$1 AND s.id=$2 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.status='active'`,
         [principal.userId, principal.sessionId],
@@ -274,7 +274,8 @@ export async function createIdentityRepository(
     inspect,
     async accounts() {
       return (
-        await db.query<UserRow>(
+        await runRead<UserRow>(
+          db,
           `SELECT ${PUBLIC_USER_COLS} FROM users u ORDER BY u.created_at DESC LIMIT 100`,
         )
       ).rows.map((row) => ({ ...userView(row), status: row.status }));
@@ -322,7 +323,7 @@ export async function createIdentityRepository(
       );
     },
     async current(principal: Principal) {
-      return (await verifySessionPrincipal(principal)).user;
+      return (await verifySessionPrincipal(principal, readClientOf(db))).user;
     },
     verifySessionPrincipal,
     async preferences(
@@ -393,7 +394,8 @@ export async function createIdentityRepository(
     },
     async sessions(principal: Principal) {
       return (
-        await db.query<{ id: string; created_at: Date; expires_at: Date }>(
+        await runRead<{ id: string; created_at: Date; expires_at: Date }>(
+          db,
           `SELECT id, created_at, expires_at
            FROM sessions
            WHERE user_id=$1 AND revoked_at IS NULL AND expires_at > now()

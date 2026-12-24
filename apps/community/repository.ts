@@ -1,5 +1,5 @@
 import { randomUUID, createHash, randomBytes } from "node:crypto";
-import { advisoryLock, hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, hasMigration, readClientOf, runRead, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { withTransaction } from "../../packages/runtime/concurrency.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
@@ -110,10 +110,6 @@ const publicTicket = (t: Ticket | null) =>
     : null;
 
 export async function createCommunityRepository(db: Database) {
-  const runRead: Database["query"] =
-    typeof db.queryRead === "function"
-      ? db.queryRead.bind(db)
-      : db.query.bind(db);
   await db.migrate(
     "community-001",
     `
@@ -913,25 +909,29 @@ export async function createCommunityRepository(db: Database) {
     },
     async match(p: Principal, id: string) {
       const row = (
-        await db.query<{ m: Match; at: Date }>(
+        await runRead<{ m: Match; at: Date }>(
+          db,
           "SELECT to_jsonb(matches.*) AS m, clock_timestamp() AS at FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2)",
           [id, p.userId],
         )
       ).rows[0];
       if (!row) throw new AppError(404, "ROOM_NOT_FOUND", "Không tìm thấy phòng.");
       let m = row.m;
+      let refreshedOnPrimary = false;
       if (
         ["offered", "active"].includes(m.state) &&
         +new Date(m.deadline) <= +new Date(row.at)
       ) {
         m = await withMatchLock(p, id, async (_tx, refreshed) => refreshed);
+        refreshedOnPrimary = true;
       }
+      const reader = refreshedOnPrimary ? db : readClientOf(db);
       const [submissions, endings] = await Promise.all([
-        db.query(
+        reader.query(
           "SELECT user_id,score FROM match_submissions WHERE match_id=$1",
           [id],
         ),
-        db.query(
+        reader.query(
           'SELECT user_id AS "userId",reason FROM match_endings WHERE match_id=$1',
           [id],
         ),
@@ -1020,12 +1020,13 @@ export async function createCommunityRepository(db: Database) {
     },
     async messages(p: Principal, id: string, after: string | null) {
       const row = (
-        await db.query<{
+        await runRead<{
           mode: string;
           state: string;
           deadline: Date;
           at: Date;
         }>(
+          db,
           "SELECT mode,state,deadline,clock_timestamp() AS at FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2)",
           [id, p.userId],
         )
@@ -1044,14 +1045,16 @@ export async function createCommunityRepository(db: Database) {
         return [];
       if (after && !Number.isNaN(Date.parse(after))) {
         return (
-          await db.query(
+          await runRead(
+            db,
             'SELECT id,user_id AS "userId",text,created_at AS "createdAt" FROM room_messages WHERE match_id=$1 AND created_at > $2::timestamptz ORDER BY created_at ASC,id ASC LIMIT 100',
             [id, new Date(after).toISOString()],
           )
         ).rows;
       }
       return (
-        await db.query(
+        await runRead(
+          db,
           'SELECT * FROM (SELECT id,user_id AS "userId",text,created_at AS "createdAt" FROM room_messages WHERE match_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100) recent ORDER BY "createdAt",id',
           [id],
         )
@@ -1179,7 +1182,8 @@ export async function createCommunityRepository(db: Database) {
     },
     async blocks(p: Principal) {
       return (
-        await db.query(
+        await runRead(
+          db,
           'SELECT target_id AS "targetId",created_at AS "createdAt" FROM blocks WHERE user_id=$1 ORDER BY created_at DESC LIMIT 500',
           [p.userId],
         )
@@ -1233,7 +1237,8 @@ export async function createCommunityRepository(db: Database) {
     },
     async reports() {
       return (
-        await db.query(
+        await runRead(
+          db,
           "SELECT * FROM reports ORDER BY created_at DESC LIMIT 100",
         )
       ).rows;
@@ -1291,6 +1296,7 @@ export async function createCommunityRepository(db: Database) {
     async ranking(language: string) {
       return (
         await runRead(
+          db,
           "SELECT CASE WHEN p.display_mode='anonymous' THEN p.anonymous_label ELSE p.display_name END AS \"name\",s.points,s.matches FROM ranking_standings s JOIN ranking_preferences p ON p.user_id=s.user_id AND p.opt_in=true WHERE s.language=$1 AND s.ruleset='foundation-v1' ORDER BY s.points DESC,s.matches DESC,\"name\" ASC LIMIT 100",
           [language],
         )
@@ -1314,6 +1320,7 @@ export async function createCommunityRepository(db: Database) {
           best_streak: number;
           recent_form: FormResult[];
         }>(
+          db,
           `SELECT
              (s.user_id = $2) AS is_self,
              CASE WHEN p.display_mode='anonymous' THEN p.anonymous_label ELSE p.display_name END AS "name",
@@ -1370,10 +1377,12 @@ export async function createCommunityRepository(db: Database) {
 
       const [prefRow, standingRow, ratingRow] = await Promise.all([
         runRead<RankingRow>(
+          db,
           "SELECT * FROM ranking_preferences WHERE user_id=$1",
           [p.userId],
         ).then((res) => res.rows[0]),
         runRead<{ points: number; matches: number }>(
+          db,
           "SELECT points, matches FROM ranking_standings WHERE language=$1 AND ruleset='foundation-v1' AND user_id=$2",
           [language, p.userId],
         ).then((res) => res.rows[0]),
@@ -1388,6 +1397,7 @@ export async function createCommunityRepository(db: Database) {
           best_streak: number;
           recent_form: FormResult[];
         }>(
+          db,
           "SELECT rating, rd, matches, wins, draws, losses, win_streak, best_streak, recent_form FROM ranking_ratings WHERE language=$1 AND ruleset='foundation-v1' AND user_id=$2",
           [language, p.userId],
         ).then((res) => res.rows[0]),
@@ -1407,6 +1417,7 @@ export async function createCommunityRepository(db: Database) {
             : pref.displayName;
         const aheadRow = (
           await runRead<{ ahead: string }>(
+            db,
             `SELECT count(*)::text AS ahead
              FROM ranking_standings s
              JOIN ranking_preferences p2 ON p2.user_id=s.user_id AND p2.opt_in=true
@@ -1544,7 +1555,8 @@ export async function createCommunityRepository(db: Database) {
     async readRankingPreference(p: Principal) {
       return publicPreference(
         (
-          await db.query<RankingRow>(
+          await runRead<RankingRow>(
+            db,
             "SELECT * FROM ranking_preferences WHERE user_id=$1",
             [p.userId],
           )
@@ -1555,7 +1567,8 @@ export async function createCommunityRepository(db: Database) {
       return {
         examActive:
           (
-            await db.query(
+            await runRead(
+              db,
               "SELECT id FROM matches WHERE mode='ranked' AND state IN ('offered','active') AND deadline>now() AND (user_a=$1 OR user_b=$1) LIMIT 1",
               [p.userId],
             )

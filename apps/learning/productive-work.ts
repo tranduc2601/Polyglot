@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { workFeedback } from "../../packages/runtime/work-feedback.js";
 import type { WorkFeedback } from "../../packages/contracts/productive-work.js";
-import type { Database } from "../../packages/runtime/database.js";
+import { runRead, type Database } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
   productiveLength,
@@ -94,7 +94,8 @@ export async function createProductiveWorkRepository(db: Database) {
   return {
     async feedbackHistory(principal: Principal, workId: string) {
       return (
-        await db.query<{ feedback: WorkFeedback }>(
+        await runRead<{ feedback: WorkFeedback }>(
+          db,
           "SELECT feedback FROM learning_work_feedback WHERE user_id=$1 AND work_id=$2 ORDER BY revision DESC LIMIT 50",
           [principal.userId, workId],
         )
@@ -102,16 +103,18 @@ export async function createProductiveWorkRepository(db: Database) {
     },
     async list(principal: Principal, lessonId: string) {
       return (
-        await db.query<WorkRow>(
-          "SELECT * FROM learning_work WHERE user_id=$1 AND lesson_id=$2 ORDER BY lesson_version DESC,task_id",
+        await runRead<WorkRow>(
+          db,
+          "SELECT id,user_id,lesson_id,lesson_version,task_id,snapshot,text,checks,status,revision,updated_at,feedback,practice FROM learning_work WHERE user_id=$1 AND lesson_id=$2 ORDER BY lesson_version DESC,task_id LIMIT 50",
           [principal.userId, lessonId],
         )
       ).rows.map(view);
     },
     async history(principal: Principal) {
       return (
-        await db.query<WorkRow>(
-          "SELECT * FROM learning_work WHERE user_id=$1 ORDER BY updated_at DESC,id LIMIT 50",
+        await runRead<WorkRow>(
+          db,
+          "SELECT id,user_id,lesson_id,lesson_version,task_id,snapshot,text,checks,status,revision,updated_at,feedback,practice FROM learning_work WHERE user_id=$1 ORDER BY updated_at DESC,id LIMIT 50",
           [principal.userId],
         )
       ).rows.map((row) => {
@@ -152,7 +155,7 @@ export async function createProductiveWorkRepository(db: Database) {
         }
         const current = (
           await tx.query<WorkRow>(
-            "SELECT * FROM learning_work WHERE user_id=$1 AND lesson_id=$2 AND lesson_version=$3 AND task_id=$4",
+            "SELECT id,user_id,lesson_id,lesson_version,task_id,snapshot,text,checks,status,revision,updated_at,feedback,practice FROM learning_work WHERE user_id=$1 AND lesson_id=$2 AND lesson_version=$3 AND task_id=$4",
             [
               principal.userId,
               input.lessonId,

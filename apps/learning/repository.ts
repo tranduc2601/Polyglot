@@ -24,9 +24,10 @@ import type {
 } from "../../packages/contracts/curriculum-release.js";
 import { seededLessonRevisions } from "./curriculum/seed-revisions.js";
 import { courseDescription } from "./course-description.js";
-import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { hasMigration, readClientOf, runRead, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { recordImplicitRecommenderOutcome } from "./recommender.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { BoundedLruCache } from "../../packages/runtime/runtime-safety.js";
 import {
   publicQuestion,
   type Enrollment,
@@ -207,7 +208,15 @@ import {
   type LessonSearchResponse,
 } from "../../packages/contracts/multilingual-search.js";
 
-const MAX_LESSON_SEARCH_CACHE = 1024;
+const MAX_LESSON_SEARCH_CACHE = 256;
+const LESSON_SEARCH_CACHE_TTL_MS = 60_000;
+
+type LessonSearchCacheEntry = {
+  primary: string;
+  secondary: string;
+  tags: string[];
+  hitMeta: Omit<LessonSearchHit, "score" | "strictMatch">;
+};
 
 export async function installZeroStartCourses(db: Database) {
   const bootCourses = [...zeroStartCourses, ...vietnameseCourses];
@@ -270,22 +279,11 @@ export async function createLearningRepository(
     enabled: false,
   },
 ) {
-  const readClient: SqlClient = {
-    query: <T = Record<string, unknown>>(sql: string, parameters?: unknown[]) =>
-      typeof db.queryRead === "function"
-        ? db.queryRead<T>(sql, parameters)
-        : db.query<T>(sql, parameters),
-    exec: (sql: string) => db.exec(sql),
-  };
-  const lessonSearchCache = new Map<
-    string,
-    {
-      primary: string;
-      secondary: string;
-      tags: string[];
-      hitMeta: Omit<LessonSearchHit, "score" | "strictMatch">;
-    }
-  >();
+  const readClient = readClientOf(db);
+  const lessonSearchCache = new BoundedLruCache<string, LessonSearchCacheEntry>({
+    maxEntries: MAX_LESSON_SEARCH_CACHE,
+    ttlMs: LESSON_SEARCH_CACHE_TTL_MS,
+  });
   await db.migrate(
     "learning-001",
     `
@@ -954,12 +952,9 @@ export async function createLearningRepository(
     },
     async catalog(principal?: Principal) {
       const checkpoints = await checkpointRepository();
-      const runRead: Database["query"] = (sql, parameters) =>
-        typeof db.queryRead === "function"
-          ? db.queryRead(sql, parameters)
-          : db.query(sql, parameters);
       return (
         await runRead<{ content: Course }>(
+          db,
           `
         SELECT r.course AS content FROM curriculum_heads h
         LEFT JOIN enrollments e ON e.course_id=h.course_id AND e.user_id=$1
@@ -1088,10 +1083,13 @@ export async function createLearningRepository(
         )
       ).rows;
 
+      const cachedDocs = new Map<string, LessonSearchCacheEntry>();
       const missingKeys: Array<{ course_id: string; release_id: string; lesson_id: string; lesson_version: number }> = [];
       for (const m of metaRows) {
         const key = `${m.course_id}:${m.release_id}:${m.lesson_id}:${m.lesson_version}`;
-        if (!lessonSearchCache.has(key)) missingKeys.push(m);
+        const hit = lessonSearchCache.get(key);
+        if (hit) cachedDocs.set(key, hit);
+        else missingKeys.push(m);
       }
       if (missingKeys.length > 0) {
         const missReleaseIds = [...new Set(missingKeys.map((m) => m.release_id))];
@@ -1114,7 +1112,7 @@ export async function createLearningRepository(
         ).rows;
         for (const row of missRows) {
           const key = `${row.course_id}:${row.release_id}:${row.lesson.id}:${row.lesson_version}`;
-          if (lessonSearchCache.has(key)) continue;
+          if (cachedDocs.has(key)) continue;
           const courseDesc = courseDescription(row.course);
           const primary = normalizeSearchText(
             [
@@ -1153,11 +1151,7 @@ export async function createLearningRepository(
             .map(normalizeSearchText)
             .filter(Boolean)
             .join(" ");
-          if (lessonSearchCache.size >= MAX_LESSON_SEARCH_CACHE) {
-            const oldestKey = lessonSearchCache.keys().next().value;
-            if (oldestKey !== undefined) lessonSearchCache.delete(oldestKey);
-          }
-          lessonSearchCache.set(key, {
+          const entry: LessonSearchCacheEntry = {
             primary,
             secondary,
             tags: tagsStr ? [tagsStr] : [],
@@ -1174,14 +1168,16 @@ export async function createLearningRepository(
               position: row.lesson.position,
               snippet: row.lesson.text.slice(0, 140),
             },
-          });
+          };
+          lessonSearchCache.set(key, entry);
+          cachedDocs.set(key, entry);
         }
       }
 
       const cachedRows = metaRows
         .map((m, idx) => {
           const key = `${m.course_id}:${m.release_id}:${m.lesson_id}:${m.lesson_version}`;
-          const doc = lessonSearchCache.get(key);
+          const doc = cachedDocs.get(key);
           return doc ? { idx, doc } : null;
         })
         .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
@@ -1465,17 +1461,10 @@ export async function createLearningRepository(
       retakeOf?: string,
     ) {
       const course = await getCourse(courseId);
-      const runRead: Database["query"] = (sql, parameters) =>
-        typeof db.queryRead === "function"
-          ? db.queryRead(sql, parameters)
-          : db.query(sql, parameters);
-      const readClient: SqlClient = {
-        query: runRead,
-        exec: db.exec.bind(db),
-      };
       await ownedEnrollment(readClient, principal.userId, courseId);
       const activeRow = (
         await runRead<AttemptRow & { expired: boolean }>(
+          db,
           "SELECT *, (expires_at <= clock_timestamp()) AS expired FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND submitted_at IS NULL AND cancelled_at IS NULL AND mode='placement' ORDER BY created_at DESC,id DESC LIMIT 1",
           [principal.userId, courseId],
         )
@@ -1489,6 +1478,7 @@ export async function createLearningRepository(
       }
       const completed = (
         await runRead<AttemptRow & { result: Grade }>(
+          db,
           `SELECT a.*,r.result FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id WHERE a.user_id=$1 AND a.course_id=$2 AND a.mode='placement' ORDER BY a.created_at DESC,a.id DESC LIMIT 1`,
           [principal.userId, courseId],
         )
@@ -2491,6 +2481,9 @@ export async function createLearningRepository(
         );
         return { code, state: "published" };
       });
+    },
+    lessonSearchCacheStats() {
+      return lessonSearchCache.stats();
     },
   };
 }

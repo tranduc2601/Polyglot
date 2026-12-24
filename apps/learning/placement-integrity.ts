@@ -51,7 +51,7 @@ export function placementReview(
   }));
 }
 
-export async function acceptedPlacementIntegrity(
+async function acceptedPlacementIntegrity(
   tx: SqlClient,
   principal: Principal,
   id: string,

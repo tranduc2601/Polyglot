@@ -251,6 +251,32 @@ function sqlPreviewOf(sql: string): string {
 }
 
 const migrationPresenceByClient = new WeakMap<object, Map<string, boolean>>();
+const readClientByDb = new WeakMap<Database, SqlClient>();
+
+export function readClientOf(db: Database): SqlClient {
+  if (typeof db.queryRead !== "function") return db;
+  const cached = readClientByDb.get(db);
+  if (cached) return cached;
+  const client: SqlClient = {
+    query: <T = Record<string, unknown>>(sql: string, parameters?: unknown[]) =>
+      db.queryRead<T>(sql, parameters),
+    exec: (sql: string) => db.exec(sql),
+  };
+  const migrations = migrationPresenceByClient.get(db);
+  if (migrations) migrationPresenceByClient.set(client, migrations);
+  readClientByDb.set(db, client);
+  return client;
+}
+
+export function runRead<T = Record<string, unknown>>(
+  db: Database,
+  sql: string,
+  params?: unknown[],
+): Promise<QueryResult<T>> {
+  return typeof db.queryRead === "function"
+    ? db.queryRead<T>(sql, params)
+    : db.query<T>(sql, params);
+}
 
 export async function advisoryLock(
   tx: SqlClient,

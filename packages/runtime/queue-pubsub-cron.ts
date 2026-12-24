@@ -96,36 +96,55 @@ export async function processJobBatch(
     return rows;
   });
 
-  let completed = 0;
+  const completedIds: string[] = [];
+  const failedIds: string[] = [];
+  const failedStatuses: string[] = [];
+  const failedAttempts: number[] = [];
+  const failedErrors: string[] = [];
+  const failedDelays: number[] = [];
   let failed = 0;
   let deadLettered = 0;
 
   for (const job of claimedRows) {
     try {
       await handler(job);
-      await db.query(
-        "UPDATE runtime_jobs SET status='completed', completed_at=now(), last_error=NULL WHERE id=$1",
-        [job.id],
-      );
-      completed += 1;
+      completedIds.push(job.id);
     } catch (err) {
       const nextAttempts = job.attempts + 1;
       const terminal = nextAttempts >= job.max_attempts;
       const delaySeconds = Math.min(3600, 2 ** nextAttempts);
       const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
-      await db.query(
-        `UPDATE runtime_jobs
-         SET status=$2, attempts=$3, last_error=$4,
-             run_at=now() + ($5::double precision * interval '1 second')
-         WHERE id=$1`,
-        [job.id, terminal ? "dead_letter" : "failed", nextAttempts, message, delaySeconds],
-      );
+      failedIds.push(job.id);
+      failedStatuses.push(terminal ? "dead_letter" : "failed");
+      failedAttempts.push(nextAttempts);
+      failedErrors.push(message);
+      failedDelays.push(delaySeconds);
       if (terminal) deadLettered += 1;
       else failed += 1;
     }
   }
 
-  return { claimed: claimedRows.length, completed, failed, deadLettered };
+  if (completedIds.length > 0) {
+    await db.query(
+      "UPDATE runtime_jobs SET status='completed', completed_at=now(), last_error=NULL WHERE id = ANY($1::uuid[])",
+      [completedIds],
+    );
+  }
+  if (failedIds.length > 0) {
+    await db.query(
+      `UPDATE runtime_jobs AS j
+       SET status = v.status,
+           attempts = v.attempts,
+           last_error = v.last_error,
+           run_at = now() + (v.delay_seconds * interval '1 second')
+       FROM unnest($1::uuid[], $2::text[], $3::int[], $4::text[], $5::double precision[])
+         AS v(id, status, attempts, last_error, delay_seconds)
+       WHERE j.id = v.id`,
+      [failedIds, failedStatuses, failedAttempts, failedErrors, failedDelays],
+    );
+  }
+
+  return { claimed: claimedRows.length, completed: completedIds.length, failed, deadLettered };
 }
 
 /** Moves a poison job out of `dead_letter` back to `queued` for manual operator replay. */

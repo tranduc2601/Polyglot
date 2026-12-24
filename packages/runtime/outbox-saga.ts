@@ -96,36 +96,55 @@ export async function dispatchOutboxBatch(
     return (await tx.query<OutboxEventRow>(sql, [batchSize])).rows;
   });
 
-  let dispatched = 0;
+  const dispatchedIds: string[] = [];
+  const failedIds: string[] = [];
+  const failedStatuses: string[] = [];
+  const failedAttempts: number[] = [];
+  const failedErrors: string[] = [];
+  const failedDelays: number[] = [];
   let failed = 0;
   let deadLettered = 0;
 
   for (const row of rows) {
     try {
       await handler(row);
-      await db.query(
-        "UPDATE transactional_outbox SET status='dispatched', dispatched_at=now(), last_error=NULL WHERE id=$1",
-        [row.id],
-      );
-      dispatched += 1;
+      dispatchedIds.push(row.id);
     } catch (err) {
       const nextAttempts = row.attempts + 1;
       const terminal = nextAttempts >= row.max_attempts;
       const delaySeconds = Math.min(3600, Math.pow(2, nextAttempts));
       const message = (err instanceof Error ? err.message : String(err)).slice(0, 500);
-      await db.query(
-        `UPDATE transactional_outbox
-         SET status=$2, attempts=$3, last_error=$4,
-             next_attempt_at=now() + ($5::double precision * interval '1 second')
-         WHERE id=$1`,
-        [row.id, terminal ? "dead_letter" : "failed", nextAttempts, message, delaySeconds],
-      );
+      failedIds.push(row.id);
+      failedStatuses.push(terminal ? "dead_letter" : "failed");
+      failedAttempts.push(nextAttempts);
+      failedErrors.push(message);
+      failedDelays.push(delaySeconds);
       if (terminal) deadLettered += 1;
       else failed += 1;
     }
   }
 
-  return { claimed: rows.length, dispatched, failed, deadLettered };
+  if (dispatchedIds.length > 0) {
+    await db.query(
+      "UPDATE transactional_outbox SET status='dispatched', dispatched_at=now(), last_error=NULL WHERE id = ANY($1::uuid[])",
+      [dispatchedIds],
+    );
+  }
+  if (failedIds.length > 0) {
+    await db.query(
+      `UPDATE transactional_outbox AS o
+       SET status = v.status,
+           attempts = v.attempts,
+           last_error = v.last_error,
+           next_attempt_at = now() + (v.delay_seconds * interval '1 second')
+       FROM unnest($1::uuid[], $2::text[], $3::int[], $4::text[], $5::double precision[])
+         AS v(id, status, attempts, last_error, delay_seconds)
+       WHERE o.id = v.id`,
+      [failedIds, failedStatuses, failedAttempts, failedErrors, failedDelays],
+    );
+  }
+
+  return { claimed: rows.length, dispatched: dispatchedIds.length, failed, deadLettered };
 }
 
 export interface SagaStep<TCtx> {

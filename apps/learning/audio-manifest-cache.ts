@@ -37,7 +37,7 @@ export function clearAudioManifestCaches() {
   wavCache.clear();
 }
 
-export function resolveSafeMediaPath(publicRoot: string, relativeSrc: string): string {
+function resolveSafeMediaPath(publicRoot: string, relativeSrc: string): string {
   const root = resolve(publicRoot);
   const candidate = resolve(root, relativeSrc.replace(/^\/+/, ""));
   const rel = relative(root, candidate);

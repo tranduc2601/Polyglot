@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, runRead, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
   objectSchema,
@@ -14,7 +14,7 @@ import {
   type ContentQualityVerdict,
 } from "../../packages/contracts/content-telemetry.js";
 
-export async function migrateContentTelemetry(db: Database): Promise<void> {
+async function migrateContentTelemetry(db: Database): Promise<void> {
   await db.migrate(
     "learning-adaptive-003",
     `
@@ -107,40 +107,6 @@ async function recomputeAndPersistFlag(
     [contentKind, contentId, verdict.status, JSON.stringify(verdict.reasonCodes)],
   );
   return verdict;
-}
-
-export async function recordContentOutcome(
-  tx: SqlClient,
-  input: {
-    contentKind: ContentKind;
-    contentId: string;
-    completed?: boolean;
-    abandoned?: boolean;
-    correctDelta?: number;
-    latencyMs?: number;
-  },
-): Promise<ContentQualityVerdict> {
-  const compDelta = input.completed ? 1 : 0;
-  const abanDelta = input.abandoned ? 1 : 0;
-  const corrDelta = Math.max(0, Number(input.correctDelta ?? 0));
-  const med =
-    input.latencyMs !== undefined && Number.isFinite(input.latencyMs) && input.latencyMs >= 0
-      ? Math.trunc(input.latencyMs)
-      : null;
-
-  await tx.query(
-    `INSERT INTO content_quality_stats(content_kind, content_id, attempts, completions, abandons, correct_sum, median_ms, flag_count, updated_at)
-     VALUES ($1, $2, 1, $3, $4, $5, $6, 0, now())
-     ON CONFLICT (content_kind, content_id) DO UPDATE SET
-       attempts = content_quality_stats.attempts + 1,
-       completions = content_quality_stats.completions + EXCLUDED.completions,
-       abandons = content_quality_stats.abandons + EXCLUDED.abandons,
-       correct_sum = content_quality_stats.correct_sum + EXCLUDED.correct_sum,
-       median_ms = COALESCE(EXCLUDED.median_ms, content_quality_stats.median_ms),
-       updated_at = now()`,
-    [input.contentKind, input.contentId, compDelta, abanDelta, corrDelta, med],
-  );
-  return recomputeAndPersistFlag(tx, input.contentKind, input.contentId);
 }
 
 export async function registerContentTelemetryRoutes(
@@ -242,7 +208,7 @@ export async function registerContentTelemetryRoutes(
       requireRole(principalOf(request, secret), "admin");
       const limit = request.query.limit ?? 50;
       const rows = (
-        await db.query<{
+        await runRead<{
           content_kind: ContentKind;
           content_id: string;
           editorial_status: ContentEditorialStatus;
@@ -256,6 +222,7 @@ export async function registerContentTelemetryRoutes(
           reviewed_by: string | null;
           reviewed_at: Date | null;
         }>(
+          db,
           `SELECT s.content_kind, s.content_id,
                   COALESCE(f.editorial_status, 'ok') AS editorial_status,
                   COALESCE(f.reason_codes, '[]'::jsonb) AS reason_codes,

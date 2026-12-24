@@ -1,5 +1,6 @@
 import { advisoryLock, type Database } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { BoundedLruCache } from "../../packages/runtime/runtime-safety.js";
 import { randomUUID } from "node:crypto";
 import { FOUNDATION_STUDY_NOTES } from "../../packages/contracts/starter-snippets.js";
 import { safeFetch } from "../../packages/runtime/ssrf.js";
@@ -47,7 +48,11 @@ type WikiPayload = {
   };
 };
 
-const wikiCache = new Map<string, { at: number; data: WikiPayload }>();
+const wikiCache = new BoundedLruCache<string, WikiPayload>({
+  maxEntries: WIKI_CACHE_MAX,
+  ttlMs: WIKI_CACHE_TTL_MS,
+});
+export const getWikiCacheStats = () => wikiCache.stats();
 const wikiUserRates = new Map<string, number[]>();
 const wikiGlobalHits: number[] = [];
 
@@ -92,8 +97,8 @@ async function wiki(
     url.searchParams.set(k, v);
   const cacheKey = url.toString();
   const cached = wikiCache.get(cacheKey);
-  if (cached && cached.at + WIKI_CACHE_TTL_MS > Date.now()) {
-    return cached.data;
+  if (cached) {
+    return cached;
   }
   checkWikiQuota(userId);
   let data: WikiPayload;
@@ -146,11 +151,7 @@ async function wiki(
       "Nguồn tài liệu đang gián đoạn.",
     );
   }
-  if (wikiCache.size >= WIKI_CACHE_MAX) {
-    const oldestKey = wikiCache.keys().next().value;
-    if (oldestKey) wikiCache.delete(oldestKey);
-  }
-  wikiCache.set(cacheKey, { at: Date.now(), data });
+  wikiCache.set(cacheKey, data);
   return data;
 }
 export async function createLibrary(db: Database) {

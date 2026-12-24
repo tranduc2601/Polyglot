@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { advisoryLock, hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { utcDayKey } from "../../packages/runtime/iana-timezone.js";
 import {
   objectSchema,
   principalOf,
@@ -297,7 +298,7 @@ async function computeAuthoritativeStreak(
   let streak = 0;
   for (const day of days) {
     if (day > todayYmd) continue;
-    if (day !== cursor.toISOString().slice(0, 10)) break;
+    if (day !== utcDayKey(cursor)) break;
     streak++;
     cursor.setUTCDate(cursor.getUTCDate() - 1);
   }
@@ -536,6 +537,7 @@ async function hydratePetProfiles(
          $6::integer[]
        ) AS u(id, op, locked_at, offline_duration_ms, locked_until, affinity)
        WHERE p.id = u.id
+         AND p.user_id = $8
          AND (u.op <> 'lock' OR p.locked_at IS NULL)`,
       [
         updateIds,
@@ -545,6 +547,7 @@ async function hydratePetProfiles(
         updateLockedUntil,
         updateAffinity,
         nowIso,
+        userId,
       ],
     );
   }

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, runRead, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { withTransaction } from "../../packages/runtime/concurrency.js";
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
@@ -373,14 +373,11 @@ export async function createMockExamRepository(
       });
     },
     async attempt(p: Principal, id: string) {
-      const runRead: Database["query"] = (sql, parameters) =>
-        typeof db.queryRead === "function"
-          ? db.queryRead(sql, parameters)
-          : db.query(sql, parameters);
       const readRow = (
         await runRead<
           Row & { progress_stage: number | null; server_now: Date | string }
         >(
+          db,
           `SELECT a.*, pr.stage AS progress_stage, clock_timestamp() AS server_now
            FROM learning_mock_attempts a
            LEFT JOIN learning_mock_progress pr ON pr.attempt_id=a.id
@@ -548,16 +545,14 @@ export async function createMockExamRepository(
         expires_at: Date | string;
         result: Pick<MockExamResult, "score" | "correct" | "total" | "reason"> | null;
       };
-      const runRead: Database["query"] = (sql, parameters) =>
-        typeof db.queryRead === "function"
-          ? db.queryRead(sql, parameters)
-          : db.query(sql, parameters);
       const [totalRow, rows] = await Promise.all([
         runRead<{ n: string }>(
+          db,
           "SELECT count(*)::text AS n FROM learning_mock_attempts WHERE user_id=$1",
           [p.userId],
         ).then((r) => r.rows[0]!),
         runRead<HistoryRow>(
+          db,
           `SELECT id,form_id,form_revision,
              ((content - 'questions' - 'passages' - 'subjectiveTasks' - 'solutionMarkdown') || jsonb_build_object(
                'questionCount', CASE

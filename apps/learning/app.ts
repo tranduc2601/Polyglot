@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { advisoryLock, hasMigration, type Database } from "../../packages/runtime/database.js";
+import {
+  advisoryLock,
+  hasMigration,
+  readClientOf,
+  runRead,
+  type Database,
+} from "../../packages/runtime/database.js";
+import { utcDayKey } from "../../packages/runtime/iana-timezone.js";
 import { createAppCache } from "../../packages/runtime/cache.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
@@ -89,11 +96,7 @@ export async function createLearningApp({
   zeroStart?: { enabled: boolean };
   testbank?: { root?: string; errataPath?: string | null };
 }) {
-  const runRead: Database["query"] =
-    typeof db.queryRead === "function"
-      ? db.queryRead.bind(db)
-      : db.query.bind(db);
-  const readClient = { ...db, query: runRead };
+  const readClient = readClientOf(db);
   const repository = await createLearningRepository(
     db,
     courseCheckpoints,
@@ -1046,10 +1049,12 @@ export async function createLearningApp({
         readStreakClock(readClient, principal),
         streakCalendar(db, principal),
         runRead<{ available_count: number; last_used_day: string | null }>(
+          db,
           "SELECT available_count, last_used_day FROM learning_streak_freezes WHERE user_id=$1",
           [principal.userId],
         ).then((r) => r.rows[0]),
         runRead<{ day: string; count: number }>(
+          db,
           `SELECT credit_day AS day, count(*)::int AS count
            FROM learning_streak_events
            WHERE user_id=$1 AND credit_day >= ((clock_timestamp() AT TIME ZONE 'UTC')::date - $2::int)::text
@@ -1057,6 +1062,7 @@ export async function createLearningApp({
           [principal.userId, rangeDays + 2],
         ).catch(() => ({ rows: [] as Array<{ day: string; count: number }> })),
         runRead<{ channel: string; avg_acc: number; total: number }>(
+          db,
           `SELECT channel, avg(accuracy)::float AS avg_acc, count(*)::int AS total
            FROM learning_skill_signals
            WHERE user_id=$1 AND created_at >= clock_timestamp() - make_interval(days => $2::int)
@@ -1074,7 +1080,7 @@ export async function createLearningApp({
       const todayMs = Date.parse(`${clock.day}T00:00:00Z`);
       const heatmap: Array<{ day: string; count: number; intensity: 0 | 1 | 2 | 3 | 4 }> = [];
       for (let offset = rangeDays - 1; offset >= 0; offset--) {
-        const d = new Date(todayMs - offset * 86_400_000).toISOString().slice(0, 10);
+        const d = utcDayKey(new Date(todayMs - offset * 86_400_000));
         const count = countMap.get(d) ?? 0;
         const intensity: 0 | 1 | 2 | 3 | 4 =
           count === 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count <= 4 ? 3 : 4;
@@ -1289,6 +1295,7 @@ export async function createLearningApp({
       repository.enrollments(principal),
       repository.history(principal),
       runRead<{ target_kind: string; target_id: string; content: string; updated_at: Date }>(
+        db,
         "SELECT target_kind, target_id, content, updated_at FROM learning_notes WHERE user_id=$1 ORDER BY updated_at DESC LIMIT 200",
         [principal.userId],
       ).then((r) => r.rows),
@@ -1298,12 +1305,14 @@ export async function createLearningApp({
     const [srsCards, petRow] = await Promise.all([
       hasSrs
         ? runRead<{ item_id: string; card: unknown; due_at: Date; state: string }>(
+            db,
             "SELECT item_id, card, due_at, state FROM learning_srs_cards WHERE user_id=$1 ORDER BY due_at ASC LIMIT 2000",
             [principal.userId],
           ).then((r) => r.rows)
         : Promise.resolve([]),
       hasPet
         ? runRead<{ species: string; pet_name: string; bond_xp: number }>(
+            db,
             "SELECT species, pet_name, bond_xp FROM learner_pets WHERE user_id=$1",
             [principal.userId],
           ).then((r) => r.rows[0] ?? null)

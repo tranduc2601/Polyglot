@@ -1,7 +1,7 @@
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { hasMigration } from "../../packages/runtime/database.js";
 import type { Principal } from "../../packages/runtime/security.js";
-import { ianaTimezone, streakDate } from "../../packages/runtime/iana-timezone.js";
+import { ianaTimezone, streakDate, utcDayKey } from "../../packages/runtime/iana-timezone.js";
 import {
   PET_RECOVERY_STREAK_TARGET,
   advanceRecoveryStreak,
@@ -154,8 +154,9 @@ export async function recordPetRecoveryStudyDay(
          $3::integer[],
          $4::text[]
        ) AS u(id, op, recovery_streak_days, last_recovery_day)
-       WHERE p.id = u.id`,
-      [updateIds, updateOps, updateRecoveryDays, updateLastRecoveryDays, nowIso],
+       WHERE p.id = u.id
+         AND p.user_id = $6`,
+      [updateIds, updateOps, updateRecoveryDays, updateLastRecoveryDays, nowIso, userId],
     );
   }
 }
@@ -216,7 +217,7 @@ export async function streakCalendar(db: Database, principal: Principal) {
   const today = streakDate(now, existing.timezone);
   const cutoffDate = new Date(`${today}T00:00:00Z`);
   cutoffDate.setUTCDate(cutoffDate.getUTCDate() - 366);
-  const minDay = cutoffDate.toISOString().slice(0, 10);
+  const minDay = utcDayKey(cutoffDate);
   const days = (
     await db.query<{ day: string }>(
       `SELECT day FROM daily_credits WHERE user_id=$1 AND day >= $2 UNION
@@ -229,7 +230,7 @@ export async function streakCalendar(db: Database, principal: Principal) {
   let streak = 0;
   for (const day of days) {
     if (day > today) continue;
-    if (day !== cursor.toISOString().slice(0, 10)) break;
+    if (day !== utcDayKey(cursor)) break;
     streak++;
     cursor.setUTCDate(cursor.getUTCDate() - 1);
   }

@@ -12,3 +12,7 @@ export function streakDate(serverTime: Date, timezone: string): string {
   const field = (type: string) => parts.find(part => part.type === type)!.value;
   return `${field("year")}-${field("month")}-${field("day")}`;
 }
+
+export function utcDayKey(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}

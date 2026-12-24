@@ -1,7 +1,8 @@
-import { randomUUID, createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
-import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { AppError, hashJson, type Principal } from "../../packages/runtime/security.js";
+import { BoundedLruCache } from "../../packages/runtime/runtime-safety.js";
 import {
   objectSchema,
   stringSchema,
@@ -35,9 +36,7 @@ import { threadFollowup } from "./thread-followup.js";
 import { documentExcerpts } from "./document-excerpts.js";
 import type { DocumentQuestion, DocumentAnswer } from "./document-provider.js";
 
-const hash = (value: unknown) =>
-  createHash("sha256").update(JSON.stringify(value)).digest("hex");
-const PRODUCT_SCOPE_REVISION = `product:${hash(
+const PRODUCT_SCOPE_REVISION = `product:${hashJson(
   productHelpTopics.map((topic) => [
     topic,
     productGuide(topic, "vi"),
@@ -156,7 +155,10 @@ export async function registerGlobalAssistant(
   },
 ) {
   const { db, secret } = deps;
-  const lastCleanupAt = new Map<string, number>();
+  const lastCleanupAt = new BoundedLruCache<string, number>({
+    maxEntries: 4096,
+    ttlMs: 10 * 60_000,
+  });
   await db.migrate(
     "tutor-003",
     `
@@ -257,8 +259,8 @@ export async function registerGlobalAssistant(
       } = course.course as typeof course.course & { release?: unknown };
       const legacy = [
         ...new Set([
-          `course:${hash(course.course)}`,
-          `course:${hash(legacyCourse)}`,
+          `course:${hashJson(course.course)}`,
+          `course:${hashJson(legacyCourse)}`,
         ]),
       ];
       const current = releaseId ?? legacy[0]!;
@@ -566,7 +568,7 @@ export async function registerGlobalAssistant(
                   "Use a conversation from this study context.",
                 );
             }
-            const inputHash = hash([
+            const inputHash = hashJson([
               resolved.scope,
               resolved.scopeRevision,
               input.locale,
@@ -601,10 +603,6 @@ export async function registerGlobalAssistant(
             const lastPruned = lastCleanupAt.get(p.userId) ?? 0;
             const runPeriodicCleanup = nowMs - lastPruned >= 300_000;
             if (runPeriodicCleanup) {
-              if (lastCleanupAt.size >= 5000) {
-                const oldest = lastCleanupAt.keys().next().value;
-                if (oldest !== undefined) lastCleanupAt.delete(oldest);
-              }
               lastCleanupAt.set(p.userId, nowMs);
             }
             const count = (
@@ -882,4 +880,9 @@ export async function registerGlobalAssistant(
       return { data: await history(p, thread) };
     },
   );
+  return {
+    lastCleanupCacheStats() {
+      return lastCleanupAt.stats();
+    },
+  };
 }

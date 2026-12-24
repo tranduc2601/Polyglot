@@ -1,8 +1,8 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { withTransaction } from "../../packages/runtime/concurrency.js";
-import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { AppError, hashJson, type Principal } from "../../packages/runtime/security.js";
 import { objectSchema, principalOf, stringSchema } from "../../packages/runtime/http.js";
 import {
   executeExternalIdempotent,
@@ -31,7 +31,6 @@ import { migratePet, recordPetMissionEvent } from "./pet.js";
 import { recordImplicitRecommenderOutcome } from "./recommender.js";
 
 type Stored = { card: SrsCard; last_reviewed_at: Date };
-const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export async function registerSrsRoutes(app: FastifyInstance, db: Database, secret: string) {
   await migrateStreaks(db);
@@ -275,7 +274,7 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
           meaning: character.meaning,
         }));
         for (const word of [...characters, ...lesson.vocabulary]) {
-          const itemId = hash([
+          const itemId = hashJson([
             enrollment.course_id,
             lesson.id,
             lesson.version,
@@ -431,7 +430,7 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       async (tx) => {
         await tx.query("INSERT INTO learning_srs_accounts(user_id) VALUES($1) ON CONFLICT DO NOTHING", [principal.userId]);
       await tx.query("SELECT user_id FROM learning_srs_accounts WHERE user_id=$1 FOR UPDATE", [principal.userId]);
-      const fingerprint = hash([input.itemId, input.courseId, input.lessonId, input.rating]);
+      const fingerprint = hashJson([input.itemId, input.courseId, input.lessonId, input.rating]);
       const receipt = (await tx.query<{ payload_hash: string; result: SrsCard }>(
         "SELECT payload_hash,result FROM learning_srs_commands WHERE user_id=$1 AND request_id=$2", [principal.userId, input.requestId],
       )).rows[0];
@@ -742,7 +741,7 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
     const term = request.body.term.trim();
     const meaning = request.body.meaning.trim() || term;
     const lessonId = request.body.sourceId?.trim() || "vault";
-    const itemId = hash(["vault-mined", request.body.language, term.toLowerCase(), lessonId]);
+    const itemId = hashJson(["vault-mined", request.body.language, term.toLowerCase(), lessonId]);
     const saved = await withTransaction(db, async (tx) => {
       const now = (await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")).rows[0]!.now;
       await tx.query("INSERT INTO learning_srs_accounts(user_id) VALUES($1) ON CONFLICT DO NOTHING", [principal.userId]);

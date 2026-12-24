@@ -1,6 +1,6 @@
-import { createHash, randomUUID } from "node:crypto";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
-import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { randomUUID } from "node:crypto";
+import { readClientOf, runRead, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { AppError, hashJson, type Principal } from "../../packages/runtime/security.js";
 import type {
   CheckpointAttempt,
   Grade,
@@ -56,10 +56,8 @@ interface CheckpointRow {
   streak_timezone: string | null;
   streak_timezone_revision: number | null;
 }
-const hash = (value: unknown) =>
-  createHash("sha256").update(JSON.stringify(value)).digest("hex");
 const answerHash = (answers: Record<string, string>) =>
-  hash(Object.entries(answers).sort(([a], [b]) => a.localeCompare(b)));
+  hashJson(Object.entries(answers).sort(([a], [b]) => a.localeCompare(b)));
 
 async function contextForEnrollment(
   tx: SqlClient,
@@ -223,7 +221,7 @@ export async function createCourseCheckpointRepository(
       const bank = await loadCheckpointBank(release.courseId, pinned);
       const formIndex =
         last?.content.form.releaseId === release.id &&
-        last.content.form.bankContentSha256 === hash(bank)
+        last.content.form.bankContentSha256 === hashJson(bank)
           ? 1 - last.content.form.formIndex
           : 0;
       form = buildCheckpointForm(
@@ -231,7 +229,7 @@ export async function createCourseCheckpointRepository(
         release,
         pinned,
         formIndex,
-        hash([principal.userId, release.id, bank.revision]),
+        hashJson([principal.userId, release.id, bank.revision]),
       );
     } catch (cause) {
       throw Object.assign(
@@ -257,7 +255,7 @@ export async function createCourseCheckpointRepository(
       );
     }
     const retakeOf = last?.id ?? null;
-    const id = hash([
+    const id = hashJson([
       principal.userId,
       release.id,
       form.formKey,
@@ -363,22 +361,23 @@ export async function createCourseCheckpointRepository(
       courseId: string,
       mode: "exam" | "practice" = "exam",
     ): Promise<CheckpointReadiness> {
-      const context = await ownedContext(db, principal, courseId);
+      const reader = readClientOf(db);
+      const context = await ownedContext(reader, principal, courseId);
       const eligibility = checkpointEligibility(
         context.release,
         context.enrollment.completed_lessons,
       );
-      const active = await activeRow(db, principal, courseId);
+      const active = await activeRow(reader, principal, courseId);
       const blockers: CheckpointReadiness["blockers"] = [];
       if (!eligibility.eligible) blockers.push("insufficient-completions");
       if (await entryAssessmentRequired(
-        db, principal.userId, courseId, context.enrollment.placement_level,
+        reader, principal.userId, courseId, context.enrollment.placement_level,
       ))
         blockers.push("placement-required");
       if (active) blockers.push("active-attempt");
       if (options.issuanceEnabled === false) blockers.push("assessment-paused");
       const prepared = !blockers.length
-        ? await prepare(db, principal, context, mode)
+        ? await prepare(reader, principal, context, mode)
         : null;
       return {
         ...eligibility,
@@ -399,7 +398,7 @@ export async function createCourseCheckpointRepository(
           "CHECKPOINT_MODE_INVALID",
           "Hãy chọn hình thức làm bài hợp lệ.",
         );
-      const payloadHash = hash([
+      const payloadHash = hashJson([
         courseId,
         input.releaseId,
         input.previewId,
@@ -519,22 +518,26 @@ export async function createCourseCheckpointRepository(
       });
     },
     async active(principal: Principal, courseId: string) {
-      const row = await activeRow(db, principal, courseId);
-      return row ? view(db, row) : null;
+      const reader = readClientOf(db);
+      const row = await activeRow(reader, principal, courseId);
+      return row ? view(reader, row) : null;
     },
     async get(principal: Principal, id: string) {
-      return view(db, await ownedAttempt(db, principal, id, false));
+      const reader = readClientOf(db);
+      return view(reader, await ownedAttempt(reader, principal, id, false));
     },
     async practiceContext(
       principal: Principal,
       id: string,
       questionId: string,
     ): Promise<CheckpointPracticeContext> {
-      const row = await ownedAttempt(db, principal, id, false);
+      const reader = readClientOf(db);
+      const row = await ownedAttempt(reader, principal, id, false);
       if (
         row.mode !== "practice" ||
         (
-          await db.query(
+          await runRead(
+            db,
             "SELECT 1 FROM learning_attempts WHERE user_id=$1 AND mode IN ('exam','placement') AND submitted_at IS NULL AND cancelled_at IS NULL AND expires_at>clock_timestamp() LIMIT 1",
             [principal.userId],
           )
@@ -545,7 +548,7 @@ export async function createCourseCheckpointRepository(
           "EXAM_NO_HINTS",
           "Không có trợ giúp trong lượt thi.",
         );
-      await requireCourseAccess(db, principal, row.course_id);
+      await requireCourseAccess(reader, principal, row.course_id);
       const source = row.content.form.sources.find(
         (s) => s.questionId === questionId,
       );
@@ -559,7 +562,8 @@ export async function createCourseCheckpointRepository(
           "Không tìm thấy câu hỏi.",
         );
       const lesson = (
-        await db.query<{ content: ContentLesson }>(
+        await runRead<{ content: ContentLesson }>(
+          db,
           `SELECT v.content FROM curriculum_release_lessons p
         JOIN curriculum_releases r ON r.id=p.release_id AND r.sealed
         JOIN lesson_revisions v ON v.lesson_id=p.lesson_id AND v.version=p.lesson_version
@@ -588,7 +592,7 @@ export async function createCourseCheckpointRepository(
         attemptId: id,
         question: structuredClone(publicQuestion(question)),
         lesson: publicLesson(lesson),
-        contentSha256: hash([
+        contentSha256: hashJson([
           id,
           row.content.form.releaseId,
           row.content.form.bankContentSha256,
@@ -600,7 +604,8 @@ export async function createCourseCheckpointRepository(
     async hasAttempt(principal: Principal, id: string) {
       return (
         (
-          await db.query(
+          await runRead(
+            db,
             "SELECT 1 FROM learning_attempts WHERE id=$1 AND user_id=$2 AND scope='course-checkpoint'",
             [id, principal.userId],
           )
@@ -865,7 +870,8 @@ export async function createCourseCheckpointRepository(
       });
     },
     async skillProfile(principal: Principal, courseId: string) {
-      await ownedEnrollment(db, principal.userId, courseId);
+      const reader = readClientOf(db);
+      await ownedEnrollment(reader, principal.userId, courseId);
       type EvidenceRow = {
         attempt_id: string;
         release_id: string;
@@ -887,14 +893,16 @@ export async function createCourseCheckpointRepository(
         skills: row.skills,
       });
       const latest = (
-        await db.query<EvidenceRow>(
-          "SELECT DISTINCT ON(assisted) * FROM checkpoint_skill_evidence WHERE user_id=$1 AND course_id=$2 ORDER BY assisted,assessed_at DESC,attempt_id DESC",
+        await runRead<EvidenceRow>(
+          db,
+          "SELECT DISTINCT ON(assisted) attempt_id,release_id,bank_revision,blueprint_revision,policy_revision,assessed_at,assisted,skills FROM checkpoint_skill_evidence WHERE user_id=$1 AND course_id=$2 ORDER BY assisted,assessed_at DESC,attempt_id DESC",
           [principal.userId, courseId],
         )
       ).rows.map(asEvidence);
       const history = (
-        await db.query<EvidenceRow>(
-          "SELECT * FROM checkpoint_skill_evidence WHERE user_id=$1 AND course_id=$2 ORDER BY assessed_at DESC,attempt_id DESC LIMIT 20",
+        await runRead<EvidenceRow>(
+          db,
+          "SELECT attempt_id,release_id,bank_revision,blueprint_revision,policy_revision,assessed_at,assisted,skills FROM checkpoint_skill_evidence WHERE user_id=$1 AND course_id=$2 ORDER BY assessed_at DESC,attempt_id DESC LIMIT 20",
           [principal.userId, courseId],
         )
       ).rows.map(asEvidence);

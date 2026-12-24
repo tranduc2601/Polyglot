@@ -135,10 +135,6 @@ export function classifyGatewayActor(
   return "user";
 }
 
-export function isBotThrottledPublicPath(url: string): boolean {
-  return PUBLIC_BOT_THROTTLED_RE.test(normalizePath(url));
-}
-
 export function gatewayBodyLimit(url: string) {
   return gatewayGroup(url) === "media" ? 1_400_000 : 262_144;
 }

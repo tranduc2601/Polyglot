@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { hasMigration, readClientOf, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { objectSchema, principalOf, stringSchema } from "../../packages/runtime/http.js";
 import type { Principal } from "../../packages/runtime/security.js";
 import {
@@ -30,7 +30,7 @@ import { getMasterySnapshot, migrateMastery, readOnboardingMode } from "./master
 import { readStreakClock, streakClock } from "./streak.js";
 import { createVaultStore } from "./vault.js";
 
-export async function migrateRecommender(db: Database): Promise<void> {
+async function migrateRecommender(db: Database): Promise<void> {
   await migrateMastery(db);
   await db.migrate(
     "learning-recommender-v1",
@@ -206,16 +206,6 @@ function estimateCefrStage(language: RecommenderLanguage, level: number, complet
   const cefr = ["A0", "A1", "A2", "B1", "B2", "C1", "C2"];
   const idx = Math.min(cefr.length - 1, Math.max(0, level <= 1 && completedCount === 0 ? 0 : level));
   return `CEFR ${cefr[idx]}`;
-}
-
-function readClientOf(db: Database): SqlClient {
-  return {
-    query: <T = Record<string, unknown>>(sql: string, parameters?: unknown[]) =>
-      typeof db.queryRead === "function"
-        ? db.queryRead<T>(sql, parameters)
-        : db.query<T>(sql, parameters),
-    exec: (sql: string) => db.exec(sql),
-  };
 }
 
 export async function registerRecommenderRoutes(

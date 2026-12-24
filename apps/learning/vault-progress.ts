@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { hasMigration, type Database } from "../../packages/runtime/database.js";
+import { hasMigration, readClientOf, runRead, type Database } from "../../packages/runtime/database.js";
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
 import type { VaultLanguage, VaultLevel, VaultResource } from "../../packages/contracts/vault.js";
 import {
@@ -20,7 +20,7 @@ export interface VaultProgressRowPayload {
   lastReadAt: string;
 }
 
-export async function migrateVaultProgress(db: Database): Promise<void> {
+async function migrateVaultProgress(db: Database): Promise<void> {
   await migrateMastery(db);
   await db.migrate(
     "learning-vault-progress-v1",
@@ -80,7 +80,7 @@ export async function registerVaultProgressRoutes(
     const principal = principalOf(request, secret);
     reply.header("cache-control", "private, no-store");
     const rows = (
-      await db.query<{
+      await runRead<{
         resource_id: string;
         section_index: number;
         total_sections: number;
@@ -88,6 +88,7 @@ export async function registerVaultProgressRoutes(
         completed: boolean;
         last_read_at: Date;
       }>(
+        db,
         `SELECT resource_id, section_index, total_sections, percent, completed, last_read_at
          FROM learning_vault_progress
          WHERE user_id=$1
@@ -209,34 +210,33 @@ export async function registerVaultProgressRoutes(
       const principal = principalOf(request, secret);
       reply.header("cache-control", "private, no-store");
 
-      const hasEnrollments = await hasMigration(db, "learning-001");
+      const reader = readClientOf(db);
+      const hasEnrollments = await hasMigration(reader, "learning-001");
       const [onboarding, enrollments, progressRows] = await Promise.all([
-        readOnboardingMode(db, principal.userId),
+        readOnboardingMode(reader, principal.userId),
         hasEnrollments
-          ? db
-              .query<{ language: string; placement_level: number | null }>(
-                "SELECT language, placement_level FROM enrollments WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10",
-                [principal.userId],
-              )
-              .then((r) => r.rows)
+          ? runRead<{ language: string; placement_level: number | null }>(
+              db,
+              "SELECT language, placement_level FROM enrollments WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10",
+              [principal.userId],
+            ).then((r) => r.rows)
           : Promise.resolve([] as Array<{ language: string; placement_level: number | null }>),
-        db
-          .query<{
-            resource_id: string;
-            section_index: number;
-            total_sections: number;
-            percent: number;
-            completed: boolean;
-            last_read_at: Date;
-          }>(
-            `SELECT resource_id, section_index, total_sections, percent, completed, last_read_at
-             FROM learning_vault_progress
-             WHERE user_id=$1
-             ORDER BY last_read_at DESC
-             LIMIT 20`,
-            [principal.userId],
-          )
-          .then((r) => r.rows),
+        runRead<{
+          resource_id: string;
+          section_index: number;
+          total_sections: number;
+          percent: number;
+          completed: boolean;
+          last_read_at: Date;
+        }>(
+          db,
+          `SELECT resource_id, section_index, total_sections, percent, completed, last_read_at
+           FROM learning_vault_progress
+           WHERE user_id=$1
+           ORDER BY last_read_at DESC
+           LIMIT 20`,
+          [principal.userId],
+        ).then((r) => r.rows),
       ]);
 
       const language: "en" | "zh" | "vi" =

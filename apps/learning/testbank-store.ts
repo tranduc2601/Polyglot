@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import {validMockAdaptive} from './mock-adaptive.js';
 import { AppError } from "../../packages/runtime/security.js";
+import { BoundedLruCache } from "../../packages/runtime/runtime-safety.js";
 import type {
   MockExamQuestion,
   MockExamSummary,
@@ -138,7 +139,9 @@ export function createTestbankStore({
   let pendingErrata: Promise<TestbankErrataOverlay | null> | undefined;
   let lastErrataSig: string | undefined;
 
-  const formCache = new Map<string, CompiledTestbankForm>();
+  const formCache = new BoundedLruCache<string, CompiledTestbankForm>({
+    maxEntries: 48,
+  });
 
   async function errata(): Promise<TestbankErrataOverlay | null> {
     if (!errataPath) return null;
@@ -272,8 +275,6 @@ export function createTestbankStore({
       const cacheKey = `${item.id}:${item.revision}`;
       let form = formCache.get(cacheKey);
       if (form) {
-        formCache.delete(cacheKey);
-        formCache.set(cacheKey, form);
         return applyTestbankErrata(form, await errata());
       }
       try {
@@ -301,16 +302,15 @@ export function createTestbankStore({
           )
         )
           throw unavailable();
-        if (formCache.size >= 48) {
-          const oldest = formCache.keys().next().value;
-          if (oldest !== undefined) formCache.delete(oldest);
-        }
         formCache.set(cacheKey, form);
         return applyTestbankErrata(form, await errata());
       } catch (error) {
         if (error instanceof AppError) throw error;
         throw unavailable();
       }
+    },
+    formCacheStats() {
+      return formCache.stats();
     },
   };
 }

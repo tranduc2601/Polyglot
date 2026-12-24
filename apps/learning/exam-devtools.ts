@@ -36,7 +36,7 @@ interface SignalBody {
   presentationMode: "basic" | "cinematic";
 }
 
-export async function migrateExamDevTools(db: Database) {
+async function migrateExamDevTools(db: Database) {
   await db.migrate(
     "learning-exam-devtools-001",
     `CREATE TABLE IF NOT EXISTS learning_exam_devtools_flags(

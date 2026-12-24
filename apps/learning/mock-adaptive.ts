@@ -5,7 +5,7 @@ export function validMockAdaptive(form:CompiledTestbankForm){
  const expected=[{questionCount:30,advanceCorrect:18},{questionCount:40,advanceCorrect:32},{questionCount:30,advanceCorrect:null}];
  return form.adaptive.version==='three-stage-practice-v1'&&form.adaptive.stages.length===3&&form.adaptive.stages.every((stage,index)=>stage.questionCount===expected[index]!.questionCount&&stage.advanceCorrect===expected[index]!.advanceCorrect)&&form.questions.length===100&&new Set(form.questions.map(question=>question.id)).size===100&&form.questions.every((question,index)=>Number(question.sourceNumber)===index+1&&question.options.length===4&&typeof question.rationale==='string'&&question.rationale.trim().length>0);
 }
-export function adaptiveRange(row:AdaptiveRow){
+function adaptiveRange(row:AdaptiveRow){
  const stages=row.content.adaptive?.stages;if(!stages)return {start:0,end:row.content.questions.length};
  const stage=row.progressStage??0,start=stages.slice(0,stage).reduce((sum,value)=>sum+value.questionCount,0);
  return {start,end:start+stages[stage]!.questionCount};

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { advisoryLock, type Database } from "../../packages/runtime/database.js";
+import { advisoryLock, runRead, type Database } from "../../packages/runtime/database.js";
 import {
   executeExternalIdempotent,
   optionalIdempotencyKey,
@@ -109,7 +109,8 @@ export async function registerProductFeedback(
     let cursor: Row | undefined;
     if (query.before) {
       cursor = (
-        await db.query<Row>(
+        await runRead<Row>(
+          db,
           "SELECT * FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2) AND created_at>=clock_timestamp()-$3*interval '24 hours'",
           [query.before, admin ? null : p.userId, retentionDays],
         )
@@ -119,7 +120,8 @@ export async function registerProductFeedback(
     }
     const limit = query.limit ?? 20;
     const rows = (
-      await db.query<Row>(
+      await runRead<Row>(
+        db,
         "SELECT * FROM product_feedback WHERE ($1::uuid IS NULL OR user_id=$1) AND ($2::text IS NULL OR status=$2) AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid)) AND created_at>=clock_timestamp()-$6*interval '24 hours' ORDER BY created_at DESC,id DESC LIMIT $5",
         [
           admin ? null : p.userId,
@@ -276,7 +278,8 @@ export async function registerProductFeedback(
         const p = principalOf(req, secret);
         if (admin) requireRole(p, "admin");
         const row = (
-          await db.query<Row>(
+          await runRead<Row>(
+            db,
             "SELECT * FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2) AND created_at>=clock_timestamp()-$3*interval '24 hours'",
             [req.params.id, admin ? null : p.userId, retentionDays],
           )

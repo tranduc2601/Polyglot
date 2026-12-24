@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database } from "../../packages/runtime/database.js";
+import { runRead, type Database } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
   principalOf,
@@ -354,7 +354,8 @@ export async function registerSpeaking(
           "Chọn đủ bài học, phiên bản và bài tập.",
         );
       const data = (
-        await db.query<{ response: SpeakingFeedback }>(
+        await runRead<{ response: SpeakingFeedback }>(
+          db,
           "SELECT response FROM tutor_speaking WHERE user_id=$1 AND ($2::text IS NULL OR lesson_id=$2) AND ($3::int IS NULL OR lesson_version=$3) AND ($4::text IS NULL OR task_id=$4) ORDER BY created_at DESC LIMIT 50",
           [p.userId, lessonId ?? null, lessonVersion ?? null, taskId ?? null],
         )

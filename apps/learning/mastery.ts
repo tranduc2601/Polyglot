@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { readClientOf, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
   objectSchema,
@@ -277,13 +277,11 @@ export async function registerMasteryRoutes(
     async (request) => {
       const principal = principalOf(request, secret);
       return {
-        data: await db.transaction((tx) =>
-          getMasterySnapshot(
-            tx,
-            principal.userId,
-            request.query.language,
-            request.query.lessonId,
-          ),
+        data: await getMasterySnapshot(
+          readClientOf(db),
+          principal.userId,
+          request.query.language,
+          request.query.lessonId,
         ),
       };
     },
@@ -321,7 +319,7 @@ export async function registerMasteryRoutes(
   app.get("/v1/adaptive/preferences", async (request) => {
     const principal = principalOf(request, secret);
     return {
-      data: await db.transaction((tx) => readOnboardingMode(tx, principal.userId)),
+      data: await readOnboardingMode(readClientOf(db), principal.userId),
     };
   });
 
