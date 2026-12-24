@@ -533,14 +533,14 @@ export async function createLearningRepository(
     const row = input.lessonId
       ? (
           await tx.query<AttemptRow>(
-            "SELECT * FROM learning_attempts WHERE user_id=$1 AND lesson_id=$2 AND submitted_at IS NULL AND cancelled_at IS NULL AND mode<>'placement' AND expires_at>now() ORDER BY created_at DESC,id DESC LIMIT 1",
+            "SELECT id,user_id,lesson_id,course_id,language,mode,content,expires_at,saved_answers,answer_revision,submitted_at,cancelled_at,payload_hash,exam_integrity FROM learning_attempts WHERE user_id=$1 AND lesson_id=$2 AND submitted_at IS NULL AND cancelled_at IS NULL AND mode<>'placement' AND expires_at>now() ORDER BY created_at DESC,id DESC LIMIT 1",
             [principal.userId, input.lessonId],
           )
         ).rows[0]
       : input.courseId
         ? (
             await tx.query<AttemptRow>(
-              "SELECT * FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND submitted_at IS NULL AND cancelled_at IS NULL AND mode='placement' ORDER BY created_at DESC,id DESC LIMIT 1",
+              "SELECT id,user_id,lesson_id,course_id,language,mode,content,expires_at,saved_answers,answer_revision,submitted_at,cancelled_at,payload_hash,exam_integrity FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND submitted_at IS NULL AND cancelled_at IS NULL AND mode='placement' ORDER BY created_at DESC,id DESC LIMIT 1",
               [principal.userId, input.courseId],
             )
           ).rows[0]
@@ -807,7 +807,7 @@ export async function createLearningRepository(
     async placementAnswerReview(principal: Principal, id: string) {
       const row = (
         await db.query<AttemptRow & { result: Grade | null }>(
-          "SELECT a.*,r.result FROM learning_attempts a LEFT JOIN learning_results r ON r.attempt_id=a.id WHERE a.id=$1 AND a.user_id=$2",
+          "SELECT a.id,a.user_id,a.lesson_id,a.course_id,a.language,a.mode,a.content,a.expires_at,a.saved_answers,a.answer_revision,a.submitted_at,a.cancelled_at,a.payload_hash,a.exam_integrity,r.result FROM learning_attempts a LEFT JOIN learning_results r ON r.attempt_id=a.id WHERE a.id=$1 AND a.user_id=$2",
           [id, principal.userId],
         )
       ).rows[0];
@@ -847,7 +847,7 @@ export async function createLearningRepository(
         return checkpoints.get(principal, id);
       const row = (
         await db.query<AttemptRow>(
-          "SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2",
+          "SELECT id,user_id,lesson_id,course_id,language,mode,content,expires_at,saved_answers,answer_revision,submitted_at,cancelled_at,payload_hash,exam_integrity FROM learning_attempts WHERE id=$1 AND user_id=$2",
           [id, principal.userId],
         )
       ).rows[0];
@@ -1465,7 +1465,7 @@ export async function createLearningRepository(
       const activeRow = (
         await runRead<AttemptRow & { expired: boolean }>(
           db,
-          "SELECT *, (expires_at <= clock_timestamp()) AS expired FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND submitted_at IS NULL AND cancelled_at IS NULL AND mode='placement' ORDER BY created_at DESC,id DESC LIMIT 1",
+          "SELECT id,user_id,lesson_id,course_id,language,mode,content,expires_at,saved_answers,answer_revision,submitted_at,cancelled_at,payload_hash,exam_integrity, (expires_at <= clock_timestamp()) AS expired FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND submitted_at IS NULL AND cancelled_at IS NULL AND mode='placement' ORDER BY created_at DESC,id DESC LIMIT 1",
           [principal.userId, courseId],
         )
       ).rows[0];
@@ -1479,7 +1479,7 @@ export async function createLearningRepository(
       const completed = (
         await runRead<AttemptRow & { result: Grade }>(
           db,
-          `SELECT a.*,r.result FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id WHERE a.user_id=$1 AND a.course_id=$2 AND a.mode='placement' ORDER BY a.created_at DESC,a.id DESC LIMIT 1`,
+          `SELECT a.id,a.user_id,a.lesson_id,a.course_id,a.language,a.mode,a.content,a.expires_at,a.saved_answers,a.answer_revision,a.submitted_at,a.cancelled_at,a.payload_hash,a.exam_integrity,r.result FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id WHERE a.user_id=$1 AND a.course_id=$2 AND a.mode='placement' ORDER BY a.created_at DESC,a.id DESC LIMIT 1`,
           [principal.userId, courseId],
         )
       ).rows[0];
@@ -1525,7 +1525,7 @@ export async function createLearningRepository(
         if (active) return active;
         const completed = (
           await tx.query<AttemptRow & { result: Grade }>(
-            `SELECT a.*,r.result FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id
+            `SELECT a.id,a.user_id,a.lesson_id,a.course_id,a.language,a.mode,a.content,a.expires_at,a.saved_answers,a.answer_revision,a.submitted_at,a.cancelled_at,a.payload_hash,a.exam_integrity,r.result FROM learning_attempts a JOIN learning_results r ON r.attempt_id=a.id
            WHERE a.user_id=$1 AND a.course_id=$2 AND a.mode='placement'
            ORDER BY a.created_at DESC,a.id DESC LIMIT 1`,
             [principal.userId, courseId],
@@ -1617,7 +1617,7 @@ export async function createLearningRepository(
       return db.transaction(async (tx) => {
         const row = (
           await tx.query<AttemptRow & { cancelled_at: Date | null }>(
-            "SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
+            "SELECT id,user_id,lesson_id,course_id,language,mode,content,expires_at,saved_answers,answer_revision,submitted_at,cancelled_at,payload_hash,exam_integrity FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
             [id, principal.userId],
           )
         ).rows[0];
@@ -1707,7 +1707,7 @@ export async function createLearningRepository(
       return db.transaction(async (tx) => {
         const attempt = (
           await tx.query<AttemptRow & { valid: boolean }>(
-            "SELECT *, expires_at>clock_timestamp() AS valid FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
+            "SELECT id,user_id,lesson_id,course_id,language,mode,content,expires_at,saved_answers,answer_revision,submitted_at,cancelled_at,payload_hash,exam_integrity, expires_at>clock_timestamp() AS valid FROM learning_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
             [id, principal.userId],
           )
         ).rows[0];
@@ -2179,7 +2179,7 @@ export async function createLearningRepository(
       return { cancelled: true };
     },
     async languages() {
-      return (await db.query("SELECT * FROM languages ORDER BY code")).rows;
+      return (await db.query("SELECT code, name, state, readiness FROM languages ORDER BY code")).rows;
     },
     async adminCourses() {
       return (

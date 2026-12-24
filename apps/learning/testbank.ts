@@ -194,7 +194,7 @@ export async function createMockExamRepository(
   async function owned(tx: SqlClient, p: Principal, id: string) {
     const row = (
       await tx.query<Row>(
-        "SELECT * FROM learning_mock_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
+        "SELECT id, user_id, form_id, form_revision, content, answers, answer_revision, expires_at, result, submitted_hash FROM learning_mock_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
         [id, p.userId],
       )
     ).rows[0];
@@ -315,7 +315,7 @@ export async function createMockExamRepository(
         }
         const active = (
           await tx.query<Row>(
-            "SELECT * FROM learning_mock_attempts WHERE user_id=$1 AND form_id=$2 AND result IS NULL FOR UPDATE",
+            "SELECT id, user_id, form_id, form_revision, content, answers, answer_revision, expires_at, result, submitted_hash FROM learning_mock_attempts WHERE user_id=$1 AND form_id=$2 AND result IS NULL FOR UPDATE",
             [p.userId, formId],
           )
         ).rows[0];
@@ -390,7 +390,7 @@ export async function createMockExamRepository(
           Row & { progress_stage: number | null; server_now: Date | string }
         >(
           db,
-          `SELECT a.*, pr.stage AS progress_stage, clock_timestamp() AS server_now
+          `SELECT a.id, a.user_id, a.form_id, a.form_revision, a.content, a.answers, a.answer_revision, a.expires_at, a.result, a.submitted_hash, pr.stage AS progress_stage, clock_timestamp() AS server_now
            FROM learning_mock_attempts a
            LEFT JOIN learning_mock_progress pr ON pr.attempt_id=a.id
            WHERE a.id=$1 AND a.user_id=$2`,

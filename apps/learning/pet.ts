@@ -411,7 +411,7 @@ async function hydratePetProfiles(
 ): Promise<PetProfile[]> {
   let rows = (
     await tx.query<CollectionPetRow>(
-      `SELECT * FROM learner_pet_collection
+      `SELECT id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp, vitals_at, last_active_at, last_fed_at, locked_at, offline_duration_ms, locked_until, recovery_streak_target, recovery_streak_days, last_recovery_day, created_at FROM learner_pet_collection
        WHERE user_id = $1
        ORDER BY is_active DESC, created_at ASC`,
       [userId],
@@ -421,7 +421,7 @@ async function hydratePetProfiles(
   if (!rows.length) {
     const legacy = (
       await tx.query<PetRow>(
-        "SELECT * FROM learner_pets WHERE user_id = $1",
+        "SELECT user_id, species, pet_name, hunger, mood_score, bond_xp, vitals_at, created_at FROM learner_pets WHERE user_id = $1",
         [userId],
       )
     ).rows[0];
@@ -447,7 +447,7 @@ async function hydratePetProfiles(
       );
       rows = (
         await tx.query<CollectionPetRow>(
-          `SELECT * FROM learner_pet_collection
+          `SELECT id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp, vitals_at, last_active_at, last_fed_at, locked_at, offline_duration_ms, locked_until, recovery_streak_target, recovery_streak_days, last_recovery_day, created_at FROM learner_pet_collection
            WHERE user_id = $1
            ORDER BY is_active DESC, created_at ASC`,
           [userId],
@@ -785,7 +785,7 @@ export async function registerPetRoutes(
         const nowIso = clock.now.toISOString();
         const existing = (
           await tx.query<CollectionPetRow>(
-            "SELECT * FROM learner_pet_collection WHERE user_id = $1 FOR UPDATE",
+            "SELECT id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp, vitals_at, last_active_at, last_fed_at, locked_at, offline_duration_ms, locked_until, recovery_streak_target, recovery_streak_days, last_recovery_day, created_at FROM learner_pet_collection WHERE user_id = $1 FOR UPDATE",
             [principal.userId],
           )
         ).rows;
@@ -900,7 +900,7 @@ export async function registerPetRoutes(
         const clock = await streakClock(tx, principal);
         const rows = (
           await tx.query<CollectionPetRow>(
-            "SELECT * FROM learner_pet_collection WHERE user_id = $1 FOR UPDATE",
+            "SELECT id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp, vitals_at, last_active_at, last_fed_at, locked_at, offline_duration_ms, locked_until, recovery_streak_target, recovery_streak_days, last_recovery_day, created_at FROM learner_pet_collection WHERE user_id = $1 FOR UPDATE",
             [principal.userId],
           )
         ).rows;
@@ -1094,7 +1094,7 @@ export async function registerPetRoutes(
         const clock = await streakClock(tx, principal);
         const collectionRows = (
           await tx.query<CollectionPetRow>(
-            `SELECT * FROM learner_pet_collection
+            `SELECT id, user_id, species, pet_name, is_active, hunger, mood_score, affinity, bond_xp, vitals_at, last_active_at, last_fed_at, locked_at, offline_duration_ms, locked_until, recovery_streak_target, recovery_streak_days, last_recovery_day, created_at FROM learner_pet_collection
              WHERE user_id = $1
              ORDER BY is_active DESC, created_at ASC
              FOR UPDATE`,
@@ -1308,7 +1308,7 @@ export async function registerPetRoutes(
         const shareDay = clock.day;
         const petRow = (
           await tx.query<PetRow>(
-            "SELECT * FROM learner_pets WHERE user_id = $1 FOR UPDATE",
+            "SELECT user_id, species, pet_name, hunger, mood_score, bond_xp, vitals_at, created_at FROM learner_pets WHERE user_id = $1 FOR UPDATE",
             [principal.userId],
           )
         ).rows[0];

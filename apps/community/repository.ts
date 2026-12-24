@@ -295,7 +295,7 @@ export async function createCommunityRepository(db: Database) {
     );
     const expired = (
       await tx.query<Match>(
-        `SELECT * FROM matches
+        `SELECT id, user_a, user_b, mode, language, state, ready_a, ready_b, questions, deadline, created_at FROM matches
          WHERE state IN ('offered','active') AND deadline<=now()
          ORDER BY deadline
          LIMIT $1
@@ -311,7 +311,7 @@ export async function createCommunityRepository(db: Database) {
   async function ownedMatch(tx: SqlClient, p: Principal, id: string) {
     const m = (
       await tx.query<Match>(
-        "SELECT * FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2) FOR UPDATE",
+        "SELECT id, user_a, user_b, mode, language, state, ready_a, ready_b, questions, deadline, created_at FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2) FOR UPDATE",
         [id, p.userId],
       )
     ).rows[0];
@@ -623,13 +623,13 @@ export async function createCommunityRepository(db: Database) {
     const ticket =
       (
         await tx.query<Ticket>(
-          "SELECT * FROM queue_tickets WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
+          "SELECT id, user_id, mode, language, state, match_id, created_at, expires_at FROM queue_tickets WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
           [p.userId],
         )
       ).rows[0] ?? null;
     const match = ticket?.match_id
       ? ((
-          await tx.query<Match>("SELECT * FROM matches WHERE id=$1", [
+          await tx.query<Match>("SELECT id, user_a, user_b, mode, language, state, ready_a, ready_b, questions, deadline, created_at FROM matches WHERE id=$1", [
             ticket.match_id,
           ])
         ).rows[0] ?? null)
@@ -696,7 +696,7 @@ export async function createCommunityRepository(db: Database) {
     const myRating = myRatingRow?.rating ?? INITIAL_RATING;
     const peer = (
       await tx.query<Ticket & { peer_rating?: number }>(
-        `SELECT q.*, COALESCE(rr.rating, $4) AS peer_rating FROM queue_tickets q
+        `SELECT q.id, q.user_id, q.mode, q.language, q.state, q.match_id, q.created_at, q.expires_at, COALESCE(rr.rating, $4) AS peer_rating FROM queue_tickets q
          LEFT JOIN ranking_ratings rr
            ON rr.user_id=q.user_id
            AND rr.language=COALESCE($3::text, q.language, 'en')
@@ -762,13 +762,13 @@ export async function createCommunityRepository(db: Database) {
       ).rows[0]!;
       const ticket = (
         await db.query<Ticket>(
-          "SELECT * FROM queue_tickets WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
+          "SELECT id, user_id, mode, language, state, match_id, created_at, expires_at FROM queue_tickets WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 1",
           [p.userId],
         )
       ).rows[0];
       const match = ticket?.match_id
         ? (
-            await db.query<Match>("SELECT * FROM matches WHERE id=$1", [
+            await db.query<Match>("SELECT id, user_a, user_b, mode, language, state, ready_a, ready_b, questions, deadline, created_at FROM matches WHERE id=$1", [
               ticket.match_id,
             ])
           ).rows[0]
@@ -792,7 +792,7 @@ export async function createCommunityRepository(db: Database) {
           if (matchExpired && match) {
             const locked = (
               await tx.query<Match>(
-                "SELECT * FROM matches WHERE id=$1 AND state IN ('offered','active') AND deadline<=clock_timestamp() FOR UPDATE",
+                "SELECT id, user_a, user_b, mode, language, state, ready_a, ready_b, questions, deadline, created_at FROM matches WHERE id=$1 AND state IN ('offered','active') AND deadline<=clock_timestamp() FOR UPDATE",
                 [match.id],
               )
             ).rows[0];
@@ -834,7 +834,7 @@ export async function createCommunityRepository(db: Database) {
       return withMatchmakingLock(pre.mode, pre.language, async (tx) => {
         const ticket = (
           await tx.query<Ticket>(
-            "SELECT * FROM queue_tickets WHERE user_id=$1 AND state IN ('queued','offered','accepted') FOR UPDATE",
+            "SELECT id, user_id, mode, language, state, match_id, created_at, expires_at FROM queue_tickets WHERE user_id=$1 AND state IN ('queued','offered','accepted') FOR UPDATE",
             [p.userId],
           )
         ).rows[0];
@@ -958,7 +958,7 @@ export async function createCommunityRepository(db: Database) {
           .digest("hex");
         const previous = (
           await tx.query<{ score: number; payload_hash: string }>(
-            "SELECT * FROM match_submissions WHERE match_id=$1 AND user_id=$2",
+            "SELECT score, payload_hash FROM match_submissions WHERE match_id=$1 AND user_id=$2",
             [id, p.userId],
           )
         ).rows[0];
@@ -1055,7 +1055,7 @@ export async function createCommunityRepository(db: Database) {
       return (
         await runRead(
           db,
-          'SELECT * FROM (SELECT id,user_id AS "userId",text,created_at AS "createdAt" FROM room_messages WHERE match_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100) recent ORDER BY "createdAt",id',
+          'SELECT id,"userId",text,"createdAt" FROM (SELECT id,user_id AS "userId",text,created_at AS "createdAt" FROM room_messages WHERE match_id=$1 ORDER BY created_at DESC,id DESC LIMIT 100) recent ORDER BY "createdAt",id',
           [id],
         )
       ).rows;
@@ -1239,7 +1239,7 @@ export async function createCommunityRepository(db: Database) {
       return (
         await runRead(
           db,
-          "SELECT * FROM reports ORDER BY created_at DESC LIMIT 100",
+          "SELECT id, reporter, target_id, match_id, reason, state, created_at FROM reports ORDER BY created_at DESC LIMIT 100",
         )
       ).rows;
     },
@@ -1378,7 +1378,7 @@ export async function createCommunityRepository(db: Database) {
       const [prefRow, standingRow, ratingRow] = await Promise.all([
         runRead<RankingRow>(
           db,
-          "SELECT * FROM ranking_preferences WHERE user_id=$1",
+          "SELECT opt_in, display_name, display_mode, anonymous_label, revision FROM ranking_preferences WHERE user_id=$1",
           [p.userId],
         ).then((res) => res.rows[0]),
         runRead<{ points: number; matches: number }>(
@@ -1482,7 +1482,7 @@ export async function createCommunityRepository(db: Database) {
         await advisoryLock(tx, db.mode, `ranking:${p.userId}`);
         const current = (
           await tx.query<RankingRow>(
-            "SELECT * FROM ranking_preferences WHERE user_id=$1 FOR UPDATE",
+            "SELECT opt_in, display_name, display_mode, anonymous_label, revision FROM ranking_preferences WHERE user_id=$1 FOR UPDATE",
             [p.userId],
           )
         ).rows[0];
@@ -1557,7 +1557,7 @@ export async function createCommunityRepository(db: Database) {
         (
           await runRead<RankingRow>(
             db,
-            "SELECT * FROM ranking_preferences WHERE user_id=$1",
+            "SELECT opt_in, display_name, display_mode, anonymous_label, revision FROM ranking_preferences WHERE user_id=$1",
             [p.userId],
           )
         ).rows[0],
@@ -1675,7 +1675,7 @@ export async function createCommunityRepository(db: Database) {
       const [prefRow, blocks, reports, rankedResults, standings, ratings] = await Promise.all([
         runRead<RankingRow>(
           db,
-          "SELECT * FROM ranking_preferences WHERE user_id=$1",
+          "SELECT opt_in, display_name, display_mode, anonymous_label, revision FROM ranking_preferences WHERE user_id=$1",
           [userId],
         ).then((r) => r.rows[0]),
         runRead<{ target_id: string; created_at: Date }>(

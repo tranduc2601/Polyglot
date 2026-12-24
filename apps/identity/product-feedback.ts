@@ -111,7 +111,7 @@ export async function registerProductFeedback(
       cursor = (
         await runRead<Row>(
           db,
-          "SELECT * FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2) AND created_at>=clock_timestamp()-$3*interval '24 hours'",
+          "SELECT id, user_id, input_hash, category, message, page_ref, status, revision, created_at FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2) AND created_at>=clock_timestamp()-$3*interval '24 hours'",
           [query.before, admin ? null : p.userId, retentionDays],
         )
       ).rows[0];
@@ -122,7 +122,7 @@ export async function registerProductFeedback(
     const rows = (
       await runRead<Row>(
         db,
-        "SELECT * FROM product_feedback WHERE ($1::uuid IS NULL OR user_id=$1) AND ($2::text IS NULL OR status=$2) AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid)) AND created_at>=clock_timestamp()-$6*interval '24 hours' ORDER BY created_at DESC,id DESC LIMIT $5",
+        "SELECT id, user_id, input_hash, category, message, page_ref, status, revision, created_at FROM product_feedback WHERE ($1::uuid IS NULL OR user_id=$1) AND ($2::text IS NULL OR status=$2) AND ($3::timestamptz IS NULL OR (created_at,id)<($3::timestamptz,$4::uuid)) AND created_at>=clock_timestamp()-$6*interval '24 hours' ORDER BY created_at DESC,id DESC LIMIT $5",
         [
           admin ? null : p.userId,
           query.status ?? null,
@@ -183,7 +183,7 @@ export async function registerProductFeedback(
           await advisoryLock(tx, db.mode, `feedback:${p.userId}`);
           const prior = (
             await tx.query<Row>(
-              "SELECT * FROM product_feedback WHERE user_id=$1 AND request_id=$2",
+              "SELECT id, user_id, input_hash, category, message, page_ref, status, revision, created_at FROM product_feedback WHERE user_id=$1 AND request_id=$2",
               [p.userId, input.requestId],
             )
           ).rows[0];
@@ -280,7 +280,7 @@ export async function registerProductFeedback(
         const row = (
           await runRead<Row>(
             db,
-            "SELECT * FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2) AND created_at>=clock_timestamp()-$3*interval '24 hours'",
+            "SELECT id, user_id, input_hash, category, message, page_ref, status, revision, created_at FROM product_feedback WHERE id=$1 AND ($2::uuid IS NULL OR user_id=$2) AND created_at>=clock_timestamp()-$3*interval '24 hours'",
             [req.params.id, admin ? null : p.userId, retentionDays],
           )
         ).rows[0];
@@ -312,7 +312,7 @@ export async function registerProductFeedback(
         data: await db.transaction(async (tx) => {
           const row = (
             await tx.query<Row>(
-              "SELECT * FROM product_feedback WHERE id=$1 FOR UPDATE",
+              "SELECT id, user_id, input_hash, category, message, page_ref, status, revision, created_at FROM product_feedback WHERE id=$1 FOR UPDATE",
               [req.params.id],
             )
           ).rows[0];
