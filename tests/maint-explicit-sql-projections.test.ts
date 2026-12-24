@@ -5,6 +5,10 @@ import { resolve } from "node:path";
 
 const GUARDED_FILES = [
   "apps/learning/repository.ts",
+  "apps/learning/repo/migrations.ts",
+  "apps/learning/repo/catalog-read.ts",
+  "apps/learning/repo/attempts.ts",
+  "apps/learning/repo/erasure.ts",
   "apps/learning/pet.ts",
   "apps/learning/testbank.ts",
   "apps/identity/product-feedback.ts",
