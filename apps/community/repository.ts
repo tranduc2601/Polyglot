@@ -247,6 +247,30 @@ export async function createCommunityRepository(db: Database) {
     DROP INDEX IF EXISTS ranked_results_board;
     `,
   );
+  await db.migrate(
+    "community-ranked-results-hardening-v1",
+    `
+    ALTER TABLE ranked_results ADD COLUMN IF NOT EXISTS settled_at TIMESTAMPTZ NOT NULL DEFAULT now();
+    CREATE OR REPLACE FUNCTION immutable_ranked_result() RETURNS trigger LANGUAGE plpgsql AS $$
+    BEGIN
+      IF TG_OP = 'UPDATE'
+        AND current_setting('polyglot.allow_erasure_anonymize', true) = '1'
+        AND NEW.match_id = OLD.match_id
+        AND NEW.language = OLD.language
+        AND NEW.ruleset = OLD.ruleset
+        AND NEW.score = OLD.score
+        AND NEW.points = OLD.points
+        AND NEW.settled_at = OLD.settled_at
+        AND NEW.user_id IS DISTINCT FROM OLD.user_id
+      THEN
+        RETURN NEW;
+      END IF;
+      RAISE EXCEPTION 'Ranked results are immutable';
+    END $$;
+    DROP TRIGGER IF EXISTS immutable_ranked_result ON ranked_results;
+    CREATE TRIGGER immutable_ranked_result BEFORE UPDATE OR DELETE ON ranked_results FOR EACH ROW EXECUTE FUNCTION immutable_ranked_result();
+    `,
+  );
   async function expireSingleMatch(tx: SqlClient, m: Match) {
     await purgePracticeMessages(tx, m);
     if (m.state === "active" && m.mode === "ranked") {
@@ -1636,10 +1660,12 @@ export async function createCommunityRepository(db: Database) {
           "UPDATE match_endings SET user_id=$2 WHERE user_id=$1 AND match_id NOT IN (SELECT match_id FROM match_safety_events) AND match_id NOT IN (SELECT match_id FROM reports WHERE state='open')",
           [userId, tombstoneUserId],
         );
+        await tx.query("SELECT set_config('polyglot.allow_erasure_anonymize', '1', true)");
         await tx.query(
           "UPDATE ranked_results SET user_id=$2 WHERE user_id=$1 AND match_id NOT IN (SELECT match_id FROM match_safety_events) AND match_id NOT IN (SELECT match_id FROM reports WHERE state='open')",
           [userId, tombstoneUserId],
         );
+        await tx.query("SELECT set_config('polyglot.allow_erasure_anonymize', '0', true)");
         const remainingHeldRanked = (
           await tx.query<{ n: number }>(
             "SELECT count(*)::int AS n FROM ranked_results WHERE user_id=$1",
@@ -1701,9 +1727,9 @@ export async function createCommunityRepository(db: Database) {
             createdAt: new Date(rp.created_at).toISOString(),
           })),
         ),
-        runRead<{ match_id: string; language: string; ruleset: string; score: number; points: number }>(
+        runRead<{ match_id: string; language: string; ruleset: string; score: number; points: number; settled_at: Date }>(
           db,
-          "SELECT match_id, language, ruleset, score, points FROM ranked_results WHERE user_id=$1",
+          "SELECT match_id, language, ruleset, score, points, settled_at FROM ranked_results WHERE user_id=$1",
           [userId],
         ).then((r) =>
           r.rows.map((rr) => ({
@@ -1712,6 +1738,7 @@ export async function createCommunityRepository(db: Database) {
             ruleset: rr.ruleset,
             score: rr.score,
             points: rr.points,
+            settledAt: new Date(rr.settled_at).toISOString(),
           })),
         ),
         runRead<{ language: string; ruleset: string; points: number; matches: number }>(

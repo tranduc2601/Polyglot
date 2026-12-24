@@ -25,11 +25,87 @@ function resolveEnvOrFile(name) {
   return process.env[name]?.trim();
 }
 
+async function importPlatformModule(relPath) {
+  try {
+    return await import(`../${relPath}.js`);
+  } catch (err) {
+    if (err && typeof err === "object" && "code" in err && err.code === "ERR_MODULE_NOT_FOUND") {
+      return await import(`../dist-server/${relPath}.js`);
+    }
+    throw err;
+  }
+}
+
+async function applyDomainMigrations(service, url, dataDir) {
+  const { openDatabase } = await importPlatformModule("packages/runtime/database");
+  const secret =
+    resolveEnvOrFile("INTERNAL_SECRET") ||
+    "polyglot-migrate-only-secret-0123456789abcdef0123456789abcdef";
+  const examObservationsEnabled =
+    process.env.EXAM_OBSERVATIONS_ENABLED === "1" ||
+    process.env.EXAM_OBSERVATIONS_ENABLED === "true";
+  const db = await openDatabase({
+    name: url ? service : `migrate-only-${service}`,
+    ...(url ? { postgresUrl: url } : dataDir ? { dataDir: resolve(dataDir) } : {}),
+  });
+  try {
+    if (service === "identity") {
+      const { createIdentityApp } = await importPlatformModule("apps/identity/app");
+      const app = await createIdentityApp({ db, secret });
+      await app.close();
+    } else if (service === "learning") {
+      const { createLearningApp } = await importPlatformModule("apps/learning/app");
+      const app = await createLearningApp({
+        db,
+        secret,
+        courseCheckpoints: { enabled: true },
+        examObservations: { enabled: examObservationsEnabled },
+        placement: { fourSkills: true },
+        zeroStart: { enabled: true },
+      });
+      await app.close();
+    } else if (service === "community") {
+      const { createCommunityApp } = await importPlatformModule("apps/community/app");
+      const app = await createCommunityApp({
+        db,
+        secret,
+        examObservations: { enabled: examObservationsEnabled },
+        media: { enabled: true },
+      });
+      await app.close();
+    } else if (service === "tutor") {
+      const { createTutorApp } = await importPlatformModule("apps/tutor/app");
+      const { migrateTutorUserQuota } = await importPlatformModule("apps/tutor/tutor-provider");
+      const app = await createTutorApp({ db, secret });
+      await migrateTutorUserQuota(db);
+      await app.close();
+    }
+    const migrations = (
+      await db.query(
+        "SELECT version, checksum, applied_at FROM schema_migrations ORDER BY applied_at ASC, version ASC",
+      )
+    ).rows.map((r) => ({
+      version: r.version,
+      checksum: r.checksum,
+      appliedAt: new Date(r.applied_at).toISOString(),
+    }));
+    return {
+      dbMode: db.mode,
+      migrations,
+    };
+  } finally {
+    await db.close();
+  }
+}
+
 export async function runMigrationsCli(args = process.argv.slice(2)) {
   if (existsSync(".env")) loadEnvFile(".env");
-  const dryRun = args.includes("--dry-run") || (!args.includes("--apply") && !args.includes("--verify"));
+  const migrateOnly = args.includes("--migrate-only");
+  const applyMode = (migrateOnly || args.includes("--apply")) && !args.includes("--dry-run");
+  const dryRun = args.includes("--dry-run") || (!applyMode && !args.includes("--verify"));
   const verifyOnly = args.includes("--verify");
   const showStatus = args.includes("--status") || verifyOnly;
+  const dataDirArg = args.find((a) => a.startsWith("--data-dir="))?.slice("--data-dir=".length);
   const svcArg = args.find((a) => a.startsWith("--service="))?.slice("--service=".length) ?? "all";
   const services =
     svcArg === "all"
@@ -47,6 +123,20 @@ export async function runMigrationsCli(args = process.argv.slice(2)) {
   for (const service of services) {
     const envName = SERVICE_DATABASE_ENV[service];
     const url = resolveEnvOrFile(envName);
+    if (applyMode) {
+      const applied = await applyDomainMigrations(service, url, dataDirArg);
+      report.push({
+        service,
+        envVar: envName,
+        mode: "migrated",
+        dbMode: applied.dbMode,
+        configured: Boolean(url),
+        appliedCount: applied.migrations.length,
+        latestVersion: applied.migrations.at(-1)?.version ?? null,
+        migrations: showStatus ? applied.migrations : [],
+      });
+      continue;
+    }
     if (!url) {
       report.push({
         service,
@@ -98,7 +188,10 @@ export async function runMigrationsCli(args = process.argv.slice(2)) {
   return {
     ok: true,
     dryRun,
-    note: "Service domain migrations run inside checksummed advisory-locked startup transactions; use --status with *_DATABASE_URL to inspect applied ledger entries.",
+    migrateOnly: applyMode,
+    note: applyMode
+      ? "Applied domain migrations cleanly without starting HTTP listeners."
+      : "Service domain migrations run inside checksummed advisory-locked startup transactions; use --migrate-only/--apply to run migrations or --status with *_DATABASE_URL to inspect applied ledger entries.",
     services: report,
   };
 }

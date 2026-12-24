@@ -16,6 +16,8 @@ export const CONCURRENT_INDEX_GROUPS = {
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS users_created_at_idx ON users(created_at DESC)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS refresh_tokens_family_idx ON refresh_tokens(family_id)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS refresh_tokens_user_active_idx ON refresh_tokens(user_id, revoked_at)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS refresh_token_families_session_idx ON refresh_token_families(session_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS refresh_token_families_user_idx ON refresh_token_families(user_id)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS oauth_accounts_user_idx ON oauth_accounts(user_id)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS api_idempotency_keys_expires_idx ON api_idempotency_keys(expires_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS transactional_outbox_pending_idx ON transactional_outbox(next_attempt_at, created_at) WHERE status IN ('pending', 'failed')",
@@ -82,6 +84,22 @@ export const CONCURRENT_INDEX_GROUPS = {
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_srs_owner_due ON learning_srs_cards(user_id, course_id, due_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS mock_attempt_owner ON learning_mock_attempts(user_id, created_at DESC, id)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_vault_progress_user_idx ON learning_vault_progress(user_id, last_read_at DESC)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS checkpoint_issue_receipts_attempt_user_idx ON checkpoint_issue_receipts(attempt_id, user_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS checkpoint_skill_evidence_release_course_idx ON checkpoint_skill_evidence(release_id, course_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS course_access_grants_source_attempt_idx ON course_access_grants(source_attempt_id, user_id, source_course_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS course_access_grants_source_course_idx ON course_access_grants(source_course_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS course_access_grants_target_course_idx ON course_access_grants(target_course_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS courses_language_idx ON courses(language)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS curriculum_heads_release_course_idx ON curriculum_heads(release_id, course_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS curriculum_upgrades_from_release_idx ON curriculum_upgrades(from_release_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS curriculum_upgrades_to_release_idx ON curriculum_upgrades(to_release_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS daily_credits_activity_idx ON daily_credits(activity_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS enrollments_release_course_idx ON enrollments(release_id, course_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS enrollments_course_idx ON enrollments(course_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_attempts_checkpoint_release_idx ON learning_attempts(checkpoint_release_id, course_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_mock_issue_commands_attempt_idx ON learning_mock_issue_commands(attempt_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS learning_placement_evidence_commands_attempt_idx ON learning_placement_evidence_commands(attempt_id)",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS vault_lesson_completions_lesson_rev_idx ON vault_lesson_completions(lesson_id, lesson_version)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS api_idempotency_keys_expires_idx ON api_idempotency_keys(expires_at)",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS transactional_outbox_pending_idx ON transactional_outbox(next_attempt_at, created_at) WHERE status IN ('pending', 'failed')",
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS leader_leases_expires_idx ON leader_leases(expires_at)",
@@ -153,6 +171,29 @@ export const CONCURRENT_INDEX_GROUPS = {
   ],
 };
 
+export const HOT_TABLE_STORAGE_TUNING = [
+  {
+    service: "learning",
+    table: "learning_attempts",
+    sql: "ALTER TABLE learning_attempts SET (fillfactor = 80, autovacuum_vacuum_scale_factor = 0.05)",
+  },
+  {
+    service: "learning",
+    table: "learning_mock_attempts",
+    sql: "ALTER TABLE learning_mock_attempts SET (fillfactor = 80, autovacuum_vacuum_scale_factor = 0.05)",
+  },
+  {
+    service: "learning",
+    table: "learning_srs_cards",
+    sql: "ALTER TABLE learning_srs_cards SET (fillfactor = 80, autovacuum_vacuum_scale_factor = 0.05)",
+  },
+  {
+    service: "learning",
+    table: "learning_recommender_policy",
+    sql: "ALTER TABLE learning_recommender_policy SET (fillfactor = 80, autovacuum_vacuum_scale_factor = 0.05)",
+  },
+];
+
 async function applyGroup(serviceName, connectionString, statements) {
   const pool = new Pool({
     connectionString,
@@ -173,6 +214,16 @@ async function applyGroup(serviceName, connectionString, statements) {
       }
       await pool.query(sql);
       console.log(`[${serviceName}] OK: ${sql.split(" ON ")[0]}`);
+    }
+    for (const tuning of HOT_TABLE_STORAGE_TUNING) {
+      if (tuning.service !== serviceName) continue;
+      const reg = await pool.query("SELECT to_regclass($1) AS name", [tuning.table]);
+      if (!reg.rows[0]?.name) {
+        console.log(`[${serviceName}] SKIP tuning (missing table ${tuning.table})`);
+        continue;
+      }
+      await pool.query(tuning.sql);
+      console.log(`[${serviceName}] OK tuning: ${tuning.table}`);
     }
   } finally {
     await pool.end();

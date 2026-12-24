@@ -1,7 +1,7 @@
 ---
 status: active
 owner: architecture
-last_verified: 2026-12-19
+last_verified: 2026-12-24
 ---
 
 # Physical Schema — Domain `community` (30 bảng)
@@ -9,7 +9,7 @@ last_verified: 2026-12-19
 > **Sinh tự động 100% từ PostgreSQL/PGlite catalog** (`pg_attribute`, `pg_constraint`, `pg_index`, `pg_trigger`) qua `npx tsx scripts/introspect-schema.ts --write-docs`. Không sửa tay các bảng bên dưới.
 
 - **Phạm vi:** Ghép đôi 1:1, phòng chat, chống churn, an toàn/moderation, xếp hạng, WebRTC Media & ghi hình
-- **Tổng số bảng:** 30 | **Non-constraint Index:** 36 | **Trigger:** 1
+- **Tổng số bảng:** 30 | **Non-constraint Index:** 36 | **Trigger:** 2
 - **Quay lại:** [Tổng quan Kiến trúc Dữ liệu](../overview.md) | [Cổng Data Model](../../data-model.md)
 
 ## 1. Data Dictionary (Cột & Ràng buộc thực tế từ DDL)
@@ -361,6 +361,7 @@ last_verified: 2026-12-19
 | `ruleset` | `TEXT` | NOT NULL | — |
 | `score` | `INTEGER` | NOT NULL | — |
 | `points` | `INTEGER` | NOT NULL | — |
+| `settled_at` | `TIMESTAMPTZ` | NOT NULL | `now()` |
 
 - **Ràng buộc:** `PRIMARY KEY (match_id, user_id)`
 
@@ -503,11 +504,12 @@ last_verified: 2026-12-19
 | `room_messages` | `room_messages_match_recent` | BTREE | `match_id, created_at DESC, id DESC` | — |
 | `room_messages` | `room_messages_user_time` | BTREE | `user_id, created_at` | — |
 
-## 3. Triggers PostgreSQL (1)
+## 3. Triggers PostgreSQL (2)
 
 | Bảng | Tên Trigger | Định nghĩa thực tế (`pg_get_triggerdef`) |
 |---|---|---|
 | `match_safety_events` | `immutable_match_safety_event` | `CREATE TRIGGER immutable_match_safety_event BEFORE DELETE OR UPDATE ON match_safety_events FOR EACH ROW EXECUTE FUNCTION immutable_match_safety_event()` |
+| `ranked_results` | `immutable_ranked_result` | `CREATE TRIGGER immutable_ranked_result BEFORE DELETE OR UPDATE ON ranked_results FOR EACH ROW EXECUTE FUNCTION immutable_ranked_result()` |
 
 ## 4. Biểu đồ phụ thuộc Khóa ngoại (Physical FK Graph — 11 cạnh)
 

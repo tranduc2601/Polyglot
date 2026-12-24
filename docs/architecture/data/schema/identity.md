@@ -1,7 +1,7 @@
 ---
 status: active
 owner: architecture
-last_verified: 2026-12-19
+last_verified: 2026-12-24
 ---
 
 # Physical Schema — Domain `identity` (9 bảng)
@@ -165,7 +165,7 @@ last_verified: 2026-12-19
 | `totp_enabled` | `BOOLEAN` | NOT NULL | `false` |
 | `totp_last_step` | `BIGINT` | NULL | — |
 
-- **Ràng buộc:** `CHECK (age_assurance = ANY (ARRAY['unverified'::text, 'verified'::text]))`; `CHECK (date_of_birth IS NULL OR date_of_birth ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text AND date_of_birth::date <= CURRENT_DATE)`; `CHECK (presentation_mode = ANY (ARRAY['basic'::text, 'cinematic'::text]))`; `CHECK (role = ANY (ARRAY['learner'::text, 'editor'::text, 'admin'::text]))`; `CHECK (status = ANY (ARRAY['active'::text, 'disabled'::text]))`; `CHECK (theme_mode = ANY (ARRAY['light'::text, 'dark'::text, 'system'::text]))`; `CHECK (timezone_revision >= 0)`; `PRIMARY KEY (id)`; `UNIQUE (email)`
+- **Ràng buộc:** `CHECK (age_assurance = ANY (ARRAY['unverified'::text, 'verified'::text]))`; `CHECK (date_of_birth IS NULL OR date_of_birth ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text AND date_of_birth::date <= CURRENT_DATE)`; `CHECK (presentation_mode = ANY (ARRAY['basic'::text, 'cinematic'::text]))`; `CHECK (role = ANY (ARRAY['learner'::text, 'editor'::text, 'admin'::text]))`; `CHECK (status = ANY (ARRAY['active'::text, 'disabled'::text, 'deleting'::text, 'deleted'::text]))`; `CHECK (theme_mode = ANY (ARRAY['light'::text, 'dark'::text, 'system'::text]))`; `CHECK (timezone_revision >= 0)`; `PRIMARY KEY (id)`; `UNIQUE (email)`
 
 
 ## 2. Danh mục Index (13 non-constraint indexes — giữ nguyên biểu thức & `WHERE`)
