@@ -5,7 +5,7 @@ import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 import { buildPostgresSslConfig } from "./tls.js";
 import { recordRequestDbTime } from "./runtime-safety.js";
-import { recordTraceSpan } from "./observability.js";
+import { recordTraceSpan } from "./request-metrics.js";
 
 export interface QueryResult<T> {
   rows: T[];

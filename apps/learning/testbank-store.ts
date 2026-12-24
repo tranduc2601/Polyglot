@@ -2,31 +2,19 @@ import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import {validMockAdaptive} from './mock-adaptive.js';
+import {
+  validMockAdaptive,
+  type CompiledTestbankForm,
+} from "./mock-adaptive.js";
 import { AppError } from "../../packages/runtime/security.js";
 import { BoundedLruCache } from "../../packages/runtime/runtime-safety.js";
 import type {
-  MockExamQuestion,
   MockExamSummary,
-  MockExamTask,
-  MockExamPassage,
   MockExamQuery,
   MockExamPage,
 } from "../../packages/contracts/testbank.js";
 
-export interface CompiledTestbankForm extends Omit<
-  MockExamSummary,
-  "questionCount" | "subjectiveTaskCount" | "warningCodes" | "passageKinds"
-> {
-  questions: (MockExamQuestion & {
-    correctOption: string;
-    rationale: string | null;
-  })[];
-  passages: MockExamPassage[];
-  subjectiveTasks: MockExamTask[];
-  solutionMarkdown: string;
-  issues: { code: string; line?: number; question?: string }[];
-}
+export type { CompiledTestbankForm } from "./mock-adaptive.js";
 type Entry = Omit<MockExamSummary, "warningCodes"> & {
   contentSha256: string;
   issues: { code: string }[];

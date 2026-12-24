@@ -1,4 +1,4 @@
-import type { ContentLesson } from "../content.js";
+import type { ContentLesson } from "../content-types.js";
 import type { WritingTier } from "../../../packages/contracts/learning-unit.js";
 import { writingTask } from "./writing-progression.js";
 

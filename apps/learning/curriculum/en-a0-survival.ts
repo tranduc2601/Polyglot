@@ -1,6 +1,6 @@
 import type { Course } from "../../../packages/contracts/index.js";
 import { phoneticSpans } from "../../../packages/contracts/learning-unit.js";
-import type { ContentLesson, ContentQuestion } from "../content.js";
+import type { ContentLesson, ContentQuestion } from "../content-types.js";
 import { phoneticSourceRevision } from "../phonetics.js";
 import { writingTask } from "./writing-progression.js";
 

@@ -6,7 +6,7 @@ import {
   audioAlignment,
   findAudioSample,
 } from "../../packages/contracts/audio.js";
-import type { ContentLesson } from "./content.js";
+import type { ContentLesson } from "./content-types.js";
 
 const digest = (bytes: Buffer | string) =>
   createHash("sha256").update(bytes).digest("hex");

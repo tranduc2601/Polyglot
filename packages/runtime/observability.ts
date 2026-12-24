@@ -3,6 +3,15 @@ import type { IncomingHttpHeaders } from "node:http";
 import type { AppCacheStats } from "./cache.js";
 import type { PoolStats } from "./database.js";
 import { getRequestContext } from "./runtime-safety.js";
+import { newSpanIdHex } from "./request-metrics.js";
+export {
+  newSpanIdHex,
+  registerOtlpSpanExporter,
+  isTracingExporterActive,
+  recordTraceSpan,
+  type RecordedSpan,
+  type OtlpSpanExporter,
+} from "./request-metrics.js";
 
 const TRACEPARENT_RE = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/i;
 const ALL_ZERO_TRACE = /^0{32}$/;
@@ -40,9 +49,6 @@ export function newTraceIdHex(): string {
   return randomBytes(16).toString("hex");
 }
 
-export function newSpanIdHex(): string {
-  return randomBytes(8).toString("hex");
-}
 
 /**
  * Extracts W3C `traceparent`/`tracestate` or falls back to `x-trace-id` (or generates fresh IDs),
@@ -152,60 +158,6 @@ export function buildLoggerConfig(serviceName: string, extraRedactPaths: readonl
   };
 }
 
-export interface RecordedSpan {
-  traceId: string;
-  spanId: string;
-  parentSpanId?: string;
-  service: string;
-  name: string;
-  kind: "db" | "http" | "internal";
-  durationMs: number;
-  status: "ok" | "error";
-  recordedAt: string;
-}
-
-export type OtlpSpanExporter = (spans: readonly RecordedSpan[]) => void | Promise<void>;
-
-let activeOtlpExporter: OtlpSpanExporter | null = null;
-
-/** Registers an optional OpenTelemetry/OTLP span receiver (zero runtime work when unset and no endpoint configured). */
-export function registerOtlpSpanExporter(exporter: OtlpSpanExporter | null): void {
-  activeOtlpExporter = exporter;
-}
-
-export function isTracingExporterActive(): boolean {
-  return Boolean(activeOtlpExporter || process.env.OTEL_EXPORTER_OTLP_ENDPOINT);
-}
-
-/** Emits a finished span only when OTLP exporting is explicitly enabled via env or hook. */
-export function recordTraceSpan(span: {
-  name: string;
-  kind: "db" | "http" | "internal";
-  durationMs: number;
-  status?: "ok" | "error";
-}): void {
-  if (!isTracingExporterActive()) return;
-  const ctx = getRequestContext();
-  if (!ctx) return;
-  const entry: RecordedSpan = {
-    traceId: ctx.traceId,
-    spanId: newSpanIdHex(),
-    parentSpanId: ctx.spanId,
-    service: ctx.service,
-    name: span.name,
-    kind: span.kind,
-    durationMs: Number(Math.max(0, span.durationMs).toFixed(2)),
-    status: span.status ?? "ok",
-    recordedAt: new Date().toISOString(),
-  };
-  if (activeOtlpExporter) {
-    try {
-      void activeOtlpExporter([entry]);
-    } catch {
-      // Telemetry export must never disrupt request execution.
-    }
-  }
-}
 
 export interface ObservabilityMetricsProviders {
   caches?: () => readonly AppCacheStats[];

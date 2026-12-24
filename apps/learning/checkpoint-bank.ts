@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ContentLesson } from "./content.js";
+import type { ContentLesson } from "./content-types.js";
 
 export interface CheckpointChoice {
   prompt: string;

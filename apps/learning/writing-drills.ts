@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import type { ContentLesson } from "./content.js";
+import type { ContentLesson } from "./content-types.js";
 import type {
   TargetCharacter,
   WritingWord,

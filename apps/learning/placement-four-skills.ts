@@ -16,20 +16,17 @@ import type {
   PlacementRecommendation,
   SkillAssessment,
 } from "../../packages/contracts/placement.js";
-import {
-  foundationLessons,
-  type ContentLesson,
-  type ContentQuestion,
-} from "./content.js";
+import { foundationLessons } from "./content.js";
+import type {
+  ContentLesson,
+  ContentQuestion,
+  FourSkillSnapshot,
+} from "./content-types.js";
 import { pcmDuration } from "./checkpoint-media.js";
 
+export type { FourSkillSnapshot } from "./content-types.js";
+
 const l = (vi: string, en: string, zh: string) => ({ vi, en, zh });
-export interface FourSkillSnapshot {
-  public: FourSkillPlacement;
-  listeningPassages: AssessmentPassage[];
-  questionPassages: Record<string, string>;
-  manifestSha256?: string;
-}
 const unassessed = (reason: string): SkillAssessment => ({
   status: "unassessed",
   score: null,

@@ -1,5 +1,5 @@
 import type { Course } from "../../../packages/contracts/index.js";
-import type { ContentLesson } from "../content.js";
+import type { ContentLesson } from "../content-types.js";
 
 type Tri = [string, string, string];
 type Example = [string, string, string, string];

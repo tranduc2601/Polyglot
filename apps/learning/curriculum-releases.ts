@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import type { Course } from "../../packages/contracts/index.js";
 import type { CurriculumRelease } from "../../packages/contracts/curriculum-release.js";
-import type { ContentLesson } from "./content.js";
+import type { ContentLesson } from "./content-types.js";
 import type { FrameworkReference } from "../../packages/contracts/curriculum-release.js";
 import { validPhoneticAnnotations } from "./phonetics.js";
 import { validWritingTasks } from "../../packages/contracts/learning-unit.js";

@@ -1,11 +1,11 @@
 import { createHash } from "node:crypto";
-import type { ContentLesson, ContentQuestion } from "./content.js";
+import type {
+  ContentLesson,
+  ContentQuestion,
+  DiagnosticSnapshot,
+} from "./content-types.js";
 import { placementQuestion } from "./placement-choices.js";
-export interface DiagnosticSnapshot {
-  levels: Record<string, number>;
-  questionPassages: Record<string, string>;
-  passages: { id: string; text: string; audioLocale: string }[];
-}
+export type { DiagnosticSnapshot } from "./content-types.js";
 export function diagnosticBank(
   lessons: ContentLesson[],
   userId: string,

@@ -19,40 +19,10 @@ import { curriculumExpansionLessons } from "./curriculum/expansion/index.js";
 import { withEditorialClarification } from "./curriculum/editorial-clarifications.js";
 import { courseDescription } from "./course-description.js";
 import { publicQuestion } from "../../packages/contracts/index.js";
-import type { DiagnosticSnapshot } from "./diagnostic.js";
-import type { CourseEntryPolicy } from "./course-access.js";
-import type { PlacementTiming } from "./placement-timing.js";
-import type { FourSkillSnapshot } from "./placement-four-skills.js";
-import { lessonWritingDrills } from './writing-drills.js';
+import { lessonWritingDrills } from "./writing-drills.js";
+import type { ContentLesson, ContentQuestion } from "./content-types.js";
 
-export interface ContentQuestion extends Question {
-  answer: string;
-  feedback: string;
-}
-export interface ContentLesson extends Omit<Lesson, "questions"> {
-  fourSkills?: FourSkillSnapshot;
-  questions: ContentQuestion[];
-  provenance?: {
-    kind: "original" | "AI-SYNTHESIZED" | "licensed";
-    revision: string;
-    reviewedLocales: string[];
-    license?: string;
-    attribution?: string;
-  };
-  diagnostic?: DiagnosticSnapshot;
-  assessmentTiming?: PlacementTiming;
-  placementAccess?: {
-    policy: CourseEntryPolicy;
-    coveredDiagnosticLevels: number[];
-  };
-  assessmentReading?: Pick<DiagnosticSnapshot, "questionPassages" | "passages">;
-  vaultSource?: {
-    sourcePath: string;
-    sourceHash: string;
-    resourceId: string;
-    originalUnit: string;
-  };
-}
+export type { ContentLesson, ContentQuestion } from "./content-types.js";
 const localized = (vi: string, en: string, zh: string) => ({ vi, en, zh });
 export const courses: Course[] = [
   {
