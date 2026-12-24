@@ -30,8 +30,48 @@ const BOT_USER_AGENT_RE =
   /(?:curl|wget|python-requests|scrapy|httpclient|go-http-client|headless|crawler|spider|\bbot\b|[a-z0-9_-]bot\b)/i;
 const PUBLIC_BOT_THROTTLED_RE =
   /^\/api\/v1\/(?:lessons\/search(?:\/|$)|courses(?:\/|$)|status(?:\/|$)|tutor\/product-help(?:\/|$))/;
+const GROUP_AUTH_RE = /^\/api\/v1\/(?:auth|me\/password)(?:\/|$)/;
+const GROUP_ADMIN_RE = /^\/api\/v1\/admin(?:\/|$)/;
+const GROUP_FORMS_1_RE = /^\/api\/v1\/(?:feedback|reports|content-quality\/report|me\/export)(?:\/|$)/;
+const GROUP_FORMS_2_RE = /^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/submit$/;
+const GROUP_FORMS_3_RE = /^\/api\/v1\/placement\/?$/;
+const GROUP_FORMS_4_RE = /^\/api\/v1\/courses\/[^/]+\/checkpoint\/attempts(?:\/|$)/;
+const GROUP_FORMS_POST_RE = /^\/api\/v1\/mock-exams\/[^/]+\/attempts(?:\/|$)/;
+const GROUP_DEVTOOLS_RE = /^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/devtools-signal$/;
+const GROUP_HEAVY_RE = /^\/api\/v1\/(?:vault|mock-exams|mock-attempts|lessons\/search|library\/(?:search|save))(?:\/|$)/;
+const GROUP_AI_1_RE = /^\/api\/v1\/tutor\/(?:chat|help)(?:\/|$)/;
+const GROUP_AI_2_RE = /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/translate$/;
+const GROUP_MEDIA_1_RE = /^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|handwriting|writing)$/;
+const GROUP_MEDIA_2_RE = /^\/api\/v1\/(?:media|tutor\/(?:speaking|pronunciation))(?:\/|$)/;
+const GROUP_MEDIA_3_RE = /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/audio$/;
+const GROUP_MEDIA_4_RE = /\/observations(?:\/|$)/;
+const SESSION_COOKIE_RE = /(?:^|;\s*)polyglot_session=[^;\s]+/;
+const DIGITS_ONLY_RE = /^\d+$/;
+
+function isSimpleCleanPath(path: string): boolean {
+  const len = path.length;
+  if (len === 0 || path.charCodeAt(0) !== 47) return false;
+  let prevSlash = true;
+  for (let i = 1; i < len; i++) {
+    const c = path.charCodeAt(i);
+    if (c === 47) {
+      if (prevSlash) return false;
+      prevSlash = true;
+      continue;
+    }
+    if (c === 46 && prevSlash) return false;
+    if (c === 37 || c === 92 || c === 35 || (c >= 65 && c <= 90) || c < 33 || c > 126) {
+      return false;
+    }
+    prevSlash = false;
+  }
+  return true;
+}
 
 export function normalizePath(url: string): string {
+  const qIdx = url.indexOf("?");
+  const rawPath = qIdx === -1 ? url : url.slice(0, qIdx);
+  if (isSimpleCleanPath(rawPath)) return rawPath;
   try {
     const input = url.startsWith("//") ? `/${url.replace(/^\/+/, "")}` : url;
     let current = new URL(input, "http://gateway.invalid").pathname;
@@ -43,53 +83,54 @@ export function normalizePath(url: string): string {
     const safe = `/${current.replace(/^\/+/, "")}`;
     return new URL(safe, "http://gateway.invalid").pathname.replace(/\/{2,}/g, "/").toLowerCase();
   } catch {
-    return (url.split("?")[0] ?? "/").toLowerCase();
+    return rawPath.toLowerCase();
   }
 }
 
-export function gatewayGroup(url: string, method?: string): Group {
-  const path = normalizePath(url);
-  const verb = method?.toUpperCase();
-  if (/^\/api\/v1\/(?:auth|me\/password)(?:\/|$)/.test(path)) return "auth";
-  if (/^\/api\/v1\/admin(?:\/|$)/.test(path)) return "admin";
+function gatewayGroupFromNormalized(path: string, method?: string): Group {
+  const verb = method ? method.toUpperCase() : undefined;
+  if (GROUP_AUTH_RE.test(path)) return "auth";
+  if (GROUP_ADMIN_RE.test(path)) return "admin";
   if (
-    /^\/api\/v1\/(?:feedback|reports|content-quality\/report|me\/export)(?:\/|$)/.test(path) ||
-    /^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/submit$/.test(path) ||
-    /^\/api\/v1\/placement\/?$/.test(path) ||
-    /^\/api\/v1\/courses\/[^/]+\/checkpoint\/attempts(?:\/|$)/.test(path) ||
-    (verb === "POST" && /^\/api\/v1\/mock-exams\/[^/]+\/attempts(?:\/|$)/.test(path))
+    GROUP_FORMS_1_RE.test(path) ||
+    GROUP_FORMS_2_RE.test(path) ||
+    GROUP_FORMS_3_RE.test(path) ||
+    GROUP_FORMS_4_RE.test(path) ||
+    (verb === "POST" && GROUP_FORMS_POST_RE.test(path))
   ) return "forms";
-  if (/^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/devtools-signal$/.test(path)) return "devtools";
-  if (/^\/api\/v1\/(?:vault|mock-exams|mock-attempts|lessons\/search|library\/(?:search|save))(?:\/|$)/.test(path)) return "heavy";
+  if (GROUP_DEVTOOLS_RE.test(path)) return "devtools";
+  if (GROUP_HEAVY_RE.test(path)) return "heavy";
+  if (GROUP_AI_1_RE.test(path) || GROUP_AI_2_RE.test(path)) return "ai";
   if (
-    /^\/api\/v1\/tutor\/(?:chat|help)(?:\/|$)/.test(path) ||
-    /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/translate$/.test(path)
-  ) return "ai";
-  if (
-    /^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|handwriting|writing)$/.test(path) ||
-    /^\/api\/v1\/(?:media|tutor\/(?:speaking|pronunciation))(?:\/|$)/.test(path) ||
-    /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/audio$/.test(path) ||
-    /\/observations(?:\/|$)/.test(path)
+    GROUP_MEDIA_1_RE.test(path) ||
+    GROUP_MEDIA_2_RE.test(path) ||
+    GROUP_MEDIA_3_RE.test(path) ||
+    GROUP_MEDIA_4_RE.test(path)
   ) return "media";
   return "ordinary";
+}
+
+export function gatewayGroup(url: string, method?: string): Group {
+  return gatewayGroupFromNormalized(normalizePath(url), method);
 }
 
 export function classifyGatewayActor(
   request: Pick<FastifyRequest, "url" | "method" | "headers">,
   options?: { verifiedSession?: boolean; trustSessionHeaders?: boolean },
 ): GatewayActor {
-  if (gatewayGroup(request.url, request.method) === "admin") return "admin";
+  const path = normalizePath(request.url);
+  if (gatewayGroupFromNormalized(path, request.method) === "admin") return "admin";
   const hasVerifiedSession = options?.verifiedSession === true;
   const trustHeaders = options?.trustSessionHeaders ?? true;
   const cookie = typeof request.headers.cookie === "string" ? request.headers.cookie : "";
-  const hasSessionCookie = trustHeaders && /(?:^|;\s*)polyglot_session=[^;\s]+/.test(cookie);
+  const hasSessionCookie = trustHeaders && SESSION_COOKIE_RE.test(cookie);
   const hasAuthHeader =
     trustHeaders &&
     typeof request.headers.authorization === "string" &&
     request.headers.authorization.trim().length > 0;
   if (!hasVerifiedSession && !hasSessionCookie && !hasAuthHeader) {
     const ua = typeof request.headers["user-agent"] === "string" ? request.headers["user-agent"].trim() : "";
-    if (BOT_USER_AGENT_RE.test(ua) || (!ua && isBotThrottledPublicPath(request.url))) return "bot";
+    if (BOT_USER_AGENT_RE.test(ua) || (!ua && PUBLIC_BOT_THROTTLED_RE.test(path))) return "bot";
   }
   return "user";
 }
@@ -172,9 +213,15 @@ export function installGatewayShield(
     release(request);
   };
   app.addHook("onRequest", async (request, reply) => {
-    const group = gatewayGroup(request.url, request.method), policy = policies[group];
-    const actor = classifyGatewayActor(request, { trustSessionHeaders: false });
-    let isBotPublic = actor === "bot" && isBotThrottledPublicPath(request.url);
+    const normPath = normalizePath(request.url);
+    const group = gatewayGroupFromNormalized(normPath, request.method);
+    const policy = policies[group];
+    const isBotPath = PUBLIC_BOT_THROTTLED_RE.test(normPath);
+    const ua = typeof request.headers["user-agent"] === "string" ? request.headers["user-agent"].trim() : "";
+    let isBotPublic =
+      group !== "admin" &&
+      isBotPath &&
+      (BOT_USER_AGENT_RE.test(ua) || !ua);
     if (isBotPublic) {
       const rawBot = takeRateLimit("bot", `bot:${request.ip}`, botPolicy.ip);
       const botResult = rawBot instanceof Promise ? await rawBot : rawBot;
@@ -197,8 +244,9 @@ export function installGatewayShield(
       applyRateLimitHeaders(reply, ipResult);
       if (!ipResult.allowed) deny(reply, ipResult.retryAfterSeconds);
     }
+    const routeBodyLimit = group === "media" ? 1_400_000 : 262_144;
     const length = request.headers["content-length"];
-    if (length !== undefined && (!/^\d+$/.test(length) || Number(length) > gatewayBodyLimit(request.url)))
+    if (length !== undefined && (!DIGITS_ONLY_RE.test(length) || Number(length) > routeBodyLimit))
       throw new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds the route limit.");
     if (request.headers["content-encoding"] && request.headers["content-encoding"] !== "identity")
       throw new AppError(415, "INVALID_INPUT", "Compressed request bodies are not supported.");
@@ -217,7 +265,15 @@ export function installGatewayShield(
     reply.raw.once("close", () => complete(request));
   });
   app.addHook("preParsing", async (request, _reply, payload) => {
-    const limit = gatewayBodyLimit(request.url);
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      request.headers["content-length"] === undefined &&
+      request.headers["transfer-encoding"] === undefined
+    ) {
+      return payload;
+    }
+    const state = requests.get(request);
+    const limit = state ? (state.group === "media" ? 1_400_000 : 262_144) : gatewayBodyLimit(request.url);
     const bounded = new Transform({ transform(chunk: Buffer, _encoding, next) {
       bounded.receivedEncodedLength += chunk.length;
       if (bounded.receivedEncodedLength > limit)

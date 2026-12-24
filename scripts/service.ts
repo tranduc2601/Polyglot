@@ -96,7 +96,7 @@ let closing = false;
 async function shutdown(initialExit = 0) {
   if (closing) return;
   closing = true;
-  const forced = setTimeout(() => process.exit(1), 10000);
+  const forced = setTimeout(() => process.exit(1), 35000);
   forced.unref();
   let exitCode = initialExit;
   try {

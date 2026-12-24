@@ -224,6 +224,7 @@ export async function formatExtraPrometheusMetrics(input: {
     heapTotalBytes: number;
     rssBytes: number;
     eventLoopLagMs: number;
+    eventLoopLagP99Ms?: number;
     inFlight: number;
     shedCount: number;
   };
@@ -244,6 +245,9 @@ export async function formatExtraPrometheusMetrics(input: {
     "# HELP polyglot_event_loop_lag_ms Rolling event loop p99 lag in milliseconds.",
     "# TYPE polyglot_event_loop_lag_ms gauge",
     `polyglot_event_loop_lag_ms{service="${svc}"} ${input.runtime.eventLoopLagMs}`,
+    "# HELP polyglot_event_loop_lag_p99_ms Rolling event loop p99 delay in milliseconds.",
+    "# TYPE polyglot_event_loop_lag_p99_ms gauge",
+    `polyglot_event_loop_lag_p99_ms{service="${svc}"} ${input.runtime.eventLoopLagP99Ms ?? input.runtime.eventLoopLagMs}`,
     "# HELP polyglot_in_flight_requests Currently executing requests.",
     "# TYPE polyglot_in_flight_requests gauge",
     `polyglot_in_flight_requests{service="${svc}"} ${input.runtime.inFlight}`,

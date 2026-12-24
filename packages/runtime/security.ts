@@ -19,21 +19,131 @@ export interface Principal {
   ianaTimezone?: string;
   timezoneRevision?: number;
 }
+export interface SessionProof {
+  jti: string;
+  expMs: number;
+  sig: string;
+}
+
 const SCRYPT_N = 32768;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
-const scryptAsync = (
+const SESSION_PROOF_MAX_TTL_MS = 5000;
+
+export function getScryptConcurrencyLimit(env: NodeJS.ProcessEnv = process.env): number {
+  const poolSize = Number(env.UV_THREADPOOL_SIZE) || 4;
+  return Math.max(2, Math.min(3, poolSize - 1));
+}
+
+let activeScryptOps = 0;
+const scryptWaitQueue: Array<() => void> = [];
+
+export function getScryptLimiterStats(): { active: number; queued: number; limit: number } {
+  return {
+    active: activeScryptOps,
+    queued: scryptWaitQueue.length,
+    limit: getScryptConcurrencyLimit(),
+  };
+}
+
+function acquireScryptSlot(): Promise<void> {
+  const limit = getScryptConcurrencyLimit();
+  if (activeScryptOps < limit) {
+    activeScryptOps++;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    scryptWaitQueue.push(() => {
+      activeScryptOps++;
+      resolve();
+    });
+  });
+}
+
+function releaseScryptSlot(): void {
+  activeScryptOps = Math.max(0, activeScryptOps - 1);
+  const limit = getScryptConcurrencyLimit();
+  if (activeScryptOps < limit && scryptWaitQueue.length > 0) {
+    const next = scryptWaitQueue.shift()!;
+    next();
+  }
+}
+
+const scryptAsync = async (
   password: string,
   salt: string,
   keylen: number,
   options?: { N?: number; r?: number; p?: number; maxmem?: number },
-): Promise<Buffer> =>
-  new Promise((resolve, reject) => {
-    scryptCallback(password, salt, keylen, options ?? {}, (err, derived) => {
-      if (err) reject(err);
-      else resolve(derived);
+): Promise<Buffer> => {
+  await acquireScryptSlot();
+  try {
+    return await new Promise<Buffer>((resolve, reject) => {
+      scryptCallback(password, salt, keylen, options ?? {}, (err, derived) => {
+        if (err) reject(err);
+        else resolve(derived);
+      });
     });
-  });
+  } finally {
+    releaseScryptSlot();
+  }
+};
+
+function sessionProofPayload(principal: Principal, jti: string, expMs: number): string {
+  return `polyglot-session-proof:v1:${jti}:${expMs}:${principal.userId}:${principal.sessionId}:${principal.role}:${principal.ianaTimezone ?? ""}:${principal.timezoneRevision ?? ""}`;
+}
+
+export function signSessionProof(
+  principal: Principal,
+  secret: string,
+  nowMs = Date.now(),
+  ttlMs = SESSION_PROOF_MAX_TTL_MS,
+): SessionProof {
+  const boundedTtl = Math.max(500, Math.min(SESSION_PROOF_MAX_TTL_MS, Math.trunc(ttlMs)));
+  const jti = randomBytes(12).toString("base64url");
+  const expMs = nowMs + boundedTtl;
+  const sig = createHmac("sha256", secret)
+    .update(sessionProofPayload(principal, jti, expMs))
+    .digest("base64url");
+  return { jti, expMs, sig };
+}
+
+export function verifySessionProof(
+  proof: unknown,
+  principal: Principal,
+  secretOrSecrets: string | readonly string[],
+  nowMs = Date.now(),
+): SessionProof | null {
+  if (!proof || typeof proof !== "object") return null;
+  const record = proof as Record<string, unknown>;
+  const jti = record.jti;
+  const expMs = record.expMs;
+  const sig = record.sig;
+  if (
+    typeof jti !== "string" ||
+    jti.length < 8 ||
+    jti.length > 64 ||
+    typeof expMs !== "number" ||
+    !Number.isSafeInteger(expMs) ||
+    expMs <= nowMs ||
+    expMs - nowMs > SESSION_PROOF_MAX_TTL_MS + 1000 ||
+    typeof sig !== "string" ||
+    sig.length < 16 ||
+    sig.length > 128
+  ) {
+    return null;
+  }
+  const secrets = Array.isArray(secretOrSecrets) ? secretOrSecrets : [secretOrSecrets];
+  const actual = Buffer.from(sig, "base64url");
+  const payload = sessionProofPayload(principal, jti, expMs);
+  for (const candidate of secrets) {
+    if (!candidate) continue;
+    const expected = createHmac("sha256", candidate).update(payload).digest();
+    if (actual.length === expected.length && timingSafeEqual(actual, expected)) {
+      return { jti, expMs, sig };
+    }
+  }
+  return null;
+}
 
 export function constantTimeEqual(a: string | undefined, b: string): boolean {
   if (typeof a !== "string") return false;
@@ -44,18 +154,41 @@ export function constantTimeEqual(a: string | undefined, b: string): boolean {
 export function signAssertion(
   principal: Principal,
   secret: string,
-  // Backdate issuance conservatively; verification still rejects future and expired claims.
   now = Math.floor(Date.now() / 1000) - 1,
+  options?: { sessionProof?: SessionProof },
 ): string {
   const body = Buffer.from(
     JSON.stringify({
       ...principal,
+      ...(options?.sessionProof ? { sp: options.sessionProof } : {}),
       iat: now,
       exp: now + 60,
       aud: "polyglot-internal",
     }),
   ).toString("base64url");
   return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
+}
+
+export function extractVerifiedSessionProof(
+  token: string,
+  secretOrSecrets: string | readonly string[],
+  now = Math.floor(Date.now() / 1000),
+  nowMs = Date.now(),
+): { principal: Principal; proof: SessionProof } | null {
+  const principal = verifyAssertion(token, secretOrSecrets, now);
+  if (!principal) return null;
+  try {
+    const body = token.split(".")[0];
+    if (!body) return null;
+    const claims = JSON.parse(
+      Buffer.from(body, "base64url").toString(),
+    ) as Record<string, unknown>;
+    const proof = verifySessionProof(claims.sp, principal, secretOrSecrets, nowMs);
+    if (!proof) return null;
+    return { principal, proof };
+  } catch {
+    return null;
+  }
 }
 export function verifyAssertion(
   token: string,

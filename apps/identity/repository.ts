@@ -109,6 +109,13 @@ export async function createIdentityRepository(
     );
     return { user, sessionToken };
   }
+  const principalFromRow = (row: UserRow, sessionId: string): Principal => ({
+    userId: row.id,
+    role: row.role,
+    sessionId,
+    ianaTimezone: row.timezone,
+    timezoneRevision: row.timezone_revision,
+  });
   async function inspect(token: string) {
     const result = await db.query<UserRow & { session_id: string }>(
       `SELECT ${PUBLIC_USER_COLS},s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id
@@ -120,12 +127,28 @@ export async function createIdentityRepository(
       throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
     return {
       user: userView(row),
+      principal: principalFromRow(row, row.session_id),
+    };
+  }
+  async function verifySessionPrincipal(principal: Principal) {
+    const row = (
+      await db.query<UserRow & { session_id: string }>(
+        `SELECT ${PUBLIC_USER_COLS},s.id AS session_id FROM users u JOIN sessions s ON s.user_id=u.id
+        WHERE u.id=$1 AND s.id=$2 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.status='active'`,
+        [principal.userId, principal.sessionId],
+      )
+    ).rows[0];
+    if (!row)
+      throw new AppError(
+        401,
+        "SESSION_EXPIRED",
+        "Phiên đăng nhập đã hết hạn.",
+      );
+    return {
+      user: userView(row),
       principal: {
-        userId: row.id,
-        role: row.role,
-        sessionId: row.session_id,
-        ianaTimezone: row.timezone,
-        timezoneRevision: row.timezone_revision,
+        ...principal,
+        ...principalFromRow(row, row.session_id),
       } satisfies Principal,
     };
   }
@@ -299,21 +322,9 @@ export async function createIdentityRepository(
       );
     },
     async current(principal: Principal) {
-      const row = (
-        await db.query<UserRow>(
-          `SELECT ${PUBLIC_USER_COLS} FROM users u JOIN sessions s ON s.user_id=u.id
-        WHERE u.id=$1 AND s.id=$2 AND s.revoked_at IS NULL AND s.expires_at>now() AND u.status='active'`,
-          [principal.userId, principal.sessionId],
-        )
-      ).rows[0];
-      if (!row)
-        throw new AppError(
-          401,
-          "SESSION_EXPIRED",
-          "Phiên đăng nhập đã hết hạn.",
-        );
-      return userView(row);
+      return (await verifySessionPrincipal(principal)).user;
     },
+    verifySessionPrincipal,
     async preferences(
       principal: Principal,
       input: {

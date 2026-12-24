@@ -126,9 +126,7 @@ export async function withDistributedLock<T>(
           throw new AppError(409, "LOCK_BUSY", "Tài nguyên đang được xử lý bởi yêu cầu khác.");
         }
       } else {
-        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-          lockKey,
-        ]);
+        await advisoryLock(tx, db.mode, lockKey);
       }
       return work(tx);
     });

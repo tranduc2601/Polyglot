@@ -141,6 +141,7 @@ export interface BackpressureOptions {
   retryAfterSeconds?: number;
   lagWindowMs?: number;
   enableLoopMonitor?: boolean;
+  shedOnLoopLag?: boolean;
   heapUsageFn?: () => number;
   eventLoopLagFn?: () => number;
 }
@@ -158,10 +159,12 @@ export function createBackpressureGuard(options: BackpressureOptions = {}) {
   const lagWindowMs = Math.max(1000, Math.trunc(options.lagWindowMs ?? 5000));
   const heapUsageFn = options.heapUsageFn ?? (() => process.memoryUsage().heapUsed);
   const customLagFn = options.eventLoopLagFn;
+  const shedOnLoopLag = options.shedOnLoopLag !== false;
 
   let inFlight = 0;
   let shedCount = 0;
   let windowStartedAt = performance.now();
+  let lastWindowP99Ms = 0;
   let eld: ReturnType<typeof monitorEventLoopDelay> | null = null;
   if (options.enableLoopMonitor !== false && !customLagFn) {
     try {
@@ -180,15 +183,21 @@ export function createBackpressureGuard(options: BackpressureOptions = {}) {
     if (!eld) return { p99Ms: 0, meanMs: 0, samples: 0 };
     const now = performance.now();
     if (now - windowStartedAt >= lagWindowMs) {
+      if (eld.count > 0) {
+        const prevP99 = Number(eld.percentile(99)) / 1e6;
+        if (Number.isFinite(prevP99)) lastWindowP99Ms = Math.max(0, prevP99);
+      }
       eld.reset();
       windowStartedAt = now;
-      return { p99Ms: 0, meanMs: 0, samples: 0 };
+      return { p99Ms: lastWindowP99Ms, meanMs: 0, samples: 0 };
     }
-    if (eld.count === 0) return { p99Ms: 0, meanMs: 0, samples: 0 };
+    if (eld.count === 0) return { p99Ms: lastWindowP99Ms, meanMs: 0, samples: 0 };
     const p99 = Number(eld.percentile(99)) / 1e6;
     const mean = Number(eld.mean) / 1e6;
+    const safeP99 = Number.isFinite(p99) ? Math.max(0, p99) : 0;
+    lastWindowP99Ms = safeP99;
     return {
-      p99Ms: Number.isFinite(p99) ? Math.max(0, p99) : 0,
+      p99Ms: safeP99,
       meanMs: Number.isFinite(mean) ? Math.max(0, mean) : 0,
       samples: eld.count,
     };
@@ -210,21 +219,22 @@ export function createBackpressureGuard(options: BackpressureOptions = {}) {
       shedCount += 1;
       return { admitted: false, reason: "heap_pressure", retryAfterSeconds };
     }
-    if (customLagFn) {
-      if (sampleLoopLag().p99Ms > maxEventLoopLagMs) {
-        shedCount += 1;
-        return { admitted: false, reason: "event_loop_lag", retryAfterSeconds };
-      }
-    } else {
-      const lag = sampleLoopLag();
-      // Require sustained overload within the active rolling window so single startup/GC jitter cannot poison future traffic.
-      if (
-        lag.samples >= 20 &&
-        lag.p99Ms > maxEventLoopLagMs &&
-        lag.meanMs >= maxEventLoopLagMs * 0.5
-      ) {
-        shedCount += 1;
-        return { admitted: false, reason: "event_loop_lag", retryAfterSeconds };
+    if (shedOnLoopLag) {
+      if (customLagFn) {
+        if (sampleLoopLag().p99Ms > maxEventLoopLagMs) {
+          shedCount += 1;
+          return { admitted: false, reason: "event_loop_lag", retryAfterSeconds };
+        }
+      } else {
+        const lag = sampleLoopLag();
+        if (
+          lag.samples >= 20 &&
+          lag.p99Ms > maxEventLoopLagMs &&
+          lag.meanMs >= maxEventLoopLagMs * 0.5
+        ) {
+          shedCount += 1;
+          return { admitted: false, reason: "event_loop_lag", retryAfterSeconds };
+        }
       }
     }
     inFlight += 1;
@@ -241,12 +251,16 @@ export function createBackpressureGuard(options: BackpressureOptions = {}) {
 
   return {
     tryEnter,
-    metrics: () => ({
-      inFlight,
-      shedCount,
-      heapUsedBytes: heapUsageFn(),
-      eventLoopLagMs: Number(eventLoopLagMs().toFixed(2)),
-    }),
+    metrics: () => {
+      const lagP99 = Number(eventLoopLagMs().toFixed(2));
+      return {
+        inFlight,
+        shedCount,
+        heapUsedBytes: heapUsageFn(),
+        eventLoopLagMs: lagP99,
+        eventLoopLagP99Ms: lagP99,
+      };
+    },
     close: () => {
       if (eld) {
         try {
@@ -281,17 +295,36 @@ export function installBackpressureGuard(
         { reason: gate.reason, retryAfterSeconds: gate.retryAfterSeconds },
       );
     }
-    activeReleases.set(request, gate.release);
+    let released = false;
+    const onRequestClose = () => {
+      if (
+        request.raw.aborted ||
+        !request.raw.complete ||
+        reply.raw.writableEnded ||
+        reply.raw.destroyed
+      ) {
+        release();
+      }
+    };
+    const release = () => {
+      if (released) return;
+      released = true;
+      activeReleases.delete(request);
+      request.raw.removeListener("close", onRequestClose);
+      reply.raw.removeListener("close", release);
+      gate.release();
+    };
+    activeReleases.set(request, release);
+    request.raw.once("close", onRequestClose);
+    reply.raw.once("close", release);
   });
 
   app.addHook("onResponse", async (request) => {
     activeReleases.get(request)?.();
-    activeReleases.delete(request);
   });
 
   app.addHook("onError", async (request) => {
     activeReleases.get(request)?.();
-    activeReleases.delete(request);
   });
 
   app.addHook("onClose", async () => {

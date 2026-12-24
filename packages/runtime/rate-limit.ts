@@ -1,5 +1,5 @@
 import type { FastifyReply } from "fastify";
-import type { Database } from "./database.js";
+import { advisoryLock, type Database } from "./database.js";
 
 export interface RateLimitPolicy {
   burst: number;
@@ -133,11 +133,7 @@ export class PostgresRateLimitStore implements RateLimitStore {
     const windowMs = (policy.burst - 1) * interval;
 
     return this.db.transaction(async (tx) => {
-      if (this.db.mode === "postgres") {
-        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-          `rl:${key}`,
-        ]);
-      }
+      await advisoryLock(tx, this.db.mode, `rl:${key}`);
       const existing = (
         await tx.query<{ available_at_ms: number }>(
           "SELECT available_at_ms FROM rate_limit_buckets WHERE key=$1",

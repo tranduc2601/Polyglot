@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
-import type { Database, SqlClient } from "./database.js";
+import { advisoryLock, type Database, type SqlClient } from "./database.js";
 import { withDistributedLock } from "./concurrency.js";
 import { AppError, sha256Json } from "./security.js";
 
@@ -80,11 +80,7 @@ export async function executeIdempotent<T>(
   const targetStatus = input.statusCode ?? 200;
 
   return db.transaction(async (tx) => {
-    if (db.mode === "postgres") {
-      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-        `idemp:${input.userId}:${input.scope}:${validKey}`,
-      ]);
-    }
+    await advisoryLock(tx, db.mode, `idemp:${input.userId}:${input.scope}:${validKey}`);
     const existing = (
       await tx.query<{
         request_hash: string;

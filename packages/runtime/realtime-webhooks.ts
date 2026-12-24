@@ -48,6 +48,11 @@ export function createRealtimeHub(
 
   const clients = new Map<string, RealtimeClientState>();
   const channelHistory = new Map<string, RealtimeEvent[]>();
+  const activeSseStreams = new Set<{
+    raw: FastifyReply["raw"];
+    hbTimer: ReturnType<typeof setInterval>;
+    close: (shutdown?: boolean) => void;
+  }>();
   const channelBus = new EventEmitter();
   channelBus.setMaxListeners(200);
   let nextSeq = 1;
@@ -191,6 +196,7 @@ export function createRealtimeHub(
       connection: "keep-alive",
       "x-accel-buffering": "no",
     });
+    reply.raw.flushHeaders();
 
     const writeEvent = (ev: RealtimeEvent) => {
       if (reply.raw.destroyed || reply.raw.writableEnded) return;
@@ -211,15 +217,37 @@ export function createRealtimeHub(
     const onEvent = (ev: RealtimeEvent) => writeEvent(ev);
     channelBus.on(opts.channel, onEvent);
 
-    const closeStream = () => {
-      clearInterval(hbTimer);
-      channelBus.off(opts.channel, onEvent);
-      if (!reply.raw.writableEnded) reply.raw.end();
+    let closed = false;
+    const onDisconnect = () => handle.close(false);
+    const handle = {
+      raw: reply.raw,
+      hbTimer,
+      close: (shutdown = false) => {
+        if (closed) return;
+        closed = true;
+        activeSseStreams.delete(handle);
+        clearInterval(hbTimer);
+        channelBus.off(opts.channel, onEvent);
+        request.raw.removeListener("close", onDisconnect);
+        reply.raw.removeListener("close", onDisconnect);
+        if (!reply.raw.destroyed && !reply.raw.writableEnded) {
+          if (shutdown) {
+            reply.raw.write("event: shutdown\ndata: {}\n\n");
+          }
+          reply.raw.end();
+        }
+      },
     };
-    request.raw.once("close", closeStream);
+    activeSseStreams.add(handle);
+    request.raw.once("close", onDisconnect);
+    reply.raw.once("close", onDisconnect);
   }
 
   function close(): void {
+    for (const stream of [...activeSseStreams]) {
+      stream.close(true);
+    }
+    activeSseStreams.clear();
     for (const id of [...clients.keys()]) disconnectClient(id);
     channelHistory.clear();
     channelBus.removeAllListeners();

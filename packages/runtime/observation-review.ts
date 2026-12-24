@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { Database, SqlClient } from "./database.js";
+import { advisoryLock, type Database, type SqlClient } from "./database.js";
 import { AppError, type Principal } from "./security.js";
 import type { createObservationStore } from "./observation-store.js";
 import type { summarizeObservations } from "../contracts/exam-observation.js";
@@ -102,10 +102,7 @@ export async function createObservationReviewStore(
     return prior?.response ?? null;
   }
   async function lockRequest(tx: SqlClient, p: Principal, requestId: string) {
-    if (db.mode === "postgres")
-      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-        `observation-review:${p.userId}:${requestId}`,
-      ]);
+    await advisoryLock(tx, db.mode, `observation-review:${p.userId}:${requestId}`);
   }
   async function record(
     tx: SqlClient,

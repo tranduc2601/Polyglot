@@ -1,3 +1,4 @@
+import type { FastifyRequest } from "fastify";
 import type { Database } from "../../packages/runtime/database.js";
 import {
   createService,
@@ -8,7 +9,13 @@ import {
   requireRole,
   stringSchema,
 } from "../../packages/runtime/http.js";
-import { AppError, constantTimeEqual, hashToken } from "../../packages/runtime/security.js";
+import {
+  AppError,
+  constantTimeEqual,
+  extractVerifiedSessionProof,
+  hashToken,
+  signSessionProof,
+} from "../../packages/runtime/security.js";
 import {
   createEncryptionKeyRingFromEnv,
   type EncryptionKeyRing,
@@ -24,7 +31,7 @@ import { createIdentityTokenStore } from "./tokens.js";
 import { createIdentityOAuthStore } from "./oauth.js";
 import { handleIdempotentRequest, migrateIdempotencyStore } from "../../packages/runtime/idempotency.js";
 import { createAppCache } from "../../packages/runtime/cache.js";
-import type { ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
+import type { User, ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
 
 export async function createIdentityApp({
@@ -74,9 +81,66 @@ export async function createIdentityApp({
     internalSecret: secret,
     metricsProviders: { caches: () => [oauthCache.stats()] },
   });
-  authorizeRequests(app, secret, async (p) => {
-    const user = await repository.current(p);
-    return { ...p, role: user.role, ianaTimezone: user.timezone, timezoneRevision: user.timezoneRevision ?? 0 };
+  const authorizedUsers = new WeakMap<FastifyRequest, User>();
+  const consumedIdentityProofs = new Map<string, number>();
+  const verifiedUsersByProof = new Map<string, { user: User; expMs: number }>();
+  const MAX_IDENTITY_PROOFS = 4096;
+
+  function pruneIdentityProofs(nowMs: number) {
+    for (const [jti, expMs] of consumedIdentityProofs) {
+      if (expMs <= nowMs) consumedIdentityProofs.delete(jti);
+    }
+    for (const [jti, entry] of verifiedUsersByProof) {
+      if (entry.expMs <= nowMs) verifiedUsersByProof.delete(jti);
+    }
+  }
+
+  function evictProofUsersForAccount(userId: string) {
+    for (const [jti, entry] of verifiedUsersByProof) {
+      if (entry.user.id === userId) verifiedUsersByProof.delete(jti);
+    }
+  }
+
+  authorizeRequests(app, secret, async (p, _requestId, authorizationHeader, request) => {
+    if (typeof authorizationHeader === "string" && authorizationHeader.startsWith("Bearer ")) {
+      const nowMs = Date.now();
+      const verified = extractVerifiedSessionProof(
+        authorizationHeader.slice(7),
+        internalSecrets,
+        Math.floor(nowMs / 1000),
+        nowMs,
+      );
+      if (
+        verified &&
+        verified.principal.userId === p.userId &&
+        verified.principal.sessionId === p.sessionId &&
+        verified.principal.role === p.role &&
+        verified.principal.ianaTimezone === p.ianaTimezone &&
+        verified.principal.timezoneRevision === p.timezoneRevision
+      ) {
+        if (consumedIdentityProofs.size >= 512) pruneIdentityProofs(nowMs);
+        if (
+          !consumedIdentityProofs.has(verified.proof.jti) &&
+          consumedIdentityProofs.size < MAX_IDENTITY_PROOFS
+        ) {
+          consumedIdentityProofs.set(verified.proof.jti, verified.proof.expMs);
+          const handoff = verifiedUsersByProof.get(verified.proof.jti);
+          verifiedUsersByProof.delete(verified.proof.jti);
+          if (handoff && handoff.expMs > nowMs && request) {
+            authorizedUsers.set(request, handoff.user);
+          }
+          return {
+            ...p,
+            role: verified.principal.role,
+            ianaTimezone: verified.principal.ianaTimezone,
+            timezoneRevision: verified.principal.timezoneRevision ?? 0,
+          };
+        }
+      }
+    }
+    const { user, principal } = await repository.verifySessionPrincipal(p);
+    if (request) authorizedUsers.set(request, user);
+    return principal;
   });
   app.get("/v1/auth/assertion", async (request) => ({
     data: principalOf(request, secret),
@@ -105,12 +169,14 @@ export async function createIdentityApp({
     async (request) => {
       const p = principalOf(request, secret);
       requireRole(p, "admin");
+      const updated = await repository.accountStatus(
+        p,
+        request.params.id,
+        request.body.status,
+      );
+      evictProofUsersForAccount(request.params.id);
       return {
-        data: await repository.accountStatus(
-          p,
-          request.params.id,
-          request.body.status,
-        ),
+        data: updated,
       };
     },
   );
@@ -201,7 +267,21 @@ export async function createIdentityApp({
         allowedCallers: ["gateway"],
         requireCallerHeader: true,
       });
-      return { data: await repository.inspect(request.body.token) };
+      const inspected = await repository.inspect(request.body.token);
+      const nowMs = Date.now();
+      const sessionProof = signSessionProof(inspected.principal, secret, nowMs);
+      if (verifiedUsersByProof.size >= MAX_IDENTITY_PROOFS) {
+        pruneIdentityProofs(nowMs);
+        if (verifiedUsersByProof.size >= MAX_IDENTITY_PROOFS) {
+          const oldest = verifiedUsersByProof.keys().next().value;
+          if (oldest !== undefined) verifiedUsersByProof.delete(oldest);
+        }
+      }
+      verifiedUsersByProof.set(sessionProof.jti, {
+        user: inspected.user,
+        expMs: sessionProof.expMs,
+      });
+      return { data: { ...inspected, sessionProof } };
     },
   );
   app.post<{ Body: { token: string } }>(
@@ -220,6 +300,7 @@ export async function createIdentityApp({
         });
       }
       await repository.logout(request.body.token);
+      verifiedUsersByProof.clear();
       return { data: { loggedOut: true } };
     },
   );
@@ -290,7 +371,9 @@ export async function createIdentityApp({
     }),
   );
   app.get("/v1/me", async (request) => ({
-    data: await repository.current(principalOf(request, secret)),
+    data:
+      authorizedUsers.get(request) ??
+      (await repository.current(principalOf(request, secret))),
   }));
   app.get("/v1/me/sessions", async (request) => ({
     data: await repository.sessions(principalOf(request, secret)),
@@ -312,9 +395,12 @@ export async function createIdentityApp({
         }),
       },
     },
-    async (request) => ({
-      data: await repository.changePassword(principalOf(request, secret), request.body),
-    }),
+    async (request) => {
+      const p = principalOf(request, secret);
+      const result = await repository.changePassword(p, request.body);
+      evictProofUsersForAccount(p.userId);
+      return { data: result };
+    },
   );
   app.patch<{
     Body: {
@@ -351,12 +437,12 @@ export async function createIdentityApp({
         },
       },
     },
-    async (request) => ({
-      data: await repository.preferences(
-        principalOf(request, secret),
-        request.body,
-      ),
-    }),
+    async (request) => {
+      const p = principalOf(request, secret);
+      const updated = await repository.preferences(p, request.body);
+      evictProofUsersForAccount(p.userId);
+      return { data: updated };
+    },
   );
   await registerProductFeedback(app, db, secret);
   app.post<{ Body: { actor: string; target: string; action: string } }>(

@@ -255,12 +255,16 @@ const migrationPresenceByClient = new WeakMap<object, Map<string, boolean>>();
 export async function advisoryLock(
   tx: SqlClient,
   mode: "embedded" | "postgres",
-  key: string,
+  key: string | number,
 ): Promise<void> {
   if (mode === "postgres") {
-    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
-      key,
-    ]);
+    if (typeof key === "number") {
+      await tx.query("SELECT pg_advisory_xact_lock($1::bigint)", [key]);
+    } else {
+      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+        key,
+      ]);
+    }
   }
 }
 
@@ -544,7 +548,8 @@ export async function openDatabase(options: {
     transaction,
     close,
     ...(poolStats ? { poolStats } : {}),
-    queryRead: queryRead ?? query,
+    queryRead:
+      queryRead ?? ((sql, parameters) => db.query(sql, parameters)),
     replicaStats:
       replicaStats ?? (() => ({ configured: 0, healthy: 0, failovers: 0 })),
     async migrate(version, sql) {
@@ -561,7 +566,7 @@ export async function openDatabase(options: {
       }
       await transaction(async (tx) => {
         if (options.postgresUrl) {
-          await tx.query("SELECT pg_advisory_xact_lock(734510)");
+          await advisoryLock(tx, "postgres", 734510);
           await tx.query("SET LOCAL statement_timeout = '120000'");
           await tx.query("SET LOCAL lock_timeout = '15000'");
         }

@@ -14,6 +14,7 @@ import type { Database } from "./database.js";
 import {
   AppError,
   constantTimeEqual,
+  extractVerifiedSessionProof,
   signAssertion,
   verifyAssertion,
   type Principal,
@@ -50,6 +51,7 @@ export interface ServiceOptions {
   stripExternalHeaders?: boolean;
   backpressure?: BackpressureOptions;
   metricsProviders?: ObservabilityMetricsProviders;
+  serverTimingLoopLag?: boolean;
 }
 
 export { getRequestContext };
@@ -141,7 +143,8 @@ export function createService(
     });
   });
   const backpressureGuard = installBackpressureGuard(app, {
-    enableLoopMonitor: db?.mode !== "embedded",
+    enableLoopMonitor: true,
+    shedOnLoopLag: db?.mode !== "embedded",
     ...options.backpressure,
   });
   installEdgeWaf(app, { stripExternalHeaders: options.stripExternalHeaders });
@@ -231,7 +234,29 @@ export function createService(
     });
   });
   const release = getReleaseMetadata();
-  app.get("/health/live", async () => ({
+  const healthReleaseSchema = {
+    type: "object",
+    properties: {
+      version: { type: "string" },
+      commit: { type: "string" },
+      buildTime: { type: ["string", "null"] },
+    },
+  } as const;
+  const healthLiveResponseSchema = {
+    type: "object",
+    properties: {
+      data: {
+        type: "object",
+        properties: {
+          service: { type: "string" },
+          status: { type: "string" },
+          release: healthReleaseSchema,
+          uptimeSeconds: { type: "number" },
+        },
+      },
+    },
+  } as const;
+  app.get("/health/live", { schema: { response: { 200: healthLiveResponseSchema } } }, async () => ({
     data: {
       service: name,
       status: "alive",
@@ -399,10 +424,14 @@ export function createService(
       const ctx = getRequestContext();
       const dbMs = ctx?.dbMs ?? 0;
       const dbQueries = ctx?.dbQueries ?? 0;
+      const includeElp = options.serverTimingLoopLag === true;
+      const elpSuffix = includeElp
+        ? `, elp;dur=${backpressureGuard.metrics().eventLoopLagP99Ms.toFixed(1)}`
+        : "";
       const timing =
         dbQueries > 0
-          ? `app;dur=${reply.elapsedTime.toFixed(1)}, db;dur=${dbMs.toFixed(1)};desc="q=${dbQueries}"`
-          : `app;dur=${reply.elapsedTime.toFixed(1)}`;
+          ? `app;dur=${reply.elapsedTime.toFixed(1)}, db;dur=${dbMs.toFixed(1)};desc="q=${dbQueries}"${elpSuffix}`
+          : `app;dur=${reply.elapsedTime.toFixed(1)}${elpSuffix}`;
       reply.header("server-timing", timing);
     }
     return payload;
@@ -464,6 +493,7 @@ export function createService(
       heapTotalBytes: mem.heapTotal,
       rssBytes: mem.rss,
       eventLoopLagMs: bp.eventLoopLagMs,
+      eventLoopLagP99Ms: bp.eventLoopLagP99Ms,
       inFlight: bp.inFlight,
       shedCount: bp.shedCount,
     };
@@ -534,16 +564,22 @@ export function createService(
   return app;
 }
 const authorized = new WeakMap<FastifyRequest, Principal>();
-export type PrincipalValidator = (principal: Principal, requestId?: string) => Promise<Principal>;
+export type PrincipalValidator = (
+  principal: Principal,
+  requestId?: string,
+  authorizationHeader?: string,
+  request?: FastifyRequest,
+) => Promise<Principal>;
 export function authorizeRequests(
   app: FastifyInstance,
   secret: string,
   validate: PrincipalValidator,
 ) {
   app.addHook("preHandler", async (request) => {
-    if (!request.headers.authorization) return;
+    const header = request.headers.authorization;
+    if (!header) return;
     const p = principalOf(request, secret);
-    authorized.set(request, await validate(p, request.id));
+    authorized.set(request, await validate(p, request.id, header, request));
   });
 }
 export function identityValidator(
@@ -551,7 +587,44 @@ export function identityValidator(
   url = "http://127.0.0.1:4101",
 ): PrincipalValidator {
   const inflight = new Map<string, Promise<Principal>>();
-  return async (p, requestId) => {
+  const consumedProofs = new Map<string, number>();
+  const MAX_CONSUMED_PROOFS = 20000;
+
+  function pruneExpiredProofs(nowMs: number) {
+    for (const [jti, expMs] of consumedProofs) {
+      if (expMs <= nowMs) consumedProofs.delete(jti);
+    }
+  }
+
+  return async (p, requestId, authorizationHeader) => {
+    if (typeof authorizationHeader === "string" && authorizationHeader.startsWith("Bearer ")) {
+      const nowMs = Date.now();
+      const verified = extractVerifiedSessionProof(
+        authorizationHeader.slice(7),
+        secret,
+        Math.floor(nowMs / 1000),
+        nowMs,
+      );
+      if (
+        verified &&
+        verified.principal.userId === p.userId &&
+        verified.principal.sessionId === p.sessionId &&
+        verified.principal.role === p.role &&
+        verified.principal.ianaTimezone === p.ianaTimezone &&
+        verified.principal.timezoneRevision === p.timezoneRevision
+      ) {
+        if (consumedProofs.size >= 1024) pruneExpiredProofs(nowMs);
+        if (!consumedProofs.has(verified.proof.jti) && consumedProofs.size < MAX_CONSUMED_PROOFS) {
+          consumedProofs.set(verified.proof.jti, verified.proof.expMs);
+          return {
+            ...verified.principal,
+            ...(p.deviceFingerprint ? { deviceFingerprint: p.deviceFingerprint } : {}),
+            ...(p.ipFingerprint ? { ipFingerprint: p.ipFingerprint } : {}),
+            ...(p.freshDevice ? { freshDevice: p.freshDevice } : {}),
+          };
+        }
+      }
+    }
     const key = `${p.sessionId}:${p.userId}:${p.role}`;
     let pending = inflight.get(key);
     if (!pending) {

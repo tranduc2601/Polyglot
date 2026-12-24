@@ -68,6 +68,7 @@ Quy tắc bảo mật chung: không commit tệp `.env` lên Git, không nhúng 
 | `COMMUNITY_MEDIA_ENABLED` | Không | Tùy chọn | Tùy chọn | Bật/tắt tính năng gọi âm thanh/video WebRTC trong phòng luyện nói 1:1. |
 | `EXAM_OBSERVATIONS_ENABLED` | Không | Tùy chọn | Tùy chọn | Bật/tắt cơ chế giám sát phiên thi ở cả 2 service `learning` và `community` (khởi tạo 6 bảng `exam_observation_*`). |
 | `PRODUCT_FEEDBACK_RETENTION_DAYS` | Không | `365` | Tùy chọn (`30..3650`) | Số ngày lưu giữ `identity.product_feedback` (mặc định `365`, kẹp biên `30..3650`; dọn lười inline khi thao tác góp ý). |
+| `POLYGLOT_VAULT_DIR` | Không | Tùy chọn | Tùy chọn | Thư mục chứa dữ liệu TaiLieu Vault (`catalog.json`); khi bỏ trống `apps/learning/vault.ts` tự dò từ mã nguồn, `dist-server/` và `data/vault`. |
 | `POLYGLOT_VAULT_INDEX_CACHE` | Không | Tùy chọn | Tùy chọn | Đường dẫn hoặc cấu hình bộ nhớ đệm chỉ mục TaiLieu Vault. |
 
 ## 4. AI Tutor, Chấm phát âm, STT và Phụ đề
@@ -119,6 +120,8 @@ Quy tắc bảo mật chung: không commit tệp `.env` lên Git, không nhúng 
 | `DB_SLOW_QUERY_MS` | Không | Tùy chọn | Tùy chọn | Ngưỡng mili-giây cảnh báo truy vấn SQL chậm. |
 | `SLOW_REQUEST_MS` | Không | Tùy chọn | Tùy chọn | Ngưỡng mili-giây cảnh báo HTTP request chậm. |
 | `MAX_EVENT_LOOP_LAG_MS`, `MAX_HEAP_MB`, `MAX_IN_FLIGHT` | Không | Tùy chọn | Khuyến nghị đặt | Ngưỡng tự bảo vệ quá tải trong `packages/runtime/runtime-safety.ts`. |
+| `NODE_OPTIONS` | Không | Tùy chọn | Khuyến nghị đặt | Tham số dòng lệnh cho Node.js runtime (ví dụ `--max-old-space-size=480` nhỏ hơn giới hạn RAM container và lớn hơn `MAX_HEAP_MB` trong `infra/compose.app.yaml` và Helm chart). |
+| `UV_THREADPOOL_SIZE` | Không | `4` | Khuyến nghị đặt | Số luồng libuv threadpool phục vụ I/O tệp và mã hóa bất đồng bộ (`scrypt`, `zlib`, DNS) theo từng microservice trong `infra/compose.app.yaml` và Helm chart. |
 
 ## 6. Tài nguyên cục bộ, Đóng gói và Kiểm thử
 

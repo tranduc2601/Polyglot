@@ -20,6 +20,9 @@ services:
     cpuLimit: "1000m"
     memoryRequest: "256Mi"
     memoryLimit: "768Mi"
+    nodeOptions: "--max-old-space-size=480"
+    maxHeapMb: 400
+    uvThreadpoolSize: 8
     livenessPath: /health/live
     readinessPath: /health/ready
   identity:
@@ -32,6 +35,9 @@ services:
     cpuLimit: "1000m"
     memoryRequest: "256Mi"
     memoryLimit: "768Mi"
+    nodeOptions: "--max-old-space-size=448"
+    maxHeapMb: 380
+    uvThreadpoolSize: 4
     livenessPath: /health/live
     readinessPath: /health/ready
   learning:
@@ -44,6 +50,9 @@ services:
     cpuLimit: "1000m"
     memoryRequest: "384Mi"
     memoryLimit: "1024Mi"
+    nodeOptions: "--max-old-space-size=680"
+    maxHeapMb: 580
+    uvThreadpoolSize: 8
     livenessPath: /health/live
     readinessPath: /health/ready
   community:
@@ -56,6 +65,9 @@ services:
     cpuLimit: "1000m"
     memoryRequest: "256Mi"
     memoryLimit: "768Mi"
+    nodeOptions: "--max-old-space-size=480"
+    maxHeapMb: 400
+    uvThreadpoolSize: 6
     livenessPath: /health/live
     readinessPath: /health/ready
   tutor:
@@ -68,6 +80,9 @@ services:
     cpuLimit: "1500m"
     memoryRequest: "384Mi"
     memoryLimit: "1536Mi"
+    nodeOptions: "--max-old-space-size=1024"
+    maxHeapMb: 870
+    uvThreadpoolSize: 8
     livenessPath: /health/live
     readinessPath: /health/ready
   web:
