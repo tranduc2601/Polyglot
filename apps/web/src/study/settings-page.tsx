@@ -10,10 +10,14 @@ import {
   ApiError,
   changeMyPassword,
   deleteAccount,
+  disableTotpMfa,
+  enableTotpMfa,
   exportMyData,
   revokeMySession,
+  setupTotpMfa,
   useData,
   type DisplayError,
+  type TotpSetupPayload,
 } from "../api.js";
 import { formatExportSummaryCsv, formatSrsAsAnkiTsv, triggerTextDownload } from "../data-export.js";
 import { useApp } from "../context.js";
@@ -139,6 +143,292 @@ export function CursorTrailToggle({ locale }: { locale: Locale }) {
         {enabled ? copy.on : copy.off}
       </button>
     </div>
+  );
+}
+
+export function AdminMfaSection({ locale }: { locale: Locale }) {
+  const [setupData, setSetupData] = useState<TotpSetupPayload | null>(null);
+  const [enableCode, setEnableCode] = useState("");
+  const [disablePassword, setDisablePassword] = useState("");
+  const [disableCode, setDisableCode] = useState("");
+  const [copiedField, setCopiedField] = useState<"secret" | "uri" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState<DisplayError>("");
+  const copy =
+    locale === "vi"
+      ? {
+          summary: "Xác thực 2 lớp Quản trị (Admin 2FA — TOTP)",
+          hint: "Tạo khóa Base32 mới, thêm vào ứng dụng xác thực (Google Authenticator, 1Password, Bitwarden), rồi nhập mã 6 chữ số để kích hoạt.",
+          setupBtn: "Tạo khóa TOTP mới",
+          secretLabel: "Khóa bí mật Base32",
+          uriLabel: "Liên kết otpauth://",
+          copyBtn: "Sao chép",
+          copiedBtn: "Đã sao chép",
+          enableHeading: "Kích hoạt 2FA",
+          codeLabel: "Mã xác thực 6 chữ số",
+          enableBtn: "Bật 2FA",
+          disableHeading: "Tắt 2FA",
+          passwordLabel: "Mật khẩu hiện tại",
+          disableBtn: "Tắt 2FA",
+          setupOk: "Đã tạo khóa TOTP mới. Thêm vào ứng dụng xác thực rồi nhập mã 6 chữ số để bật.",
+          enableOk: "Đã kích hoạt 2FA (TOTP) cho tài khoản quản trị.",
+          disableOk: "Đã tắt 2FA (TOTP) cho tài khoản quản trị.",
+        }
+      : locale === "zh"
+        ? {
+            summary: "管理员两步验证（Admin 2FA — TOTP）",
+            hint: "生成新的 Base32 密钥并添加到身份验证器应用，再输入 6 位验证码以启用。",
+            setupBtn: "生成新 TOTP 密钥",
+            secretLabel: "Base32 密钥",
+            uriLabel: "otpauth:// 链接",
+            copyBtn: "复制",
+            copiedBtn: "已复制",
+            enableHeading: "启用 2FA",
+            codeLabel: "6 位验证码",
+            enableBtn: "启用 2FA",
+            disableHeading: "停用 2FA",
+            passwordLabel: "当前密码",
+            disableBtn: "停用 2FA",
+            setupOk: "已生成新 TOTP 密钥。请添加到验证器应用并输入 6 位验证码以启用。",
+            enableOk: "已为管理员账户启用 2FA（TOTP）。",
+            disableOk: "已为管理员账户停用 2FA（TOTP）。",
+          }
+        : {
+            summary: "Admin 2FA (TOTP)",
+            hint: "Generate a Base32 secret, add it to your authenticator app, then enter a 6-digit code to enable.",
+            setupBtn: "Generate TOTP secret",
+            secretLabel: "Base32 secret",
+            uriLabel: "otpauth:// URI",
+            copyBtn: "Copy",
+            copiedBtn: "Copied",
+            enableHeading: "Enable 2FA",
+            codeLabel: "6-digit code",
+            enableBtn: "Enable 2FA",
+            disableHeading: "Disable 2FA",
+            passwordLabel: "Current password",
+            disableBtn: "Disable 2FA",
+            setupOk: "New TOTP secret generated. Add it to your authenticator app and enter a 6-digit code to enable.",
+            enableOk: "Admin TOTP 2FA is now enabled.",
+            disableOk: "Admin TOTP 2FA has been disabled.",
+          };
+
+  const copyValue = (field: "secret" | "uri", value: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(value).then(() => setCopiedField(field)).catch(() => {});
+    }
+  };
+
+  return (
+    <section
+      className="card settings-admin-mfa"
+      data-testid="settings-admin-mfa"
+      style={{ marginTop: "14px" }}
+    >
+      <details
+        className="settings-admin-mfa-disclosure"
+        data-testid="settings-admin-mfa-disclosure"
+      >
+        <summary>{copy.summary}</summary>
+        <div
+          style={{
+            display: "grid",
+            gap: "12px",
+            marginTop: "10px",
+            minWidth: 0,
+            maxWidth: "100%",
+          }}
+        >
+          <p className="muted" style={{ margin: 0 }}>
+            {copy.hint}
+          </p>
+          <div>
+            <button
+              type="button"
+              className="primary"
+              data-testid="admin-mfa-setup-btn"
+              disabled={busy}
+              onClick={() => {
+                setBusy(true);
+                setError("");
+                setNotice("");
+                setCopiedField(null);
+                void setupTotpMfa()
+                  .then((data) => {
+                    setSetupData(data);
+                    setNotice(copy.setupOk);
+                  })
+                  .catch((err) => setError(err as DisplayError))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              {copy.setupBtn}
+            </button>
+          </div>
+          {setupData && (
+            <div
+              data-testid="admin-mfa-setup-output"
+              style={{
+                display: "grid",
+                gap: "8px",
+                padding: "10px 12px",
+                borderRadius: "var(--radius-md, 10px)",
+                border: "1px solid var(--border)",
+                minWidth: 0,
+              }}
+            >
+              <div style={{ display: "grid", gap: "4px", minWidth: 0 }}>
+                <strong>{copy.secretLabel}</strong>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
+                  <code
+                    data-testid="admin-mfa-secret"
+                    style={{ overflowWrap: "anywhere", wordBreak: "break-all" }}
+                  >
+                    {setupData.secret}
+                  </code>
+                  <button
+                    type="button"
+                    className="mini-pill"
+                    data-testid="admin-mfa-copy-secret"
+                    onClick={() => copyValue("secret", setupData.secret)}
+                  >
+                    {copiedField === "secret" ? copy.copiedBtn : copy.copyBtn}
+                  </button>
+                </div>
+              </div>
+              <div style={{ display: "grid", gap: "4px", minWidth: 0 }}>
+                <strong>{copy.uriLabel}</strong>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center", minWidth: 0 }}>
+                  <code
+                    data-testid="admin-mfa-uri"
+                    style={{ overflowWrap: "anywhere", wordBreak: "break-all", fontSize: "0.82rem" }}
+                  >
+                    {setupData.otpauthUri}
+                  </code>
+                  <button
+                    type="button"
+                    className="mini-pill"
+                    data-testid="admin-mfa-copy-uri"
+                    onClick={() => copyValue("uri", setupData.otpauthUri)}
+                  >
+                    {copiedField === "uri" ? copy.copiedBtn : copy.copyBtn}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+          <form
+            noValidate
+            data-testid="admin-mfa-enable-form"
+            style={{ display: "grid", gap: "8px", maxWidth: "420px", minWidth: 0 }}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy || enableCode.trim().length < 6) return;
+              setBusy(true);
+              setError("");
+              setNotice("");
+              void enableTotpMfa(enableCode)
+                .then(() => {
+                  setEnableCode("");
+                  setSetupData(null);
+                  setNotice(copy.enableOk);
+                })
+                .catch((err) => setError(err as DisplayError))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <strong>{copy.enableHeading}</strong>
+            <label>
+              {copy.codeLabel}
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                autoComplete="one-time-code"
+                maxLength={6}
+                required
+                disabled={busy}
+                value={enableCode}
+                placeholder="000000"
+                data-testid="admin-mfa-enable-code"
+                onChange={(e) => setEnableCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+            </label>
+            <button
+              type="submit"
+              data-testid="admin-mfa-enable-submit"
+              disabled={busy || enableCode.length < 6}
+            >
+              {copy.enableBtn}
+            </button>
+          </form>
+          <form
+            noValidate
+            data-testid="admin-mfa-disable-form"
+            style={{ display: "grid", gap: "8px", maxWidth: "420px", minWidth: 0 }}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy || !disablePassword.trim() || disableCode.length < 6) return;
+              setBusy(true);
+              setError("");
+              setNotice("");
+              void disableTotpMfa(disablePassword, disableCode)
+                .then(() => {
+                  setDisablePassword("");
+                  setDisableCode("");
+                  setSetupData(null);
+                  setNotice(copy.disableOk);
+                })
+                .catch((err) => setError(err as DisplayError))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <strong>{copy.disableHeading}</strong>
+            <label>
+              {copy.passwordLabel}
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                disabled={busy}
+                value={disablePassword}
+                data-testid="admin-mfa-disable-password"
+                onChange={(e) => setDisablePassword(e.target.value)}
+              />
+            </label>
+            <label>
+              {copy.codeLabel}
+              <input
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                autoComplete="one-time-code"
+                maxLength={6}
+                required
+                disabled={busy}
+                value={disableCode}
+                placeholder="000000"
+                data-testid="admin-mfa-disable-code"
+                onChange={(e) => setDisableCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              />
+            </label>
+            <button
+              type="submit"
+              data-testid="admin-mfa-disable-submit"
+              disabled={busy || !disablePassword.trim() || disableCode.length < 6}
+            >
+              {copy.disableBtn}
+            </button>
+          </form>
+          {notice && (
+            <p role="status" data-testid="admin-mfa-notice" style={{ margin: 0 }}>
+              {notice}
+            </p>
+          )}
+          <Alert locale={locale}>{error}</Alert>
+        </div>
+      </details>
+    </section>
   );
 }
 
@@ -487,6 +777,7 @@ export function Settings({
           ))}
         </div>
       </section>
+      {user.role === "admin" && <AdminMfaSection locale={locale} />}
       <ProductFeedbackForm key={user.id} />
       <section
         className="card settings-account-actions-card"

@@ -13,6 +13,7 @@ export {
   CURSOR_TRAIL_CHANGE_EVENT,
   writeCursorTrailEnabled,
   CursorTrailToggle,
+  AdminMfaSection,
   AccountDeleteDisclosure,
   Settings,
 } from "./study/settings-page.js";

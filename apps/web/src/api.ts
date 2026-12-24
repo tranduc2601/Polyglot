@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Attempt } from "../../../packages/contracts/index.js";
+import type { Attempt, Locale, User } from "../../../packages/contracts/index.js";
 import type { SrsCard, SrsCardState, SrsDeck, SrsReview } from "../../../packages/contracts/srs.js";
 import type { ClinicMistakes, ClinicResolution } from "../../../packages/contracts/mistake-clinic.js";
 import type {
@@ -797,6 +797,73 @@ export const deleteAccount = (password: string, signal?: AbortSignal) =>
     "/me",
     "DELETE",
     { currentPassword: password },
+    signal,
+  );
+
+export function login(
+  input: { email: string; password: string; totpCode?: string },
+  signal?: AbortSignal,
+) {
+  const code = input.totpCode?.trim();
+  const body: { email: string; password: string; totpCode?: string } = {
+    email: input.email,
+    password: input.password,
+  };
+  if (code) body.totpCode = code;
+  return api<{ user: User }>("/auth/login", "POST", body, signal);
+}
+
+export function register(
+  input: {
+    name: string;
+    email: string;
+    password: string;
+    uiLocale: Locale;
+    dateOfBirth: string;
+    turnstileToken?: string;
+  },
+  signal?: AbortSignal,
+) {
+  const token = input.turnstileToken?.trim();
+  const body: {
+    name: string;
+    email: string;
+    password: string;
+    uiLocale: Locale;
+    dateOfBirth: string;
+    turnstileToken?: string;
+  } = {
+    name: input.name,
+    email: input.email,
+    password: input.password,
+    uiLocale: input.uiLocale,
+    dateOfBirth: input.dateOfBirth,
+  };
+  if (token) body.turnstileToken = token;
+  return api<{ user: User }>("/auth/register", "POST", body, signal);
+}
+
+export interface TotpSetupPayload {
+  secret: string;
+  otpauthUri: string;
+  enabled: boolean;
+}
+
+export const setupTotpMfa = (signal?: AbortSignal) =>
+  api<TotpSetupPayload>("/me/mfa/totp/setup", "POST", {}, signal);
+
+export const enableTotpMfa = (totpCode: string, signal?: AbortSignal) =>
+  api<{ enabled: boolean }>("/me/mfa/totp/enable", "POST", { totpCode: totpCode.trim() }, signal);
+
+export const disableTotpMfa = (
+  currentPassword: string,
+  totpCode: string,
+  signal?: AbortSignal,
+) =>
+  api<{ enabled: boolean }>(
+    "/me/mfa/totp/disable",
+    "POST",
+    { currentPassword, totpCode: totpCode.trim() },
     signal,
   );
 
