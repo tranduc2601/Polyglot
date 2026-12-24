@@ -618,7 +618,19 @@ export async function createTutorApp(options: {
     ).rows;
     return { data: rows };
   });
-  app.delete("/v1/tutor/history", async (req) => {
+  app.delete(
+    "/v1/tutor/history",
+    {
+      schema: {
+        body: {
+          type: ["object", "null"],
+          additionalProperties: false,
+          properties: {},
+          required: [],
+        },
+      },
+    },
+    async (req) => {
     const { userId } = principalOf(req, secret);
     await db.transaction(async (tx) => {
       await advisoryLock(tx, db.mode, `assistant:${userId}`);

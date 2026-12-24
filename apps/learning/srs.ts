@@ -684,7 +684,19 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
     }
     return { data: await review(principal, request.body) };
   });
-  app.post("/v1/srs/review/undo", async (request, reply) => {
+  app.post(
+    "/v1/srs/review/undo",
+    {
+      schema: {
+        body: {
+          type: ["object", "null"],
+          additionalProperties: false,
+          properties: {},
+          required: [],
+        },
+      },
+    },
+    async (request, reply) => {
     const principal = principalOf(request, secret);
     const idempotencyKey = optionalIdempotencyKey(request.headers["idempotency-key"]);
     if (idempotencyKey) {

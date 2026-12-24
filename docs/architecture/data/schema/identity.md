@@ -161,6 +161,9 @@ last_verified: 2026-12-19
 | `presentation_mode` | `TEXT` | NOT NULL | `'basic'::text` |
 | `timezone_changed_at` | `TIMESTAMPTZ` | NULL | — |
 | `timezone_revision` | `INTEGER` | NOT NULL | `0` |
+| `totp_secret_enc` | `TEXT` | NULL | — |
+| `totp_enabled` | `BOOLEAN` | NOT NULL | `false` |
+| `totp_last_step` | `BIGINT` | NULL | — |
 
 - **Ràng buộc:** `CHECK (age_assurance = ANY (ARRAY['unverified'::text, 'verified'::text]))`; `CHECK (date_of_birth IS NULL OR date_of_birth ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'::text AND date_of_birth::date <= CURRENT_DATE)`; `CHECK (presentation_mode = ANY (ARRAY['basic'::text, 'cinematic'::text]))`; `CHECK (role = ANY (ARRAY['learner'::text, 'editor'::text, 'admin'::text]))`; `CHECK (status = ANY (ARRAY['active'::text, 'disabled'::text]))`; `CHECK (theme_mode = ANY (ARRAY['light'::text, 'dark'::text, 'system'::text]))`; `CHECK (timezone_revision >= 0)`; `PRIMARY KEY (id)`; `UNIQUE (email)`
 

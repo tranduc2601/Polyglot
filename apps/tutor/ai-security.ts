@@ -72,6 +72,13 @@ export function scrubPiiForExternalAi(text: string): string {
     .replace(/\b(?:sk-[A-Za-z0-9]{16,}|gsk_[A-Za-z0-9]{16,}|AIza[A-Za-z0-9_-]{20,})\b/gu, "[redacted-secret]")
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu, "[redacted-email]")
     .replace(/(?:[A-Za-z]:\\[^\s`"'<>|)\]]+|\/(?:Users|home)\/[^\s`"'<>|)\]]+)/gu, "[redacted-path]")
+    .replace(/(?<!\w)\d(?:[ -]?\d){12,18}(?!\w)/gu, "[redacted-card]")
+    .replace(/(?<!\w)\d{3}-\d{2}-\d{4}(?!\w)/gu, "[redacted-id]")
+    .replace(/(?<!\w)\d{12}(?!\w)/gu, "[redacted-id]")
+    .replace(/\b(?:cccd|cmnd|ssn)\s*[:#-]?\s*\d[\d -]{7,15}\d\b/giu, "[redacted-id]")
+    .replace(/(?<!\w)(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\w)/gu, "[redacted-ip]")
+    .replace(/(?<!\w)(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\w)/gu, "[redacted-dob]")
+    .replace(/(?<!\w)(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\/(?:19|20)\d{2}(?!\w)/gu, "[redacted-dob]")
     .replace(/(?<!\w)(?:\+?\d[\d\s().-]{7,15}\d)(?!\w)/gu, "[redacted-phone]");
 }
 

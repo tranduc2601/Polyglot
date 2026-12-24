@@ -12,6 +12,14 @@ import type { User, ThemeMode, PresentationMode } from "../../packages/contracts
 import { isEligibleForCommunity, isValidBirthDate } from "../../packages/contracts/age.js";
 
 import { ianaTimezone } from "../../packages/runtime/iana-timezone.js";
+import type { EncryptionKeyRing } from "../../packages/runtime/crypto-at-rest.js";
+import {
+  buildOtpAuthUri,
+  decryptTotpSecret,
+  encryptTotpSecret,
+  generateTotpSecret,
+  verifyTotpCode,
+} from "../../packages/runtime/totp.js";
 
 interface UserRow {
   id: string;
@@ -28,6 +36,9 @@ interface UserRow {
   status: string;
   theme_mode: ThemeMode;
   presentation_mode: PresentationMode;
+  totp_secret_enc?: string | null;
+  totp_enabled?: boolean;
+  totp_last_step?: string | number | null;
 }
 const PUBLIC_USER_COLS =
   "u.id,u.name,u.email,u.role,u.ui_locale,u.timezone,u.timezone_changed_at,u.timezone_revision,u.age_assurance,u.date_of_birth,u.status,u.theme_mode,u.presentation_mode";
@@ -48,7 +59,11 @@ const userView = (row: UserRow): User => ({
 });
 export async function createIdentityRepository(
   db: Database,
-  options: { registerMaxPerWindow?: number; authLimitSecret?: string } = {},
+  options: {
+    registerMaxPerWindow?: number;
+    authLimitSecret?: string;
+    requireAdminMfa?: boolean;
+  } = {},
 ) {
   const rawRegisterMax = options.registerMaxPerWindow ?? Number(process.env.IDENTITY_REGISTER_MAX_PER_WINDOW || 15);
   const maxRegisterPerWindow = Number.isFinite(rawRegisterMax) && rawRegisterMax > 0 ? Math.trunc(rawRegisterMax) : 15;
@@ -112,6 +127,15 @@ export async function createIdentityRepository(
     `
     ALTER TABLE users DROP CONSTRAINT IF EXISTS users_status_check;
     ALTER TABLE users ADD CONSTRAINT users_status_check CHECK(status IN ('active','disabled','deleting','deleted'));
+    `,
+  );
+  await db.migrate(
+    "identity-mfa-v1",
+    `
+    ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS totp_secret_enc TEXT,
+      ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS totp_last_step BIGINT;
     `,
   );
   async function createSession(user: User, client: SqlClient = db) {
@@ -235,7 +259,11 @@ export async function createIdentityRepository(
         throw error;
       }
     },
-    async login(input: { email: string; password: string }, address: string) {
+    async login(
+      input: { email: string; password: string; totpCode?: string },
+      address: string,
+      encryptionKeyRing?: EncryptionKeyRing,
+    ) {
       const email = input.email.trim().toLowerCase();
       const ipEmailKey = authLimitKey(`${address}:${email}`);
       const emailOnlyKey = authLimitKey(`email:${email}`);
@@ -268,7 +296,10 @@ export async function createIdentityRepository(
         );
       }
       const row = (
-        await db.query<UserRow>("SELECT * FROM users WHERE email=$1", [email])
+        await db.query<UserRow>(
+          "SELECT id, name, email, password_hash, role, ui_locale, timezone, timezone_changed_at, timezone_revision, age_assurance, date_of_birth, status, theme_mode, presentation_mode, totp_secret_enc, totp_enabled, totp_last_step FROM users WHERE email=$1",
+          [email],
+        )
       ).rows[0];
       const fallbackHash =
         "scrypt$32768$8$1$5a14d88938521f41e3c0047d2cf38678$" + "00".repeat(64);
@@ -282,8 +313,198 @@ export async function createIdentityRepository(
           "INVALID_CREDENTIALS",
           "Email hoặc mật khẩu chưa đúng.",
         );
+      const adminRequireMfa =
+        options.requireAdminMfa ??
+        (process.env.ADMIN_REQUIRE_MFA === "true" ||
+          process.env.ADMIN_REQUIRE_MFA === "1");
+      const mfaRequired =
+        Boolean(row.totp_enabled) || (adminRequireMfa && row.role === "admin");
+      if (mfaRequired) {
+        const suppliedCode =
+          typeof input.totpCode === "string" ? input.totpCode.trim() : "";
+        if (!suppliedCode) {
+          throw new AppError(401, "MFA_REQUIRED", "Multi-factor authentication code is required.");
+        }
+        if (!row.totp_secret_enc || !encryptionKeyRing) {
+          throw new AppError(401, "INVALID_MFA_CODE", "Invalid authentication code.");
+        }
+        await db.transaction(async (tx) => {
+          const locked = (
+            await tx.query<{
+              id: string;
+              totp_secret_enc: string | null;
+              totp_last_step: string | number | null;
+            }>(
+              "SELECT id, totp_secret_enc, totp_last_step FROM users WHERE id=$1 AND status='active' FOR UPDATE",
+              [row.id],
+            )
+          ).rows[0];
+          if (!locked || !locked.totp_secret_enc) {
+            throw new AppError(401, "INVALID_MFA_CODE", "Invalid authentication code.");
+          }
+          const secretBase32 = decryptTotpSecret(
+            locked.totp_secret_enc,
+            encryptionKeyRing,
+            locked.id,
+          );
+          const lastUsedStep =
+            locked.totp_last_step === null || locked.totp_last_step === undefined
+              ? null
+              : Number(locked.totp_last_step);
+          const checked = verifyTotpCode(secretBase32, suppliedCode, {
+            lastUsedStep,
+          });
+          if (!checked.valid || checked.matchedStep === null) {
+            throw new AppError(401, "INVALID_MFA_CODE", "Invalid or replayed authentication code.");
+          }
+          await tx.query("UPDATE users SET totp_last_step=$2 WHERE id=$1", [
+            locked.id,
+            checked.matchedStep,
+          ]);
+        });
+      }
       await db.query("DELETE FROM auth_limits WHERE key IN ($1,$2) OR window_start < now() - interval '1 hour'", [ipEmailKey, emailOnlyKey]);
       return createSession(userView(row));
+    },
+    async setupTotp(principal: Principal, encryptionKeyRing: EncryptionKeyRing) {
+      const secretBase32 = generateTotpSecret();
+      return db.transaction(async (tx) => {
+        const user = (
+          await tx.query<{ id: string; email: string }>(
+            "SELECT id, email FROM users WHERE id=$1 AND status='active' FOR UPDATE",
+            [principal.userId],
+          )
+        ).rows[0];
+        if (!user) {
+          throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
+        }
+        const encrypted = encryptTotpSecret(
+          secretBase32,
+          encryptionKeyRing,
+          user.id,
+        );
+        await tx.query(
+          "UPDATE users SET totp_secret_enc=$2, totp_enabled=false, totp_last_step=NULL WHERE id=$1",
+          [user.id, encrypted],
+        );
+        await tx.query(
+          "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,$4)",
+          [randomUUID(), principal.userId, user.id, "mfa.totp_setup"],
+        );
+        return {
+          secret: secretBase32,
+          otpauthUri: buildOtpAuthUri({
+            secret: secretBase32,
+            accountName: user.email,
+          }),
+          enabled: false,
+        };
+      });
+    },
+    async enableTotp(
+      principal: Principal,
+      totpCode: string,
+      encryptionKeyRing: EncryptionKeyRing,
+    ) {
+      return db.transaction(async (tx) => {
+        const user = (
+          await tx.query<{
+            id: string;
+            totp_secret_enc: string | null;
+            totp_last_step: string | number | null;
+          }>(
+            "SELECT id, totp_secret_enc, totp_last_step FROM users WHERE id=$1 AND status='active' FOR UPDATE",
+            [principal.userId],
+          )
+        ).rows[0];
+        if (!user) {
+          throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
+        }
+        if (!user.totp_secret_enc) {
+          throw new AppError(400, "INVALID_INPUT", "TOTP setup must be initiated first.");
+        }
+        const secretBase32 = decryptTotpSecret(
+          user.totp_secret_enc,
+          encryptionKeyRing,
+          user.id,
+        );
+        const lastUsedStep =
+          user.totp_last_step === null || user.totp_last_step === undefined
+            ? null
+            : Number(user.totp_last_step);
+        const checked = verifyTotpCode(secretBase32, totpCode, {
+          lastUsedStep,
+        });
+        if (!checked.valid || checked.matchedStep === null) {
+          throw new AppError(401, "INVALID_MFA_CODE", "Invalid authentication code.");
+        }
+        await tx.query(
+          "UPDATE users SET totp_enabled=true, totp_last_step=$2 WHERE id=$1",
+          [user.id, checked.matchedStep],
+        );
+        await tx.query(
+          "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,$4)",
+          [randomUUID(), principal.userId, user.id, "mfa.totp_enabled"],
+        );
+        return { enabled: true };
+      });
+    },
+    async disableTotp(
+      principal: Principal,
+      input: { currentPassword: string; totpCode: string },
+      encryptionKeyRing: EncryptionKeyRing,
+    ) {
+      return db.transaction(async (tx) => {
+        const user = (
+          await tx.query<{
+            id: string;
+            password_hash: string;
+            totp_secret_enc: string | null;
+            totp_enabled: boolean;
+            totp_last_step: string | number | null;
+          }>(
+            "SELECT id, password_hash, totp_secret_enc, totp_enabled, totp_last_step FROM users WHERE id=$1 AND status='active' FOR UPDATE",
+            [principal.userId],
+          )
+        ).rows[0];
+        if (!user) {
+          throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
+        }
+        const passwordOk = await checkPassword(
+          input.currentPassword,
+          user.password_hash,
+        );
+        if (!passwordOk) {
+          throw new AppError(401, "INVALID_CREDENTIALS", "Mật khẩu hiện tại chưa đúng.");
+        }
+        if (!user.totp_enabled || !user.totp_secret_enc) {
+          throw new AppError(401, "INVALID_MFA_CODE", "Invalid authentication code.");
+        }
+        const secretBase32 = decryptTotpSecret(
+          user.totp_secret_enc,
+          encryptionKeyRing,
+          user.id,
+        );
+        const lastUsedStep =
+          user.totp_last_step === null || user.totp_last_step === undefined
+            ? null
+            : Number(user.totp_last_step);
+        const checked = verifyTotpCode(secretBase32, input.totpCode, {
+          lastUsedStep,
+        });
+        if (!checked.valid || checked.matchedStep === null) {
+          throw new AppError(401, "INVALID_MFA_CODE", "Invalid or replayed authentication code.");
+        }
+        await tx.query(
+          "UPDATE users SET totp_secret_enc=NULL, totp_enabled=false, totp_last_step=NULL WHERE id=$1",
+          [user.id],
+        );
+        await tx.query(
+          "INSERT INTO account_audit(id,actor,target,action) VALUES($1,$2,$3,$4)",
+          [randomUUID(), principal.userId, user.id, "mfa.totp_disabled"],
+        );
+        return { enabled: false };
+      });
     },
     inspect,
     async accounts() {
@@ -572,7 +793,7 @@ export async function createIdentityRepository(
           await tx.query("DELETE FROM api_idempotency_keys WHERE user_id=$1::text", [userId]);
         }
         await tx.query(
-          "UPDATE users SET email=$2, name='Deleted User', date_of_birth=NULL, password_hash=$3, status='deleted' WHERE id=$1",
+          "UPDATE users SET email=$2, name='Deleted User', date_of_birth=NULL, password_hash=$3, status='deleted', totp_secret_enc=NULL, totp_enabled=false, totp_last_step=NULL WHERE id=$1",
           [userId, redactedEmail, scrubbedHash],
         );
         await tx.query(

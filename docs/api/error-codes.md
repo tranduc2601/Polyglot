@@ -69,18 +69,21 @@ Các trường tiêu chuẩn:
 | `422` | `WORK_PRACTICE_INVALID` | `learning` | Bài tập này không hỗ trợ dữ liệu nét vẽ. | Không retry |
 | `400` | `WORK_REVIEW_INVALID` | `learning` | Hãy đánh giá đủ các tiêu chí của bài luyện. | Không retry |
 
-### 2.2. Nhóm `401` / `403` — Lỗi xác thực và phân quyền (12 mã)
+### 2.2. Nhóm `401` / `403` — Lỗi xác thực và phân quyền (15 mã)
 
 | HTTP | Mã lỗi (`code`) | Service nguồn | Ý nghĩa / Nguyên nhân | Chiến lược Retry |
 |---:|---|---|---|---|
+| `403` | `BOT_CHALLENGE_FAILED` | `gateway, identity, runtime` | Xác minh chống bot Turnstile không hợp lệ hoặc bị thiếu. | Không retry |
 | `403` | `COMMUNITY_AGE_RESTRICTED` | `community` | Tính năng ghép cặp và phòng 1:1 chỉ dành cho người học từ 16 tuổi trở lên. Học cá nhân vẫn sử dụng được. | Không retry |
 | `403` | `COMMUNITY_RESTRICTED` | `community` | Quyền cộng đồng đang bị hạn chế. Học cá nhân vẫn sử dụng được. | Không retry |
 | `403` | `COURSE_ACCESS_REQUIRED` | `learning` | Hãy kiểm tra đầu vào ở trình độ phù hợp hoặc hoàn thành kiểm tra của khóa trước để mở bài học. | Không retry |
 | `403` | `EXAM_NO_HINTS` | `learning, tutor` | Không có trợ giúp trong lượt thi. | Không retry |
 | `403` | `FORBIDDEN` | `runtime` | Internal access required. | Không retry |
 | `401` | `INVALID_CREDENTIALS` | `identity` | Email hoặc mật khẩu chưa đúng. | Không retry |
+| `401` | `INVALID_MFA_CODE` | `identity` | Mã xác thực hai yếu tố TOTP không hợp lệ hoặc đã được sử dụng. | Không retry |
 | `403` | `INVALID_ORIGIN` | `runtime` | Nguồn yêu cầu chưa được cho phép. | Không retry |
 | `401` | `INVALID_TOKEN` | `runtime` | Access token không hợp lệ hoặc đã hết hạn. | Refresh token 1 lần |
+| `401` | `MFA_REQUIRED` | `identity` | Tài khoản yêu cầu mã xác thực hai yếu tố TOTP để đăng nhập. | Không retry |
 | `401` | `REFRESH_TOKEN_REUSE_DETECTED` | `identity` | Phát hiện sử dụng lại refresh token; toàn bộ phiên làm việc đã bị thu hồi. | Không retry |
 | `403` | `REVIEW_UNAVAILABLE` | `learning` | Không thể xem đáp án cho lượt kiểm tra đầu vào đã bỏ dở. | Không retry |
 | `401` | `SESSION_EXPIRED` | `identity, runtime` | Phiên đăng nhập đã hết hạn. | Refresh token 1 lần |
@@ -255,6 +258,7 @@ Các trường tiêu chuẩn:
 | `503` | `HELP_DOCUMENT_UNAVAILABLE` | `tutor` | Document guidance is temporarily unavailable. | Retry tối đa 2–3 lần (idempotent) |
 | `503` | `HELP_RESPONSE_INVALID` | `tutor` | Source citations are invalid. | Retry tối đa 2–3 lần (idempotent) |
 | `500` | `JWT_SIGN_FAILED` | `runtime` | Active JWT signing key not found. | Retry tối đa 2–3 lần (idempotent) |
+| `503` | `MAINTENANCE_MODE` | `gateway` | Hệ thống đang ở chế độ bảo trì. Hãy thử lại sau khoảng `Retry-After`. | Chờ `Retry-After` |
 | `503` | `OAUTH_DISABLED` | `identity` | OAuth hiện chưa được bật trên hệ thống. | Retry tối đa 2–3 lần (idempotent) |
 | `502` | `OAUTH_EXCHANGE_FAILED` | `runtime` | OAuth token exchange failed. | Retry tối đa 2–3 lần (idempotent) |
 | `502` | `OAUTH_PROFILE_FAILED` | `runtime` | OAuth profile lookup failed. | Retry tối đa 2–3 lần (idempotent) |

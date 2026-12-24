@@ -36,6 +36,9 @@ Quy tắc bảo mật chung: không commit tệp `.env` lên Git, không nhúng 
 | `DATA_ENCRYPTION_KEY_FILE` | Có (đường dẫn) | Không | Tùy chọn | Đường dẫn tệp chứa khóa mã hóa thay cho biến trực tiếp (dùng trong script backup/restore). |
 | `IDENTITY_REQUIRE_INTERNAL_LOGOUT` | Không | Tùy chọn | Khuyến nghị `1` | Bắt buộc header `x-internal-key` khi gọi `/v1/auth/logout`. |
 | `IDENTITY_REGISTER_MAX_PER_WINDOW` | Không | `15` | Khuyến nghị đặt | Số lượt đăng ký tối đa theo IP trong cửa sổ 10 phút (`apps/identity/repository.ts`; vượt ngưỡng trả `429 REGISTER_COOLDOWN`). |
+| `ADMIN_REQUIRE_MFA` | Không | `false` | Khuyến nghị `true` | Bắt buộc tài khoản vai trò `admin` cung cấp mã TOTP MFA hợp lệ khi đăng nhập (`apps/identity/repository.ts`). |
+| `TURNSTILE_SECRET_KEY`, `TURNSTILE_SECRET_KEY_FILE` | Có | Không (tắt ở local `$0`) | Khuyến nghị đặt | Khóa bí mật Cloudflare Turnstile (hoặc đường dẫn tệp secret) xác minh chống bot trên `POST /api/v1/auth/register` (`packages/runtime/turnstile.ts`). |
+| `POLYGLOT_MAINTENANCE_MODE` | Không | `false` | Khi bảo trì/nâng cấp | Đặt `true` hoặc `1` để Gateway trả `503 MAINTENANCE_MODE` + `Retry-After: 60` trên `/api/v1/*` (trừ `/health/*`, `/api/v1/status` và phiên `admin` đã xác thực). |
 | `METRICS_REQUIRE_INTERNAL_KEY` | Không | Tùy chọn | Khuyến nghị `1` | Bắt buộc header `x-internal-key` khi truy cập `/metrics`. |
 | `OAUTH_ENABLED` | Không | `0` | Tùy chọn | Bật/tắt đăng nhập OAuth bên thứ ba. |
 

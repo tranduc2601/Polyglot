@@ -9,13 +9,25 @@ import {
   type RateLimitStore,
 } from "../../packages/runtime/rate-limit.js";
 
-type Group = "auth" | "admin" | "forms" | "heavy" | "media" | "ai" | "devtools" | "ordinary";
+type Group =
+  | "auth"
+  | "admin"
+  | "forms"
+  | "catalog"
+  | "gamification"
+  | "heavy"
+  | "media"
+  | "ai"
+  | "devtools"
+  | "ordinary";
 export type GatewayActor = "user" | "admin" | "bot";
 type Policy = RateLimitPolicy;
 const policies: Record<Group, { ip: Policy; user: Policy; concurrent: number }> = {
   auth: { ip: { burst: 20, perSecond: 1 / 3 }, user: { burst: 10, perSecond: 1 / 6 }, concurrent: 16 },
   admin: { ip: { burst: 60, perSecond: 2 }, user: { burst: 40, perSecond: 1.5 }, concurrent: 24 },
   forms: { ip: { burst: 15, perSecond: 0.25 }, user: { burst: 8, perSecond: 0.1 }, concurrent: 16 },
+  catalog: { ip: { burst: 120, perSecond: 2 }, user: { burst: 120, perSecond: 2 }, concurrent: 48 },
+  gamification: { ip: { burst: 60, perSecond: 2 }, user: { burst: 30, perSecond: 1 }, concurrent: 24 },
   heavy: { ip: { burst: 120, perSecond: 2 }, user: { burst: 60, perSecond: 1 }, concurrent: 48 },
   media: { ip: { burst: 48, perSecond: 0.8 }, user: { burst: 24, perSecond: 0.4 }, concurrent: 12 },
   ai: { ip: { burst: 12, perSecond: 12 / 300 }, user: { burst: 6, perSecond: 6 / 300 }, concurrent: 8 },
@@ -30,8 +42,10 @@ const BOT_USER_AGENT_RE =
   /(?:curl|wget|python-requests|scrapy|httpclient|go-http-client|headless|crawler|spider|\bbot\b|[a-z0-9_-]bot\b)/i;
 const PUBLIC_BOT_THROTTLED_RE =
   /^\/api\/v1\/(?:lessons\/search(?:\/|$)|courses(?:\/|$)|status(?:\/|$)|tutor\/product-help(?:\/|$))/;
-const GROUP_AUTH_RE = /^\/api\/v1\/(?:auth|me\/password)(?:\/|$)/;
+const GROUP_AUTH_RE = /^\/api\/v1\/(?:auth|me\/password|me\/mfa)(?:\/|$)/;
 const GROUP_ADMIN_RE = /^\/api\/v1\/admin(?:\/|$)/;
+const GROUP_CATALOG_RE = /^\/api\/v1\/courses(?:\/|$)/;
+const GROUP_GAMIFICATION_RE = /^\/api\/v1\/pet(?:\/|$)/;
 const GROUP_FORMS_1_RE = /^\/api\/v1\/(?:feedback|reports|content-quality\/report|me\/export)(?:\/|$)/;
 const GROUP_FORMS_2_RE = /^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/submit$/;
 const GROUP_FORMS_3_RE = /^\/api\/v1\/placement\/?$/;
@@ -107,6 +121,8 @@ function gatewayGroupFromNormalized(path: string, method?: string): Group {
     GROUP_MEDIA_3_RE.test(path) ||
     GROUP_MEDIA_4_RE.test(path)
   ) return "media";
+  if ((!verb || verb === "GET" || verb === "HEAD") && GROUP_CATALOG_RE.test(path)) return "catalog";
+  if (verb && verb !== "GET" && verb !== "HEAD" && GROUP_GAMIFICATION_RE.test(path)) return "gamification";
   return "ordinary";
 }
 
@@ -166,6 +182,8 @@ export function installGatewayShield(
         auth: new TokenBuckets(),
         admin: new TokenBuckets(),
         forms: new TokenBuckets(),
+        catalog: new TokenBuckets(),
+        gamification: new TokenBuckets(),
         heavy: new TokenBuckets(),
         media: new TokenBuckets(),
         ai: new TokenBuckets(),
@@ -181,7 +199,18 @@ export function installGatewayShield(
     sharedStore
       ? sharedStore.take(key, policy)
       : (group === "bot" ? botBuckets! : groupBuckets![group]).takeResult(key, policy);
-  const groups: Record<Group, number> = { auth: 0, admin: 0, forms: 0, heavy: 0, media: 0, ai: 0, devtools: 0, ordinary: 0 };
+  const groups: Record<Group, number> = {
+    auth: 0,
+    admin: 0,
+    forms: 0,
+    catalog: 0,
+    gamification: 0,
+    heavy: 0,
+    media: 0,
+    ai: 0,
+    devtools: 0,
+    ordinary: 0,
+  };
   const ips = new Map<string, number>(), users = new Map<string, number>();
   const requests = new WeakMap<FastifyRequest, { group: Group; isBotPublic: boolean; released: boolean; done: boolean; pending: number; user?: string }>();
   let active = 0;

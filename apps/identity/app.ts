@@ -34,6 +34,10 @@ import {
   createAppCache,
   createCacheStoreFromEnv,
 } from "../../packages/runtime/cache.js";
+import {
+  assertTurnstileChallenge,
+  type TurnstileVerifier,
+} from "../../packages/runtime/turnstile.js";
 import type { User, ThemeMode, PresentationMode } from "../../packages/contracts/index.js";
 import { registerProductFeedback } from "./product-feedback.js";
 
@@ -47,6 +51,7 @@ export async function createIdentityApp({
   encryptionKeyRing,
   oauthProviders,
   oauthExchanger,
+  turnstileVerifier,
 }: {
   db: Database;
   secret: string;
@@ -57,6 +62,7 @@ export async function createIdentityApp({
   encryptionKeyRing?: EncryptionKeyRing;
   oauthProviders?: ReadonlyMap<string, OAuthProviderConfig>;
   oauthExchanger?: OAuthCodeExchanger;
+  turnstileVerifier?: TurnstileVerifier;
 }) {
   const internalSecrets = [secret, ...previousSecrets].filter(Boolean);
   // shortcut: allow legacy unit-test fixtures passing short dummy `secret` in non-prod to derive a 64-hex dev fallback; production enforces full 32+ char entropy via validateServiceSecrets/createJwtKeyRingFromEnv.
@@ -120,7 +126,22 @@ export async function createIdentityApp({
   }
 
   const SENSITIVE_IDENTITY_ROUTE_RE =
-    /^\/v1\/(?:me\/(?:sessions|preferences|password)|auth\/token\/issue|admin\/accounts)(?:\/|$)/;
+    /^\/v1\/(?:me\/(?:sessions|preferences|password|mfa)|auth\/token\/issue|admin\/accounts)(?:\/|$)/;
+
+  function trustedClientIp(request: FastifyRequest): string {
+    const internalKey = request.headers["x-internal-key"];
+    const internalTrusted = constantTimeEqual(
+      typeof internalKey === "string" ? internalKey : undefined,
+      secret,
+    );
+    const clientIp = request.headers["x-client-ip"];
+    return internalTrusted &&
+      typeof clientIp === "string" &&
+      clientIp.length > 0 &&
+      clientIp.length <= 64
+      ? clientIp
+      : request.ip;
+  }
 
   authorizeRequests(app, internalSecrets as unknown as string, async (p, _requestId, authorizationHeader, request) => {
     const routePath = request?.routeOptions?.url ?? (request?.url ?? "").split("?")[0] ?? "";
@@ -172,10 +193,14 @@ export async function createIdentityApp({
   app.get("/v1/auth/assertion", async (request) => ({
     data: principalOf(request, internalSecrets),
   }));
-  const credentials = objectSchema({
-    email: stringSchema(254),
-    password: stringSchema(256, 10),
-  });
+  const credentials = objectSchema(
+    {
+      email: stringSchema(254),
+      password: stringSchema(256, 10),
+      totpCode: stringSchema(16),
+    },
+    ["email", "password"],
+  );
   app.get("/v1/admin/accounts", async (request) => {
     requireRole(principalOf(request, internalSecrets), "admin");
     return { data: await repository.accounts() };
@@ -214,6 +239,7 @@ export async function createIdentityApp({
       password: string;
       uiLocale?: string;
       dateOfBirth: string;
+      turnstileToken?: string;
     };
   }>(
     "/v1/auth/register",
@@ -229,25 +255,28 @@ export async function createIdentityApp({
               type: "string",
               pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
             },
+            turnstileToken: stringSchema(2048),
           },
           ["name", "email", "password", "dateOfBirth"],
         ),
       },
     },
     async (request, reply) => {
-      const internalKey = request.headers["x-internal-key"];
-      const internalTrusted = constantTimeEqual(
-        typeof internalKey === "string" ? internalKey : undefined,
-        secret,
-      );
-      const clientIp = request.headers["x-client-ip"];
-      const effectiveIp =
-        internalTrusted &&
-        typeof clientIp === "string" &&
-        clientIp.length > 0 &&
-        clientIp.length <= 64
-          ? clientIp
-          : request.ip;
+      const effectiveIp = trustedClientIp(request);
+      await assertTurnstileChallenge({
+        token: request.body.turnstileToken,
+        remoteIp: effectiveIp,
+        verifier: turnstileVerifier,
+      });
+      const registrationInput = {
+        name: request.body.name,
+        email: request.body.email,
+        password: request.body.password,
+        ...(request.body.uiLocale !== undefined
+          ? { uiLocale: request.body.uiLocale }
+          : {}),
+        dateOfBirth: request.body.dateOfBirth,
+      };
       const data = await handleIdempotentRequest(
         db,
         request,
@@ -255,34 +284,22 @@ export async function createIdentityApp({
         {
           userId: `register:${request.body.email.trim().toLowerCase()}`,
           scope: "POST:/v1/auth/register",
-          payload: request.body,
+          payload: registrationInput,
           statusCode: 201,
         },
-        () => repository.register(request.body, effectiveIp),
+        () => repository.register(registrationInput, effectiveIp),
       );
       if (!reply.statusCode || reply.statusCode === 200) void reply.status(201);
       return reply.send({ data });
     },
   );
-  app.post<{ Body: { email: string; password: string } }>(
+  app.post<{ Body: { email: string; password: string; totpCode?: string } }>(
     "/v1/auth/login",
     { schema: { body: credentials } },
     async (request) => {
-      const internalKey = request.headers["x-internal-key"];
-      const internalTrusted = constantTimeEqual(
-        typeof internalKey === "string" ? internalKey : undefined,
-        secret,
-      );
-      const clientIp = request.headers["x-client-ip"];
-      const effectiveIp =
-        internalTrusted &&
-        typeof clientIp === "string" &&
-        clientIp.length > 0 &&
-        clientIp.length <= 64
-          ? clientIp
-          : request.ip;
+      const effectiveIp = trustedClientIp(request);
       return {
-        data: await repository.login(request.body, effectiveIp),
+        data: await repository.login(request.body, effectiveIp, activeEncRing),
       };
     },
   );
@@ -428,6 +445,65 @@ export async function createIdentityApp({
     async (request) => {
       const p = principalOf(request, internalSecrets);
       const result = await repository.changePassword(p, request.body);
+      evictProofUsersForAccount(p.userId);
+      return { data: result };
+    },
+  );
+  app.post(
+    "/v1/me/mfa/totp/setup",
+    {
+      schema: {
+        body: {
+          type: ["object", "null"],
+          additionalProperties: false,
+          properties: {},
+          required: [],
+        },
+      },
+    },
+    async (request) => {
+      const p = principalOf(request, internalSecrets);
+      requireRole(p, "admin");
+      const result = await repository.setupTotp(p, activeEncRing);
+      evictProofUsersForAccount(p.userId);
+      return { data: result };
+    },
+  );
+  app.post<{ Body: { totpCode: string } }>(
+    "/v1/me/mfa/totp/enable",
+    {
+      schema: {
+        body: objectSchema({
+          totpCode: stringSchema(16),
+        }),
+      },
+    },
+    async (request) => {
+      const p = principalOf(request, internalSecrets);
+      requireRole(p, "admin");
+      const result = await repository.enableTotp(
+        p,
+        request.body.totpCode,
+        activeEncRing,
+      );
+      evictProofUsersForAccount(p.userId);
+      return { data: result };
+    },
+  );
+  app.post<{ Body: { currentPassword: string; totpCode: string } }>(
+    "/v1/me/mfa/totp/disable",
+    {
+      schema: {
+        body: objectSchema({
+          currentPassword: stringSchema(256, 1),
+          totpCode: stringSchema(16),
+        }),
+      },
+    },
+    async (request) => {
+      const p = principalOf(request, internalSecrets);
+      requireRole(p, "admin");
+      const result = await repository.disableTotp(p, request.body, activeEncRing);
       evictProofUsersForAccount(p.userId);
       return { data: result };
     },

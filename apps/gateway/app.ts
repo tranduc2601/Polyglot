@@ -25,6 +25,11 @@ import {
   createCorsOriginAllowlist,
   enforceEdgeCsrfAndCors,
 } from "../../packages/runtime/edge-security.js";
+import {
+  assertTurnstileChallenge,
+  isTurnstileEnabled,
+  type TurnstileVerifier,
+} from "../../packages/runtime/turnstile.js";
 import type { FastifyRequest } from "fastify";
 
 const ETAG_CACHEABLE_GET_RE =
@@ -88,6 +93,7 @@ export function createGatewayApp(options: {
   statusCacheTtlMs?: number;
   rateLimitStore?: RateLimitStore;
   redis?: RedisClient | null;
+  turnstileVerifier?: TurnstileVerifier;
 }) {
   const requireMetricsKey =
     options.internalMetricsAuth ??
@@ -681,6 +687,35 @@ export function createGatewayApp(options: {
       sessionProof?: SessionProof;
     };
   }
+  function isMaintenanceModeEnabled(): boolean {
+    const raw = process.env.POLYGLOT_MAINTENANCE_MODE?.trim().toLowerCase();
+    return raw === "true" || raw === "1";
+  }
+  app.addHook("preHandler", async (request, reply) => {
+    if (!isMaintenanceModeEnabled()) return;
+    const normPath = normalizePath(request.url);
+    if (!normPath.startsWith("/api/v1/") || normPath === "/api/v1/status") {
+      return;
+    }
+    const token = sessionToken(request.headers.cookie);
+    if (token) {
+      try {
+        const inspected = await inspect(token, request);
+        verifiedSessions.set(request, inspected);
+        if (inspected.principal.role === "admin") {
+          return;
+        }
+      } catch {
+      }
+    }
+    reply.header("retry-after", "60");
+    throw new AppError(
+      503,
+      "MAINTENANCE_MODE",
+      "Service is temporarily in maintenance mode.",
+      { retryAfterSeconds: 60 },
+    );
+  });
   const flags = createFeatureFlags();
   app.get("/api/v1/flags", async () => ({
     data: { flags: await flags.evaluateAll() },
@@ -875,6 +910,26 @@ export function createGatewayApp(options: {
       ["/auth/register", "/auth/login"].includes(canonicalPathname) &&
       request.method === "POST"
     ) {
+      if (canonicalPathname === "/auth/register" && isTurnstileEnabled()) {
+        const bodyObj =
+          request.body && typeof request.body === "object"
+            ? (request.body as Record<string, unknown>)
+            : null;
+        const tokenVal =
+          bodyObj && typeof bodyObj.turnstileToken === "string"
+            ? bodyObj.turnstileToken.trim()
+            : "";
+        if (!tokenVal) {
+          throw new AppError(403, "BOT_CHALLENGE_FAILED", "Bot verification failed. Please retry.");
+        }
+        if (options.turnstileVerifier) {
+          await assertTurnstileChallenge({
+            token: tokenVal,
+            remoteIp: request.ip,
+            verifier: options.turnstileVerifier,
+          });
+        }
+      }
       const response = await call(
         "identity",
         upstreamPath,

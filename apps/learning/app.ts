@@ -1044,6 +1044,23 @@ export async function createLearningApp({
   );
   app.post<{ Params: { code: string } }>(
     "/v1/admin/languages/:code/publish",
+    {
+      schema: {
+        params: objectSchema({
+          code: {
+            type: "string",
+            pattern: "^[a-z]{2,3}(-[A-Za-z]{2,8})?$",
+            maxLength: 20,
+          },
+        }),
+        body: {
+          type: ["object", "null"],
+          additionalProperties: false,
+          properties: {},
+          required: [],
+        },
+      },
+    },
     async (request) => {
       const principal = principalOf(request, secret);
       requireRole(principal, "admin");
