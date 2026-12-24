@@ -74,14 +74,14 @@ const Dashboard = lazy(() =>
   Promise.all([
     import("./learning-tools.css"),
     import("./media-controls.css"),
-    import("./study.js"),
+    import("./study/dashboard-page.js"),
   ]).then(([, , m]) => ({ default: m.Dashboard })),
 );
 const Catalog = lazy(() =>
   Promise.all([
     import("./learning-tools.css"),
     import("./media-controls.css"),
-    import("./study.js"),
+    import("./study/catalog-page.js"),
   ]).then(([, , m]) => ({ default: m.Catalog })),
 );
 const CoursePage = lazy(() =>
@@ -89,21 +89,21 @@ const CoursePage = lazy(() =>
     import("./learning-tools.css"),
     import("./exam-focus.css"),
     import("./media-controls.css"),
-    import("./study.js"),
+    import("./study/course-page.js"),
   ]).then(([, , , m]) => ({ default: m.CoursePage })),
 );
 const History = lazy(() =>
   Promise.all([
     import("./learning-tools.css"),
     import("./media-controls.css"),
-    import("./study.js"),
+    import("./study/history-page.js"),
   ]).then(([, , m]) => ({ default: m.History })),
 );
 const Settings = lazy(() =>
   Promise.all([
     import("./learning-tools.css"),
     import("./media-controls.css"),
-    import("./study.js"),
+    import("./study/settings-page.js"),
   ]).then(([, , m]) => ({ default: m.Settings })),
 );
 const DailyStudyPlan = lazy(() =>
