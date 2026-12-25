@@ -41,7 +41,7 @@ import { recordPetMissionEvent } from "../pet.js";
 import { recordImplicitRecommenderOutcome } from "../recommender.js";
 import type { createCourseCheckpointRepository } from "../checkpoint-repository.js";
 
-export interface AttemptRow {
+interface AttemptRow {
   id: string;
   user_id: string;
   lesson_id: string;
@@ -58,7 +58,7 @@ export interface AttemptRow {
   exam_integrity: ExamIntegrity | null;
 }
 
-export const digestAnswers = (answers: Record<string, string>) =>
+const digestAnswers = (answers: Record<string, string>) =>
   createHash("sha256")
     .update(
       JSON.stringify(
@@ -67,7 +67,7 @@ export const digestAnswers = (answers: Record<string, string>) =>
     )
     .digest("hex");
 
-export function requireOfferedChoices(
+function requireOfferedChoices(
   questions: ContentLesson["questions"],
   answers: Record<string, string>,
 ) {
@@ -86,7 +86,7 @@ export function requireOfferedChoices(
     );
 }
 
-export const attemptView = (row: AttemptRow) => ({
+const attemptView = (row: AttemptRow) => ({
   id: row.id,
   language: row.language,
   courseId: row.course_id,

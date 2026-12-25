@@ -12,13 +12,13 @@ export const INDEX_CACHE_FORMAT = 4;
 export const INDEX_CACHE_FILE = ".vault-index-v2.json";
 export const MAX_INDEX_CACHE_FILE_BYTES = 64 * 1024 * 1024;
 export const MAX_INDEX_CACHE_INFLATED_BYTES = 128 * 1024 * 1024;
-export const MAX_INDEX_CACHE_SECTIONS = 16;
+const MAX_INDEX_CACHE_SECTIONS = 16;
 export const VAULT_ID_RE = /^vault-[a-f0-9]{24}$/;
 export const VAULT_SOURCE_HASH_RE = /^[a-f0-9]{64}$/;
 
 export type VaultSkill = VaultResource["skillTags"][number];
 
-export type CompactItemTuple = [
+type CompactItemTuple = [
   string,
   string,
   number,

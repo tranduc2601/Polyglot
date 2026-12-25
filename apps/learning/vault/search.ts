@@ -44,12 +44,12 @@ const LANG_WORDS_MAP: Record<VaultResource["language"], readonly string[]> = {
   trilingual: ["trilingual", "english", "chinese", "vietnamese"],
 };
 
-export type CachedSearchResult = {
+type CachedSearchResult = {
   indices: Int32Array;
   facets: VaultPage["facets"];
 };
 
-export type CompiledQueryToken = {
+type CompiledQueryToken = {
   tok: string;
   isHan: boolean;
   stripped: string | null;
@@ -57,7 +57,7 @@ export type CompiledQueryToken = {
   allowSub: boolean;
 };
 
-export type TrigramVocabIndex = {
+type TrigramVocabIndex = {
   idByGram: Map<string, number>;
   offsets: Int32Array;
   pool: Int32Array;
