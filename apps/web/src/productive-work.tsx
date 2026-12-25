@@ -75,7 +75,7 @@ export function ProductiveTask({
   explanation: string;
   language: string;
 }) {
-  const { user, locale, t } = useApp(),
+  const { user, isGuest, locale, t } = useApp(),
     copy = unitCopy(locale);
   const writing = writingCopy(locale),
     shortWriting =
@@ -141,6 +141,11 @@ export function ProductiveTask({
     }
   }
   async function load(initial: boolean) {
+    if (isGuest) {
+      setLoading(false);
+      setLoadFailed(false);
+      return;
+    }
     setLoading(true);
     setLoadFailed(false);
     setError("");

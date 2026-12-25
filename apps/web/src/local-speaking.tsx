@@ -31,7 +31,7 @@ export function LocalSpeaking({
   explanation?: string;
   onTranscript?: (value: string) => void;
 }) {
-  const { user, locale, t } = useApp(),
+  const { user, isGuest, locale, t } = useApp(),
     copy = recordingCopy(locale);
   const scope = {
     owner: user.id,
@@ -156,6 +156,13 @@ export function LocalSpeaking({
   useEffect(() => {
     alive.current = true;
     void refresh();
+    if (isGuest) {
+      return () => {
+        alive.current = false;
+        discard.current = true;
+        release();
+      };
+    }
     const controller = new AbortController();
     feedbackController.current = controller;
     void api<{

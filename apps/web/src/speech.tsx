@@ -59,9 +59,9 @@ export async function pcmWav(blob: Blob, startSeconds = 0) {
   }
 }
 export function SpeechPractice({ lessonId }: { lessonId: string }) {
-  const { t } = useApp();
+  const { t, isGuest } = useApp();
   const capabilities = useData<{ speech: { available: boolean } }>(
-    "/capabilities",
+    isGuest ? "" : "/capabilities",
   );
   const [consent, setConsent] = useState(false),
     [recording, setRecording] = useState(false),

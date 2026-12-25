@@ -160,11 +160,19 @@ function installStaticWebHandler(
   gateway: FastifyInstance,
   webRoot: string,
   securityHeaders: ReadonlyArray<readonly [string, string]>,
+  env: NodeJS.ProcessEnv = process.env,
 ): boolean {
   const indexPath = join(webRoot, "index.html");
   if (!existsSync(indexPath)) return false;
   const realWebRoot = realpathSync(webRoot);
   const indexBuffer = readFileSync(indexPath);
+  const rawAudioDir = env.POLYGLOT_AUDIO_DIR?.trim() || resolve("apps/web/public/audio");
+  const rawCompressedAudioDir =
+    env.POLYGLOT_COMPRESSED_AUDIO_DIR?.trim() || resolve("apps/web/public/audio-compressed");
+  const realAudioRoot = existsSync(rawAudioDir) ? realpathSync(rawAudioDir) : null;
+  const realCompressedAudioRoot = existsSync(rawCompressedAudioDir)
+    ? realpathSync(rawCompressedAudioDir)
+    : null;
 
   const applySecurityHeaders = (reply: import("fastify").FastifyReply) => {
     for (let i = 0; i < securityHeaders.length; i++) {
@@ -223,34 +231,64 @@ function installStaticWebHandler(
       return sendIndex();
     }
 
-    const relPath = decodedPath.replace(/^\/+/, "");
-    const candidate = resolve(realWebRoot, relPath);
-    if (candidate !== realWebRoot && candidate.startsWith(`${realWebRoot}${sep}`)) {
+    const tryServeFromRoot = async (baseRoot: string, relativeSubpath: string) => {
+      const candidate = resolve(baseRoot, relativeSubpath);
+      if (candidate === baseRoot || !candidate.startsWith(`${baseRoot}${sep}`)) return false;
       try {
         const realCandidate = await realpath(candidate);
-        if (realCandidate.startsWith(`${realWebRoot}${sep}`)) {
-          const fileStat = await stat(realCandidate);
-          if (fileStat.isFile()) {
-            const ext = extname(realCandidate).toLowerCase();
-            reply.header(
-              "content-type",
-              STATIC_MIME_TYPES[ext] ?? "application/octet-stream",
-            );
-            if (IMMUTABLE_PREFIXES.some((p) => decodedPath.startsWith(p))) {
-              reply.header("cache-control", "public, max-age=31536000, immutable");
-              reply.header("cdn-cache-control", "public, max-age=31536000, immutable");
-            } else if (decodedPath === "/sw.js") {
-              reply.header("cache-control", "no-cache, must-revalidate");
-              reply.header("cdn-cache-control", "no-store");
-            } else {
-              reply.header("cache-control", "public, max-age=3600");
-            }
-            reply.header("content-length", String(fileStat.size));
-            if (request.method === "HEAD") return reply.status(200).send();
-            return reply.status(200).send(createReadStream(realCandidate));
-          }
+        if (!realCandidate.startsWith(`${baseRoot}${sep}`)) return false;
+        const fileStat = await stat(realCandidate);
+        if (!fileStat.isFile()) return false;
+        const ext = extname(realCandidate).toLowerCase();
+        reply.header(
+          "content-type",
+          STATIC_MIME_TYPES[ext] ?? "application/octet-stream",
+        );
+        if (
+          decodedPath === "/audio/manifest.json" ||
+          decodedPath === "/audio-compressed/audio-compressed-manifest.json"
+        ) {
+          reply.header("cache-control", "no-cache");
+        } else if (
+          IMMUTABLE_PREFIXES.some((p) => decodedPath.startsWith(p)) ||
+          decodedPath.startsWith("/audio/") ||
+          decodedPath.startsWith("/audio-compressed/")
+        ) {
+          reply.header("cache-control", "public, max-age=31536000, immutable");
+          reply.header("cdn-cache-control", "public, max-age=31536000, immutable");
+        } else if (decodedPath === "/sw.js") {
+          reply.header("cache-control", "no-cache, must-revalidate");
+          reply.header("cdn-cache-control", "no-store");
+        } else {
+          reply.header("cache-control", "public, max-age=3600");
         }
+        reply.header("content-length", String(fileStat.size));
+        if (request.method === "HEAD") {
+          void reply.status(200).send();
+        } else {
+          void reply.status(200).send(createReadStream(realCandidate));
+        }
+        return true;
       } catch {
+        return false;
+      }
+    };
+
+    const relPath = decodedPath.replace(/^\/+/, "");
+    if (await tryServeFromRoot(realWebRoot, relPath)) return reply;
+    if (realAudioRoot && decodedPath.startsWith("/audio/")) {
+      if (await tryServeFromRoot(realAudioRoot, decodedPath.slice("/audio/".length))) {
+        return reply;
+      }
+    }
+    if (realCompressedAudioRoot && decodedPath.startsWith("/audio-compressed/")) {
+      if (
+        await tryServeFromRoot(
+          realCompressedAudioRoot,
+          decodedPath.slice("/audio-compressed/".length),
+        )
+      ) {
+        return reply;
       }
     }
 
@@ -519,6 +557,7 @@ export async function startCombinedServer(
             gatewayApp,
             webDir,
             Object.entries(buildSecurityHeaders({ env })),
+            env,
           )
         : false;
 
