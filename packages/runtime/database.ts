@@ -596,8 +596,16 @@ export async function openDatabase(options: {
           await tx.query("SET LOCAL statement_timeout = '120000'");
           await tx.query("SET LOCAL lock_timeout = '15000'");
         }
-        await tx.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
-          version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+        const hasMigrationsTable =
+          (
+            await tx.query(
+              "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='schema_migrations'",
+            )
+          ).rows.length > 0;
+        if (!hasMigrationsTable) {
+          await tx.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+            version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+        }
         const prior = (
           await tx.query<{ checksum: string }>(
             "SELECT checksum FROM schema_migrations WHERE version=$1",

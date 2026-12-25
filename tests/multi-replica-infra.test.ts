@@ -35,7 +35,7 @@ function parsePgBouncerIni(raw: string): ParsedPgBouncerIni {
       pgbouncer[key] = val;
     } else if (section === "databases") {
       const poolMatch = /\bpool_size=(\d+)/.exec(val);
-      const reserveMatch = /\breserve_pool_size=(\d+)/.exec(val);
+      const reserveMatch = /\breserve_pool=(\d+)/.exec(val);
       databases[key] = {
         name: key,
         poolSize: poolMatch ? Number(poolMatch[1]) : 0,

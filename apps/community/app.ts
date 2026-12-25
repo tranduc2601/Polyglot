@@ -21,7 +21,10 @@ import {
   type RealtimeFanoutAdapter,
 } from "../../packages/runtime/realtime-webhooks.js";
 import type { RedisClient } from "../../packages/runtime/redis.js";
-import { createFeatureFlags } from "../../packages/runtime/feature-flags.js";
+import {
+  createFeatureFlags,
+  migrateFeatureFlags,
+} from "../../packages/runtime/feature-flags.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
   createCommunityMediaStore,
@@ -57,6 +60,7 @@ export async function createCommunityApp({
     app = createService("community", db, 262144, { internalSecret: secret }),
     featureFlags = createFeatureFlags({ db }),
     realtimeHub = createRealtimeHub(adapter ? { adapter } : {});
+  await migrateFeatureFlags(db);
   app.addHook("onClose", async () => {
     await realtimeHub.close();
   });

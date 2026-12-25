@@ -53,6 +53,9 @@ BEGIN
   EXECUTE format('REVOKE CREATE ON SCHEMA public FROM %I', v_app_role);
   EXECUTE format('GRANT USAGE ON SCHEMA public TO %I', v_app_role);
   EXECUTE format('GRANT USAGE, CREATE ON SCHEMA public TO %I', v_migrator_role);
+  EXECUTE format('ALTER ROLE %I SET statement_timeout = ''10s''', v_app_role);
+  EXECUTE format('ALTER ROLE %I SET lock_timeout = ''5s''', v_app_role);
+  EXECUTE format('ALTER ROLE %I SET idle_in_transaction_session_timeout = ''15s''', v_app_role);
   EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO polyglot_app', v_migrator_role);
   EXECUTE format('ALTER DEFAULT PRIVILEGES FOR ROLE %I IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO polyglot_app', v_migrator_role);
 END
