@@ -42,6 +42,8 @@ export function GlobalAssistant({
   useEffect(() => {
     setScope(routeScope(path));
     setError("");
+  }, [path]);
+  useEffect(() => {
     setExplanation(locale);
   }, [path, locale]);
   useEffect(() => {

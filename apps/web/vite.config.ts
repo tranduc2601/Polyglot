@@ -4,7 +4,10 @@ import { fileURLToPath } from "node:url";
 import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
+import {
+  buildSecurityHeaders,
+  isTurnstileCspEnabled,
+} from "../../packages/runtime/security-headers.js";
 
 const PUBLIC_ROOT = fileURLToPath(new URL("./public", import.meta.url));
 const DIST_WEB_ROOT = fileURLToPath(new URL("../../dist/web", import.meta.url));
@@ -65,11 +68,15 @@ const inlineScripts = [...readFileSync(new URL("./index.html", import.meta.url),
   })
   .map(match => match[2]!);
 const scriptSrcHashes = inlineScripts.map(script => `'sha256-${createHash("sha256").update(script).digest("base64")}'`).join(" ");
+const runtimeSecurityHeaders = buildSecurityHeaders({
+  turnstile:
+    isTurnstileCspEnabled() || Boolean(process.env.VITE_TURNSTILE_SITE_KEY?.trim()),
+});
 const previewHeaders = {
-  ...SECURITY_HEADERS,
+  ...runtimeSecurityHeaders,
   "content-security-policy": scriptSrcHashes
-    ? SECURITY_HEADERS["content-security-policy"].replace("script-src 'self'", `script-src 'self' ${scriptSrcHashes}`)
-    : SECURITY_HEADERS["content-security-policy"],
+    ? runtimeSecurityHeaders["content-security-policy"].replace("script-src 'self'", `script-src 'self' ${scriptSrcHashes}`)
+    : runtimeSecurityHeaders["content-security-policy"],
 };
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
@@ -80,8 +87,8 @@ export default defineConfig({
   plugins: [react(), copyStaticPublicExceptAudio()],
   server: {
     headers: {
-      ...SECURITY_HEADERS,
-      "content-security-policy": SECURITY_HEADERS["content-security-policy"].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("connect-src 'self'", "connect-src 'self' ws://localhost:* ws://127.0.0.1:*"),
+      ...runtimeSecurityHeaders,
+      "content-security-policy": runtimeSecurityHeaders["content-security-policy"].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("connect-src 'self'", "connect-src 'self' ws://localhost:* ws://127.0.0.1:*"),
     },
     port: 5173,
     strictPort: true,

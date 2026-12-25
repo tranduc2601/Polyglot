@@ -12,7 +12,7 @@ import {
   type SessionProof,
 } from "../../packages/runtime/security.js";
 import type { User } from "../../packages/contracts/index.js";
-import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
+import { buildSecurityHeaders } from "../../packages/runtime/security-headers.js";
 import { installGatewayShield, normalizePath } from "./shield.js";
 import { RedisRateLimitStore, type RateLimitStore } from "../../packages/runtime/rate-limit.js";
 import type { RedisClient } from "../../packages/runtime/redis.js";
@@ -36,7 +36,6 @@ const ETAG_CACHEABLE_GET_RE =
   /^\/api\/v1\/(?:courses|capabilities|tutor\/product-help|lessons\/search)(?:$|\?)/;
 const PUBLIC_CACHEABLE_CONTROL_RE =
   /^\/api\/v1\/(?:courses|tutor\/product-help|lessons\/search)(?:$|\?)/;
-const SECURITY_HEADER_ENTRIES = Object.entries(SECURITY_HEADERS);
 const EMPTY_RETRY_STATUSES: ReadonlySet<number> = new Set();
 const STRIPPED_SSE_HEADERS: ReadonlySet<string> = new Set([
   "content-length",
@@ -95,6 +94,7 @@ export function createGatewayApp(options: {
   redis?: RedisClient | null;
   turnstileVerifier?: TurnstileVerifier;
 }) {
+  const securityHeaderEntries = Object.entries(buildSecurityHeaders());
   const requireMetricsKey =
     options.internalMetricsAuth ??
     (process.env.NODE_ENV === "production" ||
@@ -159,8 +159,8 @@ export function createGatewayApp(options: {
     { principal: Principal; user: User; sessionProof?: SessionProof }
   >();
   app.addHook("onRequest", async (request, reply) => {
-    for (let i = 0; i < SECURITY_HEADER_ENTRIES.length; i++) {
-      const entry = SECURITY_HEADER_ENTRIES[i]!;
+    for (let i = 0; i < securityHeaderEntries.length; i++) {
+      const entry = securityHeaderEntries[i]!;
       reply.header(entry[0], entry[1]);
     }
     reply.header("cache-control", "no-store");
@@ -566,8 +566,8 @@ export function createGatewayApp(options: {
         return { handled: true };
       }
       const sseHeaders: Record<string, string | number | string[]> = {};
-      for (let i = 0; i < SECURITY_HEADER_ENTRIES.length; i++) {
-        const entry = SECURITY_HEADER_ENTRIES[i]!;
+      for (let i = 0; i < securityHeaderEntries.length; i++) {
+        const entry = securityHeaderEntries[i]!;
         sseHeaders[entry[0]] = entry[1];
       }
       for (const [k, v] of Object.entries(reply.getHeaders())) {

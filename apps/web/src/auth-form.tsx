@@ -51,7 +51,6 @@ export function getAuthFieldInvalidState(
   };
 }
 
-// Preserve non-sensitive draft across Basic/Cinematic presentation switches (never retain plaintext password)
 let authDraft = {
   register: false,
   name: "",
@@ -113,6 +112,143 @@ export function getAuthSubmitValidationError({
     return "INVALID_BIRTH_DATE";
   }
   return null;
+}
+
+export const TURNSTILE_SCRIPT_URL =
+  "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+export interface TurnstileApi {
+  render: (
+    el: HTMLElement,
+    opts: {
+      sitekey: string;
+      callback: (token: string) => void;
+      "expired-callback"?: () => void;
+      "error-callback"?: () => void;
+    },
+  ) => string;
+  remove?: (id: string) => void;
+}
+
+type TurnstileWindow = {
+  turnstile?: TurnstileApi;
+};
+
+type TurnstileScriptLike = {
+  src: string;
+  async: boolean;
+  defer: boolean;
+  addEventListener: (
+    event: "load" | "error",
+    handler: () => void,
+    options?: { once?: boolean },
+  ) => void;
+};
+
+type TurnstileDocumentLike = {
+  head?: { appendChild: (node: unknown) => unknown } | null;
+  documentElement?: { appendChild: (node: unknown) => unknown } | null;
+  querySelector?: (selector: string) => TurnstileScriptLike | null;
+  createElement: (tag: string) => TurnstileScriptLike;
+};
+
+const turnstileLoadPromises = new WeakMap<object, Promise<TurnstileApi | null>>();
+
+export function ensureTurnstileScript(
+  doc: TurnstileDocumentLike,
+  win: TurnstileWindow,
+): Promise<TurnstileApi | null> {
+  if (win.turnstile) return Promise.resolve(win.turnstile);
+  const existingPromise = turnstileLoadPromises.get(doc);
+  if (existingPromise) return existingPromise;
+  const loader = new Promise<TurnstileApi | null>((resolve) => {
+    const onLoad = () => {
+      if (win.turnstile) {
+        resolve(win.turnstile);
+      } else {
+        turnstileLoadPromises.delete(doc);
+        resolve(null);
+      }
+    };
+    const onError = () => {
+      turnstileLoadPromises.delete(doc);
+      resolve(null);
+    };
+    const existingTag = doc.querySelector?.(
+      `script[src="${TURNSTILE_SCRIPT_URL}"]`,
+    );
+    if (existingTag) {
+      existingTag.addEventListener("load", onLoad, { once: true });
+      existingTag.addEventListener("error", onError, { once: true });
+      return;
+    }
+    const parent = doc.head ?? doc.documentElement;
+    if (!parent) {
+      turnstileLoadPromises.delete(doc);
+      resolve(null);
+      return;
+    }
+    const scriptEl = doc.createElement("script");
+    scriptEl.src = TURNSTILE_SCRIPT_URL;
+    scriptEl.async = true;
+    scriptEl.defer = true;
+    scriptEl.addEventListener("load", onLoad, { once: true });
+    scriptEl.addEventListener("error", onError, { once: true });
+    parent.appendChild(scriptEl);
+  });
+  turnstileLoadPromises.set(doc, loader);
+  return loader;
+}
+
+export function mountTurnstileWidget(params: {
+  siteKey: string;
+  container: HTMLElement | null;
+  onToken: (token: string) => void;
+  win?: TurnstileWindow;
+  doc?: TurnstileDocumentLike;
+}): () => void {
+  const key = params.siteKey.trim();
+  if (!key || !params.container) return () => {};
+  const targetWin =
+    params.win ??
+    (typeof window !== "undefined" ? (window as unknown as TurnstileWindow) : undefined);
+  const targetDoc =
+    params.doc ??
+    (typeof document !== "undefined"
+      ? (document as unknown as TurnstileDocumentLike)
+      : undefined);
+  if (!targetWin || !targetDoc) return () => {};
+  let disposed = false;
+  let widgetId: string | null = null;
+  let activeApi: TurnstileApi | null = null;
+  const renderWith = (api: TurnstileApi | null) => {
+    if (disposed || !api || !params.container) return;
+    activeApi = api;
+    widgetId = api.render(params.container, {
+      sitekey: key,
+      callback: (token) => {
+        if (!disposed) params.onToken(token);
+      },
+      "expired-callback": () => {
+        if (!disposed) params.onToken("");
+      },
+      "error-callback": () => {
+        if (!disposed) params.onToken("");
+      },
+    });
+  };
+  if (targetWin.turnstile) {
+    renderWith(targetWin.turnstile);
+  } else {
+    void ensureTurnstileScript(targetDoc, targetWin).then(renderWith);
+  }
+  return () => {
+    disposed = true;
+    if (activeApi && widgetId !== null) {
+      activeApi.remove?.(widgetId);
+      widgetId = null;
+    }
+  };
 }
 
 export function resolveTurnstileSiteKey(override?: string): string {
@@ -184,34 +320,12 @@ export function Auth({
     }
   }, [register, mfaRequired]);
   useEffect(() => {
-    if (!register || !activeTurnstileSiteKey || typeof window === "undefined") return;
-    const apiTurnstile = (
-      window as Window & {
-        turnstile?: {
-          render: (
-            el: HTMLElement,
-            opts: {
-              sitekey: string;
-              callback: (token: string) => void;
-              "expired-callback"?: () => void;
-              "error-callback"?: () => void;
-            },
-          ) => string;
-          remove?: (id: string) => void;
-        };
-      }
-    ).turnstile;
-    const container = turnstileRef.current;
-    if (!apiTurnstile || !container) return;
-    const widgetId = apiTurnstile.render(container, {
-      sitekey: activeTurnstileSiteKey,
-      callback: (token) => setTurnstileToken(token),
-      "expired-callback": () => setTurnstileToken(""),
-      "error-callback": () => setTurnstileToken(""),
+    if (!register || !activeTurnstileSiteKey) return;
+    return mountTurnstileWidget({
+      siteKey: activeTurnstileSiteKey,
+      container: turnstileRef.current,
+      onToken: setTurnstileToken,
     });
-    return () => {
-      apiTurnstile.remove?.(widgetId);
-    };
   }, [register, activeTurnstileSiteKey]);
 
   const scheduleMismatchCheck = (
