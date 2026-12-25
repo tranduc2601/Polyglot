@@ -45,6 +45,45 @@ export function cacheEarthImage(name: string, image: unknown): void {
   }
 }
 
+export type CinematicEarthVariant = "home" | "catalog" | "course" | "general" | "auth";
+
+export interface CinematicEarthFraming {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+}
+
+export function getCinematicEarthFraming(
+  aspect: number,
+  variant: CinematicEarthVariant = "home",
+): CinematicEarthFraming {
+  if (variant === "auth") {
+    if (aspect > 1) {
+      return {
+        x: Math.min(aspect * 2.05, 3.6),
+        y: -0.45,
+        z: -1.1,
+        scale: 1.48,
+      };
+    }
+    return {
+      x: 0,
+      y: 0.4,
+      z: -2.4,
+      scale: Math.max(1.06, aspect * 1.26),
+    };
+  }
+  const xOffset = aspect > 1 ? Math.min(aspect * 0.45, 0.9) : 0;
+  const yOffset = aspect > 1 ? -0.35 : -0.2;
+  return {
+    x: xOffset,
+    y: yOffset,
+    z: -4.4,
+    scale: aspect < 0.85 ? Math.max(0.92, aspect * 1.18) : 1.24,
+  };
+}
+
 export function createCinematicEarth(scene: Scene, invalidate: () => void) {
   const group = new Group();
   group.name = "cinematic-earth";
@@ -274,13 +313,23 @@ export function createCinematicEarth(scene: Scene, invalidate: () => void) {
     );
   };
   syncThemeLighting();
+  let lastAspect = 1.6;
+  let activeVariant: CinematicEarthVariant = "home";
+  const applyFraming = (aspect: number, variant: CinematicEarthVariant) => {
+    lastAspect = aspect;
+    activeVariant = variant;
+    const f = getCinematicEarthFraming(aspect, variant);
+    group.position.set(f.x, f.y, f.z);
+    group.scale.setScalar(f.scale);
+  };
   return {
     textures,
-    resize(aspect: number) {
-      const xOffset = aspect > 1 ? Math.min(aspect * 0.45, 0.9) : 0;
-      const yOffset = aspect > 1 ? -0.35 : -0.2;
-      group.position.set(xOffset, yOffset, -4.4);
-      group.scale.setScalar(aspect < 0.85 ? Math.max(0.92, aspect * 1.18) : 1.24);
+    resize(aspect: number, variant: CinematicEarthVariant = activeVariant) {
+      applyFraming(aspect, variant);
+    },
+    setVariant(variant: CinematicEarthVariant) {
+      applyFraming(lastAspect, variant);
+      invalidate();
     },
     update(elapsed: number) {
       syncThemeLighting();

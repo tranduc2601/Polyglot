@@ -14,10 +14,47 @@ import { createSceneLoop } from "./scene-loop.js";
 import { disposeScene } from "./dispose-scene.js";
 import { detectWebGLSupport } from "./presentation.js";
 import { createStarTexture, createStarMaterial, STAR_COLORS } from "./scene-particles.js";
-import { createCinematicEarth } from "./cinematic-earth.js";
+import { createCinematicEarth, type CinematicEarthVariant } from "./cinematic-earth.js";
+
+export type CinematicSceneVariant = CinematicEarthVariant;
+
+export interface CinematicCameraFraming {
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  lookAtX: number;
+  lookAtY: number;
+  parallaxX: number;
+  parallaxY: number;
+}
+
+export function getCinematicCameraFraming(
+  variant: CinematicSceneVariant,
+): CinematicCameraFraming {
+  if (variant === "auth") {
+    return {
+      baseX: -0.55,
+      baseY: 0.15,
+      baseZ: 17.6,
+      lookAtX: 1.75,
+      lookAtY: -0.2,
+      parallaxX: 0.85,
+      parallaxY: 0.55,
+    };
+  }
+  return {
+    baseX: 0,
+    baseY: 0,
+    baseZ: 24,
+    lookAtX: 0,
+    lookAtY: 0,
+    parallaxX: 1.5,
+    parallaxY: 1.0,
+  };
+}
 
 interface CinematicSceneProps {
-  variant?: "home" | "catalog" | "course" | "general";
+  variant?: CinematicSceneVariant;
   interactive?: boolean;
   staticMode?: boolean;
 }
@@ -33,13 +70,18 @@ export function CinematicScene({
   const [recoveryKey, setRecoveryKey] = useState(0);
   const interactiveRef = useRef(interactive);
   const staticModeRef = useRef(staticMode);
+  const variantRef = useRef<CinematicSceneVariant>(variant);
+  const earthRef = useRef<ReturnType<typeof createCinematicEarth> | null>(null);
   const loopRef = useRef<ReturnType<typeof createSceneLoop> | null>(null);
 
   useEffect(() => {
     interactiveRef.current = interactive;
     staticModeRef.current = staticMode;
+    variantRef.current = variant;
+    earthRef.current?.setVariant(variant);
     loopRef.current?.setStatic(staticMode);
-  }, [interactive, staticMode]);
+    loopRef.current?.invalidate();
+  }, [interactive, staticMode, variant]);
 
   useEffect(() => {
     if (!detectWebGLSupport()) {
@@ -56,8 +98,13 @@ export function CinematicScene({
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
 
+    const initialCameraFraming = getCinematicCameraFraming(variantRef.current);
     const camera = new PerspectiveCamera(50, width / height, 0.1, 1000);
-    camera.position.z = 24;
+    camera.position.set(
+      initialCameraFraming.baseX,
+      initialCameraFraming.baseY,
+      initialCameraFraming.baseZ,
+    );
 
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     let renderer: WebGLRenderer | null = null;
@@ -177,7 +224,8 @@ export function CinematicScene({
     const dustParticles = new Points(dustGeometry, dustMaterial);
     scene.add(dustParticles);
     const earth = createCinematicEarth(scene, () => loop.invalidate());
-    earth.resize(width / height);
+    earthRef.current = earth;
+    earth.resize(width / height, variantRef.current);
 
     // Interactive pointer parallax
     let mouseX = 0;
@@ -200,7 +248,7 @@ export function CinematicScene({
         const h = entry.contentRect.height || window.innerHeight;
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        earth.resize(w / h);
+        earth.resize(w / h, variantRef.current);
         renderer?.setSize(w, h);
         loop.invalidate();
       }
@@ -246,10 +294,14 @@ export function CinematicScene({
       dustParticles.position.y = Math.sin(currentElapsed * 0.6) * 0.45;
       earth.update(currentElapsed);
 
-      // Camera parallax
-      camera.position.x = mouseX * 1.5;
-      camera.position.y = -mouseY * 1.0;
-      camera.lookAt(0, 0, 0);
+      const camTarget = getCinematicCameraFraming(variantRef.current);
+      const camLerp = reducedMotion ? 1 : 1 - Math.exp(-4.2 * delta);
+      const nextX = camTarget.baseX + mouseX * camTarget.parallaxX;
+      const nextY = camTarget.baseY - mouseY * camTarget.parallaxY;
+      camera.position.x += (nextX - camera.position.x) * camLerp;
+      camera.position.y += (nextY - camera.position.y) * camLerp;
+      camera.position.z += (camTarget.baseZ - camera.position.z) * camLerp;
+      camera.lookAt(camTarget.lookAtX, camTarget.lookAtY, 0);
 
       renderer?.render(scene, camera);
     };
@@ -279,6 +331,7 @@ export function CinematicScene({
       domElement.removeEventListener("webglcontextlost", handleContextLost);
       domElement.removeEventListener("webglcontextrestored", handleContextRestored);
 
+      earthRef.current = null;
       earth.dispose();
       disposeScene(scene, [starTexture, ...earth.textures]);
 

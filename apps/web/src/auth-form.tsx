@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import type { Locale, User } from "../../../packages/contracts/index.js";
+import type { Locale, PresentationMode, User } from "../../../packages/contracts/index.js";
 import { getBirthDateBounds, isValidBirthDate } from "../../../packages/contracts/age.js";
 import { errorMessage } from "../../../packages/contracts/errors.js";
 import {
@@ -259,18 +259,139 @@ export function resolveTurnstileSiteKey(override?: string): string {
     : "";
 }
 
+const AUTH_EXPERIENCE_COPY: Record<
+  Locale,
+  {
+    chip: string;
+    curriculumTitle: string;
+    curriculumBody: string;
+    memoryTitle: string;
+    memoryBody: string;
+    guestTitle: string;
+    guestBody: string;
+    guestCta: string;
+  }
+> = {
+  vi: {
+    chip: "Học thuật ba ngôn ngữ · Không gian 3D & Sổ tay 2D",
+    curriculumTitle: "Giáo trình EN · ZH · VI",
+    curriculumBody: "Lộ trình từ A0 đến C2 và HSK 1–9 với âm thanh bản ngữ cùng luyện viết nét.",
+    memoryTitle: "Trí nhớ thích ứng FSRS-5",
+    memoryBody: "Tự động lên lịch ôn tập đúng thời điểm sắp quên cho từng mục từ và ngữ pháp.",
+    guestTitle: "Trải nghiệm trước khi tạo tài khoản",
+    guestBody: "Khám phá không gian học tập và giáo trình mẫu ngay lập tức.",
+    guestCta: "Trải nghiệm không cần đăng nhập",
+  },
+  en: {
+    chip: "Trilingual Mastery · 3D Orbit & 2D Folio",
+    curriculumTitle: "EN · ZH · VI Curriculum",
+    curriculumBody: "Structured CEFR A0–C2 and HSK 1–9 paths with native audio and stroke practice.",
+    memoryTitle: "FSRS-5 Adaptive Memory",
+    memoryBody: "Schedules spaced reviews right before forgetting across vocabulary and grammar.",
+    guestTitle: "Try before creating an account",
+    guestBody: "Explore the learning space and preview core lessons right away.",
+    guestCta: "Continue without signing in",
+  },
+  zh: {
+    chip: "三语精进 · 3D星轨与2D手账",
+    curriculumTitle: "英 · 中 · 越三语课程",
+    curriculumBody: "覆盖 CEFR A0–C2 与 HSK 1–9 阶梯路线，配备母语音频与笔顺书写训练。",
+    memoryTitle: "FSRS-5 自适应记忆",
+    memoryBody: "在遗忘临界点精准安排复习，巩固词汇、句型与听读表达。",
+    guestTitle: "注册前先免费体验",
+    guestBody: "立即浏览学习空间与核心课程示例。",
+    guestCta: "暂不登录体验",
+  },
+};
+
+export function AuthShowcase({
+  locale,
+  presentationMode = "basic",
+  onTryGuest,
+}: {
+  locale: Locale;
+  presentationMode?: PresentationMode;
+  onTryGuest?: () => void;
+}) {
+  const t = translator(locale);
+  const copy = AUTH_EXPERIENCE_COPY[locale];
+  return (
+    <div className="auth-story" data-showcase-mode={presentationMode}>
+      <div className="auth-glass-chip">
+        <AppIcon name="globe" size={14} tone="cyan" />
+        <span>{copy.chip}</span>
+      </div>
+      <div className="auth-story-editorial">
+        <a className="wordmark" href="#home">
+          polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
+        </a>
+        <h1>{t("welcome")}</h1>
+        <p>{t("intro")}</p>
+        <div className="language-print">
+          <span>Hello.</span>
+          <span>你好。</span>
+          <span>Xin chào.</span>
+        </div>
+      </div>
+      <div className="auth-showcase-grid">
+        <article className="auth-showcase-card">
+          <div className="auth-showcase-card-head">
+            <AppIcon name="book" size={15} tone="cyan" />
+            <span>{copy.curriculumTitle}</span>
+          </div>
+          <p>{copy.curriculumBody}</p>
+        </article>
+        <article className="auth-showcase-card">
+          <div className="auth-showcase-card-head">
+            <AppIcon name="sparkles" size={15} tone="rose" />
+            <span>{copy.memoryTitle}</span>
+          </div>
+          <p>{copy.memoryBody}</p>
+        </article>
+        <article className="auth-showcase-card auth-showcase-card-wide">
+          <div>
+            <div className="auth-showcase-card-head">
+              <AppIcon name="compass" size={15} tone="emerald" />
+              <span>{copy.guestTitle}</span>
+            </div>
+            <p>{copy.guestBody}</p>
+          </div>
+          {onTryGuest && (
+            <button
+              type="button"
+              className="auth-guest-cta-btn"
+              data-testid="auth-guest-cta"
+              onClick={onTryGuest}
+            >
+              <span>{copy.guestCta}</span>
+              <AppIcon name="arrow-right" size={15} />
+            </button>
+          )}
+        </article>
+      </div>
+      <small>ENGLISH · 中文 · TIẾNG VIỆT</small>
+    </div>
+  );
+}
+
 export function Auth({
   locale,
   onUser,
   initialRegister,
   initialMfaRequired,
   turnstileSiteKey,
+  presentationMode = "basic",
+  onModeChange,
+  onTryGuest,
 }: {
   locale: Locale;
   onUser: (u: User) => void;
   initialRegister?: boolean;
   initialMfaRequired?: boolean;
   turnstileSiteKey?: string;
+  presentationMode?: PresentationMode;
+  onModeChange?: (isRegister: boolean) => void;
+  onTryGuest?: () => void;
 }) {
   const t = translator(locale);
   const errorId = useId();
@@ -292,7 +413,9 @@ export function Auth({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [confirmBlurred, setConfirmBlurred] = useState(false);
   const [confirmMismatchReady, setConfirmMismatchReady] = useState(false);
+  const [flipDirection, setFlipDirection] = useState<"forward" | "backward" | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mfaInputRef = useRef<HTMLInputElement | null>(null);
   const turnstileRef = useRef<HTMLDivElement | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -312,8 +435,26 @@ export function Auth({
       confirmTimerRef.current = null;
     }
   };
+  const clearFlipTimer = () => {
+    if (flipTimerRef.current !== null) {
+      clearTimeout(flipTimerRef.current);
+      flipTimerRef.current = null;
+    }
+  };
 
-  useEffect(() => clearConfirmTimer, []);
+  useEffect(
+    () => () => {
+      clearConfirmTimer();
+      clearFlipTimer();
+    },
+    [],
+  );
+  useEffect(() => {
+    if (typeof initialRegister === "boolean" && initialRegister !== register) {
+      authDraft.register = initialRegister;
+      setRegister(initialRegister);
+    }
+  }, [initialRegister]);
   useEffect(() => {
     if (!register && mfaRequired) {
       mfaInputRef.current?.focus();
@@ -381,7 +522,16 @@ export function Auth({
   };
 
   const switchMode = (nextRegister: boolean) => {
+    const changed = nextRegister !== register;
     clearConfirmTimer();
+    if (changed) {
+      clearFlipTimer();
+      setFlipDirection(nextRegister ? "forward" : "backward");
+      flipTimerRef.current = setTimeout(() => {
+        flipTimerRef.current = null;
+        setFlipDirection(null);
+      }, 560);
+    }
     updateField("register", nextRegister);
     setConfirmPassword("");
     setShowPassword(false);
@@ -395,11 +545,12 @@ export function Auth({
     setTurnstileToken("");
     setFieldError(null);
     setError("");
+    if (changed) onModeChange?.(nextRegister);
   };
 
   return (
-    <div className="auth-form auth-card-liquid">
-      <AuthAmbientBackdrop />
+    <div className="auth-form auth-card-liquid" data-auth-presentation={presentationMode}>
+      {presentationMode !== "cinematic" && <AuthAmbientBackdrop />}
       <div className="auth-header">
         <h2>{t(register ? "createAccount" : "login")}</h2>
       </div>
@@ -423,6 +574,14 @@ export function Auth({
           <span>{t("createAccount")}</span>
         </button>
       </div>
+      <div className="auth-book-leaf-stage" data-book-flip={flipDirection ?? undefined}>
+        {flipDirection && (
+          <div
+            className={`auth-book-turning-leaf is-${flipDirection}`}
+            aria-hidden="true"
+          />
+        )}
+        <div className="auth-book-page-content">
       <form
         noValidate
         className="auth-liquid-form"
@@ -776,8 +935,21 @@ export function Auth({
           <AppIcon name={register ? "user" : "arrow-right"} size={16} />
           <span>{busy ? t("loading") : t(register ? "register" : "login")}</span>
         </button>
+        {onTryGuest && (
+          <button
+            type="button"
+            className="auth-guest-inline-btn"
+            data-testid="auth-continue-guest-btn"
+            onClick={onTryGuest}
+          >
+            <AppIcon name="compass" size={15} />
+            <span>{AUTH_EXPERIENCE_COPY[locale].guestCta}</span>
+          </button>
+        )}
       </form>
       {register && <p className="muted auth-age-notice">{t("ageNotice")}</p>}
+        </div>
+      </div>
     </div>
   );
 }
