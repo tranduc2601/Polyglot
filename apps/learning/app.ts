@@ -244,6 +244,23 @@ export async function createLearningApp({
           { tags: ["catalog", "courses", `course:${request.params.id}`] },
         ),
   }));
+  app.get<{ Params: { id: string } }>(
+    "/v1/courses/:id/sample-lesson",
+    {
+      schema: {
+        params: objectSchema({
+          id: { type: "string", pattern: "^[a-z0-9-]{2,80}$" },
+        }),
+      },
+    },
+    async (request) => ({
+      data: await catalogCache.getOrSet(
+        `sample-lesson:public:${request.params.id}`,
+        () => repository.sampleLesson(request.params.id),
+        { tags: ["catalog", "courses", `course:${request.params.id}`] },
+      ),
+    }),
+  );
   app.get<{
     Params: { id: string };
     Querystring: { page?: number; pageSize?: number };

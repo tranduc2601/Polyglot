@@ -12,7 +12,7 @@ import {
 import { courses, publicLesson, type ContentLesson } from "../content.js";
 import { courseDescription } from "../course-description.js";
 import { effectiveRelease, releaseLessons } from "../curriculum-releases.js";
-import { courseAccessState, requireCourseAccess } from "../course-access.js";
+import { courseAccessState, isZeroStartCourse, requireCourseAccess } from "../course-access.js";
 import { supplementalLessons } from "../vault-lessons.js";
 import type { createCourseCheckpointRepository } from "../checkpoint-repository.js";
 
@@ -184,6 +184,21 @@ export function createCatalogReadHandlers(deps: {
           version: lesson.version,
         })),
       };
+    },
+    async sampleLesson(courseId: string) {
+      if (!isZeroStartCourse(courseId)) {
+        throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy bài học mẫu công khai cho khóa học này.");
+      }
+      const release = await effectiveRelease(readClient, courseId, undefined);
+      if (!release) {
+        throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
+      }
+      const units = await releaseLessons(readClient, release.id);
+      const first = units[0];
+      if (!first) {
+        throw new AppError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học.");
+      }
+      return publicLesson(first);
     },
     async searchLessons(
       input: { q?: string; language?: string; limit?: number },

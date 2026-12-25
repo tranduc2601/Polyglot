@@ -163,6 +163,7 @@ export interface ObservabilityMetricsProviders {
   caches?: () => readonly AppCacheStats[];
   circuitBreakers?: () => readonly { target: string; state: "closed" | "half_open" | "open" }[];
   queueDepth?: () => Promise<readonly { queue: string; status: string; count: number }[]> | readonly { queue: string; status: string; count: number }[];
+  clientErrors?: () => Readonly<Record<string, number>>;
 }
 
 const escProm = (value: string) =>
@@ -263,6 +264,20 @@ export async function formatExtraPrometheusMetrics(input: {
         lines.push(
           `polyglot_queue_depth{service="${svc}",queue="${escProm(d.queue)}",status="${escProm(d.status)}"} ${d.count}`,
         );
+      }
+    }
+  }
+
+  if (input.providers?.clientErrors) {
+    const counts = input.providers.clientErrors();
+    const entries = Object.entries(counts);
+    if (entries.length > 0) {
+      lines.push(
+        "# HELP polyglot_client_errors_total Total client-side runtime errors reported via telemetry beacon.",
+        "# TYPE polyglot_client_errors_total counter",
+      );
+      for (const [kind, count] of entries) {
+        lines.push(`polyglot_client_errors_total{kind="${escProm(kind)}"} ${count}`);
       }
     }
   }

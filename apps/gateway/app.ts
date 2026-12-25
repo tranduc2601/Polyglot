@@ -68,6 +68,46 @@ const COMMUNITY_ROUTE_RE = /^\/(?:matchmaking|matches|rooms|rankings|blocks|repo
 const TUTOR_ROUTE_RE = /^\/(?:tutor|capabilities|library)(?:\/|$)/;
 const SSE_EVENTS_RE = /^\/rooms\/[^/]+\/events$/;
 const COOKIE_PREFIX = "polyglot_session=";
+const CLIENT_ERROR_KINDS = ["error", "unhandledrejection", "boundary"] as const;
+type ClientErrorKind = (typeof CLIENT_ERROR_KINDS)[number];
+const CLIENT_EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const CLIENT_JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+const CLIENT_BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+const CLIENT_HEX_TOKEN_RE = /\b[a-f0-9]{24,}\b/gi;
+const CLIENT_WIN_PATH_RE = /[A-Za-z]:\\[^\s)'"`]+/g;
+const CLIENT_POSIX_PATH_RE = /\/(?:Users|home|var|tmp|etc|opt|srv|root)\/[^\s)'"`]+/g;
+const CLIENT_CTRL_RE = /[\u0000-\u001f\u007f]+/g;
+
+export function sanitizeClientTelemetryRoute(raw: string | undefined): string {
+  if (!raw) return "/";
+  const noQuery = raw.split("?")[0] ?? "/";
+  return noQuery
+    .replace(CLIENT_EMAIL_RE, "[redacted]")
+    .replace(CLIENT_JWT_RE, "[redacted]")
+    .replace(CLIENT_HEX_TOKEN_RE, "[id]")
+    .replace(CLIENT_CTRL_RE, " ")
+    .trim()
+    .slice(0, 120) || "/";
+}
+
+export function sanitizeClientTelemetryMessage(raw: string): string {
+  return raw
+    .replace(CLIENT_EMAIL_RE, "[redacted-email]")
+    .replace(CLIENT_BEARER_RE, "Bearer [redacted]")
+    .replace(CLIENT_JWT_RE, "[redacted-token]")
+    .replace(CLIENT_WIN_PATH_RE, "[redacted-path]")
+    .replace(CLIENT_POSIX_PATH_RE, "[redacted-path]")
+    .replace(/\?[^\s)]+/g, "")
+    .replace(CLIENT_CTRL_RE, " ")
+    .trim()
+    .slice(0, 240);
+}
+
+export function sanitizeClientTelemetryRelease(raw: string | undefined): string {
+  if (!raw) return "unknown";
+  const cleaned = raw.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40);
+  return cleaned || "unknown";
+}
 const BROTLI_OPTS = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } };
 const GZIP_OPTS = { level: 5 };
 
@@ -101,6 +141,11 @@ export function createGatewayApp(options: {
       process.env.METRICS_REQUIRE_INTERNAL_KEY === "1");
   const upstreamBreakers = new Map<string, CircuitBreaker>();
   const activeSseControllers = new Set<AbortController>();
+  const clientErrorCounts: Record<ClientErrorKind, number> = {
+    error: 0,
+    unhandledrejection: 0,
+    boundary: 0,
+  };
   const app = createService("gateway", undefined, 1400000, {
     trustProxy: options.trustProxy ?? false,
     requestTimeout: 35000,
@@ -112,6 +157,7 @@ export function createGatewayApp(options: {
           target,
           state: breaker.getState(),
         })),
+      clientErrors: () => ({ ...clientErrorCounts }),
     },
     readinessCheck: async () => {
       const checks = await Promise.all(
@@ -723,6 +769,48 @@ export function createGatewayApp(options: {
   app.get("/api/v1/time", async () => ({
     data: { serverTime: new Date().toISOString() },
   }));
+  app.post<{
+    Body: {
+      kind: ClientErrorKind;
+      route?: string;
+      message: string;
+      release?: string;
+    };
+  }>(
+    "/api/v1/client-errors",
+    {
+      bodyLimit: 4096,
+      schema: {
+        body: objectSchema(
+          {
+            kind: { type: "string", enum: [...CLIENT_ERROR_KINDS] },
+            route: stringSchema(120),
+            message: stringSchema(240),
+            release: stringSchema(40),
+          },
+          ["kind", "message"],
+        ),
+      },
+    },
+    async (request, reply) => {
+      const kind = request.body.kind;
+      const route = sanitizeClientTelemetryRoute(request.body.route);
+      const message = sanitizeClientTelemetryMessage(request.body.message);
+      const release = sanitizeClientTelemetryRelease(request.body.release);
+      clientErrorCounts[kind] += 1;
+      app.log.warn(
+        {
+          event: "client_runtime_error",
+          kind,
+          route,
+          message,
+          release,
+        },
+        "client_runtime_error",
+      );
+      return reply.code(204).send();
+    },
+  );
   const statusCacheTtlMs = Math.max(0, options.statusCacheTtlMs ?? 2500);
   type StatusPayload = {
     data: {

@@ -557,6 +557,7 @@ export function createService(
     const queueDepth = options.metricsProviders?.queueDepth
       ? await options.metricsProviders.queueDepth()
       : undefined;
+    const clientErrors = options.metricsProviders?.clientErrors?.();
     return {
       data: {
         service: name,
@@ -567,6 +568,7 @@ export function createService(
         ...(caches && caches.length > 0 ? { caches } : {}),
         ...(circuitBreakers && circuitBreakers.length > 0 ? { circuitBreakers } : {}),
         ...(queueDepth && queueDepth.length > 0 ? { queueDepth } : {}),
+        ...(clientErrors ? { clientErrors } : {}),
         routes: rows,
       },
     };

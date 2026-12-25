@@ -10394,6 +10394,58 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/courses/{id}/sample-lesson":
+    get:
+      tags:
+        - "Learning"
+      operationId: "learning_get_courses_by_id_sample_lesson"
+      summary: "Get read-only Lesson 1 sample preview for public zero-start courses (no answer keys)"
+      x-source-file: "apps/learning/app.ts"
+      x-internal-path: "/v1/courses/:id/sample-lesson"
+      parameters:
+        - name: "id"
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[a-z0-9-]{2,80}$"
+      responses:
+        "200":
+          description: "Read-only public Lesson 1 preview without exam answer keys"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningGetLessonsByIdResponse"
+        "400":
+          description: "Validation or contract error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "404":
+          description: "Course or sample lesson not available publicly"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable, circuit open, or overloaded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
   "/api/v1/courses/{id}/skill-profile":
     get:
       tags:
@@ -15892,6 +15944,78 @@ paths:
                 $ref: "#/components/schemas/InternalServerErrorEnvelope"
         "503":
           description: "Service unavailable, circuit open, or overloaded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/client-errors":
+    post:
+      tags:
+        - "Gateway"
+      operationId: "gateway_post_client_errors"
+      summary: "Ingest bounded, PII-free client JavaScript runtime error telemetry beacon"
+      x-source-file: "apps/gateway/app.ts"
+      x-internal-path: "/api/v1/client-errors"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - kind
+                - message
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - error
+                    - unhandledrejection
+                    - boundary
+                route:
+                  type: string
+                  maxLength: 120
+                message:
+                  type: string
+                  maxLength: 240
+                release:
+                  type: string
+                  maxLength: 40
+            example:
+              kind: error
+              route: "/courses/en-a0-survival"
+              message: "TypeError: Cannot read properties of undefined"
+              release: "web"
+      responses:
+        "204":
+          description: "Telemetry beacon accepted"
+        "400":
+          description: "Validation or contract error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "413":
+          description: "Payload exceeds 4 KB limit"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable or overloaded"
           content:
             application/json:
               schema:

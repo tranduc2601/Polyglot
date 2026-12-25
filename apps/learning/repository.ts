@@ -242,6 +242,7 @@ export async function createLearningRepository(
     },
     catalog: catalogRead.catalog,
     course: catalogRead.course,
+    sampleLesson: catalogRead.sampleLesson,
     searchLessons: catalogRead.searchLessons,
     lesson: catalogRead.lesson,
     supplementalLessons: catalogRead.supplementalLessons,

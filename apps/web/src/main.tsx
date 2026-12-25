@@ -470,14 +470,18 @@ export function purgeClientPrivacyStorage(
 }
 
 export interface ClientErrorEntry {
-  kind: "error" | "unhandledrejection";
+  kind: "error" | "unhandledrejection" | "boundary";
   message: string;
   source?: string;
+  route?: string;
   timestamp: number;
 }
 
 const MAX_CLIENT_ERRORS = 30;
+const MAX_CLIENT_ERROR_BEACONS = 5;
 const clientErrorRing: ClientErrorEntry[] = [];
+const clientErrorBeaconKeys = new Set<string>();
+let clientErrorBeaconsSent = 0;
 
 function sanitizeClientErrorMessage(raw: unknown): string {
   const base =
@@ -489,6 +493,9 @@ function sanitizeClientErrorMessage(raw: unknown): string {
   return base
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted-email]")
     .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, "Bearer [redacted]")
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[redacted-token]")
+    .replace(/[A-Za-z]:\\[^\s)'"`]+/g, "[redacted-path]")
+    .replace(/\/(?:Users|home|var|tmp|etc|opt|srv|root)\/[^\s)'"`]+/g, "[redacted-path]")
     .replace(/\?[^\s)]+/g, "")
     .slice(0, 240);
 }
@@ -498,18 +505,112 @@ function sanitizeClientErrorSource(source: unknown): string | undefined {
   return source.split("?")[0]!.slice(0, 120);
 }
 
+function sanitizeClientErrorRoute(route: unknown): string {
+  const fallback =
+    typeof window !== "undefined" && typeof window.location?.hash === "string"
+      ? window.location.hash.replace(/^#/, "") || "/"
+      : "/";
+  const raw = typeof route === "string" && route.trim() ? route : fallback;
+  return (
+    raw
+      .split("?")[0]!
+      .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted]")
+      .replace(/\b[a-f0-9]{24,}\b/gi, "[id]")
+      .trim()
+      .slice(0, 120) || "/"
+  );
+}
+
+function readClientReleaseTag(): string {
+  const metaEnv = (import.meta as unknown as { env?: Record<string, unknown> }).env;
+  const raw = typeof metaEnv?.VITE_APP_RELEASE === "string" ? metaEnv.VITE_APP_RELEASE : "web";
+  return raw.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40) || "web";
+}
+
+function isBrowserProductionRuntime(): boolean {
+  if (typeof window === "undefined" || typeof document === "undefined") return false;
+  const metaEnv = (import.meta as unknown as { env?: { PROD?: boolean } }).env;
+  return metaEnv?.PROD === true;
+}
+
+export function sendClientErrorBeacon(
+  entry: {
+    kind: ClientErrorEntry["kind"];
+    message: string;
+    route?: string;
+    release?: string;
+  },
+  options?: { force?: boolean },
+): boolean {
+  if (!options?.force && !isBrowserProductionRuntime()) return false;
+  if (clientErrorBeaconsSent >= MAX_CLIENT_ERROR_BEACONS) return false;
+  const route = sanitizeClientErrorRoute(entry.route);
+  const message = sanitizeClientErrorMessage(entry.message);
+  const release = (entry.release ?? readClientReleaseTag())
+    .replace(/[^A-Za-z0-9._-]/g, "")
+    .slice(0, 40) || "web";
+  const dedupeKey = `${entry.kind}|${route}|${message}`;
+  if (clientErrorBeaconKeys.has(dedupeKey)) return false;
+  clientErrorBeaconKeys.add(dedupeKey);
+  clientErrorBeaconsSent += 1;
+
+  const body = JSON.stringify({
+    kind: entry.kind,
+    route,
+    message,
+    release,
+  });
+
+  try {
+    const hasCsrfCookie =
+      typeof document !== "undefined" &&
+      /(?:^|;\s*)polyglot_csrf=/.test(document.cookie || "");
+    if (
+      !hasCsrfCookie &&
+      typeof navigator !== "undefined" &&
+      typeof navigator.sendBeacon === "function" &&
+      typeof Blob !== "undefined"
+    ) {
+      const queued = navigator.sendBeacon(
+        "/api/v1/client-errors",
+        new Blob([body], { type: "application/json" }),
+      );
+      if (queued) return true;
+    }
+    if (typeof fetch === "function") {
+      void fetch("/api/v1/client-errors", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        keepalive: true,
+        credentials: "omit",
+      }).catch(() => {});
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
 export function recordClientError(
   entry: Omit<ClientErrorEntry, "timestamp"> & { timestamp?: number },
 ): void {
+  const sanitizedMessage = sanitizeClientErrorMessage(entry.message);
+  const sanitizedRoute = sanitizeClientErrorRoute(entry.route);
   clientErrorRing.push({
     kind: entry.kind,
-    message: sanitizeClientErrorMessage(entry.message),
+    message: sanitizedMessage,
     ...(entry.source ? { source: sanitizeClientErrorSource(entry.source) } : {}),
+    route: sanitizedRoute,
     timestamp: entry.timestamp ?? Date.now(),
   });
   while (clientErrorRing.length > MAX_CLIENT_ERRORS) {
     clientErrorRing.shift();
   }
+  sendClientErrorBeacon({
+    kind: entry.kind,
+    route: sanitizedRoute,
+    message: sanitizedMessage,
+  });
 }
 
 export function getRecentClientErrors(): ClientErrorEntry[] {
@@ -518,6 +619,8 @@ export function getRecentClientErrors(): ClientErrorEntry[] {
 
 export function clearRecentClientErrorsForTests(): void {
   clientErrorRing.length = 0;
+  clientErrorBeaconKeys.clear();
+  clientErrorBeaconsSent = 0;
 }
 
 export function installClientErrorListeners(
@@ -540,11 +643,21 @@ export function installClientErrorListeners(
       message: sanitizeClientErrorMessage(rejEvent.reason ?? "Unhandled rejection"),
     });
   };
+  const onBoundary = (event: Event) => {
+    const detail = (event as CustomEvent<{ message?: unknown; label?: unknown }>).detail;
+    recordClientError({
+      kind: "boundary",
+      message: sanitizeClientErrorMessage(detail?.message ?? "Component boundary error"),
+      source: sanitizeClientErrorSource(detail?.label),
+    });
+  };
   win.addEventListener("error", onError);
   win.addEventListener("unhandledrejection", onRejection);
+  win.addEventListener("polyglot:client-error-boundary", onBoundary);
   return () => {
     win.removeEventListener("error", onError);
     win.removeEventListener("unhandledrejection", onRejection);
+    win.removeEventListener("polyglot:client-error-boundary", onBoundary);
   };
 }
 
@@ -1681,6 +1794,12 @@ function App() {
         <CoursePage key={`guest:${routeId}`} id={routeId} />
       ) : (
         <Catalog key="guest" />
+      );
+    } else if (page === "lesson") {
+      content = routeId ? (
+        <LessonPage key={`guest:${path}`} lessonId={routeId} />
+      ) : (
+        notFound
       );
     } else if (page === "workshop") {
       content = <Workshop />;

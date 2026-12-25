@@ -19,6 +19,7 @@ type Group =
   | "media"
   | "ai"
   | "devtools"
+  | "telemetry"
   | "ordinary";
 export type GatewayActor = "user" | "admin" | "bot";
 type Policy = RateLimitPolicy;
@@ -32,6 +33,7 @@ const policies: Record<Group, { ip: Policy; user: Policy; concurrent: number }> 
   media: { ip: { burst: 48, perSecond: 0.8 }, user: { burst: 24, perSecond: 0.4 }, concurrent: 12 },
   ai: { ip: { burst: 12, perSecond: 12 / 300 }, user: { burst: 6, perSecond: 6 / 300 }, concurrent: 8 },
   devtools: { ip: { burst: 15, perSecond: 0.25 }, user: { burst: 8, perSecond: 0.1 }, concurrent: 16 },
+  telemetry: { ip: { burst: 10, perSecond: 0.2 }, user: { burst: 10, perSecond: 0.2 }, concurrent: 16 },
   ordinary: { ip: { burst: 600, perSecond: 10 }, user: { burst: 300, perSecond: 5 }, concurrent: 192 },
 };
 const botPolicy: { ip: Policy; concurrent: number } = {
@@ -52,6 +54,7 @@ const GROUP_FORMS_3_RE = /^\/api\/v1\/placement\/?$/;
 const GROUP_FORMS_4_RE = /^\/api\/v1\/courses\/[^/]+\/checkpoint\/attempts(?:\/|$)/;
 const GROUP_FORMS_POST_RE = /^\/api\/v1\/mock-exams\/[^/]+\/attempts(?:\/|$)/;
 const GROUP_DEVTOOLS_RE = /^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/devtools-signal$/;
+const GROUP_TELEMETRY_RE = /^\/api\/v1\/client-errors$/;
 const GROUP_HEAVY_RE = /^\/api\/v1\/(?:vault|mock-exams|mock-attempts|lessons\/search|library\/(?:search|save))(?:\/|$)/;
 const GROUP_AI_1_RE = /^\/api\/v1\/tutor\/(?:chat|help)(?:\/|$)/;
 const GROUP_AI_2_RE = /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/translate$/;
@@ -113,6 +116,7 @@ function gatewayGroupFromNormalized(path: string, method?: string): Group {
     (verb === "POST" && GROUP_FORMS_POST_RE.test(path))
   ) return "forms";
   if (GROUP_DEVTOOLS_RE.test(path)) return "devtools";
+  if (GROUP_TELEMETRY_RE.test(path)) return "telemetry";
   if (GROUP_HEAVY_RE.test(path)) return "heavy";
   if (GROUP_AI_1_RE.test(path) || GROUP_AI_2_RE.test(path)) return "ai";
   if (
@@ -152,7 +156,10 @@ export function classifyGatewayActor(
 }
 
 export function gatewayBodyLimit(url: string) {
-  return gatewayGroup(url) === "media" ? 1_400_000 : 262_144;
+  const group = gatewayGroup(url);
+  if (group === "media") return 1_400_000;
+  if (group === "telemetry") return 4096;
+  return 262_144;
 }
 
 export class TokenBuckets {
@@ -188,6 +195,7 @@ export function installGatewayShield(
         media: new TokenBuckets(),
         ai: new TokenBuckets(),
         devtools: new TokenBuckets(),
+        telemetry: new TokenBuckets(),
         ordinary: new TokenBuckets(),
       };
   const botBuckets = sharedStore ? null : new TokenBuckets();
@@ -209,6 +217,7 @@ export function installGatewayShield(
     media: 0,
     ai: 0,
     devtools: 0,
+    telemetry: 0,
     ordinary: 0,
   };
   const ips = new Map<string, number>(), users = new Map<string, number>();
@@ -269,7 +278,7 @@ export function installGatewayShield(
       applyRateLimitHeaders(reply, ipResult);
       if (!ipResult.allowed) deny(reply, ipResult.retryAfterSeconds);
     }
-    const routeBodyLimit = group === "media" ? 1_400_000 : 262_144;
+    const routeBodyLimit = group === "media" ? 1_400_000 : group === "telemetry" ? 4096 : 262_144;
     const length = request.headers["content-length"];
     if (length !== undefined && (!DIGITS_ONLY_RE.test(length) || Number(length) > routeBodyLimit))
       throw new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds the route limit.");
@@ -298,7 +307,13 @@ export function installGatewayShield(
       return payload;
     }
     const state = requests.get(request);
-    const limit = state ? (state.group === "media" ? 1_400_000 : 262_144) : gatewayBodyLimit(request.url);
+    const limit = state
+      ? state.group === "media"
+        ? 1_400_000
+        : state.group === "telemetry"
+          ? 4096
+          : 262_144
+      : gatewayBodyLimit(request.url);
     const bounded = new Transform({ transform(chunk: Buffer, _encoding, next) {
       bounded.receivedEncodedLength += chunk.length;
       if (bounded.receivedEncodedLength > limit)

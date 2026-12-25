@@ -6,12 +6,39 @@ export type GuestRouteAccess = "public" | "auth-screen" | "auth-required";
 
 export const GUEST_PUBLIC_ROUTES = new Set<string>([
   "courses",
+  "lesson",
   "workshop",
   "privacy",
   "terms",
   "cookies",
   "credits",
 ]);
+
+export const GUEST_PREVIEW_COURSE_IDS = new Set<string>([
+  "en-a0-survival",
+  "zh-hsk0-survival",
+  "vi-a0-survival",
+]);
+
+const GUEST_SAMPLE_LESSON_TO_COURSE: Record<string, string> = {
+  "en-a0-01": "en-a0-survival",
+  "zh-hsk0-01": "zh-hsk0-survival",
+  "vi-a0-01": "vi-a0-survival",
+};
+
+export function isGuestPreviewCourse(courseId: string): boolean {
+  return GUEST_PREVIEW_COURSE_IDS.has(courseId);
+}
+
+export function resolveGuestSampleCourseForLesson(lessonId: string): string | null {
+  return GUEST_SAMPLE_LESSON_TO_COURSE[lessonId] ?? null;
+}
+
+export function guestPreviewLessonLabel(locale: Locale): string {
+  if (locale === "vi") return "Học thử bài 1";
+  if (locale === "zh") return "免费试学第 1 课";
+  return "Preview Lesson 1 (Free)";
+}
 
 export const GUEST_AUTH_SCREEN_ROUTES = new Set<string>(["login", "signup"]);
 
@@ -270,6 +297,85 @@ export function GuestAccountGate({
         <button type="button" onClick={onOpenWorkshop}>
           <AppIcon name="sparkles" size={15} />
           <span>{copy.tryWorkshop}</span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+const GUEST_LESSON_PROMPT_COPY: Record<
+  Locale,
+  {
+    badge: string;
+    title: string;
+    body: string;
+    signup: string;
+    login: string;
+  }
+> = {
+  vi: {
+    badge: "Học thử miễn phí",
+    title: "Đăng nhập để làm bài tập & lưu tiến độ",
+    body: "Bạn đang xem trước bài 1 ở chế độ chỉ đọc (nghe audio, phiên âm và hướng dẫn nét chữ). Tạo tài khoản miễn phí để nộp bài tập, mở bài tiếp theo và đồng bộ SRS.",
+    signup: "Tạo tài khoản miễn phí",
+    login: "Đăng nhập",
+  },
+  en: {
+    badge: "Free lesson preview",
+    title: "Sign in to take the quiz & save progress",
+    body: "You are previewing Lesson 1 in read-only mode with playable audio, phonetics, and stroke guides. Create a free account to submit exercises, unlock all lessons, and sync SRS.",
+    signup: "Create free account",
+    login: "Sign in",
+  },
+  zh: {
+    badge: "免费试学",
+    title: "登录后即可答题并保存进度",
+    body: "当前为第 1 课只读试学模式，可体验音频、注音与笔顺指导。注册免费账户即可提交练习、解锁后续课程并同步 SRS。",
+    signup: "免费注册账户",
+    login: "登录",
+  },
+};
+
+export function GuestLessonSignInPrompt({
+  locale,
+  onSignIn,
+  onSignUp,
+}: {
+  locale: Locale;
+  onSignIn: () => void;
+  onSignUp: () => void;
+}) {
+  const copy = GUEST_LESSON_PROMPT_COPY[locale];
+  return (
+    <section
+      id="lesson-questions"
+      data-lesson-section
+      tabIndex={-1}
+      className="card guest-lesson-signin-prompt"
+      data-testid="guest-lesson-signin-prompt"
+    >
+      <span className="guest-gate-eyebrow">
+        <AppIcon name="sparkles" size={15} tone="cyan" />
+        <span>{copy.badge}</span>
+      </span>
+      <h3>{copy.title}</h3>
+      <p>{copy.body}</p>
+      <div className="guest-gate-actions">
+        <button
+          type="button"
+          className="primary"
+          data-testid="guest-lesson-signup-btn"
+          onClick={onSignUp}
+        >
+          <AppIcon name="user" size={15} />
+          <span>{copy.signup}</span>
+        </button>
+        <button
+          type="button"
+          data-testid="guest-lesson-login-btn"
+          onClick={onSignIn}
+        >
+          <span>{copy.login}</span>
         </button>
       </div>
     </section>

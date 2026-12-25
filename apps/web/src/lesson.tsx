@@ -12,6 +12,11 @@ import { DialogueLine, playDialogueSpeech } from "./dialogue-speech.js";
 import { PhoneticText } from "./phonetic-text.js";
 import { extractLessonPhoneticAnnotations } from "./lesson-phonetics.js";
 import { AppIcon } from "./app-icons.js";
+import {
+  GuestAccountGate,
+  GuestLessonSignInPrompt,
+  resolveGuestSampleCourseForLesson,
+} from "./guest-mode.js";
 
 const DictationStudio = lazy(() =>
   import("./dictation-studio.js").then((m) => ({ default: m.DictationStudio })),
@@ -85,18 +90,27 @@ export function LessonPage({
   lessonId?: string;
   courseId?: string;
 }) {
-  const { t, locale, go, refresh, revision, user, setExamMode, studyFocus, setStudyFocus } = useApp();
+  const { t, locale, go, refresh, revision, user, isGuest, setExamMode, studyFocus, setStudyFocus } = useApp();
   const [inspectingTerm, setInspectingTerm] = useState<string | null>(null);
   const [revealReadingInPractice, setRevealReadingInPractice] = useState(false);
   const [activeStudioTab, setActiveStudioTab] = useState<"dictation" | "shadowing" | "mine">("dictation");
+  const [guestPhonetics, setGuestPhonetics] = useState(true);
+  const [guestExplain, setGuestExplain] = useState<Locale>(locale);
   const [scriptVariant] = useChineseScriptVariant();
-  const lessonPath = lessonId
-    ? `/lessons/${encodeURIComponent(lessonId)}`
-    : courseId
-      ? `/courses/${encodeURIComponent(courseId)}`
-      : "";
+  const guestSampleCourseId =
+    isGuest && lessonId ? resolveGuestSampleCourseForLesson(lessonId) : null;
+  const lessonPath =
+    isGuest && guestSampleCourseId
+      ? `/courses/${encodeURIComponent(guestSampleCourseId)}/sample-lesson`
+      : isGuest
+        ? ""
+        : lessonId
+          ? `/lessons/${encodeURIComponent(lessonId)}`
+          : courseId
+            ? `/courses/${encodeURIComponent(courseId)}`
+            : "";
   const state = useData<Lesson>(lessonPath);
-  const enrolled = useData<Enrollment[]>(user ? "/enrollments" : "", revision);
+  const enrolled = useData<Enrollment[]>(!isGuest && user ? "/enrollments" : "", revision);
   const courseDetail = useData<Course & { lessons?: LessonSummary[] }>(
     !courseId && state.data?.courseId ? `/courses/${encodeURIComponent(state.data.courseId)}` : "",
     revision,
@@ -116,7 +130,7 @@ export function LessonPage({
   };
   useEffect(() => () => resolveLeaveConfirm(false), []);
   useEffect(() => {
-    if (!user?.id || !lessonId) return;
+    if (isGuest || !user?.id || !lessonId) return;
     const ac = new AbortController();
     getNotes("lesson", lessonId, ac.signal)
       .then((rows) => {
@@ -145,12 +159,17 @@ export function LessonPage({
   const enrollment = (Array.isArray(enrolled.data) ? enrolled.data : []).find(
     (e) => e.courseId === (courseId ?? state.data?.courseId),
   );
-  const explain = enrollment?.explanationLocale ?? locale;
-  const showPhonetics =
-    phoneticChoice && phoneticChoice.enrollmentId === enrollment?.id
+  const explain = isGuest ? guestExplain : (enrollment?.explanationLocale ?? locale);
+  const showPhonetics = isGuest
+    ? guestPhonetics
+    : phoneticChoice && phoneticChoice.enrollmentId === enrollment?.id
       ? phoneticChoice!.value
       : (enrollment?.showPhonetics ?? enrollment?.showPinyin ?? false);
   const togglePhonetics = async (nextVal: boolean) => {
+    if (isGuest) {
+      setGuestPhonetics(nextVal);
+      return;
+    }
     if (!enrollment || savingPhonetics) return;
     const previous = phoneticChoice;
     setPhoneticChoice({ enrollmentId: enrollment.id, value: nextVal });
@@ -232,6 +251,10 @@ export function LessonPage({
     );
   }, [error, result]);
   async function start(mode: "practice" | "exam") {
+    if (isGuest) {
+      go("signup");
+      return;
+    }
     if (placementRequest.current) return;
     const controller = new AbortController();
     placementRequest.current = controller;
@@ -328,7 +351,7 @@ export function LessonPage({
     }
   }
   useEffect(() => {
-    if (!courseId && !lessonId) {
+    if (isGuest || (!courseId && !lessonId)) {
       setBusy(false);
       setRecovering(false);
       return;
@@ -369,7 +392,19 @@ export function LessonPage({
       controller.abort();
       placementRequest.current?.abort();
     };
-  }, [courseId, lessonId]);
+  }, [courseId, lessonId, isGuest]);
+  if (isGuest && !guestSampleCourseId) {
+    return (
+      <GuestAccountGate
+        locale={locale}
+        route="lesson"
+        onSignIn={() => go("login")}
+        onSignUp={() => go("signup")}
+        onBrowseCatalog={() => go("courses")}
+        onOpenWorkshop={() => go("workshop")}
+      />
+    );
+  }
   return (
     <>
       <LoadState {...state} />
@@ -457,7 +492,7 @@ export function LessonPage({
           {!recovering && !assessment && (
             <>
               <LessonNavigation lesson={state.data} />
-              {lessonId && user?.id && (
+              {!isGuest && lessonId && user?.id && (
                 <div className="lesson-quick-notes-wrap" style={{ marginBottom: "12px" }}>
                   <button
                     type="button"
@@ -615,6 +650,10 @@ export function LessonPage({
                         aria-label={t("explanation")}
                         value={explain}
                         onChange={(e) => {
+                          if (isGuest) {
+                            setGuestExplain(e.target.value as Locale);
+                            return;
+                          }
                           if (enrollment)
                             void api(
                               `/enrollments/${enrollment.id}/preferences`,
@@ -907,6 +946,13 @@ export function LessonPage({
             </section>
           )}
           {!recovering && !courseId && !attempt && !result && (
+            isGuest ? (
+              <GuestLessonSignInPrompt
+                locale={locale}
+                onSignIn={() => go("login")}
+                onSignUp={() => go("signup")}
+              />
+            ) : (
             <div
               id="lesson-questions"
               data-lesson-section
@@ -926,6 +972,7 @@ export function LessonPage({
               </button>
               {busy && <span role="status">{t("loading")}</span>}
             </div>
+            )
           )}
           {attempt && !result && (
             <>

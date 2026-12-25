@@ -24,6 +24,10 @@ import { CourseCurriculum, SupplementalLessonsSection } from "../course-curricul
 import { curriculumCopy } from "../curriculum-copy.js";
 import { checkpointCopy } from "../checkpoint-copy.js";
 import { AppIcon } from "../app-icons.js";
+import {
+  guestPreviewLessonLabel,
+  isGuestPreviewCourse,
+} from "../guest-mode.js";
 
 export function CoursePage({ id }: { id: string }) {
   const { t, locale, go, refresh, revision, user, isGuest } = useApp();
@@ -223,20 +227,33 @@ export function CoursePage({ id }: { id: string }) {
                       </label>
                     ))}
                   </div>
-                  <button
-                    className="primary"
-                    onClick={() => {
-                      if (isGuest) {
-                        go("signup");
-                        return;
-                      }
-                      void api("/enrollments", "POST", { courseId: id, goals })
-                        .then(refresh)
-                        .catch((e) => setError(e));
-                    }}
-                  >
-                    {t("enroll")}
-                  </button>
+                  <div className="action-row" style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+                    {isGuest && isGuestPreviewCourse(id) && requiredLessons[0] && (
+                      <button
+                        type="button"
+                        className="primary"
+                        data-testid="guest-preview-lesson-btn"
+                        onClick={() => go(`lesson/${requiredLessons[0]!.id}`)}
+                      >
+                        <AppIcon name="play" size={15} />
+                        <span>{guestPreviewLessonLabel(locale)}</span>
+                      </button>
+                    )}
+                    <button
+                      className={isGuest && isGuestPreviewCourse(id) && requiredLessons[0] ? "" : "primary"}
+                      onClick={() => {
+                        if (isGuest) {
+                          go("signup");
+                          return;
+                        }
+                        void api("/enrollments", "POST", { courseId: id, goals })
+                          .then(refresh)
+                          .catch((e) => setError(e));
+                      }}
+                    >
+                      {t("enroll")}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="card placement-card" data-liquid-glass="card">
@@ -278,13 +295,20 @@ export function CoursePage({ id }: { id: string }) {
               )}
               <div className="lessons-list">
                 {requiredLessons.flatMap((l, idx) => {
+                  const canGuestPreviewRow = isGuest && isGuestPreviewCourse(id) && idx === 0;
                   const row = (
                     <button
                       className={`lesson-row ${e?.placementLevel && l.level >= e.placementLevel ? "recommended" : ""}`}
                       key={l.id}
                       aria-label={text(l.title, locale)}
                       disabled={!accessAllowed}
-                      onClick={() => go(`lesson/${l.id}`)}
+                      onClick={() => {
+                        if (isGuest) {
+                          go(canGuestPreviewRow ? `lesson/${l.id}` : "signup");
+                          return;
+                        }
+                        go(`lesson/${l.id}`);
+                      }}
                     >
                       <span className="lesson-number">
                         {String(l.position).padStart(2, "0")}
@@ -314,9 +338,13 @@ export function CoursePage({ id }: { id: string }) {
                       className="lesson-row mini-quiz-checkpoint-row"
                       data-testid={`mini-quiz-btn-${checkpointIndex}`}
                       disabled={!accessAllowed}
-                      onClick={() =>
-                        setActiveMiniQuiz({ checkpointIndex, lessons: pair })
-                      }
+                      onClick={() => {
+                        if (isGuest) {
+                          go("signup");
+                          return;
+                        }
+                        setActiveMiniQuiz({ checkpointIndex, lessons: pair });
+                      }}
                     >
                       <span className="lesson-number">Q{checkpointIndex}</span>
                       <div>
