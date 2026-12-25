@@ -54,8 +54,8 @@
     {
       "id": "audio-en-alignments",
       "filename": "polyglot-audio-en-alignments-v2.tar.zst",
-      "sha256": "9fd40f18fb6103e1ff0e82db4bddaad6ee3d6c91d87c9a2a6dd9fc5139effac2",
-      "bytes": 21499820,
+      "sha256": "5b7606d7282088e2bf3aa116a63db13c8f8e4d09925eab14c79c54b2171be70a",
+      "bytes": 62755558,
       "targetDir": "apps/web/public",
       "extractFormat": "tar.zst",
       "optional": true,
