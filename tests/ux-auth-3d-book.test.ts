@@ -539,3 +539,22 @@ test("UX-AUTH-6-A: spine-constrained diagonal paper-curl clamps radius, emits va
   assert.ok(css.includes(".auth-book-curl-crease"));
   assert.ok(css.includes(".auth-book-curl-shadow"));
 });
+
+test("UX-AUTH-7-A: 3D AuthShowcase omits duplicate right-column colophon and bounds showcase grid cards uniformly", () => {
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const showcaseHtml = renderToStaticMarkup(
+      React.createElement(authMod.AuthShowcase, {
+        locale,
+        presentationMode: "cinematic",
+        onTryGuest: () => {},
+      }),
+    );
+    assert.equal(showcaseHtml.includes("auth-story-colophon"), false);
+    assert.equal(showcaseHtml.includes("ENGLISH · 中文 · TIẾNG VIỆT"), false);
+  }
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(css.includes("max-width: min(560px, 100%);"));
+  assert.ok(css.includes("margin-inline: auto;"));
+  assert.ok(css.includes(".auth-showcase-card-wide > div"));
+});

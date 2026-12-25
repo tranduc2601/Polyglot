@@ -74,7 +74,8 @@ html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-lay
   flex-direction: column !important;
   justify-content: space-between !important;
   gap: 20px !important;
-  padding: 56px clamp(20px, 3.4vw, 44px) 28px !important;
+  padding: 56px clamp(24px, 3.6vw, 44px) 28px !important;
+  box-sizing: border-box !important;
   background: transparent !important;
   background-color: transparent !important;
   -webkit-backdrop-filter: none !important;
@@ -191,15 +192,18 @@ html[data-presentation-mode="cinematic"] .auth-showcase-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
   width: 100%;
-  max-width: 560px;
+  max-width: min(560px, 100%);
   margin-top: auto;
-  margin-left: auto;
+  margin-inline: auto;
+  box-sizing: border-box;
 }
 
 .auth-showcase-card {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  width: 100%;
+  box-sizing: border-box;
   padding: 16px 18px;
   border-radius: 18px;
   color: #F8FAFC;
@@ -213,11 +217,18 @@ html[data-presentation-mode="cinematic"] .auth-showcase-grid {
 
 .auth-showcase-card-wide {
   grid-column: 1 / -1;
+  width: 100%;
+  box-sizing: border-box;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
   flex-wrap: wrap;
+}
+
+.auth-showcase-card-wide > div {
+  flex: 1 1 210px;
+  min-width: 0;
 }
 
 .auth-showcase-card-head {
@@ -464,8 +475,7 @@ html:root:root[data-theme="dark"]:not([data-presentation-mode="cinematic"]) .aut
 html:not([data-presentation-mode="cinematic"]) .auth-cinematic-brand,
 html:not([data-presentation-mode="cinematic"]) .auth-cinematic-motto,
 html:not([data-presentation-mode="cinematic"]) .auth-glass-chip,
-html:not([data-presentation-mode="cinematic"]) .auth-showcase-grid,
-html:not([data-presentation-mode="cinematic"]) .auth-story-colophon {
+html:not([data-presentation-mode="cinematic"]) .auth-showcase-grid {
   display: none !important;
 }
 

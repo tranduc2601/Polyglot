@@ -449,7 +449,6 @@ export function AuthShowcase({
           )}
         </article>
       </div>
-      <small className="auth-story-colophon">ENGLISH · 中文 · TIẾNG VIỆT</small>
     </div>
   );
 }
