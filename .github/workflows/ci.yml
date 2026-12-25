@@ -60,7 +60,24 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm run assets:sync -- --only=pets
+      - name: Install ffmpeg for audio codec parity tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Cache synced CI release assets
+        uses: actions/cache@v4
+        with:
+          path: |
+            .data/.assets-sync-state.json
+            data/vault
+            data/testbank
+            data/testbank-errata
+            apps/web/public/pets
+            apps/web/public/audio
+            apps/web/public/audio-compressed
+          key: ci-assets-${{ runner.os }}-${{ hashFiles('config/assets-manifest.json') }}
+      - name: Sync required CI release assets
+        run: npm run assets:sync -- --only=pets,vault-testbank,audio-opus,audio-wav-en
       - run: npm run test:ci
 
   postgres-18-native:
@@ -101,15 +118,18 @@ jobs:
     needs: [quality-and-security]
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Compose YAML schemas
+      - name: Validate Compose YAML schemas & Dockerfile.combined
         env:
+          LOCAL_DB_PASSWORD: ci_local_pw
           IDENTITY_DB_PASSWORD: ci_identity_pw
           LEARNING_DB_PASSWORD: ci_learning_pw
           COMMUNITY_DB_PASSWORD: ci_community_pw
           TUTOR_DB_PASSWORD: ci_tutor_pw
+          INTERNAL_SECRET: ci_internal_secret_placeholder
         run: |
           docker compose -f infra/compose.yaml config --quiet
-          docker compose -f infra/compose.app.yaml config --quiet
+          docker compose -f infra/compose.yaml -f infra/compose.app.yaml config --quiet
+          docker build --check -f infra/Dockerfile.combined .
       - name: Build production Docker images
         run: |
           docker build -f infra/Dockerfile.web -t polyglot-web:ci .
