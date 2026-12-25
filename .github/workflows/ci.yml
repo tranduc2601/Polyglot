@@ -78,6 +78,11 @@ jobs:
           key: ci-assets-${{ runner.os }}-${{ hashFiles('config/assets-manifest.json') }}
       - name: Sync required CI release assets
         run: npm run assets:sync -- --only=pets,vault-testbank,audio-opus,audio-wav-en,audio-en-alignments
+      - name: Mirror repo AGENTS.md into CI workspace parent for rule-file parity test
+        run: |
+          mkdir -p ../../.agent/rules
+          cp AGENTS.md ../../AGENTS.md
+          cp AGENTS.md ../../.agent/rules/ui-coordination.md
       - run: npm run test:ci
 
   postgres-18-native:
