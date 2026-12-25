@@ -13,12 +13,19 @@ import { Alert } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
 import { AuthAmbientBackdrop } from "./shell/AuthAmbientBackdrop.js";
 import {
+  PAGE_CURL_ANIMATION_MS,
+  PAGE_CURL_SETTLE_MS,
   PAGE_FLIP_DRAG_DEADZONE_PX,
+  computeDiagonalPageCurl,
   computeDragFlipProgress,
   isInteractiveFormElement,
+  resolveDragCurlCorner,
   resolveFoldShadowOpacity,
   resolveLeafAngleDeg,
+  sampleCurlTrajectoryPoint,
   shouldCommitPageFlip,
+  type CurlPoint,
+  type DiagonalPageCurlGeometry,
   type PageFlipDirection,
 } from "./book-page-turner.js";
 
@@ -447,6 +454,94 @@ export function AuthShowcase({
   );
 }
 
+function AuthBookPreviewFace({
+  locale,
+  targetRegister,
+}: {
+  locale: Locale;
+  targetRegister: boolean;
+}) {
+  const t = translator(locale);
+  const namePlaceholder =
+    locale === "vi"
+      ? "Ví dụ: Nguyễn Văn An"
+      : locale === "zh"
+        ? "例如：张伟"
+        : "e.g. Alex Morgan";
+  const emailPlaceholder = locale === "vi" ? "ten@vi-du.com" : "name@example.com";
+  const passwordPlaceholder =
+    locale === "vi"
+      ? "Tối thiểu 10 ký tự"
+      : locale === "zh"
+        ? "至少10个字符"
+        : "At least 10 characters";
+
+  return (
+    <div className="auth-book-curl-preview" aria-hidden="true">
+      <div className="auth-book-preview-inner">
+        <div className="auth-header">
+          <div className="auth-preview-heading">
+            {t(targetRegister ? "createAccount" : "login")}
+          </div>
+        </div>
+        <div className="auth-preview-tabs">
+          <div className={`auth-preview-tab${!targetRegister ? " selected" : ""}`}>
+            <AppIcon name="user" size={15} />
+            <span>{t("login")}</span>
+          </div>
+          <div className={`auth-preview-tab${targetRegister ? " selected" : ""}`}>
+            <AppIcon name="shield" size={15} />
+            <span>{t("createAccount")}</span>
+          </div>
+        </div>
+        <div className={`auth-liquid-form auth-preview-form${targetRegister ? " is-signup" : ""}`}>
+          <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
+            {targetRegister && (
+              <div className="auth-field-group">
+                <span className="auth-preview-label">{t("name")}</span>
+                <div className="auth-preview-input">{namePlaceholder}</div>
+              </div>
+            )}
+            <div className="auth-field-group">
+              <span className="auth-preview-label">{t("email")}</span>
+              <div className="auth-preview-input">{emailPlaceholder}</div>
+            </div>
+          </div>
+          <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
+            <div className="auth-field-group">
+              <span className="auth-preview-label">{t("password")}</span>
+              <div className="auth-preview-input auth-preview-input-pw">
+                <span>{passwordPlaceholder}</span>
+                <AppIcon name="eye" size={16} />
+              </div>
+            </div>
+            {targetRegister && (
+              <div className="auth-field-group">
+                <span className="auth-preview-label">{t("confirmPassword")}</span>
+                <div className="auth-preview-input auth-preview-input-pw">
+                  <span>{t("confirmPasswordPlaceholder")}</span>
+                  <AppIcon name="eye" size={16} />
+                </div>
+              </div>
+            )}
+          </div>
+          {targetRegister && (
+            <div className="auth-field-group">
+              <span className="auth-preview-label">{t("dateOfBirth")}</span>
+              <div className="auth-preview-input">mm/dd/yyyy</div>
+              <span className="muted auth-dob-hint">{t("dobAgeRangeHint")}</span>
+            </div>
+          )}
+          <div className="auth-preview-submit">
+            <AppIcon name={targetRegister ? "user" : "arrow-right"} size={16} />
+            <span>{t(targetRegister ? "register" : "login")}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Auth({
   locale,
   onUser,
@@ -487,15 +582,21 @@ export function Auth({
   const [confirmBlurred, setConfirmBlurred] = useState(false);
   const [confirmMismatchReady, setConfirmMismatchReady] = useState(false);
   const [flipDirection, setFlipDirection] = useState<PageFlipDirection | null>(null);
-  const [dragFlip, setDragFlip] = useState<{
+  const [curlSession, setCurlSession] = useState<{
     direction: PageFlipDirection;
-    settling: boolean;
+    targetRegister: boolean;
+    phase: "drag" | "animating" | "settling";
   } | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dragCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const dragClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const curlRafRef = useRef<number>(0);
   const leafStageRef = useRef<HTMLDivElement | null>(null);
+  const curlOverlayRef = useRef<HTMLDivElement | null>(null);
+  const curlRevealRef = useRef<HTMLDivElement | null>(null);
+  const curlBackfaceRef = useRef<HTMLDivElement | null>(null);
+  const curlShadowRef = useRef<HTMLDivElement | null>(null);
+  const curlCreaseRef = useRef<HTMLDivElement | null>(null);
+  const lastGeomRef = useRef<DiagonalPageCurlGeometry | null>(null);
   const suppressCurlClickRef = useRef(false);
   const dragRef = useRef<{
     active: boolean;
@@ -507,6 +608,7 @@ export function Auth({
     lastTime: number;
     velocity: number;
     progress: number;
+    corner: CurlPoint;
     direction: PageFlipDirection;
     isCurl: boolean;
   }>({
@@ -519,6 +621,7 @@ export function Auth({
     lastTime: 0,
     velocity: 0,
     progress: 0,
+    corner: { x: 460, y: 560 },
     direction: "forward",
     isCurl: false,
   });
@@ -547,14 +650,10 @@ export function Auth({
       flipTimerRef.current = null;
     }
   };
-  const clearDragTimers = () => {
-    if (dragCommitTimerRef.current !== null) {
-      clearTimeout(dragCommitTimerRef.current);
-      dragCommitTimerRef.current = null;
-    }
-    if (dragClearTimerRef.current !== null) {
-      clearTimeout(dragClearTimerRef.current);
-      dragClearTimerRef.current = null;
+  const cancelCurlRaf = () => {
+    if (curlRafRef.current) {
+      cancelAnimationFrame(curlRafRef.current);
+      curlRafRef.current = 0;
     }
   };
 
@@ -571,7 +670,7 @@ export function Auth({
     () => () => {
       clearConfirmTimer();
       clearFlipTimer();
-      clearDragTimers();
+      cancelCurlRaf();
       setBookDraggingAttr(false);
     },
     [],
@@ -648,13 +747,72 @@ export function Auth({
     }
   };
 
-  const applyDragCssVars = (direction: PageFlipDirection, progress: number) => {
-    const el = leafStageRef.current;
-    if (!el) return;
-    el.style.setProperty("--flip-progress", progress.toFixed(4));
-    el.style.setProperty("--leaf-angle", `${resolveLeafAngleDeg(direction, progress).toFixed(2)}deg`);
-    el.style.setProperty("--fold-shadow", String(resolveFoldShadowOpacity(progress)));
+  const measureBookPage = () => {
+    const panel =
+      leafStageRef.current?.closest("main.auth-panel") ?? leafStageRef.current;
+    const rect = panel?.getBoundingClientRect();
+    return {
+      width: Math.max(240, rect?.width ?? 460),
+      height: Math.max(320, rect?.height ?? 560),
+    };
   };
+
+  const paintCurlGeometry = (
+    direction: PageFlipDirection,
+    geom: DiagonalPageCurlGeometry,
+  ) => {
+    lastGeomRef.current = geom;
+    const stageEl = leafStageRef.current;
+    if (stageEl) {
+      stageEl.style.setProperty("--flip-progress", geom.progress.toFixed(4));
+      stageEl.style.setProperty(
+        "--leaf-angle",
+        `${resolveLeafAngleDeg(direction, geom.progress).toFixed(2)}deg`,
+      );
+      stageEl.style.setProperty(
+        "--fold-shadow",
+        String(resolveFoldShadowOpacity(geom.progress)),
+      );
+    }
+    const overlay = curlOverlayRef.current;
+    if (overlay) {
+      overlay.style.setProperty("--curl-normal-deg", `${geom.normalCssDeg}deg`);
+      overlay.style.setProperty("--curl-shadow-opacity", String(geom.shadowOpacity));
+      overlay.style.setProperty("--curl-highlight-opacity", String(geom.highlightOpacity));
+    }
+    if (curlRevealRef.current) {
+      curlRevealRef.current.style.clipPath = geom.revealedClipPath;
+    }
+    if (curlBackfaceRef.current) {
+      curlBackfaceRef.current.style.clipPath = geom.backFaceClipPath;
+    }
+    const foldWidth = `${Math.max(0, geom.foldLengthPx + 36).toFixed(1)}px`;
+    if (curlShadowRef.current) {
+      curlShadowRef.current.style.left = `${geom.foldMidXPct}%`;
+      curlShadowRef.current.style.top = `${geom.foldMidYPct}%`;
+      curlShadowRef.current.style.width = foldWidth;
+      curlShadowRef.current.style.transform = `translate(-50%, 0) rotate(${geom.foldAngleDeg}deg)`;
+      curlShadowRef.current.style.opacity = geom.active ? String(geom.shadowOpacity) : "0";
+    }
+    if (curlCreaseRef.current) {
+      curlCreaseRef.current.style.left = `${geom.foldMidXPct}%`;
+      curlCreaseRef.current.style.top = `${geom.foldMidYPct}%`;
+      curlCreaseRef.current.style.width = foldWidth;
+      curlCreaseRef.current.style.transform = `translate(-50%, -100%) rotate(${geom.foldAngleDeg}deg)`;
+      curlCreaseRef.current.style.opacity = geom.active ? String(geom.highlightOpacity) : "0";
+    }
+  };
+
+  useEffect(() => {
+    if (curlSession && lastGeomRef.current) {
+      paintCurlGeometry(curlSession.direction, lastGeomRef.current);
+    }
+  }, [curlSession]);
+
+  const prefersReducedMotion = () =>
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const resetModeState = (nextRegister: boolean, changed: boolean) => {
     clearConfirmTimer();
@@ -674,32 +832,131 @@ export function Auth({
     if (changed) onModeChange?.(nextRegister);
   };
 
+  const animateCurlTrajectory = ({
+    direction,
+    targetRegister,
+    fromCorner,
+    toProgress,
+    durationMs,
+    commitOnEnd,
+    phase,
+  }: {
+    direction: PageFlipDirection;
+    targetRegister: boolean;
+    fromCorner?: CurlPoint;
+    toProgress: number;
+    durationMs: number;
+    commitOnEnd: boolean;
+    phase: "animating" | "settling";
+  }) => {
+    cancelCurlRaf();
+    const { width, height } = measureBookPage();
+    const startPt =
+      fromCorner ??
+      sampleCurlTrajectoryPoint({
+        direction,
+        progress: 0,
+        pageWidth: width,
+        pageHeight: height,
+      });
+    const endPt = sampleCurlTrajectoryPoint({
+      direction,
+      progress: toProgress,
+      pageWidth: width,
+      pageHeight: height,
+    });
+    const initialGeom = computeDiagonalPageCurl({
+      direction,
+      cornerX: startPt.x,
+      cornerY: startPt.y,
+      pageWidth: width,
+      pageHeight: height,
+    });
+    lastGeomRef.current = initialGeom;
+    setCurlSession({ direction, targetRegister, phase });
+    const startTs = performance.now();
+    const step = (now: number) => {
+      const rawT = Math.max(0, Math.min(1, (now - startTs) / durationMs));
+      const eased =
+        phase === "animating"
+          ? rawT < 0.5
+            ? 4 * rawT * rawT * rawT
+            : 1 - Math.pow(-2 * rawT + 2, 3) / 2
+          : 1 - Math.pow(1 - rawT, 3);
+      const pt =
+        phase === "animating" && !fromCorner
+          ? sampleCurlTrajectoryPoint({
+              direction,
+              progress: eased * toProgress,
+              pageWidth: width,
+              pageHeight: height,
+            })
+          : {
+              x: startPt.x + (endPt.x - startPt.x) * eased,
+              y: startPt.y + (endPt.y - startPt.y) * eased,
+            };
+      const geom = computeDiagonalPageCurl({
+        direction,
+        cornerX: pt.x,
+        cornerY: pt.y,
+        pageWidth: width,
+        pageHeight: height,
+      });
+      paintCurlGeometry(direction, geom);
+      if (rawT < 1) {
+        curlRafRef.current = requestAnimationFrame(step);
+        return;
+      }
+      curlRafRef.current = 0;
+      lastGeomRef.current = null;
+      setCurlSession(null);
+      setBookDraggingAttr(false);
+      suppressCurlClickRef.current = false;
+      if (commitOnEnd) {
+        resetModeState(targetRegister, targetRegister !== register);
+      }
+    };
+    curlRafRef.current = requestAnimationFrame(step);
+  };
+
   const switchMode = (nextRegister: boolean, animateClick = true) => {
     const changed = nextRegister !== register;
-    clearDragTimers();
-    setDragFlip(null);
+    cancelCurlRaf();
+    setCurlSession(null);
     setBookDraggingAttr(false);
-    if (changed && animateClick) {
+    if (!changed) {
+      resetModeState(nextRegister, false);
+      return;
+    }
+    if (presentationMode === "cinematic" || !animateClick) {
+      resetModeState(nextRegister, true);
+      return;
+    }
+    const direction: PageFlipDirection = nextRegister ? "forward" : "backward";
+    if (prefersReducedMotion()) {
       clearFlipTimer();
-      setFlipDirection(nextRegister ? "forward" : "backward");
+      setFlipDirection(direction);
       flipTimerRef.current = setTimeout(() => {
         flipTimerRef.current = null;
         setFlipDirection(null);
-      }, 620);
+      }, 260);
+      resetModeState(nextRegister, true);
+      return;
     }
-    resetModeState(nextRegister, changed);
+    animateCurlTrajectory({
+      direction,
+      targetRegister: nextRegister,
+      toProgress: 1,
+      durationMs: PAGE_CURL_ANIMATION_MS,
+      commitOnEnd: true,
+      phase: "animating",
+    });
   };
 
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (presentationMode === "cinematic") return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    if (
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      return;
-    }
+    if (prefersReducedMotion()) return;
     const target = e.target as Element | null;
     const isCurl = Boolean(target?.closest('[data-testid="book-page-curl"]'));
     if (
@@ -710,9 +967,10 @@ export function Auth({
       return;
     }
     clearFlipTimer();
-    clearDragTimers();
+    cancelCurlRaf();
     setFlipDirection(null);
     const direction: PageFlipDirection = register ? "backward" : "forward";
+    const { width, height } = measureBookPage();
     if (isCurl) setBookDraggingAttr(true);
     dragRef.current = {
       active: true,
@@ -724,6 +982,7 @@ export function Auth({
       lastTime: performance.now(),
       velocity: 0,
       progress: 0,
+      corner: direction === "forward" ? { x: width, y: height } : { x: 0, y: height },
       direction,
       isCurl,
     };
@@ -738,11 +997,13 @@ export function Auth({
       if (Math.hypot(dx, dy) < PAGE_FLIP_DRAG_DEADZONE_PX) return;
       if (Math.abs(dy) > Math.abs(dx) * 1.15) {
         d.active = false;
+        setBookDraggingAttr(false);
         return;
       }
       const matchesDirection = d.direction === "forward" ? dx < 0 : dx > 0;
       if (!matchesDirection && !d.isCurl) {
         d.active = false;
+        setBookDraggingAttr(false);
         return;
       }
       d.dragging = true;
@@ -751,21 +1012,35 @@ export function Auth({
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {}
-      setDragFlip({ direction: d.direction, settling: false });
+      setCurlSession({
+        direction: d.direction,
+        targetRegister: d.direction === "forward",
+        phase: "drag",
+      });
     }
     const now = performance.now();
     const dt = Math.max(1, now - d.lastTime);
     d.velocity = (e.clientX - d.lastX) / dt;
     d.lastX = e.clientX;
     d.lastTime = now;
-    const width = leafStageRef.current?.getBoundingClientRect().width ?? 420;
-    const progress = computeDragFlipProgress({
+    const { width, height } = measureBookPage();
+    const corner = resolveDragCurlCorner({
       direction: d.direction,
       deltaX: dx,
+      deltaY: dy,
       pageWidth: width,
+      pageHeight: height,
     });
-    d.progress = progress;
-    applyDragCssVars(d.direction, progress);
+    const geom = computeDiagonalPageCurl({
+      direction: d.direction,
+      cornerX: corner.x,
+      cornerY: corner.y,
+      pageWidth: width,
+      pageHeight: height,
+    });
+    d.corner = geom.corner;
+    d.progress = geom.progress;
+    paintCurlGeometry(d.direction, geom);
   };
 
   const finishStagePointer = (
@@ -793,24 +1068,15 @@ export function Auth({
         velocityPxPerMs: d.velocity,
         direction: d.direction,
       });
-    const targetProgress = commit ? 1 : 0;
-    setDragFlip({ direction: d.direction, settling: true });
-    requestAnimationFrame(() => {
-      applyDragCssVars(d.direction, targetProgress);
+    animateCurlTrajectory({
+      direction: d.direction,
+      targetRegister: d.direction === "forward",
+      fromCorner: d.corner,
+      toProgress: commit ? 1 : 0,
+      durationMs: PAGE_CURL_SETTLE_MS,
+      commitOnEnd: commit,
+      phase: "settling",
     });
-    if (commit) {
-      const nextRegister = d.direction === "forward";
-      dragCommitTimerRef.current = setTimeout(() => {
-        dragCommitTimerRef.current = null;
-        resetModeState(nextRegister, nextRegister !== register);
-      }, 120);
-    }
-    dragClearTimerRef.current = setTimeout(() => {
-      dragClearTimerRef.current = null;
-      setDragFlip(null);
-      setBookDraggingAttr(false);
-      suppressCurlClickRef.current = false;
-    }, 300);
   };
 
   const authCopy = AUTH_EXPERIENCE_COPY[locale];
@@ -821,7 +1087,8 @@ export function Auth({
       className="auth-form auth-card-liquid"
       data-auth-presentation={presentationMode}
       data-auth-register={register ? "true" : "false"}
-      data-book-dragging={dragFlip ? "true" : undefined}
+      data-book-dragging={curlSession?.phase === "drag" || curlSession?.phase === "settling" ? "true" : undefined}
+      data-book-curling={curlSession ? "true" : undefined}
       onPointerDown={handleStagePointerDown}
       onPointerMove={handleStagePointerMove}
       onPointerUp={(e) => finishStagePointer(e, false)}
@@ -855,21 +1122,14 @@ export function Auth({
         ref={leafStageRef}
         className="auth-book-leaf-stage"
         data-book-flip={flipDirection ?? undefined}
-        data-flip-dragging={dragFlip ? (dragFlip.settling ? "settling" : "true") : undefined}
+        data-flip-dragging={
+          curlSession
+            ? curlSession.phase === "drag"
+              ? "true"
+              : "settling"
+            : undefined
+        }
       >
-        {(flipDirection || dragFlip) && (
-          <div
-            className={`auth-book-turning-leaf ${
-              dragFlip
-                ? `is-interactive is-${dragFlip.direction}${dragFlip.settling ? " is-settling" : ""}`
-                : `is-${flipDirection}`
-            }`}
-            aria-hidden="true"
-          >
-            <div className="auth-book-leaf-face auth-book-leaf-front" aria-hidden="true" />
-            <div className="auth-book-leaf-face auth-book-leaf-back" aria-hidden="true" />
-          </div>
-        )}
         <div className="auth-book-page-content">
       <form
         noValidate
@@ -1242,6 +1502,47 @@ export function Auth({
       </form>
         </div>
       </div>
+      {isBasicBook && curlSession && (
+        <div
+          ref={curlOverlayRef}
+          className={`auth-book-curl-overlay auth-book-turning-leaf is-paper-curl is-${curlSession.direction}`}
+          data-testid="book-curl-overlay"
+          data-curl-direction={curlSession.direction}
+          data-curl-phase={curlSession.phase}
+          aria-hidden="true"
+        >
+          <div
+            ref={curlRevealRef}
+            className="auth-book-curl-reveal"
+            data-testid="book-curl-reveal"
+            aria-hidden="true"
+          >
+            <AuthBookPreviewFace
+              locale={locale}
+              targetRegister={curlSession.targetRegister}
+            />
+            <div
+              ref={curlShadowRef}
+              className="auth-book-curl-shadow"
+              aria-hidden="true"
+            />
+          </div>
+          <div className="auth-book-curl-underside-wrap" aria-hidden="true">
+            <div
+              ref={curlBackfaceRef}
+              className="auth-book-curl-backface"
+              data-testid="book-curl-backface"
+              aria-hidden="true"
+            >
+              <div
+                ref={curlCreaseRef}
+                className="auth-book-curl-crease"
+                aria-hidden="true"
+              />
+            </div>
+          </div>
+        </div>
+      )}
       {isBasicBook && (
         <button
           type="button"

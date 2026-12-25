@@ -411,3 +411,131 @@ test("UX-AUTH-5-A: signup renders single age notice, outer-left backward curl, u
   assert.ok(ciRunnerSrc.includes("--no-wasm-code-gc"));
   assert.ok(ciRunnerSrc.includes('"--import"'));
 });
+
+test("UX-AUTH-6-A: spine-constrained diagonal paper-curl clamps radius, emits valid 0-100% polygons, and keeps single active form DOM", async () => {
+  const curlMod = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    clampCurlCornerToSpine?: (params: {
+      x: number;
+      y: number;
+      pageWidth: number;
+      pageHeight: number;
+      direction: "forward" | "backward";
+    }) => { x: number; y: number };
+    sampleCurlTrajectoryPoint?: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => { x: number; y: number };
+    computeDiagonalPageCurl?: (params: {
+      direction: "forward" | "backward";
+      cornerX: number;
+      cornerY: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => {
+      active: boolean;
+      progress: number;
+      corner: { x: number; y: number };
+      revealedPolygon: Array<{ xPct: number; yPct: number }>;
+      outgoingPolygon: Array<{ xPct: number; yPct: number }>;
+      backFacePolygon: Array<{ xPct: number; yPct: number }>;
+      revealedClipPath: string;
+      backFaceClipPath: string;
+      foldMidXPct: number;
+      foldMidYPct: number;
+      foldLengthPx: number;
+      foldAngleDeg: number;
+      normalCssDeg: number;
+      shadowOpacity: number;
+      highlightOpacity: number;
+    };
+  };
+
+  assert.equal(typeof curlMod.clampCurlCornerToSpine, "function");
+  assert.equal(typeof curlMod.sampleCurlTrajectoryPoint, "function");
+  assert.equal(typeof curlMod.computeDiagonalPageCurl, "function");
+
+  const W = 460;
+  const H = 560;
+  const D = Math.hypot(W, H);
+  const extremePoints = [
+    { x: -900, y: -400 },
+    { x: 1200, y: 900 },
+    { x: -500, y: 600 },
+    { x: 200, y: -300 },
+    { x: 0, y: 0 },
+    { x: W, y: H },
+  ];
+
+  for (const direction of ["forward", "backward"] as const) {
+    const spineBottomX = direction === "forward" ? 0 : W;
+    for (const pt of extremePoints) {
+      const clamped = curlMod.clampCurlCornerToSpine!({
+        x: pt.x,
+        y: pt.y,
+        pageWidth: W,
+        pageHeight: H,
+        direction,
+      });
+      const distBottom = Math.hypot(clamped.x - spineBottomX, clamped.y - H);
+      const distTop = Math.hypot(clamped.x - spineBottomX, clamped.y);
+      assert.ok(distBottom <= W + 1e-4, `${direction} bottom spine radius exceeded: ${distBottom} > ${W}`);
+      assert.ok(distTop <= D + 1e-4, `${direction} diagonal spine radius exceeded: ${distTop} > ${D}`);
+      assert.ok(clamped.y >= -1e-4 && clamped.y <= H + 1e-4);
+    }
+
+    for (const progress of [0, 0.1, 0.25, 0.45, 0.5, 0.75, 0.9, 1]) {
+      const corner = curlMod.sampleCurlTrajectoryPoint!({
+        direction,
+        progress,
+        pageWidth: W,
+        pageHeight: H,
+      });
+      const geom = curlMod.computeDiagonalPageCurl!({
+        direction,
+        cornerX: corner.x,
+        cornerY: corner.y,
+        pageWidth: W,
+        pageHeight: H,
+      });
+      assert.ok(geom.revealedClipPath.startsWith("polygon("));
+      assert.ok(geom.backFaceClipPath.startsWith("polygon("));
+      for (const poly of [geom.revealedPolygon, geom.outgoingPolygon, geom.backFacePolygon]) {
+        for (const v of poly) {
+          assert.ok(Number.isFinite(v.xPct) && v.xPct >= -0.01 && v.xPct <= 100.01);
+          assert.ok(Number.isFinite(v.yPct) && v.yPct >= -0.01 && v.yPct <= 100.01);
+        }
+      }
+      if (progress === 0.5) {
+        assert.equal(geom.active, true);
+        assert.ok(geom.revealedPolygon.length >= 3);
+        assert.ok(geom.backFacePolygon.length >= 3);
+        assert.ok(geom.foldLengthPx > 80);
+        assert.ok(geom.shadowOpacity > 0.1);
+        assert.ok(geom.highlightOpacity > 0.1);
+      }
+      if (progress === 1) {
+        assert.ok(geom.revealedPolygon.length >= 4);
+      }
+    }
+  }
+
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.34, velocityPxPerMs: 0, direction: "forward" }), false);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.36, velocityPxPerMs: 0, direction: "forward" }), true);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.34, velocityPxPerMs: 0, direction: "backward" }), false);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.36, velocityPxPerMs: 0, direction: "backward" }), true);
+
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(authSrc.includes("computeDiagonalPageCurl"));
+  assert.ok(authSrc.includes("sampleCurlTrajectoryPoint"));
+  assert.ok(authSrc.includes("auth-book-curl-overlay"));
+  assert.ok(css.includes(".auth-book-curl-overlay"));
+  assert.ok(css.includes(".auth-book-curl-reveal"));
+  assert.ok(css.includes(".auth-book-curl-backface"));
+  assert.ok(css.includes(".auth-book-curl-crease"));
+  assert.ok(css.includes(".auth-book-curl-shadow"));
+});

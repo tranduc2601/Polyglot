@@ -1,8 +1,38 @@
 export const PAGE_FLIP_COMMIT_PROGRESS = 0.35;
 export const PAGE_FLIP_COMMIT_VELOCITY = 0.55;
 export const PAGE_FLIP_DRAG_DEADZONE_PX = 6;
+export const PAGE_CURL_ANIMATION_MS = 520;
+export const PAGE_CURL_SETTLE_MS = 180;
 
 export type PageFlipDirection = "forward" | "backward";
+
+export interface CurlPoint {
+  x: number;
+  y: number;
+}
+
+export interface CurlPercentPoint {
+  xPct: number;
+  yPct: number;
+}
+
+export interface DiagonalPageCurlGeometry {
+  active: boolean;
+  progress: number;
+  corner: CurlPoint;
+  revealedPolygon: CurlPercentPoint[];
+  outgoingPolygon: CurlPercentPoint[];
+  backFacePolygon: CurlPercentPoint[];
+  revealedClipPath: string;
+  backFaceClipPath: string;
+  foldMidXPct: number;
+  foldMidYPct: number;
+  foldLengthPx: number;
+  foldAngleDeg: number;
+  normalCssDeg: number;
+  shadowOpacity: number;
+  highlightOpacity: number;
+}
 
 const INTERACTIVE_TAGS = new Set([
   "INPUT",
@@ -71,4 +101,291 @@ export function resolveLeafAngleDeg(
 export function resolveFoldShadowOpacity(progress: number): number {
   const p = clampFlipProgress(progress);
   return Number((Math.sin(p * Math.PI) * 0.42).toFixed(3));
+}
+
+function clipPolygonHalfPlane(
+  polygon: readonly CurlPoint[],
+  evalFn: (p: CurlPoint) => number,
+): CurlPoint[] {
+  if (polygon.length === 0) return [];
+  const out: CurlPoint[] = [];
+  const eps = 1e-6;
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i]!;
+    const b = polygon[(i + 1) % polygon.length]!;
+    const da = evalFn(a);
+    const db = evalFn(b);
+    const aIn = da >= -eps;
+    const bIn = db >= -eps;
+    if (aIn && bIn) {
+      out.push(b);
+    } else if (aIn && !bIn) {
+      const denom = da - db;
+      const t = Math.abs(denom) > eps ? da / denom : 0;
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    } else if (!aIn && bIn) {
+      const denom = da - db;
+      const t = Math.abs(denom) > eps ? da / denom : 0;
+      out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      out.push(b);
+    }
+  }
+  return out;
+}
+
+function clipPolygonToPageBox(
+  polygon: readonly CurlPoint[],
+  width: number,
+  height: number,
+): CurlPoint[] {
+  let pts = clipPolygonHalfPlane(polygon, (p) => p.x);
+  pts = clipPolygonHalfPlane(pts, (p) => width - p.x);
+  pts = clipPolygonHalfPlane(pts, (p) => p.y);
+  pts = clipPolygonHalfPlane(pts, (p) => height - p.y);
+  return pts;
+}
+
+function toPercentPolygon(
+  pts: readonly CurlPoint[],
+  width: number,
+  height: number,
+): CurlPercentPoint[] {
+  return pts.map((p) => ({
+    xPct: Number(Math.max(0, Math.min(100, (p.x / width) * 100)).toFixed(2)),
+    yPct: Number(Math.max(0, Math.min(100, (p.y / height) * 100)).toFixed(2)),
+  }));
+}
+
+function formatClipPath(
+  pts: readonly CurlPercentPoint[],
+  fallbackX: number,
+  fallbackY: number,
+): string {
+  if (pts.length < 3) {
+    return `polygon(${fallbackX}% ${fallbackY}%, ${fallbackX}% ${fallbackY}%, ${fallbackX}% ${fallbackY}%)`;
+  }
+  return `polygon(${pts.map((p) => `${p.xPct}% ${p.yPct}%`).join(", ")})`;
+}
+
+export function clampCurlCornerToSpine({
+  x,
+  y,
+  pageWidth,
+  pageHeight,
+  direction,
+}: {
+  x: number;
+  y: number;
+  pageWidth: number;
+  pageHeight: number;
+  direction: PageFlipDirection;
+}): CurlPoint {
+  const W = Math.max(1, Number.isFinite(pageWidth) ? pageWidth : 460);
+  const H = Math.max(1, Number.isFinite(pageHeight) ? pageHeight : 560);
+  const diag = Math.hypot(W, H);
+  let xf = direction === "forward" ? x : W - x;
+  let yf = Number.isFinite(y) ? y : H;
+  if (!Number.isFinite(xf)) xf = W;
+  xf = Math.max(-W, Math.min(W, xf));
+  yf = Math.max(0, Math.min(H, yf));
+
+  for (let pass = 0; pass < 2; pass++) {
+    const dyBottom = yf - H;
+    const rBottom = Math.hypot(xf, dyBottom);
+    if (rBottom > W && rBottom > 1e-6) {
+      const scale = W / rBottom;
+      xf *= scale;
+      yf = H + dyBottom * scale;
+    }
+    const rTop = Math.hypot(xf, yf);
+    if (rTop > diag && rTop > 1e-6) {
+      const scale = diag / rTop;
+      xf *= scale;
+      yf *= scale;
+    }
+    yf = Math.max(0, Math.min(H, yf));
+    xf = Math.max(-W, Math.min(W, xf));
+  }
+
+  return {
+    x: direction === "forward" ? xf : W - xf,
+    y: yf,
+  };
+}
+
+export function sampleCurlTrajectoryPoint({
+  direction,
+  progress,
+  pageWidth,
+  pageHeight,
+}: {
+  direction: PageFlipDirection;
+  progress: number;
+  pageWidth: number;
+  pageHeight: number;
+}): CurlPoint {
+  const W = Math.max(1, pageWidth);
+  const H = Math.max(1, pageHeight);
+  const p = clampFlipProgress(progress);
+  const xf = W * (1 - 2 * p);
+  const lift = Math.sin(p * Math.PI) * Math.min(H * 0.32, W * 0.34);
+  const y = H - lift;
+  const x = direction === "forward" ? xf : W - xf;
+  return clampCurlCornerToSpine({ x, y, pageWidth: W, pageHeight: H, direction });
+}
+
+export function resolveDragCurlCorner({
+  direction,
+  deltaX,
+  deltaY,
+  pageWidth,
+  pageHeight,
+}: {
+  direction: PageFlipDirection;
+  deltaX: number;
+  deltaY: number;
+  pageWidth: number;
+  pageHeight: number;
+}): CurlPoint {
+  const W = Math.max(1, pageWidth);
+  const H = Math.max(1, pageHeight);
+  const progress = computeDragFlipProgress({ direction, deltaX, pageWidth: W });
+  const naturalLift = Math.sin(progress * Math.PI) * Math.min(H * 0.28, W * 0.30);
+  const rawX = direction === "forward" ? W * (1 - 2 * progress) : W * (2 * progress);
+  const rawY = H + Math.min(0, deltaY) * 0.65 - naturalLift;
+  return clampCurlCornerToSpine({
+    x: rawX,
+    y: rawY,
+    pageWidth: W,
+    pageHeight: H,
+    direction,
+  });
+}
+
+export function computeDiagonalPageCurl({
+  direction,
+  cornerX,
+  cornerY,
+  pageWidth,
+  pageHeight,
+}: {
+  direction: PageFlipDirection;
+  cornerX: number;
+  cornerY: number;
+  pageWidth: number;
+  pageHeight: number;
+}): DiagonalPageCurlGeometry {
+  const W = Math.max(1, Number.isFinite(pageWidth) ? pageWidth : 460);
+  const H = Math.max(1, Number.isFinite(pageHeight) ? pageHeight : 560);
+  const corner = clampCurlCornerToSpine({
+    x: cornerX,
+    y: cornerY,
+    pageWidth: W,
+    pageHeight: H,
+    direction,
+  });
+  const origin: CurlPoint = direction === "forward" ? { x: W, y: H } : { x: 0, y: H };
+  const fallbackX = direction === "forward" ? 100 : 0;
+  const vx = origin.x - corner.x;
+  const vy = origin.y - corner.y;
+  const dist = Math.hypot(vx, vy);
+  const pageRect: CurlPoint[] = [
+    { x: 0, y: 0 },
+    { x: W, y: 0 },
+    { x: W, y: H },
+    { x: 0, y: H },
+  ];
+
+  if (dist < 1.5) {
+    const emptyClip = formatClipPath([], fallbackX, 100);
+    return {
+      active: false,
+      progress: 0,
+      corner,
+      revealedPolygon: [],
+      outgoingPolygon: toPercentPolygon(pageRect, W, H),
+      backFacePolygon: [],
+      revealedClipPath: emptyClip,
+      backFaceClipPath: emptyClip,
+      foldMidXPct: fallbackX,
+      foldMidYPct: 100,
+      foldLengthPx: 0,
+      foldAngleDeg: 0,
+      normalCssDeg: direction === "forward" ? 135 : 225,
+      shadowOpacity: 0,
+      highlightOpacity: 0,
+    };
+  }
+
+  const nx = vx / dist;
+  const ny = vy / dist;
+  const mx = (origin.x + corner.x) * 0.5;
+  const my = (origin.y + corner.y) * 0.5;
+  const signedDist = (p: CurlPoint) => (p.x - mx) * nx + (p.y - my) * ny;
+
+  const revealedRaw = clipPolygonHalfPlane(pageRect, signedDist);
+  const outgoingRaw = clipPolygonHalfPlane(pageRect, (p) => -signedDist(p));
+  const reflectedRaw = revealedRaw.map((p) => {
+    const d = signedDist(p);
+    return { x: p.x - 2 * d * nx, y: p.y - 2 * d * ny };
+  });
+  const backFaceRaw = clipPolygonToPageBox(reflectedRaw, W, H);
+
+  const foldPts: CurlPoint[] = [];
+  for (const p of revealedRaw) {
+    if (Math.abs(signedDist(p)) <= 1e-2) {
+      const dup = foldPts.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 0.5);
+      if (!dup) foldPts.push(p);
+    }
+  }
+
+  let foldA: CurlPoint = foldPts[0] ?? { x: mx, y: my };
+  let foldB: CurlPoint = foldPts[1] ?? { x: mx, y: my };
+  let foldDx = foldB.x - foldA.x;
+  let foldDy = foldB.y - foldA.y;
+  const foldLengthPx = Number(Math.hypot(foldDx, foldDy).toFixed(2));
+  if (foldLengthPx > 1e-3) {
+    const tx = foldDx / foldLengthPx;
+    const ty = foldDy / foldLengthPx;
+    if (-ty * nx + tx * ny < 0) {
+      const swap = foldA;
+      foldA = foldB;
+      foldB = swap;
+      foldDx = -foldDx;
+      foldDy = -foldDy;
+    }
+  }
+
+  const foldMidX = (foldA.x + foldB.x) * 0.5;
+  const foldMidY = (foldA.y + foldB.y) * 0.5;
+  const foldAngleDeg = Number(((Math.atan2(foldDy, foldDx) * 180) / Math.PI).toFixed(2));
+  const normalCssDeg = Number((((Math.atan2(ny, nx) * 180) / Math.PI + 90 + 360) % 360).toFixed(2));
+
+  const xf = direction === "forward" ? corner.x : W - corner.x;
+  const progress = clampFlipProgress((W - xf) / (2 * W));
+  const arc = Math.sin(progress * Math.PI);
+  const shadowOpacity = Number((Math.min(0.46, 0.14 + arc * 0.34)).toFixed(3));
+  const highlightOpacity = Number((Math.min(0.88, 0.22 + arc * 0.66)).toFixed(3));
+
+  const revealedPolygon = toPercentPolygon(revealedRaw, W, H);
+  const outgoingPolygon = toPercentPolygon(outgoingRaw, W, H);
+  const backFacePolygon = toPercentPolygon(backFaceRaw, W, H);
+
+  return {
+    active: revealedPolygon.length >= 3,
+    progress,
+    corner,
+    revealedPolygon,
+    outgoingPolygon,
+    backFacePolygon,
+    revealedClipPath: formatClipPath(revealedPolygon, fallbackX, 100),
+    backFaceClipPath: formatClipPath(backFacePolygon, fallbackX, 100),
+    foldMidXPct: Number(Math.max(0, Math.min(100, (foldMidX / W) * 100)).toFixed(2)),
+    foldMidYPct: Number(Math.max(0, Math.min(100, (foldMidY / H) * 100)).toFixed(2)),
+    foldLengthPx,
+    foldAngleDeg,
+    normalCssDeg,
+    shadowOpacity,
+    highlightOpacity,
+  };
 }
