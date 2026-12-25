@@ -69,7 +69,6 @@ jobs:
         with:
           path: |
             .data/.assets-sync-state.json
-            .data/.ci-audio-v1-manifest.ok
             data/vault
             data/testbank
             data/testbank-errata
@@ -78,13 +77,7 @@ jobs:
             apps/web/public/audio-compressed
           key: ci-assets-${{ runner.os }}-${{ hashFiles('config/assets-manifest.json') }}
       - name: Sync required CI release assets
-        run: |
-          npm run assets:sync -- --only=pets,vault-testbank,audio-opus,audio-wav-en
-          if [ ! -f .data/.ci-audio-v1-manifest.ok ]; then
-            curl -fsSL https://github.com/tranduc2601/Polyglot/releases/download/assets-v1.0.0/polyglot-audio-opus-v1.tar.zst | tar --zstd -x -C apps/web/public audio/manifest.json
-            mkdir -p .data
-            touch .data/.ci-audio-v1-manifest.ok
-          fi
+        run: npm run assets:sync -- --only=pets,vault-testbank,audio-opus,audio-wav-en,audio-en-alignments
       - run: npm run test:ci
 
   postgres-18-native:
