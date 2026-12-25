@@ -1,0 +1,601 @@
+import { createReadStream, existsSync, readFileSync, realpathSync } from "node:fs";
+import { realpath, stat } from "node:fs/promises";
+import { extname, join, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
+import type { FastifyInstance } from "fastify";
+import {
+  openDatabase,
+  parseReadReplicaUrls,
+  type Database,
+} from "../packages/runtime/database.js";
+import {
+  readSecretEnv,
+  readSecretRotationSet,
+  validateServiceSecrets,
+} from "../packages/runtime/secrets.js";
+import { parseTrustedProxyCidrs } from "../packages/runtime/edge-security.js";
+import { buildSecurityHeaders } from "../packages/runtime/security-headers.js";
+import { createRedisClientFromEnv } from "../packages/runtime/redis.js";
+import {
+  RedisCacheStore,
+  registerExternalCacheStore,
+} from "../packages/runtime/cache.js";
+import { RedisRateLimitStore } from "../packages/runtime/rate-limit.js";
+import { createIdentityApp } from "../apps/identity/app.js";
+import { createLearningApp } from "../apps/learning/app.js";
+import { createCommunityApp } from "../apps/community/app.js";
+import { createTutorApp } from "../apps/tutor/app.js";
+import { createGatewayApp } from "../apps/gateway/app.js";
+import { isInternalCorpusEnabled } from "../apps/learning/vault.js";
+
+const DOMAIN_SERVICES = [
+  "identity",
+  "learning",
+  "community",
+  "tutor",
+] as const;
+
+type DomainKey = (typeof DOMAIN_SERVICES)[number];
+
+const STATIC_MIME_TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".ttf": "font/ttf",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+  ".ogg": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".m4a": "audio/mp4",
+  ".wav": "audio/wav",
+  ".wasm": "application/wasm",
+  ".glb": "model/gltf-binary",
+};
+
+const IMMUTABLE_PREFIXES = ["/assets/", "/fonts/"];
+const NO_FALLBACK_PREFIXES = [
+  "/assets/",
+  "/fonts/",
+  "/audio/",
+  "/audio-compressed/",
+];
+const RESERVED_PREFIXES = ["/api", "/health", "/readyz", "/metrics"];
+
+export interface CombinedDatabaseTarget {
+  service: DomainKey;
+  postgresUrl?: string;
+  readReplicaUrls: string[];
+}
+
+export interface CombinedServerOptions {
+  host?: string;
+  port?: number;
+  origin?: string;
+  extraOrigins?: readonly string[];
+  secret?: string;
+  previousSecrets?: readonly string[];
+  dataDir?: string | null;
+  webDir?: string | null;
+  serveWeb?: boolean;
+  internalCorpusEnabled?: boolean;
+  sharedEmbeddedDb?: boolean;
+  dbPoolMax?: number;
+  env?: NodeJS.ProcessEnv;
+}
+
+export interface CombinedServerHandle {
+  url: string;
+  host: string;
+  port: number;
+  serviceUrls: Record<DomainKey, string>;
+  dbMode: "embedded" | "postgres";
+  uniqueDatabaseCount: number;
+  dbPoolMax: number;
+  internalCorpusEnabled: boolean;
+  webServed: boolean;
+  gateway: FastifyInstance;
+  close(): Promise<void>;
+}
+
+function logCombinedEvent(
+  level: "info" | "error",
+  event: string,
+  fields: Record<string, unknown> = {},
+): void {
+  const line = `${JSON.stringify({ ts: new Date().toISOString(), level, service: "combined", event, ...fields })}\n`;
+  if (level === "error") process.stderr.write(line);
+  else process.stdout.write(line);
+}
+
+export function resolveCombinedDatabaseTargets(
+  env: NodeJS.ProcessEnv = process.env,
+): Record<DomainKey, CombinedDatabaseTarget> {
+  const sharedUrl = readSecretEnv("DATABASE_URL", { env });
+  const sharedReplicas = parseReadReplicaUrls(env.READ_DATABASE_URL);
+  const targets = {} as Record<DomainKey, CombinedDatabaseTarget>;
+  for (const service of DOMAIN_SERVICES) {
+    const specificUrl = readSecretEnv(`${service.toUpperCase()}_DATABASE_URL`, {
+      env,
+    });
+    const specificReplicas = parseReadReplicaUrls(
+      readSecretEnv(`${service.toUpperCase()}_READ_DATABASE_URL`, { env }),
+    );
+    const postgresUrl = specificUrl ?? sharedUrl;
+    const readReplicaUrls = specificReplicas.length
+      ? specificReplicas
+      : sharedReplicas;
+    targets[service] = {
+      service,
+      ...(postgresUrl ? { postgresUrl } : {}),
+      readReplicaUrls,
+    };
+  }
+  return targets;
+}
+
+function boundPortOf(app: FastifyInstance, fallback: number): number {
+  const addr = app.server.address();
+  if (addr && typeof addr === "object") return addr.port;
+  return fallback;
+}
+
+function isReservedPath(pathname: string): boolean {
+  return RESERVED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
+function installStaticWebHandler(
+  gateway: FastifyInstance,
+  webRoot: string,
+  securityHeaders: ReadonlyArray<readonly [string, string]>,
+): boolean {
+  const indexPath = join(webRoot, "index.html");
+  if (!existsSync(indexPath)) return false;
+  const realWebRoot = realpathSync(webRoot);
+  const indexBuffer = readFileSync(indexPath);
+
+  const applySecurityHeaders = (reply: import("fastify").FastifyReply) => {
+    for (let i = 0; i < securityHeaders.length; i++) {
+      const [key, value] = securityHeaders[i]!;
+      reply.header(key, value);
+    }
+  };
+
+  gateway.setNotFoundHandler(async (request, reply) => {
+    applySecurityHeaders(reply);
+    const rawUrl = request.raw.url ?? request.url;
+    const qIdx = rawUrl.indexOf("?");
+    const rawPathname = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx);
+    const sendNotFound = () => {
+      reply.header("cache-control", "no-store");
+      return reply.status(404).send({
+        error: {
+          code: "NOT_FOUND",
+          message: "Not found.",
+          requestId: request.id,
+        },
+      });
+    };
+
+    if (
+      (request.method !== "GET" && request.method !== "HEAD") ||
+      isReservedPath(rawPathname)
+    ) {
+      return sendNotFound();
+    }
+
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(rawPathname);
+    } catch {
+      return sendNotFound();
+    }
+    if (
+      decodedPath.includes("\0") ||
+      decodedPath.includes("\\") ||
+      decodedPath.split("/").some((segment) => segment === "." || segment === "..")
+    ) {
+      return sendNotFound();
+    }
+
+    const sendIndex = () => {
+      reply.header("content-type", "text/html; charset=utf-8");
+      reply.header("cache-control", "no-cache, must-revalidate");
+      reply.header("cdn-cache-control", "no-store");
+      reply.header("content-length", String(indexBuffer.byteLength));
+      if (request.method === "HEAD") return reply.status(200).send();
+      return reply.status(200).send(indexBuffer);
+    };
+
+    if (decodedPath === "/" || decodedPath === "/index.html") {
+      return sendIndex();
+    }
+
+    const relPath = decodedPath.replace(/^\/+/, "");
+    const candidate = resolve(realWebRoot, relPath);
+    if (candidate !== realWebRoot && candidate.startsWith(`${realWebRoot}${sep}`)) {
+      try {
+        const realCandidate = await realpath(candidate);
+        if (realCandidate.startsWith(`${realWebRoot}${sep}`)) {
+          const fileStat = await stat(realCandidate);
+          if (fileStat.isFile()) {
+            const ext = extname(realCandidate).toLowerCase();
+            reply.header(
+              "content-type",
+              STATIC_MIME_TYPES[ext] ?? "application/octet-stream",
+            );
+            if (IMMUTABLE_PREFIXES.some((p) => decodedPath.startsWith(p))) {
+              reply.header("cache-control", "public, max-age=31536000, immutable");
+              reply.header("cdn-cache-control", "public, max-age=31536000, immutable");
+            } else if (decodedPath === "/sw.js") {
+              reply.header("cache-control", "no-cache, must-revalidate");
+              reply.header("cdn-cache-control", "no-store");
+            } else {
+              reply.header("cache-control", "public, max-age=3600");
+            }
+            reply.header("content-length", String(fileStat.size));
+            if (request.method === "HEAD") return reply.status(200).send();
+            return reply.status(200).send(createReadStream(realCandidate));
+          }
+        }
+      } catch {
+      }
+    }
+
+    const lastSegment = decodedPath.slice(decodedPath.lastIndexOf("/") + 1);
+    if (
+      NO_FALLBACK_PREFIXES.some((p) => decodedPath.startsWith(p)) ||
+      lastSegment.includes(".")
+    ) {
+      return sendNotFound();
+    }
+
+    return sendIndex();
+  });
+
+  return true;
+}
+
+export async function startCombinedServer(
+  options: CombinedServerOptions = {},
+): Promise<CombinedServerHandle> {
+  const env = options.env ?? process.env;
+  const host = options.host ?? env.HOST ?? "127.0.0.1";
+  const requestedPort = options.port ?? Number(env.PORT ?? 4100);
+  const rawPoolMax = options.dbPoolMax ?? Number(env.DB_POOL_MAX ?? 4);
+  const dbPoolMax =
+    Number.isSafeInteger(rawPoolMax) && rawPoolMax >= 1 && rawPoolMax <= 50
+      ? rawPoolMax
+      : 4;
+  const hadProcessPoolMax = Object.prototype.hasOwnProperty.call(
+    process.env,
+    "DB_POOL_MAX",
+  );
+  const previousProcessPoolMax = process.env.DB_POOL_MAX;
+  if (!hadProcessPoolMax || options.dbPoolMax !== undefined) {
+    process.env.DB_POOL_MAX = String(dbPoolMax);
+  }
+
+  let secret: string;
+  let previousSecrets: readonly string[];
+  if (options.secret) {
+    secret = options.secret;
+    previousSecrets = options.previousSecrets ?? [];
+  } else {
+    const validated = validateServiceSecrets({
+      service: "identity",
+      requireDbUrl: false,
+      env,
+    });
+    const secrets = readSecretRotationSet(
+      "INTERNAL_SECRET",
+      "INTERNAL_SECRET_PREVIOUS",
+      32,
+      env,
+    );
+    secret = secrets[0]!;
+    previousSecrets = validated.internalSecrets.slice(1);
+  }
+
+  const internalCorpusEnabled =
+    options.internalCorpusEnabled ??
+    isInternalCorpusEnabled(env.POLYGLOT_INTERNAL_CORPUS_ENABLED);
+  const dbTargets = resolveCombinedDatabaseTargets(env);
+  const openedDbs = new Set<Database>();
+  const serviceDbs = {} as Record<DomainKey, Database>;
+  const apps: FastifyInstance[] = [];
+  let gatewayApp: FastifyInstance | undefined;
+  let redis: ReturnType<typeof createRedisClientFromEnv> = null;
+  let rateLimitStore: RedisRateLimitStore | undefined;
+
+  const cleanup = async () => {
+    const errors: unknown[] = [];
+    if (gatewayApp) {
+      try {
+        await gatewayApp.close();
+      } catch (err) {
+        errors.push(err);
+      }
+      gatewayApp = undefined;
+    }
+    for (let i = apps.length - 1; i >= 0; i--) {
+      try {
+        await apps[i]!.close();
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+    apps.length = 0;
+    for (const db of openedDbs) {
+      try {
+        await db.close();
+      } catch (err) {
+        errors.push(err);
+      }
+    }
+    openedDbs.clear();
+    try {
+      rateLimitStore?.close();
+      await redis?.close();
+    } catch (err) {
+      errors.push(err);
+    }
+    if (!hadProcessPoolMax) {
+      delete process.env.DB_POOL_MAX;
+    } else if (options.dbPoolMax !== undefined) {
+      process.env.DB_POOL_MAX = previousProcessPoolMax;
+    }
+    if (errors.length > 0) {
+      throw errors[0];
+    }
+  };
+
+  try {
+    const pgByKey = new Map<string, Database>();
+    const pgKeys = new Set<string>();
+    for (const service of DOMAIN_SERVICES) {
+      const target = dbTargets[service];
+      if (target.postgresUrl) {
+        pgKeys.add(`${target.postgresUrl}\0${target.readReplicaUrls.join(",")}`);
+      }
+    }
+    let sharedEmbedded: Database | undefined;
+    const resolvedDataDir =
+      options.dataDir === undefined ? resolve(".data") : options.dataDir;
+    const useSharedEmbedded =
+      options.sharedEmbeddedDb ??
+      (resolvedDataDir === null || !existsSync(join(resolvedDataDir, "identity")));
+
+    for (const service of DOMAIN_SERVICES) {
+      const target = dbTargets[service];
+      if (target.postgresUrl) {
+        const key = `${target.postgresUrl}\0${target.readReplicaUrls.join(",")}`;
+        let db = pgByKey.get(key);
+        if (!db) {
+          db = await openDatabase({
+            name: pgKeys.size === 1 ? "combined" : service,
+            postgresUrl: target.postgresUrl,
+            ...(target.readReplicaUrls.length
+              ? { readPostgresUrls: target.readReplicaUrls }
+              : {}),
+          });
+          pgByKey.set(key, db);
+          openedDbs.add(db);
+        }
+        serviceDbs[service] = db;
+      } else if (useSharedEmbedded) {
+        if (!sharedEmbedded) {
+          sharedEmbedded = await openDatabase({
+            name: "combined",
+            ...(resolvedDataDir ? { dataDir: resolvedDataDir } : {}),
+          });
+          openedDbs.add(sharedEmbedded);
+        }
+        serviceDbs[service] = sharedEmbedded;
+      } else {
+        const db = await openDatabase({
+          name: service,
+          ...(resolvedDataDir ? { dataDir: resolvedDataDir } : {}),
+        });
+        openedDbs.add(db);
+        serviceDbs[service] = db;
+      }
+    }
+
+    redis = createRedisClientFromEnv(env, "gateway");
+    if (
+      redis &&
+      (env.CACHE_BACKEND ?? "").trim().toLowerCase() !== "memory"
+    ) {
+      registerExternalCacheStore(
+        ({ name: cacheName, defaultTtlMs }) =>
+          new RedisCacheStore(redis!, { name: cacheName, defaultTtlMs }),
+      );
+    }
+    rateLimitStore = redis ? new RedisRateLimitStore(redis) : undefined;
+
+    const identityApp = await createIdentityApp({
+      db: serviceDbs.identity,
+      secret,
+      previousSecrets,
+      requireInternalLogout: true,
+    });
+    apps.push(identityApp);
+    await identityApp.listen({ host: "127.0.0.1", port: 0 });
+    const identityUrl = `http://127.0.0.1:${boundPortOf(identityApp, 4101)}`;
+
+    const learningApp = await createLearningApp({
+      db: serviceDbs.learning,
+      secret,
+      services: { identity: identityUrl },
+      internalCorpus: { enabled: internalCorpusEnabled },
+    });
+    apps.push(learningApp);
+    await learningApp.listen({ host: "127.0.0.1", port: 0 });
+    const learningUrl = `http://127.0.0.1:${boundPortOf(learningApp, 4102)}`;
+
+    const communityApp = await createCommunityApp({
+      db: serviceDbs.community,
+      secret,
+      services: { identity: identityUrl, learning: learningUrl },
+      ...(redis ? { redis } : {}),
+    });
+    apps.push(communityApp);
+    await communityApp.listen({ host: "127.0.0.1", port: 0 });
+    const communityUrl = `http://127.0.0.1:${boundPortOf(communityApp, 4103)}`;
+
+    const tutorApp = await createTutorApp({
+      db: serviceDbs.tutor,
+      secret,
+      services: {
+        identity: identityUrl,
+        learning: learningUrl,
+        community: communityUrl,
+      },
+      ...(redis ? { redis } : {}),
+    });
+    apps.push(tutorApp);
+    await tutorApp.listen({ host: "127.0.0.1", port: 0 });
+    const tutorUrl = `http://127.0.0.1:${boundPortOf(tutorApp, 4104)}`;
+
+    const serviceUrls: Record<DomainKey, string> = {
+      identity: identityUrl,
+      learning: learningUrl,
+      community: communityUrl,
+      tutor: tutorUrl,
+    };
+
+    const trustProxy = parseTrustedProxyCidrs(env.TRUST_PROXY_CIDRS);
+    const enableHttps =
+      env.ENABLE_HTTPS === "true" || env.ENABLE_HTTPS === "1";
+    const secureCookies =
+      enableHttps ||
+      env.SECURE_COOKIES === "1" ||
+      (env.NODE_ENV === "production" && env.SECURE_COOKIES !== "0");
+    const extraOrigins = options.extraOrigins ??
+      (env.CORS_ALLOWED_ORIGINS ?? "")
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean);
+    const defaultOriginPort = requestedPort > 0 ? requestedPort : 4100;
+    const origin =
+      options.origin ??
+      env.WEB_ORIGIN ??
+      `http://localhost:${defaultOriginPort}`;
+
+    gatewayApp = createGatewayApp({
+      services: serviceUrls,
+      secret,
+      origin,
+      extraOrigins,
+      enableHttps,
+      secureCookies,
+      internalMetricsAuth: true,
+      ...(trustProxy?.length ? { trustProxy } : {}),
+      ...(redis ? { redis } : {}),
+      ...(rateLimitStore ? { rateLimitStore } : {}),
+    });
+
+    const serveWebFlag = env.POLYGLOT_SERVE_WEB?.trim().toLowerCase();
+    const shouldServeWeb =
+      options.serveWeb ?? (serveWebFlag !== "0" && serveWebFlag !== "false");
+    const webDir =
+      options.webDir === undefined ? resolve("dist/web") : options.webDir;
+    const webServed =
+      shouldServeWeb && webDir
+        ? installStaticWebHandler(
+            gatewayApp,
+            webDir,
+            Object.entries(buildSecurityHeaders({ env })),
+          )
+        : false;
+
+    await gatewayApp.listen({ host, port: requestedPort });
+    const boundPort = boundPortOf(gatewayApp, requestedPort);
+    const urlHost = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
+
+    let closed = false;
+    return {
+      url: `http://${urlHost}:${boundPort}`,
+      host,
+      port: boundPort,
+      serviceUrls,
+      dbMode: serviceDbs.identity.mode,
+      uniqueDatabaseCount: openedDbs.size,
+      dbPoolMax,
+      internalCorpusEnabled,
+      webServed,
+      gateway: gatewayApp,
+      async close() {
+        if (closed) return;
+        closed = true;
+        await cleanup();
+      },
+    };
+  } catch (err) {
+    await cleanup().catch(() => {});
+    throw err;
+  }
+}
+
+if (
+  process.argv[1] &&
+  pathToFileURL(resolve(process.argv[1])).href === import.meta.url
+) {
+  const server = await startCombinedServer();
+  logCombinedEvent("info", "combined_ready", {
+    host: server.host,
+    port: server.port,
+    dbMode: server.dbMode,
+    uniqueDatabaseCount: server.uniqueDatabaseCount,
+    dbPoolMax: server.dbPoolMax,
+    internalCorpusEnabled: server.internalCorpusEnabled,
+    webServed: server.webServed,
+  });
+
+  let shuttingDown = false;
+  async function shutdown(initialExit = 0) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    const forced = setTimeout(() => process.exit(1), 35000);
+    forced.unref();
+    let exitCode = initialExit;
+    try {
+      await server.close();
+    } catch (err) {
+      logCombinedEvent("error", "combined_shutdown_error", {
+        message: err instanceof Error ? err.message : String(err),
+      });
+      exitCode = 1;
+    }
+    clearTimeout(forced);
+    process.exit(exitCode);
+  }
+
+  process.on("SIGINT", () => void shutdown(0));
+  process.on("SIGTERM", () => void shutdown(0));
+  process.on("unhandledRejection", (reason) => {
+    logCombinedEvent("error", "unhandled_rejection", {
+      message: reason instanceof Error ? reason.message : String(reason),
+    });
+    void shutdown(1);
+  });
+  process.on("uncaughtException", (err) => {
+    logCombinedEvent("error", "uncaught_exception", {
+      message: err.message,
+    });
+    void shutdown(1);
+  });
+}

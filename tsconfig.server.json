@@ -19,7 +19,8 @@
     "packages/contracts/**/*.ts",
     "packages/contracts/testbank-privacy.mjs",
     "packages/runtime/**/*.ts",
-    "scripts/service.ts"
+    "scripts/service.ts",
+    "scripts/serve-combined.ts"
   ],
   "exclude": ["apps/web", "tests"]
 }
