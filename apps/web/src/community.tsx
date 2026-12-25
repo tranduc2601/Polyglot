@@ -68,7 +68,7 @@ type QueueState = {
 };
 type Message = { id: string; userId: string; text: string; createdAt: string };
 export function Practice() {
-  const { t, user, locale, activeCourseLanguage, go } = useApp();
+  const { t, user, locale, activeCourseLanguage, go, setExamMode } = useApp();
   const ageEligible = isEligibleForCommunity(user.dateOfBirth);
   const [ageRestricted, setAgeRestricted] = useState(!ageEligible);
   const [language, setLanguage] = useState<string | null>(() =>
@@ -92,6 +92,15 @@ export function Practice() {
     generation = useRef(0),
     mounted = useRef(false),
     mutating = useRef(false);
+  const rankedExamActive = Boolean(
+    state?.match?.mode === "ranked" &&
+      state.match.state === "active" &&
+      !state.match.yourSubmitted,
+  );
+  useEffect(() => {
+    setExamMode?.(rankedExamActive);
+    return () => setExamMode?.(false);
+  }, [rankedExamActive, setExamMode]);
   function clearChat(nextRoom: string | null = null) {
     ++chatGeneration.current;
     sending.current?.abort();
