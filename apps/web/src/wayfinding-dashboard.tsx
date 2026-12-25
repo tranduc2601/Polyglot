@@ -74,7 +74,7 @@ const COPY: Record<
 };
 
 export function WayfindingDashboard() {
-  const { locale, user, go, revision, activeCourseLanguage } = useApp();
+  const { locale, user, isGuest, go, revision, activeCourseLanguage } = useApp();
   const c = COPY[locale];
   const lang = activeCourseLanguage || "en";
   const [localRev, setLocalRev] = useState(0);
@@ -82,15 +82,15 @@ export function WayfindingDashboard() {
   const [skipping, setSkipping] = useState(false);
 
   const onboardReq = useData<OnboardingProfilePayload>(
-    user ? "/onboarding/profile" : "",
+    user && !isGuest ? "/onboarding/profile" : "",
     revision + localRev,
   );
   const recReq = useData<NextRecommendationsPayload>(
-    user ? `/recommendations/next?language=${encodeURIComponent(lang)}` : "",
+    user && !isGuest ? `/recommendations/next?language=${encodeURIComponent(lang)}` : "",
     revision + localRev,
   );
 
-  if (!user) return null;
+  if (!user || isGuest) return null;
 
   const showWizard =
     showWizardOverride ?? Boolean(onboardReq.data?.needsOnboarding);

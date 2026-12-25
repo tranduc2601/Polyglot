@@ -27,7 +27,9 @@ export interface FloatingGlassDockProps {
   page: string;
   go: (route: string) => void;
   user: User;
+  isGuest?: boolean;
   onLogout: () => void;
+  onOpenAuth?: () => void;
   locale: Locale;
   onOpenLookup: () => void;
 }
@@ -36,7 +38,9 @@ export function FloatingGlassDock({
   page,
   go,
   user,
+  isGuest = false,
   onLogout,
+  onOpenAuth,
   locale,
   onOpenLookup,
 }: FloatingGlassDockProps) {
@@ -200,13 +204,17 @@ export function FloatingGlassDock({
             <button
               type="button"
               className="basic-popover-logout"
-              data-testid="dock-logout-trigger"
+              data-testid={isGuest ? "dock-signin-trigger" : "dock-logout-trigger"}
               onClick={() => {
                 closeMenu();
-                onLogout();
+                if (isGuest) {
+                  onOpenAuth?.();
+                } else {
+                  onLogout();
+                }
               }}
-              aria-label={t("logout")}
-              title={t("logout")}
+              aria-label={isGuest ? t("login") : t("logout")}
+              title={isGuest ? t("login") : t("logout")}
             >
               <SignOut size={SHELL_POPOVER_ICON_SIZE} weight="bold" aria-hidden="true" />
             </button>

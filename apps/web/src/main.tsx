@@ -141,7 +141,17 @@ import {
   detectWebGLSupport,
 } from "./presentation.js";
 import { CinematicScene, SpatialWorld } from "./deferred-scenes.js";
-import { Auth } from "./auth-form.js";
+import { Auth, AuthShowcase } from "./auth-form.js";
+import {
+  GuestAccountGate,
+  GuestUnsavedBanner,
+  createGuestContextUser,
+  isGuestRouteAllowed,
+} from "./guest-mode.js";
+import {
+  COOKIE_NOTICE_STORAGE_KEY,
+  CookieConsentBanner,
+} from "./cookie-consent.js";
 import { leaveActiveExam } from "./exam-session.js";
 import { applyRouteSeo } from "./seo.js";
 import { registerPolyglotServiceWorker } from "./pwa-register.js";
@@ -151,6 +161,7 @@ import "./layout-repairs.css";
 import "./physics-320px-hardening.css";
 import "./specificity-theme-repair.css";
 import "./impeccable-polish.css";
+import "./guest-cookie.css";
 
 const MistakeClinicPage = lazy(() =>
   Promise.all([
@@ -342,6 +353,10 @@ const LANGUAGE_NAMES: Record<string, string> = {
 export function normalizeHashRoute(raw: string): string {
   const trimmed = raw.replace(/^[#/]+/, "");
   if (!trimmed || trimmed === "main-content") return "home";
+  if (trimmed.startsWith("legal/")) {
+    const legalSub = trimmed.slice("legal/".length);
+    if (LEGAL_PAGE_SET.has(legalSub)) return legalSub;
+  }
   if (trimmed === "catalog") return "courses";
   if (trimmed.startsWith("catalog/")) {
     return `courses/${trimmed.slice("catalog/".length)}`;
@@ -399,6 +414,7 @@ const GUEST_PREFERENCE_STORAGE_KEYS = new Set<string>([
   "polyglot.scriptVariant",
   "polyglot.onboarding",
   "polyglot.srs.autoplay",
+  COOKIE_NOTICE_STORAGE_KEY,
 ]);
 
 const USER_SCOPED_STORAGE_PREFIXES = [
@@ -707,6 +723,13 @@ function App() {
     }
   }, [page, routeId, activeCourseLanguage, switchActiveCourseLanguage]);
 
+  const [guestMode, setGuestMode] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem("polyglot.guest-exploring") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [networkStatus, setNetworkStatus] = useState<{
     reconnecting: boolean;
     maintenance: boolean;
@@ -1295,13 +1318,21 @@ function App() {
       {localeSelectControl}
     </label>
   );
+  const guestContextUser = useMemo(() => createGuestContextUser(locale), [locale]);
+  const isGuestShellActive =
+    !user &&
+    !LEGAL_PAGE_SET.has(page) &&
+    page !== "login" &&
+    page !== "signup" &&
+    (guestMode || isGuestRouteAllowed(page));
   const appContextValue = useMemo<AppContextValue | null>(
     () =>
-      user
+      user || isGuestShellActive
         ? {
             locale,
             t,
-            user,
+            user: user ?? guestContextUser,
+            isGuest: !user,
             updateUser: (next) => {
               if (account.current?.id === next.id) {
                 account.current = next;
@@ -1321,7 +1352,7 @@ function App() {
             presentationMode,
             changePresentationMode,
             preferencesBusy: pendingPreferences > 0,
-            savePreferences,
+            savePreferences: user ? savePreferences : undefined,
             activeCourseLanguage,
             setActiveCourseLanguage: switchActiveCourseLanguage,
             streakDays,
@@ -1334,6 +1365,8 @@ function App() {
         : null,
     [
       user,
+      isGuestShellActive,
+      guestContextUser,
       locale,
       go,
       refresh,
@@ -1351,7 +1384,10 @@ function App() {
     ],
   );
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      void import("./auth-experience.css");
+      return;
+    }
     const id = setTimeout(() => {
       void import("./study.js");
       void import("./daily-study-plan.js");
@@ -1372,6 +1408,10 @@ function App() {
   );
   const handleAuthenticatedUser = (u: User) => {
     account.current = u;
+    try {
+      sessionStorage.removeItem("polyglot.guest-exploring");
+    } catch {}
+    setGuestMode(false);
     setUser(u);
     setBootError("");
     setLocale(
@@ -1380,6 +1420,20 @@ function App() {
     const target = postLoginRouteRef.current ?? "home";
     postLoginRouteRef.current = null;
     go(target);
+  };
+  const enterGuestMode = () => {
+    try {
+      sessionStorage.setItem("polyglot.guest-exploring", "1");
+    } catch {}
+    setGuestMode(true);
+    go("courses");
+  };
+  const openAuthRoute = (mode: "login" | "signup") => {
+    try {
+      sessionStorage.removeItem("polyglot.guest-exploring");
+    } catch {}
+    setGuestMode(false);
+    go(mode);
   };
   if (booting) {
     return (
@@ -1407,8 +1461,11 @@ function App() {
     );
   }
   const isLegalPage = LEGAL_PAGE_SET.has(page);
+  const isAuthPage = page === "login" || page === "signup";
   const showSpatialWorld =
     !isLegalPage &&
+    !isAuthPage &&
+    !isGuestShellActive &&
     presentationMode === "cinematic" &&
     (!user || page === "home" || page === "dashboard");
   const finalizeClientSessionPurge = (activeUserId: string) => {
@@ -1494,13 +1551,17 @@ function App() {
             </Suspense>
           )}
           <ToastViewport locale={locale} />
+          <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
         </AppErrorBoundary>
       </AppContext.Provider>
     );
   }
-  if (!user) {
+  if (!user && !isGuestShellActive) {
     return (
-      <div className="auth-layout">
+      <div className="auth-layout" data-auth-mode={presentationMode}>
+        {presentationMode === "cinematic" && (
+          <CinematicScene variant="auth" interactive />
+        )}
         <a
           href="#main-content"
           className="visually-hidden skip-link"
@@ -1508,21 +1569,11 @@ function App() {
         >
           {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
         </a>
-        <div className="auth-story">
-          <a className="wordmark" href="#home">
-            polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
-          </a>
-          <div>
-            <h1>{t("welcome")}</h1>
-            <p>{t("intro")}</p>
-            <div className="language-print">
-              <span>Hello.</span>
-              <span>你好。</span>
-              <span>Xin chào.</span>
-            </div>
-          </div>
-          <small>ENGLISH · 中文 · TIẾNG VIỆT</small>
-        </div>
+        <AuthShowcase
+          locale={locale}
+          presentationMode={presentationMode}
+          onTryGuest={enterGuestMode}
+        />
         <main id="main-content" tabIndex={-1} className="auth-panel">
           <div className="auth-panel-controls header-controls">
             {localePicker}
@@ -1539,6 +1590,12 @@ function App() {
               disabled={pendingPreferences > 0}
               iconOnly
             />
+          </div>
+          <div className="auth-cinematic-brand">
+            <a className="wordmark" href="#home">
+              polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
+            </a>
+            <p className="auth-cinematic-tagline">{t("welcome")}</p>
           </div>
           <NetworkStatusBanner
             locale={locale}
@@ -1565,15 +1622,26 @@ function App() {
               </button>
             </div>
           )}
-          <Auth locale={locale} onUser={handleAuthenticatedUser} />
+          <Auth
+            locale={locale}
+            initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
+            presentationMode={presentationMode}
+            onModeChange={isAuthPage ? (isReg) => go(isReg ? "signup" : "login") : undefined}
+            onTryGuest={enterGuestMode}
+            onUser={handleAuthenticatedUser}
+          />
+          <small className="auth-cinematic-motto">ENGLISH · 中文 · TIẾNG VIỆT</small>
         </main>
         <Suspense fallback={null}>
           <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
         </Suspense>
         <ToastViewport locale={locale} />
+        <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
       </div>
     );
   }
+  const isGuest = !user;
+  const shellUser = user ?? guestContextUser;
   const notFound = (
     <section className="card">
       <h2>
@@ -1596,6 +1664,37 @@ function App() {
     </section>
   );
   let content: React.ReactNode;
+  if (!user) {
+    if (!isGuestRouteAllowed(page)) {
+      content = (
+        <GuestAccountGate
+          locale={locale}
+          route={page}
+          onSignIn={() => openAuthRoute("login")}
+          onSignUp={() => openAuthRoute("signup")}
+          onBrowseCatalog={() => go("courses")}
+          onOpenWorkshop={() => go("workshop")}
+        />
+      );
+    } else if (page === "courses") {
+      content = routeId ? (
+        <CoursePage key={`guest:${routeId}`} id={routeId} />
+      ) : (
+        <Catalog key="guest" />
+      );
+    } else if (page === "workshop") {
+      content = <Workshop />;
+    } else if (
+      page === "privacy" ||
+      page === "terms" ||
+      page === "cookies" ||
+      page === "credits"
+    ) {
+      content = <LegalPages page={page} locale={locale} />;
+    } else {
+      content = notFound;
+    }
+  } else {
   switch (page) {
     case "home":
     case "dashboard":
@@ -1674,6 +1773,7 @@ function App() {
       break;
     default:
       content = notFound;
+  }
   }
 
   const isStudySurface =
@@ -1765,7 +1865,7 @@ function App() {
                 {unlockAllFeaturesLabel(locale)}
               </button>
             )}
-            {user.role !== "learner" && (
+            {!isGuest && shellUser.role !== "learner" && (
               <button
                 type="button"
                 className={page === "admin" ? "nav-item selected" : "nav-item"}
@@ -1778,23 +1878,29 @@ function App() {
             )}
           </nav>
           <div className="sidebar-footer">
-            <div className="avatar">{user.name.slice(0, 1).toUpperCase()}</div>
+            <div className="avatar">{shellUser.name.slice(0, 1).toUpperCase()}</div>
             <div>
-              <strong>{user.name}</strong>
+              <strong>{shellUser.name}</strong>
               <small>
-                {user.role === "learner"
+                {isGuest
                   ? locale === "vi"
-                    ? "Học viên"
+                    ? "Chế độ khách"
                     : locale === "zh"
-                      ? "学习者"
-                      : "Learner"
-                  : user.role}
+                      ? "访客模式"
+                      : "Guest mode"
+                  : shellUser.role === "learner"
+                    ? locale === "vi"
+                      ? "Học viên"
+                      : locale === "zh"
+                        ? "学习者"
+                        : "Learner"
+                    : shellUser.role}
               </small>
             </div>
             <button
               className="icon-button"
-              aria-label={t("logout")}
-              onClick={handleLogout}
+              aria-label={isGuest ? t("login") : t("logout")}
+              onClick={isGuest ? () => openAuthRoute("login") : handleLogout}
             >
               <AppIcon name="sign-out" size={20} strokeWidth={2} aria-hidden="true" />
             </button>
@@ -1805,15 +1911,16 @@ function App() {
             className="topbar dynamic-glass-bar"
             locale={locale}
             activeCourseLanguage={activeCourseLanguage}
-            streakDays={streakDays}
+            streakDays={isGuest ? 0 : streakDays}
             themeMode={themeMode}
             onChangeTheme={stableChangeTheme}
             presentationMode={presentationMode}
             onChangePresentationMode={changePresentationMode}
             preferencesBusy={pendingPreferences > 0}
             user={user}
-            onNavigateHome={navigateHome}
-            onOpenProfile={navigateSettings}
+            onNavigateHome={isGuest ? () => go("courses") : navigateHome}
+            onOpenAuth={isGuest ? () => openAuthRoute("login") : undefined}
+            onOpenProfile={isGuest ? undefined : navigateSettings}
             leadingSlot={
               <button
                 type="button"
@@ -1873,6 +1980,13 @@ function App() {
             </div>
           )}
           <main id="main-content" tabIndex={-1}>
+            {isGuest && (
+              <GuestUnsavedBanner
+                locale={locale}
+                onSignIn={() => openAuthRoute("login")}
+                onSignUp={() => openAuthRoute("signup")}
+              />
+            )}
             <Alert onDismiss={() => setError("")}>{error}</Alert>
             <div className="route-stage-view" key={page}>
               <AppErrorBoundary locale={locale} resetKey={path} label={`route:${page || "home"}`}>
@@ -1901,33 +2015,39 @@ function App() {
                   <SpatialPortalButton className="spatial-portal-floating" />
                 </Suspense>
               )}
-              <AppErrorBoundary locale={locale} resetKey={user.id} inline label="global-assistant">
+              {isGuest ? (
                 <Suspense fallback={null}>
-                  <GlobalAssistant
-                    key={user.id}
-                    path={path}
-                    locale={locale}
-                  />
+                  <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
                 </Suspense>
-              </AppErrorBoundary>
+              ) : (
+                <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="global-assistant">
+                  <Suspense fallback={null}>
+                    <GlobalAssistant
+                      key={shellUser.id}
+                      path={path}
+                      locale={locale}
+                    />
+                  </Suspense>
+                </AppErrorBoundary>
+              )}
             </div>
           )}
-          <AppErrorBoundary locale={locale} resetKey={user.id} inline label="lookup-palette">
+          <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="lookup-palette">
             <Suspense fallback={null}>
               <GlobalLookupPalette
                 locale={locale}
                 examMode={examMode}
-                userId={user.id}
+                userId={shellUser.id}
                 onNavigate={go}
               />
               <KeyboardShortcutsModal locale={locale} examMode={examMode} />
             </Suspense>
           </AppErrorBoundary>
-          {!examMode && !studyFocus && (
-            <AppErrorBoundary locale={locale} resetKey={user.id} inline label="guided-tour">
+          {!isGuest && !examMode && !studyFocus && (
+            <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="guided-tour">
               <Suspense fallback={null}>
                 <GuidedTour
-                  userId={user.id}
+                  userId={shellUser.id}
                   page={page || "home"}
                   locale={locale}
                   examMode={examMode}
@@ -1942,8 +2062,10 @@ function App() {
             <FloatingGlassDock
               page={page || "home"}
               go={go}
-              user={user}
+              user={shellUser}
+              isGuest={isGuest}
               onLogout={handleLogout}
+              onOpenAuth={() => openAuthRoute("login")}
               locale={locale}
               onOpenLookup={() =>
                 window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"))
@@ -1956,14 +2078,18 @@ function App() {
             <SpatialDock
               page={page || "home"}
               go={go}
-              user={user}
-              onLogout={handleLogout}
+              user={user ?? undefined}
+              onLogout={isGuest ? undefined : handleLogout}
+              onOpenAuth={isGuest ? () => openAuthRoute("login") : undefined}
               locale={locale}
               presentationMode={presentationMode}
             />
           </Suspense>
         )}
         <ToastViewport locale={locale} />
+        {!examMode && (
+          <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
+        )}
       </div>
     </AppContext.Provider>
   );

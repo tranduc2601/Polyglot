@@ -357,7 +357,7 @@ function workshopCopy(locale: Locale) {
 }
 
 function WorkshopSpace() {
-  const { t, user, locale, activeCourseLanguage } = useApp();
+  const { t, user, isGuest, locale, activeCourseLanguage } = useApp();
   const copy = workshopCopy(locale);
   const characterKey = `polyglot.hanzi-active.${encodeURIComponent(user.id)}`;
   const [preferences, setPreferences] = useState(() =>
@@ -372,7 +372,7 @@ function WorkshopSpace() {
   const [composing, setComposing] = useState(false);
   const [activeUpgradeTab, setActiveUpgradeTab] = useState<"shadowing" | "dictation" | "graph" | "roleplay" | "voice">("shadowing");
   const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const plan = useData<StudyPlan>(user ? "/study-plan" : "");
+  const plan = useData<StudyPlan>(!isGuest && user ? "/study-plan" : "");
   const eligible = (Array.isArray(plan.data?.enrollments) ? plan.data.enrollments : []).find(
     (enrollment) =>
       enrollment.language === language &&
@@ -1149,7 +1149,7 @@ function LanguageGameArena({
   useEffect(() => {
     if (finished) {
       persistBestScore(scoreRef.current);
-      if (attemptsCount >= 1 && roundActivityPostedRef.current !== roundKey) {
+      if (userId !== "guest" && attemptsCount >= 1 && roundActivityPostedRef.current !== roundKey) {
         roundActivityPostedRef.current = roundKey;
         void api("/pet/activity", "POST", {
           kind: "writing_sprint",

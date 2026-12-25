@@ -26,14 +26,14 @@ import { checkpointCopy } from "../checkpoint-copy.js";
 import { AppIcon } from "../app-icons.js";
 
 export function CoursePage({ id }: { id: string }) {
-  const { t, locale, go, refresh, revision, user } = useApp();
+  const { t, locale, go, refresh, revision, user, isGuest } = useApp();
   const state = useData<
       Course & {
         release?: CurriculumRelease;
         lessons: (LessonSummary & { version: number })[];
       }
     >(id ? `/courses/${encodeURIComponent(id)}` : "", revision),
-    enrolled = useData<Enrollment[]>(user ? "/enrollments" : "", revision);
+    enrolled = useData<Enrollment[]>(!isGuest && user ? "/enrollments" : "", revision);
   const [goals, setGoals] = useState<string[]>([]),
     [phoneticChoice, setPhoneticChoice] = useState<{
       enrollmentId: string;
@@ -225,11 +225,15 @@ export function CoursePage({ id }: { id: string }) {
                   </div>
                   <button
                     className="primary"
-                    onClick={() =>
+                    onClick={() => {
+                      if (isGuest) {
+                        go("signup");
+                        return;
+                      }
                       void api("/enrollments", "POST", { courseId: id, goals })
                         .then(refresh)
-                        .catch((e) => setError(e))
-                    }
+                        .catch((e) => setError(e));
+                    }}
                   >
                     {t("enroll")}
                   </button>
@@ -245,7 +249,7 @@ export function CoursePage({ id }: { id: string }) {
                   <button
                     className="primary"
                     disabled={reusingPlacement}
-                    onClick={() => go(`placement/${id}`)}
+                    onClick={() => go(isGuest ? "signup" : `placement/${id}`)}
                   >
                     {t("placement")}
                   </button>

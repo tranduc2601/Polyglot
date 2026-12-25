@@ -14,6 +14,7 @@ export type AppContextValue = {
   locale: Locale;
   t: (key: CopyKey) => string;
   user: User;
+  isGuest?: boolean;
   updateUser: (user: User) => void;
   go: (path: string) => void;
   refresh: () => void;

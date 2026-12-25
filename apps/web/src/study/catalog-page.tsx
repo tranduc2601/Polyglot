@@ -33,6 +33,7 @@ export function Catalog() {
     locale,
     go,
     user,
+    isGuest,
     revision,
     activeCourseLanguage,
     setActiveCourseLanguage,
@@ -41,7 +42,7 @@ export function Catalog() {
     setCompletedZeroStartLessons,
   } = useApp();
   const state = useData<Course[]>("/courses");
-  const enrolled = useData<Enrollment[]>(user ? "/enrollments" : "", revision);
+  const enrolled = useData<Enrollment[]>(!isGuest && user ? "/enrollments" : "", revision);
 
   useEffect(() => {
     if (enrolled.data) {
