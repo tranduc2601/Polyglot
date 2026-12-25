@@ -346,3 +346,68 @@ test("UX-AUTH-4-C: single guest CTA routes to #courses, basic bookplate is minim
   assert.ok(css.includes("--flip-progress"));
   assert.ok(css.includes(".auth-book-leaf-back"));
 });
+
+test("UX-AUTH-5-A: signup renders single age notice, outer-left backward curl, unclipped password padding, drag cursor suppression, and wasm-code-gc CI guard", async () => {
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    for (const presentationMode of ["basic", "cinematic"] as PresentationMode[]) {
+      const signupHtml = renderToStaticMarkup(
+        React.createElement(authMod.Auth, {
+          locale,
+          initialRegister: true,
+          presentationMode,
+          onUser: () => {},
+        }),
+      );
+      assert.ok(signupHtml.includes('class="muted auth-dob-hint"'));
+      assert.equal(signupHtml.includes("auth-age-notice"), false);
+      assert.equal((signupHtml.match(/13–120/g) ?? []).length, 1);
+    }
+  }
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(css.includes("left: -100% !important;"));
+  assert.ok(css.includes(".auth-liquid-form.is-signup .auth-password-field input::placeholder"));
+  assert.ok(css.includes("padding: 8px 42px 8px 10px !important;"));
+
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  assert.ok(authSrc.includes("data-book-dragging"));
+  assert.ok(authSrc.includes("bookDragging"));
+
+  const trailMod = (await import(
+    new URL("../apps/web/src/shell/StarCursorTrail.tsx", import.meta.url).href
+  )) as {
+    isBookDraggingActive?: (doc?: {
+      documentElement?: { dataset?: Record<string, string | undefined> };
+      querySelector?: (sel: string) => unknown;
+    }) => boolean;
+  };
+  assert.equal(typeof trailMod.isBookDraggingActive, "function");
+  assert.equal(
+    trailMod.isBookDraggingActive!({
+      documentElement: { dataset: {} },
+      querySelector: () => null,
+    }),
+    false,
+  );
+  assert.equal(
+    trailMod.isBookDraggingActive!({
+      documentElement: { dataset: { bookDragging: "true" } },
+      querySelector: () => null,
+    }),
+    true,
+  );
+  assert.equal(
+    trailMod.isBookDraggingActive!({
+      documentElement: { dataset: {} },
+      querySelector: () => ({}),
+    }),
+    true,
+  );
+
+  const ciRunnerSrc = readFileSync(
+    join(process.cwd(), "scripts", "run-ci-tests.mjs"),
+    "utf8",
+  );
+  assert.ok(ciRunnerSrc.includes("--no-wasm-code-gc"));
+  assert.ok(ciRunnerSrc.includes('"--import"'));
+});

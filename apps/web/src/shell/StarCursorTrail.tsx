@@ -42,6 +42,23 @@ export function readCursorTrailEnabled(): boolean {
   }
 }
 
+export function isBookDraggingActive(
+  doc:
+    | {
+        documentElement?: { dataset?: Record<string, string | undefined> };
+        querySelector?: (selector: string) => unknown;
+      }
+    | undefined = typeof document !== "undefined" ? document : undefined,
+): boolean {
+  if (!doc) return false;
+  if (doc.documentElement?.dataset?.bookDragging === "true") return true;
+  return Boolean(
+    doc.querySelector?.(
+      '[data-book-dragging="true"], [data-flip-dragging="true"], [data-flip-dragging="settling"]',
+    ),
+  );
+}
+
 function isLightThemeActive(): boolean {
   if (typeof document === "undefined") return false;
   const theme = document.documentElement.dataset.theme;
@@ -196,7 +213,7 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
 
     const tick = (now: number) => {
       rafId = 0;
-      if (!enabled || document.hidden) {
+      if (!enabled || document.hidden || isBookDraggingActive()) {
         clearCanvas();
         return;
       }
@@ -332,6 +349,11 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
 
     const handleMove = (x: number, y: number) => {
       if (!enabled || document.hidden) return;
+      if (isBookDraggingActive()) {
+        stopLoop();
+        clearCanvas();
+        return;
+      }
       const palette = lightNow ? LIGHT_COLORS : DARK_COLORS;
 
       if (lastMoveX <= -900 || lastMoveY <= -900) {
@@ -435,11 +457,15 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
       typeof MutationObserver !== "undefined"
         ? new MutationObserver(() => {
             lightNow = isLightThemeActive();
+            if (isBookDraggingActive()) {
+              stopLoop();
+              clearCanvas();
+            }
           })
         : null;
     themeObserver?.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-theme"],
+      attributeFilter: ["data-theme", "data-book-dragging"],
     });
     const colorSchemeMedia =
       typeof window.matchMedia === "function"

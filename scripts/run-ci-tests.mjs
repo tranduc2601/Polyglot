@@ -32,14 +32,20 @@ if (!hasLocalCorpus) {
   );
 }
 
-const tsxCli = join(root, "node_modules", "tsx", "dist", "cli.mjs");
 const BATCH_SIZE = 40;
 
 for (let i = 0; i < selected.length; i += BATCH_SIZE) {
   const batch = selected.slice(i, i + BATCH_SIZE);
   const result = spawnSync(
     process.execPath,
-    [tsxCli, "--test", "--test-concurrency=2", ...batch],
+    [
+      "--no-wasm-code-gc",
+      "--import",
+      "tsx",
+      "--test",
+      "--test-concurrency=2",
+      ...batch,
+    ],
     { stdio: "inherit", shell: false },
   );
   if ((result.status ?? 1) !== 0) {

@@ -396,12 +396,13 @@ html[data-theme="dark"] .auth-book-spread[data-auth-spread="basic"]::before {
 
 html:not([data-presentation-mode="cinematic"]) .auth-book-spread[data-auth-spread="basic"] > .auth-story {
   position: relative !important;
+  z-index: 2 !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: space-between !important;
   height: 100% !important;
   min-height: 0 !important;
-  padding: clamp(30px, 3.6vw, 48px) clamp(28px, 3.6vw, 44px) clamp(24px, 3vw, 34px) !important;
+  padding: clamp(30px, 3.6vw, 48px) clamp(28px, 3.6vw, 44px) clamp(28px, 3.4vw, 40px) !important;
   border-radius: 13px 4px 4px 13px !important;
   background: linear-gradient(90deg, #F3EEE3 0%, #FAF7F0 8%, #F8F4EA 92%, #EAE3D5 100%) !important;
   background-color: #FAF7F0 !important;
@@ -431,6 +432,7 @@ html[data-theme="dark"]:not([data-presentation-mode="cinematic"]) .auth-book-spr
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-book-spread[data-auth-spread="basic"] > main#main-content.auth-panel {
   position: relative !important;
+  z-index: 9 !important;
   display: flex !important;
   flex-direction: column !important;
   justify-content: center !important;
@@ -439,7 +441,7 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-book-spread[data-
   min-height: 0 !important;
   max-width: none !important;
   margin-inline: 0 !important;
-  padding: clamp(20px, 2.6vw, 28px) clamp(22px, 2.8vw, 34px) !important;
+  padding: clamp(20px, 2.6vw, 28px) clamp(18px, 2.2vw, 26px) !important;
   padding-bottom: clamp(20px, 2.6vw, 28px) !important;
   border-radius: 4px 13px 13px 4px !important;
   background: linear-gradient(90deg, #EAE3D5 0%, #F8F4EA 8%, #FAF7F0 92%, #F3EEE3 100%) !important;
@@ -712,8 +714,17 @@ html:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basi
 }
 
 .auth-liquid-form.is-signup .auth-password-field input {
-  padding: 8px 40px 8px 11px !important;
-  font-size: 13.5px !important;
+  padding: 8px 42px 8px 10px !important;
+  font-size: 13px !important;
+}
+
+.auth-liquid-form.is-signup .auth-password-field input::placeholder {
+  font-size: 12px !important;
+  letter-spacing: -0.01em !important;
+}
+
+.auth-liquid-form.is-signup .auth-password-toggle {
+  right: 4px !important;
 }
 
 .auth-liquid-form.is-signup .auth-dob-hint {
@@ -865,7 +876,7 @@ html[data-presentation-mode="cinematic"] .auth-book-page-curl {
 .auth-book-page-curl {
   position: absolute !important;
   bottom: 0 !important;
-  z-index: 10 !important;
+  z-index: 15 !important;
   width: 44px !important;
   height: 44px !important;
   min-width: 44px !important;
@@ -895,7 +906,7 @@ html[data-presentation-mode="cinematic"] .auth-book-page-curl {
 }
 
 .auth-book-page-curl.is-backward {
-  left: 0 !important;
+  left: -100% !important;
   justify-content: flex-start !important;
 }
 
@@ -915,7 +926,7 @@ html[data-presentation-mode="cinematic"] .auth-book-page-curl {
 
 .auth-book-page-curl.is-backward .auth-book-curl-fold {
   border-top-right-radius: 10px;
-  border-bottom-left-radius: 4px;
+  border-bottom-left-radius: 11px;
   background: linear-gradient(225deg, #FBF8F1 0%, #E7DFCE 46%, rgba(15, 23, 42, 0.16) 51%, transparent 54%);
   box-shadow: 3px -3px 8px rgba(15, 23, 42, 0.12);
 }
@@ -1113,6 +1124,9 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
   }
   .auth-book-page-curl {
     bottom: -10px;
+  }
+  .auth-book-page-curl.is-backward {
+    left: 0 !important;
   }
 }
 

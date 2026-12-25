@@ -558,11 +558,21 @@ export function Auth({
     }
   };
 
+  const setBookDraggingAttr = (active: boolean) => {
+    if (typeof document === "undefined") return;
+    if (active) {
+      document.documentElement.dataset.bookDragging = "true";
+    } else {
+      delete document.documentElement.dataset.bookDragging;
+    }
+  };
+
   useEffect(
     () => () => {
       clearConfirmTimer();
       clearFlipTimer();
       clearDragTimers();
+      setBookDraggingAttr(false);
     },
     [],
   );
@@ -668,6 +678,7 @@ export function Auth({
     const changed = nextRegister !== register;
     clearDragTimers();
     setDragFlip(null);
+    setBookDraggingAttr(false);
     if (changed && animateClick) {
       clearFlipTimer();
       setFlipDirection(nextRegister ? "forward" : "backward");
@@ -702,6 +713,7 @@ export function Auth({
     clearDragTimers();
     setFlipDirection(null);
     const direction: PageFlipDirection = register ? "backward" : "forward";
+    if (isCurl) setBookDraggingAttr(true);
     dragRef.current = {
       active: true,
       dragging: false,
@@ -735,6 +747,7 @@ export function Auth({
       }
       d.dragging = true;
       suppressCurlClickRef.current = true;
+      setBookDraggingAttr(true);
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
       } catch {}
@@ -769,6 +782,7 @@ export function Auth({
     } catch {}
     if (!d.dragging) {
       suppressCurlClickRef.current = false;
+      setBookDraggingAttr(false);
       return;
     }
     d.dragging = false;
@@ -794,6 +808,7 @@ export function Auth({
     dragClearTimerRef.current = setTimeout(() => {
       dragClearTimerRef.current = null;
       setDragFlip(null);
+      setBookDraggingAttr(false);
       suppressCurlClickRef.current = false;
     }, 300);
   };
@@ -806,6 +821,7 @@ export function Auth({
       className="auth-form auth-card-liquid"
       data-auth-presentation={presentationMode}
       data-auth-register={register ? "true" : "false"}
+      data-book-dragging={dragFlip ? "true" : undefined}
       onPointerDown={handleStagePointerDown}
       onPointerMove={handleStagePointerMove}
       onPointerUp={(e) => finishStagePointer(e, false)}
@@ -1224,7 +1240,6 @@ export function Auth({
           </button>
         )}
       </form>
-      {register && <p className="muted auth-age-notice">{t("ageNotice")}</p>}
         </div>
       </div>
       {isBasicBook && (
