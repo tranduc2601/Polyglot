@@ -162,3 +162,187 @@ test("UX-AUTH-1-C: auth camera variant zooms Earth into right showcase while pre
   assert.ok(sceneSrc.includes("toneMappingExposure = 1.18"));
   assert.ok(sceneSrc.includes("AmbientLight(0xffffff, 1.05)"));
 });
+
+const lampMod = (await import(
+  new URL("../apps/web/src/book-hanging-lamp.tsx", import.meta.url).href
+)) as {
+  HangingBookLamp: React.ComponentType<{ themeMode: "light" | "dark" | "system"; locale: Locale }>;
+  LAMP_RETRACTED_Y: number;
+  LAMP_SETTLED_Y: number;
+  createInitialLampState: (active: boolean, reducedMotion?: boolean) => {
+    y: number;
+    vy: number;
+    theta: number;
+    omega: number;
+    light: number;
+  };
+  stepLampPhysics: (
+    state: { y: number; vy: number; theta: number; omega: number; light: number },
+    targetActive: boolean,
+    dt: number,
+  ) => {
+    state: { y: number; vy: number; theta: number; omega: number; light: number };
+    settled: boolean;
+  };
+};
+
+const turnerMod = (await import(
+  new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+)) as {
+  PAGE_FLIP_COMMIT_PROGRESS: number;
+  PAGE_FLIP_COMMIT_VELOCITY: number;
+  computeDragFlipProgress: (params: {
+    direction: "forward" | "backward";
+    deltaX: number;
+    pageWidth: number;
+  }) => number;
+  shouldCommitPageFlip: (params: {
+    progress: number;
+    velocityPxPerMs: number;
+    direction: "forward" | "backward";
+  }) => boolean;
+  resolveLeafAngleDeg: (direction: "forward" | "backward", progress: number) => number;
+  resolveFoldShadowOpacity: (progress: number) => number;
+  isInteractiveFormElement: (tagName: string, isCurlTrigger: boolean) => boolean;
+};
+
+const authExtras = authMod as unknown as {
+  GUEST_LANDING_ROUTE: string;
+};
+
+test("UX-AUTH-4-A: HangingBookLamp SSRs cleanly across vi/en/zh with clean moonlight palette and damped spring-pendulum physics", () => {
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    for (const themeMode of ["dark", "light"] as const) {
+      const html = renderToStaticMarkup(
+        React.createElement(lampMod.HangingBookLamp, { themeMode, locale }),
+      );
+      assert.ok(html.includes('data-testid="book-hanging-lamp"'));
+      assert.ok(html.includes(`data-lamp-active="${themeMode === "dark" ? "true" : "false"}"`));
+      assert.ok(html.includes("auth-lamp-spotlight"));
+      assert.equal(FORBIDDEN_WARM_HEX_RE.test(html), false);
+    }
+  }
+
+  let state = lampMod.createInitialLampState(true, false);
+  assert.equal(state.y, lampMod.LAMP_RETRACTED_Y);
+  assert.equal(state.light, 0);
+  let settled = false;
+  for (let i = 0; i < 400; i++) {
+    const next = lampMod.stepLampPhysics(state, true, 0.016);
+    state = next.state;
+    if (next.settled) {
+      settled = true;
+      break;
+    }
+  }
+  assert.equal(settled, true);
+  assert.equal(state.y, lampMod.LAMP_SETTLED_Y);
+  assert.equal(state.theta, 0);
+  assert.equal(state.light, 1);
+
+  let retracted = false;
+  for (let i = 0; i < 400; i++) {
+    const next = lampMod.stepLampPhysics(state, false, 0.016);
+    state = next.state;
+    if (next.settled) {
+      retracted = true;
+      break;
+    }
+  }
+  assert.equal(retracted, true);
+  assert.equal(state.y, lampMod.LAMP_RETRACTED_Y);
+  assert.equal(state.light, 0);
+
+  const reduced = lampMod.createInitialLampState(true, true);
+  assert.equal(reduced.y, lampMod.LAMP_SETTLED_Y);
+  assert.equal(reduced.theta, 0);
+  assert.equal(reduced.light, 1);
+
+  const lampSrc = readFileSync(join(WEB_SRC, "book-hanging-lamp.tsx"), "utf8");
+  assert.equal(FORBIDDEN_WARM_HEX_RE.test(lampSrc), false);
+});
+
+test("UX-AUTH-4-B: book-page-turner drag progress, angle, threshold, and interactive target guards behave deterministically", () => {
+  assert.equal(turnerMod.PAGE_FLIP_COMMIT_PROGRESS, 0.35);
+  assert.equal(turnerMod.computeDragFlipProgress({ direction: "forward", deltaX: 40, pageWidth: 400 }), 0);
+  assert.equal(turnerMod.computeDragFlipProgress({ direction: "backward", deltaX: -40, pageWidth: 400 }), 0);
+
+  const midForward = turnerMod.computeDragFlipProgress({ direction: "forward", deltaX: -156, pageWidth: 400 });
+  assert.ok(midForward > 0.45 && midForward < 0.55);
+  assert.equal(turnerMod.computeDragFlipProgress({ direction: "forward", deltaX: -600, pageWidth: 400 }), 1);
+
+  const midBackward = turnerMod.computeDragFlipProgress({ direction: "backward", deltaX: 156, pageWidth: 400 });
+  assert.ok(midBackward > 0.45 && midBackward < 0.55);
+
+  assert.equal(turnerMod.resolveLeafAngleDeg("forward", 0), 0);
+  assert.equal(turnerMod.resolveLeafAngleDeg("forward", 0.5), -90);
+  assert.equal(turnerMod.resolveLeafAngleDeg("forward", 1), -180);
+  assert.equal(turnerMod.resolveLeafAngleDeg("backward", 0), -180);
+  assert.equal(turnerMod.resolveLeafAngleDeg("backward", 0.5), -90);
+  assert.equal(turnerMod.resolveLeafAngleDeg("backward", 1), 0);
+
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.34, velocityPxPerMs: -0.1, direction: "forward" }), false);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.36, velocityPxPerMs: 0, direction: "forward" }), true);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.12, velocityPxPerMs: -0.7, direction: "forward" }), true);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.12, velocityPxPerMs: 0.7, direction: "backward" }), true);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.12, velocityPxPerMs: -0.7, direction: "backward" }), false);
+
+  assert.equal(turnerMod.resolveFoldShadowOpacity(0), 0);
+  assert.ok(turnerMod.resolveFoldShadowOpacity(0.5) > 0.35);
+  assert.equal(turnerMod.resolveFoldShadowOpacity(1), 0);
+
+  for (const tag of ["INPUT", "BUTTON", "A", "LABEL", "SELECT", "TEXTAREA"]) {
+    assert.equal(turnerMod.isInteractiveFormElement(tag, false), true);
+  }
+  assert.equal(turnerMod.isInteractiveFormElement("BUTTON", true), false);
+  assert.equal(turnerMod.isInteractiveFormElement("DIV", false), false);
+});
+
+test("UX-AUTH-4-C: single guest CTA routes to #courses, basic bookplate is minimal, dog-ear curl renders, and 100dvh desktop lock holds", () => {
+  assert.equal(authExtras.GUEST_LANDING_ROUTE, "courses");
+
+  const basicShowcase = renderToStaticMarkup(
+    React.createElement(authMod.AuthShowcase, {
+      locale: "vi",
+      presentationMode: "basic",
+      onTryGuest: () => {},
+    }),
+  );
+  assert.equal((basicShowcase.match(/data-testid="auth-guest-cta"/g) ?? []).length, 1);
+  assert.ok(basicShowcase.includes('class="auth-bookplate-guest-link"'));
+  assert.ok(basicShowcase.includes('class="auth-bookplate-locales"'));
+
+  const basicAuth = renderToStaticMarkup(
+    React.createElement(authMod.Auth, {
+      locale: "vi",
+      presentationMode: "basic",
+      initialRegister: false,
+      onUser: () => {},
+    }),
+  );
+  assert.equal(basicAuth.includes('data-testid="auth-continue-guest-btn"'), false);
+  assert.ok(basicAuth.includes('data-testid="book-page-curl"'));
+
+  const cinematicAuth = renderToStaticMarkup(
+    React.createElement(authMod.Auth, {
+      locale: "vi",
+      presentationMode: "cinematic",
+      initialRegister: false,
+      onUser: () => {},
+    }),
+  );
+  assert.equal(cinematicAuth.includes('data-testid="book-page-curl"'), false);
+
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(mainSrc.includes("GUEST_LANDING_ROUTE"));
+  assert.ok(mainSrc.includes("location.hash = GUEST_LANDING_ROUTE"));
+  assert.ok(mainSrc.includes("<HangingBookLamp"));
+  assert.ok(css.includes("height: 100dvh !important;"));
+  assert.ok(css.includes("max-height: 100dvh !important;"));
+  assert.ok(css.includes("overflow: hidden !important;"));
+  assert.ok(css.includes("width: min(940px, 92vw);"));
+  assert.ok(css.includes("height: min(580px, calc(100dvh - 56px));"));
+  assert.ok(css.includes("--flip-progress"));
+  assert.ok(css.includes(".auth-book-leaf-back"));
+});

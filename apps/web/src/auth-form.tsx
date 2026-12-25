@@ -12,6 +12,17 @@ import { translator } from "./i18n.js";
 import { Alert } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
 import { AuthAmbientBackdrop } from "./shell/AuthAmbientBackdrop.js";
+import {
+  PAGE_FLIP_DRAG_DEADZONE_PX,
+  computeDragFlipProgress,
+  isInteractiveFormElement,
+  resolveFoldShadowOpacity,
+  resolveLeafAngleDeg,
+  shouldCommitPageFlip,
+  type PageFlipDirection,
+} from "./book-page-turner.js";
+
+export const GUEST_LANDING_ROUTE = "courses" as const;
 
 export type AuthFieldErrorCode =
   | "INVALID_EMAIL"
@@ -270,6 +281,9 @@ const AUTH_EXPERIENCE_COPY: Record<
     guestTitle: string;
     guestBody: string;
     guestCta: string;
+    curlToSignup: string;
+    curlToLogin: string;
+    localeGroupLabel: string;
   }
 > = {
   vi: {
@@ -281,6 +295,9 @@ const AUTH_EXPERIENCE_COPY: Record<
     guestTitle: "Trải nghiệm trước khi tạo tài khoản",
     guestBody: "Khám phá không gian học tập và giáo trình mẫu ngay lập tức.",
     guestCta: "Trải nghiệm không cần đăng nhập",
+    curlToSignup: "Kéo hoặc nhấn để lật sang trang Tạo tài khoản",
+    curlToLogin: "Kéo hoặc nhấn để lật lại trang Đăng nhập",
+    localeGroupLabel: "Chuyển nhanh ngôn ngữ",
   },
   en: {
     chip: "Trilingual Mastery · 3D Orbit & 2D Folio",
@@ -291,6 +308,9 @@ const AUTH_EXPERIENCE_COPY: Record<
     guestTitle: "Try before creating an account",
     guestBody: "Explore the learning space and preview core lessons right away.",
     guestCta: "Continue without signing in",
+    curlToSignup: "Drag or click to flip to Create account",
+    curlToLogin: "Drag or click to flip back to Sign in",
+    localeGroupLabel: "Quick language switcher",
   },
   zh: {
     chip: "三语精进 · 3D星轨与2D手账",
@@ -301,6 +321,9 @@ const AUTH_EXPERIENCE_COPY: Record<
     guestTitle: "注册前先免费体验",
     guestBody: "立即浏览学习空间与核心课程示例。",
     guestCta: "暂不登录体验",
+    curlToSignup: "拖动或点击翻页至创建账户",
+    curlToLogin: "拖动或点击翻回登录页面",
+    localeGroupLabel: "快速切换语言",
   },
 };
 
@@ -308,32 +331,82 @@ export function AuthShowcase({
   locale,
   presentationMode = "basic",
   onTryGuest,
+  onChangeLocale,
 }: {
   locale: Locale;
   presentationMode?: PresentationMode;
   onTryGuest?: () => void;
+  onChangeLocale?: (nextLocale: Locale) => void;
 }) {
   const t = translator(locale);
   const copy = AUTH_EXPERIENCE_COPY[locale];
+  const isBasic = presentationMode !== "cinematic";
   return (
     <div className="auth-story" data-showcase-mode={presentationMode}>
-      <div className="auth-glass-chip">
+      <div className="auth-glass-chip" aria-hidden={isBasic || undefined}>
         <AppIcon name="globe" size={14} tone="cyan" />
         <span>{copy.chip}</span>
       </div>
       <div className="auth-story-editorial">
-        <a className="wordmark" href="#home">
-          polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
-        </a>
-        <h1>{t("welcome")}</h1>
-        <p>{t("intro")}</p>
-        <div className="language-print">
-          <span>Hello.</span>
-          <span>你好。</span>
-          <span>Xin chào.</span>
+        <div className="auth-bookplate-main">
+          <a className="wordmark" href="#login">
+            polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
+          </a>
+          <h1>{t("welcome")}</h1>
+          <p className="auth-bookplate-subtitle">{t("intro")}</p>
+          <div className="language-print auth-bookplate-whisper">
+            <span>Hello</span>
+            <span aria-hidden="true">·</span>
+            <span>你好</span>
+            <span aria-hidden="true">·</span>
+            <span>Xin chào</span>
+          </div>
+        </div>
+        <div className="auth-bookplate-footer">
+          <hr className="auth-bookplate-rule" aria-hidden="true" />
+          {onTryGuest && (
+            <button
+              type="button"
+              className="auth-bookplate-guest-link"
+              data-testid={isBasic ? "auth-guest-cta" : undefined}
+              onClick={onTryGuest}
+            >
+              <span>{copy.guestCta}</span>
+              <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
+            </button>
+          )}
+          <div
+            className="auth-bookplate-locales"
+            role="group"
+            aria-label={copy.localeGroupLabel}
+          >
+            {(
+              [
+                ["en", "EN"],
+                ["zh", "中文"],
+                ["vi", "VI"],
+              ] as const
+            ).map(([code, label], idx) => (
+              <React.Fragment key={code}>
+                {idx > 0 && (
+                  <span className="auth-bookplate-locale-sep" aria-hidden="true">
+                    ·
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={locale === code ? "is-active" : ""}
+                  aria-pressed={locale === code}
+                  onClick={() => onChangeLocale?.(code)}
+                >
+                  {label}
+                </button>
+              </React.Fragment>
+            ))}
+          </div>
         </div>
       </div>
-      <div className="auth-showcase-grid">
+      <div className="auth-showcase-grid" aria-hidden={isBasic || undefined}>
         <article className="auth-showcase-card">
           <div className="auth-showcase-card-head">
             <AppIcon name="book" size={15} tone="cyan" />
@@ -360,7 +433,7 @@ export function AuthShowcase({
             <button
               type="button"
               className="auth-guest-cta-btn"
-              data-testid="auth-guest-cta"
+              data-testid={isBasic ? undefined : "auth-guest-cta"}
               onClick={onTryGuest}
             >
               <span>{copy.guestCta}</span>
@@ -369,7 +442,7 @@ export function AuthShowcase({
           )}
         </article>
       </div>
-      <small>ENGLISH · 中文 · TIẾNG VIỆT</small>
+      <small className="auth-story-colophon">ENGLISH · 中文 · TIẾNG VIỆT</small>
     </div>
   );
 }
@@ -413,9 +486,42 @@ export function Auth({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [confirmBlurred, setConfirmBlurred] = useState(false);
   const [confirmMismatchReady, setConfirmMismatchReady] = useState(false);
-  const [flipDirection, setFlipDirection] = useState<"forward" | "backward" | null>(null);
+  const [flipDirection, setFlipDirection] = useState<PageFlipDirection | null>(null);
+  const [dragFlip, setDragFlip] = useState<{
+    direction: PageFlipDirection;
+    settling: boolean;
+  } | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragCommitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const leafStageRef = useRef<HTMLDivElement | null>(null);
+  const suppressCurlClickRef = useRef(false);
+  const dragRef = useRef<{
+    active: boolean;
+    dragging: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastTime: number;
+    velocity: number;
+    progress: number;
+    direction: PageFlipDirection;
+    isCurl: boolean;
+  }>({
+    active: false,
+    dragging: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
+    progress: 0,
+    direction: "forward",
+    isCurl: false,
+  });
   const mfaInputRef = useRef<HTMLInputElement | null>(null);
   const turnstileRef = useRef<HTMLDivElement | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -441,11 +547,22 @@ export function Auth({
       flipTimerRef.current = null;
     }
   };
+  const clearDragTimers = () => {
+    if (dragCommitTimerRef.current !== null) {
+      clearTimeout(dragCommitTimerRef.current);
+      dragCommitTimerRef.current = null;
+    }
+    if (dragClearTimerRef.current !== null) {
+      clearTimeout(dragClearTimerRef.current);
+      dragClearTimerRef.current = null;
+    }
+  };
 
   useEffect(
     () => () => {
       clearConfirmTimer();
       clearFlipTimer();
+      clearDragTimers();
     },
     [],
   );
@@ -521,17 +638,16 @@ export function Auth({
     }
   };
 
-  const switchMode = (nextRegister: boolean) => {
-    const changed = nextRegister !== register;
+  const applyDragCssVars = (direction: PageFlipDirection, progress: number) => {
+    const el = leafStageRef.current;
+    if (!el) return;
+    el.style.setProperty("--flip-progress", progress.toFixed(4));
+    el.style.setProperty("--leaf-angle", `${resolveLeafAngleDeg(direction, progress).toFixed(2)}deg`);
+    el.style.setProperty("--fold-shadow", String(resolveFoldShadowOpacity(progress)));
+  };
+
+  const resetModeState = (nextRegister: boolean, changed: boolean) => {
     clearConfirmTimer();
-    if (changed) {
-      clearFlipTimer();
-      setFlipDirection(nextRegister ? "forward" : "backward");
-      flipTimerRef.current = setTimeout(() => {
-        flipTimerRef.current = null;
-        setFlipDirection(null);
-      }, 560);
-    }
     updateField("register", nextRegister);
     setConfirmPassword("");
     setShowPassword(false);
@@ -548,9 +664,154 @@ export function Auth({
     if (changed) onModeChange?.(nextRegister);
   };
 
+  const switchMode = (nextRegister: boolean, animateClick = true) => {
+    const changed = nextRegister !== register;
+    clearDragTimers();
+    setDragFlip(null);
+    if (changed && animateClick) {
+      clearFlipTimer();
+      setFlipDirection(nextRegister ? "forward" : "backward");
+      flipTimerRef.current = setTimeout(() => {
+        flipTimerRef.current = null;
+        setFlipDirection(null);
+      }, 620);
+    }
+    resetModeState(nextRegister, changed);
+  };
+
+  const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (presentationMode === "cinematic") return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+    const target = e.target as Element | null;
+    const isCurl = Boolean(target?.closest('[data-testid="book-page-curl"]'));
+    if (
+      !isCurl &&
+      (target?.closest("input, button, a, label, select, textarea") ||
+        (target && isInteractiveFormElement(target.tagName, false)))
+    ) {
+      return;
+    }
+    clearFlipTimer();
+    clearDragTimers();
+    setFlipDirection(null);
+    const direction: PageFlipDirection = register ? "backward" : "forward";
+    dragRef.current = {
+      active: true,
+      dragging: false,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastTime: performance.now(),
+      velocity: 0,
+      progress: 0,
+      direction,
+      isCurl,
+    };
+  };
+
+  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.dragging) {
+      if (Math.hypot(dx, dy) < PAGE_FLIP_DRAG_DEADZONE_PX) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+        d.active = false;
+        return;
+      }
+      const matchesDirection = d.direction === "forward" ? dx < 0 : dx > 0;
+      if (!matchesDirection && !d.isCurl) {
+        d.active = false;
+        return;
+      }
+      d.dragging = true;
+      suppressCurlClickRef.current = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {}
+      setDragFlip({ direction: d.direction, settling: false });
+    }
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastTime);
+    d.velocity = (e.clientX - d.lastX) / dt;
+    d.lastX = e.clientX;
+    d.lastTime = now;
+    const width = leafStageRef.current?.getBoundingClientRect().width ?? 420;
+    const progress = computeDragFlipProgress({
+      direction: d.direction,
+      deltaX: dx,
+      pageWidth: width,
+    });
+    d.progress = progress;
+    applyDragCssVars(d.direction, progress);
+  };
+
+  const finishStagePointer = (
+    e: React.PointerEvent<HTMLDivElement>,
+    cancelled: boolean,
+  ) => {
+    const d = dragRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+    d.active = false;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {}
+    if (!d.dragging) {
+      suppressCurlClickRef.current = false;
+      return;
+    }
+    d.dragging = false;
+    const commit =
+      !cancelled &&
+      shouldCommitPageFlip({
+        progress: d.progress,
+        velocityPxPerMs: d.velocity,
+        direction: d.direction,
+      });
+    const targetProgress = commit ? 1 : 0;
+    setDragFlip({ direction: d.direction, settling: true });
+    requestAnimationFrame(() => {
+      applyDragCssVars(d.direction, targetProgress);
+    });
+    if (commit) {
+      const nextRegister = d.direction === "forward";
+      dragCommitTimerRef.current = setTimeout(() => {
+        dragCommitTimerRef.current = null;
+        resetModeState(nextRegister, nextRegister !== register);
+      }, 120);
+    }
+    dragClearTimerRef.current = setTimeout(() => {
+      dragClearTimerRef.current = null;
+      setDragFlip(null);
+      suppressCurlClickRef.current = false;
+    }, 300);
+  };
+
+  const authCopy = AUTH_EXPERIENCE_COPY[locale];
+  const isBasicBook = presentationMode !== "cinematic";
+
   return (
-    <div className="auth-form auth-card-liquid" data-auth-presentation={presentationMode}>
-      {presentationMode !== "cinematic" && <AuthAmbientBackdrop />}
+    <div
+      className="auth-form auth-card-liquid"
+      data-auth-presentation={presentationMode}
+      data-auth-register={register ? "true" : "false"}
+      onPointerDown={handleStagePointerDown}
+      onPointerMove={handleStagePointerMove}
+      onPointerUp={(e) => finishStagePointer(e, false)}
+      onPointerCancel={(e) => finishStagePointer(e, true)}
+    >
+      {isBasicBook && <AuthAmbientBackdrop />}
       <div className="auth-header">
         <h2>{t(register ? "createAccount" : "login")}</h2>
       </div>
@@ -574,17 +835,29 @@ export function Auth({
           <span>{t("createAccount")}</span>
         </button>
       </div>
-      <div className="auth-book-leaf-stage" data-book-flip={flipDirection ?? undefined}>
-        {flipDirection && (
+      <div
+        ref={leafStageRef}
+        className="auth-book-leaf-stage"
+        data-book-flip={flipDirection ?? undefined}
+        data-flip-dragging={dragFlip ? (dragFlip.settling ? "settling" : "true") : undefined}
+      >
+        {(flipDirection || dragFlip) && (
           <div
-            className={`auth-book-turning-leaf is-${flipDirection}`}
+            className={`auth-book-turning-leaf ${
+              dragFlip
+                ? `is-interactive is-${dragFlip.direction}${dragFlip.settling ? " is-settling" : ""}`
+                : `is-${flipDirection}`
+            }`}
             aria-hidden="true"
-          />
+          >
+            <div className="auth-book-leaf-face auth-book-leaf-front" aria-hidden="true" />
+            <div className="auth-book-leaf-face auth-book-leaf-back" aria-hidden="true" />
+          </div>
         )}
         <div className="auth-book-page-content">
       <form
         noValidate
-        className="auth-liquid-form"
+        className={`auth-liquid-form${register ? " is-signup" : ""}`}
         onSubmit={(e) => {
           e.preventDefault();
           if (busy) return;
@@ -678,173 +951,177 @@ export function Auth({
             .finally(() => setBusy(false));
         }}
       >
-        {register && (
+        <div className={register ? "auth-signup-row" : "auth-field-stack"}>
+          {register && (
+            <div className="auth-field-group">
+              <label className="auth-field-label">
+                {t("name")}
+                <input
+                  autoComplete="name"
+                  required
+                  maxLength={80}
+                  aria-invalid={fieldInvalid.name || undefined}
+                  aria-describedby={fieldInvalid.name ? nameErrorId : undefined}
+                  value={name}
+                  placeholder={
+                    locale === "vi"
+                      ? "Ví dụ: Nguyễn Văn An"
+                      : locale === "zh"
+                        ? "例如：张伟"
+                        : "e.g. Alex Morgan"
+                  }
+                  onChange={(e) => updateField("name", e.target.value)}
+                />
+              </label>
+              {fieldInvalid.name && (
+                <div id={nameErrorId} role="alert" className="auth-inline-error">
+                  <AppIcon name="warning" tone="rose" size={14} />
+                  <span>{errorMessage("INVALID_NAME", locale)}</span>
+                </div>
+              )}
+            </div>
+          )}
           <div className="auth-field-group">
             <label className="auth-field-label">
-              {t("name")}
+              {t("email")}
               <input
-                autoComplete="name"
+                type="email"
+                autoComplete="email"
                 required
-                maxLength={80}
-                aria-invalid={fieldInvalid.name || undefined}
-                aria-describedby={fieldInvalid.name ? nameErrorId : undefined}
-                value={name}
-                placeholder={
-                  locale === "vi"
-                    ? "Ví dụ: Nguyễn Văn An"
-                    : locale === "zh"
-                      ? "例如：张伟"
-                      : "e.g. Alex Morgan"
-                }
-                onChange={(e) => updateField("name", e.target.value)}
+                aria-invalid={fieldInvalid.email || undefined}
+                aria-describedby={fieldInvalid.email ? emailErrorId : undefined}
+                value={email}
+                placeholder={locale === "vi" ? "ten@vi-du.com" : "name@example.com"}
+                onChange={(e) => updateField("email", e.target.value)}
               />
             </label>
-            {fieldInvalid.name && (
-              <div id={nameErrorId} role="alert" className="auth-inline-error">
+            {fieldInvalid.email && (
+              <div id={emailErrorId} role="alert" className="auth-inline-error">
                 <AppIcon name="warning" tone="rose" size={14} />
-                <span>{errorMessage("INVALID_NAME", locale)}</span>
+                <span>{errorMessage("INVALID_EMAIL", locale)}</span>
               </div>
             )}
           </div>
-        )}
-        <div className="auth-field-group">
-          <label className="auth-field-label">
-            {t("email")}
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              aria-invalid={fieldInvalid.email || undefined}
-              aria-describedby={fieldInvalid.email ? emailErrorId : undefined}
-              value={email}
-              placeholder={locale === "vi" ? "ten@vi-du.com" : "name@example.com"}
-              onChange={(e) => updateField("email", e.target.value)}
-            />
-          </label>
-          {fieldInvalid.email && (
-            <div id={emailErrorId} role="alert" className="auth-inline-error">
-              <AppIcon name="warning" tone="rose" size={14} />
-              <span>{errorMessage("INVALID_EMAIL", locale)}</span>
-            </div>
-          )}
         </div>
-        <div className="auth-field-group">
-          <label htmlFor={passwordId} className="auth-field-label">
-            {t("password")}
-          </label>
-          <div className="auth-password-field">
-            <input
-              id={passwordId}
-              type={showPassword ? "text" : "password"}
-              autoComplete={register ? "new-password" : "current-password"}
-              required
-              minLength={10}
-              maxLength={256}
-              aria-invalid={fieldInvalid.password || undefined}
-              aria-describedby={fieldInvalid.password ? passwordErrorId : undefined}
-              value={password}
-              placeholder={
-                locale === "vi"
-                  ? "Tối thiểu 10 ký tự"
-                  : locale === "zh"
-                    ? "至少10个字符"
-                    : "At least 10 characters"
-              }
-              onChange={(e) => {
-                const nextPassword = e.target.value;
-                setPassword(nextPassword);
-                if (fieldError === "INVALID_PASSWORD") setFieldError(null);
-                if (register) {
-                  scheduleMismatchCheck(
-                    nextPassword,
-                    confirmPassword,
-                    confirmBlurred || submitted,
-                  );
-                }
-              }}
-            />
-            <button
-              type="button"
-              className="auth-password-toggle"
-              aria-label={t(showPassword ? "hidePassword" : "showPassword")}
-              title={t(showPassword ? "hidePassword" : "showPassword")}
-              aria-pressed={showPassword}
-              onClick={() => setShowPassword((prev) => !prev)}
-            >
-              <AppIcon name={showPassword ? "eye-off" : "eye"} size={18} />
-            </button>
-          </div>
-          {fieldInvalid.password && (
-            <div id={passwordErrorId} role="alert" className="auth-inline-error">
-              <AppIcon name="warning" tone="rose" size={14} />
-              <span>{errorMessage("INVALID_PASSWORD", locale)}</span>
-            </div>
-          )}
-        </div>
-        {register && (
+        <div className={register ? "auth-signup-row" : "auth-field-stack"}>
           <div className="auth-field-group">
-            <label htmlFor={confirmPasswordId} className="auth-field-label">
-              {t("confirmPassword")}
+            <label htmlFor={passwordId} className="auth-field-label">
+              {t("password")}
             </label>
             <div className="auth-password-field">
               <input
-                id={confirmPasswordId}
-                type={showConfirmPassword ? "text" : "password"}
-                autoComplete="new-password"
+                id={passwordId}
+                type={showPassword ? "text" : "password"}
+                autoComplete={register ? "new-password" : "current-password"}
                 required
                 minLength={10}
                 maxLength={256}
-                aria-invalid={fieldInvalid.confirmPassword || undefined}
-                aria-describedby={fieldInvalid.confirmPassword ? confirmErrorId : undefined}
-                value={confirmPassword}
-                placeholder={t("confirmPasswordPlaceholder")}
+                aria-invalid={fieldInvalid.password || undefined}
+                aria-describedby={fieldInvalid.password ? passwordErrorId : undefined}
+                value={password}
+                placeholder={
+                  locale === "vi"
+                    ? "Tối thiểu 10 ký tự"
+                    : locale === "zh"
+                      ? "至少10个字符"
+                      : "At least 10 characters"
+                }
                 onChange={(e) => {
-                  const nextConfirm = e.target.value;
-                  setConfirmPassword(nextConfirm);
-                  scheduleMismatchCheck(
-                    password,
-                    nextConfirm,
-                    confirmBlurred || submitted,
-                  );
-                }}
-                onBlur={() => {
-                  setConfirmBlurred(true);
-                  clearConfirmTimer();
-                  setConfirmMismatchReady(
-                    Boolean(confirmPassword.length > 0 && confirmPassword !== password),
-                  );
+                  const nextPassword = e.target.value;
+                  setPassword(nextPassword);
+                  if (fieldError === "INVALID_PASSWORD") setFieldError(null);
+                  if (register) {
+                    scheduleMismatchCheck(
+                      nextPassword,
+                      confirmPassword,
+                      confirmBlurred || submitted,
+                    );
+                  }
                 }}
               />
               <button
                 type="button"
                 className="auth-password-toggle"
-                aria-label={t(
-                  showConfirmPassword ? "hidePassword" : "showPassword",
-                )}
-                title={t(
-                  showConfirmPassword ? "hidePassword" : "showPassword",
-                )}
-                aria-pressed={showConfirmPassword}
-                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={t(showPassword ? "hidePassword" : "showPassword")}
+                title={t(showPassword ? "hidePassword" : "showPassword")}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((prev) => !prev)}
               >
-                <AppIcon
-                  name={showConfirmPassword ? "eye-off" : "eye"}
-                  size={18}
-                />
+                <AppIcon name={showPassword ? "eye-off" : "eye"} size={18} />
               </button>
             </div>
-            {fieldInvalid.confirmPassword && (
-              <div
-                id={confirmErrorId}
-                role={error || fieldError ? undefined : "alert"}
-                className="auth-inline-error"
-              >
+            {fieldInvalid.password && (
+              <div id={passwordErrorId} role="alert" className="auth-inline-error">
                 <AppIcon name="warning" tone="rose" size={14} />
-                <span>{t("passwordMismatch")}</span>
+                <span>{errorMessage("INVALID_PASSWORD", locale)}</span>
               </div>
             )}
           </div>
-        )}
+          {register && (
+            <div className="auth-field-group">
+              <label htmlFor={confirmPasswordId} className="auth-field-label">
+                {t("confirmPassword")}
+              </label>
+              <div className="auth-password-field">
+                <input
+                  id={confirmPasswordId}
+                  type={showConfirmPassword ? "text" : "password"}
+                  autoComplete="new-password"
+                  required
+                  minLength={10}
+                  maxLength={256}
+                  aria-invalid={fieldInvalid.confirmPassword || undefined}
+                  aria-describedby={fieldInvalid.confirmPassword ? confirmErrorId : undefined}
+                  value={confirmPassword}
+                  placeholder={t("confirmPasswordPlaceholder")}
+                  onChange={(e) => {
+                    const nextConfirm = e.target.value;
+                    setConfirmPassword(nextConfirm);
+                    scheduleMismatchCheck(
+                      password,
+                      nextConfirm,
+                      confirmBlurred || submitted,
+                    );
+                  }}
+                  onBlur={() => {
+                    setConfirmBlurred(true);
+                    clearConfirmTimer();
+                    setConfirmMismatchReady(
+                      Boolean(confirmPassword.length > 0 && confirmPassword !== password),
+                    );
+                  }}
+                />
+                <button
+                  type="button"
+                  className="auth-password-toggle"
+                  aria-label={t(
+                    showConfirmPassword ? "hidePassword" : "showPassword",
+                  )}
+                  title={t(
+                    showConfirmPassword ? "hidePassword" : "showPassword",
+                  )}
+                  aria-pressed={showConfirmPassword}
+                  onClick={() => setShowConfirmPassword((prev) => !prev)}
+                >
+                  <AppIcon
+                    name={showConfirmPassword ? "eye-off" : "eye"}
+                    size={18}
+                  />
+                </button>
+              </div>
+              {fieldInvalid.confirmPassword && (
+                <div
+                  id={confirmErrorId}
+                  role={error || fieldError ? undefined : "alert"}
+                  className="auth-inline-error"
+                >
+                  <AppIcon name="warning" tone="rose" size={14} />
+                  <span>{t("passwordMismatch")}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
         {register && (
           <div className="auth-field-group">
             <label className="auth-field-label auth-dob-label">
@@ -935,7 +1212,7 @@ export function Auth({
           <AppIcon name={register ? "user" : "arrow-right"} size={16} />
           <span>{busy ? t("loading") : t(register ? "register" : "login")}</span>
         </button>
-        {onTryGuest && (
+        {onTryGuest && !isBasicBook && (
           <button
             type="button"
             className="auth-guest-inline-btn"
@@ -943,13 +1220,31 @@ export function Auth({
             onClick={onTryGuest}
           >
             <AppIcon name="compass" size={15} />
-            <span>{AUTH_EXPERIENCE_COPY[locale].guestCta}</span>
+            <span>{authCopy.guestCta}</span>
           </button>
         )}
       </form>
       {register && <p className="muted auth-age-notice">{t("ageNotice")}</p>}
         </div>
       </div>
+      {isBasicBook && (
+        <button
+          type="button"
+          className={`auth-book-page-curl ${register ? "is-backward" : "is-forward"}`}
+          data-testid="book-page-curl"
+          aria-label={register ? authCopy.curlToLogin : authCopy.curlToSignup}
+          title={register ? authCopy.curlToLogin : authCopy.curlToSignup}
+          onClick={() => {
+            if (suppressCurlClickRef.current) {
+              suppressCurlClickRef.current = false;
+              return;
+            }
+            switchMode(!register);
+          }}
+        >
+          <span className="auth-book-curl-fold" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 }

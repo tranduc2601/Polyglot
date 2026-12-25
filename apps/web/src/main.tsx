@@ -141,7 +141,8 @@ import {
   detectWebGLSupport,
 } from "./presentation.js";
 import { CinematicScene, SpatialWorld } from "./deferred-scenes.js";
-import { Auth, AuthShowcase } from "./auth-form.js";
+import { Auth, AuthShowcase, GUEST_LANDING_ROUTE } from "./auth-form.js";
+import { HangingBookLamp } from "./book-hanging-lamp.js";
 import {
   GuestAccountGate,
   GuestUnsavedBanner,
@@ -1538,8 +1539,12 @@ function App() {
     try {
       sessionStorage.setItem("polyglot.guest-exploring", "1");
     } catch {}
+    routeRef.current = GUEST_LANDING_ROUTE;
+    if (typeof location !== "undefined") {
+      location.hash = GUEST_LANDING_ROUTE;
+    }
+    setPath(GUEST_LANDING_ROUTE);
     setGuestMode(true);
-    go("courses");
   };
   const openAuthRoute = (mode: "login" | "signup") => {
     try {
@@ -1675,6 +1680,9 @@ function App() {
         {presentationMode === "cinematic" && (
           <CinematicScene variant="auth" interactive />
         )}
+        {presentationMode !== "cinematic" && (
+          <HangingBookLamp themeMode={themeMode} locale={locale} />
+        )}
         <a
           href="#main-content"
           className="visually-hidden skip-link"
@@ -1682,69 +1690,70 @@ function App() {
         >
           {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
         </a>
-        <AuthShowcase
-          locale={locale}
-          presentationMode={presentationMode}
-          onTryGuest={enterGuestMode}
-        />
-        <main id="main-content" tabIndex={-1} className="auth-panel">
-          <div className="auth-panel-controls header-controls">
-            {localePicker}
-            <ThemePicker
-              locale={locale}
-              mode={themeMode}
-              onChange={stableChangeTheme}
-              disabled={pendingPreferences > 0}
-            />
-            <PresentationPicker
-              locale={locale}
-              mode={presentationMode}
-              onChange={changePresentationMode}
-              disabled={pendingPreferences > 0}
-              iconOnly
-            />
-          </div>
-          <div className="auth-cinematic-brand">
-            <a className="wordmark" href="#home">
-              polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
-            </a>
-            <p className="auth-cinematic-tagline">{t("welcome")}</p>
-          </div>
-          <NetworkStatusBanner
+        <div className="auth-panel-controls header-controls">
+          {localePicker}
+          <ThemePicker
             locale={locale}
-            reconnecting={networkStatus.reconnecting}
-            maintenance={networkStatus.maintenance}
+            mode={themeMode}
+            onChange={stableChangeTheme}
+            disabled={pendingPreferences > 0}
           />
-          {recoveryNotice && (
-            <div
-              className={`presentation-recovery-notice ${recoveryNotice.type === "warning" ? "notice-warning" : "notice-info"}`}
-              role="status"
-              style={{ margin: "8px 0 16px" }}
+          <PresentationPicker
+            locale={locale}
+            mode={presentationMode}
+            onChange={changePresentationMode}
+            disabled={pendingPreferences > 0}
+            iconOnly
+          />
+        </div>
+        {recoveryNotice && recoveryNotice.type === "warning" && (
+          <div
+            className="presentation-recovery-notice notice-warning auth-floating-notice"
+            role="status"
+          >
+            <span className="notice-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+              <AppIcon name="warning" tone="rose" size={16} />
+            </span>
+            <span className="notice-text">{recoveryNotice.text}</span>
+            <button
+              type="button"
+              className="notice-dismiss-btn"
+              aria-label={locale === "vi" ? "Đóng" : locale === "zh" ? "关闭" : "Dismiss"}
+              onClick={() => setRecoveryNotice(null)}
             >
-              <span className="notice-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
-                {recoveryNotice.type === "warning" ? <AppIcon name="warning" tone="rose" size={16} /> : <AppIcon name="info" tone="cyan" size={16} />}
-              </span>
-              <span className="notice-text">{recoveryNotice.text}</span>
-              <button
-                type="button"
-                className="notice-dismiss-btn"
-                aria-label={locale === "vi" ? "Đóng" : locale === "zh" ? "关闭" : "Dismiss"}
-                onClick={() => setRecoveryNotice(null)}
-              >
-                <AppIcon name="close" size={15} />
-              </button>
-            </div>
-          )}
-          <Auth
+              <AppIcon name="close" size={15} />
+            </button>
+          </div>
+        )}
+        <div className="auth-book-spread" data-auth-spread={presentationMode}>
+          <AuthShowcase
             locale={locale}
-            initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
             presentationMode={presentationMode}
-            onModeChange={isAuthPage ? (isReg) => go(isReg ? "signup" : "login") : undefined}
             onTryGuest={enterGuestMode}
-            onUser={handleAuthenticatedUser}
+            onChangeLocale={(nextLocale) => void changeLocale(nextLocale)}
           />
-          <small className="auth-cinematic-motto">ENGLISH · 中文 · TIẾNG VIỆT</small>
-        </main>
+          <main id="main-content" tabIndex={-1} className="auth-panel">
+            <div className="auth-cinematic-brand">
+              <a className="wordmark" href="#login">
+                polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
+              </a>
+              <p className="auth-cinematic-tagline">{t("welcome")}</p>
+            </div>
+            <NetworkStatusBanner
+              locale={locale}
+              reconnecting={networkStatus.reconnecting}
+              maintenance={networkStatus.maintenance}
+            />
+            <Auth
+              locale={locale}
+              initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
+              presentationMode={presentationMode}
+              onModeChange={isAuthPage ? (isReg) => go(isReg ? "signup" : "login") : undefined}
+              onUser={handleAuthenticatedUser}
+            />
+            <small className="auth-cinematic-motto">ENGLISH · 中文 · TIẾNG VIỆT</small>
+          </main>
+        </div>
         <Suspense fallback={null}>
           <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
         </Suspense>
