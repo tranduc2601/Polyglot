@@ -34,7 +34,7 @@ Mọi thay đổi nội dung trong `apps/learning/curriculum/` phải vượt qu
 
 1. **Độ phủ cấu trúc & ngôn ngữ:** Đủ 10 units/khóa lõi, đủ khóa bản địa hóa VI/EN/ZH, không rò rỉ ngôn ngữ chéo trong rubric/giải thích, độ dài bài đọc và bài mẫu nằm trong ngưỡng mục tiêu theo từng cấp độ.
 2. **Đáp án & Trắc nghiệm:** Không trùng lặp đáp án, phân bố vị trí đáp án đúng cân bằng, không rò rỉ khóa đáp án trong payload thi.
-3. **Đồng bộ Tài sản Media & Nét chữ:** Audio đọc hiểu/từ vựng khớp `apps/web/public/audio/manifest.json` (và `audio-compressed-manifest.json`), dữ liệu Pinyin khớp `data/pinyin/` & `apps/web/public/pinyin/`, và nét chữ Hán khớp `apps/web/public/strokes/v2.0.1/` (xem [Quy trình biên dịch Nội dung & Media](../features/learning/content-pipeline.md)).
+3. **Đồng bộ Tài sản Media & Nét chữ:** Audio đọc hiểu/từ vựng khớp `$POLYGLOT_AUDIO_DIR/manifest.json` (và `audio-compressed-manifest.json`), dữ liệu Pinyin khớp `data/pinyin/` & `apps/web/public/pinyin/`, và nét chữ Hán khớp `apps/web/public/strokes/v2.0.1/` (xem [Quy trình biên dịch Nội dung & Media](../features/learning/content-pipeline.md)).
 
 ## Tài liệu liên quan
 

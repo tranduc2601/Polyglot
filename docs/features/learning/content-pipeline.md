@@ -46,7 +46,7 @@ Quy trình biên dịch đề thi tách biệt nghiêm ngặt giữa dữ liệu
   - Sinh định danh ổn định dạng `testbank-<sha24>` dựa trên hàm băm nội dung để đảm bảo phiên bản đề nhất quán giữa các lần build.
   - **Lọc lộ đáp án**: Mọi câu hỏi xuất ra phía client bắt buộc đi qua hàm `withoutInlineAnswer` trong `packages/contracts/testbank-privacy.mjs` để loại bỏ sạch các đánh dấu đáp án nội tuyến.
 - **Lớp đính chính không sửa nguồn (`scripts/build-testbank-errata.mjs`)**: Vì các tệp `testbank-*.md` nằm trong vùng khóa, mọi chỉnh sửa lỗi chính tả hoặc đáp án được phát hiện sau phát hành đều đóng gói thành lớp phủ Errata Overlay thay vì sửa trực tiếp tệp gốc.
-- **Kiểm chứng đầu ra**: Chạy `scripts/verify-testbank-output.mjs` và `scripts/verify-v4-staged-testbanks.mjs` để xác nhận không có câu hỏi nào bị rò rỉ đáp án sang payload thí sinh và toàn bộ mã đề khớp chỉ mục.
+- **Kiểm chứng đầu ra**: Chạy `scripts/verify-testbank-output.mjs` để xác nhận không có câu hỏi nào bị rò rỉ đáp án sang payload thí sinh và toàn bộ mã đề khớp chỉ mục.
 
 ## 5. Giai đoạn 4: Chuẩn bị Audio, Căn thời gian MFA và Speech ASR
 

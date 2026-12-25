@@ -161,7 +161,7 @@ Ngoài 129 bảng PostgreSQL, runtime phụ thuộc trực tiếp vào các ngu�
 | `data/vault/` | JSON catalog (`.vault-index-v2.json`, `catalog.json`, `lessons.json`) + thư mục bài đọc `documents/` | `learning` | Đọc qua `vault.ts`/`vault-lessons.ts`; chỉ lưu tiến độ người học trong `learning_vault_progress` và `vault_lesson_completions`. |
 | `data/pinyin/` & `apps/web/public/pinyin/` | Nguồn nén gzip (`cedict.txt.gz`, `jieba.txt.gz`) và đầu ra đã biên dịch cho web (`lexicon.tsv`, `manifest.json`) | `learning`, `web` | Giải nén/đọc read-only cho tách từ và chú thích phiên âm Hán ngữ (biên dịch bởi `scripts/compile-curriculum-dictionary.py`). |
 | `apps/web/public/strokes/v2.0.1/` | Dữ liệu nét chữ Hán JSON phân mảnh (biên dịch từ `hanzi-writer-data`) | `web` | Sinh bởi `npm run prepare:strokes`; xác thực đường dẫn SVG `M` và tọa độ `medians` trước khi ghi đĩa. |
-| `apps/web/public/audio/manifest.json`, `audio-compressed-manifest.json` & `config/assets-manifest.json` | JSON manifest tài nguyên audio gốc/nén Opus-AAC & 3D/Pet assets (kèm SHA-256) | `learning`, `web`, `gateway` | Đồng bộ qua `npm run assets:sync`; `audio-manifest-cache.ts` dùng `BoundedLruCache` + ETag tại Gateway. |
+| `$POLYGLOT_AUDIO_DIR/manifest.json`, `audio-compressed-manifest.json` & `config/assets-manifest.json` | JSON manifest tài nguyên audio gốc/nén Opus-AAC & 3D/Pet assets (kèm SHA-256) | `learning`, `web`, `gateway` | Đồng bộ qua `npm run assets:sync`; `audio-manifest-cache.ts` dùng `BoundedLruCache` + ETag tại Gateway. |
 
 ### 4.2. Kiến trúc dữ liệu Phi-SQL & Object Storage (Binary Assets ngoài Git)
 

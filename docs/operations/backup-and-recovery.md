@@ -145,7 +145,7 @@ node scripts/apply-indexes-concurrently.mjs --apply
 
 `scripts/scheduled-backup.mjs` **chỉ sao lưu 4 database PostgreSQL**, không bao gồm hàng GB tệp nhị phân ngoài Git (audio gốc/nén Opus-AAC, mô hình 3D Pet `.glb`, bộ nhận dạng giọng nói ONNX/VAD và học liệu đa phương tiện). Quy trình DR bắt buộc bao phủ song song tầng lưu trữ nhị phân (xem [overview.md §4.2](../architecture/data/overview.md)):
 
-1. **Nguồn kiểm toàn vẹn trong Git:** Giữ nguyên phiên bản `config/assets-manifest.json` và `apps/web/public/audio/manifest.json` (chứa mã băm SHA-256 của từng tệp) gắn với mỗi release tag.
+1. **Nguồn kiểm toàn vẹn theo release:** Giữ nguyên phiên bản `config/assets-manifest.json` trong Git và `$POLYGLOT_AUDIO_DIR/manifest.json` (chứa mã băm SHA-256 của từng tệp) gắn với mỗi release tag.
 2. **Nhân bản & Dự phòng ngoài Git:** Duy trì tối thiểu 2 bản sao độc lập cho kho tài nguyên nhị phân (ví dụ bucket phân phối chính trên Cloudflare R2 / CDN + kho lưu trữ dự phòng tier-2 như Backblaze B2 đồng bộ bằng `rclone` theo phiên bản bất biến).
 3. **Quy trình khôi phục môi trường mới:**
    - Bước 1: Khôi phục 4 DB PostgreSQL về cùng mốc thời gian (mục §2).
