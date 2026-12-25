@@ -12,6 +12,7 @@ import {
 import { join, resolve } from "node:path";
 import { loadEnvFile } from "node:process";
 import { pathToFileURL } from "node:url";
+import { uploadBackupS3 } from "./upload-backup-s3.mjs";
 
 export const DOMAIN_DATABASES = ["learning", "community", "tutor", "identity"];
 
@@ -72,6 +73,7 @@ export async function runScheduledBackup(args = process.argv.slice(2)) {
   const dryRun = args.includes("--dry-run");
   const verifyRestore = args.includes("--verify-restore");
   const encrypt = args.includes("--encrypt");
+  const uploadS3 = args.includes("--upload-s3");
   const keepDays = Math.max(1, Math.min(365, Number(parseFlagValue(args, "--keep-days=", "14")) || 14));
   const outDir = resolve(parseFlagValue(args, "--dir=", "backups"));
   const stamp = new Date().toISOString().replaceAll(":", "").replaceAll(".", "-");
@@ -89,6 +91,7 @@ export async function runScheduledBackup(args = process.argv.slice(2)) {
       outDir,
       keepDays,
       verifyRestore,
+      uploadS3,
       targets: plan,
     };
   }
@@ -142,6 +145,15 @@ export async function runScheduledBackup(args = process.argv.slice(2)) {
     });
   }
 
+  let s3Upload;
+  if (uploadS3) {
+    const uploadFiles = created.flatMap((item) => [
+      item.dumpFile,
+      item.encrypted ? `${item.dumpFile}.sha256` : item.shaFile,
+    ]);
+    s3Upload = await uploadBackupS3({ files: uploadFiles, dryRun: false });
+  }
+
   return {
     ok: true,
     dryRun: false,
@@ -149,6 +161,7 @@ export async function runScheduledBackup(args = process.argv.slice(2)) {
     keepDays,
     created,
     pruned,
+    ...(s3Upload ? { s3Upload } : {}),
   };
 }
 

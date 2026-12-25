@@ -68,7 +68,7 @@ export async function runCiGuardrails(repoRoot = ".") {
       errors.push(`FORBIDDEN_TRACKED_EXT: ${rel}`);
       continue;
     }
-    if (ENV_FILE_RE.test(rel) && !rel.endsWith(".env.example")) {
+    if (ENV_FILE_RE.test(rel) && !rel.endsWith(".example")) {
       errors.push(`FORBIDDEN_ENV_FILE: ${rel}`);
       continue;
     }

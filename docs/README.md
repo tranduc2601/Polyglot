@@ -76,6 +76,7 @@ docs/
 | Tài liệu | Nội dung chính |
 |---|---|
 | [Hướng dẫn triển khai](operations/deployment.md) | Triển khai Docker Compose (Multi-Stage + Replication), Nginx TLS/Blue-Green/Canary, Kubernetes Kustomize, Helm Chart và Terraform IaC. |
+| [Triển khai Gói Miễn phí ($0)](operations/free-tier-deploy-runbook.md) | Triển khai production $0 với `Dockerfile.combined`, Render/Fly (`512MB`), Neon/Supabase, Cloudflare Turnstile + R2 CDN và sao lưu mã hóa Backblaze B2 (`polyglot-tier2`). |
 | [Giám sát và Cảnh báo](operations/observability.md) | Log Pino JSON, Prometheus scrape, 8 luật cảnh báo SLO (`alerts.yml`), Grafana dashboard và CLI kiểm tra SLO / thu thập incident bundle. |
 | [Sao lưu, Khôi phục và Rollback](operations/backup-and-recovery.md) | `db:backup` (mã hóa `PGENC1`), `db-restore.mjs`, `ops:rollback`, xoay khóa zero-downtime và bảo trì DB định kỳ. |
 | [Bảo mật hệ thống](operations/security.md) | Threat model 4 lớp, RBAC và `admin:create`, `postgres-least-privilege.sql`, quy tắc `audit:security` và quy trình báo lỗ hổng. |

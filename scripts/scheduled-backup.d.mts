@@ -9,7 +9,17 @@ export function runScheduledBackup(args?: string[]): Promise<{
   outDir: string;
   keepDays: number;
   verifyRestore?: boolean;
+  uploadS3?: boolean;
   targets?: Array<{ database: string; dumpFile: string; shaFile: string }>;
-  created?: Array<{ database: string; dumpFile: string; shaFile: string; sha256: string; bytes: number }>;
+  created?: Array<{ database: string; dumpFile: string; shaFile: string; sha256: string; bytes: number; encrypted?: boolean }>;
   pruned?: string[];
+  s3Upload?: {
+    ok: boolean;
+    dryRun: boolean;
+    endpoint: string;
+    bucket: string;
+    region: string;
+    prefix: string;
+    uploaded: Array<{ key: string; filePath: string; bytes: number }>;
+  };
 }>;

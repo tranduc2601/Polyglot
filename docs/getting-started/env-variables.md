@@ -142,3 +142,15 @@ Quy tắc bảo mật chung: không commit tệp `.env` lên Git, không nhúng 
 | `POLYGLOT_UI_TEST_URL`, `POLYGLOT_UI_EVIDENCE_DIR` | Không | Script test UI | Địa chỉ đích và thư mục xuất ảnh chụp kiểm thử giao diện (tạo tự động khi chạy script QA UI). |
 | `V4_CERTIFICATION` | Không | Script kiểm thử | Đặt `1` để `scripts/verify-testbank-output.mjs` xuất biên bản kiểm định corpus theo nhãn v4 thay vì mặc định v3 (thư mục xuất được tạo động khi chạy script). |
 | `DOCS_VERIFIED_DATE` | Không | Script `introspect-schema.ts` | Ghi đè ngày `last_verified` (`YYYY-MM-DD`) trong frontmatter khi sinh lại 5 tệp Physical Schema (`docs/architecture/data/schema/*.md`); mặc định lấy ngày UTC hiện tại. |
+| `S3_BACKUP_ENDPOINT` | Không | Script `upload-backup-s3.mjs` | Endpoint S3-compatible đích cho bản sao lưu mã hóa (mặc định Backblaze B2 `https://s3.us-east-005.backblazeb2.com`; bắt buộc HTTPS trừ loopback khi test). |
+| `S3_BACKUP_BUCKET` | Không | Script `upload-backup-s3.mjs` | Tên bucket lưu bản sao lưu mã hóa `.enc` và sidecar `.sha256` (mặc định `polyglot-tier2`). |
+| `S3_BACKUP_REGION` | Không | Script `upload-backup-s3.mjs` | Region ký AWS SigV4 cho endpoint sao lưu S3/B2 (mặc định `us-east-005`). |
+| `S3_BACKUP_PREFIX` | Không | Script `upload-backup-s3.mjs` | Tiền tố khóa đối tượng trong bucket sao lưu (mặc định `backups`). |
+| `S3_BACKUP_ACCESS_KEY_ID`, `S3_BACKUP_ACCESS_KEY_ID_FILE` | Có | Script `upload-backup-s3.mjs` | Access Key ID (hoặc đường dẫn tệp secret `*_FILE`) dùng ký yêu cầu PUT lên Backblaze B2 / R2. |
+| `S3_BACKUP_SECRET_ACCESS_KEY`, `S3_BACKUP_SECRET_ACCESS_KEY_FILE` | Có | Script `upload-backup-s3.mjs` | Secret Access Key (hoặc đường dẫn tệp secret `*_FILE`) dùng ký AWS SigV4 cho bản sao lưu ngoài máy chủ. |
+| `R2_CDN_ENDPOINT` | Không | Script `upload-cdn-r2.mjs` | Endpoint S3 của Cloudflare R2 (`https://<account>.r2.cloudflarestorage.com`) để đồng bộ tài nguyên tĩnh công khai. |
+| `R2_CDN_BUCKET` | Không | Script `upload-cdn-r2.mjs` | Tên bucket R2 công khai lưu `audio-compressed/`, `audio/manifest.json` và `pets/` (mặc định `polyglot-cdn`). |
+| `R2_CDN_REGION` | Không | Script `upload-cdn-r2.mjs` | Region ký AWS SigV4 cho Cloudflare R2 (mặc định `auto`). |
+| `R2_CDN_ACCESS_KEY_ID`, `R2_CDN_ACCESS_KEY_ID_FILE` | Có | Script `upload-cdn-r2.mjs` | Access Key ID (hoặc đường dẫn tệp secret `*_FILE`) để đồng bộ tài nguyên tĩnh lên Cloudflare R2. |
+| `R2_CDN_SECRET_ACCESS_KEY`, `R2_CDN_SECRET_ACCESS_KEY_FILE` | Có | Script `upload-cdn-r2.mjs` | Secret Access Key (hoặc đường dẫn tệp secret `*_FILE`) dùng ký AWS SigV4 khi đẩy tài nguyên tĩnh lên Cloudflare R2. |
+| `VITE_CDN_BASE_URL` | Không | Web / R2 CDN | URL gốc HTTPS của Cloudflare R2 Public CDN cho tài nguyên tĩnh (`audio-compressed/`, `pets/`) khi build frontend; bỏ trống để phục vụ cùng origin. |
