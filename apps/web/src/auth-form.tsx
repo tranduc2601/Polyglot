@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Locale, PresentationMode, ThemeMode, User } from "../../../packages/contracts/index.js";
 import { getBirthDateBounds, isValidBirthDate } from "../../../packages/contracts/age.js";
 import { errorMessage } from "../../../packages/contracts/errors.js";
@@ -13,21 +13,36 @@ import { Alert } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
 import { Moon, Sun } from "./shell/phosphor-types.js";
 import { resolveLampDarkActive } from "./book-hanging-lamp.js";
-import { AuthAmbientBackdrop } from "./shell/AuthAmbientBackdrop.js";
 import {
-  CURVED_SPINE_STRIP_COUNT,
+  MOBILE_PAGE_TURN_ANIMATION_MS,
+  MOBILE_PAGE_TURN_SETTLE_MS,
+  NOTEBOOK_VISIT_STORAGE_KEY,
   PAGE_CURL_ANIMATION_MS,
   PAGE_CURL_SETTLE_MS,
   PAGE_FLIP_DRAG_DEADZONE_PX,
   clampFlipProgress,
+  classifyMobileDragIntent,
+  classifyNotebookVisit,
   computeDragFlipProgress,
+  computeMobileDragProgress,
+  computeMobileSpineTurn,
   computeSpinePageTurn,
+  isWithinMobileOsEdgeGuard,
   resolveBookSpreadLayout,
   resolveFoldShadowOpacity,
   resolveLeafAngleDeg,
+  resolveMobileCoverTargetRegister,
+  resolveMobileDragTurnKind,
+  serializeNotebookVisitMarker,
+  shouldCommitMobileTurn,
   shouldCommitPageFlip,
   shouldEnableBookPageCurl,
+  shouldEnableMobileBookTurn,
   shouldInitiateBookDrag,
+  type MobileDragIntent,
+  type MobileNotebookVisitState,
+  type MobilePageTurnGeometry,
+  type MobilePageTurnKind,
   type PageFlipDirection,
   type SpinePageTurnGeometry,
 } from "./book-page-turner.js";
@@ -636,6 +651,46 @@ function AuthBookplatePreview({
   );
 }
 
+function AuthFolioOrbitalMotif({ layer }: { layer: "static" | "turning" }) {
+  return (
+    <div
+      className="auth-folio-orbital-motif"
+      data-testid="auth-folio-orbital-motif"
+      data-motif-layer={layer}
+      aria-hidden="true"
+    >
+      <svg
+        className="auth-folio-orbital-motif-svg"
+        viewBox="0 0 320 320"
+        fill="none"
+        focusable="false"
+        aria-hidden="true"
+      >
+        <g transform="translate(160 160)">
+          <g transform="rotate(-11)">
+            <circle cx="0" cy="0" r="88" stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.2" />
+            <ellipse cx="0" cy="0" rx="64" ry="88" stroke="currentColor" strokeOpacity="0.18" strokeWidth="0.95" />
+            <ellipse cx="0" cy="0" rx="34" ry="88" stroke="currentColor" strokeOpacity="0.16" strokeWidth="0.95" />
+            <ellipse cx="0" cy="0" rx="88" ry="30" stroke="currentColor" strokeOpacity="0.16" strokeWidth="0.9" />
+          </g>
+          <g transform="rotate(-21)">
+            <ellipse cx="0" cy="0" rx="116" ry="42" stroke="currentColor" strokeOpacity="0.38" strokeWidth="1.35" />
+            <circle cx="96" cy="23" r="3.2" fill="currentColor" fillOpacity="0.72" />
+          </g>
+          <g transform="rotate(31)">
+            <ellipse cx="0" cy="0" rx="96" ry="34" stroke="currentColor" strokeOpacity="0.32" strokeWidth="1.2" />
+            <circle cx="-78" cy="-20" r="2.8" fill="currentColor" fillOpacity="0.64" />
+          </g>
+          <g transform="rotate(7)">
+            <ellipse cx="0" cy="0" rx="138" ry="50" stroke="currentColor" strokeOpacity="0.24" strokeWidth="1.05" />
+            <circle cx="-116" cy="26" r="2.6" fill="currentColor" fillOpacity="0.56" />
+          </g>
+        </g>
+      </svg>
+    </div>
+  );
+}
+
 function AuthBookPreviewFace({
   locale,
   targetRegister,
@@ -660,6 +715,7 @@ function AuthBookPreviewFace({
 
   return (
     <div className="auth-book-curl-preview" aria-hidden="true">
+      <AuthFolioOrbitalMotif layer="turning" />
       <div className="auth-book-preview-inner">
         <div className="auth-header auth-preview-header">
           <div className="auth-preview-heading" data-testid="book-preview-heading">
@@ -667,11 +723,17 @@ function AuthBookPreviewFace({
           </div>
         </div>
         <div className="auth-preview-tabs" data-testid="book-preview-tabs">
-          <div className={`auth-preview-tab${!targetRegister ? " selected" : ""}`}>
+          <div
+            className={`auth-preview-tab${!targetRegister ? " selected" : ""}`}
+            data-testid={!targetRegister ? "book-preview-tab-selected" : undefined}
+          >
             <AppIcon name="user" size={15} />
             <span>{t("login")}</span>
           </div>
-          <div className={`auth-preview-tab${targetRegister ? " selected" : ""}`}>
+          <div
+            className={`auth-preview-tab${targetRegister ? " selected" : ""}`}
+            data-testid={targetRegister ? "book-preview-tab-selected" : undefined}
+          >
             <AppIcon name="shield" size={15} />
             <span>{t("createAccount")}</span>
           </div>
@@ -730,98 +792,198 @@ function AuthBookPreviewFace({
             <AppIcon name={targetRegister ? "user" : "arrow-right"} size={16} />
             <span>{t(targetRegister ? "register" : "login")}</span>
           </div>
+          {targetRegister && (
+            <p
+              className="auth-signup-legal-notice is-preview"
+              data-testid="auth-preview-legal-notice"
+            >
+              {t("signupLegalPrefix")}
+              <span className="auth-signup-legal-link">{t("signupLegalTerms")}</span>
+              {t("signupLegalAnd")}
+              <span className="auth-signup-legal-link">{t("signupLegalPrivacy")}</span>
+              {t("signupLegalSuffix")}
+            </p>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-function CurvedSpineStripChain({
-  index,
-  count,
-  direction,
+function readNotebookVisitState(): MobileNotebookVisitState {
+  if (typeof window === "undefined") return "new";
+  try {
+    return classifyNotebookVisit(window.localStorage.getItem(NOTEBOOK_VISIT_STORAGE_KEY));
+  } catch {
+    return "new";
+  }
+}
+
+function writeNotebookVisitMarker(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      NOTEBOOK_VISIT_STORAGE_KEY,
+      serializeNotebookVisitMarker(Date.now()),
+    );
+  } catch {}
+}
+
+function AuthMobileHardcoverFace({
   locale,
-  frontRegister,
-  backRegister,
-  geom,
-  stripRefs,
+  visitState,
+  isTurnFace = false,
 }: {
-  index: number;
-  count: number;
-  direction: PageFlipDirection;
   locale: Locale;
-  frontRegister: boolean;
-  backRegister: boolean;
-  geom: SpinePageTurnGeometry | null;
-  stripRefs: React.MutableRefObject<Array<HTMLDivElement | null>>;
+  visitState: MobileNotebookVisitState;
+  isTurnFace?: boolean;
 }) {
-  const stripGeom = geom?.strips[index];
-  const localAngle = stripGeom?.localRotateYDeg ?? 0;
-  const cumAngle = stripGeom?.cumulativeRotateYDeg ?? 0;
-  const frontSlice = direction === "forward" ? index : count - 1 - index;
-  const backSlice = direction === "forward" ? count - 1 - index : index;
-  const stripStyle = {
-    transform: `rotateY(${localAngle}deg)`,
-    "--strip-sheen": String(stripGeom?.sheenOpacity ?? 0),
-    "--strip-shade": String(stripGeom?.shadeOpacity ?? 0),
-  } as React.CSSProperties;
+  const t = translator(locale);
+  return (
+    <>
+      <div className="auth-mobile-cover-spine" aria-hidden="true" />
+      <div className="auth-mobile-cover-edges" aria-hidden="true" />
+      <div className="auth-mobile-cover-face">
+        <div
+          className="auth-mobile-cover-wordmark"
+          data-testid={isTurnFace ? undefined : "auth-mobile-cover-wordmark"}
+        >
+          polyglot<span className="auth-mobile-cover-dot">.</span>
+        </div>
+        {visitState === "returning-stale" && (
+          <p
+            className="auth-mobile-cover-whisper"
+            data-testid={isTurnFace ? undefined : "auth-mobile-cover-whisper"}
+          >
+            {t("mobileWelcomeBackWhisper")}
+          </p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function AuthMobileInteriorPreview({
+  locale,
+  targetRegister,
+}: {
+  locale: Locale;
+  targetRegister: boolean;
+}) {
+  const t = translator(locale);
+  const copy = AUTH_EXPERIENCE_COPY[locale];
+  const namePlaceholder =
+    locale === "vi"
+      ? "Ví dụ: Nguyễn Văn An"
+      : locale === "zh"
+        ? "例如：张伟"
+        : "e.g. Alex Morgan";
+  const emailPlaceholder = locale === "vi" ? "ten@vi-du.com" : "name@example.com";
+  const passwordPlaceholder =
+    locale === "vi"
+      ? "Tối thiểu 10 ký tự"
+      : locale === "zh"
+        ? "至少10个字符"
+        : "At least 10 characters";
 
   return (
-    <div
-      ref={(el) => {
-        stripRefs.current[index] = el;
-      }}
-      className={`auth-book-spine-strip is-${direction}${index === 0 ? " is-root" : ""}${index === count - 1 ? " is-outer" : ""}`}
-      data-testid="book-spine-strip"
-      data-strip-index={String(index)}
-      data-strip-angle={String(localAngle)}
-      data-strip-cumulative-angle={String(cumAngle)}
-      style={stripStyle}
-    >
+    <div className="auth-mobile-interior-preview" aria-hidden="true">
+      <AuthFolioOrbitalMotif layer="turning" />
       <div
-        className={`auth-book-spine-strip-face is-front is-${direction}`}
-        data-testid={index === 0 ? "book-spine-front" : undefined}
+        className="auth-mobile-interior-header is-preview"
+        data-testid="auth-mobile-preview-header"
       >
-        <div
-          className="auth-book-spine-strip-sheet"
-          style={{
-            width: `${count * 100}%`,
-            left: `${-frontSlice * 100}%`,
-          }}
-        >
-          <AuthBookPreviewFace locale={locale} targetRegister={frontRegister} />
-        </div>
-        <div className="auth-book-spine-strip-lighting" aria-hidden="true" />
-        {index === 0 && <div className="auth-book-spine-gutter" aria-hidden="true" />}
+        <span className="auth-mobile-cover-back-btn is-preview" aria-hidden="true">
+          <AppIcon name="book" size={18} aria-hidden="true" />
+        </span>
+        <span className="auth-mobile-interior-mark" aria-hidden="true">
+          polyglot<span className="auth-mobile-cover-dot">.</span>
+        </span>
       </div>
-      <div
-        className={`auth-book-spine-strip-face is-back is-${direction}`}
-        data-testid={index === 0 ? "book-spine-back" : undefined}
-      >
-        <div
-          className="auth-book-spine-strip-sheet"
-          style={{
-            width: `${count * 100}%`,
-            left: `${-backSlice * 100}%`,
-          }}
-        >
-          <AuthBookPreviewFace locale={locale} targetRegister={backRegister} />
+      <div className="auth-header auth-preview-header">
+        <div className="auth-preview-heading" data-testid="auth-mobile-preview-heading">
+          {t(targetRegister ? "createAccount" : "login")}
         </div>
-        <div className="auth-book-spine-strip-lighting" aria-hidden="true" />
-        {index === 0 && <div className="auth-book-spine-gutter" aria-hidden="true" />}
       </div>
-      {index + 1 < count && (
-        <CurvedSpineStripChain
-          index={index + 1}
-          count={count}
-          direction={direction}
-          locale={locale}
-          frontRegister={frontRegister}
-          backRegister={backRegister}
-          geom={geom}
-          stripRefs={stripRefs}
-        />
-      )}
+      <div className={`auth-liquid-form auth-preview-form${targetRegister ? " is-signup" : ""}`}>
+        <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
+          {targetRegister && (
+            <div className="auth-field-group">
+              <span className="auth-preview-label">{t("name")}</span>
+              <div
+                className="auth-preview-input"
+                data-testid="auth-mobile-preview-first-input"
+              >
+                {namePlaceholder}
+              </div>
+            </div>
+          )}
+          <div className="auth-field-group">
+            <span className="auth-preview-label">{t("email")}</span>
+            <div
+              className="auth-preview-input"
+              data-testid={!targetRegister ? "auth-mobile-preview-first-input" : undefined}
+            >
+              {emailPlaceholder}
+            </div>
+          </div>
+        </div>
+        <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
+          <div className="auth-field-group">
+            <span className="auth-preview-label">{t("password")}</span>
+            <div className="auth-preview-input auth-preview-input-pw">
+              <span className="auth-preview-pw-text">{passwordPlaceholder}</span>
+              <span className="auth-preview-pw-eye" aria-hidden="true">
+                <AppIcon name="eye" size={18} />
+              </span>
+            </div>
+          </div>
+          {targetRegister && (
+            <div className="auth-field-group">
+              <span className="auth-preview-label">{t("confirmPassword")}</span>
+              <div className="auth-preview-input auth-preview-input-pw">
+                <span className="auth-preview-pw-text">{t("confirmPasswordPlaceholder")}</span>
+                <span className="auth-preview-pw-eye" aria-hidden="true">
+                  <AppIcon name="eye" size={18} />
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+        {targetRegister && (
+          <div className="auth-field-group">
+            <span className="auth-preview-label">{t("dateOfBirth")}</span>
+            <div className="auth-preview-input">mm/dd/yyyy</div>
+            <small className="muted auth-dob-hint">{t("dobAgeRangeHint")}</small>
+          </div>
+        )}
+        <div className="auth-error-slot" aria-hidden="true" />
+        <div className="auth-preview-submit" data-testid="auth-mobile-preview-submit">
+          <AppIcon name={targetRegister ? "user" : "arrow-right"} size={16} />
+          <span>{t(targetRegister ? "register" : "login")}</span>
+        </div>
+        {targetRegister && (
+          <p
+            className="auth-signup-legal-notice is-preview"
+            data-testid="auth-preview-legal-notice"
+          >
+            {t("signupLegalPrefix")}
+            <span className="auth-signup-legal-link">{t("signupLegalTerms")}</span>
+            {t("signupLegalAnd")}
+            <span className="auth-signup-legal-link">{t("signupLegalPrivacy")}</span>
+            {t("signupLegalSuffix")}
+          </p>
+        )}
+      </div>
+      <div className="auth-mobile-interior-footer is-preview">
+        <span
+          className="auth-mobile-guest-link is-interior-footer"
+          data-testid="auth-mobile-preview-guest-link"
+        >
+          <span>{copy.guestCta}</span>
+          <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
+        </span>
+      </div>
     </div>
   );
 }
@@ -847,15 +1009,32 @@ export function Auth({
 }) {
   const t = translator(locale);
   const errorId = useId();
+  const nameId = useId();
   const nameErrorId = useId();
+  const emailId = useId();
   const emailErrorId = useId();
   const passwordId = useId();
   const passwordErrorId = useId();
   const confirmPasswordId = useId();
   const confirmErrorId = useId();
+  const dobId = useId();
   const dobErrorId = useId();
   const mfaInputId = useId();
   const mfaErrorId = useId();
+  const turnstileInputId = useId();
+  const [notebookVisitState, setNotebookVisitState] = useState<MobileNotebookVisitState>(
+    () => readNotebookVisitState(),
+  );
+  const [mobileBookOpen, setMobileBookOpen] = useState<boolean>(
+    () => typeof initialRegister === "boolean" || Boolean(initialMfaRequired),
+  );
+  const [mobileTurnSession, setMobileTurnSession] = useState<{
+    kind: MobilePageTurnKind;
+    fromRegister: boolean;
+    toRegister: boolean;
+    phase: "drag" | "animating" | "settling" | "handoff";
+    committed?: boolean;
+  } | null>(null);
   const [register, setRegister] = useState(initialRegister ?? authDraft.register);
   const [name, setName] = useState(authDraft.name);
   const [email, setEmail] = useState(authDraft.email);
@@ -869,21 +1048,57 @@ export function Auth({
   const [curlSession, setCurlSession] = useState<{
     direction: PageFlipDirection;
     targetRegister: boolean;
-    phase: "drag" | "animating" | "settling";
+    phase: "drag" | "animating" | "settling" | "handoff";
     isSpread: boolean;
+    committed?: boolean;
   } | null>(null);
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const curlRafRef = useRef<number>(0);
+  const mobileTurnRafRef = useRef<number>(0);
   const formCardRef = useRef<HTMLDivElement | null>(null);
   const leafStageRef = useRef<HTMLDivElement | null>(null);
   const curlOverlayRef = useRef<HTMLDivElement | null>(null);
   const spineLeafRef = useRef<HTMLDivElement | null>(null);
-  const stripRefs = useRef<Array<HTMLDivElement | null>>([]);
   const spineCastShadowRef = useRef<HTMLDivElement | null>(null);
+  const mobileTurnOverlayRef = useRef<HTMLDivElement | null>(null);
+  const mobileTurnLeafRef = useRef<HTMLDivElement | null>(null);
+  const mobileTurnCastShadowRef = useRef<HTMLDivElement | null>(null);
   const lastGeomRef = useRef<SpinePageTurnGeometry | null>(null);
+  const lastMobileGeomRef = useRef<MobilePageTurnGeometry | null>(null);
   const stageWinCleanupRef = useRef<(() => void) | null>(null);
+  const mobileWinCleanupRef = useRef<(() => void) | null>(null);
   const suppressCurlClickRef = useRef(false);
+  const suppressMobileCoverClickRef = useRef(false);
+  const mobileDragRef = useRef<{
+    active: boolean;
+    dragging: boolean;
+    intent: MobileDragIntent;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    lastX: number;
+    lastTime: number;
+    velocity: number;
+    progress: number;
+    kind: MobilePageTurnKind | null;
+    fromRegister: boolean;
+    toRegister: boolean;
+  }>({
+    active: false,
+    dragging: false,
+    intent: "pending",
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastTime: 0,
+    velocity: 0,
+    progress: 0,
+    kind: null,
+    fromRegister: false,
+    toRegister: false,
+  });
   const dragRef = useRef<{
     active: boolean;
     dragging: boolean;
@@ -942,6 +1157,12 @@ export function Auth({
       curlRafRef.current = 0;
     }
   };
+  const cancelMobileTurnRaf = () => {
+    if (mobileTurnRafRef.current) {
+      cancelAnimationFrame(mobileTurnRafRef.current);
+      mobileTurnRafRef.current = 0;
+    }
+  };
 
   const setBookDraggingAttr = (active: boolean) => {
     if (typeof document === "undefined") return;
@@ -957,15 +1178,23 @@ export function Auth({
       clearConfirmTimer();
       clearFlipTimer();
       cancelCurlRaf();
+      cancelMobileTurnRaf();
       stageWinCleanupRef.current?.();
+      mobileWinCleanupRef.current?.();
       setBookDraggingAttr(false);
     },
     [],
   );
   useEffect(() => {
-    if (typeof initialRegister === "boolean" && initialRegister !== register) {
-      authDraft.register = initialRegister;
-      setRegister(initialRegister);
+    setNotebookVisitState(readNotebookVisitState());
+  }, []);
+  useEffect(() => {
+    if (typeof initialRegister === "boolean") {
+      if (initialRegister !== register) {
+        authDraft.register = initialRegister;
+        setRegister(initialRegister);
+      }
+      setMobileBookOpen(true);
     }
   }, [initialRegister]);
   useEffect(() => {
@@ -1067,22 +1296,16 @@ export function Auth({
     const overlay = curlOverlayRef.current;
     if (overlay) {
       overlay.style.setProperty("--spine-sheen-opacity", String(geom.sheenOpacity));
+      overlay.style.setProperty("--spine-sheen-pos", `${geom.sheenPosPct}%`);
       overlay.style.setProperty("--spine-gutter-opacity", String(geom.spineShadowOpacity));
       overlay.style.setProperty("--spine-cast-opacity", String(geom.castShadowOpacity));
       overlay.style.setProperty("--spine-cast-width", `${geom.castShadowWidthPct}%`);
+      overlay.style.setProperty("--spine-edge-opacity", String(geom.edgeHighlightOpacity));
     }
     if (spineLeafRef.current) {
+      spineLeafRef.current.style.transform = `rotateY(${geom.rotateYDeg}deg)`;
       spineLeafRef.current.dataset.spineAngle = String(geom.rotateYDeg);
-      spineLeafRef.current.dataset.spineMaxBend = String(geom.maxBendDeg);
-    }
-    for (const strip of geom.strips) {
-      const stripEl = stripRefs.current[strip.index];
-      if (!stripEl) continue;
-      stripEl.style.transform = `rotateY(${strip.localRotateYDeg}deg)`;
-      stripEl.style.setProperty("--strip-sheen", String(strip.sheenOpacity));
-      stripEl.style.setProperty("--strip-shade", String(strip.shadeOpacity));
-      stripEl.dataset.stripAngle = String(strip.localRotateYDeg);
-      stripEl.dataset.stripCumulativeAngle = String(strip.cumulativeRotateYDeg);
+      spineLeafRef.current.dataset.spineScale = String(geom.elevationScale);
     }
     if (spineCastShadowRef.current) {
       spineCastShadowRef.current.style.opacity = geom.active
@@ -1097,6 +1320,324 @@ export function Auth({
       paintSpineTurnGeometry(curlSession.direction, lastGeomRef.current);
     }
   }, [curlSession]);
+
+  const paintMobileTurnGeometry = (geom: MobilePageTurnGeometry) => {
+    lastMobileGeomRef.current = geom;
+    const overlay = mobileTurnOverlayRef.current;
+    if (overlay) {
+      overlay.style.setProperty("--mobile-sheen-opacity", String(geom.sheenOpacity));
+      overlay.style.setProperty("--mobile-sheen-pos", `${geom.sheenPosPct}%`);
+      overlay.style.setProperty("--mobile-gutter-opacity", String(geom.spineShadowOpacity));
+      overlay.style.setProperty("--mobile-cast-opacity", String(geom.castShadowOpacity));
+      overlay.style.setProperty("--mobile-cast-width", `${geom.castShadowWidthPct}%`);
+      overlay.style.setProperty("--mobile-edge-opacity", String(geom.edgeHighlightOpacity));
+    }
+    if (mobileTurnLeafRef.current) {
+      mobileTurnLeafRef.current.style.transform = `rotateY(${geom.rotateYDeg}deg)`;
+      mobileTurnLeafRef.current.dataset.mobileAngle = String(geom.rotateYDeg);
+    }
+    if (mobileTurnCastShadowRef.current) {
+      mobileTurnCastShadowRef.current.style.opacity = geom.active
+        ? String(geom.castShadowOpacity)
+        : "0";
+      mobileTurnCastShadowRef.current.style.width = `${geom.castShadowWidthPct}%`;
+    }
+  };
+
+  useEffect(() => {
+    if (mobileTurnSession && lastMobileGeomRef.current) {
+      paintMobileTurnGeometry(lastMobileGeomRef.current);
+    }
+  }, [mobileTurnSession]);
+
+  const useIsoLayoutEffect =
+    typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
+  useIsoLayoutEffect(() => {
+    const shell = formCardRef.current;
+    if (!shell) return;
+    if (!mobileTurnSession || mobileTurnSession.phase === "handoff") {
+      shell.style.removeProperty("--mobile-turn-min-h");
+      return;
+    }
+    const overlay = mobileTurnOverlayRef.current;
+    if (!overlay) return;
+    const previews = overlay.querySelectorAll<HTMLElement>(".auth-mobile-interior-preview");
+    let maxHeight = 0;
+    previews.forEach((el) => {
+      maxHeight = Math.max(maxHeight, el.scrollHeight);
+    });
+    if (maxHeight > 0) {
+      shell.style.setProperty("--mobile-turn-min-h", `${Math.ceil(maxHeight) + 2}px`);
+    }
+  }, [mobileTurnSession]);
+
+  const animateMobileTurn = ({
+    kind,
+    fromRegister,
+    toRegister,
+    fromProgress,
+    toProgress,
+    durationMs,
+    commitOnEnd,
+    phase,
+  }: {
+    kind: MobilePageTurnKind;
+    fromRegister: boolean;
+    toRegister: boolean;
+    fromProgress: number;
+    toProgress: number;
+    durationMs: number;
+    commitOnEnd: boolean;
+    phase: "animating" | "settling";
+  }) => {
+    cancelMobileTurnRaf();
+    const startP = clampFlipProgress(fromProgress);
+    const endP = clampFlipProgress(toProgress);
+    const initialGeom = computeMobileSpineTurn({ kind, progress: startP });
+    lastMobileGeomRef.current = initialGeom;
+    setMobileTurnSession({ kind, fromRegister, toRegister, phase });
+    const startTs = performance.now();
+    const step = (now: number) => {
+      const rawT = Math.max(0, Math.min(1, (now - startTs) / durationMs));
+      const eased =
+        phase === "animating"
+          ? rawT < 0.5
+            ? 4 * rawT * rawT * rawT
+            : 1 - Math.pow(-2 * rawT + 2, 3) / 2
+          : 1 - Math.pow(1 - rawT, 3);
+      const p = startP + (endP - startP) * eased;
+      const geom = computeMobileSpineTurn({ kind, progress: p });
+      paintMobileTurnGeometry(geom);
+      if (rawT < 1) {
+        mobileTurnRafRef.current = requestAnimationFrame(step);
+        return;
+      }
+      mobileTurnRafRef.current = 0;
+      const finalGeom = computeMobileSpineTurn({ kind, progress: endP });
+      lastMobileGeomRef.current = finalGeom;
+      paintMobileTurnGeometry(finalGeom);
+      setMobileTurnSession({
+        kind,
+        fromRegister,
+        toRegister,
+        phase: "handoff",
+        committed: commitOnEnd,
+      });
+      if (commitOnEnd) {
+        if (kind === "open-cover") {
+          setMobileBookOpen(true);
+          resetModeState(toRegister, toRegister !== register);
+        } else if (kind === "close-cover") {
+          setMobileBookOpen(false);
+        } else {
+          resetModeState(toRegister, toRegister !== register);
+        }
+      }
+      mobileTurnRafRef.current = requestAnimationFrame(() => {
+        mobileTurnRafRef.current = requestAnimationFrame(() => {
+          mobileTurnRafRef.current = 0;
+          lastMobileGeomRef.current = null;
+          setMobileTurnSession(null);
+          setBookDraggingAttr(false);
+          suppressMobileCoverClickRef.current = false;
+        });
+      });
+    };
+    mobileTurnRafRef.current = requestAnimationFrame(step);
+  };
+
+  const handleMobileCoverOpen = (targetRegister: boolean) => {
+    if (mobileBookOpen || mobileTurnSession) return;
+    animateMobileTurn({
+      kind: "open-cover",
+      fromRegister: register,
+      toRegister: targetRegister,
+      fromProgress: 0,
+      toProgress: 1,
+      durationMs: MOBILE_PAGE_TURN_ANIMATION_MS,
+      commitOnEnd: true,
+      phase: "animating",
+    });
+  };
+
+  const handleMobileCloseCover = () => {
+    if (!mobileBookOpen || mobileTurnSession) return;
+    animateMobileTurn({
+      kind: "close-cover",
+      fromRegister: register,
+      toRegister: register,
+      fromProgress: 0,
+      toProgress: 1,
+      durationMs: MOBILE_PAGE_TURN_ANIMATION_MS,
+      commitOnEnd: true,
+      phase: "animating",
+    });
+  };
+
+  const handleMobileRibbonTap = (targetRegister: boolean) => {
+    if (mobileTurnSession) return;
+    if (!mobileBookOpen) {
+      handleMobileCoverOpen(targetRegister);
+      return;
+    }
+    if (targetRegister === register) return;
+    const kind: MobilePageTurnKind = targetRegister
+      ? "interior-forward"
+      : "interior-backward";
+    animateMobileTurn({
+      kind,
+      fromRegister: register,
+      toRegister: targetRegister,
+      fromProgress: 0,
+      toProgress: 1,
+      durationMs: MOBILE_PAGE_TURN_ANIMATION_MS,
+      commitOnEnd: true,
+      phase: "animating",
+    });
+  };
+
+  const triggerMobileGuest = () => {
+    if (onTryGuest) {
+      onTryGuest();
+      return;
+    }
+    if (typeof document !== "undefined") {
+      const existingGuestBtn = document.querySelector<HTMLButtonElement>(
+        '[data-testid="auth-guest-cta"]',
+      );
+      if (existingGuestBtn) {
+        existingGuestBtn.click();
+        return;
+      }
+    }
+    try {
+      sessionStorage.setItem("polyglot.guest-exploring", "1");
+    } catch {}
+    if (typeof location !== "undefined") {
+      location.hash = GUEST_LANDING_ROUTE;
+    }
+  };
+
+  const handleMobileMoveCore = (clientX: number, clientY: number) => {
+    const d = mobileDragRef.current;
+    if (!d.active) return;
+    const dx = clientX - d.startX;
+    const dy = clientY - d.startY;
+    if (!d.dragging) {
+      const intent = classifyMobileDragIntent({ deltaX: dx, deltaY: dy });
+      if (intent === "pending") return;
+      if (intent === "vertical") {
+        d.active = false;
+        d.intent = "vertical";
+        suppressMobileCoverClickRef.current = true;
+        mobileWinCleanupRef.current?.();
+        mobileWinCleanupRef.current = null;
+        return;
+      }
+      const kind = resolveMobileDragTurnKind({
+        isBookOpen: mobileBookOpen,
+        isRegister: register,
+        deltaX: dx,
+      });
+      if (!kind) {
+        d.active = false;
+        suppressMobileCoverClickRef.current = true;
+        mobileWinCleanupRef.current?.();
+        mobileWinCleanupRef.current = null;
+        return;
+      }
+      const targetReg =
+        kind === "open-cover"
+          ? resolveMobileCoverTargetRegister(notebookVisitState)
+          : kind === "interior-forward"
+            ? true
+            : kind === "interior-backward"
+              ? false
+              : register;
+      d.intent = "horizontal";
+      d.dragging = true;
+      d.kind = kind;
+      d.fromRegister = register;
+      d.toRegister = targetReg;
+      suppressMobileCoverClickRef.current = true;
+      setBookDraggingAttr(true);
+      if (typeof window !== "undefined") {
+        window.getSelection?.()?.removeAllRanges();
+      }
+      const pageWidth = Math.max(
+        220,
+        formCardRef.current?.getBoundingClientRect().width ?? 340,
+      );
+      const progress = computeMobileDragProgress({ kind, deltaX: dx, pageWidth });
+      const firstGeom = computeMobileSpineTurn({ kind, progress });
+      d.progress = firstGeom.progress;
+      lastMobileGeomRef.current = firstGeom;
+      setMobileTurnSession({
+        kind,
+        fromRegister: d.fromRegister,
+        toRegister: d.toRegister,
+        phase: "drag",
+      });
+      paintMobileTurnGeometry(firstGeom);
+      return;
+    }
+    if (!d.kind) return;
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastTime);
+    d.velocity = (clientX - d.lastX) / dt;
+    d.lastX = clientX;
+    d.lastTime = now;
+    const pageWidth = Math.max(
+      220,
+      formCardRef.current?.getBoundingClientRect().width ?? 340,
+    );
+    const progress = computeMobileDragProgress({
+      kind: d.kind,
+      deltaX: dx,
+      pageWidth,
+    });
+    const geom = computeMobileSpineTurn({ kind: d.kind, progress });
+    d.progress = geom.progress;
+    paintMobileTurnGeometry(geom);
+  };
+
+  const finishMobilePointerCore = (pointerId: number, cancelled: boolean) => {
+    const d = mobileDragRef.current;
+    if (!d.active || d.pointerId !== pointerId) return;
+    d.active = false;
+    mobileWinCleanupRef.current?.();
+    mobileWinCleanupRef.current = null;
+    if (!d.dragging || !d.kind) {
+      d.dragging = false;
+      setBookDraggingAttr(false);
+      return;
+    }
+    const kind = d.kind;
+    const fromRegister = d.fromRegister;
+    const toRegister = d.toRegister;
+    const progress = d.progress;
+    const velocity = d.velocity;
+    d.dragging = false;
+    d.kind = null;
+    const commit =
+      !cancelled &&
+      shouldCommitMobileTurn({
+        kind,
+        progress,
+        velocityPxPerMs: velocity,
+      });
+    animateMobileTurn({
+      kind,
+      fromRegister,
+      toRegister,
+      fromProgress: progress,
+      toProgress: commit ? 1 : 0,
+      durationMs: MOBILE_PAGE_TURN_SETTLE_MS,
+      commitOnEnd: commit,
+      phase: "settling",
+    });
+  };
 
   const resetModeState = (nextRegister: boolean, changed: boolean) => {
     clearConfirmTimer();
@@ -1160,16 +1701,31 @@ export function Auth({
         return;
       }
       curlRafRef.current = 0;
-      lastGeomRef.current = null;
-      if (leafStageRef.current) {
-        delete leafStageRef.current.dataset.flipProgress;
-      }
-      setCurlSession(null);
-      setBookDraggingAttr(false);
-      suppressCurlClickRef.current = false;
+      const finalGeom = computeSpinePageTurn({ direction, progress: endP });
+      lastGeomRef.current = finalGeom;
+      paintSpineTurnGeometry(direction, finalGeom);
+      setCurlSession({
+        direction,
+        targetRegister,
+        phase: "handoff",
+        isSpread,
+        committed: commitOnEnd,
+      });
       if (commitOnEnd) {
         resetModeState(targetRegister, targetRegister !== register);
       }
+      curlRafRef.current = requestAnimationFrame(() => {
+        curlRafRef.current = requestAnimationFrame(() => {
+          curlRafRef.current = 0;
+          lastGeomRef.current = null;
+          if (leafStageRef.current) {
+            delete leafStageRef.current.dataset.flipProgress;
+          }
+          setCurlSession(null);
+          setBookDraggingAttr(false);
+          suppressCurlClickRef.current = false;
+        });
+      });
     };
     curlRafRef.current = requestAnimationFrame(step);
   };
@@ -1183,8 +1739,9 @@ export function Auth({
       resetModeState(nextRegister, false);
       return;
     }
+    const viewportWidth = typeof window !== "undefined" ? window.innerWidth : undefined;
     if (
-      !shouldEnableBookPageCurl({ presentationMode, reducedMotion: false }) ||
+      !shouldEnableBookPageCurl({ presentationMode, reducedMotion: false, viewportWidth }) ||
       !animateClick
     ) {
       resetModeState(nextRegister, true);
@@ -1313,7 +1870,70 @@ export function Auth({
   };
 
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!shouldEnableBookPageCurl({ presentationMode, reducedMotion: false })) return;
+    const viewportWidth = typeof window !== "undefined" ? window.innerWidth : undefined;
+    if (
+      shouldEnableMobileBookTurn({
+        presentationMode,
+        reducedMotion: false,
+        viewportWidth,
+      })
+    ) {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (
+        typeof viewportWidth === "number" &&
+        isWithinMobileOsEdgeGuard({ clientX: e.clientX, viewportWidth })
+      ) {
+        return;
+      }
+      const target = e.target as Element | null;
+      if (target?.closest("input, textarea, select, label, a, button")) {
+        return;
+      }
+      if (mobileTurnSession) return;
+      suppressMobileCoverClickRef.current = false;
+      mobileDragRef.current = {
+        active: true,
+        dragging: false,
+        intent: "pending",
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        lastX: e.clientX,
+        lastTime: performance.now(),
+        velocity: 0,
+        progress: 0,
+        kind: null,
+        fromRegister: register,
+        toRegister: register,
+      };
+      mobileWinCleanupRef.current?.();
+      if (typeof window !== "undefined") {
+        const onWinMove = (ev: PointerEvent) => {
+          if (ev.pointerId !== mobileDragRef.current.pointerId) return;
+          handleMobileMoveCore(ev.clientX, ev.clientY);
+        };
+        const onWinUp = (ev: PointerEvent) => finishMobilePointerCore(ev.pointerId, false);
+        const onWinCancel = (ev: PointerEvent) => finishMobilePointerCore(ev.pointerId, true);
+        window.addEventListener("pointermove", onWinMove);
+        window.addEventListener("pointerup", onWinUp);
+        window.addEventListener("pointercancel", onWinCancel);
+        mobileWinCleanupRef.current = () => {
+          window.removeEventListener("pointermove", onWinMove);
+          window.removeEventListener("pointerup", onWinUp);
+          window.removeEventListener("pointercancel", onWinCancel);
+        };
+      }
+      return;
+    }
+    if (
+      !shouldEnableBookPageCurl({
+        presentationMode,
+        reducedMotion: false,
+        viewportWidth,
+      })
+    ) {
+      return;
+    }
     const target = e.target as Element | null;
     const isCurl = Boolean(target?.closest('[data-testid="book-page-curl"]'));
     const hasInteractiveAncestor = Boolean(
@@ -1379,22 +1999,68 @@ export function Auth({
 
   const authCopy = AUTH_EXPERIENCE_COPY[locale];
   const isBasicBook = presentationMode !== "cinematic";
+  const activeTurnGeom = lastGeomRef.current;
+  const activeMobileGeom = lastMobileGeomRef.current;
+  const recommendedCoverRegister = resolveMobileCoverTargetRegister(notebookVisitState);
+  const loginRibbonLower = mobileBookOpen ? !register : !recommendedCoverRegister;
+  const signupRibbonLower = mobileBookOpen ? register : recommendedCoverRegister;
+  const loginRibbonInviting =
+    !mobileBookOpen && !recommendedCoverRegister && notebookVisitState !== "returning-stale";
+  const signupRibbonInviting = !mobileBookOpen && recommendedCoverRegister;
+  const mobileTurnIsCover =
+    mobileTurnSession?.kind === "open-cover" ||
+    mobileTurnSession?.kind === "close-cover";
+  const mobileTurnUnderneathRegister =
+    mobileTurnSession?.kind === "open-cover" ||
+    mobileTurnSession?.kind === "interior-forward"
+      ? mobileTurnSession.toRegister
+      : (mobileTurnSession?.fromRegister ?? register);
+  const mobileTurnLeafRegister =
+    mobileTurnSession?.kind === "interior-backward"
+      ? mobileTurnSession.toRegister
+      : (mobileTurnSession?.fromRegister ?? register);
 
   return (
+    <>
     <div
       ref={formCardRef}
-      className="auth-form auth-card-liquid"
+      className="auth-form auth-card-liquid auth-mobile-book-shell"
+      data-testid="auth-mobile-book-shell"
       data-auth-presentation={presentationMode}
       data-auth-register={register ? "true" : "false"}
+      data-mobile-book-open={mobileBookOpen ? "true" : "false"}
+      data-mobile-visit={notebookVisitState}
+      data-mobile-turning={
+        mobileTurnSession && mobileTurnSession.phase !== "handoff" ? "true" : undefined
+      }
+      data-mobile-handoff={mobileTurnSession?.phase === "handoff" ? "true" : undefined}
       data-book-dragging={curlSession?.phase === "drag" || curlSession?.phase === "settling" ? "true" : undefined}
-      data-book-curling={curlSession ? "true" : undefined}
+      data-book-curling={curlSession && curlSession.phase !== "handoff" ? "true" : undefined}
+      data-book-handoff={curlSession?.phase === "handoff" ? "true" : undefined}
       draggable={false}
       onDragStart={(e) => {
         if (isBasicBook) e.preventDefault();
       }}
       onPointerDown={handleStagePointerDown}
     >
-      {isBasicBook && <AuthAmbientBackdrop />}
+      {isBasicBook && <AuthFolioOrbitalMotif layer="static" />}
+      {isBasicBook && (
+        <div className="auth-mobile-interior-header" data-testid="auth-mobile-interior-header">
+          <button
+            type="button"
+            className="auth-mobile-cover-back-btn"
+            data-testid="auth-mobile-return-cover"
+            aria-label={t("mobileReturnToCover")}
+            title={t("mobileReturnToCover")}
+            onClick={handleMobileCloseCover}
+          >
+            <AppIcon name="book" size={18} aria-hidden="true" />
+          </button>
+          <span className="auth-mobile-interior-mark" aria-hidden="true">
+            polyglot<span className="auth-mobile-cover-dot">.</span>
+          </span>
+        </div>
+      )}
       <div className="auth-header">
         <h2>{t(register ? "createAccount" : "login")}</h2>
       </div>
@@ -1485,6 +2151,8 @@ export function Auth({
           request
             .then((r) => {
               clearConfirmTimer();
+              writeNotebookVisitMarker();
+              setNotebookVisitState("returning-recent");
               authDraft = {
                 register: false,
                 name: "",
@@ -1530,9 +2198,11 @@ export function Auth({
         <div className={register ? "auth-signup-row" : "auth-field-stack"}>
           {register && (
             <div className="auth-field-group">
-              <label className="auth-field-label">
+              <label htmlFor={nameId} className="auth-field-label">
                 {t("name")}
                 <input
+                  id={nameId}
+                  name="name"
                   autoComplete="name"
                   required
                   maxLength={80}
@@ -1558,9 +2228,11 @@ export function Auth({
             </div>
           )}
           <div className="auth-field-group">
-            <label className="auth-field-label">
+            <label htmlFor={emailId} className="auth-field-label">
               {t("email")}
               <input
+                id={emailId}
+                name="email"
                 type="email"
                 autoComplete="email"
                 required
@@ -1587,6 +2259,7 @@ export function Auth({
             <div className="auth-password-field">
               <input
                 id={passwordId}
+                name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete={register ? "new-password" : "current-password"}
                 required
@@ -1641,6 +2314,7 @@ export function Auth({
               <div className="auth-password-field">
                 <input
                   id={confirmPasswordId}
+                  name="confirmPassword"
                   type={showConfirmPassword ? "text" : "password"}
                   autoComplete="new-password"
                   required
@@ -1700,9 +2374,11 @@ export function Auth({
         </div>
         {register && (
           <div className="auth-field-group">
-            <label className="auth-field-label auth-dob-label">
+            <label htmlFor={dobId} className="auth-field-label auth-dob-label">
               {t("dateOfBirth")}
               <input
+                id={dobId}
+                name="dateOfBirth"
                 type="date"
                 required
                 min={birthDateBounds.min}
@@ -1729,6 +2405,7 @@ export function Auth({
             </label>
             <input
               id={mfaInputId}
+              name="totpCode"
               ref={mfaInputRef}
               type="text"
               inputMode="numeric"
@@ -1764,9 +2441,11 @@ export function Auth({
               data-sitekey={activeTurnstileSiteKey}
               ref={turnstileRef}
             />
-            <label className="auth-field-label">
+            <label htmlFor={turnstileInputId} className="auth-field-label">
               {t("turnstileLabel")}
               <input
+                id={turnstileInputId}
+                name="turnstileToken"
                 type="text"
                 autoComplete="off"
                 data-testid="auth-turnstile-token"
@@ -1788,6 +2467,27 @@ export function Auth({
           <AppIcon name={register ? "user" : "arrow-right"} size={16} />
           <span>{busy ? t("loading") : t(register ? "register" : "login")}</span>
         </button>
+        {register && (
+          <p className="auth-signup-legal-notice" data-testid="auth-signup-legal-notice">
+            {t("signupLegalPrefix")}
+            <a
+              href="#terms"
+              className="auth-signup-legal-link"
+              data-testid="auth-signup-terms-link"
+            >
+              {t("signupLegalTerms")}
+            </a>
+            {t("signupLegalAnd")}
+            <a
+              href="#privacy"
+              className="auth-signup-legal-link"
+              data-testid="auth-signup-privacy-link"
+            >
+              {t("signupLegalPrivacy")}
+            </a>
+            {t("signupLegalSuffix")}
+          </p>
+        )}
         {onTryGuest && !isBasicBook && (
           <button
             type="button"
@@ -1800,6 +2500,19 @@ export function Auth({
           </button>
         )}
       </form>
+      {isBasicBook && mobileBookOpen && (
+        <div className="auth-mobile-interior-footer" data-testid="auth-mobile-interior-footer">
+          <button
+            type="button"
+            className="auth-mobile-guest-link is-interior-footer"
+            data-testid="auth-mobile-guest-link"
+            onClick={triggerMobileGuest}
+          >
+            <span>{authCopy.guestCta}</span>
+            <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      )}
         </div>
       </div>
       {isBasicBook && curlSession && (
@@ -1809,8 +2522,19 @@ export function Auth({
           data-testid="book-curl-overlay"
           data-curl-direction={curlSession.direction}
           data-curl-phase={curlSession.phase}
+          data-curl-committed={curlSession.committed ? "true" : "false"}
           data-curl-spread={curlSession.isSpread ? "true" : "false"}
           aria-hidden="true"
+          style={
+            {
+              "--spine-sheen-opacity": String(activeTurnGeom?.sheenOpacity ?? 0),
+              "--spine-sheen-pos": `${activeTurnGeom?.sheenPosPct ?? 50}%`,
+              "--spine-gutter-opacity": String(activeTurnGeom?.spineShadowOpacity ?? 0),
+              "--spine-cast-opacity": String(activeTurnGeom?.castShadowOpacity ?? 0),
+              "--spine-cast-width": `${activeTurnGeom?.castShadowWidthPct ?? 18}%`,
+              "--spine-edge-opacity": String(activeTurnGeom?.edgeHighlightOpacity ?? 0),
+            } as React.CSSProperties
+          }
         >
           <div
             className="auth-book-curl-reveal"
@@ -1836,6 +2560,12 @@ export function Auth({
               ref={spineCastShadowRef}
               className={`auth-book-spine-cast-shadow is-${curlSession.direction}`}
               aria-hidden="true"
+              style={{
+                opacity: activeTurnGeom?.active
+                  ? String(activeTurnGeom.castShadowOpacity)
+                  : "0",
+                width: `${activeTurnGeom?.castShadowWidthPct ?? 18}%`,
+              }}
             />
           </div>
           <div className="auth-book-spine-stage" aria-hidden="true">
@@ -1843,19 +2573,36 @@ export function Auth({
               ref={spineLeafRef}
               className={`auth-book-spine-leaf is-${curlSession.direction}`}
               data-testid="book-spine-leaf"
-              data-spine-angle={String(lastGeomRef.current?.rotateYDeg ?? 0)}
-              data-spine-max-bend={String(lastGeomRef.current?.maxBendDeg ?? 0)}
+              data-spine-angle={String(activeTurnGeom?.rotateYDeg ?? 0)}
+              data-spine-scale={String(activeTurnGeom?.elevationScale ?? 1)}
+              style={{
+                transform: `rotateY(${activeTurnGeom?.rotateYDeg ?? 0}deg)`,
+              }}
             >
-              <CurvedSpineStripChain
-                index={0}
-                count={CURVED_SPINE_STRIP_COUNT}
-                direction={curlSession.direction}
-                locale={locale}
-                frontRegister={!curlSession.targetRegister}
-                backRegister={curlSession.targetRegister}
-                geom={lastGeomRef.current}
-                stripRefs={stripRefs}
-              />
+              <div
+                className={`auth-book-spine-face is-front is-${curlSession.direction}`}
+                data-testid="book-spine-front"
+              >
+                <AuthBookPreviewFace
+                  locale={locale}
+                  targetRegister={!curlSession.targetRegister}
+                />
+                <div className="auth-book-spine-sheen" aria-hidden="true" />
+                <div className="auth-book-spine-gutter" aria-hidden="true" />
+                <div className="auth-book-spine-edge" aria-hidden="true" />
+              </div>
+              <div
+                className={`auth-book-spine-face is-back is-${curlSession.direction}`}
+                data-testid="book-spine-back"
+              >
+                <AuthBookPreviewFace
+                  locale={locale}
+                  targetRegister={curlSession.targetRegister}
+                />
+                <div className="auth-book-spine-sheen" aria-hidden="true" />
+                <div className="auth-book-spine-gutter" aria-hidden="true" />
+                <div className="auth-book-spine-edge" aria-hidden="true" />
+              </div>
             </div>
           </div>
         </div>
@@ -1878,6 +2625,157 @@ export function Auth({
           <span className="auth-book-curl-fold" aria-hidden="true" />
         </button>
       )}
+      {isBasicBook && !mobileBookOpen && (
+        <div
+          className="auth-mobile-hardcover"
+          data-testid="auth-mobile-hardcover"
+          role="button"
+          tabIndex={0}
+          aria-label={t("mobileOpenNotebook")}
+          onClick={() => {
+            if (suppressMobileCoverClickRef.current) {
+              suppressMobileCoverClickRef.current = false;
+              return;
+            }
+            handleMobileCoverOpen(recommendedCoverRegister);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              handleMobileCoverOpen(recommendedCoverRegister);
+            }
+          }}
+        >
+          <AuthMobileHardcoverFace locale={locale} visitState={notebookVisitState} />
+        </div>
+      )}
+      {isBasicBook && mobileTurnSession && (
+        <div
+          ref={mobileTurnOverlayRef}
+          className={`auth-mobile-turn-overlay is-${mobileTurnSession.kind}`}
+          data-testid="auth-mobile-turn-overlay"
+          data-mobile-turn-kind={mobileTurnSession.kind}
+          data-mobile-turn-phase={mobileTurnSession.phase}
+          aria-hidden="true"
+          style={
+            {
+              "--mobile-sheen-opacity": String(activeMobileGeom?.sheenOpacity ?? 0),
+              "--mobile-sheen-pos": `${activeMobileGeom?.sheenPosPct ?? 50}%`,
+              "--mobile-gutter-opacity": String(activeMobileGeom?.spineShadowOpacity ?? 0),
+              "--mobile-cast-opacity": String(activeMobileGeom?.castShadowOpacity ?? 0),
+              "--mobile-cast-width": `${activeMobileGeom?.castShadowWidthPct ?? 18}%`,
+              "--mobile-edge-opacity": String(activeMobileGeom?.edgeHighlightOpacity ?? 0),
+            } as React.CSSProperties
+          }
+        >
+          <div className="auth-mobile-turn-underneath" aria-hidden="true">
+            <AuthMobileInteriorPreview
+              locale={locale}
+              targetRegister={mobileTurnUnderneathRegister}
+            />
+            <div
+              ref={mobileTurnCastShadowRef}
+              className="auth-mobile-turn-cast-shadow"
+              aria-hidden="true"
+              style={{
+                opacity: activeMobileGeom?.active
+                  ? String(activeMobileGeom.castShadowOpacity)
+                  : "0",
+                width: `${activeMobileGeom?.castShadowWidthPct ?? 18}%`,
+              }}
+            />
+          </div>
+          <div className="auth-mobile-turn-stage" aria-hidden="true">
+            <div
+              ref={mobileTurnLeafRef}
+              className="auth-mobile-turn-leaf"
+              data-testid="auth-mobile-turn-leaf"
+              data-mobile-angle={String(activeMobileGeom?.rotateYDeg ?? 0)}
+              style={{
+                transform: `rotateY(${activeMobileGeom?.rotateYDeg ?? 0}deg)`,
+              }}
+            >
+              <div
+                className={`auth-mobile-turn-face is-front${mobileTurnIsCover ? " is-cover" : " is-paper"}`}
+              >
+                {mobileTurnIsCover ? (
+                  <AuthMobileHardcoverFace
+                    locale={locale}
+                    visitState={notebookVisitState}
+                    isTurnFace
+                  />
+                ) : (
+                  <AuthMobileInteriorPreview
+                    locale={locale}
+                    targetRegister={mobileTurnLeafRegister}
+                  />
+                )}
+                <div className="auth-mobile-turn-sheen" aria-hidden="true" />
+                <div className="auth-mobile-turn-gutter" aria-hidden="true" />
+                <div className="auth-mobile-turn-edge" aria-hidden="true" />
+              </div>
+              <div
+                className={`auth-mobile-turn-face is-back${mobileTurnIsCover ? " is-cover-back" : " is-paper-back"}`}
+              >
+                <div className="auth-mobile-turn-sheen" aria-hidden="true" />
+                <div className="auth-mobile-turn-gutter" aria-hidden="true" />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {isBasicBook && (
+        <nav
+          className="auth-mobile-ribbons"
+          data-testid="auth-mobile-ribbons"
+          aria-label={t("mobileRibbonsNavLabel")}
+        >
+          <button
+            type="button"
+            className={`auth-mobile-ribbon is-login${loginRibbonLower ? " is-lower" : ""}${mobileBookOpen && !register ? " is-active" : ""}${loginRibbonInviting ? " is-inviting" : ""}`}
+            data-testid="auth-mobile-ribbon-login"
+            aria-label={t("mobileRibbonLogin")}
+            title={t("mobileRibbonLogin")}
+            aria-current={mobileBookOpen && !register ? "page" : undefined}
+            aria-pressed={mobileBookOpen && !register}
+            onClick={() => handleMobileRibbonTap(false)}
+          >
+            <span className="auth-mobile-ribbon-sheen" aria-hidden="true" />
+            <AppIcon name="sign-in" size={15} className="auth-mobile-ribbon-icon" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={`auth-mobile-ribbon is-signup${signupRibbonLower ? " is-lower" : ""}${mobileBookOpen && register ? " is-active" : ""}${signupRibbonInviting ? " is-inviting" : ""}`}
+            data-testid="auth-mobile-ribbon-signup"
+            aria-label={t("mobileRibbonSignup")}
+            title={t("mobileRibbonSignup")}
+            aria-current={mobileBookOpen && register ? "page" : undefined}
+            aria-pressed={mobileBookOpen && register}
+            onClick={() => handleMobileRibbonTap(true)}
+          >
+            <span className="auth-mobile-ribbon-sheen" aria-hidden="true" />
+            <AppIcon name="user" size={15} className="auth-mobile-ribbon-icon" aria-hidden="true" />
+          </button>
+        </nav>
+      )}
     </div>
+    {isBasicBook && !mobileBookOpen && (
+      <div
+        className="auth-mobile-cover-guest-wrap"
+        data-testid="auth-mobile-cover-guest-wrap"
+        data-mobile-turning={mobileTurnSession ? "true" : undefined}
+      >
+        <button
+          type="button"
+          className="auth-mobile-guest-link is-cover-margin"
+          data-testid="auth-mobile-guest-link"
+          onClick={triggerMobileGuest}
+        >
+          <span>{authCopy.guestCta}</span>
+          <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    )}
+    </>
   );
 }

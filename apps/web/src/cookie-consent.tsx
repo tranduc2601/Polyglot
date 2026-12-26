@@ -222,12 +222,14 @@ export function CookieConsentBanner({
             </div>
             <span className="cookie-always-on">{copy.alwaysOn}</span>
           </div>
-          <label className="cookie-pref-item cookie-pref-toggle">
+          <label htmlFor="cookie-ui-prefs-checkbox" className="cookie-pref-item cookie-pref-toggle">
             <div>
               <strong>{copy.uiPrefTitle}</strong>
               <small>{copy.uiPrefDesc}</small>
             </div>
             <input
+              id="cookie-ui-prefs-checkbox"
+              name="uiPreferences"
               type="checkbox"
               data-testid="cookie-ui-prefs-checkbox"
               checked={uiPreferences}

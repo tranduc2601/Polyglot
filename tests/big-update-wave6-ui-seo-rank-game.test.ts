@@ -537,3 +537,66 @@ test("W6-REV-01: distractor randomization, -webkit-backdrop-filter order, native
   const repoTs = readFileSync(join(process.cwd(), "apps", "community", "repository.ts"), "utf8");
   assert.ok(repoTs.includes("GREATEST(0, EXTRACT(EPOCH FROM (now() - q.created_at)))"));
 });
+
+test("W6-AGENTIC-01: index.html local woff2 font preloads, Agentic Browsing discovery metadata, and llms.txt/robots.txt route parity", () => {
+  const indexHtml = readFileSync(join(WEB_DIR, "index.html"), "utf8");
+  const llmsTxt = readFileSync(join(PUBLIC_DIR, "llms.txt"), "utf8");
+  const robotsTxt = readFileSync(join(PUBLIC_DIR, "robots.txt"), "utf8");
+
+  const preloadLinks = [...indexHtml.matchAll(/<link\b[^>]*\brel=["']preload["'][^>]*>/gi)].map(
+    (m) => m[0]!,
+  );
+  const fontPreloads = preloadLinks.filter((tag) => /\bas=["']font["']/i.test(tag));
+  assert.ok(fontPreloads.length >= 2, "index.html must preload primary local woff2 fonts");
+  assert.ok(fontPreloads.length <= 4, "index.html should keep font preloads lean (<= 4)");
+
+  for (const tag of fontPreloads) {
+    const hrefMatch = tag.match(/\bhref=["']([^"']+)["']/i);
+    assert.ok(hrefMatch, `Font preload tag missing href: ${tag}`);
+    const href = hrefMatch[1]!;
+    assert.ok(href.startsWith("/fonts/") && href.endsWith(".woff2"), `Font preload must be local /fonts/ .woff2: ${href}`);
+    assert.equal(/^https?:\/\//i.test(href), false, `Font preload must not use external URL: ${href}`);
+    assert.ok(/\btype=["']font\/woff2["']/i.test(tag), `Font preload missing type="font/woff2": ${tag}`);
+    assert.ok(/\bcrossorigin\b/i.test(tag), `Font preload missing crossorigin attribute: ${tag}`);
+    const diskPath = join(PUBLIC_DIR, href.replace(/^\//, ""));
+    assert.ok(existsSync(diskPath), `Preloaded font file does not exist on disk: ${diskPath}`);
+  }
+
+  assert.ok(
+    /<link\b[^>]*\brel=["']alternate["'][^>]*\btype=["']text\/plain["'][^>]*\bhref=["']\/llms\.txt["'][^>]*>/i.test(indexHtml),
+    "index.html must advertise /llms.txt via <link rel=\"alternate\" type=\"text/plain\" href=\"/llms.txt\">",
+  );
+  assert.ok(
+    /<link\b[^>]*\brel=["']alternate["'][^>]*\btype=["']text\/plain["'][^>]*\bhref=["']\/llms-full\.txt["'][^>]*>/i.test(indexHtml),
+    "index.html must advertise /llms-full.txt via <link rel=\"alternate\" type=\"text/plain\" href=\"/llms-full.txt\">",
+  );
+
+  const ldMatch = indexHtml.match(/<script\s+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/i);
+  assert.ok(ldMatch, "index.html must include JSON-LD script");
+  const ldJson = JSON.parse(ldMatch[1]!) as { "@context": string; "@graph": Array<{ "@type": string }> };
+  assert.equal(ldJson["@context"], "https://schema.org");
+  assert.ok(Array.isArray(ldJson["@graph"]) && ldJson["@graph"].length >= 5);
+
+  assert.ok(llmsTxt.startsWith("# Polyglot"), "llms.txt must start with # Polyglot H1");
+  for (const requiredRoute of [
+    "#courses",
+    "#workshop",
+    "#library",
+    "#mock-exams",
+    "#rankings",
+    "#legal/privacy",
+    "#legal/terms",
+    "#legal/cookies",
+    "#legal/credits",
+    "/api/v1/courses",
+    "/llms-full.txt",
+    "/sitemap.xml",
+  ]) {
+    assert.ok(llmsTxt.includes(requiredRoute), `llms.txt missing required route or boundary: ${requiredRoute}`);
+  }
+
+  assert.ok(robotsTxt.includes("Allow: /llms.txt"), "robots.txt must explicitly allow /llms.txt");
+  assert.ok(robotsTxt.includes("Allow: /llms-full.txt"), "robots.txt must explicitly allow /llms-full.txt");
+  assert.ok(robotsTxt.includes("Disallow: /api/"), "robots.txt must disallow /api/");
+  assert.ok(robotsTxt.includes("Disallow: /admin"), "robots.txt must disallow /admin");
+});

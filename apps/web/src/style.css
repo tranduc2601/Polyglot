@@ -503,7 +503,17 @@ textarea {
   white-space: nowrap !important;
   border: 0 !important;
 }
-.skip-link:focus,
+.skip-link:focus:not(:focus-visible) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
 .skip-link:focus-visible {
   position: fixed !important;
   top: 12px !important;
@@ -512,13 +522,27 @@ textarea {
   height: auto !important;
   clip: auto !important;
   margin: 0 !important;
-  padding: 10px 16px !important;
-  border-radius: 10px !important;
-  background: var(--accent) !important;
-  color: var(--on-ink) !important;
-  font-weight: 700 !important;
+  padding: 8px 14px !important;
+  border-radius: 999px !important;
+  background: rgba(15, 23, 42, 0.78) !important;
+  color: #F8FAFC !important;
+  border: 1px solid rgba(148, 163, 184, 0.36) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  text-decoration: none !important;
   z-index: 9999 !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+  outline: 2px solid #38BDF8 !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.32) !important;
+}
+:root[data-theme="light"] .skip-link:focus-visible {
+  background: rgba(250, 247, 240, 0.88) !important;
+  color: #0F172A !important;
+  border-color: rgba(30, 41, 59, 0.22) !important;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.16) !important;
 }
 body {
   margin: 0;

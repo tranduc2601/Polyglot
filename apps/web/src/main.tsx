@@ -1417,6 +1417,8 @@ function App() {
 
   const localeSelectControl = (
     <select
+      id="ui-locale-select"
+      name="uiLocale"
       aria-label="Ngôn ngữ giao diện"
       title={localeTooltip}
       value={locale}

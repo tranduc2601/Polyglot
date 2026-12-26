@@ -10,6 +10,16 @@
 - [Mock Exams & Mistake Clinic](https://polyglot.study/#mock-exams): Timed standardized practice exams with structured error remediation.
 - [1:1 Practice & Elo Rankings](https://polyglot.study/#rankings): Skill-based Elo matchmaking (`Iron` through `Grandmaster`) with opt-in anonymous/named public standings.
 
+## Legal & Policies
+- [Privacy Policy](/#legal/privacy): Data collection boundaries, session cookies, and learner privacy controls.
+- [Terms of Service](/#legal/terms): Acceptable use, fair-play matchmaking rules, and account terms.
+- [Cookie Notice](/#legal/cookies): Strictly necessary session, CSRF, and local UI preference storage details.
+- [Third-Party Credits & Licenses](/#legal/credits): Self-hosted SIL OFL 1.1 fonts (`Be Vietnam Pro`, `Lora`) and open-source attributions.
+
+## API & Agent Boundaries
+- Public read-only catalog and help endpoints: `/api/v1/courses`, `/api/v1/lessons/search`, `/api/v1/tutor/product-help`.
+- Authenticated and private endpoints are excluded from automated crawling via `robots.txt` (`Disallow: /api/`, `Disallow: /admin`), including `/api/v1/me`, `/api/v1/vault/`, `/api/v1/mock-attempts/`, and `/api/v1/admin/`.
+
 ## Detailed Reference
 - [Full platform specification for AI engines](https://polyglot.study/llms-full.txt)
 - [Sitemap](https://polyglot.study/sitemap.xml)
