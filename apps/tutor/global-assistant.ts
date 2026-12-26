@@ -291,7 +291,7 @@ export async function registerGlobalAssistant(
             : JSON.stringify({ ...canonical, releaseId: scope.releaseId });
         const thread = (
           await db.query<Thread>(
-            `SELECT * FROM assistant_threads WHERE user_id=$1 AND scope_key=ANY($2::text[])
+            `SELECT id,scope,scope_key,scope_revision,legacy_course_release_id FROM assistant_threads WHERE user_id=$1 AND scope_key=ANY($2::text[])
            AND (scope_key=$3 OR legacy_course_release_id IS NULL OR legacy_course_release_id=$4)
            ORDER BY CASE WHEN scope_key=$5 THEN 0 ELSE 1 END,created_at,id LIMIT 1`,
             [
@@ -435,7 +435,7 @@ export async function registerGlobalAssistant(
   const history = async (p: Principal, thread: Thread, skipAllowCheck = false) => {
     const rows = (
       await db.query<StoredMessage>(
-        "SELECT * FROM assistant_messages WHERE user_id=$1 AND thread_id=$2 AND response IS NOT NULL ORDER BY created_at,id LIMIT 100",
+        "SELECT id,thread_id,input_hash,question,locale,response,created_at FROM assistant_messages WHERE user_id=$1 AND thread_id=$2 AND response IS NOT NULL ORDER BY created_at,id LIMIT 100",
         [p.userId, thread.id],
       )
     ).rows;
@@ -479,7 +479,7 @@ export async function registerGlobalAssistant(
       const resolved = await resolve(req.body.scope, p);
       const thread = (
         await db.query<Thread>(
-          "SELECT * FROM assistant_threads WHERE user_id=$1 AND scope_key=$2",
+          "SELECT id,scope,scope_key,scope_revision,legacy_course_release_id FROM assistant_threads WHERE user_id=$1 AND scope_key=$2",
           [p.userId, JSON.stringify(resolved.scope)],
         )
       ).rows[0];
@@ -576,7 +576,7 @@ export async function registerGlobalAssistant(
             ]);
             const prior = (
               await db.query<StoredMessage>(
-                "SELECT * FROM assistant_messages WHERE user_id=$1 AND request_id=$2",
+                "SELECT id,thread_id,input_hash,question,locale,response,created_at FROM assistant_messages WHERE user_id=$1 AND request_id=$2",
                 [p.userId, input.requestId],
               )
             ).rows[0];

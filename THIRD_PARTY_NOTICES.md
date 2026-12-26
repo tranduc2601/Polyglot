@@ -20,10 +20,10 @@ Versions and licenses verified from `package.json` and installed `node_modules/*
 | `@phosphor-icons/react` | `2.1.10` | MIT | Tobias Fried (`https://phosphoricons.com`) |
 | `fastify` | `5.12.9` | MIT | Matteo Collina (`https://fastify.dev/`) |
 | `hanzi-writer` | `3.7.3` | MIT | David Chanin (`https://github.com/chanind/hanzi-writer`) |
-| `lenis` | `1.3.27` | MIT | darkroom.engineering (`https://github.com/darkroomengineering/lenis`) |
+| `lenis` | `1.3.32` | MIT | darkroom.engineering (`https://github.com/darkroomengineering/lenis`) |
 | `pg` | `8.23.1` | MIT | Brian Carlson (`https://github.com/brianc/node-postgres`) |
-| `react` | `19.3.0` | MIT | Meta Platforms, Inc. (`https://react.dev/`) |
-| `react-dom` | `19.3.0` | MIT | Meta Platforms, Inc. (`https://react.dev/`) |
+| `react` | `19.3.1` | MIT | Meta Platforms, Inc. (`https://react.dev/`) |
+| `react-dom` | `19.3.1` | MIT | Meta Platforms, Inc. (`https://react.dev/`) |
 | `three` | `0.186.1` | MIT | mrdoob (`https://threejs.org/`) |
 
 ### Apache License 2.0 (`Apache-2.0`)

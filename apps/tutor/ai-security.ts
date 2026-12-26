@@ -65,18 +65,51 @@ export function assertLocalOllamaUrl(rawUrl: string): URL {
   return url;
 }
 
+const IPV4_OCTET_PATTERN = "(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)";
+const IPV4_PATTERN = `(?:${IPV4_OCTET_PATTERN}\\.){3}${IPV4_OCTET_PATTERN}`;
+const IPV6_TAIL_PATTERN = `(?:${IPV4_PATTERN}|[0-9a-fA-F]{1,4})`;
+const IPV6_RE = new RegExp(
+  `(?<![0-9A-Za-z:])(?:(?:[0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|(?:[0-9a-fA-F]{1,4}:){1,6}:(?:[0-9a-fA-F]{1,4}:){0,5}${IPV6_TAIL_PATTERN}|::(?:[0-9a-fA-F]{1,4}:){0,5}${IPV6_TAIL_PATTERN}|(?:[0-9a-fA-F]{1,4}:){1,7}:)(?![0-9A-Za-z:])`,
+  "gu",
+);
+const IPV4_RE = new RegExp(`(?<!\\w)${IPV4_PATTERN}(?!\\w)`, "gu");
+
 export function scrubPiiForExternalAi(text: string): string {
   if (!text) return text;
   return text
-    .replace(/\bBearer\s+[A-Za-z0-9._-]+/giu, "[redacted-secret]")
-    .replace(/\b(?:sk-[A-Za-z0-9]{16,}|gsk_[A-Za-z0-9]{16,}|AIza[A-Za-z0-9_-]{20,})\b/gu, "[redacted-secret]")
+    .replace(
+      /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/gu,
+      "[redacted-secret]",
+    )
+    .replace(/\b(?:Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/giu, "[redacted-secret]")
+    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/gu, "[redacted-secret]")
+    .replace(
+      /\b(?:sk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{16,}|sk_(?:live|test)_[A-Za-z0-9]{16,}|gsk_[A-Za-z0-9_-]{16,}|AIza[A-Za-z0-9_-]{20,}|(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{22,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{16,}|hf_[A-Za-z0-9]{20,})\b/gu,
+      "[redacted-secret]",
+    )
+    .replace(
+      /\b(?:api[_-]?key|secret[_-]?key|access[_-]?token)\s*[:=]\s*["']?[A-Za-z0-9._~+/=-]{12,}["']?/giu,
+      "[redacted-secret]",
+    )
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu, "[redacted-email]")
     .replace(/(?:[A-Za-z]:\\[^\s`"'<>|)\]]+|\/(?:Users|home)\/[^\s`"'<>|)\]]+)/gu, "[redacted-path]")
+    .replace(/\b[A-Z]{2}\d{2}(?:[ -]?[A-Z0-9]){11,30}\b/gu, (match) => {
+      const compact = match.replace(/[ -]/g, "");
+      return compact.length >= 15 && compact.length <= 34 && /\d/.test(compact.slice(4))
+        ? "[redacted-bank]"
+        : match;
+    })
+    .replace(
+      /\b(?:iban|stk|bank(?:\s+account)?|account\s*(?:no|num|number)|routing(?:\s+number)?|số\s+tài\s+khoản|tài\s+khoản\s+ngân\s+hàng)\s*[:#-]?\s*[A-Z]{0,2}\d[\d\s-]{6,22}\d\b/giu,
+      "[redacted-bank]",
+    )
+    .replace(/(?:银行卡号?|银行账号|账号)\s*[:：#-]?\s*\d[\d\s-]{7,22}\d/gu, "[redacted-bank]")
     .replace(/(?<!\w)\d(?:[ -]?\d){12,18}(?!\w)/gu, "[redacted-card]")
     .replace(/(?<!\w)\d{3}-\d{2}-\d{4}(?!\w)/gu, "[redacted-id]")
     .replace(/(?<!\w)\d{12}(?!\w)/gu, "[redacted-id]")
     .replace(/\b(?:cccd|cmnd|ssn)\s*[:#-]?\s*\d[\d -]{7,15}\d\b/giu, "[redacted-id]")
-    .replace(/(?<!\w)(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\w)/gu, "[redacted-ip]")
+    .replace(IPV6_RE, "[redacted-ip]")
+    .replace(IPV4_RE, "[redacted-ip]")
     .replace(/(?<!\w)(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\w)/gu, "[redacted-dob]")
     .replace(/(?<!\w)(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\/(?:19|20)\d{2}(?!\w)/gu, "[redacted-dob]")
     .replace(/(?<!\w)(?:\+?\d[\d\s().-]{7,15}\d)(?!\w)/gu, "[redacted-phone]");

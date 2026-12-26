@@ -23,7 +23,7 @@ export async function createCommunityObservations(db: Database) {
           exam_started_at: Date | null;
           deadline: Date;
         }>(
-          "SELECT * FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2) FOR SHARE",
+          "SELECT mode,state,questions,exam_started_at,deadline FROM matches WHERE id=$1 AND (user_a=$2 OR user_b=$2) FOR SHARE",
           [id, p.userId],
         )
       ).rows[0];

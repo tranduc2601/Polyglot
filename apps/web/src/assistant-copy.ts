@@ -46,6 +46,8 @@ const copy = {
     curriculum: "From this lesson",
     history: "Previous questions",
     clear: "Clear history",
+    privacyNotice:
+      "AI privacy: Do not enter passwords, IDs, payment cards, or bank numbers; sensitive details are automatically redacted before AI processing.",
   },
   vi: {
     globalTitle: "Trợ lý học tập",
@@ -80,6 +82,8 @@ const copy = {
     curriculum: "Từ bài học này",
     history: "Các câu hỏi trước",
     clear: "Xoá lịch sử",
+    privacyNotice:
+      "Bảo mật AI: Không nhập mật khẩu, giấy tờ tùy thân, số thẻ hoặc tài khoản ngân hàng; thông tin nhạy cảm được tự động ẩn trước khi xử lý bằng AI.",
   },
   zh: {
     globalTitle: "学习助手",
@@ -113,6 +117,8 @@ const copy = {
     curriculum: "来自本课",
     history: "之前的问题",
     clear: "清除历史",
+    privacyNotice:
+      "AI 隐私提示：请勿输入密码、证件号、银行卡或账号信息；敏感信息在发送至 AI 处理前会自动脱敏。",
   },
 };
 export const assistantCopy = (locale: Locale) => copy[locale];

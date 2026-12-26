@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Locale } from "../../../packages/contracts/index.js";
 import type {
@@ -623,6 +623,24 @@ export function StudyAssistant({
                     )}
                   </div>
                 </ValidatedForm>
+                <p
+                  className="assistant-privacy-notice"
+                  data-testid="assistant-privacy-notice"
+                  role="note"
+                  style={{
+                    margin: 0,
+                    padding: "6px 14px 10px",
+                    borderTop: "1px solid var(--border)",
+                    fontSize: "11px",
+                    lineHeight: 1.45,
+                    color: "var(--muted)",
+                    overflowWrap: "anywhere",
+                    maxWidth: "100%",
+                    boxSizing: "border-box",
+                  }}
+                >
+                  {copy.privacyNotice}
+                </p>
               </div>
             )
           )}

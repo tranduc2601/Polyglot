@@ -103,7 +103,7 @@ async function activeRow(
 ) {
   return (
     await tx.query<CheckpointRow>(
-      "SELECT * FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND scope='course-checkpoint' AND submitted_at IS NULL AND cancelled_at IS NULL ORDER BY created_at DESC,id DESC LIMIT 1",
+      "SELECT id,user_id,course_id,language,mode,content,expires_at,submitted_at,cancelled_at,payload_hash,saved_answers,answer_revision,answers_saved_at,streak_timezone,streak_timezone_revision FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND scope='course-checkpoint' AND submitted_at IS NULL AND cancelled_at IS NULL ORDER BY created_at DESC,id DESC LIMIT 1",
       [principal.userId, courseId],
     )
   ).rows[0];
@@ -115,7 +115,7 @@ async function previousRow(
 ) {
   return (
     await tx.query<CheckpointRow>(
-      "SELECT * FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND scope='course-checkpoint' ORDER BY created_at DESC,id DESC LIMIT 1",
+      "SELECT id,user_id,course_id,language,mode,content,expires_at,submitted_at,cancelled_at,payload_hash,saved_answers,answer_revision,answers_saved_at,streak_timezone,streak_timezone_revision FROM learning_attempts WHERE user_id=$1 AND course_id=$2 AND scope='course-checkpoint' ORDER BY created_at DESC,id DESC LIMIT 1",
       [principal.userId, courseId],
     )
   ).rows[0];
@@ -128,7 +128,7 @@ async function ownedAttempt(
 ) {
   const row = (
     await tx.query<CheckpointRow>(
-      `SELECT * FROM learning_attempts WHERE id=$1 AND user_id=$2 AND scope='course-checkpoint'${lock ? " FOR UPDATE" : ""}`,
+      `SELECT id,user_id,course_id,language,mode,content,expires_at,submitted_at,cancelled_at,payload_hash,saved_answers,answer_revision,answers_saved_at,streak_timezone,streak_timezone_revision FROM learning_attempts WHERE id=$1 AND user_id=$2 AND scope='course-checkpoint'${lock ? " FOR UPDATE" : ""}`,
       [id, principal.userId],
     )
   ).rows[0];
@@ -784,7 +784,7 @@ export async function createCourseCheckpointRepository(
               policy_revision: string;
               created_at: Date;
             }>(
-              "SELECT * FROM course_access_grants WHERE user_id=$1 AND target_course_id=$2",
+              "SELECT target_course_id,source_course_id,source_attempt_id,source_kind,policy_revision,created_at FROM course_access_grants WHERE user_id=$1 AND target_course_id=$2",
               [principal.userId, target],
             )
           ).rows[0]!;

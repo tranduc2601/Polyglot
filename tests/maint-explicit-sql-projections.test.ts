@@ -14,6 +14,11 @@ const GUARDED_FILES = [
   "apps/identity/product-feedback.ts",
   "apps/identity/repository.ts",
   "apps/community/repository.ts",
+  "apps/community/exam-observations.ts",
+  "apps/community/room-media.ts",
+  "apps/learning/checkpoint-repository.ts",
+  "apps/learning/exam-observations.ts",
+  "apps/tutor/global-assistant.ts",
 ] as const;
 
 const SELECT_STAR_RE = new RegExp("\\bSELECT\\s+(?:[a-z_][a-z0-9_]*\\.)?\\*", "gi");
