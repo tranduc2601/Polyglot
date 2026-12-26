@@ -14,14 +14,12 @@ import {
   WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import {
-  ArrowCounterClockwise,
-  ArrowsClockwise,
-  Heart,
-  Pause,
-  Play,
-  Sparkle,
-} from "@phosphor-icons/react";
+import { ArrowCounterClockwiseIcon as ArrowCounterClockwise } from "@phosphor-icons/react/dist/icons/ArrowCounterClockwise";
+import { ArrowsClockwiseIcon as ArrowsClockwise } from "@phosphor-icons/react/dist/icons/ArrowsClockwise";
+import { HeartIcon as Heart } from "@phosphor-icons/react/dist/icons/Heart";
+import { PauseIcon as Pause } from "@phosphor-icons/react/dist/icons/Pause";
+import { PlayIcon as Play } from "@phosphor-icons/react/dist/icons/Play";
+import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
 import type { Locale } from "../../../packages/contracts/index.js";
 import type { FoodKind, PetMood, PetSpecies, PetStage } from "../../../packages/contracts/pet.js";
 import { createSceneLoop } from "./scene-loop.js";

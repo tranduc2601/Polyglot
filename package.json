@@ -10,7 +10,7 @@
     "dev": "node scripts/dev.mjs",
     "dev:lan": "tsx scripts/dev-lan.ts",
     "start:combined": "node dist-server/scripts/serve-combined.js",
-    "test": "tsx --test --test-concurrency=2 tests/**/*.test.ts",
+    "test": "node scripts/run-ci-tests.mjs",
     "test:ci": "node scripts/run-ci-tests.mjs",
     "test:pg18": "tsx --test tests/checkpoint-repository.test.ts",
     "typecheck": "tsc --noEmit && tsc -p apps/web/tsconfig.json --noEmit",

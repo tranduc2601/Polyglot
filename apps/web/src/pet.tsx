@@ -6,27 +6,25 @@ import {
   useMemo,
   useState,
 } from "react";
-import {
-  ArrowRight,
-  BookOpen,
-  Check,
-  Cookie,
-  Copy,
-  Crown,
-  DownloadSimple,
-  Drop,
-  Egg,
-  Fire,
-  Heart,
-  MoonStars,
-  PawPrint,
-  Play,
-  Plus,
-  ShareNetwork,
-  Sparkle,
-  WarningCircle,
-  X,
-} from "@phosphor-icons/react";
+import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/icons/ArrowRight";
+import { BookOpenIcon as BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
+import { CheckIcon as Check } from "@phosphor-icons/react/dist/icons/Check";
+import { CookieIcon as Cookie } from "@phosphor-icons/react/dist/icons/Cookie";
+import { CopyIcon as Copy } from "@phosphor-icons/react/dist/icons/Copy";
+import { CrownIcon as Crown } from "@phosphor-icons/react/dist/icons/Crown";
+import { DownloadSimpleIcon as DownloadSimple } from "@phosphor-icons/react/dist/icons/DownloadSimple";
+import { DropIcon as Drop } from "@phosphor-icons/react/dist/icons/Drop";
+import { EggIcon as Egg } from "@phosphor-icons/react/dist/icons/Egg";
+import { FireIcon as Fire } from "@phosphor-icons/react/dist/icons/Fire";
+import { HeartIcon as Heart } from "@phosphor-icons/react/dist/icons/Heart";
+import { MoonStarsIcon as MoonStars } from "@phosphor-icons/react/dist/icons/MoonStars";
+import { PawPrintIcon as PawPrint } from "@phosphor-icons/react/dist/icons/PawPrint";
+import { PlayIcon as Play } from "@phosphor-icons/react/dist/icons/Play";
+import { PlusIcon as Plus } from "@phosphor-icons/react/dist/icons/Plus";
+import { ShareNetworkIcon as ShareNetwork } from "@phosphor-icons/react/dist/icons/ShareNetwork";
+import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
+import { WarningCircleIcon as WarningCircle } from "@phosphor-icons/react/dist/icons/WarningCircle";
+import { XIcon as X } from "@phosphor-icons/react/dist/icons/X";
 import type { Locale } from "../../../packages/contracts/index.js";
 import {
   FOOD_CATALOG,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpen } from "@phosphor-icons/react";
+import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/icons/ArrowRight";
+import { BookOpenIcon as BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
 import type {
   Course,
   Lesson,

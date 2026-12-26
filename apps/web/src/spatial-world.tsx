@@ -60,15 +60,13 @@ import type {
   ThemeMode,
   PresentationMode,
 } from "../../../packages/contracts/index.js";
-import {
-  Compass,
-  X,
-  GraduationCap,
-  CaretRight,
-  ArrowsInSimple,
-  Play,
-  Pause,
-} from "@phosphor-icons/react";
+import { CompassIcon as Compass } from "@phosphor-icons/react/dist/icons/Compass";
+import { XIcon as X } from "@phosphor-icons/react/dist/icons/X";
+import { GraduationCapIcon as GraduationCap } from "@phosphor-icons/react/dist/icons/GraduationCap";
+import { CaretRightIcon as CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
+import { ArrowsInSimpleIcon as ArrowsInSimple } from "@phosphor-icons/react/dist/icons/ArrowsInSimple";
+import { PlayIcon as Play } from "@phosphor-icons/react/dist/icons/Play";
+import { PauseIcon as Pause } from "@phosphor-icons/react/dist/icons/Pause";
 import { Auth } from "./auth-form.js";
 import { api } from "./api.js";
 import { StudyAssistant } from "./lesson-assistant.js";

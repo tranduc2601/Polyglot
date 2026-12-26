@@ -44,29 +44,27 @@ import { playDialogueSpeech } from "./dialogue-speech.js";
 import { AccessibleModal } from "./accessible-modal.js";
 import { readMinedCards } from "./click-to-mine.js";
 import type { MinedCard } from "../../../packages/contracts/sentence-mining.js";
-import {
-  ArrowLeft,
-  MagnifyingGlass,
-  BookOpen,
-  BookOpenText,
-  BookmarkSimple,
-  ChatTeardropText,
-  ChartLineUp,
-  Cpu,
-  Atom,
-  Books,
-  Certificate,
-  CaretLeft,
-  CaretRight,
-  FolderOpen,
-  X,
-  SpeakerHigh,
-  DownloadSimple,
-  ChatCenteredDots,
-  Compass,
-  CircleNotch,
-  Check,
-} from "@phosphor-icons/react";
+import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/icons/ArrowLeft";
+import { MagnifyingGlassIcon as MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
+import { BookOpenIcon as BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
+import { BookOpenTextIcon as BookOpenText } from "@phosphor-icons/react/dist/icons/BookOpenText";
+import { BookmarkSimpleIcon as BookmarkSimple } from "@phosphor-icons/react/dist/icons/BookmarkSimple";
+import { ChatTeardropTextIcon as ChatTeardropText } from "@phosphor-icons/react/dist/icons/ChatTeardropText";
+import { ChartLineUpIcon as ChartLineUp } from "@phosphor-icons/react/dist/icons/ChartLineUp";
+import { CpuIcon as Cpu } from "@phosphor-icons/react/dist/icons/Cpu";
+import { AtomIcon as Atom } from "@phosphor-icons/react/dist/icons/Atom";
+import { BooksIcon as Books } from "@phosphor-icons/react/dist/icons/Books";
+import { CertificateIcon as Certificate } from "@phosphor-icons/react/dist/icons/Certificate";
+import { CaretLeftIcon as CaretLeft } from "@phosphor-icons/react/dist/icons/CaretLeft";
+import { CaretRightIcon as CaretRight } from "@phosphor-icons/react/dist/icons/CaretRight";
+import { FolderOpenIcon as FolderOpen } from "@phosphor-icons/react/dist/icons/FolderOpen";
+import { XIcon as X } from "@phosphor-icons/react/dist/icons/X";
+import { SpeakerHighIcon as SpeakerHigh } from "@phosphor-icons/react/dist/icons/SpeakerHigh";
+import { DownloadSimpleIcon as DownloadSimple } from "@phosphor-icons/react/dist/icons/DownloadSimple";
+import { ChatCenteredDotsIcon as ChatCenteredDots } from "@phosphor-icons/react/dist/icons/ChatCenteredDots";
+import { CompassIcon as Compass } from "@phosphor-icons/react/dist/icons/Compass";
+import { CircleNotchIcon as CircleNotch } from "@phosphor-icons/react/dist/icons/CircleNotch";
+import { CheckIcon as Check } from "@phosphor-icons/react/dist/icons/Check";
 
 // --- 6 Trụ cột Chủ đề lớn (6 Topic Pillars) ---
 export interface PillarConfig {

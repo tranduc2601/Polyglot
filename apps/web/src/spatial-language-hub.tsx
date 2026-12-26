@@ -33,14 +33,12 @@ import {
   WebGLRenderer,
 } from "three";
 import { useApp } from "./context.js";
-import {
-  ArrowsClockwise,
-  Cube,
-  SpeakerHigh,
-  Compass,
-  Planet,
-  Lightbulb,
-} from "@phosphor-icons/react";
+import { ArrowsClockwiseIcon as ArrowsClockwise } from "@phosphor-icons/react/dist/icons/ArrowsClockwise";
+import { CubeIcon as Cube } from "@phosphor-icons/react/dist/icons/Cube";
+import { SpeakerHighIcon as SpeakerHigh } from "@phosphor-icons/react/dist/icons/SpeakerHigh";
+import { CompassIcon as Compass } from "@phosphor-icons/react/dist/icons/Compass";
+import { PlanetIcon as Planet } from "@phosphor-icons/react/dist/icons/Planet";
+import { LightbulbIcon as Lightbulb } from "@phosphor-icons/react/dist/icons/Lightbulb";
 import { spatialAudio } from "./spatial-audio.js";
 import { createSceneLoop } from "./scene-loop.js";
 import { disposeScene } from "./dispose-scene.js";

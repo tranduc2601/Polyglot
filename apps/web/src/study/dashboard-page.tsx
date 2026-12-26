@@ -1,14 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  SpeakerHigh,
-  Play,
-  BookOpen,
-  Compass,
-  Target,
-  ArrowRight,
-  Gear,
-  PawPrint,
-} from "@phosphor-icons/react";
+import { SpeakerHighIcon as SpeakerHigh } from "@phosphor-icons/react/dist/icons/SpeakerHigh";
+import { PlayIcon as Play } from "@phosphor-icons/react/dist/icons/Play";
+import { BookOpenIcon as BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
+import { CompassIcon as Compass } from "@phosphor-icons/react/dist/icons/Compass";
+import { TargetIcon as Target } from "@phosphor-icons/react/dist/icons/Target";
+import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/icons/ArrowRight";
+import { GearIcon as Gear } from "@phosphor-icons/react/dist/icons/Gear";
+import { PawPrintIcon as PawPrint } from "@phosphor-icons/react/dist/icons/PawPrint";
 import type { PetSnapshot } from "../../../../packages/contracts/pet.js";
 import type {
   Course,

@@ -1,16 +1,14 @@
 import { useState } from "react";
-import {
-  Briefcase,
-  ChatCircleText,
-  Check,
-  Clock,
-  Compass,
-  GraduationCap,
-  Path,
-  RocketLaunch,
-  Sparkle,
-  Target,
-} from "@phosphor-icons/react";
+import { BriefcaseIcon as Briefcase } from "@phosphor-icons/react/dist/icons/Briefcase";
+import { ChatCircleTextIcon as ChatCircleText } from "@phosphor-icons/react/dist/icons/ChatCircleText";
+import { CheckIcon as Check } from "@phosphor-icons/react/dist/icons/Check";
+import { ClockIcon as Clock } from "@phosphor-icons/react/dist/icons/Clock";
+import { CompassIcon as Compass } from "@phosphor-icons/react/dist/icons/Compass";
+import { GraduationCapIcon as GraduationCap } from "@phosphor-icons/react/dist/icons/GraduationCap";
+import { PathIcon as Path } from "@phosphor-icons/react/dist/icons/Path";
+import { RocketLaunchIcon as RocketLaunch } from "@phosphor-icons/react/dist/icons/RocketLaunch";
+import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
+import { TargetIcon as Target } from "@phosphor-icons/react/dist/icons/Target";
 import type { Locale } from "../../../packages/contracts/index.js";
 import type {
   OnboardingEntryPath,

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { CheckCircle, Sparkle, X } from "@phosphor-icons/react";
+import { CheckCircleIcon as CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
+import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
+import { XIcon as X } from "@phosphor-icons/react/dist/icons/X";
 import type { LessonSummary, Locale } from "../../../packages/contracts/index.js";
 import { buildMiniQuizForLessons } from "../../../packages/contracts/learner-progression.js";
 import { AccessibleModal } from "./accessible-modal.js";

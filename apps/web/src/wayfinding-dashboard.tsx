@@ -1,15 +1,13 @@
 import { useState } from "react";
-import {
-  ArrowRight,
-  CheckCircle,
-  Clock,
-  Compass,
-  Path,
-  Play,
-  SlidersHorizontal,
-  Sparkle,
-  SkipForward,
-} from "@phosphor-icons/react";
+import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/icons/ArrowRight";
+import { CheckCircleIcon as CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
+import { ClockIcon as Clock } from "@phosphor-icons/react/dist/icons/Clock";
+import { CompassIcon as Compass } from "@phosphor-icons/react/dist/icons/Compass";
+import { PathIcon as Path } from "@phosphor-icons/react/dist/icons/Path";
+import { PlayIcon as Play } from "@phosphor-icons/react/dist/icons/Play";
+import { SlidersHorizontalIcon as SlidersHorizontal } from "@phosphor-icons/react/dist/icons/SlidersHorizontal";
+import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
+import { SkipForwardIcon as SkipForward } from "@phosphor-icons/react/dist/icons/SkipForward";
 import type { Locale } from "../../../packages/contracts/index.js";
 import {
   sendRecommendationFeedback,

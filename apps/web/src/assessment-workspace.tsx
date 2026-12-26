@@ -21,13 +21,11 @@ import { AssessmentPassageView } from "./assessment-passage.js";
 import { ExamFullscreenNotice, useExamFullscreen } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
 import { examFeedbackCopy } from "./exam-feedback-copy.js";
-import {
-  Headphones,
-  BookOpen,
-  PencilLine,
-  Microphone,
-  CheckCircle,
-} from "@phosphor-icons/react";
+import { HeadphonesIcon as Headphones } from "@phosphor-icons/react/dist/icons/Headphones";
+import { BookOpenIcon as BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
+import { PencilLineIcon as PencilLine } from "@phosphor-icons/react/dist/icons/PencilLine";
+import { MicrophoneIcon as Microphone } from "@phosphor-icons/react/dist/icons/Microphone";
+import { CheckCircleIcon as CheckCircle } from "@phosphor-icons/react/dist/icons/CheckCircle";
 
 function encodeWavPcm16(samples: Float32Array, sampleRate = 16000): string {
   const buffer = new ArrayBuffer(44 + samples.length * 2);

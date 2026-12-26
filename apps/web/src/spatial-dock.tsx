@@ -1,13 +1,11 @@
 import React, { useState, useRef, useEffect, useContext, useId } from "react";
-import {
-  MagnifyingGlass,
-  PawPrint,
-  SignIn,
-  SignOut,
-  Sparkle,
-  SquaresFour,
-  X,
-} from "@phosphor-icons/react";
+import { MagnifyingGlassIcon as MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
+import { PawPrintIcon as PawPrint } from "@phosphor-icons/react/dist/icons/PawPrint";
+import { SignInIcon as SignIn } from "@phosphor-icons/react/dist/icons/SignIn";
+import { SignOutIcon as SignOut } from "@phosphor-icons/react/dist/icons/SignOut";
+import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
+import { SquaresFourIcon as SquaresFour } from "@phosphor-icons/react/dist/icons/SquaresFour";
+import { XIcon as X } from "@phosphor-icons/react/dist/icons/X";
 import type { User, Locale, PresentationMode } from "../../../packages/contracts/index.js";
 import { AppContext } from "./context.js";
 import { translator } from "./i18n.js";

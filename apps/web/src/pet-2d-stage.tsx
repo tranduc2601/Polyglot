@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { Heart, Sparkle } from "@phosphor-icons/react";
+import { HeartIcon as Heart } from "@phosphor-icons/react/dist/icons/Heart";
+import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
 import type { PetMood, PetSpecies, PetStage } from "../../../packages/contracts/pet.js";
 import { defaultTierForStage } from "./pet-evolution.js";
 import { getEvolutionVisualMeta, getPetAssetPaths, PET_SPECIES_VISUAL } from "./pet-assets.js";

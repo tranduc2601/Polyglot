@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { SignOut } from "@phosphor-icons/react";
+import { SignOutIcon as SignOut } from "@phosphor-icons/react/dist/icons/SignOut";
 import type {
   Locale,
   User,

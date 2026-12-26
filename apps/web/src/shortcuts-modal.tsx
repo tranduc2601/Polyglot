@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Keyboard, X } from "@phosphor-icons/react";
+import { KeyboardIcon as Keyboard } from "@phosphor-icons/react/dist/icons/Keyboard";
+import { XIcon as X } from "@phosphor-icons/react/dist/icons/X";
 import type { Locale } from "../../../packages/contracts/index.js";
 import { AccessibleModal } from "./accessible-modal.js";
 

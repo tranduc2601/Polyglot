@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { Play, Stop } from "@phosphor-icons/react";
+import { PlayIcon as Play } from "@phosphor-icons/react/dist/icons/Play";
+import { StopIcon as Stop } from "@phosphor-icons/react/dist/icons/Stop";
 import { api, useData } from "./api.js";
 import { useApp } from "./context.js";
 import { PageHeader, Alert, Badge } from "./ui.js";

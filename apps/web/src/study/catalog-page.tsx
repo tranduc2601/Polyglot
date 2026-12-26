@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { MagnifyingGlass } from "@phosphor-icons/react";
+import { MagnifyingGlassIcon as MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import type { LessonSearchResponse } from "../../../../packages/contracts/multilingual-search.js";
 import type {
   Course,
