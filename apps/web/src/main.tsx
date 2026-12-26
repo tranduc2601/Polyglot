@@ -141,7 +141,7 @@ import {
   detectWebGLSupport,
 } from "./presentation.js";
 import { CinematicScene, SpatialWorld } from "./deferred-scenes.js";
-import { Auth, AuthShowcase, GUEST_LANDING_ROUTE } from "./auth-form.js";
+import { Auth, AuthShowcase, AuthThemeToggle, GUEST_LANDING_ROUTE } from "./auth-form.js";
 import { resolveBookSpreadLayout } from "./book-page-turner.js";
 import { HangingBookLamp } from "./book-hanging-lamp.js";
 import {
@@ -1708,7 +1708,7 @@ function App() {
         </a>
         <div className="auth-panel-controls header-controls">
           {localePicker}
-          <ThemePicker
+          <AuthThemeToggle
             locale={locale}
             mode={themeMode}
             onChange={stableChangeTheme}
@@ -1749,8 +1749,8 @@ function App() {
           <AuthShowcase
             locale={locale}
             presentationMode={presentationMode}
+            isRegister={effectiveAuthRegister}
             onTryGuest={enterGuestMode}
-            onChangeLocale={(nextLocale) => void changeLocale(nextLocale)}
           />
           <main id="main-content" tabIndex={-1} className="auth-panel">
             <div className="auth-cinematic-brand">

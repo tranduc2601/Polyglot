@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from "react";
-import type { Locale, PresentationMode, User } from "../../../packages/contracts/index.js";
+import type { Locale, PresentationMode, ThemeMode, User } from "../../../packages/contracts/index.js";
 import { getBirthDateBounds, isValidBirthDate } from "../../../packages/contracts/age.js";
 import { errorMessage } from "../../../packages/contracts/errors.js";
 import {
@@ -11,27 +11,24 @@ import {
 import { translator } from "./i18n.js";
 import { Alert } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
+import { Moon, Sun } from "./shell/phosphor-types.js";
+import { resolveLampDarkActive } from "./book-hanging-lamp.js";
 import { AuthAmbientBackdrop } from "./shell/AuthAmbientBackdrop.js";
 import {
   PAGE_CURL_ANIMATION_MS,
   PAGE_CURL_SETTLE_MS,
   PAGE_FLIP_DRAG_DEADZONE_PX,
-  computeDiagonalPageCurl,
-  computeSpreadPageCurl,
+  clampFlipProgress,
+  computeDragFlipProgress,
+  computeSpinePageTurn,
   resolveBookSpreadLayout,
-  resolveDragCurlCorner,
   resolveFoldShadowOpacity,
   resolveLeafAngleDeg,
-  resolveSpreadDragCorner,
-  sampleCurlTrajectoryPoint,
-  sampleSpreadCurlTrajectoryPoint,
   shouldCommitPageFlip,
   shouldEnableBookPageCurl,
   shouldInitiateBookDrag,
-  type CurlPoint,
-  type DiagonalPageCurlGeometry,
   type PageFlipDirection,
-  type SpreadPageCurlGeometry,
+  type SpinePageTurnGeometry,
 } from "./book-page-turner.js";
 
 export const GUEST_LANDING_ROUTE = "courses" as const;
@@ -295,7 +292,11 @@ const AUTH_EXPERIENCE_COPY: Record<
     guestCta: string;
     curlToSignup: string;
     curlToLogin: string;
-    localeGroupLabel: string;
+    tocHeading: string;
+    tocChapters: ReadonlyArray<{ numeral: string; title: string; tag: string }>;
+    notesHeading: string;
+    notesSubtitle: string;
+    notesItems: ReadonlyArray<{ index: string; title: string; detail: string }>;
   }
 > = {
   vi: {
@@ -309,7 +310,31 @@ const AUTH_EXPERIENCE_COPY: Record<
     guestCta: "Trải nghiệm không cần đăng nhập",
     curlToSignup: "Kéo hoặc nhấn để lật sang trang Tạo tài khoản",
     curlToLogin: "Kéo hoặc nhấn để lật lại trang Đăng nhập",
-    localeGroupLabel: "Chuyển nhanh ngôn ngữ",
+    tocHeading: "Mục lục",
+    tocChapters: [
+      { numeral: "I.", title: "Tiếng Anh · A0–C2", tag: "CEFR" },
+      { numeral: "II.", title: "Tiếng Trung · HSK 0–9", tag: "Nét & âm" },
+      { numeral: "III.", title: "Kho bài học & Đề thi thử", tag: "Luyện tập" },
+    ],
+    notesHeading: "Nhật ký học tập",
+    notesSubtitle: "Thiết lập nhịp độ vững chắc ngay từ trang đầu tiên.",
+    notesItems: [
+      {
+        index: "01",
+        title: "Ôn tập thích ứng FSRS-5",
+        detail: "Nhắc lại từ vựng và mẫu câu đúng sát điểm quên để giữ trí nhớ bền vững.",
+      },
+      {
+        index: "02",
+        title: "Tách riêng gõ phím & viết tay",
+        detail: "Rèn tốc độ phản xạ trên bàn phím song song với luyện nét chữ Hán chuẩn thứ tự.",
+      },
+      {
+        index: "03",
+        title: "Ba lớp ngôn ngữ độc lập",
+        detail: "Tùy chọn riêng ngôn ngữ giao diện, lời giải thích và khóa học bất cứ lúc nào.",
+      },
+    ],
   },
   en: {
     chip: "Trilingual Mastery · 3D Orbit & 2D Folio",
@@ -322,7 +347,31 @@ const AUTH_EXPERIENCE_COPY: Record<
     guestCta: "Continue without signing in",
     curlToSignup: "Drag or click to flip to Create account",
     curlToLogin: "Drag or click to flip back to Sign in",
-    localeGroupLabel: "Quick language switcher",
+    tocHeading: "Contents",
+    tocChapters: [
+      { numeral: "I.", title: "English · A0–C2", tag: "CEFR" },
+      { numeral: "II.", title: "Chinese · HSK 0–9", tag: "Strokes" },
+      { numeral: "III.", title: "Study Vault & Mock Exams", tag: "Practice" },
+    ],
+    notesHeading: "Study Rhythm",
+    notesSubtitle: "Build a durable daily cadence from your very first page.",
+    notesItems: [
+      {
+        index: "01",
+        title: "FSRS-5 Spaced Recall",
+        detail: "Reviews resurface right before memory fades across vocabulary and grammar.",
+      },
+      {
+        index: "02",
+        title: "Typing & Handwriting Split",
+        detail: "Train fast keyboard fluency alongside guided Hanzi stroke-order mastery.",
+      },
+      {
+        index: "03",
+        title: "Independent Language Layers",
+        detail: "Keep UI locale, explanation language, and active course completely separate.",
+      },
+    ],
   },
   zh: {
     chip: "三语精进 · 3D星轨与2D手账",
@@ -335,20 +384,80 @@ const AUTH_EXPERIENCE_COPY: Record<
     guestCta: "暂不登录体验",
     curlToSignup: "拖动或点击翻页至创建账户",
     curlToLogin: "拖动或点击翻回登录页面",
-    localeGroupLabel: "快速切换语言",
+    tocHeading: "目录",
+    tocChapters: [
+      { numeral: "I.", title: "英语 · A0–C2", tag: "CEFR" },
+      { numeral: "II.", title: "中文 · HSK 0–9", tag: "笔顺语音" },
+      { numeral: "III.", title: "学习资料库与模拟考", tag: "实战" },
+    ],
+    notesHeading: "学习手记",
+    notesSubtitle: "从第一页开始建立稳定的每日学习节奏。",
+    notesItems: [
+      {
+        index: "01",
+        title: "FSRS-5 自适应复习",
+        detail: "在遗忘临界点自动安排词汇与句型回顾，稳固长期记忆。",
+      },
+      {
+        index: "02",
+        title: "打字与手写分轨训练",
+        detail: "兼顾键盘输入反应速度与规范笔顺书写练习。",
+      },
+      {
+        index: "03",
+        title: "三层语言彼此独立",
+        detail: "界面语言、讲解语言与目标课程可随时自由组合切换。",
+      },
+    ],
   },
 };
+
+export function AuthThemeToggle({
+  locale,
+  mode,
+  onChange,
+  disabled,
+}: {
+  locale: Locale;
+  mode: ThemeMode;
+  onChange: (value: "light" | "dark") => void | Promise<void>;
+  disabled?: boolean;
+}) {
+  const t = translator(locale);
+  const isDark = resolveLampDarkActive(mode);
+  const label = isDark ? t("switchToLightMode") : t("switchToDarkMode");
+
+  return (
+    <button
+      type="button"
+      className="header-icon-btn auth-theme-toggle-btn"
+      data-testid="auth-theme-toggle"
+      data-theme-icon={isDark ? "moon" : "sun"}
+      aria-label={label}
+      title={label}
+      aria-pressed={isDark}
+      disabled={disabled}
+      onClick={() => void onChange(isDark ? "light" : "dark")}
+    >
+      {isDark ? (
+        <Moon size={18} weight="bold" aria-hidden="true" />
+      ) : (
+        <Sun size={18} weight="bold" aria-hidden="true" />
+      )}
+    </button>
+  );
+}
 
 export function AuthShowcase({
   locale,
   presentationMode = "basic",
+  isRegister = false,
   onTryGuest,
-  onChangeLocale,
 }: {
   locale: Locale;
   presentationMode?: PresentationMode;
+  isRegister?: boolean;
   onTryGuest?: () => void;
-  onChangeLocale?: (nextLocale: Locale) => void;
 }) {
   const t = translator(locale);
   const copy = AUTH_EXPERIENCE_COPY[locale];
@@ -359,20 +468,55 @@ export function AuthShowcase({
         <AppIcon name="globe" size={14} tone="cyan" />
         <span>{copy.chip}</span>
       </div>
-      <div className="auth-story-editorial">
+      <div className="auth-story-editorial" data-spread-folio={isRegister ? "notes" : "contents"}>
         <div className="auth-bookplate-main">
           <a className="wordmark" href="#login">
             polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
           </a>
-          <h1>{t("welcome")}</h1>
-          <p className="auth-bookplate-subtitle">{t("intro")}</p>
-          <div className="language-print auth-bookplate-whisper">
-            <span>Hello</span>
-            <span aria-hidden="true">·</span>
-            <span>你好</span>
-            <span aria-hidden="true">·</span>
-            <span>Xin chào</span>
-          </div>
+          {!isRegister ? (
+            <>
+              <h1>{t("welcome")}</h1>
+              <p className="auth-bookplate-subtitle">{t("intro")}</p>
+              <div className="auth-toc-section">
+                <div className="auth-toc-kicker">{copy.tocHeading}</div>
+                <nav
+                  className="auth-toc-list"
+                  data-testid="auth-toc-list"
+                  aria-label={copy.tocHeading}
+                >
+                  {copy.tocChapters.map((chapter) => (
+                    <button
+                      key={chapter.numeral}
+                      type="button"
+                      className="auth-toc-row"
+                      onClick={() => onTryGuest?.()}
+                    >
+                      <span className="auth-toc-numeral">{chapter.numeral}</span>
+                      <span className="auth-toc-title">{chapter.title}</span>
+                      <span className="auth-toc-leader" aria-hidden="true" />
+                      <span className="auth-toc-tag">{chapter.tag}</span>
+                    </button>
+                  ))}
+                </nav>
+              </div>
+            </>
+          ) : (
+            <>
+              <h1>{copy.notesHeading}</h1>
+              <p className="auth-bookplate-subtitle">{copy.notesSubtitle}</p>
+              <ul className="auth-study-notes" data-testid="auth-study-notes">
+                {copy.notesItems.map((item) => (
+                  <li key={item.index} className="auth-study-note-item">
+                    <span className="auth-study-note-index">{item.index}</span>
+                    <div className="auth-study-note-body">
+                      <div className="auth-study-note-title">{item.title}</div>
+                      <p className="auth-study-note-detail">{item.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
         <div className="auth-bookplate-footer">
           <hr className="auth-bookplate-rule" aria-hidden="true" />
@@ -387,35 +531,6 @@ export function AuthShowcase({
               <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
             </button>
           )}
-          <div
-            className="auth-bookplate-locales"
-            role="group"
-            aria-label={copy.localeGroupLabel}
-          >
-            {(
-              [
-                ["en", "EN"],
-                ["zh", "中文"],
-                ["vi", "VI"],
-              ] as const
-            ).map(([code, label], idx) => (
-              <React.Fragment key={code}>
-                {idx > 0 && (
-                  <span className="auth-bookplate-locale-sep" aria-hidden="true">
-                    ·
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className={locale === code ? "is-active" : ""}
-                  aria-pressed={locale === code}
-                  onClick={() => onChangeLocale?.(code)}
-                >
-                  {label}
-                </button>
-              </React.Fragment>
-            ))}
-          </div>
         </div>
       </div>
       <div className="auth-showcase-grid" aria-hidden={isBasic || undefined}>
@@ -458,7 +573,13 @@ export function AuthShowcase({
   );
 }
 
-function AuthBookplatePreview({ locale }: { locale: Locale }) {
+function AuthBookplatePreview({
+  locale,
+  isRegister,
+}: {
+  locale: Locale;
+  isRegister: boolean;
+}) {
   const t = translator(locale);
   const copy = AUTH_EXPERIENCE_COPY[locale];
   return (
@@ -467,47 +588,47 @@ function AuthBookplatePreview({ locale }: { locale: Locale }) {
         <div className="wordmark">
           polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
         </div>
-        <div className="auth-bookplate-preview-title">{t("welcome")}</div>
-        <p className="auth-bookplate-subtitle">{t("intro")}</p>
-        <div className="language-print auth-bookplate-whisper">
-          <span>Hello</span>
-          <span aria-hidden="true">·</span>
-          <span>你好</span>
-          <span aria-hidden="true">·</span>
-          <span>Xin chào</span>
-        </div>
+        {!isRegister ? (
+          <>
+            <div className="auth-bookplate-preview-title">{t("welcome")}</div>
+            <p className="auth-bookplate-subtitle">{t("intro")}</p>
+            <div className="auth-toc-section">
+              <div className="auth-toc-kicker">{copy.tocHeading}</div>
+              <div className="auth-toc-list">
+                {copy.tocChapters.map((chapter) => (
+                  <div key={chapter.numeral} className="auth-toc-row">
+                    <span className="auth-toc-numeral">{chapter.numeral}</span>
+                    <span className="auth-toc-title">{chapter.title}</span>
+                    <span className="auth-toc-leader" />
+                    <span className="auth-toc-tag">{chapter.tag}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="auth-bookplate-preview-title">{copy.notesHeading}</div>
+            <p className="auth-bookplate-subtitle">{copy.notesSubtitle}</p>
+            <div className="auth-study-notes">
+              {copy.notesItems.map((item) => (
+                <div key={item.index} className="auth-study-note-item">
+                  <span className="auth-study-note-index">{item.index}</span>
+                  <div className="auth-study-note-body">
+                    <div className="auth-study-note-title">{item.title}</div>
+                    <p className="auth-study-note-detail">{item.detail}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
       </div>
       <div className="auth-bookplate-footer">
         <hr className="auth-bookplate-rule" aria-hidden="true" />
         <div className="auth-bookplate-guest-link">
           <span>{copy.guestCta}</span>
           <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
-        </div>
-        <div className="auth-bookplate-locales">
-          {(
-            [
-              ["en", "EN"],
-              ["zh", "中文"],
-              ["vi", "VI"],
-            ] as const
-          ).map(([code, label], idx) => (
-            <React.Fragment key={code}>
-              {idx > 0 && (
-                <span className="auth-bookplate-locale-sep" aria-hidden="true">
-                  ·
-                </span>
-              )}
-              <span
-                className={
-                  locale === code
-                    ? "auth-bookplate-locale-pill is-active"
-                    : "auth-bookplate-locale-pill"
-                }
-              >
-                {label}
-              </span>
-            </React.Fragment>
-          ))}
         </div>
       </div>
     </div>
@@ -651,15 +772,13 @@ export function Auth({
   const confirmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const curlRafRef = useRef<number>(0);
+  const formCardRef = useRef<HTMLDivElement | null>(null);
   const leafStageRef = useRef<HTMLDivElement | null>(null);
   const curlOverlayRef = useRef<HTMLDivElement | null>(null);
-  const curlRevealRef = useRef<HTMLDivElement | null>(null);
-  const curlBackfaceRef = useRef<HTMLDivElement | null>(null);
-  const curlShadowRef = useRef<HTMLDivElement | null>(null);
-  const curlCreaseRef = useRef<HTMLDivElement | null>(null);
-  const lastGeomRef = useRef<
-    DiagonalPageCurlGeometry | SpreadPageCurlGeometry | null
-  >(null);
+  const spineLeafRef = useRef<HTMLDivElement | null>(null);
+  const spineCastShadowRef = useRef<HTMLDivElement | null>(null);
+  const lastGeomRef = useRef<SpinePageTurnGeometry | null>(null);
+  const stageWinCleanupRef = useRef<(() => void) | null>(null);
   const suppressCurlClickRef = useRef(false);
   const dragRef = useRef<{
     active: boolean;
@@ -671,7 +790,6 @@ export function Auth({
     lastTime: number;
     velocity: number;
     progress: number;
-    corner: CurlPoint;
     direction: PageFlipDirection;
     isCurl: boolean;
     isSpread: boolean;
@@ -685,7 +803,6 @@ export function Auth({
     lastTime: 0,
     velocity: 0,
     progress: 0,
-    corner: { x: 920, y: 560 },
     direction: "forward",
     isCurl: false,
     isSpread: true,
@@ -736,6 +853,7 @@ export function Auth({
       clearConfirmTimer();
       clearFlipTimer();
       cancelCurlRaf();
+      stageWinCleanupRef.current?.();
       setBookDraggingAttr(false);
     },
     [],
@@ -824,22 +942,9 @@ export function Auth({
     return { width, height, isSpread };
   };
 
-  const formatBackfaceSheetTransform = (
+  const paintSpineTurnGeometry = (
     direction: PageFlipDirection,
-    geom: DiagonalPageCurlGeometry | SpreadPageCurlGeometry,
-  ): string | null => {
-    if (!("backFaceCorner" in geom)) return null;
-    const tx =
-      direction === "forward"
-        ? geom.backFaceCorner.x
-        : geom.backFaceCorner.x - geom.spreadWidth * 0.5;
-    const ty = geom.backFaceCorner.y - geom.spreadHeight;
-    return `translate(${tx.toFixed(2)}px, ${ty.toFixed(2)}px) rotate(${geom.backFaceRotationDeg}deg)`;
-  };
-
-  const paintCurlGeometry = (
-    direction: PageFlipDirection,
-    geom: DiagonalPageCurlGeometry | SpreadPageCurlGeometry,
+    geom: SpinePageTurnGeometry,
   ) => {
     lastGeomRef.current = geom;
     const stageEl = leafStageRef.current;
@@ -853,54 +958,31 @@ export function Auth({
         "--fold-shadow",
         String(resolveFoldShadowOpacity(geom.progress)),
       );
+      stageEl.dataset.flipProgress = geom.progress.toFixed(4);
     }
     const overlay = curlOverlayRef.current;
     if (overlay) {
-      overlay.style.setProperty("--curl-normal-deg", `${geom.normalCssDeg}deg`);
-      overlay.style.setProperty("--curl-shadow-opacity", String(geom.shadowOpacity));
-      overlay.style.setProperty("--curl-highlight-opacity", String(geom.highlightOpacity));
+      overlay.style.setProperty("--spine-sheen-opacity", String(geom.sheenOpacity));
+      overlay.style.setProperty("--spine-gutter-opacity", String(geom.spineShadowOpacity));
+      overlay.style.setProperty("--spine-cast-opacity", String(geom.castShadowOpacity));
+      overlay.style.setProperty("--spine-cast-width", `${geom.castShadowWidthPct}%`);
     }
-    const isSpreadGeom = "backFaceLocalClipPath" in geom;
-    if (curlRevealRef.current) {
-      curlRevealRef.current.style.clipPath = geom.revealedClipPath;
+    if (spineLeafRef.current) {
+      spineLeafRef.current.style.transformOrigin = geom.transformOrigin;
+      spineLeafRef.current.style.transform = `rotateY(${geom.rotateYDeg}deg)`;
+      spineLeafRef.current.dataset.spineAngle = String(geom.rotateYDeg);
     }
-    if (curlBackfaceRef.current) {
-      curlBackfaceRef.current.style.clipPath = isSpreadGeom
-        ? geom.backFaceLocalClipPath
-        : geom.backFaceClipPath;
-      if (isSpreadGeom) {
-        const sheetTransform = formatBackfaceSheetTransform(direction, geom);
-        curlBackfaceRef.current.style.transform = sheetTransform ?? "";
-      } else {
-        curlBackfaceRef.current.style.transform = "";
-      }
-    }
-    const foldWidth = `${Math.max(0, geom.foldLengthPx + 36).toFixed(1)}px`;
-    if (curlShadowRef.current) {
-      curlShadowRef.current.style.left = `${geom.foldMidXPct}%`;
-      curlShadowRef.current.style.top = `${geom.foldMidYPct}%`;
-      curlShadowRef.current.style.width = foldWidth;
-      curlShadowRef.current.style.transform = `translate(-50%, 0) rotate(${geom.foldAngleDeg}deg)`;
-      curlShadowRef.current.style.opacity = geom.active ? String(geom.shadowOpacity) : "0";
-    }
-    if (curlCreaseRef.current) {
-      curlCreaseRef.current.style.left = `${
-        isSpreadGeom ? geom.backFaceLocalFoldMidXPct : geom.foldMidXPct
-      }%`;
-      curlCreaseRef.current.style.top = `${
-        isSpreadGeom ? geom.backFaceLocalFoldMidYPct : geom.foldMidYPct
-      }%`;
-      curlCreaseRef.current.style.width = foldWidth;
-      curlCreaseRef.current.style.transform = `translate(-50%, -100%) rotate(${
-        isSpreadGeom ? geom.backFaceLocalFoldAngleDeg : geom.foldAngleDeg
-      }deg)`;
-      curlCreaseRef.current.style.opacity = geom.active ? String(geom.highlightOpacity) : "0";
+    if (spineCastShadowRef.current) {
+      spineCastShadowRef.current.style.opacity = geom.active
+        ? String(geom.castShadowOpacity)
+        : "0";
+      spineCastShadowRef.current.style.width = `${geom.castShadowWidthPct}%`;
     }
   };
 
   useEffect(() => {
     if (curlSession && lastGeomRef.current) {
-      paintCurlGeometry(curlSession.direction, lastGeomRef.current);
+      paintSpineTurnGeometry(curlSession.direction, lastGeomRef.current);
     }
   }, [curlSession]);
 
@@ -922,10 +1004,10 @@ export function Auth({
     if (changed) onModeChange?.(nextRegister);
   };
 
-  const animateCurlTrajectory = ({
+  const animateSpineTurn = ({
     direction,
     targetRegister,
-    fromCorner,
+    fromProgress,
     toProgress,
     durationMs,
     commitOnEnd,
@@ -934,7 +1016,7 @@ export function Auth({
   }: {
     direction: PageFlipDirection;
     targetRegister: boolean;
-    fromCorner?: CurlPoint;
+    fromProgress: number;
     toProgress: number;
     durationMs: number;
     commitOnEnd: boolean;
@@ -943,41 +1025,10 @@ export function Auth({
   }) => {
     cancelCurlRaf();
     const measured = measureBookPage();
-    const { width, height } = measured;
     const isSpread = spreadOverride ?? measured.isSpread;
-    const samplePt = (p: number) =>
-      isSpread
-        ? sampleSpreadCurlTrajectoryPoint({
-            direction,
-            progress: p,
-            pageWidth: width,
-            pageHeight: height,
-          })
-        : sampleCurlTrajectoryPoint({
-            direction,
-            progress: p,
-            pageWidth: width,
-            pageHeight: height,
-          });
-    const evalGeom = (pt: CurlPoint) =>
-      isSpread
-        ? computeSpreadPageCurl({
-            direction,
-            cornerX: pt.x,
-            cornerY: pt.y,
-            pageWidth: width,
-            pageHeight: height,
-          })
-        : computeDiagonalPageCurl({
-            direction,
-            cornerX: pt.x,
-            cornerY: pt.y,
-            pageWidth: width,
-            pageHeight: height,
-          });
-    const startPt = fromCorner ?? samplePt(0);
-    const endPt = samplePt(toProgress);
-    const initialGeom = evalGeom(startPt);
+    const startP = clampFlipProgress(fromProgress);
+    const endP = clampFlipProgress(toProgress);
+    const initialGeom = computeSpinePageTurn({ direction, progress: startP });
     lastGeomRef.current = initialGeom;
     setCurlSession({ direction, targetRegister, phase, isSpread });
     const startTs = performance.now();
@@ -989,21 +1040,18 @@ export function Auth({
             ? 4 * rawT * rawT * rawT
             : 1 - Math.pow(-2 * rawT + 2, 3) / 2
           : 1 - Math.pow(1 - rawT, 3);
-      const pt =
-        phase === "animating" && !fromCorner
-          ? samplePt(eased * toProgress)
-          : {
-              x: startPt.x + (endPt.x - startPt.x) * eased,
-              y: startPt.y + (endPt.y - startPt.y) * eased,
-            };
-      const geom = evalGeom(pt);
-      paintCurlGeometry(direction, geom);
+      const p = startP + (endP - startP) * eased;
+      const geom = computeSpinePageTurn({ direction, progress: p });
+      paintSpineTurnGeometry(direction, geom);
       if (rawT < 1) {
         curlRafRef.current = requestAnimationFrame(step);
         return;
       }
       curlRafRef.current = 0;
       lastGeomRef.current = null;
+      if (leafStageRef.current) {
+        delete leafStageRef.current.dataset.flipProgress;
+      }
       setCurlSession(null);
       setBookDraggingAttr(false);
       suppressCurlClickRef.current = false;
@@ -1031,13 +1079,122 @@ export function Auth({
       return;
     }
     const direction: PageFlipDirection = nextRegister ? "forward" : "backward";
-    animateCurlTrajectory({
+    animateSpineTurn({
       direction,
       targetRegister: nextRegister,
+      fromProgress: 0,
       toProgress: 1,
       durationMs: PAGE_CURL_ANIMATION_MS,
       commitOnEnd: true,
       phase: "animating",
+    });
+  };
+
+  const handleStageMoveCore = (clientX: number, clientY: number) => {
+    const d = dragRef.current;
+    if (!d.active) return;
+    const dx = clientX - d.startX;
+    const dy = clientY - d.startY;
+    if (!d.dragging) {
+      if (Math.hypot(dx, dy) < PAGE_FLIP_DRAG_DEADZONE_PX) {
+        return;
+      }
+      if (!d.isCurl && Math.abs(dy) > Math.abs(dx) * 1.45 && Math.abs(dy) > 14) {
+        d.active = false;
+        stageWinCleanupRef.current?.();
+        stageWinCleanupRef.current = null;
+        setBookDraggingAttr(false);
+        return;
+      }
+      const matchesDirection = d.direction === "forward" ? dx < 0 : dx > 0;
+      if (!matchesDirection && !d.isCurl) {
+        d.active = false;
+        stageWinCleanupRef.current?.();
+        stageWinCleanupRef.current = null;
+        setBookDraggingAttr(false);
+        return;
+      }
+      d.dragging = true;
+      suppressCurlClickRef.current = true;
+      setBookDraggingAttr(true);
+      if (typeof window !== "undefined") {
+        window.getSelection?.()?.removeAllRanges();
+      }
+      const { width, isSpread } = measureBookPage();
+      d.isSpread = isSpread;
+      const progress = computeDragFlipProgress({
+        direction: d.direction,
+        deltaX: dx,
+        pageWidth: width,
+      });
+      const firstGeom = computeSpinePageTurn({
+        direction: d.direction,
+        progress,
+      });
+      d.progress = firstGeom.progress;
+      lastGeomRef.current = firstGeom;
+      setCurlSession({
+        direction: d.direction,
+        targetRegister: d.direction === "forward",
+        phase: "drag",
+        isSpread,
+      });
+      paintSpineTurnGeometry(d.direction, firstGeom);
+      return;
+    }
+    const now = performance.now();
+    const dt = Math.max(1, now - d.lastTime);
+    d.velocity = (clientX - d.lastX) / dt;
+    d.lastX = clientX;
+    d.lastTime = now;
+    const { width, isSpread } = measureBookPage();
+    d.isSpread = isSpread;
+    const progress = computeDragFlipProgress({
+      direction: d.direction,
+      deltaX: dx,
+      pageWidth: width,
+    });
+    const geom = computeSpinePageTurn({
+      direction: d.direction,
+      progress,
+    });
+    d.progress = geom.progress;
+    paintSpineTurnGeometry(d.direction, geom);
+  };
+
+  const finishStagePointerCore = (pointerId: number, cancelled: boolean) => {
+    const d = dragRef.current;
+    if (!d.active || d.pointerId !== pointerId) return;
+    d.active = false;
+    stageWinCleanupRef.current?.();
+    stageWinCleanupRef.current = null;
+    try {
+      if (formCardRef.current?.hasPointerCapture(pointerId)) {
+        formCardRef.current.releasePointerCapture(pointerId);
+      }
+    } catch {}
+    if (!d.dragging) {
+      suppressCurlClickRef.current = false;
+      setBookDraggingAttr(false);
+      return;
+    }
+    d.dragging = false;
+    const commit =
+      !cancelled &&
+      shouldCommitPageFlip({
+        progress: d.progress,
+        velocityPxPerMs: d.velocity,
+        direction: d.direction,
+      });
+    animateSpineTurn({
+      direction: d.direction,
+      targetRegister: d.direction === "forward",
+      fromProgress: d.progress,
+      toProgress: commit ? 1 : 0,
+      durationMs: PAGE_CURL_SETTLE_MS,
+      commitOnEnd: commit,
+      phase: "settling",
+      isSpread: d.isSpread,
     });
   };
 
@@ -1063,26 +1220,16 @@ export function Auth({
     }
     if (!isCurl && e.pointerType === "mouse") {
       e.preventDefault();
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {}
     }
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
     clearFlipTimer();
     cancelCurlRaf();
     setFlipDirection(null);
     const { dragDirection } = resolveBookSpreadLayout(register);
-    const { width, height, isSpread } = measureBookPage();
+    const { isSpread } = measureBookPage();
     if (isCurl) setBookDraggingAttr(true);
-    const startCorner = isSpread
-      ? sampleSpreadCurlTrajectoryPoint({
-          direction: dragDirection,
-          progress: 0,
-          pageWidth: width,
-          pageHeight: height,
-        })
-      : dragDirection === "forward"
-        ? { x: width, y: height }
-        : { x: 0, y: height };
     dragRef.current = {
       active: true,
       dragging: false,
@@ -1093,173 +1240,27 @@ export function Auth({
       lastTime: performance.now(),
       velocity: 0,
       progress: 0,
-      corner: startCorner,
       direction: dragDirection,
       isCurl,
       isSpread,
     };
-  };
-
-  const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = dragRef.current;
-    if (!d.active || d.pointerId !== e.pointerId) return;
-    const dx = e.clientX - d.startX;
-    const dy = e.clientY - d.startY;
-    if (!d.dragging) {
-      if (Math.abs(dx) < PAGE_FLIP_DRAG_DEADZONE_PX) {
-        if (!d.isCurl && Math.abs(dy) > 18 && Math.abs(dy) > Math.abs(dx) * 2) {
-          d.active = false;
-          setBookDraggingAttr(false);
-        }
-        return;
-      }
-      if (!d.isCurl && Math.abs(dy) > Math.abs(dx) * 1.45 && Math.abs(dy) > 14) {
-        d.active = false;
-        setBookDraggingAttr(false);
-        return;
-      }
-      const matchesDirection = d.direction === "forward" ? dx < 0 : dx > 0;
-      if (!matchesDirection && !d.isCurl) {
-        d.active = false;
-        setBookDraggingAttr(false);
-        return;
-      }
-      d.dragging = true;
-      suppressCurlClickRef.current = true;
-      setBookDraggingAttr(true);
-      if (typeof window !== "undefined") {
-        window.getSelection?.()?.removeAllRanges();
-      }
-      try {
-        if (!e.currentTarget.hasPointerCapture(e.pointerId)) {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        }
-      } catch {}
-      const { width, height, isSpread } = measureBookPage();
-      d.isSpread = isSpread;
-      const firstCorner = isSpread
-        ? resolveSpreadDragCorner({
-            direction: d.direction,
-            deltaX: dx,
-            deltaY: dy,
-            pageWidth: width,
-            pageHeight: height,
-          })
-        : resolveDragCurlCorner({
-            direction: d.direction,
-            deltaX: dx,
-            deltaY: dy,
-            pageWidth: width,
-            pageHeight: height,
-          });
-      const firstGeom = isSpread
-        ? computeSpreadPageCurl({
-            direction: d.direction,
-            cornerX: firstCorner.x,
-            cornerY: firstCorner.y,
-            pageWidth: width,
-            pageHeight: height,
-          })
-        : computeDiagonalPageCurl({
-            direction: d.direction,
-            cornerX: firstCorner.x,
-            cornerY: firstCorner.y,
-            pageWidth: width,
-            pageHeight: height,
-          });
-      d.corner = firstGeom.corner;
-      d.progress = firstGeom.progress;
-      lastGeomRef.current = firstGeom;
-      setCurlSession({
-        direction: d.direction,
-        targetRegister: d.direction === "forward",
-        phase: "drag",
-        isSpread,
-      });
-      paintCurlGeometry(d.direction, firstGeom);
-      return;
+    stageWinCleanupRef.current?.();
+    if (typeof window !== "undefined") {
+      const onWinMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== dragRef.current.pointerId) return;
+        handleStageMoveCore(ev.clientX, ev.clientY);
+      };
+      const onWinUp = (ev: PointerEvent) => finishStagePointerCore(ev.pointerId, false);
+      const onWinCancel = (ev: PointerEvent) => finishStagePointerCore(ev.pointerId, true);
+      window.addEventListener("pointermove", onWinMove);
+      window.addEventListener("pointerup", onWinUp);
+      window.addEventListener("pointercancel", onWinCancel);
+      stageWinCleanupRef.current = () => {
+        window.removeEventListener("pointermove", onWinMove);
+        window.removeEventListener("pointerup", onWinUp);
+        window.removeEventListener("pointercancel", onWinCancel);
+      };
     }
-    const now = performance.now();
-    const dt = Math.max(1, now - d.lastTime);
-    d.velocity = (e.clientX - d.lastX) / dt;
-    d.lastX = e.clientX;
-    d.lastTime = now;
-    const { width, height, isSpread } = measureBookPage();
-    d.isSpread = isSpread;
-    if (isSpread) {
-      const corner = resolveSpreadDragCorner({
-        direction: d.direction,
-        deltaX: dx,
-        deltaY: dy,
-        pageWidth: width,
-        pageHeight: height,
-      });
-      const geom = computeSpreadPageCurl({
-        direction: d.direction,
-        cornerX: corner.x,
-        cornerY: corner.y,
-        pageWidth: width,
-        pageHeight: height,
-      });
-      d.corner = geom.corner;
-      d.progress = geom.progress;
-      paintCurlGeometry(d.direction, geom);
-    } else {
-      const corner = resolveDragCurlCorner({
-        direction: d.direction,
-        deltaX: dx,
-        deltaY: dy,
-        pageWidth: width,
-        pageHeight: height,
-      });
-      const geom = computeDiagonalPageCurl({
-        direction: d.direction,
-        cornerX: corner.x,
-        cornerY: corner.y,
-        pageWidth: width,
-        pageHeight: height,
-      });
-      d.corner = geom.corner;
-      d.progress = geom.progress;
-      paintCurlGeometry(d.direction, geom);
-    }
-  };
-
-  const finishStagePointer = (
-    e: React.PointerEvent<HTMLDivElement>,
-    cancelled: boolean,
-  ) => {
-    const d = dragRef.current;
-    if (!d.active || d.pointerId !== e.pointerId) return;
-    d.active = false;
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {}
-    if (!d.dragging) {
-      suppressCurlClickRef.current = false;
-      setBookDraggingAttr(false);
-      return;
-    }
-    d.dragging = false;
-    const commit =
-      !cancelled &&
-      shouldCommitPageFlip({
-        progress: d.progress,
-        velocityPxPerMs: d.velocity,
-        direction: d.direction,
-      });
-    animateCurlTrajectory({
-      direction: d.direction,
-      targetRegister: d.direction === "forward",
-      fromCorner: d.corner,
-      toProgress: commit ? 1 : 0,
-      durationMs: PAGE_CURL_SETTLE_MS,
-      commitOnEnd: commit,
-      phase: "settling",
-      isSpread: d.isSpread,
-    });
   };
 
   const authCopy = AUTH_EXPERIENCE_COPY[locale];
@@ -1267,15 +1268,13 @@ export function Auth({
 
   return (
     <div
+      ref={formCardRef}
       className="auth-form auth-card-liquid"
       data-auth-presentation={presentationMode}
       data-auth-register={register ? "true" : "false"}
       data-book-dragging={curlSession?.phase === "drag" || curlSession?.phase === "settling" ? "true" : undefined}
       data-book-curling={curlSession ? "true" : undefined}
       onPointerDown={handleStagePointerDown}
-      onPointerMove={handleStagePointerMove}
-      onPointerUp={(e) => finishStagePointer(e, false)}
-      onPointerCancel={(e) => finishStagePointer(e, true)}
     >
       {isBasicBook && <AuthAmbientBackdrop />}
       <div className="auth-header">
@@ -1688,7 +1687,7 @@ export function Auth({
       {isBasicBook && curlSession && (
         <div
           ref={curlOverlayRef}
-          className={`auth-book-curl-overlay auth-book-turning-leaf is-paper-curl is-${curlSession.direction}`}
+          className={`auth-book-curl-overlay auth-book-turning-leaf is-paper-curl is-spine-turn is-${curlSession.direction}`}
           data-testid="book-curl-overlay"
           data-curl-direction={curlSession.direction}
           data-curl-phase={curlSession.phase}
@@ -1696,21 +1695,18 @@ export function Auth({
           aria-hidden="true"
         >
           <div
-            ref={curlRevealRef}
             className="auth-book-curl-reveal"
             data-testid="book-curl-reveal"
-            style={
-              lastGeomRef.current
-                ? { clipPath: lastGeomRef.current.revealedClipPath }
-                : undefined
-            }
             aria-hidden="true"
           >
             {curlSession.isSpread ? (
               <div
                 className={`auth-book-curl-reveal-folio is-${curlSession.direction === "forward" ? "right" : "left"}`}
               >
-                <AuthBookplatePreview locale={locale} />
+                <AuthBookplatePreview
+                  locale={locale}
+                  isRegister={curlSession.targetRegister}
+                />
               </div>
             ) : (
               <AuthBookPreviewFace
@@ -1719,50 +1715,48 @@ export function Auth({
               />
             )}
             <div
-              ref={curlShadowRef}
-              className="auth-book-curl-shadow"
+              ref={spineCastShadowRef}
+              className={`auth-book-spine-cast-shadow is-${curlSession.direction}`}
               aria-hidden="true"
             />
           </div>
-          <div
-            className={`auth-book-curl-underside-wrap is-${curlSession.direction}`}
-            aria-hidden="true"
-          >
+          <div className="auth-book-spine-stage" aria-hidden="true">
             <div
-              ref={curlBackfaceRef}
-              className={
-                curlSession.isSpread
-                  ? `auth-book-curl-backface auth-book-curl-backface-sheet is-${curlSession.direction}`
-                  : "auth-book-curl-backface"
-              }
-              data-testid="book-curl-backface"
+              ref={spineLeafRef}
+              className={`auth-book-spine-leaf is-${curlSession.direction}`}
+              data-testid="book-spine-leaf"
+              data-spine-angle={String(lastGeomRef.current?.rotateYDeg ?? 0)}
               style={
                 lastGeomRef.current
-                  ? "backFaceLocalClipPath" in lastGeomRef.current
-                    ? {
-                        clipPath: lastGeomRef.current.backFaceLocalClipPath,
-                        transform:
-                          formatBackfaceSheetTransform(
-                            curlSession.direction,
-                            lastGeomRef.current,
-                          ) ?? undefined,
-                      }
-                    : { clipPath: lastGeomRef.current.backFaceClipPath }
+                  ? {
+                      transformOrigin: lastGeomRef.current.transformOrigin,
+                      transform: `rotateY(${lastGeomRef.current.rotateYDeg}deg)`,
+                    }
                   : undefined
               }
-              aria-hidden="true"
             >
-              {curlSession.isSpread && (
+              <div
+                className={`auth-book-spine-face is-front is-${curlSession.direction}`}
+                data-testid="book-spine-front"
+              >
+                <AuthBookPreviewFace
+                  locale={locale}
+                  targetRegister={!curlSession.targetRegister}
+                />
+                <div className="auth-book-spine-sheen" aria-hidden="true" />
+                <div className="auth-book-spine-gutter" aria-hidden="true" />
+              </div>
+              <div
+                className={`auth-book-spine-face is-back is-${curlSession.direction}`}
+                data-testid="book-spine-back"
+              >
                 <AuthBookPreviewFace
                   locale={locale}
                   targetRegister={curlSession.targetRegister}
                 />
-              )}
-              <div
-                ref={curlCreaseRef}
-                className="auth-book-curl-crease"
-                aria-hidden="true"
-              />
+                <div className="auth-book-spine-sheen" aria-hidden="true" />
+                <div className="auth-book-spine-gutter" aria-hidden="true" />
+              </div>
             </div>
           </div>
         </div>

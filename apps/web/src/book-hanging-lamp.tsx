@@ -4,6 +4,11 @@ import type { Locale, ThemeMode } from "../../../packages/contracts/index.js";
 export const LAMP_RETRACTED_Y = -124;
 export const LAMP_SETTLED_Y = 0;
 
+const CORD_CLICK_DEADZONE_PX = 6;
+const CORD_PULL_THRESHOLD_PX = 14;
+const CORD_MAX_PULL_PX = 24;
+const CORD_REST_LEN = 30;
+
 export interface LampPhysicsState {
   y: number;
   vy: number;
@@ -146,15 +151,28 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
   const darkActive = themeMode === "dark" ? true : themeMode === "light" ? false : systemDark;
 
   const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const lampBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cordBtnRef = useRef<HTMLButtonElement | null>(null);
+  const cordBaseRef = useRef<SVGPathElement | null>(null);
+  const cordBraidRef = useRef<SVGPathElement | null>(null);
+  const cordSheenRef = useRef<SVGPathElement | null>(null);
+  const cordTasselRef = useRef<SVGGElement | null>(null);
   const assemblyRef = useRef<SVGGElement | null>(null);
   const bulbGlowRef = useRef<SVGCircleElement | null>(null);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
   const rafRef = useRef(0);
+  const cordRafRef = useRef(0);
   const lastTimeRef = useRef(0);
   const targetActiveRef = useRef(darkActive);
   const prevDarkRef = useRef<boolean | null>(null);
   const hoverLastXRef = useRef<number | null>(null);
   const suppressClickRef = useRef(false);
+  const onToggleRef = useRef(onToggleTheme);
+  onToggleRef.current = onToggleTheme;
+
+  const lampWinCleanupRef = useRef<(() => void) | null>(null);
+  const cordWinCleanupRef = useRef<(() => void) | null>(null);
+
   const dragRef = useRef<{
     active: boolean;
     pointerId: number;
@@ -162,6 +180,38 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
     lastY: number;
     movedPx: number;
   }>({ active: false, pointerId: -1, lastX: 0, lastY: 0, movedPx: 0 });
+
+  const cordDragRef = useRef<{
+    active: boolean;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    movedPx: number;
+    pullX: number;
+    pullY: number;
+    maxPullY: number;
+    suppressClick: boolean;
+    swayX: number;
+    swayVx: number;
+    recoilY: number;
+    recoilVy: number;
+    lastTime: number;
+  }>({
+    active: false,
+    pointerId: -1,
+    startX: 0,
+    startY: 0,
+    movedPx: 0,
+    pullX: 0,
+    pullY: 0,
+    maxPullY: 0,
+    suppressClick: false,
+    swayX: 0,
+    swayVx: 0,
+    recoilY: 0,
+    recoilVy: 0,
+    lastTime: 0,
+  });
 
   const physicsRef = useRef<LampPhysicsState>(
     createInitialLampState(darkActive, false),
@@ -177,6 +227,69 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, [themeMode]);
+
+  const paintCord = (tipX: number, tipY: number) => {
+    const cx = tipX * 0.45;
+    const cy = Math.max(10, tipY * 0.54);
+    const d = `M 0 3 Q ${cx.toFixed(2)} ${cy.toFixed(2)} ${tipX.toFixed(2)} ${tipY.toFixed(2)}`;
+    cordBaseRef.current?.setAttribute("d", d);
+    cordBraidRef.current?.setAttribute("d", d);
+    cordSheenRef.current?.setAttribute("d", d);
+    if (cordTasselRef.current) {
+      const deg = (-Math.atan2(tipX - cx, Math.max(6, tipY - cy)) * 180) / Math.PI;
+      cordTasselRef.current.setAttribute(
+        "transform",
+        `translate(${tipX.toFixed(2)}, ${tipY.toFixed(2)}) rotate(${deg.toFixed(2)})`,
+      );
+    }
+  };
+
+  const stopCordLoop = () => {
+    if (cordRafRef.current) {
+      cancelAnimationFrame(cordRafRef.current);
+      cordRafRef.current = 0;
+    }
+  };
+
+  const tickCord = (now: number) => {
+    cordRafRef.current = 0;
+    const c = cordDragRef.current;
+    if (c.active) {
+      paintCord(c.pullX, CORD_REST_LEN + c.pullY);
+      return;
+    }
+    const dt = Math.max(0.004, Math.min(0.032, c.lastTime ? (now - c.lastTime) / 1000 : 0.016));
+    c.lastTime = now;
+    const ax = -96 * c.swayX - 7.5 * c.swayVx;
+    c.swayVx += ax * dt;
+    c.swayX += c.swayVx * dt;
+    const ay = -140 * c.recoilY - 12 * c.recoilVy;
+    c.recoilVy += ay * dt;
+    c.recoilY += c.recoilVy * dt;
+    paintCord(c.swayX, Math.max(14, CORD_REST_LEN + c.recoilY));
+    const settled =
+      Math.abs(c.swayX) < 0.08 &&
+      Math.abs(c.swayVx) < 0.2 &&
+      Math.abs(c.recoilY) < 0.08 &&
+      Math.abs(c.recoilVy) < 0.2;
+    if (settled) {
+      c.swayX = 0;
+      c.swayVx = 0;
+      c.recoilY = 0;
+      c.recoilVy = 0;
+      c.lastTime = 0;
+      paintCord(0, CORD_REST_LEN);
+      return;
+    }
+    cordRafRef.current = requestAnimationFrame(tickCord);
+  };
+
+  const startCordLoop = () => {
+    if (!cordRafRef.current) {
+      cordDragRef.current.lastTime = performance.now();
+      cordRafRef.current = requestAnimationFrame(tickCord);
+    }
+  };
 
   const applyVisualState = (s: LampPhysicsState) => {
     const deg = (s.theta * 180) / Math.PI;
@@ -260,7 +373,56 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
     }
   }, [darkActive]);
 
-  useEffect(() => () => stopLoop(), []);
+  useEffect(
+    () => () => {
+      stopLoop();
+      stopCordLoop();
+      lampWinCleanupRef.current?.();
+      cordWinCleanupRef.current?.();
+    },
+    [],
+  );
+
+  const handleLampMoveCore = (clientX: number, clientY: number) => {
+    const d = dragRef.current;
+    if (!d.active) return;
+    const dx = clientX - d.lastX;
+    const dy = clientY - d.lastY;
+    d.lastX = clientX;
+    d.lastY = clientY;
+    d.movedPx += Math.hypot(dx, dy);
+    if (targetActiveRef.current) {
+      physicsRef.current = applyLampSwipeImpulse(physicsRef.current, dx, dy);
+      startLoop();
+    }
+  };
+
+  const finishLampPointerCore = (pointerId: number, cancelled: boolean) => {
+    const d = dragRef.current;
+    if (!d.active || d.pointerId !== pointerId) return;
+    const wasDrag = d.movedPx >= CORD_CLICK_DEADZONE_PX;
+    suppressClickRef.current = wasDrag;
+    d.active = false;
+    d.pointerId = -1;
+    lampWinCleanupRef.current?.();
+    lampWinCleanupRef.current = null;
+    if (wrapperRef.current) {
+      delete wrapperRef.current.dataset.lampDragging;
+    }
+    try {
+      if (lampBtnRef.current?.hasPointerCapture(pointerId)) {
+        lampBtnRef.current.releasePointerCapture(pointerId);
+      }
+    } catch {}
+    if (!cancelled && !wasDrag && targetActiveRef.current) {
+      suppressClickRef.current = true;
+      onToggleRef.current?.("light");
+      return;
+    }
+    if (targetActiveRef.current) {
+      startLoop();
+    }
+  };
 
   const handlePointerEnter = (e: React.PointerEvent<HTMLButtonElement>) => {
     hoverLastXRef.current = e.clientX;
@@ -277,6 +439,7 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (!darkActive) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     suppressClickRef.current = false;
     dragRef.current = {
@@ -286,32 +449,39 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
       lastY: e.clientY,
       movedPx: 0,
     };
+    if (wrapperRef.current) {
+      wrapperRef.current.dataset.lampDragging = "true";
+    }
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
-    if (darkActive) {
-      physicsRef.current = {
-        ...physicsRef.current,
-        vy: physicsRef.current.vy + 24,
+    lampWinCleanupRef.current?.();
+    if (typeof window !== "undefined") {
+      const onWinMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== dragRef.current.pointerId) return;
+        handleLampMoveCore(ev.clientX, ev.clientY);
       };
-      startLoop();
+      const onWinUp = (ev: PointerEvent) => finishLampPointerCore(ev.pointerId, false);
+      const onWinCancel = (ev: PointerEvent) => finishLampPointerCore(ev.pointerId, true);
+      window.addEventListener("pointermove", onWinMove);
+      window.addEventListener("pointerup", onWinUp);
+      window.addEventListener("pointercancel", onWinCancel);
+      lampWinCleanupRef.current = () => {
+        window.removeEventListener("pointermove", onWinMove);
+        window.removeEventListener("pointerup", onWinUp);
+        window.removeEventListener("pointercancel", onWinCancel);
+      };
     }
+    physicsRef.current = {
+      ...physicsRef.current,
+      vy: physicsRef.current.vy + 24,
+    };
+    startLoop();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const d = dragRef.current;
-    if (d.active && d.pointerId === e.pointerId) {
-      const dx = e.clientX - d.lastX;
-      const dy = e.clientY - d.lastY;
-      d.lastX = e.clientX;
-      d.lastY = e.clientY;
-      d.movedPx += Math.hypot(dx, dy);
-      if (darkActive) {
-        physicsRef.current = applyLampSwipeImpulse(physicsRef.current, dx, dy);
-        startLoop();
-      }
-      return;
-    }
+    if (d.active) return;
     if (!darkActive) return;
     const prevX = hoverLastXRef.current;
     hoverLastXRef.current = e.clientX;
@@ -323,28 +493,124 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
     }
   };
 
-  const finishPointer = (e: React.PointerEvent<HTMLButtonElement>) => {
-    const d = dragRef.current;
-    if (!d.active || d.pointerId !== e.pointerId) return;
-    suppressClickRef.current = d.movedPx >= 10;
-    d.active = false;
-    d.pointerId = -1;
-    try {
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
-    } catch {}
-    if (darkActive) {
-      startLoop();
-    }
-  };
-
   const handleToggleClick = () => {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
     }
     onToggleTheme?.(darkActive ? "light" : "dark");
+  };
+
+  const handleCordMoveCore = (clientX: number, clientY: number) => {
+    const c = cordDragRef.current;
+    if (!c.active) return;
+    const rawDx = clientX - c.startX;
+    const rawDy = clientY - c.startY;
+    c.movedPx = Math.max(c.movedPx, Math.hypot(rawDx, rawDy));
+    c.pullX = Math.max(-14, Math.min(14, rawDx * 0.45));
+    c.pullY =
+      rawDy <= 0
+        ? Math.max(-3, rawDy * 0.2)
+        : CORD_MAX_PULL_PX * (1 - Math.exp(-rawDy / 22));
+    if (c.pullY > c.maxPullY) c.maxPullY = c.pullY;
+    if (cordBtnRef.current) {
+      if (c.pullY >= CORD_PULL_THRESHOLD_PX) {
+        cordBtnRef.current.setAttribute("data-armed", "true");
+      } else {
+        cordBtnRef.current.removeAttribute("data-armed");
+      }
+    }
+    paintCord(c.pullX, CORD_REST_LEN + c.pullY);
+  };
+
+  const finishCordPointerCore = (pointerId: number, cancelled: boolean) => {
+    const c = cordDragRef.current;
+    if (!c.active || c.pointerId !== pointerId) return;
+    c.active = false;
+    c.pointerId = -1;
+    cordWinCleanupRef.current?.();
+    cordWinCleanupRef.current = null;
+    if (wrapperRef.current) {
+      delete wrapperRef.current.dataset.cordDragging;
+    }
+    cordBtnRef.current?.removeAttribute("data-armed");
+    try {
+      if (cordBtnRef.current?.hasPointerCapture(pointerId)) {
+        cordBtnRef.current.releasePointerCapture(pointerId);
+      }
+    } catch {}
+    const isShortClick = c.movedPx < CORD_CLICK_DEADZONE_PX;
+    const pulledEnough = c.maxPullY >= CORD_PULL_THRESHOLD_PX || c.pullY >= CORD_PULL_THRESHOLD_PX;
+    c.swayX = c.pullX;
+    c.swayVx = -c.pullX * 6;
+    c.recoilY = c.pullY;
+    c.recoilVy = -Math.max(40, c.pullY * 9);
+    c.pullX = 0;
+    c.pullY = 0;
+    c.maxPullY = 0;
+    startCordLoop();
+    if (!cancelled && (isShortClick || pulledEnough)) {
+      c.suppressClick = true;
+      onToggleRef.current?.("dark");
+    } else {
+      c.suppressClick = true;
+    }
+  };
+
+  const handleCordPointerEnter = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (darkActive || cordDragRef.current.active) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const side = e.clientX < rect.left + rect.width * 0.5 ? 1 : -1;
+    cordDragRef.current.swayVx += side * 28;
+    startCordLoop();
+  };
+
+  const handleCordPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (darkActive) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const c = cordDragRef.current;
+    c.active = true;
+    c.pointerId = e.pointerId;
+    c.startX = e.clientX;
+    c.startY = e.clientY;
+    c.movedPx = 0;
+    c.pullX = 0;
+    c.pullY = 0;
+    c.maxPullY = 0;
+    c.suppressClick = false;
+    if (wrapperRef.current) {
+      wrapperRef.current.dataset.cordDragging = "true";
+    }
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {}
+    cordWinCleanupRef.current?.();
+    if (typeof window !== "undefined") {
+      const onWinMove = (ev: PointerEvent) => {
+        if (ev.pointerId !== cordDragRef.current.pointerId) return;
+        handleCordMoveCore(ev.clientX, ev.clientY);
+      };
+      const onWinUp = (ev: PointerEvent) => finishCordPointerCore(ev.pointerId, false);
+      const onWinCancel = (ev: PointerEvent) => finishCordPointerCore(ev.pointerId, true);
+      window.addEventListener("pointermove", onWinMove);
+      window.addEventListener("pointerup", onWinUp);
+      window.addEventListener("pointercancel", onWinCancel);
+      cordWinCleanupRef.current = () => {
+        window.removeEventListener("pointermove", onWinMove);
+        window.removeEventListener("pointerup", onWinUp);
+        window.removeEventListener("pointercancel", onWinCancel);
+      };
+    }
+  };
+
+  const handleCordClick = () => {
+    if (cordDragRef.current.suppressClick) {
+      cordDragRef.current.suppressClick = false;
+      return;
+    }
+    if (!darkActive) {
+      onToggleTheme?.("dark");
+    }
   };
 
   const lampLabel = darkActive
@@ -359,7 +625,15 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
         ? "打开悬吊阅读灯并切换为深色模式"
         : "Turn on hanging lamp and change to dark mode";
 
+  const cordLabel =
+    locale === "vi"
+      ? "Kéo hoặc nhấn dây để bật đèn treo và chuyển sang chế độ tối"
+      : locale === "zh"
+        ? "拉动或点击灯绳打开悬吊灯并切换为深色模式"
+        : "Pull or click cord to turn on hanging lamp and switch to dark mode";
+
   const initialTransform = `translate(110, ${(darkActive ? LAMP_SETTLED_Y : LAMP_RETRACTED_Y).toFixed(2)}) rotate(0, 0, 0)`;
+  const initialCordD = `M 0 3 Q 0 ${(CORD_REST_LEN * 0.54).toFixed(2)} 0 ${CORD_REST_LEN.toFixed(2)}`;
 
   return (
     <div
@@ -375,18 +649,19 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
         aria-hidden="true"
       />
       <button
+        ref={lampBtnRef}
         type="button"
         className="auth-lamp-toggle-btn"
         data-testid="book-hanging-lamp-toggle"
         aria-label={lampLabel}
         title={lampLabel}
         aria-pressed={darkActive}
+        aria-hidden={!darkActive || undefined}
+        tabIndex={darkActive ? 0 : -1}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={finishPointer}
-        onPointerCancel={finishPointer}
         onClick={handleToggleClick}
       >
         <svg
@@ -412,13 +687,6 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
               <stop offset="100%" stopColor="#FDFBF7" stopOpacity="0.92" />
             </linearGradient>
           </defs>
-          {!darkActive && (
-            <g className="auth-lamp-unlit-switch" transform="translate(110, 0)">
-              <rect x="-14" y="0" width="28" height="6" rx="3" fill="#64748B" opacity="0.55" />
-              <line x1="0" y1="6" x2="0" y2="24" stroke="#64748B" strokeWidth="1.6" strokeLinecap="round" opacity="0.7" />
-              <circle cx="0" cy="27" r="4.5" fill="#CBD5E1" stroke="#475569" strokeWidth="1.2" />
-            </g>
-          )}
           <g ref={assemblyRef} transform={initialTransform}>
             <line
               x1="0"
@@ -455,6 +723,96 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
             />
             <ellipse cx="0" cy="62" rx="44" ry="5.8" fill={`url(#lampReflector-${uid})`} />
             <ellipse cx="0" cy="63" rx="12" ry="5.4" fill="#FDFBF7" />
+          </g>
+        </svg>
+      </button>
+      <button
+        ref={cordBtnRef}
+        type="button"
+        className={`auth-center-pull-cord-btn ${darkActive ? "is-hidden" : "is-visible"}`}
+        data-testid="book-light-pull-cord"
+        data-cord-active={darkActive ? "false" : "true"}
+        aria-label={cordLabel}
+        title={cordLabel}
+        aria-hidden={darkActive || undefined}
+        tabIndex={darkActive ? -1 : 0}
+        onPointerEnter={handleCordPointerEnter}
+        onPointerDown={handleCordPointerDown}
+        onClick={handleCordClick}
+      >
+        <svg
+          className="auth-center-pull-cord-svg"
+          width="44"
+          height="58"
+          viewBox="-22 0 44 58"
+          fill="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id={`moonCordTassel-${uid}`} x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#60A5FA" />
+              <stop offset="50%" stopColor="#2563EB" />
+              <stop offset="100%" stopColor="#1E3A8A" />
+            </linearGradient>
+            <radialGradient id={`moonCordGlow-${uid}`} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="rgba(59, 130, 246, 0.28)" />
+              <stop offset="100%" stopColor="rgba(30, 58, 138, 0)" />
+            </radialGradient>
+          </defs>
+          <rect x="-5" y="0" width="10" height="3.6" rx="1.6" fill="#334155" />
+          <rect x="-3" y="0.7" width="6" height="1.1" rx="0.5" fill="#93C5FD" opacity="0.85" />
+          <path
+            ref={cordBaseRef}
+            d={initialCordD}
+            stroke="#1E3A8A"
+            strokeWidth="3.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            ref={cordBraidRef}
+            d={initialCordD}
+            stroke="#3B82F6"
+            strokeWidth="2.0"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray="3.2 2.4"
+          />
+          <path
+            ref={cordSheenRef}
+            d={initialCordD}
+            stroke="#DBEAFE"
+            strokeWidth="1.0"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray="1.8 3.6"
+            strokeDashoffset="1.4"
+            opacity="0.9"
+          />
+          <g ref={cordTasselRef} transform={`translate(0, ${CORD_REST_LEN.toFixed(2)}) rotate(0)`}>
+            <circle cx="0" cy="8.5" r="10.5" fill={`url(#moonCordGlow-${uid})`} />
+            <ellipse cx="0" cy="0.6" rx="2.9" ry="1.8" fill="#1E293B" />
+            <rect x="-3.1" y="1.4" width="6.2" height="2.3" rx="1.1" fill="#93C5FD" />
+            <path
+              d="M -2.6 3.5 C -5.1 7.2 -6.1 10.6 -5.3 14.0 C -4.0 14.7 -2.5 14.0 -1.9 15.0 C -0.6 15.4 0.6 15.4 1.9 15.0 C 2.5 14.0 4.0 14.7 5.3 14.0 C 6.1 10.6 5.1 7.2 2.6 3.5 Z"
+              fill={`url(#moonCordTassel-${uid})`}
+              stroke="rgba(15, 23, 42, 0.32)"
+              strokeWidth="0.65"
+            />
+            <path
+              d="M -2.0 4.5 C -3.3 7.8 -3.7 11.0 -3.2 13.7 M -0.5 4.3 C -0.8 8.0 -0.7 11.4 -0.5 14.5 M 1.0 4.3 C 1.3 8.0 1.4 11.4 1.1 14.4 M 2.3 4.6 C 3.5 7.9 3.9 11.0 3.4 13.6"
+              stroke="#1E3A8A"
+              strokeWidth="0.8"
+              strokeLinecap="round"
+              opacity="0.65"
+            />
+            <path
+              d="M -1.3 5.0 C -2.0 7.8 -2.1 10.8 -1.6 13.1 M 0.3 4.9 C 0.4 7.9 0.4 10.9 0.2 13.4"
+              stroke="#DBEAFE"
+              strokeWidth="0.8"
+              strokeLinecap="round"
+              opacity="0.85"
+            />
           </g>
         </svg>
       </button>

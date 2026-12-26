@@ -163,6 +163,40 @@ export function resolveLeafAngleDeg(
   return angle === 0 ? 0 : angle;
 }
 
+export interface SpinePageTurnGeometry {
+  active: boolean;
+  progress: number;
+  rotateYDeg: number;
+  transformOrigin: "left center" | "right center";
+  sheenOpacity: number;
+  spineShadowOpacity: number;
+  castShadowOpacity: number;
+  castShadowWidthPct: number;
+}
+
+export function computeSpinePageTurn({
+  direction,
+  progress,
+}: {
+  direction: PageFlipDirection;
+  progress: number;
+}): SpinePageTurnGeometry {
+  const p = clampFlipProgress(progress);
+  const arc = Math.sin(p * Math.PI);
+  const rawAngle = direction === "forward" ? -p * 180 : p * 180;
+  const rotateYDeg = rawAngle === 0 ? 0 : Number(rawAngle.toFixed(2));
+  return {
+    active: p > 0.001,
+    progress: p,
+    rotateYDeg,
+    transformOrigin: direction === "forward" ? "left center" : "right center",
+    sheenOpacity: Number((arc * 0.42).toFixed(3)),
+    spineShadowOpacity: Number((arc * 0.48).toFixed(3)),
+    castShadowOpacity: Number((arc * 0.36).toFixed(3)),
+    castShadowWidthPct: Number((18 + arc * 42).toFixed(2)),
+  };
+}
+
 export function resolveFoldShadowOpacity(progress: number): number {
   const p = clampFlipProgress(progress);
   return Number((Math.sin(p * Math.PI) * 0.42).toFixed(3));

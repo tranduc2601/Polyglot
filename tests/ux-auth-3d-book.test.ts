@@ -310,7 +310,8 @@ test("UX-AUTH-4-C: single guest CTA routes to #courses, basic bookplate is minim
   );
   assert.equal((basicShowcase.match(/data-testid="auth-guest-cta"/g) ?? []).length, 1);
   assert.ok(basicShowcase.includes('class="auth-bookplate-guest-link"'));
-  assert.ok(basicShowcase.includes('class="auth-bookplate-locales"'));
+  assert.ok(basicShowcase.includes('data-testid="auth-toc-list"'));
+  assert.equal(basicShowcase.includes('class="auth-bookplate-locales"'), false);
 
   const basicAuth = renderToStaticMarkup(
     React.createElement(authMod.Auth, {
@@ -530,8 +531,8 @@ test("UX-AUTH-6-A: spine-constrained diagonal paper-curl clamps radius, emits va
 
   const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
   const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
-  assert.ok(authSrc.includes("computeDiagonalPageCurl"));
-  assert.ok(authSrc.includes("sampleCurlTrajectoryPoint"));
+  assert.ok(authSrc.includes("computeSpinePageTurn"));
+  assert.ok(authSrc.includes("auth-book-spine-leaf"));
   assert.ok(authSrc.includes("auth-book-curl-overlay"));
   assert.ok(css.includes(".auth-book-curl-overlay"));
   assert.ok(css.includes(".auth-book-curl-reveal"));
@@ -849,7 +850,7 @@ test("UX-AUTH-9-A: 2D book unclipped rigid back-face overhangs cover bounds whil
 
   const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
   const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
-  assert.ok(authSrc.includes("backFaceLocalClipPath"));
+  assert.ok(authSrc.includes("auth-book-spine-leaf"));
   assert.match(
     css,
     /\.auth-book-spread\[data-auth-spread="basic"\]\s*\{[^}]*overflow\s*:\s*visible\s*;/s,
@@ -987,4 +988,149 @@ test("UX-AUTH-10-A: 2D book drag and curl stay active under reduced-motion and H
     /\.auth-hanging-lamp-layer\s*\{[^}]*pointer-events\s*:\s*none\s*;/s,
   );
   assert.ok(css.includes("--lamp-tilt-deg"));
+});
+
+test("UX-AUTH-11-A: Auth 3-button topbar, center lamp-cord pair without stub, spine-anchored color-synced turn, and dual-spread Contents vs Study Notes", async () => {
+  const authFull = (await import(
+    new URL("../apps/web/src/auth-form.tsx", import.meta.url).href
+  )) as {
+    AuthShowcase: React.ComponentType<{
+      locale: Locale;
+      presentationMode?: PresentationMode;
+      isRegister?: boolean;
+      onTryGuest?: () => void;
+    }>;
+    AuthThemeToggle?: React.ComponentType<{
+      locale: Locale;
+      mode: "light" | "dark" | "system";
+      onChange: (next: "light" | "dark") => void;
+      disabled?: boolean;
+    }>;
+  };
+  const turnerFull = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    computeSpinePageTurn?: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+    }) => {
+      active: boolean;
+      progress: number;
+      rotateYDeg: number;
+      transformOrigin: "left center" | "right center";
+      sheenOpacity: number;
+      spineShadowOpacity: number;
+      castShadowOpacity: number;
+    };
+  };
+
+  assert.equal(typeof authFull.AuthThemeToggle, "function");
+  const expectedToggleAria: Record<Locale, { light: string; dark: string }> = {
+    vi: { light: "chế độ tối", dark: "chế độ sáng" },
+    en: { light: "dark mode", dark: "light mode" },
+    zh: { light: "深色模式", dark: "浅色模式" },
+  };
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const lightBtn = renderToStaticMarkup(
+      React.createElement(authFull.AuthThemeToggle!, {
+        locale,
+        mode: "light",
+        onChange: () => {},
+      }),
+    );
+    assert.ok(lightBtn.includes('data-testid="auth-theme-toggle"'));
+    assert.ok(lightBtn.includes('data-theme-icon="sun"'));
+    assert.ok(lightBtn.toLowerCase().includes(expectedToggleAria[locale].light.toLowerCase()));
+    assert.match(lightBtn, /title="[^"]+"/);
+    assert.match(lightBtn, /aria-label="[^"]+"/);
+
+    const darkBtn = renderToStaticMarkup(
+      React.createElement(authFull.AuthThemeToggle!, {
+        locale,
+        mode: "dark",
+        onChange: () => {},
+      }),
+    );
+    assert.ok(darkBtn.includes('data-testid="auth-theme-toggle"'));
+    assert.ok(darkBtn.includes('data-theme-icon="moon"'));
+    assert.ok(darkBtn.toLowerCase().includes(expectedToggleAria[locale].dark.toLowerCase()));
+  }
+
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  const unifiedTopbarSrc = readFileSync(join(WEB_SRC, "shell", "UnifiedTopbar.tsx"), "utf8");
+  assert.ok(mainSrc.includes("<AuthThemeToggle"));
+  assert.ok(unifiedTopbarSrc.includes("<ThemePicker"));
+  assert.ok(unifiedTopbarSrc.includes("<LightPullCord"));
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const lightLampHtml = renderToStaticMarkup(
+      React.createElement(lampMod.HangingBookLamp, {
+        themeMode: "light",
+        locale,
+      }),
+    );
+    assert.ok(lightLampHtml.includes('data-testid="book-light-pull-cord"'));
+    assert.ok(lightLampHtml.includes('data-cord-active="true"'));
+    assert.equal(lightLampHtml.includes("auth-lamp-unlit-switch"), false);
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(lightLampHtml), false);
+
+    const darkLampHtml = renderToStaticMarkup(
+      React.createElement(lampMod.HangingBookLamp, {
+        themeMode: "dark",
+        locale,
+      }),
+    );
+    assert.ok(darkLampHtml.includes('data-testid="book-light-pull-cord"'));
+    assert.ok(darkLampHtml.includes('data-cord-active="false"'));
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(darkLampHtml), false);
+  }
+
+  assert.equal(typeof turnerFull.computeSpinePageTurn, "function");
+  const fwdMid = turnerFull.computeSpinePageTurn!({ direction: "forward", progress: 0.5 });
+  assert.equal(fwdMid.active, true);
+  assert.equal(fwdMid.rotateYDeg, -90);
+  assert.equal(fwdMid.transformOrigin, "left center");
+  assert.ok(fwdMid.sheenOpacity > 0.1);
+  assert.ok(fwdMid.castShadowOpacity > 0.1);
+
+  const bwdMid = turnerFull.computeSpinePageTurn!({ direction: "backward", progress: 0.5 });
+  assert.equal(bwdMid.active, true);
+  assert.equal(bwdMid.rotateYDeg, 90);
+  assert.equal(bwdMid.transformOrigin, "right center");
+  assert.ok(bwdMid.spineShadowOpacity > 0.1);
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.equal(
+    /html\[data-theme="dark"\]\s*\.auth-preview-submit\s*\{[^}]*#F43F5E/i.test(css),
+    false,
+    "Turning leaf preview submit button must not hardcode bright pink/red #F43F5E",
+  );
+  assert.ok(css.includes(".auth-book-spine-leaf"));
+  assert.ok(css.includes("var(--accent)"));
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const loginSpread = renderToStaticMarkup(
+      React.createElement(authFull.AuthShowcase, {
+        locale,
+        presentationMode: "basic",
+        isRegister: false,
+        onTryGuest: () => {},
+      }),
+    );
+    const signupSpread = renderToStaticMarkup(
+      React.createElement(authFull.AuthShowcase, {
+        locale,
+        presentationMode: "basic",
+        isRegister: true,
+        onTryGuest: () => {},
+      }),
+    );
+    assert.ok(loginSpread.includes('data-testid="auth-toc-list"'));
+    assert.equal((loginSpread.match(/class="auth-toc-row"/g) ?? []).length, 3);
+    assert.equal(loginSpread.includes("auth-bookplate-locales"), false);
+    assert.ok(signupSpread.includes('data-testid="auth-study-notes"'));
+    assert.equal(signupSpread.includes('data-testid="auth-toc-list"'), false);
+    assert.equal(signupSpread.includes("auth-bookplate-locales"), false);
+    assert.notEqual(loginSpread, signupSpread);
+  }
 });
