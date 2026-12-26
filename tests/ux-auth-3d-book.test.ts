@@ -731,3 +731,140 @@ test("UX-AUTH-8-A: 2D book maps Login-right/Signup-left across spine, enables br
   assert.ok(css.includes("user-select: none"));
   assert.ok(css.includes('data-book-form-side="left"'));
 });
+
+test("UX-AUTH-9-A: 2D book unclipped rigid back-face overhangs cover bounds while local crease clip stays 0-100% and spread/overlay overflow is visible", async () => {
+  const spreadMod = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    sampleSpreadCurlTrajectoryPoint: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => { x: number; y: number };
+    computeSpreadPageCurl: (params: {
+      direction: "forward" | "backward";
+      cornerX: number;
+      cornerY: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => {
+      active: boolean;
+      backFaceCorner: { x: number; y: number };
+      backFaceRotationDeg: number;
+      backFaceUnclippedPolygon?: Array<{ x: number; y: number }>;
+      backFaceLocalClipPolygon?: Array<{ xPct: number; yPct: number }>;
+      backFaceLocalClipPath?: string;
+      backFaceLocalFoldMidXPct?: number;
+      backFaceLocalFoldMidYPct?: number;
+      backFaceLocalFoldAngleDeg?: number;
+    };
+  };
+
+  const W = 460;
+  const H = 560;
+
+  for (const direction of ["forward", "backward"] as const) {
+    for (const progress of [0.5, 0.6, 0.7]) {
+      const pt = spreadMod.sampleSpreadCurlTrajectoryPoint({
+        direction,
+        progress,
+        pageWidth: W,
+        pageHeight: H,
+      });
+      const geom = spreadMod.computeSpreadPageCurl({
+        direction,
+        cornerX: pt.x,
+        cornerY: pt.y,
+        pageWidth: W,
+        pageHeight: H,
+      });
+      assert.equal(geom.active, true);
+      assert.ok(Array.isArray(geom.backFaceUnclippedPolygon));
+      assert.ok(geom.backFaceUnclippedPolygon!.length >= 3);
+      assert.ok(Array.isArray(geom.backFaceLocalClipPolygon));
+      assert.ok(geom.backFaceLocalClipPolygon!.length >= 3);
+      assert.equal(typeof geom.backFaceLocalClipPath, "string");
+      assert.ok(geom.backFaceLocalClipPath!.startsWith("polygon("));
+      assert.equal(typeof geom.backFaceLocalFoldMidXPct, "number");
+      assert.equal(typeof geom.backFaceLocalFoldMidYPct, "number");
+      assert.equal(typeof geom.backFaceLocalFoldAngleDeg, "number");
+      assert.ok(geom.backFaceLocalFoldMidXPct! >= 0 && geom.backFaceLocalFoldMidXPct! <= 100);
+      assert.ok(geom.backFaceLocalFoldMidYPct! >= 0 && geom.backFaceLocalFoldMidYPct! <= 100);
+      assert.ok(Number.isFinite(geom.backFaceLocalFoldAngleDeg!));
+
+      const ys = geom.backFaceUnclippedPolygon!.map((p) => p.y);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
+      assert.ok(
+        minY < -4 || maxY > H + 4,
+        `${direction} p=${progress}: expected unclipped back-face overhang outside [0, ${H}], got minY=${minY}, maxY=${maxY}`,
+      );
+
+      for (const v of geom.backFaceLocalClipPolygon!) {
+        assert.ok(v.xPct >= -0.01 && v.xPct <= 100.01);
+        assert.ok(v.yPct >= -0.01 && v.yPct <= 100.01);
+      }
+
+      const rad = (geom.backFaceRotationDeg * Math.PI) / 180;
+      const cosR = Math.cos(rad);
+      const sinR = Math.sin(rad);
+      const pivotX = direction === "forward" ? 0 : W;
+      const pivotY = H;
+      assert.equal(
+        geom.backFaceLocalClipPolygon!.length,
+        geom.backFaceUnclippedPolygon!.length,
+      );
+      for (let i = 0; i < geom.backFaceLocalClipPolygon!.length; i++) {
+        const local = geom.backFaceLocalClipPolygon![i]!;
+        const lx = (local.xPct / 100) * W;
+        const ly = (local.yPct / 100) * H;
+        const dx = lx - pivotX;
+        const dy = ly - pivotY;
+        const worldX = geom.backFaceCorner.x + dx * cosR - dy * sinR;
+        const worldY = geom.backFaceCorner.y + dx * sinR + dy * cosR;
+        const target = geom.backFaceUnclippedPolygon![i]!;
+        assert.ok(
+          Math.hypot(worldX - target.x, worldY - target.y) < 1.0,
+          `${direction} p=${progress} v=${i}: Euclidean sheet transform mismatch (${worldX},${worldY}) vs (${target.x},${target.y})`,
+        );
+      }
+    }
+
+    const endPt = spreadMod.sampleSpreadCurlTrajectoryPoint({
+      direction,
+      progress: 1,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    const endGeom = spreadMod.computeSpreadPageCurl({
+      direction,
+      cornerX: endPt.x,
+      cornerY: endPt.y,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    assert.ok(endGeom.backFaceUnclippedPolygon!.every((p) => p.y >= -0.5 && p.y <= H + 0.5));
+  }
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  assert.ok(authSrc.includes("backFaceLocalClipPath"));
+  assert.match(
+    css,
+    /\.auth-book-spread\[data-auth-spread="basic"\]\s*\{[^}]*overflow\s*:\s*visible\s*;/s,
+  );
+  assert.match(
+    css,
+    /\.auth-book-curl-overlay\.auth-book-turning-leaf\.is-paper-curl\s*\{[^}]*overflow\s*:\s*visible\s*!important\s*;/s,
+  );
+  assert.match(
+    css,
+    /\.auth-book-curl-underside-wrap\s*\{[^}]*overflow\s*:\s*visible\s*;/s,
+  );
+  assert.match(
+    css,
+    /\.auth-book-curl-reveal\s*\{[^}]*overflow\s*:\s*hidden\s*;/s,
+  );
+  assert.ok(css.includes("overflow: hidden !important;"));
+});

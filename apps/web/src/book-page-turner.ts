@@ -44,6 +44,12 @@ export interface DiagonalPageCurlGeometry {
 export interface SpreadPageCurlGeometry extends DiagonalPageCurlGeometry {
   backFaceCorner: CurlPoint;
   backFaceRotationDeg: number;
+  backFaceUnclippedPolygon: CurlPoint[];
+  backFaceLocalClipPolygon: CurlPercentPoint[];
+  backFaceLocalClipPath: string;
+  backFaceLocalFoldMidXPct: number;
+  backFaceLocalFoldMidYPct: number;
+  backFaceLocalFoldAngleDeg: number;
   spreadWidth: number;
   spreadHeight: number;
 }
@@ -522,6 +528,7 @@ export function computeSpreadPageCurl({
   const origin: CurlPoint =
     direction === "forward" ? { x: S, y: H } : { x: 0, y: H };
   const fallbackX = direction === "forward" ? 100 : 0;
+  const localFallbackX = direction === "forward" ? 0 : 100;
   const vx = origin.x - corner.x;
   const vy = origin.y - corner.y;
   const dist = Math.hypot(vx, vy);
@@ -542,12 +549,19 @@ export function computeSpreadPageCurl({
 
   if (dist < 1.5) {
     const emptyClip = formatClipPath([], fallbackX, 100);
+    const emptyLocalClip = formatClipPath([], localFallbackX, 100);
     return {
       active: false,
       progress: 0,
       corner,
       backFaceCorner: corner,
       backFaceRotationDeg: 0,
+      backFaceUnclippedPolygon: [],
+      backFaceLocalClipPolygon: [],
+      backFaceLocalClipPath: emptyLocalClip,
+      backFaceLocalFoldMidXPct: localFallbackX,
+      backFaceLocalFoldMidYPct: 100,
+      backFaceLocalFoldAngleDeg: 0,
       spreadWidth: S,
       spreadHeight: H,
       revealedPolygon: [],
@@ -570,6 +584,10 @@ export function computeSpreadPageCurl({
   const mx = (origin.x + corner.x) * 0.5;
   const my = (origin.y + corner.y) * 0.5;
   const signedDist = (p: CurlPoint) => (p.x - mx) * nx + (p.y - my) * ny;
+  const toLocalSheetPoint = (p: CurlPoint): CurlPoint => ({
+    x: direction === "forward" ? S - p.x : W - p.x,
+    y: p.y,
+  });
 
   const revealedRaw = clipPolygonHalfPlane(activePageRect, signedDist);
   const outgoingRaw = clipPolygonHalfPlane(activePageRect, (p) => -signedDist(p));
@@ -578,6 +596,11 @@ export function computeSpreadPageCurl({
     return { x: p.x - 2 * d * nx, y: p.y - 2 * d * ny };
   });
   const backFaceRaw = clipPolygonToPageBox(reflectedRaw, S, H);
+  const backFaceUnclippedPolygon = reflectedRaw.map((p) => ({
+    x: Number(p.x.toFixed(2)),
+    y: Number(p.y.toFixed(2)),
+  }));
+  const backFaceLocalRaw = revealedRaw.map(toLocalSheetPoint);
 
   const foldPts: CurlPoint[] = [];
   for (const p of revealedRaw) {
@@ -603,6 +626,34 @@ export function computeSpreadPageCurl({
       foldDy = -foldDy;
     }
   }
+
+  let localFoldA = toLocalSheetPoint(foldA);
+  let localFoldB = toLocalSheetPoint(foldB);
+  let localFoldDx = localFoldB.x - localFoldA.x;
+  let localFoldDy = localFoldB.y - localFoldA.y;
+  const localFoldLength = Math.hypot(localFoldDx, localFoldDy);
+  if (localFoldLength > 1e-3) {
+    const ltx = localFoldDx / localFoldLength;
+    const lty = localFoldDy / localFoldLength;
+    if (-lty * nx - ltx * ny < 0) {
+      const swap = localFoldA;
+      localFoldA = localFoldB;
+      localFoldB = swap;
+      localFoldDx = -localFoldDx;
+      localFoldDy = -localFoldDy;
+    }
+  }
+  const localFoldMidX = (localFoldA.x + localFoldB.x) * 0.5;
+  const localFoldMidY = (localFoldA.y + localFoldB.y) * 0.5;
+  const backFaceLocalFoldMidXPct = Number(
+    Math.max(0, Math.min(100, (localFoldMidX / W) * 100)).toFixed(2),
+  );
+  const backFaceLocalFoldMidYPct = Number(
+    Math.max(0, Math.min(100, (localFoldMidY / H) * 100)).toFixed(2),
+  );
+  const backFaceLocalFoldAngleDeg = Number(
+    ((Math.atan2(localFoldDy, localFoldDx) * 180) / Math.PI).toFixed(2),
+  );
 
   const foldMidX = (foldA.x + foldB.x) * 0.5;
   const foldMidY = (foldA.y + foldB.y) * 0.5;
@@ -630,6 +681,7 @@ export function computeSpreadPageCurl({
   const revealedPolygon = toPercentPolygon(revealedRaw, S, H);
   const outgoingPolygon = toPercentPolygon(outgoingRaw, S, H);
   const backFacePolygon = toPercentPolygon(backFaceRaw, S, H);
+  const backFaceLocalClipPolygon = toPercentPolygon(backFaceLocalRaw, W, H);
 
   return {
     active: revealedPolygon.length >= 3,
@@ -637,6 +689,16 @@ export function computeSpreadPageCurl({
     corner,
     backFaceCorner: corner,
     backFaceRotationDeg,
+    backFaceUnclippedPolygon,
+    backFaceLocalClipPolygon,
+    backFaceLocalClipPath: formatClipPath(
+      backFaceLocalClipPolygon,
+      localFallbackX,
+      100,
+    ),
+    backFaceLocalFoldMidXPct,
+    backFaceLocalFoldMidYPct,
+    backFaceLocalFoldAngleDeg,
     spreadWidth: S,
     spreadHeight: H,
     revealedPolygon,

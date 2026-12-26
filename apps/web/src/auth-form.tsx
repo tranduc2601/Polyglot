@@ -654,7 +654,6 @@ export function Auth({
   const curlOverlayRef = useRef<HTMLDivElement | null>(null);
   const curlRevealRef = useRef<HTMLDivElement | null>(null);
   const curlBackfaceRef = useRef<HTMLDivElement | null>(null);
-  const curlBackfaceSheetRef = useRef<HTMLDivElement | null>(null);
   const curlShadowRef = useRef<HTMLDivElement | null>(null);
   const curlCreaseRef = useRef<HTMLDivElement | null>(null);
   const lastGeomRef = useRef<
@@ -860,16 +859,19 @@ export function Auth({
       overlay.style.setProperty("--curl-shadow-opacity", String(geom.shadowOpacity));
       overlay.style.setProperty("--curl-highlight-opacity", String(geom.highlightOpacity));
     }
+    const isSpreadGeom = "backFaceLocalClipPath" in geom;
     if (curlRevealRef.current) {
       curlRevealRef.current.style.clipPath = geom.revealedClipPath;
     }
     if (curlBackfaceRef.current) {
-      curlBackfaceRef.current.style.clipPath = geom.backFaceClipPath;
-    }
-    if (curlBackfaceSheetRef.current) {
-      const sheetTransform = formatBackfaceSheetTransform(direction, geom);
-      if (sheetTransform) {
-        curlBackfaceSheetRef.current.style.transform = sheetTransform;
+      curlBackfaceRef.current.style.clipPath = isSpreadGeom
+        ? geom.backFaceLocalClipPath
+        : geom.backFaceClipPath;
+      if (isSpreadGeom) {
+        const sheetTransform = formatBackfaceSheetTransform(direction, geom);
+        curlBackfaceRef.current.style.transform = sheetTransform ?? "";
+      } else {
+        curlBackfaceRef.current.style.transform = "";
       }
     }
     const foldWidth = `${Math.max(0, geom.foldLengthPx + 36).toFixed(1)}px`;
@@ -881,10 +883,16 @@ export function Auth({
       curlShadowRef.current.style.opacity = geom.active ? String(geom.shadowOpacity) : "0";
     }
     if (curlCreaseRef.current) {
-      curlCreaseRef.current.style.left = `${geom.foldMidXPct}%`;
-      curlCreaseRef.current.style.top = `${geom.foldMidYPct}%`;
+      curlCreaseRef.current.style.left = `${
+        isSpreadGeom ? geom.backFaceLocalFoldMidXPct : geom.foldMidXPct
+      }%`;
+      curlCreaseRef.current.style.top = `${
+        isSpreadGeom ? geom.backFaceLocalFoldMidYPct : geom.foldMidYPct
+      }%`;
       curlCreaseRef.current.style.width = foldWidth;
-      curlCreaseRef.current.style.transform = `translate(-50%, -100%) rotate(${geom.foldAngleDeg}deg)`;
+      curlCreaseRef.current.style.transform = `translate(-50%, -100%) rotate(${
+        isSpreadGeom ? geom.backFaceLocalFoldAngleDeg : geom.foldAngleDeg
+      }deg)`;
       curlCreaseRef.current.style.opacity = geom.active ? String(geom.highlightOpacity) : "0";
     }
   };
@@ -1728,40 +1736,39 @@ export function Auth({
               aria-hidden="true"
             />
           </div>
-          <div className="auth-book-curl-underside-wrap" aria-hidden="true">
+          <div
+            className={`auth-book-curl-underside-wrap is-${curlSession.direction}`}
+            aria-hidden="true"
+          >
             <div
               ref={curlBackfaceRef}
-              className="auth-book-curl-backface"
+              className={
+                curlSession.isSpread
+                  ? `auth-book-curl-backface auth-book-curl-backface-sheet is-${curlSession.direction}`
+                  : "auth-book-curl-backface"
+              }
               data-testid="book-curl-backface"
               style={
                 lastGeomRef.current
-                  ? { clipPath: lastGeomRef.current.backFaceClipPath }
+                  ? "backFaceLocalClipPath" in lastGeomRef.current
+                    ? {
+                        clipPath: lastGeomRef.current.backFaceLocalClipPath,
+                        transform:
+                          formatBackfaceSheetTransform(
+                            curlSession.direction,
+                            lastGeomRef.current,
+                          ) ?? undefined,
+                      }
+                    : { clipPath: lastGeomRef.current.backFaceClipPath }
                   : undefined
               }
               aria-hidden="true"
             >
               {curlSession.isSpread && (
-                <div
-                  ref={curlBackfaceSheetRef}
-                  className={`auth-book-curl-backface-sheet is-${curlSession.direction}`}
-                  style={
-                    lastGeomRef.current
-                      ? {
-                          transform:
-                            formatBackfaceSheetTransform(
-                              curlSession.direction,
-                              lastGeomRef.current,
-                            ) ?? undefined,
-                        }
-                      : undefined
-                  }
-                  aria-hidden="true"
-                >
-                  <AuthBookPreviewFace
-                    locale={locale}
-                    targetRegister={curlSession.targetRegister}
-                  />
-                </div>
+                <AuthBookPreviewFace
+                  locale={locale}
+                  targetRegister={curlSession.targetRegister}
+                />
               )}
               <div
                 ref={curlCreaseRef}
