@@ -868,3 +868,123 @@ test("UX-AUTH-9-A: 2D book unclipped rigid back-face overhangs cover bounds whil
   );
   assert.ok(css.includes("overflow: hidden !important;"));
 });
+
+test("UX-AUTH-10-A: 2D book drag and curl stay active under reduced-motion and HangingBookLamp exposes interactive pendulum, spotlight sweep, and localized theme toggle", async () => {
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  const lampSrc = readFileSync(join(WEB_SRC, "book-hanging-lamp.tsx"), "utf8");
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+
+  const turnerFull = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    shouldEnableBookPageCurl?: (params: {
+      presentationMode: PresentationMode;
+      reducedMotion: boolean;
+    }) => boolean;
+  };
+  assert.equal(typeof turnerFull.shouldEnableBookPageCurl, "function");
+  assert.equal(
+    turnerFull.shouldEnableBookPageCurl!({ presentationMode: "basic", reducedMotion: true }),
+    true,
+  );
+  assert.equal(
+    turnerFull.shouldEnableBookPageCurl!({ presentationMode: "basic", reducedMotion: false }),
+    true,
+  );
+  assert.equal(
+    turnerFull.shouldEnableBookPageCurl!({ presentationMode: "cinematic", reducedMotion: false }),
+    false,
+  );
+
+  assert.equal(authSrc.includes("if (prefersReducedMotion()) return;"), false);
+  assert.equal(authSrc.includes("if (prefersReducedMotion()) {"), false);
+
+  const reducedBlockMatch = css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(reducedBlockMatch, "Expected @media (prefers-reduced-motion: reduce) block");
+  assert.equal(
+    reducedBlockMatch[0].includes(".auth-book-curl-overlay"),
+    false,
+    "Reduced-motion media query must not hide .auth-book-curl-overlay",
+  );
+
+  const lampExtras = (await import(
+    new URL("../apps/web/src/book-hanging-lamp.tsx", import.meta.url).href
+  )) as {
+    HangingBookLamp: React.ComponentType<{
+      themeMode: "light" | "dark" | "system";
+      locale: Locale;
+      onToggleTheme?: (next: "light" | "dark") => void;
+    }>;
+    applyLampSwipeImpulse?: (
+      state: { y: number; vy: number; theta: number; omega: number; light: number },
+      deltaX: number,
+      deltaY?: number,
+    ) => { y: number; vy: number; theta: number; omega: number; light: number };
+    computeLampSpotlightTransform?: (theta: number) => {
+      swayX: number;
+      tiltDeg: number;
+    };
+  };
+
+  assert.equal(typeof lampExtras.applyLampSwipeImpulse, "function");
+  assert.equal(typeof lampExtras.computeLampSpotlightTransform, "function");
+
+  const resting = { y: lampMod.LAMP_SETTLED_Y, vy: 0, theta: 0, omega: 0, light: 1 };
+  const swiped = lampExtras.applyLampSwipeImpulse!(resting, 18, 4);
+  assert.ok(Math.abs(swiped.omega) > 0.5, `Expected non-zero omega after swipe, got ${swiped.omega}`);
+
+  let sim = swiped;
+  let peakAngleDeg = 0;
+  let settled = false;
+  for (let i = 0; i < 400; i++) {
+    const next = lampMod.stepLampPhysics(sim, true, 0.016);
+    sim = next.state;
+    peakAngleDeg = Math.max(peakAngleDeg, Math.abs((sim.theta * 180) / Math.PI));
+    if (next.settled) {
+      settled = true;
+      break;
+    }
+  }
+  assert.ok(peakAngleDeg >= 4, `Expected peak pendulum angle >= 4deg, got ${peakAngleDeg}`);
+  assert.equal(settled, true);
+
+  const spotRight = lampExtras.computeLampSpotlightTransform!(0.2);
+  const spotLeft = lampExtras.computeLampSpotlightTransform!(-0.2);
+  assert.ok(Math.abs(spotRight.swayX) > 15);
+  assert.ok(Math.abs(spotRight.tiltDeg) > 3);
+  assert.equal(Math.sign(spotRight.swayX), -Math.sign(spotLeft.swayX));
+  assert.equal(Math.sign(spotRight.tiltDeg), -Math.sign(spotLeft.tiltDeg));
+
+  const expectedLabels: Record<Locale, { dark: string; light: string }> = {
+    vi: { dark: "chế độ sáng", light: "chế độ tối" },
+    en: { dark: "light mode", light: "dark mode" },
+    zh: { dark: "浅色模式", light: "深色模式" },
+  };
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    for (const themeMode of ["dark", "light"] as const) {
+      const html = renderToStaticMarkup(
+        React.createElement(lampExtras.HangingBookLamp, {
+          themeMode,
+          locale,
+          onToggleTheme: () => {},
+        }),
+      );
+      assert.ok(html.includes('data-testid="book-hanging-lamp-toggle"'));
+      assert.ok(html.includes("<button"));
+      assert.ok(
+        html.toLowerCase().includes(expectedLabels[locale][themeMode].toLowerCase()),
+        `Missing localized ${locale}/${themeMode} lamp toggle label`,
+      );
+      assert.equal(FORBIDDEN_WARM_HEX_RE.test(html), false);
+    }
+  }
+
+  assert.equal(lampSrc.includes("if (prefersReducedMotion())"), false);
+  assert.ok(mainSrc.includes("onToggleTheme={stableChangeTheme}"));
+  assert.match(
+    css,
+    /\.auth-hanging-lamp-layer\s*\{[^}]*pointer-events\s*:\s*none\s*;/s,
+  );
+  assert.ok(css.includes("--lamp-tilt-deg"));
+});

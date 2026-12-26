@@ -1693,7 +1693,11 @@ function App() {
           <CinematicScene variant="auth" interactive />
         )}
         {presentationMode !== "cinematic" && (
-          <HangingBookLamp themeMode={themeMode} locale={locale} />
+          <HangingBookLamp
+            themeMode={themeMode}
+            locale={locale}
+            onToggleTheme={stableChangeTheme}
+          />
         )}
         <a
           href="#main-content"

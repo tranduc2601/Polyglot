@@ -49,6 +49,34 @@ export function createInitialLampState(
   };
 }
 
+export function applyLampSwipeImpulse(
+  current: LampPhysicsState,
+  deltaX: number,
+  deltaY = 0,
+): LampPhysicsState {
+  const dx = Math.max(-28, Math.min(28, Number.isFinite(deltaX) ? deltaX : 0));
+  const dy = Math.max(-18, Math.min(18, Number.isFinite(deltaY) ? deltaY : 0));
+  return {
+    ...current,
+    omega: Math.max(-3.0, Math.min(3.0, current.omega - dx * 0.085)),
+    vy: Math.max(-120, Math.min(120, current.vy + dy * 4.5)),
+  };
+}
+
+export function computeLampSpotlightTransform(theta: number): {
+  swayX: number;
+  tiltDeg: number;
+} {
+  const clamped = Number.isFinite(theta)
+    ? Math.max(-0.42, Math.min(0.42, theta))
+    : 0;
+  const deg = (clamped * 180) / Math.PI;
+  return {
+    swayX: Number((-Math.sin(clamped) * 145).toFixed(1)),
+    tiltDeg: Number((deg * 0.65).toFixed(2)),
+  };
+}
+
 export function stepLampPhysics(
   current: LampPhysicsState,
   targetActive: boolean,
@@ -100,22 +128,16 @@ export function stepLampPhysics(
   };
 }
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
-
 export interface HangingBookLampProps {
   themeMode: ThemeMode;
   locale: Locale;
+  onToggleTheme?: (nextTheme: "light" | "dark") => void;
 }
 
 export const HangingBookLamp = React.memo(function HangingBookLamp({
   themeMode,
   locale,
+  onToggleTheme,
 }: HangingBookLampProps) {
   const uid = useId().replace(/:/g, "");
   const [systemDark, setSystemDark] = useState<boolean>(() =>
@@ -131,15 +153,18 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
   const lastTimeRef = useRef(0);
   const targetActiveRef = useRef(darkActive);
   const prevDarkRef = useRef<boolean | null>(null);
+  const hoverLastXRef = useRef<number | null>(null);
+  const suppressClickRef = useRef(false);
   const dragRef = useRef<{
     active: boolean;
     pointerId: number;
     lastX: number;
     lastY: number;
-  }>({ active: false, pointerId: -1, lastX: 0, lastY: 0 });
+    movedPx: number;
+  }>({ active: false, pointerId: -1, lastX: 0, lastY: 0, movedPx: 0 });
 
   const physicsRef = useRef<LampPhysicsState>(
-    createInitialLampState(darkActive, prefersReducedMotion()),
+    createInitialLampState(darkActive, false),
   );
 
   useEffect(() => {
@@ -164,13 +189,15 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
     if (bulbGlowRef.current) {
       bulbGlowRef.current.setAttribute("opacity", (s.light * 0.92).toFixed(3));
     }
-    const swayPx = Math.sin(s.theta) * 95;
+    const { swayX, tiltDeg } = computeLampSpotlightTransform(s.theta);
     if (spotlightRef.current) {
       spotlightRef.current.style.setProperty("--lamp-light", s.light.toFixed(3));
-      spotlightRef.current.style.setProperty("--lamp-sway-x", `${swayPx.toFixed(1)}px`);
+      spotlightRef.current.style.setProperty("--lamp-sway-x", `${swayX.toFixed(1)}px`);
+      spotlightRef.current.style.setProperty("--lamp-tilt-deg", `${tiltDeg.toFixed(2)}deg`);
     }
     if (wrapperRef.current) {
       wrapperRef.current.style.setProperty("--lamp-light", s.light.toFixed(3));
+      wrapperRef.current.dataset.lampAngle = deg.toFixed(2);
     }
   };
 
@@ -196,12 +223,6 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
   };
 
   const startLoop = () => {
-    if (prefersReducedMotion()) {
-      const snapped = createInitialLampState(targetActiveRef.current, true);
-      physicsRef.current = snapped;
-      applyVisualState(snapped);
-      return;
-    }
     if (!rafRef.current) {
       lastTimeRef.current = performance.now();
       rafRef.current = requestAnimationFrame(tick);
@@ -212,14 +233,6 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
     targetActiveRef.current = darkActive;
     const wasDark = prevDarkRef.current;
     prevDarkRef.current = darkActive;
-
-    if (prefersReducedMotion()) {
-      stopLoop();
-      const snapped = createInitialLampState(darkActive, true);
-      physicsRef.current = snapped;
-      applyVisualState(snapped);
-      return;
-    }
 
     if (darkActive) {
       if (wasDark === null || wasDark === false) {
@@ -249,45 +262,71 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
 
   useEffect(() => () => stopLoop(), []);
 
-  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!darkActive || (e.pointerType === "mouse" && e.button !== 0)) return;
+  const handlePointerEnter = (e: React.PointerEvent<HTMLButtonElement>) => {
+    hoverLastXRef.current = e.clientX;
+    if (!darkActive) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const centerX = rect.left + rect.width * 0.5;
+    const entryDelta = e.clientX >= centerX ? -9 : 9;
+    physicsRef.current = applyLampSwipeImpulse(physicsRef.current, entryDelta, 0);
+    startLoop();
+  };
+
+  const handlePointerLeave = () => {
+    hoverLastXRef.current = null;
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    suppressClickRef.current = false;
     dragRef.current = {
       active: true,
       pointerId: e.pointerId,
       lastX: e.clientX,
       lastY: e.clientY,
+      movedPx: 0,
     };
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {}
-    if (!prefersReducedMotion()) {
+    if (darkActive) {
       physicsRef.current = {
         ...physicsRef.current,
-        vy: physicsRef.current.vy + 34,
-        omega: physicsRef.current.omega + (e.clientX % 2 === 0 ? 0.55 : -0.55),
+        vy: physicsRef.current.vy + 24,
       };
       startLoop();
     }
   };
 
-  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
     const d = dragRef.current;
-    if (!d.active || d.pointerId !== e.pointerId || prefersReducedMotion()) return;
-    const dx = Math.max(-24, Math.min(24, e.clientX - d.lastX));
-    const dy = Math.max(-18, Math.min(18, e.clientY - d.lastY));
-    d.lastX = e.clientX;
-    d.lastY = e.clientY;
-    physicsRef.current = {
-      ...physicsRef.current,
-      omega: Math.max(-2.6, Math.min(2.6, physicsRef.current.omega - dx * 0.032)),
-      vy: Math.max(-120, Math.min(120, physicsRef.current.vy + dy * 4.5)),
-    };
-    startLoop();
+    if (d.active && d.pointerId === e.pointerId) {
+      const dx = e.clientX - d.lastX;
+      const dy = e.clientY - d.lastY;
+      d.lastX = e.clientX;
+      d.lastY = e.clientY;
+      d.movedPx += Math.hypot(dx, dy);
+      if (darkActive) {
+        physicsRef.current = applyLampSwipeImpulse(physicsRef.current, dx, dy);
+        startLoop();
+      }
+      return;
+    }
+    if (!darkActive) return;
+    const prevX = hoverLastXRef.current;
+    hoverLastXRef.current = e.clientX;
+    if (prevX === null) return;
+    const dx = e.clientX - prevX;
+    if (Math.abs(dx) >= 1) {
+      physicsRef.current = applyLampSwipeImpulse(physicsRef.current, dx * 0.9, 0);
+      startLoop();
+    }
   };
 
-  const finishPointer = (e: React.PointerEvent<SVGSVGElement>) => {
+  const finishPointer = (e: React.PointerEvent<HTMLButtonElement>) => {
     const d = dragRef.current;
     if (!d.active || d.pointerId !== e.pointerId) return;
+    suppressClickRef.current = d.movedPx >= 10;
     d.active = false;
     d.pointerId = -1;
     try {
@@ -295,15 +334,30 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     } catch {}
-    startLoop();
+    if (darkActive) {
+      startLoop();
+    }
   };
 
-  const lampLabel =
-    locale === "vi"
-      ? "Đèn đọc sách treo trần chế độ tối"
+  const handleToggleClick = () => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    onToggleTheme?.(darkActive ? "light" : "dark");
+  };
+
+  const lampLabel = darkActive
+    ? locale === "vi"
+      ? "Tắt đèn treo và chuyển sang chế độ sáng"
       : locale === "zh"
-        ? "深色模式悬吊阅读灯"
-        : "Dark mode hanging reading lamp";
+        ? "关闭悬吊阅读灯并切换为浅色模式"
+        : "Switch off hanging lamp and change to light mode"
+    : locale === "vi"
+      ? "Bật đèn treo và chuyển sang chế độ tối"
+      : locale === "zh"
+        ? "打开悬吊阅读灯并切换为深色模式"
+        : "Turn on hanging lamp and change to dark mode";
 
   const initialTransform = `translate(110, ${(darkActive ? LAMP_SETTLED_Y : LAMP_RETRACTED_Y).toFixed(2)}) rotate(0, 0, 0)`;
 
@@ -313,79 +367,97 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
       className={`auth-hanging-lamp-layer ${darkActive ? "is-active" : "is-retracted"}`}
       data-testid="book-hanging-lamp"
       data-lamp-active={darkActive ? "true" : "false"}
-      aria-hidden={!darkActive || undefined}
+      data-lamp-angle="0.00"
     >
       <div
         ref={spotlightRef}
         className="auth-lamp-spotlight"
         aria-hidden="true"
       />
-      <svg
-        className="auth-lamp-svg"
-        viewBox="0 0 220 104"
-        width="220"
-        height="104"
-        role="img"
+      <button
+        type="button"
+        className="auth-lamp-toggle-btn"
+        data-testid="book-hanging-lamp-toggle"
         aria-label={lampLabel}
+        title={lampLabel}
+        aria-pressed={darkActive}
+        onPointerEnter={handlePointerEnter}
+        onPointerLeave={handlePointerLeave}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishPointer}
         onPointerCancel={finishPointer}
+        onClick={handleToggleClick}
       >
-        <defs>
-          <linearGradient id={`lampShade-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#334155" />
-            <stop offset="55%" stopColor="#1E293B" />
-            <stop offset="100%" stopColor="#0F172A" />
-          </linearGradient>
-          <radialGradient id={`lampBulbHalo-${uid}`} cx="50%" cy="45%" r="55%">
-            <stop offset="0%" stopColor="#FDFBF7" stopOpacity="0.95" />
-            <stop offset="48%" stopColor="#F8FAFC" stopOpacity="0.45" />
-            <stop offset="100%" stopColor="#E2E8F0" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id={`lampReflector-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#E2E8F0" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#FDFBF7" stopOpacity="0.92" />
-          </linearGradient>
-        </defs>
-        <g ref={assemblyRef} transform={initialTransform}>
-          <line
-            x1="0"
-            y1="-140"
-            x2="0"
-            y2="30"
-            stroke="#334155"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          />
-          <line
-            x1="0"
-            y1="-140"
-            x2="0"
-            y2="30"
-            stroke="#64748B"
-            strokeWidth="1.2"
-            strokeDasharray="3 3"
-          />
-          <rect x="-6" y="26" width="12" height="10" rx="3" fill="#1E293B" stroke="#475569" strokeWidth="1" />
-          <circle
-            ref={bulbGlowRef}
-            cx="0"
-            cy="68"
-            r="30"
-            fill={`url(#lampBulbHalo-${uid})`}
-            opacity={darkActive ? "0.92" : "0"}
-          />
-          <path
-            d="M -9 36 C -16 38 -32 48 -44 62 L 44 62 C 32 48 16 38 9 36 Z"
-            fill={`url(#lampShade-${uid})`}
-            stroke="#475569"
-            strokeWidth="1.1"
-          />
-          <ellipse cx="0" cy="62" rx="44" ry="5.8" fill={`url(#lampReflector-${uid})`} />
-          <ellipse cx="0" cy="63" rx="12" ry="5.4" fill="#FDFBF7" />
-        </g>
-      </svg>
+        <svg
+          className="auth-lamp-svg"
+          viewBox="0 0 220 104"
+          width="220"
+          height="104"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id={`lampShade-${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#334155" />
+              <stop offset="55%" stopColor="#1E293B" />
+              <stop offset="100%" stopColor="#0F172A" />
+            </linearGradient>
+            <radialGradient id={`lampBulbHalo-${uid}`} cx="50%" cy="45%" r="55%">
+              <stop offset="0%" stopColor="#FDFBF7" stopOpacity="0.95" />
+              <stop offset="48%" stopColor="#F8FAFC" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#E2E8F0" stopOpacity="0" />
+            </radialGradient>
+            <linearGradient id={`lampReflector-${uid}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#E2E8F0" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#FDFBF7" stopOpacity="0.92" />
+            </linearGradient>
+          </defs>
+          {!darkActive && (
+            <g className="auth-lamp-unlit-switch" transform="translate(110, 0)">
+              <rect x="-14" y="0" width="28" height="6" rx="3" fill="#64748B" opacity="0.55" />
+              <line x1="0" y1="6" x2="0" y2="24" stroke="#64748B" strokeWidth="1.6" strokeLinecap="round" opacity="0.7" />
+              <circle cx="0" cy="27" r="4.5" fill="#CBD5E1" stroke="#475569" strokeWidth="1.2" />
+            </g>
+          )}
+          <g ref={assemblyRef} transform={initialTransform}>
+            <line
+              x1="0"
+              y1="-140"
+              x2="0"
+              y2="30"
+              stroke="#334155"
+              strokeWidth="2.6"
+              strokeLinecap="round"
+            />
+            <line
+              x1="0"
+              y1="-140"
+              x2="0"
+              y2="30"
+              stroke="#64748B"
+              strokeWidth="1.2"
+              strokeDasharray="3 3"
+            />
+            <rect x="-6" y="26" width="12" height="10" rx="3" fill="#1E293B" stroke="#475569" strokeWidth="1" />
+            <circle
+              ref={bulbGlowRef}
+              cx="0"
+              cy="68"
+              r="30"
+              fill={`url(#lampBulbHalo-${uid})`}
+              opacity={darkActive ? "0.92" : "0"}
+            />
+            <path
+              d="M -9 36 C -16 38 -32 48 -44 62 L 44 62 C 32 48 16 38 9 36 Z"
+              fill={`url(#lampShade-${uid})`}
+              stroke="#475569"
+              strokeWidth="1.1"
+            />
+            <ellipse cx="0" cy="62" rx="44" ry="5.8" fill={`url(#lampReflector-${uid})`} />
+            <ellipse cx="0" cy="63" rx="12" ry="5.4" fill="#FDFBF7" />
+          </g>
+        </svg>
+      </button>
     </div>
   );
 });

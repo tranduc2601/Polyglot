@@ -341,6 +341,66 @@ html:root:root:root:root:root[data-theme="dark"]:not([data-presentation-mode="ci
   overflow: hidden;
 }
 
+.auth-lamp-toggle-btn {
+  position: absolute !important;
+  top: 0 !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: 118px !important;
+  height: 86px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  appearance: none !important;
+  pointer-events: auto !important;
+  cursor: pointer;
+  display: flex !important;
+  align-items: flex-start !important;
+  justify-content: center !important;
+  overflow: visible !important;
+  touch-action: none;
+}
+
+.auth-lamp-toggle-btn:hover,
+.auth-lamp-toggle-btn:active {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  transform: translateX(-50%) !important;
+}
+
+.auth-hanging-lamp-layer.is-active .auth-lamp-toggle-btn {
+  cursor: grab;
+}
+
+.auth-hanging-lamp-layer.is-active .auth-lamp-toggle-btn:active {
+  cursor: grabbing;
+}
+
+.auth-hanging-lamp-layer.is-retracted .auth-lamp-toggle-btn {
+  width: 64px !important;
+  height: 40px !important;
+  cursor: pointer;
+}
+
+.auth-lamp-toggle-btn:focus-visible {
+  outline: 2px solid #38BDF8;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
 .auth-lamp-svg {
   position: absolute;
   top: -4px;
@@ -353,30 +413,34 @@ html:root:root:root:root:root[data-theme="dark"]:not([data-presentation-mode="ci
   filter: drop-shadow(0 12px 24px rgba(2, 6, 23, 0.55));
 }
 
-.auth-hanging-lamp-layer.is-active .auth-lamp-svg {
-  pointer-events: auto;
-  cursor: grab;
+.auth-hanging-lamp-layer.is-retracted .auth-lamp-svg {
+  filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.14));
 }
 
-.auth-hanging-lamp-layer.is-active .auth-lamp-svg:active {
-  cursor: grabbing;
+.auth-lamp-unlit-switch {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
+
+.auth-lamp-toggle-btn:hover .auth-lamp-unlit-switch {
+  transform: translate(110px, 3px);
 }
 
 .auth-lamp-spotlight {
   position: absolute;
-  top: 0;
+  top: -140px;
   left: 50%;
-  width: min(1200px, 100vw);
-  height: min(760px, 96dvh);
-  transform: translateX(calc(-50% + var(--lamp-sway-x, 0px)));
+  width: min(1400px, 125vw);
+  height: min(900px, calc(96dvh + 140px));
+  transform-origin: 50% 140px;
+  transform: translateX(calc(-50% + var(--lamp-sway-x, 0px))) rotate(var(--lamp-tilt-deg, 0deg));
   opacity: var(--lamp-light, 0);
   pointer-events: none;
   background: radial-gradient(
-    ellipse 46% 52% at 50% 14%,
-    rgba(253, 251, 247, 0.22) 0%,
-    rgba(248, 250, 252, 0.11) 28%,
-    rgba(226, 232, 240, 0.04) 52%,
-    rgba(226, 232, 240, 0) 76%,
+    ellipse 38% 44% at 50% 24%,
+    rgba(253, 251, 247, 0.24) 0%,
+    rgba(248, 250, 252, 0.12) 26%,
+    rgba(226, 232, 240, 0.045) 48%,
+    rgba(226, 232, 240, 0) 68%,
     rgba(15, 23, 42, 0) 100%
   );
   transition: opacity 240ms ease;
@@ -1557,8 +1621,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-book-turning-leaf,
-  .auth-book-curl-overlay {
+  .auth-book-turning-leaf:not(.is-paper-curl) {
     display: none !important;
     animation: none !important;
     transform: none !important;

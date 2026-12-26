@@ -79,6 +79,15 @@ export function resolveBookSpreadLayout(isRegister: boolean): BookSpreadLayout {
   };
 }
 
+export function shouldEnableBookPageCurl({
+  presentationMode,
+}: {
+  presentationMode: "basic" | "cinematic";
+  reducedMotion?: boolean;
+}): boolean {
+  return presentationMode !== "cinematic";
+}
+
 export function isInteractiveFormElement(
   tagName: string,
   isCurlTrigger: boolean,

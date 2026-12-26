@@ -26,6 +26,7 @@ import {
   sampleCurlTrajectoryPoint,
   sampleSpreadCurlTrajectoryPoint,
   shouldCommitPageFlip,
+  shouldEnableBookPageCurl,
   shouldInitiateBookDrag,
   type CurlPoint,
   type DiagonalPageCurlGeometry,
@@ -903,11 +904,6 @@ export function Auth({
     }
   }, [curlSession]);
 
-  const prefersReducedMotion = () =>
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
   const resetModeState = (nextRegister: boolean, changed: boolean) => {
     clearConfirmTimer();
     updateField("register", nextRegister);
@@ -1027,21 +1023,14 @@ export function Auth({
       resetModeState(nextRegister, false);
       return;
     }
-    if (presentationMode === "cinematic" || !animateClick) {
+    if (
+      !shouldEnableBookPageCurl({ presentationMode, reducedMotion: false }) ||
+      !animateClick
+    ) {
       resetModeState(nextRegister, true);
       return;
     }
     const direction: PageFlipDirection = nextRegister ? "forward" : "backward";
-    if (prefersReducedMotion()) {
-      clearFlipTimer();
-      setFlipDirection(direction);
-      flipTimerRef.current = setTimeout(() => {
-        flipTimerRef.current = null;
-        setFlipDirection(null);
-      }, 260);
-      resetModeState(nextRegister, true);
-      return;
-    }
     animateCurlTrajectory({
       direction,
       targetRegister: nextRegister,
@@ -1053,8 +1042,7 @@ export function Auth({
   };
 
   const handleStagePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (presentationMode === "cinematic") return;
-    if (prefersReducedMotion()) return;
+    if (!shouldEnableBookPageCurl({ presentationMode, reducedMotion: false })) return;
     const target = e.target as Element | null;
     const isCurl = Boolean(target?.closest('[data-testid="book-page-curl"]'));
     const hasInteractiveAncestor = Boolean(
