@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import type { ContentLesson } from "./content.js";
@@ -38,6 +39,91 @@ function foundationCopy(lesson: VaultLesson, courseId: string): VaultLesson {
       : {}),
   };
 }
+const DEFAULT_VAULT_LESSONS_URL = new URL(
+  "../../data/vault/lessons.json",
+  import.meta.url,
+);
+const MAX_VAULT_LESSONS_CACHE_ENTRIES = 16;
+
+interface VaultLessonsCacheEntry {
+  mtimeMs: number;
+  size: number;
+  lessons: VaultLesson[];
+}
+
+const vaultLessonsFileCache = new Map<string, VaultLessonsCacheEntry>();
+let vaultLessonsCacheHits = 0;
+let vaultLessonsCacheMisses = 0;
+
+export function getVaultLessonsCacheStats() {
+  return {
+    hits: vaultLessonsCacheHits,
+    misses: vaultLessonsCacheMisses,
+    entries: vaultLessonsFileCache.size,
+  };
+}
+
+function expandVaultLessons(rawLessons: VaultLesson[]): VaultLesson[] {
+  return rawLessons.flatMap((lesson) => [
+    lesson,
+    ...(lesson.courseId === "en-a1"
+      ? [foundationCopy(lesson, "en-everyday")]
+      : lesson.courseId === "zh-1"
+        ? [foundationCopy(lesson, "zh-foundations")]
+        : []),
+  ]);
+}
+
+export async function loadVaultLessonsFile(
+  fileLocation: URL | string = DEFAULT_VAULT_LESSONS_URL,
+): Promise<VaultLesson[]> {
+  const cacheKey =
+    fileLocation instanceof URL ? fileLocation.href : resolve(fileLocation);
+  let fileInfo: Awaited<ReturnType<typeof stat>>;
+  try {
+    fileInfo = await stat(fileLocation);
+  } catch (error) {
+    vaultLessonsFileCache.delete(cacheKey);
+    throw error;
+  }
+  const cached = vaultLessonsFileCache.get(cacheKey);
+  if (
+    cached &&
+    cached.mtimeMs === fileInfo.mtimeMs &&
+    cached.size === fileInfo.size
+  ) {
+    vaultLessonsCacheHits += 1;
+    return structuredClone(cached.lessons);
+  }
+  vaultLessonsCacheMisses += 1;
+  try {
+    const data = JSON.parse(await readFile(fileLocation, "utf8")) as {
+      schemaVersion: number;
+      lessons: VaultLesson[];
+    };
+    if (data.schemaVersion !== 1 || !Array.isArray(data.lessons)) {
+      throw Error("Invalid vault lesson manifest");
+    }
+    const expanded = expandVaultLessons(data.lessons);
+    if (
+      !vaultLessonsFileCache.has(cacheKey) &&
+      vaultLessonsFileCache.size >= MAX_VAULT_LESSONS_CACHE_ENTRIES
+    ) {
+      const oldestKey = vaultLessonsFileCache.keys().next().value;
+      if (oldestKey !== undefined) vaultLessonsFileCache.delete(oldestKey);
+    }
+    vaultLessonsFileCache.set(cacheKey, {
+      mtimeMs: fileInfo.mtimeMs,
+      size: fileInfo.size,
+      lessons: expanded,
+    });
+    return structuredClone(expanded);
+  } catch (error) {
+    vaultLessonsFileCache.delete(cacheKey);
+    throw error;
+  }
+}
+
 export async function installVaultLessons(db: Database, input?: VaultLesson[]) {
   await db.migrate(
     "learning-vault-001",
@@ -62,15 +148,7 @@ export async function installVaultLessons(db: Database, input?: VaultLesson[]) {
   let lessons = input;
   if (!lessons) {
     try {
-      const data = JSON.parse(
-        await readFile(
-          new URL("../../data/vault/lessons.json", import.meta.url),
-          "utf8",
-        ),
-      ) as { schemaVersion: number; lessons: VaultLesson[] };
-      if (data.schemaVersion !== 1 || !Array.isArray(data.lessons))
-        throw Error("Invalid vault lesson manifest");
-      lessons = data.lessons;
+      lessons = await loadVaultLessonsFile();
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
       throw new AppError(
@@ -79,14 +157,6 @@ export async function installVaultLessons(db: Database, input?: VaultLesson[]) {
         "Không đọc được bài học mở rộng.",
       );
     }
-    lessons = lessons.flatMap((lesson) => [
-      lesson,
-      ...(lesson.courseId === "en-a1"
-        ? [foundationCopy(lesson, "en-everyday")]
-        : lesson.courseId === "zh-1"
-          ? [foundationCopy(lesson, "zh-foundations")]
-          : []),
-    ]);
   }
   let installed = 0;
   await db.transaction(async (tx) => {

@@ -147,16 +147,33 @@ export async function migrateLearningCore(
         [code, name, state],
       );
     }
-    for (const course of courses)
+    if (courses.length > 0) {
       await tx.query(
-        "INSERT INTO courses(id,language,content,published) VALUES ($1,$2,$3,false) ON CONFLICT(id) DO NOTHING",
-        [course.id, course.language, JSON.stringify(course)],
+        `INSERT INTO courses(id,language,content,published)
+         SELECT c.id, c.language, c.content::jsonb, false
+         FROM UNNEST($1::text[], $2::text[], $3::text[]) AS c(id, language, content)
+         ON CONFLICT(id) DO NOTHING`,
+        [
+          courses.map((course) => course.id),
+          courses.map((course) => course.language),
+          courses.map((course) => JSON.stringify(course)),
+        ],
       );
-    for (const lesson of lessons)
+    }
+    if (lessons.length > 0) {
       await tx.query(
-        "INSERT INTO lessons(id,course_id,version,content) VALUES ($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING",
-        [lesson.id, lesson.courseId, lesson.version, JSON.stringify(lesson)],
+        `INSERT INTO lessons(id,course_id,version,content)
+         SELECT l.id, l.course_id, l.version, l.content::jsonb
+         FROM UNNEST($1::text[], $2::text[], $3::integer[], $4::text[]) AS l(id, course_id, version, content)
+         ON CONFLICT(id) DO NOTHING`,
+        [
+          lessons.map((lesson) => lesson.id),
+          lessons.map((lesson) => lesson.courseId),
+          lessons.map((lesson) => lesson.version),
+          lessons.map((lesson) => JSON.stringify(lesson)),
+        ],
       );
+    }
     await tx.query(
       "INSERT INTO lesson_revisions(lesson_id,version,content) SELECT id,version,content FROM lessons ON CONFLICT(lesson_id,version) DO NOTHING",
     );

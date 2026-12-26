@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { chmod, lstat, mkdir, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { chmod, lstat, mkdir, readdir, readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import pg from "pg";
 import { buildPostgresSslConfig } from "./tls.js";
@@ -252,6 +253,81 @@ function sqlPreviewOf(sql: string): string {
 
 const migrationPresenceByClient = new WeakMap<object, Map<string, boolean>>();
 const readClientByDb = new WeakMap<Database, SqlClient>();
+const migrationTableChecksByDb = new WeakMap<Database, number>();
+const runtimeRequire = createRequire(import.meta.url);
+
+let embeddedFsBundlePromise: Promise<Blob> | undefined;
+let embeddedTemplatePromise:
+  | Promise<{ fsBundle: Blob; loadDataDir: Blob }>
+  | undefined;
+let embeddedFsBundleLoads = 0;
+let embeddedTemplateBuilds = 0;
+let embeddedTemplateReuses = 0;
+
+export function getEmbeddedPgliteCacheStats() {
+  return {
+    fsBundleLoads: embeddedFsBundleLoads,
+    templateBuilds: embeddedTemplateBuilds,
+    templateReuses: embeddedTemplateReuses,
+  };
+}
+
+export function getMigrationTableCheckCount(db: Database): number {
+  return migrationTableChecksByDb.get(db) ?? 0;
+}
+
+function loadEmbeddedFsBundle(): Promise<Blob> {
+  if (!embeddedFsBundlePromise) {
+    embeddedFsBundleLoads += 1;
+    const pgliteEntry = runtimeRequire.resolve("@electric-sql/pglite");
+    const pgliteDataPath = join(dirname(pgliteEntry), "pglite.data");
+    embeddedFsBundlePromise = readFile(pgliteDataPath)
+      .then((buf) => new Blob([buf]))
+      .catch((err) => {
+        embeddedFsBundlePromise = undefined;
+        throw err;
+      });
+  }
+  return embeddedFsBundlePromise;
+}
+
+async function openInMemoryPglite(): Promise<PGlite> {
+  if (embeddedTemplatePromise) {
+    const template = await embeddedTemplatePromise;
+    embeddedTemplateReuses += 1;
+    const instance = new PGlite({
+      fsBundle: template.fsBundle,
+      loadDataDir: template.loadDataDir,
+    });
+    await instance.waitReady;
+    return instance;
+  }
+
+  let resolveTemplate!: (value: { fsBundle: Blob; loadDataDir: Blob }) => void;
+  let rejectTemplate!: (reason?: unknown) => void;
+  const pendingTemplate = new Promise<{ fsBundle: Blob; loadDataDir: Blob }>(
+    (resolve, reject) => {
+      resolveTemplate = resolve;
+      rejectTemplate = reject;
+    },
+  );
+  pendingTemplate.catch(() => undefined);
+  embeddedTemplatePromise = pendingTemplate;
+  embeddedTemplateBuilds += 1;
+
+  try {
+    const fsBundle = await loadEmbeddedFsBundle();
+    const instance = new PGlite({ fsBundle });
+    await instance.waitReady;
+    const loadDataDir = await instance.dumpDataDir("none");
+    resolveTemplate({ fsBundle, loadDataDir });
+    return instance;
+  } catch (err) {
+    embeddedTemplatePromise = undefined;
+    rejectTemplate(err);
+    throw err;
+  }
+}
 
 export function readClientOf(db: Database): SqlClient {
   if (typeof db.queryRead !== "function") return db;
@@ -340,6 +416,7 @@ export async function openDatabase(options: {
 }): Promise<Database> {
   const appliedMigrations = new Map<string, string>();
   const migrationPresence = new Map<string, boolean>();
+  let migrationsTableReady = false;
   const rawSlowMs = Number(process.env.DB_SLOW_QUERY_MS ?? 250);
   const slowQueryMs = Number.isFinite(rawSlowMs) && rawSlowMs >= 10 ? rawSlowMs : 250;
   let query: SqlClient["query"];
@@ -490,15 +567,17 @@ export async function openDatabase(options: {
       await Promise.allSettled([pool.end(), ...replicaPools.map((rp) => rp.end())]);
     };
   } else {
-    let embeddedPath: string | undefined;
+    let embedded: PGlite;
     if (options.dataDir) {
       await mkdir(options.dataDir, { recursive: true });
-      embeddedPath = join(options.dataDir, options.name);
+      const embeddedPath = join(options.dataDir, options.name);
       await clearWindowsReadOnly(options.dataDir, false);
       await clearWindowsReadOnly(embeddedPath, true);
+      embedded = new PGlite(embeddedPath);
+      await embedded.waitReady;
+    } else {
+      embedded = await openInMemoryPglite();
     }
-    const embedded = new PGlite(embeddedPath);
-    await embedded.waitReady;
     query = async <T>(sql: string, parameters: unknown[] = []) => {
       const started = performance.now();
       const result = await embedded.query<T>(sql, parameters);
@@ -596,15 +675,21 @@ export async function openDatabase(options: {
           await tx.query("SET LOCAL statement_timeout = '120000'");
           await tx.query("SET LOCAL lock_timeout = '15000'");
         }
-        const hasMigrationsTable =
-          (
-            await tx.query(
-              "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='schema_migrations'",
-            )
-          ).rows.length > 0;
-        if (!hasMigrationsTable) {
-          await tx.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+        if (!migrationsTableReady) {
+          migrationTableChecksByDb.set(
+            db,
+            (migrationTableChecksByDb.get(db) ?? 0) + 1,
+          );
+          const hasMigrationsTable =
+            (
+              await tx.query(
+                "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='schema_migrations'",
+              )
+            ).rows.length > 0;
+          if (!hasMigrationsTable) {
+            await tx.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
             version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+          }
         }
         const prior = (
           await tx.query<{ checksum: string }>(
@@ -619,7 +704,6 @@ export async function openDatabase(options: {
           migrationPresence.set(version, true);
           return;
         }
-        // Migrations are trusted code. Parameters never contain executable SQL.
         await tx.exec(sql);
         await tx.query(
           "INSERT INTO schema_migrations(version,checksum) VALUES ($1,$2)",
@@ -628,6 +712,7 @@ export async function openDatabase(options: {
         appliedMigrations.set(version, checksum);
         migrationPresence.set(version, true);
       });
+      migrationsTableReady = true;
     },
   };
   migrationPresenceByClient.set(db, migrationPresence);
