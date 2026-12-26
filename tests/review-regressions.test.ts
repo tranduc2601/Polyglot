@@ -238,7 +238,7 @@ test("review: captured internal assertions are rejected immediately after logout
       await identity.inject({
         method: "POST",
         url: "/v1/auth/session",
-        headers: { "x-internal-key": secret },
+        headers: { "x-internal-key": secret, "x-service-name": "gateway" },
         payload: { token: u.sessionToken },
       })
     ).json().data;
@@ -266,7 +266,7 @@ test("review: captured internal assertions are rejected immediately after logout
       await identity.inject({
         method: "POST",
         url: "/v1/auth/session",
-        headers: { "x-internal-key": secret },
+        headers: { "x-internal-key": secret, "x-service-name": "gateway" },
         payload: { token: admin.sessionToken },
       })
     ).json().data;

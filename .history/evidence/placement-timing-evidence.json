@@ -1,0 +1,144 @@
+{
+  "recordedAt": "2026-10-20T07:43:47.738Z",
+  "methodology": "Engineering planning assumptions, not learner-cohort timing calibration: en120words/min,zh180Han/Latinunits/min; actual typed en25words/min,zh20units/min;45seconds/question+120buffer;30minute floor,upward wholeminute rounding;refuse more than4hours. Existing issued attempts keep their deadlines.",
+  "policySourceSha256": "606f3e3f8fb34f8e0d44e63712b7f5f500f3b11aa5521800d9194eda09a3e284",
+  "samples": [
+    {
+      "language": "en",
+      "sampleOwners": 32,
+      "minSeconds": 2820,
+      "maxSeconds": 3060,
+      "longest": {
+        "version": "placement-timing-v1",
+        "durationSeconds": 3060,
+        "readingUnits": 4020,
+        "typingUnits": 27,
+        "readingUnitsPerMinute": 120,
+        "typingUnitsPerMinute": 25,
+        "questionCount": 18,
+        "passages": 12
+      },
+      "sourceCatalogSha256": "c4bdffa4dedd811ab4d784529a77f7675a3cbebe2a7977422b29f73c3025099d"
+    },
+    {
+      "language": "zh",
+      "sampleOwners": 32,
+      "minSeconds": 4440,
+      "maxSeconds": 4920,
+      "longest": {
+        "version": "placement-timing-v1",
+        "durationSeconds": 4920,
+        "readingUnits": 10041,
+        "typingUnits": 69,
+        "readingUnitsPerMinute": 180,
+        "typingUnitsPerMinute": 20,
+        "questionCount": 27,
+        "passages": 18
+      },
+      "sourceCatalogSha256": "d42284173b5b841b7acf80880f0d82b4a6a5b0bae57f1037fa9e7bf254867abb"
+    }
+  ],
+  "calibrationClaim": false,
+  "nativeRuns": [
+    {
+      "phase": "placement-content-budget-red",
+      "database": "coreqa_p08_race_1e78dfa02026",
+      "childPid": 23560,
+      "startedAt": "2026-10-20T07:35:18.130Z",
+      "finishedAt": "2026-10-20T07:35:25.480Z",
+      "nativeExit": 1,
+      "nativeSignal": null,
+      "clusterPid": 18908,
+      "allPreexistingDatabaseOidsPreserved": true,
+      "newDatabaseRetainedAsEvidence": true,
+      "logSha256": "d98f72b314d4dff6a78f9bb85887b754761328a40fdb5313ad2d2ff1aa33fab5",
+      "testCase": "tests/course-access-http.test.ts",
+      "testSourceSha256": "bd8841f62dec1709e7d031ff99aef008f99ff042658684bc3303581f454aaa83",
+      "validatesCanonicalPublicationOrBrowser": false,
+      "summary": [
+        "",
+        "✖ failing tests:",
+        "",
+        "test at tests\\course-access-http.test.ts:15:1",
+        "✖ course access: preserve existing access, allow verified advanced entry and reject direct lesson/work/Tutor bypass (5845.8527ms)",
+        "  AssertionError [ERR_ASSERTION]: The full English diagnostic must not retain the six-question fixed30minute budget",
+        "      at TestContext.<anonymous> (D:\\Desktop\\t-i-2\\outputs\\polyglot-platform\\tests\\course-access-http.test.ts:287:12)",
+        "      at process.processTicksAndRejections (node:internal/process/task_queues:104:5)",
+        "      at async Test.run (node:internal/test_runner/test:1313:7)",
+        "      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:385:3) {",
+        "    generatedMessage: false,",
+        "    code: 'ERR_ASSERTION',",
+        "    actual: false,",
+        "    expected: true,",
+        "    operator: '==',",
+        "    diff: 'simple'",
+        "  }"
+      ]
+    },
+    {
+      "phase": "placement-content-budget-green",
+      "database": "coreqa_p08_race_1079c6ca4f19",
+      "childPid": 15140,
+      "startedAt": "2026-10-20T07:37:50.074Z",
+      "finishedAt": "2026-10-20T07:37:57.729Z",
+      "nativeExit": 0,
+      "nativeSignal": null,
+      "clusterPid": 18908,
+      "allPreexistingDatabaseOidsPreserved": true,
+      "newDatabaseRetainedAsEvidence": true,
+      "logSha256": "f7772351b3ff32667b7e8bfec2a8fca1800e55e9e4e6e4bf0fce0d4bc6d2228e",
+      "testCase": "tests/course-access-http.test.ts",
+      "testSourceSha256": "bd8841f62dec1709e7d031ff99aef008f99ff042658684bc3303581f454aaa83",
+      "validatesCanonicalPublicationOrBrowser": false,
+      "summary": [
+        "✔ course access: preserve existing access, allow verified advanced entry and reject direct lesson/work/Tutor bypass (6124.1392ms)",
+        "ℹ tests 1",
+        "ℹ suites 0",
+        "ℹ pass 1",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 7440.7255"
+      ]
+    },
+    {
+      "phase": "placement-bilingual-budget-final",
+      "database": "coreqa_p08_race_748828d6f40e",
+      "childPid": 2944,
+      "startedAt": "2026-10-20T07:40:49.006Z",
+      "finishedAt": "2026-10-20T07:40:57.083Z",
+      "nativeExit": 0,
+      "nativeSignal": null,
+      "clusterPid": 18908,
+      "allPreexistingDatabaseOidsPreserved": true,
+      "newDatabaseRetainedAsEvidence": true,
+      "logSha256": "95e5c87e4f5654842b2b4552b22757a1925649491968d3e5a067cab81f8e48bd",
+      "testCase": "tests/course-access-http.test.ts",
+      "testSourceSha256": "d1e27b7f9705ba211f94a5fcfdc65518d30aa060651996f263e8a45250a4b5c5",
+      "validatesCanonicalPublicationOrBrowser": false,
+      "summary": [
+        "✔ course access: preserve existing access, allow verified advanced entry and reject direct lesson/work/Tutor bypass (6575.4601ms)",
+        "ℹ tests 1",
+        "ℹ suites 0",
+        "ℹ pass 1",
+        "ℹ fail 0",
+        "ℹ cancelled 0",
+        "ℹ skipped 0",
+        "ℹ todo 0",
+        "ℹ duration_ms 7839.1381"
+      ]
+    }
+  ],
+  "actualScopes": "Native fresh PostgreSQL fixtures prove both Foundation full-language diagnostics, exact persisted budget/created_at/deadline and explicit EnglishC2/Chinese9 placement reuse. No existingQA or canonical audio/model/browser claim.",
+  "policyContract": "Time derives from exact selected deduplicated passages and typed-answer workload; same SQL clock starts created_at and deadline AFTER preparation. Snapshot pins full planning policy, public attempt returns only version/duration. Small legacy forms retain30min minimum; old issued/replayed attempts never recomputed or extended; over4hr rejected, not clipped. No applied migration change.",
+  "pureUnitChecks": {
+    "passed": 3,
+    "durationMs": 307.5524,
+    "cases": [
+      "shared passage counted once/min30",
+      "actualEnglishandChinese reading+typing budgets",
+      "scope/mixedlanguage/oversize failclosed"
+    ]
+  }
+}

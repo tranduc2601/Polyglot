@@ -1,5 +1,5 @@
 import type { Course } from "../../../packages/contracts/index.js";
-import type { ContentLesson, ContentQuestion } from "../content.js";
+import type { ContentLesson, ContentQuestion } from "../content-types.js";
 
 type Tri = [string, string, string];
 type Unit = NonNullable<ContentLesson["unit"]>;

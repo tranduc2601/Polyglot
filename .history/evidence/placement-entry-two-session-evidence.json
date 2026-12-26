@@ -1,0 +1,221 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-10-23T17:34:31.541078+00:00",
+  "status": "placement-entry-fixed-two-session-automation-passed-physical-windows-ready",
+  "finding": {
+    "source": "Direct user report missing placement entry",
+    "rootCause": "CoursePage gated placement card visibility on missing placement/access; assessed learners lost the entry point.",
+    "fix": "Keep card for every enrolled learner; existing preparation/result/retake routes remain authoritative.",
+    "noBackendPolicyChange": true
+  },
+  "baseline": {
+    "tests": 527,
+    "pass": 525,
+    "fail": 0,
+    "skipped": 2,
+    "cancelled": 0
+  },
+  "finalFullSource": {
+    "tests": 527,
+    "pass": 525,
+    "fail": 0,
+    "skipped": 2,
+    "cancelled": 0
+  },
+  "nativeClockSkipReasons": [
+    "Real PostgreSQL row-lock and independent transaction clocks required",
+    "Actual PostgreSQL transaction clock boundary required"
+  ],
+  "typecheck": {
+    "nativeExit": 0,
+    "seconds": 2.9877015000020037,
+    "memoryBefore": {
+      "FreePhysicalMemory": 6035488,
+      "FreeVirtualMemory": 17344120
+    }
+  },
+  "build": {
+    "nativeExit": 0,
+    "seconds": 30.27431240000078,
+    "memoryBefore": {
+      "FreePhysicalMemory": 6016952,
+      "FreeVirtualMemory": 17358520
+    }
+  },
+  "buildWarnings": [
+    "Large JavaScript chunk warning",
+    "Vite prepare-out-dir callback timing warning"
+  ],
+  "placement": {
+    "startedAt": "2026-10-23T17:32:00.917Z",
+    "cases": [
+      {
+        "account": "A",
+        "placementLevel": 1,
+        "entryVisible": true,
+        "opensAssessment": true,
+        "retakePreparationVisible": true,
+        "gradeMutationRequests": 0
+      },
+      {
+        "account": "B",
+        "placementLevel": null,
+        "entryVisible": true,
+        "opensAssessment": true,
+        "gradeMutationRequests": 0
+      }
+    ],
+    "mutatesGrades": false,
+    "status": "passed",
+    "finishedAt": "2026-10-23T17:32:06.795Z"
+  },
+  "fixture": {
+    "red": "3 passed, 3 failed; all assessed learners lost entry",
+    "green": "6 passed, 0 failed",
+    "locales": [
+      "vi",
+      "en",
+      "zh"
+    ],
+    "states": [
+      "placement null",
+      "placement already assessed"
+    ],
+    "mutatingRequestsWhenOpening": 0
+  },
+  "p10TwoContexts": {
+    "startedAt": "2026-10-23T17:29:14.293Z",
+    "scope": "Two isolated Chrome contexts, actual QA API/native PostgreSQL/WebRTC/MediaRecorder/IndexedDB, synthetic capture only",
+    "physicalHardwareVerified": false,
+    "cases": [
+      "isolated owners; no default capture; both explicit synthetic cameras/mics and RMS signal",
+      "same real matched room and incoming RTP audio/video on both independent sessions",
+      "explicit request/peer allow/separate start; actual nonempty local clip; other account has no clip",
+      "peer revoke stops recording and prevents saving unsaved clip",
+      "delete saved clip; leaving ends both sessions tracks/connections/recorders"
+    ],
+    "roomId": "699af04c-8955-4cc2-bdda-79a167a6eebe",
+    "rtp": [
+      {
+        "tracks": [
+          "ended",
+          "live",
+          "live"
+        ],
+        "peers": [
+          "connected"
+        ],
+        "recorders": [],
+        "bytes": 0,
+        "incoming": [
+          {
+            "kind": "audio",
+            "bytes": 2782
+          },
+          {
+            "kind": "video",
+            "bytes": 28151
+          }
+        ]
+      },
+      {
+        "tracks": [
+          "ended",
+          "live",
+          "live"
+        ],
+        "peers": [
+          "connected"
+        ],
+        "recorders": [],
+        "bytes": 0,
+        "incoming": [
+          {
+            "kind": "audio",
+            "bytes": 338
+          },
+          {
+            "kind": "video",
+            "bytes": 5180
+          }
+        ]
+      }
+    ],
+    "saved": [
+      {
+        "bytes": 5750,
+        "owner": "dfd4e1dc-8b9b-48cc-8275-f6bc0e891f04",
+        "roomId": "699af04c-8955-4cc2-bdda-79a167a6eebe",
+        "kind": "audio"
+      }
+    ],
+    "status": "passed",
+    "finishedAt": "2026-10-23T17:29:53.609Z"
+  },
+  "visiblePhysicalSessions": {
+    "status": "ready",
+    "managerPid": 11824,
+    "startedAt": "2026-10-23T17:30:27.313Z",
+    "scope": "Two visible independent Chrome browsers for user physical testing; no synthetic devices/no automatic capture/no permission bypass",
+    "windows": [
+      {
+        "account": "A",
+        "side": "left",
+        "origin": "http://127.0.0.1:5199",
+        "authenticated": true,
+        "devicesInitiallyOff": true
+      },
+      {
+        "account": "B",
+        "side": "right",
+        "origin": "http://127.0.0.1:5199",
+        "authenticated": true,
+        "devicesInitiallyOff": true
+      }
+    ],
+    "hardwareVerified": false,
+    "readyAt": "2026-10-23T17:30:31.474Z"
+  },
+  "externalManualFile": "D:/Desktop/Polyglot-kiem-tra-thu-cong.txt",
+  "originalManualPreservedAsExactTextSuffix": true,
+  "manualBackup": "D:/Desktop/Polyglot-kiem-tra-truoc-hai-cua-so-20261024.txt",
+  "qaSupervisorSession": 18708,
+  "physicalWindowsSession": 21586,
+  "inAppBrowserAttempt": {
+    "status": "unavailable",
+    "error": "privileged native pipe bridge is not available; browser-client is not trusted",
+    "fallback": "Separate QA Chrome for application tests and two explicitly requested visible sessions"
+  },
+  "boundaries": [
+    "Synthetic RTC test does not prove physical microphone/camera quality, permissions, two separate devices, NAT or TURN",
+    "Physical windows use no synthetic capture flags or permission bypass; user activates devices",
+    "No phone certificate/firewall change is needed or performed for same-laptop test",
+    "Original A/B account credentials unchanged; B enrollment added normally for actual initial-placement case; four separate synthetic QA accounts were created across media probes",
+    "No grades/learner progress reset, audio/model/producer/public deployment change",
+    "Full goal/P09/P10 physical acceptance remain open"
+  ],
+  "ownHarnessFailures": [
+    {
+      "receipt": "placement-entry-red.json",
+      "cause": "Assumed account A enrolled in en-everyday; actual enrollment is en-a1",
+      "resolution": "Inspect authenticated enrollment and test actual en-a1, preserving enrollment/result assertions"
+    },
+    {
+      "receipt": "p10-two-sessions-first-warning-pending.json",
+      "cause": "Per-action device warning was still awaiting approval at ready step; not a product failure",
+      "resolution": "Explicitly select existing do-not-remind-today option after checking initial warning, no product policy weakening"
+    },
+    {
+      "cause": "Manual suffix verifier normalized CRLF while comparing against original decoded bytes",
+      "resolution": "Recheck byte-decoded suffix; entire original text retained, no corrective overwrite"
+    }
+  ],
+  "rawLogSha256": {
+    "baseline-test.log": "8347e95a0b711e2d3b288d9937df371a015acad000f7e4be73ee81b6f16a4f96",
+    "entry-fixture-green.log": "e60529f219583a5cfee47d4688d17ee6dc02eb5be3eb4e08904bbd74d1b8789f",
+    "entry-fixture-red.log": "7e46c9d3edd54957d7a3d32b43e254b288d11acd18cef3954902280f04939648",
+    "final-build.log": "a9de24c2eb465beb7eba80b2360ef320ae21827d54f8f9b0d332a432c1650f16",
+    "final-test.log": "22e0a12507618b23280f7fee3e0d7a0a79aeae716fa373a88816f477bd151348",
+    "final-types.log": "fd581fb5295439797167defd65925567da128559f6b6fc1ff81b81f59465b482"
+  }
+}

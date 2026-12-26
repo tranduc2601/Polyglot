@@ -1,4 +1,4 @@
-import type { ContentLesson } from "../../content.js";
+import type { ContentLesson } from "../../content-types.js";
 import { choice, typing, point } from "../en-a1.js";
 import {
   buildEnglishCandidate,

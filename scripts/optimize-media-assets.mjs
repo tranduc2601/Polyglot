@@ -478,14 +478,21 @@ export async function convertAudioSampleToOpusAac({
   if (all) {
     selected = withStats.sort((a, b) => a.relPath.localeCompare(b.relPath));
   } else {
-    const enFiles = withStats.filter((f) => f.relPath.startsWith("en/"));
-    const zhFiles = withStats.filter((f) => f.relPath.startsWith("zh/"));
-    if (enFiles.length > 0 && zhFiles.length > 0) {
-      const half = Math.max(1, Math.floor(sampleCount / 2));
-      selected = [
-        ...selectStratifiedFiles(enFiles, half),
-        ...selectStratifiedFiles(zhFiles, sampleCount - half),
-      ];
+    const buckets = new Map();
+    for (const item of withStats) {
+      const slashIdx = item.relPath.indexOf("/");
+      const key = slashIdx > 0 ? item.relPath.slice(0, slashIdx) : "";
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(item);
+    }
+    const bucketKeys = [...buckets.keys()].sort();
+    if (bucketKeys.length > 1) {
+      const baseShare = Math.floor(sampleCount / bucketKeys.length);
+      const remainder = sampleCount % bucketKeys.length;
+      selected = bucketKeys.flatMap((key, idx) => {
+        const quota = baseShare + (idx < remainder ? 1 : 0);
+        return quota > 0 ? selectStratifiedFiles(buckets.get(key), quota) : [];
+      });
     } else {
       selected = selectStratifiedFiles(withStats, sampleCount);
     }

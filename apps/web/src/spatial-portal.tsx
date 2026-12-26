@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Cube, X } from "@phosphor-icons/react";
+import { AppIcon } from "./app-icons.js";
 import { SpatialLanguageHub } from "./deferred-scenes.js";
 import { AccessibleModal } from "./accessible-modal.js";
 import { useApp } from "./context.js";
@@ -23,16 +23,27 @@ export function SpatialPortalButton({
     if (presentationMode !== "cinematic") setIsOpen(false);
   }, [presentationMode]);
 
-  // Only available in Cinematic 3D presentation mode
   if (presentationMode !== "cinematic") return null;
 
-  const displayLabel = label || (locale === "zh" ? "3D 空间工坊" : "3D Studio");
+  const displayLabel =
+    label ||
+    (locale === "vi"
+      ? "Xưởng 3D"
+      : locale === "zh"
+        ? "3D 空间工坊"
+        : "3D Studio");
+  const closeLabel =
+    locale === "vi"
+      ? "Đóng 3D Studio"
+      : locale === "zh"
+        ? "关闭3D空间工坊"
+        : "Close 3D Studio";
 
   return (
     <>
       <button
         type="button"
-        className={`spatial-portal-btn picker-control ${className || ""}`}
+        className={`spatial-portal-btn picker-control header-icon-btn ${className || ""}`.trim()}
         onClick={() => {
           spatialAudio.playClickSound();
           setIsOpen(true);
@@ -42,8 +53,7 @@ export function SpatialPortalButton({
         aria-label={displayLabel}
         title={displayLabel}
       >
-        <Cube size={15} weight="bold" className="picker-icon" aria-hidden="true" />
-        <span className="picker-text">{displayLabel}</span>
+        <AppIcon name="cube" size={18} strokeWidth={2} className="picker-icon" aria-hidden="true" />
       </button>
 
       <AccessibleModal
@@ -58,9 +68,10 @@ export function SpatialPortalButton({
           type="button"
           className="spatial-modal-close"
           onClick={() => setIsOpen(false)}
-          aria-label={locale === "vi" ? "Đóng 3D Studio" : locale === "zh" ? "关闭3D空间工坊" : "Close 3D Studio"}
+          aria-label={closeLabel}
+          title={closeLabel}
         >
-          <X size={20} weight="bold" />
+          <AppIcon name="close" size={20} strokeWidth={2} aria-hidden="true" />
         </button>
         <SpatialLanguageHub isModal onClose={() => setIsOpen(false)} />
       </AccessibleModal>

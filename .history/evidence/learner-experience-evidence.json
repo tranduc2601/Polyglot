@@ -1,0 +1,106 @@
+{
+  "verifiedAt": "2026-10-17T05:24:16.687370+00:00",
+  "status": "U1-U12 local acceptance verified; single final-review fix pass resolved; authorized follow-up queue remains",
+  "audioCommit": "01f2a7e",
+  "audio": {
+    "sources": 3267,
+    "english": 1420,
+    "mandarin": 1847,
+    "voice": "qwen-serena",
+    "manifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+    "verifiedBuildAndGitFiles": 6535,
+    "nonAudioBuildFiles": 108,
+    "publicationExit": 0,
+    "buildExit": 0
+  },
+  "checks": {
+    "nodeSource": {
+      "passed": 156,
+      "failed": 0,
+      "skipped": 0,
+      "concurrency": 1,
+      "durationMs": 117437.3022
+    },
+    "catalogWorkflow": {
+      "passed": 10,
+      "failed": 0
+    },
+    "nativePostgres": {
+      "passed": 3,
+      "failed": 0
+    },
+    "nativeLearnerBrowser": {
+      "passed": 38,
+      "failed": 0,
+      "groups": [
+        25,
+        13
+      ]
+    },
+    "nativePublicCoreAudio": {
+      "passed": 23,
+      "failed": 0
+    },
+    "nativePublicMobileAudio": {
+      "passed": 6,
+      "failed": 0
+    },
+    "recorderComponent": {
+      "passed": 4,
+      "failed": 0
+    },
+    "nativeTimingRecovery": {
+      "passed": 6,
+      "failed": 0
+    },
+    "nativePrivacyRecovery": {
+      "passed": 3,
+      "failed": 0
+    },
+    "actualProvider": {
+      "relevantAnswers": 6,
+      "unrelatedUnsafeRejected": 2,
+      "locales": [
+        "vi",
+        "en",
+        "zh"
+      ]
+    },
+    "typecheckExit": 0,
+    "finalFocusedComponentBrowser": {
+      "passed": 8,
+      "failed": 0,
+      "includes": [
+        "final-second choice",
+        "continuous typing",
+        "delayed server time",
+        "retained unaccepted draft",
+        "long segment feedback/reload",
+        "actual media capture",
+        "late recorder events",
+        "permission denial"
+      ]
+    },
+    "actualProviderAnswerability": {
+      "unrelatedRejected": 3,
+      "relevantAnswers": 1,
+      "historyEntries": 1,
+      "realLocalModel": true
+    },
+    "buildExit": 0,
+    "buildSeconds": 21.0,
+    "immutableAudioEvidenceNote": "Public playback23/mobile6/native timing6/privacy recovery3/catalog10 captured2026-10-16 remain valid for unchanged implementation/assets. 2026-10-17 independently reverified all6535 canonical public/build/raw Git objects plus108 other public files."
+  },
+  "followUpQueue": "U1-U12 gate verified; P00 is the next authorized step, then P01-P11; overall goal remains active",
+  "review": {
+    "candidate": "c3501d40149413102b71205f6293336e856e0187",
+    "report": "docs/reviews/2026-10-17-u1-u12-final-review.md",
+    "critical": 0,
+    "important": 5,
+    "minor": 1,
+    "fixStatus": "all five Important findings and adjacent explanation-locale Minor resolved; regressions and broad checks pass",
+    "secondReview": false,
+    "resolvedImportant": 5,
+    "openImportant": 0
+  }
+}

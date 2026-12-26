@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { api, useData, type DisplayError } from "./api.js";
+import React, { useEffect, useRef, useState } from "react";
+import { api, ApiError, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
+import { isEligibleForCommunity } from "../../../packages/contracts/age.js";
 import {
   PageHeader,
   Alert,
@@ -67,7 +68,9 @@ type QueueState = {
 };
 type Message = { id: string; userId: string; text: string; createdAt: string };
 export function Practice() {
-  const { t, user, locale, activeCourseLanguage } = useApp();
+  const { t, user, locale, activeCourseLanguage, go, setExamMode } = useApp();
+  const ageEligible = isEligibleForCommunity(user.dateOfBirth);
+  const [ageRestricted, setAgeRestricted] = useState(!ageEligible);
   const [language, setLanguage] = useState<string | null>(() =>
     activeCourseLanguage === "zh" ? "zh" : "en",
   ),
@@ -89,6 +92,15 @@ export function Practice() {
     generation = useRef(0),
     mounted = useRef(false),
     mutating = useRef(false);
+  const rankedExamActive = Boolean(
+    state?.match?.mode === "ranked" &&
+      state.match.state === "active" &&
+      !state.match.yourSubmitted,
+  );
+  useEffect(() => {
+    setExamMode?.(rankedExamActive);
+    return () => setExamMode?.(false);
+  }, [rankedExamActive, setExamMode]);
   function clearChat(nextRoom: string | null = null) {
     ++chatGeneration.current;
     sending.current?.abort();
@@ -142,9 +154,19 @@ export function Practice() {
     }
   }
   function pollError(error: Error) {
-    if (mounted.current && error.name !== "AbortError") setError(error);
+    if (!mounted.current || error.name === "AbortError") return;
+    if (error instanceof ApiError && error.code === "COMMUNITY_AGE_RESTRICTED") {
+      setAgeRestricted(true);
+      setError("");
+      return;
+    }
+    setError(error);
   }
   useEffect(() => {
+    setAgeRestricted(!ageEligible);
+  }, [ageEligible]);
+  useEffect(() => {
+    if (!ageEligible || ageRestricted) return;
     mounted.current = true;
     void poll().catch(pollError);
     const interval = setInterval(() => {
@@ -171,7 +193,7 @@ export function Practice() {
         document.removeEventListener("visibilitychange", onVisibility);
       }
     };
-  }, []);
+  }, [ageEligible, ageRestricted]);
   async function act(path: string, body: unknown = {}) {
     if (mutating.current) return;
     mutating.current = true;
@@ -210,7 +232,14 @@ export function Practice() {
       await api(path, "POST", body);
       await poll();
     } catch (e) {
-      if (mounted.current) setError(e as Error);
+      if (mounted.current) {
+        if (e instanceof ApiError && e.code === "COMMUNITY_AGE_RESTRICTED") {
+          setAgeRestricted(true);
+          setError("");
+        } else {
+          setError(e as Error);
+        }
+      }
     } finally {
       mutating.current = false;
       if (mounted.current) setBusy(false);
@@ -249,6 +278,39 @@ export function Practice() {
     </button>
     {safetyActions}
   </> : undefined;
+  if (ageRestricted) {
+    return (
+      <>
+        <PageHeader title={t("practice")} />
+        <section
+          className="card"
+          role="region"
+          aria-live="polite"
+          data-testid="community-age-restricted"
+          style={{ display: "grid", gap: "14px", maxWidth: "680px" }}
+        >
+          <h2 style={{ display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
+            <AppIcon name="shield" tone="sapphire" size={20} />
+            <span>{t("communityAgeRestrictedTitle")}</span>
+          </h2>
+          <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}>
+            {t("communityAgeRestrictedBody")}
+          </p>
+          <div className="action-row" style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
+            <button type="button" className="primary" onClick={() => go("courses")}>
+              {t("communityGoCourses")}
+            </button>
+            <button type="button" onClick={() => go("library")}>
+              {t("communityGoVault")}
+            </button>
+            <button type="button" onClick={() => go("srs")}>
+              {t("communityGoSrs")}
+            </button>
+          </div>
+        </section>
+      </>
+    );
+  }
   return (
     <>
       <PageHeader title={t("practice")} />
@@ -356,15 +418,8 @@ export function Practice() {
 
           {/* Fair-Play Policy Summary & Details */}
           <div
-            className="practice-fairplay-rules-panel card"
+            className="practice-fairplay-rules-panel"
             data-testid="matchmaking-rules-panel"
-            style={{
-              marginTop: "12px",
-              padding: "12px 14px",
-              fontSize: "12.5px",
-              display: "grid",
-              gap: "10px",
-            }}
           >
             <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
               <span className="icon-chip">
@@ -486,7 +541,7 @@ export function Practice() {
                     ))}
                   </div>
                   <CommunityCueCards
-                    language={match.language === "zh" ? "zh" : "en"}
+                    language={match.language === "zh" ? "zh" : match.language === "vi" ? "vi" : "en"}
                     roomId={match.id}
                     locale={locale}
                     onInsertReply={(replyText) => setMessage(replyText)}
@@ -641,8 +696,6 @@ export function Rankings() {
     active.current = true;
     const refresh = () => {
       if (!busy.current) {
-        setRows(null);
-        setLoading(true);
         setRevision((n) => n + 1);
       }
     };
@@ -856,6 +909,7 @@ export function Rankings() {
         <label className="ranking-select-fallback">
           <span className="sr-only">{t("language")}</span>
           <select
+            tabIndex={-1}
             value={language}
             disabled={saving}
             onChange={(e) => setLanguage(e.target.value)}

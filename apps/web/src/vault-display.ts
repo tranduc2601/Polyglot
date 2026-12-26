@@ -34,30 +34,72 @@ function titleFromSourcePath(sourcePath: string): string {
     .join(" ");
 }
 
+const LEADING_DECORATIVE_RE =
+  /^(?:[\s\u25A0-\u25FF\u2600-\u27BF\uFE0E\uFE0F\u200D•·▪▫■□◆◇●○▸▹►★☆]+|\p{Extended_Pictographic})+/u;
+const INLINE_BOX_GLYPH_RE = /[\u25A0-\u25FF\uFE0E\uFE0F]+/g;
+
+export function stripLeadingDecorativeSymbols(text: string): string {
+  return text
+    .replace(LEADING_DECORATIVE_RE, "")
+    .replace(INLINE_BOX_GLYPH_RE, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export function formatVaultDisplayTitle(
   resource: Pick<VaultResource, "title" | "sourcePath" | "level">,
   pillar?: VaultPillarText,
   locale = "en",
 ): string {
-  const cleaned = resource.title
-    .replace(/\[PROVENANCE:[^\]]*\]/gi, "")
-    .replace(/\((?:MONOGRAPH\s+|CORPUS\s+|VOLUME\s*)?METADATA\)|\(Provenance\s*&\s*Metadata\)/gi, "")
-    .replace(/\((?:CYCLE\s*\d+\s*[-–—]\s*DOSSIER\s*\d+|DOSSIER\s*\d+\s*[-–—]\s*CYCLE\s*\d+)\)/gi, "")
-    .replace(/THÔNG\s+TIN\s+(?:ĐỊNH\s+DANH\s+VĂN\s+BẢN|CHUYÊN\s+KHẢO|TẬP\s+NGỮ\s+LIỆU)\s*(?:\(\s*(?:VOLUME|CORPUS)\s*\d*\s*\))?/gi, "")
-    .replace(/(?:\d+\.\s*)?Bản\s+Quyền\s*&\s*Định\s+Danh\s+Tài\s+Liệu/gi, "")
-    .replace(
-      /(?:Document\s+ID|Monograph\s+ID|Dossier\s+(?:ID|Number|Sequence(?:\s+Number)?)|Chu\s+kỳ\s+(?:nghiên\s+cứu|sản\s+xuất|thực\s+thi)|Tập\s+(?:phân\s+loại|hồ\s+sơ)|Mã\s+(?:tài\s+liệu|chuyên\s+khảo|hồ\s+sơ(?:\s+lưu\s+trữ)?))(?:\s*\([^)]*\))?\s*:\s*[^|\n]+/gi,
-      "",
-    )
-    .replace(/\bMETADATA\b/gi, "")
-    .replace(/^[\s\-–—:/|.]+|[\s\-–—:/|.]+$/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const cleaned = stripLeadingDecorativeSymbols(
+    resource.title
+      .replace(/\[PROVENANCE:[^\]]*\]/gi, "")
+      .replace(/\((?:MONOGRAPH\s+|CORPUS\s+|VOLUME\s*)?METADATA\)|\(Provenance\s*&\s*Metadata\)/gi, "")
+      .replace(/\((?:CYCLE\s*\d+\s*[-–—]\s*DOSSIER\s*\d+|DOSSIER\s*\d+\s*[-–—]\s*CYCLE\s*\d+)\)/gi, "")
+      .replace(/THÔNG\s+TIN\s+(?:ĐỊNH\s+DANH\s+VĂN\s+BẢN|CHUYÊN\s+KHẢO|TẬP\s+NGỮ\s+LIỆU)\s*(?:\(\s*(?:VOLUME|CORPUS)\s*\d*\s*\))?/gi, "")
+      .replace(/(?:\d+\.\s*)?Bản\s+Quyền\s*&\s*Định\s+Danh\s+Tài\s+Liệu/gi, "")
+      .replace(
+        /(?:Document\s+ID|Monograph\s+ID|Dossier\s+(?:ID|Number|Sequence(?:\s+Number)?)|Chu\s+kỳ\s+(?:nghiên\s+cứu|sản\s+xuất|thực\s+thi)|Tập\s+(?:phân\s+loại|hồ\s+sơ)|Mã\s+(?:tài\s+liệu|chuyên\s+khảo|hồ\s+sơ(?:\s+lưu\s+trữ)?))(?:\s*\([^)]*\))?\s*:\s*[^|\n]+/gi,
+        "",
+      )
+      .replace(/\bMETADATA\b/gi, "")
+      .replace(/^[\s\-–—:/|.]+|[\s\-–—:/|.]+$/g, ""),
+  );
 
   if (cleaned.length >= 4) return cleaned;
   const derived = titleFromSourcePath(resource.sourcePath);
   if (derived.length >= 4) return derived;
-  return pillar?.name[locale] || pillar?.name.en || resource.title;
+  return stripLeadingDecorativeSymbols(
+    pillar?.name[locale] || pillar?.name.en || resource.title,
+  );
+}
+
+const PRESERVED_ACRONYMS = new Set([
+  "AI", "LLM", "CEFR", "IELTS", "TOEIC", "TOEFL", "HSK", "VSTEP", "CPE", "CAE",
+  "A0", "A1", "A2", "B1", "B2", "C1", "C2", "EN", "ZH", "VI", "IPA", "SRS",
+  "API", "SQL", "HTTP", "HTTPS", "JSON", "STEM", "MBA", "ESG", "GDP", "NLP",
+  "GPU", "CPU", "DNA", "RNA", "3D", "2D", "F0", "KV", "QED", "QAOA", "AWL",
+]);
+
+export function formatVaultCardTitleCase(title: string): string {
+  const letters = title.match(/\p{L}/gu);
+  if (!letters || letters.length < 12) return title;
+  const upperCount = letters.filter((ch) => ch === ch.toUpperCase() && ch !== ch.toLowerCase()).length;
+  if (upperCount / letters.length < 0.72) return title;
+  let seenWord = false;
+  return title.replace(/[\p{L}\p{N}]+/gu, (token) => {
+    const upper = token.toUpperCase();
+    if (PRESERVED_ACRONYMS.has(upper) || /^[A-Z]\d(?:-[A-Z]?\d)?$/.test(upper) || /^HSK\d+$/i.test(upper)) {
+      seenWord = true;
+      return upper;
+    }
+    const lower = token.toLocaleLowerCase();
+    if (!seenWord) {
+      seenWord = true;
+      return lower.charAt(0).toLocaleUpperCase() + lower.slice(1);
+    }
+    return lower;
+  });
 }
 
 export function formatVaultDisplayExcerpt(
@@ -72,6 +114,13 @@ export function formatVaultDisplayExcerpt(
     .replace(/\[PROVENANCE:[^\]]*\]/gi, "")
     .replace(/>\s*\[!IMPORTANT\]\s*(?:>\s*)?/gi, " ")
     .replace(/PROVENANCE\s+NOTICE\s*:\s*AI-SYNTHESIZED(?:\s*\/\s*DO\s+AI\s+TẠO)?/gi, " ")
+    .replace(/Hồ\s+sơ\s+học\s+liệu\s*:/gi, " ")
+    .replace(
+      /(?:^|[\s|>•-])(?:Ngôn\s+ngữ|Thể\s+loại|Trình\s+độ|Thời\s+lượng\s+đọc|Nguồn\s+gốc|Định\s+dạng\s+dữ\s+liệu|Target\s+Reading\s+Time|Language|Level|ID)\s*:\s*[^|>•\n]+?(?=\s*(?:\||>|•|\s-\s*(?:ID|Language|Level|Target\s+Reading\s+Time)|Ngôn\s+ngữ\s*:|Thể\s+loại\s*:|Trình\s+độ\s*:|Thời\s+lượng\s+đọc\s*:|Nguồn\s+gốc\s*:|Mã\s+(?:tài\s+liệu|hồ\s+sơ|chuyên\s+khảo)|Định\s+dạng\s+dữ\s+liệu\s*:|Phạm\s+vi\s*:|Nguyên\s+tắc\s+biên\s+soạn\s*:|$))/gi,
+      " ",
+    )
+    .replace(/(?:^|\s)Phạm\s+vi\s*:\s*/gi, " ")
+    .replace(/(?:^|\s)Nguyên\s+tắc\s+biên\s+soạn\s*:\s*/gi, " · ")
     .replace(
       /THÔNG\s+TIN\s+(?:ĐỊNH\s+DANH\s+VĂN\s+BẢN|CHUYÊN\s+KHẢO|TẬP\s+NGỮ\s+LIỆU)\s*(?:\([^)]*\))?/gi,
       "",
@@ -89,10 +138,21 @@ export function formatVaultDisplayExcerpt(
       " ",
     )
     .replace(/\bMETADATA\b/gi, "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/!\[[^\]]*\]\([^)]+\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/(?:^|\s)#{1,6}\s+/g, " ")
+    .replace(/(?:\*\*([^*]+)\*\*)/g, "$1")
+    .replace(/__([^_]+)__/g, "$1")
+    .replace(/(?:\*([^*\n]+)\*)/g, "$1")
     .replace(/\|+/g, " ")
+    .replace(/(?:^|\s)>+(?:\s|$)/g, " ")
     .replace(/---+/g, " ")
     .replace(/\s+-\s+(?=(?:Lĩnh vực|Subject|Chủ đề|Phân loại|$))/gi, " · ")
     .replace(/^[\s\-–—:/|.·>]+|[\s\-–—:/|.·>]+$/g, "")
+    .replace(LEADING_DECORATIVE_RE, "")
+    .replace(INLINE_BOX_GLYPH_RE, "")
     .replace(/\s+/g, " ")
     .trim();
 

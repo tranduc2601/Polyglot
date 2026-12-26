@@ -5,7 +5,7 @@ import type {
   FourSkillPlacement,
   PlacementBreakdown,
   PlacementRecommendation,
-} from "./placement.js";
+} from "./types.js";
 import type {
   CheckpointAttemptMetadata,
   CheckpointListeningAudio,
@@ -18,7 +18,7 @@ export type {
   FourSkillPlacement,
   PlacementBreakdown,
   PlacementRecommendation,
-} from "./placement.js";
+} from "./types.js";
 export type {
   SupplementalLessonSummary,
   SupplementalLessonPage,
@@ -169,6 +169,10 @@ export interface ExamIntegrity {
   tabSwitchCount: number;
   tabSwitchLimit: 3;
   terminationReason?: "tab-switch-limit" | "abandoned";
+  manualReviewRequired?: boolean;
+  certifiedExamScore?: false;
+  devtoolsMaxScore?: number;
+  devtoolsSignalCount?: number;
 }
 
 export type CheckpointAttempt = AttemptBase & {

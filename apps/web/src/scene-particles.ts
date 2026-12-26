@@ -1,4 +1,9 @@
-import * as THREE from "three";
+import {
+  AdditiveBlending,
+  CanvasTexture,
+  PointsMaterial,
+  Texture,
+} from "three";
 
 export const STAR_COLORS = [0xf8fafc, 0xbae6fd, 0x7dd3fc, 0xfde68a] as const;
 
@@ -14,11 +19,11 @@ export function createStarTexture() {
   glow.addColorStop(1, "rgba(255,255,255,0)");
   context.fillStyle = glow;
   context.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(canvas);
+  return new CanvasTexture(canvas);
 }
 
-export function createStarMaterial(map: THREE.Texture, size = 1.4, opacity = 0.85) {
-  const material = new THREE.PointsMaterial({
+export function createStarMaterial(map: Texture, size = 1.4, opacity = 0.85) {
+  const material = new PointsMaterial({
     map,
     size: Math.min(size, 2.25),
     sizeAttenuation: false,
@@ -26,7 +31,7 @@ export function createStarMaterial(map: THREE.Texture, size = 1.4, opacity = 0.8
     transparent: true,
     opacity,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: AdditiveBlending,
   });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader.replace(

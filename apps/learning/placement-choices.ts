@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ContentLesson, ContentQuestion } from "./content.js";
+import type { ContentLesson, ContentQuestion } from "./content-types.js";
 import authored from "./placement-options.json" with { type: "json" };
 
 const options = new Map(

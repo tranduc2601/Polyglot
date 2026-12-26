@@ -59,9 +59,9 @@ export async function pcmWav(blob: Blob, startSeconds = 0) {
   }
 }
 export function SpeechPractice({ lessonId }: { lessonId: string }) {
-  const { t } = useApp();
+  const { t, isGuest } = useApp();
   const capabilities = useData<{ speech: { available: boolean } }>(
-    "/capabilities",
+    isGuest ? "" : "/capabilities",
   );
   const [consent, setConsent] = useState(false),
     [recording, setRecording] = useState(false),
@@ -88,7 +88,7 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
   async function start() {
     if (
       !consent ||
-      !capabilities.data?.speech.available ||
+      !capabilities.data?.speech?.available ||
       starting.current ||
       recording ||
       busy
@@ -151,11 +151,11 @@ export function SpeechPractice({ lessonId }: { lessonId: string }) {
       if (mounted.current) setBusy(false);
     }
   }
-  if (!capabilities.data?.speech.available && !capabilities.error) return null;
+  if (!capabilities.data?.speech?.available && !capabilities.error) return null;
   return (
     <div className="speech-practice">
       <h3>{t("spoken")}</h3>
-      {capabilities.data?.speech.available ? (
+      {capabilities.data?.speech?.available ? (
         <>
           <label className="check-label">
             <input

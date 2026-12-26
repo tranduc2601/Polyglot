@@ -1,0 +1,43 @@
+{
+  "recordedAt": "2026-10-20T14:23:00Z",
+  "stage": "P09 explicit bounded raw maintenance source and isolated native HTTP verified; actual QA purge and review UI remain unactivated",
+  "nativeRun": ".data/task5-probes/p08-native-race-observation-retention-http-green-17545546005c-exit.json",
+  "nativeLogSha256": "2055db76fcf55d67b0e7cbfaf524bbd0843a2aef9a0e29f6c291b5fd34abe177",
+  "nativeChecksPassed": 1,
+  "nativeDurationMs": 1472.3697,
+  "sourceBundleBeforeAfterSha256": "42d27bb55c98a01a6e250d528cc15ac03cec564d8e98aca1b8a196fca861bd8e",
+  "runnerSha256": "6ed46539c94aad80de4e1160d55b8e4fba965271d1d2a2699eb1e629c0cc54f9",
+  "redToGreen": [
+    "Missing retention operation assertion",
+    "Missing explicit admin maintenance HTTP route returned404",
+    "Retired observations continued claiming leases",
+    "A retention refusal left the active local packet behind"
+  ],
+  "verified": [
+    "Only an admin can explicitly invoke a page of at most20 subjects; UUID keyset pagination prevents repeatedly held subjects from starving later pages",
+    "Eligibility uses database clock and source-derived closed/deadline state; recent and unfinished resources retain raw data",
+    "An open or appealed review holds the raw record; resolved cases can become eligible",
+    "Parent then subject lock ordering, review SHARE lock and per-subject transactions protect concurrent maintenance and review state",
+    "Final summary is written atomically before deletion of raw observation events and epochs; summaries and their maintenance actor/time/policy audit are immutable",
+    "Subject tombstone and original event count remain; delayed append/claim cannot re-create retired raw data",
+    "Owner still reads the exact retained mean and per-question timing; changed source hashes fail closed",
+    "Two competing maintenance calls retire the same eligible subject once",
+    "Other accounts and the fixture's grade17 remain unchanged",
+    "HTTP role/strict page-size/private-no-store checks passed; observer halts and clears retired local packets"
+  ],
+  "regressions": {
+    "genericNative": ".data/task5-probes/p08-native-race-observation-retention-store-regression-bef78b523e26-exit.json:9/9passed,1545.7211ms",
+    "manualReviewNative": ".data/task5-probes/p08-native-race-observation-retention-review-regression-fd650410e534-exit.json:1/1passed,6849.4587ms",
+    "clientSource": "30/30passed,497.5146ms",
+    "typescript": "Backend, frontend and explicit native retention .mts checks passed"
+  },
+  "scopeLimits": [
+    "Historical raw rows are constructed as explicit native fixtures with a SQL parent authorization callback. This is not proof of retention against the deployed Learning/Community databases or live Gateway/Identity.",
+    "Each subject is atomic; a page is not one global transaction. If a later subject fails, retrying the page is safe because existing tombstones are skipped.",
+    "The ninety-day threshold is an operational implementation default, not a legal compliance claim.",
+    "Maintenance is explicitly invoked and paged. No automatic scheduler or guarantee of deletion exactly on day90 is claimed.",
+    "No actual QA or user raw data was purged; every native run used a new owned isolated database.",
+    "Production-scale query latency and large-data maintenance are not benchmarked by these small fixtures."
+  ],
+  "p09Complete": false
+}

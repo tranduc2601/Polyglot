@@ -19,9 +19,9 @@
     (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   const bgMap = {
     "noir-gold": dark ? "#060608" : "#FAFAFA",
-    "obsidian-navy": dark ? "#050811" : "#F4F7FB",
+    "obsidian-navy": dark ? "#050811" : "#F7F3EC",
     "emerald-jade": dark ? "#060F0D" : "#F3FAF7",
-    "sapphire-ivory": dark ? "#090C14" : "#F8FAFC",
+    "sapphire-ivory": dark ? "#090C14" : "#F5F4FA",
   };
   const root = document.documentElement;
   root.dataset.theme = dark ? "dark" : "light";

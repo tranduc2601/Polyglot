@@ -61,6 +61,7 @@ async function main() {
   }
   const children = [];
   let stopping = false;
+  let startupComplete = false;
   await startLocalTutor(process.env, (child) => children.push(child));
   function start(args, label) {
     const child = spawn(process.execPath, args, {
@@ -72,7 +73,9 @@ async function main() {
     child.on("exit", (code) => {
       if (!stopping && code !== 0) {
         console.error(
-          `${label} exited (${code}). Other services remain visible through /api/v1/status.`,
+          startupComplete
+            ? `${label} exited (${code}). Other services remain visible through /api/v1/status.`
+            : `${label} exited (${code}) during startup.`,
         );
       }
     });
@@ -93,26 +96,71 @@ async function main() {
     community: 4103,
     tutor: 4104,
   };
-  await Promise.all(
+  async function waitForHealth(url, child, maxAttempts = 80, label = url) {
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      if (child.exitCode !== null) {
+        console.error(`${label} exited before becoming ready (code ${child.exitCode}).`);
+        return false;
+      }
+      try {
+        if ((await fetch(url, { signal: AbortSignal.timeout(500) })).ok) {
+          return true;
+        }
+      } catch {}
+      await delay(250);
+    }
+    console.error(`${label} did not become ready in time.`);
+    return false;
+  }
+  const readiness = await Promise.all(
     domains.map(async (name) => {
       const child = start(["--import", "tsx", "scripts/service.ts", name], name);
-      for (let attempt = 0; attempt < 80; attempt++) {
-        if (child.exitCode !== null) break;
-        try {
-          if (
-            (
-              await fetch(`http://127.0.0.1:${ports[name]}/health/ready`, {
-                signal: AbortSignal.timeout(500),
-              })
-            ).ok
-          )
-            break;
-        } catch {}
-        await delay(250);
-      }
+      const ready = await waitForHealth(
+        `http://127.0.0.1:${ports[name]}/health/ready`,
+        child,
+        80,
+        name,
+      );
+      return { name, ready };
     }),
   );
-  start(["--import", "tsx", "scripts/service.ts", "gateway"], "gateway");
+  function shutdown(exitCode = 0) {
+    if (stopping) return;
+    stopping = true;
+    for (const child of children)
+      if (child.exitCode === null) child.kill("SIGTERM");
+    setTimeout(() => process.exit(exitCode), 1000).unref();
+  }
+  const failedDomains = readiness.filter((item) => !item.ready).map((item) => item.name);
+  if (failedDomains.includes("identity")) {
+    console.error(
+      "Refusing to start gateway/web because identity is unavailable (auth and /api/v1/me would return 503). Check identity logs above.",
+    );
+    process.exitCode = 1;
+    shutdown(1);
+    return;
+  }
+  if (failedDomains.length > 0) {
+    console.error(
+      `Warning: domain service(s) not ready: ${failedDomains.join(", ")}. Endpoints backed by them will return 503 until recovered.`,
+    );
+  }
+  const gatewayChild = start(["--import", "tsx", "scripts/service.ts", "gateway"], "gateway");
+  const gatewayReady = await waitForHealth(
+    "http://127.0.0.1:4100/health/live",
+    gatewayChild,
+    60,
+    "gateway",
+  );
+  if (!gatewayReady) {
+    console.error(
+      "Refusing to start web dev server because gateway is unavailable (/api proxy would return 503).",
+    );
+    process.exitCode = 1;
+    shutdown(1);
+    return;
+  }
+  startupComplete = true;
   if (
     existsSync("apps/web/vite.config.ts") &&
     !process.argv.includes("--no-web")
@@ -131,15 +179,8 @@ async function main() {
   console.log("Gateway: http://localhost:4100 — status: /api/v1/status");
   if (existsSync("apps/web/vite.config.ts"))
     console.log("Web: http://localhost:5173");
-  function shutdown() {
-    if (stopping) return;
-    stopping = true;
-    for (const child of children)
-      if (child.exitCode === null) child.kill("SIGTERM");
-    setTimeout(() => process.exit(0), 1000).unref();
-  }
-  process.on("SIGINT", shutdown);
-  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", () => shutdown(0));
+  process.on("SIGTERM", () => shutdown(0));
 }
 
 await main();

@@ -1,0 +1,90 @@
+{
+  "recordedAt": "2026-10-20T16:38:03.980Z",
+  "stage": "P10 source owned room store and actual Gateway/Identity/Community HTTP; no captured stream or recording transitions yet",
+  "nativeProof": ".data/task5-probes/p08-native-race-room-media-store-final-789354fa3e7c-exit.json",
+  "nativeExit": 0,
+  "passed": 1,
+  "durationMs": 4384.7296,
+  "nativeLogSha256": "b18877106419aae780c27093c785e5aa9ecf8dcc57c8cb458cec8d4869dca6a1",
+  "testSourceSha256": "25c1e9c04c8fa60bedb05d0d1b18168417eeb18a7e1db51f52095a3b4a624381",
+  "sourceBundleSha256": "71ea62c1fb98d0e2b06f904833afce115a86bc36c9dbf2dcd9e43a7063ba3a5e",
+  "runnerSha256": "adc04730847097db4f2ea084632295ca3d50d3504e3c07038afa3593c64d655e",
+  "migrations": [
+    {
+      "version": "community-media-room-001",
+      "checksum": "4275d058dc63dcc693ea86f954693151625539955e748c77a737fed5178501ca"
+    }
+  ],
+  "migrationsFrozenAfterNativeFixtures": true,
+  "mainMediaAndObservation004NotInstalled": true,
+  "actualRedToGreen": [
+    "Missing real Community room media factory: native assertion failed before implementation, then passed"
+  ],
+  "earlierProofs": [
+    ".data/task5-probes/p08-native-race-room-media-native-red-63cb9b83a7bc-exit.json",
+    ".data/task5-probes/p08-native-race-room-media-lock-expiry-9b5155261026-exit.json"
+  ],
+  "verified": [
+    "Actual Community enqueue/ready binds the store to active owned matches; foreign admin404, offered/expired rooms refused, restrictions and blocks checked",
+    "Two concurrent own epochs have one winner; peer lease independent; actual Identity session ID bound to epoch; historical epochs cannot revive; maximum16epochs",
+    "15second DB lease clamps to actual parent deadline; heartbeat preserves consent revision, replacement/close increments it",
+    "Actual independent transaction holds room row lock beyond match deadline; pg_stat_activity confirms wait before expiry; after-lock DB clock refuses late claim",
+    "Directed offer/ICE reads only current recipient and peer epochs, page32; strict cursor/UUID/data validation; no self-echo or stale peer routing",
+    "Concurrent exact request replay returns same receipt; canonical uppercase UUID and explicit null candidate replay; changed body conflicts; replay precedes128signal/8description quota",
+    "Expired raw payload removal preserves receipt/counters; new epoch alone resets per-epoch quota; no full SDP/candidate logs",
+    "Client Date2099 cannot change DB authority; exact actual historical2submissions/2ranking rows plus match and restrictions remain unchanged"
+  ],
+  "limits": [
+    "No authenticated room HTTP wiring, captured stream, RTCPeerConnection, recorder, consent transitions or UI is proved by this store",
+    "Raw cleanup is room-activity driven in32row pages; no dormant-data deletion SLA",
+    "Engineering limits are not measured production capacity",
+    "Main QA remains off; ordered P07-P08-P09-P10-P11 acceptance, physical devices and TURN/cross-network evidence remain pending"
+  ],
+  "n13Complete": false,
+  "httpFollowup": {
+    "recordedAt": "2026-10-20T16:41:21.636061+00:00",
+    "actualRedToGreen": "Native HTTP test first observed missing POST room media route404, then both native cases passed after route wiring",
+    "nativeProofs": [
+      {
+        "path": ".data/task5-probes/p08-native-race-room-media-http-first-f092d8cde20e-exit.json",
+        "nativeExit": 0,
+        "sourceBundleSha256": "c1671ecf03bf09693bbbb82b5d4fb6ffb3442ac73fe23b839ec5200af5c08a26",
+        "testSourceSha256": "d5cd74d38d13d3cb5b2c904650eac63e0f09cd728d0e13790e4a9cf8465d27b1",
+        "logSha256": "2f155026b869e6ac4d568f3ab39e5bd27d1090335ea745a74cc5604546fe86b6"
+      },
+      {
+        "path": ".data/task5-probes/p08-native-race-room-http-preferences-regression-b4166531d55d-exit.json",
+        "nativeExit": 0,
+        "sourceBundleSha256": "8088c143e70cfd88c5c6921def506f5a2e7e5a47c9be70fe9aa03d311b5ab545",
+        "testSourceSha256": "86783cf31815867a4f67634fb8370f6444633826083e506b6d3dd9f3eeee831a",
+        "logSha256": "79af5d566ea2a1de3f5463b7df92fa47069c24a58ba5b1651d9af0099961c5bd"
+      }
+    ],
+    "roomHttpAndStore": {
+      "passed": 2,
+      "durationMs": 5815.4496
+    },
+    "preferencesRegression": {
+      "passed": 2,
+      "durationMs": 2472.01
+    },
+    "sourceChecks": {
+      "passed": 7,
+      "durationMs": 1022.3797,
+      "typescript": "Backend/frontend and both explicit nativeMTS passed",
+      "pressureAssertions": "All five room endpoints share the held preference-read slots and return429/MEDIA_BUSY/Retry-After1/private-no-store; these assertions passed first run, no separate RED claimed"
+    },
+    "verified": [
+      "Actual registered accounts/current-session HTTP validation through Gateway, current own and peer epoch, directed offer receipt/read, exact replay and no self-echo",
+      "Foreign admin404; another actual login session cannot borrow existing epoch; logged-out cookie and old signed internal assertion both401",
+      "Strict body/query ownership and cursor limits; mismatched SDP type, string-valued ICE number, extra userId, UTF8 oversize400 and wire-body oversize413",
+      "Localized stale-peer409; idempotent close followed by denied reads; explicit paused flag503 even after room tables exist",
+      "Existing preference/server-day tests2/2 remain green; no main QA product service or migration activation"
+    ],
+    "limits": [
+      "128KiB full encoded JSON body plus independent64KiB SDP UTF8 limit; some heavily escaped but individually bounded SDP bodies may exceed full wire limit and are refused",
+      "Native HTTP does not establish native RTCPeerConnection, physical media permissions, actual recorder bytes or TURN/cross-network reachability",
+      "Optional family admission4total/2account remains separate from observation family; Identity/bodyparse precede domain admission"
+    ]
+  }
+}

@@ -22,7 +22,7 @@ export interface NaturalnessUpgrade {
 
 export interface RoleplayScenario {
   id: string;
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   level: string;
   title: Record<Locale, string>;
   partnerRole: Record<Locale, string>;
@@ -869,6 +869,117 @@ export const ROLEPLAY_SCENARIOS: readonly RoleplayScenario[] = [
           vi: "Dùng '买单' (tính tiền) hoặc '结账' khi gọi thanh toán tại nhà hàng.",
           en: "Use '买单' or '结账' to ask for the check in a restaurant.",
           zh: "结账时常用“买单”或“结账”。",
+        },
+      },
+    ],
+  },
+  {
+    id: "vi-cafe-order",
+    language: "vi",
+    level: "A1–A2",
+    title: {
+      vi: "Gọi cà phê sữa đá & phở tại quán",
+      en: "Ordering Iced Milk Coffee & Phở",
+      zh: "点冰奶咖啡与越南河粉",
+    },
+    partnerRole: {
+      vi: "Nhân viên quán cà phê Hà Nội",
+      en: "Hanoi Café & Eatery Staff",
+      zh: "河内咖啡馆店员",
+    },
+    openingLine: "Em chào anh chị ạ! Hôm nay anh chị muốn gọi đồ uống hay món gì ạ?",
+    objectives: [
+      {
+        id: "vi-obj-1",
+        label: {
+          vi: "Gọi một ly cà phê (hoặc phở)",
+          en: "Order a coffee (or phở)",
+          zh: "点一杯咖啡或一碗河粉",
+        },
+        keywords: ["cà phê", "ca phe", "phở", "pho", "sữa đá", "cho tôi", "cho mình"],
+        followUpPrompt: {
+          vi: "Dạ có ngay một ly cà phê sữa đá! Anh chị muốn ít đường hay ít đá không ạ?",
+          en: "One iced milk coffee coming right up! Would you like less sugar or less ice?",
+          zh: "好的，马上准备冰奶咖啡！您需要少糖还是少冰呢？",
+        },
+      },
+      {
+        id: "vi-obj-2",
+        label: {
+          vi: "Chỉnh độ ngọt / đá hoặc thêm món nhẹ",
+          en: "Customize sweetness/ice or add an item",
+          zh: "说明少糖/少冰或加点餐品",
+        },
+        keywords: ["ít đường", "it duong", "ít đá", "it da", "bớt ngọt", "thêm", "không đường"],
+        followUpPrompt: {
+          vi: "Dạ em ghi chú ít đường rồi ạ. Tổng của anh chị hết 45.000 đồng, mình trả tiền mặt hay chuyển khoản ạ?",
+          en: "Noted less sugar! Your total is 45,000 VND. Cash or QR bank transfer?",
+          zh: "已为您备注少糖！一共四万五千越南盾，您付现金还是扫码转账？",
+        },
+      },
+      {
+        id: "vi-obj-3",
+        label: {
+          vi: "Hỏi tính tiền & cảm ơn lịch sự",
+          en: "Confirm payment method & thank staff",
+          zh: "确认付款方式并礼貌致谢",
+        },
+        keywords: ["tính tiền", "tinh tien", "chuyển khoản", "tiền mặt", "cảm ơn", "cam on"],
+        followUpPrompt: {
+          vi: "Dạ em cảm ơn anh chị nhiều ạ! Chúc anh chị một ngày tốt lành!",
+          en: "Thank you so much! Have a wonderful day!",
+          zh: "非常感谢！祝您今天愉快！",
+        },
+      },
+    ],
+    rescueChips: [
+      {
+        level: "starter",
+        text: "Cho mình một ly cà phê sữa đá nhé.",
+        hint: {
+          vi: "Gọi 1 ly cà phê sữa đá",
+          en: "Ask for one iced milk coffee",
+          zh: "点一杯冰奶咖啡",
+        },
+      },
+      {
+        level: "fluent",
+        text: "Làm giúp mình ít đường, ít đá nha. Mình chuyển khoản được không?",
+        hint: {
+          vi: "Giảm đường/đá & hỏi chuyển khoản",
+          en: "Less sugar/ice & ask for transfer",
+          zh: "要求少糖少冰并询问转账",
+        },
+      },
+      {
+        level: "fluent",
+        text: "Tính tiền giúp mình nhé, cảm ơn bạn nhiều!",
+        hint: {
+          vi: "Yêu cầu tính tiền & cảm ơn",
+          en: "Ask for the bill & thank staff",
+          zh: "请求结账并礼貌致谢",
+        },
+      },
+    ],
+    naturalnessUpgrades: [
+      {
+        patternSource: "tôi muốn mua cà phê|đưa tôi cà phê",
+        learnerExample: "Tôi muốn mua cà phê",
+        nativeAlternative: "Cho mình gọi một ly cà phê sữa đá nhé ạ!",
+        explanation: {
+          vi: "Tại quán ăn Việt Nam, dùng 'Cho mình/em một...' kèm 'nhé/ạ' nghe tự nhiên và thân thiện hơn 'muốn mua'.",
+          en: "At Vietnamese cafés, 'Cho mình một... nhé' sounds much warmer and more natural than literally saying 'I want to buy'.",
+          zh: "在越南咖啡馆点单用“Cho mình một... nhé”比直译“我想买”更自然亲切。",
+        },
+      },
+      {
+        patternSource: "bao nhiêu tiền cái này",
+        learnerExample: "Bao nhiêu tiền cái này?",
+        nativeAlternative: "Tính tiền giúp mình với ạ, tổng hết bao nhiêu thế bạn?",
+        explanation: {
+          vi: "Dùng 'Tính tiền giúp mình' khi chuẩn bị thanh toán thay vì hỏi trống không.",
+          en: "Use 'Tính tiền giúp mình với ạ' politely when asking for the bill.",
+          zh: "结账时用“Tính tiền giúp mình với ạ”更加礼貌地道。",
         },
       },
     ],

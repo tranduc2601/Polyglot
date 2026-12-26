@@ -13,9 +13,11 @@ export interface AudioAlignment {
   tokens: AudioToken[];
 }
 
+export type AudioLanguage = "en" | "zh" | "vi";
+
 export interface AudioAsset {
   id: string;
-  language: "en" | "zh";
+  language: AudioLanguage;
   text: string;
   src: string;
   contentHash: string;
@@ -111,7 +113,7 @@ export function findAudioSample(
   const data = manifest as { schemaVersion?: unknown; assets?: unknown };
   if (data.schemaVersion !== 1 || !Array.isArray(data.assets)) return null;
   const language = locale.toLowerCase().split("-")[0];
-  if (language !== "zh" && language !== "en") return null;
+  if (language !== "zh" && language !== "en" && language !== "vi") return null;
   const expectedText = text.normalize("NFC").trim();
   const sample = data.assets.find((item: unknown) => {
     if (!item || typeof item !== "object") return false;

@@ -1,0 +1,7 @@
+# Blue-Green Nginx upstream template rendered by scripts/deploy/blue-green-switch.mjs
+upstream gateway_pool {
+  least_conn;
+  server ${ACTIVE_HOST}:${ACTIVE_PORT} max_fails=3 fail_timeout=15s;
+  server ${STANDBY_HOST}:${STANDBY_PORT} backup;
+  keepalive 32;
+}

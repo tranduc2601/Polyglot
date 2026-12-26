@@ -1,4 +1,5 @@
-export type SrsRating = "again" | "hard" | "good";
+export type SrsRating = "again" | "hard" | "good" | "easy";
+export type SrsCardState = "active" | "buried" | "suspended";
 export interface SrsCard {
   itemId: string;
   courseId: string;
@@ -14,6 +15,10 @@ export interface SrsCard {
   dueAt: string;
   reviewCount: number;
   algorithm: "fsrs-lite-v1";
+  state?: SrsCardState;
+  buriedUntil?: string | null;
+  lapseCount?: number;
+  isLeech?: boolean;
 }
 export interface SrsDeck {
   serverTime: string;
@@ -25,6 +30,8 @@ export interface SrsDeck {
   deferredCount?: number;
   dailyCap?: number;
   profileCalibrated?: boolean;
+  canUndo?: boolean;
+  leechCount?: number;
 }
 export interface SrsReview {
   itemId: string;

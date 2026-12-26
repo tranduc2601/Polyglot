@@ -1,0 +1,21 @@
+{
+  "checkedAt": "2026-10-20T15:28:32.014460+00:00",
+  "scope": "Supported UI runtime connectivity only; no app input, permission change or device acceptance",
+  "browserBootstrap": {
+    "path": "openai-bundled/browser/26.623.141536/scripts/browser-client.mjs",
+    "actualError": "privileged native pipe bridge is not available; browser-client is not trusted"
+  },
+  "windowsBootstrap": {
+    "path": "openai-bundled/computer-use/26.623.141536/scripts/computer-use-client.mjs",
+    "actualError": "Windows Computer Use Sky runtime is unavailable"
+  },
+  "scriptsRead": "Both installed skills read in full with missing truncated section recovered before UI attempts",
+  "fallbackInputAttempted": false,
+  "userSetupRequested": false,
+  "boundaries": [
+    "No physical Escape/minimize, graphical permission dialog or OS IME test was executed",
+    "No unsupported SendKeys, raw helper protocol, direct Sky import or foreground automation fallback was used",
+    "Existing installed-Chrome Playwright fixtures remain their separate controlled component proof",
+    "No repeat extension/open-app setup requests after the same known connection failures"
+  ]
+}

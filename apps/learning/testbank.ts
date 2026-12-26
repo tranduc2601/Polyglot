@@ -1,8 +1,14 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, runRead, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { withTransaction } from "../../packages/runtime/concurrency.js";
 import { objectSchema, principalOf } from "../../packages/runtime/http.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
+import {
+  executeExternalIdempotent,
+  migrateIdempotencyStore,
+  optionalIdempotencyKey,
+} from "../../packages/runtime/idempotency.js";
 import { withoutInlineAnswer } from "../../packages/contracts/testbank-privacy.mjs";
 import type {
   IssueMockExam,
@@ -22,6 +28,7 @@ import {
 import {activeMockQuestions,gradedMockQuestions,visibleMockAnswers,mergeMockAnswers} from './mock-adaptive.js';
 import { evaluateMockSubjective } from "./mock-subjective-rubric.js";
 import { migrateStreaks, recordStreakActivity } from "./streak.js";
+import { isInternalCorpusEnabled } from "./vault.js";
 
 type Row = {
   progressStage?:number;
@@ -44,6 +51,8 @@ const iso = (date: Date | string) =>
   date instanceof Date ? date.toISOString() : new Date(date).toISOString();
 const invalid = () =>
   new AppError(400, "INVALID_INPUT", "Câu trả lời không hợp lệ.");
+const mockExamUnavailable = () =>
+  new AppError(503, "MOCK_EXAM_UNAVAILABLE", "Ngân hàng đề chưa sẵn sàng.");
 const publicQuestion = (
   question: CompiledTestbankForm["questions"][number],
 ): MockExamQuestion => ({
@@ -138,7 +147,9 @@ function validateAnswers(
 export async function createMockExamRepository(
   db: Database,
   store = createTestbankStore(),
+  options: { enabled?: boolean } = {},
 ) {
+  const isCorpusEnabled = () => options.enabled ?? isInternalCorpusEnabled();
   await migrateStreaks(db);
   await db.migrate(
     "learning-mock-exams-001",
@@ -160,6 +171,16 @@ export async function createMockExamRepository(
     "learning-mock-indexes-v5c-001",
     "CREATE INDEX IF NOT EXISTS mock_attempts_open_expiry_idx ON learning_mock_attempts(user_id, expires_at) WHERE result IS NULL;",
   );
+  await db.migrate(
+    "learning-mock-perf-001",
+    `
+    CREATE INDEX IF NOT EXISTS learning_mock_attempts_submitted_idx ON learning_mock_attempts(user_id, submitted_at DESC) WHERE submitted_at IS NOT NULL AND result IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS mock_attempt_owner_desc_idx ON learning_mock_attempts(user_id, created_at DESC, id DESC);
+    CREATE INDEX IF NOT EXISTS mock_attempts_open_source_hash_idx ON learning_mock_attempts(user_id, (content->>'sourceHash'), expires_at) WHERE submitted_at IS NULL AND result IS NULL;
+    CREATE INDEX IF NOT EXISTS learning_mock_issue_commands_created_idx ON learning_mock_issue_commands(created_at);
+    `,
+  );
+  await migrateIdempotencyStore(db);
   async function hydrate(tx:SqlClient,row:Row){
     if(row.content.adaptive){const state=(await tx.query<{stage:number}>('SELECT stage FROM learning_mock_progress WHERE attempt_id=$1',[row.id])).rows[0];if(!state)throw new AppError(503,'MOCK_EXAM_UNAVAILABLE','Missing adaptive state');row.progressStage=state.stage;}
     return row;
@@ -173,7 +194,7 @@ export async function createMockExamRepository(
   async function owned(tx: SqlClient, p: Principal, id: string) {
     const row = (
       await tx.query<Row>(
-        "SELECT * FROM learning_mock_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
+        "SELECT id, user_id, form_id, form_revision, content, answers, answer_revision, expires_at, result, submitted_hash FROM learning_mock_attempts WHERE id=$1 AND user_id=$2 FOR UPDATE",
         [id, p.userId],
       )
     ).rows[0];
@@ -243,9 +264,16 @@ export async function createMockExamRepository(
       await finish(tx, row, row.answers, "deadline", now);
   }
   return {
-    search: store.search,
-    summary: store.summary,
+    async search(query?: MockExamQuery) {
+      if (!isCorpusEnabled()) throw mockExamUnavailable();
+      return store.search(query);
+    },
+    async summary(id: string) {
+      if (!isCorpusEnabled()) throw mockExamUnavailable();
+      return store.summary(id);
+    },
     async issue(p: Principal, formId: string, command: IssueMockExam) {
+      if (!isCorpusEnabled()) throw mockExamUnavailable();
       const hasPrevious = (
         await db.query(
           "SELECT 1 FROM learning_mock_issue_commands WHERE user_id=$1 AND request_id=$2",
@@ -265,11 +293,7 @@ export async function createMockExamRepository(
           ? await store.get(formId, command.revision)
           : undefined;
       return db.transaction(async (tx) => {
-        if (db.mode === "postgres")
-          await tx.query(
-            "SELECT pg_advisory_xact_lock(hashtextextended($1,0))",
-            ["mock-issue:" + p.userId],
-          );
+        await advisoryLock(tx, db.mode, "mock-issue:" + p.userId);
         const hash = digest({ formId, revision: command.revision });
         const previous = (
           await tx.query<{ input_hash: string; attempt_id: string }>(
@@ -291,7 +315,7 @@ export async function createMockExamRepository(
         }
         const active = (
           await tx.query<Row>(
-            "SELECT * FROM learning_mock_attempts WHERE user_id=$1 AND form_id=$2 AND result IS NULL FOR UPDATE",
+            "SELECT id, user_id, form_id, form_revision, content, answers, answer_revision, expires_at, result, submitted_hash FROM learning_mock_attempts WHERE user_id=$1 AND form_id=$2 AND result IS NULL FOR UPDATE",
             [p.userId, formId],
           )
         ).rows[0];
@@ -362,8 +386,11 @@ export async function createMockExamRepository(
     },
     async attempt(p: Principal, id: string) {
       const readRow = (
-        await db.query<Row & { progress_stage: number | null }>(
-          `SELECT a.*, pr.stage AS progress_stage
+        await runRead<
+          Row & { progress_stage: number | null; server_now: Date | string }
+        >(
+          db,
+          `SELECT a.id, a.user_id, a.form_id, a.form_revision, a.content, a.answers, a.answer_revision, a.expires_at, a.result, a.submitted_hash, pr.stage AS progress_stage, clock_timestamp() AS server_now
            FROM learning_mock_attempts a
            LEFT JOIN learning_mock_progress pr ON pr.attempt_id=a.id
            WHERE a.id=$1 AND a.user_id=$2`,
@@ -381,10 +408,10 @@ export async function createMockExamRepository(
           throw new AppError(503, "MOCK_EXAM_UNAVAILABLE", "Missing adaptive state");
         readRow.progressStage = readRow.progress_stage;
       }
-      const readNow = new Date(
-        (await db.query<{ value: Date }>("SELECT clock_timestamp() AS value"))
-          .rows[0]!.value,
-      );
+      const readNow =
+        readRow.server_now instanceof Date
+          ? readRow.server_now
+          : new Date(readRow.server_now);
       if (!readRow.result && Date.parse(iso(readRow.expires_at)) <= readNow.getTime()) {
         return db.transaction(async (tx) => {
           const row = await owned(tx, p, id),
@@ -457,9 +484,11 @@ export async function createMockExamRepository(
       );
     },
     async submit(p: Principal, id: string, command: SubmitMockExam) {
-      return db.transaction(async (tx) => {
-        const row = await owned(tx, p, id),
-          now = await clock(tx);
+      return withTransaction(
+        db,
+        async (tx) => {
+          const row = await owned(tx, p, id),
+            now = await clock(tx);
         await expire(tx, row, now);
         if(row.content.adaptive){if(row.result)return row.result;throw new AppError(409,'MOCK_STAGE_CONFLICT','Complete the active stage using advance.');}
         if (row.result) {
@@ -484,8 +513,10 @@ export async function createMockExamRepository(
             "MOCK_ANSWER_CONFLICT",
             "Bản trả lời đã thay đổi.",
           );
-        return finish(tx, row, command.answers, "submitted", now, p);
-      });
+          return finish(tx, row, command.answers, "submitted", now, p);
+        },
+        { lockKeys: [`mock-submit:${p.userId}:${id}`] },
+      );
     },
     async advance(p:Principal,id:string,command:AdvanceMockStage){
       return db.transaction(async tx=>{
@@ -509,20 +540,70 @@ export async function createMockExamRepository(
       });
     },
     async history(p: Principal, page = 1, pageSize = 20) {
-      const total = Number(
-        (
-          await db.query<{ n: string }>(
-            "SELECT count(*)::text AS n FROM learning_mock_attempts WHERE user_id=$1",
-            [p.userId],
-          )
-        ).rows[0]!.n,
-      );
-      const rows = (
-        await db.query<Row>(
-          "SELECT id,form_id,form_revision,(content-'solutionMarkdown') AS content,expires_at,result FROM learning_mock_attempts WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT $2 OFFSET $3",
+      if (
+        !Number.isInteger(page) ||
+        page < 1 ||
+        page > 200 ||
+        !Number.isInteger(pageSize) ||
+        pageSize < 1 ||
+        pageSize > 50
+      )
+        throw invalid();
+      type HistoryRow = {
+        id: string;
+        form_id: string;
+        form_revision: string;
+        content: Parameters<typeof mockExamSummary>[0];
+        expires_at: Date | string;
+        result: Pick<MockExamResult, "score" | "correct" | "total" | "reason"> | null;
+      };
+      const [totalRow, rows] = await Promise.all([
+        runRead<{ n: string }>(
+          db,
+          "SELECT count(*)::text AS n FROM learning_mock_attempts WHERE user_id=$1",
+          [p.userId],
+        ).then((r) => r.rows[0]!),
+        runRead<HistoryRow>(
+          db,
+          `SELECT id,form_id,form_revision,
+             ((content - 'questions' - 'passages' - 'subjectiveTasks' - 'solutionMarkdown') || jsonb_build_object(
+               'questionCount', CASE
+                 WHEN jsonb_typeof(content->'questions') = 'array' THEN jsonb_array_length(content->'questions')
+                 WHEN (content->>'questionCount') ~ '^[0-9]+$' THEN (content->>'questionCount')::int
+                 ELSE 0
+               END,
+               'subjectiveTaskCount', CASE
+                 WHEN jsonb_typeof(content->'subjectiveTasks') = 'array' THEN jsonb_array_length(content->'subjectiveTasks')
+                 WHEN (content->>'subjectiveTaskCount') ~ '^[0-9]+$' THEN (content->>'subjectiveTaskCount')::int
+                 ELSE 0
+               END,
+               'passageKinds', COALESCE(
+                 (SELECT jsonb_agg(kind ORDER BY first_ord)
+                  FROM (
+                    SELECT p->>'kind' AS kind, min(ord) AS first_ord
+                    FROM jsonb_array_elements(CASE WHEN jsonb_typeof(content->'passages') = 'array' THEN content->'passages' ELSE '[]'::jsonb END) WITH ORDINALITY AS t(p, ord)
+                    WHERE jsonb_typeof(p) = 'object' AND p ? 'kind'
+                    GROUP BY p->>'kind'
+                  ) s),
+                 CASE WHEN jsonb_typeof(content->'passageKinds') = 'array' THEN content->'passageKinds' ELSE NULL END,
+                 '[]'::jsonb
+               )
+             )) AS content,
+             expires_at,
+             CASE WHEN result IS NULL THEN NULL ELSE jsonb_build_object(
+               'score', result->'score',
+               'correct', result->'correct',
+               'total', result->'total',
+               'reason', result->'reason'
+             ) END AS result
+           FROM learning_mock_attempts
+           WHERE user_id=$1
+           ORDER BY created_at DESC,id DESC
+           LIMIT $2 OFFSET $3`,
           [p.userId, pageSize, (page - 1) * pageSize],
-        )
-      ).rows;
+        ).then((r) => r.rows),
+      ]);
+      const total = Number(totalRow.n);
       return {
         items: rows.map((row) => ({
           id: row.id,
@@ -550,11 +631,12 @@ export async function registerTestbankRoutes(
   app: FastifyInstance,
   db: Database,
   secret: string,
-  options: { root?: string; errataPath?: string | null } = {},
+  options: { root?: string; errataPath?: string | null; enabled?: boolean } = {},
 ) {
   const repository = await createMockExamRepository(
     db,
     createTestbankStore(options),
+    { enabled: options.enabled },
   );
   app.addHook("onSend", async (request, reply, payload) => {
     if (/^\/v1\/mock-(?:exams|attempts)(?:[/?]|$)/.test(request.url))
@@ -567,6 +649,10 @@ export async function registerTestbankRoutes(
     attemptParams = objectSchema({ id: { type: "string", format: "uuid" } });
   const paging = {
     page: { type: "integer", minimum: 1, maximum: 100000 },
+    pageSize: { type: "integer", minimum: 1, maximum: 50 },
+  };
+  const attemptPaging = {
+    page: { type: "integer", minimum: 1, maximum: 200 },
     pageSize: { type: "integer", minimum: 1, maximum: 50 },
   };
   const answers = {
@@ -648,7 +734,11 @@ export async function registerTestbankRoutes(
   );
   app.get<{ Querystring: { page?: number; pageSize?: number } }>(
     "/v1/mock-attempts",
-    { schema: { querystring: objectSchema(paging, []) } },
+    {
+      schema: {
+        querystring: objectSchema(attemptPaging, []),
+      },
+    },
     async (request) => ({
       data: await repository.history(
         principalOf(request, secret),
@@ -689,13 +779,35 @@ export async function registerTestbankRoutes(
         body: objectSchema({ ...draft, requestId }),
       },
     },
-    async (request) => ({
-      data: await repository.submit(
-        principalOf(request, secret),
-        request.params.id,
-        request.body,
-      ),
-    }),
+    async (request, reply) => {
+      const principal = principalOf(request, secret);
+      const idempotencyKey = optionalIdempotencyKey(request.headers["idempotency-key"]);
+      if (idempotencyKey) {
+        const res = await executeExternalIdempotent(
+          db,
+          {
+            userId: principal.userId,
+            scope: "POST:/v1/mock-attempts/:id/submit",
+            key: idempotencyKey,
+            payload: {
+              id: request.params.id,
+              answers: request.body.answers,
+              expectedRevision: request.body.expectedRevision,
+            },
+          },
+          () => repository.submit(principal, request.params.id, request.body),
+        );
+        if (res.replayed) reply.header("x-idempotent-replay", "true");
+        return { data: res.body };
+      }
+      return {
+        data: await repository.submit(
+          principal,
+          request.params.id,
+          request.body,
+        ),
+      };
+    },
   );
   app.post<{Params:{id:string};Body:AdvanceMockStage}>('/v1/mock-attempts/:id/advance',{schema:{params:attemptParams,body:objectSchema({requestId,expectedStage:{type:'integer',minimum:1,maximum:3},expectedRevision:draft.expectedRevision})}},async request=>({data:await repository.advance(principalOf(request,secret),request.params.id,request.body)}));
 }

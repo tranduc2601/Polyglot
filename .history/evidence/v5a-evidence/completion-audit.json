@@ -1,0 +1,130 @@
+{
+  "status": "VERIFIED_LOCAL",
+  "verifiedAt": "2026-10-28T13:00:53.725673+00:00",
+  "objectiveSha256": "6cc075d63cd08cbc36155e20ab4c085b67e3451810d205c8dcdfdbfaa01c7c03",
+  "baselineCommit": "26fbd19ba608daeb67deb0977189eb29e27d7e1b",
+  "tests": {
+    "tests": 756,
+    "pass": 756,
+    "fail": 0,
+    "cancelled": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "unit": {
+    "receipt": "check-20261028T124404Z-1793191444014133100.json",
+    "startedAt": "20261028T124404Z",
+    "args": [
+      "--all-tests"
+    ],
+    "exitCode": 0,
+    "sourceStable": true,
+    "terminatedByParent": false,
+    "toolchain": {
+      "fastify": "5.12.5",
+      "tsx": "4.23.15",
+      "typescript": "7.0.2",
+      "vite": "8.3.2",
+      "@electric-sql/pglite": "0.5.8",
+      "pg": "8.23.1"
+    }
+  },
+  "typecheck": {
+    "receipt": "check-20261028T124342Z-1793191422796079800.json",
+    "startedAt": "20261028T124342Z",
+    "args": [
+      "--typecheck"
+    ],
+    "exitCode": 0,
+    "sourceStable": true,
+    "terminatedByParent": false,
+    "toolchain": {
+      "fastify": "5.12.5",
+      "tsx": "4.23.15",
+      "typescript": "7.0.2",
+      "vite": "8.3.2",
+      "@electric-sql/pglite": "0.5.8",
+      "pg": "8.23.1"
+    }
+  },
+  "build": {
+    "receipt": "check-20261028T122311Z-1793190191589635500.json",
+    "startedAt": "20261028T122311Z",
+    "args": [
+      "--build"
+    ],
+    "exitCode": 0,
+    "sourceStable": true,
+    "terminatedByParent": false,
+    "toolchain": {
+      "fastify": "5.12.5",
+      "tsx": "4.23.15",
+      "typescript": "7.0.2",
+      "vite": "8.3.2",
+      "@electric-sql/pglite": "0.5.8",
+      "pg": "8.23.1"
+    }
+  },
+  "buildNonBuildInputDelta": [
+    "apps/community/anti-churn.ts"
+  ],
+  "nativePostgreSQL": {
+    "version": "18-alpine",
+    "originalTwoSkipsActuallyExecuted": true,
+    "isolatedTestFiles": 3,
+    "separateTargetedPass": "check-20261028T115427Z-1793188467764727300.json"
+  },
+  "guards": {
+    "sourceDrift": [],
+    "assetFiles": 19175,
+    "assetDrift": [],
+    "extraPublicAssets": [],
+    "dataSnapshotFiles": 16853,
+    "dataDrift": [],
+    "dataManifestSha256": "60f205382f9e663680f2b6efcd64229f1889b7f619b3e3d64b214df6d7caa9e8"
+  },
+  "bridgeAPrefixSha256": "ed7f6646401a6d556c19d7bccba11e98fb40e319386d531f2c5aa43cb59c1b19",
+  "sourceManifestSha256": "484e49627e5f5ce7f5473a15f977993417a783c86d0f3c6349c984a380a81899",
+  "assetManifestSha256": "f0053678b129eaa8a6e5a2aa4b968193e707571e406beaf43dcb05a65c811c12",
+  "reviewDeltaPaths": [
+    "apps/community/anti-churn.ts",
+    "apps/gateway/app.ts",
+    "apps/learning/testbank.ts",
+    "tests/gateway-shield.test.ts",
+    "tests/mock-exam.test.ts",
+    "tests/streak-timezone.test.ts"
+  ],
+  "review": {
+    "completedFreshReviewers": 1,
+    "importantFindings": 2,
+    "parentReproducedFailedAssertions": 4,
+    "focusedGreen": "22/22,0fail,0skip",
+    "parentCompatibilityRegressions": 1,
+    "compatibilityTest": "review: offer leave and repeated no-ready expiry preserve innocent priority and enforce cooldown",
+    "deferredFindings": []
+  },
+  "sandbox": {
+    "network": "none or only disposable native-PG shared loopback",
+    "environment": "empty then explicit safe allowlist",
+    "inputAndToolchainAndRoot": "read-only",
+    "writes": "disposable scratch only",
+    "cpu": 2,
+    "memoryGiB": 3,
+    "buildMemoryGiB": 7,
+    "pids": 128,
+    "nofile": 1024,
+    "maxFileBytes": 268435456,
+    "scratchGiB": 2,
+    "buildScratchMiB": 6500,
+    "wallSeconds": 1800,
+    "childReaper": "Docker init",
+    "testRuntimeFlag": "--no-wasm-code-gc"
+  },
+  "limits": [
+    "Physical camera/peer-track cessation timing and real GPU/audio devices were not certified",
+    "Per-process Gateway quotas do not certify distributed or volumetric network protection",
+    "Tests use --no-wasm-code-gc to avoid the observed upstream Linux Node24 WebAssembly code-GC crash; the runtime bug itself is not fixed",
+    "No learner database/runtime update, public deployment, provider activation, merge or push was performed",
+    "Existing external linguistic/calibration/publication gates remain open"
+  ]
+}

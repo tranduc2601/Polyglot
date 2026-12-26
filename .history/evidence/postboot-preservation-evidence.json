@@ -1,0 +1,31 @@
+{
+  "recordedAt": "2026-10-20T14:57:01.218244Z",
+  "scope": "Read-only Learning QA recovery verification against the previous canonical publication snapshot; not final P07 pre-seed preservation acceptance",
+  "proof": ".data/task5-probes/p07-postboot-readonly-preservation.json",
+  "priorSnapshot": ".data/task5-probes/p07-canonical-preservation-after-1792460324632.json",
+  "currentSnapshot": ".data/task5-probes/p07-canonical-preservation-before-1792508201120.json",
+  "sameDatabaseNameAndOid": true,
+  "postmasterChangedFrom": 18908,
+  "postmasterChangedTo": 19136,
+  "startupChanged": true,
+  "tablesCompared": 22,
+  "allTableRowDigestMultisetsExactlyEqual": true,
+  "preservedCounts": {
+    "enrollments": 760,
+    "learning_attempts": 951,
+    "learning_results": 703,
+    "lessons": 468,
+    "lesson_revisions": 856,
+    "daily_credits": 78,
+    "curriculum_releases": 46,
+    "curriculum_release_lessons": 783,
+    "schema_migrations": 12
+  },
+  "limitations": [
+    "Hashes compare full rows, including repeated-row multiplicities; this is stronger than count equality but not a proof about unexamined databases",
+    "Only Learning QA was compared against an independently recorded pre-reboot OID and row baseline; no such claim is made for the other three QA databases",
+    "No Learning service constructor, seed, migration, publication, grade, account or history write ran for this comparison",
+    "Fresh full backups and another22table baseline are still required after full audio exits0 and before the canonical seed and explicit publication",
+    "Audio7 remains active and the public manifest unchanged; P07/P08/P09 acceptance remains pending"
+  ]
+}

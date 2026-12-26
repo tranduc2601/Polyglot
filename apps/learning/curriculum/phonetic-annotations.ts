@@ -1,4 +1,4 @@
-import type { ContentLesson } from "../content.js";
+import type { ContentLesson } from "../content-types.js";
 import { phoneticSpans } from "../../../packages/contracts/learning-unit.js";
 import {
   phoneticSourceRevision,
@@ -9,6 +9,7 @@ import { chinesePhonetics } from "./chinese-phonetics.js";
 
 export function withPhoneticAnnotations(lesson: ContentLesson): ContentLesson {
   if (!lesson.unit) return lesson;
+  if (lesson.audioLocale.startsWith("vi")) return lesson;
   if (!validPhoneticAnnotations(lesson.unit, lesson.audioLocale))
     throw new Error(`Invalid authored phonetic annotations for ${lesson.id}`);
   if (

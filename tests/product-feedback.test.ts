@@ -35,7 +35,7 @@ async function fixture(name: string, failCommit = () => false) {
     const inspected = await app.inject({
       method: "POST",
       url: "/v1/auth/session",
-      headers: { "x-internal-key": secret },
+      headers: { "x-internal-key": secret, "x-service-name": "gateway" },
       payload: { token: sessionToken },
     });
     return {
@@ -261,6 +261,11 @@ test("feedback quotas use server time, count new requests only, paginate by owne
       (await f.app.inject({ url: "/v1/feedback", headers: a.headers })).json()
         .data.items.length,
       0,
+    );
+    const c = await f.account();
+    assert.equal(
+      (await send({ ...input, requestId: randomUUID() }, c.headers)).statusCode,
+      201,
     );
     assert.equal(
       (

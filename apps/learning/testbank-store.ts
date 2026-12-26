@@ -2,30 +2,19 @@ import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import {validMockAdaptive} from './mock-adaptive.js';
+import {
+  validMockAdaptive,
+  type CompiledTestbankForm,
+} from "./mock-adaptive.js";
 import { AppError } from "../../packages/runtime/security.js";
+import { BoundedLruCache } from "../../packages/runtime/runtime-safety.js";
 import type {
-  MockExamQuestion,
   MockExamSummary,
-  MockExamTask,
-  MockExamPassage,
   MockExamQuery,
   MockExamPage,
 } from "../../packages/contracts/testbank.js";
 
-export interface CompiledTestbankForm extends Omit<
-  MockExamSummary,
-  "questionCount" | "subjectiveTaskCount" | "warningCodes" | "passageKinds"
-> {
-  questions: (MockExamQuestion & {
-    correctOption: string;
-    rationale: string | null;
-  })[];
-  passages: MockExamPassage[];
-  subjectiveTasks: MockExamTask[];
-  solutionMarkdown: string;
-  issues: { code: string; line?: number; question?: string }[];
-}
+export type { CompiledTestbankForm } from "./mock-adaptive.js";
 type Entry = Omit<MockExamSummary, "warningCodes"> & {
   contentSha256: string;
   issues: { code: string }[];
@@ -80,7 +69,13 @@ export function mockExamSummary(
       "passages" in form
         ? [...new Set(form.passages.map((passage) => passage.kind))]
         : form.passageKinds,
-    warningCodes: [...new Set(form.issues.map((issue) => issue.code))],
+    warningCodes: [
+      ...new Set(
+        (Array.isArray(form.issues) ? form.issues : []).map(
+          (issue) => issue.code,
+        ),
+      ),
+    ],
     provenance: form.provenance,
   };
 }
@@ -130,11 +125,26 @@ export function createTestbankStore({
 }: { root?: string; errataPath?: string | null } = {}) {
   let pending: Promise<IndexedCatalog> | undefined;
   let pendingErrata: Promise<TestbankErrataOverlay | null> | undefined;
+  let lastErrataSig: string | undefined;
 
-  const formCache = new Map<string, CompiledTestbankForm>();
+  const formCache = new BoundedLruCache<string, CompiledTestbankForm>({
+    maxEntries: 48,
+  });
 
   async function errata(): Promise<TestbankErrataOverlay | null> {
     if (!errataPath) return null;
+    try {
+      const info = await stat(errataPath);
+      const sig = `${info.mtimeMs}:${info.size}`;
+      if (sig !== lastErrataSig) {
+        lastErrataSig = sig;
+        pendingErrata = undefined;
+      }
+    } catch {
+      lastErrataSig = undefined;
+      pendingErrata = undefined;
+      return null;
+    }
     pendingErrata ??= readFile(errataPath, "utf8")
       .then((text) => {
         const parsed = JSON.parse(text) as TestbankErrataOverlay;
@@ -253,8 +263,6 @@ export function createTestbankStore({
       const cacheKey = `${item.id}:${item.revision}`;
       let form = formCache.get(cacheKey);
       if (form) {
-        formCache.delete(cacheKey);
-        formCache.set(cacheKey, form);
         return applyTestbankErrata(form, await errata());
       }
       try {
@@ -282,16 +290,15 @@ export function createTestbankStore({
           )
         )
           throw unavailable();
-        if (formCache.size >= 48) {
-          const oldest = formCache.keys().next().value;
-          if (oldest !== undefined) formCache.delete(oldest);
-        }
         formCache.set(cacheKey, form);
         return applyTestbankErrata(form, await errata());
       } catch (error) {
         if (error instanceof AppError) throw error;
         throw unavailable();
       }
+    },
+    formCacheStats() {
+      return formCache.stats();
     },
   };
 }

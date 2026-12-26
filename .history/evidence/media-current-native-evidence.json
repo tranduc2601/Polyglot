@@ -1,0 +1,165 @@
+{
+  "verifiedAt": "2026-10-22T20:24:08.571212+00:00",
+  "status": "Independent P10 backend and source-bound isolated two-account media integration verified; canonical rollout and physical/TURN/current-user-FE acceptance pending",
+  "codeBaseline": "508c5b17a087f3cfe0ed5b6d4606aa4641b3b5cf",
+  "testHarnessCandidate": "42a125ec0aaee35c690e5107b269ff98040d402c",
+  "mainHarnessFixCommits": [
+    "130848c7fb4bc4d52681be8d2ae23786289acc6c",
+    "bf681d6596eabec5027692d7d7e975bbadf8f1f2"
+  ],
+  "source": {
+    "passed": 12,
+    "failed": 0,
+    "skipped": 0,
+    "files": 4,
+    "receipt": ".data\\task5-probes\\p10-backend-source-exit.json"
+  },
+  "nativeFixtures": [
+    {
+      "kind": "preferences",
+      "passed": 2,
+      "proof": ".data\\task5-probes\\p10-native-media-preferences-07b634cb2d9b-exit.json",
+      "database": "coreqa_p08_race_07b634cb2d9b",
+      "testCase": "tests/native/media-preferences.mts",
+      "sourceHead": "508c5b17a087f3cfe0ed5b6d4606aa4641b3b5cf",
+      "testSourceSha256": "86783cf31815867a4f67634fb8370f6444633826083e506b6d3dd9f3eeee831a",
+      "sourceBundleSha256": "92fcfe7e31084d52051f71e10ecd2db62756f9bca3c18eaabe94e3d37f742f17",
+      "logSha256": "de38ed2b28344b6366ead26f28c003ec4920f587f560c1695cfc20d399d4a531"
+    },
+    {
+      "kind": "room",
+      "passed": 3,
+      "proof": ".data\\task5-probes\\p10-native-media-room-7be5c310fc7c-exit.json",
+      "database": "coreqa_p08_race_7be5c310fc7c",
+      "testCase": "tests/native/media-room.mts",
+      "sourceHead": "508c5b17a087f3cfe0ed5b6d4606aa4641b3b5cf",
+      "testSourceSha256": "bc48149cc0f127291f3f8fbb2ebb294a8ae3b856f09ac6bd255615ddabcd5b3f",
+      "sourceBundleSha256": "3089e0b47e4a72783a824605c9ba93cb5d4488a9fe92ed2f3f29c184a98d1cf1",
+      "logSha256": "0d4ecf6356ecd21e71f44a8da10aaa52121f003f54bfe5b5d46a87d78934462e"
+    },
+    {
+      "kind": "current-browser",
+      "passed": 1,
+      "proof": ".data\\task5-probes\\p10-native-media-current-browser-33f044d4c77e-exit.json",
+      "database": "coreqa_p08_race_33f044d4c77e",
+      "testCase": "tests/native/media-browser.mts",
+      "sourceHead": "42a125ec0aaee35c690e5107b269ff98040d402c",
+      "testSourceSha256": "6643718608560b8481e7c63583e74a83290ff4f58eebfec7892f472d0e59bf57",
+      "sourceBundleSha256": "efc463c8a9a2d2fde3341f668dbaa6f06bf55e59ad8601107f449b6caa96396b",
+      "logSha256": "5813917ba2c9013e29e4b9320dcecee74e16641eb66e4f80ff867ac6d10246f2"
+    }
+  ],
+  "browser": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 45286.3409,
+    "contexts": 2,
+    "installedChrome": true,
+    "softwareRendering": true,
+    "realIdentityGatewayCommunity": true,
+    "realNativePostgres": true,
+    "fakeDevices": true,
+    "requestMocks": false,
+    "sourceScope": "Actual Practice component in isolated fixture, not full main login app or concurrent Cinematic FE",
+    "audio": {
+      "bytes": 23254,
+      "durationSeconds": 1.92,
+      "calibrationHz": [
+        440,
+        997
+      ],
+      "measuredAmplitudes": [
+        0.10004307390094061,
+        0.10046449004262575,
+        8.541687153373568e-06
+      ],
+      "rejectedCalibrationHz": 677
+    },
+    "video": {
+      "bytes": 62715,
+      "dimensions": [
+        1280,
+        720
+      ],
+      "measuredFrameSeconds": 0.3,
+      "samples": [
+        [
+          229,
+          41,
+          56
+        ],
+        [
+          35,
+          80,
+          224
+        ],
+        [
+          27,
+          24,
+          27
+        ],
+        [
+          27,
+          24,
+          27
+        ]
+      ]
+    },
+    "checks": [
+      "Owned preference revision/server-day/warning acknowledgement and revoked-session authority",
+      "Authenticated room/session membership, directed signaling, epoch/lease and retry limits",
+      "Two-party request/approve/explicit start and recorded consent revision match",
+      "Actual UI-saved owned clip decodes both audio contributors and both colored/aspect-boxed video contributors",
+      "Peer consent withdrawal stops recording; unsaved bytes not offered for save",
+      "Separate participant browser context displays no peer-owned saved recordings; requester UI deletion removes the owned clips. This is not an encrypted-storage or malicious same-device JS guarantee",
+      "Leave/hangup closes tracks/peers/contexts; actual ranked rows unaffected"
+    ],
+    "screenshotOpened": ".worktrees/p08-verification/.data/test-results/native-media-browser-coreqa_p08_race_33f044d4c77e/saved-video-a.png"
+  },
+  "harnessFindings": [
+    {
+      "id": "P10-AUDIO-GUARD-01",
+      "status": "fixed_verified",
+      "red": "Completed producer retained prepublication c069 manifest; current verified published manifest is2c383. Old helper would falsely reject legitimate P07 publication.",
+      "fix": "Live producer retains original owner checks. Completed producer additionally binds verified publication receipt/retained old checksum; hash actual manifest before/after. Tampered manifest rejected in read-only injected probe.",
+      "positive": ".data\\task5-probes\\p10-media-audio-guard-preflight.json",
+      "negative": ".data\\task5-probes\\p10-media-audio-guard-tamper.json"
+    },
+    {
+      "id": "P10-FIXTURE-SOURCE-02",
+      "status": "fixed_verified",
+      "red": "Four browser measurement imports hardcoded the mutable main checkout rather than verified frozen worktree",
+      "fix": "Audio/video evaluation receives the actual cwd root; Vite allowed root unchanged; full native recording/calibration assertions retained",
+      "proof": "Fresh full native browser case passed; integrated test bytes equal candidate6643718608560b8481e7c63583e74a83290ff4f58eebfec7892f472d0e59bf57"
+    }
+  ],
+  "preservation": {
+    "allPriorDatabaseOidsPreserved": true,
+    "mainHistoricalOriginalRowsPreserved": true,
+    "mainHistoricalTables": 55,
+    "proof": ".data\\task5-probes\\p09-existing-data-historical-post-media-fixtures.json",
+    "publicManifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+    "mainMediaActivated": false,
+    "originalFrontendChanged": false
+  },
+  "limitations": [
+    "Original queue currentStep staysP09; independent P10 source/fresh-native work does not bypass ordered main acceptance",
+    "No physical camera/mic permission, unplug, OS input or mobile acceptance",
+    "No remote network/NAT/TURN relay proof or configured/purchased provider",
+    "No current Cinematic FE or whole deployed-app acceptance",
+    "No production capacity, public deployment, new audio/model generation or global memory write"
+  ],
+  "subsequentFullApplicationQa": {
+    "verifiedAt": "2026-10-23T04:49:02.507509+00:00",
+    "evidence": "docs/media-full-app-qa-evidence.json",
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "scope": "Full Basic application login/navigation, real five-service backend, nativePG/RTC/recorder/IDB with calibrated fake devices on separate QA",
+    "p09RemainsOpen": true,
+    "physicalHardwareVerified": false,
+    "turnRelayVerified": false,
+    "originalQaMediaActivated": false
+  }
+}

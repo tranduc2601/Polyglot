@@ -1,0 +1,33 @@
+# syntax=docker/dockerfile:1.7
+FROM node:24-alpine AS build
+WORKDIR /app
+COPY package.json package-lock.json tsconfig.json tsconfig.server.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY packages ./packages
+COPY apps ./apps
+COPY scripts/service.ts scripts/serve-combined.ts ./scripts/
+RUN npm run build:server -- --incremental false && \
+    mkdir -p dist-server/apps/learning dist-server/packages/contracts && \
+    cp -r apps/learning/checkpoint-banks dist-server/apps/learning/checkpoint-banks && \
+    cp apps/learning/writing-character-index.json apps/learning/placement-options.json dist-server/apps/learning/ && \
+    cp packages/contracts/testbank-privacy.mjs dist-server/packages/contracts/
+RUN --mount=type=cache,target=/app/node_modules/.cache/vite npm run build
+
+FROM node:24-alpine AS runtime
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
+COPY --from=build /app/dist-server ./dist-server
+COPY --from=build /app/dist/web ./dist/web
+RUN mkdir -p /app/.data && chown node:node /app/.data
+USER node
+ENV NODE_ENV=production
+ENV HOST=0.0.0.0
+ENV PORT=4100
+ENV POLYGLOT_SERVE_WEB=1
+ENV POLYGLOT_INTERNAL_CORPUS_ENABLED=false
+ENV DB_POOL_MAX=4
+EXPOSE 4100
+HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4100)+'/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+CMD ["node", "--max-old-space-size=384", "dist-server/scripts/serve-combined.js"]

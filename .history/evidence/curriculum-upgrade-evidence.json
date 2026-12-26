@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-10-18T13:22:50.713703+00:00",
+  "stage": "P07 upgrade backend checkpoint, not full curriculum acceptance",
+  "baselineCommit": "e7a5496",
+  "source": {
+    "command": "node node_modules/tsx/dist/cli.mjs --test --test-concurrency=1 tests/**/*.test.ts",
+    "passed": 208,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 276152.5344,
+    "mainTypes": 0,
+    "webTypes": 0
+  },
+  "native": {
+    "command": "node node_modules/tsx/dist/cli.mjs --test --test-concurrency=1 tests/curriculum-upgrade.test.ts tests/native/curriculum-upgrade-races.mts",
+    "requires": "CORE_CURRICULUM_UPGRADE_TEST_URL to a fresh owned isolated PostgreSQL database",
+    "passed": 2,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 9219.2417,
+    "scope": "Actual PostgreSQL plus Fastify injection; main QA accounts and databases untouched",
+    "orders": [
+      "issue holds enrollment before upgrade: active attempt blocks migration",
+      "submit holds attempt before upgrade: newly committed credit carries once",
+      "upgrade holds enrollment before issue: issuer selects the new pinned version"
+    ],
+    "retainedNativeCounts": {
+      "courses": 19,
+      "lessons": 210,
+      "results": 2,
+      "dailyCredits": 2
+    },
+    "sqlMigrations": [
+      "learning-008",
+      "learning-009"
+    ],
+    "appliedSqlChecksumsVerified": true
+  },
+  "verifiedInvariants": [
+    "Published heads do not repin enrollments",
+    "Metadata-only provenance changes retain completed credit",
+    "Changed objectives require review; previous full completed IDs retained",
+    "Matching owner UUID/body retries produce one receipt/event",
+    "Foreign enrollment preview/command/history returns404",
+    "Submitted credit lists and invalid revisions rejected",
+    "Expired attempts retired and cannot later submit",
+    "Prior real result/activity/daily credit unchanged by migration",
+    "Old required-only history remains readable",
+    "Immutable upgrade event supports parent-erasure cascade without a new product erase endpoint"
+  ],
+  "remaining": [
+    "Main native backfill and six-service integration",
+    "Student/admin UI and account-switching/locale browser tests",
+    "171 real new lessons and full340+ coverage",
+    "Single retained-source audio export, one producer, complete atomic publication",
+    "P08-P11 and one final follow-up review"
+  ],
+  "audio": "Original inputs, configuration, manifest, WAV/timing files unchanged; no producer started"
+}

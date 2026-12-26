@@ -1,9 +1,15 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
-import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
+import { withTransaction } from "../../packages/runtime/concurrency.js";
+import { AppError, hashJson, type Principal } from "../../packages/runtime/security.js";
 import { objectSchema, principalOf, stringSchema } from "../../packages/runtime/http.js";
-import type { SrsCard, SrsDeck, SrsReview } from "../../packages/contracts/srs.js";
+import {
+  executeExternalIdempotent,
+  migrateIdempotencyStore,
+  optionalIdempotencyKey,
+} from "../../packages/runtime/idempotency.js";
+import type { SrsCard, SrsCardState, SrsDeck, SrsReview } from "../../packages/contracts/srs.js";
 import {
   computeRetrievability,
   scheduleFsrs5Review,
@@ -22,14 +28,15 @@ import { hasCourseAccessSchema, isZeroStartCourse } from "./course-access.js";
 import { lessonWritingDrills } from "./writing-drills.js";
 import { migrateStreaks, recordStreakActivity } from "./streak.js";
 import { migratePet, recordPetMissionEvent } from "./pet.js";
+import { recordImplicitRecommenderOutcome } from "./recommender.js";
 
 type Stored = { card: SrsCard; last_reviewed_at: Date };
-const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export async function registerSrsRoutes(app: FastifyInstance, db: Database, secret: string) {
   await migrateStreaks(db);
   await migratePet(db);
   await migrateMastery(db);
+  await migrateIdempotencyStore(db);
   await db.migrate("learning-srs-001", `
     CREATE TABLE learning_srs_accounts(user_id UUID PRIMARY KEY);
     CREATE TABLE learning_srs_cards(user_id UUID NOT NULL,item_id TEXT NOT NULL,course_id TEXT NOT NULL,
@@ -65,6 +72,27 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
     "learning-srs-indexes-v6-001",
     "CREATE INDEX IF NOT EXISTS learning_srs_cards_user_due_idx ON learning_srs_cards(user_id, due_at);",
   );
+  await db.migrate(
+    "learning-srs-perf-001",
+    `
+    ALTER TABLE learning_srs_accounts ADD COLUMN IF NOT EXISTS total_reviews INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE learning_srs_cards ADD COLUMN IF NOT EXISTS state TEXT NOT NULL DEFAULT 'active';
+    ALTER TABLE learning_srs_cards ADD COLUMN IF NOT EXISTS buried_until TIMESTAMPTZ;
+    ALTER TABLE learning_srs_cards ADD COLUMN IF NOT EXISTS lapse_count INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE learning_srs_cards ADD COLUMN IF NOT EXISTS previous_card JSONB;
+    ALTER TABLE learning_srs_cards ADD COLUMN IF NOT EXISTS previous_due_at TIMESTAMPTZ;
+    ALTER TABLE learning_srs_cards ADD COLUMN IF NOT EXISTS previous_last_reviewed_at TIMESTAMPTZ;
+    CREATE INDEX IF NOT EXISTS learning_srs_commands_created_idx ON learning_srs_commands(created_at);
+    CREATE INDEX IF NOT EXISTS learning_srs_cards_active_due_idx ON learning_srs_cards(user_id, due_at) WHERE state = 'active';
+    INSERT INTO learning_srs_accounts(user_id, total_reviews)
+    SELECT user_id, COUNT(*)::int FROM learning_srs_review_log GROUP BY user_id
+    ON CONFLICT (user_id) DO UPDATE SET total_reviews = GREATEST(learning_srs_accounts.total_reviews, EXCLUDED.total_reviews);
+    `,
+  );
+  await db.migrate(
+    "learning-srs-indexes-v7-001",
+    "CREATE INDEX IF NOT EXISTS learning_srs_cards_user_course_due_idx ON learning_srs_cards(user_id, course_id, due_at) WHERE state = 'active';",
+  );
 
   async function cards(
     client: SqlClient,
@@ -73,24 +101,53 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
     now: Date,
     lessonId?: string,
   ): Promise<SrsCard[]> {
-    const enrollments = (
-      await client.query<{
-        course_id: string;
-        language: string;
-        placement_level: number | null;
-        completed_lessons: string[];
-        release_id: string;
-      }>(
-        courseId
-          ? `${enrollmentReleaseSelect} WHERE e.user_id=$1 AND e.course_id=$2`
-          : `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at DESC,e.id LIMIT 20`,
-        courseId ? [principal.userId, courseId] : [principal.userId],
-      )
-    ).rows;
+    const result: SrsCard[] = [];
+    const seen = new Set<string>();
+    const appendMinedCards = async () => {
+      if ((courseId !== undefined && courseId !== "vault-mined") || lessonId !== undefined) {
+        return;
+      }
+      const minedRows = (
+        await client.query<{ card: SrsCard }>(
+          "SELECT card FROM learning_srs_cards WHERE user_id=$1 AND course_id='vault-mined' ORDER BY last_reviewed_at DESC LIMIT 200",
+          [principal.userId],
+        )
+      ).rows;
+      for (const row of minedRows) {
+        if (!row.card?.itemId || seen.has(row.card.itemId)) continue;
+        seen.add(row.card.itemId);
+        result.push(row.card);
+      }
+    };
+    if (courseId === "vault-mined") {
+      await appendMinedCards();
+      return result;
+    }
+
+    const hasLearning = await hasMigration(client, "learning-001");
+    const enrollments = hasLearning
+      ? (
+          await client.query<{
+            course_id: string;
+            language: string;
+            placement_level: number | null;
+            completed_lessons: string[];
+            release_id: string;
+          }>(
+            courseId
+              ? `${enrollmentReleaseSelect} WHERE e.user_id=$1 AND e.course_id=$2`
+              : `${enrollmentReleaseSelect} WHERE e.user_id=$1 ORDER BY e.created_at DESC,e.id LIMIT 20`,
+            courseId ? [principal.userId, courseId] : [principal.userId],
+          )
+        ).rows
+      : [];
     if (courseId && !enrollments.length) {
       throw new AppError(409, "ENROLLMENT_REQUIRED", "Hãy chọn khóa học trước.");
     }
-    if (!enrollments.length) return [];
+    if (!enrollments.length) {
+      await appendMinedCards();
+      return result;
+    }
 
     const hasAccessSchema = await hasCourseAccessSchema(client);
     const nonZeroCourseIds = enrollments
@@ -138,7 +195,10 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       }
       eligible.push(enrollment);
     }
-    if (!eligible.length) return [];
+    if (!eligible.length) {
+      await appendMinedCards();
+      return result;
+    }
 
     const releaseIds = [...new Set(eligible.map((e) => e.release_id))];
     const courseIds = eligible.map((e) => e.course_id);
@@ -184,8 +244,6 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       set.add(row.lesson_id);
     }
 
-    const result: SrsCard[] = [];
-    const seen = new Set<string>();
     for (const enrollment of eligible) {
       const completed = new Set(enrollment.completed_lessons ?? []);
       const attempted = attemptsByCourse.get(enrollment.course_id);
@@ -216,7 +274,7 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
           meaning: character.meaning,
         }));
         for (const word of [...characters, ...lesson.vocabulary]) {
-          const itemId = hash([
+          const itemId = hashJson([
             enrollment.course_id,
             lesson.id,
             lesson.version,
@@ -244,15 +302,28 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
         }
       }
     }
+    await appendMinedCards();
     return result;
   }
 
-  async function deck(principal: Principal, courseId?: string, limit?: number): Promise<SrsDeck> {
-    const [nowRow, storedRows, onboarding, profileRow] = await Promise.all([
+  async function deck(
+    principal: Principal,
+    courseId?: string,
+    limit?: number,
+    options: { cram?: boolean; includeSuspended?: boolean } = {},
+  ): Promise<SrsDeck> {
+    const [nowRow, metaRows, onboarding, profileRow, undoRow] = await Promise.all([
       db.query<{ now: Date }>("SELECT now() AS now").then((r) => r.rows[0]!.now),
       db
-        .query<{ item_id: string; card: SrsCard; due_at: Date; last_reviewed_at: Date }>(
-          "SELECT item_id,card,due_at,last_reviewed_at FROM learning_srs_cards WHERE user_id=$1 AND ($2::text IS NULL OR course_id=$2)",
+        .query<{
+          item_id: string;
+          state: SrsCardState;
+          buried_until: Date | null;
+          due_at: Date;
+          last_reviewed_at: Date;
+          lapse_count: number;
+        }>(
+          "SELECT item_id,state,buried_until,due_at,last_reviewed_at,lapse_count FROM learning_srs_cards WHERE user_id=$1 AND ($2::text IS NULL OR course_id=$2)",
           [principal.userId, courseId ?? null],
         )
         .then((r) => r.rows),
@@ -263,28 +334,71 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
           [principal.userId],
         )
         .then((r) => r.rows[0]),
+      db
+        .query<{ item_id: string }>(
+          "SELECT item_id FROM learning_srs_cards WHERE user_id=$1 AND previous_card IS NOT NULL LIMIT 1",
+          [principal.userId],
+        )
+        .then((r) => r.rows[0]),
     ]);
     const now = nowRow;
     const available = await cards(db, principal, courseId, now);
-    const stored = new Map(storedRows.map((row) => [row.item_id, row]));
+    const metaById = new Map(metaRows.map((row) => [row.item_id, row]));
     let latestReviewedMs = 0;
-    for (const row of storedRows) {
+    let leechCount = 0;
+    const fetchIds: string[] = [];
+    for (const row of metaRows) {
       const ms = new Date(row.last_reviewed_at).getTime();
       if (ms > latestReviewedMs) latestReviewedMs = ms;
+      if (row.lapse_count >= 4) leechCount++;
+      const isBuried = row.state === "buried" && row.buried_until && row.buried_until > now;
+      const isSuspended = row.state === "suspended";
+      if (options.includeSuspended && isSuspended) {
+        fetchIds.push(row.item_id);
+      } else if (options.cram && !isSuspended && !isBuried) {
+        fetchIds.push(row.item_id);
+      } else if (!isSuspended && !isBuried && row.due_at <= now) {
+        fetchIds.push(row.item_id);
+      }
     }
+    const storedRows = fetchIds.length
+      ? (
+          await db.query<{
+            item_id: string;
+            card: SrsCard;
+            due_at: Date;
+            last_reviewed_at: Date;
+            lapse_count: number;
+            state: SrsCardState;
+            buried_until: Date | null;
+          }>(
+            "SELECT item_id,card,due_at,last_reviewed_at,lapse_count,state,buried_until FROM learning_srs_cards WHERE user_id=$1 AND item_id=ANY($2::text[])",
+            [principal.userId, fetchIds],
+          )
+        ).rows
+      : [];
+    const stored = new Map(storedRows.map((row) => [row.item_id, row]));
     const absenceDays = latestReviewedMs > 0 ? Math.max(0, (now.getTime() - latestReviewedMs) / 86_400_000) : 0;
     const due: Array<SrsCard & { lastReviewedAt?: string }> = [];
     const fresh: Array<SrsCard & { lastReviewedAt?: string }> = [];
     for (const card of available) {
-      const row = stored.get(card.itemId);
-      if (!row) fresh.push(card);
-      else if (row.due_at <= now) {
-        due.push({
-          ...row.card,
-          dueAt: row.due_at.toISOString(),
-          lastReviewedAt: new Date(row.last_reviewed_at).toISOString(),
-        });
+      const meta = metaById.get(card.itemId);
+      if (!meta) {
+        fresh.push(card);
+        continue;
       }
+      const row = stored.get(card.itemId);
+      if (!row) continue;
+      const isLeech = row.lapse_count >= 4 || (row.card.difficulty ?? 5) >= 8.5;
+      due.push({
+        ...row.card,
+        dueAt: row.due_at.toISOString(),
+        lastReviewedAt: new Date(row.last_reviewed_at).toISOString(),
+        state: row.state,
+        buriedUntil: row.buried_until ? row.buried_until.toISOString() : null,
+        lapseCount: row.lapse_count,
+        isLeech,
+      });
     }
     due.sort((a, b) => a.dueAt.localeCompare(b.dueAt) || a.itemId.localeCompare(b.itemId));
     const { onboardingMode } = onboarding;
@@ -305,14 +419,18 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
       deferredCount: governed.deferredCount,
       dailyCap: governed.dailyCap,
       profileCalibrated: Boolean(profileRow && Number(profileRow.sample_count) >= 50),
+      canUndo: Boolean(undoRow),
+      leechCount,
     };
   }
 
   async function review(principal: Principal, input: SrsReview): Promise<SrsCard> {
-    return db.transaction(async tx => {
-      await tx.query("INSERT INTO learning_srs_accounts(user_id) VALUES($1) ON CONFLICT DO NOTHING", [principal.userId]);
+    return withTransaction(
+      db,
+      async (tx) => {
+        await tx.query("INSERT INTO learning_srs_accounts(user_id) VALUES($1) ON CONFLICT DO NOTHING", [principal.userId]);
       await tx.query("SELECT user_id FROM learning_srs_accounts WHERE user_id=$1 FOR UPDATE", [principal.userId]);
-      const fingerprint = hash([input.itemId, input.courseId, input.lessonId, input.rating]);
+      const fingerprint = hashJson([input.itemId, input.courseId, input.lessonId, input.rating]);
       const receipt = (await tx.query<{ payload_hash: string; result: SrsCard }>(
         "SELECT payload_hash,result FROM learning_srs_commands WHERE user_id=$1 AND request_id=$2", [principal.userId, input.requestId],
       )).rows[0];
@@ -326,8 +444,8 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
         await cards(tx, principal, input.courseId, now, input.lessonId)
       ).find(card => card.itemId === input.itemId && card.lessonId === input.lessonId);
       if (!item) throw new AppError(404, "SRS_ITEM_NOT_FOUND", "Review item is not available in your unlocked lessons.");
-      const previous = (await tx.query<Stored & { due_at: Date }>(
-        "SELECT card,last_reviewed_at,due_at FROM learning_srs_cards WHERE user_id=$1 AND item_id=$2 FOR UPDATE", [principal.userId, item.itemId],
+      const previous = (await tx.query<Stored & { due_at: Date; lapse_count: number }>(
+        "SELECT card,last_reviewed_at,due_at,lapse_count FROM learning_srs_cards WHERE user_id=$1 AND item_id=$2 FOR UPDATE", [principal.userId, item.itemId],
       )).rows[0];
       if (previous && previous.due_at > now) throw new AppError(409, "SRS_NOT_DUE", "This card is scheduled for a later review.");
       const old = previous?.card;
@@ -352,6 +470,8 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
           finalDueAt = new Date(now.getTime() + finalIntervalDays * 86_400_000).toISOString();
         }
       }
+      const nextLapseCount = (previous?.lapse_count ?? 0) + (input.rating === "again" ? 1 : 0);
+      const isLeech = nextLapseCount >= 4 || scheduled.difficulty >= 8.5;
       const card: SrsCard = {
         ...item,
         intervalDays: finalIntervalDays,
@@ -360,13 +480,34 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
         dueAt: finalDueAt,
         reviewCount: (old?.reviewCount ?? 0) + 1,
         algorithm: scheduled.algorithm,
+        state: "active",
+        buriedUntil: null,
+        lapseCount: nextLapseCount,
+        isLeech,
       };
-      await tx.query(`INSERT INTO learning_srs_cards(user_id,item_id,course_id,lesson_id,card,due_at,last_reviewed_at)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(user_id,item_id) DO UPDATE SET card=EXCLUDED.card,due_at=EXCLUDED.due_at,last_reviewed_at=EXCLUDED.last_reviewed_at`,
-      [principal.userId, item.itemId, item.courseId, item.lessonId, JSON.stringify(card), card.dueAt, now.toISOString()]);
+      await tx.query(`INSERT INTO learning_srs_cards(user_id,item_id,course_id,lesson_id,card,due_at,last_reviewed_at,state,buried_until,lapse_count,previous_card,previous_due_at,previous_last_reviewed_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7,'active',NULL,$8,$9,$10,$11)
+        ON CONFLICT(user_id,item_id) DO UPDATE SET
+          card=EXCLUDED.card,due_at=EXCLUDED.due_at,last_reviewed_at=EXCLUDED.last_reviewed_at,
+          state='active',buried_until=NULL,lapse_count=EXCLUDED.lapse_count,
+          previous_card=EXCLUDED.previous_card,previous_due_at=EXCLUDED.previous_due_at,previous_last_reviewed_at=EXCLUDED.previous_last_reviewed_at`,
+      [
+        principal.userId,
+        item.itemId,
+        item.courseId,
+        item.lessonId,
+        JSON.stringify(card),
+        card.dueAt,
+        now.toISOString(),
+        nextLapseCount,
+        old ? JSON.stringify(old) : null,
+        previous ? previous.due_at.toISOString() : null,
+        previous ? previous.last_reviewed_at.toISOString() : null,
+      ]);
       await tx.query("INSERT INTO learning_srs_commands(user_id,request_id,payload_hash,result) VALUES($1,$2,$3,$4)",
         [principal.userId, input.requestId, fingerprint, JSON.stringify(card)]);
-      const ratingNum: 1 | 2 | 3 = input.rating === "again" ? 1 : input.rating === "hard" ? 2 : 3;
+      const ratingNum: 1 | 2 | 3 | 4 =
+        input.rating === "again" ? 1 : input.rating === "hard" ? 2 : input.rating === "good" ? 3 : 4;
       const stabilityBefore = old ? Math.max(0, Number(old.stability) || 0) : 0;
       const predictedR = previous ? computeRetrievability(elapsed, Math.max(0.1, stabilityBefore || 1)) : 1;
       await tx.query(
@@ -374,10 +515,10 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
         [randomUUID(), principal.userId, item.itemId, ratingNum, elapsed, stabilityBefore, predictedR, ratingNum >= 2, now.toISOString()],
       );
-      const logCount = (await tx.query<{ cnt: number }>(
-        "SELECT COUNT(*)::int AS cnt FROM learning_srs_review_log WHERE user_id=$1",
+      const logCount = (await tx.query<{ total_reviews: number }>(
+        "UPDATE learning_srs_accounts SET total_reviews = total_reviews + 1 WHERE user_id=$1 RETURNING total_reviews",
         [principal.userId],
-      )).rows[0]!.cnt;
+      )).rows[0]!.total_reviews;
       if (logCount >= 50 && logCount % 10 === 0) {
         const logRows = (await tx.query<{ rating: number; elapsed_days: number; stability_before: number; recalled: boolean }>(
           `SELECT rating, elapsed_days, stability_before, recalled
@@ -404,16 +545,249 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
         );
       }
       if (previous) await recordStreakActivity(tx, principal, "srs", input.requestId);
-      await recordPetMissionEvent(tx, principal, "srs_review", input.requestId);
-      return card;
+        await recordPetMissionEvent(tx, principal, "srs_review", input.requestId);
+        const srsLang =
+          item.language === "en" || item.language === "zh" || item.language === "vi"
+            ? item.language
+            : "en";
+        await recordImplicitRecommenderOutcome(tx, {
+          userId: principal.userId,
+          language: srsLang,
+          arm: "fsrs_due_review",
+          itemId: `srs:${item.itemId}`,
+          completed: true,
+          accuracy: ratingNum >= 3 ? 0.92 : ratingNum === 2 ? 0.65 : 0.25,
+          lapsesDelta: ratingNum === 1 ? 1 : 0,
+        });
+        return card;
+      },
+      { lockKeys: [`srs:${principal.userId}`] },
+    );
+  }
+
+  async function undoLastReview(principal: Principal) {
+    return db.transaction(async (tx) => {
+      await tx.query("INSERT INTO learning_srs_accounts(user_id) VALUES($1) ON CONFLICT DO NOTHING", [principal.userId]);
+      await tx.query("SELECT user_id FROM learning_srs_accounts WHERE user_id=$1 FOR UPDATE", [principal.userId]);
+      const latest = (
+        await tx.query<{
+          item_id: string;
+          previous_card: SrsCard | null;
+          previous_due_at: Date | null;
+          previous_last_reviewed_at: Date | null;
+        }>(
+          `SELECT item_id, previous_card, previous_due_at, previous_last_reviewed_at
+           FROM learning_srs_cards
+           WHERE user_id=$1 AND previous_card IS NOT NULL
+           ORDER BY last_reviewed_at DESC
+           LIMIT 1
+           FOR UPDATE`,
+          [principal.userId],
+        )
+      ).rows[0];
+      if (!latest || !latest.previous_card || !latest.previous_due_at) {
+        throw new AppError(409, "SRS_UNDO_UNAVAILABLE", "No recent SRS review can be undone.");
+      }
+      const restored = latest.previous_card;
+      await tx.query(
+        `UPDATE learning_srs_cards
+         SET card=$3, due_at=$4, last_reviewed_at=COALESCE($5, last_reviewed_at),
+             previous_card=NULL, previous_due_at=NULL, previous_last_reviewed_at=NULL
+         WHERE user_id=$1 AND item_id=$2`,
+        [
+          principal.userId,
+          latest.item_id,
+          JSON.stringify(restored),
+          latest.previous_due_at.toISOString(),
+          latest.previous_last_reviewed_at ? latest.previous_last_reviewed_at.toISOString() : null,
+        ],
+      );
+      return { undone: true, itemId: latest.item_id, card: restored };
     });
   }
 
-  app.get<{ Querystring: { courseId?: string; limit?: number } }>("/v1/srs/deck", {
-    schema: { querystring: objectSchema({ courseId: stringSchema(80), limit: { type: "integer", minimum: 1, maximum: 100 } }, []) },
-  }, async request => ({ data: await deck(principalOf(request, secret), request.query.courseId, request.query.limit) }));
+  async function updateCardState(
+    principal: Principal,
+    itemId: string,
+    nextState: SrsCardState,
+  ) {
+    return db.transaction(async (tx) => {
+      const now = (await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")).rows[0]!.now;
+      const existing = (
+        await tx.query<{ item_id: string; card: SrsCard; due_at: Date }>(
+          "SELECT item_id, card, due_at FROM learning_srs_cards WHERE user_id=$1 AND item_id=$2 FOR UPDATE",
+          [principal.userId, itemId],
+        )
+      ).rows[0];
+      if (!existing) {
+        const all = await cards(tx, principal, undefined, now);
+        const seed = all.find((c) => c.itemId === itemId);
+        if (!seed) {
+          throw new AppError(404, "SRS_ITEM_NOT_FOUND", "SRS item not found.");
+        }
+        const buriedUntil = nextState === "buried" ? new Date(now.getTime() + 18 * 3600_000).toISOString() : null;
+        await tx.query(
+          `INSERT INTO learning_srs_cards(user_id,item_id,course_id,lesson_id,card,due_at,last_reviewed_at,state,buried_until)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [
+            principal.userId,
+            seed.itemId,
+            seed.courseId,
+            seed.lessonId,
+            JSON.stringify({ ...seed, state: nextState, buriedUntil }),
+            now.toISOString(),
+            now.toISOString(),
+            nextState,
+            buriedUntil,
+          ],
+        );
+        return { itemId, state: nextState, buriedUntil };
+      }
+      const buriedUntil = nextState === "buried" ? new Date(now.getTime() + 18 * 3600_000).toISOString() : null;
+      await tx.query(
+        "UPDATE learning_srs_cards SET state=$3, buried_until=$4 WHERE user_id=$1 AND item_id=$2",
+        [principal.userId, itemId, nextState, buriedUntil],
+      );
+      return { itemId, state: nextState, buriedUntil };
+    });
+  }
+
+  app.get<{ Querystring: { courseId?: string; limit?: number; cram?: string; includeSuspended?: string } }>("/v1/srs/deck", {
+    schema: {
+      querystring: objectSchema({ courseId: stringSchema(80), limit: { type: "integer", minimum: 1, maximum: 100 }, cram: { type: "string", enum: ["0", "1"] }, includeSuspended: { type: "string", enum: ["0", "1"] } }, []),
+    },
+  }, async request => ({
+    data: await deck(principalOf(request, secret), request.query.courseId, request.query.limit, {
+      cram: request.query.cram === "1",
+      includeSuspended: request.query.includeSuspended === "1",
+    }),
+  }));
   app.post<{ Body: SrsReview }>("/v1/srs/review", {
     schema: { body: objectSchema({ itemId: { type: "string", pattern: "^[a-f0-9]{64}$" }, courseId: stringSchema(80), lessonId: stringSchema(80),
-      rating: { type: "string", enum: ["again", "hard", "good"] }, requestId: { type: "string", format: "uuid" } }) },
-  }, async request => ({ data: await review(principalOf(request, secret), request.body) }));
+      rating: { type: "string", enum: ["again", "hard", "good", "easy"] }, requestId: { type: "string", format: "uuid" } }) },
+  }, async (request, reply) => {
+    const principal = principalOf(request, secret);
+    const idempotencyKey = optionalIdempotencyKey(request.headers["idempotency-key"]);
+    if (idempotencyKey) {
+      const res = await executeExternalIdempotent(
+        db,
+        {
+          userId: principal.userId,
+          scope: "POST:/v1/srs/review",
+          key: idempotencyKey,
+          payload: request.body,
+        },
+        () => review(principal, request.body),
+      );
+      if (res.replayed) reply.header("x-idempotent-replay", "true");
+      return { data: res.body };
+    }
+    return { data: await review(principal, request.body) };
+  });
+  app.post(
+    "/v1/srs/review/undo",
+    {
+      schema: {
+        body: {
+          type: ["object", "null"],
+          additionalProperties: false,
+          properties: {},
+          required: [],
+        },
+      },
+    },
+    async (request, reply) => {
+    const principal = principalOf(request, secret);
+    const idempotencyKey = optionalIdempotencyKey(request.headers["idempotency-key"]);
+    if (idempotencyKey) {
+      const res = await executeExternalIdempotent(
+        db,
+        {
+          userId: principal.userId,
+          scope: "POST:/v1/srs/review/undo",
+          key: idempotencyKey,
+          payload: {},
+        },
+        () => undoLastReview(principal),
+      );
+      if (res.replayed) reply.header("x-idempotent-replay", "true");
+      return { data: res.body };
+    }
+    return { data: await undoLastReview(principal) };
+  });
+  app.post<{ Params: { itemId: string }; Body: { state: SrsCardState } }>("/v1/srs/cards/:itemId/state", {
+    schema: {
+      params: objectSchema({ itemId: { type: "string", pattern: "^[a-f0-9]{64}$" } }),
+      body: objectSchema({ state: { type: "string", enum: ["active", "buried", "suspended"] } }),
+    },
+  }, async request => ({
+    data: await updateCardState(principalOf(request, secret), request.params.itemId, request.body.state),
+  }));
+
+  app.post<{
+    Body: {
+      term: string;
+      meaning: string;
+      language: "en" | "zh" | "vi";
+      pinyin?: string;
+      contextSentence?: string;
+      sourceId?: string;
+    };
+  }>("/v1/srs/cards/mine", {
+    schema: {
+      body: objectSchema(
+        {
+          term: stringSchema(160),
+          meaning: stringSchema(400),
+          language: { type: "string", enum: ["en", "zh", "vi"] },
+          pinyin: stringSchema(160),
+          contextSentence: stringSchema(500),
+          sourceId: stringSchema(120),
+        },
+        ["term", "meaning", "language"],
+      ),
+    },
+  }, async (request, reply) => {
+    const principal = principalOf(request, secret);
+    reply.header("cache-control", "private, no-store");
+    const term = request.body.term.trim();
+    const meaning = request.body.meaning.trim() || term;
+    const lessonId = request.body.sourceId?.trim() || "vault";
+    const itemId = hashJson(["vault-mined", request.body.language, term.toLowerCase(), lessonId]);
+    const saved = await withTransaction(db, async (tx) => {
+      const now = (await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")).rows[0]!.now;
+      await tx.query("INSERT INTO learning_srs_accounts(user_id) VALUES($1) ON CONFLICT DO NOTHING", [principal.userId]);
+      const card: SrsCard = {
+        itemId,
+        courseId: "vault-mined",
+        lessonId,
+        lessonVersion: 1,
+        language: request.body.language,
+        term,
+        ...(request.body.pinyin ? { pinyin: request.body.pinyin.trim() } : {}),
+        meaning: { en: meaning, vi: meaning, zh: meaning },
+        intervalDays: 0,
+        stability: 0,
+        difficulty: 5,
+        dueAt: now.toISOString(),
+        reviewCount: 0,
+        algorithm: "fsrs-lite-v1",
+        state: "active",
+        buriedUntil: null,
+        lapseCount: 0,
+        isLeech: false,
+      };
+      await tx.query(
+        `INSERT INTO learning_srs_cards(user_id,item_id,course_id,lesson_id,card,due_at,last_reviewed_at,state,buried_until,lapse_count)
+         VALUES($1,$2,'vault-mined',$3,$4,$5,$6,'active',NULL,0)
+         ON CONFLICT(user_id,item_id) DO UPDATE SET
+           card=EXCLUDED.card,
+           due_at=LEAST(learning_srs_cards.due_at, EXCLUDED.due_at),
+           state='active'`,
+        [principal.userId, itemId, lessonId, JSON.stringify(card), now.toISOString(), now.toISOString()],
+      );
+      return card;
+    });
+    return { data: { card: saved, created: true } };
+  });
 }

@@ -51,7 +51,7 @@ export function placementReview(
   }));
 }
 
-export async function acceptedPlacementIntegrity(
+async function acceptedPlacementIntegrity(
   tx: SqlClient,
   principal: Principal,
   id: string,
@@ -141,11 +141,13 @@ export async function finalizePlacementIntegrity(
   if (integrity.tabSwitchCount >= integrity.tabSwitchLimit)
     reason = "tab-switch-limit";
   if (reason) integrity.terminationReason = reason;
-  await tx.query(
-    "UPDATE learning_attempts SET exam_integrity=$3 WHERE id=$1 AND user_id=$2",
-    [id, principal.userId, JSON.stringify(integrity)],
-  );
-  if (!reason) return { integrity };
+  if (!reason) {
+    await tx.query(
+      "UPDATE learning_attempts SET exam_integrity=$3 WHERE id=$1 AND user_id=$2",
+      [id, principal.userId, JSON.stringify(integrity)],
+    );
+    return { integrity };
+  }
   const suppressGatedAbandonedReview =
     (reason === "abandoned" || reason === "tab-switch-limit") &&
     Boolean(row.content.placementAccess);
@@ -175,16 +177,14 @@ export async function finalizePlacementIntegrity(
       ),
     )
     .digest("hex");
-  await tx.query(
-    "UPDATE learning_attempts SET submitted_at=clock_timestamp(),payload_hash=$3 WHERE id=$1 AND user_id=$2",
-    [id, principal.userId, payloadHash],
-  );
-  if (await hasMigration(tx, "learning-011"))
+  if (await hasMigration(tx, "learning-011")) {
     await tx.query(
-      "UPDATE learning_attempts SET observation_answered_ids=$3 WHERE id=$1 AND user_id=$2",
+      "UPDATE learning_attempts SET exam_integrity=$3,submitted_at=clock_timestamp(),payload_hash=$4,observation_answered_ids=$5 WHERE id=$1 AND user_id=$2",
       [
         id,
         principal.userId,
+        JSON.stringify(integrity),
+        payloadHash,
         JSON.stringify(
           Object.keys(row.saved_answers).filter((q) =>
             row.saved_answers[q]?.trim(),
@@ -192,6 +192,12 @@ export async function finalizePlacementIntegrity(
         ),
       ],
     );
+  } else {
+    await tx.query(
+      "UPDATE learning_attempts SET exam_integrity=$3,submitted_at=clock_timestamp(),payload_hash=$4 WHERE id=$1 AND user_id=$2",
+      [id, principal.userId, JSON.stringify(integrity), payloadHash],
+    );
+  }
   await tx.query(
     "INSERT INTO learning_results(attempt_id,user_id,result) VALUES($1,$2,$3)",
     [id, principal.userId, JSON.stringify(result)],

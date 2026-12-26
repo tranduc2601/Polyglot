@@ -479,7 +479,7 @@ test("native room media HTTP traverses real Gateway Identity membership and revo
       const inspected = await identity.inject({
         method: "POST",
         url: "/v1/auth/session",
-        headers: { "x-internal-key": secret },
+        headers: { "x-internal-key": secret, "x-service-name": "gateway" },
         payload: { token: cookie.slice("polyglot_session=".length) },
       });
       assert.equal(inspected.statusCode, 200);

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ArrowRight, BookOpen } from "@phosphor-icons/react";
+import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/icons/ArrowRight";
+import { BookOpenIcon as BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
 import type {
   Course,
   Lesson,
@@ -82,9 +83,9 @@ export function SpatialLearningDeck({
         });
     return () => controller.abort();
   }, [userId, language, revision, retry]);
-  const enrolled = plan?.enrollments.filter(
-    (item) => item.language === language,
-  );
+  const enrolled = Array.isArray(plan?.enrollments)
+    ? plan.enrollments.filter((item) => item.language === language)
+    : [];
   const current =
     enrolled?.find((item) => item.status === "ready" && item.next) ??
     enrolled?.[0];
@@ -105,9 +106,9 @@ export function SpatialLearningDeck({
         .catch(() => {});
     return () => controller.abort();
   }, [next?.id, userId]);
-  const word = lesson?.vocabulary.length
+  const word = Array.isArray(lesson?.vocabulary) && lesson.vocabulary.length
     ? lesson.vocabulary[
-        (Number(plan?.day.replaceAll("-", "")) || 0) % lesson.vocabulary.length
+        (Number(String(plan?.day ?? "").replaceAll("-", "")) || 0) % lesson.vocabulary.length
       ]
     : null;
   const title = current?.title ?? course?.title;

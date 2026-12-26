@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import type { Course } from "../../packages/contracts/index.js";
 import type { CurriculumRelease } from "../../packages/contracts/curriculum-release.js";
-import type { ContentLesson } from "./content.js";
+import type { ContentLesson } from "./content-types.js";
 import type { FrameworkReference } from "../../packages/contracts/curriculum-release.js";
 import { validPhoneticAnnotations } from "./phonetics.js";
 import { validWritingTasks } from "../../packages/contracts/learning-unit.js";
@@ -221,13 +221,18 @@ export async function preserveExistingCurricula(tx: SqlClient) {
       (SELECT 1 FROM curriculum_heads h WHERE h.course_id=c.id) ORDER BY c.id FOR UPDATE OF c`,
     )
   ).rows;
+  const knownHeads = new Set(
+    rows.length > 0
+      ? (
+          await tx.query<{ course_id: string }>(
+            "SELECT course_id FROM curriculum_heads WHERE course_id = ANY($1::text[])",
+            [rows.map((r) => r.id)],
+          )
+        ).rows.map((r) => r.course_id)
+      : [],
+  );
   for (const row of rows) {
-    const existing = (
-      await tx.query("SELECT 1 FROM curriculum_heads WHERE course_id=$1", [
-        row.id,
-      ])
-    ).rows;
-    if (existing.length) continue;
+    if (knownHeads.has(row.id)) continue;
     const units = (
       await tx.query<{ content: ContentLesson }>(
         "SELECT content FROM lessons WHERE course_id=$1 ORDER BY (content->>'position')::integer,id",
@@ -261,14 +266,23 @@ export async function preserveExistingCurricula(tx: SqlClient) {
         JSON.stringify({ ...row.content, lessonCount: units.length }),
       ],
     );
-    for (const [index, lesson] of units.entries()) {
+    if (units.length > 0) {
+      const unitIds = units.map((u) => u.id);
+      const unitVersions = units.map((u) => u.version);
+      const unitContents = units.map((u) => JSON.stringify(u));
+      const unitOrdinals = units.map((_u, index) => index + 1);
       await tx.query(
-        "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",
-        [lesson.id, lesson.version, JSON.stringify(lesson)],
+        `INSERT INTO lesson_revisions(lesson_id,version,content)
+         SELECT t.id, t.ver, t.content::jsonb
+         FROM unnest($1::text[], $2::int[], $3::text[]) AS t(id, ver, content)
+         ON CONFLICT DO NOTHING`,
+        [unitIds, unitVersions, unitContents],
       );
       await tx.query(
-        "INSERT INTO curriculum_release_lessons(release_id,lesson_id,lesson_version,ordinal,required) VALUES($1,$2,$3,$4,true)",
-        [id, lesson.id, lesson.version, index + 1],
+        `INSERT INTO curriculum_release_lessons(release_id,lesson_id,lesson_version,ordinal,required)
+         SELECT $1, t.id, t.ver, t.ord, true
+         FROM unnest($2::text[], $3::int[], $4::int[]) AS t(id, ver, ord)`,
+        [id, unitIds, unitVersions, unitOrdinals],
       );
     }
     await tx.query("UPDATE curriculum_releases SET sealed=true WHERE id=$1", [

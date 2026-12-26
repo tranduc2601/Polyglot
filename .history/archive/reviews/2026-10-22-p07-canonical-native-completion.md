@@ -1,0 +1,17 @@
+# Canonical course integration
+
+`tests/native/curriculum-canonical.mts` completed successfully through the existing owned Gateway/Identity/Learning/PostgreSQL stack at 2026-10-22T03:10:29Z, native exit 0, in 20.7 seconds.
+
+Seventeen fresh scoped QA learners each enrolled in one of the 17 canonical releases and completed all 20 required lessons. The test verified 340 actual source-version-bound lesson reads, 340 graded exam results at 100%, and 340 exact result replays. Each account retained exactly its pinned 20 required IDs, release ID and completed set. History contained exactly the expected 20 distinct graded attempt IDs with matching authored title and immutable lesson version. Study plans had no remaining required lesson; listening, speaking and handwriting stayed explicitly unassessed by these text assessments.
+
+Private proof: `.data/task5-probes/p07-canonical-twenty-unit-1792638609630.json`; log/exit receipt `p07-canonical-twenty-unit-attempt4`. No fixture database, forged assertion, direct progress update or route replacement was used. These controlled objective-question results do not certify language proficiency or external exam scores.
+
+Three earlier validation runs stopped on incorrect test assumptions, not demonstrated product defects: the Attempt DTO does not expose lessonVersion; the legacy Foundation diagnostic maps >=80% to level 2 before learning-010; graded history exposes attempt ID/title/version rather than lesson ID. The final test binds history to the known issued attempt ID and its expected source, retaining exact title/version assertions. Earlier failures and fresh QA activity remain recorded; no data was deleted to hide them.
+
+After these tests, a new 22-table baseline recorded 833 enrollments, 1142 results, 639 total lessons and 1198 historical revisions. Refreshing the same owned QA services with the current local Tutor preserved all 22 tracked tables exactly and all four database identities/migration checksums. Proofs: `p07-canonical-preservation-before-1792638863831.json`, `p07-canonical-preservation-after-1792639245122.json`, `p07-qa-tutor-identities-before.json` and `p07-qa-tutor-identities-after.json`.
+
+The first private refresh supervisor stopped after terminating the old parent because a subsequent child termination failed; fresh observation found all seven old QA processes absent and all six QA ports free. The exact child-exit cause was not inferred. A single start-only recovery verified those facts plus unchanged PostgreSQL/model identities before launching the replacement; no further process was killed. The old failed supervisor log and admission remain preserved. Unrelated user services were untouched.
+
+Current QA services returned six HTTP 200 readiness responses after refresh. The authenticated main-QA Tutor/model integration then passed at 03:23:17Z: both repaired contextual answers, two exact replays without duplicate history, bilingual direct curriculum assistance without model use, unrelated-request rejection, foreign history isolation, and help/history denial during an exam, restored after cancellation. Proof: `.data/task5-probes/p07-main-tutor-context-1792639397502.json` and `p07-main-tutor-context-exit.json`. This API proof is separate from the earlier standalone model probes.
+
+P08 checkpoint activation, P09/P10/P11 acceptance and E00–E06 remain ordered follow-up work. Future checkpoint/observation/media flags and speech inference stayed disabled during this P07 integration. No deployment, purchase, cloud model call or physical-device claim is included.

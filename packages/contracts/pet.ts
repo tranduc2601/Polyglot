@@ -1,5 +1,45 @@
-export const PET_SPECIES = ["astra_fox", "ink_dragon", "celestial_owl"] as const;
+export const PET_SPECIES = [
+  "astra_fox",
+  "ink_dragon",
+  "celestial_owl",
+  "dark_emperor_dragon",
+] as const;
 export type PetSpecies = (typeof PET_SPECIES)[number];
+
+export const PET_HIBERNATION_WAKE_DAYS = 3;
+export const PET_RECOVERY_STREAK_TARGET = PET_HIBERNATION_WAKE_DAYS;
+export const PET_HIBERNATION_MAX_LOCK_MS = 24 * 3_600_000;
+export const RESTING_DECAY_MULTIPLIER = 0.25;
+export const RESTING_VITALS_FLOOR = 35;
+export const ROSTER_BONUS_STEP = 0.2;
+export const ROSTER_BONUS_MAX = 1.6;
+export const FEED_SPILLOVER_RATIO = 0.4;
+export const PET_HUNGER_WARNING_THRESHOLD = 35;
+export const PET_AFFINITY_WARNING_THRESHOLD = 45;
+export const PET_AFFINITY_LOCKOUT_THRESHOLD = 15;
+export const PET_INACTIVITY_GRACE_HOURS = 12;
+export const PET_AFFINITY_DECAY_PER_HOUR = 0.85;
+export const PET_STARVATION_AFFINITY_DECAY_PER_HOUR = 0.75;
+
+export type PetWarningLevel = "none" | "caution" | "critical" | "locked";
+export type PetWarningReason =
+  | "hungry"
+  | "starving"
+  | "inactive"
+  | "low_affinity"
+  | "locked";
+
+export interface PetLockState {
+  isLocked: boolean;
+  lockedAt: string | null;
+  offlineDurationMs: number;
+  lockedUntil: string | null;
+  remainingLockMs: number;
+  recoveryStreakTarget: number;
+  recoveryStreakDays: number;
+  lastRecoveryDay: string | null;
+  reason: "starvation_or_inactivity" | null;
+}
 
 export const PET_STAGES = ["egg", "hatchling", "scholar", "guardian"] as const;
 export type PetStage = (typeof PET_STAGES)[number];
@@ -174,21 +214,34 @@ export interface PetMissionProgress extends PetMissionDefinition {
 export type PetInventory = Record<FoodKind, number>;
 
 export interface PetProfile {
+  id: string;
   species: PetSpecies;
   petName: string;
+  isActive: boolean;
   hunger: number;
   moodScore: number;
   mood: PetMood;
+  affinity: number;
   bondXp: number;
   stage: PetStage;
   nextStageXp: number | null;
   vitalsAt: string;
+  lastActiveAt: string;
+  lastFedAt: string;
+  warningLevel: PetWarningLevel;
+  warningReasons: PetWarningReason[];
+  lockState: PetLockState;
   createdAt: string;
 }
 
 export interface PetSnapshot {
   adopted: boolean;
   pet: PetProfile | null;
+  pets: PetProfile[];
+  activePetId: string | null;
+  ownedSpecies: PetSpecies[];
+  availableSpecies: PetSpecies[];
+  rosterBonusMultiplier: number;
   inventory: PetInventory;
   missions: PetMissionProgress[];
   serverTime: string;
@@ -223,11 +276,21 @@ export function moodFromVitals(hunger: number, moodScore: number): PetMood {
   return "content";
 }
 
+export function computeRosterBonusMultiplier(ownedCount: number): number {
+  const count = Math.max(1, Math.trunc(ownedCount));
+  return Number(Math.min(ROSTER_BONUS_MAX, 1 + (count - 1) * ROSTER_BONUS_STEP).toFixed(2));
+}
+
+export function scaleRewardQuantity(quantity: number, rosterMultiplier: number): number {
+  return Math.max(1, Math.round(quantity * Math.max(1, rosterMultiplier)));
+}
+
 export function computeDecayedVitals(input: {
   hunger: number;
   moodScore: number;
   lastUpdatedAt: Date | string;
   now: Date | string;
+  isActive?: boolean;
 }): { hunger: number; moodScore: number; mood: PetMood } {
   const lastMs =
     input.lastUpdatedAt instanceof Date
@@ -239,10 +302,18 @@ export function computeDecayedVitals(input: {
     Number.isFinite(lastMs) && Number.isFinite(nowMs)
       ? Math.max(0, (nowMs - lastMs) / 3_600_000)
       : 0;
-  const hunger = Math.max(0, Math.min(100, Math.round(input.hunger - elapsedHours * 2.2)));
+  const isActive = input.isActive !== false;
+  const decayMultiplier = isActive ? 1 : RESTING_DECAY_MULTIPLIER;
+  const protectFloor = !isActive && input.hunger > 15;
+  const hungerFloor = protectFloor ? Math.min(input.hunger, RESTING_VITALS_FLOOR) : 0;
+  const moodFloor = protectFloor ? Math.min(input.moodScore, RESTING_VITALS_FLOOR) : 0;
+  const hunger = Math.max(
+    hungerFloor,
+    Math.min(100, Math.round(input.hunger - elapsedHours * 2.2 * decayMultiplier)),
+  );
   const moodScore = Math.max(
-    0,
-    Math.min(100, Math.round(input.moodScore - elapsedHours * 1.6)),
+    moodFloor,
+    Math.min(100, Math.round(input.moodScore - elapsedHours * 1.6 * decayMultiplier)),
   );
   return {
     hunger,
@@ -308,6 +379,7 @@ export function isoWeekBounds(dayYmd: string): {
 export function applyFeedToVitals(
   vitals: { hunger: number; moodScore: number; bondXp: number },
   foodKind: FoodKind,
+  rosterMultiplier = 1,
 ): {
   hunger: number;
   moodScore: number;
@@ -322,7 +394,8 @@ export function applyFeedToVitals(
     0,
     Math.min(100, Math.round(vitals.moodScore) + spec.moodDelta),
   );
-  const bondXp = Math.max(0, Math.round(vitals.bondXp) + spec.bondXpDelta);
+  const bondXpGain = Math.round(spec.bondXpDelta * Math.max(1, rosterMultiplier));
+  const bondXp = Math.max(0, Math.round(vitals.bondXp) + bondXpGain);
   const { stage, nextStageXp } = computePetStage(bondXp);
   return {
     hunger,
@@ -331,5 +404,273 @@ export function applyFeedToVitals(
     bondXp,
     stage,
     nextStageXp,
+  };
+}
+
+function toTimestampMs(value: Date | string | null | undefined, fallbackMs: number): number {
+  if (!value) return fallbackMs;
+  const ms = value instanceof Date ? value.getTime() : new Date(value).getTime();
+  return Number.isFinite(ms) ? ms : fallbackMs;
+}
+
+function parseYmdUtcDay(dayYmd: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayYmd.trim());
+  if (!match) return null;
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+}
+
+export function computePetAffinityAndLock(input: {
+  hunger: number;
+  moodScore: number;
+  affinity: number;
+  vitalsAt: Date | string;
+  lastActiveAt: Date | string;
+  now: Date | string;
+  isActive?: boolean;
+  lockedAt?: Date | string | null;
+  offlineDurationMs?: number | null;
+  lockedUntil?: Date | string | null;
+  recoveryStreakDays?: number | null;
+  recoveryStreakTarget?: number | null;
+  lastRecoveryDay?: string | null;
+}): {
+  hunger: number;
+  moodScore: number;
+  mood: PetMood;
+  affinity: number;
+  offlineDurationMs: number;
+  warningLevel: PetWarningLevel;
+  warningReasons: PetWarningReason[];
+  lockState: PetLockState;
+  justLocked: boolean;
+} {
+  const nowMs = toTimestampMs(input.now, Date.now());
+  const isActive = input.isActive !== false;
+  const decayMultiplier = isActive ? 1 : RESTING_DECAY_MULTIPLIER;
+  const decayed = computeDecayedVitals({
+    hunger: input.hunger,
+    moodScore: input.moodScore,
+    lastUpdatedAt: input.vitalsAt,
+    now: new Date(nowMs),
+    isActive,
+  });
+  const lastActiveMs = toTimestampMs(input.lastActiveAt, nowMs);
+  const offlineDurationMs = Math.max(0, nowMs - lastActiveMs);
+  const offlineHours = offlineDurationMs / 3_600_000;
+  const decayHours = Math.max(0, offlineHours - PET_INACTIVITY_GRACE_HOURS);
+  const starvationHours =
+    decayed.hunger === 0
+      ? Math.max(0, offlineHours - PET_INACTIVITY_GRACE_HOURS * 0.5)
+      : 0;
+  const protectFloor = !isActive && input.hunger > 15;
+  const affinityFloor = protectFloor ? Math.min(input.affinity, RESTING_VITALS_FLOOR) : 0;
+  const computedAffinity = Math.max(
+    affinityFloor,
+    Math.min(
+      100,
+      Math.round(
+        input.affinity -
+          (decayHours * PET_AFFINITY_DECAY_PER_HOUR +
+            starvationHours * PET_STARVATION_AFFINITY_DECAY_PER_HOUR) *
+            decayMultiplier,
+      ),
+    ),
+  );
+
+  const targetDays = Math.min(
+    PET_HIBERNATION_WAKE_DAYS,
+    Math.max(1, Math.trunc(input.recoveryStreakTarget ?? PET_HIBERNATION_WAKE_DAYS)),
+  );
+  const streakDays = Math.max(0, Math.trunc(input.recoveryStreakDays ?? 0));
+  const lastRecoveryDay = input.lastRecoveryDay ?? null;
+
+  const existingLockedAtMs = input.lockedAt ? toTimestampMs(input.lockedAt, 0) : 0;
+  const existingOfflineMs = Math.max(0, Math.trunc(input.offlineDurationMs ?? 0));
+  const existingLockedUntilMs = input.lockedUntil
+    ? toTimestampMs(input.lockedUntil, existingLockedAtMs + existingOfflineMs)
+    : existingLockedAtMs + existingOfflineMs;
+
+  if (existingLockedAtMs > 0) {
+    const unlocked = streakDays >= targetDays && nowMs >= existingLockedUntilMs;
+    if (!unlocked) {
+      return {
+        hunger: decayed.hunger,
+        moodScore: decayed.moodScore,
+        mood: decayed.mood,
+        affinity: computedAffinity,
+        offlineDurationMs: existingOfflineMs,
+        warningLevel: "locked",
+        warningReasons: ["locked"],
+        lockState: {
+          isLocked: true,
+          lockedAt: new Date(existingLockedAtMs).toISOString(),
+          offlineDurationMs: existingOfflineMs,
+          lockedUntil: new Date(existingLockedUntilMs).toISOString(),
+          remainingLockMs: Math.max(0, existingLockedUntilMs - nowMs),
+          recoveryStreakTarget: targetDays,
+          recoveryStreakDays: streakDays,
+          lastRecoveryDay,
+          reason: "starvation_or_inactivity",
+        },
+        justLocked: false,
+      };
+    }
+    return {
+      hunger: decayed.hunger,
+      moodScore: decayed.moodScore,
+      mood: decayed.mood,
+      affinity: Math.max(50, computedAffinity),
+      offlineDurationMs: 0,
+      warningLevel: "none",
+      warningReasons: [],
+      lockState: {
+        isLocked: false,
+        lockedAt: null,
+        offlineDurationMs: 0,
+        lockedUntil: null,
+        remainingLockMs: 0,
+        recoveryStreakTarget: targetDays,
+        recoveryStreakDays: streakDays,
+        lastRecoveryDay,
+        reason: null,
+      },
+      justLocked: false,
+    };
+  }
+
+  if (computedAffinity < PET_AFFINITY_LOCKOUT_THRESHOLD && offlineDurationMs > 0) {
+    const lockedAtIso = new Date(nowMs).toISOString();
+    const lockDurationMs = Math.min(offlineDurationMs, PET_HIBERNATION_MAX_LOCK_MS);
+    const lockedUntilMs = nowMs + lockDurationMs;
+    return {
+      hunger: decayed.hunger,
+      moodScore: decayed.moodScore,
+      mood: decayed.mood,
+      affinity: computedAffinity,
+      offlineDurationMs,
+      warningLevel: "locked",
+      warningReasons: ["locked"],
+      lockState: {
+        isLocked: true,
+        lockedAt: lockedAtIso,
+        offlineDurationMs,
+        lockedUntil: new Date(lockedUntilMs).toISOString(),
+        remainingLockMs: lockDurationMs,
+        recoveryStreakTarget: targetDays,
+        recoveryStreakDays: streakDays,
+        lastRecoveryDay,
+        reason: "starvation_or_inactivity",
+      },
+      justLocked: true,
+    };
+  }
+
+  const warningReasons: PetWarningReason[] = [];
+  if (decayed.hunger <= 15) warningReasons.push("starving");
+  else if (decayed.hunger < PET_HUNGER_WARNING_THRESHOLD) warningReasons.push("hungry");
+  if (offlineHours >= 24) warningReasons.push("inactive");
+  if (computedAffinity < PET_AFFINITY_WARNING_THRESHOLD) warningReasons.push("low_affinity");
+
+  let warningLevel: PetWarningLevel = "none";
+  if (
+    decayed.hunger <= 15 ||
+    computedAffinity < Math.max(PET_AFFINITY_LOCKOUT_THRESHOLD + 13, 28)
+  ) {
+    warningLevel = "critical";
+  } else if (warningReasons.length > 0) {
+    warningLevel = "caution";
+  }
+
+  return {
+    hunger: decayed.hunger,
+    moodScore: decayed.moodScore,
+    mood: decayed.mood,
+    affinity: computedAffinity,
+    offlineDurationMs,
+    warningLevel,
+    warningReasons,
+    lockState: {
+      isLocked: false,
+      lockedAt: null,
+      offlineDurationMs: 0,
+      lockedUntil: null,
+      remainingLockMs: 0,
+      recoveryStreakTarget: targetDays,
+      recoveryStreakDays: streakDays,
+      lastRecoveryDay,
+      reason: null,
+    },
+    justLocked: false,
+  };
+}
+
+export function advanceRecoveryStreak(input: {
+  currentDays: number;
+  lastRecoveryDay: string | null;
+  studyDayYmd: string;
+  targetDays?: number;
+}): {
+  recoveryStreakDays: number;
+  lastRecoveryDay: string;
+  incremented: boolean;
+  reset: boolean;
+  reachedTarget: boolean;
+} {
+  const target = Math.max(1, Math.trunc(input.targetDays ?? PET_RECOVERY_STREAK_TARGET));
+  const current = Math.max(0, Math.trunc(input.currentDays));
+  const studyDay = input.studyDayYmd.trim();
+  const prevDay = input.lastRecoveryDay?.trim() || null;
+
+  if (!prevDay) {
+    return {
+      recoveryStreakDays: 1,
+      lastRecoveryDay: studyDay,
+      incremented: true,
+      reset: false,
+      reachedTarget: 1 >= target,
+    };
+  }
+  if (prevDay === studyDay) {
+    return {
+      recoveryStreakDays: current,
+      lastRecoveryDay: studyDay,
+      incremented: false,
+      reset: false,
+      reachedTarget: current >= target,
+    };
+  }
+
+  const prevMs = parseYmdUtcDay(prevDay);
+  const studyMs = parseYmdUtcDay(studyDay);
+  if (prevMs !== null && studyMs !== null) {
+    const diffDays = Math.round((studyMs - prevMs) / 86_400_000);
+    if (diffDays <= 0) {
+      return {
+        recoveryStreakDays: current,
+        lastRecoveryDay: prevDay,
+        incremented: false,
+        reset: false,
+        reachedTarget: current >= target,
+      };
+    }
+    if (diffDays === 1) {
+      const next = current + 1;
+      return {
+        recoveryStreakDays: next,
+        lastRecoveryDay: studyDay,
+        incremented: true,
+        reset: false,
+        reachedTarget: next >= target,
+      };
+    }
+  }
+
+  // Missed >= 1 calendar day -> reset continuous recovery streak to day 1
+  return {
+    recoveryStreakDays: 1,
+    lastRecoveryDay: studyDay,
+    incremented: true,
+    reset: true,
+    reachedTarget: 1 >= target,
   };
 }

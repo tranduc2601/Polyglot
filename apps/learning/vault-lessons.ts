@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import type { ContentLesson } from "./content.js";
@@ -38,6 +39,91 @@ function foundationCopy(lesson: VaultLesson, courseId: string): VaultLesson {
       : {}),
   };
 }
+const DEFAULT_VAULT_LESSONS_URL = new URL(
+  "../../data/vault/lessons.json",
+  import.meta.url,
+);
+const MAX_VAULT_LESSONS_CACHE_ENTRIES = 16;
+
+interface VaultLessonsCacheEntry {
+  mtimeMs: number;
+  size: number;
+  lessons: VaultLesson[];
+}
+
+const vaultLessonsFileCache = new Map<string, VaultLessonsCacheEntry>();
+let vaultLessonsCacheHits = 0;
+let vaultLessonsCacheMisses = 0;
+
+export function getVaultLessonsCacheStats() {
+  return {
+    hits: vaultLessonsCacheHits,
+    misses: vaultLessonsCacheMisses,
+    entries: vaultLessonsFileCache.size,
+  };
+}
+
+function expandVaultLessons(rawLessons: VaultLesson[]): VaultLesson[] {
+  return rawLessons.flatMap((lesson) => [
+    lesson,
+    ...(lesson.courseId === "en-a1"
+      ? [foundationCopy(lesson, "en-everyday")]
+      : lesson.courseId === "zh-1"
+        ? [foundationCopy(lesson, "zh-foundations")]
+        : []),
+  ]);
+}
+
+export async function loadVaultLessonsFile(
+  fileLocation: URL | string = DEFAULT_VAULT_LESSONS_URL,
+): Promise<VaultLesson[]> {
+  const cacheKey =
+    fileLocation instanceof URL ? fileLocation.href : resolve(fileLocation);
+  let fileInfo: Awaited<ReturnType<typeof stat>>;
+  try {
+    fileInfo = await stat(fileLocation);
+  } catch (error) {
+    vaultLessonsFileCache.delete(cacheKey);
+    throw error;
+  }
+  const cached = vaultLessonsFileCache.get(cacheKey);
+  if (
+    cached &&
+    cached.mtimeMs === fileInfo.mtimeMs &&
+    cached.size === fileInfo.size
+  ) {
+    vaultLessonsCacheHits += 1;
+    return structuredClone(cached.lessons);
+  }
+  vaultLessonsCacheMisses += 1;
+  try {
+    const data = JSON.parse(await readFile(fileLocation, "utf8")) as {
+      schemaVersion: number;
+      lessons: VaultLesson[];
+    };
+    if (data.schemaVersion !== 1 || !Array.isArray(data.lessons)) {
+      throw Error("Invalid vault lesson manifest");
+    }
+    const expanded = expandVaultLessons(data.lessons);
+    if (
+      !vaultLessonsFileCache.has(cacheKey) &&
+      vaultLessonsFileCache.size >= MAX_VAULT_LESSONS_CACHE_ENTRIES
+    ) {
+      const oldestKey = vaultLessonsFileCache.keys().next().value;
+      if (oldestKey !== undefined) vaultLessonsFileCache.delete(oldestKey);
+    }
+    vaultLessonsFileCache.set(cacheKey, {
+      mtimeMs: fileInfo.mtimeMs,
+      size: fileInfo.size,
+      lessons: expanded,
+    });
+    return structuredClone(expanded);
+  } catch (error) {
+    vaultLessonsFileCache.delete(cacheKey);
+    throw error;
+  }
+}
+
 export async function installVaultLessons(db: Database, input?: VaultLesson[]) {
   await db.migrate(
     "learning-vault-001",
@@ -62,15 +148,7 @@ export async function installVaultLessons(db: Database, input?: VaultLesson[]) {
   let lessons = input;
   if (!lessons) {
     try {
-      const data = JSON.parse(
-        await readFile(
-          new URL("../../data/vault/lessons.json", import.meta.url),
-          "utf8",
-        ),
-      ) as { schemaVersion: number; lessons: VaultLesson[] };
-      if (data.schemaVersion !== 1 || !Array.isArray(data.lessons))
-        throw Error("Invalid vault lesson manifest");
-      lessons = data.lessons;
+      lessons = await loadVaultLessonsFile();
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return 0;
       throw new AppError(
@@ -79,17 +157,10 @@ export async function installVaultLessons(db: Database, input?: VaultLesson[]) {
         "Không đọc được bài học mở rộng.",
       );
     }
-    lessons = lessons.flatMap((lesson) => [
-      lesson,
-      ...(lesson.courseId === "en-a1"
-        ? [foundationCopy(lesson, "en-everyday")]
-        : lesson.courseId === "zh-1"
-          ? [foundationCopy(lesson, "zh-foundations")]
-          : []),
-    ]);
   }
   let installed = 0;
   await db.transaction(async (tx) => {
+    const validLessons: VaultLesson[] = [];
     for (const lesson of lessons) {
       if (
         !/^vault-[a-z0-9-]{4,100}$/.test(lesson.id) ||
@@ -111,51 +182,76 @@ export async function installVaultLessons(db: Database, input?: VaultLesson[]) {
           "Bài học mở rộng không hợp lệ.",
         );
       }
-      if (
-        !(
-          await tx.query(
-            "SELECT 1 FROM courses c JOIN languages l ON l.code=c.language WHERE c.id=$1 AND c.published AND l.state='published'",
-            [lesson.courseId],
-          )
-        ).rows.length
-      )
-        continue;
-      await tx.query(
-        "INSERT INTO lessons(id,course_id,version,content) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING",
-        [lesson.id, lesson.courseId, lesson.version, JSON.stringify(lesson)],
-      );
-      await tx.query(
-        "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3) ON CONFLICT(lesson_id,version) DO NOTHING",
-        [lesson.id, lesson.version, JSON.stringify(lesson)],
-      );
-      const pinned = (
-        await tx.query(
-          "SELECT 1 FROM lesson_revisions WHERE lesson_id=$1 AND version=$2 AND content=$3::jsonb",
-          [lesson.id, lesson.version, JSON.stringify(lesson)],
-        )
-      ).rows.length;
-      if (!pinned)
-        throw new AppError(
-          409,
-          "VAULT_VERSION_CONFLICT",
-          "Phiên bản bài học mở rộng đã tồn tại.",
-        );
-      await tx.query(
-        `INSERT INTO vault_course_lessons(course_id,source_path,unit_key,lesson_id,lesson_version,resource_id,source_hash)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(course_id,source_path,unit_key) DO UPDATE SET
-        lesson_id=EXCLUDED.lesson_id,lesson_version=EXCLUDED.lesson_version,resource_id=EXCLUDED.resource_id,source_hash=EXCLUDED.source_hash`,
-        [
-          lesson.courseId,
-          lesson.vaultSource.sourcePath,
-          lesson.vaultSource.originalUnit,
-          lesson.id,
-          lesson.version,
-          lesson.vaultSource.resourceId,
-          lesson.vaultSource.sourceHash,
-        ],
-      );
-      installed++;
+      validLessons.push(lesson);
     }
+    if (!validLessons.length) return;
+    const courseIds = [...new Set(validLessons.map((l) => l.courseId))];
+    const publishedCourses = new Set(
+      (
+        await tx.query<{ id: string }>(
+          "SELECT c.id FROM courses c JOIN languages l ON l.code=c.language WHERE c.id=ANY($1::text[]) AND c.published AND l.state='published'",
+          [courseIds],
+        )
+      ).rows.map((r) => r.id),
+    );
+    const eligible = validLessons.filter((l) => publishedCourses.has(l.courseId));
+    if (!eligible.length) return;
+
+    const lessonIds = eligible.map((l) => l.id);
+    const lessonCourses = eligible.map((l) => l.courseId);
+    const lessonVersions = eligible.map((l) => l.version);
+    const lessonJsons = eligible.map((l) => JSON.stringify(l));
+
+    await tx.query(
+      `INSERT INTO lessons(id,course_id,version,content)
+       SELECT t.id,t.cid,t.ver,t.content::jsonb
+       FROM unnest($1::text[],$2::text[],$3::int[],$4::text[]) AS t(id,cid,ver,content)
+       ON CONFLICT(id) DO NOTHING`,
+      [lessonIds, lessonCourses, lessonVersions, lessonJsons],
+    );
+    await tx.query(
+      `INSERT INTO lesson_revisions(lesson_id,version,content)
+       SELECT t.id,t.ver,t.content::jsonb
+       FROM unnest($1::text[],$2::int[],$3::text[]) AS t(id,ver,content)
+       ON CONFLICT(lesson_id,version) DO NOTHING`,
+      [lessonIds, lessonVersions, lessonJsons],
+    );
+    const pinnedCount = Number(
+      (
+        await tx.query<{ cnt: string }>(
+          `SELECT count(*)::text AS cnt
+           FROM unnest($1::text[],$2::int[],$3::text[]) AS t(id,ver,content)
+           JOIN lesson_revisions r ON r.lesson_id=t.id AND r.version=t.ver AND r.content=t.content::jsonb`,
+          [lessonIds, lessonVersions, lessonJsons],
+        )
+      ).rows[0]?.cnt ?? 0,
+    );
+    if (pinnedCount !== eligible.length) {
+      throw new AppError(
+        409,
+        "VAULT_VERSION_CONFLICT",
+        "Phiên bản bài học mở rộng đã tồn tại.",
+      );
+    }
+    await tx.query(
+      `INSERT INTO vault_course_lessons(course_id,source_path,unit_key,lesson_id,lesson_version,resource_id,source_hash)
+       SELECT t.cid,t.spath,t.ukey,t.lid,t.lver,t.rid,t.shash
+       FROM unnest($1::text[],$2::text[],$3::text[],$4::text[],$5::int[],$6::text[],$7::text[])
+         AS t(cid,spath,ukey,lid,lver,rid,shash)
+       ON CONFLICT(course_id,source_path,unit_key) DO UPDATE SET
+         lesson_id=EXCLUDED.lesson_id,lesson_version=EXCLUDED.lesson_version,
+         resource_id=EXCLUDED.resource_id,source_hash=EXCLUDED.source_hash`,
+      [
+        lessonCourses,
+        eligible.map((l) => l.vaultSource.sourcePath),
+        eligible.map((l) => l.vaultSource.originalUnit),
+        lessonIds,
+        lessonVersions,
+        eligible.map((l) => l.vaultSource.resourceId),
+        eligible.map((l) => l.vaultSource.sourceHash),
+      ],
+    );
+    installed = eligible.length;
   });
   return installed;
 }

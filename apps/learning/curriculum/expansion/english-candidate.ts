@@ -1,4 +1,4 @@
-import type { ContentLesson } from "../../content.js";
+import type { ContentLesson } from "../../content-types.js";
 import { buildLesson, choice, task } from "../en-a1.js";
 import { writingTask } from "../writing-progression.js";
 import { phoneticSpans } from "../../../../packages/contracts/learning-unit.js";

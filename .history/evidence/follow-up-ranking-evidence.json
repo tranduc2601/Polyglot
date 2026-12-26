@@ -1,0 +1,81 @@
+{
+  "status": "complete",
+  "task": "P06",
+  "base": "fe8dc9d1c473fe5c772dbeefa588e3604c435203",
+  "fullSource": {
+    "status": "passed",
+    "commit": "cc51b5c",
+    "passed": 196,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 241135.6632
+  },
+  "affectedSource": {
+    "passed": 10,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 17177.3438
+  },
+  "nativeCommunity": {
+    "uniquePassed": 3,
+    "failed": 0,
+    "duration": "30.7s"
+  },
+  "legacyPrivacyRecovery": {
+    "passed": 1,
+    "failed": 0,
+    "duration": "10.3s"
+  },
+  "finalNativePrivacy": {
+    "status": "passed",
+    "scope": "Actual EN/ZH match settlement, anonymous named-response suppression, old-client payload, stale revision recovery, opt-out and all three UI languages",
+    "passed": 1,
+    "failed": 0,
+    "duration": "7.2s"
+  },
+  "typecheckExit": 0,
+  "webTypecheckExit": 0,
+  "migration": "community-003",
+  "privacyScope": [
+    "Ranking preference and board JSON project the server alias when anonymous; no account ID/email/real-name field",
+    "Legacy clients omitting displayMode preserve current anonymous mode and cannot change alias",
+    "Changing visibility does not alter Identity.name or earned result records",
+    "Private/no-store headers from Community and Gateway",
+    "Displayed rows clear before writes/refetch and old responses are aborted/epoch-guarded",
+    "Existing named consent preserved; new accounts opted out with Anonymous selected"
+  ],
+  "alias": {
+    "source": "server crypto randomBytes(6), independent of account identifiers",
+    "format": "Learner- plus12hex",
+    "uniqueness": "SQL unique index and max3 conflict-safe insert retries"
+  },
+  "screenshots": {
+    "rankings-anonymous-zh-375.png": "fe7cf675c6cafe929bf81eefc4935a5a927faf55e7776e33bad66384397995c6"
+  },
+  "redGreen": [
+    "Missing displayMode and anonymous default in source/native baseline -> implemented",
+    "Legacy control-character name initially blocked opt-out400 ->200 without weakening publishing validation",
+    "First native checkbox check() assumed optimistic state; click plus eventual server-confirmed assertion now verifies accepted state",
+    "Mobile four-column table now fits375px; original view required horizontal scrolling for points/matches"
+  ],
+  "limits": [
+    "Foundation-v1 knowledge-quiz ranking only; not framework certification or skill rating",
+    "Native browser software rendering/emulated width, not physical-device or human assistive-technology certification",
+    "A changed preference cannot erase a named snapshot already downloaded before the change",
+    "Aliases are display labels, not verified identity or authentication credentials",
+    "Native behavior probes do not certify large-history production aggregation capacity"
+  ],
+  "verifiedAt": "2026-10-18T08:23:28.713015+00:00",
+  "codeCommit": "cc51b5c",
+  "buildExit": 0,
+  "buildIntegrity": {
+    "verifiedAt": "2026-10-18T08:16:03.258394+00:00",
+    "manifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+    "sourceAssets": 3267,
+    "referencedPublicBuildGitFiles": 6535,
+    "bytes": 1912998125,
+    "nonAudioPublicBuildFiles": 108,
+    "audioChanged": false,
+    "privateDataTracked": false
+  }
+}

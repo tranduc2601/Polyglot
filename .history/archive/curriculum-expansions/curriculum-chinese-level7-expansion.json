@@ -1,0 +1,546 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "zh-7",
+  "sourceFile": "apps/learning/curriculum/expansion/zh-7.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/chinese-candidate.ts",
+  "candidateSha256": "b7527144611e1a27f6003293b4bfb76728f843a4516b1078188b45adc054e15f",
+  "originalLessons": 10,
+  "additionalLessons": 10,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 20,
+  "questions": 70,
+  "productiveTasks": 40,
+  "lessons": [
+    {
+      "id": "zh-7-11",
+      "position": 11,
+      "title": {
+        "vi": "So bài thơ gốc và lời diễn nghĩa sát",
+        "en": "Comparing a poem with a literal paraphrase",
+        "zh": "比较原创诗与字面释义"
+      },
+      "hanCharacters": 745,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "So thông tin sự kiện giữ được với quan hệ hình ảnh và độ mở bị giảm.",
+          "en": "Compare retained events with weakened imagery relations and openness.",
+          "zh": "比较保留的事件与削弱的意象关系和开放性。"
+        },
+        {
+          "vi": "Nêu cách hiểu có căn cứ mà không thêm tình tiết hay chốt nghĩa duy nhất.",
+          "en": "Support an interpretation without inventing events or claiming an exclusive meaning.",
+          "zh": "给有依据的理解，不补情节或宣布唯一含义。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "释义保留事件，却未必保留语气。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "开放理解仍需要措辞依据。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "来源乙把人、黄昏站台、母亲的话和票根整理为事件，对初读有帮助。但甲用折、握出、让出连接时间、距离和未说话语，单列名词不能恢复这些关系。河可引出阻隔联想，不必变成真实河流，更不能补有人落水。母亲是否在场、人物年龄车次仍未知，多种理解也不是一样有据。评价应先说明目的：若解释事件，乙有价值；若代替原诗全部语气开放性，则不足。可以比较不同朗读停顿体验表达，但一次读法不证唯一义。笔记宜列保留、削弱及对应措辞，既不把释义说成无用，也不把原文细节全当装饰。例如路程不远与票根成河之间的张力，可以支持感受距离不同于物理距离的阅读。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "事件说清楚了，不等于所有表达效果都保留。",
+          "notation": "shì jiàn shuō qīng chu le bù děng yú suǒ yǒu biǎo dá xiào guǒ dōu bǎo liú"
+        },
+        {
+          "text": "开放理解仍需措辞依据，不能随意补情节。",
+          "notation": "kāi fàng lǐ jiě réng xū cuò cí yī jù bù néng suí yì bǔ qíng jié"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-7-12",
+      "position": 12,
+      "title": {
+        "vi": "Suy lời phê bình hàm ý theo văn phong và bối cảnh",
+        "en": "Inferring an implied criticism from register and context",
+        "zh": "结合语域与情境推断隐含批评"
+      },
+      "hanCharacters": 753,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Dùng điều kiện, văn phong và hành động sau để suy phê bình hàm ý.",
+          "en": "Use conditions, register and later actions to infer implied criticism.",
+          "zh": "结合条件、语域和后续行动推断隐含批评。"
+        },
+        {
+          "vi": "Tách trích lời với suy thái độ, giữ độ chưa chắc khi thiếu bối cảnh.",
+          "en": "Separate quotation from inferred stance and retain uncertainty without context.",
+          "zh": "区分引语与态度推断，缺语境时保留不确定性。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "礼貌不证明没有反对。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "推断要与逐字引语分开标明。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "乙只记表面好评，把安写成支持现顺序。甲中若已知按钮、再有半天才容易，实际上让需要入门者难以满足条件；随后指出入口第十七页、建议三步前置，支持对组织门槛的隐含批评。安仍承认投入和细节价值，并非要求全删或否定编写者。应分别记录原话、页码动作和态度推断，不把后者伪装逐字引语。孤句没有语境不能机械认讽刺，确实也可真同意，正式总结必要时问本人。比较条件与行动让推断可解释、可核对，不训练随意猜心理或把礼貌当无异议保证。资料厚、投入多的认可与入口不便的批评并不冲突，把作者努力当作批评对象也是另一种误读。摘要应保留这种区分，才不会制造别人未说过的立场。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "礼貌的附和可能隐含批评，还要结合语境。",
+          "notation": "lǐ mào de fù hè kě néng yǐn hán pī píng hái yào jié hé yǔ jìng"
+        },
+        {
+          "text": "原话、后续行动和态度推断应分别标明。",
+          "notation": "yuán huà hòu xù xíng dòng hé tài dù tuī duàn yīng fēn bié biāo míng"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-7-13",
+      "position": 13,
+      "title": {
+        "vi": "Giải thích tóm tắt kỹ thuật bằng lời rõ cho người nghe",
+        "en": "Mediating a technical abstract into speech",
+        "zh": "把技术摘要转成清楚的口头说明"
+      },
+      "hanCharacters": 758,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Giải thích chức năng bằng tuyến cụ thể mà giữ nguồn đầu vào, điều chưa làm.",
+          "en": "Explain a function through a concrete route while preserving input source and exclusions.",
+          "zh": "用具体路线解释功能，保留输入来源和未做部分。"
+        },
+        {
+          "vi": "Tách đầu vào thử với người dùng thật, giới hạn chức năng với chính sách lưu.",
+          "en": "Separate test inputs from actual users and function limits from retention policy.",
+          "zh": "区分测试输入与真实使用者，功能限制与保存细则。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "显示方向不等于确认实物。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "内部相符次数不是取书成功率。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "系统先读人工确认的位置，再用预设句式显示楼层区号和方向，像按已填地址印路线，不代表实物还在架上。摘要只有六条选定路线的十二输入，十次相符、两次区号表旧，不是随机用户取书成功率，也未测封路和阅读困难。不实时追踪只说功能，不说明全部日志与保存，应向团队问清而不保证绝无信息。转述可用三楼乙区例子，仍保留输入来源、读取显示与实物确认的区别、失败和待测条件。最后让听者说知道什么未知什么及何时问现场人员，检查是否把提示当成一定拿到或无需看路。简明不是更响广告，更不是删掉限制。操作问题未有按钮说明时也应回到团队问，而不自行补步骤。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "显示方向不等于确认书已经在架上。",
+          "notation": "xiǎn shì fāng xiàng bù děng yú què rèn shū yǐ jīng zài jià shàng"
+        },
+        {
+          "text": "没有实时追踪，不等于没有任何日志保存。",
+          "notation": "méi yǒu shí shí zhuī zōng bù děng yú méi yǒu rèn hé rì zhì bǎo cún"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-7-14",
+      "position": 14,
+      "title": {
+        "vi": "Đối chiếu hai lời kể mà không bịa ký ức chung",
+        "en": "Reconciling accounts without inventing shared memory",
+        "zh": "对照两份叙述而不编造共同记忆"
+      },
+      "hanCharacters": 759,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tách quan sát trực tiếp, suy đoán lúc đó và hiểu biết có sau.",
+          "en": "Separate direct observation, the original inference and later knowledge.",
+          "zh": "区分直接观察、当时推断和后来得知的信息。"
+        },
+        {
+          "vi": "Đối chiếu điểm chung/khác và đề xuất kiểm nguồn mà không bịa chuỗi nguyên nhân.",
+          "en": "Compare overlap and difference and propose checks without inventing a causal chain.",
+          "zh": "对照共同与差异并建议核查，不编因果链。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "后来听说不等于当时亲见。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "共同事件与未知联系要分开。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "甲在门口看见有人往楼上走，问负责者后回来看安贴纸，以为更正却没读；乙在厅内没听清广播，说自己贴大字目录。共同可见楼层疑问与贴纸，未共同证明广播误说、全体发现或更正用途。听到乙解释后甲可更新现在理解，但不能写成当时亲读。差异也不自动等于欺骗，岗位时间注意范围不同。可找照片和值班记录，但纸面照片不证明广播原句或所有人的想法。纪念文章宜保留来源、我记得与以为，分事件、各观察、未知联系；没有补证就并列，不为顺畅编大家共享的记忆，也不把并列当任何主张都真。应明确当时观察、后来说明各在何时进入叙述，避免把现在能解释的事写成过去已经知道。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "后来听说不能改写成当时亲眼看见。",
+          "notation": "hòu lái tīng shuō bù néng gǎi xiě chéng dāng shí qīn yǎn kàn jiàn"
+        },
+        {
+          "text": "协调叙述不是为流畅编造共同记忆。",
+          "notation": "xié tiáo xù shù bù shì wèi liú chàng biān zào gòng tóng jì yì"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-7-15",
+      "position": 15,
+      "title": {
+        "vi": "Giá trị giải thích và giới hạn của ẩn dụ",
+        "en": "A metaphor's explanatory value and limits",
+        "zh": "分析比喻的解释作用及边界"
+      },
+      "hanCharacters": 777,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Phân tích quan hệ được soi rõ và phần không tương ứng của ẩn dụ.",
+          "en": "Analyze mapped relationships and unmapped parts of an analogy.",
+          "zh": "分析比喻照亮的对应关系与未对应部分。"
+        },
+        {
+          "vi": "Tách hình ảnh dễ nhớ với cơ chế, số chính xác và lời bảo đảm.",
+          "en": "Separate memorable imagery from mechanisms, exact quantities and guarantees.",
+          "zh": "区分易记形象与机制、精确数值及保证。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "相似形象不能证明数量规律。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "比喻有价值，也有使用边界。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "甲用花园说明持续回看比考前一次突击更值得考虑，再按回忆与熟练调整间隔。乙却加每词同种花、两天一次、永不忘，这是未由比喻验证的数量与永久保证。可保留图像帮助初学，但不把水量物种天数直接搬到记忆。桥梁检查也只突出薄弱处，可能误导成静止或一次永安，不因名字严肃就更科学。评价应说对应与未对应、照亮与遮住、何处停止，并补实际回忆使用、难度投入和时间资料。第二天试回忆是起点而非全员唯一表，既不把形象当完整机制，也不因不精确否定其解释用途。笔记可标像、因此、一定，检查哪里只是相似，哪里已经提出需另证的因果结论。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "形象相似不等于已经证明精确规律。",
+          "notation": "xíng xiàng xiāng sì bù děng yú yǐ jīng zhèng míng jīng què guī lǜ"
+        },
+        {
+          "text": "比喻能照亮一部分，也可能遮住另一部分。",
+          "notation": "bǐ yù néng zhào liàng yī bù fen yě kě néng zhē zhù lìng yī bù fen"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-7-16",
+      "position": 16,
+      "title": {
+        "vi": "Viết đề nghị xem xét lại, tách quy trình với kết quả",
+        "en": "A formal appeal separating process and outcome",
+        "zh": "正式申诉区分程序与结果"
+      },
+      "hanCharacters": 820,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Viết đề nghị kiểm lại với thời gian, chứng cứ, thiếu sót và yêu cầu cụ thể.",
+          "en": "Write an appeal with timeline, evidence, omissions and a specific request.",
+          "zh": "申诉写清时间线、依据、遗漏和具体请求。"
+        },
+        {
+          "vi": "Tách nộp thành, được chấm và trúng chọn, giữ quyền của người khác.",
+          "en": "Separate receipt, assessment and selection while preserving others' arrangements.",
+          "zh": "区分收件、获评审和入选，保留他人已有安排。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "尝试上传不等于成功收件。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "请按公开办法复核并说明理由。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "我十一点四十八尝试上传，四十九分页面中断且没有编号，十二点十分补邮件，两点收到工作组未找到收件的回复。我未在当日四点前继续提供截图，现附原图并说明遗漏，请核对相应系统时段、比较附件与原件，解释补证能否按办法纳入。尝试不是收件，收件也不保证分数或入选；截图帮助核流程，不直接证明应给展位。若处理有错，请按公开规则重新处理并说明理由，而非跳过评审或取消他人安排。申诉可明确关切结果，同时不把失望当偏心证据，保留时间线、依据及未完成动作，让协调者逐项回应。应注明每份附件何时形成，不把结果公布后才整理的图片写成早已提交给工作组。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "程序复核不等于自动改变入选结果。",
+          "notation": "chéng xù fù hé bù děng yú zì dòng gǎi biàn rù xuǎn jié guǒ"
+        },
+        {
+          "text": "尝试上传、成功收件和最终入选要分开。",
+          "notation": "cháng shì shàng chuán chéng gōng shōu jiàn hé zuì zhōng rù xuǎn yào fēn kāi"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-7-17",
+      "position": 17,
+      "title": {
+        "vi": "Cân các giá trị trong đề án bảo tồn văn hóa hư cấu",
+        "en": "Competing values in a cultural preservation proposal",
+        "zh": "按竞争价值评估虚构文化保存方案"
+      },
+      "hanCharacters": 778,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "So lợi ích văn hóa vật chất, sinh hoạt, tiếp cận và chi phí theo nguồn.",
+          "en": "Compare form, living use, access and cost values using the sources.",
+          "zh": "据来源比较物质形式、生活使用、通达和成本价值。"
+        },
+        {
+          "vi": "Viết đánh giá có điều kiện và tham gia mà không định nghĩa thay mọi người.",
+          "en": "Write a conditional, participatory review without defining everyone's views for them.",
+          "zh": "写有条件且重参与的评议，不替所有人定义意见。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "可逆不等于没有影响。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "取舍须说明谁承担代价。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "甲保存木门面并移摊位，可留视觉形式，却不保证生活关系。乙六人有搬货、遮雨、入口台阶、熟悉招牌和买卖等不同关注，不能代表全体，也不能把通行要求说成不爱文化。还缺成本产权与设计资料，不应先断外观与通达必不共存。可询可逆入口和分阶段搬移，但名称不证明无影响，不能让同群体永久承担临时负担。若做样段，应先与受影响者确认范围时间停止修订条件，记录使用并公开谁负责。支持保护也需生活使用者参与，不替共同记忆统一定义；改善通行同样不要求拆光旧样。取舍要有依据、未知和分担，可被复核，而非选一个价值压掉其余。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "保留外观未必保留日常关系，仍要看使用。",
+          "notation": "bǎo liú wài guān wèi bì bǎo liú rì cháng guān xi réng yào kàn shǐ yòng"
+        },
+        {
+          "text": "可逆不代表没有代价，取舍需要公开依据。",
+          "notation": "kě nì bù dài biǎo méi yǒu dài jià qǔ shě xū yào gōng kāi yī jù"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-7-18",
+      "position": 18,
+      "title": {
+        "vi": "Dịch lời kể ngắn và giữ mức chưa chắc",
+        "en": "Translating a narrative while preserving uncertainty",
+        "zh": "翻译短叙述并保留说话人的不确定性"
+      },
+      "hanCharacters": 820,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Giữ phạm vi từng từ chưa chắc và tách quan sát, suy luận, chưa biết.",
+          "en": "Preserve the scope of each hedge and separate observation, inference and unknowns.",
+          "zh": "保留各限定范围，区分观察、推断与未知。"
+        },
+        {
+          "vi": "Chuyển lời tự nhiên mà không thêm người nhận hay kết quả từ nguồn muộn.",
+          "en": "Translate naturally without adding a recipient or outcome from later evidence.",
+          "zh": "自然转述，不从后期资料补出接收者和结果。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "看见光块不等于知道谁在。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "放进盒子不能改成当面交付。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "甲直接见光块蓝伞、在门口停留并把信放盒，没有进去。灯先亮、小周在、声音说等一下都带猜测，且保留借伞与交通噪声。乙删好像也许等并补小周亲口和面交，改变在场、说话身份、接收三个层次。不能只开头一个也许就把后句全肯定，也不能把所有明确动作改成无知。自然译法可调整词序但保每处范围，最后开灯时间仍未知。次日照片只示盒中信，不证小周已读或当晚相遇。应分原文、初译新增、补证支持，核对当时视野而不强逼讲述者补不知道答案。流畅不该用增加确定性换取，缺资料不是译者可擅修的情节洞。尤其声音归属、人在何处与物品接收须各自有据，不能一条线索同时证明三者。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "流畅不能靠删掉不确定性来换取。",
+          "notation": "liú chàng bù néng kào shān diào bù què dìng xìng lái huàn qǔ"
+        },
+        {
+          "text": "看见光块不等于知道谁在里面。",
+          "notation": "kàn jiàn guāng kuài bù děng yú zhī dào shéi zài lǐ miàn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-7-19",
+      "position": 19,
+      "title": {
+        "vi": "Trả lời câu hỏi áp đặt bằng cách làm rõ tiền đề",
+        "en": "Clarifying a loaded question's premise",
+        "zh": "澄清预设来回应带倾向的问题"
+      },
+      "hanCharacters": 814,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nhận ra tiền đề bị coi đã đúng trước khi trả phần vì sao.",
+          "en": "Identify a premise treated as established before answering why.",
+          "zh": "回答为什么前识别被当成已成立的前提。"
+        },
+        {
+          "vi": "Bác tiền đề thiếu chứng mà vẫn nhận lo hợp lý và trách nhiệm kiểm lại.",
+          "en": "Reject an unsupported premise while accepting a legitimate concern and review responsibility.",
+          "zh": "拒绝无据前提，同时接受合理关切和复核责任。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "拒绝预设不等于拒绝合理关切。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "总量不能代替群体支持分布。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "甲把已经放弃当作前提，直接答因为可能被听成接受。我不认为现有总数证明全体弱基础被放弃，但承认减少实时场次可能使某些人更难获帮助，须核查。乙入口开放也不证明每人相同，总量缺基础、作息、设备与等待分布。建议一周后汇总不同群体接收、完成、等待与替代途径，保护个人信息，缺回复不算解决；持续落空就调整时段资源并说明责任和人手。未证充分公平不是已证全盘不公，不能全认或全否二选一。复核有日期及缺资料处理才不是拖延，反驳无据预设可与调查风险并行。规则减少不是群体经历数据，不能把一个事实变化直接变成全部后果，标准和观察也要分开写。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "拒绝未经证明的前提，不等于拒绝合理关切。",
+          "notation": "jù jué wèi jīng zhèng míng de qián tí bù děng yú jù jué hé lǐ guān qiè"
+        },
+        {
+          "text": "入口开放不自动证明每个人得到相同帮助。",
+          "notation": "rù kǒu kāi fàng bù zì dòng zhèng míng měi gè rén dé dào xiāng tóng bāng zhù"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "zh-7-20",
+      "position": 20,
+      "title": {
+        "vi": "Ghép phỏng vấn và hồ sơ thành lời giới thiệu có sắc thái",
+        "en": "A nuanced introduction from an interview and a document",
+        "zh": "综合访谈与文档写有层次的介绍"
+      },
+      "hanCharacters": 801,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tổng hợp lịch thời gian và vai trò từ phỏng vấn/hồ sơ, giữ loại nguồn.",
+          "en": "Synthesize chronology and roles while retaining interview/document status.",
+          "zh": "综合时间与角色，保留访谈和档案身份。"
+        },
+        {
+          "vi": "Giữ đơn vị đếm, lý do có thể và chỗ chưa nối trong lời giới thiệu.",
+          "en": "Preserve count units, tentative motives and gaps in an introduction.",
+          "zh": "介绍保留计量单位、可能原因和未连接处。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "人次不是独立读者人数。"
+        },
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "开始帮忙不等于独自创办。"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "图书角八年前登记为社区阅读项目，现由周岚协调。她回忆约十年前已周末帮还书，后来整理书目、带儿童故事，不能据此称她独自创办或合并登记时间。档案首年每月两次，三年后每周开放；去年一百八十为人次，可重复，非独立读者或全街比例。回来原因是访谈中的可能和顺路等，不是统一调查结论。雨后搬书记忆有除湿记录呼应，但都未定日期，可旁列待查而不写注册年。简介应标个人话与机构记录及组织语句，找交集补充与空白，不塑全知创始人，也不抹持续参与。简明保单位和限定，才能让读者复查。尤其去年统计没有独立人数，不能为了介绍简短就悄悄把重复到访改成不同人的覆盖；作者组织句也要与原记录分开。"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "人次不是独立人数，登记也不是最初参与。",
+          "notation": "rén cì bù shì dú lì rén shù dēng jì yě bù shì zuì chū cān yù"
+        },
+        {
+          "text": "简明介绍仍要保留来源和不确定词。",
+          "notation": "jiǎn míng jiè shào réng yào bǎo liú lái yuán hé bù què dìng cí"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

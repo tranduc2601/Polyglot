@@ -1,0 +1,70 @@
+{
+  "verifiedAt": "2026-10-23T05:24:09.036942+00:00",
+  "status": "External manual checklist and dedicated QA account login verified; human P09/P10 results pending",
+  "userCorrection": "All requests for user manual checks go into one TXT outside source; include P09. User reported unable to log in before this handoff.",
+  "manualFile": "D:/Desktop/Polyglot-kiem-tra-thu-cong.txt",
+  "fileOutsideProject": true,
+  "encoding": "UTF-8 with BOM",
+  "credentialsLocation": "Only the requested Desktop TXT; no passwords in this evidence or source",
+  "automatedLogin": {
+    "proof": ".data/task5-probes/manual-qa-handoff-1792732879107.json",
+    "uiCasesPassed": 4,
+    "cases": [
+      {
+        "origin": "http://127.0.0.1:5199",
+        "accountLabel": "A",
+        "httpStatus": 200,
+        "correctOwner": true,
+        "captureRequests": 0
+      },
+      {
+        "origin": "http://127.0.0.1:5199",
+        "accountLabel": "B",
+        "httpStatus": 200,
+        "correctOwner": true,
+        "captureRequests": 0
+      },
+      {
+        "origin": "http://127.0.0.1:5196",
+        "accountLabel": "A",
+        "httpStatus": 200,
+        "correctOwner": true,
+        "captureRequests": 0
+      },
+      {
+        "origin": "http://127.0.0.1:5196",
+        "accountLabel": "B",
+        "httpStatus": 200,
+        "correctOwner": true,
+        "captureRequests": 0
+      }
+    ],
+    "scope": "Actual UI Sign in with new dedicated learner accounts A/B on both private QA origins. No physical camera/microphone requested.",
+    "originalUserLoginCause": "Not established; isolated QA account databases are verified, but the original credentials/error were not supplied. Do not claim a production authentication bug was fixed."
+  },
+  "previousHarnessAttempt": {
+    "proof": ".data/task5-probes/manual-qa-handoff-1792732725396.json",
+    "status": "failed-own-harness-selector",
+    "nativeExit": 1,
+    "cause": "Legacy5196 form uses an implicit submit button. Own explicit-type locator failed and response-wait promise rejected. Corrected visible Sign in locator with Promise.all; no product code change."
+  },
+  "retention": {
+    "proof": ".data/task5-probes/tutor-natural-postboot-existing-data-historical-after-manual-accounts.json",
+    "nativeExit": 0,
+    "originalDurableRowsRetained": true,
+    "allOriginalValuesExact": false,
+    "previousOwnQuotaDifferences": 2,
+    "unreconstructableEphemeralRateRows": 3,
+    "scope": "New synthetic QA accounts created through normal API; original learning/grades/attempts/grants/history retained. No direct grade/progress writes."
+  },
+  "manualChecks": [
+    "P09 physical fullscreen/Escape/tab/minimize/reload/permission/IME where applicable",
+    "P10 actual devices, denial/retry, warning, consent/start/revoke, owned recordings and cleanup",
+    "Mobile/other engines and TURN/cross-network listed with environment prerequisites; not accepted from loopback",
+    "Voice E/F acceptance preserved; no repeated listening request"
+  ],
+  "p09RemainsOpen": true,
+  "physicalHardwareVerified": false,
+  "turnRelayVerified": false,
+  "futureManualRequests": "Update the external TXT while preserving user-entered results; do not repeatedly ask in chat."
+}

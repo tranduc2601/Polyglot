@@ -213,7 +213,7 @@ test("UX5-08: Earth 3D background has zero blocking pseudo-veil and vivid sunlit
   assert.ok(earthSrc.includes("0xfff9f0"));
 });
 
-test("UX5-09: SpatialDock on #home renders 5-tab centered Floating Tab Bar and preserves Menu-only sub-routes", async () => {
+test("UX5-09: SpatialDock renders 5-tab + Menu Floating Tab Bar consistently on #home and sub-routes", async () => {
   const { SpatialDock } = (await import(
     new URL("../apps/web/src/spatial-dock.tsx", import.meta.url).href
   )) as { SpatialDock: React.ComponentType<any> };
@@ -231,6 +231,7 @@ test("UX5-09: SpatialDock on #home renders 5-tab centered Floating Tab Bar and p
     assert.ok(homeHtml.includes(label), `Missing SpatialDock tab label: ${label}`);
   }
   assert.ok(homeHtml.includes("spatial-dock-divider"));
+  assert.ok(homeHtml.includes('data-testid="spatial-control-pill"'));
   assert.ok(homeHtml.includes('aria-current="page"'));
   assert.equal(homeHtml.includes("is-subroute"), false);
 
@@ -243,7 +244,13 @@ test("UX5-09: SpatialDock on #home renders 5-tab centered Floating Tab Bar and p
     }),
   );
   assert.ok(subHtml.includes("is-subroute"));
-  assert.equal(subHtml.includes("spatial-dock-divider"), false);
+  assert.ok(subHtml.includes('data-testid="spatial-control-pill"'));
+  const subPill = subHtml.slice(subHtml.indexOf('data-testid="spatial-control-pill"'));
+  for (const label of ["Overview", "Courses", "Companion", "Workshop", "Library", "Menu"]) {
+    assert.ok(subPill.includes(label), `Missing sub-route SpatialDock tab label: ${label}`);
+  }
+  assert.ok(subPill.includes("spatial-dock-divider"));
+  assert.ok(subPill.includes('aria-current="page"'));
 
   const cinematicCss = readFileSync(join(WEB_SRC, "cinematic.css"), "utf8");
   assert.ok(cinematicCss.includes(".celestial-moon-widget:not(.is-subroute)"));

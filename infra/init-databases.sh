@@ -20,4 +20,16 @@ REVOKE ALL ON DATABASE learning FROM PUBLIC;
 REVOKE ALL ON DATABASE community FROM PUBLIC;
 REVOKE ALL ON DATABASE tutor FROM PUBLIC;
 REVOKE ALL ON DATABASE polyglot_test FROM PUBLIC;
+ALTER ROLE identity SET statement_timeout = '10s';
+ALTER ROLE identity SET lock_timeout = '5s';
+ALTER ROLE identity SET idle_in_transaction_session_timeout = '15s';
+ALTER ROLE learning SET statement_timeout = '10s';
+ALTER ROLE learning SET lock_timeout = '5s';
+ALTER ROLE learning SET idle_in_transaction_session_timeout = '15s';
+ALTER ROLE community SET statement_timeout = '10s';
+ALTER ROLE community SET lock_timeout = '5s';
+ALTER ROLE community SET idle_in_transaction_session_timeout = '15s';
+ALTER ROLE tutor SET statement_timeout = '10s';
+ALTER ROLE tutor SET lock_timeout = '5s';
+ALTER ROLE tutor SET idle_in_transaction_session_timeout = '15s';
 SQL

@@ -1,13 +1,60 @@
 import React, { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
+import {
+  ACESFilmicToneMapping,
+  AmbientLight,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  PerspectiveCamera,
+  Points,
+  Scene,
+  WebGLRenderer,
+} from "three";
 import { createSceneLoop } from "./scene-loop.js";
 import { disposeScene } from "./dispose-scene.js";
 import { detectWebGLSupport } from "./presentation.js";
 import { createStarTexture, createStarMaterial, STAR_COLORS } from "./scene-particles.js";
-import { createCinematicEarth } from "./cinematic-earth.js";
+import { createCinematicEarth, type CinematicEarthVariant } from "./cinematic-earth.js";
+
+export type CinematicSceneVariant = CinematicEarthVariant;
+
+export interface CinematicCameraFraming {
+  baseX: number;
+  baseY: number;
+  baseZ: number;
+  lookAtX: number;
+  lookAtY: number;
+  parallaxX: number;
+  parallaxY: number;
+}
+
+export function getCinematicCameraFraming(
+  variant: CinematicSceneVariant,
+): CinematicCameraFraming {
+  if (variant === "auth") {
+    return {
+      baseX: -0.55,
+      baseY: 0.15,
+      baseZ: 17.6,
+      lookAtX: 1.75,
+      lookAtY: -0.2,
+      parallaxX: 0.85,
+      parallaxY: 0.55,
+    };
+  }
+  return {
+    baseX: 0,
+    baseY: 0,
+    baseZ: 24,
+    lookAtX: 0,
+    lookAtY: 0,
+    parallaxX: 1.5,
+    parallaxY: 1.0,
+  };
+}
 
 interface CinematicSceneProps {
-  variant?: "home" | "catalog" | "course" | "general";
+  variant?: CinematicSceneVariant;
   interactive?: boolean;
   staticMode?: boolean;
 }
@@ -23,13 +70,18 @@ export function CinematicScene({
   const [recoveryKey, setRecoveryKey] = useState(0);
   const interactiveRef = useRef(interactive);
   const staticModeRef = useRef(staticMode);
+  const variantRef = useRef<CinematicSceneVariant>(variant);
+  const earthRef = useRef<ReturnType<typeof createCinematicEarth> | null>(null);
   const loopRef = useRef<ReturnType<typeof createSceneLoop> | null>(null);
 
   useEffect(() => {
     interactiveRef.current = interactive;
     staticModeRef.current = staticMode;
+    variantRef.current = variant;
+    earthRef.current?.setVariant(variant);
     loopRef.current?.setStatic(staticMode);
-  }, [interactive, staticMode]);
+    loopRef.current?.invalidate();
+  }, [interactive, staticMode, variant]);
 
   useEffect(() => {
     if (!detectWebGLSupport()) {
@@ -41,25 +93,30 @@ export function CinematicScene({
     if (!container) return;
 
     // Setup Three.js scene
-    const scene = new THREE.Scene();
+    const scene = new Scene();
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
 
-    const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 1000);
-    camera.position.z = 24;
+    const initialCameraFraming = getCinematicCameraFraming(variantRef.current);
+    const camera = new PerspectiveCamera(50, width / height, 0.1, 1000);
+    camera.position.set(
+      initialCameraFraming.baseX,
+      initialCameraFraming.baseY,
+      initialCameraFraming.baseZ,
+    );
 
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-    let renderer: THREE.WebGLRenderer | null = null;
+    let renderer: WebGLRenderer | null = null;
     try {
-      renderer = new THREE.WebGLRenderer({
+      renderer = new WebGLRenderer({
         alpha: true,
         antialias: dpr < 1.5,
         powerPreference: "high-performance",
       });
       renderer.setPixelRatio(dpr);
       renderer.setSize(width, height);
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMapping = ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.18;
       container.appendChild(renderer.domElement);
     } catch {
@@ -69,6 +126,7 @@ export function CinematicScene({
     }
 
     const domElement = renderer.domElement;
+    domElement.setAttribute("aria-hidden", "true");
     domElement.style.width = "100%";
     domElement.style.height = "100%";
     domElement.style.position = "fixed";
@@ -78,17 +136,17 @@ export function CinematicScene({
     domElement.style.zIndex = "0";
 
     // Balanced cosmic ambient illumination matching main Earth globe
-    const ambientLight = new THREE.AmbientLight(0xffffff, 1.05);
+    const ambientLight = new AmbientLight(0xffffff, 1.05);
     scene.add(ambientLight);
     const starTexture = createStarTexture();
 
     // Cosmic Starfield
     const starCount = 1200;
-    const starGeometry = new THREE.BufferGeometry();
+    const starGeometry = new BufferGeometry();
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
 
-    const colorPalette = STAR_COLORS.map((color) => new THREE.Color(color));
+    const colorPalette = STAR_COLORS.map((color) => new Color(color));
 
     for (let i = 0; i < starCount; i++) {
       const i3 = i * 3;
@@ -110,26 +168,26 @@ export function CinematicScene({
 
     starGeometry.setAttribute(
       "position",
-      new THREE.BufferAttribute(starPositions, 3),
+      new BufferAttribute(starPositions, 3),
     );
     starGeometry.setAttribute(
       "color",
-      new THREE.BufferAttribute(starColors, 3),
+      new BufferAttribute(starColors, 3),
     );
     const starMaterial = createStarMaterial(starTexture, 1.5);
 
-    const starField = new THREE.Points(starGeometry, starMaterial);
+    const starField = new Points(starGeometry, starMaterial);
     scene.add(starField);
 
     // Subtle Ethereal Cosmic Aurora Nebula Dust Particles
     const dustCount = 160;
-    const dustGeometry = new THREE.BufferGeometry();
+    const dustGeometry = new BufferGeometry();
     const dustPositions = new Float32Array(dustCount * 3);
     const dustColors = new Float32Array(dustCount * 3);
 
-    const dustColorA = new THREE.Color(0xf8fafc);
-    const dustColorB = new THREE.Color(0xbae6fd);
-    const dustColorC = new THREE.Color(0xfde68a);
+    const dustColorA = new Color(0xf8fafc);
+    const dustColorB = new Color(0xbae6fd);
+    const dustColorC = new Color(0xfde68a);
 
     for (let i = 0; i < dustCount; i++) {
       const i3 = i * 3;
@@ -154,19 +212,20 @@ export function CinematicScene({
 
     dustGeometry.setAttribute(
       "position",
-      new THREE.BufferAttribute(dustPositions, 3),
+      new BufferAttribute(dustPositions, 3),
     );
     dustGeometry.setAttribute(
       "color",
-      new THREE.BufferAttribute(dustColors, 3),
+      new BufferAttribute(dustColors, 3),
     );
 
     const dustMaterial = createStarMaterial(starTexture, 1, 0.3);
 
-    const dustParticles = new THREE.Points(dustGeometry, dustMaterial);
+    const dustParticles = new Points(dustGeometry, dustMaterial);
     scene.add(dustParticles);
     const earth = createCinematicEarth(scene, () => loop.invalidate());
-    earth.resize(width / height);
+    earthRef.current = earth;
+    earth.resize(width / height, variantRef.current);
 
     // Interactive pointer parallax
     let mouseX = 0;
@@ -189,7 +248,7 @@ export function CinematicScene({
         const h = entry.contentRect.height || window.innerHeight;
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
-        earth.resize(w / h);
+        earth.resize(w / h, variantRef.current);
         renderer?.setSize(w, h);
         loop.invalidate();
       }
@@ -235,10 +294,14 @@ export function CinematicScene({
       dustParticles.position.y = Math.sin(currentElapsed * 0.6) * 0.45;
       earth.update(currentElapsed);
 
-      // Camera parallax
-      camera.position.x = mouseX * 1.5;
-      camera.position.y = -mouseY * 1.0;
-      camera.lookAt(0, 0, 0);
+      const camTarget = getCinematicCameraFraming(variantRef.current);
+      const camLerp = reducedMotion ? 1 : 1 - Math.exp(-4.2 * delta);
+      const nextX = camTarget.baseX + mouseX * camTarget.parallaxX;
+      const nextY = camTarget.baseY - mouseY * camTarget.parallaxY;
+      camera.position.x += (nextX - camera.position.x) * camLerp;
+      camera.position.y += (nextY - camera.position.y) * camLerp;
+      camera.position.z += (camTarget.baseZ - camera.position.z) * camLerp;
+      camera.lookAt(camTarget.lookAtX, camTarget.lookAtY, 0);
 
       renderer?.render(scene, camera);
     };
@@ -251,10 +314,11 @@ export function CinematicScene({
 
     const modalObserver = new MutationObserver(() => {
       loop.setPaused(document.documentElement.dataset["3dModalOpen"] === "true");
+      loop.invalidate();
     });
     modalObserver.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-3d-modal-open"],
+      attributeFilter: ["data-3d-modal-open", "data-theme"],
     });
 
     return () => {
@@ -267,6 +331,7 @@ export function CinematicScene({
       domElement.removeEventListener("webglcontextlost", handleContextLost);
       domElement.removeEventListener("webglcontextrestored", handleContextRestored);
 
+      earthRef.current = null;
       earth.dispose();
       disposeScene(scene, [starTexture, ...earth.textures]);
 

@@ -1,5 +1,5 @@
 import type { Course } from "../../../packages/contracts/index.js";
-import type { ContentLesson } from "../content.js";
+import type { ContentLesson } from "../content-types.js";
 import type { Definition } from "./en-a1.js";
 import { L, buildLesson, choice, point, task, typing } from "./en-a1.js";
 

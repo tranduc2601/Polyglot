@@ -10,8 +10,8 @@ const PRESET_METADATA: Record<
   }
 > = {
   "noir-gold": {
-    dots: ["#0A0B0F", "#4259CE", "#F8F7F4"],
-    label: { vi: "Đen Trắng · Viền Vàng", en: "Obsidian Sapphire", zh: "黑曜宝石" },
+    dots: ["#202226", "#8B95A5", "#F5F2EB"],
+    label: { vi: "Đen Trắng · Viền Vàng", en: "Warm Paper & Carbon", zh: "黑曜宝石" },
     sub: {
       vi: "Mặc định · Dịu mắt chuẩn AA",
       en: "Default · Calm contrast",
@@ -19,17 +19,17 @@ const PRESET_METADATA: Record<
     },
   },
   "obsidian-navy": {
-    dots: ["#050811", "#BE123C", "#F7F3EC"],
+    dots: ["#161314", "#9E3B2B", "#F5F0E8"],
     label: { vi: "Chu Sa · Đêm Thẫm", en: "Crimson Washi", zh: "朱砂墨夜" },
     sub: { vi: "Đỏ thẫm · Giấy dó ấm", en: "Crimson & warm paper", zh: "朱砂绯红" },
   },
   "emerald-jade": {
-    dots: ["#0A0D0C", "#1E735D", "#F3F7F5"],
+    dots: ["#131715", "#2E6A54", "#EFF3EF"],
     label: { vi: "Mặc Ngọc", en: "Jade Ink", zh: "墨玉苍翠" },
     sub: { vi: "Êm mắt · Tập trung dài", en: "Calm · Deep study", zh: "护眼 · 专注" },
   },
   "sapphire-ivory": {
-    dots: ["#0C0B12", "#5E4DCC", "#F5F4FA"],
+    dots: ["#16141B", "#594B9E", "#F2F0F5"],
     label: { vi: "Tinh Tú Tử Đằng", en: "Astral Plum", zh: "蓝宝石象牙" },
     sub: { vi: "Tím chàm · Hiện đại", en: "Plum · Porcelain", zh: "清澈 · 现代" },
   },

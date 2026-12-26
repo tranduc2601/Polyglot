@@ -265,6 +265,7 @@ function parseForm(
         const targetKind = /listen|nghe/iu.test(prefixScoped[1]) ? "script" : "reading";
         const qNum = number(prefixScoped[2]);
         solutionLabel = qNum;
+        keyKind = targetKind;
         const entry = scopedKeys[targetKind].get(qNum) ?? { values: new Set(), notes: [] };
         entry.values.add(prefixScoped[3].toUpperCase());
         if (prefixScoped[4]?.trim()) entry.notes.push(clean(prefixScoped[4]));
@@ -357,7 +358,7 @@ function parseForm(
           text: ranged[3],
         });
       else if (solutionLabel && value)
-        activeKeys().get(solutionLabel).notes.push(value);
+        activeKeys().get(solutionLabel)?.notes.push(value);
       continue;
     }
     if (modelDepth) continue;

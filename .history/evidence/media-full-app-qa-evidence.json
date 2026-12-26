@@ -1,0 +1,201 @@
+{
+  "verifiedAt": "2026-10-23T04:49:02.507509+00:00",
+  "status": "Separate full Basic application media integration passed with calibrated synthetic devices; physical hardware, TURN/cross-network and concurrent user FE acceptance remain open",
+  "sourceHead": "635e70cb46081993c2453e7b0c65c0953db3a266",
+  "sourceBundleSha256": "3cbba598ff50a53359339538d8f9db391eab733cd0eab652ffed46fba5dd2e60",
+  "sourceFilesUnchangedDuringRun": true,
+  "userAuthorization": "Cho phép làm P10 song song, giữ P09 mở",
+  "p09RemainsOpen": true,
+  "fixtureDatabase": "coreqa_p08_race_8d4f4efe25ad",
+  "serviceScope": "Five actual backend services in an owned child process, separate from Vite/browser harness; four native PostgreSQL service schemas in a newly created QA database",
+  "fullApp": {
+    "loginAndNavigation": [
+      {
+        "actor": 0,
+        "userId": "27ba919b-de8c-4403-b443-2b2f1c1b26bf",
+        "passed": true
+      },
+      {
+        "actor": 1,
+        "userId": "f945398c-56cc-4db7-9951-dd181c624447",
+        "passed": true
+      }
+    ],
+    "basicPresentation": true,
+    "apiRequestMocks": false,
+    "fakeCaptureDevices": true,
+    "realNativeWebRtc": true,
+    "realMediaRecorder": true,
+    "realIndexedDb": true,
+    "loggedPageErrors": 0
+  },
+  "test": {
+    "passed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 132359.8115,
+    "nativeExit": 0,
+    "receipt": ".data/task5-probes/p10-native-full-app-warm-8d4f4efe25ad-exit.json",
+    "log": ".data/task5-probes/p10-native-full-app-warm-8d4f4efe25ad.log",
+    "logSha256": "2761b0076cc982fc98d065ca3d8c5b4e48473ebb0d64fffa1a741259befda211",
+    "harness": ".data/task5-probes/p10-full-app-warm.mts",
+    "harnessSha256": "67ac39f7f4f6c333fb4700f7f041f74e5bfbb729ea5036c48e9b4809d3c5245b",
+    "backendWorker": ".data/task5-probes/p10-full-app-backend-worker-v2.mts",
+    "workerSha256": "4c902ceb096a4bd10c8c982db0cfe6b395fa46d58af9c61cff9cf25841d3eb84",
+    "originalAssertionBlocksPreserved": 65,
+    "totalAssertionBlocks": 70,
+    "originalAwaitExpectLinesPreserved": 35
+  },
+  "audio": {
+    "bytes": 23254,
+    "duration": 1.92,
+    "amplitudes": [
+      0.10009412491197768,
+      0.09967377659888138,
+      6.5133873864171535e-06
+    ]
+  },
+  "video": {
+    "owner": "27ba919b-de8c-4403-b443-2b2f1c1b26bf",
+    "roomId": "7e619e2a-7e16-421b-9c39-a6f3aa5e419a",
+    "requestId": "6e345632-5a53-4841-85f8-78c8ba09a08e",
+    "revision": 10,
+    "measured": {
+      "bytes": 61409,
+      "dimensions": [
+        1280,
+        720
+      ],
+      "frameTime": 0.3,
+      "samples": [
+        [
+          229,
+          41,
+          56
+        ],
+        [
+          35,
+          80,
+          224
+        ],
+        [
+          27,
+          24,
+          27
+        ],
+        [
+          27,
+          24,
+          27
+        ]
+      ]
+    }
+  },
+  "checks": [
+    "No capture or recorder before explicit device action",
+    "Two authenticated real UI logins and sidebar Practice together navigation",
+    "Server-day warning acknowledgement through UI before queue",
+    "Actual partner offer/ready/room/signaling and received RTP audio/video bytes",
+    "No recorder before consent approval and separate explicit start",
+    "Owned local audio/video saved through UI; both synthetic contributors decoded",
+    "Request ID/requester/consent revision bound to actual database rows",
+    "Peer revoke stops recording and discards unsaved bytes",
+    "Own saved history isolated from partner; delete both saved clips",
+    "Practice does not change ranked-result rows",
+    "Leave ends capture tracks, closes peers/recorders and calibration AudioContexts"
+  ],
+  "warmup": {
+    "frontendWarmup": "finished",
+    "ms": 68178
+  },
+  "preservation": {
+    "proof": ".data/task5-probes/tutor-natural-postboot-existing-data-historical-after-p10-full-app.json",
+    "durableOriginalLearningGradesAttemptsGrantsHistoryRetained": true,
+    "strictOriginalProjections": 53,
+    "all55OriginalValuesExact": false,
+    "previouslyQualifiedOwnQuotaChanges": 2,
+    "unreconstructableOriginalEphemeralRateRows": 3,
+    "originalDatabaseOidsPreserved": true,
+    "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+    "publishedManifestUnchanged": true,
+    "isolationProof": ".data/task5-probes/p10-full-app-final-isolation.json",
+    "sevenProtectedOwnerBirthsRetained": true,
+    "originalReadiness": {
+      "4200": 200,
+      "4201": 200,
+      "4202": 200,
+      "4203": 200,
+      "4204": 200,
+      "4206": 200,
+      "4207": 200,
+      "5196": 200
+    },
+    "separateQaPortsClosed": {
+      "54298": true,
+      "54300": true,
+      "54302": true,
+      "54304": true,
+      "54305": true,
+      "54296": true
+    },
+    "backendWorkerExited": true
+  },
+  "screenshot": {
+    "path": ".data/test-results/native-media-browser-coreqa_p08_race_8d4f4efe25ad/saved-video-a.png",
+    "dimensions": [
+      1365,
+      2209
+    ]
+  },
+  "remaining": [
+    "P09 physical/device acceptance stays open",
+    "Physical camera/microphone permission, unplug, actual mobile and other browser engines unverified by this run",
+    "No TURN relay, NAT/cross-network or production media acceptance",
+    "Pinned Basic635e70cb snapshot only; concurrent uncommitted FE/current Cinematic not accepted",
+    "Existing original QA media remains OFF; no public deployment or provider purchase"
+  ],
+  "earlierAttempts": [
+    {
+      "phase": "full-app-diagnostic",
+      "nativeExit": 1,
+      "receipt": ".data/task5-probes/p10-native-full-app-diagnostic-fffbce416c84-exit.json",
+      "cause": "Pre-Vite registration201; after Vite event loop gaps up to9849ms and health500 after37023ms"
+    },
+    {
+      "phase": "full-app-first",
+      "nativeExit": 1,
+      "receipt": ".data/task5-probes/p10-native-full-app-first-29927a5ee58c-exit.json",
+      "cause": "Own harness used Practice instead of actual Practice together nav label"
+    },
+    {
+      "phase": "full-app-isolated-backend",
+      "nativeExit": 1,
+      "receipt": ".data/task5-probes/p10-native-full-app-isolated-backend-b5df1f501a95-exit.json",
+      "cause": "Own Promise resolver shadowed path.resolve and prematurely resolved worker readiness to a string"
+    },
+    {
+      "phase": "full-app-isolated-backend-v2",
+      "nativeExit": 1,
+      "receipt": ".data/task5-probes/p10-native-full-app-isolated-backend-v2-cde6547dfdbd-exit.json",
+      "cause": "Same resolver shadowing remained; namespacing alone did not address the cause"
+    },
+    {
+      "phase": "full-app-isolated-backend-v3",
+      "nativeExit": 1,
+      "receipt": ".data/task5-probes/p10-native-full-app-isolated-backend-v3-177b4e2eca3a-exit.json",
+      "cause": "Isolated backend registration succeeded; cold FE page.goto hit unchanged20000ms limit"
+    },
+    {
+      "phase": "full-app-second",
+      "nativeExit": 1,
+      "receipt": ".data/task5-probes/p10-native-full-app-second-ecaa182179ce-exit.json",
+      "cause": "Gateway registration503 with no Identity request; shared test process later diagnosed"
+    }
+  ],
+  "measurementRulings": [
+    "Actual backend isolated from Vite/browser harness after measured shared event-loop starvation; no production Gateway timeout changed",
+    "Installed Vite warmupRequest/waitForRequestsIdle used for cold static imports before browser actions; action limits and original65assertion/35expect lines unchanged",
+    "No production media code change was required by these harness failures; earlier receipts retained",
+    "Saved-video screenshot visually inspected at1365x2209; synthetic calibration colors are deliberate test inputs"
+  ]
+}

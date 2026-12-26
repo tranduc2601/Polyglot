@@ -5,7 +5,7 @@ import {
   createOperationBudget,
 } from "../../packages/runtime/operation-budget.js";
 import { ianaTimezone } from "../../packages/runtime/iana-timezone.js";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import {
   AppError,
   signAssertion,
@@ -58,10 +58,7 @@ export async function createCommunityMediaStore(
   const room = await createCommunityRoomMediaStore(db);
   await migrateRoomSafety(db);
   const accountLock = async (tx: SqlClient, p: Principal) => {
-    if (db.mode === "postgres")
-      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-        "community-media-account:" + p.userId,
-      ]);
+    await advisoryLock(tx, db.mode, "community-media-account:" + p.userId);
   };
   async function dayAt(tx: SqlClient, timezone: string): Promise<Day> {
     const row = (

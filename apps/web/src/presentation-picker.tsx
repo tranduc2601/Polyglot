@@ -1,57 +1,23 @@
 import React from "react";
+import { Cube } from "./shell/phosphor-types.js";
 import type { Locale, PresentationMode } from "../../../packages/contracts/index.js";
 import { translator } from "./i18n.js";
-
-function SparkleIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className="picker-icon text-rose"
-      aria-hidden="true"
-      style={{ flexShrink: 0, display: "block", pointerEvents: "none" }}
-    >
-      <path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z" />
-    </svg>
-  );
-}
-
-function CubeIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="picker-icon text-cyan"
-      aria-hidden="true"
-      style={{ flexShrink: 0, display: "block", pointerEvents: "none" }}
-    >
-      <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-      <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
-      <line x1="12" y1="22.08" x2="12" y2="12" />
-    </svg>
-  );
-}
 
 export function PresentationPicker({
   locale,
   mode,
   onChange,
   disabled,
+  iconOnly = false,
 }: {
   locale: Locale;
   mode: PresentationMode;
   onChange: (value: PresentationMode) => void | Promise<void>;
   disabled?: boolean;
+  iconOnly?: boolean;
 }) {
   const isCinematic = mode === "cinematic";
+  const nextMode: PresentationMode = isCinematic ? "basic" : "cinematic";
   const t = translator(locale);
 
   const basicOptionText =
@@ -68,29 +34,38 @@ export function PresentationPicker({
         ? "3D 空间"
         : "3D Spatial";
 
-  const ariaLabel = t("presentation");
+  const currentOptionText = isCinematic ? cinematicOptionText : basicOptionText;
+  const nextOptionText = isCinematic ? basicOptionText : cinematicOptionText;
+  const ariaLabel = `${t("presentation")}: ${currentOptionText}`;
+  const tooltip =
+    locale === "vi"
+      ? `${currentOptionText} — Nhấn để chuyển sang ${nextOptionText}`
+      : locale === "zh"
+        ? `${currentOptionText} — 点击切换至 ${nextOptionText}`
+        : `${currentOptionText} — Click to switch to ${nextOptionText}`;
 
   return (
-    <label
-      className={`presentation-picker picker-control ${isCinematic ? "active-cinematic" : "active-basic"}`}
+    <button
+      type="button"
+      data-presentation-picker
+      data-presentation-value={mode}
+      className={`presentation-picker picker-control ${isCinematic ? "active-cinematic" : "active-basic"} ${iconOnly ? "header-icon-btn" : "presentation-toggle-pill"}`.trim()}
+      aria-label={ariaLabel}
+      aria-pressed={isCinematic}
       aria-busy={disabled}
-      title={ariaLabel}
+      title={tooltip}
+      disabled={disabled}
+      onClick={() => void onChange(nextMode)}
     >
-      <span className="picker-label" aria-hidden="true">
-        {isCinematic ? <SparkleIcon /> : <CubeIcon />}
-      </span>
-      <select
-        data-presentation-picker
-        aria-label={ariaLabel}
-        value={mode}
-        disabled={disabled}
-        onChange={(event) =>
-          void onChange(event.target.value as PresentationMode)
-        }
-      >
-        <option value="basic">{basicOptionText}</option>
-        <option value="cinematic">{cinematicOptionText}</option>
-      </select>
-    </label>
+      <Cube
+        size={18}
+        weight="bold"
+        className="picker-icon"
+        aria-hidden="true"
+      />
+      {!iconOnly && (
+        <span className="presentation-toggle-text">{currentOptionText}</span>
+      )}
+    </button>
   );
 }

@@ -1,7 +1,40 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { loadEnvFile } from "node:process";
 import { openDatabase } from "../../packages/runtime/database.js";
 import { createIdentityRepository } from "../../apps/identity/repository.js";
+
+async function dismissGuidedTour(page: Page) {
+  const tour = page.getByTestId("guided-tour-popover");
+  try {
+    await tour.waitFor({ state: "visible", timeout: 2500 });
+  } catch {
+    return;
+  }
+  for (let i = 0; i < 3 && (await tour.isVisible()); i++) {
+    const closeBtn = tour.locator(".guided-tour-close");
+    if (await closeBtn.isVisible()) {
+      await closeBtn.click();
+    } else {
+      await page.keyboard.press("Escape");
+    }
+    await tour.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
+  }
+}
+
+async function openSettings(page: Page) {
+  await dismissGuidedTour(page);
+  await page.getByTestId("topbar-account-btn").click();
+  await dismissGuidedTour(page);
+}
+
+async function signOut(page: Page, logoutLabel: string) {
+  await dismissGuidedTour(page);
+  const dock = page.getByTestId("basic-floating-dock");
+  await dock.locator(".basic-dock-more-btn").click();
+  const logoutBtn = page.getByTestId("dock-logout-trigger");
+  await expect(logoutBtn).toHaveAttribute("aria-label", logoutLabel);
+  await logoutBtn.click();
+}
 
 for (const copy of [
   {
@@ -10,6 +43,7 @@ for (const copy of [
     register: "Register",
     name: "Display name",
     password: "Password",
+    confirmPassword: "Confirm password",
     birth: "Date of birth",
     courses: "Courses",
     logout: "Sign out",
@@ -23,6 +57,7 @@ for (const copy of [
     register: "Đăng ký",
     name: "Tên hiển thị",
     password: "Mật khẩu",
+    confirmPassword: "Nhập lại mật khẩu",
     birth: "Ngày sinh",
     courses: "Khóa học",
     logout: "Đăng xuất",
@@ -36,6 +71,7 @@ for (const copy of [
     register: "注册",
     name: "显示名称",
     password: "密码",
+    confirmPassword: "确认密码",
     birth: "出生日期",
     courses: "课程",
     logout: "退出登录",
@@ -59,7 +95,10 @@ for (const copy of [
       await page
         .getByLabel(copy.password, { exact: true })
         .fill("long-test-password");
-      await page.getByLabel(copy.birth, { exact: true }).fill("2015-01-01");
+      await page
+        .getByLabel(copy.confirmPassword, { exact: true })
+        .fill("long-test-password");
+      await page.getByLabel(copy.birth, { exact: true }).fill("2012-01-01");
     }
     await fill();
     await page.getByLabel(copy.password, { exact: true }).fill("short");
@@ -70,22 +109,27 @@ for (const copy of [
     await page
       .getByLabel(copy.password, { exact: true })
       .fill("long-test-password");
+    await page
+      .getByLabel(copy.confirmPassword, { exact: true })
+      .fill("long-test-password");
     await page.getByLabel(copy.birth, { exact: true }).fill("2999-01-01");
     await page
       .getByRole("button", { name: copy.register, exact: true })
       .click();
     await expect(page.getByRole("alert")).toHaveText(copy.invalidBirth);
-    await page.getByLabel(copy.birth, { exact: true }).fill("2015-01-01");
+    await page.getByLabel(copy.birth, { exact: true }).fill("2012-01-01");
     await page
       .getByRole("button", { name: copy.register, exact: true })
       .click();
     await expect(
-      page.getByRole("button", { name: copy.courses, exact: true }),
+      page
+        .getByTestId("basic-floating-dock")
+        .getByRole("button", { name: copy.courses, exact: true }),
     ).toBeVisible();
     const current = (await (await page.request.get("/api/v1/me")).json()).data;
-    expect(current.dateOfBirth).toBe("2015-01-01");
+    expect(current.dateOfBirth).toBe("2012-01-01");
     expect(current.ageAssurance).toBe("unverified");
-    await page.getByRole("button", { name: copy.logout, exact: true }).click();
+    await signOut(page, copy.logout);
     await page.getByRole("button", { name: copy.create, exact: true }).click();
     await fill();
     await page
@@ -110,20 +154,25 @@ test("registration works at the numeric local address and preserves declared bir
   await page
     .getByLabel("Password", { exact: true })
     .fill("browser-test-password");
+  await page
+    .getByLabel("Confirm password", { exact: true })
+    .fill("browser-test-password");
   await page.getByLabel("Date of birth", { exact: true }).fill("2000-02-29");
   await page.getByRole("button", { name: "Register", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Courses", exact: true }),
+    page
+      .getByTestId("basic-floating-dock")
+      .getByRole("button", { name: "Courses", exact: true }),
   ).toBeVisible();
   expect(
     (await (await page.request.get(`${base.origin}/api/v1/me`)).json()).data
       .dateOfBirth,
   ).toBe("2000-02-29");
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettings(page);
   await expect(page.getByLabel("Date of birth", { exact: true })).toHaveValue(
     "2000-02-29",
   );
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await signOut(page, "Sign out");
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page
     .getByLabel("Password", { exact: true })
@@ -133,7 +182,9 @@ test("registration works at the numeric local address and preserves declared bir
     .last()
     .click();
   await expect(
-    page.getByRole("button", { name: "Courses", exact: true }),
+    page
+      .getByTestId("basic-floating-dock")
+      .getByRole("button", { name: "Courses", exact: true }),
   ).toBeVisible();
 });
 
@@ -174,7 +225,7 @@ test("an existing account without a birth date can declare it in settings and ke
     .getByRole("button", { name: "Sign in", exact: true })
     .last()
     .click();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await openSettings(page);
   await expect(
     page.getByLabel("Date of birth", { exact: true }),
   ).toBeEditable();
@@ -210,7 +261,13 @@ test("invalid lesson help uses UI locale instead of the browser's validation lan
     },
   });
   expect(registered.status()).toBe(201);
-  await page.goto("/#lesson/en-introductions");
+  const enrolled = await page.request.post("/api/v1/enrollments", {
+    headers: { Origin: origin },
+    data: { courseId: "en-a0-survival", goals: [] },
+  });
+  expect(enrolled.status()).toBe(201);
+  await page.goto("/#lesson/en-a0-01");
+  await dismissGuidedTour(page);
   await page.getByLabel("Ngôn ngữ giao diện").selectOption("zh");
   await page.getByRole("button", { name: "课程助手", exact: true }).click();
   await page

@@ -142,7 +142,7 @@ export async function createObservationStore(
         summary: Summary;
         retained_at: Date;
       }>(
-        "SELECT * FROM exam_observation_retained_summaries WHERE resource_id=$1 AND user_id=$2",
+        "SELECT source_hash,summary,retained_at FROM exam_observation_retained_summaries WHERE resource_id=$1 AND user_id=$2",
         [id, ownerId],
       )
     ).rows[0];
@@ -159,7 +159,7 @@ export async function createObservationStore(
   ): Promise<Summary> {
     const row = (
       await tx.query<StoredSubject>(
-        "SELECT * FROM exam_observation_subjects WHERE resource_id=$1 AND user_id=$2 FOR SHARE",
+        "SELECT current_epoch,source_hash,event_count FROM exam_observation_subjects WHERE resource_id=$1 AND user_id=$2 FOR SHARE",
         [id, ownerId],
       )
     ).rows[0];
@@ -184,7 +184,7 @@ export async function createObservationStore(
     const stamp = await now(tx);
     const epochs = (
       await tx.query<Epoch>(
-        "SELECT * FROM exam_observation_epochs WHERE resource_id=$1 AND user_id=$2 ORDER BY started_at,session_epoch",
+        "SELECT session_epoch,started_at,lease_until,ended_at,reported_dropped,takeover FROM exam_observation_epochs WHERE resource_id=$1 AND user_id=$2 ORDER BY started_at,session_epoch LIMIT 500",
         [id, ownerId],
       )
     ).rows;
@@ -194,38 +194,50 @@ export async function createObservationStore(
         payload: ExamObservation;
         clock_clamped: boolean;
       }>(
-        "SELECT session_epoch,payload,clock_clamped FROM exam_observation_events WHERE resource_id=$1 AND user_id=$2 ORDER BY session_epoch,sequence",
+        "SELECT session_epoch,payload,clock_clamped FROM exam_observation_events WHERE resource_id=$1 AND user_id=$2 ORDER BY session_epoch,sequence LIMIT 5000",
         [id, ownerId],
       )
     ).rows;
+    const eventsByEpoch = new Map<
+      string,
+      { payloads: ExamObservation[]; clockClamped: boolean }
+    >();
+    for (const ev of events) {
+      let bucket = eventsByEpoch.get(ev.session_epoch);
+      if (!bucket) {
+        bucket = { payloads: [], clockClamped: false };
+        eventsByEpoch.set(ev.session_epoch, bucket);
+      }
+      bucket.payloads.push(ev.payload);
+      if (ev.clock_clamped) bucket.clockClamped = true;
+    }
     return {
       ...answerQuality(
         subject,
         summarizeObservations(
           subject.questionIds,
           subject.answeredIds,
-          epochs.map((epoch) => ({
-            sessionEpoch: epoch.session_epoch,
-            windowMs: Math.max(
-              0,
-              Math.floor(
-                Math.min(
-                  +stamp,
-                  +epoch.lease_until,
-                  +subject.expiresAt,
-                  epoch.ended_at ? +epoch.ended_at : Infinity,
-                ) - +epoch.started_at,
+          epochs.map((epoch) => {
+            const bucket = eventsByEpoch.get(epoch.session_epoch);
+            return {
+              sessionEpoch: epoch.session_epoch,
+              windowMs: Math.max(
+                0,
+                Math.floor(
+                  Math.min(
+                    +stamp,
+                    +epoch.lease_until,
+                    +subject.expiresAt,
+                    epoch.ended_at ? +epoch.ended_at : Infinity,
+                  ) - +epoch.started_at,
+                ),
               ),
-            ),
-            events: events
-              .filter((e) => e.session_epoch === epoch.session_epoch)
-              .map((e) => e.payload),
-            clockClamped: events.some(
-              (e) => e.session_epoch === epoch.session_epoch && e.clock_clamped,
-            ),
-            droppedEvents: epoch.reported_dropped,
-            takeover: epoch.takeover,
-          })),
+              events: bucket?.payloads ?? [],
+              clockClamped: bucket?.clockClamped ?? false,
+              droppedEvents: epoch.reported_dropped,
+              takeover: epoch.takeover,
+            };
+          }),
         ),
       ),
       rawRetained: true,
@@ -267,7 +279,7 @@ export async function createObservationStore(
   ) =>
     (
       await tx.query<Epoch>(
-        "SELECT * FROM exam_observation_epochs WHERE resource_id=$1 AND user_id=$2 AND session_epoch=$3",
+        "SELECT session_epoch,started_at,lease_until,ended_at,reported_dropped,takeover FROM exam_observation_epochs WHERE resource_id=$1 AND user_id=$2 AND session_epoch=$3",
         [id, p.userId, epoch],
       )
     ).rows[0];
@@ -279,7 +291,7 @@ export async function createObservationStore(
   ) {
     const row = (
       await tx.query<StoredSubject>(
-        "SELECT * FROM exam_observation_subjects WHERE resource_id=$1 AND user_id=$2 FOR UPDATE",
+        "SELECT current_epoch,source_hash,event_count FROM exam_observation_subjects WHERE resource_id=$1 AND user_id=$2 FOR UPDATE",
         [id, p.userId],
       )
     ).rows[0];

@@ -27,7 +27,7 @@ test("administration: disabled account loses existing sessions and an administra
       await app.inject({
         method: "POST",
         url: "/v1/auth/session",
-        headers: { "x-internal-key": secret },
+        headers: { "x-internal-key": secret, "x-service-name": "gateway" },
         payload: { token: administrator.sessionToken },
       })
     ).json().data.principal;
@@ -62,7 +62,7 @@ test("administration: disabled account loses existing sessions and an administra
         await app.inject({
           method: "POST",
           url: "/v1/auth/session",
-          headers: { "x-internal-key": secret },
+          headers: { "x-internal-key": secret, "x-service-name": "gateway" },
           payload: { token: registered.sessionToken },
         })
       ).statusCode,

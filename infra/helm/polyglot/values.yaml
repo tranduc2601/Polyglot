@@ -1,0 +1,132 @@
+image:
+  serviceRepository: polyglot-service
+  webRepository: polyglot-web
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+serviceDiscoveryMode: k8s
+ingress:
+  enabled: true
+  tlsSecretName: polyglot-tls
+
+redis:
+  existingSecret: polyglot-redis
+  secretKey: REDIS_URL
+  cacheBackend: redis
+  port: 6379
+
+pgbouncer:
+  enabled: true
+  replicas: 2
+  image: edoburu/pgbouncer:v1.23.1-p0
+  port: 6432
+  poolMode: transaction
+  authType: scram-sha-256
+  maxClientConn: 600
+  maxPreparedStatements: 0
+  ignoreStartupParameters: "extra_float_digits,statement_timeout,lock_timeout,idle_in_transaction_session_timeout,application_name"
+  configMapName: polyglot-pgbouncer-config
+  existingSecret: polyglot-pgbouncer-auth
+  cpuRequest: "100m"
+  cpuLimit: "500m"
+  memoryRequest: "64Mi"
+  memoryLimit: "128Mi"
+
+services:
+  gateway:
+    port: 4100
+    command: ["gateway"]
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 8
+    cpuRequest: "150m"
+    cpuLimit: "1000m"
+    memoryRequest: "256Mi"
+    memoryLimit: "768Mi"
+    nodeOptions: "--max-old-space-size=480"
+    maxHeapMb: 400
+    uvThreadpoolSize: 8
+    maxInFlight: 256
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  identity:
+    port: 4101
+    command: ["identity"]
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: "100m"
+    cpuLimit: "1000m"
+    memoryRequest: "256Mi"
+    memoryLimit: "768Mi"
+    nodeOptions: "--max-old-space-size=448"
+    maxHeapMb: 380
+    uvThreadpoolSize: 4
+    dbPoolMax: 8
+    maxInFlight: 96
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  learning:
+    port: 4102
+    command: ["learning"]
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 8
+    cpuRequest: "150m"
+    cpuLimit: "1000m"
+    memoryRequest: "384Mi"
+    memoryLimit: "1024Mi"
+    nodeOptions: "--max-old-space-size=680"
+    maxHeapMb: 580
+    uvThreadpoolSize: 8
+    dbPoolMax: 10
+    maxInFlight: 128
+    internalCorpusEnabled: true
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  community:
+    port: 4103
+    command: ["community"]
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: "100m"
+    cpuLimit: "1000m"
+    memoryRequest: "256Mi"
+    memoryLimit: "768Mi"
+    nodeOptions: "--max-old-space-size=480"
+    maxHeapMb: 400
+    uvThreadpoolSize: 6
+    dbPoolMax: 8
+    maxInFlight: 256
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  tutor:
+    port: 4104
+    command: ["tutor"]
+    replicas: 1
+    minReplicas: 1
+    maxReplicas: 4
+    cpuRequest: "150m"
+    cpuLimit: "1500m"
+    memoryRequest: "384Mi"
+    memoryLimit: "1536Mi"
+    nodeOptions: "--max-old-space-size=1024"
+    maxHeapMb: 870
+    uvThreadpoolSize: 8
+    dbPoolMax: 6
+    maxInFlight: 64
+    livenessPath: /health/live
+    readinessPath: /health/ready
+  web:
+    port: 8080
+    isWeb: true
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    cpuRequest: "50m"
+    cpuLimit: "500m"
+    memoryRequest: "64Mi"
+    memoryLimit: "256Mi"
+    livenessPath: /healthz
+    readinessPath: /healthz

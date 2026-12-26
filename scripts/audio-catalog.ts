@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
 import type { ContentLesson } from "../apps/learning/content.js";
+import { vietnameseLessons } from "../apps/learning/curriculum/index.js";
 
 export interface AudioInput {
   id: string;
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   text: string;
+}
+
+export interface BuildAudioCatalogOptions {
+  includeVietnamese?: boolean;
 }
 
 function lessonInputs(lesson: ContentLesson): AudioInput[] {
@@ -14,7 +19,9 @@ function lessonInputs(lesson: ContentLesson): AudioInput[] {
     ? "zh"
     : lesson.audioLocale.startsWith("en")
       ? "en"
-      : null;
+      : lesson.audioLocale.startsWith("vi")
+        ? "vi"
+        : null;
   if (!language)
     throw Error(`Unsupported audio language: ${lesson.audioLocale}`);
   return [
@@ -48,6 +55,7 @@ export function buildAudioCatalog(
   current: readonly ContentLesson[],
   retained: unknown = [],
   historical: readonly ContentLesson[] = [],
+  options?: BuildAudioCatalogOptions,
 ): AudioInput[] {
   if (!Array.isArray(retained))
     throw Error("Retained audio catalog must be an array");
@@ -62,7 +70,7 @@ export function buildAudioCatalog(
       !item.id.trim() ||
       item.id.length > 512 ||
       /[\u0000-\u001f]/u.test(item.id) ||
-      !["en", "zh"].includes(item.language ?? "") ||
+      !["en", "zh", "vi"].includes(item.language ?? "") ||
       typeof item.text !== "string" ||
       !item.text.trim()
     )
@@ -91,5 +99,9 @@ export function buildAudioCatalog(
   for (const lesson of [...historical, ...current])
     for (const item of lessonInputs(lesson)) append(item);
   append({ id: "zh-tones-ma", language: "zh", text: "妈。麻。马。骂。" });
+  if (options?.includeVietnamese === true) {
+    for (const lesson of vietnameseLessons)
+      for (const item of lessonInputs(lesson)) append(item);
+  }
   return result;
 }

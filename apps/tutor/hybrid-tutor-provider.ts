@@ -2,6 +2,8 @@ import { AppError } from "../../packages/runtime/security.js";
 import type { Lesson, Locale, Question } from "../../packages/contracts/index.js";
 import { curriculumAnswer, tutorContext } from "./evidence.js";
 import { tutorInstructions, type TutorProvider } from "./providers.js";
+import { readProviderResponse } from "./provider-response.js";
+import type { DocumentQuestion, DocumentAnswer } from "./document-provider.js";
 import {
   CircuitBreaker,
   assertAllowedRemoteAiUrl,
@@ -107,156 +109,299 @@ export function createHybridTutorProvider(
   const ollamaUrl = options.ollamaUrl?.trim() || "";
   const ollamaModel = options.ollamaModel?.trim() || "qwen3:4b-instruct";
 
+  async function answerDetailed(input: {
+    lesson: Lesson;
+    question: string;
+    locale: Locale;
+    signal?: AbortSignal;
+    practiceQuestion?: Pick<Question, "prompt" | "options">;
+    userId?: string;
+  }): Promise<{
+    answer: string;
+    source: "curriculum" | "local_ai" | "remote_ai" | "static_fallback";
+    liveAI: boolean;
+  }> {
+    const { lesson, question, locale, signal, practiceQuestion, userId } = input;
+    signal?.throwIfAborted();
+
+    const staticDirect = curriculumAnswer(lesson, question, locale);
+    if (staticDirect) {
+      return { answer: staticDirect, source: "curriculum", liveAI: false };
+    }
+
+    const userPrompt = compressAndScrubContext(lesson, question, locale, practiceQuestion);
+
+    if (ollamaUrl && ollamaBreaker.canAttempt()) {
+      try {
+        const base = assertLocalOllamaUrl(ollamaUrl);
+        const endpoint = new URL("/api/chat", base).toString();
+        const timeoutSignal = AbortSignal.timeout(4000);
+        const reqSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+        const data = (await readProviderResponse(
+          () =>
+            fetchFn(endpoint, {
+              method: "POST",
+              redirect: "error",
+              signal: reqSignal,
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({
+                model: ollamaModel,
+                stream: false,
+                messages: [
+                  { role: "system", content: tutorInstructions(locale) },
+                  { role: "user", content: userPrompt },
+                ],
+              }),
+            }),
+          reqSignal,
+          131072,
+        )) as { message?: { content?: string } };
+        const text = data.message?.content?.trim();
+        if (text) {
+          ollamaBreaker.recordSuccess();
+          return { answer: text, source: "local_ai", liveAI: true };
+        }
+        ollamaBreaker.recordFailure();
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        ollamaBreaker.recordFailure();
+      }
+    }
+
+    let remoteAdmitted = false;
+    const admitRemote = async (reqSignal: AbortSignal) => {
+      if (remoteAdmitted) return;
+      await options.beforeRemoteRequest?.(reqSignal, userId);
+      remoteAdmitted = true;
+    };
+
+    if (groqKey && groqBreaker.canAttempt()) {
+      const timeoutSignal = AbortSignal.timeout(12_000);
+      const reqSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+      await admitRemote(reqSignal);
+      try {
+        const endpoint = assertAllowedRemoteAiUrl(GROQ_CHAT_URL).toString();
+        const data = (await readProviderResponse(
+          () =>
+            fetchFn(endpoint, {
+              method: "POST",
+              redirect: "error",
+              signal: reqSignal,
+              headers: {
+                authorization: `Bearer ${groqKey}`,
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({
+                model: groqModel,
+                max_tokens: 350,
+                temperature: 0.3,
+                messages: [
+                  { role: "system", content: tutorInstructions(locale) },
+                  { role: "user", content: userPrompt },
+                ],
+              }),
+            }),
+          reqSignal,
+          131072,
+        )) as { choices?: Array<{ message?: { content?: string } }> };
+        const text = data.choices?.[0]?.message?.content?.trim();
+        if (text) {
+          groqBreaker.recordSuccess();
+          return { answer: text, source: "remote_ai", liveAI: true };
+        }
+        groqBreaker.recordFailure();
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        if (err instanceof AppError && err.status === 429) throw err;
+        groqBreaker.recordFailure();
+      }
+    }
+
+    if (geminiKey && geminiBreaker.canAttempt()) {
+      const timeoutSignal = AbortSignal.timeout(12_000);
+      const reqSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
+      await admitRemote(reqSignal);
+      try {
+        const endpoint = assertAllowedRemoteAiUrl(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
+        ).toString();
+        const data = (await readProviderResponse(
+          () =>
+            fetchFn(endpoint, {
+              method: "POST",
+              redirect: "error",
+              signal: reqSignal,
+              headers: {
+                "x-goog-api-key": geminiKey,
+                "content-type": "application/json",
+              },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    role: "user",
+                    parts: [
+                      {
+                        text: scrubPiiForExternalAi(
+                          `${tutorInstructions(locale)}\n\n${userPrompt}`,
+                        ),
+                      },
+                    ],
+                  },
+                ],
+                generationConfig: { maxOutputTokens: 350 },
+              }),
+            }),
+          reqSignal,
+          131072,
+        )) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (text) {
+          geminiBreaker.recordSuccess();
+          return { answer: text, source: "remote_ai", liveAI: true };
+        }
+        geminiBreaker.recordFailure();
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        if (err instanceof AppError && err.status === 429) throw err;
+        geminiBreaker.recordFailure();
+      }
+    }
+
+    return {
+      answer: safeStaticFallback(lesson, locale),
+      source: "static_fallback",
+      liveAI: false,
+    };
+  }
+
   return {
     kind: "hybrid",
     shouldCall: ({ lesson, question, locale }) =>
       !curriculumAnswer(lesson, question, locale),
-    async answer({ lesson, question, locale, signal, practiceQuestion, userId }) {
-      signal?.throwIfAborted();
-
-      // Tier 0: Free instant deterministic curriculum knowledge
-      const staticDirect = curriculumAnswer(lesson, question, locale);
-      if (staticDirect) return staticDirect;
-
-      const userPrompt = compressAndScrubContext(lesson, question, locale, practiceQuestion);
-
-      // Tier 1: Local Ollama (up to 4s)
+    answerDetailed,
+    async answer(input) {
+      return (await answerDetailed(input)).answer;
+    },
+    async answerDocument(doc: DocumentQuestion): Promise<DocumentAnswer | undefined> {
+      const excerptBlock = doc.excerpts
+        .slice(0, 4)
+        .map((ex, i) => `[${i}] ${ex}`)
+        .join("\n")
+        .slice(0, MAX_GROQ_PROMPT_CHARS);
+      const docPrompt = scrubPiiForExternalAi(
+        `Document: ${doc.title}\nExcerpts:\n${excerptBlock}\nQuestion: ${doc.question}\nReply concisely in ${doc.locale}.`,
+      );
       if (ollamaUrl && ollamaBreaker.canAttempt()) {
         try {
           const base = assertLocalOllamaUrl(ollamaUrl);
           const endpoint = new URL("/api/chat", base).toString();
-          const timeoutSignal = AbortSignal.timeout(4000);
-          const reqSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
-          const res = await fetchFn(endpoint, {
-            method: "POST",
-            redirect: "error",
-            signal: reqSignal,
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              model: ollamaModel,
-              stream: false,
-              messages: [
-                { role: "system", content: tutorInstructions(locale) },
-                { role: "user", content: userPrompt },
-              ],
-            }),
-          });
-          if (!res.ok) throw new Error(`Ollama status ${res.status}`);
-          const data = (await res.json()) as { message?: { content?: string } };
+          const reqSignal = doc.signal ? AbortSignal.any([doc.signal, AbortSignal.timeout(4000)]) : AbortSignal.timeout(4000);
+          const data = (await readProviderResponse(
+            () =>
+              fetchFn(endpoint, {
+                method: "POST",
+                redirect: "error",
+                signal: reqSignal,
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({
+                  model: ollamaModel,
+                  stream: false,
+                  messages: [
+                    { role: "system", content: tutorInstructions(doc.locale) },
+                    { role: "user", content: docPrompt },
+                  ],
+                }),
+              }),
+            reqSignal,
+            131072,
+          )) as { message?: { content?: string } };
           const text = data.message?.content?.trim();
           if (text) {
             ollamaBreaker.recordSuccess();
-            return text;
+            return { answer: text.slice(0, 4000), citations: [0] };
           }
           ollamaBreaker.recordFailure();
-        } catch (err) {
-          if (signal?.aborted) throw err;
+        } catch {
+          if (doc.signal?.aborted) return undefined;
           ollamaBreaker.recordFailure();
         }
       }
-
-      // Remote AI tier quota check (1 admission charge per remote request attempt)
-      let remoteAdmitted = false;
-      const admitRemote = async (reqSignal: AbortSignal) => {
-        if (remoteAdmitted) return;
-        await options.beforeRemoteRequest?.(reqSignal, userId);
-        remoteAdmitted = true;
-      };
-
-      // Tier 2: Groq Free (12s, <= 3000 chars user prompt, max_tokens 350)
       if (groqKey && groqBreaker.canAttempt()) {
-        const timeoutSignal = AbortSignal.timeout(12_000);
-        const reqSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
-        await admitRemote(reqSignal);
         try {
+          const reqSignal = doc.signal ? AbortSignal.any([doc.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000);
+          await options.beforeRemoteRequest?.(reqSignal);
           const endpoint = assertAllowedRemoteAiUrl(GROQ_CHAT_URL).toString();
-          const res = await fetchFn(endpoint, {
-            method: "POST",
-            redirect: "error",
-            signal: reqSignal,
-            headers: {
-              authorization: `Bearer ${groqKey}`,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({
-              model: groqModel,
-              max_tokens: 350,
-              temperature: 0.3,
-              messages: [
-                { role: "system", content: tutorInstructions(locale) },
-                { role: "user", content: userPrompt },
-              ],
-            }),
-          });
-          if (!res.ok) throw new Error(`Groq status ${res.status}`);
-          const data = (await res.json()) as {
-            choices?: Array<{ message?: { content?: string } }>;
-          };
+          const data = (await readProviderResponse(
+            () =>
+              fetchFn(endpoint, {
+                method: "POST",
+                redirect: "error",
+                signal: reqSignal,
+                headers: {
+                  authorization: `Bearer ${groqKey}`,
+                  "content-type": "application/json",
+                },
+                body: JSON.stringify({
+                  model: groqModel,
+                  max_tokens: 350,
+                  temperature: 0.3,
+                  messages: [
+                    { role: "system", content: tutorInstructions(doc.locale) },
+                    { role: "user", content: docPrompt },
+                  ],
+                }),
+              }),
+            reqSignal,
+            131072,
+          )) as { choices?: Array<{ message?: { content?: string } }> };
           const text = data.choices?.[0]?.message?.content?.trim();
           if (text) {
             groqBreaker.recordSuccess();
-            return text;
+            return { answer: text.slice(0, 4000), citations: [0] };
           }
           groqBreaker.recordFailure();
-        } catch (err) {
-          if (signal?.aborted) throw err;
-          if (err instanceof AppError && err.status === 429) throw err;
+        } catch {
+          if (doc.signal?.aborted) return undefined;
           groqBreaker.recordFailure();
         }
       }
-
-      // Tier 3: Google Gemini Free (12s, PII scrubbed, maxOutputTokens 350)
       if (geminiKey && geminiBreaker.canAttempt()) {
-        const timeoutSignal = AbortSignal.timeout(12_000);
-        const reqSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
-        await admitRemote(reqSignal);
         try {
+          const reqSignal = doc.signal ? AbortSignal.any([doc.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000);
+          await options.beforeRemoteRequest?.(reqSignal);
           const endpoint = assertAllowedRemoteAiUrl(
             `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
           ).toString();
-          const res = await fetchFn(endpoint, {
-            method: "POST",
-            redirect: "error",
-            signal: reqSignal,
-            headers: {
-              "x-goog-api-key": geminiKey,
-              "content-type": "application/json",
-            },
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    {
-                      text: scrubPiiForExternalAi(
-                        `${tutorInstructions(locale)}\n\n${userPrompt}`,
-                      ),
-                    },
-                  ],
+          const data = (await readProviderResponse(
+            () =>
+              fetchFn(endpoint, {
+                method: "POST",
+                redirect: "error",
+                signal: reqSignal,
+                headers: {
+                  "x-goog-api-key": geminiKey,
+                  "content-type": "application/json",
                 },
-              ],
-              generationConfig: { maxOutputTokens: 350 },
-            }),
-          });
-          if (!res.ok) throw new Error(`Gemini status ${res.status}`);
-          const data = (await res.json()) as {
-            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-          };
+                body: JSON.stringify({
+                  contents: [{ role: "user", parts: [{ text: `${tutorInstructions(doc.locale)}\n\n${docPrompt}` }] }],
+                  generationConfig: { maxOutputTokens: 350 },
+                }),
+              }),
+            reqSignal,
+            131072,
+          )) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
           const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
           if (text) {
             geminiBreaker.recordSuccess();
-            return text;
+            return { answer: text.slice(0, 4000), citations: [0] };
           }
           geminiBreaker.recordFailure();
-        } catch (err) {
-          if (signal?.aborted) throw err;
-          if (err instanceof AppError && err.status === 429) throw err;
+        } catch {
+          if (doc.signal?.aborted) return undefined;
           geminiBreaker.recordFailure();
         }
       }
-
-      // Tier 4: Graceful static curriculum guidance (never HTTP 500)
-      return safeStaticFallback(lesson, locale);
+      return undefined;
     },
   };
 }

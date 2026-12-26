@@ -4,10 +4,19 @@ import { fileURLToPath } from "node:url";
 import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
-import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
+import {
+  buildSecurityHeaders,
+  isTurnstileCspEnabled,
+} from "../../packages/runtime/security-headers.js";
 
 const PUBLIC_ROOT = fileURLToPath(new URL("./public", import.meta.url));
 const DIST_WEB_ROOT = fileURLToPath(new URL("../../dist/web", import.meta.url));
+const VITE_CACHE_DIR = fileURLToPath(new URL("../../node_modules/.cache/vite", import.meta.url));
+const APP_VERSION = (
+  JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as {
+    version?: string;
+  }
+).version ?? "0.1.0";
 const SKIP_PUBLIC_DIRS = new Set(["audio", "audio-compressed"]);
 const AUDIO_MIME: Record<string, string> = {
   ".wav": "audio/wav",
@@ -59,22 +68,33 @@ const inlineScripts = [...readFileSync(new URL("./index.html", import.meta.url),
   })
   .map(match => match[2]!);
 const scriptSrcHashes = inlineScripts.map(script => `'sha256-${createHash("sha256").update(script).digest("base64")}'`).join(" ");
+const runtimeSecurityHeaders = buildSecurityHeaders({
+  turnstile:
+    isTurnstileCspEnabled() || Boolean(process.env.VITE_TURNSTILE_SITE_KEY?.trim()),
+});
 const previewHeaders = {
-  ...SECURITY_HEADERS,
+  ...runtimeSecurityHeaders,
   "content-security-policy": scriptSrcHashes
-    ? SECURITY_HEADERS["content-security-policy"].replace("script-src 'self'", `script-src 'self' ${scriptSrcHashes}`)
-    : SECURITY_HEADERS["content-security-policy"],
+    ? runtimeSecurityHeaders["content-security-policy"].replace("script-src 'self'", `script-src 'self' ${scriptSrcHashes}`)
+    : runtimeSecurityHeaders["content-security-policy"],
 };
 export default defineConfig({
   root: fileURLToPath(new URL(".", import.meta.url)),
+  cacheDir: VITE_CACHE_DIR,
+  define: {
+    __POLYGLOT_VERSION__: JSON.stringify(APP_VERSION),
+  },
   plugins: [react(), copyStaticPublicExceptAudio()],
   server: {
     headers: {
-      ...SECURITY_HEADERS,
-      "content-security-policy": SECURITY_HEADERS["content-security-policy"].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("connect-src 'self'", "connect-src 'self' ws://localhost:* ws://127.0.0.1:*"),
+      ...runtimeSecurityHeaders,
+      "content-security-policy": runtimeSecurityHeaders["content-security-policy"].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'").replace("connect-src 'self'", "connect-src 'self' ws://localhost:* ws://127.0.0.1:*"),
     },
     port: 5173,
     strictPort: true,
+    watch: {
+      ignored: ["**/public/audio/**", "**/public/audio-compressed/**"],
+    },
     fs: {
       deny: [
         ".env", ".env.*", "*.{crt,pem,key,p12,pfx,cer,der}", ".npmrc", ".yarnrc.yml", "**/.git/**",
@@ -94,7 +114,6 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules/three")) return "three-vendor";
           if (id.includes("node_modules/react")) return "react-vendor";
-          if (id.includes("node_modules/@phosphor-icons")) return "icons-vendor";
           if (id.includes("node_modules/hanzi-writer")) return "hanzi-vendor";
           if (id.includes("node_modules/lenis")) return "lenis-vendor";
           return undefined;

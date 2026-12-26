@@ -1,0 +1,634 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "en-everyday",
+  "sourceFile": "apps/learning/curriculum/expansion/en-everyday.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/english-candidate.ts",
+  "candidateSha256": "d4e847d79f286facea427261f7b0e279ce45b3827a6ff22f761504f5fd3a5d51",
+  "originalLessons": 4,
+  "additionalLessons": 16,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 32,
+  "questions": 64,
+  "productiveTasks": 32,
+  "lessons": [
+    {
+      "id": "en-everyday-05",
+      "position": 5,
+      "title": {
+        "vi": "Số điện thoại trên thẻ liên lạc",
+        "en": "Numbers on a contact card",
+        "zh": "联系卡上的数字"
+      },
+      "words": 47,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Đọc từng chữ số trong một số liên lạc.",
+          "en": "Read a contact number one digit at a time.",
+          "zh": "逐个读出联系号码中的数字。"
+        },
+        {
+          "vi": "Xác nhận số khi người khác đọc lại.",
+          "en": "Confirm a number when someone reads it back.",
+          "zh": "别人复述号码时进行确认。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "number"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "My number is five.",
+          "notation": "maɪ ˈnʌmbɚ ɪz faɪv"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-06",
+      "position": 6,
+      "title": {
+        "vi": "Một quyển sách, hai cây bút",
+        "en": "One book, two pens",
+        "zh": "一本书，两支笔"
+      },
+      "words": 50,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Phân biệt một đồ vật và nhiều đồ vật.",
+          "en": "Distinguish one object from more than one.",
+          "zh": "区分一个和多个物品。"
+        },
+        {
+          "vi": "Thêm s vào dạng số nhiều thông thường.",
+          "en": "Add s to a regular plural noun.",
+          "zh": "给规则复数名词加s。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "books"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "One book. Two books.",
+          "notation": "wʌn bʊk tuː bʊks"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-07",
+      "position": 7,
+      "title": {
+        "vi": "Xin nhắc lại tên",
+        "en": "Asking for a name again",
+        "zh": "请对方再说一遍名字"
+      },
+      "words": 51,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Xin người khác nhắc lại khi nghe chưa rõ.",
+          "en": "Ask someone to repeat when you do not hear clearly.",
+          "zh": "听不清时请对方重复。"
+        },
+        {
+          "vi": "Kiểm tra cách viết tên bằng chữ cái.",
+          "en": "Check a name by spelling its letters.",
+          "zh": "用字母核对名字的拼写。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Please say it again."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Please say it again.",
+          "notation": "pliːz seɪ ɪt əˈɡɛn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-08",
+      "position": 8,
+      "title": {
+        "vi": "Tìm đúng chiếc túi",
+        "en": "Finding the right bag",
+        "zh": "找到正确的包"
+      },
+      "words": 52,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Dùng màu sắc để xác định một đồ vật.",
+          "en": "Identify an object by its color.",
+          "zh": "用颜色辨认物品。"
+        },
+        {
+          "vi": "Trả lời câu hỏi xác nhận đồ vật của mình.",
+          "en": "Answer a question confirming which object is yours.",
+          "zh": "回答确认物品归属的问题。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "This is my blue bag."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "This bag is blue.",
+          "notation": "ðɪs bæɡ ɪz bluː"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-09",
+      "position": 9,
+      "title": {
+        "vi": "Đến lớp đúng giờ",
+        "en": "Arriving for class",
+        "zh": "按时上课"
+      },
+      "words": 48,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Nói giờ và phút của một lịch học.",
+          "en": "Say the hour and minutes of a class time.",
+          "zh": "说出上课时间的小时和分钟。"
+        },
+        {
+          "vi": "Sửa một giờ bị nghe nhầm.",
+          "en": "Correct a misunderstood time.",
+          "zh": "纠正听错的时间。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "nine fifteen"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "It is nine fifteen.",
+          "notation": "ɪt ɪz naɪn ˌfɪfˈtiːn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-10",
+      "position": 10,
+      "title": {
+        "vi": "Ba buổi học trong tuần",
+        "en": "Three classes in a week",
+        "zh": "一周三次课"
+      },
+      "words": 49,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tìm ngày và hoạt động trong lịch ngắn.",
+          "en": "Find a day and its activity in a short schedule.",
+          "zh": "在简短日程中找到日期与活动。"
+        },
+        {
+          "vi": "Dùng on để nói ngày học.",
+          "en": "Use on to name a class day.",
+          "zh": "用on说明上课的星期。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I study on Monday."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I study on Monday.",
+          "notation": "aɪ ˈstʌdi ɑn ˈmʌndeɪ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-11",
+      "position": 11,
+      "title": {
+        "vi": "Chọn món cho bữa trưa",
+        "en": "Choosing lunch",
+        "zh": "选择午饭"
+      },
+      "words": 52,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nói một sở thích ăn uống bằng I like.",
+          "en": "State a food preference with I like.",
+          "zh": "用I like表达饮食喜好。"
+        },
+        {
+          "vi": "Phân biệt sở thích chung với lựa chọn hôm nay.",
+          "en": "Distinguish a general preference from today's choice.",
+          "zh": "区分平时的喜好和今天的选择。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I like rice."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I like rice.",
+          "notation": "aɪ laɪk raɪs"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-12",
+      "position": 12,
+      "title": {
+        "vi": "Hỏi giá ở cửa hàng",
+        "en": "Asking the price",
+        "zh": "询问价格"
+      },
+      "words": 50,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Hỏi giá một đồ vật bằng How much is.",
+          "en": "Ask an item's price with How much is.",
+          "zh": "用How much is询问一件物品的价格。"
+        },
+        {
+          "vi": "Nhận ra giá từng món và số tiền trả lại.",
+          "en": "Identify an item's price and the change returned.",
+          "zh": "识别单件价格和找回的钱。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "word",
+          "optional": false,
+          "model": "six dollars"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "It is six dollars.",
+          "notation": "ɪt ɪz sɪks ˈdɑlɚz"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-13",
+      "position": 13,
+      "title": {
+        "vi": "Mô tả phòng học",
+        "en": "Describing the classroom",
+        "zh": "描述教室"
+      },
+      "words": 51,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Dùng there is và there are để mô tả phòng.",
+          "en": "Use there is and there are to describe a room.",
+          "zh": "用there is和there are描述房间。"
+        },
+        {
+          "vi": "Kiểm tra số lượng khi nghe câu hỏi.",
+          "en": "Check a quantity when you hear a question.",
+          "zh": "听到问题时核对数量。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "There are three chairs."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "There are two chairs.",
+          "notation": "ðɛr ɑr tuː tʃɛrz"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-14",
+      "position": 14,
+      "title": {
+        "vi": "Làm theo hai chỉ dẫn",
+        "en": "Following two instructions",
+        "zh": "按顺序完成两个指令"
+      },
+      "words": 51,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Nhận biết thứ tự first và then.",
+          "en": "Recognize the sequence first and then.",
+          "zh": "识别first和then表示的先后顺序。"
+        },
+        {
+          "vi": "Thực hiện chỉ dẫn mở sách và viết tên.",
+          "en": "Follow instructions to open a book and write a name.",
+          "zh": "按指令打开书并写名字。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Open your book."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Open your book.",
+          "notation": "ˈoʊpən jʊr bʊk"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-15",
+      "position": 15,
+      "title": {
+        "vi": "Nói về khả năng",
+        "en": "Saying what you can do",
+        "zh": "说明自己会做什么"
+      },
+      "words": 50,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Dùng can và cannot để nói khả năng.",
+          "en": "Use can and cannot to describe ability.",
+          "zh": "用can和cannot描述能力。"
+        },
+        {
+          "vi": "Chọn một hoạt động phù hợp với khả năng đã nêu.",
+          "en": "Choose an activity that matches a stated ability.",
+          "zh": "根据说明的能力选择活动。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I can draw."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I can swim.",
+          "notation": "aɪ kæn swɪm"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-16",
+      "position": 16,
+      "title": {
+        "vi": "Chiếc áo này và chiếc áo kia",
+        "en": "This shirt and that jacket",
+        "zh": "这件衬衫和那件外套"
+      },
+      "words": 53,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Dùng this cho vật gần và that cho vật ở xa.",
+          "en": "Use this for a nearby item and that for a distant one.",
+          "zh": "用this指近处物品，用that指远处物品。"
+        },
+        {
+          "vi": "Kết hợp tên quần áo với màu sắc.",
+          "en": "Combine a clothing word with its color.",
+          "zh": "结合服装名称与颜色进行描述。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "This shirt is green."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "This shirt is green.",
+          "notation": "ðɪs ʃɝt ɪz ɡriːn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-17",
+      "position": 17,
+      "title": {
+        "vi": "Xin nước một cách lịch sự",
+        "en": "Asking for water politely",
+        "zh": "礼貌地要水"
+      },
+      "words": 52,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Xin một thứ cần thiết bằng Can I have.",
+          "en": "Ask for something you need with Can I have.",
+          "zh": "用Can I have请求需要的东西。"
+        },
+        {
+          "vi": "Dùng please và thank you đúng lượt nói.",
+          "en": "Use please and thank you at the appropriate turns.",
+          "zh": "在合适的对话轮次使用please和thank you。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Can I have water, please?"
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Can I have water?",
+          "notation": "kæn aɪ hæv ˈwɔtɚ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-18",
+      "position": 18,
+      "title": {
+        "vi": "Đọc thông báo trước cửa lớp",
+        "en": "Reading a classroom notice",
+        "zh": "读教室门口的通知"
+      },
+      "words": 50,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Tìm hành động và thời gian trong thông báo ngắn.",
+          "en": "Find an action and a time in a short notice.",
+          "zh": "在简短通知中找到要求的动作和时间。"
+        },
+        {
+          "vi": "Chọn hành động phù hợp sau khi đọc.",
+          "en": "Choose the appropriate action after reading.",
+          "zh": "读完通知后选择合适的行动。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Please close the door."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Please close the door.",
+          "notation": "pliːz kloʊz ðə dɔr"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-19",
+      "position": 19,
+      "title": {
+        "vi": "Xác nhận giờ và chỗ hẹn",
+        "en": "Confirming a meeting",
+        "zh": "确认见面时间和地点"
+      },
+      "words": 51,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Hẹn gặp với một giờ và một địa điểm rõ ràng.",
+          "en": "Arrange a meeting with a clear time and place.",
+          "zh": "约定明确的见面时间和地点。"
+        },
+        {
+          "vi": "Nhắc lại thông tin để tránh hiểu nhầm.",
+          "en": "Repeat details to avoid misunderstanding.",
+          "zh": "复述细节以避免误解。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Meet me at ten."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Meet me at ten.",
+          "notation": "miːt miː æt tɛn"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-everyday-20",
+      "position": 20,
+      "title": {
+        "vi": "Giới thiệu bản thân và nhờ giúp",
+        "en": "An introduction and a request",
+        "zh": "自我介绍并提出请求"
+      },
+      "words": 55,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Kết hợp lời chào, tên và một yêu cầu thực tế.",
+          "en": "Combine a greeting, a name and a practical request.",
+          "zh": "结合问候、姓名和实际请求。"
+        },
+        {
+          "vi": "Xác nhận số lượng rồi kết thúc bằng lời cảm ơn.",
+          "en": "Confirm a quantity and finish by thanking the other person.",
+          "zh": "确认数量后用感谢结束对话。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "My name is Lan."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I need a bus ticket.",
+          "notation": "aɪ niːd ə bʌs ˈtɪkɪt"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

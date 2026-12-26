@@ -1,0 +1,209 @@
+{
+  "verifiedAt": "2026-10-24T01:31:35.414366+00:00",
+  "goalTurnClassification": "progress",
+  "finding": {
+    "id": "U1-CC-IMPLEMENTATION-NOTE",
+    "source": "Original U1 request forbids developer/process commentary on learner screens",
+    "status": "fixed",
+    "reproduction": "Three VI/EN/ZH caption settings native tests failed on fixed four-second processing note",
+    "implementation": "Removed passive technical note only; own-voice consent, source/target language choices, loading, availability, overload and errors preserved"
+  },
+  "checks": {
+    "captionNativeBrowser": {
+      "baselineTests": 11,
+      "baselinePassed": 8,
+      "baselineFailed": 3,
+      "finalTests": 11,
+      "finalPassed": 11,
+      "injectedProtocolNotRealModelAcceptance": true
+    },
+    "copyAudit": [
+      {
+        "locale": "vi",
+        "screens": [
+          "home",
+          "courses",
+          "practice",
+          "workshop",
+          "library",
+          "history",
+          "rankings",
+          "settings",
+          "lesson/en-a1-01",
+          "lesson/zh-1-01",
+          "courses/en-a1",
+          "admin/languages",
+          "admin/content",
+          "admin/moderation",
+          "admin/accounts",
+          "auth"
+        ],
+        "prohibitedCopyMatches": []
+      },
+      {
+        "locale": "en",
+        "screens": [
+          "home",
+          "courses",
+          "practice",
+          "workshop",
+          "library",
+          "history",
+          "rankings",
+          "settings",
+          "lesson/en-a1-01",
+          "lesson/zh-1-01",
+          "courses/en-a1",
+          "admin/languages",
+          "admin/content",
+          "admin/moderation",
+          "admin/accounts",
+          "auth"
+        ],
+        "prohibitedCopyMatches": []
+      },
+      {
+        "locale": "zh",
+        "screens": [
+          "home",
+          "courses",
+          "practice",
+          "workshop",
+          "library",
+          "history",
+          "rankings",
+          "settings",
+          "lesson/en-a1-01",
+          "lesson/zh-1-01",
+          "courses/en-a1",
+          "admin/languages",
+          "admin/content",
+          "admin/moderation",
+          "admin/accounts",
+          "auth"
+        ],
+        "prohibitedCopyMatches": []
+      }
+    ],
+    "nativeCopySuite": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "screens": 48,
+      "mode": "Basic",
+      "scope": "Known prohibited copy plus inspected text; not every future view or arbitrary developer wording proof"
+    },
+    "focusedSource": {
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0
+    },
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "buildSeconds": 30.26,
+    "buildMainJsKB": 1624.21,
+    "warnings": [
+      "Existing chunk-size warning",
+      "Existing prepare-out-dir timing warning"
+    ]
+  },
+  "testHarnessRepair": {
+    "initialNativeCopyCasesFailed": 3,
+    "cause": "Old fixture completed only English placement then tried locked Chinese lesson; hardcoded course length also stale",
+    "fix": "Own fresh QA users complete both actual placements using read-only owned-QA snapshot answers; actual course DTO drives exact lesson count; source assertions retained",
+    "roleElevation": "Dedicated newly registered copy-audit accounts only; audit log written; existing users untouched"
+  },
+  "availability": {
+    "checkedAt": "2026-10-24T01:30:39.529Z",
+    "cases": [
+      {
+        "port": 5196,
+        "account": "A",
+        "loginMeLogoutPassed": true
+      },
+      {
+        "port": 5196,
+        "account": "B",
+        "loginMeLogoutPassed": true
+      },
+      {
+        "port": 5199,
+        "account": "A",
+        "loginMeLogoutPassed": true
+      },
+      {
+        "port": 5199,
+        "account": "B",
+        "loginMeLogoutPassed": true
+      }
+    ],
+    "native": [
+      {
+        "pid": 21256,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-24T01:29:54.660976+00:00",
+        "cpuSeconds": 25.96875
+      },
+      {
+        "pid": 18876,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-24T01:30:13.515522+00:00",
+        "cpuSeconds": 28.03125
+      },
+      {
+        "pid": 19412,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-23T16:16:31.549070+00:00",
+        "cpuSeconds": 25.3125
+      },
+      {
+        "pid": 10312,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-24T01:29:39.386904+00:00",
+        "cpuSeconds": 0.515625
+      }
+    ],
+    "runtime": [
+      {
+        "label": "p09",
+        "origin": "http://127.0.0.1:5196",
+        "pid": 21256,
+        "createdAtUtc": "2026-10-24T01:29:54.660976+00:00"
+      },
+      {
+        "label": "p10",
+        "origin": "http://127.0.0.1:5199",
+        "pid": 18876,
+        "createdAtUtc": "2026-10-24T01:30:13.515522+00:00"
+      }
+    ],
+    "postgresOriginalBirthRetained": true
+  },
+  "sourceSha256": {
+    "apps/web/src/use-room-captions.tsx": "65fa33498ef4f2d0a150fce3b1e35c8b5cd61d79f5a5924f4ae680c1e5cce757",
+    "tests/native/room-captions.mts": "a443dfdc38011f7f21cc83d8fa6d4e2105ebe9a6e92c8cb6049f9c882b8ad152",
+    "tests/e2e/learner-copy-native.spec.ts": "338b8076aa1c451a3dd05571b57ffa8d9e3a2852c9a45130726cf00a9604e673"
+  },
+  "manualFileUnchanged": true,
+  "remaining": [
+    "P09 physical tab/fullscreen/IME/device acceptance",
+    "P10 physical calls/permissions/recordings and human caption quality",
+    "TURN/NAT traversal",
+    "N05 independently reviewed calibration",
+    "P11 final integration and gated E work"
+  ],
+  "goalComplete": false
+}

@@ -1,4 +1,10 @@
-import * as THREE from "three";
+import {
+  Color,
+  Material,
+  MeshStandardMaterial,
+  Vector2,
+  Vector3,
+} from "three";
 import type { PetDeformUniformValues } from "./pet-3d-motion.js";
 import type { Pet3DEyeSpec } from "./pet-3d-eyes.js";
 
@@ -15,18 +21,20 @@ export interface PetShaderUniformBindings {
   uIsEgg: { value: number };
   uExcitement: { value: number };
   uCrackGlow: { value: number };
-  uRimColor: { value: THREE.Color };
+  uRimColor: { value: Color };
   uEyeEnabled: { value: number };
-  uLeftEyePos: { value: THREE.Vector3 };
-  uLeftEyeNormal: { value: THREE.Vector3 };
-  uRightEyePos: { value: THREE.Vector3 };
-  uRightEyeNormal: { value: THREE.Vector3 };
+  uLeftEyePos: { value: Vector3 };
+  uLeftEyeNormal: { value: Vector3 };
+  uRightEyePos: { value: Vector3 };
+  uRightEyeNormal: { value: Vector3 };
   uEyeRadius: { value: number };
-  uEyeIrisColor: { value: THREE.Color };
-  uEyeGaze: { value: THREE.Vector2 };
+  uEyeIrisColor: { value: Color };
+  uEyeGaze: { value: Vector2 };
+  uNormScale: { value: number };
+  uNormOffset: { value: Vector3 };
 }
 
-const PATCHED_MATERIALS = new WeakSet<THREE.Material>();
+const PATCHED_MATERIALS = new WeakSet<Material>();
 
 export function createPetShaderUniforms(
   rimHex: number,
@@ -46,21 +54,32 @@ export function createPetShaderUniforms(
     uIsEgg: { value: initial.uIsEgg },
     uExcitement: { value: initial.uExcitement },
     uCrackGlow: { value: initial.uCrackGlow },
-    uRimColor: { value: new THREE.Color(rimHex) },
+    uRimColor: { value: new Color(rimHex) },
     uEyeEnabled: { value: 0 },
-    uLeftEyePos: { value: new THREE.Vector3(0, 0, 0) },
-    uLeftEyeNormal: { value: new THREE.Vector3(0, 0, 1) },
-    uRightEyePos: { value: new THREE.Vector3(0, 0, 0) },
-    uRightEyeNormal: { value: new THREE.Vector3(0, 0, 1) },
+    uLeftEyePos: { value: new Vector3(0, 0, 0) },
+    uLeftEyeNormal: { value: new Vector3(0, 0, 1) },
+    uRightEyePos: { value: new Vector3(0, 0, 0) },
+    uRightEyeNormal: { value: new Vector3(0, 0, 1) },
     uEyeRadius: { value: 0.065 },
-    uEyeIrisColor: { value: new THREE.Color(0x38bdf8) },
-    uEyeGaze: { value: new THREE.Vector2(0, 0) },
+    uEyeIrisColor: { value: new Color(0x38bdf8) },
+    uEyeGaze: { value: new Vector2(0, 0) },
+    uNormScale: { value: 1 },
+    uNormOffset: { value: new Vector3(0, 0, 0) },
   };
   applyEyeSpecToUniforms(bindings, eyeSpec);
   return bindings;
 }
 
-export function applyEyeSpecToUniforms(
+export function setPetShaderNormalization(
+  bindings: PetShaderUniformBindings,
+  scale: number,
+  offset: Vector3,
+): void {
+  bindings.uNormScale.value = scale;
+  bindings.uNormOffset.value.copy(offset);
+}
+
+function applyEyeSpecToUniforms(
   bindings: PetShaderUniformBindings,
   eyeSpec: Pet3DEyeSpec | null,
 ): void {
@@ -119,22 +138,38 @@ export function syncPetShaderUniforms(
 }
 
 export function patchPetOrganicMaterial(
-  material: THREE.Material,
+  material: Material,
   bindings: PetShaderUniformBindings,
 ): void {
   if (PATCHED_MATERIALS.has(material)) return;
-  const std = material as THREE.MeshStandardMaterial;
+  const std = material as MeshStandardMaterial;
   if (typeof std.onBeforeCompile !== "function") return;
   PATCHED_MATERIALS.add(material);
 
-  // Porcelain-plush roughness window so dark baked clay catches crisp highlights & soft sheen
-  if (typeof std.roughness === "number") {
-    std.roughness = Math.min(0.62, Math.max(0.42, std.roughness));
+  const hasAuthoredPbr = Boolean(
+    std.roughnessMap || std.metalnessMap || std.emissiveMap,
+  );
+  if (hasAuthoredPbr) {
+    std.envMapIntensity = 1.05;
+    if (std.emissiveMap) {
+      std.emissiveIntensity = Math.max(
+        typeof std.emissiveIntensity === "number" ? std.emissiveIntensity : 1,
+        1.35,
+      );
+    }
   } else {
-    std.roughness = 0.54;
+    // Satin-matte collectible PBR range so chalky roughness:1 textures catch crisp highlights without plastic glare
+    if (typeof std.roughness === "number") {
+      std.roughness =
+        std.roughness >= 0.95 ? 0.56 : Math.min(0.62, Math.max(0.46, std.roughness));
+    } else {
+      std.roughness = 0.56;
+    }
+    std.metalness = Math.min(0.12, typeof std.metalness === "number" ? std.metalness : 0.04);
+    std.envMapIntensity = 0.85;
   }
 
-  std.customProgramCacheKey = () => "polyglot-pet-organic-v5";
+  std.customProgramCacheKey = () => "polyglot-pet-studio-v7";
 
   const prevCompile = std.onBeforeCompile.bind(std);
   std.onBeforeCompile = (shader, renderer) => {
@@ -142,13 +177,6 @@ export function patchPetOrganicMaterial(
 
     Object.assign(shader.uniforms, {
       uTime: bindings.uTime,
-      uBreathAmp: bindings.uBreathAmp,
-      uBreathRate: bindings.uBreathRate,
-      uHeadYaw: bindings.uHeadYaw,
-      uHeadPitch: bindings.uHeadPitch,
-      uSwayX: bindings.uSwayX,
-      uSwayZ: bindings.uSwayZ,
-      uDroop: bindings.uDroop,
       uHeight: bindings.uHeight,
       uIsEgg: bindings.uIsEgg,
       uExcitement: bindings.uExcitement,
@@ -162,68 +190,27 @@ export function patchPetOrganicMaterial(
       uEyeRadius: bindings.uEyeRadius,
       uEyeIrisColor: bindings.uEyeIrisColor,
       uEyeGaze: bindings.uEyeGaze,
+      uNormScale: bindings.uNormScale,
+      uNormOffset: bindings.uNormOffset,
     });
 
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
-uniform float uTime;
-uniform float uBreathAmp;
-uniform float uBreathRate;
-uniform float uHeadYaw;
-uniform float uHeadPitch;
-uniform float uSwayX;
-uniform float uSwayZ;
-uniform float uDroop;
 uniform float uHeight;
-uniform float uIsEgg;
+uniform float uNormScale;
+uniform vec3 uNormOffset;
 varying vec3 vPetLocalPos;
 varying float vPetNormY;`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
-float petH = clamp(transformed.y / max(uHeight, 0.001), 0.0, 1.0);
-vPetLocalPos = transformed;
-vPetNormY = petH;
-
-if (uIsEgg < 0.5) {
-  float breathPhase = sin(uTime * uBreathRate);
-  float ribZone = exp(-pow((petH - 0.46) / 0.24, 2.0));
-  transformed.xz *= 1.0 + breathPhase * uBreathAmp * ribZone;
-  transformed.y += breathPhase * uBreathAmp * 0.35 * petH;
-
-  float headMask = smoothstep(0.46, 0.78, petH);
-  if (headMask > 0.001) {
-    vec3 pivot = vec3(0.0, 0.52 * uHeight, 0.0);
-    vec3 rel = transformed - pivot;
-    float yaw = uHeadYaw * headMask;
-    float cy = cos(yaw);
-    float sy = sin(yaw);
-    float rx = rel.x * cy - rel.z * sy;
-    float rz = rel.x * sy + rel.z * cy;
-    rel.x = rx;
-    rel.z = rz;
-
-    float pitch = (uHeadPitch + uDroop * 0.45) * headMask;
-    float cp = cos(pitch);
-    float sp = sin(pitch);
-    float py = rel.y * cp - rel.z * sp;
-    float pz = rel.y * sp + rel.z * cp;
-    rel.y = py;
-    rel.z = pz;
-    transformed = pivot + rel;
-  }
-
-  float radialMask = smoothstep(0.26, 0.62, length(transformed.xz) / max(uHeight * 0.48, 0.1));
-  float tipMask = clamp(smoothstep(0.68, 1.0, petH) + 0.55 * radialMask, 0.0, 1.0);
-  transformed.x += (uSwayX + sin(uTime * 2.5 + transformed.x * 2.4) * (uBreathAmp * 0.45)) * tipMask;
-  transformed.z += (uSwayZ + cos(uTime * 2.1 + transformed.z * 2.2) * (uBreathAmp * 0.32)) * tipMask;
-} else {
-  float eggPulse = sin(uTime * uBreathRate) * uBreathAmp * 0.58 * sin(petH * 3.14159);
-  transformed.xz *= 1.0 + eggPulse;
-}`,
+vec3 petNormPos = transformed * uNormScale + uNormOffset;
+float petH = clamp(petNormPos.y / max(uHeight, 0.001), 0.0, 1.0);
+vPetLocalPos = petNormPos;
+vPetNormY = petH;`,
       );
 
     shader.fragmentShader = shader.fragmentShader
@@ -246,96 +233,66 @@ uniform vec2 uEyeGaze;
 varying vec3 vPetLocalPos;
 varying float vPetNormY;
 
-vec4 evalSinglePetEye(vec3 eyePos, vec3 eyeNrm, vec3 geomNrm) {
-  float r = max(uEyeRadius, 0.015);
-  vec3 diff = vPetLocalPos - eyePos;
-  vec3 nrm = normalize(mix(normalize(eyeNrm), vec3(0.0, 0.0, 1.0), 0.55));
-  float depthOffset = abs(dot(diff, nrm));
-  if (depthOffset > r * 2.65) return vec4(0.0);
-  float frontFacing = dot(geomNrm, nrm);
-  if (frontFacing < -0.20) return vec4(0.0);
-
-  vec3 rightVec = normalize(cross(vec3(0.0, 1.0, 0.0), nrm));
-  vec3 upVec = normalize(cross(nrm, rightVec));
-  vec2 uv = vec2(dot(diff, rightVec), dot(diff, upVec)) / r;
-  float radial = length(uv);
-  float eyeMask = (1.0 - smoothstep(0.84, 1.05, radial)) * smoothstep(-0.20, 0.14, frontFacing);
+vec4 evalSinglePetEye(
+  vec3 localPos,
+  vec3 eyePos,
+  vec3 eyeNormal,
+  float r,
+  vec2 gaze,
+  float excite
+) {
+  vec3 en = normalize(eyeNormal);
+  vec3 delta = localPos - eyePos;
+  float depthOffset = abs(dot(delta, en));
+  if (depthOffset > r * 1.45) return vec4(0.0);
+  vec3 geomN = normalize(cross(dFdx(vPetLocalPos), dFdy(vPetLocalPos)));
+  float frontFacing = abs(dot(geomN, en));
+  if (frontFacing < 0.05) return vec4(0.0);
+  vec3 worldUp = abs(en.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0);
+  vec3 rightAx = normalize(cross(worldUp, en));
+  vec3 upAx = cross(en, rightAx);
+  float lx = dot(delta, rightAx);
+  float ly = dot(delta, upAx);
+  vec2 p = vec2(lx, ly) - gaze * r * 0.24;
+  float dist = length(p);
+  float eyeMask = 1.0 - smoothstep(r * 0.88, r * 1.04, dist);
   if (eyeMask <= 0.001) return vec4(0.0);
-
-  vec2 gazeShift = uEyeGaze * 0.11;
-  float pupilDist = length(uv - gazeShift * 0.55);
-  float pupilMask = (1.0 - smoothstep(0.36, 0.62, pupilDist)) * eyeMask;
-
-  // Lower jewel iris crescent glow for warm anime/Pixar luminescence
-  float irisBand = smoothstep(0.26, 0.48, radial) * (1.0 - smoothstep(0.76, 0.96, radial));
-  float lowerCrescent = smoothstep(0.02, -0.42, uv.y) * irisBand * eyeMask;
-
-  // Crisp upper-left white catchlight ("cham trang lon")
-  vec2 p1 = uv - (vec2(-0.27, 0.27) + gazeShift * 0.85);
-  p1.x *= 1.08;
-  float dotPrimary = (1.0 - smoothstep(0.20, 0.27, length(p1))) * eyeMask;
-
-  // Secondary pinpoint white catchlight lower-right ("cham trang phu")
-  float twinkle = 0.88 + 0.12 * sin(uTime * 3.2);
-  vec2 p2 = uv - (vec2(0.28, -0.24) + gazeShift * 0.45);
-  float dotSecondary = (1.0 - smoothstep(0.10, 0.16, length(p2))) * eyeMask * twinkle;
-
-  // Happy micro-sparkle top-right amplified during petting/feeding/evolving
-  vec2 p3 = uv - (vec2(0.26, 0.24) + gazeShift * 0.5);
-  float dotHappy = (1.0 - smoothstep(0.07, 0.12, length(p3))) * eyeMask * (0.45 + uExcitement * 0.55);
-
-  float catchlight = clamp(dotPrimary + dotSecondary * 0.96 + dotHappy * 0.90, 0.0, 1.0);
-  return vec4(eyeMask, pupilMask, lowerCrescent, catchlight);
+  float pupilMask = (1.0 - smoothstep(r * 0.52, r * 0.72, dist)) * eyeMask;
+  float irisMask = (1.0 - smoothstep(r * 0.78, r * 0.96, dist)) * (1.0 - pupilMask * 0.75) * eyeMask;
+  float dotPrimary = (1.0 - smoothstep(r * 0.14, r * 0.26, length(p - vec2(-r * 0.26, r * 0.30)))) * eyeMask;
+  float dotSecondary = (1.0 - smoothstep(r * 0.08, r * 0.17, length(p - vec2(r * 0.22, -r * 0.18)))) * eyeMask;
+  float exciteBoost = 1.0 + excite * 0.35;
+  float catchlight = clamp((dotPrimary * 0.95 + dotSecondary * 0.55) * exciteBoost, 0.0, 1.35);
+  return vec4(eyeMask, pupilMask, irisMask, catchlight);
 }
 
-vec4 evalPetEyes() {
-  // Compute screen-space triangle normal in uniform control flow (GLBs omit normal attr)
-  vec3 rawCross = cross(dFdx(vPetLocalPos), dFdy(vPetLocalPos));
-  float crossLen = length(rawCross);
-  vec3 geomNrm = crossLen > 1e-6 ? (rawCross / crossLen) : vec3(0.0, 0.0, 1.0);
+vec4 evalPetEyes(vec3 localPos) {
   if (uEyeEnabled < 0.5 || uIsEgg >= 0.5) return vec4(0.0);
-  vec4 lEye = evalSinglePetEye(uLeftEyePos, uLeftEyeNormal, geomNrm);
-  vec4 rEye = evalSinglePetEye(uRightEyePos, uRightEyeNormal, geomNrm);
-  return vec4(
-    max(lEye.x, rEye.x),
-    max(lEye.y, rEye.y),
-    max(lEye.z, rEye.z),
-    max(lEye.w, rEye.w)
-  );
+  vec4 le = evalSinglePetEye(localPos, uLeftEyePos, uLeftEyeNormal, uEyeRadius, uEyeGaze, uExcitement);
+  vec4 re = evalSinglePetEye(localPos, uRightEyePos, uRightEyeNormal, uEyeRadius, uEyeGaze, uExcitement);
+  return max(le, re);
 }`,
       )
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
-vec4 petEyeC = evalPetEyes();
-if (petEyeC.x > 0.001) {
-  // Deepen pupil center to rich dark obsidian-indigo while keeping jewel iris hue
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.016, 0.038), petEyeC.y * 0.94);
-  diffuseColor.rgb = mix(diffuseColor.rgb, uEyeIrisColor * 0.95 + vec3(0.14), petEyeC.z * 0.82);
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), petEyeC.w);
-}`,
+vec4 petEyeC = evalPetEyes(vPetLocalPos);
+diffuseColor.rgb = mix(diffuseColor.rgb, mix(uEyeIrisColor * 0.65, vec3(0.03, 0.04, 0.08), 0.55), petEyeC.y * 0.55);
+diffuseColor.rgb = mix(diffuseColor.rgb, uEyeIrisColor, petEyeC.z * 0.45);`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-vec4 petEyeR = evalPetEyes();
-if (petEyeR.x > 0.001) {
-  roughnessFactor = mix(roughnessFactor, 0.07, petEyeR.x * 0.92);
-}`,
+roughnessFactor = mix(roughnessFactor, 0.07, step(0.05, petEyeC.x));`,
       )
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
+totalEmissiveRadiance += vec3(1.15, 1.18, 1.25) * petEyeC.w;
 vec3 petViewDir = normalize(vViewPosition);
 float petRim = pow(1.0 - clamp(dot(normalize(normal), petViewDir), 0.0, 1.0), 3.0);
-totalEmissiveRadiance += uRimColor * petRim * (0.22 + uExcitement * 0.42);
-totalEmissiveRadiance += vec3(0.035, 0.04, 0.055) * (0.45 + 0.55 * vPetNormY);
-
-vec4 petEyeE = evalPetEyes();
-if (petEyeE.x > 0.001) {
-  totalEmissiveRadiance += uEyeIrisColor * petEyeE.z * (0.48 + uExcitement * 0.36);
-  totalEmissiveRadiance += vec3(2.85, 2.90, 3.10) * petEyeE.w;
-}
+totalEmissiveRadiance += uRimColor * petRim * (0.14 + uExcitement * 0.28);
+totalEmissiveRadiance += uRimColor * (uExcitement * 0.06);
 
 if (uIsEgg >= 0.5 && uCrackGlow > 0.01) {
   vec3 cp = vPetLocalPos * 6.5;

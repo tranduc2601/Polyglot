@@ -1,11 +1,15 @@
-import * as THREE from "three";
+import {
+  CanvasTexture,
+  SRGBColorSpace,
+  Texture,
+} from "three";
 
 /**
  * Strip uniform polar cyan noise from NASA night imagery while retaining warm amber city lights.
  */
 export function sanitizeNightCityLightsTexture(
-  source: THREE.Texture,
-): THREE.CanvasTexture | null {
+  source: Texture,
+): CanvasTexture | null {
   const img = source.image as HTMLImageElement | HTMLCanvasElement | undefined;
   if (!img || typeof document === "undefined") return null;
   const w = 1024;
@@ -48,8 +52,8 @@ export function sanitizeNightCityLightsTexture(
     }
   }
   ctx.putImageData(imgData, 0, 0);
-  const cleanTex = new THREE.CanvasTexture(canvas);
-  cleanTex.colorSpace = THREE.SRGBColorSpace;
+  const cleanTex = new CanvasTexture(canvas);
+  cleanTex.colorSpace = SRGBColorSpace;
   cleanTex.needsUpdate = true;
   return cleanTex;
 }

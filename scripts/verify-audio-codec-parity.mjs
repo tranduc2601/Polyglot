@@ -286,15 +286,28 @@ export async function verifyCodecParity({
     });
   }
 
-  const enCandidates = candidates.filter((c) => c.language === "en");
-  const zhCandidates = candidates.filter((c) => c.language === "zh");
+  const supportedLanguages = ["en", "zh", "vi"];
+  const activeGroups = supportedLanguages
+    .map((lang) => candidates.filter((c) => c.language === lang))
+    .filter((group) => group.length > 0);
   let selected;
-  if (enCandidates.length > 0 && zhCandidates.length > 0) {
-    const enTarget = Math.max(1, Math.floor(sampleCount / 2));
-    selected = [
-      ...selectStratified(enCandidates, enTarget),
-      ...selectStratified(zhCandidates, sampleCount - enTarget),
-    ];
+  if (activeGroups.length >= 2) {
+    const totalActive = activeGroups.reduce((sum, group) => sum + group.length, 0);
+    const limit = sampleCount > 0 ? Math.min(sampleCount, totalActive) : totalActive;
+    const budgets = activeGroups.map(() => 0);
+    let remaining = limit;
+    while (remaining > 0) {
+      let allocated = false;
+      for (let i = 0; i < activeGroups.length && remaining > 0; i++) {
+        if (budgets[i] < activeGroups[i].length) {
+          budgets[i] += 1;
+          remaining -= 1;
+          allocated = true;
+        }
+      }
+      if (!allocated) break;
+    }
+    selected = activeGroups.flatMap((group, idx) => selectStratified(group, budgets[idx]));
   } else {
     selected = selectStratified(candidates, sampleCount);
   }

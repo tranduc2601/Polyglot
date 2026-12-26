@@ -10,6 +10,7 @@ import type { SpeechProvider } from "./local-speech.js";
 import { validateCaptionWav } from "./room-captions.js";
 import { scrubPiiForExternalAi } from "./ai-security.js";
 import { readProviderResponse } from "./provider-response.js";
+import { safeFetch } from "../../packages/runtime/ssrf.js";
 
 export type CaptionProviders = {
   speech?: SpeechProvider;
@@ -146,14 +147,15 @@ export async function createCaptionProviders(
         translation.limit,
         signal,
         () =>
-          fetch("https://api.openai.com/v1/responses", {
-            method: "POST",
-            redirect: "error",
-            signal,
-            headers: {
-              authorization: `Bearer ${translation.key}`,
-              "content-type": "application/json",
-            },
+          safeFetch(
+            "https://api.openai.com/v1/responses",
+            {
+              method: "POST",
+              signal,
+              headers: {
+                authorization: `Bearer ${translation.key}`,
+                "content-type": "application/json",
+              },
             body: JSON.stringify({
               model: translation.model,
               store: false,
@@ -185,7 +187,9 @@ export async function createCaptionProviders(
                 },
               },
             }),
-          }),
+          },
+          { allowedHosts: new Set(["api.openai.com"]), timeoutMs: 5000 },
+        ),
       );
       if (
         !result ||

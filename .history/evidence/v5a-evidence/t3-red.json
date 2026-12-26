@@ -1,0 +1,15 @@
+{
+  "phase": "T3 baseline before production changes",
+  "receipt": "polyglot-workspace/v5a-20261028/check-20261028T030208Z-1793156528143906200.json",
+  "tests": 3,
+  "pass": 0,
+  "fail": 3,
+  "skipped": 0,
+  "exitCode": 1,
+  "failures": [
+    "Concurrent zone changes: 2 successful instead of1",
+    "Dashboard timezone: Asia/Saigon instead of Pacific/Kiritimati",
+    "Due SRS accepted review: streak0 instead of1"
+  ],
+  "ruling": "Keep old activity_events semantics: due SRS and mock completion add separate streak events, never lesson or Ranked points. Server-timestamped saved checkpoint work keeps its actual accepted date; late recovery must not manufacture a current day. Historical dates stay frozen."
+}

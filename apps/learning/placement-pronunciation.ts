@@ -1,6 +1,6 @@
 import type { Database } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
-import { assessPronunciation } from "../tutor/providers.js";
+import { assessPronunciation } from "../../packages/runtime/speech-providers.js";
 import type { PlacementPronunciation } from "./placement-evidence.js";
 
 export async function createPlacementPronunciation(

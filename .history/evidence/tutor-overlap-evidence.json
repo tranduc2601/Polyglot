@@ -1,0 +1,138 @@
+{
+  "findingId": "TUTOR-EVIDENCE-OVERLAP-01",
+  "severity": "medium",
+  "status": "Fixed in main source; full affected regression, cached-model and actual candidate API verified. Physical P09 gate remains open.",
+  "sourceBaselineHead": "92f9f0e9",
+  "historicalRealModelReproduction": ".data/task5-probes/tutor-natural-help-1792719541824.json",
+  "rootCause": "The selector returned a full authored teaching block and the same explanation as a separate evidence item; index deduplication did not remove text overlap.",
+  "reproduction": {
+    "test": "local tutor does not repeat a complete explanation already contained in another selected teaching block",
+    "redNativeExit": 1,
+    "redAssertion": "Keep the full exact authored block once, regardless of model selection order",
+    "redActual": "Full teaching block followed by the identical standalone explanation",
+    "fixtureCorrection": "The initial test omitted issued options and failed before selection. Restoring the actual question/options reproduced the overlap assertion failure."
+  },
+  "fix": "Remove exact duplicate selected strings and complete line/block evidence already contained in a longer selected block. Do not normalize or rewrite source wording; partial-line matches remain distinct.",
+  "providerSha256": "39186c08fcfc0def9f7ce0fa346a7cea7a5304cba830c318ff7eb896cf35575e",
+  "providerTestSha256": "c1050f5d02089d29db72eae9ede5f05549fbd11fd92170c873f97f7d86a68d39",
+  "validation": {
+    "baselineProviderTests": {
+      "passed": 9,
+      "failed": 0,
+      "skipped": 0
+    },
+    "focusedTests": {
+      "files": [
+        "tests/tutor-provider.test.ts",
+        "tests/assistant-language.test.ts"
+      ],
+      "passed": 12,
+      "failed": 0,
+      "skipped": 0,
+      "nativeExit": 0,
+      "receipt": ".data/task5-probes/tutor-overlap-focused-exit.json",
+      "scope": "Real retrieval/rendering and curriculum with controlled model transport, not a live-model or API result"
+    },
+    "backendTypes": {
+      "nativeExit": 0,
+      "receipt": ".data/task5-probes/tutor-overlap-types-exit.json"
+    },
+    "realModel": {
+      "status": "passed-four-real-model-cases",
+      "cases": 4,
+      "proof": ".data/task5-probes/tutor-overlap-model-evidence.json",
+      "actualCachedModel": "qwen3:4b-instruct",
+      "modelDigest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+      "providerSha256": "39186c08fcfc0def9f7ce0fa346a7cea7a5304cba830c318ff7eb896cf35575e",
+      "beforePhysicalKiB": 6088472,
+      "beforeCommitKiB": 16723036,
+      "floorsKiB": {
+        "physical": 4194304,
+        "commit": 8388608
+      },
+      "answersReadSemantically": true,
+      "scope": "Current main provider with actual cached local model; no API/auth/database or browser acceptance",
+      "priorResourceRefusal": {
+        "status": "not-run-resource-admission",
+        "availablePhysicalKiB": 2643884,
+        "requiredPhysicalKiB": 4194304,
+        "availableCommitKiB": 10783216,
+        "requiredCommitKiB": 8388608,
+        "floorLowered": false
+      }
+    },
+    "fullTwelveFileRegression": {
+      "files": 12,
+      "passed": 44,
+      "failed": 0,
+      "skipped": 0,
+      "nativeExit": 0,
+      "durationMs": 37528.9938,
+      "receipt": ".data/task5-probes/tutor-overlap-full-source-exit.json",
+      "beforePhysicalKiB": 6219864,
+      "beforeCommitKiB": 16921000,
+      "floorsKiB": {
+        "physical": 4194304,
+        "commit": 6291456
+      },
+      "sourceHead": "85cacecd2ea7fabda54a9b62272a9ed0713eab2e",
+      "logSha256": "0a36fa9c02cb10e145c6a4c41e911fea2a29e0e160796cd5693947c6f1eab675"
+    },
+    "frontendBuildAndMigrations": "Not run: no frontend/schema changes; preserved concurrent user frontend work and protected existing databases",
+    "actualCandidateApi": {
+      "nativeExit": 0,
+      "positiveCases": 4,
+      "unrelatedOrMixedRejections": 16,
+      "exactRequestReplayAndSingleScopedHistory": true,
+      "rejectedRequestsAppendNoHistory": true,
+      "allAnswersLiveAI": true,
+      "answersReadSemantically": true,
+      "proof": ".data/task5-probes/tutor-overlap-api-1792721695548.json",
+      "receipt": ".data/task5-probes/tutor-overlap-api-flow-exit.json",
+      "rawProofStatusRetained": "all-answered-needs-semantic-review",
+      "chineseFullExplanationOccurrences": 1,
+      "gatewayPort": 4207,
+      "tutorPort": 4206,
+      "noProviderOrApiMocks": true
+    },
+    "preservation": {
+      "nativeExit": 0,
+      "receipt": ".data/task5-probes/tutor-overlap-data-preservation-exit.json",
+      "proof": ".data/task5-probes/tutor-natural-postboot-existing-data-historical-after-overlap-api.json",
+      "durableLearningAndHistoryRowsRetained": true,
+      "originalDatabaseOidsAndMigrationChecksumsRetained": true,
+      "allOriginalColumnValuesExact": false,
+      "ephemeralOriginalRateRowsUnverified": 3,
+      "scope": "Same previously qualified own quota changes and ephemeral rate exceptions; all other original row digests/multiplicities checked, no direct grade/progress writes"
+    }
+  },
+  "unchangedBoundaries": [
+    "API payload",
+    "model selection inputs",
+    "source evidence",
+    "empty selection refusal",
+    "assessment assistance restrictions",
+    "database schema",
+    "provider concurrency"
+  ],
+  "runtime": {
+    "candidatePid": 10400,
+    "candidateManagerPid": 22056,
+    "candidateNativeBirth": "2026-10-23T02:13:01.933138+00:00",
+    "candidateManagerBirth": "2026-10-23T02:13:01.387922+00:00",
+    "readyProof": ".data/task5-probes/tutor-overlap-candidate-api-ready.json",
+    "reloadProof": ".data/task5-probes/tutor-overlap-candidate-reload.json",
+    "finalOwnerProof": ".data/task5-probes/tutor-overlap-final-owners.json",
+    "stoppedOnlyPriorCandidatePid": 21480,
+    "originalQaPostgresModelWebOwnersUnchanged": true,
+    "userFrontendUntouched": true,
+    "newMigrations": false
+  },
+  "remaining": [
+    "Physical P09/current frontend acceptance and ordered P10/P11/E gates",
+    "No unrestricted teaching or physical-device quality certification"
+  ],
+  "verifiedAt": "2026-10-23T02:15:11.424Z",
+  "mainFixCommit": "85cacecd2ea7fabda54a9b62272a9ed0713eab2e",
+  "candidateFixCommit": "4a66720c9bf06140c4f7baf49139d82c84dfca78"
+}

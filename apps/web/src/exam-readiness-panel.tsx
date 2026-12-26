@@ -17,6 +17,7 @@ function readinessCopy(locale: Locale) {
       confidence: "预测置信度",
       top3: "本周最高性价比提分 3 步",
       unassessed: "未测评",
+      disclaimer: "仅供学习参考，与 IELTS、HSK、VSTEP、Cambridge 或 CPE 官方机构无关。",
       skills: { reading: "阅读", listening: "听力", writing: "写作", speaking: "口语" } as Record<ReadinessSkill, string>,
     };
   }
@@ -28,6 +29,7 @@ function readinessCopy(locale: Locale) {
       confidence: "Confidence",
       top3: "Top-3 Highest-ROI Score Lifts",
       unassessed: "Unassessed",
+      disclaimer: "Study estimate only. Not affiliated with or endorsed by IELTS, HSK, VSTEP, Cambridge, or CPE.",
       skills: { reading: "Reading", listening: "Listening", writing: "Writing", speaking: "Speaking" } as Record<ReadinessSkill, string>,
     };
   }
@@ -38,6 +40,7 @@ function readinessCopy(locale: Locale) {
     confidence: "Độ tin cậy",
     top3: "3 lỗ hổng kéo điểm nhanh nhất tuần này",
     unassessed: "Chưa đánh giá",
+    disclaimer: "Ước lượng tham khảo phục vụ tự học; Polyglot không liên kết hay đại diện cho IELTS, HSK, VSTEP, Cambridge hay CPE.",
     skills: { reading: "Đọc", listening: "Nghe", writing: "Viết", speaking: "Nói" } as Record<ReadinessSkill, string>,
   };
 }
@@ -73,21 +76,23 @@ export function ExamReadinessPanel({
 
   return (
     <section
-      className="card"
+      className="card exam-readiness-card"
       data-testid="exam-readiness-panel"
       data-liquid-glass="card"
       style={{
         display: "grid",
         gap: "14px",
-        padding: "18px",
-        borderRadius: "var(--radius, 16px)",
+        padding: "20px 24px",
+        borderRadius: "16px",
         background: "var(--surface)",
         border: "1px solid var(--border)",
         color: "var(--ink)",
+        width: "100%",
+        boxSizing: "border-box",
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0, flex: "1 1 260px" }}>
           <span
             style={{
               width: 36,
@@ -96,35 +101,27 @@ export function ExamReadinessPanel({
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              background: "rgba(225, 29, 72, 0.14)",
-              color: "#F43F5E",
+              flexShrink: 0,
+              background: "var(--accent-soft)",
+              color: "var(--accent-text)",
             }}
           >
-            <AppIcon name="target" tone="crimson" size={18} />
+            <AppIcon name="target" size={18} />
           </span>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>{copy.title}</h3>
-            <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "var(--muted)" }}>{copy.subtitle}</p>
+            <p style={{ margin: "2px 0 0", fontSize: "0.82rem", color: "var(--muted)" }}>{copy.subtitle}</p>
           </div>
         </div>
 
-        <div style={{ display: "inline-flex", gap: "6px" }} role="group" aria-label="Target Exam">
+        <div className="exam-readiness-tabs" role="group" aria-label="Target Exam">
           {(["ielts", "hsk", "vstep"] as const).map((ex) => (
             <button
               key={ex}
               type="button"
+              className={targetExam === ex ? "exam-tab-btn is-active" : "exam-tab-btn"}
               onClick={() => setTargetExam(ex)}
               aria-pressed={targetExam === ex}
-              style={{
-                minHeight: 36,
-                padding: "4px 12px",
-                borderRadius: "9px",
-                border: "1px solid var(--border)",
-                background: targetExam === ex ? "rgba(225, 29, 72, 0.2)" : "transparent",
-                color: "var(--ink)",
-                fontWeight: 700,
-                cursor: "pointer",
-              }}
             >
               {ex.toUpperCase()}
             </button>
@@ -196,6 +193,12 @@ export function ExamReadinessPanel({
           </a>
         ))}
       </div>
+      <p
+        className="exam-readiness-disclaimer"
+        style={{ margin: 0, fontSize: "0.76rem", color: "var(--muted)", lineHeight: 1.45 }}
+      >
+        {copy.disclaimer}
+      </p>
     </section>
   );
 }

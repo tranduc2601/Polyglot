@@ -1,0 +1,44 @@
+{
+  "verifiedAt": "2026-10-18T02:49:03.748Z",
+  "syntheticQaMaterial": true,
+  "samples": [
+    {
+      "locale": "vi",
+      "answer": "Từ \"student\" trong tài liệu nghĩa là một học sinh hoặc sinh viên.",
+      "citations": [
+        {
+          "title": "Everyday English — study notes",
+          "excerpt": "Trong “I am a student”, “a student” là một học sinh hoặc sinh viên."
+        },
+        {
+          "title": "Everyday English — study notes",
+          "excerpt": "“A student” describes a person who studies."
+        }
+      ]
+    },
+    {
+      "locale": "en",
+      "answer": "Lan",
+      "citations": [
+        {
+          "title": "Everyday English — study notes",
+          "excerpt": "My name is Lan."
+        }
+      ]
+    },
+    {
+      "locale": "zh",
+      "answer": "在自我介绍时，'I am' 表示‘我是’，用于介绍自己。",
+      "citations": [
+        {
+          "title": "Everyday English — study notes",
+          "excerpt": "“I am” dùng để nói mình là ai."
+        },
+        {
+          "title": "Everyday English — study notes",
+          "excerpt": "Trong “I am a student”, “a student” là một học sinh hoặc sinh viên."
+        }
+      ]
+    }
+  ]
+}

@@ -6,23 +6,25 @@ import {
   useMemo,
   useState,
 } from "react";
-import {
-  ArrowRight,
-  BookOpen,
-  Check,
-  Cookie,
-  Copy,
-  Crown,
-  DownloadSimple,
-  Drop,
-  Egg,
-  Heart,
-  MoonStars,
-  PawPrint,
-  ShareNetwork,
-  Sparkle,
-  X,
-} from "@phosphor-icons/react";
+import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/icons/ArrowRight";
+import { BookOpenIcon as BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
+import { CheckIcon as Check } from "@phosphor-icons/react/dist/icons/Check";
+import { CookieIcon as Cookie } from "@phosphor-icons/react/dist/icons/Cookie";
+import { CopyIcon as Copy } from "@phosphor-icons/react/dist/icons/Copy";
+import { CrownIcon as Crown } from "@phosphor-icons/react/dist/icons/Crown";
+import { DownloadSimpleIcon as DownloadSimple } from "@phosphor-icons/react/dist/icons/DownloadSimple";
+import { DropIcon as Drop } from "@phosphor-icons/react/dist/icons/Drop";
+import { EggIcon as Egg } from "@phosphor-icons/react/dist/icons/Egg";
+import { FireIcon as Fire } from "@phosphor-icons/react/dist/icons/Fire";
+import { HeartIcon as Heart } from "@phosphor-icons/react/dist/icons/Heart";
+import { MoonStarsIcon as MoonStars } from "@phosphor-icons/react/dist/icons/MoonStars";
+import { PawPrintIcon as PawPrint } from "@phosphor-icons/react/dist/icons/PawPrint";
+import { PlayIcon as Play } from "@phosphor-icons/react/dist/icons/Play";
+import { PlusIcon as Plus } from "@phosphor-icons/react/dist/icons/Plus";
+import { ShareNetworkIcon as ShareNetwork } from "@phosphor-icons/react/dist/icons/ShareNetwork";
+import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
+import { WarningCircleIcon as WarningCircle } from "@phosphor-icons/react/dist/icons/WarningCircle";
+import { XIcon as X } from "@phosphor-icons/react/dist/icons/X";
 import type { Locale } from "../../../packages/contracts/index.js";
 import {
   FOOD_CATALOG,
@@ -38,13 +40,18 @@ import {
 } from "../../../packages/contracts/pet.js";
 import { useApp } from "./context.js";
 import {
+  adoptAdditionalPet,
   adoptPet,
   claimPetMission,
   feedPet,
+  getStudyAnalytics,
   sharePetMilestone,
+  streakFreeze,
+  switchActivePet,
   useData,
   type DisplayError,
 } from "./api.js";
+import { computeAchievements } from "../../../packages/contracts/achievements.js";
 import { AccessibleModal } from "./accessible-modal.js";
 import { AppErrorBoundary } from "./error-boundary.js";
 import { Alert, LoadState, PageHeader, ValidatedForm } from "./ui.js";
@@ -155,6 +162,10 @@ const COPY: Record<
         name: "Cú Thiên Văn",
         trait: "Tĩnh lặng, đồng hành bền bỉ qua từng bài học.",
       },
+      dark_emperor_dragon: {
+        name: "Hắc Đế Long",
+        trait: "Uy nghi với vảy hắc diện thạch và ánh mắt đỏ thẫm.",
+      },
     },
     stages: {
       egg: "Trứng tinh tú",
@@ -221,6 +232,10 @@ const COPY: Record<
         name: "Celestial Owl",
         trait: "Quiet archivist growing through steady lesson passes.",
       },
+      dark_emperor_dragon: {
+        name: "Dark Emperor Dragon",
+        trait: "Obsidian-scaled sovereign awakened by unbroken study discipline.",
+      },
     },
     stages: {
       egg: "Star Egg",
@@ -286,6 +301,10 @@ const COPY: Record<
       celestial_owl: {
         name: "星穹夜枭",
         trait: "沉稳博学，伴随每节通关课程稳步进阶。",
+      },
+      dark_emperor_dragon: {
+        name: "暗黑帝龙",
+        trait: "黑曜龙鳞与赤瞳威仪，以连续学习契约唤醒守护之力。",
       },
     },
     stages: {
@@ -380,9 +399,15 @@ const SPECIES_ART_THEME: Record<
     secondary: "#8aa0ff",
     highlight: "#e8eefc",
   },
+  dark_emperor_dragon: {
+    shell: "#140d18",
+    primary: "#9f1239",
+    secondary: "#f43f5e",
+    highlight: "#ffe4e6",
+  },
 };
 
-export function PetVectorArt({
+function PetVectorArt({
   species,
   stage,
   mood,
@@ -628,6 +653,45 @@ export function PetCompanionPage() {
   const [lastFedKind, setLastFedKind] = useState<FoodKind | null>(null);
   const [webglFallback, setWebglFallback] = useState(false);
   const [previewTier, setPreviewTier] = useState<number | null>(null);
+  const [petReaction, setPetReaction] = useState<string | null>(null);
+  const [freezeState, setFreezeState] = useState<{ availableCount: number; activeToday?: boolean }>({ availableCount: 0 });
+  const [freezing, setFreezing] = useState(false);
+  const [adoptModalOpen, setAdoptModalOpen] = useState(false);
+  const [extraSpecies, setExtraSpecies] = useState<PetSpecies>("dark_emperor_dragon");
+  const [extraName, setExtraName] = useState("");
+  const [adoptError, setAdoptError] = useState<DisplayError>("");
+
+  useEffect(() => {
+    if (!user) return;
+    const ac = new AbortController();
+    getStudyAnalytics("30d", ac.signal)
+      .then((res) => {
+        if (!ac.signal.aborted) {
+          setFreezeState({
+            availableCount: res.freezeAvailable ?? 0,
+            activeToday: Boolean(res.lastFreezeDay && res.lastFreezeDay === res.serverTime.slice(0, 10)),
+          });
+        }
+      })
+      .catch(() => {});
+    return () => ac.abort();
+  }, [user?.id, revision]);
+
+  useEffect(() => {
+    const claimable = (snapshot?.missions ?? []).filter((m) => m.claimable && !m.claimedAt).length;
+    const hungry =
+      snapshot?.pet &&
+      (snapshot.pet.hunger < 35 ||
+        snapshot.pet.warningLevel !== "none" ||
+        snapshot.pet.lockState?.isLocked)
+        ? 1
+        : 0;
+    const attention = claimable + hungry;
+    try {
+      (window as unknown as { __polyglotPetAttention?: number }).__polyglotPetAttention = attention;
+      window.dispatchEvent(new CustomEvent("polyglot:pet-attention", { detail: { count: attention } }));
+    } catch {}
+  }, [snapshot?.missions, snapshot?.pet?.hunger, snapshot?.pet?.warningLevel, snapshot?.pet?.lockState?.isLocked]);
 
   const [shareState, setShareState] = useState<{
     card: PetShareCard;
@@ -651,7 +715,7 @@ export function PetCompanionPage() {
   }, [snapshot?.pet?.bondXp, snapshot?.pet?.stage]);
 
   const displayedTierSpec = useMemo(() => {
-    if (previewTier !== null && previewTier <= activeTierSpec.tierIndex) {
+    if (previewTier !== null) {
       return PET_EVOLUTION_TIERS[previewTier] ?? activeTierSpec;
     }
     return activeTierSpec;
@@ -693,23 +757,93 @@ export function PetCompanionPage() {
     }
   };
 
-  const handleFeed = async (foodKind: FoodKind) => {
-    if (busyAction) return;
+  const handleAdoptAdditional = async () => {
+    const trimmed = extraName.trim();
+    if (
+      busyAction ||
+      !snapshot ||
+      snapshot.pet?.lockState?.isLocked ||
+      !snapshot.availableSpecies?.includes(extraSpecies) ||
+      !trimmed
+    ) {
+      return;
+    }
+    setAdoptError("");
     setActionError("");
-    setBusyAction(`feed:${foodKind}`);
+    setBusyAction("adopt-extra");
     try {
-      const next = await feedPet({
-        foodKind,
-        requestId: crypto.randomUUID(),
+      const next = await adoptAdditionalPet({
+        species: extraSpecies,
+        petName: trimmed,
+        setActive: true,
       });
       setOverrideSnapshot(next);
-      setLastFedKind(foodKind);
-      setFeedPulse((n) => n + 1);
+      setPreviewTier(null);
+      setExtraName("");
+      setAdoptModalOpen(false);
+    } catch (err) {
+      setAdoptError(err as DisplayError);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleSwitchPet = async (species: PetSpecies) => {
+    if (busyAction || snapshot?.pet?.species === species) return;
+    setActionError("");
+    setBusyAction(`switch:${species}`);
+    try {
+      const next = await switchActivePet({ species });
+      setOverrideSnapshot(next);
+      setPreviewTier(null);
     } catch (err) {
       setActionError(err as DisplayError);
     } finally {
       setBusyAction(null);
     }
+  };
+
+  const handleFeed = async (foodKind: FoodKind, count = 1) => {
+    if (busyAction) return;
+    setActionError("");
+    setBusyAction(`feed:${foodKind}`);
+    try {
+      let currentSnapshot = snapshot;
+      const maxLoops = Math.min(3, Math.max(1, count));
+      for (let i = 0; i < maxLoops; i++) {
+        if (i > 0 && (currentSnapshot?.inventory?.[foodKind] ?? 0) < 1) break;
+        currentSnapshot = await feedPet({
+          foodKind,
+          requestId: crypto.randomUUID(),
+        });
+        setOverrideSnapshot(currentSnapshot);
+        setLastFedKind(foodKind);
+        setFeedPulse((n) => n + 1);
+      }
+    } catch (err) {
+      setActionError(err as DisplayError);
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleUseStreakFreeze = async () => {
+    if (freezing || freezeState.availableCount < 1 || freezeState.activeToday) return;
+    setFreezing(true);
+    setActionError("");
+    try {
+      const res = await streakFreeze("use");
+      setFreezeState({ availableCount: res.availableCount, activeToday: res.activeToday });
+    } catch (err) {
+      setActionError(err as DisplayError);
+    } finally {
+      setFreezing(false);
+    }
+  };
+
+  const triggerPetInteraction = (reactionLabel: string) => {
+    setFeedPulse((n) => n + 1);
+    setPetReaction(reactionLabel);
   };
 
   const handleClaim = async (missionId: string, periodKey: string) => {
@@ -790,7 +924,7 @@ export function PetCompanionPage() {
       <Alert>{actionError}</Alert>
 
       {snapshot && !snapshot.adopted && (
-        <div className="pet-stage-card pet-adopt-panel" data-liquid-glass="slab">
+        <div className="pet-adopt-panel">
           <div className="pet-adopt-header">
             <h2>{copy.adoptHeading}</h2>
             <p className="muted">{copy.adoptSubheading}</p>
@@ -855,7 +989,143 @@ export function PetCompanionPage() {
 
       {snapshot?.adopted && snapshot.pet && (
         <>
-          <div className="pet-stage-card pet-sanctuary-stage" data-liquid-glass="slab">
+          {((snapshot.pets && snapshot.pets.length > 0) ||
+            (snapshot.availableSpecies && snapshot.availableSpecies.length > 0)) && (
+            <div
+              className="pet-roster-strip"
+              role="region"
+              aria-label={locale === "vi" ? "Bộ sưu tập thú đồng hành" : locale === "zh" ? "学习伙伴切换栏" : "Companion Collection"}
+              data-testid="pet-roster-strip"
+            >
+              {(snapshot.pets ?? [snapshot.pet]).map((item) => {
+                const isCurrent = item.species === snapshot.pet!.species;
+                const hasWarn = item.warningLevel !== "none";
+                return (
+                  <button
+                    key={item.id ?? item.species}
+                    type="button"
+                    className={`pet-roster-chip ${isCurrent ? "is-active" : ""} ${hasWarn ? `is-warn-${item.warningLevel}` : ""}`}
+                    aria-pressed={isCurrent}
+                    disabled={busyAction !== null}
+                    onClick={() => void handleSwitchPet(item.species)}
+                    data-testid={`pet-switch-${item.species}`}
+                  >
+                    <span className="pet-roster-name">{item.petName}</span>
+                    <span className="pet-roster-species">{copy.species[item.species].name}</span>
+                    {hasWarn && (
+                      <WarningCircle
+                        size={14}
+                        weight="fill"
+                        className="pet-roster-warn-icon"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className={`pet-roster-add-btn ${(snapshot.availableSpecies?.length ?? 0) === 0 ? "is-complete" : ""}`}
+                data-testid="pet-adopt-more-btn"
+                aria-label={locale === "vi" ? "Nhận thêm thú đồng hành" : locale === "zh" ? "领养新伙伴" : "Adopt another companion"}
+                title={locale === "vi" ? "Nhận thêm thú đồng hành" : locale === "zh" ? "领养新伙伴" : "Adopt another companion"}
+                onClick={() => {
+                  setAdoptError("");
+                  setExtraName("");
+                  const firstAvail = snapshot.availableSpecies?.[0];
+                  if (firstAvail) setExtraSpecies(firstAvail);
+                  setAdoptModalOpen(true);
+                }}
+              >
+                <Plus size={18} weight="bold" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          {snapshot.pet.warningLevel !== "none" && !snapshot.pet.lockState?.isLocked && (
+            <div
+              className={`pet-warning-banner is-${snapshot.pet.warningLevel}`}
+              role="status"
+              data-testid="pet-warning-banner"
+            >
+              <WarningCircle size={18} weight="fill" aria-hidden="true" />
+              <span>
+                {snapshot.pet.warningLevel === "critical"
+                  ? locale === "vi"
+                    ? "Bạn đồng hành đang buồn ngủ và nhớ bạn. Cho ăn hoặc học 1 bài để bạn ấy tỉnh táo nhé!"
+                    : locale === "zh"
+                      ? "学习伙伴有些犯困想你了，喂点食粮或完成一节课就能恢复活力！"
+                      : "Your companion is getting sleepy and misses you. Feed or study a lesson to keep them energized!"
+                  : locale === "vi"
+                    ? "Nhắc nhẹ: Độ no hoặc gắn kết đang giảm nhẹ. Cho ăn hoặc học 1 bài để giữ phong độ nhé."
+                    : locale === "zh"
+                      ? "贴心提醒：饱腹或亲密度略有下降，喂食或学习即可恢复元气。"
+                      : "Gentle nudge: Hunger or affinity dipped a little. Feed or study today to stay thriving."}
+              </span>
+            </div>
+          )}
+
+          {snapshot.pet.lockState?.isLocked && (
+            <div
+              className="pet-lock-recovery-card"
+              role="region"
+              aria-label={locale === "vi" ? "Đánh thức bạn đồng hành đang ngủ đông" : locale === "zh" ? "唤醒休眠中的学习伙伴" : "Wake Hibernating Companion"}
+              data-testid="pet-lock-recovery-card"
+            >
+              <div className="pet-lock-head">
+                <span className="pet-lock-badge">
+                  <MoonStars size={16} weight="fill" aria-hidden="true" />
+                  <strong>
+                    {locale === "vi"
+                      ? "Thú đồng hành đang ngủ đông nghỉ ngơi"
+                      : locale === "zh"
+                        ? "学习伙伴正在休眠小憩"
+                        : "Companion Resting in Hibernation"}
+                  </strong>
+                </span>
+                <span className="pet-lock-timer" data-testid="pet-lock-remaining">
+                  {locale === "vi"
+                    ? `Học ${snapshot.pet.lockState.recoveryStreakTarget} ngày để đánh thức bạn ấy nhé`
+                    : locale === "zh"
+                      ? `连续学习 ${snapshot.pet.lockState.recoveryStreakTarget} 天即可唤醒它`
+                      : `Study ${snapshot.pet.lockState.recoveryStreakTarget} days to wake them up`}
+                </span>
+              </div>
+              <div className="pet-lock-streak-row">
+                <span>
+                  <Fire size={15} weight="fill" aria-hidden="true" />
+                  {locale === "vi"
+                    ? `Tiến độ đánh thức: ${snapshot.pet.lockState.recoveryStreakDays} / ${snapshot.pet.lockState.recoveryStreakTarget} ngày học liên tiếp`
+                    : locale === "zh"
+                      ? `唤醒进度：${snapshot.pet.lockState.recoveryStreakDays} / ${snapshot.pet.lockState.recoveryStreakTarget} 天连续学习`
+                      : `Wake-up progress: ${snapshot.pet.lockState.recoveryStreakDays} / ${snapshot.pet.lockState.recoveryStreakTarget} consecutive days`}
+                </span>
+              </div>
+              <progress
+                className="polyglot-boot-progress"
+                value={snapshot.pet.lockState.recoveryStreakDays}
+                max={snapshot.pet.lockState.recoveryStreakTarget}
+                aria-label="3-day hibernation wake-up progress"
+              />
+              <button
+                type="button"
+                className="primary pet-lock-cta"
+                onClick={() => go("courses")}
+                data-testid="pet-lock-study-cta"
+              >
+                <span>
+                  {locale === "vi"
+                    ? "Học bài hôm nay để đánh thức"
+                    : locale === "zh"
+                      ? "开始今日学习唤醒伙伴"
+                      : "Study Today to Wake Up"}
+                </span>
+                <ArrowRight size={16} weight="bold" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <div className="pet-stage-card pet-sanctuary-stage">
             <div className="pet-visual-col">
               <div className="pet-visual-frame">
                 {presentationMode === "cinematic" && !webglFallback ? (
@@ -908,24 +1178,83 @@ export function PetCompanionPage() {
                   </button>
                 )}
                 {(presentationMode !== "cinematic" || webglFallback) && (
-                  <span className="pet-orbit-hint" aria-hidden="true">
-                    {locale === "vi"
-                      ? "Chạm để vuốt ve"
-                      : locale === "zh"
-                        ? "点击轻抚互动"
-                        : "Tap to pet"}
-                  </span>
+                  <div className="pet-2d-interactive-bar" role="toolbar" aria-label={snapshot.pet.petName}>
+                    <button
+                      type="button"
+                      className="pet-3d-action-btn"
+                      aria-label={locale === "vi" ? "Vuốt ve" : locale === "zh" ? "抚摸" : "Pet"}
+                      title={locale === "vi" ? "Vuốt ve" : locale === "zh" ? "抚摸" : "Pet"}
+                      onClick={() => triggerPetInteraction(locale === "vi" ? "♥ Rất thích được vuốt ve!" : locale === "zh" ? "♥ 很喜欢你的抚摸！" : "♥ Loves head pats!")}
+                    >
+                      <Heart size={18} weight="duotone" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="pet-3d-action-btn"
+                      aria-label={locale === "vi" ? "Cổ vũ" : locale === "zh" ? "加油" : "Cheer"}
+                      title={locale === "vi" ? "Cổ vũ" : locale === "zh" ? "加油" : "Cheer"}
+                      onClick={() => triggerPetInteraction(locale === "vi" ? "★ Đầy năng lượng!" : locale === "zh" ? "★ 充满干劲！" : "★ Feeling pumped!")}
+                    >
+                      <Sparkle size={18} weight="duotone" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="pet-3d-action-btn"
+                      aria-label={locale === "vi" ? "Chơi đùa" : locale === "zh" ? "玩耍" : "Play"}
+                      title={locale === "vi" ? "Chơi đùa" : locale === "zh" ? "玩耍" : "Play"}
+                      onClick={() => triggerPetInteraction(locale === "vi" ? "♪ Vui đùa cùng bạn!" : locale === "zh" ? "♪ 开心玩耍中！" : "♪ Playful sparkles!")}
+                    >
+                      <Play size={18} weight="fill" aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+                {petReaction && (
+                  <div role="status" className="badge" data-testid="pet-reaction-pill" style={{ marginTop: "6px" }}>
+                    {petReaction}
+                  </div>
                 )}
               </div>
-              <div className="pet-stage-pills">
+              <div className="pet-stage-pills" aria-live="polite">
                 <span className="badge" data-testid="pet-evolution-badge">
                   <StageIcon stage={displayedTierSpec.baseStage} />
                   <span>{displayedTierSpec.labels[locale]}</span>
                 </span>
+                {previewTier !== null && previewTier > activeTierSpec.tierIndex && (
+                  <button
+                    type="button"
+                    className="badge"
+                    data-testid="pet-locked-preview-banner"
+                    onClick={() => setPreviewTier(null)}
+                  >
+                    {locale === "vi" ? `Xem trước cấp ${displayedTierSpec.tierNumber} (Khóa)` : locale === "zh" ? `预览第 ${displayedTierSpec.tierNumber} 阶（未解锁）` : `Previewing Locked Tier ${displayedTierSpec.tierNumber}`} ×
+                  </button>
+                )}
                 <span className="badge">
                   <MoodIcon mood={snapshot.pet.mood} />
                   <span>{copy.moods[snapshot.pet.mood]}</span>
                 </span>
+                {typeof snapshot.rosterBonusMultiplier === "number" && (
+                  <span
+                    className="badge"
+                    data-testid="pet-roster-bonus-badge"
+                    title={
+                      locale === "vi"
+                        ? "Thưởng đội hình: nhân quà nhiệm vụ, XP và chia sẻ 40% độ no cho bạn đang nghỉ"
+                        : locale === "zh"
+                          ? "伙伴队列加成：任务食粮与经验倍率，喂食时休息伙伴共享 40% 营养"
+                          : "Roster Bonus: scales mission food & XP rewards and shares 40% feeding nutrition with resting pets"
+                    }
+                  >
+                    <Sparkle size={14} weight="fill" aria-hidden="true" />
+                    <span>
+                      {locale === "vi"
+                        ? `Thưởng đội hình ×${snapshot.rosterBonusMultiplier.toFixed(1)}`
+                        : locale === "zh"
+                          ? `队列加成 ×${snapshot.rosterBonusMultiplier.toFixed(1)}`
+                          : `Roster ×${snapshot.rosterBonusMultiplier.toFixed(1)}`}
+                    </span>
+                  </span>
+                )}
               </div>
               {/* 9-Tier Evolution Ladder (shows progression up to 4,500 XP Mythic Avatar) */}
               <div className="pet-evolution-ladder" role="group" aria-label={locale === "vi" ? "Lộ trình 9 cấp tiến hóa" : locale === "zh" ? "九阶进化路线" : "9-Tier Evolution Roadmap"}>
@@ -936,9 +1265,9 @@ export function PetCompanionPage() {
                     <button
                       key={tierSpec.tierIndex}
                       type="button"
-                      disabled={!unlocked}
                       className={`pet-evo-node ${active ? "is-active" : unlocked ? "is-unlocked" : "is-locked"}`}
                       onClick={() => setPreviewTier(tierSpec.tierIndex === activeTierSpec.tierIndex ? null : tierSpec.tierIndex)}
+                      aria-label={`${tierSpec.labels[locale]} (${tierSpec.minXp} XP)${unlocked ? "" : " — preview"}`}
                       title={`${tierSpec.labels[locale]} (${tierSpec.minXp} XP)`}
                     >
                       <span>{tierSpec.tierNumber}</span>
@@ -961,9 +1290,10 @@ export function PetCompanionPage() {
                   disabled={busyAction === "share"}
                   onClick={handleShare}
                   data-testid="pet-share-btn"
+                  aria-label={busyAction === "share" ? copy.sharing : copy.shareCta}
+                  title={busyAction === "share" ? copy.sharing : copy.shareCta}
                 >
-                  <ShareNetwork size={18} weight="bold" />
-                  <span>{busyAction === "share" ? copy.sharing : copy.shareCta}</span>
+                  <ShareNetwork size={18} weight="bold" aria-hidden="true" />
                 </button>
               </div>
 
@@ -1004,6 +1334,26 @@ export function PetCompanionPage() {
                     <div
                       className="pet-progress-fill is-mood"
                       style={{ width: `${snapshot.pet.moodScore}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="pet-vital-row">
+                  <div className="pet-vital-labels">
+                    <span>{locale === "vi" ? "Gắn kết" : locale === "zh" ? "亲密度" : "Affinity"}</span>
+                    <strong data-testid="pet-affinity-value">{snapshot.pet.affinity ?? 85}%</strong>
+                  </div>
+                  <div
+                    className="pet-progress-track"
+                    role="progressbar"
+                    aria-label={locale === "vi" ? "Gắn kết" : locale === "zh" ? "亲密度" : "Affinity"}
+                    aria-valuenow={snapshot.pet.affinity ?? 85}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div
+                      className={`pet-progress-fill is-affinity ${snapshot.pet.warningLevel !== "none" ? `is-warn-${snapshot.pet.warningLevel}` : ""}`}
+                      style={{ width: `${snapshot.pet.affinity ?? 85}%` }}
                     />
                   </div>
                 </div>
@@ -1051,7 +1401,11 @@ export function PetCompanionPage() {
                         key={kind}
                         type="button"
                         className="pet-food-btn"
-                        disabled={qty < 1 || busyAction !== null}
+                        disabled={
+                          qty < 1 ||
+                          busyAction !== null ||
+                          Boolean(snapshot.pet?.lockState?.isLocked)
+                        }
                         onClick={() => handleFeed(kind)}
                         data-testid={`feed-${kind}`}
                       >
@@ -1071,6 +1425,46 @@ export function PetCompanionPage() {
                       </button>
                     );
                   })}
+                </div>
+                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px", alignItems: "center" }}>
+                  {FOOD_KINDS.filter((k) => (snapshot.inventory[k] ?? 0) >= 3).map((k) => (
+                    <button
+                      key={`x3-${k}`}
+                      type="button"
+                      data-testid={`feed-${k}-x3`}
+                      className="mini-pill"
+                      disabled={
+                        busyAction !== null ||
+                        Boolean(snapshot.pet?.lockState?.isLocked)
+                      }
+                      onClick={() => void handleFeed(k, 3)}
+                    >
+                      ×3 {FOOD_CATALOG[k].label[locale]}
+                    </button>
+                  ))}
+                  <div
+                    className="pet-streak-shield-row"
+                    data-testid="pet-streak-shield-card"
+                  >
+                    <span>
+                      {locale === "vi"
+                        ? `Khiên giữ chuỗi: ${freezeState.availableCount}`
+                        : locale === "zh"
+                          ? `连胜保护盾：${freezeState.availableCount}`
+                          : `Streak Shields: ${freezeState.availableCount}`}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="pet-streak-freeze-btn"
+                      className="mini-pill"
+                      disabled={freezing || freezeState.availableCount < 1 || freezeState.activeToday}
+                      onClick={() => void handleUseStreakFreeze()}
+                    >
+                      {freezeState.activeToday
+                        ? locale === "vi" ? "Đã bảo vệ hôm nay" : locale === "zh" ? "今日已保护" : "Active today"
+                        : locale === "vi" ? "Dùng khiên" : locale === "zh" ? "启用保护" : "Protect Streak"}
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1141,7 +1535,10 @@ export function PetCompanionPage() {
                         <button
                           type="button"
                           className="primary pet-btn-compact"
-                          disabled={busyAction !== null}
+                          disabled={
+                        busyAction !== null ||
+                        Boolean(snapshot.pet?.lockState?.isLocked)
+                      }
                           onClick={() => handleClaim(mission.id, mission.periodKey)}
                           data-testid={`claim-${mission.id}`}
                         >
@@ -1178,8 +1575,212 @@ export function PetCompanionPage() {
               })}
             </div>
           </section>
+
+          <section className="card pet-achievements-strip" data-testid="pet-achievements-strip" style={{ display: "grid", gap: "10px" }}>
+            <h2 style={{ margin: 0, fontSize: "1.05rem" }}>
+              {locale === "vi" ? "Huy hiệu thành tích" : locale === "zh" ? "学习成就徽章" : "Achievement Badges"}
+            </h2>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "8px" }}>
+              {computeAchievements({
+                completedLessons: snapshot.pet.stage === "guardian" ? 10 : snapshot.pet.stage === "scholar" ? 5 : snapshot.pet.stage === "hatchling" ? 2 : 0,
+                studySessions: snapshot.missions.filter((m) => m.claimedAt).length,
+                streak: streakDays ?? 0,
+                miniQuizPasses: 0,
+                petBondXp: snapshot.pet.bondXp,
+              }).map((ach) => (
+                <div
+                  key={ach.id}
+                  className="pet-achievement-row"
+                  style={{ opacity: ach.unlocked ? 1 : 0.65 }}
+                >
+                  <strong>{ach.unlocked ? "★ " : ""}{ach.title[locale]}</strong>
+                  <small className="muted">{ach.description[locale]}</small>
+                  <small>{ach.progress}/{ach.target}</small>
+                </div>
+              ))}
+            </div>
+          </section>
         </>
       )}
+
+      <AccessibleModal
+        open={adoptModalOpen}
+        onClose={() => setAdoptModalOpen(false)}
+        label={locale === "vi" ? "Nhận thêm thú đồng hành" : locale === "zh" ? "领养新伙伴" : "Adopt Another Companion"}
+        modal3d={presentationMode === "cinematic"}
+        dialogClassName="modal-panel pet-adopt-modal-panel"
+        dataTestId="pet-adopt-more-modal"
+      >
+        {(() => {
+          const ownedPets = snapshot?.pets ?? (snapshot?.pet ? [snapshot.pet] : []);
+          const ownedBySpecies = new Map(ownedPets.map((p) => [p.species, p]));
+          const available = snapshot?.availableSpecies ?? [];
+          const activeLocked = Boolean(snapshot?.pet?.lockState?.isLocked);
+          const allOwned = available.length === 0;
+          const canAdopt = !allOwned && !activeLocked;
+          const ownedLabel = locale === "vi" ? "Đã sở hữu" : locale === "zh" ? "已拥有" : "Owned";
+          const availLabel = locale === "vi" ? "Có thể nhận" : locale === "zh" ? "可领养" : "Available";
+          const lockedLabel = locale === "vi" ? "Ngủ đông" : locale === "zh" ? "休眠中" : "Hibernating";
+          const lockHint =
+            locale === "vi"
+              ? "Học 3 ngày liên tiếp để đánh thức"
+              : locale === "zh"
+                ? "连续学习3天即可唤醒"
+                : "Study 3 days to wake up";
+          const submitLabel = locale === "vi" ? "Nhận nuôi" : locale === "zh" ? "领养" : "Adopt";
+          return (
+            <div className="pet-share-modal-body pet-adopt-modal-body">
+              <div className="pet-share-modal-header">
+                <div className="pet-adopt-modal-title-group">
+                  <h3>
+                    {locale === "vi" ? "Nhận thêm thú đồng hành" : locale === "zh" ? "领养新伙伴" : "Adopt Another Companion"}
+                  </h3>
+                  <span className="pet-adopt-count-pill" data-testid="adopt-collection-count">
+                    {ownedBySpecies.size}/{PET_SPECIES.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="pet-modal-close"
+                  aria-label={copy.closeModal}
+                  title={copy.closeModal}
+                  onClick={() => setAdoptModalOpen(false)}
+                >
+                  <X size={18} weight="bold" aria-hidden="true" />
+                </button>
+              </div>
+
+              {allOwned && (
+                <div className="pet-adopt-status-note is-complete" role="status" data-testid="adopt-all-owned-note">
+                  <Check size={16} weight="bold" aria-hidden="true" />
+                  <span>
+                    {locale === "vi"
+                      ? `Bạn đã sưu tầm đủ ${PET_SPECIES.length}/${PET_SPECIES.length} loài linh thú.`
+                      : locale === "zh"
+                        ? `你已收集全部 ${PET_SPECIES.length}/${PET_SPECIES.length} 种灵兽伙伴。`
+                        : `You have collected all ${PET_SPECIES.length}/${PET_SPECIES.length} companion species.`}
+                  </span>
+                </div>
+              )}
+
+              {!allOwned && activeLocked && (
+                <div className="pet-adopt-status-note is-locked" role="status" data-testid="adopt-locked-note">
+                  <MoonStars size={16} weight="fill" aria-hidden="true" />
+                  <span>
+                    {locale === "vi"
+                      ? "Thú đồng hành hiện tại đang ngủ đông nghỉ ngơi — học 3 ngày để đánh thức bạn ấy trước khi đón thêm bạn mới nhé."
+                      : locale === "zh"
+                        ? "当前伙伴正在休眠小憩，连续学习3天唤醒后即可领养新伙伴。"
+                        : "Your active companion is resting in hibernation — study 3 days to wake them up before adopting another."}
+                  </span>
+                </div>
+              )}
+
+              <Alert>{adoptError}</Alert>
+
+              <ValidatedForm onSubmit={handleAdoptAdditional}>
+                <div
+                  className="pet-species-grid pet-adopt-modal-grid"
+                  role="radiogroup"
+                  aria-label={copy.chooseSpecies}
+                >
+                  {PET_SPECIES.map((sp) => {
+                    const ownedPet = ownedBySpecies.get(sp);
+                    const isOwned = Boolean(ownedPet);
+                    const isBlocked = !isOwned && activeLocked;
+                    const selectable = !isOwned && !activeLocked;
+                    const active = selectable && extraSpecies === sp;
+                    const portrait = getPetAssetPaths("3d", sp, "hatchling");
+                    return (
+                      <button
+                        key={sp}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        aria-disabled={!selectable}
+                        disabled={!selectable}
+                        className={`pet-species-option pet-adopt-card ${active ? "is-selected" : ""} ${isOwned ? "is-owned" : ""} ${isBlocked ? "is-locked" : ""}`}
+                        onClick={() => {
+                          if (selectable) setExtraSpecies(sp);
+                        }}
+                        data-testid={`adopt-extra-species-${sp}`}
+                      >
+                        <span
+                          className={`pet-adopt-badge ${isOwned ? "is-owned" : isBlocked ? "is-locked" : "is-available"}`}
+                          data-testid={`adopt-status-${sp}`}
+                        >
+                          {isOwned ? (
+                            <Check size={12} weight="bold" aria-hidden="true" />
+                          ) : isBlocked ? (
+                            <MoonStars size={12} weight="fill" aria-hidden="true" />
+                          ) : (
+                            <Sparkle size={12} weight="fill" aria-hidden="true" />
+                          )}
+                          <span>{isOwned ? ownedLabel : isBlocked ? lockedLabel : availLabel}</span>
+                        </span>
+                        <div className="pet-adopt-portrait">
+                          <picture>
+                            <source srcSet={portrait.webp} type="image/webp" />
+                            <img
+                              src={portrait.png}
+                              alt={copy.species[sp].name}
+                              loading="lazy"
+                              width={88}
+                              height={88}
+                            />
+                          </picture>
+                        </div>
+                        <div className="pet-species-meta">
+                          <strong>{copy.species[sp].name}</strong>
+                          <span>
+                            {isOwned && ownedPet
+                              ? ownedPet.petName
+                              : isBlocked
+                                ? lockHint
+                                : copy.species[sp].trait}
+                          </span>
+                        </div>
+                        {active && (
+                          <span className="pet-selected-mark" aria-hidden="true">
+                            <Check size={14} weight="bold" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {canAdopt && (
+                  <div className="pet-adopt-form-row">
+                    <label className="pet-name-field">
+                      <span>{copy.nameLabel}</span>
+                      <input
+                        type="text"
+                        required
+                        minLength={1}
+                        maxLength={32}
+                        value={extraName}
+                        onChange={(e) => setExtraName(e.target.value)}
+                        placeholder={copy.namePlaceholder}
+                        data-testid="adopt-extra-name-input"
+                      />
+                    </label>
+                    <button
+                      type="submit"
+                      className="primary"
+                      disabled={busyAction === "adopt-extra" || !extraName.trim()}
+                      data-testid="adopt-extra-submit-btn"
+                    >
+                      <PawPrint size={18} weight="fill" aria-hidden="true" />
+                      <span>{busyAction === "adopt-extra" ? copy.adopting : submitLabel}</span>
+                    </button>
+                  </div>
+                )}
+              </ValidatedForm>
+            </div>
+          );
+        })()}
+      </AccessibleModal>
 
       <AccessibleModal
         open={Boolean(shareState)}
@@ -1196,9 +1797,10 @@ export function PetCompanionPage() {
                 type="button"
                 className="pet-modal-close"
                 aria-label={copy.closeModal}
+                title={copy.closeModal}
                 onClick={() => setShareState(null)}
               >
-                <X size={18} weight="bold" />
+                <X size={18} weight="bold" aria-hidden="true" />
               </button>
             </div>
             <p className="muted">

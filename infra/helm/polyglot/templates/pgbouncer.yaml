@@ -1,0 +1,109 @@
+{{- if and .Values.pgbouncer .Values.pgbouncer.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pgbouncer
+  labels:
+    {{- include "polyglot.labels" . | nindent 4 }}
+    app.kubernetes.io/name: pgbouncer
+spec:
+  replicas: {{ .Values.pgbouncer.replicas | default 2 }}
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pgbouncer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pgbouncer
+    spec:
+      terminationGracePeriodSeconds: 30
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: pgbouncer
+          image: {{ .Values.pgbouncer.image | default "edoburu/pgbouncer:v1.23.1-p0" | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - name: POOL_MODE
+              value: {{ .Values.pgbouncer.poolMode | default "transaction" | quote }}
+            - name: AUTH_TYPE
+              value: {{ .Values.pgbouncer.authType | default "scram-sha-256" | quote }}
+            - name: MAX_CLIENT_CONN
+              value: {{ .Values.pgbouncer.maxClientConn | default 600 | quote }}
+            - name: MAX_PREPARED_STATEMENTS
+              value: {{ .Values.pgbouncer.maxPreparedStatements | default 0 | quote }}
+            - name: IGNORE_STARTUP_PARAMETERS
+              value: {{ .Values.pgbouncer.ignoreStartupParameters | quote }}
+          ports:
+            - containerPort: {{ .Values.pgbouncer.port | default 6432 }}
+          livenessProbe:
+            tcpSocket:
+              port: {{ .Values.pgbouncer.port | default 6432 }}
+            periodSeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: {{ .Values.pgbouncer.port | default 6432 }}
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: {{ .Values.pgbouncer.cpuRequest | default "100m" | quote }}
+              memory: {{ .Values.pgbouncer.memoryRequest | default "64Mi" | quote }}
+            limits:
+              cpu: {{ .Values.pgbouncer.cpuLimit | default "500m" | quote }}
+              memory: {{ .Values.pgbouncer.memoryLimit | default "128Mi" | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: pgbouncer-config
+              mountPath: /etc/pgbouncer/pgbouncer.ini
+              subPath: pgbouncer.ini
+              readOnly: true
+            - name: pgbouncer-auth
+              mountPath: /etc/pgbouncer/userlist.txt
+              subPath: userlist.txt
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+        - name: pgbouncer-config
+          configMap:
+            name: {{ .Values.pgbouncer.configMapName | default "polyglot-pgbouncer-config" | quote }}
+        - name: pgbouncer-auth
+          secret:
+            secretName: {{ .Values.pgbouncer.existingSecret | default "polyglot-pgbouncer-auth" | quote }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: pgbouncer-pdb
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pgbouncer
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pgbouncer
+spec:
+  selector:
+    app.kubernetes.io/name: pgbouncer
+  ports:
+    - port: {{ .Values.pgbouncer.port | default 6432 }}
+      targetPort: {{ .Values.pgbouncer.port | default 6432 }}
+{{- end }}

@@ -29,7 +29,7 @@ const local = (text: Record<string, string>, locale: Locale) =>
   text[locale] ?? text.en ?? "";
 const choose = (locale: Locale, vi: string, en: string, zh: string) =>
   ({ vi, en, zh })[locale];
-export const studyIntent = (question: string) =>
+const studyIntent = (question: string) =>
   /(?:study next|practice next|what should i (?:study|practi[cs]e)|học tiếp|luyện gì|học gì|接下来学|先学什么)/iu.test(
     question,
   );

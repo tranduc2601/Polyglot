@@ -126,7 +126,7 @@ node scripts/backup-check.mjs         # Kiểm tra pg_dump / pg_restore qua Dock
 
 ## Tài liệu tham khảo trong repo
 
-- Kiến trúc tổng thể: [Kiến trúc hệ thống](docs/architecture.md), [Bản đồ kiến trúc](docs/architecture-map.md), [Kế hoạch triển khai](docs/implementation-plan.md)
-- Vận hành & Đóng gói: [Vận hành & Backup](docs/operations.md), [Hướng dẫn IDE & Docker](docs/ide-guide.md), [Ma trận ra mắt](docs/launch-readiness.md)
-- Bảo mật, AI & Media: [Chính sách Tutor](docs/tutor-production-policy.md), [Chấm phát âm](docs/pronunciation-production.md), [Luyện nói đã lưu](docs/saved-speaking-production.md), [Phụ đề & Dịch](docs/production-captions.md), [Hợp đồng Media](docs/media-backend-contract.md), [Quyền riêng tư Xếp hạng](docs/ranking-privacy.md)
-- API & Học liệu: [Mock Exam API](docs/mock-exam-api.md), [TaiLieu Vault API](docs/vault-api.md), [Audio Alignment](docs/audio-alignment.md), [Audio Attribution](docs/audio-attribution.md)
+- Mục lục tổng: [Toàn bộ tài liệu](docs/README.md), [Hướng dẫn bắt đầu](docs/getting-started/getting-started.md), [Biến môi trường](docs/getting-started/env-variables.md), [Thuật ngữ dự án](docs/getting-started/glossary.md)
+- Kiến trúc & Dữ liệu: [Kiến trúc hệ thống](docs/architecture/architecture.md), [Bản đồ kiến trúc](docs/architecture/architecture-map.md), [Cổng Kiến trúc Dữ liệu](docs/architecture/data-model.md)
+- Vận hành & Bảo mật: [Triển khai](docs/operations/deployment.md), [Sao lưu & Khôi phục](docs/operations/backup-and-recovery.md), [Bảo mật](docs/operations/security.md), [Hướng dẫn IDE & Docker](docs/getting-started/ide-guide.md)
+- API & Học liệu: [Đặc tả API](docs/api/README.md), [Mock Exam API](docs/api/mock-exam-api.md), [TaiLieu Vault API](docs/api/vault-api.md), [Hợp đồng Media](docs/api/media-backend-contract.md), [Phụ đề & Dịch](docs/features/audio/production-captions.md), [Audio Attribution](docs/features/audio/audio-attribution.md), [Quyền riêng tư Xếp hạng](docs/features/privacy-and-feedback/ranking-privacy.md)

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import { requireRole } from "../../packages/runtime/http.js";
 import type { Course } from "../../packages/contracts/index.js";
@@ -219,10 +219,7 @@ export async function publishCurriculumRelease(
       );
     }
     return db.transaction(async (tx) => {
-      if (db.mode === "postgres")
-        await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-          `curriculum-publish:${principal.userId}`,
-        ]);
+      await advisoryLock(tx, db.mode, `curriculum-publish:${principal.userId}`);
       const completed = await replay(tx);
       if (completed) return completed;
       await tx.query("SELECT id FROM courses WHERE id=$1 FOR UPDATE", [
@@ -288,11 +285,20 @@ export async function publishCurriculumRelease(
         ],
       );
       const required = new Set(command.requiredLessonIds);
-      for (const [i, lesson] of units.entries())
+      if (units.length > 0) {
         await tx.query(
-          "INSERT INTO curriculum_release_lessons(release_id,lesson_id,lesson_version,ordinal,required) VALUES($1,$2,$3,$4,$5)",
-          [id, lesson.id, lesson.version, i + 1, required.has(lesson.id)],
+          `INSERT INTO curriculum_release_lessons(release_id,lesson_id,lesson_version,ordinal,required)
+           SELECT $1, t.id, t.ver, t.ord, t.req
+           FROM unnest($2::text[], $3::int[], $4::int[], $5::boolean[]) AS t(id, ver, ord, req)`,
+          [
+            id,
+            units.map((u) => u.id),
+            units.map((u) => u.version),
+            units.map((_u, i) => i + 1),
+            units.map((u) => required.has(u.id)),
+          ],
         );
+      }
       await tx.query("UPDATE curriculum_releases SET sealed=true WHERE id=$1", [
         id,
       ]);
@@ -336,10 +342,7 @@ export async function rollbackCurriculumRelease(
     )
     .digest("hex");
   return db.transaction(async (tx) => {
-    if (db.mode === "postgres")
-      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-        `curriculum-publish:${principal.userId}`,
-      ]);
+    await advisoryLock(tx, db.mode, `curriculum-publish:${principal.userId}`);
     const previous = (
       await tx.query<{
         payload_hash: string;

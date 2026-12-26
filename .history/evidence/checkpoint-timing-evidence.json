@@ -1,0 +1,527 @@
+{
+  "checkedAt": "2026-10-20T04:38:30.657Z",
+  "status": "read-only-retained-audio-container-and-timing-measured-not-runtime-issuance",
+  "publicManifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+  "publicManifestUnchanged": true,
+  "originalSourceUnits": 169,
+  "courses": 17,
+  "forms": 34,
+  "createdDatabaseAttempts": 0,
+  "modelInference": false,
+  "new5753CatalogValidated": false,
+  "privateReportSha256": "dece8da80424eb13387cfe2f7bae23ef50ed4fd6572e9b37d24886173b6ff6cc",
+  "policy": "checkpoint-timing-v1:120ENwordunits/min;180ZHcharacter/Latinunits/min;2listenpassesbudget;45seconds/question+120secondsbuffer;15minute floor;refuseabove4hours;rounduptominutes",
+  "limits": "Retained169sourceunits only. Does not validate the new5753catalog,20unit releases, spoken-content quality, runtime issuance, native concurrency or browser acceptance.",
+  "results": [
+    {
+      "courseId": "en-everyday",
+      "requiredUnits": 4,
+      "formIndex": 0,
+      "bankRevision": "p08-en-everyday-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 900,
+        "readingUnits": 30,
+        "listeningSeconds": 8.707482993197278,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 78.56280000000004,
+      "issued": false
+    },
+    {
+      "courseId": "en-everyday",
+      "requiredUnits": 4,
+      "formIndex": 1,
+      "bankRevision": "p08-en-everyday-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 900,
+        "readingUnits": 24,
+        "listeningSeconds": 9.438911564625851,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 32.26089999999999,
+      "issued": false
+    },
+    {
+      "courseId": "zh-foundations",
+      "requiredUnits": 3,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-foundations-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 900,
+        "readingUnits": 25,
+        "listeningSeconds": 2.8,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 53.73810000000003,
+      "issued": false
+    },
+    {
+      "courseId": "zh-foundations",
+      "requiredUnits": 3,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-foundations-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 900,
+        "readingUnits": 12,
+        "listeningSeconds": 18.560000000000002,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 48.84529999999995,
+      "issued": false
+    },
+    {
+      "courseId": "en-a1",
+      "requiredUnits": 12,
+      "formIndex": 0,
+      "bankRevision": "p08-en-a1-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1440,
+        "readingUnits": 589,
+        "listeningSeconds": 217.01473922902494,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 71.25250000000005,
+      "issued": false
+    },
+    {
+      "courseId": "en-a1",
+      "requiredUnits": 12,
+      "formIndex": 1,
+      "bankRevision": "p08-en-a1-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1440,
+        "readingUnits": 596,
+        "listeningSeconds": 212.9397732426304,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 59.52850000000001,
+      "issued": false
+    },
+    {
+      "courseId": "en-a2",
+      "requiredUnits": 12,
+      "formIndex": 0,
+      "bankRevision": "p08-en-a2-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1680,
+        "readingUnits": 841,
+        "listeningSeconds": 292.74362811791383,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 61.10489999999993,
+      "issued": false
+    },
+    {
+      "courseId": "en-a2",
+      "requiredUnits": 12,
+      "formIndex": 1,
+      "bankRevision": "p08-en-a2-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1680,
+        "readingUnits": 811,
+        "listeningSeconds": 304.611201814059,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 62.360500000000116,
+      "issued": false
+    },
+    {
+      "courseId": "en-b1",
+      "requiredUnits": 12,
+      "formIndex": 0,
+      "bankRevision": "p08-en-b1-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 2580,
+        "readingUnits": 1502,
+        "listeningSeconds": 578.8187301587302,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 88.54649999999992,
+      "issued": false
+    },
+    {
+      "courseId": "en-b1",
+      "requiredUnits": 12,
+      "formIndex": 1,
+      "bankRevision": "p08-en-b1-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 2520,
+        "readingUnits": 1524,
+        "listeningSeconds": 545.4481179138321,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 101.69489999999996,
+      "issued": false
+    },
+    {
+      "courseId": "en-b2",
+      "requiredUnits": 12,
+      "formIndex": 0,
+      "bankRevision": "p08-en-b2-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 3300,
+        "readingUnits": 2058,
+        "listeningSeconds": 785.478231292517,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 112.87040000000002,
+      "issued": false
+    },
+    {
+      "courseId": "en-b2",
+      "requiredUnits": 12,
+      "formIndex": 1,
+      "bankRevision": "p08-en-b2-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 3360,
+        "readingUnits": 1966,
+        "listeningSeconds": 836.4402721088434,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 121.00580000000014,
+      "issued": false
+    },
+    {
+      "courseId": "en-c1",
+      "requiredUnits": 12,
+      "formIndex": 0,
+      "bankRevision": "p08-en-c1-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 4440,
+        "readingUnits": 2722,
+        "listeningSeconds": 1185.0657596371882,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 140.26649999999995,
+      "issued": false
+    },
+    {
+      "courseId": "en-c1",
+      "requiredUnits": 12,
+      "formIndex": 1,
+      "bankRevision": "p08-en-c1-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 4380,
+        "readingUnits": 2771,
+        "listeningSeconds": 1156.3546031746032,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 133.11339999999996,
+      "issued": false
+    },
+    {
+      "courseId": "en-c2",
+      "requiredUnits": 12,
+      "formIndex": 0,
+      "bankRevision": "p08-en-c2-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 5940,
+        "readingUnits": 3957,
+        "listeningSeconds": 1626.3649886621315,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 163.90570000000002,
+      "issued": false
+    },
+    {
+      "courseId": "en-c2",
+      "requiredUnits": 12,
+      "formIndex": 1,
+      "bankRevision": "p08-en-c2-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 5880,
+        "readingUnits": 3910,
+        "listeningSeconds": 1622.0452154195013,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 172.4350999999997,
+      "issued": false
+    },
+    {
+      "courseId": "zh-1",
+      "requiredUnits": 10,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-1-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1200,
+        "readingUnits": 497,
+        "listeningSeconds": 205.36,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 86.82449999999972,
+      "issued": false
+    },
+    {
+      "courseId": "zh-1",
+      "requiredUnits": 10,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-1-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1140,
+        "readingUnits": 501,
+        "listeningSeconds": 185.36,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 51.398299999999836,
+      "issued": false
+    },
+    {
+      "courseId": "zh-2",
+      "requiredUnits": 10,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-2-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1380,
+        "readingUnits": 828,
+        "listeningSeconds": 256.56,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 65.01220000000012,
+      "issued": false
+    },
+    {
+      "courseId": "zh-2",
+      "requiredUnits": 10,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-2-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1380,
+        "readingUnits": 808,
+        "listeningSeconds": 258.32,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 68.69419999999991,
+      "issued": false
+    },
+    {
+      "courseId": "zh-3",
+      "requiredUnits": 10,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-3-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1740,
+        "readingUnits": 1310,
+        "listeningSeconds": 351.20000000000005,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 69.82999999999993,
+      "issued": false
+    },
+    {
+      "courseId": "zh-3",
+      "requiredUnits": 10,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-3-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 1740,
+        "readingUnits": 1327,
+        "listeningSeconds": 354.32000000000005,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 87.70450000000028,
+      "issued": false
+    },
+    {
+      "courseId": "zh-4",
+      "requiredUnits": 10,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-4-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 2100,
+        "readingUnits": 1946,
+        "listeningSeconds": 433.12000000000006,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 96.45299999999997,
+      "issued": false
+    },
+    {
+      "courseId": "zh-4",
+      "requiredUnits": 10,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-4-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 2160,
+        "readingUnits": 1847,
+        "listeningSeconds": 466.55999999999995,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 87.25850000000037,
+      "issued": false
+    },
+    {
+      "courseId": "zh-5",
+      "requiredUnits": 10,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-5-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 2700,
+        "readingUnits": 2540,
+        "listeningSeconds": 625.6,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 115.61599999999999,
+      "issued": false
+    },
+    {
+      "courseId": "zh-5",
+      "requiredUnits": 10,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-5-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 2700,
+        "readingUnits": 2601,
+        "listeningSeconds": 621.52,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 116.11989999999969,
+      "issued": false
+    },
+    {
+      "courseId": "zh-6",
+      "requiredUnits": 10,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-6-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 3480,
+        "readingUnits": 3453,
+        "listeningSeconds": 851.04,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 134.64110000000028,
+      "issued": false
+    },
+    {
+      "courseId": "zh-6",
+      "requiredUnits": 10,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-6-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 3420,
+        "readingUnits": 3414,
+        "listeningSeconds": 846,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 150.67000000000007,
+      "issued": false
+    },
+    {
+      "courseId": "zh-7",
+      "requiredUnits": 10,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-7-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 4020,
+        "readingUnits": 4213,
+        "listeningSeconds": 1002.64,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 158.27779999999984,
+      "issued": false
+    },
+    {
+      "courseId": "zh-7",
+      "requiredUnits": 10,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-7-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 4080,
+        "readingUnits": 4216,
+        "listeningSeconds": 1041.36,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 156.1572000000001,
+      "issued": false
+    },
+    {
+      "courseId": "zh-8",
+      "requiredUnits": 10,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-8-items-2",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 4500,
+        "readingUnits": 4938,
+        "listeningSeconds": 1127.1200000000001,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 162.4416000000001,
+      "issued": false
+    },
+    {
+      "courseId": "zh-8",
+      "requiredUnits": 10,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-8-items-2",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 4620,
+        "readingUnits": 4744,
+        "listeningSeconds": 1209.6000000000001,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 164.54590000000007,
+      "issued": false
+    },
+    {
+      "courseId": "zh-9",
+      "requiredUnits": 10,
+      "formIndex": 0,
+      "bankRevision": "p08-zh-9-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 5220,
+        "readingUnits": 5617,
+        "listeningSeconds": 1369.487875,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 189.19489999999996,
+      "issued": false
+    },
+    {
+      "courseId": "zh-9",
+      "requiredUnits": 10,
+      "formIndex": 1,
+      "bankRevision": "p08-zh-9-items-1",
+      "timing": {
+        "version": "checkpoint-timing-v1",
+        "durationSeconds": 5220,
+        "readingUnits": 5640,
+        "listeningSeconds": 1376.56,
+        "listeningPasses": 2
+      },
+      "actualMediaCheckMs": 210.08070000000043,
+      "issued": false
+    }
+  ]
+}

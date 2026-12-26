@@ -1,0 +1,75 @@
+{
+  "stage": "P10 scoped source/native checks plus later real two-account loopback integration passed; physical/TURN/canonical acceptance remains open",
+  "sources": [
+    "packages/contracts/media-consent.ts",
+    "apps/web/src/room-peer.ts",
+    "apps/web/src/room-call.ts"
+  ],
+  "actualRedToGreen": [
+    "Missing bounded revoke serializer/parser",
+    "Missing native peer revoke method/channel",
+    "Missing immediate call-owner notifyRecordingRevoke"
+  ],
+  "checks": {
+    "contracts": 4,
+    "peerCases": 16,
+    "callCases": 20,
+    "combinedPassed": 40,
+    "durationMs": 362.6929,
+    "typescript": "backend/frontend plus explicit nativeMTS exit0"
+  },
+  "verified": [
+    "Strict stop-only JSON512UTF8bytes/requestUUID/fromEpoch/toEpoch; invalid/binary/extra grant fields/start commands or wrong current epochs ignored",
+    "One negotiated ordered native data channel id0/maxPacketLifeTime1000ms when revoke callback supplied; at most32incoming attempts/outgoing messages, bounded native buffered bytes, deduped incoming requestIDs",
+    "Call notify immediately invokes local owner then sends best-effort peer Stop without waiting for HTTP; peer callback is current-authority gated and cannot grant/approve/start",
+    "Optional channel not-open/failure/quota returns false with server-state/lease fallback; does not fake remote acknowledgement, automatically ban/grade or disconnect practice",
+    "Closing peer clears channel callback/closes channel; late closed call callbacks cannot invoke local owner"
+  ],
+  "nativeHttpRegression": {
+    "proof": ".data/task5-probes/p08-native-race-peer-revoke-call-http-regression-2101fe34ff51-exit.json",
+    "nativeExit": 0,
+    "passed": 1,
+    "scope": "Actual call-owner source through Gateway/real Identity/Community/nativePG recording authority; peerFactory deliberately inert, NOT native control delivery",
+    "logSha256": "67ecadf9458d5ef07d9ca691e61eb0a65ac3a15fae2a1a920ca34c6faf6cbdca",
+    "sourceBundleSha256": "c2e25b906a0b9e6278b73d5e32cf25b40ca54e7c4b11630c091e00210fccd023",
+    "runnerSha256": "2d46b1860243c741219cbf1c44528071a3f0fb53401ff8ab9c5e9c17924b0c1a",
+    "allPreexistingDatabaseOidsPreserved": true
+  },
+  "referenceInspected": "https://www.w3.org/TR/webrtc/",
+  "limits": [
+    "Original channel/peer unit fixtures are controlled adapters; strengthened native two-page case now verifies actual RTCDataChannel bidirectional delivery and duplicate suppression as scoped below, not all network timing/packet-loss conditions",
+    "This source/isolated fixture did not establish complete room UI behavior. Subsequent actual two-account loopback integration passed as scoped in currentIntegrationFollowup; physical devices/TURN/cross-network and ordered canonical acceptance remain open.",
+    "Peer signal may be lost or ignored by malicious clients; server polling/lease bounds are fallback, no instantaneous OS recording prevention",
+    "Native two-page RTP diagnostic and strengthened control-enabled rerun passed. Original first failure remains without isolated cause; no N13/cross-network/physical-device completion claim"
+  ],
+  "n13Complete": false,
+  "nativeChannelDelivery": {
+    "proof": ".data/task5-probes/p09-browser-native-peer-scoped-control-first-exit.json",
+    "passed": 1,
+    "nativeExit": 0,
+    "suiteSeconds": 12.9,
+    "caseSeconds": 1.3,
+    "baseHead": "7dc92d33a46d88fdf50c9cfc5a4d3d9b182d5863",
+    "actualTestSha256": "c23d9c98f8e8c23341c9a8e8301b3d20a7f063c567d201f1fc648ebea30f1c38",
+    "log": ".superpowers/sdd/2026-10-15-pending-follow-up-plan/task-9-browser-native-peer-scoped-control-first.log",
+    "logSha256": "2ea739b7d61eb1505424599e26720e31a5b689c60eb8927fac75781e03ce554a",
+    "beforeFreePhysicalKiB": 7663364,
+    "beforeFreeCommitKiB": 15853052,
+    "sameAudioProducerBeforeAfter": true,
+    "scope": "Actual two-page native RTCPeerConnection/fake-device media AND negotiated RTCDataChannel: both-direction nonzero inbound audio/video; scoped request revoke delivered once in EACH direction, duplicate native send ignored by receiver; both channels/transports/tracks cleanly closed. In-memory signaling/current-epoch fixture; no actual HTTP room UI/recorder integration or cross-network/TURN/physical-device guarantee."
+  },
+  "currentIntegrationFollowup": {
+    "evidence": "media-browser-integration-evidence.json",
+    "sourceCommit": "d8603a80",
+    "proof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual two-account Practice UI, HTTP Gateway/Identity/Community/nativePG, native fake-device RTC/audio-video/consent/record/explicit Save/revoke/delete/Leave passed; full-app login/navigation and physical/TURN/cross-network/canonical gates remain separate"
+  },
+  "sourceCheckpointStage": "P10 source and actual native bidirectional stop-only control verified; integrated two-account room recording UI pending",
+  "limitsAtSourceCheckpoint": [
+    "Original channel/peer unit fixtures are controlled adapters; strengthened native two-page case now verifies actual RTCDataChannel bidirectional delivery and duplicate suppression as scoped below, not all network timing/packet-loss conditions",
+    "Parent source matches current recording request and releases recorder; native HTTP recording authority and native codec/control fixtures passed separately. Integrated real two-account browser UI consent/Start/Stop/revoke remains pending",
+    "Peer signal may be lost or ignored by malicious clients; server polling/lease bounds are fallback, no instantaneous OS recording prevention",
+    "Native two-page RTP diagnostic and strengthened control-enabled rerun passed. Original first failure remains without isolated cause; no N13/cross-network/physical-device completion claim"
+  ]
+}

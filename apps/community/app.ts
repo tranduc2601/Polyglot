@@ -5,6 +5,7 @@ import {
   identityValidator,
   type PrincipalValidator,
   principalOf,
+  requireInternalServiceAccess,
   requireRole,
   objectSchema,
   stringSchema,
@@ -14,6 +15,17 @@ import { mediaIceOptionsFromEnv } from "./media-ice.js";
 import type { RankingPreferenceInput } from "../../packages/contracts/ranking.js";
 import { createCommunityObservations } from "./exam-observations.js";
 import { registerObservationRoutes } from "../../packages/runtime/observation-http.js";
+import {
+  createRealtimeHub,
+  RedisRealtimeAdapter,
+  type RealtimeFanoutAdapter,
+} from "../../packages/runtime/realtime-webhooks.js";
+import type { RedisClient } from "../../packages/runtime/redis.js";
+import {
+  createFeatureFlags,
+  migrateFeatureFlags,
+} from "../../packages/runtime/feature-flags.js";
+import { AppError } from "../../packages/runtime/security.js";
 import {
   createCommunityMediaStore,
   identityMediaTimezone,
@@ -25,6 +37,8 @@ export async function createCommunityApp({
   secret,
   services,
   authorize,
+  redis,
+  realtimeAdapter,
   examObservations = { enabled: process.env.EXAM_OBSERVATIONS_ENABLED === "1" },
   media = { enabled: process.env.COMMUNITY_MEDIA_ENABLED === "1" },
 }: {
@@ -32,14 +46,24 @@ export async function createCommunityApp({
   secret: string;
   services?: Record<string, string>;
   authorize?: PrincipalValidator;
+  redis?: RedisClient | null;
+  realtimeAdapter?: RealtimeFanoutAdapter;
   examObservations?: { enabled: boolean };
   media?: CommunityMediaOptions;
 }) {
   const ice = media.enabled
     ? (media.ice ?? mediaIceOptionsFromEnv())
     : undefined;
+  const adapter =
+    realtimeAdapter ?? (redis ? new RedisRealtimeAdapter(redis) : undefined);
   const r = await createCommunityRepository(db),
-    app = createService("community", db, 262144, { internalSecret: secret });
+    app = createService("community", db, 262144, { internalSecret: secret }),
+    featureFlags = createFeatureFlags({ db }),
+    realtimeHub = createRealtimeHub(adapter ? { adapter } : {});
+  await migrateFeatureFlags(db);
+  app.addHook("onClose", async () => {
+    await realtimeHub.close();
+  });
   const uuid = { type: "string", format: "uuid" };
   const mediaStore = media.enabled
     ? await createCommunityMediaStore(db, {
@@ -58,6 +82,21 @@ export async function createCommunityApp({
     secret,
     authorize ?? identityValidator(secret, services?.identity),
   );
+  const COMMUNITY_PEER_ROUTE_RE =
+    /^\/v1\/(?:matchmaking|matches|rooms|media)(?:\/|$)/;
+  app.addHook("preHandler", async (req) => {
+    const routePath =
+      req.routeOptions?.url ?? (req.url ?? "").split("?")[0] ?? "";
+    if (!COMMUNITY_PEER_ROUTE_RE.test(routePath)) return;
+    const principal = principalOf(req, secret);
+    if (principal.communityEligible === false) {
+      throw new AppError(
+        403,
+        "COMMUNITY_AGE_RESTRICTED",
+        "1:1 community features require age 16 or older.",
+      );
+    }
+  });
   registerCommunityMediaRoutes(app, secret, async () => mediaStore, ice);
   const observationSchema =
     examObservations.enabled || (await hasMigration(db, "community-004"));
@@ -87,9 +126,17 @@ export async function createCommunityApp({
         }),
       },
     },
-    async (req) => ({
-      data: await r.enqueue(principalOf(req, secret), req.body),
-    }),
+    async (req) => {
+      const principal = principalOf(req, secret);
+      if (!(await featureFlags.isEnabled("community_matchmaking", principal.userId))) {
+        throw new AppError(
+          503,
+          "FEATURE_DISABLED",
+          "Ghép cặp trực tiếp đang tạm tắt để bảo trì.",
+        );
+      }
+      return { data: await r.enqueue(principal, req.body) };
+    },
   );
   app.post("/v1/matchmaking/cancel", async (req) => ({
     data: await r.cancel(principalOf(req, secret)),
@@ -136,16 +183,16 @@ export async function createCommunityApp({
       ),
     }),
   );
-  app.get<{ Params: { id: string } }>(
+  app.get<{ Params: { id: string }; Querystring: { after?: string } }>(
     "/v1/rooms/:id/messages",
     {
       schema: {
         ...params,
-        querystring: objectSchema({}, []),
+        querystring: objectSchema({ after: stringSchema(64) }, []),
       },
     },
     async (req) => ({
-      data: await r.messages(principalOf(req, secret), req.params.id, null),
+      data: await r.messages(principalOf(req, secret), req.params.id, req.query.after ?? null),
     }),
   );
   app.post<{
@@ -162,9 +209,55 @@ export async function createCommunityApp({
         }),
       },
     },
-    async (req) => ({
-      data: await r.send(principalOf(req, secret), req.params.id, req.body),
-    }),
+    async (req) => {
+      const sent = await r.send(principalOf(req, secret), req.params.id, req.body);
+      await realtimeHub.broadcast(`room:${req.params.id}`, "room_message", sent);
+      return { data: sent };
+    },
+  );
+  app.get<{
+    Params: { id: string };
+    Querystring: { after?: string; mode?: "sse" | "poll"; timeoutMs?: number };
+  }>(
+    "/v1/rooms/:id/events",
+    {
+      schema: {
+        ...params,
+        querystring: objectSchema(
+          {
+            after: { type: "string", pattern: "^[0-9]{1,12}$" },
+            mode: { type: "string", enum: ["sse", "poll"] },
+            timeoutMs: { type: "integer", minimum: 20, maximum: 15000 },
+          },
+          [],
+        ),
+      },
+    },
+    async (req, reply) => {
+      const principal = principalOf(req, secret);
+      await r.match(principal, req.params.id);
+      const afterSeq = req.query.after ? Number(req.query.after) : 0;
+      const accept = String(req.headers.accept ?? "");
+      if (req.query.mode === "sse" || accept.includes("text/event-stream")) {
+        await realtimeHub.attachSseStream(req, reply, {
+          channel: `room:${req.params.id}`,
+          userId: principal.userId,
+          afterSeq,
+        });
+        return;
+      }
+      const ac = new AbortController();
+      req.raw.once("close", () => ac.abort());
+      const events = await realtimeHub.waitForChannelEvents(
+        `room:${req.params.id}`,
+        {
+          afterSeq,
+          timeoutMs: req.query.timeoutMs ?? 1000,
+          signal: ac.signal,
+        },
+      );
+      return { data: { events } };
+    },
   );
   app.post<{ Params: { id: string } }>(
     "/v1/rooms/:id/skip",
@@ -299,6 +392,39 @@ export async function createCommunityApp({
     async (req) => ({
       data: await r.rankingPreference(principalOf(req, secret), req.body),
     }),
+  );
+  app.delete<{ Params: { userId: string }; Querystring: { tombstoneUserId?: string } }>(
+    "/v1/internal/users/:userId",
+    {
+      schema: {
+        params: objectSchema({ userId: uuid }),
+        querystring: objectSchema({ tombstoneUserId: uuid }, []),
+      },
+    },
+    async (req) => {
+      requireInternalServiceAccess(req.headers, secret, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      return {
+        data: await r.eraseUserData(req.params.userId, req.query.tombstoneUserId),
+      };
+    },
+  );
+  app.get<{ Params: { userId: string } }>(
+    "/v1/internal/users/:userId/export",
+    {
+      schema: {
+        params: objectSchema({ userId: uuid }),
+      },
+    },
+    async (req) => {
+      requireInternalServiceAccess(req.headers, secret, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      return { data: await r.exportUserData(req.params.userId) };
+    },
   );
   return app;
 }

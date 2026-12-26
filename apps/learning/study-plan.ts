@@ -1,4 +1,4 @@
-import type { Database } from "../../packages/runtime/database.js";
+import { readClientOf, type Database } from "../../packages/runtime/database.js";
 import type {
   Enrollment,
   Course,
@@ -31,7 +31,7 @@ export async function studyPlan(
   timezone?: string,
 ): Promise<StudyPlan> {
   const zone = ianaTimezone(timezone ?? "Asia/Saigon");
-  return db.transaction(async (tx) => {
+  const tx = readClientOf(db);
     const clock = (
       await tx.query<{ server_time: Date; day: string }>(
         "SELECT now() AS server_time,to_char(now() AT TIME ZONE $1,'YYYY-MM-DD') AS day",
@@ -218,5 +218,4 @@ export async function studyPlan(
         };
       }),
     };
-  });
 }

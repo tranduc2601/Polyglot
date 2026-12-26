@@ -1,0 +1,870 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Locale, PresentationMode, User } from "../packages/contracts/index.js";
+
+const WEB_SRC = join(process.cwd(), "apps", "web", "src");
+const FORBIDDEN_WARM_HEX_RE = new RegExp(
+  ["\\bamb", "er\\b|#f59e", "0b|#d977", "06|#fbbf", "24|#fcd3", "4d"].join(""),
+  "i",
+);
+
+const authMod = (await import(
+  new URL("../apps/web/src/auth-form.tsx", import.meta.url).href
+)) as {
+  Auth: React.ComponentType<{
+    locale: Locale;
+    onUser: (u: User) => void;
+    initialRegister?: boolean;
+    presentationMode?: PresentationMode;
+  }>;
+  AuthShowcase: React.ComponentType<{
+    locale: Locale;
+    presentationMode?: PresentationMode;
+    onTryGuest?: () => void;
+  }>;
+};
+
+const sceneMod = (await import(
+  new URL("../apps/web/src/cinematic-scene.tsx", import.meta.url).href
+)) as {
+  getCinematicCameraFraming: (variant: "home" | "catalog" | "course" | "general" | "auth") => {
+    baseX: number;
+    baseY: number;
+    baseZ: number;
+    lookAtX: number;
+    lookAtY: number;
+    parallaxX: number;
+    parallaxY: number;
+  };
+};
+
+const earthMod = (await import(
+  new URL("../apps/web/src/cinematic-earth.ts", import.meta.url).href
+)) as {
+  getCinematicEarthFraming: (
+    aspect: number,
+    variant?: "home" | "catalog" | "course" | "general" | "auth",
+  ) => { x: number; y: number; z: number; scale: number };
+};
+
+test("UX-AUTH-1-A: Auth and AuthShowcase SSR cleanly across vi/en/zh with single active form DOM and clean palette", () => {
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    for (const presentationMode of ["basic", "cinematic"] as PresentationMode[]) {
+      const loginHtml = renderToStaticMarkup(
+        React.createElement(authMod.Auth, {
+          locale,
+          initialRegister: false,
+          presentationMode,
+          onUser: () => {},
+        }),
+      );
+      assert.equal((loginHtml.match(/<form\b/g) ?? []).length, 1);
+      assert.equal((loginHtml.match(/type="email"/g) ?? []).length, 1);
+      assert.equal((loginHtml.match(/type="password"/g) ?? []).length, 1);
+      assert.equal((loginHtml.match(/type="date"/g) ?? []).length, 0);
+      assert.ok(loginHtml.includes('class="auth-book-leaf-stage"'));
+      assert.equal(FORBIDDEN_WARM_HEX_RE.test(loginHtml), false);
+
+      const signupHtml = renderToStaticMarkup(
+        React.createElement(authMod.Auth, {
+          locale,
+          initialRegister: true,
+          presentationMode,
+          onUser: () => {},
+        }),
+      );
+      assert.equal((signupHtml.match(/<form\b/g) ?? []).length, 1);
+      assert.equal((signupHtml.match(/type="email"/g) ?? []).length, 1);
+      assert.equal((signupHtml.match(/type="password"/g) ?? []).length, 2);
+      assert.equal((signupHtml.match(/type="date"/g) ?? []).length, 1);
+      assert.equal(FORBIDDEN_WARM_HEX_RE.test(signupHtml), false);
+
+      const showcaseHtml = renderToStaticMarkup(
+        React.createElement(authMod.AuthShowcase, {
+          locale,
+          presentationMode,
+          onTryGuest: () => {},
+        }),
+      );
+      assert.ok(showcaseHtml.includes('class="auth-glass-chip"'));
+      assert.ok(showcaseHtml.includes('class="auth-showcase-grid"'));
+      assert.ok(showcaseHtml.includes('data-testid="auth-guest-cta"'));
+      assert.equal((showcaseHtml.match(/<article class="auth-showcase-card\b/g) ?? []).length, 3);
+      assert.equal(FORBIDDEN_WARM_HEX_RE.test(showcaseHtml), false);
+    }
+  }
+});
+
+test("UX-AUTH-1-B: auth-experience.css enforces backdrop-filter prefix order, 3D book flip, reduced-motion fallback, and clean palette", () => {
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+
+  assert.equal(FORBIDDEN_WARM_HEX_RE.test(css), false);
+  assert.equal(css.includes("/" + "*") || css.includes("*" + "/"), false);
+
+  const lines = css.split(/\r?\n/);
+  let backdropCount = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
+    if (/^\s*backdrop-filter\s*:/.test(line)) {
+      backdropCount += 1;
+      const prev = lines[i - 1] ?? "";
+      assert.ok(
+        /^\s*-webkit-backdrop-filter\s*:/.test(prev),
+        `Line ${i + 1}: backdrop-filter must be immediately preceded by -webkit-backdrop-filter`,
+      );
+    }
+  }
+  assert.ok(backdropCount >= 4);
+
+  assert.ok(css.includes("perspective: 1800px"));
+  assert.ok(css.includes("transform-style: preserve-3d"));
+  assert.ok(css.includes("rotateY(-180deg)"));
+  assert.ok(css.includes("backface-visibility: hidden"));
+  assert.ok(css.includes("550ms cubic-bezier(0.22, 1, 0.36, 1)"));
+  assert.ok(css.includes("@media (prefers-reduced-motion: reduce)"));
+  assert.ok(css.includes("authBookCrossfade"));
+  assert.ok(css.includes("min-height: 44px"));
+  assert.ok(css.includes("overflow-x: clip"));
+  assert.ok(authSrc.includes('aria-hidden="true"'));
+  assert.ok(authSrc.includes("auth-book-turning-leaf"));
+});
+
+test("UX-AUTH-1-C: auth camera variant zooms Earth into right showcase while preserving UX5-11 home symmetry and UX5-08 invariants", () => {
+  const homeCam = sceneMod.getCinematicCameraFraming("home");
+  const authCam = sceneMod.getCinematicCameraFraming("auth");
+
+  assert.equal(homeCam.baseX, 0);
+  assert.equal(homeCam.baseY, 0);
+  assert.equal(homeCam.baseZ, 24);
+  assert.equal(homeCam.lookAtX, 0);
+  assert.equal(homeCam.lookAtY, 0);
+
+  assert.ok(authCam.baseZ < homeCam.baseZ);
+  assert.ok(authCam.lookAtX > 0);
+
+  const homeEarth = earthMod.getCinematicEarthFraming(1.6, "home");
+  const authEarth = earthMod.getCinematicEarthFraming(1.6, "auth");
+  assert.ok(authEarth.x > homeEarth.x);
+  assert.ok(authEarth.z > homeEarth.z);
+  assert.ok(authEarth.scale > homeEarth.scale);
+
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  const polishCss = readFileSync(join(WEB_SRC, "impeccable-polish.css"), "utf8");
+  const sceneSrc = readFileSync(join(WEB_SRC, "cinematic-scene.tsx"), "utf8");
+  assert.ok(mainSrc.includes('variant="auth"'));
+  assert.ok(mainSrc.includes('import("./auth-experience.css")'));
+  assert.equal(polishCss.includes(".cinematic-scene-container::after"), false);
+  assert.ok(sceneSrc.includes("toneMappingExposure = 1.18"));
+  assert.ok(sceneSrc.includes("AmbientLight(0xffffff, 1.05)"));
+});
+
+const lampMod = (await import(
+  new URL("../apps/web/src/book-hanging-lamp.tsx", import.meta.url).href
+)) as {
+  HangingBookLamp: React.ComponentType<{ themeMode: "light" | "dark" | "system"; locale: Locale }>;
+  LAMP_RETRACTED_Y: number;
+  LAMP_SETTLED_Y: number;
+  createInitialLampState: (active: boolean, reducedMotion?: boolean) => {
+    y: number;
+    vy: number;
+    theta: number;
+    omega: number;
+    light: number;
+  };
+  stepLampPhysics: (
+    state: { y: number; vy: number; theta: number; omega: number; light: number },
+    targetActive: boolean,
+    dt: number,
+  ) => {
+    state: { y: number; vy: number; theta: number; omega: number; light: number };
+    settled: boolean;
+  };
+};
+
+const turnerMod = (await import(
+  new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+)) as {
+  PAGE_FLIP_COMMIT_PROGRESS: number;
+  PAGE_FLIP_COMMIT_VELOCITY: number;
+  computeDragFlipProgress: (params: {
+    direction: "forward" | "backward";
+    deltaX: number;
+    pageWidth: number;
+  }) => number;
+  shouldCommitPageFlip: (params: {
+    progress: number;
+    velocityPxPerMs: number;
+    direction: "forward" | "backward";
+  }) => boolean;
+  resolveLeafAngleDeg: (direction: "forward" | "backward", progress: number) => number;
+  resolveFoldShadowOpacity: (progress: number) => number;
+  isInteractiveFormElement: (tagName: string, isCurlTrigger: boolean) => boolean;
+};
+
+const authExtras = authMod as unknown as {
+  GUEST_LANDING_ROUTE: string;
+};
+
+test("UX-AUTH-4-A: HangingBookLamp SSRs cleanly across vi/en/zh with clean moonlight palette and damped spring-pendulum physics", () => {
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    for (const themeMode of ["dark", "light"] as const) {
+      const html = renderToStaticMarkup(
+        React.createElement(lampMod.HangingBookLamp, { themeMode, locale }),
+      );
+      assert.ok(html.includes('data-testid="book-hanging-lamp"'));
+      assert.ok(html.includes(`data-lamp-active="${themeMode === "dark" ? "true" : "false"}"`));
+      assert.ok(html.includes("auth-lamp-spotlight"));
+      assert.equal(FORBIDDEN_WARM_HEX_RE.test(html), false);
+    }
+  }
+
+  let state = lampMod.createInitialLampState(true, false);
+  assert.equal(state.y, lampMod.LAMP_RETRACTED_Y);
+  assert.equal(state.light, 0);
+  let settled = false;
+  for (let i = 0; i < 400; i++) {
+    const next = lampMod.stepLampPhysics(state, true, 0.016);
+    state = next.state;
+    if (next.settled) {
+      settled = true;
+      break;
+    }
+  }
+  assert.equal(settled, true);
+  assert.equal(state.y, lampMod.LAMP_SETTLED_Y);
+  assert.equal(state.theta, 0);
+  assert.equal(state.light, 1);
+
+  let retracted = false;
+  for (let i = 0; i < 400; i++) {
+    const next = lampMod.stepLampPhysics(state, false, 0.016);
+    state = next.state;
+    if (next.settled) {
+      retracted = true;
+      break;
+    }
+  }
+  assert.equal(retracted, true);
+  assert.equal(state.y, lampMod.LAMP_RETRACTED_Y);
+  assert.equal(state.light, 0);
+
+  const reduced = lampMod.createInitialLampState(true, true);
+  assert.equal(reduced.y, lampMod.LAMP_SETTLED_Y);
+  assert.equal(reduced.theta, 0);
+  assert.equal(reduced.light, 1);
+
+  const lampSrc = readFileSync(join(WEB_SRC, "book-hanging-lamp.tsx"), "utf8");
+  assert.equal(FORBIDDEN_WARM_HEX_RE.test(lampSrc), false);
+});
+
+test("UX-AUTH-4-B: book-page-turner drag progress, angle, threshold, and interactive target guards behave deterministically", () => {
+  assert.equal(turnerMod.PAGE_FLIP_COMMIT_PROGRESS, 0.35);
+  assert.equal(turnerMod.computeDragFlipProgress({ direction: "forward", deltaX: 40, pageWidth: 400 }), 0);
+  assert.equal(turnerMod.computeDragFlipProgress({ direction: "backward", deltaX: -40, pageWidth: 400 }), 0);
+
+  const midForward = turnerMod.computeDragFlipProgress({ direction: "forward", deltaX: -156, pageWidth: 400 });
+  assert.ok(midForward > 0.45 && midForward < 0.55);
+  assert.equal(turnerMod.computeDragFlipProgress({ direction: "forward", deltaX: -600, pageWidth: 400 }), 1);
+
+  const midBackward = turnerMod.computeDragFlipProgress({ direction: "backward", deltaX: 156, pageWidth: 400 });
+  assert.ok(midBackward > 0.45 && midBackward < 0.55);
+
+  assert.equal(turnerMod.resolveLeafAngleDeg("forward", 0), 0);
+  assert.equal(turnerMod.resolveLeafAngleDeg("forward", 0.5), -90);
+  assert.equal(turnerMod.resolveLeafAngleDeg("forward", 1), -180);
+  assert.equal(turnerMod.resolveLeafAngleDeg("backward", 0), -180);
+  assert.equal(turnerMod.resolveLeafAngleDeg("backward", 0.5), -90);
+  assert.equal(turnerMod.resolveLeafAngleDeg("backward", 1), 0);
+
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.34, velocityPxPerMs: -0.1, direction: "forward" }), false);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.36, velocityPxPerMs: 0, direction: "forward" }), true);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.12, velocityPxPerMs: -0.7, direction: "forward" }), true);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.12, velocityPxPerMs: 0.7, direction: "backward" }), true);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.12, velocityPxPerMs: -0.7, direction: "backward" }), false);
+
+  assert.equal(turnerMod.resolveFoldShadowOpacity(0), 0);
+  assert.ok(turnerMod.resolveFoldShadowOpacity(0.5) > 0.35);
+  assert.equal(turnerMod.resolveFoldShadowOpacity(1), 0);
+
+  for (const tag of ["INPUT", "BUTTON", "A", "LABEL", "SELECT", "TEXTAREA"]) {
+    assert.equal(turnerMod.isInteractiveFormElement(tag, false), true);
+  }
+  assert.equal(turnerMod.isInteractiveFormElement("BUTTON", true), false);
+  assert.equal(turnerMod.isInteractiveFormElement("DIV", false), false);
+});
+
+test("UX-AUTH-4-C: single guest CTA routes to #courses, basic bookplate is minimal, dog-ear curl renders, and 100dvh desktop lock holds", () => {
+  assert.equal(authExtras.GUEST_LANDING_ROUTE, "courses");
+
+  const basicShowcase = renderToStaticMarkup(
+    React.createElement(authMod.AuthShowcase, {
+      locale: "vi",
+      presentationMode: "basic",
+      onTryGuest: () => {},
+    }),
+  );
+  assert.equal((basicShowcase.match(/data-testid="auth-guest-cta"/g) ?? []).length, 1);
+  assert.ok(basicShowcase.includes('class="auth-bookplate-guest-link"'));
+  assert.ok(basicShowcase.includes('class="auth-bookplate-locales"'));
+
+  const basicAuth = renderToStaticMarkup(
+    React.createElement(authMod.Auth, {
+      locale: "vi",
+      presentationMode: "basic",
+      initialRegister: false,
+      onUser: () => {},
+    }),
+  );
+  assert.equal(basicAuth.includes('data-testid="auth-continue-guest-btn"'), false);
+  assert.ok(basicAuth.includes('data-testid="book-page-curl"'));
+
+  const cinematicAuth = renderToStaticMarkup(
+    React.createElement(authMod.Auth, {
+      locale: "vi",
+      presentationMode: "cinematic",
+      initialRegister: false,
+      onUser: () => {},
+    }),
+  );
+  assert.equal(cinematicAuth.includes('data-testid="book-page-curl"'), false);
+
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(mainSrc.includes("GUEST_LANDING_ROUTE"));
+  assert.ok(mainSrc.includes("location.hash = GUEST_LANDING_ROUTE"));
+  assert.ok(mainSrc.includes("<HangingBookLamp"));
+  assert.ok(css.includes("height: 100dvh !important;"));
+  assert.ok(css.includes("max-height: 100dvh !important;"));
+  assert.ok(css.includes("overflow: hidden !important;"));
+  assert.ok(css.includes("width: min(940px, 92vw);"));
+  assert.ok(css.includes("height: min(580px, calc(100dvh - 56px));"));
+  assert.ok(css.includes("--flip-progress"));
+  assert.ok(css.includes(".auth-book-leaf-back"));
+});
+
+test("UX-AUTH-5-A: signup renders single age notice, outer-left backward curl, unclipped password padding, drag cursor suppression, and wasm-code-gc CI guard", async () => {
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    for (const presentationMode of ["basic", "cinematic"] as PresentationMode[]) {
+      const signupHtml = renderToStaticMarkup(
+        React.createElement(authMod.Auth, {
+          locale,
+          initialRegister: true,
+          presentationMode,
+          onUser: () => {},
+        }),
+      );
+      assert.ok(signupHtml.includes('class="muted auth-dob-hint"'));
+      assert.equal(signupHtml.includes("auth-age-notice"), false);
+      assert.equal((signupHtml.match(/13–120/g) ?? []).length, 1);
+    }
+  }
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(css.includes("left: -100% !important;"));
+  assert.ok(css.includes(".auth-liquid-form.is-signup .auth-password-field input::placeholder"));
+  assert.ok(css.includes("padding: 8px 42px 8px 10px !important;"));
+
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  assert.ok(authSrc.includes("data-book-dragging"));
+  assert.ok(authSrc.includes("bookDragging"));
+
+  const trailMod = (await import(
+    new URL("../apps/web/src/shell/StarCursorTrail.tsx", import.meta.url).href
+  )) as {
+    isBookDraggingActive?: (doc?: {
+      documentElement?: { dataset?: Record<string, string | undefined> };
+      querySelector?: (sel: string) => unknown;
+    }) => boolean;
+  };
+  assert.equal(typeof trailMod.isBookDraggingActive, "function");
+  assert.equal(
+    trailMod.isBookDraggingActive!({
+      documentElement: { dataset: {} },
+      querySelector: () => null,
+    }),
+    false,
+  );
+  assert.equal(
+    trailMod.isBookDraggingActive!({
+      documentElement: { dataset: { bookDragging: "true" } },
+      querySelector: () => null,
+    }),
+    true,
+  );
+  assert.equal(
+    trailMod.isBookDraggingActive!({
+      documentElement: { dataset: {} },
+      querySelector: () => ({}),
+    }),
+    true,
+  );
+
+  const ciRunnerSrc = readFileSync(
+    join(process.cwd(), "scripts", "run-ci-tests.mjs"),
+    "utf8",
+  );
+  assert.ok(ciRunnerSrc.includes("--no-wasm-code-gc"));
+  assert.ok(ciRunnerSrc.includes('"--import"'));
+});
+
+test("UX-AUTH-6-A: spine-constrained diagonal paper-curl clamps radius, emits valid 0-100% polygons, and keeps single active form DOM", async () => {
+  const curlMod = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    clampCurlCornerToSpine?: (params: {
+      x: number;
+      y: number;
+      pageWidth: number;
+      pageHeight: number;
+      direction: "forward" | "backward";
+    }) => { x: number; y: number };
+    sampleCurlTrajectoryPoint?: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => { x: number; y: number };
+    computeDiagonalPageCurl?: (params: {
+      direction: "forward" | "backward";
+      cornerX: number;
+      cornerY: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => {
+      active: boolean;
+      progress: number;
+      corner: { x: number; y: number };
+      revealedPolygon: Array<{ xPct: number; yPct: number }>;
+      outgoingPolygon: Array<{ xPct: number; yPct: number }>;
+      backFacePolygon: Array<{ xPct: number; yPct: number }>;
+      revealedClipPath: string;
+      backFaceClipPath: string;
+      foldMidXPct: number;
+      foldMidYPct: number;
+      foldLengthPx: number;
+      foldAngleDeg: number;
+      normalCssDeg: number;
+      shadowOpacity: number;
+      highlightOpacity: number;
+    };
+  };
+
+  assert.equal(typeof curlMod.clampCurlCornerToSpine, "function");
+  assert.equal(typeof curlMod.sampleCurlTrajectoryPoint, "function");
+  assert.equal(typeof curlMod.computeDiagonalPageCurl, "function");
+
+  const W = 460;
+  const H = 560;
+  const D = Math.hypot(W, H);
+  const extremePoints = [
+    { x: -900, y: -400 },
+    { x: 1200, y: 900 },
+    { x: -500, y: 600 },
+    { x: 200, y: -300 },
+    { x: 0, y: 0 },
+    { x: W, y: H },
+  ];
+
+  for (const direction of ["forward", "backward"] as const) {
+    const spineBottomX = direction === "forward" ? 0 : W;
+    for (const pt of extremePoints) {
+      const clamped = curlMod.clampCurlCornerToSpine!({
+        x: pt.x,
+        y: pt.y,
+        pageWidth: W,
+        pageHeight: H,
+        direction,
+      });
+      const distBottom = Math.hypot(clamped.x - spineBottomX, clamped.y - H);
+      const distTop = Math.hypot(clamped.x - spineBottomX, clamped.y);
+      assert.ok(distBottom <= W + 1e-4, `${direction} bottom spine radius exceeded: ${distBottom} > ${W}`);
+      assert.ok(distTop <= D + 1e-4, `${direction} diagonal spine radius exceeded: ${distTop} > ${D}`);
+      assert.ok(clamped.y >= -1e-4 && clamped.y <= H + 1e-4);
+    }
+
+    for (const progress of [0, 0.1, 0.25, 0.45, 0.5, 0.75, 0.9, 1]) {
+      const corner = curlMod.sampleCurlTrajectoryPoint!({
+        direction,
+        progress,
+        pageWidth: W,
+        pageHeight: H,
+      });
+      const geom = curlMod.computeDiagonalPageCurl!({
+        direction,
+        cornerX: corner.x,
+        cornerY: corner.y,
+        pageWidth: W,
+        pageHeight: H,
+      });
+      assert.ok(geom.revealedClipPath.startsWith("polygon("));
+      assert.ok(geom.backFaceClipPath.startsWith("polygon("));
+      for (const poly of [geom.revealedPolygon, geom.outgoingPolygon, geom.backFacePolygon]) {
+        for (const v of poly) {
+          assert.ok(Number.isFinite(v.xPct) && v.xPct >= -0.01 && v.xPct <= 100.01);
+          assert.ok(Number.isFinite(v.yPct) && v.yPct >= -0.01 && v.yPct <= 100.01);
+        }
+      }
+      if (progress === 0.5) {
+        assert.equal(geom.active, true);
+        assert.ok(geom.revealedPolygon.length >= 3);
+        assert.ok(geom.backFacePolygon.length >= 3);
+        assert.ok(geom.foldLengthPx > 80);
+        assert.ok(geom.shadowOpacity > 0.1);
+        assert.ok(geom.highlightOpacity > 0.1);
+      }
+      if (progress === 1) {
+        assert.ok(geom.revealedPolygon.length >= 4);
+      }
+    }
+  }
+
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.34, velocityPxPerMs: 0, direction: "forward" }), false);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.36, velocityPxPerMs: 0, direction: "forward" }), true);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.34, velocityPxPerMs: 0, direction: "backward" }), false);
+  assert.equal(turnerMod.shouldCommitPageFlip({ progress: 0.36, velocityPxPerMs: 0, direction: "backward" }), true);
+
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(authSrc.includes("computeDiagonalPageCurl"));
+  assert.ok(authSrc.includes("sampleCurlTrajectoryPoint"));
+  assert.ok(authSrc.includes("auth-book-curl-overlay"));
+  assert.ok(css.includes(".auth-book-curl-overlay"));
+  assert.ok(css.includes(".auth-book-curl-reveal"));
+  assert.ok(css.includes(".auth-book-curl-backface"));
+  assert.ok(css.includes(".auth-book-curl-crease"));
+  assert.ok(css.includes(".auth-book-curl-shadow"));
+});
+
+test("UX-AUTH-7-A: 3D AuthShowcase omits duplicate right-column colophon and bounds showcase grid cards uniformly", () => {
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const showcaseHtml = renderToStaticMarkup(
+      React.createElement(authMod.AuthShowcase, {
+        locale,
+        presentationMode: "cinematic",
+        onTryGuest: () => {},
+      }),
+    );
+    assert.equal(showcaseHtml.includes("auth-story-colophon"), false);
+    assert.equal(showcaseHtml.includes("ENGLISH · 中文 · TIẾNG VIỆT"), false);
+  }
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(css.includes("max-width: min(560px, 100%);"));
+  assert.ok(css.includes("margin-inline: auto;"));
+  assert.ok(css.includes(".auth-showcase-card-wide > div"));
+});
+
+test("UX-AUTH-8-A: 2D book maps Login-right/Signup-left across spine, enables broad non-input drag, and anchors anti-jump flex-start", async () => {
+  const spreadMod = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    resolveBookSpreadLayout?: (isRegister: boolean) => {
+      formSide: "left" | "right";
+      showcaseSide: "left" | "right";
+      dragDirection: "forward" | "backward";
+    };
+    shouldInitiateBookDrag?: (params: {
+      targetTagName: string;
+      isCurlTrigger: boolean;
+      hasInteractiveAncestor: boolean;
+      pointerType?: string;
+      button?: number;
+    }) => boolean;
+    sampleSpreadCurlTrajectoryPoint?: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => { x: number; y: number };
+    computeSpreadPageCurl?: (params: {
+      direction: "forward" | "backward";
+      cornerX: number;
+      cornerY: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => {
+      active: boolean;
+      progress: number;
+      backFaceCorner: { x: number; y: number };
+      backFaceRotationDeg: number;
+      revealedPolygon: Array<{ xPct: number; yPct: number }>;
+      backFacePolygon: Array<{ xPct: number; yPct: number }>;
+      revealedClipPath: string;
+      backFaceClipPath: string;
+    };
+  };
+
+  assert.equal(typeof spreadMod.resolveBookSpreadLayout, "function");
+  assert.equal(typeof spreadMod.shouldInitiateBookDrag, "function");
+  assert.equal(typeof spreadMod.sampleSpreadCurlTrajectoryPoint, "function");
+  assert.equal(typeof spreadMod.computeSpreadPageCurl, "function");
+
+  assert.deepEqual(spreadMod.resolveBookSpreadLayout!(false), {
+    formSide: "right",
+    showcaseSide: "left",
+    dragDirection: "forward",
+  });
+  assert.deepEqual(spreadMod.resolveBookSpreadLayout!(true), {
+    formSide: "left",
+    showcaseSide: "right",
+    dragDirection: "backward",
+  });
+
+  for (const tag of ["DIV", "MAIN", "SECTION", "H2", "P", "FORM", "SPAN"]) {
+    assert.equal(
+      spreadMod.shouldInitiateBookDrag!({
+        targetTagName: tag,
+        isCurlTrigger: false,
+        hasInteractiveAncestor: false,
+        pointerType: "mouse",
+        button: 0,
+      }),
+      true,
+      `Expected ${tag} empty area to initiate drag`,
+    );
+  }
+  assert.equal(
+    spreadMod.shouldInitiateBookDrag!({
+      targetTagName: "BUTTON",
+      isCurlTrigger: true,
+      hasInteractiveAncestor: true,
+      pointerType: "mouse",
+      button: 0,
+    }),
+    true,
+  );
+  for (const tag of ["INPUT", "TEXTAREA", "SELECT", "LABEL", "A", "BUTTON"]) {
+    assert.equal(
+      spreadMod.shouldInitiateBookDrag!({
+        targetTagName: tag,
+        isCurlTrigger: false,
+        hasInteractiveAncestor: false,
+        pointerType: "mouse",
+        button: 0,
+      }),
+      false,
+      `Expected interactive ${tag} not to initiate drag`,
+    );
+  }
+  assert.equal(
+    spreadMod.shouldInitiateBookDrag!({
+      targetTagName: "SPAN",
+      isCurlTrigger: false,
+      hasInteractiveAncestor: true,
+      pointerType: "mouse",
+      button: 0,
+    }),
+    false,
+  );
+  assert.equal(
+    spreadMod.shouldInitiateBookDrag!({
+      targetTagName: "DIV",
+      isCurlTrigger: false,
+      hasInteractiveAncestor: false,
+      pointerType: "mouse",
+      button: 2,
+    }),
+    false,
+  );
+
+  const W = 460;
+  const H = 560;
+  for (const direction of ["forward", "backward"] as const) {
+    const midPt = spreadMod.sampleSpreadCurlTrajectoryPoint!({
+      direction,
+      progress: 0.6,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    const midGeom = spreadMod.computeSpreadPageCurl!({
+      direction,
+      cornerX: midPt.x,
+      cornerY: midPt.y,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    assert.equal(midGeom.active, true);
+    assert.ok(midGeom.revealedPolygon.length >= 3);
+    assert.ok(midGeom.backFacePolygon.length >= 3);
+    assert.ok(Number.isFinite(midGeom.backFaceRotationDeg));
+    const backXs = midGeom.backFacePolygon.map((p) => p.xPct);
+    assert.ok(Math.min(...backXs) < 50 && Math.max(...backXs) > 50);
+    for (const v of [...midGeom.revealedPolygon, ...midGeom.backFacePolygon]) {
+      assert.ok(v.xPct >= -0.01 && v.xPct <= 100.01);
+      assert.ok(v.yPct >= -0.01 && v.yPct <= 100.01);
+    }
+
+    const endPt = spreadMod.sampleSpreadCurlTrajectoryPoint!({
+      direction,
+      progress: 1,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    const endGeom = spreadMod.computeSpreadPageCurl!({
+      direction,
+      cornerX: endPt.x,
+      cornerY: endPt.y,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    assert.equal(endGeom.active, true);
+    assert.equal(endGeom.backFaceRotationDeg, 0);
+    if (direction === "forward") {
+      assert.ok(endGeom.backFacePolygon.every((p) => p.xPct <= 50.05));
+      assert.ok(endGeom.revealedPolygon.every((p) => p.xPct >= 49.95));
+    } else {
+      assert.ok(endGeom.backFacePolygon.every((p) => p.xPct >= 49.95));
+      assert.ok(endGeom.revealedPolygon.every((p) => p.xPct <= 50.05));
+    }
+  }
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  assert.ok(mainSrc.includes("data-book-form-side"));
+  assert.ok(css.includes("justify-content: flex-start !important;"));
+  assert.ok(css.includes("touch-action: none"));
+  assert.ok(css.includes("user-select: none"));
+  assert.ok(css.includes('data-book-form-side="left"'));
+});
+
+test("UX-AUTH-9-A: 2D book unclipped rigid back-face overhangs cover bounds while local crease clip stays 0-100% and spread/overlay overflow is visible", async () => {
+  const spreadMod = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    sampleSpreadCurlTrajectoryPoint: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => { x: number; y: number };
+    computeSpreadPageCurl: (params: {
+      direction: "forward" | "backward";
+      cornerX: number;
+      cornerY: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => {
+      active: boolean;
+      backFaceCorner: { x: number; y: number };
+      backFaceRotationDeg: number;
+      backFaceUnclippedPolygon?: Array<{ x: number; y: number }>;
+      backFaceLocalClipPolygon?: Array<{ xPct: number; yPct: number }>;
+      backFaceLocalClipPath?: string;
+      backFaceLocalFoldMidXPct?: number;
+      backFaceLocalFoldMidYPct?: number;
+      backFaceLocalFoldAngleDeg?: number;
+    };
+  };
+
+  const W = 460;
+  const H = 560;
+
+  for (const direction of ["forward", "backward"] as const) {
+    for (const progress of [0.5, 0.6, 0.7]) {
+      const pt = spreadMod.sampleSpreadCurlTrajectoryPoint({
+        direction,
+        progress,
+        pageWidth: W,
+        pageHeight: H,
+      });
+      const geom = spreadMod.computeSpreadPageCurl({
+        direction,
+        cornerX: pt.x,
+        cornerY: pt.y,
+        pageWidth: W,
+        pageHeight: H,
+      });
+      assert.equal(geom.active, true);
+      assert.ok(Array.isArray(geom.backFaceUnclippedPolygon));
+      assert.ok(geom.backFaceUnclippedPolygon!.length >= 3);
+      assert.ok(Array.isArray(geom.backFaceLocalClipPolygon));
+      assert.ok(geom.backFaceLocalClipPolygon!.length >= 3);
+      assert.equal(typeof geom.backFaceLocalClipPath, "string");
+      assert.ok(geom.backFaceLocalClipPath!.startsWith("polygon("));
+      assert.equal(typeof geom.backFaceLocalFoldMidXPct, "number");
+      assert.equal(typeof geom.backFaceLocalFoldMidYPct, "number");
+      assert.equal(typeof geom.backFaceLocalFoldAngleDeg, "number");
+      assert.ok(geom.backFaceLocalFoldMidXPct! >= 0 && geom.backFaceLocalFoldMidXPct! <= 100);
+      assert.ok(geom.backFaceLocalFoldMidYPct! >= 0 && geom.backFaceLocalFoldMidYPct! <= 100);
+      assert.ok(Number.isFinite(geom.backFaceLocalFoldAngleDeg!));
+
+      const ys = geom.backFaceUnclippedPolygon!.map((p) => p.y);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
+      assert.ok(
+        minY < -4 || maxY > H + 4,
+        `${direction} p=${progress}: expected unclipped back-face overhang outside [0, ${H}], got minY=${minY}, maxY=${maxY}`,
+      );
+
+      for (const v of geom.backFaceLocalClipPolygon!) {
+        assert.ok(v.xPct >= -0.01 && v.xPct <= 100.01);
+        assert.ok(v.yPct >= -0.01 && v.yPct <= 100.01);
+      }
+
+      const rad = (geom.backFaceRotationDeg * Math.PI) / 180;
+      const cosR = Math.cos(rad);
+      const sinR = Math.sin(rad);
+      const pivotX = direction === "forward" ? 0 : W;
+      const pivotY = H;
+      assert.equal(
+        geom.backFaceLocalClipPolygon!.length,
+        geom.backFaceUnclippedPolygon!.length,
+      );
+      for (let i = 0; i < geom.backFaceLocalClipPolygon!.length; i++) {
+        const local = geom.backFaceLocalClipPolygon![i]!;
+        const lx = (local.xPct / 100) * W;
+        const ly = (local.yPct / 100) * H;
+        const dx = lx - pivotX;
+        const dy = ly - pivotY;
+        const worldX = geom.backFaceCorner.x + dx * cosR - dy * sinR;
+        const worldY = geom.backFaceCorner.y + dx * sinR + dy * cosR;
+        const target = geom.backFaceUnclippedPolygon![i]!;
+        assert.ok(
+          Math.hypot(worldX - target.x, worldY - target.y) < 1.0,
+          `${direction} p=${progress} v=${i}: Euclidean sheet transform mismatch (${worldX},${worldY}) vs (${target.x},${target.y})`,
+        );
+      }
+    }
+
+    const endPt = spreadMod.sampleSpreadCurlTrajectoryPoint({
+      direction,
+      progress: 1,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    const endGeom = spreadMod.computeSpreadPageCurl({
+      direction,
+      cornerX: endPt.x,
+      cornerY: endPt.y,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    assert.ok(endGeom.backFaceUnclippedPolygon!.every((p) => p.y >= -0.5 && p.y <= H + 0.5));
+  }
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  assert.ok(authSrc.includes("backFaceLocalClipPath"));
+  assert.match(
+    css,
+    /\.auth-book-spread\[data-auth-spread="basic"\]\s*\{[^}]*overflow\s*:\s*visible\s*;/s,
+  );
+  assert.match(
+    css,
+    /\.auth-book-curl-overlay\.auth-book-turning-leaf\.is-paper-curl\s*\{[^}]*overflow\s*:\s*visible\s*!important\s*;/s,
+  );
+  assert.match(
+    css,
+    /\.auth-book-curl-underside-wrap\s*\{[^}]*overflow\s*:\s*visible\s*;/s,
+  );
+  assert.match(
+    css,
+    /\.auth-book-curl-reveal\s*\{[^}]*overflow\s*:\s*hidden\s*;/s,
+  );
+  assert.ok(css.includes("overflow: hidden !important;"));
+});

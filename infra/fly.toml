@@ -1,0 +1,41 @@
+app = "polyglot-platform"
+primary_region = "sin"
+
+[build]
+  dockerfile = "infra/Dockerfile.combined"
+
+[env]
+  NODE_ENV = "production"
+  HOST = "0.0.0.0"
+  PORT = "4100"
+  POLYGLOT_SERVE_WEB = "1"
+  POLYGLOT_INTERNAL_CORPUS_ENABLED = "false"
+  DB_POOL_MAX = "4"
+  MAX_HEAP_MB = "380"
+  NODE_OPTIONS = "--max-old-space-size=384"
+  ADMIN_REQUIRE_MFA = "true"
+  ENABLE_HTTPS = "true"
+  SECURE_COOKIES = "1"
+  DATABASE_SSL = "require"
+  CACHE_BACKEND = "memory"
+  LOG_LEVEL = "info"
+
+[http_service]
+  internal_port = 4100
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "20s"
+    method = "GET"
+    path = "/health/live"
+
+[[vm]]
+  memory = "512mb"
+  cpu_kind = "shared"
+  cpus = 1

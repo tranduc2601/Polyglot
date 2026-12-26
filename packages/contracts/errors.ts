@@ -1019,6 +1019,26 @@ const messages: Record<string, readonly [string, string, string]> = {
     "Complete the curriculum, translations, audio and review evidence before publication.",
     "发布前请完成教材、翻译、音频和审核资料。",
   ],
+  MFA_REQUIRED: [
+    "Tài khoản quản trị yêu cầu mã xác thực 6 chữ số (TOTP).",
+    "Admin account requires a 6-digit authenticator code (TOTP).",
+    "管理员账户需要输入 6 位动态验证码（TOTP）。",
+  ],
+  MFA_ALREADY_ENABLED: [
+    "Hãy tắt xác thực 2FA hiện tại trước khi thiết lập mã bí mật mới.",
+    "Disable existing TOTP MFA before setting up a new secret.",
+    "请先关闭当前的 2FA 验证，再设置新的密钥。",
+  ],
+  INVALID_MFA_CODE: [
+    "Mã xác thực 6 chữ số không đúng hoặc đã sử dụng. Hãy thử mã mới.",
+    "Invalid or already used 6-digit code. Enter the latest code.",
+    "6 位验证码无效或已使用，请输入最新验证码。",
+  ],
+  BOT_CHALLENGE_FAILED: [
+    "Xác minh chống bot chưa thành công. Hãy thử lại.",
+    "Bot verification failed. Please retry.",
+    "人机验证未通过，请重试。",
+  ],
 };
 
 export function errorMessage(code: string, locale: Locale): string {

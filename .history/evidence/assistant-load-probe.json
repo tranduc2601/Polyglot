@@ -1,0 +1,108 @@
+{
+  "verifiedAt": "2026-10-18T02:38:34.807663+00:00",
+  "topology": "one owned Tutor HTTP process, native PostgreSQL and pinned local Qwen3:4b-instruct",
+  "requests": 7,
+  "results": [
+    {
+      "lane": "scoped",
+      "status": 200,
+      "milliseconds": 7168.95,
+      "code": null,
+      "source": "ai_selected_curriculum",
+      "liveAI": true
+    },
+    {
+      "lane": "scoped",
+      "status": 200,
+      "milliseconds": 8934.76,
+      "code": null,
+      "source": "ai_selected_curriculum",
+      "liveAI": true
+    },
+    {
+      "lane": "scoped",
+      "status": 200,
+      "milliseconds": 7982.69,
+      "code": null,
+      "source": "ai_selected_curriculum",
+      "liveAI": true
+    },
+    {
+      "lane": "scoped",
+      "status": 429,
+      "milliseconds": 26.81,
+      "code": "HELP_BUSY",
+      "source": null,
+      "liveAI": false
+    },
+    {
+      "lane": "scoped",
+      "status": 200,
+      "milliseconds": 9903.55,
+      "code": null,
+      "source": "ai_selected_curriculum",
+      "liveAI": true
+    },
+    {
+      "lane": "scoped",
+      "status": 200,
+      "milliseconds": 10926.13,
+      "code": null,
+      "source": "ai_selected_curriculum",
+      "liveAI": true
+    },
+    {
+      "lane": "legacy-duplicate",
+      "status": 429,
+      "milliseconds": 19.86,
+      "code": "HELP_PENDING",
+      "source": null,
+      "liveAI": false
+    }
+  ],
+  "counts": {
+    "200": 5,
+    "429": 2,
+    "503": 0
+  },
+  "p50AllMs": 7982.69,
+  "p95AllMs": 10926.13,
+  "p50SuccessfulMs": 8934.76,
+  "p95SuccessfulMs": 10926.13,
+  "maximumObservedActive": 1,
+  "maximumObservedQueued": 4,
+  "sampleCount": 50,
+  "memoryScope": "Actual owned Tutor HTTP process RSS/private; model sizes are Ollama-reported allocations, not whole-machine RSS",
+  "tutorMemoryBefore": {
+    "rssBytes": 124772352,
+    "privateBytes": 132136960,
+    "cpuSeconds": 1.96875
+  },
+  "tutorMemoryAfter": {
+    "rssBytes": 125878272,
+    "privateBytes": 133005312,
+    "cpuSeconds": 2.34375
+  },
+  "maximumTutorRssBytes": 126664704,
+  "maximumTutorPrivateBytes": 133906432,
+  "modelReportedSamples": [
+    {
+      "reportedSizeBytes": 3578789885,
+      "reportedVramBytes": 2301477518,
+      "contextLength": 8192
+    },
+    {
+      "reportedSizeBytes": 3578789885,
+      "reportedVramBytes": 2301477518,
+      "contextLength": 8192
+    },
+    {
+      "reportedSizeBytes": 3578789885,
+      "reportedVramBytes": 2301477518,
+      "contextLength": 8192
+    }
+  ],
+  "drained": true,
+  "questionsOrSecretsLogged": false,
+  "productionCapacityCertified": false
+}

@@ -1,41 +1,115 @@
 import { createHash } from "node:crypto";
-import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
-import { createService } from "../../packages/runtime/http.js";
+import { once } from "node:events";
+import { promisify } from "node:util";
+import { brotliCompress, constants as zlibConstants, gzip } from "node:zlib";
+const brotliCompressAsync = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
+import { createService, objectSchema, stringSchema } from "../../packages/runtime/http.js";
 import {
   AppError,
   signAssertion,
   type Principal,
+  type SessionProof,
 } from "../../packages/runtime/security.js";
 import type { User } from "../../packages/contracts/index.js";
-import { SECURITY_HEADERS } from "../../packages/runtime/security-headers.js";
-import { installGatewayShield } from "./shield.js";
+import { buildSecurityHeaders } from "../../packages/runtime/security-headers.js";
+import { installGatewayShield, normalizePath } from "./shield.js";
+import { RedisRateLimitStore, type RateLimitStore } from "../../packages/runtime/rate-limit.js";
+import type { RedisClient } from "../../packages/runtime/redis.js";
 import { gatewayFingerprint } from "./fingerprint.js";
+import { CircuitBreaker, resilientFetch } from "../../packages/runtime/resilience.js";
+import { getTraceHeaders } from "../../packages/runtime/observability.js";
+import { createFeatureFlags } from "../../packages/runtime/feature-flags.js";
+import {
+  appendVaryHeader as appendVary,
+  createCorsOriginAllowlist,
+  enforceEdgeCsrfAndCors,
+} from "../../packages/runtime/edge-security.js";
+import {
+  assertTurnstileChallenge,
+  isTurnstileEnabled,
+  type TurnstileVerifier,
+} from "../../packages/runtime/turnstile.js";
 import type { FastifyRequest } from "fastify";
 
-class UpstreamBreaker {
-  private failures = 0;
-  private openUntil = 0;
-  constructor(
-    private readonly failureThreshold = 5,
-    private readonly cooldownMs = 10_000,
-  ) {}
-  canAttempt(now = Date.now()): boolean {
-    return this.failures < this.failureThreshold || now >= this.openUntil;
-  }
-  recordSuccess(): void {
-    this.failures = 0;
-    this.openUntil = 0;
-  }
-  recordFailure(now = Date.now()): void {
-    this.failures += 1;
-    if (this.failures >= this.failureThreshold) {
-      this.openUntil = now + this.cooldownMs;
-    }
-  }
+const ETAG_CACHEABLE_GET_RE =
+  /^\/api\/v1\/(?:courses|capabilities|tutor\/product-help|lessons\/search)(?:$|\?)/;
+const PUBLIC_CACHEABLE_CONTROL_RE =
+  /^\/api\/v1\/(?:courses|tutor\/product-help|lessons\/search)(?:$|\?)/;
+const EMPTY_RETRY_STATUSES: ReadonlySet<number> = new Set();
+const STRIPPED_SSE_HEADERS: ReadonlySet<string> = new Set([
+  "content-length",
+  "content-encoding",
+]);
+const BUSY_ERROR_CODES: ReadonlySet<string> = new Set([
+  "OBSERVATIONS_BUSY",
+  "MEDIA_BUSY",
+]);
+const COMPRESSIBLE_CTYPE_RE = /json|text\/plain|javascript/i;
+const SSE_CTYPE_RE = /text\/event-stream/i;
+const ACCEPT_BR_RE = /\bbr\b/;
+const ACCEPT_GZIP_RE = /\bgzip\b/;
+const RETRY_AFTER_RE = /^\d{1,8}$/;
+const TUTOR_AI_1_RE = /^\/v1\/tutor\/(?:help|chat|speaking|pronunciation)(?:\/|$)/;
+const TUTOR_AI_2_RE = /^\/v1\/tutor\/rooms\/[^/]+\/captions\/(?:audio|translate)(?:\/|$)/;
+const LEARNING_HEAVY_1_RE = /^\/v1\/(?:vault|mock-exams|mock-attempts|placement|lessons\/search)(?:\/|$)/;
+const LEARNING_HEAVY_2_RE = /^\/v1\/attempts\/[^/]+\/placement(?:\/|$)/;
+const LEARNING_HEAVY_3_RE = /^\/v1\/courses\/[^/]+\/checkpoint\/attempts(?:\/|$)/;
+const COMMUNITY_RT_RE = /^\/v1\/rooms\/[^/]+\/(?:events|media)(?:\/|$)/;
+const IDENTITY_AUTH_RE = /^\/v1\/auth\/(?:login|register)(?:\/|$)/;
+const SPEAKING_PLACE_RE = /^\/v1\/attempts\/[^/]+\/placement\/speaking$/;
+const MOCK_PATH_RE = /^\/v1\/mock-(?:exams|attempts)(?:\/|$)/;
+const PUBLIC_COURSES_RE = /^\/courses(?:\/|$)/;
+const PUBLIC_LESSON_RE = /^\/lessons\/[^/]+$/;
+const ADMIN_PATH_RE = /^\/admin(?:\/|$)/;
+const COURSES_OR_LESSONS_RE = /^\/(?:courses|lessons)(?:\/|$)/;
+const IDENTITY_ROUTE_RE = /^\/(?:me|feedback|admin\/(?:accounts|feedback))(?:\/|$)/;
+const COMMUNITY_ROUTE_RE = /^\/(?:matchmaking|matches|rooms|rankings|blocks|reports|media|admin\/(?:reports|restrictions|ranked-observation-reviews))(?:\/|$)/;
+const TUTOR_ROUTE_RE = /^\/(?:tutor|capabilities|library)(?:\/|$)/;
+const SSE_EVENTS_RE = /^\/rooms\/[^/]+\/events$/;
+const COOKIE_PREFIX = "polyglot_session=";
+const CLIENT_ERROR_KINDS = ["error", "unhandledrejection", "boundary"] as const;
+type ClientErrorKind = (typeof CLIENT_ERROR_KINDS)[number];
+const CLIENT_EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi;
+const CLIENT_JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+const CLIENT_BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]+/gi;
+const CLIENT_HEX_TOKEN_RE = /\b[a-f0-9]{24,}\b/gi;
+const CLIENT_WIN_PATH_RE = /[A-Za-z]:\\[^\s)'"`]+/g;
+const CLIENT_POSIX_PATH_RE = /\/(?:Users|home|var|tmp|etc|opt|srv|root)\/[^\s)'"`]+/g;
+const CLIENT_CTRL_RE = /[\u0000-\u001f\u007f]+/g;
+
+export function sanitizeClientTelemetryRoute(raw: string | undefined): string {
+  if (!raw) return "/";
+  const noQuery = raw.split("?")[0] ?? "/";
+  return noQuery
+    .replace(CLIENT_EMAIL_RE, "[redacted]")
+    .replace(CLIENT_JWT_RE, "[redacted]")
+    .replace(CLIENT_HEX_TOKEN_RE, "[id]")
+    .replace(CLIENT_CTRL_RE, " ")
+    .trim()
+    .slice(0, 120) || "/";
 }
 
-const ETAG_CACHEABLE_GET_RE =
-  /^\/api\/v1\/(?:courses|capabilities|tutor\/product-help)(?:$|\?)/;
+export function sanitizeClientTelemetryMessage(raw: string): string {
+  return raw
+    .replace(CLIENT_EMAIL_RE, "[redacted-email]")
+    .replace(CLIENT_BEARER_RE, "Bearer [redacted]")
+    .replace(CLIENT_JWT_RE, "[redacted-token]")
+    .replace(CLIENT_WIN_PATH_RE, "[redacted-path]")
+    .replace(CLIENT_POSIX_PATH_RE, "[redacted-path]")
+    .replace(/\?[^\s)]+/g, "")
+    .replace(CLIENT_CTRL_RE, " ")
+    .trim()
+    .slice(0, 240);
+}
+
+export function sanitizeClientTelemetryRelease(raw: string | undefined): string {
+  if (!raw) return "unknown";
+  const cleaned = raw.replace(/[^A-Za-z0-9._-]/g, "").slice(0, 40);
+  return cleaned || "unknown";
+}
+const BROTLI_OPTS = { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } };
+const GZIP_OPTS = { level: 5 };
 
 export type ServiceUrls = Partial<
   Record<"identity" | "learning" | "community" | "tutor", string>
@@ -45,94 +119,174 @@ type RemoteResponse = {
   error?: { code: string; message: string };
 };
 
-function hasUnsafePath(url: string): boolean {
-  const rawPath = url.split("?")[0] ?? "/";
-  if (
-    rawPath.includes("\\") ||
-    rawPath.includes("//") ||
-    rawPath.includes("\0") ||
-    /%(?:2e|2f|5c|00)/i.test(rawPath) ||
-    rawPath.split("/").some((segment) => segment === "." || segment === "..")
-  )
-    return true;
-  try {
-    const decoded = decodeURIComponent(rawPath);
-    return (
-      decoded.includes("\\") ||
-      decoded.includes("//") ||
-      decoded.includes("\0") ||
-      decoded.split("/").some((segment) => segment === "." || segment === "..")
-    );
-  } catch {
-    return true;
-  }
-}
-
 export function createGatewayApp(options: {
   services: ServiceUrls;
   secret: string;
   origin: string;
+  extraOrigins?: readonly string[];
+  enableHttps?: boolean;
   secureCookies?: boolean;
   trustProxy?: boolean | string | string[];
   internalMetricsAuth?: boolean;
   breakerCooldownMs?: number;
+  statusCacheTtlMs?: number;
+  rateLimitStore?: RateLimitStore;
+  redis?: RedisClient | null;
+  turnstileVerifier?: TurnstileVerifier;
 }) {
+  const securityHeaderEntries = Object.entries(buildSecurityHeaders());
   const requireMetricsKey =
     options.internalMetricsAuth ??
     (process.env.NODE_ENV === "production" ||
       process.env.METRICS_REQUIRE_INTERNAL_KEY === "1");
+  const upstreamBreakers = new Map<string, CircuitBreaker>();
+  const activeSseControllers = new Set<AbortController>();
+  const clientErrorCounts: Record<ClientErrorKind, number> = {
+    error: 0,
+    unhandledrejection: 0,
+    boundary: 0,
+  };
   const app = createService("gateway", undefined, 1400000, {
     trustProxy: options.trustProxy ?? false,
     requestTimeout: 35000,
+    stripExternalHeaders: true,
     ...(requireMetricsKey ? { internalSecret: options.secret } : {}),
+    metricsProviders: {
+      circuitBreakers: () =>
+        Array.from(upstreamBreakers, ([target, breaker]) => ({
+          target,
+          state: breaker.getState(),
+        })),
+      clientErrors: () => ({ ...clientErrorCounts }),
+    },
     readinessCheck: async () => {
-      const response = await fetch(`${options.services.identity}/health/ready`, {
-        signal: AbortSignal.timeout(1500),
-        redirect: "error",
-      });
-      if (!response.ok)
-        throw new Error(`identity readiness returned ${response.status}`);
+      const checks = await Promise.all(
+        Object.entries(options.services).map(async ([svc, base]) => {
+          if (!base) return [svc, false] as const;
+          const response = await fetch(`${base}/health/ready`, {
+            signal: AbortSignal.timeout(1500),
+            redirect: "error",
+          });
+          return [svc, response.ok] as const;
+        }),
+      );
+      const down = checks.filter(([, ok]) => !ok).map(([svc]) => svc);
+      if (down.length > 0) {
+        throw new Error(`upstream readiness failed: ${down.join(", ")}`);
+      }
     },
   });
-  const origins = new Set([new URL(options.origin).origin]);
-  const configuredOrigin = new URL(options.origin);
-  if (
-    !options.secureCookies &&
-    ["localhost", "127.0.0.1"].includes(configuredOrigin.hostname)
-  ) {
-    configuredOrigin.hostname =
-      configuredOrigin.hostname === "localhost" ? "127.0.0.1" : "localhost";
-    origins.add(configuredOrigin.origin);
-  }
-  const contexts = new WeakMap<FastifyRequest, ReturnType<typeof gatewayFingerprint>>();
-  app.addHook("onRequest", async (request, reply) => {
-    for (const [name, value] of Object.entries(SECURITY_HEADERS)) reply.header(name, value);
-    reply.header("cache-control", "no-store");
-    if (hasUnsafePath(request.raw.url ?? request.url))
-      throw new AppError(400, "INVALID_INPUT", "Đường dẫn yêu cầu không hợp lệ.");
-    if (
-      !["GET", "HEAD", "OPTIONS"].includes(request.method) &&
-      !origins.has(request.headers.origin ?? "")
-    ) {
-      throw new AppError(
-        403,
-        "INVALID_ORIGIN",
-        "Nguồn yêu cầu chưa được cho phép.",
-      );
+  const origins = createCorsOriginAllowlist({
+    primaryOrigin: options.origin,
+    extraOrigins: options.extraOrigins,
+    allowLocalhostSiblings: !options.secureCookies && !options.enableHttps,
+  });
+  const abortActiveSse = () => {
+    for (const ctrl of [...activeSseControllers]) {
+      ctrl.abort(new DOMException("Gateway shutting down", "AbortError"));
     }
+    activeSseControllers.clear();
+  };
+  const ownedRateLimitStore =
+    !options.rateLimitStore && options.redis
+      ? new RedisRateLimitStore(options.redis)
+      : undefined;
+  const activeRateLimitStore = options.rateLimitStore ?? ownedRateLimitStore;
+  app.addHook("preClose", async () => {
+    abortActiveSse();
+  });
+  app.addHook("onClose", async () => {
+    abortActiveSse();
+    ownedRateLimitStore?.close();
+  });
+  const contexts = new WeakMap<FastifyRequest, ReturnType<typeof gatewayFingerprint>>();
+  const verifiedSessions = new WeakMap<
+    FastifyRequest,
+    { principal: Principal; user: User; sessionProof?: SessionProof }
+  >();
+  app.addHook("onRequest", async (request, reply) => {
+    for (let i = 0; i < securityHeaderEntries.length; i++) {
+      const entry = securityHeaderEntries[i]!;
+      reply.header(entry[0], entry[1]);
+    }
+    reply.header("cache-control", "no-store");
+    const preflightHandled = enforceEdgeCsrfAndCors(request, reply, {
+      origins,
+      secureCookies: options.secureCookies ?? false,
+      enableHttps: options.enableHttps,
+    });
+    if (preflightHandled) return reply;
     if (request.url.startsWith("/api/"))
       contexts.set(request, gatewayFingerprint(options.secret, request.ip, request.headers.cookie, options.secureCookies ?? false));
   });
-  const shield = installGatewayShield(app);
+  const shield = installGatewayShield(app, {
+    ...(activeRateLimitStore ? { rateLimitStore: activeRateLimitStore } : {}),
+    verifySession: async (request) => {
+      const token = sessionToken(request.headers.cookie);
+      if (!token || !options.services.identity) return false;
+      try {
+        const response = await fetch(`${options.services.identity}/v1/auth/session`, {
+          method: "POST",
+          redirect: "error",
+          signal: AbortSignal.timeout(1000),
+          headers: {
+            "content-type": "application/json",
+            "x-internal-key": options.secret,
+            "x-service-name": "gateway",
+            "x-request-id": request.id,
+          },
+          body: JSON.stringify({ token }),
+        });
+        if (response.status !== 200) return false;
+        const payload = (await response.json()) as RemoteResponse;
+        const data = payload?.data as {
+          principal?: { userId?: unknown; sessionId?: unknown; communityEligible?: unknown };
+          user?: unknown;
+        } | undefined;
+        if (
+          typeof data?.principal?.userId !== "string" ||
+          !data.principal.userId ||
+          typeof data?.principal?.sessionId !== "string" ||
+          !data.principal.sessionId ||
+          (data.principal.communityEligible !== undefined &&
+            typeof data.principal.communityEligible !== "boolean")
+        ) {
+          return false;
+        }
+        verifiedSessions.set(
+          request,
+          data as { principal: Principal; user: User; sessionProof?: SessionProof },
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  });
   const breakerCooldown = options.breakerCooldownMs ?? 10_000;
-  const upstreamBreakers = new Map<string, UpstreamBreaker>();
-  const breakerFor = (service: string) => {
-    let b = upstreamBreakers.get(service);
+  const breakerFor = (target: string) => {
+    let b = upstreamBreakers.get(target);
     if (!b) {
-      b = new UpstreamBreaker(5, breakerCooldown);
-      upstreamBreakers.set(service, b);
+      b = new CircuitBreaker({ failureThreshold: 5, cooldownMs: breakerCooldown });
+      upstreamBreakers.set(target, b);
     }
     return b;
+  };
+  const isTutorAiPath = (pathname: string) =>
+    TUTOR_AI_1_RE.test(pathname) || TUTOR_AI_2_RE.test(pathname);
+  const upstreamLane = (service: keyof ServiceUrls, pathname: string): string => {
+    if (service === "learning") {
+      return LEARNING_HEAVY_1_RE.test(pathname) ||
+        LEARNING_HEAVY_2_RE.test(pathname) ||
+        LEARNING_HEAVY_3_RE.test(pathname)
+        ? "heavy"
+        : "light";
+    }
+    if (service === "tutor") return isTutorAiPath(pathname) ? "ai" : "light";
+    if (service === "community") {
+      return COMMUNITY_RT_RE.test(pathname) ? "realtime" : "light";
+    }
+    return IDENTITY_AUTH_RE.test(pathname) ? "auth" : "core";
   };
   app.addHook("onSend", async (req, reply, payload) => {
     const deviceCookie = contexts.get(req)?.setCookie;
@@ -152,39 +306,62 @@ export function createGatewayApp(options: {
       reply.statusCode === 200 &&
       (typeof out === "string" || Buffer.isBuffer(out))
     ) {
+      const isEtagCacheable = req.method === "GET" && ETAG_CACHEABLE_GET_RE.test(req.url);
+      const aeHeader = typeof req.headers["accept-encoding"] === "string" ? req.headers["accept-encoding"] : "";
+      const ctype = String(reply.getHeader("content-type") ?? "");
+      const canCompress =
+        !reply.hasHeader("content-encoding") &&
+        aeHeader.length > 0 &&
+        !SSE_CTYPE_RE.test(ctype) &&
+        COMPRESSIBLE_CTYPE_RE.test(ctype);
+      if (!isEtagCacheable) {
+        if (!canCompress) return out;
+        if (typeof out === "string" && out.length < 683) return out;
+        if (Buffer.isBuffer(out) && (out.byteLength < 2048 || out.byteLength > 2 * 1024 * 1024)) {
+          return out;
+        }
+      }
       const rawBuf = Buffer.isBuffer(out) ? out : Buffer.from(out, "utf8");
-      if (req.method === "GET" && ETAG_CACHEABLE_GET_RE.test(req.url)) {
+      if (isEtagCacheable) {
+        if (PUBLIC_CACHEABLE_CONTROL_RE.test(req.url)) {
+          if (req.headers.cookie || req.headers.authorization) {
+            reply.header("cache-control", "private, no-store");
+          } else {
+            reply.header("cache-control", "public, max-age=60, stale-while-revalidate=300");
+            reply.header("cdn-cache-control", "public, max-age=300, stale-while-revalidate=600");
+            appendVary(reply, "Accept-Language");
+          }
+        }
         const etag = `W/"${createHash("sha256").update(rawBuf).digest("hex").slice(0, 16)}"`;
         reply.header("etag", etag);
         const inm = req.headers["if-none-match"];
-        if (typeof inm === "string" && inm.split(",").some((t) => t.trim() === etag)) {
+        if (typeof inm === "string" && inm.includes(etag) && inm.split(",").some((t) => t.trim() === etag)) {
           reply.code(304);
           reply.removeHeader("content-length");
           return "";
         }
       }
-      if (!reply.hasHeader("content-encoding") && rawBuf.byteLength >= 2048) {
-        const ctype = String(reply.getHeader("content-type") ?? "");
-        if (/json|text\/plain|javascript/i.test(ctype)) {
-          const ae = String(req.headers["accept-encoding"] ?? "").toLowerCase();
-          if (/\bbr\b/.test(ae)) {
-            const br = brotliCompressSync(rawBuf, {
-              params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 },
-            });
-            if (br.byteLength < rawBuf.byteLength) {
-              reply.header("content-encoding", "br");
-              reply.header("vary", "accept-encoding");
-              reply.removeHeader("content-length");
-              out = br;
-            }
-          } else if (/\bgzip\b/.test(ae)) {
-            const gz = gzipSync(rawBuf, { level: 5 });
-            if (gz.byteLength < rawBuf.byteLength) {
-              reply.header("content-encoding", "gzip");
-              reply.header("vary", "accept-encoding");
-              reply.removeHeader("content-length");
-              out = gz;
-            }
+      if (
+        canCompress &&
+        rawBuf.byteLength >= 2048 &&
+        rawBuf.byteLength <= 2 * 1024 * 1024
+      ) {
+        const ae = aeHeader.toLowerCase();
+        if (ACCEPT_BR_RE.test(ae)) {
+          const br = await brotliCompressAsync(rawBuf, BROTLI_OPTS);
+          if (br.byteLength < rawBuf.byteLength) {
+            reply.header("content-encoding", "br");
+            appendVary(reply, "Accept-Encoding");
+            reply.removeHeader("content-length");
+            out = br;
+          }
+        } else if (ACCEPT_GZIP_RE.test(ae)) {
+          const gz = await gzipAsync(rawBuf, GZIP_OPTS);
+          if (gz.byteLength < rawBuf.byteLength) {
+            reply.header("content-encoding", "gzip");
+            appendVary(reply, "Accept-Encoding");
+            reply.removeHeader("content-length");
+            out = gz;
           }
         }
       }
@@ -193,13 +370,26 @@ export function createGatewayApp(options: {
   });
   const cookieName = "polyglot_session";
   function sessionToken(cookie: string | undefined): string | null {
-    return (
-      cookie
-        ?.split(";")
-        .map((part) => part.trim())
-        .find((part) => part.startsWith(`${cookieName}=`))
-        ?.slice(cookieName.length + 1) ?? null
-    );
+    if (!cookie) return null;
+    const len = cookie.length;
+    let pos = 0;
+    while (pos < len) {
+      while (pos < len && (cookie.charCodeAt(pos) === 32 || cookie.charCodeAt(pos) === 9)) pos++;
+      let semi = cookie.indexOf(";", pos);
+      if (semi === -1) semi = len;
+      if (
+        semi - pos >= COOKIE_PREFIX.length &&
+        cookie.startsWith(COOKIE_PREFIX, pos)
+      ) {
+        let end = semi;
+        while (end > pos + COOKIE_PREFIX.length && (cookie.charCodeAt(end - 1) === 32 || cookie.charCodeAt(end - 1) === 9)) {
+          end--;
+        }
+        return cookie.slice(pos + COOKIE_PREFIX.length, end);
+      }
+      pos = semi + 1;
+    }
+    return null;
   }
   async function callRaw(
     service: keyof ServiceUrls,
@@ -217,50 +407,49 @@ export function createGatewayApp(options: {
         "SERVICE_UNAVAILABLE",
         "Chức năng này chưa sẵn sàng.",
       );
-    const breaker = breakerFor(String(service));
-    if (!breaker.canAttempt()) {
-      throw new AppError(
-        503,
-        "SERVICE_UNAVAILABLE",
-        "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
-      );
-    }
-    const completed = request ? shield.begin(request) : () => {};
-    const pathname = path.split("?")[0]!;
+    const qIdx = path.indexOf("?");
+    const pathname = qIdx === -1 ? path : path.slice(0, qIdx);
+    const lane = upstreamLane(service, pathname);
+    const breaker = breakerFor(`${service}:${lane}`);
+    const completed = request ? shield.begin(request) : undefined;
     const timeoutMs =
-      (service === "tutor" &&
-        ([
-          "/v1/tutor/help",
-          "/v1/tutor/chat",
-          "/v1/tutor/speaking",
-          "/v1/tutor/pronunciation",
-        ].includes(pathname) ||
-          /^\/v1\/tutor\/rooms\/[^/]+\/captions\/(?:audio|translate)$/.test(pathname)))
+      service === "tutor" && isTutorAiPath(pathname)
         ? 30000
-        : service === "learning" && /^\/v1\/attempts\/[^/]+\/placement\/speaking$/.test(pathname)
+        : service === "learning" && SPEAKING_PLACE_RE.test(pathname)
           ? 20000
-          : service === "learning" && /^\/v1\/mock-(?:exams|attempts)(?:\/|$)/.test(pathname)
+          : service === "learning" && MOCK_PATH_RE.test(pathname)
             ? 10000
             : 5000;
+    const outHeaders: Record<string, string> = { ...headers };
+    if (request) outHeaders["x-request-id"] = request.id;
+    let serializedBody: string | undefined;
+    if (body !== undefined) {
+      outHeaders["content-type"] = "application/json";
+      serializedBody = JSON.stringify(body);
+    }
     try {
-      const response = await fetch(`${base}${path}`, {
-        method,
-        signal: AbortSignal.any([
-          AbortSignal.timeout(timeoutMs),
-          ...(clientSignal ? [clientSignal] : []),
-        ]),
-        redirect: "error",
-        headers: {
-          ...headers,
-          ...(request ? { "x-request-id": request.id } : {}),
-          ...(body === undefined ? {} : { "content-type": "application/json" }),
+      const response = await resilientFetch(
+        `${base}${path}`,
+        {
+          method,
+          signal: clientSignal,
+          redirect: "error",
+          headers: outHeaders,
+          ...(serializedBody === undefined ? {} : { body: serializedBody }),
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      if (response.status === 503) breaker.recordFailure();
-      else breaker.recordSuccess();
+        {
+          timeoutMs,
+          maxRetries: 1,
+          baseDelayMs: 60,
+          maxDelayMs: 180,
+          breaker,
+          idempotencyKey: headers["idempotency-key"],
+          retryStatuses: EMPTY_RETRY_STATUSES,
+        },
+      );
       const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
-      const rawBody = Buffer.from(await response.arrayBuffer());
+      const bytes = await response.bytes();
+      const rawBody = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       return {
         status: response.status,
         retryAfter: response.headers.get("retry-after"),
@@ -268,7 +457,6 @@ export function createGatewayApp(options: {
         rawBody,
       };
     } catch (error) {
-      if (!clientSignal?.aborted) breaker.recordFailure();
       app.log.warn(
         {
           service,
@@ -283,7 +471,217 @@ export function createGatewayApp(options: {
         "SERVICE_UNAVAILABLE",
         "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
       );
-    } finally { completed(); }
+    } finally {
+      if (completed) completed();
+    }
+  }
+  async function streamSse(
+    service: keyof ServiceUrls,
+    path: string,
+    headers: Record<string, string>,
+    clientSignal: AbortSignal,
+    request: FastifyRequest,
+    reply: import("fastify").FastifyReply,
+  ): Promise<
+    | { handled: true }
+    | {
+        handled: false;
+        response: {
+          status: number;
+          retryAfter: string | null;
+          contentType: string;
+          rawBody: Buffer;
+        };
+      }
+  > {
+    const base = options.services[service];
+    if (!base)
+      throw new AppError(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Chức năng này chưa sẵn sàng.",
+      );
+    const pathname = path.split("?")[0]!;
+    const lane = upstreamLane(service, pathname);
+    const breaker = breakerFor(`${service}:${lane}`);
+    const completed = shield.begin(request);
+    const upstreamController = new AbortController();
+    activeSseControllers.add(upstreamController);
+    const onClientAbort = () => upstreamController.abort(clientSignal.reason);
+    clientSignal.addEventListener("abort", onClientAbort, { once: true });
+    let timedOut = false;
+    const connectTimer = setTimeout(() => {
+      timedOut = true;
+      upstreamController.abort(new DOMException("Upstream SSE connect timeout", "TimeoutError"));
+    }, 5000);
+    connectTimer.unref();
+    let hijacked = false;
+    try {
+      let response: Response;
+      try {
+        if (!breaker.canAttempt()) {
+          throw new AppError(
+            503,
+            "SERVICE_UNAVAILABLE",
+            "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+          );
+        }
+        response = await fetch(`${base}${path}`, {
+          method: "GET",
+          signal: upstreamController.signal,
+          redirect: "error",
+          headers: {
+            ...getTraceHeaders(),
+            ...headers,
+            "x-request-id": request.id,
+          },
+        });
+      } catch (error) {
+        clearTimeout(connectTimer);
+        clientSignal.removeEventListener("abort", onClientAbort);
+        if (clientSignal.aborted || request.raw.aborted || reply.raw.destroyed) {
+          completed();
+          return { handled: true };
+        }
+        if (timedOut || !(error instanceof AppError)) {
+          breaker.recordFailure();
+        }
+        app.log.warn(
+          {
+            service,
+            path: pathname,
+            requestId: request.id,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          "upstream service request failed",
+        );
+        completed();
+        throw new AppError(
+          503,
+          "SERVICE_UNAVAILABLE",
+          "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+        );
+      }
+      clearTimeout(connectTimer);
+      if (response.status === 502 || response.status === 503 || response.status === 504) {
+        breaker.recordFailure();
+      } else {
+        breaker.recordSuccess();
+      }
+      const contentType = response.headers.get("content-type") ?? "application/json; charset=utf-8";
+      if (!response.ok || !/text\/event-stream/i.test(contentType) || !response.body) {
+        try {
+          const rawBody = Buffer.from(await response.arrayBuffer());
+          return {
+            handled: false,
+            response: {
+              status: response.status,
+              retryAfter: response.headers.get("retry-after"),
+              contentType,
+              rawBody,
+            },
+          };
+        } catch (error) {
+          if (clientSignal.aborted || request.raw.aborted || reply.raw.destroyed) {
+            return { handled: true };
+          }
+          breaker.recordFailure();
+          app.log.warn(
+            {
+              service,
+              path: pathname,
+              requestId: request.id,
+              error: error instanceof Error ? error.message : String(error),
+            },
+            "upstream service request failed",
+          );
+          throw new AppError(
+            503,
+            "SERVICE_UNAVAILABLE",
+            "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+          );
+        } finally {
+          clientSignal.removeEventListener("abort", onClientAbort);
+          completed();
+        }
+      }
+      if (clientSignal.aborted || request.raw.aborted || reply.raw.destroyed) {
+        await response.body.cancel().catch(() => {});
+        clientSignal.removeEventListener("abort", onClientAbort);
+        completed();
+        return { handled: true };
+      }
+      const sseHeaders: Record<string, string | number | string[]> = {};
+      for (let i = 0; i < securityHeaderEntries.length; i++) {
+        const entry = securityHeaderEntries[i]!;
+        sseHeaders[entry[0]] = entry[1];
+      }
+      for (const [k, v] of Object.entries(reply.getHeaders())) {
+        if (v !== undefined) {
+          const lower = k.toLowerCase();
+          if (!STRIPPED_SSE_HEADERS.has(lower)) sseHeaders[lower] = v;
+        }
+      }
+      if (sseHeaders["x-request-id"] === undefined) sseHeaders["x-request-id"] = request.id;
+      if (sseHeaders["x-api-version"] === undefined) sseHeaders["x-api-version"] = "1";
+      const deviceCookie = contexts.get(request)?.setCookie;
+      if (deviceCookie) {
+        const existing = sseHeaders["set-cookie"];
+        sseHeaders["set-cookie"] = [
+          ...(Array.isArray(existing) ? existing : existing !== undefined ? [String(existing)] : []),
+          deviceCookie,
+        ];
+      }
+      sseHeaders["content-type"] = contentType;
+      sseHeaders["cache-control"] = "no-cache, no-store";
+      sseHeaders["connection"] = "keep-alive";
+      sseHeaders["x-accel-buffering"] = "no";
+      const onClose = () => {
+        if (!reply.raw.writableEnded) upstreamController.abort();
+      };
+      request.raw.once("aborted", onClose);
+      reply.raw.once("close", onClose);
+      const reader = response.body.getReader();
+      try {
+        reply.hijack();
+        hijacked = true;
+        reply.raw.writeHead(response.status, sseHeaders);
+        reply.raw.flushHeaders();
+        while (!upstreamController.signal.aborted && !reply.raw.destroyed && !reply.raw.writableEnded) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (value && value.byteLength > 0 && !reply.raw.destroyed && !reply.raw.writableEnded) {
+            if (!reply.raw.write(value)) {
+              await once(reply.raw, "drain", { signal: upstreamController.signal }).catch(() => {});
+            }
+          }
+        }
+      } catch (error) {
+        if (!upstreamController.signal.aborted && !clientSignal.aborted && !reply.raw.destroyed) {
+          app.log.warn(
+            {
+              service,
+              path: pathname,
+              requestId: request.id,
+              error: error instanceof Error ? error.message : String(error),
+            },
+            "upstream sse stream failed",
+          );
+        }
+      } finally {
+        clientSignal.removeEventListener("abort", onClientAbort);
+        request.raw.removeListener("aborted", onClose);
+        reply.raw.removeListener("close", onClose);
+        await reader.cancel().catch(() => {});
+        if (hijacked && !reply.raw.writableEnded && !reply.raw.destroyed) {
+          reply.raw.end();
+        }
+        completed();
+      }
+      return { handled: true };
+    } finally {
+      activeSseControllers.delete(upstreamController);
+    }
   }
   async function call(
     service: keyof ServiceUrls,
@@ -295,19 +693,31 @@ export function createGatewayApp(options: {
     request?: FastifyRequest,
   ) {
     const res = await callRaw(service, path, method, body, headers, clientSignal, request);
+    let payload: RemoteResponse;
+    try {
+      payload = JSON.parse(res.rawBody.toString("utf8")) as RemoteResponse;
+    } catch {
+      throw new AppError(
+        503,
+        "SERVICE_UNAVAILABLE",
+        "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+      );
+    }
     return {
       status: res.status,
       retryAfter: res.retryAfter,
-      payload: JSON.parse(res.rawBody.toString("utf8")) as RemoteResponse,
+      payload,
     };
   }
   async function inspect(token: string, request: FastifyRequest) {
+    const cached = verifiedSessions.get(request);
+    if (cached) return cached;
     const response = await call(
       "identity",
       "/v1/auth/session",
       "POST",
       { token },
-      { "x-internal-key": options.secret },
+      { "x-internal-key": options.secret, "x-service-name": "gateway" },
       undefined,
       request,
     );
@@ -317,62 +727,307 @@ export function createGatewayApp(options: {
         response.payload.error?.code ?? "UNAUTHENTICATED",
         response.payload.error?.message ?? "Vui lòng đăng nhập.",
       );
-    return response.payload.data as { principal: Principal; user: User };
+    return response.payload.data as {
+      principal: Principal;
+      user: User;
+      sessionProof?: SessionProof;
+    };
   }
+  function isMaintenanceModeEnabled(): boolean {
+    const raw = process.env.POLYGLOT_MAINTENANCE_MODE?.trim().toLowerCase();
+    return raw === "true" || raw === "1";
+  }
+  app.addHook("preHandler", async (request, reply) => {
+    if (!isMaintenanceModeEnabled()) return;
+    const normPath = normalizePath(request.url);
+    if (!normPath.startsWith("/api/v1/") || normPath === "/api/v1/status") {
+      return;
+    }
+    const token = sessionToken(request.headers.cookie);
+    if (token) {
+      try {
+        const inspected = await inspect(token, request);
+        verifiedSessions.set(request, inspected);
+        if (inspected.principal.role === "admin") {
+          return;
+        }
+      } catch {
+      }
+    }
+    reply.header("retry-after", "60");
+    throw new AppError(
+      503,
+      "MAINTENANCE_MODE",
+      "Service is temporarily in maintenance mode.",
+      { retryAfterSeconds: 60 },
+    );
+  });
+  const flags = createFeatureFlags();
+  app.get("/api/v1/flags", async () => ({
+    data: { flags: await flags.evaluateAll() },
+  }));
   app.get("/api/v1/time", async () => ({
     data: { serverTime: new Date().toISOString() },
   }));
+  app.post<{
+    Body: {
+      kind: ClientErrorKind;
+      route?: string;
+      message: string;
+      release?: string;
+    };
+  }>(
+    "/api/v1/client-errors",
+    {
+      bodyLimit: 4096,
+      schema: {
+        body: objectSchema(
+          {
+            kind: { type: "string", enum: [...CLIENT_ERROR_KINDS] },
+            route: stringSchema(120),
+            message: stringSchema(240),
+            release: stringSchema(40),
+          },
+          ["kind", "message"],
+        ),
+      },
+    },
+    async (request, reply) => {
+      const kind = request.body.kind;
+      const route = sanitizeClientTelemetryRoute(request.body.route);
+      const message = sanitizeClientTelemetryMessage(request.body.message);
+      const release = sanitizeClientTelemetryRelease(request.body.release);
+      clientErrorCounts[kind] += 1;
+      app.log.warn(
+        {
+          event: "client_runtime_error",
+          kind,
+          route,
+          message,
+          release,
+        },
+        "client_runtime_error",
+      );
+      return reply.code(204).send();
+    },
+  );
+  const statusCacheTtlMs = Math.max(0, options.statusCacheTtlMs ?? 2500);
+  type StatusPayload = {
+    data: {
+      services: Record<string, string>;
+      latenciesMs: Record<string, number>;
+      healthy: boolean;
+      degraded: string[];
+      serverTime: string;
+    };
+  };
+  let statusCache: { expiresAt: number; value: StatusPayload } | null = null;
+  let statusInFlight: Promise<StatusPayload> | null = null;
   app.get("/api/v1/status", async (request) => {
+    if (statusCacheTtlMs > 0 && statusCache && Date.now() < statusCache.expiresAt) {
+      return statusCache.value;
+    }
     const completed = shield.begin(request);
     try {
-      const statuses = await Promise.all(
-        Object.entries(options.services).map(async ([name, base]) => {
-          try {
-            const response = await fetch(`${base}/health/ready`, {
-              signal: AbortSignal.timeout(1000),
-              headers: { "x-request-id": request.id },
-            });
-            return [name, response.ok ? "ready" : "unavailable"];
-          } catch {
-            return [name, "unavailable"];
+      if (!statusInFlight) {
+        statusInFlight = (async () => {
+          const probes = await Promise.all(
+            Object.entries(options.services).map(async ([name, base]) => {
+              const started = performance.now();
+              try {
+                const response = await fetch(`${base}/health/ready`, {
+                  signal: AbortSignal.timeout(1000),
+                  redirect: "error",
+                  headers: {
+                    ...getTraceHeaders(),
+                    "x-request-id": request.id,
+                  },
+                });
+                return {
+                  name,
+                  state: response.ok ? "ready" : "unavailable",
+                  latencyMs: Math.round(performance.now() - started),
+                };
+              } catch {
+                return {
+                  name,
+                  state: "unavailable",
+                  latencyMs: Math.round(performance.now() - started),
+                };
+              }
+            }),
+          );
+          const services = Object.fromEntries(probes.map((p) => [p.name, p.state]));
+          const latenciesMs = Object.fromEntries(probes.map((p) => [p.name, p.latencyMs]));
+          const degraded = probes.filter((p) => p.state !== "ready").map((p) => p.name);
+          const payload: StatusPayload = {
+            data: {
+              services,
+              latenciesMs,
+              healthy: degraded.length === 0,
+              degraded,
+              serverTime: new Date().toISOString(),
+            },
+          };
+          if (statusCacheTtlMs > 0) {
+            statusCache = { expiresAt: Date.now() + statusCacheTtlMs, value: payload };
           }
-        }),
-      );
-      return {
-        data: {
-          services: Object.fromEntries(statuses),
-          serverTime: new Date().toISOString(),
-        },
-      };
+          return payload;
+        })().finally(() => {
+          statusInFlight = null;
+        });
+      }
+      return await statusInFlight;
     } finally {
       completed();
     }
   });
+  app.delete<{ Body: { currentPassword: string } }>(
+    "/api/v1/me",
+    {
+      schema: {
+        body: objectSchema({ currentPassword: stringSchema(256, 1) }),
+      },
+    },
+    async (request, reply) => {
+      const token = sessionToken(request.headers.cookie);
+      if (!token) {
+        throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
+      }
+      const localeHeader =
+        typeof request.headers["accept-language"] === "string"
+          ? request.headers["accept-language"]
+          : "vi";
+      const { principal } = await inspect(token, request);
+      await shield.user(request, reply, principal.userId);
+      const internalHeaders = {
+        "accept-language": localeHeader,
+        "x-internal-key": options.secret,
+        "x-service-name": "gateway",
+      };
+      const startRes = await call(
+        "identity",
+        `/v1/internal/users/${encodeURIComponent(principal.userId)}/erasure/start`,
+        "POST",
+        { currentPassword: request.body.currentPassword },
+        internalHeaders,
+        undefined,
+        request,
+      );
+      if (startRes.status >= 300) {
+        if (startRes.status === 429 && startRes.retryAfter && RETRY_AFTER_RE.test(startRes.retryAfter)) {
+          reply.header("retry-after", startRes.retryAfter);
+        }
+        return reply.status(startRes.status).send(startRes.payload);
+      }
+      const tombstoneUserId = (startRes.payload.data as { tombstoneUserId?: string } | undefined)
+        ?.tombstoneUserId;
+      const downstreamServices: Array<"tutor" | "community" | "learning"> = [
+        "tutor",
+        "community",
+        "learning",
+      ];
+      for (const svc of downstreamServices) {
+        if (!options.services[svc]) continue;
+        const suffix =
+          svc === "community" && tombstoneUserId
+            ? `?tombstoneUserId=${encodeURIComponent(tombstoneUserId)}`
+            : "";
+        const res = await call(
+          svc,
+          `/v1/internal/users/${encodeURIComponent(principal.userId)}${suffix}`,
+          "DELETE",
+          undefined,
+          internalHeaders,
+          undefined,
+          request,
+        );
+        if (res.status >= 300) {
+          throw new AppError(
+            503,
+            "SERVICE_UNAVAILABLE",
+            "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+          );
+        }
+      }
+      const finalizeRes = await call(
+        "identity",
+        `/v1/internal/users/${encodeURIComponent(principal.userId)}`,
+        "DELETE",
+        undefined,
+        internalHeaders,
+        undefined,
+        request,
+      );
+      if (finalizeRes.status >= 300) {
+        throw new AppError(
+          503,
+          "SERVICE_UNAVAILABLE",
+          "Kết nối dịch vụ đang gián đoạn. Hãy thử lại.",
+        );
+      }
+      reply.header(
+        "set-cookie",
+        `${cookieName}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${options.secureCookies ? "; Secure" : ""}`,
+      );
+      return {
+        data: {
+          erased: true,
+          userId: principal.userId,
+          status: "deleted",
+        },
+      };
+    },
+  );
   app.all<{ Params: { "*": string } }>("/api/v1/*", async (request, reply) => {
     const path = request.url.slice("/api/v1".length);
-    const pathname = path.split("?")[0]!;
+    const qIdx = path.indexOf("?");
+    const pathname = qIdx === -1 ? path : path.slice(0, qIdx);
+    const querySuffix = qIdx === -1 ? "" : path.slice(qIdx);
+    const canonicalPathname = normalizePath(pathname);
+    if (canonicalPathname === "/internal" || canonicalPathname.startsWith("/internal/")) {
+      throw new AppError(403, "FORBIDDEN", "Internal access required.");
+    }
+    const upstreamPath = `/v1${canonicalPathname}${querySuffix}`;
     const token = sessionToken(request.headers.cookie);
     const localeHeader =
       typeof request.headers["accept-language"] === "string"
         ? request.headers["accept-language"]
         : "vi";
     if (
-      ["/auth/register", "/auth/login"].includes(pathname) &&
+      ["/auth/register", "/auth/login"].includes(canonicalPathname) &&
       request.method === "POST"
     ) {
+      if (canonicalPathname === "/auth/register" && isTurnstileEnabled()) {
+        const bodyObj =
+          request.body && typeof request.body === "object"
+            ? (request.body as Record<string, unknown>)
+            : null;
+        const tokenVal =
+          bodyObj && typeof bodyObj.turnstileToken === "string"
+            ? bodyObj.turnstileToken.trim()
+            : "";
+        if (!tokenVal) {
+          throw new AppError(403, "BOT_CHALLENGE_FAILED", "Bot verification failed. Please retry.");
+        }
+        if (options.turnstileVerifier) {
+          await assertTurnstileChallenge({
+            token: tokenVal,
+            remoteIp: request.ip,
+            verifier: options.turnstileVerifier,
+          });
+        }
+      }
       const response = await call(
         "identity",
-        `/v1${path}`,
+        upstreamPath,
         request.method,
         request.body,
         {
           "accept-language": localeHeader,
-          ...(pathname === "/auth/login"
-            ? {
-                "x-client-ip": request.ip,
-                "x-internal-key": options.secret,
-              }
-            : {}),
+          "x-client-ip": request.ip,
+          "x-internal-key": options.secret,
+          "x-service-name": "gateway",
         },
         undefined,
         request,
@@ -385,9 +1040,9 @@ export function createGatewayApp(options: {
           sessionToken: string;
         };
         try {
-          shield.user(request, reply, data.user.id);
+          await shield.user(request, reply, data.user.id);
         } catch (error) {
-          const revoked = await call("identity", "/v1/auth/logout", "POST", { token: data.sessionToken }, { "x-internal-key": options.secret }, undefined, request);
+          const revoked = await call("identity", "/v1/auth/logout", "POST", { token: data.sessionToken }, { "x-internal-key": options.secret, "x-service-name": "gateway" }, undefined, request);
           if (revoked.status >= 300)
             throw new AppError(503, "SERVICE_UNAVAILABLE", "Session cleanup is temporarily unavailable.");
           throw error;
@@ -402,15 +1057,15 @@ export function createGatewayApp(options: {
       }
       return reply.status(response.status).send(response.payload);
     }
-    if (pathname === "/auth/logout" && request.method === "POST") {
+    if (canonicalPathname === "/auth/logout" && request.method === "POST") {
       if (token) {
         try {
           const { principal } = await inspect(token, request);
-          shield.user(request, reply, principal.userId);
+          await shield.user(request, reply, principal.userId);
         } catch (error) {
           if (!(error instanceof AppError && error.status === 401)) throw error;
         }
-        await call("identity", "/v1/auth/logout", "POST", { token }, { "x-internal-key": options.secret }, undefined, request);
+        await call("identity", "/v1/auth/logout", "POST", { token }, { "x-internal-key": options.secret, "x-service-name": "gateway" }, undefined, request);
       }
       reply.header(
         "set-cookie",
@@ -420,74 +1075,199 @@ export function createGatewayApp(options: {
     }
     const isPublic =
       request.method === "GET" &&
-      (/^\/courses(?:\/|$)/.test(pathname) ||
-        pathname === "/lessons/search" ||
-        /^\/lessons\/[^/]+$/.test(pathname) ||
-        pathname === "/tutor/product-help");
+      (PUBLIC_COURSES_RE.test(canonicalPathname) ||
+        canonicalPathname === "/lessons/search" ||
+        PUBLIC_LESSON_RE.test(canonicalPathname) ||
+        canonicalPathname === "/tutor/product-help");
     let authorization: string | undefined;
     if (!isPublic) {
       if (!token)
         throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
-      const { principal } = await inspect(token, request);
-      shield.user(request, reply, principal.userId);
+      const { principal, sessionProof } = await inspect(token, request);
+      await shield.user(request, reply, principal.userId);
+      if (
+        ADMIN_PATH_RE.test(canonicalPathname) &&
+        principal.role !== "admin" &&
+        principal.role !== "editor"
+      ) {
+        throw new AppError(403, "FORBIDDEN", "Bạn không có quyền thực hiện thao tác này.");
+      }
       const context = contexts.get(request)!;
-      authorization = `Bearer ${signAssertion({ ...principal, deviceFingerprint: context.deviceFingerprint, ipFingerprint: context.ipFingerprint, ...(context.freshDevice ? { freshDevice: true } : {}) }, options.secret)}`;
-    } else if (token && /^\/(courses|lessons)(?:\/|$)/.test(pathname)) {
+      authorization = `Bearer ${signAssertion(
+        {
+          ...principal,
+          deviceFingerprint: context.deviceFingerprint,
+          ipFingerprint: context.ipFingerprint,
+          ...(context.freshDevice ? { freshDevice: true } : {}),
+        },
+        options.secret,
+        undefined,
+        sessionProof ? { sessionProof } : undefined,
+      )}`;
+    } else if (token && COURSES_OR_LESSONS_RE.test(canonicalPathname)) {
       try {
-        const { principal } = await inspect(token, request);
-        shield.user(request, reply, principal.userId);
+        const { principal, sessionProof } = await inspect(token, request);
+        await shield.user(request, reply, principal.userId);
         const context = contexts.get(request)!;
-        authorization = `Bearer ${signAssertion({ ...principal, deviceFingerprint: context.deviceFingerprint, ipFingerprint: context.ipFingerprint, ...(context.freshDevice ? { freshDevice: true } : {}) }, options.secret)}`;
+        authorization = `Bearer ${signAssertion(
+          {
+            ...principal,
+            deviceFingerprint: context.deviceFingerprint,
+            ipFingerprint: context.ipFingerprint,
+            ...(context.freshDevice ? { freshDevice: true } : {}),
+          },
+          options.secret,
+          undefined,
+          sessionProof ? { sessionProof } : undefined,
+        )}`;
       } catch (error) {
         if (!(error instanceof AppError && error.status === 401)) throw error;
       }
     }
+    if (canonicalPathname === "/me/export" && request.method === "GET") {
+      if (!token) {
+        throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
+      }
+      const { principal } = await inspect(token, request);
+      const internalHeaders = {
+        "accept-language": localeHeader,
+        "x-internal-key": options.secret,
+        "x-service-name": "gateway",
+      };
+      const learningHeaders: Record<string, string> = { "accept-language": localeHeader };
+      if (authorization) learningHeaders.authorization = authorization;
+      const encodedUserId = encodeURIComponent(principal.userId);
+      const [learningRes, identityRes, communityRes, tutorRes] = await Promise.all([
+        options.services.learning
+          ? call("learning", "/v1/me/export", "GET", undefined, learningHeaders, undefined, request)
+          : Promise.resolve(null),
+        call(
+          "identity",
+          `/v1/internal/users/${encodedUserId}/export`,
+          "GET",
+          undefined,
+          internalHeaders,
+          undefined,
+          request,
+        ),
+        options.services.community
+          ? call(
+              "community",
+              `/v1/internal/users/${encodedUserId}/export`,
+              "GET",
+              undefined,
+              internalHeaders,
+              undefined,
+              request,
+            )
+          : Promise.resolve(null),
+        options.services.tutor
+          ? call(
+              "tutor",
+              `/v1/internal/users/${encodedUserId}/export`,
+              "GET",
+              undefined,
+              internalHeaders,
+              undefined,
+              request,
+            )
+          : Promise.resolve(null),
+      ]);
+      for (const upstream of [learningRes, identityRes, communityRes, tutorRes]) {
+        if (upstream && upstream.status >= 300) {
+          return reply.status(upstream.status).send(upstream.payload);
+        }
+      }
+      const learningData =
+        (learningRes?.payload.data as Record<string, unknown> | undefined) ?? {
+          exportedAt: new Date().toISOString(),
+          userId: principal.userId,
+          truncated: false,
+          enrollments: [],
+          history: [],
+          notes: [],
+          srsCards: [],
+          pet: null,
+        };
+      return {
+        data: {
+          ...learningData,
+          exportedAt: learningData.exportedAt ?? new Date().toISOString(),
+          userId: principal.userId,
+          truncated: learningData.truncated ?? false,
+          identity: identityRes.payload.data ?? null,
+          community: communityRes?.payload.data ?? null,
+          tutor: tutorRes?.payload.data ?? null,
+        },
+      };
+    }
     let service: keyof ServiceUrls;
-    if (
-      /^\/me(?:\/|$)/.test(pathname) ||
-      /^\/feedback(?:\/|$)/.test(pathname) ||
-      /^\/admin\/(?:accounts|feedback)(?:\/|$)/.test(pathname)
-    )
-      service = "identity";
-    else if (
-      /^\/(?:matchmaking|matches|rooms|rankings|blocks|reports|media)(?:\/|$)/.test(
-        pathname,
-      ) ||
-      /^\/admin\/(?:reports|restrictions|ranked-observation-reviews)(?:\/|$)/.test(
-        pathname,
-      )
-    )
+    if (IDENTITY_ROUTE_RE.test(canonicalPathname)) {
+      if (canonicalPathname === "/me/export" && request.method === "GET") {
+        service = "learning";
+      } else {
+        service = "identity";
+      }
+    } else if (COMMUNITY_ROUTE_RE.test(canonicalPathname))
       service = "community";
-    else if (/^\/(?:tutor|capabilities|library)(?:\/|$)/.test(pathname))
+    else if (TUTOR_ROUTE_RE.test(canonicalPathname))
       service = "tutor";
     else service = "learning";
     const headers: Record<string, string> = { "accept-language": localeHeader };
     if (authorization) headers.authorization = authorization;
     if (typeof request.headers["idempotency-key"] === "string")
       headers["idempotency-key"] = request.headers["idempotency-key"];
+    const acceptHeader = typeof request.headers.accept === "string" ? request.headers.accept : "";
+    if (acceptHeader.includes("text/event-stream"))
+      headers.accept = acceptHeader;
+    const queryMode = (request.query as Record<string, unknown> | undefined)?.mode;
+    const wantsSse =
+      service === "community" &&
+      request.method === "GET" &&
+      SSE_EVENTS_RE.test(canonicalPathname) &&
+      (queryMode === "sse" || acceptHeader.includes("text/event-stream"));
     const controller = new AbortController();
     const disconnected = () => {
       if (!reply.raw.writableEnded) controller.abort();
     };
     reply.raw.once("close", disconnected);
     try {
-      const response = await callRaw(
-        service,
-        `/v1${path}`,
-        request.method,
-        request.body,
-        headers,
-        controller.signal,
-        request,
-      );
+      let response: {
+        status: number;
+        retryAfter: string | null;
+        contentType: string;
+        rawBody: Buffer;
+      };
+      if (wantsSse) {
+        const sseResult = await streamSse(
+          service,
+          upstreamPath,
+          headers,
+          controller.signal,
+          request,
+          reply,
+        );
+        if (sseResult.handled) return;
+        response = sseResult.response;
+      } else {
+        response = await callRaw(
+          service,
+          upstreamPath,
+          request.method,
+          request.body,
+          headers,
+          controller.signal,
+          request,
+        );
+      }
       if (response.status === 429) {
         let errorCode = "";
         try {
           errorCode = (JSON.parse(response.rawBody.toString("utf8")) as RemoteResponse).error?.code ?? "";
         } catch {}
-        if (["OBSERVATIONS_BUSY", "MEDIA_BUSY"].includes(errorCode))
+        if (BUSY_ERROR_CODES.has(errorCode))
           reply.header("retry-after", "1");
-        if (response.retryAfter && /^\d{1,8}$/.test(response.retryAfter))
+        if (response.retryAfter && RETRY_AFTER_RE.test(response.retryAfter))
           reply.header("retry-after", response.retryAfter);
       }
       return reply.status(response.status).type(response.contentType).send(response.rawBody);

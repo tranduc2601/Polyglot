@@ -5,7 +5,8 @@ export type AssistantScope =
   | { kind: "course"; courseId: string; releaseId: string }
   | { kind: "lesson"; lessonId: string; version: number }
   | { kind: "checkpointPractice"; attemptId: string; questionId: string }
-  | { kind: "ownedResource"; resourceId: string; revision: string };
+  | { kind: "ownedResource"; resourceId: string; revision: string }
+  | { kind: "vaultResource"; resourceId: string; revision: string };
 
 export interface CheckpointPracticeContext {
   attemptId: string;

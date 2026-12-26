@@ -96,7 +96,7 @@ export function segmentPlainTextIntoSentences(text: string): string[] {
  */
 export function tokenizeForDictation(
   text: string,
-  language: "en" | "zh",
+  language: "en" | "zh" | "vi",
 ): string[] {
   const nfkc = text.normalize("NFKC").trim();
   if (!nfkc) return [];
@@ -107,7 +107,7 @@ export function tokenizeForDictation(
     return matches ? matches.map((tok) => tok.toLowerCase()) : [];
   }
 
-  const normalized = nfkc.replace(/[’‘`]/g, "'").toLowerCase();
+  const normalized = nfkc.normalize("NFC").replace(/[’‘`]/g, "'").toLowerCase();
   const matches = normalized.match(/[\p{L}\p{N}]+(?:'[\p{L}\p{N}]+)*/gu);
   return matches ?? [];
 }
@@ -119,7 +119,7 @@ export function tokenizeForDictation(
 export function gradeDictationAttempt(input: {
   expectedText: string;
   learnerText: string;
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
 }): DictationGradeResult {
   const expected = tokenizeForDictation(input.expectedText, input.language);
   const actual = tokenizeForDictation(input.learnerText, input.language);

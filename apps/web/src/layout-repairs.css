@@ -1,14 +1,3 @@
-/* ==========================================================================
-   POLYGLOT PLATFORM - BASIC MODE UI & RESPONSIVE REPAIRS
-   Nâng cấp toàn diện giao diện chế độ Basic, triệt tiêu lỗi tràn text,
-   hỗ trợ đa ngữ (Việt / Anh / Trung / Pinyin Ruby) & Design Tokens chuẩn.
-   ========================================================================== */
-
-/* --------------------------------------------------------------------------
-   CỤM 1: LAYOUT CHUNG, SHELL HEADER & NAVIGATION
-   -------------------------------------------------------------------------- */
-
-/* 1.1. Phòng thủ tràn chữ & Mở khóa tầm nhìn xuyên thấu xuống Background (iOS Liquid Glass Canvas) */
 html, body {
   min-width: 0;
   max-width: 100%;
@@ -20,7 +9,6 @@ body {
   background-color: var(--page);
 }
 
-/* Ambient Background Orbs (Theme Preset Aware) */
 body::before,
 body::after {
   content: "";
@@ -66,45 +54,12 @@ body::after {
 #root,
 .app-shell,
 .workspace,
-main,
-:is(.dashboard-grid, .course-grid, .course-detail-grid, .practice-layout, .admin-grid, .workshop-grid, .settings-grid, .library-grid, .community-grid, .course-main-column, .course-sidebar-column, .catalog-container, .exam-workspace, .assessment-layout, .curriculum-layout, .study-layout) {
+main {
   background: transparent !important;
   min-width: 0;
   max-width: 100%;
 }
 
-:is(.app-shell, .workspace, main, .dashboard-grid, .course-grid, .course-detail-grid, .practice-layout, .admin-grid, .workshop-grid, .settings-grid, .library-grid, .community-grid) > * {
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: break-word;
-  word-break: break-word;
-}
-
-/* 1.2. Clean Basic Cards (Crisp surfaces routed through active theme preset tokens) */
-:is(.card, .panel, .lesson-card, .glass-card, .course-card, .stat-card, .dialog-card, .settings-card) {
-  background: var(--card-solid, var(--surface)) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  border: 1px solid var(--border);
-  box-shadow: var(--card-shadow);
-  border-radius: var(--card-radius, 16px);
-  padding: var(--card-padding, 24px);
-  min-width: 0;
-  max-width: 100%;
-  overflow-wrap: break-word;
-  word-break: break-word;
-  transition: background 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/* Interactive Card Hover/Active */
-:is(.card, .panel, .lesson-card, .glass-card, .course-card, .stat-card, .dialog-card, .settings-card):hover {
-  transform: translateY(-2px);
-  background: var(--card-solid-hover, var(--surface-elevated)) !important;
-  border-color: var(--border-strong) !important;
-  box-shadow: var(--card-shadow-hover);
-}
-
-:is(.card, .panel, .lesson-card, .glass-card, .course-card).accent-amber:hover,
 :is(.card, .panel, .lesson-card, .glass-card, .course-card).active,
 :is(.card, .panel, .lesson-card, .glass-card, .course-card).recommended,
 :is(.card, .panel, .lesson-card, .glass-card, .course-card):active {
@@ -112,10 +67,8 @@ main,
   box-shadow: var(--card-shadow-hover), 0 0 18px var(--accent-soft) !important;
 }
 
-/* 1.3. Nút bấm linh hoạt (Không fix cứng height, co giãn theo text đa ngữ) */
 button,
-main button,
-.dialog-actions button {
+main button {
   min-width: 0;
   max-width: 100%;
   min-height: 38px;
@@ -128,7 +81,6 @@ main button,
   border-radius: var(--radius-md, 8px);
 }
 
-/* 1.4. Sidebar điều hướng */
 .sidebar {
   background: var(--surface-soft);
   border-right: 1px solid var(--border);
@@ -197,7 +149,6 @@ main button,
   white-space: nowrap;
 }
 
-/* 1.5. Header Topbar & Bộ điều khiển chế độ (iOS Liquid Glass Header Dock) */
 .topbar {
   min-height: 64px;
   height: auto;
@@ -250,10 +201,6 @@ main button,
 }
 
 .header-controls {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
   min-width: 0;
   max-width: 100%;
 }
@@ -308,14 +255,11 @@ main button,
   min-width: 0;
 }
 
-/* 1.6. Tiêu đề trang (Page Heading) */
 .page-heading {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
-  gap: 16px;
-  margin-bottom: 24px;
   min-width: 0;
 }
 
@@ -326,32 +270,20 @@ main button,
 
 .page-heading h1 {
   font-size: clamp(26px, 4vw, 42px);
-  line-height: 1.15;
-  margin: 0;
   overflow-wrap: break-word;
   word-break: break-word;
 }
 
 .page-heading p {
-  font-size: 14px;
   margin: 6px 0 0;
-  color: var(--muted);
-  line-height: 1.5;
-  max-width: 720px;
   overflow-wrap: break-word;
   word-break: break-word;
 }
 
-/* --------------------------------------------------------------------------
-   CỤM 2: HỌC TẬP, BÀI HỌC & LUYỆN TẬP ĐẦU RA (STUDY & LESSONS)
-   -------------------------------------------------------------------------- */
-
-/* 2.1. Thống kê & Lịch học Dashboard & Course Detail Spatial Rhythm */
 .dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
   gap: 24px !important;
-  align-items: start !important;
   margin-bottom: 24px !important;
   min-width: 0;
 }
@@ -381,7 +313,6 @@ main button,
   margin-bottom: 0 !important;
 }
 
-/* Fallback khoảng cách giữa các khối khi render cạnh nhau */
 .course-overview + .placement-card {
   margin-top: 24px !important;
 }
@@ -413,7 +344,6 @@ main button,
   padding-bottom: 4px;
 }
 
-/* 2.2. Danh sách khóa học & bài học (iOS Liquid Glass & Spatial Rhythm) */
 .course-rows-list,
 .review-rows-list,
 .lessons-list {
@@ -495,7 +425,6 @@ main button,
   }
 }
 
-/* Bài học đang học / đề xuất (Recommended / Active) */
 .lesson-row.recommended,
 .lesson-row.active {
   border-color: rgba(244, 63, 94, 0.55) !important;
@@ -558,7 +487,6 @@ main button,
   flex-shrink: 0;
 }
 
-/* Badge kỹ năng chuẩn iOS Liquid Glass */
 .badge {
   display: inline-flex !important;
   align-items: center !important;
@@ -590,16 +518,12 @@ main button,
   }
 }
 
-/* 2.3. Trình làm bài tập (Exercise Attempt Card & Options) */
 .attempt-card {
   min-width: 0;
   max-width: 100%;
 }
 
 .attempt-card fieldset {
-  border: none;
-  padding: 0;
-  margin: 16px 0;
   min-width: 0;
   max-width: 100%;
 }
@@ -660,7 +584,6 @@ main button,
   font-weight: 600;
 }
 
-/* 2.4. Công cụ chữ Hán & Bảng gõ Pinyin */
 .pinyin-candidates {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 110px), 1fr));
@@ -687,11 +610,9 @@ main button,
 }
 
 .freehand-pad {
-  max-width: 100%;
   min-width: 0;
 }
 
-/* 2.5. Ký âm Ruby & Pinyin Annotations */
 ruby,
 .phonetic-text ruby {
   display: inline-flex;
@@ -716,20 +637,9 @@ rt,
   white-space: nowrap;
 }
 
-/* --------------------------------------------------------------------------
-   CỤM 3: ĐÁNH GIÁ, KIỂM TRA & THI CỬ (ASSESSMENT & EXAMS)
-   -------------------------------------------------------------------------- */
-
 .assessment-workspace {
   min-width: 0;
   max-width: 100%;
-}
-
-.assessment-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 24px;
-  min-width: 0;
 }
 
 .assessment-columns .passage-card {
@@ -761,17 +671,6 @@ rt,
   padding: 28px;
 }
 
-.assessment-result .score-badge {
-  font-size: clamp(28px, 4vw, 42px);
-  font-weight: 700;
-  color: var(--accent-text);
-  line-height: 1;
-}
-
-/* --------------------------------------------------------------------------
-   CỤM 4: CỘNG ĐỒNG, BẢNG XẾP HẠNG & THƯ VIỆN (COMMUNITY & LIBRARY)
-   -------------------------------------------------------------------------- */
-
 .practice-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
@@ -802,57 +701,12 @@ rt,
 
 .ranking-table th,
 .ranking-table td {
-  padding: 12px 16px;
   text-align: left;
   border-bottom: 1px solid var(--border-subtle, var(--border));
-  overflow-wrap: break-word;
-  word-break: break-word;
 }
 
 .ranking-table tr:last-child td {
   border-bottom: none;
-}
-
-.library-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 20px;
-  min-width: 0;
-}
-
-.library-card {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-/* --------------------------------------------------------------------------
-   CỤM 5: TRỢ LÝ AI & HỖ TRỢ (GLOBAL & LESSON ASSISTANT)
-   -------------------------------------------------------------------------- */
-
-.assistant-drawer {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-lg);
-  border-radius: var(--radius-xl, 20px) var(--radius-xl, 20px) 0 0;
-  min-width: 0;
-  max-width: 100%;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.assistant-bubble {
-  box-shadow: var(--shadow-md);
-  border: 1px solid var(--control-border);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
-}
-
-.assistant-bubble:hover {
-  transform: scale(1.05);
-  box-shadow: var(--shadow-lg);
 }
 
 .assistant-messages {
@@ -865,32 +719,6 @@ rt,
   min-width: 0;
 }
 
-.assistant-message {
-  max-width: 88%;
-  padding: 12px 16px;
-  border-radius: var(--radius-lg, 14px);
-  line-height: 1.5;
-  font-size: 13.5px;
-  overflow-wrap: break-word;
-  word-break: break-word;
-  min-width: 0;
-}
-
-.assistant-message.user {
-  align-self: flex-end;
-  background: var(--ink);
-  color: var(--on-ink);
-  border-bottom-right-radius: 4px;
-}
-
-.assistant-message.assistant {
-  align-self: flex-start;
-  background: var(--surface-soft);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-bottom-left-radius: 4px;
-}
-
 .lesson-assistant-panel {
   margin-top: 20px;
   padding: 16px 20px;
@@ -900,10 +728,6 @@ rt,
   min-width: 0;
   max-width: 100%;
 }
-
-/* --------------------------------------------------------------------------
-   RESPONSIVE MEDIA QUERIES (< 960px, < 680px, < 480px)
-   -------------------------------------------------------------------------- */
 
 @media (max-width: 960px) {
   .dashboard-grid,
@@ -943,10 +767,6 @@ rt,
   }
 }
 
-/* ==========================================================================
-   ATOMIC BATCH #2: Presentation Recovery & Mode Status Notice
-   ========================================================================== */
-
 .presentation-recovery-notice {
   display: flex;
   align-items: center;
@@ -973,12 +793,6 @@ rt,
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-.presentation-recovery-notice.notice-info {
-  background: var(--info-bg);
-  border: 1px solid var(--info-border);
-  color: var(--text);
 }
 
 .presentation-recovery-notice.notice-warning {
@@ -1020,10 +834,9 @@ rt,
   background: var(--surface-muted);
 }
 
-/* Atomic Batch #2: Topbar & Controls Mobile Optimization (320px - 375px) */
 @media (max-width: 600px) {
   .topbar > span {
-    display: none !important; /* Hide uppercase decorative slogan on narrow screens */
+    display: none !important; 
   }
   .topbar {
     padding: 8px 12px !important;
@@ -1048,11 +861,6 @@ rt,
   }
 }
 
-/* ==========================================================================
-   ATOMIC BATCH #3: Hanzi Practice, Freehand Writing Pad & Study Component Defenses
-   ========================================================================== */
-
-/* 3.1. Hanzi & Freehand Practice Canvas */
 .hanzi-canvas {
   position: relative;
   width: 100% !important;
@@ -1121,7 +929,6 @@ rt,
   margin-bottom: 12px;
 }
 
-/* 3.2. Vocabulary List & Long Translations Defensive Wrapping */
 .vocabulary > div {
   grid-template-columns: minmax(0, 1fr) auto !important;
   gap: 0 16px !important;
@@ -1150,7 +957,6 @@ rt,
   }
 }
 
-/* 3.3. Review Row & Course Row Long Title Containment */
 .review-row strong {
   min-width: 0 !important;
   flex: 1 1 auto !important;
@@ -1162,7 +968,6 @@ rt,
   flex-shrink: 0 !important;
 }
 
-/* 3.4. Lesson Navigation Buttons & Target Text */
 .lesson-nav-buttons {
   display: flex !important;
   gap: 6px !important;
@@ -1186,11 +991,6 @@ rt,
   line-height: 1.85 !important;
 }
 
-/* ==========================================================================
-   ATOMIC BATCH #4: Assessment Workspace, Community, Library & AI Assistant Defenses
-   ========================================================================== */
-
-/* 4.1. AI Assistant (Global & Lesson Assistant) */
 .assistant-bubble {
   cursor: pointer !important;
   border: 2px solid var(--border) !important;
@@ -1208,14 +1008,6 @@ rt,
 .assistant-bubble img {
   border-radius: 50% !important;
   pointer-events: none !important;
-}
-
-.assistant-panel {
-  background: var(--surface) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: var(--radius-xl, 18px) !important;
-  box-shadow: var(--shadow-xl) !important;
-  z-index: 61 !important;
 }
 
 .assistant-question {
@@ -1292,7 +1084,6 @@ rt,
   }
 }
 
-/* 4.2. Assessment Workspace Split Columns (Desktop Independent Scroll & Mobile Stack) */
 .assessment-columns {
   display: grid !important;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) !important;
@@ -1327,7 +1118,6 @@ rt,
   }
 }
 
-/* 4.3. Community Leaderboard & Library Resources Anti-Overflow */
 .table-wrap {
   width: 100% !important;
   max-width: 100% !important;
@@ -1462,9 +1252,6 @@ rt,
   min-width: 0 !important;
 }
 
-/* ==========================================================================
-   QUEUE #2: DYNAMIC GLASS BAR (iOS Floating Topbar Pill)
-   ========================================================================== */
 .topbar.dynamic-glass-bar {
   display: flex !important;
   align-items: center !important;
@@ -1491,103 +1278,6 @@ rt,
   box-shadow: var(--card-shadow) !important;
 }
 
-.glass-bar-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* 1-Tap Course Track Pill (Anh / Trung) */
-.course-track-pill {
-  display: inline-flex;
-  align-items: center;
-  background: rgba(15, 23, 42, 0.35);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 9999px;
-  padding: 3px;
-  gap: 3px;
-  flex-shrink: 0;
-}
-
-:root[data-theme="light"] .course-track-pill {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(15, 23, 42, 0.12);
-}
-
-.track-btn {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  padding: 5px 12px !important;
-  min-height: 32px !important;
-  height: 32px !important;
-  border-radius: 9999px !important;
-  border: 1px solid transparent !important;
-  background: transparent !important;
-  color: var(--muted) !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
-  box-shadow: none !important;
-  transform: none !important;
-  line-height: 1 !important;
-  white-space: nowrap !important;
-  flex-shrink: 0 !important;
-}
-
-.track-btn:hover {
-  color: var(--text) !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-}
-
-.track-btn.active {
-  background: linear-gradient(135deg, rgba(225, 29, 72, 0.24) 0%, rgba(96, 165, 250, 0.18) 100%) !important;
-  color: #F43F5E !important;
-  border-color: rgba(244, 63, 94, 0.55) !important;
-  box-shadow: 0 0 12px rgba(244, 63, 94, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.20) !important;
-}
-
-:root[data-theme="light"] .track-btn.active {
-  background: #FFFFFF !important;
-  color: #BE123C !important;
-  border-color: rgba(225, 29, 72, 0.40) !important;
-  box-shadow: 0 2px 8px rgba(225, 29, 72, 0.16) !important;
-}
-
-.track-flag {
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.track-label {
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-@media (max-width: 520px) {
-  .track-label {
-    display: none !important;
-  }
-  .track-btn {
-    padding: 5px 10px !important;
-  }
-}
-
-.track-active-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #F43F5E;
-  box-shadow: 0 0 6px #F43F5E;
-}
-
-/* ==========================================================================
-   QUEUE #2: DIRECT-TO-HAND ACTION DECK (Trạm Học Nhanh 1-Chạm)
-   ========================================================================== */
 .direct-action-deck {
   position: relative;
   overflow: visible !important;
@@ -1702,7 +1392,6 @@ rt,
   border-color: rgba(16, 185, 129, 0.4) !important;
 }
 
-/* Deck Focus Area */
 .deck-focus-content {
   display: flex;
   flex-direction: column;
@@ -1716,49 +1405,6 @@ rt,
   gap: 8px;
   font-size: 13px;
   font-weight: 600;
-  color: #38BDF8;
-}
-
-.deck-lesson-title-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.deck-lesson-title-row h2 {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-  color: var(--text);
-}
-
-/* Focus Sentence & Audio */
-.deck-sentence-box {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 20px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-:root[data-theme="light"] .deck-sentence-box {
-  background: rgba(255, 255, 255, 0.60);
-  border-color: rgba(15, 23, 42, 0.08);
-}
-
-.deck-sentence-text {
-  font-size: 16.5px;
-  font-weight: 500;
-  line-height: 1.5;
-  color: var(--text);
-  margin: 0;
 }
 
 .inline-audio-play-btn {
@@ -1785,7 +1431,6 @@ rt,
   transform: scale(1.03) !important;
 }
 
-/* Vocabulary Chips */
 .action-deck-vocab-row {
   display: flex;
   align-items: center;
@@ -1855,12 +1500,7 @@ rt,
   color: #F43F5E;
 }
 
-/* Deck Actions Row */
 .deck-actions-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
   margin-top: 6px;
 }
 
@@ -1888,31 +1528,6 @@ rt,
   box-shadow: 0 12px 30px var(--accent-subtle), inset 0 1px 0 rgba(255, 255, 255, 0.42) !important;
 }
 
-.secondary-hero-cta {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  padding: 12px 20px !important;
-  min-height: 48px !important;
-  font-size: 14px !important;
-  font-weight: 600 !important;
-  border-radius: 14px !important;
-  background: var(--surface-soft) !important;
-  border: 1px solid var(--border-strong) !important;
-  color: var(--ink) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15) !important;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
-}
-
-.secondary-hero-cta:hover {
-  background: var(--accent-subtle) !important;
-  border-color: var(--accent-border) !important;
-  color: var(--ink) !important;
-  transform: translateY(-2px) !important;
-  box-shadow: 0 8px 20px var(--accent-soft) !important;
-}
-
 .preferences-pill-btn {
   display: inline-flex !important;
   align-items: center !important;
@@ -1937,10 +1552,6 @@ rt,
   background: rgba(255, 255, 255, 0.10) !important;
 }
 
-/* --------------------------------------------------------------------------
-   QUEUE #3: LỘ TRÌNH 3 BƯỚC LUYỆN VIẾT TỰ NHIÊN (3-STEP GUIDED WRITING)
-   -------------------------------------------------------------------------- */
-
 .guided-writing-progression-wrapper {
   margin: 18px 0 24px 0 !important;
   display: flex !important;
@@ -1950,7 +1561,6 @@ rt,
   min-width: 0 !important;
 }
 
-/* 1. Liquid Glass Stepper Navigation */
 .liquid-glass-stepper {
   display: flex !important;
   align-items: center !important;
@@ -2036,7 +1646,6 @@ rt,
   align-items: center !important;
 }
 
-/* 2. Step Progression Panel (Liquid Glass Card) */
 .step-progression-card {
   padding: 20px !important;
   border-radius: 20px !important;
@@ -2090,7 +1699,6 @@ rt,
   line-height: 1.5 !important;
 }
 
-/* 3. Micro-drill Chips & Track */
 .drill-carousel-nav {
   display: flex !important;
   align-items: center !important;
@@ -2145,7 +1753,6 @@ rt,
   border-color: rgba(16, 185, 129, 0.45) !important;
 }
 
-/* 4. Hanzi Meta Banner */
 .hanzi-meta-banner {
   display: flex !important;
   align-items: center !important;
@@ -2230,16 +1837,10 @@ rt,
   flex-wrap: wrap !important;
 }
 
-.meaning-label,
-.meta-subhead {
+.meaning-label {
   font-size: 12px !important;
   font-weight: 600 !important;
   color: var(--muted) !important;
-}
-
-.char-meaning-text {
-  color: var(--text) !important;
-  font-weight: 500 !important;
 }
 
 .compound-highlight {
@@ -2289,7 +1890,6 @@ rt,
   margin: 12px 0 !important;
 }
 
-/* 5. English Word Drill Deck */
 .english-drill-deck {
   margin-top: 10px !important;
 }
@@ -2363,7 +1963,6 @@ rt,
   color: #10B981 !important;
 }
 
-/* 6. Step Action & Navigation Bar */
 .step-action-bar {
   display: flex !important;
   align-items: center !important;
@@ -2434,7 +2033,6 @@ rt,
   box-shadow: 0 8px 24px var(--accent-subtle) !important;
 }
 
-/* 7. Step 2: Sentence Model Card */
 .sentence-drill-deck {
   display: flex !important;
   flex-direction: column !important;
@@ -2535,7 +2133,6 @@ rt,
   color: #FFFFFF !important;
 }
 
-/* 8. Step 3 Preface Banner */
 .step3-preface-banner {
   display: flex !important;
   align-items: center !important;
@@ -2590,10 +2187,6 @@ rt,
   border-color: rgba(56, 189, 248, 0.40) !important;
   background: rgba(255, 255, 255, 0.12) !important;
 }
-
-/* ==========================================================================
-   QUEUE-7: Supplemental Units & Lessons (Collapsible Liquid Glass Section)
-   ========================================================================== */
 
 .collapsible-supplemental-section {
   margin-top: 24px !important;
@@ -2752,7 +2345,6 @@ details[open] .toggle-chevron {
   margin: 0 !important;
 }
 
-/* Supplemental Grid */
 .supplemental-lessons-grid {
   display: grid !important;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)) !important;
@@ -2880,7 +2472,6 @@ details[open] .toggle-chevron {
   background: rgba(255, 255, 255, 0.05) !important;
 }
 
-/* Pagination Bar */
 .supplemental-pagination-bar {
   display: flex !important;
   align-items: center !important;
@@ -2923,53 +2514,6 @@ details[open] .toggle-chevron {
   color: var(--muted) !important;
 }
 
-/* ==========================================================================
-   QUEUE-11: A11Y Keyboard Navigation & High-Contrast Focus Ring
-   ========================================================================== */
-:is(.direct-action-btn, .stepper-step-pill, .skill-step-pill, .page-nav-btn, .pillar-tab-btn, .filter-pill-btn, .vault-resource-card, .study-topic-btn, .save-resource-btn, .drill-chip):focus-visible {
-  outline: 2px solid #F43F5E !important;
-  outline-offset: 2px !important;
-  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.30), 0 0 14px rgba(244, 63, 94, 0.25) !important;
-}
-
-/* Micro text-shadow on cards in dark mode for anti-aliasing against glowing orbs */
-:root[data-theme="dark"] :is(.card, .panel, .lesson-card, .glass-card, .course-card, .stat-card, .dialog-card, .settings-card, .liquid-glass-card, .vault-resource-card) :is(h1, h2, h3, h4, h5, h6, p, span, strong, a, button, label) {
-  text-shadow: 0 1px 2px rgba(2, 6, 23, 0.55);
-}
-
-/* ==========================================================================
-   QUEUE-12: Backdrop-filter GPU De-duplication & LCP Performance Optimization
-   Khử lồng lặp kép backdrop-filter trên các thẻ con nằm trong container đã có kính mờ.
-   Chuyển phần tử con sang nền bán trong suốt nhẹ + viền specular (không thêm blur pass vô ích).
-   ========================================================================== */
-:is(.card, .liquid-glass-card, .panel, .lesson-card, .vault-drawer-panel, .dialog-card) :is(.card, .panel, .teaching-point-card, .micro-drill-container, .sentence-model-card, .bilingual-pane, .sub-filter-row, .step-progression-card, .lesson-item-card, .supplemental-card, .detail-summary-card, .provenance-box) {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-}
-
-:root[data-theme="dark"] :is(.card, .liquid-glass-card, .panel, .lesson-card, .vault-drawer-panel, .dialog-card) :is(.card, .panel, .teaching-point-card, .micro-drill-container, .sentence-model-card, .bilingual-pane, .sub-filter-row, .step-progression-card, .lesson-item-card, .supplemental-card, .detail-summary-card, .provenance-box) {
-  background: rgba(15, 23, 42, 0.50) !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-}
-
-:root[data-theme="light"] :is(.card, .liquid-glass-card, .panel, .lesson-card, .vault-drawer-panel, .dialog-card) :is(.card, .panel, .teaching-point-card, .micro-drill-container, .sentence-model-card, .bilingual-pane, .sub-filter-row, .step-progression-card, .lesson-item-card, .supplemental-card, .detail-summary-card, .provenance-box) {
-  background: rgba(255, 255, 255, 0.70) !important;
-  border: 1px solid rgba(226, 232, 240, 0.80) !important;
-}
-
-:is(.card, .liquid-glass-card, .panel, .lesson-card) .phonetic-toggle-pill {
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-}
-
-/* ==========================================================================
-   QUEUE-18: iOS 18 LIQUID GLASS FOR AUTH FORM & ADMIN PANELS
-   Deep Navy (#070B14) + Cyan (#38BDF8) + Warm Amber (#F43F5E)
-   ========================================================================== */
-
-/* 1. Auth Card Liquid Glass */
 .auth-form.auth-card-liquid {
   max-width: 440px !important;
   width: 100% !important;
@@ -3013,7 +2557,6 @@ details[open] .toggle-chevron {
   margin: 0 !important;
 }
 
-/* Auth Segmented Tabs Pill */
 .tabs.auth-tabs-glass {
   display: flex !important;
   padding: 4px !important;
@@ -3052,7 +2595,6 @@ details[open] .toggle-chevron {
   box-shadow: 0 4px 14px var(--accent-soft) !important;
 }
 
-/* Auth Form Fields */
 .auth-liquid-form {
   display: flex !important;
   flex-direction: column !important;
@@ -3089,7 +2631,123 @@ details[open] .toggle-chevron {
   box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.25) !important;
 }
 
-/* Self-declared Date of Birth Input */
+.auth-field-group {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  text-align: left !important;
+}
+
+.auth-password-field {
+  position: relative !important;
+  display: flex !important;
+  align-items: center !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+.auth-password-field input {
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 12px 48px 12px 16px !important;
+  background: var(--input-bg, rgba(11, 18, 34, 0.72)) !important;
+  border: 1px solid var(--border-strong, rgba(96, 165, 250, 0.28)) !important;
+  border-radius: 12px !important;
+  color: var(--ink, #F8FAFC) !important;
+  font-size: 14.5px !important;
+  outline: none !important;
+  box-sizing: border-box !important;
+  transition: all 0.2s ease !important;
+}
+
+.auth-password-field input:focus {
+  border-color: var(--accent, #F43F5E) !important;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.25) !important;
+}
+
+.auth-field-label input[aria-invalid="true"],
+.auth-password-field input[aria-invalid="true"] {
+  border-color: var(--danger, #F43F5E) !important;
+}
+
+.auth-password-toggle {
+  position: absolute !important;
+  right: 6px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  width: 36px !important;
+  height: 36px !important;
+  min-width: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 10px !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  color: var(--muted, #94A3B8) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+  cursor: pointer !important;
+  transition: color 0.15s ease, background-color 0.15s ease !important;
+}
+
+.auth-password-toggle:hover {
+  transform: translateY(-50%) !important;
+  background: rgba(148, 163, 184, 0.16) !important;
+  color: var(--ink, #F8FAFC) !important;
+  box-shadow: none !important;
+}
+
+.auth-password-toggle:active {
+  transform: translateY(-50%) scale(0.95) !important;
+}
+
+.auth-password-toggle:focus-visible {
+  outline: 2px solid var(--accent, #F43F5E) !important;
+  outline-offset: 2px !important;
+  color: var(--ink, #F8FAFC) !important;
+}
+
+.auth-inline-error {
+  display: inline-flex !important;
+  align-items: flex-start !important;
+  gap: 6px !important;
+  margin: 2px 0 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #FB7185 !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  line-height: 1.35 !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  overflow-wrap: anywhere !important;
+  text-align: left !important;
+}
+
+.auth-inline-error svg {
+  flex-shrink: 0 !important;
+  margin-top: 2px !important;
+}
+
+:root[data-theme="light"] .auth-inline-error,
+:root:not([data-theme="dark"]) .auth-inline-error {
+  color: #BE123C !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .auth-inline-error {
+    color: #FB7185 !important;
+  }
+}
+
 .auth-dob-label input[type="date"] {
   color-scheme: dark !important;
   cursor: pointer !important;
@@ -3097,6 +2755,7 @@ details[open] .toggle-chevron {
   letter-spacing: 0.05em !important;
 }
 :root[data-theme="light"] .auth-field-label input,
+:root[data-theme="light"] .auth-password-field input,
 :root[data-theme="light"] .auth-dob-label input[type="date"],
 :root[data-theme="light"] :is(input, select, textarea):not(.picker-control select) {
   background: var(--input-bg, #FFFFFF) !important;
@@ -3104,12 +2763,19 @@ details[open] .toggle-chevron {
   border-color: var(--border-strong, rgba(10, 17, 36, 0.22)) !important;
   color-scheme: light !important;
 }
+:root[data-theme="light"] .auth-password-toggle {
+  color: #475569 !important;
+}
+:root[data-theme="light"] .auth-password-toggle:hover,
+:root[data-theme="light"] .auth-password-toggle:focus-visible {
+  background: rgba(15, 23, 42, 0.08) !important;
+  color: #0A1124 !important;
+}
 :root[data-theme="light"] :is(input, textarea)::placeholder {
   color: var(--muted, #64748B) !important;
   opacity: 1 !important;
 }
 
-/* Stable Layout Slot for Auth Errors (Zero Jank) */
 .auth-error-slot {
   min-height: 24px !important;
   transition: min-height 0.2s ease !important;
@@ -3119,7 +2785,6 @@ details[open] .toggle-chevron {
   min-height: 0 !important;
 }
 
-/* Auth Submit Button */
 .auth-submit-btn {
   width: 100% !important;
   padding: 13px 20px !important;
@@ -3202,178 +2867,6 @@ details[open] .toggle-chevron {
   }
 }
 
-/* 2. Admin Panels & Glass Tables */
-.admin-table-wrap {
-  width: 100% !important;
-  max-width: 100% !important;
-  overflow-x: auto !important;
-  border: 1px solid rgba(56, 189, 248, 0.20) !important;
-  border-radius: 16px !important;
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.80) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.40) !important;
-}
-
-.admin-glass-table {
-  width: 100% !important;
-  min-width: 540px !important;
-  border-collapse: collapse !important;
-}
-
-.admin-glass-table th {
-  padding: 14px 18px !important;
-  background: rgba(15, 23, 42, 0.70) !important;
-  color: #94A3B8 !important;
-  font-size: 13px !important;
-  font-weight: 700 !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.05em !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-  text-align: left !important;
-}
-
-.admin-table-row {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.04) !important;
-  transition: background-color 0.15s ease !important;
-}
-
-.admin-table-row:hover {
-  background: rgba(56, 189, 248, 0.06) !important;
-}
-
-.admin-table-row td {
-  padding: 14px 18px !important;
-  color: #F1F5F9 !important;
-  font-size: 14px !important;
-  vertical-align: middle !important;
-}
-
-.account-info-col {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 4px !important;
-}
-
-.account-user-name {
-  color: #F8FAFC !important;
-  font-size: 14.5px !important;
-}
-
-.account-role-status {
-  color: #94A3B8 !important;
-  font-size: 12.5px !important;
-}
-
-.account-email-cell {
-  color: #38BDF8 !important;
-  font-family: monospace !important;
-  font-size: 13px !important;
-}
-
-.admin-action-btn {
-  padding: 6px 14px !important;
-  background: rgba(244, 63, 94, 0.15) !important;
-  border: 1px solid rgba(244, 63, 94, 0.35) !important;
-  border-radius: 8px !important;
-  color: #F43F5E !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  cursor: pointer !important;
-  transition: all 0.2s ease !important;
-}
-
-.admin-action-btn:hover {
-  background: rgba(244, 63, 94, 0.25) !important;
-  box-shadow: 0 0 12px rgba(244, 63, 94, 0.30) !important;
-}
-
-/* 3. Admin Curriculum Releases & Revisions */
-.curriculum-admin {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.80) 0%, rgba(30, 41, 59, 0.65) 100%) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(56, 189, 248, 0.20) !important;
-  border-radius: 18px !important;
-  padding: 24px !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.40) !important;
-  margin-top: 20px !important;
-}
-
-.curriculum-selection {
-  background: rgba(15, 23, 42, 0.60) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-radius: 14px !important;
-  padding: 16px 20px !important;
-  margin: 18px 0 !important;
-}
-
-.curriculum-release-history {
-  list-style: none !important;
-  padding: 0 !important;
-  margin: 14px 0 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 8px !important;
-}
-
-.curriculum-release-history li {
-  padding: 10px 14px !important;
-  background: rgba(15, 23, 42, 0.50) !important;
-  border: 1px solid rgba(56, 189, 248, 0.15) !important;
-  border-radius: 10px !important;
-  color: #E2E8F0 !important;
-  font-size: 13.5px !important;
-}
-
-.curriculum-release-history li strong {
-  color: #38BDF8 !important;
-}
-
-/* 4. Admin Exam Reviews Queue */
-.admin-exam-reviews {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.70) 100%) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(56, 189, 248, 0.25) !important;
-  border-radius: 18px !important;
-  padding: 24px !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45) !important;
-  margin-top: 20px !important;
-}
-
-.review-queue-glass {
-  list-style: none !important;
-  padding: 0 !important;
-  margin: 16px 0 !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 10px !important;
-}
-
-.review-queue-card {
-  width: 100% !important;
-  display: flex !important;
-  align-items: center !important;
-  flex-wrap: wrap !important;
-  gap: 8px !important;
-  padding: 12px 18px !important;
-  background: rgba(15, 23, 42, 0.60) !important;
-  border: 1px solid rgba(56, 189, 248, 0.20) !important;
-  border-radius: 12px !important;
-  color: #E2E8F0 !important;
-  font-size: 13.5px !important;
-  text-align: left !important;
-  cursor: pointer !important;
-  transition: all 0.2s ease !important;
-}
-
-.review-queue-card:hover {
-  background: rgba(30, 41, 59, 0.75) !important;
-  border-color: #38BDF8 !important;
-  transform: translateY(-1px) !important;
-}
-
 .review-state-pill {
   padding: 3px 10px !important;
   border-radius: 9999px !important;
@@ -3405,18 +2898,6 @@ details[open] .toggle-chevron {
   color: #34D399 !important;
 }
 
-.review-timestamp {
-  color: #94A3B8 !important;
-  font-size: 12.5px !important;
-}
-
-.review-resource-id {
-  color: #38BDF8 !important;
-  font-family: monospace !important;
-  font-size: 12.5px !important;
-}
-
-/* 5. Exam Observation Summary & Review View */
 .observation-summary-glass,
 .observation-review-glass {
   background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.70) 100%) !important;
@@ -3483,7 +2964,6 @@ details[open] .toggle-chevron {
   font-variant-numeric: tabular-nums !important;
 }
 
-/* Review View History List */
 .review-header {
   display: flex !important;
   justify-content: space-between !important;
@@ -3530,7 +3010,6 @@ details[open] .toggle-chevron {
   line-height: 1.5 !important;
 }
 
-/* High Contrast Focus on Admin & Auth Controls */
 :is(.auth-form, .admin-exam-reviews, .curriculum-admin, .observation-summary, .observation-review) button:focus-visible,
 :is(.auth-form, .admin-exam-reviews, .curriculum-admin, .observation-summary, .observation-review) input:focus-visible,
 :is(.auth-form, .admin-exam-reviews, .curriculum-admin, .observation-summary, .observation-review) select:focus-visible,
@@ -3540,42 +3019,9 @@ details[open] .toggle-chevron {
   box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.30), 0 0 14px rgba(244, 63, 94, 0.25) !important;
 }
 
-/* ==========================================================================
-   QUEUE-25: ZERO-OVERFLOW (0px overflow) FOR 320px VIEWPORTS
-   Source Path, Tab, Stepper, Timer, Segmented Control Resiliency
-   ========================================================================== */
-
-/* 1. Mọi phần tử hiển thị đường dẫn nguồn */
-:is(sourcePath, .sourcePath, .source-path, code, .breadcrumb, .vault-source, [data-testid*="source"], .drawer-source-path, .vault-card-meta code, .review-resource-id) {
-  max-width: 100% !important;
-  min-width: 0 !important;
-  overflow-wrap: anywhere !important;
-  word-break: break-word !important;
-  white-space: normal !important;
-  box-sizing: border-box !important;
-}
-
-/* 2. Mọi thanh Tab, Stepper và Timer ở viewport <= 420px */
 @media (max-width: 420px) {
-  :is([role="tablist"], .stepper, .timer, .exam-timer, .stage-pill, .segmented-control, .liquid-glass-stepper, .tabs, .auth-tabs-glass, .mode-switcher-segmented, .segmented-mode-switcher, output[data-testid="mock-server-timer"], .exam-integrity-status) {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-    width: 100% !important;
-  }
 
-  :is([role="tablist"], .stepper, .timer, .exam-timer, .stage-pill, .segmented-control, .liquid-glass-stepper, .tabs, .auth-tabs-glass, .mode-switcher-segmented, .segmented-mode-switcher) > :is([role="tab"], button, .stepper-step-pill, .skill-step-pill, a, span) {
-    min-width: 0 !important;
-    flex: 1 1 auto !important;
-    white-space: normal !important;
-    text-align: center !important;
-    word-break: break-word !important;
-    box-sizing: border-box !important;
-  }
-
-  :is([role="tab"]) {
+:is([role="tab"]) {
     min-width: 0 !important;
     max-width: 100% !important;
     white-space: normal !important;
@@ -3585,9 +3031,6 @@ details[open] .toggle-chevron {
   }
 }
 
-/* ==========================================================================
-   QUEUE-77: Explicit Dark Mode Dropdown & Contrast Enforcement
-   ========================================================================== */
 :root[data-theme="dark"] {
   color-scheme: dark;
 }
@@ -3671,9 +3114,6 @@ details[open] .toggle-chevron {
   color-scheme: light;
 }
 
-/* ==========================================================================
-   QUEUE-77: Perfect Circular Buttons (36px x 36px) & Theme Segment Resiliency
-   ========================================================================== */
 .theme-picker-segmented {
   display: inline-flex !important;
   align-items: center !important;
@@ -3717,9 +3157,6 @@ details[open] .toggle-chevron {
   pointer-events: none !important;
 }
 
-/* ==========================================================================
-   QUEUE-77: Dialogue Presentation & Speaker Badge/Chip
-   ========================================================================== */
 .dialogue-turn-row {
   display: flex !important;
   align-items: baseline !important;
@@ -3767,9 +3204,6 @@ details[open] .toggle-chevron {
   width: 100% !important;
 }
 
-/* ==========================================================================
-   QUEUE-79: SIDEBAR SLIDE SHOW/HIDE & WORKSPACE FLUID EXPANSION
-   ========================================================================== */
 .sidebar-header-row {
   display: flex !important;
   align-items: center !important;
@@ -3820,7 +3254,6 @@ details[open] .toggle-chevron {
   will-change: margin-left, width;
 }
 
-/* Sidebar Open State */
 .app-shell[data-sidebar="open"] .sidebar {
   width: 242px !important;
   transform: translateX(0) !important;
@@ -3828,7 +3261,6 @@ details[open] .toggle-chevron {
   pointer-events: auto !important;
 }
 
-/* Sidebar Closed State: Trượt êm sang trái, width 0, workspace mở rộng toàn màn hình */
 .app-shell[data-sidebar="closed"] .sidebar {
   transform: translateX(-100%) !important;
   width: 0 !important;
@@ -3856,22 +3288,16 @@ details[open] .toggle-chevron {
   }
 }
 
-/* ==========================================================================
-   QUEUE-79: MULTI-TURN AI CHATBOX & MESSENGER-GRADE UI
-   ========================================================================== */
 .assistant-panel {
   position: fixed !important;
   right: max(22px, env(safe-area-inset-right)) !important;
-  bottom: 92px !important;
   width: min(420px, calc(100vw - 24px)) !important;
-  max-height: min(640px, calc(100dvh - 110px)) !important;
   background: var(--surface) !important;
   -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
   backdrop-filter: blur(24px) saturate(180%) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-xl, 20px) !important;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(255, 255, 255, 0.06) !important;
-  z-index: 61 !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
@@ -3965,7 +3391,6 @@ details[open] .toggle-chevron {
   color: var(--text) !important;
 }
 
-/* Chat Messages Viewport */
 .chat-messages-viewport {
   height: 380px !important;
   max-height: 55vh !important;
@@ -3989,7 +3414,6 @@ details[open] .toggle-chevron {
   margin: 0 !important;
 }
 
-/* Bong bóng User: căn phải, Amber Gradient, bo góc 16px 16px 4px 16px */
 .chat-bubble-user-wrap {
   display: flex;
   justify-content: flex-end;
@@ -4012,7 +3436,6 @@ details[open] .toggle-chevron {
   word-break: break-word !important;
 }
 
-/* Bong bóng AI: Căn trái, kèm avatar 28x28px, Liquid Glass, bo góc 16px 16px 16px 4px */
 .chat-bubble-assistant-wrap {
   display: flex;
   align-items: flex-start;
@@ -4079,7 +3502,6 @@ details[open] .toggle-chevron {
   word-break: break-word !important;
 }
 
-/* Typing Indicator Wave */
 @keyframes typingWave {
   0%, 60%, 100% {
     transform: translateY(0);
@@ -4123,7 +3545,6 @@ details[open] .toggle-chevron {
   font-style: italic;
 }
 
-/* Bottom Dock, Chips, Form */
 .chat-bottom-dock {
   display: flex;
   flex-direction: column;
@@ -4133,11 +3554,8 @@ details[open] .toggle-chevron {
 }
 
 .chat-prompt-chips {
-  display: flex;
   align-items: center;
-  gap: 6px;
   padding: 8px 14px;
-  overflow-x: auto;
   scrollbar-width: none;
 }
 
@@ -4146,7 +3564,6 @@ details[open] .toggle-chevron {
 }
 
 .chat-prompt-chip {
-  white-space: nowrap !important;
   font-size: 11.5px !important;
   padding: 4px 10px !important;
   border-radius: 14px !important;
@@ -4263,61 +3680,11 @@ details[open] .toggle-chevron {
   color: var(--text) !important;
 }
 
-
-/* ==========================================================================
-   QUEUE-82: DECLUTTERED BENTO GRID UI & 320PX-1440PX ADAPTIVE DENSITY
-   - 2-Column Bento Grid on 1440px / Desktop reduces card vertical height ~40%
-   - Compact Glass Cards on 320px / Mobile eliminates vertical scroll fatigue
-   - 100% DOM Selector Parity & Immediate Interactive State
-   - Cinematic Inspector Hit Target coordinate stability
-   ========================================================================== */
-
-/* 1. DirectActionDeck Bento Grid */
 .direct-action-deck.decluttered-deck {
   width: 100%;
   box-sizing: border-box;
 }
 
-.deck-bento-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
-}
-
-.deck-bento-col-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.deck-bento-col-content {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-@media (min-width: 1024px) {
-  .deck-bento-grid {
-    display: grid;
-    grid-template-columns: minmax(320px, 1fr) minmax(380px, 1.4fr);
-    gap: 24px;
-    align-items: start;
-  }
-
-  .deck-bento-col-controls {
-    border-right: 1px solid rgba(255, 255, 255, 0.12);
-    padding-right: 20px;
-  }
-
-  :root[data-theme="light"] .deck-bento-col-controls {
-    border-right-color: rgba(15, 23, 42, 0.10);
-  }
-}
-
-/* 2. QuickSRSWarmup Bento Grid */
 .quick-srs-warmup.decluttered-srs,
 .quick-srs-widget.decluttered-srs {
   width: 100%;
@@ -4363,12 +3730,7 @@ details[open] .toggle-chevron {
   }
 }
 
-/* 3. Lesson Reading & Vocabulary Bento Grid */
 .lesson-bento-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  width: 100%;
   margin-top: 16px;
 }
 
@@ -4378,7 +3740,6 @@ details[open] .toggle-chevron {
 
 .lesson-bento-grid > .vocabulary {
   min-width: 0;
-  margin-top: 0;
 }
 
 @media (min-width: 1024px) {
@@ -4390,7 +3751,6 @@ details[open] .toggle-chevron {
   }
 }
 
-/* 4. Speaking Phonetic Visualizers Bento Grid */
 .visualizers-bento-grid {
   display: flex;
   flex-direction: column;
@@ -4407,7 +3767,6 @@ details[open] .toggle-chevron {
   }
 }
 
-/* 5. Compact Glass Cards for Viewports <= 480px (320px Mobile Defense) */
 @media (max-width: 480px) {
   :is(.card, .panel, .direct-action-deck, .quick-srs-warmup, .quick-srs-widget, .mistake-clinic-deck, .reading-card, .assessment-reading, .assessment-workspace) {
     padding: 12px 10px !important;
@@ -4419,14 +3778,13 @@ details[open] .toggle-chevron {
     overflow-x: hidden !important;
   }
 
-  .deck-bento-grid,
   .srs-bento-grid,
-  .lesson-bento-grid,
-  .visualizers-bento-grid {
+.lesson-bento-grid,
+.visualizers-bento-grid {
     gap: 10px !important;
   }
 
-  /* Compact header rows */
+  
   .deck-header-row,
   .srs-header-row,
   .explanation-header-bar {
@@ -4434,11 +3792,10 @@ details[open] .toggle-chevron {
     flex-wrap: wrap !important;
   }
 
-  /* Compact Focus & Clinic Pills */
-  .focus-pills-row,
+  
   .deck-actions-row,
-  .srs-mode-tabs,
-  .srs-rating-grid {
+.srs-mode-tabs,
+.srs-rating-grid {
     display: flex !important;
     flex-wrap: wrap !important;
     gap: 6px !important;
@@ -4446,10 +3803,8 @@ details[open] .toggle-chevron {
     min-width: 0 !important;
   }
 
-  .focus-pill,
-  .deck-action-btn,
   .srs-mode-tab,
-  .srs-rate-btn {
+.srs-rate-btn {
     min-height: 44px !important;
     padding: 8px 12px !important;
     font-size: 13px !important;
@@ -4459,29 +3814,22 @@ details[open] .toggle-chevron {
     word-break: break-word !important;
   }
 
-  /* Vocabulary interactive item */
+  
   .vocabulary-item-interactive {
     padding: 10px 12px !important;
     font-size: 13px !important;
   }
 }
 
-/* 6. Cinematic Inspector Hit Target - Mouse Click Coordinate Immunity */
-/* Invariant: NO transforms or transitions on morpheme/hanzi tags so Playwright click coordinates stay exact */
 .sino-vietnamese-tag,
 .sino-vietnamese-tag *,
 .interactive-hanzi-token,
-.interactive-hanzi-token *,
-.morpheme-tag,
-.morpheme-tag * {
+.interactive-hanzi-token * {
   transform: none !important;
   transition: none !important;
   animation: none !important;
 }
 
-/* ==========================================================================
-   WAVE 6: ICON-FIRST RANKINGS, 4-MODE GAME ARENA, MOCK GRID & CLINIC CARDS
-   ========================================================================== */
 .rank-hero-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -4723,7 +4071,6 @@ details[open] .toggle-chevron {
   color: var(--text);
 }
 
-/* Timezone Rules Card & Exam Observation Light/Dark Contrast */
 .timezone-rules-card {
   padding: 12px 14px;
   border-radius: 10px;
@@ -4815,30 +4162,16 @@ details[open] .toggle-chevron {
   border-radius: 8px !important;
 }
 
-/* Light-Mode AA Contrast Overrides for Deck, Assistant & Secondary Actions */
-:root[data-theme="light"] .secondary-hero-cta,
 :root[data-theme="light"] .inline-audio-play-btn {
-  background: var(--accent-soft) !important;
   border-color: var(--accent-border) !important;
-  color: var(--accent-text) !important;
 }
-:root[data-theme="light"] .secondary-hero-cta:hover,
-:root[data-theme="light"] .inline-audio-play-btn:hover {
-  background: var(--accent) !important;
-  border-color: var(--accent) !important;
-  color: var(--on-ink) !important;
-}
-:root[data-theme="light"] .deck-goal-banner {
-  color: #1D4ED8 !important;
-}
+
 :root[data-theme="light"] .vocab-chip {
   background: #F8FAFC !important;
   border-color: rgba(10, 17, 36, 0.14) !important;
   color: #0A1124 !important;
 }
-:root[data-theme="light"] .vocab-pinyin {
-  color: #1D4ED8 !important;
-}
+
 :root[data-theme="light"] .quick-settings-btn,
 :root[data-theme="light"] .preferences-pill-btn {
   background: #F1F5F9 !important;
@@ -4885,5 +4218,4 @@ details[open] > .clean-details-summary .details-chevron {
     align-self: start;
   }
 }
-
 

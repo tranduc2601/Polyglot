@@ -67,6 +67,13 @@ export function AccessibleModal({
     }
 
     const handleKeyDown = (e: KeyboardEvent) => {
+      const assistant = document.getElementById("lesson-assistant");
+      if (
+        assistant &&
+        (e.key === "Escape" || assistant.contains(e.target as Node))
+      ) {
+        return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         onCloseRef.current();

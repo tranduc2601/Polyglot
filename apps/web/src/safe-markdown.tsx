@@ -19,19 +19,35 @@ const TableIcon = ({ size = 14, color, className }: IconProps) => <AppIcon name=
 const CodeIcon = ({ size = 12, color, className }: IconProps) => <AppIcon name="code" size={size} color={color} className={className} />;
 const LightbulbIcon = ({ size = 16, color, className }: IconProps) => <AppIcon name="lightbulb" size={size} color={color} className={className} />;
 
-/**
- * Hardened URL validator:
- * 1. Strictly blocks dangerous schemes: javascript:, data:, vbscript:, file:, blob:.
- * 2. Blocks protocol-relative URLs (//) and backslash evasions (/\\) to stop open redirect/phishing.
- * 3. Only allows safe http:, https:, mailto:, #, or single-slash relative paths (/path).
- */
+const CONTROL_CHAR_RE = /[\u0000-\u001F\u007F-\u009F]/;
+const CONTROL_AND_WS_RE = /[\u0000-\u001F\u007F-\u009F\s]/g;
+const SAFE_REL_CHAR_RE = /^[a-zA-Z0-9_.~?#-]$/;
+const TABLE_SEP_RE = /^:?-+:?$/;
+const PROV_PREFIX_RE = /^\[?PROVENANCE:\s*/i;
+const PROV_SUFFIX_RE = /\]$/;
+const ALERT_HEADER_RE = /^>\s*\[!(NOTE|WARNING|TIP|IMPORTANT|CAUTION)\]/i;
+const QUOTE_PREFIX_RE = /^>\s*/;
+const HEADING_RE = /^(#{1,6})\s+(.*)$/;
+const HR_RE = /^(\*{3,}|-{3,}|_{3,})$/;
+const UL_RE = /^[-*+]\s+/;
+const OL_RE = /^\d+\.\s+/;
+const TASK_UNCHECKED_RE = /^\[ \]\s+/;
+const TASK_CHECKED_RE = /^\[x\]\s+/i;
+const VOCAB_ITEM_RE = /^\*\*([^*]+)\*\*(\s*\([^)]+\))?\s*:\s*(.*)$/;
+const MATH_DELIM = <span className="math-delimiter">$</span>;
+const VOCAB_DOT = <span className="pill-dot dot-crimson" aria-hidden="true" />;
+const ALIGN_STYLES = {
+  left: { textAlign: "left" as const },
+  center: { textAlign: "center" as const },
+  right: { textAlign: "right" as const },
+};
+
 export function isSafeUrl(rawUrl: string): boolean {
   if (!rawUrl || typeof rawUrl !== "string") return false;
-  // Strip null bytes and control characters
-  const sanitized = rawUrl.trim().replace(/[\u0000-\u001F\u007F-\u009F\s]/g, "");
+  if (CONTROL_CHAR_RE.test(rawUrl)) return false;
+  const sanitized = rawUrl.trim().replace(CONTROL_AND_WS_RE, "");
   const lower = sanitized.toLowerCase();
 
-  // Block dangerous schemes
   if (
     lower.startsWith("javascript:") ||
     lower.startsWith("data:") ||
@@ -42,12 +58,10 @@ export function isSafeUrl(rawUrl: string): boolean {
     return false;
   }
 
-  // BLOCK PROTOCOL-RELATIVE & BACKSLASH EVASIONS
   if (lower.startsWith("//") || lower.startsWith("/\\") || lower.startsWith("/\\\\")) {
     return false;
   }
 
-  // Safe allowlist: http://, https://, mailto:, anchor #, or safe single-slash relative path
   if (
     lower.startsWith("http://") ||
     lower.startsWith("https://") ||
@@ -57,127 +71,200 @@ export function isSafeUrl(rawUrl: string): boolean {
     return true;
   }
 
-  // Safe relative paths: must start with / followed by alphanumeric or safe path char, NOT / or \
   if (lower.startsWith("/") && lower.length > 1) {
-    const nextChar = lower[1];
-    return nextChar !== "/" && nextChar !== "\\" && /^[a-zA-Z0-9_.~?#-]/.test(nextChar!);
+    const nextChar = lower[1]!;
+    return nextChar !== "/" && nextChar !== "\\" && SAFE_REL_CHAR_RE.test(nextChar);
   }
 
   return lower === "/";
 }
 
-/**
- * Parses inline Markdown tokens safely into React nodes.
- */
 export function parseInlineTokens(text: string): ReactNode[] {
   if (!text) return [];
+  const len = text.length;
+
+  let firstSpecial = -1;
+  for (let i = 0; i < len; i++) {
+    const c = text.charCodeAt(i);
+    if (c === 96 || c === 36 || c === 42 || c === 126 || c === 91) {
+      firstSpecial = i;
+      break;
+    }
+  }
+  if (firstSpecial === -1) return [text];
 
   const tokens: ReactNode[] = [];
   let keyIndex = 0;
-
-  // Pattern: code, math, bold, italic, strike, link
-  const pattern =
-    /(`([^`]+)`)|(\$([^$\n]+)\$)|(\*\*([^*]+)\*\*)|(\*([^*]+)\*)|(~~([^~]+)~~)|(\[([^\]]+)\]\(([^)]+)\))/g;
-
   let lastIndex = 0;
-  let match: RegExpExecArray | null;
+  let i = firstSpecial;
+  let noMoreTick = false;
+  let noMoreDollar = false;
+  let noMoreStar = false;
+  let noMoreTilde = false;
+  let nextNewline = -2;
+  let nextCloseBracket = -2;
+  let nextCloseParen = -2;
 
-  while ((match = pattern.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      tokens.push(text.slice(lastIndex, match.index));
-    }
+  while (i < len) {
+    const c = text.charCodeAt(i);
 
-    const [
-      fullMatch,
-      codeFull,
-      codeContent,
-      mathFull,
-      mathContent,
-      boldFull,
-      boldContent,
-      italicFull,
-      italicContent,
-      strikeFull,
-      strikeContent,
-      linkFull,
-      linkLabel,
-      linkUrl,
-    ] = match;
-
-    if (codeFull && codeContent) {
-      tokens.push(
-        <code key={`c-${keyIndex++}`} className="safe-inline-code">
-          {codeContent}
-        </code>,
-      );
-    } else if (mathFull && mathContent) {
-      tokens.push(
-        <span
-          key={`m-${keyIndex++}`}
-          className="safe-math-inline"
-          role="math"
-          aria-label={`Formula: ${mathContent}`}
-        >
-          <span className="math-delimiter">$</span>
-          <span className="math-body">{mathContent}</span>
-          <span className="math-delimiter">$</span>
-        </span>,
-      );
-    } else if (boldFull && boldContent) {
-      tokens.push(
-        <strong key={`b-${keyIndex++}`} className="safe-inline-bold">
-          {boldContent}
-        </strong>,
-      );
-    } else if (italicFull && italicContent) {
-      tokens.push(
-        <em key={`i-${keyIndex++}`} className="safe-inline-italic">
-          {italicContent}
-        </em>,
-      );
-    } else if (strikeFull && strikeContent) {
-      tokens.push(
-        <del key={`s-${keyIndex++}`} className="safe-inline-strike">
-          {strikeContent}
-        </del>,
-      );
-    } else if (linkFull && linkLabel && linkUrl) {
-      if (isSafeUrl(linkUrl)) {
-        const isExternal =
-          linkUrl.startsWith("http://") || linkUrl.startsWith("https://");
-        tokens.push(
-          <a
-            key={`a-${keyIndex++}`}
-            href={linkUrl}
-            className="safe-inline-link"
-            target={isExternal ? "_blank" : undefined}
-            rel={isExternal ? "noopener noreferrer" : undefined}
-          >
-            {linkLabel}
-          </a>,
-        );
-      } else {
-        // Unsafe or blocked scheme -> render muted safe span
-        tokens.push(
-          <span
-            key={`blocked-${keyIndex++}`}
-            className="safe-blocked-link"
-            title="Đường dẫn không an toàn đã bị chặn (Blocked unsafe protocol)"
-          >
-            {linkLabel}
-          </span>,
-        );
+    if (c === 96) {
+      if (!noMoreTick) {
+        const end = text.indexOf("`", i + 1);
+        if (end === -1) {
+          noMoreTick = true;
+        } else if (end > i + 1) {
+          if (i > lastIndex) tokens.push(text.slice(lastIndex, i));
+          tokens.push(
+            <code key={`c-${keyIndex++}`} className="safe-inline-code">
+              {text.slice(i + 1, end)}
+            </code>,
+          );
+          i = end + 1;
+          lastIndex = i;
+          continue;
+        }
+      }
+    } else if (c === 36) {
+      if (!noMoreDollar) {
+        const end = text.indexOf("$", i + 1);
+        if (end === -1) {
+          noMoreDollar = true;
+        } else if (end > i + 1) {
+          if (nextNewline !== -1 && nextNewline <= i) {
+            nextNewline = text.indexOf("\n", i + 1);
+          }
+          if (nextNewline === -1 || nextNewline > end) {
+            if (i > lastIndex) tokens.push(text.slice(lastIndex, i));
+            const mathContent = text.slice(i + 1, end);
+            tokens.push(
+                <span
+                  key={`m-${keyIndex++}`}
+                  className="safe-math-inline"
+                  role="math"
+                  aria-label={`Formula: ${mathContent}`}
+                >
+                  {MATH_DELIM}
+                  <span className="math-body">{mathContent}</span>
+                  {MATH_DELIM}
+                </span>,
+            );
+            i = end + 1;
+            lastIndex = i;
+            continue;
+          }
+        }
+      }
+    } else if (c === 42) {
+      if (!noMoreStar) {
+        if (i + 1 < len && text.charCodeAt(i + 1) === 42) {
+          const end = text.indexOf("*", i + 2);
+          if (end === -1) {
+            noMoreStar = true;
+          } else if (end > i + 2 && end + 1 < len && text.charCodeAt(end + 1) === 42) {
+            if (i > lastIndex) tokens.push(text.slice(lastIndex, i));
+            tokens.push(
+              <strong key={`b-${keyIndex++}`} className="safe-inline-bold">
+                {text.slice(i + 2, end)}
+              </strong>,
+            );
+            i = end + 2;
+            lastIndex = i;
+            continue;
+          }
+        } else {
+          const end = text.indexOf("*", i + 1);
+          if (end === -1) {
+            noMoreStar = true;
+          } else if (end > i + 1) {
+            if (i > lastIndex) tokens.push(text.slice(lastIndex, i));
+            tokens.push(
+              <em key={`i-${keyIndex++}`} className="safe-inline-italic">
+                {text.slice(i + 1, end)}
+              </em>,
+            );
+            i = end + 1;
+            lastIndex = i;
+            continue;
+          }
+        }
+      }
+    } else if (c === 126) {
+      if (!noMoreTilde && i + 1 < len && text.charCodeAt(i + 1) === 126) {
+        const end = text.indexOf("~", i + 2);
+        if (end === -1) {
+          noMoreTilde = true;
+        } else if (end > i + 2 && end + 1 < len && text.charCodeAt(end + 1) === 126) {
+          if (i > lastIndex) tokens.push(text.slice(lastIndex, i));
+          tokens.push(
+            <del key={`s-${keyIndex++}`} className="safe-inline-strike">
+              {text.slice(i + 2, end)}
+            </del>,
+          );
+          i = end + 2;
+          lastIndex = i;
+          continue;
+        }
+      }
+    } else if (c === 91) {
+      if (nextCloseBracket !== -1 && nextCloseParen !== -1) {
+        if (nextCloseBracket <= i) {
+          nextCloseBracket = text.indexOf("]", i + 1);
+        }
+        const closeBracket = nextCloseBracket;
+        if (
+          closeBracket > i + 1 &&
+          closeBracket + 1 < len &&
+          text.charCodeAt(closeBracket + 1) === 40
+        ) {
+          if (nextCloseParen <= closeBracket + 1) {
+            nextCloseParen = text.indexOf(")", closeBracket + 2);
+          }
+          const closeParen = nextCloseParen;
+          if (closeParen > closeBracket + 2) {
+            if (i > lastIndex) tokens.push(text.slice(lastIndex, i));
+            const linkLabel = text.slice(i + 1, closeBracket);
+            const trimmedUrl = text.slice(closeBracket + 2, closeParen).trim();
+            if (isSafeUrl(trimmedUrl)) {
+              const lowerUrl = trimmedUrl.toLowerCase();
+              const isExternal =
+                lowerUrl.startsWith("http:") || lowerUrl.startsWith("https:");
+              tokens.push(
+                <a
+                  key={`a-${keyIndex++}`}
+                  href={trimmedUrl}
+                  className="safe-inline-link"
+                  target={isExternal ? "_blank" : undefined}
+                  rel={isExternal ? "noopener noreferrer" : undefined}
+                >
+                  {linkLabel}
+                </a>,
+              );
+            } else {
+              tokens.push(
+                <span
+                  key={`blocked-${keyIndex++}`}
+                  className="safe-blocked-link"
+                  title="Đường dẫn không an toàn đã bị chặn (Blocked unsafe protocol)"
+                >
+                  {linkLabel}
+                </span>,
+              );
+            }
+            i = closeParen + 1;
+            lastIndex = i;
+            continue;
+          }
+        }
       }
     }
 
-    lastIndex = match.index + fullMatch.length;
+    i++;
   }
 
-  if (lastIndex < text.length) {
-    tokens.push(text.slice(lastIndex));
-  }
-
-  return tokens.length ? tokens : [text];
+  if (lastIndex === 0) return [text];
+  if (lastIndex < len) tokens.push(text.slice(lastIndex));
+  return tokens;
 }
 
 interface ParsedTable {
@@ -186,53 +273,53 @@ interface ParsedTable {
   rows: string[][];
 }
 
-/**
- * Hardened Table Parser:
- * Normalizes all data rows to have EXACTLY the same number of cells as headers.
- */
+function parseTableRow(line: string): string[] {
+  const raw = line.trim();
+  const withoutEdge = raw.startsWith("|") ? raw.slice(1) : raw;
+  const clean = withoutEdge.endsWith("|") ? withoutEdge.slice(0, -1) : withoutEdge;
+  const cells = clean.split("|");
+  for (let i = 0; i < cells.length; i++) {
+    cells[i] = cells[i]!.trim();
+  }
+  return cells;
+}
+
 function parseMarkdownTable(lines: string[]): ParsedTable | null {
   if (lines.length < 2) return null;
   const line0 = lines[0];
   const line1 = lines[1];
   if (!line0 || !line1) return null;
 
-  const parseRow = (line: string) => {
-    const raw = line.trim();
-    const withoutEdge = raw.startsWith("|") ? raw.slice(1) : raw;
-    const clean = withoutEdge.endsWith("|") ? withoutEdge.slice(0, -1) : withoutEdge;
-    return clean.split("|").map((cell) => cell.trim());
-  };
+  const headers = parseTableRow(line0);
+  const sepRow = parseTableRow(line1);
+  if (headers.length === 0) return null;
 
-  const headers = parseRow(line0);
-  const sepRow = parseRow(line1);
-
-  const isSeparator = sepRow.every((cell) => /^:?-+:?$/.test(cell));
-  if (!isSeparator || headers.length === 0) return null;
+  for (let i = 0; i < sepRow.length; i++) {
+    if (!TABLE_SEP_RE.test(sepRow[i]!)) return null;
+  }
 
   const targetCols = headers.length;
-
-  const alignments: Array<"left" | "center" | "right"> = headers.map((_, idx) => {
+  const alignments: Array<"left" | "center" | "right"> = new Array(targetCols);
+  for (let idx = 0; idx < targetCols; idx++) {
     const cell = sepRow[idx] || "---";
-    const start = cell.startsWith(":");
-    const end = cell.endsWith(":");
-    if (start && end) return "center";
-    if (end) return "right";
-    return "left";
-  });
+    const start = cell.charCodeAt(0) === 58;
+    const end = cell.charCodeAt(cell.length - 1) === 58;
+    alignments[idx] = start && end ? "center" : end ? "right" : "left";
+  }
 
-  // Normalize each row to strictly match targetCols
-  const rawRows = lines.slice(2).map(parseRow);
-  const rows = rawRows.map((row) => {
+  const rowCount = lines.length - 2;
+  const rows: string[][] = new Array(rowCount);
+  for (let r = 0; r < rowCount; r++) {
+    const row = parseTableRow(lines[r + 2]!);
     if (row.length < targetCols) {
-      // Pad missing cells with empty strings
-      return [...row, ...Array(targetCols - row.length).fill("")];
+      while (row.length < targetCols) row.push("");
+      rows[r] = row;
+    } else if (row.length > targetCols) {
+      rows[r] = row.slice(0, targetCols);
+    } else {
+      rows[r] = row;
     }
-    if (row.length > targetCols) {
-      // Truncate overflow cells to preserve table grid alignment
-      return row.slice(0, targetCols);
-    }
-    return row;
-  });
+  }
 
   return { headers, alignments, rows };
 }
@@ -249,6 +336,23 @@ const tableHeaderCopy: Record<string, string> = {
   zh: "专业数据与对照表",
 };
 
+function splitLinesFast(content: string): string[] {
+  const lines: string[] = [];
+  const len = content.length;
+  let pos = 0;
+  while (pos <= len) {
+    const nl = content.indexOf("\n", pos);
+    if (nl === -1) {
+      lines.push(content.slice(pos));
+      break;
+    }
+    const lineEnd = nl > pos && content.charCodeAt(nl - 1) === 13 ? nl - 1 : nl;
+    lines.push(content.slice(pos, lineEnd));
+    pos = nl + 1;
+  }
+  return lines;
+}
+
 export function SafeMarkdown({
   content,
   className = "",
@@ -261,11 +365,12 @@ export function SafeMarkdown({
   if (!content) return null;
 
   const elements: ReactNode[] = [];
-  const lines = content.replace(/\r\n/g, "\n").split("\n");
+  const lines = splitLinesFast(content);
+  const lineCount = lines.length;
   let i = 0;
   let blockKey = 0;
 
-  while (i < lines.length) {
+  while (i < lineCount) {
     const line = lines[i];
     if (line === undefined) {
       i++;
@@ -273,24 +378,24 @@ export function SafeMarkdown({
     }
     const trimmed = line.trim();
 
-    // 1. Empty line
     if (!trimmed) {
       i++;
       continue;
     }
 
-    // 2. Fenced Code Block
-    if (trimmed.startsWith("```")) {
+    const c0 = trimmed.charCodeAt(0);
+
+    if (c0 === 96 && trimmed.startsWith("```")) {
       const lang = trimmed.slice(3).trim();
       const codeLines: string[] = [];
       i++;
-      while (i < lines.length) {
+      while (i < lineCount) {
         const cur = lines[i];
         if (cur === undefined || cur.trim().startsWith("```")) break;
         codeLines.push(cur);
         i++;
       }
-      if (i < lines.length) i++;
+      if (i < lineCount) i++;
       elements.push(
         <div key={`code-${blockKey++}`} className="safe-code-block-wrapper">
           {lang && (
@@ -307,21 +412,20 @@ export function SafeMarkdown({
       continue;
     }
 
-    // 3. Block Math ($$ ... $$)
-    if (trimmed.startsWith("$$")) {
+    if (c0 === 36 && trimmed.startsWith("$$")) {
       const mathLines: string[] = [];
       if (trimmed.endsWith("$$") && trimmed.length > 2) {
         mathLines.push(trimmed.slice(2, -2).trim());
         i++;
       } else {
         i++;
-        while (i < lines.length) {
+        while (i < lineCount) {
           const cur = lines[i];
           if (cur === undefined || cur.trim().endsWith("$$")) break;
           mathLines.push(cur);
           i++;
         }
-        if (i < lines.length) i++;
+        if (i < lineCount) i++;
       }
       elements.push(
         <div key={`math-block-${blockKey++}`} className="safe-math-block" role="math">
@@ -331,13 +435,12 @@ export function SafeMarkdown({
       continue;
     }
 
-    // 4. Provenance Banner
     if (
-      trimmed.startsWith("[PROVENANCE:") ||
-      trimmed.startsWith("PROVENANCE:") ||
-      trimmed.includes("[PROVENANCE: AI-SYNTHESIZED]")
+      (c0 === 91 && trimmed.startsWith("[PROVENANCE:")) ||
+      (c0 === 80 && trimmed.startsWith("PROVENANCE:")) ||
+      trimmed.indexOf("[PROVENANCE: AI-SYNTHESIZED]") !== -1
     ) {
-      const details = trimmed.replace(/^\[?PROVENANCE:\s*/i, "").replace(/\]$/, "");
+      const details = trimmed.replace(PROV_PREFIX_RE, "").replace(PROV_SUFFIX_RE, "");
       elements.push(
         <div key={`prov-${blockKey++}`} className="safe-provenance-banner" role="note">
           <ShieldCheck size={15} color="#F43F5E" weight="fill" />
@@ -351,59 +454,61 @@ export function SafeMarkdown({
       continue;
     }
 
-    // 5. GitHub Alert Syntax
-    if (trimmed.startsWith("> [!")) {
-      const alertTypeMatch = trimmed.match(/^>\s*\[!(NOTE|WARNING|TIP|IMPORTANT|CAUTION)\]/i);
-      if (alertTypeMatch && alertTypeMatch[1]) {
-        const alertType = alertTypeMatch[1].toUpperCase();
-        const alertLines: string[] = [];
-        i++;
-        while (i < lines.length) {
-          const cur = lines[i];
-          if (cur === undefined || !cur.trim().startsWith(">")) break;
-          alertLines.push(cur.trim().replace(/^>\s*/, ""));
+    if (c0 === 62) {
+      if (trimmed.startsWith("> [!")) {
+        const alertTypeMatch = trimmed.match(ALERT_HEADER_RE);
+        if (alertTypeMatch && alertTypeMatch[1]) {
+          const alertType = alertTypeMatch[1].toUpperCase();
+          const alertLines: string[] = [];
           i++;
+          while (i < lineCount) {
+            const cur = lines[i];
+            if (cur === undefined) break;
+            const curTrim = cur.trim();
+            if (curTrim.charCodeAt(0) !== 62) break;
+            alertLines.push(curTrim.replace(QUOTE_PREFIX_RE, ""));
+            i++;
+          }
+          let alertColor = "#38BDF8";
+          let AlertIcon = InfoIcon;
+          if (alertType === "WARNING" || alertType === "CAUTION") {
+            alertColor = "#F43F5E";
+            AlertIcon = WarningCircleIcon;
+          } else if (alertType === "TIP") {
+            alertColor = "#10B981";
+            AlertIcon = LightbulbIcon;
+          } else if (alertType === "IMPORTANT") {
+            alertColor = "#EF4444";
+            AlertIcon = WarningCircleIcon;
+          }
+          elements.push(
+            <div
+              key={`alert-${blockKey++}`}
+              className={`safe-alert-box alert-${alertType.toLowerCase()}`}
+              style={{ borderColor: `${alertColor}44` }}
+            >
+              <div className="safe-alert-header" style={{ color: alertColor }}>
+                <AlertIcon size={16} weight="fill" />
+                <strong>{alertType}</strong>
+              </div>
+              <div className="safe-alert-body">
+                {alertLines.map((al, idx) => (
+                  <p key={idx}>{parseInlineTokens(al)}</p>
+                ))}
+              </div>
+            </div>,
+          );
+          continue;
         }
-        let alertColor = "#38BDF8";
-        let AlertIcon = InfoIcon;
-        if (alertType === "WARNING" || alertType === "CAUTION") {
-          alertColor = "#F43F5E";
-          AlertIcon = WarningCircleIcon;
-        } else if (alertType === "TIP") {
-          alertColor = "#10B981";
-          AlertIcon = LightbulbIcon;
-        } else if (alertType === "IMPORTANT") {
-          alertColor = "#EF4444";
-          AlertIcon = WarningCircleIcon;
-        }
-        elements.push(
-          <div
-            key={`alert-${blockKey++}`}
-            className={`safe-alert-box alert-${alertType.toLowerCase()}`}
-            style={{ borderColor: `${alertColor}44` }}
-          >
-            <div className="safe-alert-header" style={{ color: alertColor }}>
-              <AlertIcon size={16} weight="fill" />
-              <strong>{alertType}</strong>
-            </div>
-            <div className="safe-alert-body">
-              {alertLines.map((al, idx) => (
-                <p key={idx}>{parseInlineTokens(al)}</p>
-              ))}
-            </div>
-          </div>,
-        );
-        continue;
       }
-    }
 
-    // 6. Standard Blockquote
-    if (trimmed.startsWith(">")) {
       const quoteLines: string[] = [];
-      while (i < lines.length) {
+      while (i < lineCount) {
         const cur = lines[i];
-        if (cur === undefined || !cur.trim().startsWith(">")) break;
-        quoteLines.push(cur.trim().replace(/^>\s*/, ""));
+        if (cur === undefined) break;
+        const curTrim = cur.trim();
+        if (curTrim.charCodeAt(0) !== 62) break;
+        quoteLines.push(curTrim.replace(QUOTE_PREFIX_RE, ""));
         i++;
       }
       elements.push(
@@ -416,124 +521,122 @@ export function SafeMarkdown({
       continue;
     }
 
-    // 7. Markdown Table
-    const nextLine = lines[i + 1];
-    if (trimmed.startsWith("|") && nextLine !== undefined && nextLine.trim().startsWith("|")) {
-      const tableLines: string[] = [];
-      while (i < lines.length) {
-        const cur = lines[i];
-        if (cur === undefined || !cur.trim().startsWith("|")) break;
-        tableLines.push(cur);
-        i++;
-      }
-      const parsedTable = parseMarkdownTable(tableLines);
-      if (parsedTable) {
-        elements.push(
-          <div key={`table-${blockKey++}`} className="safe-table-container">
-            <div className="safe-table-header-pill">
-              <TableIcon size={14} weight="bold" />
-              <span>{tableHeaderCopy[locale] || tableHeaderCopy.vi}</span>
-            </div>
-            <table className="safe-markdown-table">
-              <thead>
-                <tr>
-                  {parsedTable.headers.map((h, hIdx) => (
-                    <th
-                      key={hIdx}
-                      style={{ textAlign: parsedTable.alignments[hIdx] || "left" }}
-                    >
-                      {parseInlineTokens(h)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {parsedTable.rows.map((row, rIdx) => (
-                  <tr key={rIdx}>
-                    {row.map((cell, cIdx) => (
-                      <td
-                        key={cIdx}
-                        style={{ textAlign: parsedTable.alignments[cIdx] || "left" }}
+    if (c0 === 124) {
+      const nextLine = lines[i + 1];
+      if (nextLine !== undefined && nextLine.trim().charCodeAt(0) === 124) {
+        const tableLines: string[] = [];
+        while (i < lineCount) {
+          const cur = lines[i];
+          if (cur === undefined || cur.trim().charCodeAt(0) !== 124) break;
+          tableLines.push(cur);
+          i++;
+        }
+        const parsedTable = parseMarkdownTable(tableLines);
+        if (parsedTable) {
+          elements.push(
+            <div key={`table-${blockKey++}`} className="safe-table-container">
+              <div className="safe-table-header-pill">
+                <TableIcon size={14} weight="bold" />
+                <span>{tableHeaderCopy[locale] || tableHeaderCopy.vi}</span>
+              </div>
+              <table className="safe-markdown-table">
+                <thead>
+                  <tr>
+                    {parsedTable.headers.map((h, hIdx) => (
+                      <th
+                        key={hIdx}
+                        style={ALIGN_STYLES[parsedTable.alignments[hIdx] || "left"]}
                       >
-                        {parseInlineTokens(cell)}
-                      </td>
+                        {parseInlineTokens(h)}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>,
-        );
+                </thead>
+                <tbody>
+                  {parsedTable.rows.map((row, rIdx) => (
+                    <tr key={rIdx}>
+                      {row.map((cell, cIdx) => (
+                        <td
+                          key={cIdx}
+                          style={ALIGN_STYLES[parsedTable.alignments[cIdx] || "left"]}
+                        >
+                          {parseInlineTokens(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>,
+          );
+          continue;
+        }
+      }
+    }
+
+    if (c0 === 35) {
+      const headingMatch = trimmed.match(HEADING_RE);
+      if (headingMatch && headingMatch[1] && headingMatch[2] !== undefined) {
+        const level = headingMatch[1].length;
+        const inline = parseInlineTokens(headingMatch[2]);
+        if (level === 1) {
+          elements.push(<h1 key={`h1-${blockKey++}`} className="safe-h1">{inline}</h1>);
+        } else if (level === 2) {
+          elements.push(<h2 key={`h2-${blockKey++}`} className="safe-h2">{inline}</h2>);
+        } else if (level === 3) {
+          elements.push(<h3 key={`h3-${blockKey++}`} className="safe-h3">{inline}</h3>);
+        } else if (level === 4) {
+          elements.push(<h4 key={`h4-${blockKey++}`} className="safe-h4">{inline}</h4>);
+        } else if (level === 5) {
+          elements.push(<h5 key={`h5-${blockKey++}`} className="safe-h5">{inline}</h5>);
+        } else {
+          elements.push(<h6 key={`h6-${blockKey++}`} className="safe-h6">{inline}</h6>);
+        }
+        i++;
         continue;
       }
     }
 
-    // 8. Headings
-    const headingMatch = trimmed.match(/^(#{1,6})\s+(.*)$/);
-    if (headingMatch && headingMatch[1] && headingMatch[2] !== undefined) {
-      const level = headingMatch[1].length;
-      const text = headingMatch[2];
-      const inline = parseInlineTokens(text);
-      if (level === 1) {
-        elements.push(<h1 key={`h1-${blockKey++}`} className="safe-h1">{inline}</h1>);
-      } else if (level === 2) {
-        elements.push(<h2 key={`h2-${blockKey++}`} className="safe-h2">{inline}</h2>);
-      } else if (level === 3) {
-        elements.push(<h3 key={`h3-${blockKey++}`} className="safe-h3">{inline}</h3>);
-      } else if (level === 4) {
-        elements.push(<h4 key={`h4-${blockKey++}`} className="safe-h4">{inline}</h4>);
-      } else if (level === 5) {
-        elements.push(<h5 key={`h5-${blockKey++}`} className="safe-h5">{inline}</h5>);
-      } else {
-        elements.push(<h6 key={`h6-${blockKey++}`} className="safe-h6">{inline}</h6>);
-      }
-      i++;
-      continue;
-    }
-
-    // 9. Horizontal Rule
-    if (/^(\*{3,}|-{3,}|_{3,})$/.test(trimmed)) {
+    if ((c0 === 42 || c0 === 45 || c0 === 95) && HR_RE.test(trimmed)) {
       elements.push(<hr key={`hr-${blockKey++}`} className="safe-markdown-hr" />);
       i++;
       continue;
     }
 
-    // 10. Lists
-    const isUnordered = /^[-*+]\s+/.test(trimmed);
-    const isOrdered = /^\d+\.\s+/.test(trimmed);
+    const isUnordered = (c0 === 45 || c0 === 42 || c0 === 43) && UL_RE.test(trimmed);
+    const isOrdered = !isUnordered && c0 >= 48 && c0 <= 57 && OL_RE.test(trimmed);
 
     if (isUnordered || isOrdered) {
       const listItems: { text: string; isTask?: boolean; checked?: boolean }[] = [];
-      const listType = isOrdered ? "ol" : "ul";
+      const itemPrefixRe = isOrdered ? OL_RE : UL_RE;
 
-      while (i < lines.length) {
+      while (i < lineCount) {
         const cur = lines[i];
         if (cur === undefined) break;
         const curTrim = cur.trim();
-        const matchesCurrent = isOrdered
-          ? /^\d+\.\s+/.test(curTrim)
-          : /^[-*+]\s+/.test(curTrim);
-        if (!matchesCurrent) break;
+        if (!itemPrefixRe.test(curTrim)) break;
 
-        let rawItem = curTrim.replace(isOrdered ? /^\d+\.\s+/ : /^[-*+]\s+/, "");
+        let rawItem = curTrim.replace(itemPrefixRe, "");
         let isTask = false;
         let checked = false;
 
-        if (/^\[ \]\s+/.test(rawItem)) {
-          isTask = true;
-          checked = false;
-          rawItem = rawItem.replace(/^\[ \]\s+/, "");
-        } else if (/^\[x\]\s+/i.test(rawItem)) {
-          isTask = true;
-          checked = true;
-          rawItem = rawItem.replace(/^\[x\]\s+/i, "");
+        if (rawItem.charCodeAt(0) === 91) {
+          if (TASK_UNCHECKED_RE.test(rawItem)) {
+            isTask = true;
+            checked = false;
+            rawItem = rawItem.replace(TASK_UNCHECKED_RE, "");
+          } else if (TASK_CHECKED_RE.test(rawItem)) {
+            isTask = true;
+            checked = true;
+            rawItem = rawItem.replace(TASK_CHECKED_RE, "");
+          }
         }
 
         listItems.push({ text: rawItem, isTask, checked });
         i++;
       }
 
-      if (listType === "ol") {
+      if (isOrdered) {
         elements.push(
           <ol key={`ol-${blockKey++}`} className="safe-markdown-ol">
             {listItems.map((item, idx) => (
@@ -545,11 +648,12 @@ export function SafeMarkdown({
         elements.push(
           <ul key={`ul-${blockKey++}`} className="safe-markdown-ul">
             {listItems.map((item, idx) => {
-              const isVocab = /^\*\*([^*]+)\*\*(\s*\([^)]+\))?\s*:\s*(.*)$/.test(item.text);
+              const isVocab =
+                item.text.charCodeAt(0) === 42 && VOCAB_ITEM_RE.test(item.text);
               if (isVocab) {
                 return (
                   <li key={idx} className="safe-vocab-item">
-                    <span className="pill-dot dot-crimson" aria-hidden="true" />
+                    {VOCAB_DOT}
                     <div className="vocab-text-wrapper">{parseInlineTokens(item.text)}</div>
                   </li>
                 );
@@ -575,7 +679,6 @@ export function SafeMarkdown({
       continue;
     }
 
-    // 11. Standard Paragraph
     elements.push(
       <p key={`p-${blockKey++}`} className="safe-markdown-paragraph">
         {parseInlineTokens(trimmed)}
@@ -586,3 +689,5 @@ export function SafeMarkdown({
 
   return <div className={`safe-markdown-viewport ${className}`}>{elements}</div>;
 }
+
+export const MemoSafeMarkdown = React.memo(SafeMarkdown);

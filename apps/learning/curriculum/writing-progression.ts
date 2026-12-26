@@ -1,4 +1,4 @@
-import type { ContentLesson } from "../content.js";
+import type { ContentLesson } from "../content-types.js";
 import type {
   LearningUnit,
   WritingTier,
@@ -47,7 +47,7 @@ export function writingTask(
   id: string,
   tier: Exclude<WritingTier, "paragraph">,
   model: string,
-  language: "en" | "zh",
+  language: "en" | "zh" | "vi",
 ): Task {
   return {
     id,

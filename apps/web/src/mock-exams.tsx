@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { FolderOpen } from "./shell/phosphor-types.js";
 import { useApp } from "./context.js";
+import { AccessibleModal } from "./accessible-modal.js";
 import { Alert, PageHeader } from "./ui.js";
-import { SafeMarkdown } from "./safe-markdown.js";
+import { SafeMarkdown, parseInlineTokens } from "./safe-markdown.js";
 import {
   listMockExams,
   listMockAttempts,
@@ -243,12 +245,33 @@ export function MockExamCatalog({
   }
   return (
     <div className="mock-exam-catalog" style={stack}>
-      <PageHeader title={c.title} description={c.intro} eyebrow={c.practice}>
-        <button onClick={() => go("library")} style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-          <AppIcon name="book-open" tone="sapphire" size={15} />
+      <header
+        className="page-heading"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          flexWrap: "wrap",
+          gap: "16px 24px",
+          paddingBottom: "4px",
+        }}
+      >
+        <div style={{ display: "grid", gap: "6px", maxWidth: "62ch", minWidth: 0 }}>
+          <h1 style={{ margin: 0 }}>{c.title}</h1>
+          <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>
+            {c.intro}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="mock-library-btn"
+          style={{ alignSelf: "center" }}
+          onClick={() => go("library")}
+        >
+          <FolderOpen size={16} weight="bold" aria-hidden="true" />
           <span>{c.librarySource}</span>
         </button>
-      </PageHeader>
+      </header>
       {sourcePath && (
         <p style={{ overflowWrap: "anywhere" }}>
           {c.source}: {sourcePath}
@@ -428,6 +451,9 @@ export function MockExamWorkspace({ id }: { id: string }) {
     result = attempt?.result;
   const [legacyRubric, setLegacyRubric] = useState<MockRubricFeedback[] | null>(null);
   const [rubricError, setRubricError] = useState<Error | null>(null);
+  const [flaggedIds, setFlaggedIds] = useState<Set<string>>(() => new Set());
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
+  const [incorrectOnly, setIncorrectOnly] = useState(false);
   useEffect(() => {
     setLegacyRubric(null);
     setRubricError(null);
@@ -439,15 +465,39 @@ export function MockExamWorkspace({ id }: { id: string }) {
     return () => controller.abort();
   }, [id, result]);
   useEffect(() => {
-    setExamMode?.(Boolean(attempt && !result));
+    const active = Boolean(attempt && !result);
+    setExamMode?.(
+      active,
+      active && attempt ? { attemptId: attempt.id, attemptKind: "mock" } : undefined,
+    );
     return () => setExamMode?.(false);
-  }, [Boolean(attempt && !result), setExamMode]);
+  }, [Boolean(attempt && !result), attempt?.id, setExamMode]);
   const items = attempt
       ? [...attempt.questions, ...attempt.subjectiveTasks]
       : [],
     item = items[index],
     passage = attempt?.passages.find((value) => value.id === item?.passageId);
   const time = `${Math.floor(state.left / 60)}:${String(state.left % 60).padStart(2, "0")}`;
+  const unansweredCount = items.filter((entry) => !String(state.answers[entry.id] ?? "").trim()).length;
+  const isLastItem = items.length === 0 || index >= items.length - 1;
+  const handleSubmitClick = () => {
+    if (!attempt) return;
+    if (attempt.adaptive) {
+      void state.advance();
+    } else if (unansweredCount > 0) {
+      setConfirmSubmitOpen(true);
+    } else {
+      void state.submit();
+    }
+  };
+  const toggleFlag = (itemId: string) => {
+    setFlaggedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  };
   useEffect(()=>setIndex(0),[attempt?.adaptive?.currentStage]);
   return (
     <div className="mock-exam-workspace" style={stack}>
@@ -471,8 +521,25 @@ export function MockExamWorkspace({ id }: { id: string }) {
           <section className="card mock-attempt-toolbar">
             <div className="mock-attempt-meta">
               <strong>
-                {c.clock}: <output data-testid="mock-server-timer">{time}</output>
+                {c.clock}: <output data-testid="mock-server-timer" role="timer" aria-live="off">{time}</output>
               </strong>
+              {state.left > 0 && state.left <= 300 && (
+                <span
+                  data-testid="mock-timer-warning"
+                  className="badge"
+                  style={{
+                    background:
+                      state.left <= 60
+                        ? "color-mix(in srgb, var(--danger) 18%, transparent)"
+                        : "color-mix(in srgb, var(--warning) 18%, transparent)",
+                    color: state.left <= 60 ? "var(--danger)" : "var(--warning)",
+                  }}
+                >
+                  {state.left <= 60
+                    ? locale === "vi" ? "Còn dưới 1 phút!" : locale === "zh" ? "剩余不足1分钟！" : "Under 1 minute left!"
+                    : locale === "vi" ? "Còn dưới 5 phút" : locale === "zh" ? "剩余不足5分钟" : "Under 5 minutes left"}
+                </span>
+              )}
               <p data-testid="mock-save-status" style={{ margin: 0 }}>{c[state.status]}</p>
               {attempt.adaptive && (
                 <p data-testid="mock-adaptive-stage" style={{ margin: 0 }}>
@@ -481,24 +548,69 @@ export function MockExamWorkspace({ id }: { id: string }) {
               )}
               {state.stageMoved && <p role="status" style={{ margin: 0 }}>{c.stageMoved}</p>}
             </div>
-            <div className="mock-attempt-actions">
-              <button
-                type="button"
-                disabled={state.busy || Boolean(state.conflict)}
-                onClick={() => void state.save().catch(() => {})}
-              >
-                {c.save}
-              </button>
-              <button
-                type="button"
-                className="primary"
-                disabled={state.busy || Boolean(state.conflict)}
-                onClick={() => void (attempt.adaptive ? state.advance() : state.submit())}
-              >
-                {attempt.adaptive ? c.completeStage : c.submit}
-              </button>
-            </div>
           </section>
+          <AccessibleModal
+            open={confirmSubmitOpen}
+            label={c.submit}
+            onClose={() => setConfirmSubmitOpen(false)}
+          >
+            <div className="card" data-testid="mock-confirm-submit-modal" style={{ padding: "20px", maxWidth: "420px", display: "grid", gap: "12px" }}>
+              <h3 style={{ margin: 0 }}>{c.submit}</h3>
+              <p style={{ margin: 0 }}>
+                {locale === "vi"
+                  ? `Bạn vẫn còn ${unansweredCount} câu chưa trả lời. Vẫn nộp bài ngay?`
+                  : locale === "zh"
+                    ? `还有 ${unansweredCount} 题未作答，确认现在提交吗？`
+                    : `You still have ${unansweredCount} unanswered item(s). Submit anyway?`}
+              </p>
+              <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                <button type="button" onClick={() => setConfirmSubmitOpen(false)}>
+                  {locale === "vi" ? "Quay lại làm tiếp" : locale === "zh" ? "继续作答" : "Keep working"}
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => {
+                    setConfirmSubmitOpen(false);
+                    void state.submit();
+                  }}
+                >
+                  {c.submit}
+                </button>
+              </div>
+            </div>
+          </AccessibleModal>
+          {items.length > 1 && (
+            <div
+              className="mock-navigator-grid"
+              data-testid="mock-question-navigator"
+              role="group"
+              aria-label={c.questions}
+              style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}
+            >
+              {items.map((entry, idx) => {
+                const answered = Boolean(String(state.answers[entry.id] ?? "").trim());
+                const flagged = flaggedIds.has(entry.id);
+                const isCurrent = idx === index;
+                return (
+                  <button
+                    key={entry.id}
+                    type="button"
+                    className={`mini-pill ${isCurrent ? "active" : ""}`}
+                    aria-current={isCurrent ? "step" : undefined}
+                    onClick={() => setIndex(idx)}
+                    style={{
+                      minWidth: 36,
+                      borderColor: flagged ? "var(--warning)" : answered ? "var(--success)" : undefined,
+                      fontWeight: isCurrent ? 700 : 500,
+                    }}
+                  >
+                    {idx + 1}{flagged ? "⚑" : ""}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {state.conflict && (
             <section className="card" role="alert" style={stack}>
               <p>{c.conflict}</p>
@@ -512,9 +624,22 @@ export function MockExamWorkspace({ id }: { id: string }) {
           )}
           {item && (
             <section className="card" style={stack}>
-              <p>
-                {index + 1} / {items.length}
-              </p>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <p style={{ margin: 0 }}>
+                  {index + 1} / {items.length}
+                </p>
+                <button
+                  type="button"
+                  data-testid="mock-flag-btn"
+                  className={`mini-pill ${flaggedIds.has(item.id) ? "active" : ""}`}
+                  aria-pressed={flaggedIds.has(item.id)}
+                  onClick={() => toggleFlag(item.id)}
+                >
+                  {flaggedIds.has(item.id)
+                    ? locale === "vi" ? "⚑ Đã đánh dấu" : locale === "zh" ? "⚑ 已标记" : "⚑ Flagged"
+                    : locale === "vi" ? "Đánh dấu xem lại" : locale === "zh" ? "标记复查" : "Flag for review"}
+                </button>
+              </div>
               {passage && (
                 <>
                   <h2>
@@ -543,7 +668,7 @@ export function MockExamWorkspace({ id }: { id: string }) {
                     marginBottom: 16,
                   }}
                 >
-                  {item.prompt}
+                  {parseInlineTokens(item.prompt)}
                 </legend>
                 {"assessed" in item && <p>{c.unassessed}</p>}
                 {item.options ? (
@@ -567,7 +692,7 @@ export function MockExamWorkspace({ id }: { id: string }) {
                         style={{ width: "auto", flexShrink: 0 }}
                       />
                       <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
-                        {option.id}. {option.text}
+                        {option.id}. {parseInlineTokens(option.text)}
                       </span>
                     </label>
                   ))
@@ -575,7 +700,7 @@ export function MockExamWorkspace({ id }: { id: string }) {
                   <textarea
                     rows={6}
                     maxLength={8000}
-                    aria-label={item.prompt}
+                    aria-label={item.prompt.replace(/[*`]/g, "")}
                     value={state.answers[item.id] ?? ""}
                     onChange={(event) =>
                       state.edit(item.id, event.target.value)
@@ -591,27 +716,49 @@ export function MockExamWorkspace({ id }: { id: string }) {
             </section>
           )}
           <nav
+            className="mock-attempt-footer-nav"
             aria-label={c.questions}
-            style={{ display: "flex", gap: 12, flexWrap: "wrap" }}
           >
             <button
+              type="button"
+              className="mock-nav-prev"
               disabled={index === 0}
               onClick={() => setIndex((value) => value - 1)}
             >
               {c.previous}
             </button>
             <button
-              disabled={index >= items.length - 1}
-              onClick={() => setIndex((value) => value + 1)}
+              type="button"
+              className="mock-nav-draft"
+              disabled={state.busy || Boolean(state.conflict)}
+              onClick={() => void state.save().catch(() => {})}
             >
-              {c.next}
+              {c.save}
             </button>
+            {isLastItem ? (
+              <button
+                type="button"
+                className="primary mock-nav-submit"
+                disabled={state.busy || Boolean(state.conflict)}
+                onClick={handleSubmitClick}
+              >
+                {attempt.adaptive ? c.completeStage : c.submit}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="mock-nav-next"
+                onClick={() => setIndex((value) => value + 1)}
+              >
+                {c.next}
+              </button>
+            )}
           </nav>
         </>
       )}
       {attempt && result && (
         <section className="mock-exam-result" style={stack}>
-          <section className="card" style={stack}>
+          <section className="card mock-result-summary" style={stack}>
             <h2>{c.answers}</h2>
             <strong>
               {result.score === null
@@ -621,17 +768,37 @@ export function MockExamWorkspace({ id }: { id: string }) {
             <p>
               {result.unassessedTasks} {c.unassessed}
             </p>
-            <button
-              onClick={() =>
-                go("mock-exams/" + encodeURIComponent(attempt.form.sourcePath))
-              }
-            >
-              {c.retake}
-            </button>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <button
+                onClick={() =>
+                  go("mock-exams/" + encodeURIComponent(attempt.form.sourcePath))
+                }
+              >
+                {c.retake}
+              </button>
+              <button
+                type="button"
+                data-testid="mock-open-clinic-btn"
+                className="primary"
+                onClick={() => go("clinic")}
+              >
+                {locale === "vi" ? "Sửa lỗi trong Trạm Khắc Phục" : locale === "zh" ? "前往错题诊所强化" : "Practice in Mistake Clinic"}
+              </button>
+              <button
+                type="button"
+                data-testid="mock-incorrect-only-toggle"
+                className={`mini-pill ${incorrectOnly ? "active" : ""}`}
+                aria-pressed={incorrectOnly}
+                onClick={() => setIncorrectOnly((v) => !v)}
+              >
+                {locale === "vi" ? "Chỉ hiện câu sai" : locale === "zh" ? "仅看错题" : "Incorrect only"}
+              </button>
+            </div>
           </section>
-          {result.questions.map((question) => (
-            <article className="card" key={question.id} style={stack}>
-              <h3>{question.prompt}</h3>
+          <div className="card mock-questions-sheet" style={stack}>
+          {result.questions.filter((q) => !incorrectOnly || q.submittedOption !== q.correctOption).map((question) => (
+            <article className="mock-question-item" key={question.id} style={stack}>
+              <h3>{parseInlineTokens(question.prompt)}</h3>
               <p>
                 {c.yourAnswer}: {question.submittedOption ?? c.notAnswered}
               </p>
@@ -650,7 +817,8 @@ export function MockExamWorkspace({ id }: { id: string }) {
               )}
             </article>
           ))}
-          <details className="card">
+          </div>
+          <details className="card mock-solution-details">
             <summary>{c.completeSource}</summary>
             <SafeMarkdown content={result.solutionMarkdown} locale={locale} />
           </details>

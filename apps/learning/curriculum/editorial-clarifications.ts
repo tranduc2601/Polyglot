@@ -1,4 +1,4 @@
-import type { ContentLesson } from "../content.js";
+import type { ContentLesson } from "../content-types.js";
 
 export function withEditorialClarification(
   lesson: ContentLesson,

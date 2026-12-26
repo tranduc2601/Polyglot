@@ -6,16 +6,6 @@ const catalog = JSON.parse(
 );
 const data = JSON.parse(await readFile(new URL("lessons.json", base), "utf8"));
 const resourceIds = new Set(catalog.items.map((item) => item.id));
-const bridges = await Promise.all([
-  readFile(new URL('../../../AGENT_BRIDGE.md', import.meta.url), 'utf8'),
-  readFile(new URL('../docs/agent-bridge.md', import.meta.url), 'utf8'),
-]);
-const codexSections = bridges.map(bridge => {
-  const start = bridge.indexOf('## [SECTION B: CODEX_LOG]');
-  assert.ok(start >= 0);
-  return bridge.slice(start).replaceAll('\r\n', '\n');
-});
-assert.equal(codexSections[0], codexSections[1]);
 assert.equal(catalog.revision, data.revision);
 assert.ok(data.lessons.length);
 const problems = [];

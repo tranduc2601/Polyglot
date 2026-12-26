@@ -97,8 +97,8 @@
   .sentence-model-card,
   .enrollment-focus-selector
 ) {
-  background: var(--card-solid, var(--surface-elevated)) !important;
-  background-color: var(--surface-elevated) !important;
+  background: var(--card-solid, var(--surface)) !important;
+  background-color: var(--surface) !important;
   color: var(--text) !important;
   border-color: var(--border) !important;
   box-shadow: var(--card-shadow) !important;

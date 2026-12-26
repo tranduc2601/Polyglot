@@ -93,7 +93,7 @@ export function SupplementalLessonsSection({
 
   return (
     <section
-      className={`collapsible-supplemental-section liquid-glass-card ${className ?? ""}`}
+      className={`collapsible-supplemental-section supplemental-flat-section ${className ?? ""}`}
       aria-label={c.supplementalHeading}
     >
       <details

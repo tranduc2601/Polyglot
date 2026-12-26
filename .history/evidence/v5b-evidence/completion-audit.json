@@ -1,0 +1,67 @@
+{
+  "audit_version": "V5B",
+  "status": "VERIFIED_LOCAL",
+  "timestamp": "2026-10-31T12:05:00Z",
+  "mandate": "Zero-Deception & Strict Evidence Traceability",
+  "vault_compilation": {
+    "revision": "c22087be35d308389cdefe3045aedcc734e951b97fbf79f8c2997e09d7b9da60",
+    "sources": 1023,
+    "resources": 19758,
+    "supplemental_lessons": 36,
+    "warnings": 0,
+    "categories": {
+      "core-communication": 6114,
+      "business-finance-law": 41,
+      "tech-ai-semiconductor": 3894,
+      "quantum-deep-science": 3461,
+      "idioms-hanviet-culture": 19,
+      "exam-testbank": 6229
+    }
+  },
+  "testbank_compilation": {
+    "revision": "fd4e3788a2c823ff107a5d82f13c5034c739f89ebf0e7dac0c6d35beacb4c8ce",
+    "sources": 248,
+    "forms": {
+      "total": 4941,
+      "ready": 4941,
+      "partial": 0,
+      "unavailable": 0
+    },
+    "objective_graded_questions": 55826,
+    "unrecognized_sources": 0
+  },
+  "typecheck": {
+    "command": "npm.cmd run typecheck",
+    "exit_code": 0,
+    "root": "clean",
+    "web": "clean"
+  },
+  "test_suite": {
+    "command": "npm.cmd test",
+    "exit_code": 0,
+    "total_tests": 851,
+    "passed": 849,
+    "failed": 0,
+    "skipped": 2,
+    "cancelled": 0,
+    "skipped_tests": [
+      "tests/checkpoint-native-deadline.test.ts (requires external PostgreSQL 18)",
+      "tests/checkpoint-native-row-lock.test.ts (requires external PostgreSQL 18)"
+    ],
+    "duration_ms": 383903.4443
+  },
+  "frontend_build": {
+    "command": "npm.cmd run build",
+    "exit_code": 0,
+    "bundler": "vite v8.3.2",
+    "modules_transformed": 4699,
+    "duration_seconds": 26.12,
+    "free_memory_mb_preflight": 6262.04
+  },
+  "active_external_limitations": [
+    "Human linguistic calibration for AI-synthesized content",
+    "Physical acoustic microphone & environment calibration",
+    "Multi-node external PostgreSQL cluster",
+    "Zero live cloud deployment or external API spend"
+  ]
+}

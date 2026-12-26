@@ -1,5 +1,4 @@
-import { pcm16WavDuration } from "../../packages/runtime/pcm-wav.js";
-import { AppError } from "../../packages/runtime/security.js";
+import { safeFetch } from "../../packages/runtime/ssrf.js";
 import {
   assertLocalOllamaUrl,
   sanitizeTutorPayloadForExternalAi,
@@ -247,6 +246,16 @@ export interface TutorProvider {
       userId?: string;
     },
   ): Promise<string>;
+  answerDetailed?(
+    input: TutorQuestion & {
+      signal?: AbortSignal;
+      userId?: string;
+    },
+  ): Promise<{
+    answer: string;
+    source: "curriculum" | "local_ai" | "remote_ai" | "static_fallback";
+    liveAI: boolean;
+  }>;
 }
 export function openAIProvider(config?: {
   key: string;
@@ -270,14 +279,15 @@ export function openAIProvider(config?: {
       requestSignal.throwIfAborted();
       const data = await readProviderResponse(
         () =>
-          fetch("https://api.openai.com/v1/responses", {
-            method: "POST",
-            signal: requestSignal,
-            redirect: "error",
-            headers: {
-              authorization: `Bearer ${key}`,
-              "content-type": "application/json",
-            },
+          safeFetch(
+            "https://api.openai.com/v1/responses",
+            {
+              method: "POST",
+              signal: requestSignal,
+              headers: {
+                authorization: `Bearer ${key}`,
+                "content-type": "application/json",
+              },
             body: JSON.stringify({
               model,
               store: false,
@@ -296,7 +306,9 @@ export function openAIProvider(config?: {
                 }),
               ),
             }),
-          }),
+            },
+            { allowedHosts: new Set(["api.openai.com"]), timeoutMs: 2500 },
+          ),
         requestSignal,
       );
       const answer = completedResponseText(data);
@@ -305,100 +317,4 @@ export function openAIProvider(config?: {
     },
   };
 }
-export async function assessPronunciation(
-  input: {
-    wav: string;
-    reference: string;
-    locale: string;
-    signal?: AbortSignal;
-  },
-  config?: {
-    key: string;
-    region: string;
-    beforeRequest?: (seconds: number, signal: AbortSignal) => Promise<void>;
-  },
-) {
-  const key = config?.key ?? process.env.AZURE_SPEECH_KEY,
-    region = config?.region ?? process.env.AZURE_SPEECH_REGION;
-  if (!key || !region || !/^[a-z][a-z0-9-]{2,39}$/.test(region))
-    throw new Error("Pronunciation provider not configured");
-  const signal = input.signal
-    ? AbortSignal.any([input.signal, AbortSignal.timeout(3500)])
-    : AbortSignal.timeout(3500);
-  signal.throwIfAborted();
-  let seconds: number;
-  try {
-    if (
-      !["en-US", "zh-CN"].includes(input.locale) ||
-      !input.reference.trim() ||
-      input.reference.length > 16000
-    )
-      throw new Error("Invalid pronunciation input");
-    seconds = pcm16WavDuration(input.wav, 30);
-  } catch {
-    throw new AppError(
-      400,
-      "SPEECH_AUDIO_INVALID",
-      "Use a short PCM16 mono16k recording and supported lesson.",
-    );
-  }
-  const wav = Buffer.from(input.wav, "base64");
-  const assessment = Buffer.from(
-    JSON.stringify({
-      ReferenceText: input.reference,
-      GradingSystem: "HundredMark",
-      Granularity: "Phoneme",
-      Dimension: "Comprehensive",
-      EnableMiscue: true,
-    }),
-  ).toString("base64");
-  await config?.beforeRequest?.(seconds, signal);
-  signal.throwIfAborted();
-  try {
-    const result = (await readProviderResponse(
-      () =>
-        fetch(
-          `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=${input.locale}&format=detailed`,
-          {
-            method: "POST",
-            redirect: "error",
-            signal,
-            headers: {
-              "Ocp-Apim-Subscription-Key": key,
-              "Pronunciation-Assessment": assessment,
-              "content-type": "audio/wav; codecs=audio/pcm; samplerate=16000",
-            },
-            body: wav,
-          },
-        ),
-      signal,
-    )) as {
-      RecognitionStatus?: string;
-      NBest?: { PronScore?: number; Words?: unknown[] }[];
-    };
-    const best = Array.isArray(result?.NBest) ? result.NBest[0] : undefined;
-    if (
-      result?.RecognitionStatus !== "Success" ||
-      !best ||
-      typeof best.PronScore !== "number" ||
-      !Number.isFinite(best.PronScore) ||
-      best.PronScore < 0 ||
-      best.PronScore > 100 ||
-      (best.Words !== undefined &&
-        (!Array.isArray(best.Words) || best.Words.length > 1000))
-    )
-      throw new Error("Speech assessment uncertain");
-    return {
-      provider: "azure",
-      score: best.PronScore,
-      words: best.Words ?? [],
-      requiresHumanCalibration: true,
-    };
-  } catch {
-    throw new AppError(
-      503,
-      "SPEECH_UNCERTAIN",
-      "No reliable pronunciation result was returned.",
-    );
-  }
-}
+export { assessPronunciation } from "../../packages/runtime/speech-providers.js";

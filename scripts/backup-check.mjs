@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, existsSync } from "node:fs";
+import { mkdirSync, existsSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { loadEnvFile } from "node:process";
 import pg from "pg";
+import { encryptBackupBuffer, verifyChecksumSidecar, writeChecksumSidecar } from "./db-backup.mjs";
+import { verifyAndLoadBackup } from "./db-restore.mjs";
 if (existsSync(".env")) loadEnvFile(".env");
 const container = "polyglot-local-postgres-1";
 const docker = (...args) =>
@@ -53,6 +55,18 @@ for (const entry of targets) {
   try {
     docker("exec", container, "pg_dump", "-U", "postgres", "-Fc", "-f", remote, entry.name);
     docker("cp", `${container}:${remote}`, target);
+    const { sha256 } = writeChecksumSidecar(target);
+    verifyChecksumSidecar(target);
+    const encKey = process.env.DATA_ENCRYPTION_KEY?.trim();
+    if (encKey && encKey.length >= 32) {
+      const encTarget = `${target}.enc`;
+      writeFileSync(encTarget, encryptBackupBuffer(readFileSync(target), encKey, "v1", `backup:${entry.name}`));
+      writeChecksumSidecar(encTarget);
+      const verified = verifyAndLoadBackup(encTarget, { decryptKey: encKey, aad: `backup:${entry.name}` });
+      writeFileSync(target, verified.data);
+      unlinkSync(encTarget);
+      try { unlinkSync(`${encTarget}.sha256`); } catch {}
+    }
     docker("exec", container, "createdb", "-U", "postgres", database);
     docker(
       "exec",
@@ -71,7 +85,7 @@ for (const entry of targets) {
     if (actual !== database) throw new Error(`Restore target changed for ${entry.name}.`);
     const counts = (await client.query(entry.verifySql)).rows[0];
     entry.assertResult(counts);
-    results.push({ database: entry.name, backup: target, restoreTarget: database, verified: counts });
+    results.push({ database: entry.name, backup: target, sha256, restoreTarget: database, verified: counts });
   } finally {
     await client.end().catch(() => {});
     try {

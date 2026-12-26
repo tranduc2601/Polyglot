@@ -18,6 +18,7 @@ export const PET_SPECIES_EYE_IRIS_HEX: Record<PetSpecies, number> = {
   astra_fox: 0x38bdf8,
   ink_dragon: 0x34d399,
   celestial_owl: 0x7dd3fc,
+  dark_emperor_dragon: 0xe11d48,
 };
 
 /**
@@ -58,7 +59,7 @@ export const PET_3D_EYE_SPECS: Readonly<Record<string, Pet3DEyeSpec>> = {
   "ink_dragon-guardian": {
     left: { pos: [-0.012, 1.644, 0.3281], normal: [-0.4095, 0.1812, 0.8941] },
     right: { pos: [0.102, 1.642, 0.4149], normal: [0.2337, 0.1644, 0.9583] },
-    radius: 0.028,
+    radius: 0.042,
     irisHex: PET_SPECIES_EYE_IRIS_HEX.ink_dragon,
   },
   "celestial_owl-hatchling": {

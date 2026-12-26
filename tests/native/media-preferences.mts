@@ -145,7 +145,7 @@ test("native media preferences traverse Gateway actual Identity timezone and rev
     const inspected = await identity.inject({
       method: "POST",
       url: "/v1/auth/session",
-      headers: { "x-internal-key": secret },
+      headers: { "x-internal-key": secret, "x-service-name": "gateway" },
       payload: { token: owner.cookie.slice("polyglot_session=".length) },
     });
     assert.equal(inspected.statusCode, 200);

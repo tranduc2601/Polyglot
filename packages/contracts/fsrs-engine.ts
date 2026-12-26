@@ -1,4 +1,5 @@
 import type { Locale } from "./index.js";
+import { clamp } from "./math.js";
 import type { SrsCard } from "./srs.js";
 
 export type FsrsRating = "again" | "hard" | "good" | "easy";
@@ -84,10 +85,6 @@ export interface MinedMistakeCard {
   meaningEn?: string;
 }
 
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, value));
-}
 
 function ratingGrade(rating: FsrsRating): 1 | 2 | 3 | 4 {
   switch (rating) {

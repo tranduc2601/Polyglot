@@ -1,15 +1,17 @@
+# syntax=docker/dockerfile:1.7
 FROM node:24-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.json tsconfig.server.json ./
-RUN npm ci --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY packages ./packages
 COPY apps/gateway ./apps/gateway
 COPY apps/identity ./apps/identity
 COPY apps/learning ./apps/learning
 COPY apps/community ./apps/community
 COPY apps/tutor ./apps/tutor
-COPY scripts/service.ts ./scripts/service.ts
-RUN npm run build:server && \
+COPY scripts/service.ts scripts/serve-combined.ts ./scripts/
+RUN npm run build:server -- --incremental false && \
+    mkdir -p dist-server/apps/learning dist-server/packages/contracts && \
     cp -r apps/learning/checkpoint-banks dist-server/apps/learning/checkpoint-banks && \
     cp apps/learning/writing-character-index.json apps/learning/placement-options.json dist-server/apps/learning/ && \
     cp packages/contracts/testbank-privacy.mjs dist-server/packages/contracts/
@@ -17,9 +19,11 @@ RUN npm run build:server && \
 FROM node:24-alpine AS runtime
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
 COPY --from=build /app/dist-server/ ./
 USER node
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
+HEALTHCHECK --interval=10s --timeout=3s --start-period=15s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||4100)+'/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 ENTRYPOINT ["node", "scripts/service.js"]

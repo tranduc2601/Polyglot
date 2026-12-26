@@ -7,6 +7,8 @@
  * Loaded dynamically inside `cinematic-runtime.ts` (0 KB in Basic mode).
  */
 
+import { clamp } from "../../../packages/contracts/math.js";
+
 export type LiquidGlassVariant = "slab" | "card" | "pill";
 
 export interface LiquidGlassPreset {
@@ -111,9 +113,6 @@ interface FilterCacheEntry {
 const filterCache = new Map<string, FilterCacheEntry>();
 let filterSeq = 0;
 
-function clamp(v: number, min: number, max: number): number {
-  return v < min ? min : v > max ? max : v;
-}
 
 export function computeLiquidGlassVectors(
   width: number,
@@ -301,7 +300,7 @@ export function computeLiquidGlassVectors(
   return { width: safeW, height: safeH, dispRgba, specRgba };
 }
 
-export function supportsSvgBackdropRefraction(): boolean {
+function supportsSvgBackdropRefraction(): boolean {
   if (
     typeof window === "undefined" ||
     typeof document === "undefined" ||
@@ -624,11 +623,15 @@ export function initLiquidGlass(): () => void {
           const reduced = isReducedMode(reducedTransparencyQuery, forcedColorsQuery);
           if (reduced) return;
           const refractActive = canRefract && !reduced;
-          for (const entry of entries) {
-            const target = entry.target;
-            if (target instanceof HTMLElement && trackedElements.has(target)) {
-              applyElementGlass(target, refractActive);
-            }
+          const metrics = entries
+            .map((entry) =>
+              entry.target instanceof HTMLElement && trackedElements.has(entry.target)
+                ? readGlassMetric(entry.target, refractActive)
+                : null,
+            )
+            .filter((m): m is NonNullable<typeof m> => m !== null);
+          for (const metric of metrics) {
+            commitGlassMetric(metric, refractActive);
           }
         })
       : null;

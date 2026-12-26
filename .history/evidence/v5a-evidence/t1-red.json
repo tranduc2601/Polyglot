@@ -1,0 +1,16 @@
+{
+  "phase": "T1 baseline RED before production changes",
+  "sandbox": "Docker node24-alpine; network none; read-only root/source/toolchain; empty allowlisted environment; scratch2GiB; memory3GiB; CPU2; pids128; fsize256MiB; nofile1024; wall60s/inner180s",
+  "job": "shell_bffc9794bb8df3a8",
+  "exitCode": 1,
+  "tests": 4,
+  "pass": 1,
+  "fail": 3,
+  "skipped": 0,
+  "failures": [
+    { "test": "headers protect successful and rejected responses", "actual": "undefined", "expected": "DENY" },
+    { "test": "auth flood is denied before JSON parsing and cannot rotate forwarded IP", "actual": 400, "expected": 429 },
+    { "test": "ordinary JSON is bounded below the WAV exception", "actual": 503, "expected": 413 }
+  ],
+  "setupFailure": "Initial exported dependencies were nested after timed-out Docker copy; ERR_MODULE_NOT_FOUND tsx was a harness failure, not RED. Corrected read-only toolchain mount before behavioral RED. No source assertion weakened."
+}

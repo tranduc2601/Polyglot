@@ -11,7 +11,7 @@ export interface MinedCard {
   id: string;
   term: string;
   sentence: string;
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   sourceTitle: string;
   meaningVi?: string;
   meaningEn?: string;
@@ -23,7 +23,7 @@ export interface MinedSrsDraft {
   term: string;
   clozePrompt: string;
   answer: string;
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   sourceTitle: string;
 }
 
@@ -45,14 +45,15 @@ export function sanitizeMinedText(raw: string): string {
     .trim();
 }
 
-export function tokenizeForMining(text: string, language: "en" | "zh"): MiningToken[] {
+export function tokenizeForMining(text: string, language: "en" | "zh" | "vi"): MiningToken[] {
   const tokens: MiningToken[] = [];
   if (!text) return tokens;
 
-  if (language === "en") {
-    const regex = /([A-Za-z][A-Za-z0-9'’-]*)|([^A-Za-z]+)/g;
+  if (language === "en" || language === "vi") {
+    const normalized = text.normalize("NFC");
+    const regex = /([\p{L}][\p{L}\p{N}'’-]*)|([^\p{L}]+)/gu;
     let match: RegExpExecArray | null;
-    while ((match = regex.exec(text)) !== null) {
+    while ((match = regex.exec(normalized)) !== null) {
       const surface = match[0];
       const mineable = Boolean(match[1] && surface.length >= 2);
       tokens.push({
@@ -127,7 +128,7 @@ export function extractContextSentence(fullText: string, offset: number, maxLen 
 export function createMinedCard(input: {
   term: string;
   sentence: string;
-  language: "en" | "zh";
+  language: "en" | "zh" | "vi";
   sourceTitle: string;
   meaningVi?: string;
   meaningEn?: string;

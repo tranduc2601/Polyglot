@@ -52,6 +52,18 @@ export class AppErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[polyglot:error-boundary]", this.props.label ?? "boundary", error, info.componentStack);
+    if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
+      try {
+        window.dispatchEvent(
+          new CustomEvent("polyglot:client-error-boundary", {
+            detail: {
+              message: error?.message || "Component boundary error",
+              label: this.props.label ?? "boundary",
+            },
+          }),
+        );
+      } catch {}
+    }
   }
 
   componentDidUpdate(prevProps: AppErrorBoundaryProps) {

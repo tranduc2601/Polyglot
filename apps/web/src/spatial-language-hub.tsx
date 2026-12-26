@@ -1,15 +1,44 @@
 import React, { useEffect, useRef, useState } from "react";
-import * as THREE from "three";
-import { useApp } from "./context.js";
 import {
-  ArrowsClockwise,
-  Cube,
-  Eye,
-  SpeakerHigh,
-  Compass,
-  Planet,
-  Lightbulb,
-} from "@phosphor-icons/react";
+  ACESFilmicToneMapping,
+  AmbientLight,
+  CanvasTexture,
+  CatmullRomCurve3,
+  CircleGeometry,
+  Color,
+  DirectionalLight,
+  DoubleSide,
+  Group,
+  IcosahedronGeometry,
+  MathUtils,
+  Mesh,
+  MeshBasicMaterial,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+  OctahedronGeometry,
+  PMREMGenerator,
+  PerspectiveCamera,
+  PlaneGeometry,
+  PointLight,
+  Raycaster,
+  SRGBColorSpace,
+  Scene,
+  Sprite,
+  SpriteMaterial,
+  TorusGeometry,
+  TubeGeometry,
+  Vector2,
+  Vector3,
+  WebGLRenderTarget,
+  WebGLRenderer,
+} from "three";
+import { useApp } from "./context.js";
+import { ArrowsClockwiseIcon as ArrowsClockwise } from "@phosphor-icons/react/dist/icons/ArrowsClockwise";
+import { CubeIcon as Cube } from "@phosphor-icons/react/dist/icons/Cube";
+import { SpeakerHighIcon as SpeakerHigh } from "@phosphor-icons/react/dist/icons/SpeakerHigh";
+import { CompassIcon as Compass } from "@phosphor-icons/react/dist/icons/Compass";
+import { PlanetIcon as Planet } from "@phosphor-icons/react/dist/icons/Planet";
+import { LightbulbIcon as Lightbulb } from "@phosphor-icons/react/dist/icons/Lightbulb";
 import { spatialAudio } from "./spatial-audio.js";
 import { createSceneLoop } from "./scene-loop.js";
 import { disposeScene } from "./dispose-scene.js";
@@ -34,7 +63,6 @@ export function SpatialLanguageHub({
   const [activeFocus, setActiveFocus] = useState<LanguageFocus>(initialFocus);
   const [autoRotate, setAutoRotate] = useState(true);
   const [explodeRatio, setExplodeRatio] = useState(0.4);
-  const [flippedCards, setFlippedCards] = useState<Record<string, boolean>>({});
   const [webglError, setWebglError] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState(0);
   const [selectedNode, setSelectedNode] = useState<{
@@ -60,16 +88,16 @@ export function SpatialLanguageHub({
   const handleFocusChangeRef = useRef<(focus: LanguageFocus) => void>(() => {});
 
   const sceneRefs = useRef<{
-    scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
-    renderer: THREE.WebGLRenderer;
-    rootGroup: THREE.Group;
-    radicalGroup: THREE.Group;
-    radicalMeshes: THREE.Mesh[];
-    toneGroup: THREE.Group;
-    toneMeshes: THREE.Mesh[];
-    targetCamPos: THREE.Vector3;
-    targetLookAt: THREE.Vector3;
+    scene: Scene;
+    camera: PerspectiveCamera;
+    renderer: WebGLRenderer;
+    rootGroup: Group;
+    radicalGroup: Group;
+    radicalMeshes: Mesh[];
+    toneGroup: Group;
+    toneMeshes: Mesh[];
+    targetCamPos: Vector3;
+    targetLookAt: Vector3;
     invalidate: () => void;
   } | null>(null);
 
@@ -84,22 +112,22 @@ export function SpatialLanguageHub({
     const width = container.clientWidth || 800;
     const height = container.clientHeight || (window.innerWidth <= 900 ? 280 : 360);
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(45, width / height, 0.1, 100);
     const initialDist = width / Math.max(height, 1) < 0.9 ? 22.5 : 19.2;
     camera.position.set(0, 3.6, initialDist);
 
     const rawDpr = window.devicePixelRatio || 1;
-    let renderer: THREE.WebGLRenderer;
+    let renderer: WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({
+      renderer = new WebGLRenderer({
         antialias: rawDpr < 1.5,
         alpha: true,
         powerPreference: "high-performance",
       });
       renderer.setPixelRatio(Math.min(rawDpr, 1.5));
       renderer.setSize(width, height);
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMapping = ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.2;
       container.appendChild(renderer.domElement);
     } catch {
@@ -115,14 +143,14 @@ export function SpatialLanguageHub({
     domElement.style.touchAction = "none";
 
     // Procedural Observatory Studio Environment (adds crisp metallic/crystal specular reflections)
-    let studioEnv: THREE.WebGLRenderTarget | null = null;
+    let studioEnv: WebGLRenderTarget | null = null;
     try {
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const envScene = new THREE.Scene();
-      envScene.background = new THREE.Color(0x050914);
-      const keyPanelGeo = new THREE.PlaneGeometry(18, 8);
-      const keyPanelMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe, side: THREE.DoubleSide });
-      const keyPanel = new THREE.Mesh(keyPanelGeo, keyPanelMat);
+      const pmrem = new PMREMGenerator(renderer);
+      const envScene = new Scene();
+      envScene.background = new Color(0x050914);
+      const keyPanelGeo = new PlaneGeometry(18, 8);
+      const keyPanelMat = new MeshBasicMaterial({ color: 0xe0f2fe, side: DoubleSide });
+      const keyPanel = new Mesh(keyPanelGeo, keyPanelMat);
       keyPanel.position.set(0, 12, 6);
       keyPanel.lookAt(0, 0, 0);
       envScene.add(keyPanel);
@@ -136,23 +164,23 @@ export function SpatialLanguageHub({
     }
 
     // Lighting (Studio 3-point light)
-    const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+    const ambient = new AmbientLight(0xffffff, 0.72);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0x38bdf8, 2.2);
+    const keyLight = new DirectionalLight(0x38bdf8, 2.2);
     keyLight.position.set(8, 12, 10);
     scene.add(keyLight);
 
-    const fillLight = new THREE.PointLight(0x34d399, 1.9, 32);
+    const fillLight = new PointLight(0x34d399, 1.9, 32);
     fillLight.position.set(-8, -4, 6);
     scene.add(fillLight);
 
-    const rimLight = new THREE.PointLight(0xe2be68, 1.6, 32);
+    const rimLight = new PointLight(0xe2be68, 1.6, 32);
     rimLight.position.set(6, -8, -6);
     scene.add(rimLight);
 
     // Root Group
-    const rootGroup = new THREE.Group();
+    const rootGroup = new Group();
     scene.add(rootGroup);
 
     // Sculpted Concentric Observatory Compass Floor Disc
@@ -178,25 +206,25 @@ export function SpatialLanguageHub({
         dCtx.stroke();
       }
     }
-    const dialTex = new THREE.CanvasTexture(dialCanvas);
-    dialTex.colorSpace = THREE.SRGBColorSpace;
-    const observatoryDisc = new THREE.Mesh(
-      new THREE.CircleGeometry(8.6, 64),
-      new THREE.MeshBasicMaterial({ map: dialTex, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false }),
+    const dialTex = new CanvasTexture(dialCanvas);
+    dialTex.colorSpace = SRGBColorSpace;
+    const observatoryDisc = new Mesh(
+      new CircleGeometry(8.6, 64),
+      new MeshBasicMaterial({ map: dialTex, transparent: true, opacity: 0.68, side: DoubleSide, depthWrite: false }),
     );
     observatoryDisc.rotation.x = -Math.PI / 2;
     observatoryDisc.position.y = -2.85;
-    const observatoryRim = new THREE.Mesh(
-      new THREE.TorusGeometry(8.6, 0.042, 16, 96),
-      new THREE.MeshStandardMaterial({ color: 0xe2be68, metalness: 0.9, roughness: 0.22 }),
+    const observatoryRim = new Mesh(
+      new TorusGeometry(8.6, 0.042, 16, 96),
+      new MeshStandardMaterial({ color: 0xe2be68, metalness: 0.9, roughness: 0.22 }),
     );
     observatoryRim.rotation.x = Math.PI / 2;
     observatoryRim.position.y = -2.85;
     scene.add(observatoryDisc, observatoryRim);
 
     // Central Faceted Polyglot Sphere Core + Dual Astrolabe Gimbal Rings
-    const coreGeo = new THREE.IcosahedronGeometry(2.0, 2);
-    const coreMat = new THREE.MeshPhysicalMaterial({
+    const coreGeo = new IcosahedronGeometry(2.0, 2);
+    const coreMat = new MeshPhysicalMaterial({
       color: 0x0b1224,
       emissive: 0x0284c7,
       emissiveIntensity: 0.34,
@@ -206,34 +234,34 @@ export function SpatialLanguageHub({
       clearcoatRoughness: 0.06,
       iridescence: 0.55,
     });
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    const coreMesh = new Mesh(coreGeo, coreMat);
     rootGroup.add(coreMesh);
 
-    const innerCrystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(1.15, 0),
-      new THREE.MeshPhysicalMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.75, roughness: 0.08, clearcoat: 1 }),
+    const innerCrystal = new Mesh(
+      new OctahedronGeometry(1.15, 0),
+      new MeshPhysicalMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.75, roughness: 0.08, clearcoat: 1 }),
     );
     rootGroup.add(innerCrystal);
 
-    const cageGeo = new THREE.IcosahedronGeometry(2.38, 1);
-    const cageMat = new THREE.MeshBasicMaterial({
+    const cageGeo = new IcosahedronGeometry(2.38, 1);
+    const cageMat = new MeshBasicMaterial({
       color: 0x38bdf8,
       wireframe: true,
       transparent: true,
       opacity: 0.12,
     });
-    const cageMesh = new THREE.Mesh(cageGeo, cageMat);
+    const cageMesh = new Mesh(cageGeo, cageMat);
     rootGroup.add(cageMesh);
 
-    const gimbalMat = new THREE.MeshStandardMaterial({ color: 0xe2be68, metalness: 0.92, roughness: 0.18 });
-    const coreRingOuter = new THREE.Mesh(new THREE.TorusGeometry(2.45, 0.042, 16, 80), gimbalMat);
+    const gimbalMat = new MeshStandardMaterial({ color: 0xe2be68, metalness: 0.92, roughness: 0.18 });
+    const coreRingOuter = new Mesh(new TorusGeometry(2.45, 0.042, 16, 80), gimbalMat);
     coreRingOuter.rotation.set(0.55, 0.25, 0);
-    const coreRingInner = new THREE.Mesh(new THREE.TorusGeometry(2.18, 0.030, 14, 72), gimbalMat);
+    const coreRingInner = new Mesh(new TorusGeometry(2.18, 0.030, 14, 72), gimbalMat);
     coreRingInner.rotation.set(-0.62, 0.4, 0.3);
     rootGroup.add(coreRingOuter, coreRingInner);
 
     // 1. Vietnamese Tone Nodes (6 Volumetric Faceted Crystal Prisms + F0 Pitch-Contour Ribbons + Contrast Pill Labels)
-    const toneGroup = new THREE.Group();
+    const toneGroup = new Group();
     toneGroup.position.set(-6.0, 0.90, 0);
     rootGroup.add(toneGroup);
 
@@ -246,11 +274,11 @@ export function SpatialLanguageHub({
       { name: "Nặng", pitch: "21 drop", color: 0xef4444, css: "#ef4444", pos: [1.78, -1.12, 0], curve: [0.16, -0.14, -0.28] },
     ];
 
-    const toneMeshes: THREE.Mesh[] = [];
+    const toneMeshes: Mesh[] = [];
     tones.forEach((tone) => {
-      const geo = new THREE.OctahedronGeometry(0.46, 0);
+      const geo = new OctahedronGeometry(0.46, 0);
       geo.scale(0.85, 1.38, 0.85);
-      const mat = new THREE.MeshPhysicalMaterial({
+      const mat = new MeshPhysicalMaterial({
         color: tone.color,
         emissive: tone.color,
         emissiveIntensity: 0.48,
@@ -262,7 +290,7 @@ export function SpatialLanguageHub({
         clearcoatRoughness: 0.06,
         iridescence: 0.52,
       });
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = new Mesh(geo, mat);
       mesh.position.set(tone.pos[0]!, tone.pos[1]!, tone.pos[2]!);
       mesh.userData.baseY = mesh.position.y;
       toneGroup.add(mesh);
@@ -272,14 +300,14 @@ export function SpatialLanguageHub({
       const px = tone.pos[0]!;
       const py = tone.pos[1]! - 0.72;
       const pz = tone.pos[2]!;
-      const f0Curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(px - 0.54, py + tone.curve[0]!, pz),
-        new THREE.Vector3(px, py + tone.curve[1]!, pz + 0.10),
-        new THREE.Vector3(px + 0.54, py + tone.curve[2]!, pz),
+      const f0Curve = new CatmullRomCurve3([
+        new Vector3(px - 0.54, py + tone.curve[0]!, pz),
+        new Vector3(px, py + tone.curve[1]!, pz + 0.10),
+        new Vector3(px + 0.54, py + tone.curve[2]!, pz),
       ]);
-      const ribbonMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(f0Curve, 22, 0.068, 12, false),
-        new THREE.MeshBasicMaterial({ color: tone.color }),
+      const ribbonMesh = new Mesh(
+        new TubeGeometry(f0Curve, 22, 0.068, 12, false),
+        new MeshBasicMaterial({ color: tone.color }),
       );
       toneGroup.add(ribbonMesh);
 
@@ -305,16 +333,16 @@ export function SpatialLanguageHub({
         lCtx.textBaseline = "middle";
         lCtx.fillText(tone.name, 182, 45);
       }
-      const lblTex = new THREE.CanvasTexture(lblCanvas);
-      lblTex.colorSpace = THREE.SRGBColorSpace;
-      const lblSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: lblTex, transparent: true }));
+      const lblTex = new CanvasTexture(lblCanvas);
+      lblTex.colorSpace = SRGBColorSpace;
+      const lblSprite = new Sprite(new SpriteMaterial({ map: lblTex, transparent: true }));
       lblSprite.position.set(px, py - 0.68, pz);
       lblSprite.scale.set(2.35, 0.62, 1);
       toneGroup.add(lblSprite);
     });
 
     // 2. Chinese 3D Radical Exploder (Self-lit Face-On Hanzi CAD Plaques with Crisp Vector 讠)
-    const radicalGroup = new THREE.Group();
+    const radicalGroup = new Group();
     radicalGroup.position.set(5.85, 0.72, 0.6);
     rootGroup.add(radicalGroup);
 
@@ -329,7 +357,7 @@ export function SpatialLanguageHub({
     const UI_FONT_STACK =
       '"Inter", "Segoe UI", system-ui, -apple-system, sans-serif';
 
-    const radicalMeshes: THREE.Mesh[] = [];
+    const radicalMeshes: Mesh[] = [];
     radicalLayers.forEach((layer, idx) => {
       const canvas = document.createElement("canvas");
       canvas.width = 1024;
@@ -391,38 +419,38 @@ export function SpatialLanguageHub({
         ctx.textBaseline = "middle";
         ctx.fillText(layer.label.split(" ")[1] || "", 512, 766, 820);
       }
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
+      const texture = new CanvasTexture(canvas);
+      texture.colorSpace = SRGBColorSpace;
       texture.generateMipmaps = true;
-      const geo = new THREE.PlaneGeometry(layer.w, layer.h);
-      const plaqueMat = new THREE.MeshStandardMaterial({
+      const geo = new PlaneGeometry(layer.w, layer.h);
+      const plaqueMat = new MeshStandardMaterial({
         map: texture,
         emissiveMap: texture,
-        emissive: new THREE.Color(0xffffff),
+        emissive: new Color(0xffffff),
         emissiveIntensity: 0.65,
         color: 0xffffff,
         roughness: 0.25,
         metalness: 0.08,
         transparent: true,
         alphaTest: 0.04,
-        side: THREE.DoubleSide,
+        side: DoubleSide,
       });
-      const mesh = new THREE.Mesh(geo, plaqueMat);
+      const mesh = new Mesh(geo, plaqueMat);
       mesh.position.set(idx === 0 ? -1.35 : 1.18, idx === 0 ? -0.15 : idx === 1 ? 1.15 : -1.15, layer.zOffset);
       radicalGroup.add(mesh);
       radicalMeshes.push(mesh);
     });
 
     // Coplanar Observatory Framing Ring cleanly below all tones and plaques
-    const ringGeo = new THREE.TorusGeometry(8.8, 0.036, 16, 120);
-    const ringMat = new THREE.MeshStandardMaterial({
+    const ringGeo = new TorusGeometry(8.8, 0.036, 16, 120);
+    const ringMat = new MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: 0x0284c7,
       emissiveIntensity: 0.45,
       metalness: 0.7,
       roughness: 0.2,
     });
-    const orbitRing = new THREE.Mesh(ringGeo, ringMat);
+    const orbitRing = new Mesh(ringGeo, ringMat);
     orbitRing.rotation.x = Math.PI / 2.02;
     orbitRing.position.y = -2.75;
     rootGroup.add(orbitRing);
@@ -460,7 +488,7 @@ export function SpatialLanguageHub({
       prevPointerY = e.clientY;
 
       rootGroup.rotation.y += deltaX * 0.01;
-      rootGroup.rotation.x += deltaY * 0.01;
+      rootGroup.rotation.x = Math.max(-0.55, Math.min(0.55, rootGroup.rotation.x + deltaY * 0.01));
       loop.invalidate();
     };
 
@@ -479,8 +507,8 @@ export function SpatialLanguageHub({
     };
 
     // Raycaster selection on click/tap
-    const raycaster = new THREE.Raycaster();
-    const mouseCoord = new THREE.Vector2();
+    const raycaster = new Raycaster();
+    const mouseCoord = new Vector2();
 
     const onCanvasClick = (e: MouseEvent) => {
       // If user dragged more than 5px, treat as rotation, not a click
@@ -508,6 +536,7 @@ export function SpatialLanguageHub({
     };
 
     const onWheel = (e: WheelEvent) => {
+      if (!isModal && !e.ctrlKey) return;
       e.preventDefault();
       targetCamPos.z = Math.max(8, Math.min(24, targetCamPos.z + e.deltaY * 0.015));
       loop.invalidate();
@@ -521,9 +550,9 @@ export function SpatialLanguageHub({
     domElement.addEventListener("click", onCanvasClick);
 
     // Camera Targets
-    const targetCamPos = new THREE.Vector3(0, 4, initialDist);
-    const targetLookAt = new THREE.Vector3(0, 0, 0);
-    const currentLookAt = new THREE.Vector3(0, 0, 0);
+    const targetCamPos = new Vector3(0, 4, initialDist);
+    const targetLookAt = new Vector3(0, 0, 0);
+    const currentLookAt = new Vector3(0, 0, 0);
 
     sceneRefs.current = {
       scene,
@@ -573,7 +602,7 @@ export function SpatialLanguageHub({
       radicalGroup.rotation.y = -rootGroup.rotation.y;
       radicalMeshes.forEach((mesh, idx) => {
         const baseZ = idx === 0 ? -0.65 : idx === 1 ? 0.0 : 0.65;
-        mesh.position.z = THREE.MathUtils.lerp(
+        mesh.position.z = MathUtils.lerp(
           mesh.position.z,
           baseZ * (1 + hubStateRef.current.explodeRatio * 2.5),
           damping,
@@ -657,41 +686,81 @@ export function SpatialLanguageHub({
       refs.targetCamPos.set(0, 3.6, 19.2);
       refs.targetLookAt.set(0, -0.25, 0);
       setSelectedNode({
-        title: "Language Atlas 3D",
+        title: locale === "vi" ? "Bản đồ Ngôn ngữ 3D" : locale === "zh" ? "3D 多语语言图谱" : "Language Atlas 3D",
         ipa: "/'pɒliɡlɒt/",
-        meaning: "Không gian kết nối đa ngữ: Tiếng Việt • English • 中文",
+        meaning:
+          locale === "vi"
+            ? "Không gian kết nối đa ngữ: Tiếng Việt • English • 中文"
+            : locale === "zh"
+              ? "三语对比实验室：越南语 • 英语 • 中文"
+              : "Connected multilingual lab: Tiếng Việt • English • 中文",
         lang: "vi",
-        detail: "Tương tác ba chiều với thanh điệu, cấu trúc câu và phép phân tích bộ thủ Hán tự.",
+        detail:
+          locale === "vi"
+            ? "Tương tác ba chiều với thanh điệu, cấu trúc câu và phép phân tích bộ thủ Hán tự."
+            : locale === "zh"
+              ? "三维交互探索声调轮廓、重音节奏与汉字偏旁拆解。"
+              : "Interactive 3D exploration of pitch contours, word stress, and Hanzi radical decomposition.",
       });
     } else if (focus === "vi") {
       refs.targetCamPos.set(-6.0, 2.1, 7.8);
       refs.targetLookAt.set(-6.0, 0.9, 0);
       setSelectedNode({
-        title: "Thanh điệu Tiếng Việt (6 Cung Bậc)",
+        title: locale === "vi" ? "Thanh điệu Tiếng Việt (6 Cung Bậc)" : locale === "zh" ? "越南语六声调图谱" : "Vietnamese Six-Tone Profile",
         ipa: "[a] [á] [à] [ả] [ã] [ạ]",
-        meaning: "Hệ thống thanh điệu âm vực cao - trầm tạo giai điệu cho tiếng nói",
+        meaning:
+          locale === "vi"
+            ? "Hệ thống thanh điệu âm vực cao - trầm tạo giai điệu cho tiếng nói"
+            : locale === "zh"
+              ? "高低抑扬的六个独立声调决定词汇语义"
+              : "Six contrastive pitch & voice-quality contours distinguishing syllable meaning",
         lang: "vi",
-        detail: "Mỗi thanh điệu mang đường cong cao độ (F0 contour) đặc thù biểu thị ý nghĩa độc lập.",
+        detail:
+          locale === "vi"
+            ? "Mỗi thanh điệu mang đường cong cao độ (F0 contour) đặc thù biểu thị ý nghĩa độc lập."
+            : locale === "zh"
+              ? "每个声调拥有独特的 F0 音高曲线与发声态。"
+              : "Each tone follows a distinct fundamental frequency (F0) contour across the syllable.",
       });
     } else if (focus === "en") {
       refs.targetCamPos.set(0, 2.0, 7.8);
       refs.targetLookAt.set(0, 0, 0);
       setSelectedNode({
-        title: "English Linguistic Core",
+        title: locale === "vi" ? "Trọng tâm Ngữ âm Tiếng Anh" : locale === "zh" ? "英语重音与语调核心" : "English Linguistic Core",
         ipa: "/ˈɪŋɡlɪʃ ˈsɪntæks/",
-        meaning: "Stress-timed rhythm, Germanic roots, and Greek-Latin prefixes",
+        meaning:
+          locale === "vi"
+            ? "Nhịp điệu theo trọng âm, gốc từ German & tiền tố Hy-La"
+            : locale === "zh"
+              ? "重音计时节奏与日耳曼/拉丁词根"
+              : "Stress-timed rhythm, Germanic roots, and Greek-Latin prefixes",
         lang: "en",
-        detail: "Vowel reduction (Schwa /ə/) and connected speech assimilation in real dialogue.",
+        detail:
+          locale === "vi"
+            ? "Hiện tượng giảm âm nguyên âm (Schwa /ə/) và nối âm tự nhiên trong hội thoại."
+            : locale === "zh"
+              ? "自然对话中的央元音弱读 (Schwa /ə/) 与连读同化。"
+              : "Vowel reduction (Schwa /ə/) and connected speech assimilation in real dialogue.",
       });
     } else if (focus === "zh" || focus === "explode") {
       refs.targetCamPos.set(5.85, 2.0, 7.8);
       refs.targetLookAt.set(5.85, 0.72, 0);
       setSelectedNode({
-        title: "Hán tự 3D: Bộ Ngôn 讠+ Ngũ 五 + Khẩu 口 = Ngữ 语",
+        title: locale === "vi" ? "Hán tự 3D: Bộ Ngôn 讠+ Ngũ 五 + Khẩu 口 = Ngữ 语" : locale === "zh" ? "3D 汉字拆解：讠+ 五 + 口 = 语" : "3D Hanzi: 讠+ 五 + 口 = 语",
         ipa: "/y²¹⁴/ (yǔ)",
-        meaning: "Phân rã không gian 3 chiều của cấu trúc chữ hình thanh",
+        meaning:
+          locale === "vi"
+            ? "Phân rã không gian 3 chiều của cấu trúc chữ hình thanh"
+            : locale === "zh"
+              ? "形声字声旁与形旁的三维结构拆解"
+              : "3D decomposition of phono-semantic Hanzi components",
         lang: "zh",
-        detail: "Bộ Ngôn chỉ ý nghĩa (lời nói), Ngũ chỉ âm đọc, Khẩu diễn tả cơ quan phát âm.",
+        detail:
+          locale === "vi"
+            ? "Bộ Ngôn chỉ ý nghĩa (lời nói), Ngũ chỉ âm đọc, Khẩu diễn tả cơ quan phát âm."
+            : locale === "zh"
+              ? "言字旁表意（言语），五与口组合构字记录音韵。"
+              : "Speech radical (讠) carries meaning while phonetic components anchor pronunciation.",
       });
     }
   };
@@ -700,11 +769,6 @@ export function SpatialLanguageHub({
   useEffect(() => {
     sceneRefs.current?.invalidate();
   }, [activeFocus, autoRotate, explodeRatio]);
-
-  const toggleCardFlip = (id: string) => {
-    spatialAudio.playClickSound();
-    setFlippedCards((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
 
   return (
     <div className={`spatial-hub-wrapper ${isModal ? "spatial-hub-modal-mode" : ""}`}>
@@ -866,124 +930,6 @@ export function SpatialLanguageHub({
         <div className="canvas-instruction-pill" data-liquid-glass="pill">
           <Compass size={14} weight="bold" />
           <span>Kéo chuột để xoay 3D • Cuộn để phóng to</span>
-        </div>
-      </div>
-
-      {/* Interactive 3D Flip Flashcards Row */}
-      <div className="spatial-flashcards-grid">
-        {/* Flashcard 1: Tiếng Việt */}
-        <div
-          className={`flip-card-3d ${flippedCards["card-vi"] ? "flipped" : ""}`}
-          onClick={() => toggleCardFlip("card-vi")}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCardFlip("card-vi"); }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label="Thẻ lật 3D Tiếng Việt"
-        >
-          <div className="flip-card-inner">
-            <div className="flip-card-front">
-              <span className="card-lang-badge vi-badge">TIẾNG VIỆT</span>
-              <div className="glyph-3d-symbol">Trí</div>
-              <h5>Trí tuệ</h5>
-              <p className="card-phonetic">/ʈi³⁵ twe³²ˀ/</p>
-              <div className="flip-prompt">
-                <Eye size={14} />
-                <span>Nhấn để lật 3D xem ngữ nghĩa</span>
-              </div>
-            </div>
-            <div className="flip-card-back">
-              <span className="card-lang-badge vi-badge">PHÂN TÍCH THANH ĐIỆU</span>
-              <p className="card-definition">
-                <strong>Trí</strong>: Thanh sắc (cao độ 35). Khả năng hiểu biết sâu rộng.
-              </p>
-              <div className="tone-contour-visual">
-                <span className="tone-bar bar-low" />
-                <span className="tone-bar bar-mid" />
-                <span className="tone-bar bar-high" />
-              </div>
-              <small className="example-sentence">
-                "Học một ngày đàng, học một sàng trí khôn."
-              </small>
-            </div>
-          </div>
-        </div>
-
-        {/* Flashcard 2: English */}
-        <div
-          className={`flip-card-3d ${flippedCards["card-en"] ? "flipped" : ""}`}
-          onClick={() => toggleCardFlip("card-en")}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCardFlip("card-en"); }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label="Thẻ lật 3D English"
-        >
-          <div className="flip-card-inner">
-            <div className="flip-card-front">
-              <span className="card-lang-badge en-badge">ENGLISH</span>
-              <div className="glyph-3d-symbol">Break</div>
-              <h5>Breakthrough</h5>
-              <p className="card-phonetic">/ˈbreɪkˌθruː/</p>
-              <div className="flip-prompt">
-                <Eye size={14} />
-                <span>Nhấn để lật 3D xem nguồn gốc</span>
-              </div>
-            </div>
-            <div className="flip-card-back">
-              <span className="card-lang-badge en-badge">ETYMOLOGY & ROOTS</span>
-              <p className="card-definition">
-                Compound of <em>break</em> (OE brecan) + <em>through</em> (OE þurh).
-              </p>
-              <div className="tone-contour-visual">
-                <span className="tone-bar bar-stress" />
-                <span className="tone-bar bar-unstress" />
-              </div>
-              <small className="example-sentence">
-                "A significant breakthrough in spatial language models."
-              </small>
-            </div>
-          </div>
-        </div>
-
-        {/* Flashcard 3: Chinese */}
-        <div
-          className={`flip-card-3d ${flippedCards["card-zh"] ? "flipped" : ""}`}
-          onClick={() => toggleCardFlip("card-zh")}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleCardFlip("card-zh"); }
-          }}
-          role="button"
-          tabIndex={0}
-          aria-label="Thẻ lật 3D 中文"
-        >
-          <div className="flip-card-inner">
-            <div className="flip-card-front">
-              <span className="card-lang-badge zh-badge">中文</span>
-              <div className="glyph-3d-symbol"><ruby>语<rt>yǔ</rt></ruby></div>
-              <h5>语言 (Ngữ ngôn)</h5>
-              <p className="card-phonetic">yǔ yán</p>
-              <div className="flip-prompt">
-                <Eye size={14} />
-                <span>Nhấn để lật 3D xem cấu trúc bộ thủ</span>
-              </div>
-            </div>
-            <div className="flip-card-back">
-              <span className="card-lang-badge zh-badge">BỘ THỦ HÌNH THANH</span>
-              <p className="card-definition">
-                <strong>语</strong>: Gồm bộ <em>Ngôn 讠</em> (ý niệm lời nói) kết hợp chữ <em>Ngô 吾</em> (ngũ 五 + khẩu 口).
-              </p>
-              <div className="tone-contour-visual">
-                <span className="tone-bar bar-zh3" />
-                <span className="tone-bar bar-zh2" />
-              </div>
-              <small className="example-sentence">
-                "学一门语言，打开一扇世界的窗。"
-              </small>
-            </div>
-          </div>
         </div>
       </div>
     </div>

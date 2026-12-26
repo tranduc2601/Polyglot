@@ -143,13 +143,14 @@ export function auditTailieuQuality(options = {}) {
     if (
       base !== "readme.md" &&
       rel !== "content-research-progress.md" &&
-      !rel.startsWith("staging/") &&
+      base !== "00-index.md" &&
+      !/(?:^|\/)staging\//.test(rel) &&
       !hasVietnameseGloss(content)
     ) {
       nonLockedMissingViGloss.push(rel);
     }
 
-    if (rel.startsWith("graded-readers/") && base !== "readme.md") {
+    if (/(?:^|\/)graded-readers\//.test(rel) && base !== "readme.md" && base !== "00-index.md") {
       const issues = validateGradedReaderStructure(content);
       gradedReaders.push({ path: rel, valid: issues.length === 0, issues });
       if (issues.length > 0) {

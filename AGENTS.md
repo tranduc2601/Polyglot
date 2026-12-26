@@ -35,3 +35,16 @@ Enable the local commit guard once per clone:
 ```sh
 git config core.hooksPath .githooks
 ```
+
+## 6. Icon-First, Zero-Text-Bloat UI Design
+- Avoid stuffing text into headers, navbars, toolbars, pills, and compact control bars.
+- If a control already displays an icon (`<AppIcon />` or `@phosphor-icons/react`), remove the redundant visible text label.
+- Wherever a standard, intuitive icon can replace a text label (theme toggle, language/system settings, view mode, audio, reset, pause, rotate, share, close), replace visible text with a uniformly sized icon-only control.
+- Every icon-only control MUST keep localized `aria-label` and `title` (or clean hover tooltip) across all system locales (`vi`, `en`, `zh`) with `aria-hidden="true"` on decorative SVGs, preserving keyboard focus and native dropdown/modal semantics.
+- Keep visible text only for core learning content, brand identity (e.g., wordmark), numeric counters/metrics (e.g., streak count), or truly ambiguous actions.
+
+## 7. Ponytail Engineering Discipline (`full` mode)
+- Follow the Ponytail ladder after reading callers and tracing real flows: `YAGNI → reuse codebase → Node 24 stdlib → native platform (Fastify 5 / PostgreSQL 18 / Nginx / HTML-CSS) → installed dep → one-line → minimum code`.
+- Keep all cross-service capabilities DRY in `packages/contracts/*` or `packages/runtime/*`; zero copy-paste boilerplate across `apps/*`.
+- Never simplify away trust-boundary validation, security defenses, anti-data-loss error handling, accessibility basics, or runnable checks for risky logic.
+- Annotate intentional simplifications or ceiling limits with `// shortcut: <limit>, <when to revisit>`.

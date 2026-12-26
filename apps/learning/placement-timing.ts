@@ -1,15 +1,10 @@
-import type { ContentQuestion } from "./content.js";
-import type { DiagnosticSnapshot } from "./diagnostic.js";
+import type {
+  ContentQuestion,
+  DiagnosticSnapshot,
+  PlacementTiming,
+} from "./content-types.js";
 
-export interface PlacementTiming {
-  version: "placement-timing-v1" | "placement-timing-v2";
-  durationSeconds: number;
-  readingUnits: number;
-  typingUnits: number;
-  readingUnitsPerMinute: number;
-  typingUnitsPerMinute: number;
-  questionCount: number;
-}
+export type { PlacementTiming } from "./content-types.js";
 export function placementTiming(
   questions: Pick<ContentQuestion, "id" | "type" | "answer">[],
   reading: Pick<DiagnosticSnapshot, "passages" | "questionPassages">,

@@ -1,0 +1,58 @@
+# Optional PostgreSQL 18 Streaming Replication Overlay ($0 local/Docker)
+# Usage: docker compose -f infra/compose.yaml -f infra/compose.replication.yaml up -d
+# Primary stays on 127.0.0.1:5448; Read-only streaming replica listens on 127.0.0.1:5449.
+
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - log_lock_waits=on
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=6
+      - -c
+      - max_replication_slots=6
+      - -c
+      - hot_standby=on
+      - -c
+      - wal_keep_size=256MB
+
+  postgres-replica:
+    image: postgres:18-alpine
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${LOCAL_DB_PASSWORD:?Generate .env using npm run dev first}
+      PGDATA: /var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5449:5432"
+    volumes:
+      - postgres_replica_data:/var/lib/postgresql/data
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -eu
+        if [ ! -s /var/lib/postgresql/data/PG_VERSION ]; then
+          rm -rf /var/lib/postgresql/data/*
+          until pg_isready -h postgres -U postgres; do sleep 1; done
+          pg_basebackup -h postgres -U postgres -D /var/lib/postgresql/data -Fp -Xs -P -R -S polyglot_replica_1 -C || \
+            pg_basebackup -h postgres -U postgres -D /var/lib/postgresql/data -Fp -Xs -P -R
+          chmod 700 /var/lib/postgresql/data
+        fi
+        exec docker-entrypoint.sh postgres -c hot_standby=on -c primary_conninfo='host=postgres port=5432 user=postgres'
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres && psql -U postgres -tAc 'SELECT pg_is_in_recovery()' | grep -qx t"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  postgres_replica_data:

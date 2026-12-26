@@ -1,0 +1,209 @@
+{
+  "verifiedAt": "2026-10-24T08:47:19.633524+00:00",
+  "classification": "progress",
+  "goalComplete": false,
+  "scope": "Optional production-oriented server caption providers and shared daily admission; default off; not an activated provider or production release",
+  "implementation": {
+    "optionalProviders": [
+      "server ASR",
+      "server translation"
+    ],
+    "provider": "OpenAI adapter available but not activated",
+    "default": "off with zero daily units",
+    "unrelatedTutorSettingsActivateCaptions": false,
+    "speechUnits": "ceil segment seconds",
+    "translationUnits": "one admitted request",
+    "clock": "Database UTC",
+    "storage": "Tutor-owned feature/day/units only",
+    "admission": "single atomic upsert shared by pools/processes",
+    "failedWorkRefunded": false,
+    "processLocalTransportCircuit": {
+      "failures": 3,
+      "seconds": 30
+    },
+    "providerDeadlineMilliseconds": 5000,
+    "wholeHttpLatencySlo": false,
+    "maxResponseBytes": 24000,
+    "maxTranslationOutputTokens": 512,
+    "monetaryBudgetImplemented": false,
+    "sharedRoomStateImplemented": false
+  },
+  "checks": {
+    "initialRed": {
+      "tests": 8,
+      "passCount": 1,
+      "fail": 7,
+      "reason": "factory missing"
+    },
+    "initialGreen": 8,
+    "expandedGreen": 11,
+    "circuitRed": {
+      "providerCalls": 4,
+      "expected": 3
+    },
+    "circuitGreen": 12,
+    "roomApiInitialFixtureFailure": "Incorrect nested caption DTO; corrected to actual data.id before real RED",
+    "roomBudgetRed": "503 instead of429",
+    "roomBudgetGreen": 1,
+    "fullSource": {
+      "tests": 566,
+      "pass": 564,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 2,
+      "todo": 0,
+      "milliseconds": 233544.3936,
+      "exitCode": 0,
+      "skips": "Existing two checkpoint native-clock cases; caption native test is separate and does not cover those by implication"
+    },
+    "nativeCaption": {
+      "tests": 13,
+      "passCount": 13,
+      "fail": 0,
+      "skipped": 0,
+      "milliseconds": 2061.1143,
+      "independentPools": true,
+      "forgedNodeClockCannotResetDatabaseDay": true,
+      "extraLockCancellation": {
+        "observedLock": true,
+        "externalCalls": 0,
+        "reservedUnitsRetained": 2
+      },
+      "originalDatabaseOidsRetained": true,
+      "disposableDatabaseDropped": true,
+      "exitCode": 0
+    },
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "buildSeconds": 32.82,
+    "mainChunk": "1624.22kB",
+    "warnings": [
+      "Existing chunk-size warning",
+      "Vite callback timing notice"
+    ],
+    "externalAdapterTransport": "mocked",
+    "realExternalProviderCalls": 0,
+    "providerQualityAccepted": false,
+    "composeStructure": {
+      "captionVariables": 8,
+      "tutorOnly": true,
+      "defaultsOff": true,
+      "composeParsed": true,
+      "parser": "existing installed PyYAML; no install"
+    },
+    "composeConfigExit": 0,
+    "dockerImageBuilt": false
+  },
+  "preservation": {
+    "protectedPaths": 89,
+    "protectedHashesUnchanged": true,
+    "existingDatabaseCount": 8,
+    "existingTableCount": 69,
+    "prePostQaStartupRowsAndColumnsExact": true,
+    "noOriginalGradeOrAccountReset": true,
+    "newUsageMigrationAppliedToExistingQa": false,
+    "noRealEnvProducerOrAudioChange": true,
+    "noModelsDependenciesDownloaded": true
+  },
+  "runtimeRecovery": {
+    "reason": "Fresh probes found old PG19412/P0923272/P1021532 absent and ports unbound",
+    "clusterSystemId": "7693119617659604532",
+    "existingPg18ClusterReused": true,
+    "automaticRecovery": true,
+    "noInitOrReset": true,
+    "noForeignProcessStopped": true,
+    "postgres": {
+      "pid": 15796,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 259,
+      "live": true,
+      "createdAtUtc": "2026-10-24T08:21:29.967840+00:00",
+      "cpuSeconds": 1.515625
+    },
+    "postgresSession": 14637,
+    "qa": [
+      {
+        "label": "p09",
+        "pid": 1684,
+        "origin": "http://127.0.0.1:5196",
+        "createdAtUtc": "2026-10-24T08:25:38.218359+00:00",
+        "ai": "off"
+      },
+      {
+        "label": "p10",
+        "pid": 17172,
+        "origin": "http://127.0.0.1:5199",
+        "createdAtUtc": "2026-10-24T08:25:41.403181+00:00",
+        "ai": "off"
+      }
+    ],
+    "qaSupervisorSession": 46818,
+    "readinessAndExistingAccountChecks": [
+      {
+        "port": 5196,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5196,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5199,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5199,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      }
+    ],
+    "qaAllAiOff": true,
+    "modelRestorationStopped": true
+  },
+  "handoff": {
+    "checkedAt": "2026-10-24T08:43:14.772679+00:00",
+    "sourceObservedAt": "D:\\Desktop\\t-i-2\\polyglot-workspace\\Polyglot-kiem-tra-thu-cong.txt",
+    "desktopLocationExists": false,
+    "currentPath": "D:\\Desktop\\t-i-2\\polyglot-workspace\\Polyglot-kiem-tra-thu-cong.txt",
+    "backup": "D:\\Desktop\\t-i-2\\polyglot-workspace\\Polyglot-kiem-tra-thu-cong-truoc-production-cc-20261024.txt",
+    "beforeSha256": "22f761ab707efce9793d75623b6fe7b413a39ea66abe5801b6e8ad89cdfe7e4d",
+    "newSha256": "3e90f753ae29ef382c53ce5b6cef7fa90debb68530786c35dc53bf15fefc3230",
+    "allPriorBytesRetainedAsExactSuffix": true,
+    "backupBytesExact": true,
+    "credentialsNotPrinted": true
+  },
+  "raw": ".data/production-cc-20261024",
+  "documentation": "docs/production-captions.md",
+  "plan": "docs/plans/2026-10-24-production-caption-providers.md",
+  "open": [
+    "Real provider activation/access, selected budgets, region/retention and human recognition/translation quality",
+    "Monetary budgets and distributed room/consent/concurrency state before production scaling",
+    "P09/P10 physical devices/fullscreen/IME/TURN",
+    "N05/P11/E release gates"
+  ],
+  "failuresRetained": [
+    "Initial missing-factory RED7fail1pass",
+    "Transport circuit RED4calls expected3",
+    "First room fixture expected nested DTO; actual response was data.id",
+    "Confirmed room budget RED503instead429",
+    "Initial handoff probe used obsolete missing Desktop location without writing",
+    "Initial compose parser probe lacked PyYAML in audio environment; reused installed parser without install",
+    "Evidence update first used misspelled encoding alias; corrected before writing the receipt"
+  ]
+}

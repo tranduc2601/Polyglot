@@ -1,0 +1,264 @@
+{
+  "verifiedAt": "2026-10-24T10:27:30.068617+00:00",
+  "classification": "progress",
+  "goalComplete": false,
+  "baseCommit": "14aff8ef4d83428b30fcf3440b526160719ab826",
+  "finding": {
+    "id": "TUTOR-RESPONSE-INTEGRITY",
+    "severity": "high",
+    "status": "fixed",
+    "red": "Incomplete upstream output returned200and could be accepted; intermediary text was mixed into lesson answers and broke document parsing; body limits and late cancellation were not enforced"
+  },
+  "implementation": {
+    "adapters": [
+      "remote lesson",
+      "remote saved-document"
+    ],
+    "acceptedBodyBytes": 65536,
+    "strictUTF8": true,
+    "completedAssistantMessagesRequired": true,
+    "finalPhasesPreferred": true,
+    "commentaryAndReasoningDisplayed": false,
+    "refusalBypassAccepted": false,
+    "unrequestedToolsAccepted": false,
+    "lessonTextLimit": 12000,
+    "documentTextLimit": 14000,
+    "providerDeadlineMs": 2500,
+    "automaticRetry": false,
+    "invalidAnswerSaved": false,
+    "remoteFailureHTTP": 503,
+    "remoteFailureCode": "HELP_AI_UNAVAILABLE",
+    "localRelevanceContractPreserved": true,
+    "quotaHTTP": 429,
+    "examHTTP": 403,
+    "processLocalCircuit": "3failures/30seconds",
+    "newSchemaOrLiveProvider": false,
+    "conservativeReservationsRetained": true,
+    "semanticAccuracyCertified": false
+  },
+  "checks": {
+    "red": {
+      "tests": 8,
+      "pass": 2,
+      "fail": 6,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 3208.9133
+    },
+    "firstImplementation": {
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 3005.0366
+    },
+    "firstAffected": {
+      "tests": 23,
+      "pass": 23,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 17954.9469
+    },
+    "firstFull": {
+      "tests": 587,
+      "pass": 583,
+      "fail": 2,
+      "cancelled": 0,
+      "skipped": 2,
+      "todo": 0,
+      "duration_ms": 437160.8932
+    },
+    "firstFullFindings": "503instead422for local relevance and unspecified injected-provider circuit; fixed by restricting the new fault handling to remote providers, without changing old assertions",
+    "finalAffected": {
+      "tests": 29,
+      "pass": 29,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 29011.2029
+    },
+    "finalLoad": {
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 7076.9469
+    },
+    "finalFullSource": {
+      "tests": 587,
+      "pass": 585,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 2,
+      "todo": 0,
+      "duration_ms": 436028.3403
+    },
+    "fullSourceConcurrency": 1,
+    "existingSkips": "Two checkpoint native-clock cases remain skipped; Tutor native tests do not clear them",
+    "nativeTutor": {
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 0,
+      "todo": 0,
+      "duration_ms": 2088.9647
+    },
+    "nativeLockEvidence": {
+      "startedAt": "2026-10-24T10:19:18.135Z",
+      "database": "coreqa_tutor_policy_086516a9ad0b",
+      "scope": "New disposable Tutor policy DB; no real external requests",
+      "nativeExit": 0,
+      "lockWaitCancellation": [
+        {
+          "kind": "lesson",
+          "observedLock": true,
+          "externalCalls": 0,
+          "reservedRequestsRetained": 2
+        },
+        {
+          "kind": "document",
+          "observedLock": true,
+          "externalCalls": 0,
+          "reservedRequestsRetained": 2
+        }
+      ],
+      "originalDatabaseOidsRetained": true,
+      "independentPools": true,
+      "status": "passed",
+      "disposableDatabaseDropped": true,
+      "finishedAt": "2026-10-24T10:19:20.696Z"
+    },
+    "finalTypecheckExit": 0,
+    "finalBuildExit": 0,
+    "buildSeconds": 23.0,
+    "mainChunkKB": "1624.81",
+    "warnings": [
+      "Existing chunk size warning",
+      "Vite callback timing notice"
+    ],
+    "transport": "mocked; zero real external model/provider requests",
+    "humanProviderQualityAccepted": false
+  },
+  "selfAudit": {
+    "unfinishedRedFixture": "First old-reader fixture never closed; only exact owned test worker was stopped. Finite100ms fixture retained rejection test; no QA/user process stopped",
+    "UTF8Fixture": "Initial case also had malformed JSON; strengthened to valid envelope with bad byte in answer. Legacy Response.json accepted replacement text; final strict decoder rejects it",
+    "assertionsLoosened": false,
+    "existingAssertionsChanged": false,
+    "positiveMocks": "Only documented parent/message completion and assistant role fields added"
+  },
+  "protection": {
+    "paths": 89,
+    "allHashesRetained": true,
+    "manualSHA256": "3e90f753ae29ef382c53ce5b6cef7fa90debb68530786c35dc53bf15fefc3230",
+    "noQaRestartOrMigration": true,
+    "noAccountOrGradeResetAndNoAudioEnvProducerChange": true,
+    "noNewModelOrDependencies": true,
+    "noPublicPushDeploymentPurchase": true
+  },
+  "availability": {
+    "checkedAt": "2026-10-24T10:13:14.550Z",
+    "cases": [
+      {
+        "port": 5196,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5196,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5199,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      },
+      {
+        "port": 5199,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false
+      }
+    ],
+    "runtime": [
+      {
+        "label": "p09",
+        "pid": 1684,
+        "origin": "http://127.0.0.1:5196",
+        "createdAtUtc": "2026-10-24T08:25:38.218359+00:00",
+        "ai": "off"
+      },
+      {
+        "label": "p10",
+        "pid": 17172,
+        "origin": "http://127.0.0.1:5199",
+        "createdAtUtc": "2026-10-24T08:25:41.403181+00:00",
+        "ai": "off"
+      }
+    ],
+    "postgres": {
+      "pid": 15796,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 259,
+      "live": true,
+      "createdAtUtc": "2026-10-24T08:21:29.967840+00:00",
+      "cpuSeconds": 5.390625
+    },
+    "postgresSystemId": "7693119617659604532",
+    "noRuntimeChangesThisTurn": true,
+    "noLocalModelStarted": true,
+    "usageMigration": [
+      {
+        "index": 0,
+        "tutor007Applied": false
+      },
+      {
+        "index": 1,
+        "tutor007Applied": false
+      }
+    ]
+  },
+  "codeSHA256": {
+    "apps/tutor/provider-response.ts": "d1feef4ef4c1dfbb98002dec1d027d299fe8682d0674ae362273429bb2c3d9a9",
+    "apps/tutor/providers.ts": "0310bca379c6b9c565dee083e9096f860ac488d3fd77e9f040b8e343e5e71310",
+    "apps/tutor/document-provider.ts": "dda1f23a2312aebb8f4b291f1843837eca482c6375251c9a9de3fc232949e59f",
+    "apps/tutor/app.ts": "e311ea3ff1ff1eceb9d56409543fa5a40b5fa895ed1f682b9ac14eac942e4cf6",
+    "packages/contracts/errors.ts": "95a6889a4254b636d796e557673133c3e79470acd6de1c64544f86e5d13d53ae",
+    "tests/tutor-response-integrity.test.ts": "919bfad695850a09d7e21f3a5beedfe10ed7eaced9297ca5790e4862003f5580",
+    "tests/tutor-remote-policy.test.ts": "06bc463e9fdc68a32ed30559cdbba123c6cbfa769ff8ff87da3bb449b96e1854",
+    "tests/tutor-provider-policy.test.ts": "dca68b95a460fdaa52cc8826c6550be88904ceff5dc30359cc92204f434bbcf8",
+    "tests/document-assistant.test.ts": "282d976b2bbd6dcdca148f2aa171cc47c1ed8cdd696174e3150dd0c0b5c22969"
+  },
+  "open": [
+    "Real provider activation, credentials/model compatibility and human answer/CC quality",
+    "Chosen monetary budget, region/retention and paid-pronunciation controls",
+    "Distributed concurrency, fairness and exactly-once upstream billing",
+    "P09/P10physical permissions/IME/camera/mic/TURN",
+    "N05calibration/P11/Egates and full goal"
+  ],
+  "sources": [
+    "https://developers.openai.com/api/reference/resources/responses/methods/retrieve"
+  ],
+  "rawEvidence": ".data/tutor-response-integrity-20261024 (ignored local receipts; no secrets copied)"
+}

@@ -1,0 +1,235 @@
+{
+  "recordedAt": "2026-10-25T02:36:20.672630+00:00",
+  "classification": "F01 verified scoped repair; full learner goal and release gates remain open",
+  "goalComplete": false,
+  "baseCommit": "b1fc6d3ea0a4a1a505a181a0deda9d207ffaeb4b",
+  "finding": "F01: complete authored questions rejected by phrasing, or silently answered only in part",
+  "change": {
+    "knownWholeRequestsOnly": true,
+    "questionAndCompletionNormalizationShared": true,
+    "existingAuthoredTeachingTextReused": true,
+    "matchingExampleAndTranslationOrDecline": true,
+    "fullNamingSentenceNotPronounFragment": true,
+    "paidModelRequiredForTheseAuthoredAnswers": false,
+    "schemaOrDependencyAdded": false
+  },
+  "checks": {
+    "baselineFull": {
+      "tests": 613,
+      "pass": 611,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 471160.3441
+    },
+    "firstRedWithValidFixtures": {
+      "tests": 16,
+      "pass": 1,
+      "fail": 15,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 4117.6106
+    },
+    "relatedInitial": {
+      "tests": 29,
+      "pass": 29,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 8650.2119
+    },
+    "preReviewFullNotFinalSource": {
+      "tests": 629,
+      "pass": 627,
+      "fail": 0,
+      "skipped": 2,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 476208.3934
+    },
+    "reviewRed": {
+      "tests": 19,
+      "pass": 16,
+      "fail": 3,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 4214.374
+    },
+    "reviewGreenRelated": {
+      "tests": 32,
+      "pass": 32,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 8719.4573
+    },
+    "suffixRed": {
+      "tests": 20,
+      "pass": 19,
+      "fail": 1,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 4438.5765
+    },
+    "finalRelated": {
+      "tests": 33,
+      "pass": 33,
+      "fail": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "todo": 0,
+      "duration_ms": 8984.1228
+    },
+    "finalSourceFull": {
+      "tests": 633,
+      "suites": 0,
+      "pass": 631,
+      "fail": 0,
+      "cancelled": 0,
+      "skipped": 2,
+      "todo": 0,
+      "duration_ms": 538592.2445,
+      "exitCode": 0,
+      "log": ".data/authored-help-natural-20261025/source-reviewed-final.log",
+      "skips": "Two unchanged real PostgreSQL clock/row-lock cases; not exercised by this ordinary source run"
+    },
+    "finalTypecheckExit": 0,
+    "finalBuildExit": 0,
+    "finalBuildSeconds": 25.59,
+    "buildWarnings": [
+      "Existing chunk-size warning",
+      "Vite callback timing notice"
+    ],
+    "firstNativeBrowser": {
+      "tests": 5,
+      "pass": 4,
+      "fail": 1,
+      "seconds": 52.6,
+      "reason": "Pending thread resolve/focus on cold first load; cause not proven"
+    },
+    "secondNativeBrowser": {
+      "tests": 5,
+      "pass": 5,
+      "seconds": 18.7,
+      "exitCode": 0,
+      "source": "Before review amendments"
+    },
+    "reviewedMainBrowser": {
+      "tests": 3,
+      "pass": 3,
+      "seconds": 49.6,
+      "exitCode": 0,
+      "source": "After first two review fixes; before final suffix-normalization fix"
+    },
+    "finalMainBrowser": {
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "duration_ms": 38964.388,
+      "exitCode": 0,
+      "origin": "http://localhost:5173",
+      "locales": ["vi", "en", "zh"],
+      "coverage": [
+        "Whole Chinese full-name sentence definition",
+        "Authored example plus localized translation with unspaced suffix",
+        "Missing authored example returns422 and does not replace existing answer",
+        "Capabilities and each successful answer confirm no live AI"
+      ],
+      "log": ".data/authored-help-natural-20261025/main-final-reviewed-browser.log"
+    }
+  },
+  "boundedReview": {
+    "agent": "/root/f01_authored_help_review",
+    "findings": 3,
+    "allSourceFixesApplied": true,
+    "finalResult": "No actionable findings in bounded diff;144 source assertions passed",
+    "notP11OrWholeBranch": true,
+    "notRuntimeOrFullSuiteAcceptance": true,
+    "intermediateUsageLimit": "An attempt failed with usage limit; later retry after stated time completed"
+  },
+  "runtime": {
+    "origin": "http://localhost:5173",
+    "pid": 23908,
+    "createdAtUtc": "2026-10-25T01:07:35.905125+00:00",
+    "artifactStatus": "ready",
+    "latestSourceFunctionalActivation": "VERIFIED by final actual-main browser cases on unchanged reviewed source, in all3 response locales",
+    "tablesUnchangedAcrossConstructors": 54,
+    "backupFilesVerified": 4135,
+    "backupDatabases": 4,
+    "backup": "D:/Desktop/t-i-2/polyglot-workspace/backups/main5173-authored-help-final-20261025",
+    "control": "Unique filesystem stop request; actually exercised on9548 and11232 with graceful DB close/native exit; no forced OS termination",
+    "original23908NotStoppedByNewInstruction": true,
+    "privateQaRestarted": false
+  },
+  "dataProtection": {
+    "originalPrivateLearningRowsRetained": {
+      "originalRowsRetained": true,
+      "missingRows": []
+    },
+    "disposableNativeTutor": {
+      "pid": 4552,
+      "startedAt": "2026-10-24T17:34:00.291Z",
+      "database": "coreqa_naturalhelp_86b43fe35f11",
+      "origin": "http://127.0.0.1:5207",
+      "ai": "off",
+      "status": "stopped",
+      "existingQaRestarted": false,
+      "readyAt": "2026-10-24T17:34:01.106Z",
+      "originalDatabaseOidsRetained": true,
+      "disposableDatabaseDropped": true,
+      "finishedAt": "2026-10-24T17:36:51.314Z"
+    },
+    "protectedPaths": 89,
+    "protectedChanged": [],
+    "manualSha256": "a465fd7594b8b5247783b39b896b256d69e5584ddfa7831bd9c5d17e750e6680",
+    "manualEditedThisWork": false,
+    "finalProtectedChanged": [],
+    "finalManualSha256": "a465fd7594b8b5247783b39b896b256d69e5584ddfa7831bd9c5d17e750e6680"
+  },
+  "securityGuidance": {
+    "skillRead": "C:/Users/2601m/.codex/skills/security-audit/SKILL.md",
+    "mode": "guidance",
+    "fullAuditRequested": false,
+    "newSecurityAgentsOrProbes": false,
+    "executionRule": "OS-enforced sandbox for security validation and unfamiliar code; explicit user A exception for reviewed local functional tests of this project",
+    "osSandboxVerified": false,
+    "dockerLinuxEnginePipePresent": false,
+    "afterNewInstruction": "Before explicit A: parent-side inspection only. After explicit A: reviewed local functional verification resumed; no security test or live security probing.",
+    "scopeClarificationPending": false,
+    "notASecurityAuditReportOrSecurityPass": true,
+    "functionalTestException": {
+      "userAnswer": "ok choose A",
+      "scope": "Reviewed local functional regression and browser checks for this project only",
+      "securityValidationAndUnfamiliarCodeRemainSandboxed": true,
+      "paidActivationPublicDeploymentAndDestructiveChangesAuthorized": false
+    }
+  },
+  "codeSHA256": {
+    "apps/tutor/evidence.ts": "17f08df28f7e43276beefb2011af410a5b96f8c59842738c24cf328b9c6f43b3",
+    "apps/tutor/foundations.ts": "df242d1967f23bdd2b55e95493a62c0981c4b81ac48dffc7f2fbba7fd89e3d6a",
+    "tests/tutor-authored-paraphrases.test.ts": "1591b3973b603aa2b55c208446282ff4550d25135b69e56b960b3eb0f19eb03f"
+  },
+  "selfAudit": {
+    "fixtureCorrection": "你好 was not a vocabulary entry in currentzh-1-01; replaced with actual老师 and repeated RED against original source without weakening assertions",
+    "apiFixtureCorrection": "New English teacher case initially inherited Chinese course by locale shortcut; corrected to explicit course IDs and repeated RED",
+    "ownTypecheckError": "TS2345 on optional localized meaning fixed with assertion before includes",
+    "shutdownGuardAbort": "Initially assumed one SIGTERM listener; observed3, aborted without shutdown, inspected exact owned callback, disconnected temporary inspector, then graceful close completed",
+    "testCriteriaLoosened": false,
+    "sourceChangedAfterFinalRelatedTests": false,
+    "sourceChangedAfterFinalFullAndBrowser": false
+  },
+  "open": [
+    "Physical P09/P10 permissions/IME/fullscreen/camera/mic/TURN",
+    "Real provider quality and N05calibration",
+    "P11/Egates and whole goal"
+  ],
+  "raw": ".data/authored-help-natural-20261025"
+}

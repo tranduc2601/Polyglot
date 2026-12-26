@@ -3,7 +3,8 @@ import type {
   Enrollment,
   Grade,
 } from "../../packages/contracts/index.js";
-import type { ContentLesson } from "./content.js";
+import type { ContentLesson, CourseEntryPolicy } from "./content-types.js";
+export type { CourseEntryPolicy } from "./content-types.js";
 import { hasMigration, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import type { CourseAccessState } from "../../packages/contracts/course-checkpoint.js";
@@ -13,6 +14,7 @@ import { ownedEnrollment } from "./enrollment-state.js";
 export const ZERO_START_COURSE_IDS = new Set([
   "en-a0-survival",
   "zh-hsk0-survival",
+  "vi-a0-survival",
 ]);
 
 export function isZeroStartCourse(courseId: string): boolean {
@@ -322,13 +324,7 @@ export async function reusePlacementAccess(
   });
 }
 
-export interface CourseEntryPolicy {
-  revision: string;
-  courseId: string;
-  releaseId: string;
-  language: string;
-  minimumLevel: number;
-}
+
 
 export function courseEntryPolicy(
   course: Course,

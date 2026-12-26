@@ -1,0 +1,231 @@
+{
+  "recordedAt": "2026-10-20T15:26:57.177417+00:00",
+  "scope": "Owned task-process interruption and recovery, cause unknown; not a new host reboot or successful prior audio exit",
+  "audioInterruption": ".data/task5-probes/p07-qwen-catalog-attempt7-interrupted.json",
+  "previousAudioActualExit": null,
+  "previousProducerAndManagerHandlesMissing": true,
+  "fullFrozenPipelineInputConfigPublicHashesVerified": true,
+  "realStageOsLockAcquiredBeforeResume": true,
+  "retainedCacheNotDeleted": true,
+  "resumeAttempt": 8,
+  "producerPid": 19044,
+  "producerBirthUtc": "2026-10-20T15:21:55.388680Z",
+  "managerPid": 19996,
+  "managerBirthUtc": "2026-10-20T15:21:54.207993Z",
+  "postgresRecovery": {
+    "proof": ".data/task5-probes/p09-second-recovery-identity.json",
+    "postmasterPid": 428,
+    "pidFileStartupEpoch": 1792509738,
+    "actualSqlStartup": "1792509739.032836",
+    "readinessFromNativeLog": "2026-10-20T15:23:05.426Z",
+    "sameFourDatabaseNamesOidsAndMigrationChecksums": true,
+    "learningAll22FullRowDigestMultisetsExactlyEqual": true,
+    "noReinitializationOrProductConstructor": true
+  },
+  "limits": [
+    "Prior audio7 and PostgreSQL19136 handles were missing; absence is terminal for those handles but does not establish why they stopped or a native success/failure exit",
+    "Host boot remained2026-10-20T13:30:28.5Z, before audio7 start; do not label this interruption a reboot",
+    "Audio8 revalidates retained sources from the start; temporary lower progress positions do not mean retained files were deleted",
+    "Main product services and Tutor model remain stopped;010/011/community004 off; fresh post-audio backups and preservation baseline still required before canonical seed"
+  ],
+  "noOtherUnversionedPythonMfaProducerObservedBeforeResume": true,
+  "currentVersionedPythonProcessTreeAudit": {
+    "proof": ".data/task5-probes/p07-attempt8-versioned-process-tree.json",
+    "includes": "python.exe, pythonw.exe, versioned Python names, MFA/micromamba",
+    "allObservedCandidatesBelongToCurrentAudioTree": true,
+    "actualModel": "python3.13.exe PID21892 descends through wrapper22968 from producer19044, exact native births recorded",
+    "outsideTreeCount": 0,
+    "limitation": "The earlier pre-resume process-name filter did not include versioned python3.13.exe. Its no-other-process claim is limited to the names it actually inspected. Current broader audit proves the current tree only; no retrospective broader proof is invented. Expand future recovery preflight to versioned executable names; do not restart this live owner."
+  },
+  "backgroundLaunchCapability": {
+    "checkedAt": "2026-10-20T15:40:25.974661+00:00",
+    "ownedAudioJobProbe": ".data/task5-probes/p07-attempt8-job-lifetime-capability.json",
+    "independentLaunchProbe": ".data/task5-probes/p07-independent-launch-capability.json",
+    "observed": [
+      "Current manager19996 and producer19044 both report membership in a Windows Job",
+      "An inert Python child requested with CREATE_BREAKAWAY_FROM_JOB still reported job membership; no complete independence claim follows",
+      "A same-user hidden local Win32_Process.Create inert Python probe exited after recording inAWindowsJob=false"
+    ],
+    "initialProbeError": "CIM process creation rejected an untyped startup ShowWindow property; explicit uint16 zero succeeded with ReturnValue0. No process/model started from the failed call.",
+    "futureRecoveryRuling": "If and only if the current owned producer/manager actually stop or their exact handles disappear, re-audit frozen pins, broaden process discovery to versioned Python names, preserve actual exit/interruption evidence and the stage lock, then prefer the measured hidden independent local launch for that next authorized recovery. Capture new native PID/birth/exit and private logs. Do not restart this live producer or launch another model.",
+    "limits": [
+      "Job membership does not prove the earlier termination cause or a kill-on-close policy",
+      "The independent short-lived capability probe does not prove survival across a future Codex lifecycle or host reboot",
+      "No scheduled task, service installation, system policy modification or perpetual auto-restart loop was created",
+      "Current audio8 and PostgreSQL428 were neither stopped nor relaunched by these probes"
+    ]
+  },
+  "actualLaterRebootAndAudio9": {
+    "recordedAt": "2026-10-20T18:52:05.957Z",
+    "attempt8ActualNativeExit": 1073807364,
+    "attempt8FinishedAt": "2026-10-20T17:41:33.663601Z",
+    "laterHostBootUtc": "2026-10-20T18:26:38+00:00",
+    "cause": "Later boot does not prove cause of earlier native exit",
+    "proof": ".data/task5-probes/p07-attempt8-terminal-recovery.json",
+    "attempt9ManagerProof": ".data/task5-probes/p07-attempt9-launch-status.json",
+    "managerPid": 20968,
+    "managerBirthUtc": "2026-10-20T18:40:43.243292+00:00",
+    "managerInAWindowsJob": false,
+    "producerPid": 16556,
+    "producerBirthUtc": "2026-10-20T18:48:54.406525+00:00",
+    "launch": "Same-user hidden WMI after prior actual terminal evidence, broad versionedPython audit, all frozen pins and real stage OS lock; initially waited for4GiBphysical/6GiBcommit, then launched same CLI once",
+    "initialPreflightError": "Manager5104 stopped before inference because native job query lacked64bit HANDLE/BOOL signatures. Corrected signatures and independent manager20968 passed; no producer started from failed preflight.",
+    "cacheRetainedWithoutDeletion": true,
+    "publicManifestUnchanged": true,
+    "noProducerCompletionClaim": true,
+    "postgres": {
+      "proof": ".data/task5-probes/p10-postboot-recovery-identity.json",
+      "pid": 15612,
+      "startupEpoch": 1792522147,
+      "systemIdentifier": "7693119617659604532",
+      "nativeReadyUtc": "2026-10-20T18:50:05.305Z",
+      "allFourDatabaseNamesOidsAndMigrationChecksumsPreserved": true,
+      "learning22CompleteRowDigestMultisetsPreserved": true,
+      "noReinitializationOrProductConstructor": true,
+      "initialReadAttempt": "Actual57P03startingup before recovery readiness; same live postmaster awaited, no restart"
+    },
+    "limits": [
+      "WMI manager outsideWindowsJob does not establish future host-reboot survival or prior termination cause",
+      "No service/scheduledtask/systempolicy or perpetualrestartloop",
+      "Current producer9 is revalidating retained cache; lower temporary source index is not lost generation",
+      "New fresh Learning/Tutor backup and22table baseline still required after fullaudio0 before QA constructors"
+    ]
+  },
+  "latestRecovery": "actualHostRebootAndAudio10",
+  "actualHostRebootAndAudio10": {
+    "recordedAt": "2026-10-21T05:32:22.226305+00:00",
+    "previousAttempt": 9,
+    "previousActualNativeExit": null,
+    "interruptionProof": ".data/task5-probes/p07-qwen-catalog-attempt9-interrupted.json",
+    "hostBootUtc": "2026-10-21T04:22:54.5000000Z",
+    "cause": "Old exact producer/manager handles missing; observed host boot is later than their births and final progress. No exact termination time or native exit code available, no success/error code invented.",
+    "retainedSourcesAtInterruption": 5366,
+    "retainedCacheDeleted": false,
+    "same5753InputAndEditorialConfig": true,
+    "allFrozenPipelineHashesMatch": true,
+    "realPreparationOsLockAcquiredBeforeLaunch": true,
+    "launchProof": ".data/task5-probes/p07-attempt10-launch-status.json",
+    "producerPid": 20068,
+    "producerBirthUtc": "2026-10-21T05:28:39.160667+00:00",
+    "managerPid": 17700,
+    "managerBirthUtc": "2026-10-21T05:28:37.254234+00:00",
+    "managerInAWindowsJob": false,
+    "launches": 1,
+    "automaticRestartLoop": false,
+    "managerScript": ".data/task5-probes/p07-resume-attempt10-independent.py",
+    "broadPythonAudit": "Manager preflight includes versioned Python executables, Pythonw, MFA and micromamba; no other candidate except manager at preflight. No other workload killed.",
+    "launchInvocationCorrection": "PowerShell CimClass cast and startup-instance setup errored without stopping the shell; Win32_Process.Create nevertheless returned0/PID17700 with startup-information null. Exactly this live manager was inspected, not relaunched. Manager proves outside WindowsJob; explicit ShowWindow=0 for manager was not established by that invocation. Producer itself uses CREATE_NO_WINDOW. Future launch must use ErrorActionPreference Stop and Get-CimClass, never repeat while this handle lives.",
+    "headroomBeforeLaunchKiB": {
+      "FreePhysicalMemory": 9345204,
+      "FreeVirtualMemory": 22554932
+    },
+    "publicManifestUnchanged": true,
+    "progressIsCacheRevalidation": "Existing verified cache is checked from the beginning; temporary lower source index is not lost generation and not a new full-catalog completion.",
+    "latestObservation": {
+      "sourcePosition": 2807,
+      "producerLive": true,
+      "managerLive": true,
+      "nativeExit": null
+    },
+    "postgres": {
+      "proof": ".data/task5-probes/p10-audio9-reboot-preservation-identity.json",
+      "pid": 11088,
+      "startupEpoch": 1792560581,
+      "clusterSystemIdentifier": "7693119617659604532",
+      "endpoint": "127.0.0.1:5449",
+      "nativeReadyLog": ".data/task5-probes/p07-pg-after-audio9-reboot-explicit.log",
+      "nativeReadyUtc": "2026-10-21T05:30:42.091Z",
+      "allFourDatabaseNamesOidsAndMigrationChecksumsPreserved": true,
+      "learning22CompleteRowDigestMultisetsPreserved": true,
+      "noReinitializationOrProductConstructor": true,
+      "startInvocationDiagnosis": "Initial pg_ctl start without explicit -o options failed to bind localhost and shut down before readiness. Retried intended same cluster with explicit -p5449 -h127.0.0.1; kept the resulting live postmaster through fsync/recovery, then readonly identity/digest audit passed. Other PostgreSQL services were not changed."
+    },
+    "privateRunners": {
+      "nativeSha256": "6696c83e119c021a19fd4c3eb62782f2680adff76a42283f1e46c16f5476bfd6",
+      "browserSha256": "fa04f7605c68d57b32ec867fbef4e72136fbe0ac7ad88109251f290ad75e2eaa",
+      "scope": "Identity/ownership pins refreshed after exact preservation audit, resource floors unchanged and versions archived. At initial recovery native media helper still pinned9; subsequent nativeMediaGuardFollowup verifies updated10 guard and actual flow. Historical proofs remain scoped to their recorded owner/source."
+    },
+    "remainingGate": "Main services/010/011/community004/media remain off. After actual fullaudio0 require FRESH Learning/Tutor backups+22tablebaseline BEFORE constructors/publication, then canonical P07-P11/E acceptance. No completion claim.",
+    "nativeMediaGuardFollowup": {
+      "commitBeforeFollowup": "8b941d81",
+      "evidence": "media-browser-integration-evidence.json",
+      "proof": ".data/task5-probes/p08-native-race-media-audio10-owner-recovery-6b4dc3f9b57b-exit.json",
+      "nativeExit": 0,
+      "passed": 1,
+      "scope": "After RED originalguardexpected9/actual10, updated owner10 and strict terminalreceipt identity; real two-account Practice/HTTP/PG flow rerun native0 with same liveaudio10 beforeafter/alloldOIDspreserved.8synthetic wrongreceiptcontrols rejected; not actual audio completion."
+    }
+  },
+  "audio10ManagerReattachment": {
+    "checkedAt": "2026-10-21T06:11:25.322528+00:00",
+    "oldManagerActualNativeObservation": {
+      "pid": 17700,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 3221225786,
+      "live": false,
+      "createdAtUtc": "2026-10-21T05:28:37.254234+00:00",
+      "cpuSeconds": 0.234375
+    },
+    "sameProducer": {
+      "pid": 20068,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 259,
+      "live": true,
+      "createdAtUtc": "2026-10-21T05:28:39.160667+00:00",
+      "cpuSeconds": 399.171875
+    },
+    "replacementManager": {
+      "pid": 17036,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 259,
+      "live": true,
+      "createdAtUtc": "2026-10-21T06:11:25.199728+00:00",
+      "cpuSeconds": 0.0625
+    },
+    "inAWindowsJob": false,
+    "all21FrozenPinsExact": true,
+    "producerRestarted": false,
+    "cause": "Original manager has actual native C000013A exit; producer remains live. Attach one persistent native wait handle without starting any producer or model.",
+    "proof": ".data/task5-probes/p07-attempt10-manager-reattachment.json",
+    "waiter": ".data/task5-probes/p07-reattach-attempt10-manager.pyw",
+    "waiterSha256": "cc419b74429285e6dc497f4dcab25069e2bb18c22af3181216158326737938fb",
+    "terminalReceipt": ".data/task5-probes/p07-qwen-catalog-attempt10-exit.json",
+    "launch": "Initial Microsoft WindowsApps pythonw app-execution alias WMI Create returned8/no PID/no waiter proof; native owned .data/tools/audio-python/pythonw.exe with proper Get-CimClass startup ShowWindow0 returned0/PID17036, verified same native birth and outside Windows job. No second producer, model restart, system policy or autorestart loop. Only original manager exit observed; exact cause unavailable.",
+    "nativeProducerExit": null
+  },
+  "latestOwnedPostgresRecoveryForHttpCalibration": {
+    "checkedAt": "2026-10-21T10:34:22.823Z",
+    "previousPid": 11088,
+    "previousActualNativeExit": null,
+    "missingHandleProof": ".data/task5-probes/p10-pg-missing-before-http-calibration.json",
+    "systemId": "7693119617659604532",
+    "singleNativeStartProof": ".data/task5-probes/p10-pg-http-calibration-start-exit.json",
+    "nativeStartExit": 0,
+    "newPostmaster": {
+      "pid": 16924,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 259,
+      "live": true,
+      "createdAtUtc": "2026-10-21T10:32:51.317959+00:00",
+      "cpuSeconds": 0.203125
+    },
+    "startupEpoch": 1792578771,
+    "managerInAWindowsJob": false,
+    "postmasterInAWindowsJob": true,
+    "jobScope": "Membership boolean does not identify job owner/inheritance. Overbroad not-in-any-job assertion failed; not a server failure. PowerShell continued into authorized isolated fixture; its first registration503 is independently recorded. No relaunch/Windows policy change in response to membership.",
+    "preservationProof": ".data/task5-probes/p10-http-contributor-pg-preservation-identity.json",
+    "preservationAuditNativeExit": 0,
+    "allFourNamesOidsMigrationsExact": true,
+    "all22LearningRowDigestMultisetsExact": true,
+    "runnerSha256": "a4af59a9ca51fcf132327a54a6a8f0b3612e21265b2a32b8792900f51de6dd54",
+    "runnerPostmasterPid": 16924,
+    "noReinitialization": true,
+    "noMainProductConstructorsOrActivation": true,
+    "freshPostAudioBackupAndBaselineStillRequired": true,
+    "audioProducerRestarted": false,
+    "cause": "Old11088 handle missing/socket refused/status3; actual oldexit/exactcause unknown. Same control systemID/unclean recovery; one native startup0/ready10:33:55Z after63sfsync/recovery. Row-digest audit0 before first fresh fixture. Unrelated PostgreSQL endpoints untouched."
+  }
+}

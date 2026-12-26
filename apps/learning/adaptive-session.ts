@@ -9,7 +9,8 @@ import {
 import { governDailyDeck } from "../../packages/contracts/fsrs-personalizer.js";
 import type { SrsCard } from "../../packages/contracts/srs.js";
 import { migratePet, recordPetMissionEvent } from "./pet.js";
-import { migrateStreaks, readStreakClock, streakClock } from "./streak.js";
+import { recordImplicitRecommenderOutcome } from "./recommender.js";
+import { migrateStreaks, readStreakClock, recordStreakActivity, streakClock } from "./streak.js";
 import {
   getMasterySnapshot,
   migrateMastery,
@@ -27,25 +28,25 @@ export async function registerAdaptiveSessionRoutes(
   await migrateStreaks(db);
   await migratePet(db);
 
-  app.get<{ Querystring: { language?: "en" | "zh" } }>(
+  app.get<{ Querystring: { language?: "en" | "zh" | "vi" } }>(
     "/v1/adaptive/daily-session",
     {
       schema: {
         querystring: objectSchema(
-          { language: { type: "string", enum: ["en", "zh"] } },
+          { language: { type: "string", enum: ["en", "zh", "vi"] } },
           [],
         ),
       },
     },
     async (request) => {
       const principal = principalOf(request, secret);
-      const [clock, onboarding, enrollments, allCardRows] = await Promise.all([
+      const [clock, onboarding, enrollments] = await Promise.all([
         readStreakClock(db, principal),
         readOnboardingMode(db, principal.userId),
         db
           .query<{
             course_id: string;
-            language: "en" | "zh";
+            language: "en" | "zh" | "vi";
             release_id: string;
             placement_level: number | null;
             completed_lessons: string[];
@@ -55,38 +56,63 @@ export async function registerAdaptiveSessionRoutes(
             [principal.userId],
           )
           .then((r) => r.rows),
-        db
-          .query<{
-            item_id: string;
-            course_id: string;
-            lesson_id: string;
-            card: SrsCard;
-            due_at: Date;
-            last_reviewed_at: Date;
-          }>(
-            `SELECT c.item_id, c.course_id, c.lesson_id, c.card, c.due_at, c.last_reviewed_at
-             FROM learning_srs_cards c
-             WHERE c.user_id=$1`,
-            [principal.userId],
-          )
-          .then((r) => r.rows),
       ]);
       const { onboardingMode } = onboarding;
-      const language: "en" | "zh" =
+      const language: "en" | "zh" | "vi" =
         request.query.language ?? enrollments[0]?.language ?? "en";
       const langEnrollments = enrollments.filter((e) => e.language === language);
-      const langCards = allCardRows.filter((r) => r.card.language === language);
-      const dueSrs = langCards
-        .filter((r) => new Date(r.due_at) <= clock.now)
-        .map((r) => ({
-          ...r.card,
-          dueAt: new Date(r.due_at).toISOString(),
-          lastReviewedAt: new Date(r.last_reviewed_at).toISOString(),
-        }));
-      const latestReviewMs = langCards.reduce(
-        (acc, r) => Math.max(acc, new Date(r.last_reviewed_at).getTime()),
-        0,
-      );
+      const langCourseIds = langEnrollments.map((e) => e.course_id);
+      const [statsRow, dueCardRows, masteredTermsRows] = langCourseIds.length
+        ? await Promise.all([
+            db
+              .query<{ latest_reviewed_at: Date | null }>(
+                `SELECT MAX(last_reviewed_at) AS latest_reviewed_at
+                 FROM learning_srs_cards
+                 WHERE user_id=$1 AND course_id = ANY($2::text[])`,
+                [principal.userId, langCourseIds],
+              )
+              .then((r) => r.rows[0]),
+            db
+              .query<{
+                item_id: string;
+                course_id: string;
+                lesson_id: string;
+                card: SrsCard;
+                due_at: Date;
+                last_reviewed_at: Date;
+              }>(
+                `SELECT c.item_id, c.course_id, c.lesson_id, c.card, c.due_at, c.last_reviewed_at
+                 FROM learning_srs_cards c
+                 WHERE c.user_id=$1
+                   AND c.course_id = ANY($2::text[])
+                   AND c.due_at <= $3
+                   AND c.state = 'active'
+                   AND (c.buried_until IS NULL OR c.buried_until <= $3)
+                 ORDER BY c.due_at ASC, c.item_id ASC
+                 LIMIT 100`,
+                [principal.userId, langCourseIds, clock.now],
+              )
+              .then((r) => r.rows),
+            db
+              .query<{ term: string }>(
+                `SELECT c.card->>'term' AS term
+                 FROM learning_srs_cards c
+                 WHERE c.user_id=$1
+                   AND c.course_id = ANY($2::text[])
+                   AND COALESCE((c.card->>'reviewCount')::int, 0) >= 1`,
+                [principal.userId, langCourseIds],
+              )
+              .then((r) => r.rows),
+          ])
+        : [undefined, [], []];
+      const dueSrs = dueCardRows.map((r) => ({
+        ...r.card,
+        dueAt: new Date(r.due_at).toISOString(),
+        lastReviewedAt: new Date(r.last_reviewed_at).toISOString(),
+      }));
+      const latestReviewMs = statsRow?.latest_reviewed_at
+        ? new Date(statsRow.latest_reviewed_at).getTime()
+        : 0;
       const absenceDays =
         latestReviewMs > 0
           ? Math.max(0, (clock.now.getTime() - latestReviewMs) / 86_400_000)
@@ -111,10 +137,9 @@ export async function registerAdaptiveSessionRoutes(
       );
 
       const frontierCandidates: AdaptiveSessionItem[] = [];
-      const masteredTerms: string[] = [];
-      for (const card of langCards) {
-        if ((card.card.reviewCount ?? 0) >= 1) masteredTerms.push(card.card.term);
-      }
+      const masteredTerms: string[] = masteredTermsRows
+        .map((r) => r.term)
+        .filter((t): t is string => Boolean(t));
 
       const releaseIds = [...new Set(langEnrollments.map((e) => e.release_id))];
       const [releaseLessonsRows, weakSignals, mastery, todayCompleted] = await Promise.all([
@@ -246,7 +271,7 @@ export async function registerAdaptiveSessionRoutes(
   app.post<{
     Body: {
       sessionId: string;
-      language?: "en" | "zh";
+      language?: "en" | "zh" | "vi";
       conceptId?: string;
       accuracy?: number;
     };
@@ -257,7 +282,7 @@ export async function registerAdaptiveSessionRoutes(
         body: objectSchema(
           {
             sessionId: { type: "string", format: "uuid" },
-            language: { type: "string", enum: ["en", "zh"] },
+            language: { type: "string", enum: ["en", "zh", "vi"] },
             conceptId: stringSchema(120),
             accuracy: { type: "number", minimum: 0, maximum: 1 },
           },
@@ -276,12 +301,30 @@ export async function registerAdaptiveSessionRoutes(
             "adaptive_session",
             `adaptive:${clock.day}`,
           );
+          if (pet.credited) {
+            await recordStreakActivity(tx, principal, "lesson", request.body.sessionId, {
+              acceptedAt: clock.now,
+              acceptedTimezone: clock.timezone,
+            });
+          }
           if (pet.credited && request.body.conceptId && request.body.accuracy !== undefined) {
             await recordConceptSignal(tx, principal.userId, {
               language: request.body.language,
               channel: "quiz",
               conceptId: request.body.conceptId,
               accuracy: request.body.accuracy,
+            });
+          }
+          if (pet.credited) {
+            await recordImplicitRecommenderOutcome(tx, {
+              userId: principal.userId,
+              language: request.body.language ?? "en",
+              arm: request.body.conceptId ? "root_bridge_repair" : "fsrs_due_review",
+              itemId: request.body.conceptId
+                ? `bridge:${request.body.conceptId}`
+                : `session:${request.body.sessionId}`,
+              completed: true,
+              accuracy: request.body.accuracy ?? 0.82,
             });
           }
           return {

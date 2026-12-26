@@ -3,7 +3,7 @@ import { publicQuestion } from "../../packages/contracts/index.js";
 import { findAudioSample } from "../../packages/contracts/audio.js";
 import type { CurriculumRelease } from "../../packages/contracts/curriculum-release.js";
 import { CHECKPOINT_PASS_POLICY } from "../../packages/contracts/course-checkpoint.js";
-import type { ContentLesson, ContentQuestion } from "./content.js";
+import type { ContentLesson, ContentQuestion } from "./content-types.js";
 import {
   validateCheckpointBank,
   type CheckpointBank,

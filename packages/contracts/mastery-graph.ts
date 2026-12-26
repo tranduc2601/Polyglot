@@ -1,4 +1,6 @@
-export type MasteryLanguage = "en" | "zh";
+import { clamp } from "./math.js";
+
+export type MasteryLanguage = "en" | "zh" | "vi";
 export type MasteryTier = "zero" | "foundation" | "core" | "advanced";
 export type OnboardingMode = "zero_start" | "standard";
 
@@ -285,10 +287,6 @@ export function lessonConceptIdsFor(lessonId: string): string[] {
   return [];
 }
 
-function clamp(value: number, min: number, max: number): number {
-  if (!Number.isFinite(value)) return min;
-  return Math.min(max, Math.max(min, value));
-}
 
 export function validateMasteryDag(
   nodes: readonly ConceptNode[],

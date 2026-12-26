@@ -1,0 +1,102 @@
+{
+  "status": "complete",
+  "task": "P04",
+  "base": "e0ee535c0cb43a68ba73565d3e40dd7c5c0c9911",
+  "codeCommits": [
+    "a19ae9f",
+    "b461fee",
+    "4bc831e",
+    "beef62c",
+    "40b33ee",
+    "71c6224"
+  ],
+  "typecheckExit": 0,
+  "webTypecheckExit": 0,
+  "buildExit": 0,
+  "fullSource": {
+    "status": "passed_before_final_history_clear_fix",
+    "commit": "40b33ee",
+    "passed": 190,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 228401.9396
+  },
+  "nativeBrowser": {
+    "initialPassed": 48,
+    "initialFailed": 1,
+    "initialDuration": "5.4m",
+    "focusedPassed": 2,
+    "newTwoTabSettledResponseCheck": "passed1/1 6.2s",
+    "failure": "Gateway service timeout saving an owned resource during a concurrent large build; isolated scope/save flow subsequently passed. No timeout budget was relaxed.",
+    "uniquePassedAcrossRuns": 51,
+    "remainingFailures": 0,
+    "focusedDuration": "11.1s",
+    "settingsClear": "passed1/1 4.8s, actual native PostgreSQL and open bubble reset"
+  },
+  "legacyWorkComponents": {
+    "status": "passed",
+    "initialPassed": 21,
+    "initialFailed": 7,
+    "detail": "Initial21/28 with7 missing metadata observations; isolated WAV downloads completed in under100ms. Tests now observe and assert actual WAV200/audio-wav before the unchanged metadata/playback/speed/stop checks. Final28/28 passes. No audio playback product code or timeout/tolerance changed; underlying observer-dependent browser-test behavior is not claimed universally diagnosed.",
+    "passed": 28,
+    "failed": 0,
+    "skipped": 0,
+    "duration": "1.8m"
+  },
+  "documentLanguages": {
+    "localModel": "qwen3:4b-instruct",
+    "localModelDigest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+    "samples": "assistant-document-samples.json",
+    "sha256": "85c1c6cd339cffd4094ca867286dd7da2b7c7ce60231a128602d78fe4c6635a1",
+    "actualLocales": [
+      "vi",
+      "en",
+      "zh"
+    ],
+    "unsupportedCompoundQuestion": "rejected422"
+  },
+  "loadProbe": {
+    "file": "assistant-load-probe.json",
+    "sha256": "69b9b0459e9d44d54bd1a552e18c6ed6f65b994e6d88fb5de8673ec90d302304",
+    "productionCapacityCertified": false
+  },
+  "screenshots": {
+    "assistant-resource-375.png": "707fd42927d4852087b13361bee1eb8cdb4c4f60aa71b6be7e936b9653804ad5"
+  },
+  "limits": [
+    "One Tutor process; database response dedupe does not make multi-replica inference exactly once",
+    "Small homogeneous-prompt load probe, with GPU offload and possible prefix-cache benefit",
+    "Remote Responses adapter tested with mocked fetch only; no paid call",
+    "Document citation origin and schema validation do not establish universal model semantic correctness",
+    "Native browser software rendering and emulated keyboard viewport; no physical mobile or human assistive-technology certification",
+    "Published audio inputs and assets unchanged"
+  ],
+  "verifiedAt": "2026-10-18T07:19:56.176173+00:00",
+  "codeCommit": "71c6224",
+  "finalAffectedSource": {
+    "status": "passed",
+    "commit": "71c6224",
+    "passed": 34,
+    "failed": 0,
+    "skipped": 0,
+    "durationMs": 55448.5421,
+    "scope": "Complete Tutor/Gateway, global assistant, document adapters and history-clear test families; untouched curriculum baseline was not needlessly repeated. P11 retains the whole-source gate."
+  },
+  "buildIntegrity": {
+    "verifiedAt": "2026-10-18T07:17:55.546098+00:00",
+    "manifestSha256": "c069bd3ab47024c88aff441357412f5e4cb33ba93ccdfb7395123c7707d7a546",
+    "sourceAssets": 3267,
+    "referencedPublicBuildGitFiles": 6535,
+    "bytes": 1912998125,
+    "nonAudioPublicBuildFiles": 108,
+    "audioChanged": false,
+    "privateDataTracked": false
+  },
+  "historyDeletion": {
+    "migration": "tutor-004",
+    "legacyAndScoped": "atomic owned delete",
+    "inFlightBothApiFamilies": "rejected409 HELP_HISTORY_CHANGED, no republishing",
+    "otherAccount": "preserved",
+    "quota": "preserved"
+  }
+}

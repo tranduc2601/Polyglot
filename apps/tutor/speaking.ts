@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import type { Database } from "../../packages/runtime/database.js";
+import { runRead, type Database } from "../../packages/runtime/database.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
   principalOf,
@@ -15,7 +15,12 @@ import {
   recognizedComparison,
 } from "../../packages/contracts/speaking-feedback.js";
 import { workFeedback } from "../../packages/runtime/work-feedback.js";
-import { FairScheduler } from "./scheduler.js";
+import type { RedisClient } from "../../packages/runtime/redis.js";
+import {
+  FairScheduler,
+  RedisAccountLease,
+  type DistributedAccountLease,
+} from "./scheduler.js";
 import type { SpeechProvider } from "./local-speech.js";
 
 export async function registerSpeaking(
@@ -30,10 +35,18 @@ export async function registerSpeaking(
       version?: number,
     ): Promise<Lesson>;
     allowHelp(p: Principal, signal?: AbortSignal): Promise<void>;
+    redis?: RedisClient | null;
+    accountLease?: DistributedAccountLease;
   },
 ) {
   const { db, secret } = options;
-  const scheduler = new FairScheduler(1, 4);
+  const accountLease =
+    options.accountLease ??
+    (options.redis ? new RedisAccountLease(options.redis) : undefined);
+  const scheduler = new FairScheduler(1, 4, {
+    scope: "tutor-speak",
+    accountLease,
+  });
   let nextRatePrune = 0;
   await db.migrate(
     "tutor-speaking-001",
@@ -210,6 +223,7 @@ export async function registerSpeaking(
                 429,
                 "SPEECH_RATE",
                 "Hãy chờ một phút rồi thử lại.",
+                { retryAfterSeconds: 60 },
               );
             const result = await (options.provider as SpeechProvider & ((i: {
               wav: string;
@@ -300,7 +314,7 @@ export async function registerSpeaking(
                 return existing.response;
               }
               await tx.query(
-                "DELETE FROM tutor_speaking WHERE user_id=$1 AND request_id NOT IN(SELECT request_id FROM tutor_speaking WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100)",
+                "DELETE FROM tutor_speaking WHERE user_id=$1 AND request_id IN(SELECT request_id FROM tutor_speaking WHERE user_id=$1 ORDER BY created_at DESC,request_id DESC OFFSET 100)",
                 [p.userId],
               );
               if (signal.aborted)
@@ -353,7 +367,8 @@ export async function registerSpeaking(
           "Chọn đủ bài học, phiên bản và bài tập.",
         );
       const data = (
-        await db.query<{ response: SpeakingFeedback }>(
+        await runRead<{ response: SpeakingFeedback }>(
+          db,
           "SELECT response FROM tutor_speaking WHERE user_id=$1 AND ($2::text IS NULL OR lesson_id=$2) AND ($3::int IS NULL OR lesson_version=$3) AND ($4::text IS NULL OR task_id=$4) ORDER BY created_at DESC LIMIT 50",
           [p.userId, lessonId ?? null, lessonVersion ?? null, taskId ?? null],
         )

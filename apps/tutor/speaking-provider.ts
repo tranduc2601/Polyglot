@@ -1,7 +1,7 @@
 import type { Database } from "../../packages/runtime/database.js";
 import { AppError } from "../../packages/runtime/security.js";
 import { pcm16WavDuration } from "../../packages/runtime/pcm-wav.js";
-import { localSpeechProvider, type SpeechProvider } from "./local-speech.js";
+import type { SpeechProvider } from "./local-speech.js";
 import { readProviderResponse } from "./provider-response.js";
 import { createHybridSpeakingProvider } from "./hybrid-speaking-provider.js";
 import { migrateTutorUserQuota } from "./tutor-provider.js";
@@ -18,16 +18,18 @@ export async function createSpeakingProvider(
   const mode = env.SPEAKING_PROVIDER || "off";
   if (mode === "off") return;
   if (mode === "local") {
+    const { localSpeechProvider } = await import("./local-speech.js");
     const local = localSpeechProvider({ python: env.SPEECH_PYTHON });
     return local
       ? Object.assign(local, { processor: "local" as const })
       : undefined;
   }
   if (mode === "hybrid" || mode === "groq" || mode === "cloudflare") {
-    const local =
-      mode === "hybrid"
-        ? localSpeechProvider({ python: env.SPEECH_PYTHON })
-        : undefined;
+    let local: SpeechProvider | undefined;
+    if (mode === "hybrid") {
+      const { localSpeechProvider } = await import("./local-speech.js");
+      local = localSpeechProvider({ python: env.SPEECH_PYTHON });
+    }
     const groqApiKey = mode === "cloudflare" ? "" : (env.GROQ_API_KEY?.trim() ?? "");
     const cfAccountId = mode === "groq" ? "" : (env.CF_ACCOUNT_ID?.trim() ?? "");
     const cfApiToken = mode === "groq" ? "" : (env.CF_AI_TOKEN?.trim() ?? "");
@@ -52,34 +54,46 @@ export async function createSpeakingProvider(
       cfApiToken,
       beforeRemoteRequest: async (seconds, signal, userId) => {
         signal.throwIfAborted();
-        if (orgLimit > 0) {
-          const admitted = await db.query(
-            `WITH expired AS (DELETE FROM tutor_speaking_usage WHERE day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
-             INSERT INTO tutor_speaking_usage(day,seconds) SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date,$1::bigint WHERE $1::bigint <= $2::bigint
-             ON CONFLICT(day) DO UPDATE SET seconds=tutor_speaking_usage.seconds+EXCLUDED.seconds
-             WHERE tutor_speaking_usage.seconds <= $2::bigint-EXCLUDED.seconds RETURNING seconds`,
-            [seconds, orgLimit],
-          );
-          if (!admitted.rows.length) {
-            throw new AppError(429, "SPEECH_LIMIT", "Speech recognition allowance is temporarily exhausted.");
+        await db.transaction(async (tx) => {
+          if (userId && userLimit > 0) {
+            const userAdmitted = await tx.query(
+              `WITH expired AS (DELETE FROM tutor_ai_user_daily_usage WHERE user_id = $1::uuid AND day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
+               INSERT INTO tutor_ai_user_daily_usage(user_id, day, requests, speech_seconds)
+               SELECT $1::uuid, (clock_timestamp() AT TIME ZONE 'UTC')::date, 0, $2::integer
+               WHERE $2::integer <= $3::integer
+               ON CONFLICT(user_id, day) DO UPDATE
+                 SET speech_seconds = tutor_ai_user_daily_usage.speech_seconds + EXCLUDED.speech_seconds
+               WHERE tutor_ai_user_daily_usage.speech_seconds <= $3::integer - EXCLUDED.speech_seconds
+               RETURNING speech_seconds`,
+              [userId, seconds, userLimit],
+            );
+            if (!userAdmitted.rows.length) {
+              throw new AppError(
+                429,
+                "SPEECH_LIMIT",
+                "Speech recognition allowance is temporarily exhausted.",
+                { retryAfterSeconds: 3600 },
+              );
+            }
           }
-        }
-        if (userId && userLimit > 0) {
-          const userAdmitted = await db.query(
-            `WITH expired AS (DELETE FROM tutor_ai_user_daily_usage WHERE day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
-             INSERT INTO tutor_ai_user_daily_usage(user_id, day, requests, speech_seconds)
-             SELECT $1::uuid, (clock_timestamp() AT TIME ZONE 'UTC')::date, 0, $2::integer
-             WHERE $2::integer <= $3::integer
-             ON CONFLICT(user_id, day) DO UPDATE
-               SET speech_seconds = tutor_ai_user_daily_usage.speech_seconds + EXCLUDED.speech_seconds
-             WHERE tutor_ai_user_daily_usage.speech_seconds <= $3::integer - EXCLUDED.speech_seconds
-             RETURNING speech_seconds`,
-            [userId, seconds, userLimit],
-          );
-          if (!userAdmitted.rows.length) {
-            throw new AppError(429, "SPEECH_LIMIT", "Speech recognition allowance is temporarily exhausted.");
+          if (orgLimit > 0) {
+            const admitted = await tx.query(
+              `WITH expired AS (DELETE FROM tutor_speaking_usage WHERE day < (clock_timestamp() AT TIME ZONE 'UTC')::date - 30)
+               INSERT INTO tutor_speaking_usage(day,seconds) SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date,$1::bigint WHERE $1::bigint <= $2::bigint
+               ON CONFLICT(day) DO UPDATE SET seconds=tutor_speaking_usage.seconds+EXCLUDED.seconds
+               WHERE tutor_speaking_usage.seconds <= $2::bigint-EXCLUDED.seconds RETURNING seconds`,
+              [seconds, orgLimit],
+            );
+            if (!admitted.rows.length) {
+              throw new AppError(
+                429,
+                "SPEECH_LIMIT",
+                "Speech recognition allowance is temporarily exhausted.",
+                { retryAfterSeconds: 3600 },
+              );
+            }
           }
-        }
+        });
       },
     });
   }

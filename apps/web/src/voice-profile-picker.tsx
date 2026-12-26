@@ -65,16 +65,11 @@ export function VoiceProfilePicker({
 
   return (
     <section
-      className="card"
+      className="voice-profile-section"
       data-testid="voice-profile-picker"
-      data-liquid-glass="card"
       style={{
         display: "grid",
         gap: "12px",
-        padding: "16px",
-        borderRadius: "var(--radius, 16px)",
-        background: "var(--surface)",
-        border: "1px solid var(--border)",
         color: "var(--ink)",
       }}
     >

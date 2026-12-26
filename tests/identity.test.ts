@@ -22,7 +22,7 @@ test("identity: changing birth date and UI locale independently preserves both",
     const inspected = await app.inject({
       method: "POST",
       url: "/v1/auth/session",
-      headers: { "x-internal-key": secret },
+      headers: { "x-internal-key": secret, "x-service-name": "gateway" },
       payload: { token: signup.json().data.sessionToken },
     });
     const headers = {
@@ -115,7 +115,7 @@ test("identity: self-declared birth date is validated, persisted and never becom
     const current = await app.inject({
       method: "POST",
       url: "/v1/auth/session",
-      headers: { "x-internal-key": "identity-test-secret" },
+      headers: { "x-internal-key": "identity-test-secret", "x-service-name": "gateway" },
       payload: { token: response.json().data.sessionToken },
     });
     assert.equal(current.json().data.user.dateOfBirth, "2000-02-29");
@@ -136,7 +136,7 @@ test("identity: self-declared birth date is validated, persisted and never becom
       payload: {
         ...base,
         email: "self-declared-younger@example.invalid",
-        dateOfBirth: "2015-01-01",
+        dateOfBirth: "2012-01-01",
       },
     });
     assert.equal(younger.statusCode, 201);
@@ -219,7 +219,7 @@ test("identity: logout revokes the session and wrong password never returns an a
     const current = await app.inject({
       method: "POST",
       url: "/v1/auth/session",
-      headers: { "x-internal-key": "identity-test-secret" },
+      headers: { "x-internal-key": "identity-test-secret", "x-service-name": "gateway" },
       payload: { token },
     });
     assert.equal(current.statusCode, 200);
@@ -240,7 +240,7 @@ test("identity: logout revokes the session and wrong password never returns an a
     const after = await app.inject({
       method: "POST",
       url: "/v1/auth/session",
-      headers: { "x-internal-key": "identity-test-secret" },
+      headers: { "x-internal-key": "identity-test-secret", "x-service-name": "gateway" },
       payload: { token },
     });
     assert.equal(after.statusCode, 401);

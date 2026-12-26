@@ -15,6 +15,14 @@ const copy = {
     retry: "Retry local save",
     unavailable:
       "Microphone access was unavailable. Check permission and try again.",
+    micDenied:
+      "Microphone permission was denied. Enable mic access in your browser site settings and reload.",
+    micNotFound:
+      "No microphone was detected on this device. Connect a headset or mic and retry.",
+    micInUse:
+      "Your microphone is busy in another app or tab. Close it and try again.",
+    consentHint:
+      "Check the agreement box above before starting your local recording.",
     unsupported:
       "This browser cannot record audio. You can still rehearse with the model.",
     storage:
@@ -48,6 +56,14 @@ const copy = {
     remove: "Xóa bản thu",
     retry: "Thử lưu bản thu lại",
     unavailable: "Chưa truy cập được micro. Kiểm tra quyền và thử lại.",
+    micDenied:
+      "Trình duyệt đã chặn quyền micro. Hãy mở biểu tượng ổ khóa trên thanh địa chỉ, cho phép Micro và thử lại.",
+    micNotFound:
+      "Không tìm thấy micro trên thiết bị. Hãy cắm tai nghe/micro rồi thử lại.",
+    micInUse:
+      "Micro đang được ứng dụng khác sử dụng. Hãy tắt ứng dụng đó và thử lại.",
+    consentHint:
+      "Hãy tích ô đồng ý ở trên trước khi bấm Bắt đầu thu âm.",
     unsupported:
       "Trình duyệt này chưa hỗ trợ thu âm. Bạn vẫn có thể tập nói theo mẫu.",
     storage:
@@ -81,6 +97,14 @@ const copy = {
     remove: "删除录音",
     retry: "重试本地保存",
     unavailable: "无法使用麦克风，请检查权限后重试。",
+    micDenied:
+      "浏览器已拒绝麦克风权限。请在地址栏权限设置中允许使用麦克风并重试。",
+    micNotFound:
+      "未检测到麦克风设备，请连接麦克风或耳机后重试。",
+    micInUse:
+      "麦克风正被其他应用占用，请关闭后再试。",
+    consentHint:
+      "请先勾选上方的录音同意选项再开始录音。",
     unsupported: "此浏览器无法录音，你仍可跟随示范练习。",
     storage: "录音无法保存在浏览器中，请在离开前下载。",
     quota: "本地录音空间已满，请下载或删除旧录音后重试。",

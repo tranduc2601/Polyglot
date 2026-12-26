@@ -60,10 +60,13 @@ function isSafeRelativeAudioUrl(url: string): boolean {
  * Ordered: Opus 32k -> AAC 48k -> verified SHA-256 WAV source.
  */
 export function selectOptimalAudioSources(
-  asset: { src: string; contentHash: string; language: "en" | "zh"; sha256?: string },
+  asset: { src: string; contentHash: string; language: "en" | "zh" | "vi"; sha256?: string },
   compressed?: CompressedAudioVariant,
   canPlay: (mimeType: string) => boolean = defaultCanPlay,
 ): AudioCodecCandidate[] {
+  if (asset.language !== "en" && asset.language !== "zh" && asset.language !== "vi") {
+    return [];
+  }
   const candidates: AudioCodecCandidate[] = [];
 
   if (compressed?.opus && isSafeRelativeAudioUrl(compressed.opus)) {

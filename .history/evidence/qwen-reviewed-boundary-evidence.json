@@ -1,0 +1,37 @@
+{
+  "recordedAt": "2026-10-20T09:37:00Z",
+  "sourceId": "zh-4-16",
+  "sourceTextSha256": "6f39fc8a7b6aff196557e047caf9006f5b8a37d08f9929c76709f50a9e51e30f",
+  "preparerSha256": "e18ab895ce92d7d1d74c3ea1744d79c277838727e3e2b695380656a2c7cdb17b",
+  "scope": "Only two independently rejected boundaries in this exact new source; preserve every source character, all other fragments and all 3267 published source plans",
+  "rejectedFragmentSha256": [
+    "04bccf2d0a963e0c5a8a36dd0de7b17883167a9b9f39eca0522ce8ac5aa08ca0",
+    "31b3e07bbb58ba80105bafb0f08cdfbebcadb9beea8480900786cae01feabba3"
+  ],
+  "repair": "Retain each leading comma as a punctuation gap and split only the rejected spoken fragment into chunks of at most 20 source units",
+  "nativeSingleSource": {
+    "pipeline": ".data/task5-probes/p07-boundary-repair2-pipeline.py",
+    "report": ".data/task5-probes/p07-boundary-repair2/report.json",
+    "exit": ".data/task5-probes/p07-boundary-repair2/exit.json",
+    "nativeExit": 0,
+    "actualNativePipeline": true,
+    "actualVerifyOnly": true,
+    "seconds": 137.625
+  },
+  "earlierSingleSourceExperiment": "First repaired fragment passed native verification, but the whole source failed on the second unchanged comma boundary. Its evidence and raw native results remain preserved.",
+  "allRawEdgesAudit": ".data/task5-probes/p07-boundary-all-edges-audit.json",
+  "cacheImport": {
+    "proof": ".data/task5-probes/p07-boundary-repair-cache-import.json",
+    "importedFiles": 36,
+    "existingValidatedKeysRetained": 1,
+    "rejectedArchives": 2,
+    "maintainedPreparationLock": true,
+    "alreadyVerifiedWaveMetadataPreserved": true,
+    "publishedChunkReplacementsForbidden": true
+  },
+  "unchanged": ["model", "speaker", "bounded seeds", "dictionaries", "source mapper", "acoustic mapper", "worker", "transport", "transcript and edge quality thresholds", "input catalog", "public manifest and audio"],
+  "sourceTestsPassed": 5,
+  "fullCatalogValidated": false,
+  "publicCatalogPublished": false,
+  "limitation": "This proves one complete source and its scoped cache import, not completion of the full 5753-source catalog or pedagogical pronunciation accuracy. Diagnostic ASR was inexact and was never used to waive quality checks."
+}

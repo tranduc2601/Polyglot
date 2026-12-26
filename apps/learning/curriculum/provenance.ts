@@ -1,4 +1,4 @@
-import type { ContentLesson } from "../content.js";
+import type { ContentLesson } from "../content-types.js";
 
 export function withCurriculumProvenance(lesson: ContentLesson): ContentLesson {
   if (lesson.provenance) return lesson;

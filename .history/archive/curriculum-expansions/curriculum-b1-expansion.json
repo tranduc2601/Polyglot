@@ -1,0 +1,370 @@
+{
+  "schemaVersion": 2,
+  "status": "authored-candidate-not-published",
+  "courseId": "en-b1",
+  "sourceFile": "apps/learning/curriculum/expansion/en-b1.ts",
+  "sharedBuilder": "apps/learning/curriculum/expansion/english-candidate.ts",
+  "candidateSha256": "f87006f3f83975678df19e037593990a049f491ebd78e1cff35b9c0e56791ad0",
+  "originalLessons": 12,
+  "additionalLessons": 8,
+  "draftTotal": 20,
+  "liveCanonicalCourses": 17,
+  "liveCanonicalLessons": 169,
+  "review": "AI-authored trilingual content checked by the author; independent pedagogical calibration and audio publication remain pending",
+  "validation": {
+    "structuralRelease": "passed",
+    "administratorAuthoringSchema": "passed",
+    "speakingRubricItems": 3,
+    "reviewItems": 2,
+    "optionOrder": "stable-per-question-varied-correct-positions"
+  },
+  "objectives": 16,
+  "questions": 56,
+  "productiveTasks": 24,
+  "lessons": [
+    {
+      "id": "en-b1-13",
+      "position": 13,
+      "title": {
+        "vi": "Làm rõ khoản thu khác xác nhận đặt phòng",
+        "en": "Clarifying a charge against a booking",
+        "zh": "核对预订中的额外收费"
+      },
+      "words": 241,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Tóm tắt điều kiện đặt phòng, khoản đã trả và khoản còn lại.",
+          "en": "Summarize booking terms, prior payment and the remaining balance.",
+          "zh": "概括预订条件、已付款和剩余应付额。"
+        },
+        {
+          "vi": "Dùng tài liệu xác nhận để làm rõ chênh lệch mà không suy đoán động cơ.",
+          "en": "Use confirmation evidence to clarify a discrepancy without assuming intent.",
+          "zh": "凭确认资料核对差额，而不揣测对方动机。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Could you check whether breakfast is included?"
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Dear Reception, I am writing about my two-night booking for the language seminar. My confirmation gives a rate of eighty dollars per night with breakfast and taxes included. I have paid a forty-dollar deposit, which appears correctly on the bill. However, the bill also includes two breakfast charges of ten dollars, leaving one hundred and forty dollars due. Could you compare these charges with my confirmation and check the booking reference and dates? I expected a remaining balance of one hundred and twenty dollars. Please send me a corrected copy if the breakfast charges were added by mistake. Thank you for your help."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Breakfast is included in my booking.",
+          "notation": "ˈbrɛkfəst ɪz ɪnˈkluːdɪd ɪn maɪ ˈbʊkɪŋ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b1-14",
+      "position": 14,
+      "title": {
+        "vi": "Ghi chú rõ việc, người và hạn",
+        "en": "Taking action notes from a briefing",
+        "zh": "从简报中记录任务、负责人和期限"
+      },
+      "words": 240,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Ghi lại đúng hành động, người chịu trách nhiệm và thời hạn từ lời nói.",
+          "en": "Record actions, responsible people and deadlines accurately from speech.",
+          "zh": "从口头信息中准确记录行动、负责人和期限。"
+        },
+        {
+          "vi": "Tách quyết định đã xác nhận khỏi con số mới đề xuất.",
+          "en": "Separate confirmed decisions from proposed figures.",
+          "zh": "区分已确认的决定与提议中的数字。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Send the figures to Mia by Wednesday noon."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Venue: library hall on Thursday. Volunteers arrive at quarter to five; visitors enter at half past five; the talk starts at six. Sam sends final attendance figures to Mia by Wednesday noon. Mia edits and sends the completed handout to the printer by four that afternoon. Other members should not send separate unfinished files. Chair count: awaiting confirmation after the final registration check on Wednesday afternoon. Forty is a suggestion, not a confirmed total."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Please send the figures by Wednesday.",
+          "notation": "pliːz sɛnd ðə ˈfɪɡjɚz baɪ ˈwɛnzdeɪ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b1-15",
+      "position": 15,
+      "title": {
+        "vi": "Viết đơn có dẫn chứng kinh nghiệm",
+        "en": "Supporting an application with experience",
+        "zh": "用具体经历支持申请"
+      },
+      "words": 248,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Thay nhận xét chung bằng hành động cụ thể liên quan vị trí ứng tuyển.",
+          "en": "Replace general claims with concrete actions relevant to an application.",
+          "zh": "用与申请岗位相关的具体行动替代笼统自评。"
+        },
+        {
+          "vi": "Nêu năng lực và lịch rảnh trung thực, cùng câu hỏi cần xác nhận.",
+          "en": "State skills and availability honestly, with a question requiring confirmation.",
+          "zh": "诚实说明能力与空闲时间，并提出需确认的问题。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "I am available on Saturday afternoons or Sundays."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Dear Volunteer Coordinator, I would like to apply for a weekend shift at the museum. I have helped at six college open days. At one event I welcomed about thirty visitors and checked the room list so I could direct them correctly. I also helped organize group bookings. When I was uncertain about an entrance, I checked with staff rather than guessing. I believe these experiences would help with your visitor tasks, and I am willing to take the training. I am available on Saturday afternoons or Sundays, but not Saturday mornings. Could you tell me whether this availability fits one of your shifts? Thank you for considering my application."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "I am available on Sunday.",
+          "notation": "aɪ æm əˈveɪləbəl ɑn ˈsʌndeɪ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b1-16",
+      "position": 16,
+      "title": {
+        "vi": "Mô tả quy trình và đề xuất một sửa đổi",
+        "en": "A process and one practical improvement",
+        "zh": "描述流程并提出一项改进"
+      },
+      "words": 249,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Mô tả các bước hiện tại và vị trí phát sinh lỗi.",
+          "en": "Describe the current steps and locate the point where errors occur.",
+          "zh": "描述现有步骤并定位出错环节。"
+        },
+        {
+          "vi": "Đề xuất một thay đổi có cơ chế, giới hạn và cách thử.",
+          "en": "Propose one change with a mechanism, limitation and way to test it.",
+          "zh": "提出一项包含原理、限制和测试方法的改进。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Record the return before putting the item away."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "At present, learners leave returned headphones on a shared table and staff update the record later. This delay can make a returned item appear still borrowed. I suggest checking the handover at the return desk. Staff should read the item code, record the return and put the equipment in a separate tray while the learner sees the confirmation. The change may reduce mismatches but could increase queues after class. A one-week trial should measure both mistaken reminders and waiting times. We can then keep the improvement or adjust staffing if the wait is too long."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Please record the return before putting it away.",
+          "notation": "pliːz rɪˈkɔrd ðə rɪˈtɝn bɪˈfɔr ˈpʊtɪŋ ɪt əˈweɪ"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b1-17",
+      "position": 17,
+      "title": {
+        "vi": "Sửa hiểu nhầm trong cuộc hẹn",
+        "en": "Repairing a misunderstanding",
+        "zh": "修复一次沟通误解"
+      },
+      "words": 242,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Mô tả hai cách hiểu khác nhau dựa trên lời nhắn thực tế.",
+          "en": "Describe two interpretations using the actual message.",
+          "zh": "依据原消息说明两种不同理解。"
+        },
+        {
+          "vi": "Dùng câu xác nhận để sửa chi tiết còn mơ hồ.",
+          "en": "Use a checking question to repair an ambiguous detail.",
+          "zh": "用确认问题修复模糊细节。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Let me check that I understood correctly."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Hi Mia, I realize we understood next Friday differently. I expected the twelfth, while you meant the nineteenth. I checked our earlier message and saw that neither of us had written the full date. I am sorry I assumed we meant the same Friday. Let me confirm the new plan: Friday the nineteenth at five in the afternoon in room two in the library. Please tell me if any detail is still different from your understanding. Once we agree, I will keep this written confirmation so we can refer to the same date and place. Thank you for explaining what you meant."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Let me check that I understood correctly.",
+          "notation": "lɛt miː tʃɛk ðæt aɪ ˌʌndɚˈstʊd kəˈrɛktli"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b1-18",
+      "position": 18,
+      "title": {
+        "vi": "Đối chiếu quảng cáo với điều kiện sử dụng",
+        "en": "Comparing an advertisement with its conditions",
+        "zh": "对照广告与实际使用条件"
+      },
+      "words": 239,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phân biệt lời quảng cáo nổi bật với giới hạn nêu trong điều kiện.",
+          "en": "Distinguish a headline offer from its stated limits.",
+          "zh": "区分醒目广告与条款中的限制。"
+        },
+        {
+          "vi": "Đối chiếu điều kiện với lịch dùng thực tế và hỏi phần còn chưa rõ.",
+          "en": "Match conditions to actual availability and ask about remaining uncertainties.",
+          "zh": "把条件与实际可用时间对照，并询问未明事项。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The pass does not include weekend visits."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "Dear Reception, I saw the advertisement offering unlimited visits for twenty dollars a month. I have read that the pass covers weekday entry from nine to three, while weekends are charged separately and coached classes are excluded. I work during the included weekday hours and am usually free on Saturdays. Could you confirm whether any Saturday entry is included in this pass? If not, please tell me about the weekend option and its cost per visit. I would like to compare that with how often I expect to come before choosing. Thank you for clarifying the actual coverage."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Weekend visits are not included.",
+          "notation": "ˈwiːkɛnd ˈvɪzɪts ɑr nɑt ɪnˈkluːdɪd"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b1-19",
+      "position": 19,
+      "title": {
+        "vi": "Tóm tắt bài nói bằng ý chính và dẫn chứng",
+        "en": "Summarizing an educational talk",
+        "zh": "用主旨和细节概括教育讲座"
+      },
+      "words": 252,
+      "primarySkill": "listening",
+      "objectives": [
+        {
+          "vi": "Chọn ý chính và dẫn chứng hỗ trợ từ bài nói.",
+          "en": "Select a talk's main point and supporting detail.",
+          "zh": "从讲话中选择主旨与支持细节。"
+        },
+        {
+          "vi": "Giữ lại giới hạn của lời khuyên khi tóm tắt.",
+          "en": "Preserve the limits of advice when summarizing it.",
+          "zh": "概括时保留建议的适用限制。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "Try a new example before checking the model."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "The tutor's main point is that familiarity with an example does not prove independent use. She recommends recalling an idea without looking, applying it to a new example and checking the result with feedback. The appointment example shows that a learner may remember a definition but still need help making a sentence. A model and a specific question can support that next step. She also suggests recalling a few earlier items in a later session. However, she presents an adaptable routine, not a fixed schedule guaranteed for everyone. A short summary should preserve these points while omitting the greeting and unrelated joke."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "Try to explain the main point.",
+          "notation": "traɪ tə ɪkˈspleɪn ðə meɪn pɔɪnt"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    },
+    {
+      "id": "en-b1-20",
+      "position": 20,
+      "title": {
+        "vi": "Phát triển ý kiến với phản ví dụ",
+        "en": "An opinion with a counterexample",
+        "zh": "用反例完善观点"
+      },
+      "words": 258,
+      "primarySkill": "reading",
+      "objectives": [
+        {
+          "vi": "Phát triển ý kiến có lý do và ví dụ liên quan.",
+          "en": "Develop an opinion with a relevant reason and example.",
+          "zh": "用相关理由和例子展开观点。"
+        },
+        {
+          "vi": "Dùng phản ví dụ để điều chỉnh mức khái quát của kết luận.",
+          "en": "Use a counterexample to adjust a conclusion's scope.",
+          "zh": "用反例调整结论的概括范围。"
+        }
+      ],
+      "writing": [
+        {
+          "tier": "sentence",
+          "optional": false,
+          "model": "The method should match the purpose of the task."
+        },
+        {
+          "tier": "paragraph",
+          "optional": true,
+          "model": "I support using pairs for tasks that require interaction or checking a message, but I would not require it for every exercise. Sam helped a partner notice a missing meeting time, which shows one useful benefit. However, Leila needed individual time to hear and record a difficult pronunciation pattern before joining a role-play. That counterexample limits the original universal claim without removing the value of feedback. I would organize both individual and paired stages according to the task's purpose. Our classroom experiences support this practical conclusion, but they are not research proving the same rule for every learner."
+        }
+      ],
+      "pronunciation": [
+        {
+          "text": "However, we should consider another example.",
+          "notation": "haʊˈɛvɚ wiː ʃʊd kənˈsɪdɚ əˈnʌðɚ ɪɡˈzæmpəl"
+        }
+      ],
+      "audio": "pending",
+      "published": false
+    }
+  ]
+}

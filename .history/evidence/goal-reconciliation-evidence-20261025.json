@@ -1,0 +1,244 @@
+{
+  "verifiedAt": "2026-10-24T17:20:03.631191+00:00",
+  "classification": "PROGRESS; whole goal and release gates open",
+  "goalComplete": false,
+  "baseCommit": "ae31d9f9475f61757b779dac3c6890671aab2fdb",
+  "productCodeChanged": false,
+  "productionDirection": {
+    "localModelRequired": false,
+    "localModelRestored": false,
+    "paidProviderActivated": false,
+    "realExternalProviderCalls": 0,
+    "coreAuthoredHelpWithoutAi": true
+  },
+  "checks": {
+    "coreBrowser": {
+      "tests": 5,
+      "pass": 5,
+      "seconds": 17.8,
+      "exitCode": 0,
+      "raw": "core-browser.log"
+    },
+    "basicCopy": {
+      "tests": 3,
+      "pass": 3,
+      "screens": 48,
+      "locales": [
+        "vi",
+        "en",
+        "zh"
+      ],
+      "seconds": 23.4,
+      "exitCode": 0,
+      "raw": "copy-browser.log"
+    },
+    "initialAudioAssistant": {
+      "tests": 11,
+      "pass": 3,
+      "fail": 8,
+      "minutes": 2.7,
+      "exitCode": 1,
+      "raw": "audio-assistant-browser.log",
+      "notPassing": true,
+      "failureDetails": "Preserved in report; missing audio enrollment/placement and disabled/advanced local-AI expectations"
+    },
+    "preparedPublishedAudio": {
+      "tests": 4,
+      "pass": 4,
+      "seconds": 15.4,
+      "exitCode": 0,
+      "raw": "published-audio-prepared.log",
+      "changes": "Audit import/artifact paths and actual fixture enrollment/placement; every original playback assertion retained",
+      "realAudioHttp": true,
+      "physicalVoiceAcceptance": false
+    },
+    "offlineAssistant": {
+      "tests": 3,
+      "pass": 3,
+      "locales": [
+        "vi",
+        "en",
+        "zh"
+      ],
+      "seconds": 15.0,
+      "exitCode": 0,
+      "raw": "offline-assistant-browser.log",
+      "specificAuthoredAnswers": true,
+      "oneSavedLostReply": true,
+      "ownedReloadHistory": true,
+      "examUiAndServer403": true,
+      "notAGeneralAiQualityClaim": true
+    },
+    "nativeCheckpoint": {
+      "tests": 13,
+      "pass": 13,
+      "skip": 0,
+      "duration_ms": 5509.8205,
+      "exitCode": 0,
+      "receipt": {
+        "startedAt": "2026-10-24T17:02:45.696Z",
+        "database": "coreqa_p08_race_120d6d7bff09",
+        "scope": "Disposable native PostgreSQL regression; no existing QA DB modifications",
+        "nativeExit": 0,
+        "originalDatabaseOidsRetained": true,
+        "status": "passed",
+        "disposableDatabaseDropped": true,
+        "finishedAt": "2026-10-24T17:02:51.797Z"
+      },
+      "actualClockCasesIncluded": true
+    },
+    "fullSourceThisAudit": "Not rerun; no product source edits. Prior coherent613/611pass/2native-clock skips is historical, not a fresh full-suite claim."
+  },
+  "availability": {
+    "checkedAt": "2026-10-24T17:09:09.725Z",
+    "cases": [
+      {
+        "port": 5196,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false,
+        "savedRecognition": false
+      },
+      {
+        "port": 5196,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false,
+        "savedRecognition": false
+      },
+      {
+        "port": 5199,
+        "account": "A",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false,
+        "savedRecognition": false
+      },
+      {
+        "port": 5199,
+        "account": "B",
+        "loginMeLogout": true,
+        "liveAi": false,
+        "tutorMode": "curriculum",
+        "speech": false,
+        "savedRecognition": false
+      }
+    ],
+    "runtime": [
+      {
+        "label": "p09",
+        "pid": 22944,
+        "origin": "http://127.0.0.1:5196",
+        "createdAtUtc": "2026-10-24T16:59:52.591490+00:00",
+        "ai": "off"
+      },
+      {
+        "label": "p10",
+        "pid": 8376,
+        "origin": "http://127.0.0.1:5199",
+        "createdAtUtc": "2026-10-24T16:59:54.618715+00:00",
+        "ai": "off"
+      }
+    ],
+    "postgres": {
+      "pid": 25212,
+      "handleOpened": true,
+      "querySucceeded": true,
+      "exitCode": 259,
+      "live": true,
+      "createdAtUtc": "2026-10-24T16:56:46.420444+00:00",
+      "cpuSeconds": 1.3125
+    },
+    "postgresSystemId": "7693119617659604532",
+    "noRuntimeChangesThisTurn": false,
+    "noLocalModelStarted": true,
+    "usageMigration": [
+      {
+        "index": 0,
+        "tutor009Applied": false
+      },
+      {
+        "index": 1,
+        "tutor009Applied": false
+      }
+    ]
+  },
+  "main5173": {
+    "checks": {
+      "checkedAt": "2026-10-24T17:17:14.721Z",
+      "cases": [
+        {
+          "port": 5173,
+          "account": "A",
+          "loginMeLogout": true,
+          "liveAi": false,
+          "tutorMode": "curriculum",
+          "speech": false,
+          "savedRecognition": false
+        },
+        {
+          "port": 5173,
+          "account": "B",
+          "loginMeLogout": true,
+          "liveAi": false,
+          "tutorMode": "curriculum",
+          "speech": false,
+          "savedRecognition": false
+        }
+      ],
+      "runtime": []
+    },
+    "pid": 19492,
+    "createdAtUtc": "2026-10-24T17:16:40.219070+00:00",
+    "launch": "hidden Windows breakaway; no retained exec session",
+    "tablesUnchangedAcrossConstructors": 54,
+    "exactBackupsBeforeLaunch": {
+      "databases": 4,
+      "files": 4139,
+      "receipt": "D:/Desktop/t-i-2/polyglot-workspace/Polyglot-5173-relaunch-backup-20261025.json"
+    },
+    "noCheckpointRepairThisRestart": true,
+    "noResetOrReplacement": true,
+    "initialFailure": "All old main PIDs absent, ports unbound and actual5173 ECONNREFUSED; cause unknown"
+  },
+  "dataProtection": {
+    "startupPrivateQaDatabases": 8,
+    "startupPrivateQaTables": 69,
+    "rowsAndColumnsExactAcrossConstructors": true,
+    "baselineAfterWalRecoveryNotPreCrash": true,
+    "initialPrivateLearningRowsRetained": {
+      "originalRowsRetained": true,
+      "missingRows": []
+    },
+    "protectedPaths": 89,
+    "protectedPathsUnchanged": true,
+    "coherentCodeFingerprints": 16,
+    "coherentCodeUnchanged": true,
+    "manualFile": "D:/Desktop/t-i-2/polyglot-workspace/Polyglot-kiem-tra-thu-cong.txt",
+    "manualSha256": "a465fd7594b8b5247783b39b896b256d69e5584ddfa7831bd9c5d17e750e6680",
+    "manualEditedThisAudit": false
+  },
+  "acceptedHistoricalVoiceFeedback": "User E/F samples both accepted; not reopened or substituted by headless playback",
+  "open": [
+    "Physical permission/fullscreen/IME and P09",
+    "P10 physical camera/mic/consent/revocation/TURN cross-network",
+    "Actual provider access/output quality and N05 calibration",
+    "Chosen monetary/region/retention policy",
+    "Shared room/consent state and distributed concurrency/fairness",
+    "P11 final gate; no early reviewer",
+    "Post-task E queue remains gated"
+  ],
+  "rawFolder": ".data/goal-reconciliation-20261024",
+  "report": "docs/goal-reconciliation-20261025.md",
+  "harnessErrorsRetained": [
+    "Initial availability probes found real stopped runtimes",
+    "First evidence writer used relative Path parent incorrectly; corrected to absolute cwd before any receipt write",
+    "Unscoped diff --check reported existing protected FE trailing blank lines; leave user FE unchanged and check only owned staged docs",
+    "Receipt checker initially assumed TAP # prefixes; actual Node spec reporter uses ℹ. Corrected assertion against unchanged actual native output."
+  ]
+}

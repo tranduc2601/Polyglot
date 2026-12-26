@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { createHash } from "node:crypto";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -151,8 +151,27 @@ test("vaultQualityTiers & createVaultStore classify graded-core, ai-academic-dra
 });
 
 test("TaiLieu/graded-readers contains 60 valid 5-part Graded Readers (30 EN + 30 ZH)", () => {
-  const readmePath = "D:/Desktop/t-i-2/TaiLieu/graded-readers/README.md";
-  assert.equal(existsSync(readmePath), true, "Missing TaiLieu/graded-readers/README.md");
+  const tailieuRoot = "D:/Desktop/t-i-2/TaiLieu";
+  const readerFiles = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) return readerFiles(full);
+      return /\.md$/i.test(entry.name) && !/^(readme|00-index)\.md$/i.test(entry.name) ? [full] : [];
+    });
+  const gradedReaderDirs = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = join(dir, entry.name);
+      if (!entry.isDirectory()) return [];
+      return entry.name === "graded-readers" ? [full] : gradedReaderDirs(full);
+    });
+  const dirs = gradedReaderDirs(tailieuRoot);
+  assert.ok(dirs.length > 0, "Missing graded-readers directories in TaiLieu");
+  const files = dirs.flatMap((dir) => readerFiles(dir));
+  assert.equal(files.length, 60, "Expected 60 graded reader files on disk");
+  const countFor = (lang: string) =>
+    dirs.filter((dir) => basename(join(dir, "..")) === lang).flatMap((dir) => readerFiles(dir)).length;
+  assert.equal(countFor("en"), 30);
+  assert.equal(countFor("zh"), 30);
 
   const report = auditTailieuQuality();
   assert.equal(report.gradedReaderCount, 60, "Expected 60 graded reader files");

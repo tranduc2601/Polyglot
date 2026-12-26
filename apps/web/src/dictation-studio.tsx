@@ -22,9 +22,10 @@ import { ChineseInput } from "./chinese-input.js";
 import { playDialogueSpeech } from "./dialogue-speech.js";
 import { AppIcon } from "./app-icons.js";
 
-const DEFAULT_PASSAGES: Record<"zh" | "en", string> = {
+const DEFAULT_PASSAGES: Record<"zh" | "en" | "vi", string> = {
   zh: "我是学生。你是老师吗？我不是老师。",
   en: "Where do you live? I live in Hanoi. What do you study? I study English.",
+  vi: "Xin chào! Hôm nay trời rất đẹp. Cho tôi một ly cà phê sữa đá nhé.",
 };
 
 function dictationCopy(locale: Locale) {
@@ -78,7 +79,7 @@ function dictationCopy(locale: Locale) {
 
 export interface DictationStudioProps {
   locale?: Locale;
-  language?: "zh" | "en";
+  language?: "zh" | "en" | "vi";
   lesson?: Lesson | null;
 }
 
@@ -96,7 +97,7 @@ export function DictationStudio({
     [lesson?.text, language],
   );
   const audioLocale =
-    lesson?.audioLocale || (language === "zh" ? "zh-CN" : "en-US");
+    lesson?.audioLocale || (language === "zh" ? "zh-CN" : language === "vi" ? "vi-VN" : "en-US");
 
   const [verifiedAsset, setVerifiedAsset] = useState<AudioAsset | null>(null);
   const [verifiedUrl, setVerifiedUrl] = useState<string>("");
@@ -452,7 +453,7 @@ export function DictationStudio({
       </div>
 
       {savedFeedback && (
-        <div role="status" style={{ fontSize: "0.84rem", color: "#10B981" }}>
+        <div role="status" style={{ fontSize: "0.84rem", color: "var(--success, #1C7E55)" }}>
           {c.savedNotice}
         </div>
       )}

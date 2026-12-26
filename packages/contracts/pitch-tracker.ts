@@ -86,6 +86,42 @@ export const ENGLISH_INTONATION_TEMPLATES: Record<
   },
 };
 
+export const VIETNAMESE_TONE_TEMPLATES: Record<
+  "ngang" | "huyen" | "sac" | "hoi" | "nga" | "nang",
+  ToneTemplate
+> = {
+  ngang: {
+    id: "vi-ngang",
+    label: { vi: "Thanh ngang (33 - Bằng đều)", en: "Ngang Tone (Mid level)", zh: "平声（中平调）" },
+    points: [3.3, 3.3, 3.3, 3.2, 3.2, 3.1],
+  },
+  huyen: {
+    id: "vi-huyen",
+    label: { vi: "Thanh huyền (21 - Xuống nhẹ)", en: "Huyền Tone (Low falling)", zh: "玄声（低降调）" },
+    points: [2.8, 2.5, 2.2, 1.9, 1.6, 1.4],
+  },
+  sac: {
+    id: "vi-sac",
+    label: { vi: "Thanh sắc (35 - Vút lên cao)", en: "Sắc Tone (High rising)", zh: "锐声（高升调）" },
+    points: [2.6, 3.0, 3.6, 4.2, 4.7, 5.0],
+  },
+  hoi: {
+    id: "vi-hoi",
+    label: { vi: "Thanh hỏi (313 - Trũng rồi lên nhẹ)", en: "Hỏi Tone (Dipping-rising)", zh: "问声（曲折调）" },
+    points: [2.9, 2.2, 1.6, 1.8, 2.3, 2.7],
+  },
+  nga: {
+    id: "vi-nga",
+    label: { vi: "Thanh ngã (325 - Ngắt giữa rồi vút)", en: "Ngã Tone (Creaky rising)", zh: "跌声（喉塞高升）" },
+    points: [3.0, 2.4, 2.9, 3.9, 4.6, 5.0],
+  },
+  nang: {
+    id: "vi-nang",
+    label: { vi: "Thanh nặng (21 - Hạ thấp dứt khoát)", en: "Nặng Tone (Low glottal stop)", zh: "重声（低短促调）" },
+    points: [2.5, 1.9, 1.3, 1.0, 1.0, 1.0],
+  },
+};
+
 function decimatePcm(pcm: Float32Array, factor: number): Float32Array {
   const outLen = Math.floor(pcm.length / factor);
   const out = new Float32Array(outLen);
@@ -101,56 +137,266 @@ function decimatePcm(pcm: Float32Array, factor: number): Float32Array {
   return out;
 }
 
-function detectPitchYinInternal(
-  frame: Float32Array,
-  sampleRate: number,
-  options?: { minFreqHz?: number; maxFreqHz?: number; threshold?: number },
-  diffScratch?: Float32Array,
-  cmndScratch?: Float32Array,
-): YinDetectionResult {
-  const minFreq = options?.minFreqHz ?? 75;
-  const maxFreq = options?.maxFreqHz ?? 500;
-  const threshold = options?.threshold ?? 0.15;
+interface FftPlan {
+  size: number;
+  bitRev: Uint32Array;
+  cos: Float64Array;
+  sin: Float64Array;
+}
 
-  if (!frame.length || !Number.isFinite(sampleRate) || sampleRate < 4000) {
-    return { frequencyHz: null, confidence: 0, voiced: false, rms: 0 };
+interface YinWorkspace {
+  diff: Float32Array;
+  cmnd: Float32Array;
+  prefixEnergy: Float64Array;
+  fftRe: Float64Array;
+  fftIm: Float64Array;
+  fftSize: number;
+}
+
+const fftPlanCache = new Map<number, FftPlan>();
+
+function getFftPlan(size: number): FftPlan {
+  let plan = fftPlanCache.get(size);
+  if (plan) return plan;
+  const bits = Math.round(Math.log2(size));
+  const bitRev = new Uint32Array(size);
+  for (let i = 0; i < size; i++) {
+    let x = i;
+    let r = 0;
+    for (let b = 0; b < bits; b++) {
+      r = (r << 1) | (x & 1);
+      x >>= 1;
+    }
+    bitRev[i] = r;
+  }
+  const half = size >> 1;
+  const cos = new Float64Array(half);
+  const sin = new Float64Array(half);
+  const step = (-2 * Math.PI) / size;
+  for (let k = 0; k < half; k++) {
+    const angle = step * k;
+    cos[k] = Math.cos(angle);
+    sin[k] = Math.sin(angle);
+  }
+  plan = { size, bitRev, cos, sin };
+  fftPlanCache.set(size, plan);
+  return plan;
+}
+
+function nextPow2(n: number): number {
+  let p = 1;
+  while (p < n) p <<= 1;
+  return p;
+}
+
+function fftForwardInPlace(re: Float64Array, im: Float64Array, plan: FftPlan): void {
+  const n = plan.size;
+  const bitRev = plan.bitRev;
+  for (let i = 0; i < n; i++) {
+    const j = bitRev[i]!;
+    if (i < j) {
+      const tr = re[i]!;
+      re[i] = re[j]!;
+      re[j] = tr;
+      const ti = im[i]!;
+      im[i] = im[j]!;
+      im[j] = ti;
+    }
+  }
+  const cos = plan.cos;
+  const sin = plan.sin;
+  for (let len = 2; len <= n; len <<= 1) {
+    const half = len >> 1;
+    const stride = n / len;
+    for (let start = 0; start < n; start += len) {
+      let twIdx = 0;
+      for (let k = 0; k < half; k++) {
+        const wr = cos[twIdx]!;
+        const wi = sin[twIdx]!;
+        twIdx += stride;
+        const i0 = start + k;
+        const i1 = i0 + half;
+        const r1 = re[i1]!;
+        const m1 = im[i1]!;
+        const tr = r1 * wr - m1 * wi;
+        const ti = r1 * wi + m1 * wr;
+        const r0 = re[i0]!;
+        const m0 = im[i0]!;
+        re[i0] = r0 + tr;
+        im[i0] = m0 + ti;
+        re[i1] = r0 - tr;
+        im[i1] = m0 - ti;
+      }
+    }
+  }
+}
+
+function createYinWorkspace(frameSize: number, maxTauCap: number): YinWorkspace {
+  const needed = Math.max(16, maxTauCap + 2);
+  const fftSize = nextPow2(Math.max(64, frameSize));
+  return {
+    diff: new Float32Array(needed),
+    cmnd: new Float32Array(needed),
+    prefixEnergy: new Float64Array(Math.max(16, frameSize + 1)),
+    fftRe: new Float64Array(fftSize),
+    fftIm: new Float64Array(fftSize),
+    fftSize,
+  };
+}
+
+let sharedYinWorkspace: YinWorkspace | null = null;
+
+function ensureYinWorkspace(
+  ws: YinWorkspace | undefined,
+  frameLen: number,
+  neededLen: number,
+): YinWorkspace {
+  const fftSize = nextPow2(Math.max(64, frameLen));
+  const target = ws ?? sharedYinWorkspace;
+  if (
+    target &&
+    target.diff.length >= neededLen &&
+    target.cmnd.length >= neededLen &&
+    target.prefixEnergy.length >= frameLen + 1 &&
+    target.fftSize >= fftSize
+  ) {
+    return target;
+  }
+  const created = createYinWorkspace(frameLen, neededLen);
+  if (!ws) sharedYinWorkspace = created;
+  return created;
+}
+
+function detectPitchYinSlice(
+  pcm: Float32Array,
+  offset: number,
+  frameLen: number,
+  sampleRate: number,
+  minFreq: number,
+  maxFreq: number,
+  threshold: number,
+  ws: YinWorkspace | undefined,
+  out: YinDetectionResult,
+): YinDetectionResult {
+  if (frameLen <= 0 || !Number.isFinite(sampleRate) || sampleRate < 4000) {
+    out.frequencyHz = null;
+    out.confidence = 0;
+    out.voiced = false;
+    out.rms = 0;
+    return out;
   }
 
   let sumSq = 0;
-  for (let i = 0; i < frame.length; i++) {
-    const s = frame[i]!;
+  const endOffset = offset + frameLen;
+  for (let i = offset; i < endOffset; i++) {
+    const s = pcm[i]!;
     sumSq += s * s;
   }
-  const rms = Math.sqrt(sumSq / frame.length);
+  const rms = Math.sqrt(sumSq / frameLen);
   if (!Number.isFinite(rms) || rms < 0.01) {
-    return { frequencyHz: null, confidence: 0, voiced: false, rms: Number(rms.toFixed(5)) };
+    out.frequencyHz = null;
+    out.confidence = 0;
+    out.voiced = false;
+    out.rms = Math.round(rms * 100000) / 100000;
+    return out;
   }
 
   const minTau = Math.max(2, Math.floor(sampleRate / maxFreq));
-  const maxTau = Math.min(Math.floor(frame.length / 2) - 1, Math.ceil(sampleRate / minFreq));
+  const maxTau = Math.min(Math.floor(frameLen / 2) - 1, Math.ceil(sampleRate / minFreq));
   if (maxTau <= minTau + 2) {
-    return { frequencyHz: null, confidence: 0, voiced: false, rms: Number(rms.toFixed(5)) };
+    out.frequencyHz = null;
+    out.confidence = 0;
+    out.voiced = false;
+    out.rms = Math.round(rms * 100000) / 100000;
+    return out;
   }
 
-  const windowSize = frame.length - maxTau - 1;
+  const windowSize = frameLen - maxTau - 1;
   const neededLen = maxTau + 1;
-  const diff =
-    diffScratch && diffScratch.length >= neededLen
-      ? diffScratch
-      : new Float32Array(neededLen);
-  for (let tau = 1; tau <= maxTau; tau++) {
-    let acc = 0;
-    for (let j = 0; j < windowSize; j++) {
-      const d = frame[j]! - frame[j + tau]!;
-      acc += d * d;
+  const work = ensureYinWorkspace(ws, frameLen, neededLen);
+  const diff = work.diff;
+  const cmnd = work.cmnd;
+
+  if (maxTau * windowSize <= 4096) {
+    for (let tau = 1; tau <= maxTau; tau++) {
+      let acc = 0;
+      const baseB = offset + tau;
+      for (let j = 0; j < windowSize; j++) {
+        const d = pcm[offset + j]! - pcm[baseB + j]!;
+        acc += d * d;
+      }
+      diff[tau] = acc;
     }
-    diff[tau] = acc;
+  } else {
+    const fftSize = nextPow2(Math.max(64, frameLen));
+    const plan = getFftPlan(fftSize);
+    const re = work.fftRe;
+    const im = work.fftIm;
+    const prefixEnergy = work.prefixEnergy;
+
+    prefixEnergy[0] = 0;
+    let runningE = 0;
+    const bLen = windowSize + maxTau;
+    for (let i = 0; i < windowSize; i++) {
+      const v = pcm[offset + i]!;
+      runningE += v * v;
+      prefixEnergy[i + 1] = runningE;
+      re[i] = v;
+      im[i] = v;
+    }
+    for (let i = windowSize; i < bLen; i++) {
+      const v = pcm[offset + i]!;
+      runningE += v * v;
+      prefixEnergy[i + 1] = runningE;
+      re[i] = 0;
+      im[i] = v;
+    }
+    for (let i = bLen; i < fftSize; i++) {
+      re[i] = 0;
+      im[i] = 0;
+    }
+
+    fftForwardInPlace(re, im, plan);
+
+    const half = fftSize >> 1;
+    const z0r = re[0]!;
+    const z0i = im[0]!;
+    re[0] = z0r * z0i;
+    im[0] = 0;
+    const zhr = re[half]!;
+    const zhi = im[half]!;
+    re[half] = zhr * zhi;
+    im[half] = 0;
+
+    for (let k = 1; k < half; k++) {
+      const mk = fftSize - k;
+      const zr = re[k]!;
+      const zi = im[k]!;
+      const zmr = re[mk]!;
+      const zmi = im[mk]!;
+      const ar = 0.5 * (zr + zmr);
+      const ai = 0.5 * (zi - zmi);
+      const br = 0.5 * (zi + zmi);
+      const bi = 0.5 * (zmr - zr);
+      const cr = ar * br + ai * bi;
+      const ci = ar * bi - ai * br;
+      re[k] = cr;
+      im[k] = -ci;
+      re[mk] = cr;
+      im[mk] = ci;
+    }
+
+    fftForwardInPlace(re, im, plan);
+
+    const invN = 2 / fftSize;
+    const e0 = prefixEnergy[windowSize]!;
+    for (let tau = 1; tau <= maxTau; tau++) {
+      const eTau = prefixEnergy[windowSize + tau]! - prefixEnergy[tau]!;
+      const val = e0 + eTau - re[tau]! * invN;
+      diff[tau] = val > 0 ? val : 0;
+    }
   }
 
-  const cmnd =
-    cmndScratch && cmndScratch.length >= neededLen
-      ? cmndScratch
-      : new Float32Array(neededLen);
   cmnd[0] = 1;
   let runningSum = 0;
   for (let tau = 1; tau <= maxTau; tau++) {
@@ -186,7 +432,11 @@ function detectPitchYinInternal(
   }
 
   if (tauEstimate === -1) {
-    return { frequencyHz: null, confidence: 0, voiced: false, rms: Number(rms.toFixed(5)) };
+    out.frequencyHz = null;
+    out.confidence = 0;
+    out.voiced = false;
+    out.rms = Math.round(rms * 100000) / 100000;
+    return out;
   }
 
   let betterTau = tauEstimate;
@@ -204,27 +454,46 @@ function detectPitchYinInternal(
   const frequencyHz = sampleRate / Math.max(1, betterTau);
   const confidence = Math.max(0, Math.min(1, 1 - cmnd[tauEstimate]!));
   if (!Number.isFinite(frequencyHz) || frequencyHz < minFreq * 0.9 || frequencyHz > maxFreq * 1.1) {
-    return { frequencyHz: null, confidence: 0, voiced: false, rms: Number(rms.toFixed(5)) };
+    out.frequencyHz = null;
+    out.confidence = 0;
+    out.voiced = false;
+    out.rms = Math.round(rms * 100000) / 100000;
+    return out;
   }
 
-  return {
-    frequencyHz: Number(frequencyHz.toFixed(2)),
-    confidence: Number(confidence.toFixed(4)),
-    voiced: true,
-    rms: Number(rms.toFixed(5)),
-  };
+  out.frequencyHz = Math.round(frequencyHz * 100) / 100;
+  out.confidence = Math.round(confidence * 10000) / 10000;
+  out.voiced = true;
+  out.rms = Math.round(rms * 100000) / 100000;
+  return out;
 }
 
-/**
- * YIN fundamental frequency estimator with parabolic interpolation.
- * Pure client/Node DSP — zero external APIs or native binaries.
- */
+function median3(a: number, b: number, c: number): number {
+  if (a <= b) {
+    if (b <= c) return b;
+    return a <= c ? c : a;
+  }
+  if (a <= c) return a;
+  return b <= c ? c : b;
+}
+
 export function detectPitchYin(
   frame: Float32Array,
   sampleRate: number,
   options?: { minFreqHz?: number; maxFreqHz?: number; threshold?: number },
 ): YinDetectionResult {
-  return detectPitchYinInternal(frame, sampleRate, options);
+  const out: YinDetectionResult = { frequencyHz: null, confidence: 0, voiced: false, rms: 0 };
+  return detectPitchYinSlice(
+    frame,
+    0,
+    frame.length,
+    sampleRate,
+    options?.minFreqHz ?? 75,
+    options?.maxFreqHz ?? 500,
+    options?.threshold ?? 0.15,
+    undefined,
+    out,
+  );
 }
 
 export function extractPitchContour(
@@ -251,32 +520,59 @@ export function extractPitchContour(
   const hopSize = options?.hopSize ?? Math.max(128, Math.round(frameSize / 4));
   const maxTauCap =
     Math.min(Math.floor(frameSize / 2) - 1, Math.ceil(workingRate / 75)) + 2;
-  const diffScratch = new Float32Array(Math.max(16, maxTauCap));
-  const cmndScratch = new Float32Array(Math.max(16, maxTauCap));
+  const work = createYinWorkspace(frameSize, maxTauCap);
+  const scratchOut: YinDetectionResult = {
+    frequencyHz: null,
+    confidence: 0,
+    voiced: false,
+    rms: 0,
+  };
   const raw: PitchPoint[] = [];
+  const halfFrame = frameSize / 2;
+  const invRate = 1 / workingRate;
 
   for (let start = 0; start + frameSize <= workingPcm.length; start += hopSize) {
-    const slice = workingPcm.subarray(start, start + frameSize);
-    const res = detectPitchYinInternal(slice, workingRate, undefined, diffScratch, cmndScratch);
-    if (res.voiced && res.frequencyHz !== null) {
+    detectPitchYinSlice(
+      workingPcm,
+      start,
+      frameSize,
+      workingRate,
+      75,
+      500,
+      0.15,
+      work,
+      scratchOut,
+    );
+    if (scratchOut.voiced && scratchOut.frequencyHz !== null) {
       raw.push({
-        timeSeconds: Number(((start + frameSize / 2) / workingRate).toFixed(4)),
-        frequencyHz: res.frequencyHz,
-        confidence: res.confidence,
+        timeSeconds: Math.round((start + halfFrame) * invRate * 10000) / 10000,
+        frequencyHz: scratchOut.frequencyHz,
+        confidence: scratchOut.confidence,
       });
     }
   }
 
-  // 3-point median filter rejects isolated octave-jump outliers
-  if (raw.length < 3) return raw;
-  return raw.map((pt, i) => {
-    if (i === 0 || i === raw.length - 1) return pt;
-    const trio = [raw[i - 1]!.frequencyHz, pt.frequencyHz, raw[i + 1]!.frequencyHz].sort((a, b) => a - b);
-    return { ...pt, frequencyHz: trio[1]! };
-  });
+  const n = raw.length;
+  if (n < 3) return raw;
+  const filtered = new Array<PitchPoint>(n);
+  filtered[0] = raw[0]!;
+  filtered[n - 1] = raw[n - 1]!;
+  for (let i = 1; i < n - 1; i++) {
+    const pt = raw[i]!;
+    filtered[i] = {
+      timeSeconds: pt.timeSeconds,
+      frequencyHz: median3(
+        raw[i - 1]!.frequencyHz,
+        pt.frequencyHz,
+        raw[i + 1]!.frequencyHz,
+      ),
+      confidence: pt.confidence,
+    };
+  }
+  return filtered;
 }
 
-function percentile(sorted: readonly number[], q: number): number {
+function percentile(sorted: ArrayLike<number>, q: number): number {
   if (!sorted.length) return 0;
   const idx = (sorted.length - 1) * q;
   const lo = Math.floor(idx);
@@ -285,27 +581,39 @@ function percentile(sorted: readonly number[], q: number): number {
   return sorted[lo]! + (sorted[hi]! - sorted[lo]!) * (idx - lo);
 }
 
-/**
- * Maps voiced F0 trajectory onto Chao's 1..5 tone scale using robust 5th-95th semitone span.
- * Monotone trajectories (< 1.2 semitones span) stay centered cleanly at high level 4.8 (Tone 1 safe).
- */
 export function normalizeToChaoScale(points: readonly PitchPoint[]): number[] {
-  if (!points.length) return [];
-  const semitones = points.map((p) => 12 * Math.log2(Math.max(40, p.frequencyHz) / 55));
-  const sorted = [...semitones].sort((a, b) => a - b);
+  const n = points.length;
+  if (!n) return [];
+  const semitones = new Float64Array(n);
+  const sorted = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const f = points[i]!.frequencyHz;
+    const s = 12 * Math.log2((f > 40 ? f : 40) / 55);
+    semitones[i] = s;
+    sorted[i] = s;
+  }
+  sorted.sort();
   const lo = percentile(sorted, 0.05);
   const hi = percentile(sorted, 0.95);
   const span = hi - lo;
+  const out = new Array<number>(n);
 
   if (span < 1.2) {
     const mid = (lo + hi) / 2;
-    return semitones.map((s) => Number(Math.min(5, Math.max(1, 4.7 + (s - mid) * 0.2)).toFixed(3)));
+    for (let i = 0; i < n; i++) {
+      const clamped = Math.min(5, Math.max(1, 4.7 + (semitones[i]! - mid) * 0.2));
+      out[i] = Math.round(clamped * 1000) / 1000;
+    }
+    return out;
   }
 
-  return semitones.map((s) => {
-    const norm = 1 + ((s - lo) / span) * 4;
-    return Number(Math.min(5, Math.max(1, norm)).toFixed(3));
-  });
+  const invSpan = 4 / span;
+  for (let i = 0; i < n; i++) {
+    const norm = 1 + (semitones[i]! - lo) * invSpan;
+    const clamped = Math.min(5, Math.max(1, norm));
+    out[i] = Math.round(clamped * 1000) / 1000;
+  }
+  return out;
 }
 
 function resampleCurve(values: readonly number[], count = 24): number[] {

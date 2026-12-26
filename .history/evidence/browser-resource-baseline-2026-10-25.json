@@ -1,0 +1,331 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-10-25T15:19:21.793Z",
+  "recordedAt": "2026-10-25T15:20:38.253Z",
+  "sourceBoundary": {
+    "head": "d36b863952b286ea75a4fe25274cad735d6e73ff",
+    "measured": "B18 working-tree production artifact with concurrent uncommitted frontend globe/avatar. Hashes identify the measured artifact; this is not clean HEAD or current-source rebuild acceptance.",
+    "builtAssetHashesRecheckedAfterMeasurement": true
+  },
+  "scope": "same-host production build; 3 fresh contexts per mode; cold HTTP cache; external Google Fonts blocked (fallback font measurements); SwiftShader; reduced motion; anonymous API fixture; initial window ends 3s after core picker and cinematic first draw; synthetic change-to-attribute timings are not INP or production p95; no CPU/network throttling; not physical GPU or server load",
+  "browserVersion": "156.0.8078.47",
+  "result": {
+    "cases": 6,
+    "passed": 6,
+    "failed": 0
+  },
+  "initialPerMode": [
+    {
+      "mode": "basic",
+      "pickerVisibleEnabledMs": [
+        291.90000000037253,
+        175.39999999850988,
+        174.40000000037253
+      ],
+      "firstWebGLDrawMs": [
+        null,
+        null,
+        null
+      ],
+      "clsWithinInitialWindow": [
+        0,
+        0,
+        0
+      ],
+      "sameOriginResourceBodyBytes": [
+        1590968,
+        1590968,
+        1590968
+      ],
+      "sceneChunkRequests": [
+        0,
+        0,
+        0
+      ],
+      "longTasks": [
+        [
+          {
+            "startTime": 103,
+            "duration": 73
+          }
+        ],
+        [
+          {
+            "startTime": 113.39999999850988,
+            "duration": 61
+          }
+        ],
+        [
+          {
+            "startTime": 111.09999999962747,
+            "duration": 62
+          }
+        ]
+      ],
+      "blockedFontStylesheet": true
+    },
+    {
+      "mode": "cinematic",
+      "pickerVisibleEnabledMs": [
+        564.4000000003725,
+        558.0999999996275,
+        558.5
+      ],
+      "firstWebGLDrawMs": [
+        600.2000000011176,
+        590.9000000003725,
+        589.4000000003725
+      ],
+      "clsWithinInitialWindow": [
+        0,
+        0,
+        0
+      ],
+      "sameOriginResourceBodyBytes": [
+        9805406,
+        9805406,
+        9805406
+      ],
+      "sceneChunkRequests": [
+        3,
+        3,
+        3
+      ],
+      "longTasks": [
+        [
+          {
+            "startTime": 428.6000000014901,
+            "duration": 134
+          },
+          {
+            "startTime": 563,
+            "duration": 175
+          },
+          {
+            "startTime": 751.3000000007451,
+            "duration": 632
+          },
+          {
+            "startTime": 1934.5,
+            "duration": 70
+          }
+        ],
+        [
+          {
+            "startTime": 422.90000000037253,
+            "duration": 133
+          },
+          {
+            "startTime": 556.6999999992549,
+            "duration": 160
+          },
+          {
+            "startTime": 729.1999999992549,
+            "duration": 581
+          },
+          {
+            "startTime": 1866.4000000003725,
+            "duration": 68
+          }
+        ],
+        [
+          {
+            "startTime": 422.30000000074506,
+            "duration": 134
+          },
+          {
+            "startTime": 556.5,
+            "duration": 158
+          },
+          {
+            "startTime": 726.5,
+            "duration": 580
+          },
+          {
+            "startTime": 1858.800000000745,
+            "duration": 68
+          }
+        ]
+      ],
+      "blockedFontStylesheet": true
+    }
+  ],
+  "changes": [
+    {
+      "initialMode": "basic",
+      "sample": 1,
+      "target": "cinematic",
+      "changeToAttributeMs": 6.200000001117587
+    },
+    {
+      "initialMode": "basic",
+      "sample": 1,
+      "target": "basic",
+      "changeToAttributeMs": 209.2000000011176
+    },
+    {
+      "initialMode": "cinematic",
+      "sample": 1,
+      "target": "basic",
+      "changeToAttributeMs": 41.09999999962747
+    },
+    {
+      "initialMode": "cinematic",
+      "sample": 1,
+      "target": "cinematic",
+      "changeToAttributeMs": 60.5
+    },
+    {
+      "initialMode": "basic",
+      "sample": 2,
+      "target": "cinematic",
+      "changeToAttributeMs": 5.800000000745058
+    },
+    {
+      "initialMode": "basic",
+      "sample": 2,
+      "target": "basic",
+      "changeToAttributeMs": 178.7999999988824
+    },
+    {
+      "initialMode": "cinematic",
+      "sample": 2,
+      "target": "basic",
+      "changeToAttributeMs": 33.70000000111759
+    },
+    {
+      "initialMode": "cinematic",
+      "sample": 2,
+      "target": "cinematic",
+      "changeToAttributeMs": 60
+    },
+    {
+      "initialMode": "basic",
+      "sample": 3,
+      "target": "cinematic",
+      "changeToAttributeMs": 8.400000000372529
+    },
+    {
+      "initialMode": "basic",
+      "sample": 3,
+      "target": "basic",
+      "changeToAttributeMs": 155.59999999962747
+    },
+    {
+      "initialMode": "cinematic",
+      "sample": 3,
+      "target": "basic",
+      "changeToAttributeMs": 42.69999999925494
+    },
+    {
+      "initialMode": "cinematic",
+      "sample": 3,
+      "target": "cinematic",
+      "changeToAttributeMs": 59.90000000037253
+    }
+  ],
+  "javascriptAssets": [
+    {
+      "name": "cinematic-scene-Bx8M93u1.js",
+      "bytes": 3529,
+      "gzipBytes": 1680,
+      "sha256": "944199c328054258f850666564cc34bfa53a24cde3c9591a2e7851aa9fe4070c"
+    },
+    {
+      "name": "index-CmwY489e.js",
+      "bytes": 797883,
+      "gzipBytes": 242085,
+      "sha256": "da6bf101aa856e7d1f9f8bdf7b3e6352faae87eadba664727825c0829eca81e1"
+    },
+    {
+      "name": "scene-loop-CjpmgZEq.js",
+      "bytes": 809,
+      "gzipBytes": 443,
+      "sha256": "e4353195bd5915173c5f8060b12e330c803c43a987eef46196e1e03d929d5d8f"
+    },
+    {
+      "name": "spatial-language-hub-BDFMXbmk.js",
+      "bytes": 31168,
+      "gzipBytes": 10599,
+      "sha256": "848390fec1705fd8b4fc65f7c429fdc123c014238847323120bbcce6100921cc"
+    },
+    {
+      "name": "spatial-world-DHeSszUB.js",
+      "bytes": 240325,
+      "gzipBytes": 56749,
+      "sha256": "d9fc3cb6a65bd82f99f0d63c43c3a82cf0b326d058c0f7ba4b6e757b9ba90ee1"
+    },
+    {
+      "name": "three.module-Cp3eyamS.js",
+      "bytes": 558620,
+      "gzipBytes": 138074,
+      "sha256": "a7c2c47de3782e306d860ae976034a3028fc4c72e164d5c513aa477609b62b38"
+    }
+  ],
+  "allThreeDChunksGzipBytes": 207545,
+  "requestedTextures": [
+    {
+      "path": "/textures/earth-blue-marble.jpg",
+      "bytes": 1461877,
+      "sha256": "228deba2e4b600146bdcb6cfa359b8ead6aacc2b1c13550a29cd82824cfa1c01"
+    },
+    {
+      "path": "/textures/earth-topology.png",
+      "bytes": 378243,
+      "sha256": "839b12da2e4dd346b256cebae72e10c479a102c8980a22084c41275e4b9a0e12",
+      "width": 2048,
+      "height": 1024
+    },
+    {
+      "path": "/textures/earth-water.png",
+      "bytes": 430200,
+      "sha256": "3a8132db56aac4e64e7fcbf2928ee970c075ac6a96b38798d0bb8be82836a4d3",
+      "width": 1600,
+      "height": 800
+    },
+    {
+      "path": "/textures/earth-night.jpg",
+      "bytes": 715000,
+      "sha256": "355ab23dd1323315b393d7b91dd2d7ee223a1cbaaba2b48dc72ba90d371ced24"
+    },
+    {
+      "path": "/textures/earth-clouds.png",
+      "bytes": 5033486,
+      "sha256": "35c46d8b29651a99e482401f33ed752bf4625837435fb3a89bb0032f72b88a3a",
+      "width": 4096,
+      "height": 2048
+    }
+  ],
+  "requestedTexturesBytes": 8018806,
+  "designComparison": {
+    "authority": "outputs/post-task-excellence-design.md: proposal budgets, not approved production SLOs",
+    "basicInitialRendererChunks": "0 in all three contexts; no WebGL draw",
+    "allThreeDGzipProposal": "sum of all five split 3D/helper chunks under proposed 300KiB gzip; gzip computed offline, not proof of production Content-Encoding",
+    "sceneAssetProposal": "requested globe textures exceed proposed 2MiB. Concurrent user-owned frontend/assets preserved; no quality or budget waiver.",
+    "syntheticInteractionProposal": "one of twelve change-to-data-attribute samples exceeds proposed 200ms (209.2ms); not physical INP or statistically valid p95",
+    "initialCLSProposal": "0 within six measured initial windows with fallback fonts; not full-session or external-font CLS acceptance"
+  },
+  "limits": [
+    "3 contexts per mode only; no production SLO/capacity claim",
+    "routed fixture intercepts APIs; no load on main5173 or domains",
+    "SwiftShader/reduced-motion does not measure physical GPU/FPS/power",
+    "picker geometry/enablement and attribute commit do not prove paint completion or unoccluded hit target",
+    "external fonts deliberately aborted; fonts and layout with real remote stylesheet remain unmeasured",
+    "cold cache; same-host network and uncontrolled host background processes",
+    "PerformanceResourceTiming excludes document, blocked stylesheet and mocked API from reported local resource-body totals",
+    "zero errors and one anonymous identity request per case; no inference/media upload or preference mutation"
+  ],
+  "rawArtifact": "polyglot-workspace/backlog-20261025/browser-resource-fallback-fonts/results.json",
+  "harnessFailures": [
+    {
+      "archive": "8475f1c5b74569d9",
+      "cause": "Windows ESM path import, before browser launch"
+    },
+    {
+      "archive": "aee5ed4cc831bbc0",
+      "cause": "known blocked external stylesheet incorrectly treated as unexpected; not a product repair"
+    }
+  ],
+  "sourceChanges": false,
+  "wholeGoalComplete": false
+}

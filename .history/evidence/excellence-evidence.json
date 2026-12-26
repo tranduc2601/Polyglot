@@ -1,0 +1,371 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-10-26T03:52:12.532Z",
+  "sourceCommit": "09ca069044f02f4d3beaf42fe65731330971f2ad",
+  "status": "partial",
+  "sourceSuite": {
+    "tests": 635,
+    "passed": 633,
+    "failed": 0,
+    "skipped": 2,
+    "cancelled": 0,
+    "durationMs": 516651.4973,
+    "processArchive": "e8b892febf599343",
+    "process": {
+      "startedAt": "2026-10-26T00:50:18.059Z",
+      "completedAt": "2026-10-26T00:58:54.862Z",
+      "sourceHead": "09ca069044f02f4d3beaf42fe65731330971f2ad",
+      "finalHead": "09ca069044f02f4d3beaf42fe65731330971f2ad",
+      "command": [
+        "node",
+        "--import",
+        "tsx",
+        "--test",
+        "--test-concurrency=1",
+        "tests/**/*.test.ts"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "log": "final-source-B35.log",
+      "nativePostgresConfigured": false,
+      "inputFiles": 522,
+      "changedInputs": [],
+      "cleanHeadArtifact": false
+    },
+    "log": "final-source-B35.log",
+    "inputSnapshot": "final-source-B35-inputs.json",
+    "scope": "Whole selected Node source suite on working checkout; tracked input hashes stable, concurrent FE dirty and untracked inputs not frozen; not clean-HEAD browser/build acceptance",
+    "laterProductDiff": [
+      "apps/web/src/cinematic.css",
+      "apps/web/src/private-history.tsx"
+    ],
+    "laterAffectedBrowserChecks": {
+      "navigationReflow": {
+        "accepted": [
+          {
+            "artifact": "navigation-reflow-index-complete/results.json",
+            "process": "navigation-reflow-index-complete/process.json",
+            "passed": 48,
+            "failed": 0,
+            "envOverride": {
+              "NAVIGATION_EXTENDED": "1"
+            }
+          },
+          {
+            "artifact": "navigation-reflow-production-complete/results.json",
+            "process": "navigation-reflow-production-complete/process.json",
+            "passed": 48,
+            "failed": 0,
+            "envOverride": {
+              "NAVIGATION_EXTENDED": "1"
+            }
+          },
+          {
+            "artifact": "navigation-reflow-index-base-complete/results.json",
+            "process": "navigation-reflow-index-base-complete/process.json",
+            "passed": 12,
+            "failed": 0,
+            "envOverride": {
+              "NAVIGATION_EXTENDED": "0"
+            }
+          },
+          {
+            "artifact": "navigation-reflow-production-base-complete/results.json",
+            "process": "navigation-reflow-production-base-complete/process.json",
+            "passed": 12,
+            "failed": 0,
+            "envOverride": {
+              "NAVIGATION_EXTENDED": "0"
+            }
+          }
+        ],
+        "scope": "Popup only; native Chrome full-App HTTP fixtures; five requested widths, VI/EN/ZH, forced colors off/on, original keyboard cases plus new root-font200 conditions"
+      },
+      "speakingHistoryCap": {
+        "indexPassed": 18,
+        "buildPassed": 18,
+        "failed": 0,
+        "evidence": "speaking-cap-evidence.json",
+        "fullRequirementAcceptance": false
+      }
+    }
+  },
+  "nativePostgres": {
+    "passed": 13,
+    "failed": 0,
+    "skipped": 0,
+    "disposableContainerRemoved": true,
+    "coversSourceSuiteNativeDeadlineSkips": true,
+    "noCombinedTestTotal": true,
+    "evidenceReused": {
+      "artifact": "native-deadline-evidence.json",
+      "passed": 13,
+      "skipped": 0,
+      "proof": "Learning/runtime/checkpoint-repository test source unchanged versus895dc314",
+      "combinedTotals": false
+    }
+  },
+  "assetIntegrity": {
+    "verifiedAt": "2026-10-25T08:28:21.744678+00:00",
+    "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+    "sources": 5753,
+    "publicBuildRawGitFiles": 11507,
+    "referencedBytes": 3482016761,
+    "otherPublicBuildFiles": 115,
+    "indexUnchangedDuringCheck": true,
+    "trackedDataDirectoryOrDotEnv": false,
+    "scope": "Actual manifest-reachable public, build and raw Git blob hashes; other public/build files; not acoustic quality or production release acceptance",
+    "latestBuiltAssetProof": {
+      "milestone": "speaking-cap",
+      "verifiedAt": "2026-10-26T03:49:57.239471+00:00",
+      "sources": 5753,
+      "actualBuiltAudioFiles": 11507,
+      "otherPublicBuildFiles": 115,
+      "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+      "audioUnchangedVsGitRef": "895dc3143bed6d4a06f9d3fd22d1b154335b7db9",
+      "publicRawGitProofReused": "post-waypoint-assets-evidence.json",
+      "rawGitObjectsReread": false,
+      "indexHtmlSha256": "ef33ab6746976a7f546e7a34c3257e075192c9cccf42af8bbff1f05680ca8bf6",
+      "scope": "Fresh actual build hashes; unchanged raw-Git audio proof reused; no acoustic or release acceptance"
+    },
+    "rawGitProofReusedAfterUnchangedAudioDiff": true
+  },
+  "build": {
+    "exit": 0,
+    "seconds": 49.39,
+    "archive": "7d020a033c545f6e",
+    "cleanHeadArtifact": false,
+    "warnings": [
+      "chunk-size",
+      "callback-timing"
+    ],
+    "script": "index-hD4d_XkW.js",
+    "stylesheet": "index-CkS_v74v.css",
+    "indexHtmlSha256": "ef33ab6746976a7f546e7a34c3257e075192c9cccf42af8bbff1f05680ca8bf6",
+    "assetsEvidence": "speaking-cap-build-assets.json",
+    "artifactScope": "B42 working checkout includes concurrent user frontend; not clean-HEAD build",
+    "fullProjectAcceptance": false
+  },
+  "types": {
+    "rootExitAtB23": 0,
+    "stagedWebExitAtB23": 0,
+    "nativeWritingProbesExit": 0,
+    "nativeChatProbeExit": 0,
+    "rootAndWorkingWebExitAtB33": 0,
+    "indexWebExitAtB33": 0,
+    "nativeSpeakingHistoryExitAtB33": 0,
+    "rootAndWorkingWebExitAtB35": 0,
+    "isolatedWebExitAtB35": 0,
+    "nativeNavigationExitAtB35": 0,
+    "nativeNavigationReflowExitAtB37": 0,
+    "nativePlacementEntryExitAtB38": 0,
+    "nativeAssessmentChoiceLayoutExitAtB39": 0,
+    "rootExitAtB40": 0,
+    "rootExitAtB42": 0,
+    "webExitAtB42": 0,
+    "nativeSpeakingCapExitAtB42": 0
+  },
+  "fullProjectAcceptance": false,
+  "allRequestedChatsAudited": false,
+  "sourceAuthority": "User-approved local choice C; historical chats not read",
+  "openGates": [
+    "N05 independent proficiency/external-exam calibration",
+    "N12 physical fullscreen/Escape/IME/mobile acceptance",
+    "N13 real permissions/media/cross-network TURN",
+    "E04 remaining flow/keyboard/touch/permission parity",
+    "E05 production capacity, physical performance and RPO/RTO/HA",
+    "E06 complete requirement/release acceptance"
+  ],
+  "noPublicDeployment": true,
+  "historicalSourceSuite": {
+    "tests": 633,
+    "passed": 631,
+    "failed": 0,
+    "skipped": 2,
+    "cancelled": 0,
+    "durationMs": 539639.6918,
+    "archive": "10ddbfb11531d65a",
+    "log": "final-source.log",
+    "codeBoundary": "f882070737632270cfcdd25aa0a8158e8380870e",
+    "laterProductDiff": [
+      "apps/web/src/scene-loop.ts"
+    ],
+    "laterAffectedBrowserChecks": {
+      "exactIndexWaypoints": {
+        "passed": 2,
+        "failed": 0
+      },
+      "motion-post-waypoint-world": {
+        "passed": 9,
+        "failed": 0
+      },
+      "motion-post-waypoint-decorative": {
+        "passed": 11,
+        "failed": 0
+      }
+    }
+  },
+  "subsequentScopedEvidence": [
+    "polyglot-workspace/backlog-20261025/media-parity-evidence.json",
+    "polyglot-workspace/backlog-20261025/assistant-focus-evidence.json",
+    "polyglot-workspace/backlog-20261025/browser-resource-evidence.json",
+    "polyglot-workspace/backlog-20261025/scheduler-evidence.json",
+    "polyglot-workspace/backlog-20261025/database-resource-evidence.json",
+    "polyglot-workspace/backlog-20261025/pinyin-status-evidence.json",
+    "polyglot-workspace/backlog-20261025/scene-fallback-evidence.json",
+    "polyglot-workspace/backlog-20261025/chat-parity-evidence.json",
+    "polyglot-workspace/backlog-20261025/admin-parity-evidence.json",
+    "polyglot-workspace/backlog-20261025/card-contrast-evidence.json",
+    "polyglot-workspace/backlog-20261025/feedback-parity-evidence.json",
+    "polyglot-workspace/backlog-20261025/library-download-evidence.json",
+    "polyglot-workspace/backlog-20261025/admin-actions-evidence.json",
+    "polyglot-workspace/backlog-20261025/history-recovery-evidence.json",
+    "polyglot-workspace/backlog-20261025/ranking-privacy-evidence.json",
+    "polyglot-workspace/backlog-20261025/speaking-history-evidence.json",
+    "polyglot-workspace/backlog-20261025/history-account-evidence.json",
+    "polyglot-workspace/backlog-20261025/navigation-focus-evidence.json",
+    "polyglot-workspace/backlog-20261025/integration-B36-evidence.json",
+    "polyglot-workspace/backlog-20261025/navigation-reflow-evidence.json",
+    "polyglot-workspace/backlog-20261025/placement-entry-evidence.json",
+    "polyglot-workspace/backlog-20261025/assessment-layout-evidence.json",
+    "polyglot-workspace/backlog-20261025/language-publication-evidence.json",
+    "polyglot-workspace/backlog-20261025/fixture-guard-evidence.json",
+    "polyglot-workspace/backlog-20261025/speaking-cap-evidence.json"
+  ],
+  "historicalSourceSuites": [
+    {
+      "milestone": "B25",
+      "tests": 635,
+      "passed": 633,
+      "failed": 0,
+      "skipped": 2,
+      "cancelled": 0,
+      "durationMs": 497185.6917,
+      "log": "final-source-B23.log",
+      "processArchive": "44c2f73fbe564ee3",
+      "process": {
+        "startedAt": "2026-10-25T16:15:41.656Z",
+        "completedAt": "2026-10-25T16:23:58.911Z",
+        "command": [
+          "node",
+          "--import",
+          "tsx",
+          "--test",
+          "--test-concurrency=1",
+          "tests/**/*.test.ts"
+        ],
+        "exitCode": 0,
+        "signal": null,
+        "log": "final-source-B23.log",
+        "nativePostgresConfigured": false
+      },
+      "scope": "Whole selected Node source suite in working checkout; concurrent frontend remains dirty, not a clean-HEAD browser build",
+      "backendAndTestDiffEmptySince": "2a26bfbb2f791f8f5dc2b8281b57a9b1d9c2f850",
+      "nativeDeadlineEvidenceReusedAfterUnchangedLearningRuntimeTests": true,
+      "laterProductDiff": [
+        "apps/web/src/cinematic.css",
+        "apps/web/src/library.tsx",
+        "apps/web/src/private-history.tsx",
+        "apps/web/src/spatial-dock.tsx"
+      ],
+      "laterAffectedBrowserChecks": {
+        "cardColorAndAuthoringState": [
+          {
+            "artifact": "admin-contrast-index-light-final/results.json",
+            "passed": 18,
+            "failed": 0,
+            "cssColorEstimates": 168,
+            "minimumEstimatedContrast": 12.346511017721657
+          },
+          {
+            "artifact": "admin-contrast-index-dark-final/results.json",
+            "passed": 18,
+            "failed": 0,
+            "cssColorEstimates": 168,
+            "minimumEstimatedContrast": 12.219543238799735
+          },
+          {
+            "artifact": "admin-contrast-production-light-final/results.json",
+            "passed": 18,
+            "failed": 0,
+            "cssColorEstimates": 168,
+            "minimumEstimatedContrast": 12.346511017721657
+          },
+          {
+            "artifact": "admin-contrast-production-dark-final/results.json",
+            "passed": 18,
+            "failed": 0,
+            "cssColorEstimates": 168,
+            "minimumEstimatedContrast": 12.219543238799735
+          }
+        ],
+        "libraryDownloads": {
+          "indexPassed": 3,
+          "productionPassed": 3,
+          "sourceRelatedPassed": 4,
+          "sourceRelatedArchive": "a86e877542f8a401",
+          "scope": "Browser HTTP fixtures, actual UTF8 download and abort/late-side-effect checks; no broader physical/server revocation claim"
+        },
+        "speakingHistory": {
+          "indexPassed": 12,
+          "productionPassed": 12,
+          "historyRegressionIndexPassed": 6,
+          "historyRegressionProductionPassed": 6,
+          "scope": "Frontend fixtures; no live provider, account-switch or physical acceptance"
+        },
+        "navigation": {
+          "accepted": [
+            {
+              "artifact": "navigation-final-index/results.json",
+              "process": "navigation-final-index/process.json",
+              "passed": 12,
+              "failed": 0
+            },
+            {
+              "artifact": "navigation-complete-production/results.json",
+              "process": "navigation-complete-production/process.json",
+              "passed": 12,
+              "failed": 0
+            }
+          ],
+          "historyRegression": {
+            "artifact": "history-account-after-navigation-review/results.json",
+            "process": "history-account-after-navigation-review/process.json",
+            "passed": 12,
+            "failed": 0
+          },
+          "scope": "Full-App native Chrome HTTP fixtures, VI/EN/ZH, 375/1280px, emulated forced colors; Escape, hover dismissal, outside focus, route activation and mode switch. Actual local built artifact includes concurrent FE; isolated candidate contains only scoped adoption."
+        }
+      }
+    }
+  ],
+  "fixtureBoundaryCorrection": "B41: old fixture servers inherited Vite /api proxy; do not infer zero attempted upstream traffic from browser routing. Current owned5189/5190 explicitly reject unintercepted API and have no upstream proxy. See fixture-guard-evidence.json. This is not an OS sandbox.",
+  "historicalBuilds": [
+    {
+      "milestone": "B37",
+      "exit": 0,
+      "seconds": 33.95,
+      "archive": "8cb4cdfa3f0fd3c9",
+      "cleanHeadArtifact": false,
+      "warnings": [
+        "chunk-size",
+        "callback-timing"
+      ]
+    }
+  ],
+  "historicalBuiltAssetProofs": [
+    {
+      "verifiedAt": "2026-10-26T01:14:52.544709+00:00",
+      "milestone": "navigation-reflow-complete",
+      "sources": 5753,
+      "actualBuiltAudioFiles": 11507,
+      "otherPublicBuildFiles": 115,
+      "manifestSha256": "2c383a297463a28830472f9c7fd70e4a0fd6226b8c69e918420365d4b53111cd",
+      "audioUnchangedVsGitRef": "895dc3143bed6d4a06f9d3fd22d1b154335b7db9",
+      "publicRawGitProofReused": "post-waypoint-assets-evidence.json",
+      "rawGitObjectsReread": false,
+      "indexHtmlSha256": "135c92b0144fb9b7888cac553841c2535d53cbbd392561ff04f6349b0001f3d7",
+      "scope": "Fresh actual build hashes; unchanged raw-Git audio proof reused; no acoustic or release acceptance"
+    }
+  ]
+}

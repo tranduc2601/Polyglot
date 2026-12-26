@@ -1,0 +1,528 @@
+{
+  "stage": "P10 actual two-account Practice/HTTP/nativePG UI-saved AUDIO and VIDEO contributor calibration passed; physical/full-app/canonical gates open",
+  "sources": [
+    "tests/native/media-browser.mts",
+    "tests/fixtures/media/main.tsx",
+    "tests/fixtures/media/index.html",
+    "tests/fixtures/media/audit.js"
+  ],
+  "baseline": {
+    "proof": ".data/task5-probes/p08-native-race-media-browser-native-audit-be6ee94fb0be-exit.json",
+    "database": "coreqa_p08_race_be6ee94fb0be",
+    "nativeExit": 0,
+    "passed": 1,
+    "caseDurationMs": 49942.7097,
+    "suiteDurationMs": 51869.2465,
+    "sourceBundleSha256": "b39742e21f4e4fa739b8b83ec150a3c556911dca5c6028d2d988e54ac6c8e687",
+    "testSourceSha256": "a1c3c28523123be982d574bd5bef8e4efbc0f5291d77ac55af3e83a396ff04b9",
+    "runnerSha256": "996275cc38f06829c37dc564f1c35d40866418e65ac620d8e58dc59fe7530276",
+    "logSha256": "847f24eab2c956c48d82cf092c6389d729023fe3e1ecad566c4b3428d87143a7",
+    "sourceFilesUnchangedDuringRun": true,
+    "allPreexistingDatabaseOidsPreserved": true,
+    "freePhysicalKiBBeforeChrome": 7524348,
+    "freeCommitKiBBeforeChrome": 14781492,
+    "audioProducerBeforeAfter": {
+      "pid": 16556,
+      "born": "2026-10-20T18:48:54.406525+00:00",
+      "nativeLive": true,
+      "sameBirth": true,
+      "publicUnchanged": true
+    },
+    "scope": "One installed software Chrome, two isolated contexts/cookies, native fake camera/mic; actual Practice and real /me user, real Vite proxy origin/Gateway/Identity/Community/native PostgreSQL. No request interception, invented room membership, consent snapshot or signal relay. Login/register FORMS and full application navigation are not under test; registration used real Gateway HTTP and browser cookie jar."
+  },
+  "verifiedBaseline": [
+    "Default-off before explicit capture; real server-day warning/remember/Keep, enqueue and both Ready",
+    "Authenticated directed signaling produced actual native two-way nonzero audio AND video; real media consent Request -> peer Allow -> requester explicit Start; no MediaRecorder before Start or on peer approval",
+    "Actual first audio recorder bytes -> normal Stop -> explicit UI Save; saved owner/room/request/positive consent revision matched real account and DB request, stopped DB row revision >= saved revision; peer history empty",
+    "Second AUDIO request/Allow/Start -> peer Withdraw ended native recorder within3s, no Save for unsaved bytes, previous legitimate saved clip retained",
+    "Actual UI Delete removed saved clip; Leave eventually ended ALL original captures/peer connections/recorders for both accounts; ranked rows exactly unchanged before Leave"
+  ],
+  "fixtureDiagnosis": [
+    {
+      "attempt": ".data/task5-probes/p08-native-race-media-browser-flow-first-6a5a102fc07d-exit.json",
+      "nativeExit": 1,
+      "cause": "Test selected Listen/Show checkbox controls as buttons; fixed test locators without changing product"
+    },
+    {
+      "attempt": ".data/task5-probes/p08-native-race-media-browser-checkbox-locator-64cd3dc1c863-exit.json",
+      "nativeExit": 1,
+      "cause": "Screenshot showed actual in-call/remote video while audit peers=[]; standalone tsx function serialization confirmed injected static __name helper unavailable in browser addInitScript, aborting only peer/recorder audit hook. Moved forwarding native wrappers to plain JS and asserted ready=true. No global helper injection or application RTC fix."
+    }
+  ],
+  "currentFollowup": {
+    "file": "tests/native/media-browser.mts",
+    "testSourceSha256": "6865678d1055cee78cf4b7210961b4b590cdb8feafd28e542f9c2c75c46978d5",
+    "typed": "Explicit NodeNext MTS and browser Bundler fixture types exit0; raw audit JS syntax exit0; normal backend/frontend types exit0",
+    "changes": [
+      "Second VIDEO recording is now explicitly saved and native decoded for both participant pixels/aspect boxing; third VIDEO requests fresh mutual consent before testing peer Withdraw.",
+      "UI-saved clip exact request/revision/requester now cross-checked against a readonly DB snapshot taken WHILE first recording active",
+      "Scoped label flex-direction row/min-height44/margin0 corrects inherited global column layout; capture additional active/pending/saved screenshots",
+      "Bounded resource wait inside already-loaded native process (8x5s, unchanged4GiBphysical/6GiBcommit, overall120s). Observed loaded Node RSS417620KiB; do not repeat fresh DB/Chrome setup below sufficient host headroom",
+      "Active match status now takes priority over accepted ticket; same real-account test asserts no obsolete offer or queue cancel on either page",
+      "Calibrate exact UI-saved audio blob after real mutual HTTP consent using distinct native synthetic account sources; product unchanged.",
+      "Exact UI-saved VIDEO owner/room/request/revision matches recording-time readonly snapshot; both legitimate saved clips survive third-recording peer revoke and both Delete actions pass."
+    ],
+    "actuallyExecutedAfterChanges": true,
+    "launches": [
+      {
+        "proof": ".data/task5-probes/p08-native-race-media-browser-final-layout-1d475c8c3aec-exit.json",
+        "browserLaunched": false,
+        "cause": "Headroom refused before Chromium"
+      },
+      {
+        "proof": ".data/task5-probes/p08-native-race-media-browser-video-final-c0e4954b22bd-exit.json",
+        "browserLaunched": false,
+        "cause": "Headroom refused before Chromium"
+      },
+      {
+        "proof": ".data/task5-probes/p08-native-race-media-browser-video-resourcewait-055eb794b9ab-exit.json",
+        "browserLaunched": false,
+        "cause": "Bounded resource wait ended at3981500physicalKiB below4194304; no browser/test flow executed"
+      }
+    ],
+    "currentPass": {
+      "phase": "media-http-video-contributors",
+      "database": "coreqa_p08_race_9d99cc6ac28c",
+      "childPid": 18060,
+      "startedAt": "2026-10-21T11:02:29.095Z",
+      "finishedAt": "2026-10-21T11:03:27.069Z",
+      "nativeExit": 0,
+      "nativeSignal": null,
+      "headAtStart": "d29f3ef62f13013c612bcfdda6cfe26c9302d7d3",
+      "nodeVersion": "v24.16.0",
+      "runnerSha256": "a4af59a9ca51fcf132327a54a6a8f0b3612e21265b2a32b8792900f51de6dd54",
+      "sourceBundleBeforeSha256": "2b65c9c5f67dcf2833a3e86c20bb094fc89e3572a598590b743224dfb3b710b6",
+      "sourceBundleAfterSha256": "2b65c9c5f67dcf2833a3e86c20bb094fc89e3572a598590b743224dfb3b710b6",
+      "sourceFilesUnchangedDuringRun": true,
+      "testSourceBeforeSha256": "6865678d1055cee78cf4b7210961b4b590cdb8feafd28e542f9c2c75c46978d5",
+      "clusterPid": 16924,
+      "allPreexistingDatabaseOidsPreserved": true,
+      "newDatabaseRetainedAsEvidence": true,
+      "logSha256": "8154ffd0e42c73598ed6c07e599db6ecbb94c5f841900c9437e9ae53a892f658",
+      "testCase": "tests/native/media-browser.mts",
+      "testPattern": null,
+      "testSourceSha256": "6865678d1055cee78cf4b7210961b4b590cdb8feafd28e542f9c2c75c46978d5",
+      "validatesCanonicalPublicationOrBrowser": true,
+      "validatesCanonicalPublication": false,
+      "validatesNativeBrowser": true,
+      "proof": ".data/task5-probes/p08-native-race-media-http-video-contributors-9d99cc6ac28c-exit.json",
+      "log": ".data/task5-probes/p08-native-race-media-http-video-contributors-9d99cc6ac28c.log",
+      "passed": 1,
+      "caseDurationMs": 55597.6161,
+      "suiteDurationMs": 57612.4895,
+      "beforeChrome": {
+        "commitKiB": 12974108,
+        "physicalKiB": 6297128
+      },
+      "audioOwnerBefore": {
+        "producerPid": 20068,
+        "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+        "live": true,
+        "sourcePosition": 5577,
+        "publicUnchanged": true
+      },
+      "audioOwnerAfter": {
+        "producerPid": 20068,
+        "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+        "live": true,
+        "sourcePosition": 5581,
+        "publicUnchanged": true
+      },
+      "scope": "Same existing actual two-account Practice UI/real Gateway-Identity-Community HTTP/nativePG/nativeRTC, explicit devices/mutual consent/requester Start. AUDIO Stop/explicit UI Save/exact owned blob with both440/997Hz and absent677Hz spectral control passes. Second VIDEO Stop/explicit UI Save/exact owned blob decodes both red landscape and remote blue portrait participant pixels/aspect boxing; metadata exactly matches active-recording read-only owner/room/request/revision snapshot. Third VIDEO peer Withdraw<=3s/no unsaved Save preserves BOTH legitimate saved clips; both UI Deletes/Leave end original and replacement captures/PC/recorders and close fixture contexts/timers. Ranked rows unchanged. One strengthened existing case; still18unique browser cases. Synthetic native capture calibration/loopback, not physical speech/camera/OS permissions/unplug/mobile/SafariFirefox/TURN/cross-network/motion/full-app login/navigation/canonical publication acceptance."
+    },
+    "verifiedCurrent": [
+      "Both native inbound audio/video kinds and real server-day warning/readiness; no recorder before mutual Allow and requester explicit Start; active room has no obsolete offer/cancel.",
+      "First AUDIO Stop/explicit UI Save/exact owner-request-revision snapshot and both440/997Hz contributors with absent677Hz control pass.",
+      "Second VIDEO Stop/explicit UI Save/exact owner-room-request-revision snapshot and both red/blue participant pixels/aspectboxing in actual owned saved blob pass.",
+      "Third VIDEO MIME/positive per-recorderbytes then peer Withdraw makes recorder inactive<=3s/no unsaved Save; BOTH prior legitimate AUDIO+VIDEO clips remain.",
+      "Both UI Delete actions and Leave end all original/replacement captures/PC/recorders, fixture timers/contexts close; ranked rows unchanged before Leave."
+    ],
+    "earlierVideoPass": {
+      "proof": ".data/task5-probes/p08-native-race-media-browser-video-admitted-e0667dbea8f4-exit.json",
+      "nativeExit": 0,
+      "passed": 1,
+      "caseDurationMs": 46381.8217,
+      "suiteDurationMs": 48449.6257,
+      "scope": "Same stronger AUDIO/VIDEO flow before active-status regression assertions/fix; historical pass, no extra unique case count"
+    },
+    "regression": {
+      "redProof": ".data/task5-probes/p08-native-race-media-active-ticket-red-c90202fd7f48-exit.json",
+      "redNativeExit": 1,
+      "failure": "After actual Room is active, obsolete offer expected count0, received1",
+      "cause": "Community keeps queue ticket accepted after both ready. UI grouped accepted with offered instead of prioritizing active match.",
+      "fix": "Render existing localized active room status before ticket branch; no cancel queue control once active. No backend/migration changes.",
+      "greenProof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+      "greenNativeExit": 0
+    },
+    "screenshots": {
+      "directory": ".data/test-results/native-media-browser-coreqa_p08_race_9d99cc6ac28c",
+      "visuallyInspected": ["saved-video-a.png"],
+      "result": "Both distinct previews and the actual saved video display landscape/portrait inputs; saved audio remains visible and active room controls remain available. Not physical camera or subjective motion proof."
+    },
+    "priorActiveStatusPass": {
+      "phase": "media-active-ticket-green",
+      "database": "coreqa_p08_race_172545f46b20",
+      "childPid": 2508,
+      "startedAt": "2026-10-21T01:40:35.893Z",
+      "finishedAt": "2026-10-21T01:41:23.839Z",
+      "nativeExit": 0,
+      "nativeSignal": null,
+      "headAtStart": "e4766560b4c1669266574429ebd895a852ec2f54",
+      "nodeVersion": "v24.16.0",
+      "runnerSha256": "6c3f841737ad94750064eb9b3541bbdbd08c51314130d8cf75412f48b51f1c31",
+      "sourceBundleBeforeSha256": "ecb3e39a52d1e1eca2b5d8a9573196618caa9e8f7a93081dae8040d5ee108f58",
+      "sourceBundleAfterSha256": "ecb3e39a52d1e1eca2b5d8a9573196618caa9e8f7a93081dae8040d5ee108f58",
+      "sourceFilesUnchangedDuringRun": true,
+      "testSourceBeforeSha256": "44247a63d3733e59e241c620c1b1a564301a4e789b453c2e0b55f66379cfa060",
+      "clusterPid": 15612,
+      "allPreexistingDatabaseOidsPreserved": true,
+      "newDatabaseRetainedAsEvidence": true,
+      "logSha256": "e98a34226960d09b6130a66359f0ffa49d69ce493542048adea43c0a6f0fb552",
+      "testCase": "tests/native/media-browser.mts",
+      "testPattern": null,
+      "testSourceSha256": "44247a63d3733e59e241c620c1b1a564301a4e789b453c2e0b55f66379cfa060",
+      "validatesCanonicalPublicationOrBrowser": true,
+      "validatesCanonicalPublication": false,
+      "validatesNativeBrowser": true,
+      "proof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+      "log": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20.log",
+      "passed": 1,
+      "caseDurationMs": 45650.4901,
+      "suiteDurationMs": 47573.2249,
+      "physicalKiBBeforeChrome": 5853840,
+      "commitKiBBeforeChrome": 13189684,
+      "audioProducerBeforeAfter": {
+        "pid": 16556,
+        "born": "2026-10-20T18:48:54.406525+00:00",
+        "live": true,
+        "publicUnchanged": true
+      },
+      "scope": "One installed software Chrome, two isolated contexts/cookies, native fake camera/mic; actual Practice and real /me user, real Vite proxy origin/Gateway/Identity/Community/native PostgreSQL. No request interception, invented room membership, consent snapshot or signal relay. Login/register FORMS and full application navigation are not under test; registration used real Gateway HTTP and browser cookie jar."
+    },
+    "ownerGuardFollowup": {
+      "redProof": ".data/task5-probes/p10-native-browser-owner-recovery-red.json",
+      "redFailure": "Unchanged original helper invoked against real current native observer: expected historical9, actual10; no DB/browser launch for that RED",
+      "greenProof": ".data/task5-probes/p10-native-browser-owner-recovery-green.json",
+      "liveOwnerValidated": true,
+      "syntheticCompleteReceiptControl": true,
+      "rejectedSyntheticReceiptControls": [
+        "old-attempt",
+        "wrong-producer",
+        "wrong-producer-birth",
+        "wrong-manager",
+        "wrong-manager-birth",
+        "nonzero-exit",
+        "unfinished-owner",
+        "observer-not-success"
+      ],
+      "changes": "Pin current owner10, bind producer/manager PIDs and terminal attempt/creation times to current owner; require complete and native0 from receipt and observer, preserve producer birth even after exit",
+      "limits": "Synthetic terminal controls do not mean actual audio10 ended; real producer/manager were live in successful native flow"
+    },
+    "priorOwnerRecoveryPass": {
+      "phase": "media-audio10-owner-recovery",
+      "database": "coreqa_p08_race_6b4dc3f9b57b",
+      "childPid": 8384,
+      "startedAt": "2026-10-21T05:46:37.333Z",
+      "finishedAt": "2026-10-21T05:47:24.237Z",
+      "nativeExit": 0,
+      "nativeSignal": null,
+      "headAtStart": "8b941d81e19cae16cf2868e9b4da162134b42de8",
+      "nodeVersion": "v24.16.0",
+      "runnerSha256": "6696c83e119c021a19fd4c3eb62782f2680adff76a42283f1e46c16f5476bfd6",
+      "sourceBundleBeforeSha256": "f25d908cf1d08a4fb4e4549fc289ea5b6981bd25fc54cf7f96519f666ebe5230",
+      "sourceBundleAfterSha256": "f25d908cf1d08a4fb4e4549fc289ea5b6981bd25fc54cf7f96519f666ebe5230",
+      "sourceFilesUnchangedDuringRun": true,
+      "testSourceBeforeSha256": "09053d4ac3f9ad2a6be0cd111159ba64d9871471ae66d3d5b134b54e84999bf3",
+      "clusterPid": 11088,
+      "allPreexistingDatabaseOidsPreserved": true,
+      "newDatabaseRetainedAsEvidence": true,
+      "logSha256": "66bdb378cb023bff7fac0dfb9734a25f8911f973bee37d9481d6b805b0f31798",
+      "testCase": "tests/native/media-browser.mts",
+      "testPattern": null,
+      "testSourceSha256": "09053d4ac3f9ad2a6be0cd111159ba64d9871471ae66d3d5b134b54e84999bf3",
+      "validatesCanonicalPublicationOrBrowser": true,
+      "validatesCanonicalPublication": false,
+      "validatesNativeBrowser": true,
+      "proof": ".data/task5-probes/p08-native-race-media-audio10-owner-recovery-6b4dc3f9b57b-exit.json",
+      "log": ".data/task5-probes/p08-native-race-media-audio10-owner-recovery-6b4dc3f9b57b.log",
+      "passed": 1,
+      "caseDurationMs": 44266.5151,
+      "suiteDurationMs": 46524.6199,
+      "beforeChrome": {
+        "physicalKiB": 6201180,
+        "commitKiB": 15269708
+      },
+      "audioOwnerBeforeAfter": {
+        "attempt": 10,
+        "producerPid": 20068,
+        "producerBirth": "2026-10-21T05:28:39.160667+00:00",
+        "live": true,
+        "publicUnchanged": true,
+        "sourceBefore": 5373,
+        "sourceAfter": 5377
+      },
+      "scope": "Same existing actual Practice/HTTP/nativePG two-account native fake-device AUDIO/VIDEO/exact revision/Save/revoke/delete/Leave flow, rerun after reboot with audited current PG11088 and audio10 owner. Not an additional unique case, full application login/nav, physical hardware or cross-network proof."
+    },
+    "priorUiAudioContributorPass": {
+      "phase": "media-http-contributors-diagnostic",
+      "database": "coreqa_p08_race_ebe6aa8416f4",
+      "childPid": 12656,
+      "startedAt": "2026-10-21T10:37:03.608Z",
+      "finishedAt": "2026-10-21T10:37:54.389Z",
+      "nativeExit": 0,
+      "nativeSignal": null,
+      "headAtStart": "6c3d75c8f24acf4f8bc7ced1ea9b77c078eea886",
+      "nodeVersion": "v24.16.0",
+      "runnerSha256": "a4af59a9ca51fcf132327a54a6a8f0b3612e21265b2a32b8792900f51de6dd54",
+      "sourceBundleBeforeSha256": "2afb29ff8243596c4fe90093f67b52ec5410791859efc9c44d9960e8f9a71b2a",
+      "sourceBundleAfterSha256": "2afb29ff8243596c4fe90093f67b52ec5410791859efc9c44d9960e8f9a71b2a",
+      "sourceFilesUnchangedDuringRun": true,
+      "testSourceBeforeSha256": "8b4ab2655da48fbcfc172770fbbe4ca67e580e7f1ebc151405614288f3c9f56c",
+      "clusterPid": 16924,
+      "allPreexistingDatabaseOidsPreserved": true,
+      "newDatabaseRetainedAsEvidence": true,
+      "logSha256": "d93d895608610cc9d42a004bc7f90a7ddff9653c2eb055e10c90f4b295b8d171",
+      "testCase": "tests/native/media-browser.mts",
+      "testPattern": null,
+      "testSourceSha256": "8b4ab2655da48fbcfc172770fbbe4ca67e580e7f1ebc151405614288f3c9f56c",
+      "validatesCanonicalPublicationOrBrowser": true,
+      "validatesCanonicalPublication": false,
+      "validatesNativeBrowser": true,
+      "proof": ".data/task5-probes/p08-native-race-media-http-contributors-diagnostic-ebe6aa8416f4-exit.json",
+      "log": ".data/task5-probes/p08-native-race-media-http-contributors-diagnostic-ebe6aa8416f4.log",
+      "passed": 1,
+      "caseDurationMs": 48294.9795,
+      "suiteDurationMs": 50355.4568,
+      "beforeChrome": {
+        "commitKiB": 13070688,
+        "physicalKiB": 5867528
+      },
+      "audioOwnerBefore": {
+        "producerPid": 20068,
+        "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+        "live": true,
+        "sourcePosition": 5564,
+        "publicUnchanged": true
+      },
+      "audioOwnerAfter": {
+        "producerPid": 20068,
+        "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+        "live": true,
+        "sourcePosition": 5564,
+        "publicUnchanged": true
+      },
+      "scope": "Existing actual two-account Practice UI, real Gateway/Identity/Community HTTP/nativePG/nativeRTC, explicit mutual consent and Start, UI Stop and explicit browser Save. Exact owned saved blob decoded for accountA440Hz and accountB997Hz via RTP, with absent677Hz control. Exact owner/room/request/revision verified against recording-time read-only DB snapshot. Second VIDEO peer-revoke <=3s/no unsaved Save/prior audio preserved/Delete/Leave/ranked rows unchanged still pass. One strengthened existing case, not an additional unique case. Not full-app login/nav, physical speech/camera/TURN/cross-network/mobile/authenticated-video-contributor/motion/canonical acceptance."
+    },
+    "priorActiveStatusScreenshots": {
+      "directory": ".data/test-results/native-media-browser-coreqa_p08_race_172545f46b20",
+      "visuallyInspected": ["connected-a.png"],
+      "result": "Room is active replaces obsolete offer/Stop attempt; previews/controls visible. Earlier admitted connected/pending/saved screenshots also inspected."
+    }
+  },
+  "layoutFollowup": {
+    "proof": ".data/task5-probes/p09-browser-media-choices-layout-320-exit.json",
+    "nativeExit": 0,
+    "passed": 1,
+    "suiteSeconds": 16.5,
+    "scopes": "Existing denial/three-locales/320px overflow case passed after CSS change; generated en/vi/zh screenshots all visually inspected: checkbox and label align horizontally, controls readable, no horizontal overflow",
+    "screenshotsDirectory": ".data/test-results/p09-media-choices-layout-320/media-preflight-device-den-0c1a0-l-three-UI-locales-fit320px",
+    "build": {
+      "nativeExit": 0,
+      "seconds": 27.11,
+      "jsKB": 649.64,
+      "gzipKB": 204.73,
+      "cssKB": 36.47,
+      "warning": "Existing500kB chunk warning retained; no CWV or deployment claim"
+    }
+  },
+  "limits": [
+    "Current native fake-device loopback flow passed as one strengthened integration case; physical OS/device/TURN/cross-network and canonical full-app/publication acceptance remain separate",
+    "Native fake-device two-account loopback actual Practice UI now proves both contributors in exact UI-saved AUDIO and VIDEO blobs; separate local/transport negative controls remain scoped in media-recording-graph-evidence.json. Physical OS dialogs/devices/unplug/mobile/SafariFirefox/TURN/cross-network, motion fidelity, full-app and ordered canonical publication acceptance remain open.",
+    "Original generic runner used validatesCanonicalPublicationOrBrowser=false even for baseline browser target; actual test source/log prove scoped browser execution. Runner now separates canonical=false from browser target. No metadata flag alone proves a test run; headroom refusals above never passed a browser flow",
+    "Main QA services/flags/media migrations remain off, no Learning/Tutor constructors or extra inference; P07 fullaudio0 and ordered canonical P08-P11/E acceptance still pending"
+  ],
+  "n13Complete": false,
+  "verifiedAt": "2026-10-21T11:03:27.069Z",
+  "latestChecks": {
+    "normalBackendFrontendTypecheckExit": 0,
+    "explicitNativeMtsTypecheckExit": 0,
+    "build": {
+      "nativeExit": 0,
+      "seconds": 23.48,
+      "jsKB": 649.83,
+      "gzipKB": 204.75,
+      "cssKB": 36.47,
+      "warning": "Existing500kB chunk warning; plugin callbacks dominated local build, no CWV claim"
+    }
+  },
+  "learnerCopyFollowup": {
+    "commit": "e4766560",
+    "proof": ".data/task5-probes/p09-browser-account-draft-copy-conflict-pwsh-exit.json",
+    "nativeExit": 0,
+    "passed": 1,
+    "caseSeconds": 1.3,
+    "suiteSeconds": 13.3,
+    "scope": "Actual ProductiveWork with controlled backend, EN UI: conflict preserves draft/explicit account-version comparison and rebase succeed after3locale labels changed; not new3locale visual proof",
+    "invocationDiagnosis": "Initial Windows PowerShell5 invocation stopped on native NO_COLOR warning; no exit proof or remaining child. Same runner with PowerShell7.6.5 completed, no app fix/stderr suppression."
+  },
+  "recordedRtpAudioContributorFollowup": {
+    "evidence": "media-recording-graph-evidence.json#rtpAudioContributorFollowup",
+    "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-audio-playback-sink-exit.json",
+    "nativeExit": 0,
+    "scope": "Separate bare-transport loopback native codec calibration now proves local plus actual remote-RTP audio contributor separation; authenticated HTTP UI evidence remains independently scoped, no remote video/physical claim."
+  },
+  "recordedRtpVideoContributorFollowup": {
+    "evidence": "media-recording-graph-evidence.json#rtpVideoContributorFollowup",
+    "proof": ".data/task5-probes/p09-browser-native-rtp-recorded-video-live-frames-exit.json",
+    "nativeExit": 0,
+    "scope": "Separate actual two-page loopback RTP graph/native codec calibration proves local+remote video pixels/aspectboxing/remote-only negative control and audio frequency separation. Authenticated UI/nativePG evidence remains independent; physical/mobile/TURN/cross-network/motion/canonical gates open."
+  },
+  "authenticatedUiAudioContributorFollowup": {
+    "checkedAt": "2026-10-21T10:37:54.389Z",
+    "proof": ".data/task5-probes/p08-native-race-media-http-contributors-diagnostic-ebe6aa8416f4-exit.json",
+    "nativeExit": 0,
+    "passed": 1,
+    "caseDurationMs": 48294.9795,
+    "suiteDurationMs": 50355.4568,
+    "testSourceSha256": "8b4ab2655da48fbcfc172770fbbe4ca67e580e7f1ebc151405614288f3c9f56c",
+    "sourceBundleSha256": "2afb29ff8243596c4fe90093f67b52ec5410791859efc9c44d9960e8f9a71b2a",
+    "fixtureCaptureAuditSha256": "7be566b1371df399e87231568f53d72519bee6648e750bebc24e9576d0fdaeb7",
+    "measurementHelperSha256": "db4d0766810554417b4bcd390f4bd16bcffaca02d6991b2436807a424f385d1e",
+    "log": ".data/task5-probes/p08-native-race-media-http-contributors-diagnostic-ebe6aa8416f4.log",
+    "logSha256": "d93d895608610cc9d42a004bc7f90a7ddff9653c2eb055e10c90f4b295b8d171",
+    "measurement": {
+      "bytes": 23254,
+      "duration": 1.92,
+      "amplitudes": [
+        0.10001184269767462, 0.09988629213099108, 1.2493233901260652e-5
+      ]
+    },
+    "frequenciesHz": [440, 997, 677],
+    "thresholds": {
+      "bothSourcesGreaterThan": 0.02,
+      "neitherInputLessThan": 0.005
+    },
+    "beforeChrome": {
+      "commitKiB": 13070688,
+      "physicalKiB": 5867528
+    },
+    "audioOwnerBefore": {
+      "producerPid": 20068,
+      "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+      "live": true,
+      "sourcePosition": 5564,
+      "publicUnchanged": true
+    },
+    "audioOwnerAfter": {
+      "producerPid": 20068,
+      "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+      "live": true,
+      "sourcePosition": 5564,
+      "publicUnchanged": true
+    },
+    "postgresPid": 16924,
+    "scope": "Existing actual two-account Practice UI, real Gateway/Identity/Community HTTP/nativePG/nativeRTC, explicit mutual consent and Start, UI Stop and explicit browser Save. Exact owned saved blob decoded for accountA440Hz and accountB997Hz via RTP, with absent677Hz control. Exact owner/room/request/revision verified against recording-time read-only DB snapshot. Second VIDEO peer-revoke <=3s/no unsaved Save/prior audio preserved/Delete/Leave/ranked rows unchanged still pass. One strengthened existing case, not an additional unique case. Not full-app login/nav, physical speech/camera/TURN/cross-network/mobile/authenticated-video-contributor/motion/canonical acceptance.",
+    "captureCalibration": "Test-only audit wrapper invokes native getUserMedia after explicit UI device choice, replaces returned fake microphone track with one native WebAudio oscillator per account, stops/remembers original microphone track, returns same stream to actual capture owner. Product capture/peer/recorder/graph/store unchanged. Product ends returned tracks on Leave; test closes fixture-owned AudioContexts. No network API/membership/consent/signaling mock.",
+    "sourceClock": "After actual recording begins, bounded5s poll waits >=1.2s of source AudioContext time. Exact saved native clip decodes1.92s; no product deadline/measurement threshold relaxation.",
+    "sharedLocalAnalyzerRegression": {
+      "proof": ".data/task5-probes/p09-browser-native-shared-analyzer-regression-exit.json",
+      "nativeExit": 0,
+      "passed": 1,
+      "caseSeconds": 4.8,
+      "suiteSeconds": 18.2,
+      "scope": "Existing native local mixed/sourceA-only/sourceB-only spectral controls passed with unchanged thresholds after extracting identical PCM/Hann analyzer."
+    },
+    "failedAttempts": [
+      {
+        "scope": "Initial maintenance ECONNREFUSED before fixture DB creation; old11088 handle missing/status3. Same cluster recovered and all4DB identity/migration+22Learning row-digests verified before retry."
+      },
+      {
+        "proof": ".data/task5-probes/p08-native-race-media-http-contributors-recovered-4786b2ab842e-exit.json",
+        "nativeExit": 1,
+        "stage": "configure-devices-0",
+        "observed": "First real Gateway registration503 before learner page/calibration/recording. Exact cause unknown. Added sanitized code/status/timing diagnostics only; fresh isolated run then passed, no production fix/timeout weakening claimed."
+      }
+    ],
+    "n13Complete": false
+  },
+  "authenticatedUiVideoContributorFollowup": {
+    "checkedAt": "2026-10-21T11:03:27.069Z",
+    "proof": ".data/task5-probes/p08-native-race-media-http-video-contributors-9d99cc6ac28c-exit.json",
+    "nativeExit": 0,
+    "passed": 1,
+    "caseDurationMs": 55597.6161,
+    "suiteDurationMs": 57612.4895,
+    "testSourceSha256": "6865678d1055cee78cf4b7210961b4b590cdb8feafd28e542f9c2c75c46978d5",
+    "sourceBundleSha256": "2b65c9c5f67dcf2833a3e86c20bb094fc89e3572a598590b743224dfb3b710b6",
+    "fixtureCaptureAuditSha256": "b6774bd9514fb2bf65a3146d550f941273a8629d33810cf5c2940a52786d1f81",
+    "measurementHelperSha256": "88576517ef030f39ee223c38953aab0b735939dea25a69f25727da319522daf2",
+    "log": ".data/task5-probes/p08-native-race-media-http-video-contributors-9d99cc6ac28c.log",
+    "logSha256": "8154ffd0e42c73598ed6c07e599db6ecbb94c5f841900c9437e9ae53a892f658",
+    "measurement": {
+      "bytes": 62715,
+      "dimensions": [1280, 720],
+      "frameTime": 0.3,
+      "samples": [
+        [229, 41, 56],
+        [35, 80, 224],
+        [27, 24, 27],
+        [27, 24, 27]
+      ]
+    },
+    "audioMeasurementInSameRun": {
+      "bytes": 23254,
+      "duration": 1.92,
+      "amplitudes": [
+        0.09996058708282325, 0.10021217284850527, 2.028794893142877e-5
+      ]
+    },
+    "expectedPixels": [
+      [237, 38, 56],
+      [38, 77, 228],
+      [17, 24, 39],
+      [17, 24, 39]
+    ],
+    "perChannelErrorLessThan": 25,
+    "beforeChrome": {
+      "commitKiB": 12974108,
+      "physicalKiB": 6297128
+    },
+    "audioOwnerBefore": {
+      "producerPid": 20068,
+      "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+      "live": true,
+      "sourcePosition": 5577,
+      "publicUnchanged": true
+    },
+    "audioOwnerAfter": {
+      "producerPid": 20068,
+      "producerBorn": "2026-10-21T05:28:39.160667+00:00",
+      "live": true,
+      "sourcePosition": 5581,
+      "publicUnchanged": true
+    },
+    "postgresPid": 16924,
+    "scope": "Same existing actual two-account Practice UI/real Gateway-Identity-Community HTTP/nativePG/nativeRTC, explicit devices/mutual consent/requester Start. AUDIO Stop/explicit UI Save/exact owned blob with both440/997Hz and absent677Hz spectral control passes. Second VIDEO Stop/explicit UI Save/exact owned blob decodes both red landscape and remote blue portrait participant pixels/aspect boxing; metadata exactly matches active-recording read-only owner/room/request/revision snapshot. Third VIDEO peer Withdraw<=3s/no unsaved Save preserves BOTH legitimate saved clips; both UI Deletes/Leave end original and replacement captures/PC/recorders and close fixture contexts/timers. Ranked rows unchanged. One strengthened existing case; still18unique browser cases. Synthetic native capture calibration/loopback, not physical speech/camera/OS permissions/unplug/mobile/SafariFirefox/TURN/cross-network/motion/full-app login/navigation/canonical publication acceptance.",
+    "captureCalibration": "Test-only wrapper calls real native getUserMedia after explicit UI choice; original fake camera/mic tracks are stopped/remembered and replaced on SAME stream by native oscillator and continuously redrawn50ms canvas320x180red/accountA or180x320blue/accountB. Real capture owner, HTTP/signaling/RTC/graph/recorder/store unchanged. Product ends original/replacement tracks on Leave; test stops fixture timers/oscillators/contexts. No network API/membership/consent/signaling mock.",
+    "sharedLocalAnalyzerRegression": {
+      "proof": ".data/task5-probes/p09-browser-native-shared-video-analyzer-live-exit.json",
+      "nativeExit": 0,
+      "passed": 1,
+      "caseSeconds": 2.9,
+      "suiteSeconds": 15.2,
+      "logSha256": "9f787d1ae9f9bb8713decdf19df851bdf5132f3397adf9b5d2faef279afb755a",
+      "scope": "Existing LOCAL mixed and blue-only negative-control native codec/RGB/aspect case passes with original25/channel thresholds and original previews live after extracting identical blob analyzer.",
+      "initialSelectionFailure": {
+        "proof": ".data/task5-probes/p09-browser-native-shared-video-analyzer-regression-exit.json",
+        "nativeExit": 1,
+        "cause": "Anchored grep did not match Playwright full title: No tests found. No regression assertion executed. Removed anchor/new evidence phase selected exactly1case; no product fix or threshold change."
+      }
+    },
+    "screenshots": {
+      "directory": ".data/test-results/native-media-browser-coreqa_p08_race_9d99cc6ac28c",
+      "visuallyInspected": ["saved-video-a.png"],
+      "result": "Both distinct previews and the actual saved video display landscape/portrait inputs; saved audio remains visible and active room controls remain available. Not physical camera or subjective motion proof."
+    },
+    "n13Complete": false
+  }
+}

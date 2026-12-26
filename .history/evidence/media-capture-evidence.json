@@ -1,0 +1,26 @@
+{
+  "stage": "P10 source capture owner only; not yet connected to preflight UI or peer transport",
+  "source": "apps/web/src/room-capture.ts",
+  "test": "tests/room-capture.test.ts",
+  "actualRedToGreen": "Missing capture module/factory produced six failures; native-shaped controlled lifecycle fixtures then passed six cases after implementation",
+  "captureChecks": {"passed": 6, "durationMs": 299.9607},
+  "typescript": "Backend/frontend exit0",
+  "verified": [
+    "Construction never opens devices; explicit camera/microphone choice alone calls capture; text-only choice never calls capture",
+    "Stop/dispose release live owned tracks and ended listeners; disposed owner cannot reopen capture",
+    "A delayed permission stream after Stop/dispose is stopped before publication; reversed permission results and older errors cannot replace the newer current stream",
+    "Active permission failure clears pending state and requires another explicit choice to retry",
+    "A native-shaped track-end event stops remaining owned device tracks and invalidates preview",
+    "Replacement stops previous owned stream before requesting another; missing/ended/unrequested device kinds fail closed; raw string-valued capture preference is refused"
+  ],
+  "engineeringDefaults": {"idealWidth":640,"idealHeight":360,"idealFps":20,"maxWidth":1280,"maxHeight":720,"maxFps":24},
+  "limits": [
+    "Controlled EventTarget and MediaStream-shaped fixtures prove ownership logic, not actual browser permission/device operation, hardware unplug or OS privacy indicator behavior",
+    "No actual user camera/mic access occurred; native browser test remains subject to unchanged resource floors",
+    "Account/room/route cleanup still needs UI integration before it is claimed; this owner alone does not publish, record, upload or persist media",
+    "Changing device choices deliberately interrupts old preview while acquiring replacement; no selective track retention is claimed",
+    "Stopping owned tracks does not establish that a shared hardware source is unused by another browser tab or application"
+  ],
+  "referenceInspected": "https://www.w3.org/TR/mediacapture-streams/",
+  "n13Complete": false
+}

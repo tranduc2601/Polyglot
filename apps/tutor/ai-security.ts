@@ -1,5 +1,9 @@
 import { isIP } from "node:net";
 import { AppError } from "../../packages/runtime/security.js";
+import {
+  CircuitBreaker as SharedCircuitBreaker,
+  type CircuitBreakerOptions,
+} from "../../packages/runtime/resilience.js";
 
 export const ALLOWED_REMOTE_AI_HOSTS = new Set<string>([
   "api.openai.com",
@@ -68,6 +72,13 @@ export function scrubPiiForExternalAi(text: string): string {
     .replace(/\b(?:sk-[A-Za-z0-9]{16,}|gsk_[A-Za-z0-9]{16,}|AIza[A-Za-z0-9_-]{20,})\b/gu, "[redacted-secret]")
     .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu, "[redacted-email]")
     .replace(/(?:[A-Za-z]:\\[^\s`"'<>|)\]]+|\/(?:Users|home)\/[^\s`"'<>|)\]]+)/gu, "[redacted-path]")
+    .replace(/(?<!\w)\d(?:[ -]?\d){12,18}(?!\w)/gu, "[redacted-card]")
+    .replace(/(?<!\w)\d{3}-\d{2}-\d{4}(?!\w)/gu, "[redacted-id]")
+    .replace(/(?<!\w)\d{12}(?!\w)/gu, "[redacted-id]")
+    .replace(/\b(?:cccd|cmnd|ssn)\s*[:#-]?\s*\d[\d -]{7,15}\d\b/giu, "[redacted-id]")
+    .replace(/(?<!\w)(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?!\w)/gu, "[redacted-ip]")
+    .replace(/(?<!\w)(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?!\w)/gu, "[redacted-dob]")
+    .replace(/(?<!\w)(?:0[1-9]|[12]\d|3[01])\/(?:0[1-9]|1[0-2])\/(?:19|20)\d{2}(?!\w)/gu, "[redacted-dob]")
     .replace(/(?<!\w)(?:\+?\d[\d\s().-]{7,15}\d)(?!\w)/gu, "[redacted-phone]");
 }
 
@@ -91,44 +102,16 @@ export function sanitizeTutorPayloadForExternalAi<T>(payload: T): T {
   return payload;
 }
 
-export interface CircuitBreakerOptions {
-  failureThreshold?: number;
-  cooldownMs?: number;
-  now?: () => number;
-}
+export type { CircuitBreakerOptions };
 
-export class CircuitBreaker {
-  private readonly failureThreshold: number;
-  private readonly cooldownMs: number;
-  private readonly now: () => number;
-  private failures = 0;
-  private openUntil = 0;
-
+/** Tutor-default CircuitBreaker delegating to shared monotonic `packages/runtime/resilience.ts`. */
+export class CircuitBreaker extends SharedCircuitBreaker {
   constructor(options: CircuitBreakerOptions = {}) {
-    this.failureThreshold = Math.max(1, options.failureThreshold ?? 3);
-    this.cooldownMs = Math.max(100, options.cooldownMs ?? 30_000);
-    this.now = options.now ?? (() => Date.now());
-  }
-
-  canAttempt(): boolean {
-    if (this.failures < this.failureThreshold) return true;
-    return this.now() >= this.openUntil;
-  }
-
-  recordSuccess(): void {
-    this.failures = 0;
-    this.openUntil = 0;
-  }
-
-  recordFailure(): void {
-    this.failures += 1;
-    if (this.failures >= this.failureThreshold) {
-      this.openUntil = this.now() + this.cooldownMs;
-    }
-  }
-
-  state(): "closed" | "open" | "half_open" {
-    if (this.failures < this.failureThreshold) return "closed";
-    return this.now() >= this.openUntil ? "half_open" : "open";
+    super({
+      failureThreshold: options.failureThreshold ?? 3,
+      cooldownMs: options.cooldownMs ?? 30_000,
+      halfOpenSuccesses: options.halfOpenSuccesses ?? 1,
+      now: options.now,
+    });
   }
 }

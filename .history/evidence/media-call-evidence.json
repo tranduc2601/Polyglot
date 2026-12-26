@@ -1,0 +1,86 @@
+{
+  "stage": "P10 source authenticated call lifecycle with controlled HTTP/native-peer/monotonic-clock fixtures; UI not wired yet",
+  "source": "apps/web/src/room-call.ts",
+  "test": "tests/room-call.test.ts",
+  "actualRedToGreen": [
+    "Missing current lease call manager produced eight failures before implementation",
+    "Successful renewal arriving after old authority expired revived throttled tab0stops; rechecking existing monotonic authority before accepting renewal now stops it1"
+  ],
+  "checks": {
+    "callCases": 13,
+    "combinedAffectedCases": 40,
+    "combinedDurationMs": 1030.3436,
+    "backendFrontendTypes": "exit0",
+    "diffCheck": "exit0"
+  },
+  "verified": [
+    "Construction performs no HTTP/device/peer action; explicit Start alone claims a bounded epoch; close aborts work/stops peer and calls parent cleanup once without waiting for HTTP",
+    "Own and peer DB-derived15second authority anchors at monotonic request start, subtracts full RTT, clamps server duration and ignores client Date2099",
+    "Renewal5second and directed polling1second schedule only after prior operation completes, with no overlapping request backlog; production request AbortSignal timeout5seconds",
+    "Initial absent peer waits; first current peer creates one transport; changed peer/expired authority/revoked-session failure closes instead of silently joining another party",
+    "Transient heartbeat/poll failures cannot extend old authority; a late successful renewal after throttled expiration cannot revive the call",
+    "One transient signal-send retry after1second reuses exact UUID/body, validates authority again and does not create a second signal identity",
+    "Session owner/room/epoch/participant validation and bounded page/strict sequence/cursor validation precede native peer effects",
+    "Late Start response after local close sends best-effort session close again without recreating transport. That source callback cleanup used controlled fixtures; later actual UI device integration passed within the scope in currentIntegrationFollowup."
+  ],
+  "testCorrections": [
+    "First fixture expected one total publish but initialization deliberately applies inactive receive choices; changed assertion to one additional explicit publish, preserving initial device-off check",
+    "Initial renewal error path discarded safe local peer-validation code; preserves only an explicit generic allowlist, never arbitrary private native text",
+    "Type errors in callback-narrowed unknown participant array and optional peerFactory fixture inference were corrected before passing backend/frontend typecheck"
+  ],
+  "limits": [
+    "Controlled request/peer/clock injection is not actual Gateway HTTP, native browser timer throttling, two-browser ICE/DTLS/media or physical-device evidence",
+    "Native request AbortSignal timeout is configured; stalled injected fixtures intentionally ignore it to test ownership. Actual HTTP abort timing remains integration work",
+    "Browser JS cannot guarantee immediate OS capture stop while its process is suspended; rechecking monotonic authority prevents later publication authorization but is not malicious-client or OS recording prevention",
+    "Call onStop must still be wired to capture/recorder disposal on account/room/route change before learner UI completion is claimed",
+    "This source/isolated fixture did not establish complete room UI behavior. Subsequent actual two-account loopback integration passed as scoped in currentIntegrationFollowup; physical devices/TURN/cross-network and ordered canonical acceptance remain open."
+  ],
+  "n13Complete": false,
+  "recordingTransportCoupling": {
+    "recordedAt": "2026-10-20T19:10:39.762Z",
+    "actualRedToGreen": "Four new call-owner cases first failed on missing recordingCommand/recordingAuthority/authorizeRecording methods; then passed after implementation",
+    "sourceChecks": {
+      "callCases": 19,
+      "callRecorderGraphCases": 39,
+      "durationMs": 346.2959,
+      "typescript": "Backend/frontend plus explicit nativeMTS exit0",
+      "diffCheck": "exit0"
+    },
+    "nativeProof": {
+      "path": ".data/task5-probes/p08-native-race-recording-client-real-http-9b3c4fe69e00-exit.json",
+      "passed": 3,
+      "durationMs": 6672.1222,
+      "logSha256": "80f205704f3d12d5350db0abc2841889b9fd880d4d95f796277c7450f09f201d",
+      "sourceBundleSha256": "db173e807f290645764319c57edc1755934a2b6583864f0f0ca51184fd0e28ea",
+      "testSourceSha256": "80e661b9fd9f9dc74991cf83ad3f25545e6370bc20c368ba8e90a87af59ad8a1",
+      "runnerSha256": "2d46b1860243c741219cbf1c44528071a3f0fb53401ff8ab9c5e9c17924b0c1a",
+      "allPreexistingDatabaseOidsPreserved": true
+    },
+    "verified": [
+      "Call owner adds exact owned epoch to strict request/decision/start/stop body; one pending command, no waiting queue; raw string revision/allow and caller epoch override rejected before HTTP",
+      "After write acknowledgement reads fresh actual session state before returning copied permission; exact requester/current participants/revision/request/state=recording required; a stale positive receipt cannot authorize after revoke or another request",
+      "Conservative old monotonic authority checked before fresh read may update it; parent abort propagates and releases command capacity; benign409 keeps practice alive, actual401 closes",
+      "Actual source call-owner adapter in new native fixture traverses Gateway handler→real HTTP Identity→real HTTP Community→native PostgreSQL, current request/peer approval/explicit Start/peer revoke/old Start409; no fake authorization callback in that native case"
+    ],
+    "limits": [
+      "Injected peerFactory is deliberately inert in native HTTP fixture; this proves actual authority/HTTP coupling, not native WebRTC media or user device operation",
+      "Recorder composition/recorded bytes/current UI and scoped peer-revoke data channel still need integration and native browser proof",
+      "Native source fingerprint now includes apps/web/src because adapter imports actual browser call owner. First broad apps/web path enumerated public audio and hit Git stdout ENOBUFS BEFORE database creation; changed only fingerprint path to actual web source, no product/media mutation.",
+      "Real native adapter/permission tests passed first run; no separate RED is claimed for integration assertions added after unit RED→GREEN"
+    ]
+  },
+  "currentIntegrationFollowup": {
+    "evidence": "media-browser-integration-evidence.json",
+    "sourceCommit": "d8603a80",
+    "proof": ".data/task5-probes/p08-native-race-media-active-ticket-green-172545f46b20-exit.json",
+    "nativeExit": 0,
+    "scope": "Actual two-account Practice UI, HTTP Gateway/Identity/Community/nativePG, native fake-device RTC/audio-video/consent/record/explicit Save/revoke/delete/Leave passed; full-app login/navigation and physical/TURN/cross-network/canonical gates remain separate"
+  },
+  "limitsAtSourceCheckpoint": [
+    "Controlled request/peer/clock injection is not actual Gateway HTTP, native browser timer throttling, two-browser ICE/DTLS/media or physical-device evidence",
+    "Native request AbortSignal timeout is configured; stalled injected fixtures intentionally ignore it to test ownership. Actual HTTP abort timing remains integration work",
+    "Browser JS cannot guarantee immediate OS capture stop while its process is suspended; rechecking monotonic authority prevents later publication authorization but is not malicious-client or OS recording prevention",
+    "Call onStop must still be wired to capture/recorder disposal on account/room/route change before learner UI completion is claimed",
+    "Recording control message, actual MediaRecorder bytes, additive IndexedDB, warning UI, STUN/TURN/cross-network and ordered P07-P11 acceptance remain pending"
+  ]
+}

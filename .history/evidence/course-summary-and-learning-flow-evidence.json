@@ -1,0 +1,282 @@
+{
+  "verifiedAt": "2026-10-24T01:48:38.824907+00:00",
+  "classification": "progress",
+  "goalComplete": false,
+  "finding": {
+    "id": "COURSE-STALE-SUMMARY-COUNT",
+    "status": "fixed",
+    "observed": "English A1 card advertised Twelve connected units beside20lessons; seeded A2/C1/C2 and Mandarin1 summaries also retained old counts",
+    "affectedCourses": [
+      "en-a1",
+      "en-a2",
+      "en-c1",
+      "en-c2",
+      "zh-1"
+    ],
+    "fix": "Exact seed/locale matching count-neutral display correction; source catalog and public catalog/detail share helper; original-sized and custom copy unchanged",
+    "storedSnapshotsRewritten": false
+  },
+  "checks": {
+    "summaryAndImmutableProjection": {
+      "tests": 3,
+      "pass": 3,
+      "fail": 0
+    },
+    "nativeBrowserBaseline": {
+      "cases": 5,
+      "pass": 0,
+      "fail": 5,
+      "issues": [
+        "Stale12lesson expectation",
+        "Missing actual Chinese placement prerequisite",
+        "Answers correctly disabled outside fullscreen"
+      ],
+      "actualProductDefectAdditional": "Contradictory12vs20description"
+    },
+    "nativeBrowserCurrent": {
+      "cases": 5,
+      "pass": 5,
+      "fail": 0,
+      "durationSeconds": 18.5,
+      "scope": [
+        "Catalog language persistence and authoritative count",
+        "Clickable contents and consented recording controls desktop/mobile",
+        "No opening-page progress credit",
+        "English and Mandarin timed placement, passage matching, ABCD, saved selection, real fullscreen control,320pxlayout"
+      ]
+    },
+    "strengthenedActualProgress": {
+      "cases": 1,
+      "pass": 1,
+      "durationSeconds": 6.8,
+      "checks": [
+        "Owned practice submit -> English progress1",
+        "Remaining decreases by1",
+        "Mandarin progress stays0",
+        "Reload preserves result"
+      ]
+    },
+    "fullSource": {
+      "tests": 551,
+      "pass": 549,
+      "fail": 0,
+      "skipped": 2,
+      "milliseconds": 478761.5609
+    },
+    "nativePostgres": {
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0,
+      "coversBothFullSourceNativeClockSkips": true,
+      "receipt": {
+        "startedAt": "2026-10-24T01:47:12.995Z",
+        "database": "coreqa_p08_race_dca84a75e619",
+        "scope": "Disposable native PostgreSQL regression; no existing QA DB modifications",
+        "nativeExit": 0,
+        "originalDatabaseOidsRetained": true,
+        "status": "passed",
+        "disposableDatabaseDropped": true,
+        "finishedAt": "2026-10-24T01:47:19.171Z"
+      }
+    },
+    "typecheckExit": 0,
+    "buildExit": 0,
+    "buildSeconds": 39.88,
+    "buildMainJsKB": 1624.21,
+    "warnings": [
+      "Existing chunk-size warning",
+      "Existing callback timing warning"
+    ]
+  },
+  "activationPreservation": {
+    "learningSchemas": 2,
+    "tablesEach": 8,
+    "allComparedRowsByteHashUnchangedBeforeDedicatedBrowserActivity": true,
+    "noNewMigration": true
+  },
+  "availability": {
+    "checkedAt": "2026-10-24T01:45:21.717Z",
+    "cases": [
+      {
+        "port": 5196,
+        "account": "A",
+        "loginMeLogoutPassed": true
+      },
+      {
+        "port": 5196,
+        "account": "B",
+        "loginMeLogoutPassed": true
+      },
+      {
+        "port": 5199,
+        "account": "A",
+        "loginMeLogoutPassed": true
+      },
+      {
+        "port": 5199,
+        "account": "B",
+        "loginMeLogoutPassed": true
+      }
+    ],
+    "native": [
+      {
+        "pid": 23272,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-24T01:39:00.594831+00:00",
+        "cpuSeconds": 40.734375
+      },
+      {
+        "pid": 21532,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-24T01:39:20.584438+00:00",
+        "cpuSeconds": 42.359375
+      },
+      {
+        "pid": 19412,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-23T16:16:31.549070+00:00",
+        "cpuSeconds": 26.125
+      },
+      {
+        "pid": 10312,
+        "handleOpened": true,
+        "querySucceeded": true,
+        "exitCode": 259,
+        "live": true,
+        "createdAtUtc": "2026-10-24T01:29:39.386904+00:00",
+        "cpuSeconds": 0.53125
+      }
+    ],
+    "courseSummaries": [
+      {
+        "port": 5196,
+        "id": "en-a1",
+        "lessonCount": 20,
+        "description": {
+          "en": "From introductions to planning a day out, with reading, listening, writing and speaking.",
+          "vi": "Từ giới thiệu bản thân đến xử lý một ngày đi chơi; có đọc, nghe, viết và nói.",
+          "zh": "从自我介绍到安排外出，循序渐进练习读、听、写、说。"
+        },
+        "catalogAndDetailAgree": true
+      },
+      {
+        "port": 5196,
+        "id": "en-a2",
+        "lessonCount": 20,
+        "description": {
+          "en": "Recount events, plan, compare options and resolve everyday service situations through practical tasks.",
+          "vi": "Kể sự kiện, lập kế hoạch, so sánh lựa chọn và giải quyết các tình huống dịch vụ qua nhiệm vụ thực hành.",
+          "zh": "通过实践任务学习讲述事件、制定计划、比较选择和处理日常服务情境。"
+        },
+        "catalogAndDetailAgree": true
+      },
+      {
+        "port": 5196,
+        "id": "en-c1",
+        "lessonCount": 20,
+        "description": {
+          "en": "Develop sustained arguments, attributed synthesis, register and precise revision.",
+          "vi": "Luyện lập luận, tổng hợp nguồn, điều chỉnh văn phong và sửa diễn đạt chính xác.",
+          "zh": "练习持续论证、注明来源的综合、语域与精确修改。"
+        },
+        "catalogAndDetailAgree": true
+      },
+      {
+        "port": 5196,
+        "id": "en-c2",
+        "lessonCount": 20,
+        "description": {
+          "en": "Develop sustained arguments, attributed synthesis, register and precise revision.",
+          "vi": "Luyện lập luận, tổng hợp nguồn, điều chỉnh văn phong và sửa diễn đạt chính xác.",
+          "zh": "练习持续论证、注明来源的综合、语域与精确修改。"
+        },
+        "catalogAndDetailAgree": true
+      },
+      {
+        "port": 5196,
+        "id": "zh-1",
+        "lessonCount": 20,
+        "description": {
+          "en": "Begin with syllables and tones, then read, write and speak through everyday situations.",
+          "vi": "Bắt đầu từ âm tiết và thanh điệu, rồi đọc, viết và nói trong các tình huống đời sống.",
+          "zh": "从音节和声调开始，在生活场景中练习读写与交流。"
+        },
+        "catalogAndDetailAgree": true
+      },
+      {
+        "port": 5199,
+        "id": "en-a1",
+        "published": false,
+        "privateMediaQaScope": true
+      },
+      {
+        "port": 5199,
+        "id": "en-a2",
+        "published": false,
+        "privateMediaQaScope": true
+      },
+      {
+        "port": 5199,
+        "id": "en-c1",
+        "published": false,
+        "privateMediaQaScope": true
+      },
+      {
+        "port": 5199,
+        "id": "en-c2",
+        "published": false,
+        "privateMediaQaScope": true
+      },
+      {
+        "port": 5199,
+        "id": "zh-1",
+        "published": false,
+        "privateMediaQaScope": true
+      }
+    ],
+    "runtime": [
+      {
+        "label": "p09",
+        "origin": "http://127.0.0.1:5196",
+        "pid": 23272,
+        "createdAtUtc": "2026-10-24T01:39:00.594831+00:00"
+      },
+      {
+        "label": "p10",
+        "origin": "http://127.0.0.1:5199",
+        "pid": 21532,
+        "createdAtUtc": "2026-10-24T01:39:20.584438+00:00"
+      }
+    ],
+    "postgresOriginalBirthRetained": true
+  },
+  "limitations": [
+    "Five amended browser cases plus strengthened progress; rest of old learner-experience browser suite not claimed rerun",
+    "Basic UI desktop/320/375 only; not all cinematic states",
+    "No physical media/tab/IME/TURN quality acceptance",
+    "N05 calibration and final P11/E gates remain open",
+    "Media QA5199 does not publish the full5196learning catalog"
+  ],
+  "ownHarnessErrors": [
+    "Read-only diagnostic initially guessed nonexistent state/status columns; fixed to actual schema",
+    "Availability probe initially assumed all learning courses published in private media-only QA; final per-environment evidence explicit"
+  ],
+  "sourceSha256": {
+    "apps/learning/course-description.ts": "fa25d9d79080fd35053f5ff355e35072b73a9d560b3262a919594ad2ce719292",
+    "apps/learning/content.ts": "7c947865b3bd97eb550c257c6b0c4ce3b4760387517b7d6ef42b20bb81a18746",
+    "apps/learning/repository.ts": "bb60724cd7e41a6634fb9533f0ae5b7e5cd31adf272006fd7a167ad5feeb9f1a",
+    "tests/course-description.test.ts": "4b27fa5455e70265a454e57e215800bf62498f070682fde9a214fcf6ceae7409",
+    "tests/e2e/learner-experience.spec.ts": "d97a5152aae8dd49d805fb86f2e68a7bc681c093d02ba080c321574bc2b81646"
+  },
+  "rawReceipts": ".data\\goal-learning-flows-20261024"
+}

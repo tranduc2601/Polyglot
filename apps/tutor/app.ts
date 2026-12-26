@@ -1,5 +1,6 @@
 import { unavailableAnswer } from "./provider-response.js";
-import type { Database, SqlClient } from "../../packages/runtime/database.js";
+import { getTraceHeaders } from "../../packages/runtime/observability.js";
+import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import type { Principal } from "../../packages/runtime/security.js";
 import { signAssertion, AppError } from "../../packages/runtime/security.js";
 import {
@@ -8,6 +9,7 @@ import {
   identityValidator,
   type PrincipalValidator,
   principalOf,
+  requireInternalServiceAccess,
   objectSchema,
   stringSchema,
 } from "../../packages/runtime/http.js";
@@ -19,7 +21,8 @@ import type {
 } from "../../packages/contracts/index.js";
 import type { StudyPlan } from "../../packages/contracts/study-plan.js";
 import type { AssistantCourseContext } from "./scoped-guides.js";
-import { FairScheduler } from "./scheduler.js";
+import type { RedisClient } from "../../packages/runtime/redis.js";
+import { FairScheduler, RedisAccountLease } from "./scheduler.js";
 import type { TutorProvider } from "./providers.js";
 import {
   createPronunciationProvider,
@@ -43,6 +46,7 @@ import {
 import { registerGlobalAssistant } from "./global-assistant.js";
 import type { DocumentQuestion } from "./document-provider.js";
 import type { CheckpointPracticeContext } from "../../packages/contracts/assistant.js";
+import type { VaultResourceDetail } from "../../packages/contracts/vault.js";
 interface Context {
   lesson(id: string, principal?: Principal, version?: number): Promise<Lesson>;
   examActive(p: Principal): Promise<boolean>;
@@ -52,6 +56,15 @@ interface Context {
     attemptId: string,
     questionId: string,
   ): Promise<CheckpointPracticeContext>;
+  vaultResource?(
+    p: Principal,
+    id: string,
+  ): Promise<
+    Pick<
+      VaultResourceDetail,
+      "id" | "title" | "markdown" | "category" | "revision" | "sourceHash"
+    >
+  >;
 }
 export async function createTutorApp(options: {
   db: Database;
@@ -64,16 +77,27 @@ export async function createTutorApp(options: {
   speechProvider?: SpeechProvider;
   captionProviders?: CaptionProviders;
   pronunciationProvider?: PronunciationProvider;
+  redis?: RedisClient | null;
 }) {
   const { db, secret } = options;
-  const app = createService("tutor", db, 262144, { internalSecret: secret });
+  const app = createService("tutor", db, 262144, { internalSecret: secret, requestTimeout: 32000 });
   authorizeRequests(
     app,
     secret,
     options.authorize ?? identityValidator(secret, options.services?.identity),
   );
   const provider = options.provider ?? (await createTutorProvider(db));
-  const scheduler = new FairScheduler(provider?.kind === "local" ? 1 : 2, 4);
+  const accountLease = options.redis
+    ? new RedisAccountLease(options.redis)
+    : undefined;
+  const scheduler = new FairScheduler(provider?.kind === "local" ? 1 : 2, 4, {
+    scope: "tutor-help",
+    accountLease,
+  });
+  const pronunciationScheduler = new FairScheduler(2, 4, {
+    scope: "tutor-pron",
+    accountLease,
+  });
   const library = await createLibrary(db);
   let failures = 0,
     openUntil = 0,
@@ -86,20 +110,30 @@ export async function createTutorApp(options: {
     "tutor-002",
     `ALTER TABLE tutor_history ADD COLUMN request_id UUID; ALTER TABLE tutor_history ADD COLUMN input_hash TEXT; CREATE UNIQUE INDEX tutor_replay ON tutor_history(user_id,request_id) WHERE request_id IS NOT NULL; CREATE TABLE tutor_help_rate(user_id UUID NOT NULL,bucket TIMESTAMPTZ NOT NULL,count INTEGER NOT NULL,PRIMARY KEY(user_id,bucket)); CREATE INDEX tutor_rate_expiry ON tutor_help_rate(bucket);`,
   );
-  const remote = async (service: string, path: string, p?: Principal) => {
+  const remote = async (
+    service: string,
+    path: string,
+    p?: Principal,
+    timeoutMs = 1000,
+  ) => {
+    const isVault = path.startsWith("/vault/");
     const base = options.services?.[service];
     if (!base)
       throw new AppError(
         503,
-        "CONTEXT_UNAVAILABLE",
-        "Chưa kết nối dữ liệu bài học.",
+        isVault ? "VAULT_UNAVAILABLE" : "CONTEXT_UNAVAILABLE",
+        isVault
+          ? "Kho học liệu tạm thời không khả dụng. Hãy thử lại."
+          : "Chưa kết nối dữ liệu bài học.",
       );
     try {
       const response = await fetch(`${base}/v1${path}`, {
-        signal: AbortSignal.timeout(1000),
-        headers: p
-          ? { authorization: `Bearer ${signAssertion(p, secret)}` }
-          : {},
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "error",
+        headers: {
+          ...getTraceHeaders(),
+          ...(p ? { authorization: `Bearer ${signAssertion(p, secret)}` } : {}),
+        },
       });
       if (response.status === 404 && path.startsWith("/lessons/"))
         throw new AppError(
@@ -127,14 +161,42 @@ export async function createTutorApp(options: {
             "Hãy mở lại câu hỏi luyện tập.",
           );
       }
+      if (!response.ok && isVault) {
+        if (response.status === 409) {
+          throw new AppError(
+            409,
+            "MOCK_ATTEMPT_ACTIVE",
+            "Không thể mở tài liệu nguồn khi đang làm bài thi thử tương ứng.",
+          );
+        }
+        if (response.status === 404)
+          throw new AppError(
+            404,
+            "VAULT_RESOURCE_NOT_FOUND",
+            "Không tìm thấy tài liệu trong kho học liệu.",
+          );
+        if (response.status === 400)
+          throw new AppError(
+            400,
+            "INVALID_INPUT",
+            "Mã tài liệu kho học liệu không hợp lệ.",
+          );
+        throw new AppError(
+          503,
+          "VAULT_UNAVAILABLE",
+          "Kho học liệu tạm thời không khả dụng. Hãy thử lại.",
+        );
+      }
       if (!response.ok) throw new Error("context unavailable");
       return ((await response.json()) as { data: unknown }).data;
     } catch (error) {
       if (error instanceof AppError) throw error;
       throw new AppError(
         503,
-        "CONTEXT_UNAVAILABLE",
-        "Chưa kiểm tra được quyền trợ giúp. Hãy thử lại.",
+        isVault ? "VAULT_UNAVAILABLE" : "CONTEXT_UNAVAILABLE",
+        isVault
+          ? "Kho học liệu tạm thời không khả dụng. Hãy thử lại."
+          : "Chưa kiểm tra được quyền trợ giúp. Hãy thử lại.",
       );
     }
   };
@@ -146,10 +208,11 @@ export async function createTutorApp(options: {
         principal,
       ) as Promise<Lesson>,
     examActive: async (p: Principal) => {
-      const results = (await Promise.all([
-        remote("learning", "/learning-policy", p),
-        remote("community", "/matchmaking/policy", p),
-      ])) as { examActive: boolean }[];
+      const checks: Promise<unknown>[] = [remote("learning", "/learning-policy", p)];
+      if (p.communityEligible !== false) {
+        checks.push(remote("community", "/matchmaking/policy", p));
+      }
+      const results = (await Promise.all(checks)) as { examActive: boolean }[];
       return results.some((r) => r.examActive);
     },
   };
@@ -173,20 +236,20 @@ export async function createTutorApp(options: {
       );
   }
   async function consumeRate(p: Principal) {
+    const shouldPrune = Date.now() - lastRatePrune > 60000;
+    if (shouldPrune) lastRatePrune = Date.now();
     const rate = (
       await db.query<{ count: number }>(
-        "INSERT INTO tutor_help_rate(user_id,bucket,count) VALUES($1,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=tutor_help_rate.count+1 RETURNING count",
+        shouldPrune
+          ? "WITH pruned AS (DELETE FROM tutor_help_rate WHERE bucket<clock_timestamp()-interval '2 minutes'), bumped AS (INSERT INTO tutor_help_rate(user_id,bucket,count) VALUES($1,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=tutor_help_rate.count+1 RETURNING count) SELECT count FROM bumped"
+          : "INSERT INTO tutor_help_rate(user_id,bucket,count) VALUES($1,date_trunc('minute',clock_timestamp()),1) ON CONFLICT(user_id,bucket) DO UPDATE SET count=tutor_help_rate.count+1 RETURNING count",
         [p.userId],
       )
     ).rows[0]!.count;
     if (rate > 20)
-      throw new AppError(429, "HELP_RATE_LIMIT", "Wait before asking again.");
-    if (Date.now() - lastRatePrune > 60000) {
-      lastRatePrune = Date.now();
-      await db.query(
-        "DELETE FROM tutor_help_rate WHERE bucket<clock_timestamp()-interval '2 minutes'",
-      );
-    }
+      throw new AppError(429, "HELP_RATE_LIMIT", "Wait before asking again.", {
+        retryAfterSeconds: 60,
+      });
   }
   async function answerLesson(
     lesson: Lesson,
@@ -218,20 +281,34 @@ export async function createTutorApp(options: {
           "Không còn đủ thời gian gọi AI. Hãy thử lại sau.",
         );
       try {
-        answer = await provider.answer({
-          lesson,
-          question: question,
-          locale: locale,
-          signal,
-          practiceQuestion,
-          userId,
-        });
-        source = provider.grounded
-          ? "ai_selected_curriculum"
-          : provider.kind === "local"
-            ? "local_ai"
-            : "remote_ai";
-        liveAI = true;
+        if (provider.answerDetailed) {
+          const detailed = await provider.answerDetailed({
+            lesson,
+            question,
+            locale,
+            signal,
+            practiceQuestion,
+            userId,
+          });
+          answer = detailed.answer;
+          source = detailed.source;
+          liveAI = detailed.liveAI;
+        } else {
+          answer = await provider.answer({
+            lesson,
+            question: question,
+            locale: locale,
+            signal,
+            practiceQuestion,
+            userId,
+          });
+          source = provider.grounded
+            ? "ai_selected_curriculum"
+            : provider.kind === "local"
+              ? "local_ai"
+              : "remote_ai";
+          liveAI = true;
+        }
         failures = 0;
       } catch (error) {
         alive(signal);
@@ -269,9 +346,7 @@ export async function createTutorApp(options: {
     userId: string,
     generation: string | null,
   ) => {
-    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-      `assistant:${userId}`,
-    ]);
+    await advisoryLock(tx, db.mode, `assistant:${userId}`);
     if ((await historyGeneration(userId, tx)) !== generation)
       throw new AppError(
         409,
@@ -348,6 +423,15 @@ export async function createTutorApp(options: {
         };
       }),
     resource: library.assistantContext,
+    vaultResource:
+      context.vaultResource ??
+      (async (p, id) =>
+        remote(
+          "learning",
+          `/vault/${encodeURIComponent(id)}`,
+          p,
+          2000,
+        ) as Promise<VaultResourceDetail>),
     run: (p, work, signal) => scheduler.run(p.userId, work, { signal }),
   });
   const pronunciation =
@@ -361,6 +445,8 @@ export async function createTutorApp(options: {
     access: communityCaptionAccess(options.services?.community, secret),
     speech: captions.speech,
     translate: captions.translate,
+    redis: options.redis,
+    accountLease,
   });
   const speaking = await registerSpeaking(app, {
     db,
@@ -368,6 +454,8 @@ export async function createTutorApp(options: {
     provider: speechProvider,
     lesson: context.lesson,
     allowHelp,
+    redis: options.redis,
+    accountLease,
   });
   app.get("/v1/capabilities", async (req) => {
     principalOf(req, secret);
@@ -489,9 +577,10 @@ export async function createTutorApp(options: {
             };
             await db.transaction(async (tx) => {
               alive(signal);
+              await advisoryLock(tx, db.mode, `tutor:${p.userId}`);
               await preserveHistory(tx, p.userId, generation);
               await tx.query(
-                "INSERT INTO tutor_history(id,user_id,lesson_id,lesson_version,question,response,request_id,input_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
+                "INSERT INTO tutor_history(id,user_id,lesson_id,lesson_version,question,response,request_id,input_hash) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (user_id,request_id) WHERE request_id IS NOT NULL DO NOTHING",
                 [
                   randomUUID(),
                   p.userId,
@@ -504,7 +593,7 @@ export async function createTutorApp(options: {
                 ],
               );
               await tx.query(
-                "DELETE FROM tutor_history WHERE user_id=$1 AND id NOT IN(SELECT id FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC LIMIT 100)",
+                "DELETE FROM tutor_history WHERE user_id=$1 AND id IN(SELECT id FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC,id DESC OFFSET 100)",
                 [p.userId],
               );
               alive(signal);
@@ -530,12 +619,22 @@ export async function createTutorApp(options: {
     ).rows;
     return { data: rows };
   });
-  app.delete("/v1/tutor/history", async (req) => {
+  app.delete(
+    "/v1/tutor/history",
+    {
+      schema: {
+        body: {
+          type: ["object", "null"],
+          additionalProperties: false,
+          properties: {},
+          required: [],
+        },
+      },
+    },
+    async (req) => {
     const { userId } = principalOf(req, secret);
     await db.transaction(async (tx) => {
-      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
-        `assistant:${userId}`,
-      ]);
+      await advisoryLock(tx, db.mode, `assistant:${userId}`);
       await tx.query(
         "INSERT INTO tutor_history_generation(user_id,generation) VALUES($1,$2) ON CONFLICT(user_id) DO UPDATE SET generation=EXCLUDED.generation",
         [userId, randomUUID()],
@@ -572,7 +671,7 @@ export async function createTutorApp(options: {
         AbortSignal.timeout(options.requestBudgetMs ?? 3500),
       ]);
       try {
-        const data = await scheduler.run(
+        const data = await pronunciationScheduler.run(
           p.userId,
           async () => {
             await allowHelp(p, signal);
@@ -669,6 +768,140 @@ export async function createTutorApp(options: {
     async (req) => ({
       data: await library.remove(principalOf(req, secret), req.params.id),
     }),
+  );
+  app.delete<{ Params: { userId: string } }>(
+    "/v1/internal/users/:userId",
+    {
+      schema: {
+        params: objectSchema({ userId: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (req) => {
+      requireInternalServiceAccess(req.headers, secret, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      const userId = req.params.userId;
+      await db.transaction(async (tx) => {
+        const hasTable = async (tableName: string) =>
+          Boolean(
+            (await tx.query<{ name: string | null }>("SELECT to_regclass($1) AS name", [tableName]))
+              .rows[0]?.name,
+          );
+        await tx.query("DELETE FROM assistant_messages WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM assistant_threads WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM tutor_history WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM tutor_history_generation WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM saved_resources WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM assistant_daily_requests WHERE user_id=$1", [userId]);
+        await tx.query("DELETE FROM tutor_help_rate WHERE user_id=$1", [userId]);
+        if (await hasTable("tutor_speaking")) {
+          await tx.query("DELETE FROM tutor_speaking WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("tutor_speaking_rate")) {
+          await tx.query("DELETE FROM tutor_speaking_rate WHERE user_id=$1", [userId]);
+        }
+        if (await hasTable("tutor_ai_user_daily_usage")) {
+          await tx.query("DELETE FROM tutor_ai_user_daily_usage WHERE user_id=$1", [userId]);
+        }
+      });
+      return { data: { erased: true, userId } };
+    },
+  );
+  app.get<{ Params: { userId: string } }>(
+    "/v1/internal/users/:userId/export",
+    {
+      schema: {
+        params: objectSchema({ userId: { type: "string", format: "uuid" } }),
+      },
+    },
+    async (req) => {
+      requireInternalServiceAccess(req.headers, secret, {
+        allowedCallers: ["gateway"],
+        requireCallerHeader: true,
+      });
+      const userId = req.params.userId;
+      const [threads, messages, history, savedResources] = await Promise.all([
+        db
+          .query<{ id: string; scope: unknown; scope_key: string; created_at: Date }>(
+            "SELECT id, scope, scope_key, created_at FROM assistant_threads WHERE user_id=$1 ORDER BY created_at DESC",
+            [userId],
+          )
+          .then((r) =>
+            r.rows.map((t) => ({
+              id: t.id,
+              scope: t.scope,
+              scopeKey: t.scope_key,
+              createdAt: new Date(t.created_at).toISOString(),
+            })),
+          ),
+        db
+          .query<{
+            id: string;
+            thread_id: string;
+            question: string | null;
+            locale: string;
+            response: unknown;
+            created_at: Date;
+          }>(
+            "SELECT id, thread_id, question, locale, response, created_at FROM assistant_messages WHERE user_id=$1 ORDER BY created_at DESC",
+            [userId],
+          )
+          .then((r) =>
+            r.rows.map((m) => ({
+              id: m.id,
+              threadId: m.thread_id,
+              question: m.question,
+              locale: m.locale,
+              response: m.response,
+              createdAt: new Date(m.created_at).toISOString(),
+            })),
+          ),
+        db
+          .query<{
+            id: string;
+            lesson_id: string;
+            lesson_version: number;
+            question: string;
+            response: unknown;
+            created_at: Date;
+          }>(
+            "SELECT id, lesson_id, lesson_version, question, response, created_at FROM tutor_history WHERE user_id=$1 ORDER BY created_at DESC",
+            [userId],
+          )
+          .then((r) =>
+            r.rows.map((h) => ({
+              id: h.id,
+              lessonId: h.lesson_id,
+              lessonVersion: h.lesson_version,
+              question: h.question,
+              response: h.response,
+              createdAt: new Date(h.created_at).toISOString(),
+            })),
+          ),
+        db
+          .query<{
+            id: string;
+            resource_id: string;
+            metadata: unknown;
+            content: string;
+            created_at: Date;
+          }>(
+            "SELECT id, resource_id, metadata, content, created_at FROM saved_resources WHERE user_id=$1 ORDER BY created_at DESC",
+            [userId],
+          )
+          .then((r) =>
+            r.rows.map((s) => ({
+              id: s.id,
+              resourceId: s.resource_id,
+              metadata: s.metadata,
+              content: s.content,
+              createdAt: new Date(s.created_at).toISOString(),
+            })),
+          ),
+      ]);
+      return { data: { threads, messages, history, savedResources } };
+    },
   );
   return app;
 }
