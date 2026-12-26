@@ -212,7 +212,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
   const session = async (tx: SqlClient, roomId: string, ownerId: string) =>
     (
       await tx.query<Session>(
-        "SELECT * FROM community_room_media_sessions WHERE room_id=$1 AND user_id=$2",
+        "SELECT room_id,user_id,session_epoch,auth_session_id,lease_until,closed,epochs_used,signal_count,description_count FROM community_room_media_sessions WHERE room_id=$1 AND user_id=$2",
         [roomId, ownerId],
       )
     ).rows[0];
@@ -261,7 +261,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
   ) {
     return (
       await tx.query<Recording>(
-        `SELECT * FROM community_room_recording_requests WHERE room_id=$1 ${requestId ? "AND request_id=$2" : ""} ORDER BY revision DESC LIMIT 1`,
+        `SELECT room_id,request_id,requester_id,kind,base_revision,revision,state,participants,expires_at,decision_base_revision,decision_allowed,start_base_revision FROM community_room_recording_requests WHERE room_id=$1 ${requestId ? "AND request_id=$2" : ""} ORDER BY revision DESC LIMIT 1`,
         requestId ? [context.match.id, uuid(requestId)] : [context.match.id],
       )
     ).rows[0];
@@ -718,7 +718,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
           return fail("MEDIA_PEER_CHANGED");
         const prior = (
           await tx.query<Receipt>(
-            "SELECT * FROM community_room_media_signal_receipts WHERE room_id=$1 AND sender_id=$2 AND sender_epoch=$3 AND request_id=$4",
+            "SELECT payload_hash,sequence,received_at,expires_at FROM community_room_media_signal_receipts WHERE room_id=$1 AND sender_id=$2 AND sender_epoch=$3 AND request_id=$4",
             [context.match.id, p.userId, own.session_epoch, signal.requestId],
           )
         ).rows[0];

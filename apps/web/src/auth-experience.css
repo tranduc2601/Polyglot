@@ -364,18 +364,19 @@ html:root:root:root:root:root[data-theme="dark"]:not([data-presentation-mode="ci
 
 .auth-lamp-spotlight {
   position: absolute;
-  top: 42px;
+  top: 0;
   left: 50%;
-  width: min(1040px, 96vw);
-  height: min(680px, 92dvh);
+  width: min(1200px, 100vw);
+  height: min(760px, 96dvh);
   transform: translateX(calc(-50% + var(--lamp-sway-x, 0px)));
   opacity: var(--lamp-light, 0);
   pointer-events: none;
   background: radial-gradient(
-    ellipse 58% 66% at 50% 8%,
-    rgba(253, 251, 247, 0.24) 0%,
-    rgba(248, 250, 252, 0.12) 34%,
-    rgba(226, 232, 240, 0.04) 64%,
+    ellipse 46% 52% at 50% 14%,
+    rgba(253, 251, 247, 0.22) 0%,
+    rgba(248, 250, 252, 0.11) 28%,
+    rgba(226, 232, 240, 0.04) 52%,
+    rgba(226, 232, 240, 0) 76%,
     rgba(15, 23, 42, 0) 100%
   );
   transition: opacity 240ms ease;
