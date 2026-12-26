@@ -1,7 +1,17 @@
 import { createReadStream, existsSync, readFileSync, realpathSync } from "node:fs";
-import { realpath, stat } from "node:fs/promises";
+import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
+import { promisify } from "node:util";
+import {
+  brotliCompress,
+  brotliCompressSync,
+  constants as zlibConstants,
+  createBrotliCompress,
+  createGzip,
+  gzip,
+  gzipSync,
+} from "node:zlib";
 import type { FastifyInstance } from "fastify";
 import {
   openDatabase,
@@ -71,6 +81,45 @@ const NO_FALLBACK_PREFIXES = [
   "/audio-compressed/",
 ];
 const RESERVED_PREFIXES = ["/api", "/health", "/readyz", "/metrics"];
+const STATIC_COMPRESSIBLE_CTYPE_RE =
+  /json|text\/(?:plain|html|css|xml)|javascript|svg\+xml|application\/xml/i;
+const STATIC_BR_RE = /\bbr\b/;
+const STATIC_BR_ZERO_RE = /\bbr\s*;\s*q\s*=\s*0(?:\.0+)?\b/;
+const STATIC_GZIP_RE = /\bgzip\b/;
+const STATIC_GZIP_ZERO_RE = /\bgzip\s*;\s*q\s*=\s*0(?:\.0+)?\b/;
+const STATIC_COMPRESS_MIN_BYTES = 256;
+const STATIC_COMPRESS_INLINE_MAX_BYTES = 512 * 1024;
+const STATIC_COMPRESS_MAX_BYTES = 16 * 1024 * 1024;
+const STATIC_BROTLI_OPTS = {
+  params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 5 },
+};
+const STATIC_GZIP_OPTS = { level: 6 };
+const staticBrotliAsync = promisify(brotliCompress);
+const staticGzipAsync = promisify(gzip);
+
+function pickStaticEncoding(header: unknown): "br" | "gzip" | null {
+  if (typeof header !== "string" || !header) return null;
+  const normalized = header.toLowerCase();
+  if (STATIC_BR_RE.test(normalized) && !STATIC_BR_ZERO_RE.test(normalized)) {
+    return "br";
+  }
+  if (STATIC_GZIP_RE.test(normalized) && !STATIC_GZIP_ZERO_RE.test(normalized)) {
+    return "gzip";
+  }
+  return null;
+}
+
+function appendVaryAcceptEncoding(reply: import("fastify").FastifyReply): void {
+  const existing = reply.getHeader("vary");
+  if (!existing) {
+    reply.header("vary", "Accept-Encoding");
+    return;
+  }
+  const value = Array.isArray(existing) ? existing.join(", ") : String(existing);
+  if (!/\baccept-encoding\b/i.test(value)) {
+    reply.header("vary", `${value}, Accept-Encoding`);
+  }
+}
 
 export interface CombinedDatabaseTarget {
   service: DomainKey;
@@ -166,6 +215,12 @@ function installStaticWebHandler(
   if (!existsSync(indexPath)) return false;
   const realWebRoot = realpathSync(webRoot);
   const indexBuffer = readFileSync(indexPath);
+  const indexBrCandidate = brotliCompressSync(indexBuffer, STATIC_BROTLI_OPTS);
+  const indexGzipCandidate = gzipSync(indexBuffer, STATIC_GZIP_OPTS);
+  const indexBr =
+    indexBrCandidate.byteLength < indexBuffer.byteLength ? indexBrCandidate : null;
+  const indexGzip =
+    indexGzipCandidate.byteLength < indexBuffer.byteLength ? indexGzipCandidate : null;
   const rawAudioDir = env.POLYGLOT_AUDIO_DIR?.trim() || resolve("apps/web/public/audio");
   const rawCompressedAudioDir =
     env.POLYGLOT_COMPRESSED_AUDIO_DIR?.trim() || resolve("apps/web/public/audio-compressed");
@@ -222,9 +277,23 @@ function installStaticWebHandler(
       reply.header("content-type", "text/html; charset=utf-8");
       reply.header("cache-control", "no-cache, must-revalidate");
       reply.header("cdn-cache-control", "no-store");
-      reply.header("content-length", String(indexBuffer.byteLength));
+      reply.header("link", '</llms.txt>; rel="alternate"; type="text/plain"');
+      appendVaryAcceptEncoding(reply);
+      const encoding = pickStaticEncoding(request.headers["accept-encoding"]);
+      const body =
+        encoding === "br" && indexBr
+          ? indexBr
+          : encoding === "gzip" && indexGzip
+            ? indexGzip
+            : indexBuffer;
+      if (body === indexBr) {
+        reply.header("content-encoding", "br");
+      } else if (body === indexGzip) {
+        reply.header("content-encoding", "gzip");
+      }
+      reply.header("content-length", String(body.byteLength));
       if (request.method === "HEAD") return reply.status(200).send();
-      return reply.status(200).send(indexBuffer);
+      return reply.status(200).send(body);
     };
 
     if (decodedPath === "/" || decodedPath === "/index.html") {
@@ -240,10 +309,8 @@ function installStaticWebHandler(
         const fileStat = await stat(realCandidate);
         if (!fileStat.isFile()) return false;
         const ext = extname(realCandidate).toLowerCase();
-        reply.header(
-          "content-type",
-          STATIC_MIME_TYPES[ext] ?? "application/octet-stream",
-        );
+        const contentType = STATIC_MIME_TYPES[ext] ?? "application/octet-stream";
+        reply.header("content-type", contentType);
         if (
           decodedPath === "/audio/manifest.json" ||
           decodedPath === "/audio-compressed/audio-compressed-manifest.json"
@@ -261,6 +328,54 @@ function installStaticWebHandler(
           reply.header("cdn-cache-control", "no-store");
         } else {
           reply.header("cache-control", "public, max-age=3600");
+        }
+        const canCompress =
+          STATIC_COMPRESSIBLE_CTYPE_RE.test(contentType) &&
+          fileStat.size >= STATIC_COMPRESS_MIN_BYTES &&
+          fileStat.size <= STATIC_COMPRESS_MAX_BYTES;
+        if (canCompress) {
+          appendVaryAcceptEncoding(reply);
+          const encoding = pickStaticEncoding(request.headers["accept-encoding"]);
+          if (encoding) {
+            if (fileStat.size <= STATIC_COMPRESS_INLINE_MAX_BYTES) {
+              const rawBuf = await readFile(realCandidate);
+              const compressed =
+                encoding === "br"
+                  ? await staticBrotliAsync(rawBuf, STATIC_BROTLI_OPTS)
+                  : await staticGzipAsync(rawBuf, STATIC_GZIP_OPTS);
+              if (compressed.byteLength < rawBuf.byteLength) {
+                reply.header("content-encoding", encoding);
+                reply.header("content-length", String(compressed.byteLength));
+                if (request.method === "HEAD") {
+                  void reply.status(200).send();
+                } else {
+                  void reply.status(200).send(compressed);
+                }
+                return true;
+              }
+              reply.header("content-length", String(rawBuf.byteLength));
+              if (request.method === "HEAD") {
+                void reply.status(200).send();
+              } else {
+                void reply.status(200).send(rawBuf);
+              }
+              return true;
+            }
+            reply.header("content-encoding", encoding);
+            reply.removeHeader("content-length");
+            if (request.method === "HEAD") {
+              void reply.status(200).send();
+            } else {
+              const source = createReadStream(realCandidate);
+              const compressor =
+                encoding === "br"
+                  ? createBrotliCompress(STATIC_BROTLI_OPTS)
+                  : createGzip(STATIC_GZIP_OPTS);
+              source.on("error", (err) => compressor.destroy(err));
+              void reply.status(200).send(source.pipe(compressor));
+            }
+            return true;
+          }
         }
         reply.header("content-length", String(fileStat.size));
         if (request.method === "HEAD") {

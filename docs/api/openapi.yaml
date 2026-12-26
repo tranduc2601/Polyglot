@@ -5925,6 +5925,46 @@ components:
           id: "00000000-0000-4000-8000-000000000001"
           status: "ok"
           updatedAt: "2026-12-19T09:00:00.000Z"
+    GatewayGetSessionResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "data"
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required:
+            - "authenticated"
+            - "user"
+          properties:
+            authenticated:
+              type: "boolean"
+              example: false
+            user:
+              type: "object"
+              nullable: true
+              additionalProperties: false
+              properties:
+                id:
+                  type: "string"
+                  example: "00000000-0000-4000-8000-000000000001"
+                email:
+                  type: "string"
+                  example: "learner@example.com"
+                name:
+                  type: "string"
+                  example: "Learner"
+                role:
+                  type: "string"
+                  example: "learner"
+                uiLocale:
+                  type: "string"
+                  example: "vi"
+      example:
+        data:
+          authenticated: false
+          user: null
     GatewayGetTimeResponse:
       type: "object"
       additionalProperties: false
@@ -16016,6 +16056,39 @@ paths:
                 $ref: "#/components/schemas/InternalServerErrorEnvelope"
         "503":
           description: "Service unavailable or overloaded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/session":
+    get:
+      tags:
+        - "Gateway"
+      operationId: "gateway_get_session"
+      summary: "Probe active session without emitting 401 (Gateway)"
+      x-source-file: "apps/gateway/app.ts"
+      x-internal-path: "/api/v1/session"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GatewayGetSessionResponse"
+        "429":
+          description: "Rate limit or daily quota exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable, circuit open, or overloaded"
           content:
             application/json:
               schema:

@@ -58,7 +58,8 @@ import type {
   PresentationMode,
   UserPreferences,
 } from "../../../packages/contracts/index.js";
-import { api, ApiError, clearApiReadCache, type DisplayError } from "./api.js";
+import { api, clearApiReadCache, fetchSession, type DisplayError } from "./api.js";
+import { registerPolyglotWebMcp } from "./webmcp.js";
 import { translator, type CopyKey } from "./i18n.js";
 import { AppContext, type AppContextValue } from "./context.js";
 import { AppErrorBoundary } from "./error-boundary.js";
@@ -1064,26 +1065,27 @@ function App() {
     setBooting(true);
     setBootError("");
     reportLoadingProgress("app", repeat ? 0.6 : 0.18, "session", true);
-    api<User>("/me", "GET", undefined, controller.signal)
-      .then((u) => {
+    fetchSession(controller.signal)
+      .then((session) => {
         if (controller.signal.aborted) return;
-        reportLoadingProgress("app", 0.72, "hydrate", true);
-        account.current = u;
-        setUser(u);
-        setLocale(
-          ["vi", "en", "zh"].includes(u.uiLocale)
-            ? (u.uiLocale as Locale)
-            : "en",
-        );
+        if (session.authenticated && session.user) {
+          const u = session.user;
+          reportLoadingProgress("app", 0.72, "hydrate", true);
+          account.current = u;
+          setUser(u);
+          setLocale(
+            ["vi", "en", "zh"].includes(u.uiLocale)
+              ? (u.uiLocale as Locale)
+              : "en",
+          );
+          return;
+        }
+        reportLoadingProgress("app", 0.75, "hydrate", true);
+        account.current = null;
+        setUser(null);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        if (err instanceof ApiError && err.status === 401) {
-          reportLoadingProgress("app", 0.75, "hydrate", true);
-          account.current = null;
-          setUser(null);
-          return;
-        }
         setBootError(err instanceof Error ? err : new Error("Connection failed"));
       })
       .finally(() => {
@@ -2252,6 +2254,7 @@ function App() {
 }
 const rootElement = typeof document !== "undefined" ? document.getElementById("root") : null;
 if (rootElement) {
+  registerPolyglotWebMcp();
   createRoot(rootElement).render(
     <AppErrorBoundary label="root">
       <App />
