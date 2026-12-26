@@ -558,3 +558,176 @@ test("UX-AUTH-7-A: 3D AuthShowcase omits duplicate right-column colophon and bou
   assert.ok(css.includes("margin-inline: auto;"));
   assert.ok(css.includes(".auth-showcase-card-wide > div"));
 });
+
+test("UX-AUTH-8-A: 2D book maps Login-right/Signup-left across spine, enables broad non-input drag, and anchors anti-jump flex-start", async () => {
+  const spreadMod = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    resolveBookSpreadLayout?: (isRegister: boolean) => {
+      formSide: "left" | "right";
+      showcaseSide: "left" | "right";
+      dragDirection: "forward" | "backward";
+    };
+    shouldInitiateBookDrag?: (params: {
+      targetTagName: string;
+      isCurlTrigger: boolean;
+      hasInteractiveAncestor: boolean;
+      pointerType?: string;
+      button?: number;
+    }) => boolean;
+    sampleSpreadCurlTrajectoryPoint?: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => { x: number; y: number };
+    computeSpreadPageCurl?: (params: {
+      direction: "forward" | "backward";
+      cornerX: number;
+      cornerY: number;
+      pageWidth: number;
+      pageHeight: number;
+    }) => {
+      active: boolean;
+      progress: number;
+      backFaceCorner: { x: number; y: number };
+      backFaceRotationDeg: number;
+      revealedPolygon: Array<{ xPct: number; yPct: number }>;
+      backFacePolygon: Array<{ xPct: number; yPct: number }>;
+      revealedClipPath: string;
+      backFaceClipPath: string;
+    };
+  };
+
+  assert.equal(typeof spreadMod.resolveBookSpreadLayout, "function");
+  assert.equal(typeof spreadMod.shouldInitiateBookDrag, "function");
+  assert.equal(typeof spreadMod.sampleSpreadCurlTrajectoryPoint, "function");
+  assert.equal(typeof spreadMod.computeSpreadPageCurl, "function");
+
+  assert.deepEqual(spreadMod.resolveBookSpreadLayout!(false), {
+    formSide: "right",
+    showcaseSide: "left",
+    dragDirection: "forward",
+  });
+  assert.deepEqual(spreadMod.resolveBookSpreadLayout!(true), {
+    formSide: "left",
+    showcaseSide: "right",
+    dragDirection: "backward",
+  });
+
+  for (const tag of ["DIV", "MAIN", "SECTION", "H2", "P", "FORM", "SPAN"]) {
+    assert.equal(
+      spreadMod.shouldInitiateBookDrag!({
+        targetTagName: tag,
+        isCurlTrigger: false,
+        hasInteractiveAncestor: false,
+        pointerType: "mouse",
+        button: 0,
+      }),
+      true,
+      `Expected ${tag} empty area to initiate drag`,
+    );
+  }
+  assert.equal(
+    spreadMod.shouldInitiateBookDrag!({
+      targetTagName: "BUTTON",
+      isCurlTrigger: true,
+      hasInteractiveAncestor: true,
+      pointerType: "mouse",
+      button: 0,
+    }),
+    true,
+  );
+  for (const tag of ["INPUT", "TEXTAREA", "SELECT", "LABEL", "A", "BUTTON"]) {
+    assert.equal(
+      spreadMod.shouldInitiateBookDrag!({
+        targetTagName: tag,
+        isCurlTrigger: false,
+        hasInteractiveAncestor: false,
+        pointerType: "mouse",
+        button: 0,
+      }),
+      false,
+      `Expected interactive ${tag} not to initiate drag`,
+    );
+  }
+  assert.equal(
+    spreadMod.shouldInitiateBookDrag!({
+      targetTagName: "SPAN",
+      isCurlTrigger: false,
+      hasInteractiveAncestor: true,
+      pointerType: "mouse",
+      button: 0,
+    }),
+    false,
+  );
+  assert.equal(
+    spreadMod.shouldInitiateBookDrag!({
+      targetTagName: "DIV",
+      isCurlTrigger: false,
+      hasInteractiveAncestor: false,
+      pointerType: "mouse",
+      button: 2,
+    }),
+    false,
+  );
+
+  const W = 460;
+  const H = 560;
+  for (const direction of ["forward", "backward"] as const) {
+    const midPt = spreadMod.sampleSpreadCurlTrajectoryPoint!({
+      direction,
+      progress: 0.6,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    const midGeom = spreadMod.computeSpreadPageCurl!({
+      direction,
+      cornerX: midPt.x,
+      cornerY: midPt.y,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    assert.equal(midGeom.active, true);
+    assert.ok(midGeom.revealedPolygon.length >= 3);
+    assert.ok(midGeom.backFacePolygon.length >= 3);
+    assert.ok(Number.isFinite(midGeom.backFaceRotationDeg));
+    const backXs = midGeom.backFacePolygon.map((p) => p.xPct);
+    assert.ok(Math.min(...backXs) < 50 && Math.max(...backXs) > 50);
+    for (const v of [...midGeom.revealedPolygon, ...midGeom.backFacePolygon]) {
+      assert.ok(v.xPct >= -0.01 && v.xPct <= 100.01);
+      assert.ok(v.yPct >= -0.01 && v.yPct <= 100.01);
+    }
+
+    const endPt = spreadMod.sampleSpreadCurlTrajectoryPoint!({
+      direction,
+      progress: 1,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    const endGeom = spreadMod.computeSpreadPageCurl!({
+      direction,
+      cornerX: endPt.x,
+      cornerY: endPt.y,
+      pageWidth: W,
+      pageHeight: H,
+    });
+    assert.equal(endGeom.active, true);
+    assert.equal(endGeom.backFaceRotationDeg, 0);
+    if (direction === "forward") {
+      assert.ok(endGeom.backFacePolygon.every((p) => p.xPct <= 50.05));
+      assert.ok(endGeom.revealedPolygon.every((p) => p.xPct >= 49.95));
+    } else {
+      assert.ok(endGeom.backFacePolygon.every((p) => p.xPct >= 49.95));
+      assert.ok(endGeom.revealedPolygon.every((p) => p.xPct <= 50.05));
+    }
+  }
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  assert.ok(mainSrc.includes("data-book-form-side"));
+  assert.ok(css.includes("justify-content: flex-start !important;"));
+  assert.ok(css.includes("touch-action: none"));
+  assert.ok(css.includes("user-select: none"));
+  assert.ok(css.includes('data-book-form-side="left"'));
+});

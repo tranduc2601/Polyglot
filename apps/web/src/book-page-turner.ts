@@ -5,6 +5,13 @@ export const PAGE_CURL_ANIMATION_MS = 520;
 export const PAGE_CURL_SETTLE_MS = 180;
 
 export type PageFlipDirection = "forward" | "backward";
+export type BookFolioSide = "left" | "right";
+
+export interface BookSpreadLayout {
+  formSide: BookFolioSide;
+  showcaseSide: BookFolioSide;
+  dragDirection: PageFlipDirection;
+}
 
 export interface CurlPoint {
   x: number;
@@ -34,6 +41,13 @@ export interface DiagonalPageCurlGeometry {
   highlightOpacity: number;
 }
 
+export interface SpreadPageCurlGeometry extends DiagonalPageCurlGeometry {
+  backFaceCorner: CurlPoint;
+  backFaceRotationDeg: number;
+  spreadWidth: number;
+  spreadHeight: number;
+}
+
 const INTERACTIVE_TAGS = new Set([
   "INPUT",
   "BUTTON",
@@ -44,12 +58,48 @@ const INTERACTIVE_TAGS = new Set([
   "OPTION",
 ]);
 
+export function resolveBookSpreadLayout(isRegister: boolean): BookSpreadLayout {
+  if (isRegister) {
+    return {
+      formSide: "left",
+      showcaseSide: "right",
+      dragDirection: "backward",
+    };
+  }
+  return {
+    formSide: "right",
+    showcaseSide: "left",
+    dragDirection: "forward",
+  };
+}
+
 export function isInteractiveFormElement(
   tagName: string,
   isCurlTrigger: boolean,
 ): boolean {
   if (isCurlTrigger) return false;
   return INTERACTIVE_TAGS.has(tagName.toUpperCase());
+}
+
+export function shouldInitiateBookDrag({
+  targetTagName,
+  isCurlTrigger,
+  hasInteractiveAncestor,
+  pointerType,
+  button,
+}: {
+  targetTagName: string;
+  isCurlTrigger: boolean;
+  hasInteractiveAncestor: boolean;
+  pointerType?: string;
+  button?: number;
+}): boolean {
+  if (pointerType === "mouse" && typeof button === "number" && button !== 0) {
+    return false;
+  }
+  if (isCurlTrigger) return true;
+  if (hasInteractiveAncestor) return false;
+  return !isInteractiveFormElement(targetTagName, false);
 }
 
 export function clampFlipProgress(value: number): number {
@@ -382,6 +432,224 @@ export function computeDiagonalPageCurl({
     backFaceClipPath: formatClipPath(backFacePolygon, fallbackX, 100),
     foldMidXPct: Number(Math.max(0, Math.min(100, (foldMidX / W) * 100)).toFixed(2)),
     foldMidYPct: Number(Math.max(0, Math.min(100, (foldMidY / H) * 100)).toFixed(2)),
+    foldLengthPx,
+    foldAngleDeg,
+    normalCssDeg,
+    shadowOpacity,
+    highlightOpacity,
+  };
+}
+
+export function sampleSpreadCurlTrajectoryPoint({
+  direction,
+  progress,
+  pageWidth,
+  pageHeight,
+}: {
+  direction: PageFlipDirection;
+  progress: number;
+  pageWidth: number;
+  pageHeight: number;
+}): CurlPoint {
+  const W = Math.max(1, pageWidth);
+  const local = sampleCurlTrajectoryPoint({
+    direction,
+    progress,
+    pageWidth: W,
+    pageHeight,
+  });
+  return {
+    x: direction === "forward" ? local.x + W : local.x,
+    y: local.y,
+  };
+}
+
+export function resolveSpreadDragCorner({
+  direction,
+  deltaX,
+  deltaY,
+  pageWidth,
+  pageHeight,
+}: {
+  direction: PageFlipDirection;
+  deltaX: number;
+  deltaY: number;
+  pageWidth: number;
+  pageHeight: number;
+}): CurlPoint {
+  const W = Math.max(1, pageWidth);
+  const local = resolveDragCurlCorner({
+    direction,
+    deltaX,
+    deltaY,
+    pageWidth: W,
+    pageHeight,
+  });
+  return {
+    x: direction === "forward" ? local.x + W : local.x,
+    y: local.y,
+  };
+}
+
+export function computeSpreadPageCurl({
+  direction,
+  cornerX,
+  cornerY,
+  pageWidth,
+  pageHeight,
+}: {
+  direction: PageFlipDirection;
+  cornerX: number;
+  cornerY: number;
+  pageWidth: number;
+  pageHeight: number;
+}): SpreadPageCurlGeometry {
+  const W = Math.max(1, Number.isFinite(pageWidth) ? pageWidth : 460);
+  const H = Math.max(1, Number.isFinite(pageHeight) ? pageHeight : 560);
+  const S = W * 2;
+  const localInX = direction === "forward" ? cornerX - W : cornerX;
+  const clampedLocal = clampCurlCornerToSpine({
+    x: localInX,
+    y: cornerY,
+    pageWidth: W,
+    pageHeight: H,
+    direction,
+  });
+  const corner: CurlPoint = {
+    x: direction === "forward" ? clampedLocal.x + W : clampedLocal.x,
+    y: clampedLocal.y,
+  };
+  const origin: CurlPoint =
+    direction === "forward" ? { x: S, y: H } : { x: 0, y: H };
+  const fallbackX = direction === "forward" ? 100 : 0;
+  const vx = origin.x - corner.x;
+  const vy = origin.y - corner.y;
+  const dist = Math.hypot(vx, vy);
+  const activePageRect: CurlPoint[] =
+    direction === "forward"
+      ? [
+          { x: W, y: 0 },
+          { x: S, y: 0 },
+          { x: S, y: H },
+          { x: W, y: H },
+        ]
+      : [
+          { x: 0, y: 0 },
+          { x: W, y: 0 },
+          { x: W, y: H },
+          { x: 0, y: H },
+        ];
+
+  if (dist < 1.5) {
+    const emptyClip = formatClipPath([], fallbackX, 100);
+    return {
+      active: false,
+      progress: 0,
+      corner,
+      backFaceCorner: corner,
+      backFaceRotationDeg: 0,
+      spreadWidth: S,
+      spreadHeight: H,
+      revealedPolygon: [],
+      outgoingPolygon: toPercentPolygon(activePageRect, S, H),
+      backFacePolygon: [],
+      revealedClipPath: emptyClip,
+      backFaceClipPath: emptyClip,
+      foldMidXPct: fallbackX,
+      foldMidYPct: 100,
+      foldLengthPx: 0,
+      foldAngleDeg: 0,
+      normalCssDeg: direction === "forward" ? 135 : 225,
+      shadowOpacity: 0,
+      highlightOpacity: 0,
+    };
+  }
+
+  const nx = vx / dist;
+  const ny = vy / dist;
+  const mx = (origin.x + corner.x) * 0.5;
+  const my = (origin.y + corner.y) * 0.5;
+  const signedDist = (p: CurlPoint) => (p.x - mx) * nx + (p.y - my) * ny;
+
+  const revealedRaw = clipPolygonHalfPlane(activePageRect, signedDist);
+  const outgoingRaw = clipPolygonHalfPlane(activePageRect, (p) => -signedDist(p));
+  const reflectedRaw = revealedRaw.map((p) => {
+    const d = signedDist(p);
+    return { x: p.x - 2 * d * nx, y: p.y - 2 * d * ny };
+  });
+  const backFaceRaw = clipPolygonToPageBox(reflectedRaw, S, H);
+
+  const foldPts: CurlPoint[] = [];
+  for (const p of revealedRaw) {
+    if (Math.abs(signedDist(p)) <= 1e-2) {
+      const dup = foldPts.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 0.5);
+      if (!dup) foldPts.push(p);
+    }
+  }
+
+  let foldA: CurlPoint = foldPts[0] ?? { x: mx, y: my };
+  let foldB: CurlPoint = foldPts[1] ?? { x: mx, y: my };
+  let foldDx = foldB.x - foldA.x;
+  let foldDy = foldB.y - foldA.y;
+  const foldLengthPx = Number(Math.hypot(foldDx, foldDy).toFixed(2));
+  if (foldLengthPx > 1e-3) {
+    const tx = foldDx / foldLengthPx;
+    const ty = foldDy / foldLengthPx;
+    if (-ty * nx + tx * ny < 0) {
+      const swap = foldA;
+      foldA = foldB;
+      foldB = swap;
+      foldDx = -foldDx;
+      foldDy = -foldDy;
+    }
+  }
+
+  const foldMidX = (foldA.x + foldB.x) * 0.5;
+  const foldMidY = (foldA.y + foldB.y) * 0.5;
+  const foldAngleDeg = Number(
+    ((Math.atan2(foldDy, foldDx) * 180) / Math.PI).toFixed(2),
+  );
+  const normalCssDeg = Number(
+    ((((Math.atan2(ny, nx) * 180) / Math.PI) + 90 + 360) % 360).toFixed(2),
+  );
+
+  let rawRot = ((2 * Math.atan2(ny, nx) * 180) / Math.PI) % 360;
+  if (rawRot > 180) rawRot -= 360;
+  if (rawRot <= -180) rawRot += 360;
+  const backFaceRotationDeg =
+    Math.abs(rawRot) < 1e-4 ? 0 : Number(rawRot.toFixed(2));
+
+  const progress =
+    direction === "forward"
+      ? clampFlipProgress((S - corner.x) / S)
+      : clampFlipProgress(corner.x / S);
+  const arc = Math.sin(progress * Math.PI);
+  const shadowOpacity = Number(Math.min(0.46, 0.14 + arc * 0.34).toFixed(3));
+  const highlightOpacity = Number(Math.min(0.88, 0.22 + arc * 0.66).toFixed(3));
+
+  const revealedPolygon = toPercentPolygon(revealedRaw, S, H);
+  const outgoingPolygon = toPercentPolygon(outgoingRaw, S, H);
+  const backFacePolygon = toPercentPolygon(backFaceRaw, S, H);
+
+  return {
+    active: revealedPolygon.length >= 3,
+    progress,
+    corner,
+    backFaceCorner: corner,
+    backFaceRotationDeg,
+    spreadWidth: S,
+    spreadHeight: H,
+    revealedPolygon,
+    outgoingPolygon,
+    backFacePolygon,
+    revealedClipPath: formatClipPath(revealedPolygon, fallbackX, 100),
+    backFaceClipPath: formatClipPath(backFacePolygon, fallbackX, 100),
+    foldMidXPct: Number(
+      Math.max(0, Math.min(100, (foldMidX / S) * 100)).toFixed(2),
+    ),
+    foldMidYPct: Number(
+      Math.max(0, Math.min(100, (foldMidY / H) * 100)).toFixed(2),
+    ),
     foldLengthPx,
     foldAngleDeg,
     normalCssDeg,

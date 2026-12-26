@@ -142,6 +142,7 @@ import {
 } from "./presentation.js";
 import { CinematicScene, SpatialWorld } from "./deferred-scenes.js";
 import { Auth, AuthShowcase, GUEST_LANDING_ROUTE } from "./auth-form.js";
+import { resolveBookSpreadLayout } from "./book-page-turner.js";
 import { HangingBookLamp } from "./book-hanging-lamp.js";
 import {
   GuestAccountGate,
@@ -745,6 +746,13 @@ function App() {
   const routeSegments = path.split("/").filter(Boolean);
   const page = routeSegments[0] || "home";
   const routeId = routeSegments[1];
+  const [authRegisterMode, setAuthRegisterMode] = useState(
+    () => page === "signup",
+  );
+  useEffect(() => {
+    if (page === "signup") setAuthRegisterMode(true);
+    else if (page === "login") setAuthRegisterMode(false);
+  }, [page]);
   const [themeMode, setThemeMode] = useState<ThemeMode>(readActiveTheme);
   const [themePreset, setThemePreset] = useState<ThemePreset>(readActiveThemePreset);
   const [presentationMode, setPresentationMode] = useState<PresentationMode>(
@@ -1599,6 +1607,7 @@ function App() {
       sessionStorage.removeItem(`polyglot.last_placement_grade:${activeUserId}`);
     } catch {}
     account.current = null;
+    setAuthRegisterMode(false);
     setUser(null);
     return true;
   };
@@ -1675,6 +1684,9 @@ function App() {
     );
   }
   if (!user && !isGuestShellActive) {
+    const effectiveAuthRegister =
+      page === "signup" ? true : page === "login" ? false : authRegisterMode;
+    const bookSpreadLayout = resolveBookSpreadLayout(effectiveAuthRegister);
     return (
       <div className="auth-layout" data-auth-mode={presentationMode}>
         {presentationMode === "cinematic" && (
@@ -1725,7 +1737,11 @@ function App() {
             </button>
           </div>
         )}
-        <div className="auth-book-spread" data-auth-spread={presentationMode}>
+        <div
+          className="auth-book-spread"
+          data-auth-spread={presentationMode}
+          data-book-form-side={bookSpreadLayout.formSide}
+        >
           <AuthShowcase
             locale={locale}
             presentationMode={presentationMode}
@@ -1748,8 +1764,14 @@ function App() {
               locale={locale}
               initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
               presentationMode={presentationMode}
-              onModeChange={isAuthPage ? (isReg) => go(isReg ? "signup" : "login") : undefined}
-              onUser={handleAuthenticatedUser}
+              onModeChange={(isReg) => {
+                setAuthRegisterMode(isReg);
+                if (isAuthPage) go(isReg ? "signup" : "login");
+              }}
+              onUser={(u) => {
+                setAuthRegisterMode(false);
+                handleAuthenticatedUser(u);
+              }}
             />
             <small className="auth-cinematic-motto">ENGLISH · 中文 · TIẾNG VIỆT</small>
           </main>
