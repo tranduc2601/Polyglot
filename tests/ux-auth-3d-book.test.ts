@@ -1134,3 +1134,137 @@ test("UX-AUTH-11-A: Auth 3-button topbar, center lamp-cord pair without stub, sp
     assert.notEqual(loginSpread, signupSpread);
   }
 });
+
+test("UX-AUTH-12-A: curved multi-strip spine turn, held lamp drag suspension, and preview heading/layout parity", async () => {
+  const turnerCurved = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    CURVED_SPINE_STRIP_COUNT?: number;
+    computeCurvedSpineStrips?: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+      stripCount?: number;
+    }) => Array<{
+      index: number;
+      localRotateYDeg: number;
+      cumulativeRotateYDeg: number;
+      sheenOpacity: number;
+      shadeOpacity: number;
+    }>;
+    computeSpinePageTurn: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+    }) => {
+      active: boolean;
+      progress: number;
+      rotateYDeg: number;
+      maxBendDeg?: number;
+      strips?: Array<{
+        index: number;
+        localRotateYDeg: number;
+        cumulativeRotateYDeg: number;
+      }>;
+    };
+  };
+
+  assert.equal(typeof turnerCurved.CURVED_SPINE_STRIP_COUNT, "number");
+  assert.ok(turnerCurved.CURVED_SPINE_STRIP_COUNT! >= 6);
+  assert.equal(typeof turnerCurved.computeCurvedSpineStrips, "function");
+
+  for (const direction of ["forward", "backward"] as const) {
+    const restStart = turnerCurved.computeSpinePageTurn({ direction, progress: 0 });
+    const mid = turnerCurved.computeSpinePageTurn({ direction, progress: 0.5 });
+    const restEnd = turnerCurved.computeSpinePageTurn({ direction, progress: 1 });
+
+    assert.ok(Array.isArray(mid.strips) && mid.strips.length >= 6);
+    assert.ok(
+      mid.strips.slice(1).every((s) => Math.abs(s.localRotateYDeg) > 1),
+      `${direction} mid-turn must bend each outer strip non-trivially`,
+    );
+    assert.ok(
+      (mid.maxBendDeg ?? 0) >= 20,
+      `${direction} mid-turn maxBendDeg must be >= 20deg`,
+    );
+    assert.ok(
+      restStart.strips!.slice(1).every((s) => Math.abs(s.localRotateYDeg) === 0),
+      `${direction} rest progress=0 must flatten to 0deg curvature`,
+    );
+    assert.ok(
+      restEnd.strips!.slice(1).every((s) => Math.abs(s.localRotateYDeg) === 0),
+      `${direction} rest progress=1 must flatten to 0deg curvature`,
+    );
+  }
+
+  const lampHold = (await import(
+    new URL("../apps/web/src/book-hanging-lamp.tsx", import.meta.url).href
+  )) as {
+    computeHeldLampTheta?: (params: {
+      deltaX: number;
+      deltaY?: number;
+      pivotHeight?: number;
+    }) => number;
+    resolveHeldLampState?: (
+      current: { y: number; vy: number; theta: number; omega: number; light: number },
+      params: { deltaX: number; deltaY?: number; pivotHeight?: number },
+    ) => { y: number; vy: number; theta: number; omega: number; light: number };
+    stepLampPhysics: (
+      state: { y: number; vy: number; theta: number; omega: number; light: number },
+      targetActive: boolean,
+      dt: number,
+      options?: { isDragging?: boolean },
+    ) => {
+      state: { y: number; vy: number; theta: number; omega: number; light: number };
+      settled: boolean;
+    };
+  };
+
+  assert.equal(typeof lampHold.computeHeldLampTheta, "function");
+  assert.equal(typeof lampHold.resolveHeldLampState, "function");
+
+  const heldTheta = lampHold.computeHeldLampTheta!({ deltaX: 220, deltaY: 0 });
+  const heldDeg = Math.abs((heldTheta * 180) / Math.PI);
+  assert.ok(heldDeg >= 15, `Expected held angle >= 15deg for +220px drag, got ${heldDeg}`);
+
+  let heldState = lampHold.resolveHeldLampState!(
+    { y: lampMod.LAMP_SETTLED_Y, vy: 0, theta: 0, omega: 0, light: 1 },
+    { deltaX: 220, deltaY: 0 },
+  );
+  for (let i = 0; i < 90; i++) {
+    const stepped = lampHold.stepLampPhysics(heldState, true, 0.016, { isDragging: true });
+    heldState = stepped.state;
+  }
+  assert.ok(
+    Math.abs(heldState.theta - heldTheta) < 1e-6,
+    `Expected held theta to remain locked while isDragging=true, got ${heldState.theta} vs ${heldTheta}`,
+  );
+
+  let releasedState = heldState;
+  let settledAfterRelease = false;
+  for (let i = 0; i < 400; i++) {
+    const stepped = lampHold.stepLampPhysics(releasedState, true, 0.016, { isDragging: false });
+    releasedState = stepped.state;
+    if (stepped.settled) {
+      settledAfterRelease = true;
+      break;
+    }
+  }
+  assert.equal(settledAfterRelease, true);
+  assert.equal(releasedState.theta, 0);
+
+  const lampSrc = readFileSync(join(WEB_SRC, "book-hanging-lamp.tsx"), "utf8");
+  assert.ok(lampSrc.includes("draggable={false}"));
+  assert.ok(lampSrc.includes("onDragStart"));
+
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(authSrc.includes('data-testid="book-spine-strip"'));
+  assert.ok(authSrc.includes('data-testid="book-preview-heading"'));
+  assert.ok(authSrc.includes("auth-error-slot"));
+  assert.equal(
+    css.includes('.auth-form[data-book-curling="true"] .auth-header,'),
+    false,
+    "Descendant selector must not hide .auth-header inside turning preview",
+  );
+  assert.ok(css.includes('.auth-form[data-book-curling="true"] > .auth-header'));
+  assert.ok(css.includes(".auth-book-spine-strip"));
+});

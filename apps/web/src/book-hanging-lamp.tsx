@@ -3,6 +3,7 @@ import type { Locale, ThemeMode } from "../../../packages/contracts/index.js";
 
 export const LAMP_RETRACTED_Y = -124;
 export const LAMP_SETTLED_Y = 0;
+export const LAMP_MAX_THETA_RAD = 0.42;
 
 const CORD_CLICK_DEADZONE_PX = 6;
 const CORD_PULL_THRESHOLD_PX = 14;
@@ -82,11 +83,58 @@ export function computeLampSpotlightTransform(theta: number): {
   };
 }
 
+export function computeHeldLampTheta({
+  deltaX,
+  deltaY = 0,
+  pivotHeight = 140,
+}: {
+  deltaX: number;
+  deltaY?: number;
+  pivotHeight?: number;
+}): number {
+  const dx = Number.isFinite(deltaX) ? deltaX : 0;
+  const dy = Number.isFinite(deltaY) ? deltaY : 0;
+  const arm = Math.max(80, pivotHeight + Math.max(-24, Math.min(40, dy)));
+  const raw = -Math.atan2(dx, arm);
+  return Math.max(-LAMP_MAX_THETA_RAD, Math.min(LAMP_MAX_THETA_RAD, raw));
+}
+
+export function resolveHeldLampState(
+  current: LampPhysicsState,
+  params: { deltaX: number; deltaY?: number; pivotHeight?: number },
+): LampPhysicsState {
+  const dy = Number.isFinite(params.deltaY) ? params.deltaY! : 0;
+  const heldY = Math.max(
+    LAMP_SETTLED_Y - 4,
+    Math.min(LAMP_SETTLED_Y + 10, LAMP_SETTLED_Y + dy * 0.08),
+  );
+  return {
+    ...current,
+    y: heldY,
+    vy: 0,
+    theta: computeHeldLampTheta(params),
+    omega: 0,
+    light: 1,
+  };
+}
+
 export function stepLampPhysics(
   current: LampPhysicsState,
   targetActive: boolean,
   rawDt: number,
+  options?: { isDragging?: boolean },
 ): { state: LampPhysicsState; settled: boolean } {
+  if (options?.isDragging) {
+    return {
+      state: {
+        ...current,
+        vy: 0,
+        omega: 0,
+        light: targetActive ? 1 : 0,
+      },
+      settled: false,
+    };
+  }
   const dt = Math.max(0.004, Math.min(0.032, Number.isFinite(rawDt) ? rawDt : 0.016));
   const targetY = targetActive ? LAMP_SETTLED_Y : LAMP_RETRACTED_Y;
   const stiffnessY = targetActive ? 32 : 54;
@@ -176,10 +224,30 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
   const dragRef = useRef<{
     active: boolean;
     pointerId: number;
+    anchorX: number;
+    anchorY: number;
+    startX: number;
+    startY: number;
     lastX: number;
     lastY: number;
+    lastTheta: number;
+    lastTime: number;
+    releaseOmega: number;
     movedPx: number;
-  }>({ active: false, pointerId: -1, lastX: 0, lastY: 0, movedPx: 0 });
+  }>({
+    active: false,
+    pointerId: -1,
+    anchorX: 0,
+    anchorY: 0,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    lastTheta: 0,
+    lastTime: 0,
+    releaseOmega: 0,
+    movedPx: 0,
+  });
 
   const cordDragRef = useRef<{
     active: boolean;
@@ -323,9 +391,15 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
 
   const tick = (now: number) => {
     rafRef.current = 0;
+    if (dragRef.current.active) {
+      lastTimeRef.current = 0;
+      return;
+    }
     const dt = lastTimeRef.current ? (now - lastTimeRef.current) / 1000 : 0.016;
     lastTimeRef.current = now;
-    const next = stepLampPhysics(physicsRef.current, targetActiveRef.current, dt);
+    const next = stepLampPhysics(physicsRef.current, targetActiveRef.current, dt, {
+      isDragging: false,
+    });
     physicsRef.current = next.state;
     applyVisualState(next.state);
     if (!next.settled) {
@@ -391,9 +465,21 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
     d.lastX = clientX;
     d.lastY = clientY;
     d.movedPx += Math.hypot(dx, dy);
-    if (targetActiveRef.current) {
-      physicsRef.current = applyLampSwipeImpulse(physicsRef.current, dx, dy);
-      startLoop();
+    if (targetActiveRef.current && d.movedPx >= CORD_CLICK_DEADZONE_PX) {
+      const now = performance.now();
+      const dt = Math.max(0.008, (now - d.lastTime) / 1000);
+      const nextState = resolveHeldLampState(physicsRef.current, {
+        deltaX: clientX - d.anchorX,
+        deltaY: clientY - d.startY,
+      });
+      d.releaseOmega = Math.max(
+        -2.6,
+        Math.min(2.6, (nextState.theta - d.lastTheta) / dt),
+      );
+      d.lastTheta = nextState.theta;
+      d.lastTime = now;
+      physicsRef.current = nextState;
+      applyVisualState(nextState);
     }
   };
 
@@ -401,6 +487,8 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
     const d = dragRef.current;
     if (!d.active || d.pointerId !== pointerId) return;
     const wasDrag = d.movedPx >= CORD_CLICK_DEADZONE_PX;
+    const staleMs = performance.now() - d.lastTime;
+    const releaseOmega = staleMs > 90 ? 0 : d.releaseOmega * 0.45;
     suppressClickRef.current = wasDrag;
     d.active = false;
     d.pointerId = -1;
@@ -420,13 +508,17 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
       return;
     }
     if (targetActiveRef.current) {
+      physicsRef.current = {
+        ...physicsRef.current,
+        omega: releaseOmega,
+      };
       startLoop();
     }
   };
 
   const handlePointerEnter = (e: React.PointerEvent<HTMLButtonElement>) => {
     hoverLastXRef.current = e.clientX;
-    if (!darkActive) return;
+    if (!darkActive || dragRef.current.active) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const centerX = rect.left + rect.width * 0.5;
     const entryDelta = e.clientX >= centerX ? -9 : 9;
@@ -441,12 +533,26 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
   const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!darkActive) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.pointerType === "mouse") {
+      e.preventDefault();
+    }
     suppressClickRef.current = false;
+    stopLoop();
+    const rect = e.currentTarget.getBoundingClientRect();
+    const anchorX = rect.left + rect.width * 0.5;
+    const anchorY = rect.top;
     dragRef.current = {
       active: true,
       pointerId: e.pointerId,
+      anchorX,
+      anchorY,
+      startX: e.clientX,
+      startY: e.clientY,
       lastX: e.clientX,
       lastY: e.clientY,
+      lastTheta: physicsRef.current.theta,
+      lastTime: performance.now(),
+      releaseOmega: 0,
       movedPx: 0,
     };
     if (wrapperRef.current) {
@@ -472,11 +578,6 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
         window.removeEventListener("pointercancel", onWinCancel);
       };
     }
-    physicsRef.current = {
-      ...physicsRef.current,
-      vy: physicsRef.current.vy + 24,
-    };
-    startLoop();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
@@ -653,11 +754,13 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
         type="button"
         className="auth-lamp-toggle-btn"
         data-testid="book-hanging-lamp-toggle"
+        draggable={false}
         aria-label={lampLabel}
         title={lampLabel}
         aria-pressed={darkActive}
         aria-hidden={!darkActive || undefined}
         tabIndex={darkActive ? 0 : -1}
+        onDragStart={(e) => e.preventDefault()}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
         onPointerDown={handlePointerDown}

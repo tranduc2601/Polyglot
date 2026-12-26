@@ -15,6 +15,7 @@ import { Moon, Sun } from "./shell/phosphor-types.js";
 import { resolveLampDarkActive } from "./book-hanging-lamp.js";
 import { AuthAmbientBackdrop } from "./shell/AuthAmbientBackdrop.js";
 import {
+  CURVED_SPINE_STRIP_COUNT,
   PAGE_CURL_ANIMATION_MS,
   PAGE_CURL_SETTLE_MS,
   PAGE_FLIP_DRAG_DEADZONE_PX,
@@ -660,12 +661,12 @@ function AuthBookPreviewFace({
   return (
     <div className="auth-book-curl-preview" aria-hidden="true">
       <div className="auth-book-preview-inner">
-        <div className="auth-header">
-          <div className="auth-preview-heading">
+        <div className="auth-header auth-preview-header">
+          <div className="auth-preview-heading" data-testid="book-preview-heading">
             {t(targetRegister ? "createAccount" : "login")}
           </div>
         </div>
-        <div className="auth-preview-tabs">
+        <div className="auth-preview-tabs" data-testid="book-preview-tabs">
           <div className={`auth-preview-tab${!targetRegister ? " selected" : ""}`}>
             <AppIcon name="user" size={15} />
             <span>{t("login")}</span>
@@ -680,28 +681,39 @@ function AuthBookPreviewFace({
             {targetRegister && (
               <div className="auth-field-group">
                 <span className="auth-preview-label">{t("name")}</span>
-                <div className="auth-preview-input">{namePlaceholder}</div>
+                <div className="auth-preview-input" data-testid="book-preview-first-input">
+                  {namePlaceholder}
+                </div>
               </div>
             )}
             <div className="auth-field-group">
               <span className="auth-preview-label">{t("email")}</span>
-              <div className="auth-preview-input">{emailPlaceholder}</div>
+              <div
+                className="auth-preview-input"
+                data-testid={!targetRegister ? "book-preview-first-input" : undefined}
+              >
+                {emailPlaceholder}
+              </div>
             </div>
           </div>
           <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
             <div className="auth-field-group">
               <span className="auth-preview-label">{t("password")}</span>
               <div className="auth-preview-input auth-preview-input-pw">
-                <span>{passwordPlaceholder}</span>
-                <AppIcon name="eye" size={16} />
+                <span className="auth-preview-pw-text">{passwordPlaceholder}</span>
+                <span className="auth-preview-pw-eye" aria-hidden="true">
+                  <AppIcon name="eye" size={18} />
+                </span>
               </div>
             </div>
             {targetRegister && (
               <div className="auth-field-group">
                 <span className="auth-preview-label">{t("confirmPassword")}</span>
                 <div className="auth-preview-input auth-preview-input-pw">
-                  <span>{t("confirmPasswordPlaceholder")}</span>
-                  <AppIcon name="eye" size={16} />
+                  <span className="auth-preview-pw-text">{t("confirmPasswordPlaceholder")}</span>
+                  <span className="auth-preview-pw-eye" aria-hidden="true">
+                    <AppIcon name="eye" size={18} />
+                  </span>
                 </div>
               </div>
             )}
@@ -710,15 +722,106 @@ function AuthBookPreviewFace({
             <div className="auth-field-group">
               <span className="auth-preview-label">{t("dateOfBirth")}</span>
               <div className="auth-preview-input">mm/dd/yyyy</div>
-              <span className="muted auth-dob-hint">{t("dobAgeRangeHint")}</span>
+              <small className="muted auth-dob-hint">{t("dobAgeRangeHint")}</small>
             </div>
           )}
-          <div className="auth-preview-submit">
+          <div className="auth-error-slot" aria-hidden="true" />
+          <div className="auth-preview-submit" data-testid="book-preview-submit">
             <AppIcon name={targetRegister ? "user" : "arrow-right"} size={16} />
             <span>{t(targetRegister ? "register" : "login")}</span>
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function CurvedSpineStripChain({
+  index,
+  count,
+  direction,
+  locale,
+  frontRegister,
+  backRegister,
+  geom,
+  stripRefs,
+}: {
+  index: number;
+  count: number;
+  direction: PageFlipDirection;
+  locale: Locale;
+  frontRegister: boolean;
+  backRegister: boolean;
+  geom: SpinePageTurnGeometry | null;
+  stripRefs: React.MutableRefObject<Array<HTMLDivElement | null>>;
+}) {
+  const stripGeom = geom?.strips[index];
+  const localAngle = stripGeom?.localRotateYDeg ?? 0;
+  const cumAngle = stripGeom?.cumulativeRotateYDeg ?? 0;
+  const frontSlice = direction === "forward" ? index : count - 1 - index;
+  const backSlice = direction === "forward" ? count - 1 - index : index;
+  const stripStyle = {
+    transform: `rotateY(${localAngle}deg)`,
+    "--strip-sheen": String(stripGeom?.sheenOpacity ?? 0),
+    "--strip-shade": String(stripGeom?.shadeOpacity ?? 0),
+  } as React.CSSProperties;
+
+  return (
+    <div
+      ref={(el) => {
+        stripRefs.current[index] = el;
+      }}
+      className={`auth-book-spine-strip is-${direction}${index === 0 ? " is-root" : ""}${index === count - 1 ? " is-outer" : ""}`}
+      data-testid="book-spine-strip"
+      data-strip-index={String(index)}
+      data-strip-angle={String(localAngle)}
+      data-strip-cumulative-angle={String(cumAngle)}
+      style={stripStyle}
+    >
+      <div
+        className={`auth-book-spine-strip-face is-front is-${direction}`}
+        data-testid={index === 0 ? "book-spine-front" : undefined}
+      >
+        <div
+          className="auth-book-spine-strip-sheet"
+          style={{
+            width: `${count * 100}%`,
+            left: `${-frontSlice * 100}%`,
+          }}
+        >
+          <AuthBookPreviewFace locale={locale} targetRegister={frontRegister} />
+        </div>
+        <div className="auth-book-spine-strip-lighting" aria-hidden="true" />
+        {index === 0 && <div className="auth-book-spine-gutter" aria-hidden="true" />}
+      </div>
+      <div
+        className={`auth-book-spine-strip-face is-back is-${direction}`}
+        data-testid={index === 0 ? "book-spine-back" : undefined}
+      >
+        <div
+          className="auth-book-spine-strip-sheet"
+          style={{
+            width: `${count * 100}%`,
+            left: `${-backSlice * 100}%`,
+          }}
+        >
+          <AuthBookPreviewFace locale={locale} targetRegister={backRegister} />
+        </div>
+        <div className="auth-book-spine-strip-lighting" aria-hidden="true" />
+        {index === 0 && <div className="auth-book-spine-gutter" aria-hidden="true" />}
+      </div>
+      {index + 1 < count && (
+        <CurvedSpineStripChain
+          index={index + 1}
+          count={count}
+          direction={direction}
+          locale={locale}
+          frontRegister={frontRegister}
+          backRegister={backRegister}
+          geom={geom}
+          stripRefs={stripRefs}
+        />
+      )}
     </div>
   );
 }
@@ -776,6 +879,7 @@ export function Auth({
   const leafStageRef = useRef<HTMLDivElement | null>(null);
   const curlOverlayRef = useRef<HTMLDivElement | null>(null);
   const spineLeafRef = useRef<HTMLDivElement | null>(null);
+  const stripRefs = useRef<Array<HTMLDivElement | null>>([]);
   const spineCastShadowRef = useRef<HTMLDivElement | null>(null);
   const lastGeomRef = useRef<SpinePageTurnGeometry | null>(null);
   const stageWinCleanupRef = useRef<(() => void) | null>(null);
@@ -968,9 +1072,17 @@ export function Auth({
       overlay.style.setProperty("--spine-cast-width", `${geom.castShadowWidthPct}%`);
     }
     if (spineLeafRef.current) {
-      spineLeafRef.current.style.transformOrigin = geom.transformOrigin;
-      spineLeafRef.current.style.transform = `rotateY(${geom.rotateYDeg}deg)`;
       spineLeafRef.current.dataset.spineAngle = String(geom.rotateYDeg);
+      spineLeafRef.current.dataset.spineMaxBend = String(geom.maxBendDeg);
+    }
+    for (const strip of geom.strips) {
+      const stripEl = stripRefs.current[strip.index];
+      if (!stripEl) continue;
+      stripEl.style.transform = `rotateY(${strip.localRotateYDeg}deg)`;
+      stripEl.style.setProperty("--strip-sheen", String(strip.sheenOpacity));
+      stripEl.style.setProperty("--strip-shade", String(strip.shadeOpacity));
+      stripEl.dataset.stripAngle = String(strip.localRotateYDeg);
+      stripEl.dataset.stripCumulativeAngle = String(strip.cumulativeRotateYDeg);
     }
     if (spineCastShadowRef.current) {
       spineCastShadowRef.current.style.opacity = geom.active
@@ -1099,19 +1211,21 @@ export function Auth({
       if (Math.hypot(dx, dy) < PAGE_FLIP_DRAG_DEADZONE_PX) {
         return;
       }
-      if (!d.isCurl && Math.abs(dy) > Math.abs(dx) * 1.45 && Math.abs(dy) > 14) {
+      if (!d.isCurl && Math.abs(dy) > 48 && Math.abs(dy) > Math.abs(dx) * 2.2) {
         d.active = false;
         stageWinCleanupRef.current?.();
         stageWinCleanupRef.current = null;
         setBookDraggingAttr(false);
         return;
       }
-      const matchesDirection = d.direction === "forward" ? dx < 0 : dx > 0;
-      if (!matchesDirection && !d.isCurl) {
-        d.active = false;
-        stageWinCleanupRef.current?.();
-        stageWinCleanupRef.current = null;
-        setBookDraggingAttr(false);
+      const directionalDelta = d.direction === "forward" ? -dx : dx;
+      if (!d.isCurl && directionalDelta < PAGE_FLIP_DRAG_DEADZONE_PX) {
+        if (directionalDelta < -42) {
+          d.active = false;
+          stageWinCleanupRef.current?.();
+          stageWinCleanupRef.current = null;
+          setBookDraggingAttr(false);
+        }
         return;
       }
       d.dragging = true;
@@ -1274,6 +1388,10 @@ export function Auth({
       data-auth-register={register ? "true" : "false"}
       data-book-dragging={curlSession?.phase === "drag" || curlSession?.phase === "settling" ? "true" : undefined}
       data-book-curling={curlSession ? "true" : undefined}
+      draggable={false}
+      onDragStart={(e) => {
+        if (isBasicBook) e.preventDefault();
+      }}
       onPointerDown={handleStagePointerDown}
     >
       {isBasicBook && <AuthAmbientBackdrop />}
@@ -1726,37 +1844,18 @@ export function Auth({
               className={`auth-book-spine-leaf is-${curlSession.direction}`}
               data-testid="book-spine-leaf"
               data-spine-angle={String(lastGeomRef.current?.rotateYDeg ?? 0)}
-              style={
-                lastGeomRef.current
-                  ? {
-                      transformOrigin: lastGeomRef.current.transformOrigin,
-                      transform: `rotateY(${lastGeomRef.current.rotateYDeg}deg)`,
-                    }
-                  : undefined
-              }
+              data-spine-max-bend={String(lastGeomRef.current?.maxBendDeg ?? 0)}
             >
-              <div
-                className={`auth-book-spine-face is-front is-${curlSession.direction}`}
-                data-testid="book-spine-front"
-              >
-                <AuthBookPreviewFace
-                  locale={locale}
-                  targetRegister={!curlSession.targetRegister}
-                />
-                <div className="auth-book-spine-sheen" aria-hidden="true" />
-                <div className="auth-book-spine-gutter" aria-hidden="true" />
-              </div>
-              <div
-                className={`auth-book-spine-face is-back is-${curlSession.direction}`}
-                data-testid="book-spine-back"
-              >
-                <AuthBookPreviewFace
-                  locale={locale}
-                  targetRegister={curlSession.targetRegister}
-                />
-                <div className="auth-book-spine-sheen" aria-hidden="true" />
-                <div className="auth-book-spine-gutter" aria-hidden="true" />
-              </div>
+              <CurvedSpineStripChain
+                index={0}
+                count={CURVED_SPINE_STRIP_COUNT}
+                direction={curlSession.direction}
+                locale={locale}
+                frontRegister={!curlSession.targetRegister}
+                backRegister={curlSession.targetRegister}
+                geom={lastGeomRef.current}
+                stripRefs={stripRefs}
+              />
             </div>
           </div>
         </div>

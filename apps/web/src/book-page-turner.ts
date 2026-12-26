@@ -163,15 +163,70 @@ export function resolveLeafAngleDeg(
   return angle === 0 ? 0 : angle;
 }
 
+export const CURVED_SPINE_STRIP_COUNT = 8;
+export const CURVED_SPINE_MAX_BEND_DEG = 56;
+
+export interface CurvedSpineStripGeometry {
+  index: number;
+  localRotateYDeg: number;
+  cumulativeRotateYDeg: number;
+  sheenOpacity: number;
+  shadeOpacity: number;
+}
+
 export interface SpinePageTurnGeometry {
   active: boolean;
   progress: number;
   rotateYDeg: number;
+  maxBendDeg: number;
   transformOrigin: "left center" | "right center";
   sheenOpacity: number;
   spineShadowOpacity: number;
   castShadowOpacity: number;
   castShadowWidthPct: number;
+  strips: CurvedSpineStripGeometry[];
+}
+
+export function computeCurvedSpineStrips({
+  direction,
+  progress,
+  stripCount = CURVED_SPINE_STRIP_COUNT,
+}: {
+  direction: PageFlipDirection;
+  progress: number;
+  stripCount?: number;
+}): CurvedSpineStripGeometry[] {
+  const count = Math.max(6, Math.min(12, Math.round(stripCount)));
+  const p = clampFlipProgress(progress);
+  const arc = Math.sin(p * Math.PI);
+  const sign = direction === "forward" ? -1 : 1;
+  const totalBend = p <= 0.0005 || p >= 0.9995 ? 0 : CURVED_SPINE_MAX_BEND_DEG * arc;
+  const rawBase = sign * (p * 180 - totalBend * 0.5);
+  const stepBend = count > 1 ? (sign * totalBend) / (count - 1) : 0;
+  const strips: CurvedSpineStripGeometry[] = [];
+  for (let i = 0; i < count; i++) {
+    const rawLocal = i === 0 ? rawBase : stepBend;
+    const localRotateYDeg = Math.abs(rawLocal) < 1e-4 ? 0 : Number(rawLocal.toFixed(2));
+    const rawCum = rawBase + stepBend * i;
+    const cumulativeRotateYDeg = Math.abs(rawCum) < 1e-4 ? 0 : Number(rawCum.toFixed(2));
+    const rad = (Math.abs(cumulativeRotateYDeg) * Math.PI) / 180;
+    const arcSq = arc * arc;
+    const sheenOpacity = Number((Math.max(0, Math.sin(rad)) * arcSq * 0.28).toFixed(3));
+    const shadeOpacity = Number(
+      (
+        Math.max(0, (1 - Math.abs(Math.cos(rad))) * 0.2 + (i / Math.max(1, count - 1)) * 0.06) *
+        arcSq
+      ).toFixed(3),
+    );
+    strips.push({
+      index: i,
+      localRotateYDeg,
+      cumulativeRotateYDeg,
+      sheenOpacity,
+      shadeOpacity,
+    });
+  }
+  return strips;
 }
 
 export function computeSpinePageTurn({
@@ -185,15 +240,20 @@ export function computeSpinePageTurn({
   const arc = Math.sin(p * Math.PI);
   const rawAngle = direction === "forward" ? -p * 180 : p * 180;
   const rotateYDeg = rawAngle === 0 ? 0 : Number(rawAngle.toFixed(2));
+  const strips = computeCurvedSpineStrips({ direction, progress: p });
+  const maxBendDeg =
+    p <= 0.0005 || p >= 0.9995 ? 0 : Number((CURVED_SPINE_MAX_BEND_DEG * arc).toFixed(2));
   return {
     active: p > 0.001,
     progress: p,
     rotateYDeg,
+    maxBendDeg,
     transformOrigin: direction === "forward" ? "left center" : "right center",
     sheenOpacity: Number((arc * 0.42).toFixed(3)),
     spineShadowOpacity: Number((arc * 0.48).toFixed(3)),
     castShadowOpacity: Number((arc * 0.36).toFixed(3)),
     castShadowWidthPct: Number((18 + arc * 42).toFixed(2)),
+    strips,
   };
 }
 
