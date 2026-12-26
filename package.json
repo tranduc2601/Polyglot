@@ -41,10 +41,10 @@
     "@phosphor-icons/react": "2.1.10",
     "fastify": "5.12.9",
     "hanzi-writer": "3.7.3",
-    "lenis": "1.3.32",
+    "lenis": "1.3.27",
     "pg": "8.23.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
     "three": "0.186.1"
   },
   "devDependencies": {
