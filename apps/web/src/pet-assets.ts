@@ -1,6 +1,13 @@
+import type { PresentationMode } from "../../../packages/contracts/index.js";
 import type { PetSpecies, PetStage } from "../../../packages/contracts/pet.js";
 
 export type PetVisualMode = "2d" | "3d";
+
+export function resolvePetVisualMode(
+  presentationMode?: PresentationMode,
+): PetVisualMode {
+  return presentationMode === "cinematic" ? "3d" : "2d";
+}
 
 export interface PetAssetPaths {
   webp: string;

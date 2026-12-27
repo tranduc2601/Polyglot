@@ -392,8 +392,7 @@ html[data-presentation-mode="cinematic"] .course-art {
   box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.08);
 }
 
-/* Volumetric 3D Tactile Buttons in Cinematic Mode */
-html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):not(.sino-vietnamese-tag):not(.assistant-bubble):not(.chat-close-btn):not(.theme-segment-btn):not(.pet-3d-action-btn) {
+html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):not(.sino-vietnamese-tag):not(.assistant-bubble):not(.chat-close-btn):not(.theme-segment-btn):not(.pet-3d-action-btn):not(.light-pull-cord-btn) {
   position: relative;
   --btn-depth: rgba(0, 0, 0, 0.18);
   box-shadow: 
@@ -406,7 +405,7 @@ html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(
   transform: translateY(0);
 }
 
-html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):not(.sino-vietnamese-tag):not(.assistant-bubble):not(.chat-close-btn):not(.theme-segment-btn):not(.pet-3d-action-btn):hover:not(:disabled) {
+html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):not(.sino-vietnamese-tag):not(.assistant-bubble):not(.chat-close-btn):not(.theme-segment-btn):not(.pet-3d-action-btn):not(.light-pull-cord-btn):hover:not(:disabled) {
   transform: translateY(-2px);
   box-shadow: 
     inset 0 1px 0 rgba(255, 255, 255, 0.45),
@@ -414,7 +413,7 @@ html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(
     0 14px 22px rgba(0, 0, 0, 0.12);
 }
 
-html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):not(.sino-vietnamese-tag):not(.assistant-bubble):not(.chat-close-btn):not(.theme-segment-btn):not(.pet-3d-action-btn):active:not(:disabled) {
+html[data-presentation-mode="cinematic"] .workspace button:not(.course-row):not(.review-row):not(.lesson-row):not(.nav-item):not(.card):not(.icon-button):not(.pill-btn):not(.day):not(.sino-vietnamese-tag):not(.assistant-bubble):not(.chat-close-btn):not(.theme-segment-btn):not(.pet-3d-action-btn):not(.light-pull-cord-btn):active:not(:disabled) {
   transform: translateY(3px) !important;
   box-shadow: 
     inset 0 1px 0 rgba(0, 0, 0, 0.2),
@@ -1574,7 +1573,7 @@ html[data-presentation-mode="basic"] * {
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, #08111f 0%, #030712 55%, #000104 100%) !important;
+  background: transparent !important;
   user-select: none;
   touch-action: none;
   z-index: 50;
@@ -2977,7 +2976,7 @@ html[data-theme="light"] .gateway-assistant-container {
 }
 
 .spatial-course-toggle-pill:hover {
-  transform: translateY(-2px);
+  transform: translateX(-50%) translateY(-2px);
   border-color: rgba(56, 189, 248, 0.6);
   box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.7), 0 0 30px rgba(56, 189, 248, 0.4);
 }
@@ -3194,6 +3193,7 @@ html[data-presentation-mode="cinematic"] .workspace button.sino-vietnamese-tag {
   top: 50%;
   transform: translateY(-50%);
   background: rgba(15, 23, 42, 0.9);
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   padding: 4px 10px;
   border-radius: 8px;
@@ -3407,56 +3407,6 @@ html[data-presentation-mode="cinematic"] .workspace button.sino-vietnamese-tag {
 
 @media (forced-colors: active) {
   .celestial-moon-menu { background: Canvas; }
-}
-
-/* --------------------------------------------------------------------------
-   Centered Liquid-Glass Auth Modal (Guest Mode)
-   -------------------------------------------------------------------------- */
-.spatial-auth-modal-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 300;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(2, 6, 23, 0.5);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  animation: authOverlayFadeIn 0.3s ease-out;
-  padding: 20px;
-}
-
-@keyframes authOverlayFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-.spatial-auth-modal-card {
-  position: relative;
-  width: 100%;
-  max-width: 440px;
-  max-height: calc(100vh - 40px);
-  overflow-y: auto;
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.82) 0%, rgba(30, 41, 59, 0.74) 100%);
-  -webkit-backdrop-filter: blur(36px) saturate(220%);
-  backdrop-filter: blur(36px) saturate(220%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 24px;
-  padding: 24px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 32px rgba(56, 189, 248, 0.2), inset 0 1px 2px rgba(255, 255, 255, 0.3);
-  animation: authCardScaleIn 0.32s cubic-bezier(0.16, 1, 0.3, 1);
-  color: #f8fafc;
-}
-
-@keyframes authCardScaleIn {
-  from {
-    opacity: 0;
-    transform: scale(0.92) translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
 }
 
 .auth-modal-header {
@@ -3689,7 +3639,7 @@ html .capsule-title-group { flex: 1; }
 html .capsule-title-group > div { flex: 1; }
 html .country-pill-btn > span:last-child { white-space: normal; overflow: visible; text-overflow: clip; }
 html .spatial-course-capsule { top: calc(var(--spatial-header-height, 64px) + 12px); height: auto; max-height: calc(100dvh - var(--spatial-header-height, 64px) - 108px); padding: clamp(14px, 2vw, 22px); }
-html :is(.spatial-course-toggle-pill, .spatial-webgl-recovery) { top: calc(var(--spatial-header-height, 64px) + 12px); }
+html .spatial-webgl-recovery { top: calc(var(--spatial-header-height, 64px) + 12px); }
 html .capsule-level-card { flex-wrap: wrap; height: auto; background: var(--surface-soft); color: var(--text); border-color: var(--border); }
 html .capsule-level-card:hover { background: var(--sage); color: var(--accent-text); }
 html .level-card-info { flex: 1 1 10rem; }
@@ -3828,14 +3778,13 @@ html[data-presentation-mode="cinematic"][data-theme="light"] body::after {
 }
 :root[data-presentation-mode="cinematic"] .spatial-world-universe {
   opacity: 1;
-  background: radial-gradient(ellipse at 56% 52%, #111319 0%, #08090C 78%) !important;
-  background-attachment: fixed !important;
+  background: transparent !important;
+  background-image: none !important;
   min-height: 100dvh;
 }
 :root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-world-universe {
-  background:
-    radial-gradient(ellipse 64% 58% at 0% 0%, #FFF8D8 0%, rgba(253, 232, 160, 0.42) 28%, rgba(205, 216, 229, 0.18) 54%, transparent 78%),
-    linear-gradient(135deg, #FFF8D8 0%, #CDD8E5 30%, #8FA3BC 56%, #47586E 80%, #243244 100%) !important;
+  background: transparent !important;
+  background-image: none !important;
 }
 .cinematic-topbar-routes {
   display: flex;
@@ -5508,12 +5457,107 @@ html:root[data-presentation-mode="cinematic"][data-theme="light"] body .spatial-
 }
 
 html[data-presentation-mode="cinematic"] .spatial-course-toggle-pill {
-  left: 0 !important;
-  right: 0 !important;
-  margin-inline: auto !important;
+  position: fixed !important;
+  top: auto !important;
+  bottom: calc(86px + env(safe-area-inset-bottom)) !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  margin-inline: 0 !important;
   width: fit-content !important;
-  top: calc(var(--spatial-header-height, 68px) + 14px) !important;
+  max-width: calc(100vw - 24px) !important;
+  padding: 7px 14px !important;
   border-radius: 9999px !important;
+  gap: 8px !important;
+  z-index: 95 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+html[data-presentation-mode="cinematic"] .spatial-course-toggle-pill .pill-flag {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  padding: 2px 7px !important;
+  border-radius: 9999px !important;
+  background: rgba(56, 189, 248, 0.16) !important;
+  color: #7DD3FC !important;
+}
+
+html[data-presentation-mode="cinematic"] .spatial-course-toggle-pill .pill-indicator {
+  display: inline-flex !important;
+  align-items: center !important;
+  color: #60A5FA !important;
+}
+
+html[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-toggle-pill {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(241, 245, 249, 0.82) 100%) !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  color: #0F172A !important;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-toggle-pill .pill-flag {
+  background: rgba(15, 23, 42, 0.08) !important;
+  color: #0F172A !important;
+}
+
+html[data-presentation-mode="cinematic"][data-theme="light"] .spatial-course-toggle-pill .pill-indicator {
+  color: #0284C7 !important;
+}
+
+.earth-beacon-tooltip {
+  position: fixed;
+  z-index: 98;
+  transform: translate(-50%, calc(-100% - 14px));
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: rgba(10, 16, 30, 0.84);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(125, 211, 252, 0.36);
+  box-shadow: 0 10px 28px rgba(2, 6, 23, 0.45);
+  color: #F8FAFC;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.earth-beacon-tooltip-code {
+  color: #7DD3FC;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+html[data-theme="light"] .earth-beacon-tooltip {
+  background: rgba(255, 255, 255, 0.90);
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #0F172A;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+}
+
+html[data-theme="light"] .earth-beacon-tooltip-code {
+  color: #0284C7;
+}
+
+@media (max-width: 600px) {
+  html[data-presentation-mode="cinematic"] .spatial-course-toggle-pill {
+    bottom: calc(132px + env(safe-area-inset-bottom)) !important;
+    padding: 6px 12px !important;
+    max-width: calc(100vw - 24px) !important;
+    gap: 6px !important;
+  }
+
+  html[data-presentation-mode="cinematic"] .spatial-course-toggle-pill .pill-title {
+    font-size: 0.74rem !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
 }
 
 @media (max-width: 900px) {
@@ -5887,6 +5931,22 @@ html :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial
     height: 38px !important;
     min-height: 38px !important;
   }
+
+  html:root[data-presentation-mode="cinematic"] .spatial-world-universe .global-assistant-dock .assistant-bubble,
+  html:root[data-presentation-mode="cinematic"] .spatial-world-universe button.assistant-bubble {
+    top: auto !important;
+    left: auto !important;
+    right: max(12px, env(safe-area-inset-right)) !important;
+    bottom: calc(76px + env(safe-area-inset-bottom)) !important;
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+    padding: 0 !important;
+    z-index: 240 !important;
+  }
 }
 
 @media (max-width: 540px) {
@@ -6234,44 +6294,6 @@ html:root[data-presentation-mode="cinematic"][data-theme="light"] .celestial-moo
   background: rgba(15, 23, 42, 0.22) !important;
 }
 
-html:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-auth-modal-card .tabs.auth-tabs-glass,
-html:root[data-presentation-mode="cinematic"][data-theme="light"] .auth-form.auth-card-liquid .tabs.auth-tabs-glass {
-  background: #E8E3D9 !important;
-  border: 1px solid rgba(36, 34, 31, 0.18) !important;
-}
-
-html:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-auth-modal-card .tabs.auth-tabs-glass button:not(.selected):not([aria-pressed="true"]),
-html:root[data-presentation-mode="cinematic"][data-theme="light"] .auth-form.auth-card-liquid .tabs.auth-tabs-glass button:not(.selected):not([aria-pressed="true"]) {
-  background: transparent !important;
-  border-color: transparent !important;
-  color: #24221F !important;
-}
-
-html:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-auth-modal-card .tabs.auth-tabs-glass button.selected,
-html:root[data-presentation-mode="cinematic"][data-theme="light"] .spatial-auth-modal-card .tabs.auth-tabs-glass button[aria-pressed="true"],
-html:root[data-presentation-mode="cinematic"][data-theme="light"] .auth-form.auth-card-liquid .tabs.auth-tabs-glass button.selected,
-html:root[data-presentation-mode="cinematic"][data-theme="light"] .auth-form.auth-card-liquid .tabs.auth-tabs-glass button[aria-pressed="true"] {
-  background: #24221F !important;
-  border-color: #24221F !important;
-  color: #FAF8F4 !important;
-}
-
-html:root[data-presentation-mode="cinematic"][data-theme="dark"] .spatial-auth-modal-card .tabs.auth-tabs-glass button:not(.selected):not([aria-pressed="true"]),
-html:root[data-presentation-mode="cinematic"][data-theme="dark"] .auth-form.auth-card-liquid .tabs.auth-tabs-glass button:not(.selected):not([aria-pressed="true"]) {
-  background: transparent !important;
-  border-color: transparent !important;
-  color: #D1D5DB !important;
-}
-
-html:root[data-presentation-mode="cinematic"][data-theme="dark"] .spatial-auth-modal-card .tabs.auth-tabs-glass button.selected,
-html:root[data-presentation-mode="cinematic"][data-theme="dark"] .spatial-auth-modal-card .tabs.auth-tabs-glass button[aria-pressed="true"],
-html:root[data-presentation-mode="cinematic"][data-theme="dark"] .auth-form.auth-card-liquid .tabs.auth-tabs-glass button.selected,
-html:root[data-presentation-mode="cinematic"][data-theme="dark"] .auth-form.auth-card-liquid .tabs.auth-tabs-glass button[aria-pressed="true"] {
-  background: #F1F3F5 !important;
-  border-color: #F1F3F5 !important;
-  color: #0A0B0D !important;
-}
-
 html:root[data-presentation-mode="cinematic"] .tabs.auth-tabs-glass button > span,
 html:root[data-presentation-mode="cinematic"] .tabs.auth-tabs-glass button > svg {
   color: inherit !important;
@@ -6500,4 +6522,56 @@ html:root[data-presentation-mode="cinematic"] .spatial-hud-topbar.unified-topbar
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+}
+
+:root[data-presentation-mode="cinematic"] .workspace {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 100dvh !important;
+  box-sizing: border-box !important;
+  padding-bottom: calc(120px + env(safe-area-inset-bottom)) !important;
+}
+
+:root[data-presentation-mode="cinematic"] main#main-content {
+  flex: 1 0 auto !important;
+  min-height: 0 !important;
+  padding-bottom: 32px !important;
+}
+
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu,
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget.open .celestial-moon-menu,
+:root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu.active {
+  width: min(352px, calc(100vw - 24px)) !important;
+}
+
+.moon-menu-items {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-rows: 1fr !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+}
+
+:root[data-presentation-mode="cinematic"] .celestial-moon-menu .moon-menu-items .moon-nav-item {
+  height: 100% !important;
+  min-height: 48px !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  padding: 10px 12px !important;
+  gap: 8px !important;
+  border-radius: 14px !important;
+  font-size: 13px !important;
+  line-height: 1.25 !important;
+  box-sizing: border-box !important;
+}
+
+.moon-menu-items > .moon-nav-item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-content: center !important;
+}
+
+.moon-menu-items > .moon-nav-item:last-child:nth-child(odd) .moon-item-label {
+  flex: 0 1 auto;
 }

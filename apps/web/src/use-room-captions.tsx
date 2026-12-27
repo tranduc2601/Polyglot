@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { SubtitlesIcon as Subtitles } from "@phosphor-icons/react/dist/icons/Subtitles";
 import { api, ApiError } from "./api.js";
 import { startCaptionAudio } from "./caption-audio.js";
@@ -14,7 +14,11 @@ const words = {
 export function useRoomCaptions({ roomId, active, stream, microphone, ownerId, locale }: {
   roomId?: string; active: boolean; stream: MediaStream | null; microphone: boolean; ownerId: string; locale: Language;
 }) {
-  const copy = words[locale], [scope, setScope] = useState(roomId), [enabled, setEnabled] = useState(false), [consent, setConsent] = useState(false),
+  const copy = words[locale],
+    consentId = useId(),
+    spokenId = useId(),
+    translateId = useId(),
+    [scope, setScope] = useState(roomId), [enabled, setEnabled] = useState(false), [consent, setConsent] = useState(false),
     [sourceLanguage, setSource] = useState<Language>("en"), [target, setTarget] = useState<Language | "">(""),
     [captions, setCaptions] = useState<Caption[]>([]), [translations, setTranslations] = useState<Record<string, { caption: Caption; text: string }>>({}),
     [status, setStatus] = useState("");
@@ -115,9 +119,9 @@ export function useRoomCaptions({ roomId, active, stream, microphone, ownerId, l
     localCaption: render(true), remoteCaption: render(false),
     button: <button type="button" className="practice-media-toggle" aria-pressed={enabled && scope === roomId} aria-label={copy.cc} title={copy.cc} disabled={!active} onClick={() => { setEnabled(!enabled); setConsent(false); setCaptions([]); setTranslations({}); setStatus(""); }}><Subtitles aria-hidden size={20} /><span className="media-btn-caption" aria-hidden="true">CC</span></button>,
     settings: enabled && active && scope === roomId && <div className="practice-caption-settings">
-      <label className="practice-caption-consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{copy.consent}</label>
-      <label>{copy.spoken}<select aria-label={copy.spoken} value={sourceLanguage} onChange={(e) => setSource(e.target.value as Language)}><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select></label>
-      <label>{copy.translate}<select aria-label={copy.translate} value={target} onChange={(e) => setTarget(e.target.value as Language | "")}><option value="">{copy.off}</option><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select></label>
+      <label className="practice-caption-consent" htmlFor={consentId}><input id={consentId} name="captionConsent" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />{copy.consent}</label>
+      <label htmlFor={spokenId}>{copy.spoken}<select id={spokenId} name="captionSourceLanguage" aria-label={copy.spoken} value={sourceLanguage} onChange={(e) => setSource(e.target.value as Language)}><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select></label>
+      <label htmlFor={translateId}>{copy.translate}<select id={translateId} name="captionTargetLanguage" aria-label={copy.translate} value={target} onChange={(e) => setTarget(e.target.value as Language | "")}><option value="">{copy.off}</option><option value="en">English</option><option value="zh">中文</option><option value="vi">Tiếng Việt</option></select></label>
       <p role="status">{status}</p>
     </div>,
   };

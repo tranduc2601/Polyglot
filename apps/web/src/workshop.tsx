@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { PlayIcon as Play } from "@phosphor-icons/react/dist/icons/Play";
 import { StopIcon as Stop } from "@phosphor-icons/react/dist/icons/Stop";
@@ -359,6 +359,10 @@ function workshopCopy(locale: Locale) {
 
 function WorkshopSpace() {
   const { t, user, isGuest, locale, activeCourseLanguage } = useApp();
+  const modeSelectId = useId();
+  const langSelectId = useId();
+  const targetSelectId = useId();
+  const typingInputId = useId();
   const copy = workshopCopy(locale);
   const characterKey = `polyglot.hanzi-active.${encodeURIComponent(user.id)}`;
   const [preferences, setPreferences] = useState(() =>
@@ -527,8 +531,8 @@ function WorkshopSpace() {
   const extraTyped = typedChars.length > targetChars.length ? typedChars.slice(targetChars.length).join("") : "";
   return (
     <div className="workshop-page">
-      <PageHeader title={t("games")} description={t("memory")} />
-      <div className="workshop-top-strip">
+      <PageHeader title={t("games")} />
+      <div className="focus-toolbar-bar workshop-top-strip">
       <details className="workshop-trilingual-details">
         <summary className="workshop-trilingual-summary clean-details-summary">
           <AppIcon name="chevron-right" size={14} className="details-chevron" />
@@ -546,11 +550,13 @@ function WorkshopSpace() {
         </div>
       </details>
       <div className="workshop-toolbar" role="region" aria-label={t("games")}>
-        <label className="workshop-control-pill">
+        <label className="workshop-control-pill" htmlFor={modeSelectId}>
           <span className="workshop-control-label">
             {locale === "vi" ? "Chế độ" : locale === "zh" ? "练习模式" : "Mode"}
           </span>
           <select
+            id={modeSelectId}
+            name="workshopMode"
             aria-label={t("typing")}
             value={mode}
             onChange={(e) =>
@@ -563,9 +569,11 @@ function WorkshopSpace() {
           </select>
         </label>
 
-        <label className="workshop-control-pill">
+        <label className="workshop-control-pill" htmlFor={langSelectId}>
           <span className="workshop-control-label">{t("language")}</span>
           <select
+            id={langSelectId}
+            name="workshopLanguage"
             aria-label={t("language")}
             value={language}
             onChange={(e) =>
@@ -581,9 +589,11 @@ function WorkshopSpace() {
         </label>
 
         {language !== "zh" && (
-          <label className="workshop-control-pill is-latin-target">
+          <label className="workshop-control-pill is-latin-target" htmlFor={targetSelectId}>
             <span className="workshop-control-label">{writingCopy(locale).target}</span>
             <select
+              id={targetSelectId}
+              name="workshopTarget"
               aria-label={writingCopy(locale).target}
               value={String(safeIndex)}
               onChange={(event) => selectTargetByIndex(Number(event.target.value))}
@@ -691,7 +701,12 @@ function WorkshopSpace() {
               {copy.nextSample}
             </button>
           </div>
+          <label htmlFor={typingInputId} className="visually-hidden">
+            {t("typing")}
+          </label>
           <ChineseInput
+            id={typingInputId}
+            name="workshopTyping"
             enabled={language === "zh"}
             locale={locale}
             aria-label={t("typing")}
@@ -992,6 +1007,7 @@ function LanguageGameArena({
   lessonWords: Array<{ term: string; meaning: string; pinyin?: string }>;
 }) {
   const c = ARENA_LABELS[locale];
+  const recallInputId = useId();
   const pool = useMemo(
     () => mergeArenaWords(lessonWords, language, locale, 6),
     [lessonWords, language, locale],
@@ -1547,7 +1563,12 @@ function LanguageGameArena({
               </div>
             )}
           </div>
+          <label htmlFor={recallInputId} className="visually-hidden">
+            {c.typePrompt}
+          </label>
           <input
+            id={recallInputId}
+            name="arenaTypingRecall"
             aria-label={c.typePrompt}
             placeholder={c.typePrompt}
             value={typedRecall}

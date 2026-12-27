@@ -46,7 +46,6 @@ import { readMinedCards } from "./click-to-mine.js";
 import type { MinedCard } from "../../../packages/contracts/sentence-mining.js";
 import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/icons/ArrowLeft";
 import { MagnifyingGlassIcon as MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
-import { BookOpenIcon as BookOpen } from "@phosphor-icons/react/dist/icons/BookOpen";
 import { BookOpenTextIcon as BookOpenText } from "@phosphor-icons/react/dist/icons/BookOpenText";
 import { BookmarkSimpleIcon as BookmarkSimple } from "@phosphor-icons/react/dist/icons/BookmarkSimple";
 import { ChatTeardropTextIcon as ChatTeardropText } from "@phosphor-icons/react/dist/icons/ChatTeardropText";
@@ -436,6 +435,14 @@ export function Library() {
   const mineUserId = user?.id ?? "guest";
   const c = copy[locale] || copy.vi;
   const searchInputId = useId();
+  const filtersDrawerId = useId();
+  const langSelectId = useId();
+  const levelSelectId = useId();
+  const formatSelectId = useId();
+  const timeSelectId = useId();
+  const folderTagSelectId = useId();
+  const legacySearchInputId = useId();
+  const legacyLangSelectId = useId();
   const courseLang: VaultLanguage =
     activeCourseLanguage === "zh"
       ? "zh"
@@ -460,6 +467,7 @@ export function Library() {
   const [maxReadMinutes, setMaxReadMinutes] = useState<number | null>(null);
   const [selectedSkills, setSelectedSkills] = useState<VaultSkill[]>([]);
   const [showSkillsPanel, setShowSkillsPanel] = useState(false);
+  const [showFiltersDrawer, setShowFiltersDrawer] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 12;
   const [vaultRecs, setVaultRecs] = useState<VaultRecommendationsPayload | null>(null);
@@ -817,6 +825,8 @@ export function Library() {
   const isSyncedToCourse = activeLanguage === courseLang;
   const advancedFilterCount =
     (activeCategory !== "all" ? 1 : 0) +
+    (activeLevelGroup !== "all" ? 1 : 0) +
+    (activeFormat !== "all" ? 1 : 0) +
     (maxReadMinutes !== null ? 1 : 0) +
     selectedSkills.length;
   const advancedFiltersLabel =
@@ -913,63 +923,35 @@ export function Library() {
 
   return (
     <div className="smart-vault-container">
-      {/* 1. Vault Hero Header + Course Context Ribbon */}
-      <header className="vault-hero-header">
+      <header className="vault-hero-header vault-focus-header">
         <div className="vault-hero-top-row">
-          <div>
+          <div className="vault-focus-heading-copy">
             <h1 className="vault-hero-title">{t("library")}</h1>
-            <p className="vault-hero-desc">{c.heroDesc}</p>
+            <span className="vault-focus-count">{c.foundStats(totalCount)}</span>
           </div>
-          <div className="vault-course-ribbon" role="region" aria-label={locale === "vi" ? "Liên kết khóa học" : locale === "zh" ? "关联课程" : "Active Course Link"}>
-            <div className="vault-course-ribbon-actions">
+          {beginnerDisclosureActive && changeOnboardingMode && (
+            <div className="vault-focus-header-actions">
               <button
                 type="button"
-                className={`vault-ribbon-sync-btn ${isSyncedToCourse ? "is-active" : ""}`}
-                aria-pressed={isSyncedToCourse}
-                onClick={() => updateFilter(setActiveLanguage, isSyncedToCourse ? "all" : courseLang)}
+                className="vault-ribbon-sync-btn"
+                data-testid="library-unlock-all-btn"
+                onClick={() => changeOnboardingMode("standard")}
               >
-                {isSyncedToCourse
-                  ? locale === "vi"
-                    ? `Đang lọc: ${courseLang.toUpperCase()}`
-                    : locale === "zh"
-                      ? `已筛选: ${courseLang.toUpperCase()}`
-                      : `Filtered: ${courseLang.toUpperCase()}`
-                  : locale === "vi"
-                    ? `Lọc theo ${courseLang.toUpperCase()}`
-                    : locale === "zh"
-                      ? `筛选 ${courseLang.toUpperCase()}`
-                      : `Filter ${courseLang.toUpperCase()}`}
+                <span>{unlockAllFeaturesLabel(locale)}</span>
               </button>
-              <button
-                type="button"
-                className="vault-ribbon-courses-btn"
-                onClick={() => go("courses")}
-              >
-                <BookOpen size={16} weight="bold" aria-hidden="true" />
-                <span>{t("courses")}</span>
-              </button>
-              {beginnerDisclosureActive && changeOnboardingMode && (
-                <button
-                  type="button"
-                  className="vault-ribbon-sync-btn"
-                  data-testid="library-unlock-all-btn"
-                  onClick={() => changeOnboardingMode("standard")}
-                >
-                  <span>{unlockAllFeaturesLabel(locale)}</span>
-                </button>
-              )}
             </div>
-          </div>
+          )}
         </div>
       </header>
 
-      {/* 2. Streamlined Command & Pillar Filter Bar */}
-      <section className="vault-filter-panel" aria-label="Vault Filters">
+      <section className="vault-filter-panel vault-focus-toolbar" data-testid="vault-focus-toolbar" aria-label="Vault Filters">
         <div className="vault-command-bar">
           <div className="instant-search-box">
-            <MagnifyingGlass size={18} weight="bold" className="search-icon" />
+            <label htmlFor={searchInputId} className="visually-hidden">{t("search")}</label>
+            <MagnifyingGlass size={18} weight="bold" className="search-icon" aria-hidden="true" />
             <input
               id={searchInputId}
+              name="vaultSearch"
               type="search"
               aria-label={t("search")}
               placeholder={c.searchPlaceholder}
@@ -988,75 +970,126 @@ export function Library() {
             )}
           </div>
 
-          <select
-            className="vault-select-control"
-            aria-label={c.allLanguages}
-            value={activeLanguage}
-            onChange={(e) => updateFilter(setActiveLanguage, e.target.value as VaultLanguage | "all")}
-          >
-            <option value="all">{c.allLanguages}</option>
-            <option value="en">{c.langEn}</option>
-            <option value="zh">{c.langZh}</option>
-            <option value="vi">{c.langVi}</option>
-            <option value="trilingual">{c.langTrilingual}</option>
-          </select>
-
-          <select
-            className="vault-select-control"
-            aria-label={c.allLevels}
-            value={activeLevelGroup}
-            onChange={(e) =>
-              updateFilter(
-                setActiveLevelGroup,
-                e.target.value as "all" | "foundation" | "intermediate" | "advanced",
-              )
-            }
-          >
-            <option value="all">{c.allLevels}</option>
-            <option value="foundation">{c.levelFoundation}</option>
-            <option value="intermediate">{c.levelIntermediate}</option>
-            {!beginnerDisclosureActive && (
-              <option value="advanced">{c.levelAdvanced}</option>
-            )}
-          </select>
-
-          <select
-            className="vault-select-control"
-            data-testid="vault-format-filter"
-            aria-label={locale === "vi" ? "Định dạng học liệu" : locale === "zh" ? "资料格式" : "Format"}
-            value={activeFormat}
-            onChange={(e) => updateFilter(setActiveFormat, e.target.value as VaultFormat | "all")}
-          >
-            <option value="all">{locale === "vi" ? "Mọi định dạng" : locale === "zh" ? "全部格式" : "All formats"}</option>
-            {vaultFormats.map((fmt) => (
-              <option key={fmt} value={fmt}>
-                {fmt === "graded-reader"
-                  ? (locale === "vi" ? "Bài đọc phân cấp" : locale === "zh" ? "分级阅读" : "Graded Reader")
-                  : fmt === "reference"
-                    ? (locale === "vi" ? "Tra cứu ngữ pháp" : locale === "zh" ? "语法参考" : "Reference")
-                    : fmt === "exam-prep"
-                      ? (locale === "vi" ? "Luyện đề" : locale === "zh" ? "考级练习" : "Exam Prep")
-                      : (locale === "vi" ? "Hướng dẫn học" : locale === "zh" ? "学习指南" : "Study Guide")}
-              </option>
-            ))}
-          </select>
-
-          <div className="search-stats-pill">
-            <span>{c.foundStats(totalCount)}</span>
+          <div className="vault-primary-switcher" data-testid="vault-primary-switcher" role="group" aria-label={c.allLanguages}>
+            <label htmlFor={langSelectId} className="visually-hidden">{c.allLanguages}</label>
+            <select
+              id={langSelectId}
+              name="vaultLanguage"
+              className="vault-select-control vault-primary-lang-select"
+              aria-label={c.allLanguages}
+              value={activeLanguage}
+              onChange={(e) => updateFilter(setActiveLanguage, e.target.value as VaultLanguage | "all")}
+            >
+              <option value="all">{c.allLanguages}</option>
+              <option value="en">{c.langEn}</option>
+              <option value="zh">{c.langZh}</option>
+              <option value="vi">{c.langVi}</option>
+              <option value="trilingual">{c.langTrilingual}</option>
+            </select>
+            <button
+              type="button"
+              className={`vault-ribbon-sync-btn ${isSyncedToCourse ? "is-active" : ""}`}
+              aria-pressed={isSyncedToCourse}
+              onClick={() => updateFilter(setActiveLanguage, isSyncedToCourse ? "all" : courseLang)}
+            >
+              {courseLang.toUpperCase()}
+            </button>
           </div>
-        </div>
 
-        <details className="vault-more-filters" data-testid="vault-advanced-filters">
-          <summary className="vault-more-filters-summary">
+          <button
+            type="button"
+            className={`vault-filters-toggle-btn ${showFiltersDrawer || advancedFilterCount > 0 ? "is-active" : ""}`}
+            data-testid="vault-filters-toggle"
+            aria-expanded={showFiltersDrawer}
+            aria-controls={filtersDrawerId}
+            onClick={() => setShowFiltersDrawer((v) => !v)}
+          >
             <span>{advancedFiltersLabel}</span>
             {advancedFilterCount > 0 && (
               <span className="vault-skill-count-badge">{advancedFilterCount}</span>
             )}
-          </summary>
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 12 12"
+              fill="none"
+              aria-hidden="true"
+              className={`vault-toggle-chevron ${showFiltersDrawer ? "is-open" : ""}`}
+            >
+              <path
+                d="M3 4.5L6 7.5L9 4.5"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
 
+        <div
+          id={filtersDrawerId}
+          className={`vault-more-filters-drawer ${showFiltersDrawer ? "is-open" : ""}`}
+          data-testid="vault-advanced-filters"
+          data-state={showFiltersDrawer ? "open" : "closed"}
+          hidden={!showFiltersDrawer}
+        >
           <div className="vault-more-filters-body">
             <div className="vault-more-filters-row">
+              <label htmlFor={levelSelectId} className="visually-hidden">{c.allLevels}</label>
               <select
+                id={levelSelectId}
+                name="vaultLevel"
+                className="vault-select-control"
+                aria-label={c.allLevels}
+                value={activeLevelGroup}
+                onChange={(e) =>
+                  updateFilter(
+                    setActiveLevelGroup,
+                    e.target.value as "all" | "foundation" | "intermediate" | "advanced",
+                  )
+                }
+              >
+                <option value="all">{c.allLevels}</option>
+                <option value="foundation">{c.levelFoundation}</option>
+                <option value="intermediate">{c.levelIntermediate}</option>
+                {!beginnerDisclosureActive && (
+                  <option value="advanced">{c.levelAdvanced}</option>
+                )}
+              </select>
+
+              <label htmlFor={formatSelectId} className="visually-hidden">
+                {locale === "vi" ? "Định dạng học liệu" : locale === "zh" ? "资料格式" : "Format"}
+              </label>
+              <select
+                id={formatSelectId}
+                name="vaultFormat"
+                className="vault-select-control"
+                data-testid="vault-format-filter"
+                aria-label={locale === "vi" ? "Định dạng học liệu" : locale === "zh" ? "资料格式" : "Format"}
+                value={activeFormat}
+                onChange={(e) => updateFilter(setActiveFormat, e.target.value as VaultFormat | "all")}
+              >
+                <option value="all">{locale === "vi" ? "Mọi định dạng" : locale === "zh" ? "全部格式" : "All formats"}</option>
+                {vaultFormats.map((fmt) => (
+                  <option key={fmt} value={fmt}>
+                    {fmt === "graded-reader"
+                      ? (locale === "vi" ? "Bài đọc phân cấp" : locale === "zh" ? "分级阅读" : "Graded Reader")
+                      : fmt === "reference"
+                        ? (locale === "vi" ? "Tra cứu ngữ pháp" : locale === "zh" ? "语法参考" : "Reference")
+                        : fmt === "exam-prep"
+                          ? (locale === "vi" ? "Luyện đề" : locale === "zh" ? "考级练习" : "Exam Prep")
+                          : (locale === "vi" ? "Hướng dẫn học" : locale === "zh" ? "学习指南" : "Study Guide")}
+                  </option>
+                ))}
+              </select>
+
+              <label htmlFor={timeSelectId} className="visually-hidden">
+                {locale === "vi" ? "Thời lượng đọc" : locale === "zh" ? "阅读时长" : "Read time"}
+              </label>
+              <select
+                id={timeSelectId}
+                name="vaultMaxReadMinutes"
                 className="vault-select-control"
                 data-testid="vault-time-filter"
                 aria-label={locale === "vi" ? "Thời lượng đọc" : locale === "zh" ? "阅读时长" : "Read time"}
@@ -1085,12 +1118,7 @@ export function Library() {
                   viewBox="0 0 12 12"
                   fill="none"
                   aria-hidden="true"
-                  style={{
-                    flexShrink: 0,
-                    opacity: 0.92,
-                    transform: showSkillsPanel ? "rotate(180deg)" : "none",
-                    transition: "transform 160ms ease",
-                  }}
+                  className={`vault-toggle-chevron ${showSkillsPanel ? "is-open" : ""}`}
                 >
                   <path
                     d="M3 4.5L6 7.5L9 4.5"
@@ -1141,7 +1169,6 @@ export function Library() {
                 type="button"
                 role="tab"
                 aria-selected={activeCategory === "all"}
-                style={{ flexShrink: 0, width: "max-content", maxWidth: "none" }}
                 className={`pillar-tab-btn ${activeCategory === "all" ? "active" : ""}`}
                 onClick={() => updateFilter(setActiveCategory, "all")}
               >
@@ -1161,9 +1188,6 @@ export function Library() {
                     className={`pillar-tab-btn ${isSelected ? "active" : ""}`}
                     style={
                       {
-                        flexShrink: 0,
-                        width: "max-content",
-                        maxWidth: "none",
                         "--pillar-accent": p.color,
                         "--pillar-light-accent": p.lightColor,
                         "--pillar-bg": p.badgeBg,
@@ -1200,9 +1224,8 @@ export function Library() {
               </div>
             )}
           </div>
-        </details>
+        </div>
 
-        {/* Active Filters Summary & 1-Click Reset */}
         {hasActiveFilters && (
           <div className="vault-active-filters" role="region" aria-label={locale === "vi" ? "Bộ lọc đang bật" : locale === "zh" ? "当前筛选条件" : "Active filters"}>
             <div className="vault-active-chips">
@@ -1239,6 +1262,26 @@ export function Library() {
                         ? c.levelIntermediate
                         : c.levelAdvanced}
                   </span>
+                  <X size={12} weight="bold" />
+                </button>
+              )}
+              {activeFormat !== "all" && (
+                <button
+                  type="button"
+                  className="vault-filter-chip"
+                  onClick={() => updateFilter(setActiveFormat, "all")}
+                >
+                  <span>{formatLabel(activeFormat)}</span>
+                  <X size={12} weight="bold" />
+                </button>
+              )}
+              {maxReadMinutes !== null && (
+                <button
+                  type="button"
+                  className="vault-filter-chip"
+                  onClick={() => updateFilter(setMaxReadMinutes, null)}
+                >
+                  <span>{`<= ${maxReadMinutes}m`}</span>
                   <X size={12} weight="bold" />
                 </button>
               )}
@@ -1332,86 +1375,26 @@ export function Library() {
           ))}
         </div>
       )}
-      {/* Guided Discovery Shelves (Continue Reading, Recommended for Level, Guided Packs) */}
-      {vaultRecs && !hasActiveFilters && page === 1 && (
-        <section className="vault-shelves-stack" aria-label={locale === "vi" ? "Kệ khám phá thông minh" : locale === "zh" ? "智能引导书架" : "Guided Discovery Shelves"}>
-          {vaultRecs.continueReading.length > 0 && (
-            <div className="vault-shelf-block vault-resume-strip" data-testid="vault-shelf-continue">
-              {vaultRecs.continueReading.slice(0, 2).map(({ resource, progress }) => (
-                <button
-                  key={resource.id}
-                  type="button"
-                  className="card vault-resume-bar"
-                  onClick={() => void openDetail(resource)}
-                >
-                  <span className="vault-resume-label">
-                    {locale === "vi" ? "Đọc tiếp từ chỗ dừng" : locale === "zh" ? "继续上次阅读" : "Continue reading"}
-                  </span>
-                  <strong className="vault-resume-title">
-                    {formatVaultCardTitleCase(
-                      formatVaultDisplayTitle(resource, TOPIC_PILLAR_BY_ID.get(resource.category), locale),
-                    )}
-                  </strong>
-                  <span className="badge vault-resume-pct">{progress.percent}%</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {vaultRecs.recommendedForLevel.length > 0 && (
-            <div className="vault-shelf-block" data-testid="vault-shelf-recommended">
-              <div className="vault-shelf-head">
-                <strong>
-                  {locale === "vi"
-                    ? `Đề xuất cho trình độ ${vaultRecs.learnerLevelBand}`
-                    : locale === "zh"
-                      ? `匹配 ${vaultRecs.learnerLevelBand} 推荐精读`
-                      : `Recommended for ${vaultRecs.learnerLevelBand}`}
-                </strong>
-              </div>
-              <div className="vault-shelf-row vault-shelf-recommended-grid">
-                {vaultRecs.recommendedForLevel.slice(0, 3).map((rec) => (
-                  <button
-                    key={rec.id}
-                    type="button"
-                    className="card vault-shelf-card"
-                    onClick={() => void openDetail(rec)}
-                  >
-                    <span className="muted" style={{ fontSize: "0.78rem" }}>{rec.level} · ~{estimateVaultReadMinutes(rec)}m</span>
-                    <strong>
-                      {formatVaultCardTitleCase(
-                        formatVaultDisplayTitle(rec, TOPIC_PILLAR_BY_ID.get(rec.category), locale),
-                      )}
-                    </strong>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {vaultRecs.continueReading.length === 0 && vaultRecs.readingPacks.length > 0 && (
-            <div className="vault-shelf-block" data-testid="vault-shelf-packs">
-              <div className="vault-shelf-head">
-                <strong>{locale === "vi" ? "Gói đọc theo lộ trình" : locale === "zh" ? "结构化主题读本包" : "Guided reading packs"}</strong>
-              </div>
-              <div className="vault-shelf-row">
-                {vaultRecs.readingPacks.slice(0, 3).map((pack) => (
-                  <button
-                    key={pack.id}
-                    type="button"
-                    className="card vault-pack-card"
-                    onClick={() => {
-                      const firstDoc = pack.items[0];
-                      if (firstDoc) void openDetail(firstDoc);
-                    }}
-                  >
-                    <span className="muted" style={{ fontSize: "0.78rem" }}>{pack.itemCount} · ~{pack.totalMinutes}m</span>
-                    <strong>{stripLeadingDecorativeSymbols(pack.title)}</strong>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+      {vaultRecs && vaultRecs.continueReading.length > 0 && !hasActiveFilters && page === 1 && (
+        <section className="vault-resume-strip" data-testid="vault-shelf-continue" aria-label={locale === "vi" ? "Đọc tiếp" : locale === "zh" ? "继续阅读" : "Continue reading"}>
+          {vaultRecs.continueReading.slice(0, 1).map(({ resource, progress }) => (
+            <button
+              key={resource.id}
+              type="button"
+              className="vault-resume-bar"
+              onClick={() => void openDetail(resource)}
+            >
+              <span className="vault-resume-label">
+                {locale === "vi" ? "Đọc tiếp" : locale === "zh" ? "继续阅读" : "Continue reading"}
+              </span>
+              <strong className="vault-resume-title">
+                {formatVaultCardTitleCase(
+                  formatVaultDisplayTitle(resource, TOPIC_PILLAR_BY_ID.get(resource.category), locale),
+                )}
+              </strong>
+              <span className="badge vault-resume-pct">{progress.percent}%</span>
+            </button>
+          ))}
         </section>
       )}
 
@@ -1422,14 +1405,10 @@ export function Library() {
 
           return (
             <article className="card vault-resource-card" key={r.id}>
-              <div
-                className="vault-card-badges"
-                style={{ alignItems: "center", justifyContent: "space-between", gap: "8px" }}
-              >
+              <div className="vault-card-badges">
                 <span className="vault-format-tag">{formatLabel(docFormat)}</span>
                 <span
-                  className="muted"
-                  style={{ fontSize: "0.78rem", whiteSpace: "nowrap" }}
+                  className="vault-card-meta-inline muted"
                   title={locale === "vi" ? "Trình độ và thời gian đọc ước tính" : locale === "zh" ? "难度与预计阅读时长" : "Level and estimated reading time"}
                 >
                   {r.level} · {docProgress > 0 ? `${docProgress}% · ~${estMinutes}m` : `~${estMinutes}m`}
@@ -1439,7 +1418,6 @@ export function Library() {
               <h3 className="vault-card-title">{displayTitle}</h3>
               <p className="vault-card-excerpt">{displayExcerpt}</p>
 
-              {/* Action Buttons */}
               <div className="vault-card-actions">
                 <button
                   type="button"
@@ -1619,8 +1597,11 @@ export function Library() {
                       className={`icon-select-control vault-reader-tag-select ${folderTags[detailData.id] ? "is-active" : ""}`}
                       title={folderTags[detailData.id] ? `${folderTagLabel}: ${folderTags[detailData.id]}` : folderTagLabel}
                     >
+                      <label htmlFor={folderTagSelectId} className="visually-hidden">{folderTagLabel}</label>
                       <FolderOpen size={18} weight="bold" aria-hidden="true" />
                       <select
+                        id={folderTagSelectId}
+                        name="vaultFolderTag"
                         aria-label={folderTagLabel}
                         title={folderTags[detailData.id] ? `${folderTagLabel}: ${folderTags[detailData.id]}` : folderTagLabel}
                         value={folderTags[detailData.id] ?? ""}
@@ -1774,12 +1755,18 @@ export function Library() {
           void fetchVault();
         }}
       >
+        <label htmlFor={legacySearchInputId} className="visually-hidden">{t("search")}</label>
         <input
+          id={legacySearchInputId}
+          name="vaultLegacySearch"
           aria-label={t("search")}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
+        <label htmlFor={legacyLangSelectId} className="visually-hidden">{t("language")}</label>
         <select
+          id={legacyLangSelectId}
+          name="vaultLegacyLanguage"
           aria-label={t("language")}
           value={activeLanguage}
           onChange={(e) =>

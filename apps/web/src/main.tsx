@@ -144,6 +144,12 @@ import {
   clearAccountPresentationCache,
 } from "./presentation.js";
 import { CinematicScene, SpatialWorld } from "./deferred-scenes.js";
+import type {
+  CinematicEarthController,
+  EarthBeaconCountry,
+  HoveredBeaconOverlay,
+} from "./cinematic-scene.js";
+import { LightPullCord } from "./shell/LightPullCord.js";
 import { Auth, AuthShowcase, AuthThemeToggle, GUEST_LANDING_ROUTE } from "./auth-form.js";
 import {
   NOTEBOOK_VISIT_STORAGE_KEY,
@@ -388,6 +394,17 @@ function toCanonicalHashRoute(route: string): string {
   if (route === "mock-exams") return "exams";
   if (route.startsWith("mock-exams/")) {
     return `exams/${route.slice("mock-exams/".length)}`;
+  }
+  return route;
+}
+
+export function resolveAuthenticatedRoute(
+  route: string,
+  isAuthenticated: boolean,
+): string {
+  const head = route.split("/").filter(Boolean)[0] || "home";
+  if (isAuthenticated && (head === "login" || head === "signup")) {
+    return "home";
   }
   return route;
 }
@@ -752,16 +769,31 @@ function App() {
     [revision, setRevision] = useState(0),
     [error, setError] = useState<DisplayError>(""),
     [streakDays, setStreakDays] = useState(0);
-  const routeSegments = path.split("/").filter(Boolean);
+  const effectivePath = resolveAuthenticatedRoute(path, Boolean(user));
+  const routeSegments = effectivePath.split("/").filter(Boolean);
   const page = routeSegments[0] || "home";
   const routeId = routeSegments[1];
+  const earthControllerRef = useRef<CinematicEarthController | null>(null);
+  const [hoveredBeacon, setHoveredBeacon] = useState<HoveredBeaconOverlay | null>(null);
   const [authRegisterMode, setAuthRegisterMode] = useState(
     () => page === "signup",
   );
+  const [authInputFocused, setAuthInputFocused] = useState(false);
   useEffect(() => {
     if (page === "signup") setAuthRegisterMode(true);
     else if (page === "login") setAuthRegisterMode(false);
   }, [page]);
+  useEffect(() => {
+    if (!user) return;
+    const rawHead = path.split("/").filter(Boolean)[0] || "home";
+    if (rawHead === "login" || rawHead === "signup") {
+      routeRef.current = "home";
+      setPath("home");
+      if (typeof location !== "undefined" && typeof history !== "undefined") {
+        history.replaceState(null, "", `${location.pathname}${location.search}#home`);
+      }
+    }
+  }, [user, path]);
   const [themeMode, setThemeMode] = useState<ThemeMode>(readActiveTheme);
   const [themePreset, setThemePreset] = useState<ThemePreset>(readActiveThemePreset);
   const [presentationMode, setPresentationMode] = useState<PresentationMode>(
@@ -1014,7 +1046,10 @@ function App() {
   const go = useCallback((next: string) => {
     const normalizedInput = next.startsWith("#") ? next.slice(1) : next;
     const [cleanRoute, sectionAnchor] = normalizedInput.split("#");
-    const targetRoute = normalizeHashRoute(cleanRoute || "home");
+    const targetRoute = resolveAuthenticatedRoute(
+      normalizeHashRoute(cleanRoute || "home"),
+      Boolean(account.current),
+    );
     const publicRoute = toCanonicalHashRoute(targetRoute);
     const canonicalHash = sectionAnchor ? `${publicRoute}#${sectionAnchor}` : publicRoute;
     if (typeof window !== "undefined" && window.innerWidth < 820) {
@@ -1134,7 +1169,15 @@ function App() {
       }
       normalizeLegacyExamsHash(rawNext);
       const [next, sectionAnchor] = rawNext.split("#");
-      const targetRoute = normalizeHashRoute(next || "home");
+      const rawTargetRoute = normalizeHashRoute(next || "home");
+      const targetRoute = resolveAuthenticatedRoute(rawTargetRoute, Boolean(account.current));
+      if (targetRoute !== rawTargetRoute && typeof history !== "undefined") {
+        history.replaceState(
+          null,
+          "",
+          `${location.pathname}${location.search}#${toCanonicalHashRoute(targetRoute)}`,
+        );
+      }
       setError("");
       if (targetRoute === routeRef.current && !sectionAnchor) return;
       if (examModeRef.current) {
@@ -1608,7 +1651,54 @@ function App() {
     !isAuthPage &&
     !isGuestShellActive &&
     presentationMode === "cinematic" &&
-    (!user || page === "home" || page === "dashboard");
+    Boolean(user) &&
+    (page === "home" || page === "dashboard");
+  const isCanonicalAuthView = !user && !isLegalPage && !isGuestShellActive && !showSpatialWorld;
+  const workspaceSceneVariant =
+    page === "courses" && routeId
+      ? "course"
+      : page === "courses"
+        ? "catalog"
+        : "home";
+  const focusEarthCountry: EarthBeaconCountry =
+    activeCourseLanguage === "zh" || activeCourseLanguage === "vi"
+      ? activeCourseLanguage
+      : "en";
+  const effectiveAuthRegister =
+    page === "signup" ? true : page === "login" ? false : authRegisterMode;
+  const cinematicAuthMode = isCanonicalAuthView
+    ? effectiveAuthRegister
+      ? "signup"
+      : "login"
+    : "";
+  const persistentEarthNode =
+    presentationMode === "cinematic" ? (
+      isCanonicalAuthView ? (
+        <CinematicScene
+          key="persistent-cinematic-earth"
+          variant="auth"
+          interactive
+          hidden={isLegalPage || page === "admin"}
+          focusCountry={focusEarthCountry}
+          authMode={cinematicAuthMode}
+          authInputFocused={authInputFocused}
+          controllerRef={earthControllerRef}
+        />
+      ) : (
+        <CinematicScene
+          key="persistent-cinematic-earth"
+          variant={showSpatialWorld ? "spatial-home" : workspaceSceneVariant}
+          interactive={showSpatialWorld || (!examMode && !studyFocus)}
+          staticMode={!showSpatialWorld && (examMode || studyFocus)}
+          hidden={isLegalPage || page === "admin"}
+          focusCountry={focusEarthCountry}
+          authMode=""
+          authInputFocused={false}
+          controllerRef={earthControllerRef}
+          onBeaconHover={showSpatialWorld ? setHoveredBeacon : undefined}
+        />
+      )
+    ) : null;
   const finalizeClientSessionPurge = (activeUserId: string) => {
     if (account.current?.id !== activeUserId) return false;
     window.dispatchEvent(new Event("polyglot.account-leaving"));
@@ -1658,55 +1748,61 @@ function App() {
   };
   if (!user && isLegalPage) {
     return (
-      <AppContext.Provider value={appContextValue}>
-        <AppErrorBoundary locale={locale} resetKey={page} label={`legal:${page}`}>
-          <main id="main-content" tabIndex={-1}>
-            <Suspense fallback={<AppLoader variant="route" label={t("loading")} />}>
-              <LegalPages page={page as LegalPageId} locale={locale} />
-            </Suspense>
-          </main>
-        </AppErrorBoundary>
-      </AppContext.Provider>
+      <>
+        {persistentEarthNode}
+        <AppContext.Provider value={appContextValue}>
+          <AppErrorBoundary locale={locale} resetKey={page} label={`legal:${page}`}>
+            <main id="main-content" tabIndex={-1}>
+              <Suspense fallback={<AppLoader variant="route" label={t("loading")} />}>
+                <LegalPages page={page as LegalPageId} locale={locale} />
+              </Suspense>
+            </main>
+          </AppErrorBoundary>
+        </AppContext.Provider>
+      </>
     );
   }
   if (showSpatialWorld) {
     return (
-      <AppContext.Provider value={appContextValue}>
-        <AppErrorBoundary locale={locale} label="spatial-world">
-          <SpatialWorld
-            locale={locale}
-            changeLocale={changeLocale}
-            themeMode={themeMode}
-            changeTheme={stableChangeTheme}
-            presentationMode={presentationMode}
-            changePresentationMode={changePresentationMode}
-            pendingPreferences={pendingPreferences}
-            streakDays={streakDays}
-            user={user ?? undefined}
-            onNavigate={user ? go : undefined}
-            onLogout={user ? handleLogout : undefined}
-            onUser={handleAuthenticatedUser}
-          />
-          {!user && (
-            <Suspense fallback={null}>
-              <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
-            </Suspense>
-          )}
-          <ToastViewport locale={locale} />
-          <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
-        </AppErrorBoundary>
-      </AppContext.Provider>
+      <>
+        {persistentEarthNode}
+        <AppContext.Provider value={appContextValue}>
+          <AppErrorBoundary locale={locale} label="spatial-world">
+            <SpatialWorld
+              locale={locale}
+              changeLocale={changeLocale}
+              themeMode={themeMode}
+              changeTheme={stableChangeTheme}
+              presentationMode={presentationMode}
+              changePresentationMode={changePresentationMode}
+              pendingPreferences={pendingPreferences}
+              streakDays={streakDays}
+              user={user ?? undefined}
+              onNavigate={user ? go : undefined}
+              onLogout={user ? handleLogout : undefined}
+              onOpenAuth={() => openAuthRoute("login")}
+              onUser={handleAuthenticatedUser}
+              earthControllerRef={earthControllerRef}
+              hoveredBeacon={hoveredBeacon}
+            />
+            {!user && (
+              <Suspense fallback={null}>
+                <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+              </Suspense>
+            )}
+            <ToastViewport locale={locale} />
+            <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
+          </AppErrorBoundary>
+        </AppContext.Provider>
+      </>
     );
   }
   if (!user && !isGuestShellActive) {
-    const effectiveAuthRegister =
-      page === "signup" ? true : page === "login" ? false : authRegisterMode;
     const bookSpreadLayout = resolveBookSpreadLayout(effectiveAuthRegister);
     return (
-      <div className="auth-layout" data-auth-mode={presentationMode}>
-        {presentationMode === "cinematic" && (
-          <CinematicScene variant="auth" interactive />
-        )}
+      <>
+        {persistentEarthNode}
+        <div className="auth-layout" data-auth-mode={presentationMode}>
         {presentationMode !== "cinematic" && (
           <HangingBookLamp
             themeMode={themeMode}
@@ -1723,12 +1819,29 @@ function App() {
         </a>
         <div className="auth-panel-controls header-controls">
           {localePicker}
-          <AuthThemeToggle
-            locale={locale}
-            mode={themeMode}
-            onChange={stableChangeTheme}
-            disabled={pendingPreferences > 0}
-          />
+          {presentationMode === "cinematic" ? (
+            <div className="theme-picker-cord-wrap">
+              <AuthThemeToggle
+                locale={locale}
+                mode={themeMode}
+                onChange={stableChangeTheme}
+                disabled={pendingPreferences > 0}
+              />
+              <LightPullCord
+                locale={locale}
+                themeMode={themeMode}
+                onChangeTheme={stableChangeTheme}
+                disabled={pendingPreferences > 0}
+              />
+            </div>
+          ) : (
+            <AuthThemeToggle
+              locale={locale}
+              mode={themeMode}
+              onChange={stableChangeTheme}
+              disabled={pendingPreferences > 0}
+            />
+          )}
           <PresentationPicker
             locale={locale}
             mode={presentationMode}
@@ -1761,18 +1874,25 @@ function App() {
           data-auth-spread={presentationMode}
           data-book-form-side={bookSpreadLayout.formSide}
         >
-          <AuthShowcase
-            locale={locale}
-            presentationMode={presentationMode}
-            isRegister={effectiveAuthRegister}
-            onTryGuest={enterGuestMode}
-          />
+          {presentationMode !== "cinematic" && (
+            <AuthShowcase
+              locale={locale}
+              presentationMode={presentationMode}
+              isRegister={effectiveAuthRegister}
+              onTryGuest={enterGuestMode}
+              showGlassChip={false}
+            />
+          )}
           <main id="main-content" tabIndex={-1} className="auth-panel">
             <div className="auth-cinematic-brand">
               <a className="wordmark" href="#login">
                 polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
               </a>
-              <p className="auth-cinematic-tagline">{t("welcome")}</p>
+              {presentationMode === "cinematic" ? (
+                <h1 className="auth-cinematic-tagline">{t("welcome")}</h1>
+              ) : (
+                <p className="auth-cinematic-tagline">{t("welcome")}</p>
+              )}
             </div>
             <NetworkStatusBanner
               locale={locale}
@@ -1783,16 +1903,18 @@ function App() {
               locale={locale}
               initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
               presentationMode={presentationMode}
+              onTryGuest={enterGuestMode}
+              onInputFocusChange={setAuthInputFocused}
               onModeChange={(isReg) => {
                 setAuthRegisterMode(isReg);
                 if (isAuthPage) go(isReg ? "signup" : "login");
               }}
               onUser={(u) => {
+                setAuthInputFocused(false);
                 setAuthRegisterMode(false);
                 handleAuthenticatedUser(u);
               }}
             />
-            <small className="auth-cinematic-motto">ENGLISH · 中文 · TIẾNG VIỆT</small>
           </main>
         </div>
         <Suspense fallback={null}>
@@ -1801,29 +1923,53 @@ function App() {
         <ToastViewport locale={locale} />
         <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
       </div>
+      </>
     );
   }
   const isGuest = !user;
   const shellUser = user ?? guestContextUser;
   const notFound = (
-    <section className="card">
-      <h2>
-        {locale === "vi"
-          ? "Không tìm thấy trang"
-          : locale === "zh"
-            ? "未找到页面"
-            : "Page not found"}
-      </h2>
-      <p>
-        {locale === "vi"
-          ? "Liên kết này không tồn tại hoặc thiếu mã nội dung."
-          : locale === "zh"
-            ? "该页面链接无效或缺少资源标识。"
-            : "This route does not exist or is missing a required resource ID."}
-      </p>
-      <button type="button" className="primary" onClick={() => go("home")}>
-        {t("home")}
-      </button>
+    <section className="not-found-stage" data-testid="route-not-found-stage">
+      <div className="card not-found-card" data-testid="route-not-found-card" role="status">
+        <div className="not-found-badge" aria-hidden="true">
+          <AppIcon name="compass" size={18} strokeWidth={2} />
+          <span>404</span>
+        </div>
+        <h1>
+          {locale === "vi"
+            ? "Không tìm thấy trang"
+            : locale === "zh"
+              ? "未找到页面"
+              : "Page not found"}
+        </h1>
+        <p className="not-found-desc">
+          {locale === "vi"
+            ? "Liên kết này không tồn tại hoặc đã được thay đổi. Bạn có thể quay về trang chính hoặc khám phá danh sách khóa học."
+            : locale === "zh"
+              ? "该页面链接不存在或已变更。您可以返回首页或继续浏览全部课程。"
+              : "This page does not exist or may have moved. Head back home or explore available courses."}
+        </p>
+        <div className="not-found-actions">
+          <button
+            type="button"
+            className="primary"
+            data-testid="not-found-home-btn"
+            onClick={() => go("home")}
+          >
+            <AppIcon name="home" size={16} strokeWidth={2} aria-hidden="true" />
+            <span>{t("home")}</span>
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            data-testid="not-found-courses-btn"
+            onClick={() => go("courses")}
+          >
+            <AppIcon name="graduation-cap" size={16} strokeWidth={2} aria-hidden="true" />
+            <span>{t("courses")}</span>
+          </button>
+        </div>
+      </div>
     </section>
   );
   let content: React.ReactNode;
@@ -1953,35 +2099,21 @@ function App() {
     page === "mock-attempt";
 
   return (
-    <AppContext.Provider value={appContextValue}>
-      <div
-        className={["app-shell", examMode ? "exam-focus" : "", studyFocus && !examMode ? "study-focus" : ""].filter(Boolean).join(" ")}
-        data-sidebar={isSidebarOpen ? "open" : "closed"}
-        data-study-surface={isStudySurface ? "active" : undefined}
-      >
-        <a
-          href="#main-content"
-          className="visually-hidden skip-link"
-          onClick={handleSkipToMain}
+    <>
+      {persistentEarthNode}
+      <AppContext.Provider value={appContextValue}>
+        <div
+          className={["app-shell", examMode ? "exam-focus" : "", studyFocus && !examMode ? "study-focus" : ""].filter(Boolean).join(" ")}
+          data-sidebar={isSidebarOpen ? "open" : "closed"}
+          data-study-surface={isStudySurface ? "active" : undefined}
         >
-          {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
-        </a>
-        {presentationMode === "cinematic" &&
-          !examMode &&
-          !studyFocus &&
-          page !== "admin" && (
-            <CinematicScene
-              interactive={!examMode && !studyFocus}
-              staticMode={examMode || studyFocus}
-              variant={
-                page === "courses" && routeId
-                  ? "course"
-                  : page === "courses"
-                    ? "catalog"
-                    : "home"
-              }
-            />
-          )}
+          <a
+            href="#main-content"
+            className="visually-hidden skip-link"
+            onClick={handleSkipToMain}
+          >
+            {locale === "vi" ? "Bỏ qua đến nội dung chính" : locale === "zh" ? "跳至主要内容" : "Skip to main content"}
+          </a>
         {isSidebarOpen && presentationMode !== "cinematic" && (
           <div
             className="sidebar-backdrop"
@@ -2105,6 +2237,8 @@ function App() {
             }
             learningSelectSlot={
               <select
+                id="learning-language-select"
+                name="learningLanguage"
                 data-testid="learning-language-select"
                 aria-label={
                   locale === "vi"
@@ -2260,7 +2394,8 @@ function App() {
           <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
         )}
       </div>
-    </AppContext.Provider>
+      </AppContext.Provider>
+    </>
   );
 }
 const rootElement = typeof document !== "undefined" ? document.getElementById("root") : null;

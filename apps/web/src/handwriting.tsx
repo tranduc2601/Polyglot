@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import HanziWriter, {
   type CharacterJson,
   type RenderTargetInitFunction,
@@ -309,6 +309,8 @@ export function Handwriting({
   practiceScope?: string;
 }) {
   const copy = labels[locale];
+  const charInputId = useId();
+  const guidedInputId = useId();
   const [data, setData] = useState<CharacterJson | null>(null);
   const [state, setState] = useState<State>("loading");
   const [feedback, setFeedback] = useState<Feedback>("ready");
@@ -647,9 +649,11 @@ export function Handwriting({
               loadCharacter();
             }}
           >
-            <label>
+            <label htmlFor={charInputId}>
               {copy.character}
               <input
+                id={charInputId}
+                name="hanziCharacter"
                 aria-label={copy.character}
                 placeholder="书"
                 value={candidate}
@@ -807,8 +811,10 @@ export function Handwriting({
           </>
         )}
       </div>
-      <label className="hanzi-guided">
+      <label className="hanzi-guided" htmlFor={guidedInputId}>
         <input
+          id={guidedInputId}
+          name="hanziGuidedOutline"
           type="checkbox"
           checked={guided}
           onChange={(event) => {

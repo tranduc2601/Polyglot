@@ -24,7 +24,7 @@
 }
 
 :is(
-  button,
+  button:not(.light-pull-cord-btn),
   a,
   [role="button"],
   [role="tab"],
@@ -39,7 +39,7 @@
 }
 
 :root[data-theme="dark"] :is(
-  button,
+  button:not(.light-pull-cord-btn),
   a,
   [role="button"],
   [role="tab"]
@@ -48,7 +48,7 @@
 }
 
 :is(
-  button,
+  button:not(.light-pull-cord-btn),
   a,
   input,
   select,

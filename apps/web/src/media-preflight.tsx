@@ -347,7 +347,11 @@ export const MediaPreflight = forwardRef<
   const { user, locale } = useApp(),
     copy = words[locale],
     heading = useId(),
-    warningHeading = useId();
+    warningHeading = useId(),
+    listenInputId = useId(),
+    receiveInputId = useId(),
+    recordKindId = useId(),
+    rememberInputId = useId();
   const [capture, setCapture] = useState(initial),
     [available, setAvailable] = useState<boolean | null>(null),
     [savedRevision, setSavedRevision] = useState(0),
@@ -1023,15 +1027,15 @@ export const MediaPreflight = forwardRef<
           {capture.microphone ? <Microphone aria-hidden size={20} /> : <MicrophoneSlash aria-hidden size={20} />}
           <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Mic" : locale === "zh" ? "麦克" : "Mic"}</span>
         </button>
-        <label className="practice-media-toggle" title={copy.listen}>
-          <input type="checkbox" aria-label={copy.listen} checked={receive.audio}
+        <label className="practice-media-toggle" htmlFor={listenInputId} title={copy.listen}>
+          <input id={listenInputId} name="mediaListenAudio" type="checkbox" aria-label={copy.listen} checked={receive.audio}
             disabled={available !== true || busy}
             onChange={(e) => void changeReceive({ ...receive, audio: e.target.checked })} />
           <Headphones aria-hidden size={20} />
           <span className="media-btn-caption" aria-hidden="true">{locale === "vi" ? "Nghe" : locale === "zh" ? "听声" : "Audio"}</span>
         </label>
-        <label className="practice-media-toggle" title={copy.receive}>
-          <input type="checkbox" aria-label={copy.receive} checked={receive.video}
+        <label className="practice-media-toggle" htmlFor={receiveInputId} title={copy.receive}>
+          <input id={receiveInputId} name="mediaReceiveVideo" type="checkbox" aria-label={copy.receive} checked={receive.video}
             disabled={available !== true || busy}
             onChange={(e) => void changeReceive({ ...receive, video: e.target.checked })} />
           <MonitorPlay aria-hidden size={20} />
@@ -1165,9 +1169,11 @@ export const MediaPreflight = forwardRef<
           </>
         ) : (
           <div className="action-row">
-            <label>
+            <label htmlFor={recordKindId}>
               {copy.request}
               <select
+                id={recordKindId}
+                name="recordingKind"
                 aria-label={copy.request}
                 value={kind}
                 onChange={(e) => setKind(e.target.value as "audio" | "video")}
@@ -1317,8 +1323,10 @@ export const MediaPreflight = forwardRef<
               {copy.cancel}
             </button>
           </div>
-          <label className="practice-media-remember">
+          <label className="practice-media-remember" htmlFor={rememberInputId}>
             <input
+              id={rememberInputId}
+              name="mediaRememberWarning"
               type="checkbox"
               checked={remember}
               disabled={warningBusy}

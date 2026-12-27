@@ -7,16 +7,24 @@ import {
   Color,
   PerspectiveCamera,
   Points,
+  Raycaster,
   Scene,
+  Vector2,
   WebGLRenderer,
 } from "three";
 import { createSceneLoop } from "./scene-loop.js";
 import { disposeScene } from "./dispose-scene.js";
 import { detectWebGLSupport } from "./presentation.js";
 import { createStarTexture, createStarMaterial, STAR_COLORS } from "./scene-particles.js";
-import { createCinematicEarth, type CinematicEarthVariant } from "./cinematic-earth.js";
+import {
+  createCinematicEarth,
+  type CinematicAuthMode,
+  type CinematicEarthVariant,
+  type EarthBeaconCountry,
+} from "./cinematic-earth.js";
 
 export type CinematicSceneVariant = CinematicEarthVariant;
+export type { CinematicAuthMode, EarthBeaconCountry };
 
 export interface CinematicCameraFraming {
   baseX: number;
@@ -28,18 +36,44 @@ export interface CinematicCameraFraming {
   parallaxY: number;
 }
 
+export interface CinematicEarthController {
+  focusCountry: (code: EarthBeaconCountry) => void;
+  addDeltaRotation: (dx: number, dy: number) => void;
+  adjustZoom: (delta: number) => void;
+  pickBeaconAt: (clientX: number, clientY: number) => EarthBeaconCountry | null;
+  setHoveredBeacon: (code: EarthBeaconCountry | null) => void;
+  setAutoRotate: (enabled: boolean) => void;
+}
+
+export interface HoveredBeaconOverlay {
+  code: EarthBeaconCountry;
+  x: number;
+  y: number;
+}
+
 export function getCinematicCameraFraming(
   variant: CinematicSceneVariant,
 ): CinematicCameraFraming {
   if (variant === "auth") {
     return {
-      baseX: -0.55,
-      baseY: 0.15,
-      baseZ: 17.6,
-      lookAtX: 1.75,
-      lookAtY: -0.2,
-      parallaxX: 0.85,
-      parallaxY: 0.55,
+      baseX: -0.35,
+      baseY: 0.1,
+      baseZ: 21.8,
+      lookAtX: 1.15,
+      lookAtY: -0.15,
+      parallaxX: 0.75,
+      parallaxY: 0.45,
+    };
+  }
+  if (variant === "spatial-home") {
+    return {
+      baseX: 0,
+      baseY: 0,
+      baseZ: 18.2,
+      lookAtX: 0,
+      lookAtY: 0,
+      parallaxX: 0.3,
+      parallaxY: 0.2,
     };
   }
   return {
@@ -53,16 +87,30 @@ export function getCinematicCameraFraming(
   };
 }
 
+let earthInstanceCounter = 0;
+
 interface CinematicSceneProps {
   variant?: CinematicSceneVariant;
   interactive?: boolean;
   staticMode?: boolean;
+  hidden?: boolean;
+  focusCountry?: EarthBeaconCountry;
+  authMode?: CinematicAuthMode;
+  authInputFocused?: boolean;
+  controllerRef?: React.MutableRefObject<CinematicEarthController | null>;
+  onBeaconHover?: (info: HoveredBeaconOverlay | null) => void;
 }
 
 export function CinematicScene({
   variant = "home",
   interactive = true,
   staticMode = false,
+  hidden = false,
+  focusCountry = "en",
+  authMode = "",
+  authInputFocused = false,
+  controllerRef,
+  onBeaconHover,
 }: CinematicSceneProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [contextLost, setContextLost] = useState(false);
@@ -71,17 +119,52 @@ export function CinematicScene({
   const interactiveRef = useRef(interactive);
   const staticModeRef = useRef(staticMode);
   const variantRef = useRef<CinematicSceneVariant>(variant);
+  const focusCountryRef = useRef<EarthBeaconCountry>(focusCountry);
+  const authModeRef = useRef<CinematicAuthMode>(authMode);
+  const authInputFocusedRef = useRef<boolean>(authInputFocused);
+  const onBeaconHoverRef = useRef(onBeaconHover);
+  const hoveredBeaconRef = useRef<EarthBeaconCountry | null>(null);
+  const lastHoverSentRef = useRef<HoveredBeaconOverlay | null>(null);
+  const zoomOffsetRef = useRef(0);
   const earthRef = useRef<ReturnType<typeof createCinematicEarth> | null>(null);
   const loopRef = useRef<ReturnType<typeof createSceneLoop> | null>(null);
 
+  onBeaconHoverRef.current = onBeaconHover;
+
   useEffect(() => {
+    const prevVariant = variantRef.current;
     interactiveRef.current = interactive;
     staticModeRef.current = staticMode;
     variantRef.current = variant;
+    if (prevVariant !== variant) {
+      zoomOffsetRef.current = 0;
+      hoveredBeaconRef.current = null;
+      earthRef.current?.setHoveredBeacon(null);
+      onBeaconHoverRef.current?.(null);
+    }
     earthRef.current?.setVariant(variant);
     loopRef.current?.setStatic(staticMode);
     loopRef.current?.invalidate();
   }, [interactive, staticMode, variant]);
+
+  useEffect(() => {
+    focusCountryRef.current = focusCountry;
+    zoomOffsetRef.current = 0;
+    earthRef.current?.setFocusCountry(focusCountry, true);
+    loopRef.current?.invalidate();
+  }, [focusCountry]);
+
+  useEffect(() => {
+    authModeRef.current = authMode;
+    earthRef.current?.setAuthMode(authMode);
+    loopRef.current?.invalidate();
+  }, [authMode]);
+
+  useEffect(() => {
+    authInputFocusedRef.current = authInputFocused;
+    earthRef.current?.setAuthInputFocused(authInputFocused);
+    loopRef.current?.invalidate();
+  }, [authInputFocused]);
 
   useEffect(() => {
     if (!detectWebGLSupport()) {
@@ -92,7 +175,6 @@ export function CinematicScene({
     const container = containerRef.current;
     if (!container) return;
 
-    // Setup Three.js scene
     const scene = new Scene();
 
     const width = container.clientWidth || window.innerWidth;
@@ -125,8 +207,11 @@ export function CinematicScene({
       return;
     }
 
+    earthInstanceCounter += 1;
+    const instanceId = `earth-${earthInstanceCounter}`;
     const domElement = renderer.domElement;
     domElement.setAttribute("aria-hidden", "true");
+    domElement.dataset.earthInstanceId = instanceId;
     domElement.style.width = "100%";
     domElement.style.height = "100%";
     domElement.style.position = "fixed";
@@ -135,22 +220,18 @@ export function CinematicScene({
     domElement.style.pointerEvents = "none";
     domElement.style.zIndex = "0";
 
-    // Balanced cosmic ambient illumination matching main Earth globe
     const ambientLight = new AmbientLight(0xffffff, 1.05);
     scene.add(ambientLight);
     const starTexture = createStarTexture();
 
-    // Cosmic Starfield
     const starCount = 1200;
     const starGeometry = new BufferGeometry();
     const starPositions = new Float32Array(starCount * 3);
     const starColors = new Float32Array(starCount * 3);
-
     const colorPalette = STAR_COLORS.map((color) => new Color(color));
 
     for (let i = 0; i < starCount; i++) {
       const i3 = i * 3;
-      // Spherical distribution around outer shell
       const radius = 30 + Math.random() * 80;
       const theta = Math.random() * Math.PI * 2;
       const phi = Math.acos(Math.random() * 2 - 1);
@@ -163,23 +244,14 @@ export function CinematicScene({
       starColors[i3] = color.r;
       starColors[i3 + 1] = color.g;
       starColors[i3 + 2] = color.b;
-
     }
 
-    starGeometry.setAttribute(
-      "position",
-      new BufferAttribute(starPositions, 3),
-    );
-    starGeometry.setAttribute(
-      "color",
-      new BufferAttribute(starColors, 3),
-    );
+    starGeometry.setAttribute("position", new BufferAttribute(starPositions, 3));
+    starGeometry.setAttribute("color", new BufferAttribute(starColors, 3));
     const starMaterial = createStarMaterial(starTexture, 1.5);
-
     const starField = new Points(starGeometry, starMaterial);
     scene.add(starField);
 
-    // Subtle Ethereal Cosmic Aurora Nebula Dust Particles
     const dustCount = 160;
     const dustGeometry = new BufferGeometry();
     const dustPositions = new Float32Array(dustCount * 3);
@@ -191,43 +263,77 @@ export function CinematicScene({
 
     for (let i = 0; i < dustCount; i++) {
       const i3 = i * 3;
-      const x = (Math.random() - 0.5) * 50;
-      const y = (Math.random() - 0.5) * 35;
-      const z = (Math.random() - 0.5) * 20 - 5;
-
-      dustPositions[i3] = x;
-      dustPositions[i3 + 1] = y;
-      dustPositions[i3 + 2] = z;
-
+      dustPositions[i3] = (Math.random() - 0.5) * 50;
+      dustPositions[i3 + 1] = (Math.random() - 0.5) * 35;
+      dustPositions[i3 + 2] = (Math.random() - 0.5) * 20 - 5;
 
       const mixFactor = Math.random();
-      const col = mixFactor < 0.5
-        ? dustColorA.clone().lerp(dustColorB, mixFactor * 2)
-        : dustColorB.clone().lerp(dustColorC, (mixFactor - 0.5) * 2);
+      const col =
+        mixFactor < 0.5
+          ? dustColorA.clone().lerp(dustColorB, mixFactor * 2)
+          : dustColorB.clone().lerp(dustColorC, (mixFactor - 0.5) * 2);
 
       dustColors[i3] = col.r;
       dustColors[i3 + 1] = col.g;
       dustColors[i3 + 2] = col.b;
     }
 
-    dustGeometry.setAttribute(
-      "position",
-      new BufferAttribute(dustPositions, 3),
-    );
-    dustGeometry.setAttribute(
-      "color",
-      new BufferAttribute(dustColors, 3),
-    );
-
+    dustGeometry.setAttribute("position", new BufferAttribute(dustPositions, 3));
+    dustGeometry.setAttribute("color", new BufferAttribute(dustColors, 3));
     const dustMaterial = createStarMaterial(starTexture, 1, 0.3);
-
     const dustParticles = new Points(dustGeometry, dustMaterial);
     scene.add(dustParticles);
-    const earth = createCinematicEarth(scene, () => loop.invalidate());
-    earthRef.current = earth;
-    earth.resize(width / height, variantRef.current);
 
-    // Interactive pointer parallax
+    const earth = createCinematicEarth(scene, () => loopRef.current?.invalidate());
+    earthRef.current = earth;
+    earth.setFocusCountry(focusCountryRef.current, true);
+    earth.resize(width / height, variantRef.current);
+    earth.setAuthMode(authModeRef.current);
+    earth.setAuthInputFocused(authInputFocusedRef.current);
+
+    const raycaster = new Raycaster();
+    const pointerNdc = new Vector2();
+
+    if (controllerRef) {
+      controllerRef.current = {
+        focusCountry(code) {
+          focusCountryRef.current = code;
+          zoomOffsetRef.current = 0;
+          earth.setFocusCountry(code, true);
+          loop.invalidate();
+        },
+        addDeltaRotation(dx, dy) {
+          earth.addDeltaRotation(dx, dy);
+          loop.invalidate();
+        },
+        adjustZoom(delta) {
+          zoomOffsetRef.current = Math.max(-2.2, Math.min(4.6, zoomOffsetRef.current + delta));
+          loop.invalidate();
+        },
+        pickBeaconAt(clientX, clientY) {
+          const rect = domElement.getBoundingClientRect();
+          if (!rect.width || !rect.height) return null;
+          pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(pointerNdc, camera);
+          return earth.pickBeacon(raycaster, camera);
+        },
+        setHoveredBeacon(code) {
+          hoveredBeaconRef.current = code;
+          earth.setHoveredBeacon(code);
+          if (!code) {
+            lastHoverSentRef.current = null;
+            onBeaconHoverRef.current?.(null);
+          }
+          loop.invalidate();
+        },
+        setAutoRotate(enabled) {
+          earth.setAutoRotate(enabled);
+          loop.invalidate();
+        },
+      };
+    }
+
     let mouseX = 0;
     let mouseY = 0;
     let targetMouseX = 0;
@@ -241,11 +347,16 @@ export function CinematicScene({
 
     window.addEventListener("mousemove", handlePointerMove, { passive: true });
 
-    // Handle Resize
+    let viewWidth = width;
+    let viewHeight = height;
+
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const w = entry.contentRect.width || window.innerWidth;
         const h = entry.contentRect.height || window.innerHeight;
+        viewWidth = w;
+        viewHeight = h;
+        camera.clearViewOffset();
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         earth.resize(w / h, variantRef.current);
@@ -269,41 +380,81 @@ export function CinematicScene({
     domElement.addEventListener("webglcontextlost", handleContextLost, false);
     domElement.addEventListener("webglcontextrestored", handleContextRestored, false);
 
-    // Animation Loop
     let elapsed = 0;
+    let frameCount = 0;
+    let currentLookX = initialCameraFraming.lookAtX;
+    let currentLookY = initialCameraFraming.lookAtY;
 
     const animate = (reducedMotion: boolean, delta: number) => {
       if (!reducedMotion) {
         elapsed += Math.min(delta, 0.1);
       }
       const currentElapsed = reducedMotion ? 0 : elapsed;
-      if (reducedMotion) { mouseX = targetMouseX; mouseY = targetMouseY; }
+      if (reducedMotion) {
+        mouseX = targetMouseX;
+        mouseY = targetMouseY;
+      }
 
-      // Smooth pointer interpolation
       const damping = reducedMotion ? 1 : 1 - Math.exp(-3 * delta);
       mouseX += (targetMouseX - mouseX) * damping;
       mouseY += (targetMouseY - mouseY) * damping;
 
-      // Gentle stellar rotation
       starField.rotation.y = currentElapsed * 0.024;
       starField.rotation.x = mouseY * 0.08;
 
-      // Gentle cosmic dust flow
       dustParticles.rotation.y = -currentElapsed * 0.042;
       dustParticles.rotation.z = currentElapsed * 0.016;
       dustParticles.position.y = Math.sin(currentElapsed * 0.6) * 0.45;
-      earth.update(currentElapsed);
+      earth.update(currentElapsed, delta, reducedMotion);
 
       const camTarget = getCinematicCameraFraming(variantRef.current);
       const camLerp = reducedMotion ? 1 : 1 - Math.exp(-4.2 * delta);
       const nextX = camTarget.baseX + mouseX * camTarget.parallaxX;
       const nextY = camTarget.baseY - mouseY * camTarget.parallaxY;
+      const targetZ =
+        variantRef.current === "spatial-home"
+          ? camTarget.baseZ + zoomOffsetRef.current
+          : camTarget.baseZ;
       camera.position.x += (nextX - camera.position.x) * camLerp;
       camera.position.y += (nextY - camera.position.y) * camLerp;
-      camera.position.z += (camTarget.baseZ - camera.position.z) * camLerp;
-      camera.lookAt(camTarget.lookAtX, camTarget.lookAtY, 0);
+      camera.position.z += (targetZ - camera.position.z) * camLerp;
+      currentLookX += (camTarget.lookAtX - currentLookX) * camLerp;
+      currentLookY += (camTarget.lookAtY - currentLookY) * camLerp;
+      camera.lookAt(currentLookX, currentLookY, 0);
+
+      frameCount += 1;
+      domElement.dataset.earthRotationY = earth.getRotationY().toFixed(5);
+      domElement.dataset.earthFrameCount = String(frameCount);
+      domElement.dataset.earthVariant = variantRef.current;
+      domElement.dataset.earthCamZ = camera.position.z.toFixed(3);
+      domElement.dataset.earthFocusCountry = earth.getFocusCountry();
+      domElement.dataset.earthAutoRotate = earth.isAutoRotating() ? "true" : "false";
+      domElement.dataset.earthBeaconCount = String(earth.getBeaconCount());
+      domElement.dataset.earthFlagMeshCount = "0";
+      domElement.dataset.earthAuthMode = earth.getAuthMode();
+      domElement.dataset.earthInputFocused = earth.isAuthInputFocused() ? "true" : "false";
+      domElement.dataset.earthTiltX = earth.getTiltX().toFixed(4);
 
       renderer?.render(scene, camera);
+
+      const hoveredCode = hoveredBeaconRef.current;
+      if (hoveredCode && variantRef.current === "spatial-home" && onBeaconHoverRef.current) {
+        const projected = earth.projectBeacon(hoveredCode, camera, viewWidth, viewHeight);
+        const prev = lastHoverSentRef.current;
+        if (
+          projected &&
+          (!prev ||
+            prev.code !== projected.code ||
+            Math.abs(prev.x - projected.x) > 1 ||
+            Math.abs(prev.y - projected.y) > 1)
+        ) {
+          lastHoverSentRef.current = projected;
+          onBeaconHoverRef.current(projected);
+        } else if (!projected && prev) {
+          lastHoverSentRef.current = null;
+          onBeaconHoverRef.current(null);
+        }
+      }
     };
 
     const loop = createSceneLoop(domElement, animate, {
@@ -322,6 +473,7 @@ export function CinematicScene({
     });
 
     return () => {
+      if (controllerRef) controllerRef.current = null;
       loopRef.current = null;
       modalObserver.disconnect();
       loop.dispose();
@@ -355,6 +507,15 @@ export function CinematicScene({
       data-static={staticMode || undefined}
       hidden={contextLost || undefined}
       aria-hidden="true"
+      style={{
+        position: "fixed",
+        inset: 0,
+        width: "100vw",
+        height: "100vh",
+        pointerEvents: "none",
+        zIndex: 0,
+        visibility: hidden ? "hidden" : "visible",
+      }}
     />
   );
 }

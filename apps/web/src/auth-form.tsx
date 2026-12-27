@@ -679,21 +679,25 @@ export function AuthShowcase({
   presentationMode = "basic",
   isRegister = false,
   onTryGuest,
+  showGlassChip = true,
 }: {
   locale: Locale;
   presentationMode?: PresentationMode;
   isRegister?: boolean;
   onTryGuest?: () => void;
+  showGlassChip?: boolean;
 }) {
   const t = translator(locale);
   const copy = AUTH_EXPERIENCE_COPY[locale];
   const isBasic = presentationMode !== "cinematic";
   return (
     <div className="auth-story" data-showcase-mode={presentationMode}>
-      <div className="auth-glass-chip" aria-hidden={isBasic || undefined}>
-        <AppIcon name="globe" size={14} tone="cyan" />
-        <span>{copy.chip}</span>
-      </div>
+      {showGlassChip && (
+        <div className="auth-glass-chip" aria-hidden={isBasic || undefined}>
+          <AppIcon name="globe" size={14} tone="cyan" />
+          <span>{copy.chip}</span>
+        </div>
+      )}
       <div className="auth-story-editorial" data-spread-folio={isRegister ? "notes" : "contents"}>
         <div className="auth-bookplate-main">
           <a className="wordmark" href="#login">
@@ -1178,6 +1182,7 @@ export function Auth({
   presentationMode = "basic",
   onModeChange,
   onTryGuest,
+  onInputFocusChange,
   initialLegalModalTab = null,
 }: {
   locale: Locale;
@@ -1188,6 +1193,7 @@ export function Auth({
   presentationMode?: PresentationMode;
   onModeChange?: (isRegister: boolean) => void;
   onTryGuest?: () => void;
+  onInputFocusChange?: (focused: boolean) => void;
   initialLegalModalTab?: AuthLegalTab | null;
 }) {
   const t = translator(locale);
@@ -1372,6 +1378,7 @@ export function Auth({
       stageWinCleanupRef.current?.();
       mobileWinCleanupRef.current?.();
       setBookDraggingAttr(false);
+      onInputFocusChange?.(false);
     },
     [],
   );
@@ -2371,9 +2378,11 @@ export function Auth({
           </span>
         </div>
       )}
-      <div className="auth-header">
-        <h2>{t(register ? "createAccount" : "login")}</h2>
-      </div>
+      {isBasicBook && (
+        <div className="auth-header">
+          <h2>{t(register ? "createAccount" : "login")}</h2>
+        </div>
+      )}
       <div className="tabs auth-tabs-glass" role="tablist">
         <button
           type="button"
@@ -2412,6 +2421,27 @@ export function Auth({
       <form
         noValidate
         className={`auth-liquid-form${register ? " is-signup" : ""}`}
+        onFocusCapture={(e) => {
+          if (
+            !isBasicBook &&
+            e.target instanceof HTMLElement &&
+            /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)
+          ) {
+            onInputFocusChange?.(true);
+          }
+        }}
+        onBlurCapture={(e) => {
+          if (!isBasicBook) {
+            const next = e.relatedTarget;
+            const stillInInput =
+              next instanceof HTMLElement &&
+              e.currentTarget.contains(next) &&
+              /^(INPUT|TEXTAREA|SELECT)$/.test(next.tagName);
+            if (!stillInInput) {
+              onInputFocusChange?.(false);
+            }
+          }
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           if (busy) return;
@@ -2787,19 +2817,34 @@ export function Auth({
           className="primary auth-submit-btn"
           disabled={busy}
         >
-          <AppIcon name={register ? "user" : "arrow-right"} size={16} />
-          <span>{busy ? t("loading") : t(register ? "register" : "login")}</span>
+          {isBasicBook ? (
+            <>
+              <AppIcon name={register ? "user" : "arrow-right"} size={16} />
+              <span>{busy ? t("loading") : t(register ? "register" : "login")}</span>
+            </>
+          ) : (
+            <>
+              <span className="auth-submit-label">
+                {busy ? t("loading") : t(register ? "register" : "login")}
+              </span>
+              <span className="auth-submit-badge" aria-hidden="true">
+                <AppIcon name="arrow-right" size={14} />
+              </span>
+            </>
+          )}
         </button>
         {onTryGuest && !isBasicBook && (
-          <button
-            type="button"
-            className="auth-guest-inline-btn"
-            data-testid="auth-continue-guest-btn"
-            onClick={onTryGuest}
-          >
-            <AppIcon name="compass" size={15} />
-            <span>{authCopy.guestCta}</span>
-          </button>
+          <div className="auth-cinematic-guest-footer">
+            <button
+              type="button"
+              className="auth-guest-inline-btn"
+              data-testid="auth-guest-cta"
+              onClick={onTryGuest}
+            >
+              <span>{authCopy.guestCta}</span>
+              <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
         )}
       </form>
         </div>

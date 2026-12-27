@@ -76,6 +76,7 @@ export function GlobalLookupPalette({
 }: GlobalLookupPaletteProps) {
   const c = paletteCopy(locale);
   const titleId = useId();
+  const lookupInputId = useId();
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -324,7 +325,12 @@ export function GlobalLookupPalette({
             </button>
           </div>
 
+          <label htmlFor={lookupInputId} className="visually-hidden">
+            {c.title}
+          </label>
           <input
+            id={lookupInputId}
+            name="globalLookupQuery"
             ref={inputRef}
             autoFocus
             type="search"
