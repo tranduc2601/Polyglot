@@ -201,15 +201,21 @@ try {
     await expect(page.locator(".sidebar-footer strong")).toHaveText(b.name);
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     assert.equal(
-      await page.evaluate(
-        (id) => localStorage.getItem("polyglot.presentation.account." + id),
-        b.id,
+      await page.evaluate(() =>
+        localStorage.getItem("polyglot.presentation.active"),
       ),
       writes.some(
         (w) => w.owner === b.id && w.patch.presentationMode === "cinematic",
       )
         ? "cinematic"
         : "basic",
+    );
+    assert.equal(
+      await page.evaluate(
+        (id) => localStorage.getItem("polyglot.presentation.account." + id),
+        b.id,
+      ),
+      null,
     );
   });
   await record(

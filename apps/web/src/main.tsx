@@ -127,6 +127,7 @@ import {
   readThemePreset,
   rememberThemePreset,
   paintThemePreset,
+  clearAccountThemeCache,
 } from "./theme.js";
 import {
   initSmoothScroll,
@@ -140,10 +141,14 @@ import {
   rememberPresentationMode,
   paintPresentationMode,
   detectWebGLSupport,
+  clearAccountPresentationCache,
 } from "./presentation.js";
 import { CinematicScene, SpatialWorld } from "./deferred-scenes.js";
 import { Auth, AuthShowcase, AuthThemeToggle, GUEST_LANDING_ROUTE } from "./auth-form.js";
-import { resolveBookSpreadLayout } from "./book-page-turner.js";
+import {
+  NOTEBOOK_VISIT_STORAGE_KEY,
+  resolveBookSpreadLayout,
+} from "./book-page-turner.js";
 import { HangingBookLamp } from "./book-hanging-lamp.js";
 import {
   GuestAccountGate,
@@ -407,60 +412,63 @@ export function discardAccountVaultNotes(
 
 const LEGAL_PAGE_SET = new Set<string>(["privacy", "terms", "cookies", "credits"]);
 
-const GUEST_PREFERENCE_STORAGE_KEYS = new Set<string>([
+export const ANONYMOUS_DEVICE_STORAGE_ALLOWLIST: ReadonlySet<string> = new Set<string>([
+  "polyglot.theme.active",
+  "polyglot.themePreset.active",
+  "polyglot.presentation.active",
   "polyglot.locale",
+  "polyglot.motion3d",
+  "polyglot.cursor-trail",
+  "polyglot.sidebar_open",
+  "polyglot.spatial-audio.muted",
+  COOKIE_NOTICE_STORAGE_KEY,
+  NOTEBOOK_VISIT_STORAGE_KEY,
   "polyglot.theme",
   "polyglot.themePreset",
-  "polyglot.presentation",
-  "polyglot.sidebar_open",
-  "polyglot.activeLanguage",
-  "polyglot.scriptVariant",
-  "polyglot.onboarding",
-  "polyglot.srs.autoplay",
-  COOKIE_NOTICE_STORAGE_KEY,
+  "polyglot.boot.hydrated.v1",
+  "polyglot.guest-exploring",
 ]);
 
-const USER_SCOPED_STORAGE_PREFIXES = [
-  "polyglot.vault.",
-  "polyglot.mined-fsrs.",
-  "polyglot.mined.",
-  "polyglot.draft.",
-  "polyglot.hanzi.",
-  "polyglot.catalog.",
-  "polyglot.mini_quiz.",
-  "polyglot.placement.",
-  "polyglot.checkpoint.",
-  "polyglot.speaking.",
-];
+const POLYGLOT_STORAGE_KEY_RE = /^polyglot[._]/i;
 
 export function purgeClientPrivacyStorage(
-  userId: string,
+  userId?: string | null,
   storage?: Pick<Storage, "length" | "key" | "removeItem">,
   idb?: Pick<IDBFactory, "deleteDatabase">,
+  sessionStore?: Pick<Storage, "length" | "key" | "removeItem">,
 ) {
-  const targetStorage =
-    storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
-  if (targetStorage) {
+  const sweepStorage = (
+    target: Pick<Storage, "length" | "key" | "removeItem"> | undefined,
+  ) => {
+    if (!target) return;
     try {
-      discardAccountObservations(targetStorage, userId);
-      discardAccountReviewRequests(targetStorage, userId);
-      discardAccountVaultNotes(targetStorage, userId);
-      const encodedUser = encodeURIComponent(userId);
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < targetStorage.length; i++) {
-        const key = targetStorage.key(i);
-        if (!key || GUEST_PREFERENCE_STORAGE_KEYS.has(key)) continue;
-        const matchesUser = key.includes(userId) || key.includes(encodedUser);
-        const matchesPrivatePrefix = USER_SCOPED_STORAGE_PREFIXES.some((prefix) =>
-          key.startsWith(prefix),
-        );
-        if (matchesUser || matchesPrivatePrefix) {
-          keysToRemove.push(key);
-        }
+      if (userId) {
+        discardAccountObservations(target, userId);
+        discardAccountReviewRequests(target, userId);
+        discardAccountVaultNotes(target, userId);
       }
-      for (const key of keysToRemove) targetStorage.removeItem(key);
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < target.length; i++) {
+        const key = target.key(i);
+        if (!key || !POLYGLOT_STORAGE_KEY_RE.test(key)) continue;
+        if (ANONYMOUS_DEVICE_STORAGE_ALLOWLIST.has(key)) continue;
+        keysToRemove.push(key);
+      }
+      for (const key of keysToRemove) target.removeItem(key);
     } catch {}
-  }
+  };
+
+  const targetLocal =
+    storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
+  const targetSession =
+    sessionStore ??
+    (storage ? undefined : typeof sessionStorage !== "undefined" ? sessionStorage : undefined);
+
+  sweepStorage(targetLocal);
+  sweepStorage(targetSession);
+  clearAccountThemeCache();
+  clearAccountPresentationCache();
+
   const targetIdb =
     idb ?? (typeof indexedDB !== "undefined" ? indexedDB : undefined);
   if (targetIdb && typeof targetIdb.deleteDatabase === "function") {
@@ -1083,6 +1091,7 @@ function App() {
         reportLoadingProgress("app", 0.75, "hydrate", true);
         account.current = null;
         setUser(null);
+        purgeClientPrivacyStorage(null);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -1147,9 +1156,11 @@ function App() {
     };
     const onAuthExpired = () => {
       if (!account.current) return;
+      const expiredUserId = account.current.id;
       if (routeRef.current && routeRef.current !== "home") {
         postLoginRouteRef.current = routeRef.current;
       }
+      purgeClientPrivacyStorage(expiredUserId);
       account.current = null;
       setUser(null);
       setRecoveryNotice({

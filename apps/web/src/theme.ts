@@ -10,8 +10,20 @@ export function resolveTheme(
     ? "dark"
     : "light";
 }
-const key = (owner: string | null) =>
-  owner === null ? "polyglot.theme.guest" : `polyglot.theme.account.${owner}`;
+const GUEST_THEME_OWNER = "__guest__";
+const themeMemoryByStorage = new WeakMap<object, Map<string, ThemeMode>>();
+const defaultThemeMemory = new Map<string, ThemeMode>();
+
+function getThemeMemory(storage?: object): Map<string, ThemeMode> {
+  if (!storage) return defaultThemeMemory;
+  let map = themeMemoryByStorage.get(storage);
+  if (!map) {
+    map = new Map<string, ThemeMode>();
+    themeMemoryByStorage.set(storage, map);
+  }
+  return map;
+}
+
 function readThemeValue(
   storageKey: string,
   storage?: Pick<Storage, "getItem">,
@@ -22,7 +34,14 @@ function readThemeValue(
 export const readThemeMode = (
   owner: string | null,
   storage?: Pick<Storage, "getItem">,
-) => readThemeValue(key(owner), storage);
+): ThemeMode => {
+  const active = readThemeValue("polyglot.theme.active", storage);
+  const bucket = storage ? themeMemoryByStorage.get(storage) : defaultThemeMemory;
+  const keyName = owner === null ? GUEST_THEME_OWNER : owner;
+  const cached = bucket?.get(keyName);
+  if (isThemeMode(cached)) return cached;
+  return owner === null ? active : "system";
+};
 export const readActiveTheme = (storage?: Pick<Storage, "getItem">) =>
   readThemeValue("polyglot.theme.active", storage);
 export function rememberTheme(
@@ -30,13 +49,11 @@ export function rememberTheme(
   mode: ThemeMode,
   storage?: Pick<Storage, "setItem">,
 ) {
+  getThemeMemory(storage).set(owner === null ? GUEST_THEME_OWNER : owner, mode);
   try {
     const target = storage ?? window.localStorage;
-    target.setItem(key(owner), mode);
     target.setItem("polyglot.theme.active", mode);
-  } catch {
-    /* Color changes still work when browser storage is unavailable. */
-  }
+  } catch {}
 }
 export function paintTheme(mode: ThemeMode, systemDark: boolean) {
   const root = document.documentElement,
@@ -69,10 +86,18 @@ export const isThemePreset = (value: unknown): value is ThemePreset =>
   value === "emerald-jade" ||
   value === "sapphire-ivory";
 
-const presetKey = (owner: string | null) =>
-  owner === null
-    ? "polyglot.themePreset.guest"
-    : `polyglot.themePreset.account.${owner}`;
+const presetMemoryByStorage = new WeakMap<object, Map<string, ThemePreset>>();
+const defaultPresetMemory = new Map<string, ThemePreset>();
+
+function getPresetMemory(storage?: object): Map<string, ThemePreset> {
+  if (!storage) return defaultPresetMemory;
+  let map = presetMemoryByStorage.get(storage);
+  if (!map) {
+    map = new Map<string, ThemePreset>();
+    presetMemoryByStorage.set(storage, map);
+  }
+  return map;
+}
 
 function readStoredPreset(
   storageKey: string,
@@ -85,7 +110,14 @@ function readStoredPreset(
 export const readThemePreset = (
   owner: string | null,
   storage?: Pick<Storage, "getItem">,
-): ThemePreset => readStoredPreset(presetKey(owner), storage);
+): ThemePreset => {
+  const active = readStoredPreset("polyglot.themePreset.active", storage);
+  const bucket = storage ? presetMemoryByStorage.get(storage) : defaultPresetMemory;
+  const keyName = owner === null ? GUEST_THEME_OWNER : owner;
+  const cached = bucket?.get(keyName);
+  if (isThemePreset(cached)) return cached;
+  return owner === null ? active : DEFAULT_THEME_PRESET;
+};
 
 export const readActiveThemePreset = (
   storage?: Pick<Storage, "getItem">,
@@ -96,12 +128,19 @@ export function rememberThemePreset(
   preset: ThemePreset,
   storage?: Pick<Storage, "setItem">,
 ): void {
+  getPresetMemory(storage).set(owner === null ? GUEST_THEME_OWNER : owner, preset);
   try {
     const target = storage ?? window.localStorage;
-    target.setItem(presetKey(owner), preset);
     target.setItem("polyglot.themePreset.active", preset);
-  } catch {
-    /* Preset changes still work when browser storage is unavailable. */
+  } catch {}
+}
+
+export function clearAccountThemeCache(): void {
+  for (const keyName of Array.from(defaultThemeMemory.keys())) {
+    if (keyName !== GUEST_THEME_OWNER) defaultThemeMemory.delete(keyName);
+  }
+  for (const keyName of Array.from(defaultPresetMemory.keys())) {
+    if (keyName !== GUEST_THEME_OWNER) defaultPresetMemory.delete(keyName);
   }
 }
 

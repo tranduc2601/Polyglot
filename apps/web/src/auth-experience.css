@@ -1309,7 +1309,14 @@ html:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basi
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100% !important;
   gap: 10px !important;
+}
+
+html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form .auth-error-slot:empty {
+  margin-top: -10px !important;
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-field-group {
@@ -1317,16 +1324,20 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-field-label {
+  display: flex !important;
+  flex-direction: column !important;
   margin: 0 !important;
   padding: 0 !important;
   gap: 4px !important;
+  font-family: var(--font-sans) !important;
   font-size: 13.5px !important;
   font-weight: 600 !important;
   line-height: 1.4 !important;
   color: var(--auth-book-label-fg) !important;
+  text-align: left !important;
 }
 
-html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form .auth-field-label input,
+html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form .auth-field-label input:not([type="checkbox"]),
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form .auth-password-field input {
   line-height: 1.4 !important;
   height: 40px !important;
@@ -1334,6 +1345,10 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup {
   gap: 8px !important;
+}
+
+html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-error-slot:empty {
+  margin-top: -8px !important;
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-field-group {
@@ -1345,7 +1360,7 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
   font-size: 12.5px !important;
 }
 
-html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-field-label input,
+html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-field-label input:not([type="checkbox"]),
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-password-field input {
   line-height: 1.4 !important;
   height: 38px !important;
@@ -1383,11 +1398,12 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
   font-size: 14px !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-field-label input,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-field-label input:not([type="checkbox"]),
 html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-password-field input,
 html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"],
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]),
 html:root:root:root body .auth-layout .auth-preview-input {
+  display: block !important;
   width: 100% !important;
   min-height: 0 !important;
   height: 40px !important;
@@ -1406,6 +1422,7 @@ html:root:root:root body .auth-layout .auth-preview-input {
   color: var(--auth-book-input-fg) !important;
   font-family: var(--font-sans) !important;
   font-size: 14.5px !important;
+  font-weight: 400 !important;
   line-height: 1.4 !important;
   box-sizing: border-box !important;
   outline: none !important;
@@ -1424,7 +1441,7 @@ html:root:root:root body .auth-layout .auth-preview-input-pw {
   padding: 6px 42px 10px 2px !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form.is-signup .auth-field-label input,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form.is-signup .auth-field-label input:not([type="checkbox"]),
 html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form.is-signup .auth-dob-label input[type="date"],
 html:root:root:root body .auth-layout .auth-preview-form.is-signup .auth-preview-input {
   height: 38px !important;
@@ -1439,13 +1456,13 @@ html:root:root:root body .auth-layout .auth-preview-form.is-signup .auth-preview
   font-size: 13px !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input::placeholder {
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"])::placeholder {
   color: var(--auth-book-placeholder-fg) !important;
   opacity: 1 !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:focus,
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:focus-visible {
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus-visible {
   border-top: 0 !important;
   border-left: 0 !important;
   border-right: 0 !important;
@@ -1455,7 +1472,7 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-f
   box-shadow: 0 2px 0 0 var(--auth-book-rule-focus), 0 6px 12px -4px var(--auth-book-rule-focus-glow) !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"] {
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]) {
   border-top: 0 !important;
   border-left: 0 !important;
   border-right: 0 !important;
@@ -1463,8 +1480,8 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-f
   border-radius: 0 !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:focus,
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:focus-visible {
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]):focus,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]):focus-visible {
   box-shadow: 0 2px 0 0 var(--auth-book-rule-invalid) !important;
 }
 
@@ -1503,17 +1520,45 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-password
 
 html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"] {
   color-scheme: light !important;
+  font-weight: 400 !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
 html:root:root:root[data-theme="dark"] body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"] {
   color-scheme: dark !important;
+  font-weight: 400 !important;
+}
+
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="true"],
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="true"]::-webkit-datetime-edit,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="true"]::-webkit-datetime-edit-fields-wrapper,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="true"]::-webkit-datetime-edit-text,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="true"]::-webkit-datetime-edit-month-field,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="true"]::-webkit-datetime-edit-day-field,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="true"]::-webkit-datetime-edit-year-field {
+  color: var(--auth-book-placeholder-fg) !important;
+  font-weight: 400 !important;
+  opacity: 1 !important;
+}
+
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="false"],
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="false"]::-webkit-datetime-edit,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="false"]::-webkit-datetime-edit-fields-wrapper,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="false"]::-webkit-datetime-edit-text,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="false"]::-webkit-datetime-edit-month-field,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="false"]::-webkit-datetime-edit-day-field,
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"][data-empty="false"]::-webkit-datetime-edit-year-field {
+  color: var(--auth-book-input-fg) !important;
+  font-weight: 400 !important;
+  opacity: 1 !important;
 }
 
 html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"]::-webkit-calendar-picker-indicator {
   cursor: pointer;
   opacity: 0.82;
   padding: 2px;
-  margin-bottom: 1px;
+  margin: 0 0 1px 0;
+  align-self: center;
 }
 
 .auth-signup-row {
@@ -1539,7 +1584,7 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-labe
   font-size: 12.5px !important;
 }
 
-.auth-liquid-form.is-signup .auth-field-label input {
+.auth-liquid-form.is-signup .auth-field-label input:not([type="checkbox"]) {
   padding: 8px 11px !important;
   font-size: 13.5px !important;
 }
@@ -1559,8 +1604,13 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-labe
 }
 
 .auth-liquid-form.is-signup .auth-dob-hint {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  font-family: var(--font-sans) !important;
   font-size: 11px !important;
   line-height: 1.25 !important;
+  text-align: left !important;
 }
 
 .auth-liquid-form.is-signup .auth-submit-btn {
@@ -1568,15 +1618,80 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-labe
   font-size: 14px !important;
 }
 
-.auth-signup-legal-notice {
+.auth-signup-legal-group {
   margin: 2px 0 0 0 !important;
   padding: 0 !important;
-  text-align: center !important;
+  gap: 4px !important;
+}
+
+.auth-signup-legal-row {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 8px !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  box-sizing: border-box !important;
+}
+
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[type="checkbox"].auth-signup-legal-checkbox,
+.auth-signup-legal-checkbox {
+  appearance: auto !important;
+  -webkit-appearance: checkbox !important;
+  display: inline-block !important;
+  width: 16px !important;
+  height: 16px !important;
+  min-width: 16px !important;
+  min-height: 16px !important;
+  max-width: 16px !important;
+  max-height: 16px !important;
+  margin: 1px 0 0 0 !important;
+  padding: 0 !important;
+  flex: 0 0 16px !important;
+  border-radius: 4px !important;
+  accent-color: var(--auth-book-submit-bg, #1E293B);
+  cursor: pointer;
+  box-sizing: border-box !important;
+  box-shadow: none !important;
+}
+
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[type="checkbox"].auth-signup-legal-checkbox[aria-invalid="true"] {
+  outline: 2px solid var(--auth-book-rule-invalid, #DC2626) !important;
+  outline-offset: 1px !important;
+}
+
+html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[type="checkbox"].auth-signup-legal-checkbox:focus-visible {
+  outline: 2px solid #38BDF8 !important;
+  outline-offset: 2px !important;
+}
+
+.auth-signup-legal-checkbox.is-mirror {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  border: 1.5px solid var(--auth-book-rule-color, rgba(30, 41, 59, 0.42)) !important;
+  background: transparent !important;
+  pointer-events: none !important;
+}
+
+.auth-signup-legal-checkbox.is-mirror.is-checked {
+  background-color: var(--auth-book-submit-bg, #1E293B) !important;
+  border-color: var(--auth-book-submit-bg, #1E293B) !important;
+}
+
+html:root:root:root body .auth-layout .auth-signup-legal-label,
+.auth-signup-legal-label {
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  text-align: left !important;
   font-family: var(--font-sans) !important;
-  font-size: 11.5px !important;
+  font-size: 12px !important;
   font-weight: 500 !important;
   line-height: 1.35 !important;
   color: var(--auth-book-placeholder-fg, #57534E) !important;
+  cursor: pointer;
 }
 
 .auth-signup-legal-link {
@@ -1586,15 +1701,19 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-labe
   font-weight: 600 !important;
 }
 
-html[data-presentation-mode="cinematic"] .auth-signup-legal-notice {
-  color: rgba(203, 213, 225, 0.84) !important;
+html[data-presentation-mode="cinematic"] .auth-signup-legal-label {
+  color: rgba(203, 213, 225, 0.88) !important;
 }
 
 html[data-presentation-mode="cinematic"] .auth-signup-legal-link {
   color: #F8FAFC !important;
 }
 
-html[data-presentation-mode="cinematic"][data-theme="light"] .auth-signup-legal-notice {
+html[data-presentation-mode="cinematic"] .auth-signup-legal-checkbox {
+  accent-color: #38BDF8;
+}
+
+html[data-presentation-mode="cinematic"][data-theme="light"] .auth-signup-legal-label {
   color: #475569 !important;
 }
 
@@ -1606,20 +1725,6 @@ html[data-presentation-mode="cinematic"][data-theme="light"] .auth-signup-legal-
   outline: 2px solid #38BDF8;
   outline-offset: 2px;
   border-radius: 3px;
-}
-
-.auth-signup-legal-accepted {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: 6px;
-  color: #047857;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-html[data-theme="dark"] .auth-signup-legal-accepted {
-  color: #34D399;
 }
 
 .auth-legal-modal-backdrop {
@@ -1842,28 +1947,11 @@ html[data-theme="dark"] .auth-legal-modal-footer {
   background: rgba(15, 23, 42, 0.82);
 }
 
-.auth-legal-modal-scroll-hint {
-  margin: 0;
-  text-align: center;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: #475569;
-}
-
-html[data-theme="dark"] .auth-legal-modal-scroll-hint {
-  color: #CBD5E1;
-}
-
 .auth-legal-modal-accept {
   width: 100% !important;
   min-height: 44px !important;
   border-radius: 12px !important;
   font-weight: 700 !important;
-}
-
-.auth-legal-modal-accept:disabled {
-  opacity: 0.5 !important;
-  cursor: not-allowed !important;
 }
 
 .auth-legal-modal-close:focus-visible,
@@ -2886,7 +2974,6 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
 .auth-mobile-hardcover,
 .auth-mobile-ribbons,
 .auth-mobile-interior-header,
-.auth-mobile-interior-footer,
 .auth-mobile-cover-guest-wrap,
 .auth-mobile-spine-close-strip,
 .auth-mobile-turn-overlay {
@@ -2990,9 +3077,6 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     padding: 6px 10px !important;
     font-size: 12.5px !important;
   }
-  html:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.auth-mobile-book-shell[data-mobile-book-open="true"]) .cookie-consent-banner {
-    margin-top: 56px !important;
-  }
   .auth-book-spread[data-auth-spread="basic"] {
     display: flex !important;
     flex-direction: column !important;
@@ -3045,15 +3129,15 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
   }
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid.auth-mobile-book-shell {
     --mobile-page-padding: 14px 18px 16px 24px;
-    --mobile-book-min-h: 576px;
+    --mobile-book-min-h: 536px;
     position: relative !important;
-    width: min(352px, calc(100vw - 24px)) !important;
+    width: min(352px, calc(100% - 4px)) !important;
     max-width: 100% !important;
     margin: 0 auto !important;
     gap: 0 !important;
     border-radius: 6px 14px 14px 6px !important;
     overflow: visible !important;
-    perspective: 1600px !important;
+    perspective: none !important;
     touch-action: pan-y !important;
     cursor: default !important;
     box-sizing: border-box !important;
@@ -3263,16 +3347,13 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
   html:not([data-presentation-mode="cinematic"]) .auth-mobile-ribbons {
     display: flex !important;
     position: absolute !important;
-    top: calc(100% - 2px) !important;
+    top: calc(100% - 1px) !important;
     left: 36px !important;
     align-items: flex-start !important;
     gap: 12px !important;
     z-index: 6 !important;
     pointer-events: auto !important;
     filter: drop-shadow(0 5px 8px rgba(2, 6, 23, 0.34));
-  }
-  html:not([data-presentation-mode="cinematic"]) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-mobile-ribbons {
-    top: 100% !important;
   }
   .auth-mobile-ribbon {
     position: relative !important;
@@ -3294,6 +3375,13 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     transition: height 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease;
     box-shadow: none !important;
     overflow: hidden !important;
+  }
+  .auth-mobile-ribbon:hover,
+  .auth-mobile-ribbon:active {
+    transform: none !important;
+  }
+  .auth-mobile-book-shell .auth-submit-btn:hover:not(:disabled) {
+    transform: none !important;
   }
   .auth-mobile-ribbon.is-lower {
     height: 44px !important;
@@ -3366,15 +3454,6 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     padding: 0 12px;
     box-sizing: border-box;
   }
-  html:not([data-presentation-mode="cinematic"]) .auth-mobile-interior-footer {
-    display: flex !important;
-    justify-content: center;
-    width: 100%;
-    margin-top: auto !important;
-    padding-top: 10px;
-    border-top: 1px solid var(--auth-book-spine-border);
-    box-sizing: border-box;
-  }
   .auth-mobile-guest-link {
     display: inline-flex !important;
     align-items: center !important;
@@ -3405,7 +3484,8 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     inset: 0 !important;
     z-index: 20 !important;
     border-radius: inherit !important;
-    perspective: 1600px !important;
+    perspective: none !important;
+    transform-style: flat !important;
     overflow: visible !important;
     pointer-events: none !important;
     user-select: none !important;
@@ -3429,7 +3509,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
   .auth-mobile-interior-preview {
     position: absolute;
     inset: 0;
-    padding: var(--mobile-page-padding, 14px 18px 18px 24px) !important;
+    padding: var(--mobile-page-padding, 14px 18px 16px 24px) !important;
     gap: 0 !important;
     display: flex;
     flex-direction: column;
@@ -3438,8 +3518,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
   }
   .auth-mobile-interior-preview > .auth-mobile-interior-header,
   .auth-mobile-interior-preview > .auth-header,
-  .auth-mobile-interior-preview > .auth-liquid-form,
-  .auth-mobile-interior-preview > .auth-mobile-interior-footer {
+  .auth-mobile-interior-preview > .auth-liquid-form {
     position: relative;
     z-index: 1;
   }
@@ -3459,7 +3538,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     position: absolute;
     inset: 0;
     transform-style: preserve-3d;
-    perspective: 1600px;
+    perspective: 2200px;
     z-index: 2;
   }
   .auth-mobile-turn-leaf {
@@ -3567,6 +3646,10 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-preview-form.is-signup {
     gap: 5px !important;
   }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-error-slot:empty,
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-preview-form.is-signup .auth-error-slot:empty {
+    margin-top: -5px !important;
+  }
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-field-group,
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-preview-form.is-signup .auth-field-group {
     gap: 2px !important;
@@ -3576,7 +3659,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     font-size: 12px !important;
     gap: 2px !important;
   }
-  html:root:root:root body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form.is-signup .auth-field-label input,
+  html:root:root:root body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form.is-signup .auth-field-label input:not([type="checkbox"]),
   html:root:root:root body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form.is-signup .auth-dob-label input[type="date"],
   html:root:root:root body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form.is-signup .auth-password-field input,
   html:root:root:root body .auth-layout[data-auth-mode="basic"] .auth-preview-form.is-signup .auth-preview-input {
@@ -3590,10 +3673,6 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     padding: 4px 40px 7px 2px !important;
     font-size: 13px !important;
   }
-  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-mobile-interior-footer {
-    margin-top: auto !important;
-    padding-top: 6px;
-  }
 }
 
 @media (max-width: 380px) {
@@ -3602,7 +3681,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
   }
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid.auth-mobile-book-shell {
     --mobile-page-padding: 12px 14px 14px 22px;
-    --mobile-book-min-h: 596px;
+    --mobile-book-min-h: 552px;
   }
   .auth-showcase-card-wide {
     flex-direction: column;

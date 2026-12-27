@@ -16,6 +16,7 @@ import { Moon, Sun } from "./shell/phosphor-types.js";
 import { resolveLampDarkActive } from "./book-hanging-lamp.js";
 import type { LegalPageDoc } from "./legal-pages.js";
 import {
+  MOBILE_DRAG_INTENT_MIN_PX,
   MOBILE_PAGE_TURN_ANIMATION_MS,
   MOBILE_PAGE_TURN_SETTLE_MS,
   NOTEBOOK_VISIT_STORAGE_KEY,
@@ -59,10 +60,8 @@ export interface AuthLegalModalProps {
   open: boolean;
   locale: Locale;
   activeTab: AuthLegalTab;
-  scrolledToBottom: boolean;
   doc?: LegalPageDoc | null;
   onTabChange: (tab: AuthLegalTab) => void;
-  onReachBottom: () => void;
   onAccept: () => void;
   onClose: () => void;
 }
@@ -71,10 +70,8 @@ export function AuthLegalModal({
   open,
   locale,
   activeTab,
-  scrolledToBottom,
   doc: providedDoc,
   onTabChange,
-  onReachBottom,
   onAccept,
   onClose,
 }: AuthLegalModalProps) {
@@ -84,9 +81,7 @@ export function AuthLegalModal({
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [loadedDoc, setLoadedDoc] = useState<LegalPageDoc | null>(null);
   const onCloseRef = useRef(onClose);
-  const onReachBottomRef = useRef(onReachBottom);
   onCloseRef.current = onClose;
-  onReachBottomRef.current = onReachBottom;
 
   useEffect(() => {
     if (!open || providedDoc) return;
@@ -155,16 +150,6 @@ export function AuthLegalModal({
     const body = bodyRef.current;
     if (!body) return;
     body.scrollTop = 0;
-    const rafId = window.requestAnimationFrame(() => {
-      if (
-        body.clientHeight > 0 &&
-        body.scrollHeight > 0 &&
-        body.scrollHeight <= body.clientHeight + 16
-      ) {
-        onReachBottomRef.current();
-      }
-    });
-    return () => window.cancelAnimationFrame(rafId);
   }, [open, activeTab, doc]);
 
   if (!open) return null;
@@ -227,13 +212,6 @@ export function AuthLegalModal({
           className="auth-legal-modal-body"
           data-testid="auth-legal-modal-body"
           tabIndex={0}
-          onScroll={(e) => {
-            if (!doc) return;
-            const el = e.currentTarget;
-            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 16) {
-              onReachBottom();
-            }
-          }}
         >
           {doc ? (
             <>
@@ -262,19 +240,10 @@ export function AuthLegalModal({
           )}
         </div>
         <div className="auth-legal-modal-footer">
-          {!scrolledToBottom && (
-            <p
-              className="auth-legal-modal-scroll-hint"
-              data-testid="auth-legal-modal-scroll-hint"
-            >
-              {t("legalModalScrollHint")}
-            </p>
-          )}
           <button
             type="button"
             className="primary auth-legal-modal-accept"
             data-testid="auth-legal-modal-accept"
-            disabled={!scrolledToBottom}
             onClick={onAccept}
           >
             {t("legalModalAccept")}
@@ -932,12 +901,16 @@ function AuthFolioOrbitalMotif({ layer }: { layer: "static" | "turning" }) {
   );
 }
 
-function AuthBookPreviewFace({
+export function AuthFormMirrorFields({
   locale,
   targetRegister,
+  legalAccepted = false,
+  surface,
 }: {
   locale: Locale;
   targetRegister: boolean;
+  legalAccepted?: boolean;
+  surface: "desktop" | "mobile";
 }) {
   const t = translator(locale);
   const namePlaceholder =
@@ -953,6 +926,122 @@ function AuthBookPreviewFace({
       : locale === "zh"
         ? "至少10个字符"
         : "At least 10 characters";
+  const renderFirstInput = (placeholder: string) =>
+    surface === "mobile" ? (
+      <div className="auth-preview-input" data-testid="auth-mobile-preview-first-input">
+        {placeholder}
+      </div>
+    ) : (
+      <div className="auth-preview-input" data-testid="book-preview-first-input">
+        {placeholder}
+      </div>
+    );
+
+  return (
+    <div className={`auth-liquid-form auth-preview-form${targetRegister ? " is-signup" : ""}`}>
+      <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
+        {targetRegister && (
+          <div className="auth-field-group">
+            <div className="auth-field-label">
+              {t("name")}
+              {renderFirstInput(namePlaceholder)}
+            </div>
+          </div>
+        )}
+        <div className="auth-field-group">
+          <div className="auth-field-label">
+            {t("email")}
+            {!targetRegister ? (
+              renderFirstInput(emailPlaceholder)
+            ) : (
+              <div className="auth-preview-input">{emailPlaceholder}</div>
+            )}
+          </div>
+        </div>
+      </div>
+      <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
+        <div className="auth-field-group">
+          <div className="auth-field-label">{t("password")}</div>
+          <div className="auth-password-field">
+            <div className="auth-preview-input auth-preview-input-pw">
+              <span className="auth-preview-pw-text">{passwordPlaceholder}</span>
+            </div>
+            <span className="auth-password-toggle auth-preview-pw-eye" aria-hidden="true">
+              <AppIcon name="eye" size={18} />
+            </span>
+          </div>
+        </div>
+        {targetRegister && (
+          <div className="auth-field-group">
+            <div className="auth-field-label">{t("confirmPassword")}</div>
+            <div className="auth-password-field">
+              <div className="auth-preview-input auth-preview-input-pw">
+                <span className="auth-preview-pw-text">{t("confirmPasswordPlaceholder")}</span>
+              </div>
+              <span className="auth-password-toggle auth-preview-pw-eye" aria-hidden="true">
+                <AppIcon name="eye" size={18} />
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+      {targetRegister && (
+        <div className="auth-field-group">
+          <div className="auth-field-label auth-dob-label">
+            {t("dateOfBirth")}
+            <div className="auth-preview-input">mm/dd/yyyy</div>
+          </div>
+          <small className="muted auth-dob-hint" data-testid="auth-preview-dob-hint">
+            {t("dobAgeRangeHint")}
+          </small>
+        </div>
+      )}
+      <div className="auth-error-slot" aria-hidden="true" />
+      {targetRegister && (
+        <div className="auth-field-group auth-signup-legal-group">
+          <div
+            className="auth-signup-legal-row is-preview"
+            data-testid="auth-preview-legal-notice"
+          >
+            <span
+              className={`auth-signup-legal-checkbox is-mirror${legalAccepted ? " is-checked" : ""}`}
+              aria-hidden="true"
+            />
+            <span className="auth-signup-legal-label">
+              {t("signupLegalPrefix")}
+              <span className="auth-signup-legal-link">{t("signupLegalTerms")}</span>
+              {t("signupLegalAnd")}
+              <span className="auth-signup-legal-link">{t("signupLegalPrivacy")}</span>
+              {t("signupLegalSuffix")}
+            </span>
+          </div>
+        </div>
+      )}
+      {surface === "mobile" ? (
+        <div className="auth-preview-submit" data-testid="auth-mobile-preview-submit">
+          <AppIcon name={targetRegister ? "user" : "arrow-right"} size={16} />
+          <span>{t(targetRegister ? "register" : "login")}</span>
+        </div>
+      ) : (
+        <div className="auth-preview-submit" data-testid="book-preview-submit">
+          <AppIcon name={targetRegister ? "user" : "arrow-right"} size={16} />
+          <span>{t(targetRegister ? "register" : "login")}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AuthBookPreviewFace({
+  locale,
+  targetRegister,
+  legalAccepted = false,
+}: {
+  locale: Locale;
+  targetRegister: boolean;
+  legalAccepted?: boolean;
+}) {
+  const t = translator(locale);
 
   return (
     <div className="auth-book-curl-preview" aria-hidden="true">
@@ -979,73 +1068,12 @@ function AuthBookPreviewFace({
             <span>{t("createAccount")}</span>
           </div>
         </div>
-        <div className={`auth-liquid-form auth-preview-form${targetRegister ? " is-signup" : ""}`}>
-          <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
-            {targetRegister && (
-              <div className="auth-field-group">
-                <span className="auth-preview-label">{t("name")}</span>
-                <div className="auth-preview-input" data-testid="book-preview-first-input">
-                  {namePlaceholder}
-                </div>
-              </div>
-            )}
-            <div className="auth-field-group">
-              <span className="auth-preview-label">{t("email")}</span>
-              <div
-                className="auth-preview-input"
-                data-testid={!targetRegister ? "book-preview-first-input" : undefined}
-              >
-                {emailPlaceholder}
-              </div>
-            </div>
-          </div>
-          <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
-            <div className="auth-field-group">
-              <span className="auth-preview-label">{t("password")}</span>
-              <div className="auth-preview-input auth-preview-input-pw">
-                <span className="auth-preview-pw-text">{passwordPlaceholder}</span>
-                <span className="auth-preview-pw-eye" aria-hidden="true">
-                  <AppIcon name="eye" size={18} />
-                </span>
-              </div>
-            </div>
-            {targetRegister && (
-              <div className="auth-field-group">
-                <span className="auth-preview-label">{t("confirmPassword")}</span>
-                <div className="auth-preview-input auth-preview-input-pw">
-                  <span className="auth-preview-pw-text">{t("confirmPasswordPlaceholder")}</span>
-                  <span className="auth-preview-pw-eye" aria-hidden="true">
-                    <AppIcon name="eye" size={18} />
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-          {targetRegister && (
-            <div className="auth-field-group">
-              <span className="auth-preview-label">{t("dateOfBirth")}</span>
-              <div className="auth-preview-input">mm/dd/yyyy</div>
-              <small className="muted auth-dob-hint">{t("dobAgeRangeHint")}</small>
-            </div>
-          )}
-          <div className="auth-error-slot" aria-hidden="true" />
-          <div className="auth-preview-submit" data-testid="book-preview-submit">
-            <AppIcon name={targetRegister ? "user" : "arrow-right"} size={16} />
-            <span>{t(targetRegister ? "register" : "login")}</span>
-          </div>
-          {targetRegister && (
-            <p
-              className="auth-signup-legal-notice is-preview"
-              data-testid="auth-preview-legal-notice"
-            >
-              {t("signupLegalPrefix")}
-              <span className="auth-signup-legal-link">{t("signupLegalTerms")}</span>
-              {t("signupLegalAnd")}
-              <span className="auth-signup-legal-link">{t("signupLegalPrivacy")}</span>
-              {t("signupLegalSuffix")}
-            </p>
-          )}
-        </div>
+        <AuthFormMirrorFields
+          locale={locale}
+          targetRegister={targetRegister}
+          legalAccepted={legalAccepted}
+          surface="desktop"
+        />
       </div>
     </div>
   );
@@ -1107,25 +1135,13 @@ function AuthMobileHardcoverFace({
 function AuthMobileInteriorPreview({
   locale,
   targetRegister,
+  legalAccepted = false,
 }: {
   locale: Locale;
   targetRegister: boolean;
+  legalAccepted?: boolean;
 }) {
   const t = translator(locale);
-  const copy = AUTH_EXPERIENCE_COPY[locale];
-  const namePlaceholder =
-    locale === "vi"
-      ? "Ví dụ: Nguyễn Văn An"
-      : locale === "zh"
-        ? "例如：张伟"
-        : "e.g. Alex Morgan";
-  const emailPlaceholder = locale === "vi" ? "ten@vi-du.com" : "name@example.com";
-  const passwordPlaceholder =
-    locale === "vi"
-      ? "Tối thiểu 10 ký tự"
-      : locale === "zh"
-        ? "至少10个字符"
-        : "At least 10 characters";
 
   return (
     <div className="auth-mobile-interior-preview" aria-hidden="true">
@@ -1143,85 +1159,12 @@ function AuthMobileInteriorPreview({
           {t(targetRegister ? "createAccount" : "login")}
         </div>
       </div>
-      <div className={`auth-liquid-form auth-preview-form${targetRegister ? " is-signup" : ""}`}>
-        <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
-          {targetRegister && (
-            <div className="auth-field-group">
-              <span className="auth-preview-label">{t("name")}</span>
-              <div
-                className="auth-preview-input"
-                data-testid="auth-mobile-preview-first-input"
-              >
-                {namePlaceholder}
-              </div>
-            </div>
-          )}
-          <div className="auth-field-group">
-            <span className="auth-preview-label">{t("email")}</span>
-            <div
-              className="auth-preview-input"
-              data-testid={!targetRegister ? "auth-mobile-preview-first-input" : undefined}
-            >
-              {emailPlaceholder}
-            </div>
-          </div>
-        </div>
-        <div className={targetRegister ? "auth-signup-row" : "auth-field-stack"}>
-          <div className="auth-field-group">
-            <span className="auth-preview-label">{t("password")}</span>
-            <div className="auth-preview-input auth-preview-input-pw">
-              <span className="auth-preview-pw-text">{passwordPlaceholder}</span>
-              <span className="auth-preview-pw-eye" aria-hidden="true">
-                <AppIcon name="eye" size={18} />
-              </span>
-            </div>
-          </div>
-          {targetRegister && (
-            <div className="auth-field-group">
-              <span className="auth-preview-label">{t("confirmPassword")}</span>
-              <div className="auth-preview-input auth-preview-input-pw">
-                <span className="auth-preview-pw-text">{t("confirmPasswordPlaceholder")}</span>
-                <span className="auth-preview-pw-eye" aria-hidden="true">
-                  <AppIcon name="eye" size={18} />
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-        {targetRegister && (
-          <div className="auth-field-group">
-            <span className="auth-preview-label">{t("dateOfBirth")}</span>
-            <div className="auth-preview-input">mm/dd/yyyy</div>
-            <small className="muted auth-dob-hint">{t("dobAgeRangeHint")}</small>
-          </div>
-        )}
-        <div className="auth-error-slot" aria-hidden="true" />
-        <div className="auth-preview-submit" data-testid="auth-mobile-preview-submit">
-          <AppIcon name={targetRegister ? "user" : "arrow-right"} size={16} />
-          <span>{t(targetRegister ? "register" : "login")}</span>
-        </div>
-        {targetRegister && (
-          <p
-            className="auth-signup-legal-notice is-preview"
-            data-testid="auth-preview-legal-notice"
-          >
-            {t("signupLegalPrefix")}
-            <span className="auth-signup-legal-link">{t("signupLegalTerms")}</span>
-            {t("signupLegalAnd")}
-            <span className="auth-signup-legal-link">{t("signupLegalPrivacy")}</span>
-            {t("signupLegalSuffix")}
-          </p>
-        )}
-      </div>
-      <div className="auth-mobile-interior-footer is-preview">
-        <span
-          className="auth-mobile-guest-link is-interior-footer"
-          data-testid="auth-mobile-preview-guest-link"
-        >
-          <span>{copy.guestCta}</span>
-          <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
-        </span>
-      </div>
+      <AuthFormMirrorFields
+        locale={locale}
+        targetRegister={targetRegister}
+        legalAccepted={legalAccepted}
+        surface="mobile"
+      />
     </div>
   );
 }
@@ -1262,6 +1205,7 @@ export function Auth({
   const mfaInputId = useId();
   const mfaErrorId = useId();
   const turnstileInputId = useId();
+  const legalErrorId = useId();
   const [notebookVisitState, setNotebookVisitState] = useState<MobileNotebookVisitState>(
     () => readNotebookVisitState(),
   );
@@ -1368,6 +1312,7 @@ export function Auth({
   });
   const mfaInputRef = useRef<HTMLInputElement | null>(null);
   const turnstileRef = useRef<HTMLDivElement | null>(null);
+  const legalCheckboxRef = useRef<HTMLInputElement | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [dateOfBirth, setDateOfBirth] = useState(authDraft.dateOfBirth);
   const [mfaRequired, setMfaRequired] = useState(Boolean(initialMfaRequired));
@@ -1381,8 +1326,7 @@ export function Auth({
     initialLegalModalTab,
   );
   const [legalAccepted, setLegalAccepted] = useState(false);
-  const [legalScrolledToBottom, setLegalScrolledToBottom] = useState(false);
-  const [pendingSignupAfterAccept, setPendingSignupAfterAccept] = useState(false);
+  const [legalConsentError, setLegalConsentError] = useState(false);
   const activeTurnstileSiteKey = resolveTurnstileSiteKey(turnstileSiteKey);
 
   const clearConfirmTimer = () => {
@@ -1609,12 +1553,19 @@ export function Auth({
     const overlay = mobileTurnOverlayRef.current;
     if (!overlay) return;
     const previews = overlay.querySelectorAll<HTMLElement>(".auth-mobile-interior-preview");
-    let maxHeight = 0;
+    const currentInnerH = shell.clientHeight;
+    let maxOverflow = 0;
     previews.forEach((el) => {
-      maxHeight = Math.max(maxHeight, el.scrollHeight);
+      maxOverflow = Math.max(maxOverflow, el.scrollHeight - currentInnerH);
     });
-    if (maxHeight > 0) {
-      shell.style.setProperty("--mobile-turn-min-h", `${Math.ceil(maxHeight) + 2}px`);
+    if (maxOverflow > 0) {
+      const borderY = shell.offsetHeight - shell.clientHeight;
+      shell.style.setProperty(
+        "--mobile-turn-min-h",
+        `${Math.ceil(currentInnerH + maxOverflow + borderY)}px`,
+      );
+    } else {
+      shell.style.removeProperty("--mobile-turn-min-h");
     }
   }, [mobileTurnSession]);
 
@@ -1815,7 +1766,15 @@ export function Auth({
         220,
         formCardRef.current?.getBoundingClientRect().width ?? 340,
       );
-      const progress = computeMobileDragProgress({ kind, deltaX: dx, pageWidth });
+      const effectiveDx =
+        dx === 0
+          ? 0
+          : Math.sign(dx) * Math.max(0, Math.abs(dx) - MOBILE_DRAG_INTENT_MIN_PX);
+      const progress = computeMobileDragProgress({
+        kind,
+        deltaX: effectiveDx,
+        pageWidth,
+      });
       const firstGeom = computeMobileSpineTurn({ kind, progress });
       d.progress = firstGeom.progress;
       lastMobileGeomRef.current = firstGeom;
@@ -1838,9 +1797,13 @@ export function Auth({
       220,
       formCardRef.current?.getBoundingClientRect().width ?? 340,
     );
+    const effectiveDx =
+      dx === 0
+        ? 0
+        : Math.sign(dx) * Math.max(0, Math.abs(dx) - MOBILE_DRAG_INTENT_MIN_PX);
     const progress = computeMobileDragProgress({
       kind: d.kind,
-      deltaX: dx,
+      deltaX: effectiveDx,
       pageWidth,
     });
     const geom = computeMobileSpineTurn({ kind: d.kind, progress });
@@ -1902,8 +1865,7 @@ export function Auth({
     setError("");
     setLegalModalTab(null);
     setLegalAccepted(false);
-    setLegalScrolledToBottom(false);
-    setPendingSignupAfterAccept(false);
+    setLegalConsentError(false);
     if (changed) onModeChange?.(nextRegister);
   };
 
@@ -2297,9 +2259,8 @@ export function Auth({
         setTurnstileToken("");
         setFieldError(null);
         setLegalAccepted(false);
-        setLegalScrolledToBottom(false);
+        setLegalConsentError(false);
         setLegalModalTab(null);
-        setPendingSignupAfterAccept(false);
         onUser(r.user);
       })
       .catch((err) => {
@@ -2324,32 +2285,22 @@ export function Auth({
       .finally(() => setBusy(false));
   };
 
-  const openLegalModal = (tab: AuthLegalTab, submitAfter: boolean) => {
-    setLegalScrolledToBottom(legalAccepted);
-    setPendingSignupAfterAccept(submitAfter);
+  const openLegalModal = (tab: AuthLegalTab) => {
     setLegalModalTab(tab);
   };
 
   const handleLegalTabChange = (tab: AuthLegalTab) => {
     setLegalModalTab(tab);
-    if (!legalAccepted) {
-      setLegalScrolledToBottom(false);
-    }
   };
 
   const handleLegalAccept = () => {
-    const shouldSubmit = pendingSignupAfterAccept;
     setLegalAccepted(true);
+    setLegalConsentError(false);
     setLegalModalTab(null);
-    setPendingSignupAfterAccept(false);
-    if (shouldSubmit && register) {
-      submitAuthRequest();
-    }
   };
 
   const handleLegalClose = () => {
     setLegalModalTab(null);
-    setPendingSignupAfterAccept(false);
   };
 
   const authCopy = AUTH_EXPERIENCE_COPY[locale];
@@ -2360,8 +2311,12 @@ export function Auth({
   const loginRibbonLower = mobileBookOpen ? !register : !recommendedCoverRegister;
   const signupRibbonLower = mobileBookOpen ? register : recommendedCoverRegister;
   const loginRibbonInviting =
-    !mobileBookOpen && !recommendedCoverRegister && notebookVisitState !== "returning-stale";
-  const signupRibbonInviting = !mobileBookOpen && recommendedCoverRegister;
+    !mobileBookOpen &&
+    !mobileTurnSession &&
+    !recommendedCoverRegister &&
+    notebookVisitState !== "returning-stale";
+  const signupRibbonInviting =
+    !mobileBookOpen && !mobileTurnSession && recommendedCoverRegister;
   const mobileTurnIsCover =
     mobileTurnSession?.kind === "open-cover" ||
     mobileTurnSession?.kind === "close-cover";
@@ -2484,9 +2439,11 @@ export function Auth({
           if (register && !legalAccepted) {
             setFieldError(null);
             setError("");
-            openLegalModal("terms", true);
+            setLegalConsentError(true);
+            legalCheckboxRef.current?.focus();
             return;
           }
+          setLegalConsentError(false);
           submitAuthRequest();
         }}
       >
@@ -2675,6 +2632,7 @@ export function Auth({
                 id={dobId}
                 name="dateOfBirth"
                 type="date"
+                data-empty={dateOfBirth ? "false" : "true"}
                 required
                 min={birthDateBounds.min}
                 max={birthDateBounds.max}
@@ -2684,7 +2642,9 @@ export function Auth({
                 onChange={(e) => updateField("dateOfBirth", e.target.value)}
               />
             </label>
-            <small className="muted auth-dob-hint">{t("dobAgeRangeHint")}</small>
+            <small className="muted auth-dob-hint" data-testid="auth-dob-hint">
+              {t("dobAgeRangeHint")}
+            </small>
             {fieldInvalid.dateOfBirth && (
               <div id={dobErrorId} role="alert" className="auth-inline-error">
                 <AppIcon name="warning" tone="rose" size={14} />
@@ -2754,6 +2714,74 @@ export function Auth({
         <div id={errorId} className="auth-error-slot" aria-live="polite">
           <Alert locale={locale}>{error}</Alert>
         </div>
+        {register && (
+          <div className="auth-field-group auth-signup-legal-group">
+            <div
+              className="auth-signup-legal-row"
+              data-testid="auth-signup-legal-notice"
+            >
+              <input
+                ref={legalCheckboxRef}
+                type="checkbox"
+                id="auth-signup-legal-consent"
+                name="legalConsent"
+                className="auth-signup-legal-checkbox"
+                data-testid="auth-signup-legal-checkbox"
+                checked={legalAccepted}
+                aria-invalid={legalConsentError || undefined}
+                aria-describedby={legalConsentError ? legalErrorId : undefined}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setLegalAccepted(checked);
+                  if (checked) setLegalConsentError(false);
+                }}
+              />
+              <label
+                htmlFor="auth-signup-legal-consent"
+                className="auth-signup-legal-label"
+              >
+                {t("signupLegalPrefix")}
+                <a
+                  href="#terms"
+                  className="auth-signup-legal-link"
+                  data-testid="auth-signup-terms-link"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openLegalModal("terms");
+                  }}
+                >
+                  {t("signupLegalTerms")}
+                </a>
+                {t("signupLegalAnd")}
+                <a
+                  href="#privacy"
+                  className="auth-signup-legal-link"
+                  data-testid="auth-signup-privacy-link"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openLegalModal("privacy");
+                  }}
+                >
+                  {t("signupLegalPrivacy")}
+                </a>
+                {t("signupLegalSuffix")}
+              </label>
+            </div>
+            {legalConsentError && (
+              <div
+                id={legalErrorId}
+                role="alert"
+                className="auth-inline-error"
+                data-testid="auth-signup-legal-error"
+              >
+                <AppIcon name="warning" tone="rose" size={14} />
+                <span>{t("signupLegalRequiredError")}</span>
+              </div>
+            )}
+          </div>
+        )}
         <button
           type="submit"
           className="primary auth-submit-btn"
@@ -2762,44 +2790,6 @@ export function Auth({
           <AppIcon name={register ? "user" : "arrow-right"} size={16} />
           <span>{busy ? t("loading") : t(register ? "register" : "login")}</span>
         </button>
-        {register && (
-          <p className="auth-signup-legal-notice" data-testid="auth-signup-legal-notice">
-            {t("signupLegalPrefix")}
-            <a
-              href="#terms"
-              className="auth-signup-legal-link"
-              data-testid="auth-signup-terms-link"
-              onClick={(e) => {
-                e.preventDefault();
-                openLegalModal("terms", false);
-              }}
-            >
-              {t("signupLegalTerms")}
-            </a>
-            {t("signupLegalAnd")}
-            <a
-              href="#privacy"
-              className="auth-signup-legal-link"
-              data-testid="auth-signup-privacy-link"
-              onClick={(e) => {
-                e.preventDefault();
-                openLegalModal("privacy", false);
-              }}
-            >
-              {t("signupLegalPrivacy")}
-            </a>
-            {t("signupLegalSuffix")}
-            {legalAccepted && (
-              <span
-                className="auth-signup-legal-accepted"
-                data-testid="auth-signup-legal-accepted"
-              >
-                <AppIcon name="check-circle" size={12} aria-hidden="true" />
-                <span>{t("legalModalAcceptedBadge")}</span>
-              </span>
-            )}
-          </p>
-        )}
         {onTryGuest && !isBasicBook && (
           <button
             type="button"
@@ -2812,19 +2802,6 @@ export function Auth({
           </button>
         )}
       </form>
-      {isBasicBook && mobileBookOpen && (
-        <div className="auth-mobile-interior-footer" data-testid="auth-mobile-interior-footer">
-          <button
-            type="button"
-            className="auth-mobile-guest-link is-interior-footer"
-            data-testid="auth-mobile-guest-link"
-            onClick={triggerMobileGuest}
-          >
-            <span>{authCopy.guestCta}</span>
-            <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
-          </button>
-        </div>
-      )}
         </div>
       </div>
       {isBasicBook && curlSession && (
@@ -2898,6 +2875,7 @@ export function Auth({
                 <AuthBookPreviewFace
                   locale={locale}
                   targetRegister={!curlSession.targetRegister}
+                  legalAccepted={register ? legalAccepted : false}
                 />
                 <div className="auth-book-spine-sheen" aria-hidden="true" />
                 <div className="auth-book-spine-gutter" aria-hidden="true" />
@@ -2984,6 +2962,12 @@ export function Auth({
             <AuthMobileInteriorPreview
               locale={locale}
               targetRegister={mobileTurnUnderneathRegister}
+              legalAccepted={
+                mobileTurnSession.kind === "close-cover" ||
+                mobileTurnSession.kind === "interior-backward"
+                  ? legalAccepted
+                  : false
+              }
             />
             <div
               ref={mobileTurnCastShadowRef}
@@ -3020,6 +3004,7 @@ export function Auth({
                   <AuthMobileInteriorPreview
                     locale={locale}
                     targetRegister={mobileTurnLeafRegister}
+                    legalAccepted={mobileTurnLeafRegister ? legalAccepted : false}
                   />
                 )}
                 <div className="auth-mobile-turn-sheen" aria-hidden="true" />
@@ -3071,7 +3056,7 @@ export function Auth({
         </nav>
       )}
     </div>
-    {isBasicBook && (!mobileBookOpen || mobileTurnSession?.kind === "close-cover") && (
+    {isBasicBook && (
       <div
         className="auth-mobile-cover-guest-wrap"
         data-testid="auth-mobile-cover-guest-wrap"
@@ -3092,9 +3077,7 @@ export function Auth({
       open={legalModalTab !== null}
       locale={locale}
       activeTab={legalModalTab ?? "terms"}
-      scrolledToBottom={legalScrolledToBottom}
       onTabChange={handleLegalTabChange}
-      onReachBottom={() => setLegalScrolledToBottom(true)}
       onAccept={handleLegalAccept}
       onClose={handleLegalClose}
     />
