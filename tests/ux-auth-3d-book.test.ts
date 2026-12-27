@@ -1059,7 +1059,7 @@ test("UX-AUTH-11-A: Auth 3-button topbar, center lamp-cord pair without stub, sp
   const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
   const unifiedTopbarSrc = readFileSync(join(WEB_SRC, "shell", "UnifiedTopbar.tsx"), "utf8");
   assert.ok(mainSrc.includes("<AuthThemeToggle"));
-  assert.ok(unifiedTopbarSrc.includes("<ThemePicker"));
+  assert.ok(unifiedTopbarSrc.includes('data-testid="unified-theme-toggle"'));
   assert.ok(unifiedTopbarSrc.includes("<LightPullCord"));
 
   for (const locale of ["vi", "en", "zh"] as Locale[]) {

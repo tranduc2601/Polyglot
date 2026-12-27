@@ -287,3 +287,131 @@ test("LIB-WS-06: Reader uses non-overlapping docked footer outside scroll flow a
   assert.ok(polishCss.includes(".vault-reader-rail.is-collapsed,"));
   assert.ok(polishCss.includes("max-width: 66ch"));
 });
+
+test("LIB-WS-07: Library 2A focus toolbar collapses secondary filters by default and enforces spacious zero-overlap card CSS", async () => {
+  const libUrl = new URL("../apps/web/src/library.tsx", import.meta.url).href;
+  const { Library } = await import(libUrl);
+
+  for (const locale of ["vi", "en", "zh"] as const) {
+    const html = renderToStaticMarkup(
+      React.createElement(
+        AppContext.Provider,
+        { value: makeContext({ locale }) },
+        React.createElement(Library),
+      ),
+    );
+    assert.ok(html.includes('data-testid="vault-focus-toolbar"'));
+    assert.ok(html.includes('data-testid="vault-primary-switcher"'));
+    assert.ok(html.includes('data-testid="vault-filters-toggle"'));
+    assert.ok(html.includes('aria-expanded="false"'));
+    assert.ok(html.includes('data-testid="vault-advanced-filters"'));
+    assert.ok(html.includes('data-state="closed"'));
+    assert.ok(html.includes('data-testid="vault-intent-strip"'));
+    assert.ok(html.includes("vault-format-tag"));
+    assert.ok(html.includes("vault-resource-card"));
+    assert.equal(html.includes('data-testid="vault-shelf-recommended"'), false);
+    assert.equal(html.includes('data-testid="vault-shelf-packs"'), false);
+  }
+
+  const vaultCss = fs.readFileSync(
+    path.join(ROOT, "apps", "web", "src", "vault-route.css"),
+    "utf8",
+  );
+  const librarySrc = fs.readFileSync(
+    path.join(ROOT, "apps", "web", "src", "library.tsx"),
+    "utf8",
+  );
+
+  assert.ok(vaultCss.includes(".smart-vault-container .smart-vault-grid"));
+  assert.ok(vaultCss.includes("align-items: stretch"));
+  assert.ok(vaultCss.includes("box-sizing: border-box"));
+  assert.ok(vaultCss.includes("padding: 18px 20px"));
+  assert.ok(vaultCss.includes("padding: 14px 16px"));
+  assert.ok(vaultCss.includes("overflow-wrap: anywhere"));
+  assert.ok(vaultCss.includes("transform-style: flat"));
+  assert.ok(vaultCss.includes(".smart-vault-container .vault-resource-card::before"));
+
+  const cardBlockIdx = vaultCss.lastIndexOf(".smart-vault-container .vault-resource-card {");
+  assert.ok(cardBlockIdx !== -1);
+  const cardBlock = vaultCss.slice(cardBlockIdx, vaultCss.indexOf("}", cardBlockIdx) + 1);
+  assert.ok(cardBlock.includes("display: flex"));
+  assert.ok(cardBlock.includes("flex-direction: column"));
+  assert.ok(cardBlock.includes("min-width: 0"));
+  assert.equal(/position\s*:\s*absolute/i.test(cardBlock), false);
+
+  const bannedWarmRe = new RegExp(
+    [
+      "\\bamb",
+      "er\\b|#f59e",
+      "0b|#d977",
+      "06|#fbbf",
+      "24|#fcd3",
+      "4d|#ea58",
+      "0c|#f973",
+      "16|#fb92",
+      "3c",
+    ].join(""),
+    "i",
+  );
+  assert.equal(bannedWarmRe.test(vaultCss), false);
+  assert.equal(bannedWarmRe.test(librarySrc), false);
+
+  const lines = vaultCss.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*backdrop-filter\s*:/.test(lines[i]!)) {
+      assert.ok(
+        /^\s*-webkit-backdrop-filter\s*:/.test(lines[i - 1] ?? ""),
+        `vault-route.css:${i + 1} backdrop-filter must immediately follow -webkit-backdrop-filter`,
+      );
+    }
+  }
+});
+
+test("LIB-WS-08: Library 1A removes redundant Courses header button, locks 2-line card rhythm with padded actions, and enforces id/name/label on every form field", async () => {
+  const libUrl = new URL("../apps/web/src/library.tsx", import.meta.url).href;
+  const { Library } = await import(libUrl);
+
+  for (const locale of ["vi", "en", "zh"] as const) {
+    const html = renderToStaticMarkup(
+      React.createElement(
+        AppContext.Provider,
+        { value: makeContext({ locale }) },
+        React.createElement(Library),
+      ),
+    );
+
+    assert.ok(html.includes('class="vault-hero-title"'));
+    assert.ok(html.includes('class="vault-focus-count"'));
+    assert.equal(html.includes("vault-ribbon-courses-btn"), false);
+
+    const fieldMatches = [...html.matchAll(/<(input|select|textarea)\b([^>]*)>/gi)];
+    assert.ok(fieldMatches.length >= 6, `Expected >= 6 form fields on /#library (${locale}), got ${fieldMatches.length}`);
+    const seenIds = new Set<string>();
+    for (const match of fieldMatches) {
+      const tag = match[1]!;
+      const attrs = match[2]!;
+      const idMatch = attrs.match(/\bid="([^"]+)"/i);
+      const nameMatch = attrs.match(/\bname="([^"]+)"/i);
+      assert.ok(idMatch?.[1], `<${tag}> on /#library (${locale}) missing id: ${match[0]}`);
+      assert.ok(nameMatch?.[1], `<${tag}> on /#library (${locale}) missing name: ${match[0]}`);
+      assert.equal(seenIds.has(idMatch[1]), false, `Duplicate id "${idMatch[1]}" on /#library (${locale})`);
+      seenIds.add(idMatch[1]);
+      const labelRe = new RegExp(`<label\\b[^>]*\\bfor="${idMatch[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`, "i");
+      assert.ok(labelRe.test(html), `<${tag} id="${idMatch[1]}"> on /#library (${locale}) missing associated <label for>`);
+    }
+  }
+
+  const vaultCss = fs.readFileSync(
+    path.join(ROOT, "apps", "web", "src", "vault-route.css"),
+    "utf8",
+  );
+  assert.match(vaultCss, /\.smart-vault-container\s+\.vault-format-tag\s*\{[^}]*padding:\s*4px\s+10px/);
+  assert.match(vaultCss, /\.smart-vault-container\s+\.vault-card-title\s*\{[^}]*line-clamp:\s*2/);
+  assert.match(vaultCss, /\.smart-vault-container\s+\.vault-card-title\s*\{[^}]*min-height:\s*calc\(2\s*\*\s*1\.4em\)/);
+  assert.match(vaultCss, /\.smart-vault-container\s+\.vault-card-excerpt\s*\{[^}]*line-clamp:\s*2/);
+  assert.match(vaultCss, /\.smart-vault-container\s+\.vault-card-excerpt\s*\{[^}]*min-height:\s*calc\(2\s*\*\s*1\.55em\)/);
+  assert.match(vaultCss, /\.smart-vault-container\s+\.vault-card-actions\s+\.study-topic-btn\s*\{[^}]*padding:\s*8px\s+14px/);
+  assert.match(vaultCss, /\.smart-vault-container\s+\.vault-card-actions\s+\.study-topic-btn\s*\{[^}]*min-height:\s*36px/);
+  assert.match(vaultCss, /\.smart-vault-container\s+\.vault-card-actions\s+\.save-resource-btn\s*\{[^}]*padding:\s*8px\s+14px/);
+  assert.match(vaultCss, /\.smart-vault-container\s+\.vault-card-actions\s+\.save-resource-btn\s*\{[^}]*min-height:\s*36px/);
+});
