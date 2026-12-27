@@ -3,6 +3,7 @@ export const PAGE_FLIP_COMMIT_VELOCITY = 0.55;
 export const PAGE_FLIP_DRAG_DEADZONE_PX = 6;
 export const PAGE_CURL_ANIMATION_MS = 520;
 export const PAGE_CURL_SETTLE_MS = 180;
+export const DESKTOP_BOOK_MIN_WIDTH_PX = 861;
 
 export type PageFlipDirection = "forward" | "backward";
 export type BookFolioSide = "left" | "right";
@@ -79,6 +80,21 @@ export function resolveBookSpreadLayout(isRegister: boolean): BookSpreadLayout {
   };
 }
 
+export function shouldEnableBookPageCurl({
+  presentationMode,
+  viewportWidth,
+}: {
+  presentationMode: "basic" | "cinematic";
+  reducedMotion?: boolean;
+  viewportWidth?: number;
+}): boolean {
+  if (presentationMode === "cinematic") return false;
+  if (typeof viewportWidth === "number" && viewportWidth < DESKTOP_BOOK_MIN_WIDTH_PX) {
+    return false;
+  }
+  return true;
+}
+
 export function isInteractiveFormElement(
   tagName: string,
   isCurlTrigger: boolean,
@@ -152,6 +168,51 @@ export function resolveLeafAngleDeg(
   const p = clampFlipProgress(progress);
   const angle = direction === "forward" ? -p * 180 : -180 + p * 180;
   return angle === 0 ? 0 : angle;
+}
+
+export interface SpinePageTurnGeometry {
+  active: boolean;
+  progress: number;
+  rotateYDeg: number;
+  stripCount: 0;
+  elevationScale: 1;
+  transformOrigin: "left center" | "right center";
+  sheenOpacity: number;
+  sheenPosPct: number;
+  spineShadowOpacity: number;
+  castShadowOpacity: number;
+  castShadowWidthPct: number;
+  edgeHighlightOpacity: number;
+}
+
+export function computeSpinePageTurn({
+  direction,
+  progress,
+}: {
+  direction: PageFlipDirection;
+  progress: number;
+}): SpinePageTurnGeometry {
+  const p = clampFlipProgress(progress);
+  const arc = p <= 0.0005 || p >= 0.9995 ? 0 : Math.sin(p * Math.PI);
+  const rawAngle = direction === "forward" ? -p * 180 : p * 180;
+  const rotateYDeg = Math.abs(rawAngle) < 1e-4 ? 0 : Number(rawAngle.toFixed(2));
+  const sheenPosPct = Number(
+    (direction === "forward" ? 78 - p * 56 : 22 + p * 56).toFixed(2),
+  );
+  return {
+    active: p > 0.001,
+    progress: p,
+    rotateYDeg,
+    stripCount: 0,
+    elevationScale: 1,
+    transformOrigin: direction === "forward" ? "left center" : "right center",
+    sheenOpacity: Number((arc * 0.42).toFixed(3)),
+    sheenPosPct,
+    spineShadowOpacity: Number((arc * 0.48).toFixed(3)),
+    castShadowOpacity: Number((arc * 0.36).toFixed(3)),
+    castShadowWidthPct: Number((18 + arc * 42).toFixed(2)),
+    edgeHighlightOpacity: Number((arc * 0.55).toFixed(3)),
+  };
 }
 
 export function resolveFoldShadowOpacity(progress: number): number {
@@ -717,5 +778,212 @@ export function computeSpreadPageCurl({
     normalCssDeg,
     shadowOpacity,
     highlightOpacity,
+  };
+}
+
+export const NOTEBOOK_VISIT_STORAGE_KEY = "polyglot.auth.notebook-visit.v1";
+export const NOTEBOOK_VISIT_STALE_MS = 30 * 24 * 60 * 60 * 1000;
+export const MOBILE_OS_EDGE_GUARD_PX = 20;
+export const MOBILE_DRAG_INTENT_MIN_PX = 8;
+export const MOBILE_DRAG_HORIZONTAL_RATIO = 1.25;
+export const MOBILE_PAGE_TURN_ANIMATION_MS = 480;
+export const MOBILE_PAGE_TURN_SETTLE_MS = 220;
+
+export type MobileNotebookVisitState =
+  | "new"
+  | "returning-recent"
+  | "returning-stale";
+
+export type MobilePageTurnKind =
+  | "open-cover"
+  | "close-cover"
+  | "interior-forward"
+  | "interior-backward";
+
+export type MobileDragIntent = "pending" | "horizontal" | "vertical";
+
+export interface MobilePageTurnGeometry {
+  active: boolean;
+  kind: MobilePageTurnKind;
+  progress: number;
+  rotateYDeg: number;
+  transformOrigin: "left center";
+  sheenOpacity: number;
+  sheenPosPct: number;
+  spineShadowOpacity: number;
+  castShadowOpacity: number;
+  castShadowWidthPct: number;
+  edgeHighlightOpacity: number;
+}
+
+export function classifyNotebookVisit(
+  raw: string | null | undefined,
+  nowMs = Date.now(),
+): MobileNotebookVisitState {
+  if (typeof raw !== "string" || raw.trim().length === 0) return "new";
+  try {
+    const parsed = JSON.parse(raw) as {
+      hasAccount?: unknown;
+      lastActiveAt?: unknown;
+    } | null;
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      parsed.hasAccount !== true ||
+      typeof parsed.lastActiveAt !== "number" ||
+      !Number.isFinite(parsed.lastActiveAt) ||
+      parsed.lastActiveAt <= 0
+    ) {
+      return "new";
+    }
+    const elapsed = Math.max(0, nowMs - parsed.lastActiveAt);
+    return elapsed >= NOTEBOOK_VISIT_STALE_MS
+      ? "returning-stale"
+      : "returning-recent";
+  } catch {
+    return "new";
+  }
+}
+
+export function resolveMobileCoverTargetRegister(
+  visitState: MobileNotebookVisitState,
+): boolean {
+  return visitState === "new";
+}
+
+export function serializeNotebookVisitMarker(nowMs = Date.now()): string {
+  const safeNow = Number.isFinite(nowMs) && nowMs > 0 ? Math.floor(nowMs) : Date.now();
+  return JSON.stringify({
+    hasAccount: true,
+    lastActiveAt: safeNow,
+  });
+}
+
+export function shouldEnableMobileBookTurn({
+  presentationMode,
+  viewportWidth,
+}: {
+  presentationMode: "basic" | "cinematic";
+  reducedMotion?: boolean;
+  viewportWidth?: number;
+}): boolean {
+  if (presentationMode === "cinematic") return false;
+  if (typeof viewportWidth !== "number") return false;
+  return viewportWidth < DESKTOP_BOOK_MIN_WIDTH_PX;
+}
+
+export function isWithinMobileOsEdgeGuard({
+  clientX,
+  viewportWidth,
+  edgeGuardPx = MOBILE_OS_EDGE_GUARD_PX,
+}: {
+  clientX: number;
+  viewportWidth: number;
+  edgeGuardPx?: number;
+}): boolean {
+  if (!Number.isFinite(clientX) || !Number.isFinite(viewportWidth) || viewportWidth <= 0) {
+    return true;
+  }
+  const guard = Math.max(MOBILE_OS_EDGE_GUARD_PX, edgeGuardPx);
+  return clientX < guard || clientX > viewportWidth - guard;
+}
+
+export function classifyMobileDragIntent({
+  deltaX,
+  deltaY,
+}: {
+  deltaX: number;
+  deltaY: number;
+}): MobileDragIntent {
+  const absX = Math.abs(deltaX);
+  const absY = Math.abs(deltaY);
+  if (Math.hypot(absX, absY) < MOBILE_DRAG_INTENT_MIN_PX) {
+    return "pending";
+  }
+  if (absX > absY * MOBILE_DRAG_HORIZONTAL_RATIO) {
+    return "horizontal";
+  }
+  return "vertical";
+}
+
+export function resolveMobileDragTurnKind({
+  isBookOpen,
+  isRegister,
+  deltaX,
+}: {
+  isBookOpen: boolean;
+  isRegister: boolean;
+  deltaX: number;
+}): MobilePageTurnKind | null {
+  if (deltaX === 0) return null;
+  if (!isBookOpen) {
+    return deltaX < 0 ? "open-cover" : null;
+  }
+  if (!isRegister) {
+    return deltaX < 0 ? "interior-forward" : "close-cover";
+  }
+  return deltaX > 0 ? "interior-backward" : null;
+}
+
+export function computeMobileDragProgress({
+  kind,
+  deltaX,
+  pageWidth,
+}: {
+  kind: MobilePageTurnKind;
+  deltaX: number;
+  pageWidth: number;
+}): number {
+  const effectiveWidth = Math.max(150, pageWidth * 0.72);
+  const isLeftward = kind === "open-cover" || kind === "interior-forward";
+  const directionalDelta = isLeftward ? -deltaX : deltaX;
+  if (directionalDelta <= 0) return 0;
+  return clampFlipProgress(directionalDelta / effectiveWidth);
+}
+
+export function shouldCommitMobileTurn({
+  kind,
+  progress,
+  velocityPxPerMs,
+}: {
+  kind: MobilePageTurnKind;
+  progress: number;
+  velocityPxPerMs: number;
+}): boolean {
+  const isLeftward = kind === "open-cover" || kind === "interior-forward";
+  const directionalVelocity = isLeftward ? -velocityPxPerMs : velocityPxPerMs;
+  return (
+    clampFlipProgress(progress) >= PAGE_FLIP_COMMIT_PROGRESS ||
+    directionalVelocity >= PAGE_FLIP_COMMIT_VELOCITY
+  );
+}
+
+export function computeMobileSpineTurn({
+  kind,
+  progress,
+}: {
+  kind: MobilePageTurnKind;
+  progress: number;
+}): MobilePageTurnGeometry {
+  const p = clampFlipProgress(progress);
+  const arc = p <= 0.0005 || p >= 0.9995 ? 0 : Math.sin(p * Math.PI);
+  const isLeftward = kind === "open-cover" || kind === "interior-forward";
+  const rawAngle = isLeftward ? -p * 180 : -180 + p * 180;
+  const rotateYDeg = Math.abs(rawAngle) < 1e-4 ? 0 : Number(rawAngle.toFixed(2));
+  const sheenPosPct = Number(
+    (isLeftward ? 78 - p * 56 : 22 + p * 56).toFixed(2),
+  );
+  return {
+    active: p > 0.001,
+    kind,
+    progress: p,
+    rotateYDeg,
+    transformOrigin: "left center",
+    sheenOpacity: Number((arc * 0.42).toFixed(3)),
+    sheenPosPct,
+    spineShadowOpacity: Number((arc * 0.48).toFixed(3)),
+    castShadowOpacity: Number((arc * 0.36).toFixed(3)),
+    castShadowWidthPct: Number((18 + arc * 44).toFixed(2)),
+    edgeHighlightOpacity: Number((arc * 0.56).toFixed(3)),
   };
 }

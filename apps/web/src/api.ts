@@ -792,6 +792,14 @@ export const changeMyPassword = (
   signal?: AbortSignal,
 ) => api<{ changed: boolean }>("/me/password", "POST", input, signal);
 
+export interface SessionProbe {
+  authenticated: boolean;
+  user: User | null;
+}
+
+export const fetchSession = (signal?: AbortSignal) =>
+  api<SessionProbe>("/session", "GET", undefined, signal);
+
 export const deleteAccount = (password: string, signal?: AbortSignal) =>
   api<{ erased: boolean; userId: string; status: string }>(
     "/me",

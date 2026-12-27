@@ -45,7 +45,8 @@ const BUSY_ERROR_CODES: ReadonlySet<string> = new Set([
   "OBSERVATIONS_BUSY",
   "MEDIA_BUSY",
 ]);
-const COMPRESSIBLE_CTYPE_RE = /json|text\/plain|javascript/i;
+const COMPRESSIBLE_CTYPE_RE =
+  /json|text\/(?:plain|html|css|xml)|javascript|svg\+xml|application\/xml/i;
 const SSE_CTYPE_RE = /text\/event-stream/i;
 const ACCEPT_BR_RE = /\bbr\b/;
 const ACCEPT_GZIP_RE = /\bgzip\b/;
@@ -769,6 +770,28 @@ export function createGatewayApp(options: {
   app.get("/api/v1/time", async () => ({
     data: { serverTime: new Date().toISOString() },
   }));
+  app.get("/api/v1/session", async (request, reply) => {
+    reply.header("cache-control", "private, no-store");
+    const token = sessionToken(request.headers.cookie);
+    if (!token) {
+      return { data: { authenticated: false, user: null } };
+    }
+    let inspected: {
+      principal: Principal;
+      user: User;
+      sessionProof?: SessionProof;
+    };
+    try {
+      inspected = await inspect(token, request);
+    } catch (error) {
+      if (error instanceof AppError && error.status === 401) {
+        return { data: { authenticated: false, user: null } };
+      }
+      throw error;
+    }
+    await shield.user(request, reply, inspected.principal.userId);
+    return { data: { authenticated: true, user: inspected.user } };
+  });
   app.post<{
     Body: {
       kind: ClientErrorKind;

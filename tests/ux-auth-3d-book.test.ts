@@ -310,7 +310,8 @@ test("UX-AUTH-4-C: single guest CTA routes to #courses, basic bookplate is minim
   );
   assert.equal((basicShowcase.match(/data-testid="auth-guest-cta"/g) ?? []).length, 1);
   assert.ok(basicShowcase.includes('class="auth-bookplate-guest-link"'));
-  assert.ok(basicShowcase.includes('class="auth-bookplate-locales"'));
+  assert.ok(basicShowcase.includes('data-testid="auth-toc-list"'));
+  assert.equal(basicShowcase.includes('class="auth-bookplate-locales"'), false);
 
   const basicAuth = renderToStaticMarkup(
     React.createElement(authMod.Auth, {
@@ -530,8 +531,8 @@ test("UX-AUTH-6-A: spine-constrained diagonal paper-curl clamps radius, emits va
 
   const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
   const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
-  assert.ok(authSrc.includes("computeDiagonalPageCurl"));
-  assert.ok(authSrc.includes("sampleCurlTrajectoryPoint"));
+  assert.ok(authSrc.includes("computeSpinePageTurn"));
+  assert.ok(authSrc.includes("auth-book-spine-leaf"));
   assert.ok(authSrc.includes("auth-book-curl-overlay"));
   assert.ok(css.includes(".auth-book-curl-overlay"));
   assert.ok(css.includes(".auth-book-curl-reveal"));
@@ -849,7 +850,7 @@ test("UX-AUTH-9-A: 2D book unclipped rigid back-face overhangs cover bounds whil
 
   const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
   const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
-  assert.ok(authSrc.includes("backFaceLocalClipPath"));
+  assert.ok(authSrc.includes("auth-book-spine-leaf"));
   assert.match(
     css,
     /\.auth-book-spread\[data-auth-spread="basic"\]\s*\{[^}]*overflow\s*:\s*visible\s*;/s,
@@ -867,4 +868,1018 @@ test("UX-AUTH-9-A: 2D book unclipped rigid back-face overhangs cover bounds whil
     /\.auth-book-curl-reveal\s*\{[^}]*overflow\s*:\s*hidden\s*;/s,
   );
   assert.ok(css.includes("overflow: hidden !important;"));
+});
+
+test("UX-AUTH-10-A: 2D book drag and curl stay active under reduced-motion and HangingBookLamp exposes interactive pendulum, spotlight sweep, and localized theme toggle", async () => {
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  const lampSrc = readFileSync(join(WEB_SRC, "book-hanging-lamp.tsx"), "utf8");
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+
+  const turnerFull = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    shouldEnableBookPageCurl?: (params: {
+      presentationMode: PresentationMode;
+      reducedMotion: boolean;
+    }) => boolean;
+  };
+  assert.equal(typeof turnerFull.shouldEnableBookPageCurl, "function");
+  assert.equal(
+    turnerFull.shouldEnableBookPageCurl!({ presentationMode: "basic", reducedMotion: true }),
+    true,
+  );
+  assert.equal(
+    turnerFull.shouldEnableBookPageCurl!({ presentationMode: "basic", reducedMotion: false }),
+    true,
+  );
+  assert.equal(
+    turnerFull.shouldEnableBookPageCurl!({ presentationMode: "cinematic", reducedMotion: false }),
+    false,
+  );
+
+  assert.equal(authSrc.includes("if (prefersReducedMotion()) return;"), false);
+  assert.equal(authSrc.includes("if (prefersReducedMotion()) {"), false);
+
+  const reducedBlockMatch = css.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(reducedBlockMatch, "Expected @media (prefers-reduced-motion: reduce) block");
+  assert.equal(
+    reducedBlockMatch[0].includes(".auth-book-curl-overlay"),
+    false,
+    "Reduced-motion media query must not hide .auth-book-curl-overlay",
+  );
+
+  const lampExtras = (await import(
+    new URL("../apps/web/src/book-hanging-lamp.tsx", import.meta.url).href
+  )) as {
+    HangingBookLamp: React.ComponentType<{
+      themeMode: "light" | "dark" | "system";
+      locale: Locale;
+      onToggleTheme?: (next: "light" | "dark") => void;
+    }>;
+    applyLampSwipeImpulse?: (
+      state: { y: number; vy: number; theta: number; omega: number; light: number },
+      deltaX: number,
+      deltaY?: number,
+    ) => { y: number; vy: number; theta: number; omega: number; light: number };
+    computeLampSpotlightTransform?: (theta: number) => {
+      swayX: number;
+      tiltDeg: number;
+    };
+  };
+
+  assert.equal(typeof lampExtras.applyLampSwipeImpulse, "function");
+  assert.equal(typeof lampExtras.computeLampSpotlightTransform, "function");
+
+  const resting = { y: lampMod.LAMP_SETTLED_Y, vy: 0, theta: 0, omega: 0, light: 1 };
+  const swiped = lampExtras.applyLampSwipeImpulse!(resting, 18, 4);
+  assert.ok(Math.abs(swiped.omega) > 0.5, `Expected non-zero omega after swipe, got ${swiped.omega}`);
+
+  let sim = swiped;
+  let peakAngleDeg = 0;
+  let settled = false;
+  for (let i = 0; i < 400; i++) {
+    const next = lampMod.stepLampPhysics(sim, true, 0.016);
+    sim = next.state;
+    peakAngleDeg = Math.max(peakAngleDeg, Math.abs((sim.theta * 180) / Math.PI));
+    if (next.settled) {
+      settled = true;
+      break;
+    }
+  }
+  assert.ok(peakAngleDeg >= 4, `Expected peak pendulum angle >= 4deg, got ${peakAngleDeg}`);
+  assert.equal(settled, true);
+
+  const spotRight = lampExtras.computeLampSpotlightTransform!(0.2);
+  const spotLeft = lampExtras.computeLampSpotlightTransform!(-0.2);
+  assert.ok(Math.abs(spotRight.swayX) > 15);
+  assert.ok(Math.abs(spotRight.tiltDeg) > 3);
+  assert.equal(Math.sign(spotRight.swayX), -Math.sign(spotLeft.swayX));
+  assert.equal(Math.sign(spotRight.tiltDeg), -Math.sign(spotLeft.tiltDeg));
+
+  const expectedLabels: Record<Locale, { dark: string; light: string }> = {
+    vi: { dark: "chế độ sáng", light: "chế độ tối" },
+    en: { dark: "light mode", light: "dark mode" },
+    zh: { dark: "浅色模式", light: "深色模式" },
+  };
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    for (const themeMode of ["dark", "light"] as const) {
+      const html = renderToStaticMarkup(
+        React.createElement(lampExtras.HangingBookLamp, {
+          themeMode,
+          locale,
+          onToggleTheme: () => {},
+        }),
+      );
+      assert.ok(html.includes('data-testid="book-hanging-lamp-toggle"'));
+      assert.ok(html.includes("<button"));
+      assert.ok(
+        html.toLowerCase().includes(expectedLabels[locale][themeMode].toLowerCase()),
+        `Missing localized ${locale}/${themeMode} lamp toggle label`,
+      );
+      assert.equal(FORBIDDEN_WARM_HEX_RE.test(html), false);
+    }
+  }
+
+  assert.equal(lampSrc.includes("if (prefersReducedMotion())"), false);
+  assert.ok(mainSrc.includes("onToggleTheme={stableChangeTheme}"));
+  assert.match(
+    css,
+    /\.auth-hanging-lamp-layer\s*\{[^}]*pointer-events\s*:\s*none\s*;/s,
+  );
+  assert.ok(css.includes("--lamp-tilt-deg"));
+});
+
+test("UX-AUTH-11-A: Auth 3-button topbar, center lamp-cord pair without stub, spine-anchored color-synced turn, and dual-spread Contents vs Study Notes", async () => {
+  const authFull = (await import(
+    new URL("../apps/web/src/auth-form.tsx", import.meta.url).href
+  )) as {
+    AuthShowcase: React.ComponentType<{
+      locale: Locale;
+      presentationMode?: PresentationMode;
+      isRegister?: boolean;
+      onTryGuest?: () => void;
+    }>;
+    AuthThemeToggle?: React.ComponentType<{
+      locale: Locale;
+      mode: "light" | "dark" | "system";
+      onChange: (next: "light" | "dark") => void;
+      disabled?: boolean;
+    }>;
+  };
+  const turnerFull = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    computeSpinePageTurn?: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+    }) => {
+      active: boolean;
+      progress: number;
+      rotateYDeg: number;
+      transformOrigin: "left center" | "right center";
+      sheenOpacity: number;
+      spineShadowOpacity: number;
+      castShadowOpacity: number;
+    };
+  };
+
+  assert.equal(typeof authFull.AuthThemeToggle, "function");
+  const expectedToggleAria: Record<Locale, { light: string; dark: string }> = {
+    vi: { light: "chế độ tối", dark: "chế độ sáng" },
+    en: { light: "dark mode", dark: "light mode" },
+    zh: { light: "深色模式", dark: "浅色模式" },
+  };
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const lightBtn = renderToStaticMarkup(
+      React.createElement(authFull.AuthThemeToggle!, {
+        locale,
+        mode: "light",
+        onChange: () => {},
+      }),
+    );
+    assert.ok(lightBtn.includes('data-testid="auth-theme-toggle"'));
+    assert.ok(lightBtn.includes('data-theme-icon="sun"'));
+    assert.ok(lightBtn.toLowerCase().includes(expectedToggleAria[locale].light.toLowerCase()));
+    assert.match(lightBtn, /title="[^"]+"/);
+    assert.match(lightBtn, /aria-label="[^"]+"/);
+
+    const darkBtn = renderToStaticMarkup(
+      React.createElement(authFull.AuthThemeToggle!, {
+        locale,
+        mode: "dark",
+        onChange: () => {},
+      }),
+    );
+    assert.ok(darkBtn.includes('data-testid="auth-theme-toggle"'));
+    assert.ok(darkBtn.includes('data-theme-icon="moon"'));
+    assert.ok(darkBtn.toLowerCase().includes(expectedToggleAria[locale].dark.toLowerCase()));
+  }
+
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  const unifiedTopbarSrc = readFileSync(join(WEB_SRC, "shell", "UnifiedTopbar.tsx"), "utf8");
+  assert.ok(mainSrc.includes("<AuthThemeToggle"));
+  assert.ok(unifiedTopbarSrc.includes("<ThemePicker"));
+  assert.ok(unifiedTopbarSrc.includes("<LightPullCord"));
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const lightLampHtml = renderToStaticMarkup(
+      React.createElement(lampMod.HangingBookLamp, {
+        themeMode: "light",
+        locale,
+      }),
+    );
+    assert.ok(lightLampHtml.includes('data-testid="book-light-pull-cord"'));
+    assert.ok(lightLampHtml.includes('data-cord-active="true"'));
+    assert.equal(lightLampHtml.includes("auth-lamp-unlit-switch"), false);
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(lightLampHtml), false);
+
+    const darkLampHtml = renderToStaticMarkup(
+      React.createElement(lampMod.HangingBookLamp, {
+        themeMode: "dark",
+        locale,
+      }),
+    );
+    assert.ok(darkLampHtml.includes('data-testid="book-light-pull-cord"'));
+    assert.ok(darkLampHtml.includes('data-cord-active="false"'));
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(darkLampHtml), false);
+  }
+
+  assert.equal(typeof turnerFull.computeSpinePageTurn, "function");
+  const fwdMid = turnerFull.computeSpinePageTurn!({ direction: "forward", progress: 0.5 });
+  assert.equal(fwdMid.active, true);
+  assert.equal(fwdMid.rotateYDeg, -90);
+  assert.equal(fwdMid.transformOrigin, "left center");
+  assert.ok(fwdMid.sheenOpacity > 0.1);
+  assert.ok(fwdMid.castShadowOpacity > 0.1);
+
+  const bwdMid = turnerFull.computeSpinePageTurn!({ direction: "backward", progress: 0.5 });
+  assert.equal(bwdMid.active, true);
+  assert.equal(bwdMid.rotateYDeg, 90);
+  assert.equal(bwdMid.transformOrigin, "right center");
+  assert.ok(bwdMid.spineShadowOpacity > 0.1);
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.equal(
+    /html\[data-theme="dark"\]\s*\.auth-preview-submit\s*\{[^}]*#F43F5E/i.test(css),
+    false,
+    "Turning leaf preview submit button must not hardcode bright pink/red #F43F5E",
+  );
+  assert.ok(css.includes(".auth-book-spine-leaf"));
+  assert.ok(css.includes("var(--accent)"));
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const loginSpread = renderToStaticMarkup(
+      React.createElement(authFull.AuthShowcase, {
+        locale,
+        presentationMode: "basic",
+        isRegister: false,
+        onTryGuest: () => {},
+      }),
+    );
+    const signupSpread = renderToStaticMarkup(
+      React.createElement(authFull.AuthShowcase, {
+        locale,
+        presentationMode: "basic",
+        isRegister: true,
+        onTryGuest: () => {},
+      }),
+    );
+    assert.ok(loginSpread.includes('data-testid="auth-toc-list"'));
+    assert.equal((loginSpread.match(/class="auth-toc-row"/g) ?? []).length, 3);
+    assert.equal(loginSpread.includes("auth-bookplate-locales"), false);
+    assert.ok(signupSpread.includes('data-testid="auth-study-notes"'));
+    assert.equal(signupSpread.includes('data-testid="auth-toc-list"'), false);
+    assert.equal(signupSpread.includes("auth-bookplate-locales"), false);
+    assert.notEqual(loginSpread, signupSpread);
+  }
+});
+
+test("UX-AUTH-12-A: seamless single-sheet spine turn, held lamp drag suspension, and preview heading/layout parity", async () => {
+  const turnerSheet = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    computeSpinePageTurn: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+    }) => {
+      active: boolean;
+      progress: number;
+      rotateYDeg: number;
+      stripCount?: number;
+      elevationScale?: number;
+      sheenOpacity: number;
+      sheenPosPct?: number;
+      spineShadowOpacity: number;
+      castShadowOpacity: number;
+      edgeHighlightOpacity?: number;
+    };
+  };
+
+  for (const direction of ["forward", "backward"] as const) {
+    for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
+      const geom = turnerSheet.computeSpinePageTurn({ direction, progress });
+      assert.equal(geom.stripCount, 0, `${direction} p=${progress} must use single seamless sheet (stripCount === 0)`);
+      assert.equal(geom.elevationScale, 1, `${direction} p=${progress} must lock elevationScale === 1`);
+      assert.equal(typeof geom.sheenPosPct, "number");
+      assert.equal(typeof geom.edgeHighlightOpacity, "number");
+    }
+    const restStart = turnerSheet.computeSpinePageTurn({ direction, progress: 0 });
+    const mid = turnerSheet.computeSpinePageTurn({ direction, progress: 0.5 });
+    const restEnd = turnerSheet.computeSpinePageTurn({ direction, progress: 1 });
+    assert.equal(restStart.active, false);
+    assert.equal(restStart.sheenOpacity, 0);
+    assert.equal(restStart.edgeHighlightOpacity, 0);
+    assert.equal(mid.active, true);
+    assert.ok(mid.sheenOpacity > 0.2);
+    assert.ok((mid.edgeHighlightOpacity ?? 0) > 0.2);
+    assert.equal(restEnd.sheenOpacity, 0);
+    assert.equal(restEnd.edgeHighlightOpacity, 0);
+  }
+
+  const lampHold = (await import(
+    new URL("../apps/web/src/book-hanging-lamp.tsx", import.meta.url).href
+  )) as {
+    computeHeldLampTheta?: (params: {
+      deltaX: number;
+      deltaY?: number;
+      pivotHeight?: number;
+    }) => number;
+    resolveHeldLampState?: (
+      current: { y: number; vy: number; theta: number; omega: number; light: number },
+      params: { deltaX: number; deltaY?: number; pivotHeight?: number },
+    ) => { y: number; vy: number; theta: number; omega: number; light: number };
+    stepLampPhysics: (
+      state: { y: number; vy: number; theta: number; omega: number; light: number },
+      targetActive: boolean,
+      dt: number,
+      options?: { isDragging?: boolean },
+    ) => {
+      state: { y: number; vy: number; theta: number; omega: number; light: number };
+      settled: boolean;
+    };
+  };
+
+  assert.equal(typeof lampHold.computeHeldLampTheta, "function");
+  assert.equal(typeof lampHold.resolveHeldLampState, "function");
+
+  const heldTheta = lampHold.computeHeldLampTheta!({ deltaX: 220, deltaY: 0 });
+  const heldDeg = Math.abs((heldTheta * 180) / Math.PI);
+  assert.ok(heldDeg >= 15, `Expected held angle >= 15deg for +220px drag, got ${heldDeg}`);
+
+  let heldState = lampHold.resolveHeldLampState!(
+    { y: lampMod.LAMP_SETTLED_Y, vy: 0, theta: 0, omega: 0, light: 1 },
+    { deltaX: 220, deltaY: 0 },
+  );
+  for (let i = 0; i < 90; i++) {
+    const stepped = lampHold.stepLampPhysics(heldState, true, 0.016, { isDragging: true });
+    heldState = stepped.state;
+  }
+  assert.ok(
+    Math.abs(heldState.theta - heldTheta) < 1e-6,
+    `Expected held theta to remain locked while isDragging=true, got ${heldState.theta} vs ${heldTheta}`,
+  );
+
+  let releasedState = heldState;
+  let settledAfterRelease = false;
+  for (let i = 0; i < 400; i++) {
+    const stepped = lampHold.stepLampPhysics(releasedState, true, 0.016, { isDragging: false });
+    releasedState = stepped.state;
+    if (stepped.settled) {
+      settledAfterRelease = true;
+      break;
+    }
+  }
+  assert.equal(settledAfterRelease, true);
+  assert.equal(releasedState.theta, 0);
+
+  const lampSrc = readFileSync(join(WEB_SRC, "book-hanging-lamp.tsx"), "utf8");
+  assert.ok(lampSrc.includes("draggable={false}"));
+  assert.ok(lampSrc.includes("onDragStart"));
+
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.equal(authSrc.includes('data-testid="book-spine-strip"'), false);
+  assert.ok(authSrc.includes('data-testid="book-spine-leaf"'));
+  assert.ok(authSrc.includes('data-testid="book-preview-heading"'));
+  assert.ok(authSrc.includes("auth-error-slot"));
+  assert.equal(
+    css.includes('.auth-form[data-book-curling="true"] .auth-header,'),
+    false,
+    "Descendant selector must not hide .auth-header inside turning preview",
+  );
+  assert.ok(css.includes('.auth-form[data-book-curling="true"] > .auth-header'));
+  assert.ok(css.includes(".auth-book-spine-face"));
+});
+
+test("UX-AUTH-13-A: TC-01..TC-05 shared book color tokens, 2-rAF handoff, opposite folio alignment, traveling orbital motif, ruled notebook inputs, and mobile split-turn guard", async () => {
+  const turnerModFull = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    DESKTOP_BOOK_MIN_WIDTH_PX?: number;
+    shouldEnableBookPageCurl: (params: {
+      presentationMode: PresentationMode;
+      reducedMotion?: boolean;
+      viewportWidth?: number;
+    }) => boolean;
+    computeSpinePageTurn: (params: {
+      direction: "forward" | "backward";
+      progress: number;
+    }) => {
+      stripCount?: number;
+      elevationScale?: number;
+      sheenPosPct?: number;
+      edgeHighlightOpacity?: number;
+    };
+  };
+
+  assert.equal(turnerModFull.DESKTOP_BOOK_MIN_WIDTH_PX, 861);
+  assert.equal(
+    turnerModFull.shouldEnableBookPageCurl({ presentationMode: "basic", viewportWidth: 860 }),
+    false,
+  );
+  assert.equal(
+    turnerModFull.shouldEnableBookPageCurl({ presentationMode: "basic", viewportWidth: 320 }),
+    false,
+  );
+  assert.equal(
+    turnerModFull.shouldEnableBookPageCurl({ presentationMode: "basic", viewportWidth: 861 }),
+    true,
+  );
+  assert.equal(
+    turnerModFull.shouldEnableBookPageCurl({ presentationMode: "basic", viewportWidth: 1280 }),
+    true,
+  );
+
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+
+  assert.ok(css.includes("--auth-book-tab-active-bg:"));
+  assert.ok(css.includes("--auth-book-tab-active-fg:"));
+  assert.ok(css.includes("--auth-book-submit-bg:"));
+  assert.ok(css.includes("--auth-book-submit-bg-image:"));
+  assert.ok(css.includes("--auth-book-submit-fg:"));
+  assert.ok(css.includes("--auth-book-spine-border:"));
+  assert.ok(css.includes("border-left: 1px solid var(--auth-book-spine-border)"));
+  assert.ok(css.includes("border-right: 1px solid var(--auth-book-spine-border)"));
+
+  assert.ok(authSrc.includes('"handoff"'));
+  assert.ok(authSrc.includes("data-book-handoff"));
+  assert.ok(authSrc.includes("data-curl-committed"));
+  assert.ok(css.includes('[data-book-handoff="true"]'));
+  assert.ok(css.includes('[data-curl-phase="handoff"]'));
+
+  assert.ok(css.includes("max-width: none !important;"));
+  assert.ok(css.includes(".auth-bookplate-preview-title"));
+
+  assert.equal(authSrc.includes("<AuthAmbientBackdrop"), false);
+  assert.ok(authSrc.includes('data-testid="auth-folio-orbital-motif"'));
+  assert.ok(authSrc.includes('layer="static"'));
+  assert.ok(authSrc.includes('layer="turning"'));
+  assert.ok(css.includes(".auth-folio-orbital-motif"));
+  assert.ok(css.includes('.auth-form[data-book-curling="true"] > .auth-folio-orbital-motif'));
+
+  const basicLoginHtml = renderToStaticMarkup(
+    React.createElement(authMod.Auth, {
+      locale: "vi",
+      presentationMode: "basic",
+      initialRegister: false,
+      onUser: () => {},
+    }),
+  );
+  assert.ok(basicLoginHtml.includes('data-testid="auth-folio-orbital-motif"'));
+  assert.ok(basicLoginHtml.includes('data-motif-layer="static"'));
+  assert.equal(FORBIDDEN_WARM_HEX_RE.test(basicLoginHtml), false);
+
+  const cinematicLoginHtml = renderToStaticMarkup(
+    React.createElement(authMod.Auth, {
+      locale: "vi",
+      presentationMode: "cinematic",
+      initialRegister: false,
+      onUser: () => {},
+    }),
+  );
+  assert.equal(cinematicLoginHtml.includes('data-testid="auth-folio-orbital-motif"'), false);
+
+  assert.ok(css.includes("--auth-book-rule-color:"));
+  assert.ok(css.includes("--auth-book-rule-focus:"));
+  assert.ok(css.includes("--auth-book-rule-invalid:"));
+  assert.ok(css.includes("border-top: 0 !important;"));
+  assert.ok(css.includes("border-left: 0 !important;"));
+  assert.ok(css.includes("border-right: 0 !important;"));
+  assert.ok(css.includes("border-radius: 0 !important;"));
+  assert.ok(css.includes(":-webkit-autofill"));
+  assert.ok(css.includes("-webkit-text-fill-color:"));
+  assert.ok(css.includes('input[aria-invalid="true"]'));
+  assert.ok(css.includes('input[type="date"]'));
+  assert.ok(css.includes("::-webkit-calendar-picker-indicator"));
+
+  const mobileBlock = css.match(/@media\s*\(max-width:\s*860px\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(mobileBlock, "Expected @media (max-width: 860px) block");
+  assert.ok(mobileBlock[0].includes(".auth-book-curl-overlay"));
+  assert.ok(mobileBlock[0].includes("display: none !important;"));
+});
+
+test("UX-AUTH-14-A: TC-06..TC-09 mobile fixed-color hardcover 1A, book-bottom dovetail silk ribbons 2A, 4-transition left-spine turner, and input id/name hygiene", async () => {
+  const turnerMobile = (await import(
+    new URL("../apps/web/src/book-page-turner.ts", import.meta.url).href
+  )) as {
+    NOTEBOOK_VISIT_STORAGE_KEY?: string;
+    NOTEBOOK_VISIT_STALE_MS?: number;
+    MOBILE_OS_EDGE_GUARD_PX?: number;
+    MOBILE_DRAG_INTENT_MIN_PX?: number;
+    MOBILE_DRAG_HORIZONTAL_RATIO?: number;
+    classifyNotebookVisit?: (
+      raw: string | null | undefined,
+      nowMs?: number,
+    ) => "new" | "returning-recent" | "returning-stale";
+    resolveMobileCoverTargetRegister?: (
+      state: "new" | "returning-recent" | "returning-stale",
+    ) => boolean;
+    serializeNotebookVisitMarker?: (nowMs?: number) => string;
+    shouldEnableMobileBookTurn?: (params: {
+      presentationMode: PresentationMode;
+      reducedMotion?: boolean;
+      viewportWidth?: number;
+    }) => boolean;
+    isWithinMobileOsEdgeGuard?: (params: {
+      clientX: number;
+      viewportWidth: number;
+      edgeGuardPx?: number;
+    }) => boolean;
+    classifyMobileDragIntent?: (params: {
+      deltaX: number;
+      deltaY: number;
+    }) => "pending" | "horizontal" | "vertical";
+    resolveMobileDragTurnKind?: (params: {
+      isBookOpen: boolean;
+      isRegister: boolean;
+      deltaX: number;
+    }) => "open-cover" | "close-cover" | "interior-forward" | "interior-backward" | null;
+    computeMobileSpineTurn?: (params: {
+      kind: "open-cover" | "close-cover" | "interior-forward" | "interior-backward";
+      progress: number;
+    }) => {
+      active: boolean;
+      kind: string;
+      progress: number;
+      rotateYDeg: number;
+      transformOrigin: "left center";
+      sheenOpacity: number;
+      spineShadowOpacity: number;
+      castShadowOpacity: number;
+    };
+  };
+
+  assert.equal(turnerMobile.NOTEBOOK_VISIT_STORAGE_KEY, "polyglot.auth.notebook-visit.v1");
+  assert.equal(turnerMobile.NOTEBOOK_VISIT_STALE_MS, 30 * 24 * 60 * 60 * 1000);
+  assert.equal(typeof turnerMobile.classifyNotebookVisit, "function");
+  assert.equal(typeof turnerMobile.resolveMobileCoverTargetRegister, "function");
+  assert.equal(typeof turnerMobile.serializeNotebookVisitMarker, "function");
+
+  const nowMs = 1_790_000_000_000;
+  assert.equal(turnerMobile.classifyNotebookVisit!(null, nowMs), "new");
+  assert.equal(turnerMobile.classifyNotebookVisit!("", nowMs), "new");
+  assert.equal(turnerMobile.classifyNotebookVisit!("{bad-json", nowMs), "new");
+  assert.equal(
+    turnerMobile.classifyNotebookVisit!(
+      JSON.stringify({ hasAccount: false, lastActiveAt: nowMs - 1000 }),
+      nowMs,
+    ),
+    "new",
+  );
+  assert.equal(
+    turnerMobile.classifyNotebookVisit!(
+      JSON.stringify({ hasAccount: true, lastActiveAt: nowMs - 5 * 24 * 60 * 60 * 1000 }),
+      nowMs,
+    ),
+    "returning-recent",
+  );
+  assert.equal(
+    turnerMobile.classifyNotebookVisit!(
+      JSON.stringify({ hasAccount: true, lastActiveAt: nowMs - 30 * 24 * 60 * 60 * 1000 }),
+      nowMs,
+    ),
+    "returning-stale",
+  );
+  assert.equal(turnerMobile.resolveMobileCoverTargetRegister!("new"), true);
+  assert.equal(turnerMobile.resolveMobileCoverTargetRegister!("returning-recent"), false);
+  assert.equal(turnerMobile.resolveMobileCoverTargetRegister!("returning-stale"), false);
+
+  const serialized = turnerMobile.serializeNotebookVisitMarker!(nowMs);
+  const parsedMarker = JSON.parse(serialized) as Record<string, unknown>;
+  assert.deepEqual(Object.keys(parsedMarker).sort(), ["hasAccount", "lastActiveAt"]);
+  assert.equal(parsedMarker.hasAccount, true);
+  assert.equal(parsedMarker.lastActiveAt, nowMs);
+
+  assert.ok((turnerMobile.MOBILE_OS_EDGE_GUARD_PX ?? 0) >= 20);
+  assert.equal(turnerMobile.MOBILE_DRAG_INTENT_MIN_PX, 8);
+  assert.equal(turnerMobile.MOBILE_DRAG_HORIZONTAL_RATIO, 1.25);
+  assert.equal(
+    turnerMobile.shouldEnableMobileBookTurn!({
+      presentationMode: "basic",
+      reducedMotion: true,
+      viewportWidth: 390,
+    }),
+    true,
+  );
+  assert.equal(
+    turnerMobile.shouldEnableMobileBookTurn!({
+      presentationMode: "basic",
+      reducedMotion: false,
+      viewportWidth: 860,
+    }),
+    true,
+  );
+  assert.equal(
+    turnerMobile.shouldEnableMobileBookTurn!({
+      presentationMode: "basic",
+      reducedMotion: false,
+      viewportWidth: 861,
+    }),
+    false,
+  );
+  assert.equal(
+    turnerMobile.shouldEnableMobileBookTurn!({
+      presentationMode: "cinematic",
+      reducedMotion: false,
+      viewportWidth: 390,
+    }),
+    false,
+  );
+
+  assert.equal(turnerMobile.isWithinMobileOsEdgeGuard!({ clientX: 10, viewportWidth: 390 }), true);
+  assert.equal(turnerMobile.isWithinMobileOsEdgeGuard!({ clientX: 380, viewportWidth: 390 }), true);
+  assert.equal(turnerMobile.isWithinMobileOsEdgeGuard!({ clientX: 260, viewportWidth: 390 }), false);
+
+  assert.equal(turnerMobile.classifyMobileDragIntent!({ deltaX: 4, deltaY: 3 }), "pending");
+  assert.equal(turnerMobile.classifyMobileDragIntent!({ deltaX: 4, deltaY: 80 }), "vertical");
+  assert.equal(turnerMobile.classifyMobileDragIntent!({ deltaX: -120, deltaY: 12 }), "horizontal");
+
+  assert.equal(
+    turnerMobile.resolveMobileDragTurnKind!({ isBookOpen: false, isRegister: false, deltaX: -80 }),
+    "open-cover",
+  );
+  assert.equal(
+    turnerMobile.resolveMobileDragTurnKind!({ isBookOpen: true, isRegister: false, deltaX: -80 }),
+    "interior-forward",
+  );
+  assert.equal(
+    turnerMobile.resolveMobileDragTurnKind!({ isBookOpen: true, isRegister: true, deltaX: 80 }),
+    "interior-backward",
+  );
+  assert.equal(
+    turnerMobile.resolveMobileDragTurnKind!({ isBookOpen: true, isRegister: false, deltaX: 80 }),
+    "close-cover",
+  );
+
+  for (const kind of [
+    "open-cover",
+    "close-cover",
+    "interior-forward",
+    "interior-backward",
+  ] as const) {
+    const startGeom = turnerMobile.computeMobileSpineTurn!({ kind, progress: 0 });
+    const midGeom = turnerMobile.computeMobileSpineTurn!({ kind, progress: 0.5 });
+    assert.equal(startGeom.active, false);
+    assert.equal(midGeom.active, true);
+    assert.equal(midGeom.kind, kind);
+    assert.equal(midGeom.transformOrigin, "left center");
+    assert.notEqual(midGeom.rotateYDeg, 0);
+    assert.ok(midGeom.sheenOpacity > 0.1);
+    assert.ok(midGeom.spineShadowOpacity > 0.1);
+    assert.ok(midGeom.castShadowOpacity > 0.1);
+  }
+
+  const expectedRibbons: Record<Locale, { login: string; signup: string; back: string }> = {
+    vi: { login: "Đăng nhập", signup: "Tạo tài khoản", back: "Đóng về bìa sổ" },
+    en: { login: "Sign in", signup: "Create account", back: "Close to cover" },
+    zh: { login: "登录", signup: "创建账户", back: "合上封面" },
+  };
+  const authFull = authMod as unknown as {
+    Auth: React.ComponentType<{
+      locale: Locale;
+      onUser: (u: User) => void;
+      initialRegister?: boolean;
+      initialMfaRequired?: boolean;
+      turnstileSiteKey?: string;
+      presentationMode?: PresentationMode;
+    }>;
+  };
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const coverHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        onUser: () => {},
+      }),
+    );
+    assert.ok(coverHtml.includes('data-testid="auth-mobile-book-shell"'));
+    assert.ok(coverHtml.includes('data-testid="auth-mobile-hardcover"'));
+    assert.ok(coverHtml.includes('data-testid="auth-mobile-ribbons"'));
+    assert.ok(coverHtml.includes('data-testid="auth-mobile-ribbon-login"'));
+    assert.ok(coverHtml.includes('data-testid="auth-mobile-ribbon-signup"'));
+    assert.ok(coverHtml.includes(`aria-label="${expectedRibbons[locale].login}"`));
+    assert.ok(coverHtml.includes(`title="${expectedRibbons[locale].login}"`));
+    assert.ok(coverHtml.includes(`aria-label="${expectedRibbons[locale].signup}"`));
+    assert.ok(coverHtml.includes(`title="${expectedRibbons[locale].signup}"`));
+    const openInteriorHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        initialRegister: false,
+        onUser: () => {},
+      }),
+    );
+    assert.ok(openInteriorHtml.includes('data-testid="auth-mobile-spine-close"'));
+    assert.ok(openInteriorHtml.includes(`aria-label="${expectedRibbons[locale].back}"`));
+    assert.ok(openInteriorHtml.includes(`title="${expectedRibbons[locale].back}"`));
+    assert.equal(coverHtml.includes("POLYGLOT · EDITION"), false);
+    assert.equal(coverHtml.includes("EN · 中文 · VI"), false);
+    assert.equal(coverHtml.includes("Một chút mỗi ngày."), false);
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(coverHtml), false);
+
+    const coverSection = coverHtml.match(
+      /data-testid="auth-mobile-hardcover"[\s\S]*?<\/div><\/div>/,
+    );
+    assert.ok(coverSection, `Expected closed hardcover markup for ${locale}`);
+    assert.ok(coverSection[0].includes("polyglot"));
+    assert.equal(coverSection[0].includes("<button"), false);
+  }
+
+  for (const variant of [
+    { initialRegister: false },
+    { initialRegister: true },
+    { initialRegister: false, initialMfaRequired: true },
+    { initialRegister: true, turnstileSiteKey: "0x4AAAAAAA_ID_CHECK" },
+  ]) {
+    const html = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale: "en",
+        presentationMode: "basic",
+        onUser: () => {},
+        ...variant,
+      }),
+    );
+    const inputs = html.match(/<input\b[^>]*>/g) ?? [];
+    assert.ok(inputs.length >= 2);
+    for (const tag of inputs) {
+      assert.match(tag, /\bid="[^"]+"/, `Input missing non-empty id: ${tag}`);
+      assert.match(tag, /\bname="[^"]+"/, `Input missing non-empty name: ${tag}`);
+    }
+  }
+
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  assert.ok(css.includes(".auth-mobile-hardcover"));
+  assert.ok(css.includes("#162238"));
+  assert.ok(css.includes(".auth-mobile-ribbons"));
+  assert.ok(css.includes("clip-path: polygon("));
+  assert.ok(css.includes(".auth-mobile-ribbon.is-login"));
+  assert.ok(css.includes(".auth-mobile-ribbon.is-signup"));
+  assert.ok(css.includes(".auth-mobile-turn-overlay"));
+  assert.ok(css.includes(".tabs.auth-tabs-glass"));
+  assert.equal(FORBIDDEN_WARM_HEX_RE.test(css), false);
+});
+
+test("UX-AUTH-15-A: TC-10..TC-13 mobile flip parity, Signup legal notice vi/en/zh links, Auth cookie clearance, and document-wide form field id/name hygiene", () => {
+  const authFull = authMod as unknown as {
+    Auth: React.ComponentType<{
+      locale: Locale;
+      onUser: (u: User) => void;
+      initialRegister?: boolean;
+      initialMfaRequired?: boolean;
+      turnstileSiteKey?: string;
+      presentationMode?: PresentationMode;
+    }>;
+  };
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  const cookieSrc = readFileSync(join(WEB_SRC, "cookie-consent.tsx"), "utf8");
+
+  assert.ok(authSrc.includes('data-testid="auth-mobile-preview-header"'));
+  assert.ok(authSrc.includes('data-testid="auth-mobile-preview-heading"'));
+  assert.ok(authSrc.includes('data-testid="auth-mobile-preview-first-input"'));
+  assert.ok(authSrc.includes('data-testid="auth-mobile-preview-submit"'));
+  assert.ok(authSrc.includes('data-testid="auth-mobile-preview-guest-link"'));
+  assert.ok(authSrc.includes('data-testid="auth-preview-legal-notice"'));
+  assert.ok(authSrc.includes("--mobile-turn-min-h"));
+  assert.ok(authSrc.includes("data-mobile-handoff"));
+  assert.ok(css.includes('[data-mobile-handoff="true"]'));
+  assert.ok(css.includes("--mobile-page-padding"));
+  assert.ok(css.includes("--mobile-turn-min-h"));
+  assert.ok(css.includes(".auth-preview-form.is-signup .auth-preview-input"));
+
+  const expectedLegal: Record<
+    Locale,
+    { prefix: string; terms: string; and: string; privacy: string; suffix: string }
+  > = {
+    vi: {
+      prefix: "Bằng việc đăng ký, bạn đồng ý với ",
+      terms: "Điều khoản",
+      and: " và ",
+      privacy: "Quyền riêng tư",
+      suffix: ".",
+    },
+    en: {
+      prefix: "By signing up, you agree to the ",
+      terms: "Terms",
+      and: " and ",
+      privacy: "Privacy Policy",
+      suffix: ".",
+    },
+    zh: {
+      prefix: "注册即表示您同意",
+      terms: "使用条款",
+      and: "与",
+      privacy: "隐私政策",
+      suffix: "。",
+    },
+  };
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const signupHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        initialRegister: true,
+        onUser: () => {},
+      }),
+    );
+    assert.ok(
+      signupHtml.includes('data-testid="auth-signup-legal-notice"'),
+      `Signup (${locale}) must render legal notice`,
+    );
+    assert.ok(
+      signupHtml.includes('href="#terms"') &&
+        signupHtml.includes('data-testid="auth-signup-terms-link"'),
+      `Signup (${locale}) must link Terms to #terms`,
+    );
+    assert.ok(
+      signupHtml.includes('href="#privacy"') &&
+        signupHtml.includes('data-testid="auth-signup-privacy-link"'),
+      `Signup (${locale}) must link Privacy to #privacy`,
+    );
+    const exp = expectedLegal[locale];
+    const plainText = signupHtml.replace(/<[^>]+>/g, "");
+    assert.ok(
+      plainText.includes(`${exp.prefix}${exp.terms}${exp.and}${exp.privacy}${exp.suffix}`),
+      `Signup (${locale}) must render exact localized legal copy`,
+    );
+    assert.equal(
+      signupHtml.includes('type="checkbox"'),
+      false,
+      `Signup (${locale}) must NOT add any checkbox`,
+    );
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(signupHtml), false);
+
+    const loginHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        initialRegister: false,
+        onUser: () => {},
+      }),
+    );
+    assert.equal(
+      loginHtml.includes('data-testid="auth-signup-legal-notice"'),
+      false,
+      `Login (${locale}) must NOT render signup legal notice`,
+    );
+
+    const closedCoverHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        onUser: () => {},
+      }),
+    );
+    const coverSection = closedCoverHtml.match(
+      /data-testid="auth-mobile-hardcover"[\s\S]*?<\/div><\/div>/,
+    );
+    assert.ok(coverSection);
+    assert.equal(
+      coverSection[0].includes("auth-signup-legal-notice"),
+      false,
+      `Closed hardcover (${locale}) must NOT contain signup legal notice`,
+    );
+  }
+
+  assert.ok(css.includes(".auth-layout .cookie-consent-banner"));
+  assert.ok(css.includes(".auth-layout:has(.cookie-consent-banner)"));
+  assert.equal(FORBIDDEN_WARM_HEX_RE.test(css), false);
+
+  const localeSelectMatch = mainSrc.match(/const localeSelectControl = \(\s*<select[\s\S]*?>/);
+  assert.ok(localeSelectMatch, "Expected localeSelectControl <select> in main.tsx");
+  assert.match(localeSelectMatch[0], /\bid="[^"]+"/);
+  assert.match(localeSelectMatch[0], /\bname="[^"]+"/);
+
+  const cookieCheckboxMatch = cookieSrc.match(/<input[\s\S]*?data-testid="cookie-ui-prefs-checkbox"[\s\S]*?\/>/);
+  assert.ok(cookieCheckboxMatch, "Expected cookie-ui-prefs-checkbox <input> in cookie-consent.tsx");
+  assert.match(cookieCheckboxMatch[0], /\bid="[^"]+"/);
+  assert.match(cookieCheckboxMatch[0], /\bname="[^"]+"/);
+});
+
+test("UX-AUTH-16-A: desktop tablist ARIA roles, mobile hardcover label parity, quiet spine close strip, >=10 legal sections, and scroll-gated signup legal modal", async () => {
+  const authFull = authMod as unknown as {
+    Auth: React.ComponentType<{
+      locale: Locale;
+      onUser: (u: User) => void;
+      initialRegister?: boolean;
+      presentationMode?: PresentationMode;
+      initialLegalModalTab?: "terms" | "privacy" | null;
+    }>;
+    AuthLegalModal?: React.ComponentType<{
+      open: boolean;
+      locale: Locale;
+      activeTab: "terms" | "privacy";
+      scrolledToBottom: boolean;
+      doc?: { title: string; subtitle: string; sections: ReadonlyArray<{ heading: string }> } | null;
+      onTabChange: (tab: "terms" | "privacy") => void;
+      onReachBottom: () => void;
+      onAccept: () => void;
+      onClose: () => void;
+    }>;
+  };
+  const legalMod = (await import(
+    new URL("../apps/web/src/legal-pages.tsx", import.meta.url).href
+  )) as {
+    LegalPages: React.ComponentType<{ page: "privacy" | "terms" | "cookies" | "credits"; locale: Locale }>;
+    getLegalDocument?: (page: "privacy" | "terms" | "cookies" | "credits", locale: Locale) => {
+      title: string;
+      subtitle: string;
+      sections: ReadonlyArray<{ heading: string }>;
+    };
+  };
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const loginHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        initialRegister: false,
+        onUser: () => {},
+      }),
+    );
+    const tablistMatch = loginHtml.match(/<div[^>]*role="tablist"[^>]*>([\s\S]*?)<\/div>/);
+    assert.ok(tablistMatch, `Expected role="tablist" for ${locale}`);
+    const tabButtons = tablistMatch[1]!.match(/<button\b[^>]*>/g) ?? [];
+    assert.equal(tabButtons.length, 2, `Expected 2 tab buttons inside tablist for ${locale}`);
+    for (const btn of tabButtons) {
+      assert.ok(btn.includes('role="tab"'), `Tab button (${locale}) missing role="tab": ${btn}`);
+      assert.match(btn, /aria-selected="(?:true|false)"/, `Tab button (${locale}) missing aria-selected: ${btn}`);
+      assert.equal(btn.includes("aria-pressed="), false, `Tab button (${locale}) must not set aria-pressed on role="tab"`);
+    }
+
+    const coverHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        onUser: () => {},
+      }),
+    );
+    const hardcoverMatch = coverHtml.match(/<div[^>]*data-testid="auth-mobile-hardcover"[^>]*>/);
+    assert.ok(hardcoverMatch, `Expected auth-mobile-hardcover for ${locale}`);
+    const ariaMatch = hardcoverMatch[0].match(/aria-label="([^"]+)"/);
+    assert.ok(ariaMatch && ariaMatch[1]!.toLowerCase().includes("polyglot."), `Hardcover aria-label (${locale}) must include "polyglot.": ${hardcoverMatch[0]}`);
+
+    assert.equal(loginHtml.includes("auth-mobile-cover-back-btn"), false, `Visible return-to-cover icon button must be removed (${locale})`);
+    assert.ok(loginHtml.includes('data-testid="auth-mobile-spine-close"'), `Quiet left-spine edge trigger must render on open interior (${locale})`);
+    const spineMatch = loginHtml.match(/<button[^>]*data-testid="auth-mobile-spine-close"[^>]*>([\s\S]*?)<\/button>/);
+    assert.ok(spineMatch);
+    assert.equal(spineMatch[1]!.includes("<svg"), false, `Spine edge close trigger (${locale}) must have zero visible icon`);
+
+    assert.equal(typeof legalMod.getLegalDocument, "function", "legal-pages.tsx must export getLegalDocument");
+    const termsDoc = legalMod.getLegalDocument!("terms", locale);
+    const privacyDoc = legalMod.getLegalDocument!("privacy", locale);
+    assert.ok(termsDoc.sections.length >= 10, `Terms (${locale}) must have >= 10 sections, got ${termsDoc.sections.length}`);
+    assert.ok(privacyDoc.sections.length >= 10, `Privacy (${locale}) must have >= 10 sections, got ${privacyDoc.sections.length}`);
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(renderToStaticMarkup(React.createElement(legalMod.LegalPages, { page: "terms", locale }))), false);
+
+    assert.equal(typeof authFull.AuthLegalModal, "function", "auth-form.tsx must export AuthLegalModal");
+    const lockedModalHtml = renderToStaticMarkup(
+      React.createElement(authFull.AuthLegalModal!, {
+        open: true,
+        locale,
+        activeTab: "terms",
+        scrolledToBottom: false,
+        doc: termsDoc,
+        onTabChange: () => {},
+        onReachBottom: () => {},
+        onAccept: () => {},
+        onClose: () => {},
+      }),
+    );
+    assert.ok(lockedModalHtml.includes('role="dialog"'), `Legal modal (${locale}) must render role="dialog"`);
+    assert.ok(lockedModalHtml.includes('aria-modal="true"'), `Legal modal (${locale}) must render aria-modal="true"`);
+    assert.ok(lockedModalHtml.includes('data-testid="auth-legal-modal-close"'), `Legal modal (${locale}) must render explicit X close button`);
+    assert.ok(lockedModalHtml.includes('data-testid="auth-legal-modal-scroll-hint"'), `Legal modal (${locale}) must render scroll hint when locked`);
+    const acceptLocked = lockedModalHtml.match(/<button[^>]*data-testid="auth-legal-modal-accept"[^>]*>/);
+    assert.ok(acceptLocked && acceptLocked[0].includes("disabled"), `Legal modal (${locale}) Accept button must be disabled before scroll`);
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(lockedModalHtml), false);
+
+    const unlockedModalHtml = renderToStaticMarkup(
+      React.createElement(authFull.AuthLegalModal!, {
+        open: true,
+        locale,
+        activeTab: "privacy",
+        scrolledToBottom: true,
+        doc: privacyDoc,
+        onTabChange: () => {},
+        onReachBottom: () => {},
+        onAccept: () => {},
+        onClose: () => {},
+      }),
+    );
+    const acceptUnlocked = unlockedModalHtml.match(/<button[^>]*data-testid="auth-legal-modal-accept"[^>]*>/);
+    assert.ok(acceptUnlocked && !acceptUnlocked[0].includes("disabled"), `Legal modal (${locale}) Accept button must enable once scrolled to bottom`);
+  }
+
+  assert.equal(css.includes(".auth-mobile-cover-back-btn"), false, "CSS must remove obsolete .auth-mobile-cover-back-btn");
+  assert.ok(css.includes(".auth-mobile-spine-close-strip"), "CSS must define quiet .auth-mobile-spine-close-strip");
+  assert.ok(css.includes(".auth-legal-modal"), "CSS must style .auth-legal-modal");
+  assert.ok(authSrc.includes("data-backdrop-dismiss=\"false\""), "Legal modal backdrop must explicitly forbid backdrop-click dismissal");
 });
