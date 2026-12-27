@@ -84,9 +84,9 @@
     },
     {
       "id": "pets-master",
-      "filename": "polyglot-pets-master-v1.tar.zst",
-      "sha256": "68e15a22a724a0d4170a46dd62740f8f5382539ac3a99dcc8971f973fcb757aa",
-      "bytes": 100928295,
+      "filename": "polyglot-pets-master-v2.tar.zst",
+      "sha256": "064693ba7826913910bf61dc4c20e987a4c7c2f02a51fe4e1cae6fe099c05435",
+      "bytes": 91491125,
       "targetDir": "apps/web/public/pets",
       "extractFormat": "tar.zst",
       "requiredFor": [
