@@ -4,6 +4,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Camera,
+  CanvasTexture,
   Color,
   DirectionalLight,
   DoubleSide,
@@ -12,6 +13,7 @@ import {
   HemisphereLight,
   LineBasicMaterial,
   LineSegments,
+  LoadingManager,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
@@ -35,6 +37,7 @@ import {
 } from "./geo-borders.js";
 import { buildBorderPositions } from "./geo-coords.js";
 import { sanitizeNightCityLightsTexture } from "./earth-night-sanitize.js";
+import { reportLoadingProgress } from "./loading-progress.js";
 
 const EARTH_IMAGE_CACHE = new Map<string, HTMLImageElement>();
 
@@ -177,13 +180,53 @@ function createCountryFocusQuaternion(lat: number, lng: number): Quaternion {
   return qPitch.multiply(qYaw).normalize();
 }
 
-export function createCinematicEarth(scene: Scene, invalidate: () => void) {
+export interface CinematicEarthOptions {
+  onAssetsReady?: () => void;
+}
+
+export function createCinematicEarth(
+  scene: Scene,
+  invalidate: () => void,
+  options?: CinematicEarthOptions,
+) {
   const group = new Group();
   group.name = "cinematic-earth";
   scene.add(group);
   let disposed = false;
   const textures: Texture[] = [];
-  const loader = new TextureLoader();
+  const loadingManager = new LoadingManager();
+  let pendingLoads = 0;
+  let readyNotified = false;
+  const notifyReady = () => {
+    if (disposed || readyNotified) return;
+    readyNotified = true;
+    reportLoadingProgress("world3d", 0.94, "shaders", true);
+    options?.onAssetsReady?.();
+  };
+  loadingManager.onProgress = (_url, loaded, total) => {
+    if (disposed || total <= 0) return;
+    const ratio = Math.min(0.9, Math.max(0.15, (loaded / total) * 0.9));
+    reportLoadingProgress("world3d", ratio, "assets", true);
+  };
+  loadingManager.onLoad = () => {
+    notifyReady();
+  };
+  const loader = new TextureLoader(loadingManager);
+  const createFallbackRoughnessTexture = (): CanvasTexture | null => {
+    if (typeof document === "undefined") return null;
+    const W = 512;
+    const H = 256;
+    const roughCanvas = document.createElement("canvas");
+    roughCanvas.width = W;
+    roughCanvas.height = H;
+    const roughCtx = roughCanvas.getContext("2d");
+    if (!roughCtx) return null;
+    roughCtx.fillStyle = "#020202";
+    roughCtx.fillRect(0, 0, W, H);
+    const tex = new CanvasTexture(roughCanvas);
+    textures.push(tex);
+    return tex;
+  };
   const isLightTheme = () =>
     typeof document !== "undefined" && document.documentElement.dataset.theme === "light";
   const makeTextureFromImage = (img: HTMLImageElement, color = false) => {
@@ -205,6 +248,7 @@ export function createCinematicEarth(scene: Scene, invalidate: () => void) {
       onReady?.(tex);
       return tex;
     }
+    pendingLoads += 1;
     const texture = loader.load(
       `/textures/${name}`,
       (loaded) => {
@@ -299,10 +343,22 @@ export function createCinematicEarth(scene: Scene, invalidate: () => void) {
     earthMat.bumpMap = loaded;
     earthMat.needsUpdate = true;
   });
-  load("earth-water.png", false, (loaded) => {
-    earthMat.roughnessMap = loaded;
-    earthMat.needsUpdate = true;
-  });
+  load(
+    "earth-water.png",
+    false,
+    (loaded) => {
+      earthMat.roughnessMap = loaded;
+      earthMat.needsUpdate = true;
+    },
+    () => {
+      const fallback = createFallbackRoughnessTexture();
+      if (fallback && !earthMat.roughnessMap) {
+        earthMat.roughnessMap = fallback;
+        earthMat.needsUpdate = true;
+        invalidate();
+      }
+    },
+  );
   load("earth-night.jpg", true, (loaded) => {
     const sanitized = sanitizeNightCityLightsTexture(loaded);
     if (sanitized) {
@@ -581,6 +637,10 @@ export function createCinematicEarth(scene: Scene, invalidate: () => void) {
       syncVariantMode(variant);
     }
   };
+
+  if (pendingLoads === 0) {
+    queueMicrotask(notifyReady);
+  }
 
   return {
     textures,

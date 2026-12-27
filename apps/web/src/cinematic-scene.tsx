@@ -16,6 +16,7 @@ import { createSceneLoop } from "./scene-loop.js";
 import { disposeScene } from "./dispose-scene.js";
 import { detectWebGLSupport } from "./presentation.js";
 import { createStarTexture, createStarMaterial, STAR_COLORS } from "./scene-particles.js";
+import { reportLoadingProgress, resetLoadingProgress } from "./loading-progress.js";
 import {
   createCinematicEarth,
   type CinematicAuthMode,
@@ -284,7 +285,45 @@ export function CinematicScene({
     const dustParticles = new Points(dustGeometry, dustMaterial);
     scene.add(dustParticles);
 
-    const earth = createCinematicEarth(scene, () => loopRef.current?.invalidate());
+    let disposed = false;
+    let warmupStarted = false;
+    let warmupTimer: number | null = null;
+    resetLoadingProgress("world3d");
+
+    const runShaderWarmup = () => {
+      if (disposed || warmupStarted || !renderer) return;
+      warmupStarted = true;
+      if (warmupTimer !== null) {
+        window.clearTimeout(warmupTimer);
+        warmupTimer = null;
+      }
+      reportLoadingProgress("world3d", 0.94, "shaders", true);
+      const finishWarmup = () => {
+        if (disposed) return;
+        reportLoadingProgress("world3d", 1, "ready", false);
+        loopRef.current?.invalidate();
+      };
+      if (typeof renderer.compileAsync === "function") {
+        void renderer.compileAsync(scene, camera).then(
+          () => {
+            if (!disposed) {
+              renderer?.render(scene, camera);
+            }
+            finishWarmup();
+          },
+          () => {
+            finishWarmup();
+          },
+        );
+      } else {
+        finishWarmup();
+      }
+    };
+
+    const earth = createCinematicEarth(scene, () => loopRef.current?.invalidate(), {
+      onAssetsReady: runShaderWarmup,
+    });
+    warmupTimer = window.setTimeout(runShaderWarmup, 4500);
     earthRef.current = earth;
     earth.setFocusCountry(focusCountryRef.current, true);
     earth.resize(width / height, variantRef.current);
@@ -473,6 +512,11 @@ export function CinematicScene({
     });
 
     return () => {
+      disposed = true;
+      if (warmupTimer !== null) {
+        window.clearTimeout(warmupTimer);
+        warmupTimer = null;
+      }
       if (controllerRef) controllerRef.current = null;
       loopRef.current = null;
       modalObserver.disconnect();
