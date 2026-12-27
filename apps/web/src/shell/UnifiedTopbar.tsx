@@ -6,10 +6,10 @@ import type {
   ThemeMode,
   User,
 } from "../../../../packages/contracts/index.js";
+import { translator } from "../i18n.js";
 import { LivingFlameEffect } from "../living-flame-effect.js";
 import { PresentationPicker } from "../presentation-picker.js";
 import { spatialAudio } from "../spatial-audio.js";
-import { ThemePicker } from "../theme-picker.js";
 import { LightPullCord } from "./LightPullCord.js";
 
 export const SHELL_HEADER_ICON_SIZE = 18;
@@ -19,6 +19,21 @@ const SHELL_LANGUAGE_NAMES: Record<string, string> = {
   zh: "中文",
   vi: "Tiếng Việt",
 };
+
+function resolveTopbarDarkActive(themeMode: ThemeMode): boolean {
+  if (themeMode === "dark") return true;
+  if (themeMode === "light") return false;
+  if (typeof document !== "undefined") {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === "dark") return true;
+    if (attr === "light") return false;
+  }
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+  );
+}
 
 export interface ShellIconSelectProps {
   className: string;
@@ -162,6 +177,7 @@ export function UnifiedTopbar({
   learningSelectSlot,
   localeSelectSlot,
 }: UnifiedTopbarProps) {
+  const t = translator(locale);
   const navLabel =
     locale === "vi"
       ? "Thanh điều hướng chính"
@@ -207,26 +223,8 @@ export function UnifiedTopbar({
       : locale === "zh"
         ? "登录 / 开始"
         : "Sign in / Get started";
-  const nextMobileTheme: ThemeMode =
-    themeMode === "dark" ? "light" : themeMode === "light" ? "system" : "dark";
-  const mobileThemeLabel =
-    locale === "vi"
-      ? themeMode === "light"
-        ? "Giao diện: Sáng (chạm để chuyển)"
-        : themeMode === "dark"
-          ? "Giao diện: Tối (chạm để chuyển)"
-          : "Giao diện: Hệ thống (chạm để chuyển)"
-      : locale === "zh"
-        ? themeMode === "light"
-          ? "外观：浅色（点击切换）"
-          : themeMode === "dark"
-            ? "外观：深色（点击切换）"
-            : "外观：跟随系统（点击切换）"
-        : themeMode === "light"
-          ? "Appearance: Light (tap to switch)"
-          : themeMode === "dark"
-            ? "Appearance: Dark (tap to switch)"
-            : "Appearance: System (tap to switch)";
+  const isDark = resolveTopbarDarkActive(themeMode);
+  const themeToggleLabel = isDark ? t("switchToLightMode") : t("switchToDarkMode");
 
   return (
     <header
@@ -303,30 +301,19 @@ export function UnifiedTopbar({
         </ShellIconSelect>
 
         <div className="theme-picker-cord-wrap">
-          <ThemePicker
-            locale={locale}
-            mode={themeMode}
-            onChange={onChangeTheme}
-            disabled={preferencesBusy}
-          />
           <button
             type="button"
-            className="mobile-theme-cycle-btn header-icon-btn"
-            data-testid="mobile-theme-cycle-btn"
+            className="header-icon-btn unified-theme-toggle-btn"
+            data-testid="unified-theme-toggle"
+            data-theme-picker=""
+            data-theme-icon={isDark ? "moon" : "sun"}
             disabled={preferencesBusy}
-            onClick={() => void onChangeTheme(nextMobileTheme)}
-            aria-label={mobileThemeLabel}
-            title={mobileThemeLabel}
+            onClick={() => void onChangeTheme(isDark ? "light" : "dark")}
+            aria-label={themeToggleLabel}
+            title={themeToggleLabel}
+            aria-pressed={isDark}
           >
-            {themeMode === "light" ? (
-              <AppIcon
-                name="sun"
-                size={SHELL_HEADER_ICON_SIZE}
-                strokeWidth={2}
-                className="picker-icon"
-                aria-hidden="true"
-              />
-            ) : themeMode === "dark" ? (
+            {isDark ? (
               <AppIcon
                 name="moon"
                 size={SHELL_HEADER_ICON_SIZE}
@@ -336,7 +323,7 @@ export function UnifiedTopbar({
               />
             ) : (
               <AppIcon
-                name="monitor"
+                name="sun"
                 size={SHELL_HEADER_ICON_SIZE}
                 strokeWidth={2}
                 className="picker-icon"

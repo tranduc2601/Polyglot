@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "../../../packages/contracts/index.js";
 import {
   feedbackCategories,
@@ -178,6 +178,8 @@ function FeedbackRows({
   );
 }
 export function ProductFeedbackForm() {
+  const categoryId = useId();
+  const messageId = useId();
   const { user, locale, t } = useApp(),
     copy = feedbackCopy(locale);
   const [initial] = useState(() => readPending(user.id));
@@ -267,9 +269,11 @@ export function ProductFeedbackForm() {
     >
       <h2 id="product-feedback-title">{copy.title}</h2>
       <ValidatedForm onSubmit={() => void submit()}>
-        <label>
+        <label htmlFor={categoryId}>
           {copy.category}
           <select
+            id={categoryId}
+            name="feedbackCategory"
             value={category}
             onChange={(e) => setCategory(e.target.value as typeof category)}
             disabled={busy}
@@ -281,9 +285,11 @@ export function ProductFeedbackForm() {
             ))}
           </select>
         </label>
-        <label>
+        <label htmlFor={messageId}>
           <span className="field-label-text">{copy.message}</span>
           <textarea
+            id={messageId}
+            name="feedbackMessage"
             aria-label={copy.message}
             placeholder={
               locale === "vi"
@@ -332,6 +338,7 @@ export function ProductFeedbackForm() {
   );
 }
 export function AdminProductFeedback() {
+  const statusFilterId = useId();
   const { locale, t } = useApp(),
     copy = feedbackCopy(locale);
   const [status, setStatus] = useState("new"),
@@ -386,9 +393,11 @@ export function AdminProductFeedback() {
   return (
     <section className="card product-feedback">
       <h2>{copy.title}</h2>
-      <label>
+      <label htmlFor={statusFilterId}>
         {copy.filter}
         <select
+          id={statusFilterId}
+          name="feedbackStatusFilter"
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import type { Locale } from "../../../packages/contracts/index.js";
 import {
   VOICE_PROFILES,
@@ -49,6 +49,8 @@ export function VoiceProfilePicker({
   locale = "vi",
   onChange,
 }: VoiceProfilePickerProps) {
+  const enGroupLabelId = useId();
+  const zhGroupLabelId = useId();
   const copy = voiceCopy(locale);
   const [profiles, setProfiles] = useState<SavedVoiceProfiles>(() => readSavedVoiceProfiles());
   const [savedFlag, setSavedFlag] = useState(false);
@@ -101,8 +103,8 @@ export function VoiceProfilePicker({
 
       <div style={{ display: "grid", gap: "10px", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
         <div style={{ display: "grid", gap: "6px" }}>
-          <label style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{copy.enLabel}</label>
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+          <span id={enGroupLabelId} className="voice-group-label" style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{copy.enLabel}</span>
+          <div role="group" aria-labelledby={enGroupLabelId} style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
             {enProfiles.map((p) => (
               <button
                 key={p.id}
@@ -126,8 +128,8 @@ export function VoiceProfilePicker({
         </div>
 
         <div style={{ display: "grid", gap: "6px" }}>
-          <label style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{copy.zhLabel}</label>
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+          <span id={zhGroupLabelId} className="voice-group-label" style={{ fontSize: "0.8rem", color: "var(--muted)" }}>{copy.zhLabel}</span>
+          <div role="group" aria-labelledby={zhGroupLabelId} style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
             {zhProfiles.map((p) => (
               <button
                 key={p.id}

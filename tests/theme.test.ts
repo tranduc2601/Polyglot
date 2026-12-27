@@ -8,6 +8,9 @@ import {
   readThemeMode,
   readActiveTheme,
   rememberTheme,
+  rememberThemePreset,
+  readActiveThemePreset,
+  readThemePreset,
 } from "../apps/web/src/theme.js";
 
 test("explicit theme ignores OS changes while system resolves the current OS choice", () => {
@@ -142,5 +145,28 @@ test("theme preference survives independent concurrent profile edits and stays o
   } finally {
     await app.close();
     await db.close();
+  }
+});
+
+test("theme storage 1A writes only anonymous active keys and never persists userId account mirrors", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+  };
+  rememberTheme("0a928098-user-id", "dark", storage);
+  rememberThemePreset("0a928098-user-id", "emerald-jade", storage);
+  assert.equal(readActiveTheme(storage), "dark");
+  assert.equal(readActiveThemePreset(storage), "emerald-jade");
+  assert.equal(readThemePreset("0a928098-user-id", storage), "emerald-jade");
+  assert.deepEqual(
+    Array.from(values.keys()).sort(),
+    ["polyglot.theme.active", "polyglot.themePreset.active"],
+  );
+  for (const k of values.keys()) {
+    assert.equal(k.includes("0a928098"), false);
+    assert.equal(k.includes("account"), false);
   }
 });

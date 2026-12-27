@@ -1043,16 +1043,16 @@
   color: #334155;
 }
 :root[data-theme="light"] .ranking-row.top-1-gold {
-  background: linear-gradient(90deg, rgba(251, 191, 36, 0.18) 0%, #FFFFFF 100%) !important;
+  background: transparent !important;
 }
 :root[data-theme="light"] .ranking-row.top-2-silver {
-  background: linear-gradient(90deg, rgba(148, 163, 184, 0.16) 0%, #FFFFFF 100%) !important;
+  background: transparent !important;
 }
 :root[data-theme="light"] .ranking-row.top-3-bronze {
-  background: linear-gradient(90deg, rgba(190, 18, 60, 0.10) 0%, #FFFFFF 100%) !important;
+  background: transparent !important;
 }
 :root[data-theme="light"] .top-1-gold .learner-name {
-  color: #92400E;
+  color: #0F172A;
   text-shadow: none;
 }
 :root[data-theme="light"] .streak-badge {

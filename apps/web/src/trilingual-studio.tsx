@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 
 type Language = "en" | "zh" | "vi";
 type Locale = Language;
@@ -291,6 +291,8 @@ const copy = {
 };
 
 export function TrilingualStudio({ locale }: { locale: Locale }) {
+  const targetLangId = useId();
+  const draftTextareaId = useId();
   const [index, setIndex] = useState(0);
   const [target, setTarget] = useState<Language>("en");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -307,7 +309,7 @@ export function TrilingualStudio({ locale }: { locale: Locale }) {
       <h2>{c.title}</h2>
       <p>{c.intro}</p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
-        <label>{c.target} <select value={target} onChange={event => { setTarget(event.target.value as Language); setRevealed(false); }}>
+        <label htmlFor={targetLangId}>{c.target} <select id={targetLangId} name="trilingualTargetLanguage" value={target} onChange={event => { setTarget(event.target.value as Language); setRevealed(false); }}>
           {languages.map(language => <option key={language} value={language}>{names[language]}</option>)}
         </select></label>
         <span style={{ fontSize: "0.875rem", color: "var(--muted, #64748b)" }}>
@@ -322,7 +324,7 @@ export function TrilingualStudio({ locale }: { locale: Locale }) {
           </section>
         ))}
       </div>
-      <label>{c.draft}<textarea value={drafts[draftKey] ?? ""} maxLength={2000} onChange={event => { const value = event.target.value; setDrafts(previous => ({ ...previous, [draftKey]: value })); }} rows={3} style={{ width: "100%", boxSizing: "border-box" }} /></label>
+      <label htmlFor={draftTextareaId}>{c.draft}<textarea id={draftTextareaId} name="trilingualDraft" value={drafts[draftKey] ?? ""} maxLength={2000} onChange={event => { const value = event.target.value; setDrafts(previous => ({ ...previous, [draftKey]: value })); }} rows={3} style={{ width: "100%", boxSizing: "border-box" }} /></label>
       <div className="action-row">
         <button type="button" aria-expanded={revealed} onClick={() => setRevealed(!revealed)}>{revealed ? c.hide : c.show}</button>
         <button type="button" disabled={index === 0} onClick={() => changeCard(index - 1)}>{c.previous}</button>

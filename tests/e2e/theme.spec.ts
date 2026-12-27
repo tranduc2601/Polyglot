@@ -135,17 +135,15 @@ test("an old account's delayed preference response cannot recolor or overwrite t
   expect(current.id).toBe(b.user.id);
   expect(current.themeMode).toBe("system");
   expect(
-    await page.evaluate(
-      (id) => localStorage.getItem(`polyglot.theme.account.${id}`),
-      b.user.id,
-    ),
+    await page.evaluate(() => localStorage.getItem("polyglot.theme.active")),
   ).toBe("system");
   expect(
     await page.evaluate(
-      (id) => localStorage.getItem(`polyglot.theme.account.${id}`),
-      a.user.id,
+      (ids) =>
+        ids.map((id) => localStorage.getItem(`polyglot.theme.account.${id}`)),
+      [b.user.id, a.user.id],
     ),
-  ).toBe("dark");
+  ).toEqual([null, null]);
 });
 
 test("blocked browser storage still allows server-owned theme and a failed save preserves the accepted choice", async ({

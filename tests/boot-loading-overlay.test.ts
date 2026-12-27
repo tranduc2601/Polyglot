@@ -62,12 +62,16 @@ test("BOOT-02: loading-progress store tracks monotonic 0->100 updates and 3D sce
   assert.ok(pet3dSrc.includes("compileAsync"));
   assert.ok(pet3dSrc.includes("BootLoadingOverlay"));
 
-  const worldSrc = fs.readFileSync(
-    path.join(process.cwd(), "apps/web/src/spatial-world.tsx"),
+  const earthSrc = fs.readFileSync(
+    path.join(process.cwd(), "apps/web/src/cinematic-earth.ts"),
     "utf8",
   );
-  assert.ok(worldSrc.includes("LoadingManager"));
-  assert.ok(worldSrc.includes("compileAsync"));
+  const sceneSrc = fs.readFileSync(
+    path.join(process.cwd(), "apps/web/src/cinematic-scene.tsx"),
+    "utf8",
+  );
+  assert.ok(earthSrc.includes("LoadingManager"));
+  assert.ok(sceneSrc.includes("compileAsync"));
 
   const cssSrc = fs.readFileSync(
     path.join(process.cwd(), "apps/web/src/impeccable-polish.css"),

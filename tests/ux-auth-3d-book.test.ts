@@ -1059,7 +1059,7 @@ test("UX-AUTH-11-A: Auth 3-button topbar, center lamp-cord pair without stub, sp
   const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
   const unifiedTopbarSrc = readFileSync(join(WEB_SRC, "shell", "UnifiedTopbar.tsx"), "utf8");
   assert.ok(mainSrc.includes("<AuthThemeToggle"));
-  assert.ok(unifiedTopbarSrc.includes("<ThemePicker"));
+  assert.ok(unifiedTopbarSrc.includes('data-testid="unified-theme-toggle"'));
   assert.ok(unifiedTopbarSrc.includes("<LightPullCord"));
 
   for (const locale of ["vi", "en", "zh"] as Locale[]) {
@@ -1642,7 +1642,7 @@ test("UX-AUTH-15-A: TC-10..TC-13 mobile flip parity, Signup legal notice vi/en/z
   assert.ok(authSrc.includes('data-testid="auth-mobile-preview-heading"'));
   assert.ok(authSrc.includes('data-testid="auth-mobile-preview-first-input"'));
   assert.ok(authSrc.includes('data-testid="auth-mobile-preview-submit"'));
-  assert.ok(authSrc.includes('data-testid="auth-mobile-preview-guest-link"'));
+  assert.ok(authSrc.includes('data-testid="auth-mobile-cover-guest-wrap"'));
   assert.ok(authSrc.includes('data-testid="auth-preview-legal-notice"'));
   assert.ok(authSrc.includes("--mobile-turn-min-h"));
   assert.ok(authSrc.includes("data-mobile-handoff"));
@@ -1656,25 +1656,25 @@ test("UX-AUTH-15-A: TC-10..TC-13 mobile flip parity, Signup legal notice vi/en/z
     { prefix: string; terms: string; and: string; privacy: string; suffix: string }
   > = {
     vi: {
-      prefix: "Bằng việc đăng ký, bạn đồng ý với ",
+      prefix: "Tôi đồng ý với ",
       terms: "Điều khoản",
       and: " và ",
       privacy: "Quyền riêng tư",
-      suffix: ".",
+      suffix: "",
     },
     en: {
-      prefix: "By signing up, you agree to the ",
+      prefix: "I agree to the ",
       terms: "Terms",
       and: " and ",
       privacy: "Privacy Policy",
-      suffix: ".",
+      suffix: "",
     },
     zh: {
-      prefix: "注册即表示您同意",
+      prefix: "我同意",
       terms: "使用条款",
       and: "与",
       privacy: "隐私政策",
-      suffix: "。",
+      suffix: "",
     },
   };
 
@@ -1708,9 +1708,9 @@ test("UX-AUTH-15-A: TC-10..TC-13 mobile flip parity, Signup legal notice vi/en/z
       `Signup (${locale}) must render exact localized legal copy`,
     );
     assert.equal(
-      signupHtml.includes('type="checkbox"'),
-      false,
-      `Signup (${locale}) must NOT add any checkbox`,
+      signupHtml.includes('id="auth-signup-legal-consent"'),
+      true,
+      `Signup (${locale}) must render native ToS checkbox`,
     );
     assert.equal(FORBIDDEN_WARM_HEX_RE.test(signupHtml), false);
 
@@ -1774,10 +1774,8 @@ test("UX-AUTH-16-A: desktop tablist ARIA roles, mobile hardcover label parity, q
       open: boolean;
       locale: Locale;
       activeTab: "terms" | "privacy";
-      scrolledToBottom: boolean;
       doc?: { title: string; subtitle: string; sections: ReadonlyArray<{ heading: string }> } | null;
       onTabChange: (tab: "terms" | "privacy") => void;
-      onReachBottom: () => void;
       onAccept: () => void;
       onClose: () => void;
     }>;
@@ -1840,46 +1838,326 @@ test("UX-AUTH-16-A: desktop tablist ARIA roles, mobile hardcover label parity, q
     assert.equal(FORBIDDEN_WARM_HEX_RE.test(renderToStaticMarkup(React.createElement(legalMod.LegalPages, { page: "terms", locale }))), false);
 
     assert.equal(typeof authFull.AuthLegalModal, "function", "auth-form.tsx must export AuthLegalModal");
-    const lockedModalHtml = renderToStaticMarkup(
+    const termsModalHtml = renderToStaticMarkup(
       React.createElement(authFull.AuthLegalModal!, {
         open: true,
         locale,
         activeTab: "terms",
-        scrolledToBottom: false,
         doc: termsDoc,
         onTabChange: () => {},
-        onReachBottom: () => {},
         onAccept: () => {},
         onClose: () => {},
       }),
     );
-    assert.ok(lockedModalHtml.includes('role="dialog"'), `Legal modal (${locale}) must render role="dialog"`);
-    assert.ok(lockedModalHtml.includes('aria-modal="true"'), `Legal modal (${locale}) must render aria-modal="true"`);
-    assert.ok(lockedModalHtml.includes('data-testid="auth-legal-modal-close"'), `Legal modal (${locale}) must render explicit X close button`);
-    assert.ok(lockedModalHtml.includes('data-testid="auth-legal-modal-scroll-hint"'), `Legal modal (${locale}) must render scroll hint when locked`);
-    const acceptLocked = lockedModalHtml.match(/<button[^>]*data-testid="auth-legal-modal-accept"[^>]*>/);
-    assert.ok(acceptLocked && acceptLocked[0].includes("disabled"), `Legal modal (${locale}) Accept button must be disabled before scroll`);
-    assert.equal(FORBIDDEN_WARM_HEX_RE.test(lockedModalHtml), false);
+    assert.ok(termsModalHtml.includes('role="dialog"'), `Legal modal (${locale}) must render role="dialog"`);
+    assert.ok(termsModalHtml.includes('aria-modal="true"'), `Legal modal (${locale}) must render aria-modal="true"`);
+    assert.ok(termsModalHtml.includes('data-testid="auth-legal-modal-close"'), `Legal modal (${locale}) must render explicit X close button`);
+    assert.equal(termsModalHtml.includes('data-testid="auth-legal-modal-scroll-hint"'), false, `Legal modal (${locale}) must NOT render scroll hint`);
+    const acceptTerms = termsModalHtml.match(/<button[^>]*data-testid="auth-legal-modal-accept"[^>]*>/);
+    assert.ok(acceptTerms && !acceptTerms[0].includes("disabled"), `Legal modal (${locale}) Accept button must be immediately enabled`);
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(termsModalHtml), false);
 
-    const unlockedModalHtml = renderToStaticMarkup(
+    const privacyModalHtml = renderToStaticMarkup(
       React.createElement(authFull.AuthLegalModal!, {
         open: true,
         locale,
         activeTab: "privacy",
-        scrolledToBottom: true,
         doc: privacyDoc,
         onTabChange: () => {},
-        onReachBottom: () => {},
         onAccept: () => {},
         onClose: () => {},
       }),
     );
-    const acceptUnlocked = unlockedModalHtml.match(/<button[^>]*data-testid="auth-legal-modal-accept"[^>]*>/);
-    assert.ok(acceptUnlocked && !acceptUnlocked[0].includes("disabled"), `Legal modal (${locale}) Accept button must enable once scrolled to bottom`);
+    const acceptPrivacy = privacyModalHtml.match(/<button[^>]*data-testid="auth-legal-modal-accept"[^>]*>/);
+    assert.ok(acceptPrivacy && !acceptPrivacy[0].includes("disabled"), `Legal modal (${locale}) Accept button must stay enabled on Privacy tab`);
   }
 
   assert.equal(css.includes(".auth-mobile-cover-back-btn"), false, "CSS must remove obsolete .auth-mobile-cover-back-btn");
   assert.ok(css.includes(".auth-mobile-spine-close-strip"), "CSS must define quiet .auth-mobile-spine-close-strip");
   assert.ok(css.includes(".auth-legal-modal"), "CSS must style .auth-legal-modal");
   assert.ok(authSrc.includes("data-backdrop-dismiss=\"false\""), "Legal modal backdrop must explicitly forbid backdrop-click dismissal");
+});
+
+test("UX-AUTH-17-A: native Signup ToS checkbox 1A, zero AI-slop legal pill/scroll-lock, single persistent mobile guest link, and single-source turning mirror parity", async () => {
+  const authFull = authMod as unknown as {
+    Auth: React.ComponentType<{
+      locale: Locale;
+      onUser: (u: User) => void;
+      initialRegister?: boolean;
+      presentationMode?: PresentationMode;
+    }>;
+    AuthLegalModal: React.ComponentType<{
+      open: boolean;
+      locale: Locale;
+      activeTab: "terms" | "privacy";
+      doc?: { title: string; subtitle: string; sections: ReadonlyArray<{ heading: string }> } | null;
+      onTabChange: (tab: "terms" | "privacy") => void;
+      onAccept: () => void;
+      onClose: () => void;
+    }>;
+    AuthFormMirrorFields: React.ComponentType<{
+      locale: Locale;
+      targetRegister: boolean;
+      legalAccepted?: boolean;
+      surface: "desktop" | "mobile";
+    }>;
+  };
+  const legalMod = (await import(
+    new URL("../apps/web/src/legal-pages.tsx", import.meta.url).href
+  )) as {
+    getLegalDocument: (page: "privacy" | "terms", locale: Locale) => {
+      title: string;
+      subtitle: string;
+      sections: ReadonlyArray<{ heading: string }>;
+    };
+  };
+
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const i18nSrc = readFileSync(join(WEB_SRC, "i18n.ts"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+
+  const expectedCheckboxCopy: Record<Locale, string> = {
+    vi: "Tôi đồng ý với Điều khoản và Quyền riêng tư",
+    en: "I agree to the Terms and Privacy Policy",
+    zh: "我同意使用条款与隐私政策",
+  };
+  const expectedAcceptLabel: Record<Locale, string> = {
+    vi: "Tôi đồng ý",
+    en: "I agree",
+    zh: "我同意",
+  };
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const signupHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        initialRegister: true,
+        onUser: () => {},
+      }),
+    );
+    const checkboxTag = signupHtml.match(/<input\b[^>]*type="checkbox"[^>]*>/);
+    assert.ok(checkboxTag, `Signup (${locale}) must render a native checkbox input`);
+    assert.ok(
+      checkboxTag[0].includes('id="auth-signup-legal-consent"'),
+      `Signup (${locale}) checkbox must have id="auth-signup-legal-consent"`,
+    );
+    assert.ok(
+      checkboxTag[0].includes('name="legalConsent"'),
+      `Signup (${locale}) checkbox must have name="legalConsent"`,
+    );
+    const checkboxIdx = signupHtml.indexOf('id="auth-signup-legal-consent"');
+    const submitIdx = signupHtml.indexOf("auth-submit-btn");
+    assert.ok(
+      checkboxIdx > -1 && submitIdx > -1 && checkboxIdx < submitIdx,
+      `Signup (${locale}) ToS checkbox must appear directly above Submit button`,
+    );
+    const plainText = signupHtml.replace(/<[^>]+>/g, "");
+    assert.ok(
+      plainText.includes(expectedCheckboxCopy[locale]),
+      `Signup (${locale}) must render clean checkbox label "${expectedCheckboxCopy[locale]}"`,
+    );
+    assert.equal(
+      signupHtml.includes("auth-signup-legal-accepted"),
+      false,
+      `Signup (${locale}) must NOT render green accepted pill`,
+    );
+    assert.equal(
+      signupHtml.includes("auth-mobile-interior-footer"),
+      false,
+      `Signup (${locale}) must NOT render duplicate mobile interior guest link`,
+    );
+    assert.ok(
+      signupHtml.includes('data-testid="auth-mobile-cover-guest-wrap"'),
+      `Signup (${locale}) must keep single persistent mobile desk guest link`,
+    );
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(signupHtml), false);
+
+    const loginHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        initialRegister: false,
+        onUser: () => {},
+      }),
+    );
+    assert.equal(
+      loginHtml.includes("auth-signup-legal-consent"),
+      false,
+      `Login (${locale}) must NOT render ToS checkbox`,
+    );
+    assert.equal(
+      loginHtml.includes('type="checkbox"'),
+      false,
+      `Login (${locale}) must NOT render any checkbox`,
+    );
+    assert.equal(
+      loginHtml.includes("auth-mobile-interior-footer"),
+      false,
+      `Login (${locale}) must NOT render duplicate mobile interior guest link`,
+    );
+    assert.ok(
+      loginHtml.includes('data-testid="auth-mobile-cover-guest-wrap"'),
+      `Login (${locale}) must keep single persistent mobile desk guest link`,
+    );
+
+    const coverHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        onUser: () => {},
+      }),
+    );
+    const coverSection = coverHtml.match(
+      /data-testid="auth-mobile-hardcover"[\s\S]*?<\/div><\/div>/,
+    );
+    assert.ok(coverSection);
+    assert.equal(
+      coverSection[0].includes("auth-signup-legal-consent"),
+      false,
+      `Closed cover (${locale}) must NOT contain ToS checkbox`,
+    );
+
+    const termsDoc = legalMod.getLegalDocument("terms", locale);
+    const modalHtml = renderToStaticMarkup(
+      React.createElement(authFull.AuthLegalModal, {
+        open: true,
+        locale,
+        activeTab: "terms",
+        doc: termsDoc,
+        onTabChange: () => {},
+        onAccept: () => {},
+        onClose: () => {},
+      }),
+    );
+    assert.ok(modalHtml.includes('role="dialog"'));
+    assert.ok(modalHtml.includes('aria-modal="true"'));
+    assert.ok(modalHtml.includes('data-backdrop-dismiss="false"'));
+    assert.ok(modalHtml.includes('data-testid="auth-legal-modal-close"'));
+    assert.equal(
+      modalHtml.includes("auth-legal-modal-scroll-hint"),
+      false,
+      `Legal modal (${locale}) must NOT render scroll-to-bottom hint banner`,
+    );
+    const acceptMatch = modalHtml.match(
+      /<button[^>]*data-testid="auth-legal-modal-accept"[^>]*>([\s\S]*?)<\/button>/,
+    );
+    assert.ok(acceptMatch, `Legal modal (${locale}) must render Accept button`);
+    assert.equal(
+      acceptMatch[0].includes("disabled"),
+      false,
+      `Legal modal (${locale}) Accept button must be immediately enabled without scroll lock`,
+    );
+    assert.equal(
+      acceptMatch[1]!.trim(),
+      expectedAcceptLabel[locale],
+      `Legal modal (${locale}) Accept button label must be "${expectedAcceptLabel[locale]}"`,
+    );
+  }
+
+  assert.equal(authSrc.includes("auth-signup-legal-accepted"), false);
+  assert.equal(authSrc.includes("legalModalAcceptedBadge"), false);
+  assert.equal(authSrc.includes("auth-legal-modal-scroll-hint"), false);
+  assert.equal(authSrc.includes("legalModalScrollHint"), false);
+  assert.equal(authSrc.includes("legalScrolledToBottom"), false);
+  assert.equal(authSrc.includes("scrolledToBottom"), false);
+  assert.equal(i18nSrc.includes("legalModalScrollHint"), false);
+  assert.equal(i18nSrc.includes("legalModalAcceptedBadge"), false);
+  assert.equal(css.includes(".auth-signup-legal-accepted"), false);
+  assert.equal(css.includes(".auth-legal-modal-scroll-hint"), false);
+
+  assert.ok(
+    authSrc.includes("export function AuthFormMirrorFields("),
+    "auth-form.tsx must share a single AuthFormMirrorFields component for desktop and mobile turning mirrors",
+  );
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const mobileSignupMirrorHtml = renderToStaticMarkup(
+      React.createElement(authFull.AuthFormMirrorFields, {
+        locale,
+        targetRegister: true,
+        surface: "mobile",
+      }),
+    );
+    assert.ok(
+      mobileSignupMirrorHtml.includes('data-testid="auth-preview-dob-hint"') &&
+        mobileSignupMirrorHtml.includes("auth-dob-hint"),
+      `Mobile turning mirror (${locale}) must render the Signup age notice`,
+    );
+    assert.ok(
+      mobileSignupMirrorHtml.includes("auth-signup-legal-checkbox is-mirror") &&
+        mobileSignupMirrorHtml.includes('data-testid="auth-preview-legal-notice"'),
+      `Mobile turning mirror (${locale}) must render the Signup ToS checkbox row`,
+    );
+    assert.ok(
+      mobileSignupMirrorHtml.includes('class="auth-field-label"'),
+      `Mobile turning mirror (${locale}) must share the exact .auth-field-label layout structure`,
+    );
+    assert.equal(
+      mobileSignupMirrorHtml.includes("<form"),
+      false,
+      `Turning mirror (${locale}) must remain inert without a second <form>`,
+    );
+    assert.equal(
+      mobileSignupMirrorHtml.includes("<input"),
+      false,
+      `Turning mirror (${locale}) must remain inert without duplicate <input> elements`,
+    );
+  }
+  assert.equal(authSrc.includes("auth-mobile-interior-footer"), false);
+  assert.equal(authSrc.includes("auth-mobile-preview-guest-link"), false);
+});
+
+test("UX-AUTH-18-A: DOB empty data-empty placeholder styling, ToS checkbox top-line alignment, and single-perspective mobile turn overlay", () => {
+  const authFull = authMod as unknown as {
+    Auth: React.ComponentType<{
+      locale: Locale;
+      onUser: (u: User) => void;
+      initialRegister?: boolean;
+      presentationMode?: PresentationMode;
+    }>;
+  };
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    for (const presentationMode of ["basic", "cinematic"] as PresentationMode[]) {
+      const signupHtml = renderToStaticMarkup(
+        React.createElement(authFull.Auth, {
+          locale,
+          presentationMode,
+          initialRegister: true,
+          onUser: () => {},
+        }),
+      );
+      const dobInputMatch = signupHtml.match(/<input\b[^>]*type="date"[^>]*>/);
+      assert.ok(dobInputMatch, `Signup (${locale}/${presentationMode}) must render DOB date input`);
+      assert.ok(
+        dobInputMatch[0].includes('data-empty="true"'),
+        `Empty DOB input (${locale}/${presentationMode}) must set data-empty="true"`,
+      );
+    }
+  }
+
+  assert.ok(authSrc.includes('data-empty={dateOfBirth ? "false" : "true"}'));
+  assert.ok(css.includes('input[type="date"][data-empty="true"]'));
+  assert.ok(css.includes('input[type="date"][data-empty="false"]'));
+  for (const pseudo of [
+    "::-webkit-datetime-edit",
+    "::-webkit-datetime-edit-fields-wrapper",
+    "::-webkit-datetime-edit-text",
+    "::-webkit-datetime-edit-month-field",
+    "::-webkit-datetime-edit-day-field",
+    "::-webkit-datetime-edit-year-field",
+  ]) {
+    assert.ok(
+      css.includes(`input[type="date"][data-empty="true"]${pseudo}`),
+      `CSS must style empty DOB ${pseudo}`,
+    );
+  }
+  assert.ok(css.includes(".auth-signup-legal-row"));
+  assert.ok(css.includes("align-items: flex-start !important;"));
+  assert.ok(css.includes("perspective: none !important;"));
+  assert.ok(css.includes("transform-style: flat !important;"));
+  assert.ok(css.includes("perspective: 2200px;"));
+  assert.equal(FORBIDDEN_WARM_HEX_RE.test(css), false);
 });

@@ -83,7 +83,12 @@ export function createSceneLoop(
     if (!paused) invalidate();
   };
   const observer = new IntersectionObserver(([entry]) => {
-    visible = entry?.isIntersecting ?? false;
+    const position = typeof getComputedStyle === "function" ? getComputedStyle(canvas).position : "";
+    if (position === "fixed") {
+      visible = !document.hidden;
+    } else {
+      visible = entry?.isIntersecting ?? false;
+    }
     refresh();
   });
   observer.observe(canvas);

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError, useData, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { isEligibleForCommunity } from "../../../packages/contracts/age.js";
@@ -67,8 +67,32 @@ type QueueState = {
   sampledAt: number;
 };
 type Message = { id: string; userId: string; text: string; createdAt: string };
+function RankMedalSvg({ rank }: { rank: 1 | 2 | 3 }) {
+  const strokeColor =
+    rank === 1 ? "#8C7438" : rank === 2 ? "#64748B" : "#7C563D";
+  const fillColor =
+    rank === 1 ? "#E2CE94" : rank === 2 ? "#DDE4EC" : "#CFA68A";
+  return (
+    <svg
+      className="medal-svg-icon"
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path d="M8 3h8l-2 6h-4L8 3Z" fill={strokeColor} opacity="0.88" />
+      <circle cx="12" cy="14.5" r="6.5" fill={fillColor} stroke={strokeColor} strokeWidth="1.8" />
+      <circle cx="12" cy="14.5" r="4" stroke={strokeColor} strokeWidth="1.1" opacity="0.7" />
+    </svg>
+  );
+}
+
 export function Practice() {
   const { t, user, locale, activeCourseLanguage, go, setExamMode } = useApp();
+  const practiceLangId = useId();
+  const practiceChatInputId = useId();
+  const practiceReportReasonId = useId();
   const ageEligible = isEligibleForCommunity(user.dateOfBirth);
   const [ageRestricted, setAgeRestricted] = useState(!ageEligible);
   const [language, setLanguage] = useState<string | null>(() =>
@@ -328,9 +352,11 @@ export function Practice() {
           </h2>
           <MatchmakingSafetyStatus state={state} locale={locale} />
 
-          <label>
+          <label htmlFor={practiceLangId}>
             {t("language")}
             <select
+              id={practiceLangId}
+              name="practiceLanguage"
               aria-label={t("language")}
               value={language ?? "auto"}
               onChange={(e) =>
@@ -416,7 +442,6 @@ export function Practice() {
             </div>
           ) : null}
 
-          {/* Fair-Play Policy Summary & Details */}
           <div
             className="practice-fairplay-rules-panel"
             data-testid="matchmaking-rules-panel"
@@ -426,8 +451,8 @@ export function Practice() {
                 <AppIcon name="shield" tone="sapphire" size={14} />
                 <span>{locale === "vi" ? "Ghép 1:1 công bằng" : locale === "zh" ? "公平 1 对 1" : "Fair-Play Guard"}</span>
               </span>
-              <span className="icon-chip">
-                <AppIcon name="clock" tone="rose" size={14} />
+              <span className="icon-chip practice-anti-churn-pill" data-testid="practice-anti-churn-pill">
+                <AppIcon name="clock" tone="inherit" size={14} />
                 <span>{locale === "vi" ? "Chờ 60s–900s khi hủy liên tiếp" : locale === "zh" ? "防频退保护" : "60s–900s Anti-Churn"}</span>
               </span>
               <span className="icon-chip">
@@ -576,7 +601,12 @@ export function Practice() {
                         });
                     }}
                   >
+                    <label htmlFor={practiceChatInputId} className="visually-hidden">
+                      {t("message")}
+                    </label>
                     <ChineseInput
+                      id={practiceChatInputId}
+                      name="practiceMessage"
                       key={match.id}
                       enabled={match.language === "zh"}
                       locale={locale}
@@ -617,9 +647,11 @@ export function Practice() {
                       .catch((e) => setError(e));
                   }}
                 >
-                  <label>
+                  <label htmlFor={practiceReportReasonId}>
                     {t("reason")}
                     <textarea
+                      id={practiceReportReasonId}
+                      name="reportReason"
                       minLength={5}
                       required
                       value={reason}
@@ -677,6 +709,9 @@ export function Practice() {
 export function Rankings() {
   const { t, user, locale } = useApp(),
     copy = rankingCopy(locale);
+  const rankLangFallbackId = useId();
+  const rankIdentityId = useId();
+  const rankOptInId = useId();
   const [language, setLanguage] = useState("en"),
     [revision, setRevision] = useState(0),
     [preference, setPreference] = useState<RankingPreference | null>(null),
@@ -874,57 +909,58 @@ export function Rankings() {
     });
   })();
   return (
-    <>
-      <PageHeader title={t("ranking")} description={t("rankingScope")} />
+    <div className="rankings-page-shell">
+      <PageHeader title={t("ranking")} />
 
-      {/* Language-Partitioned Segmented Pill Switcher */}
-      <div className="ranking-language-header">
-        <div className="segmented-ranking-pills" role="tablist" aria-label={t("language")}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={language === "en"}
-            className={`ranking-pill-btn ${language === "en" ? "active" : ""}`}
-            disabled={saving || loading}
-            onClick={() => setLanguage("en")}
-          >
-            <span className="pill-flag">EN</span>
-            <span className="pill-title">{copy.en}</span>
-            <span className="pill-sub">CEFR A1–C2</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={language === "zh"}
-            className={`ranking-pill-btn ${language === "zh" ? "active" : ""}`}
-            disabled={saving || loading}
-            onClick={() => setLanguage("zh")}
-          >
-            <span className="pill-flag">ZH</span>
-            <span className="pill-title">{copy.zh}</span>
-            <span className="pill-sub">HSK 1–6+</span>
-          </button>
-        </div>
-        {/* Hidden accessible fallback select for screen readers & existing automated checks */}
-        <label className="ranking-select-fallback">
-          <span className="sr-only">{t("language")}</span>
-          <select
-            tabIndex={-1}
-            value={language}
-            disabled={saving}
-            onChange={(e) => setLanguage(e.target.value)}
-          >
-            <option value="en">English</option>
-            <option value="zh">中文</option>
-          </select>
-        </label>
-      </div>
-
-      <div className="ranking-preference-card">
-        <div className="preference-group">
-          <label>
-            {copy.identity}
+      <div className="focus-toolbar-bar ranking-focus-toolbar ranking-preference-card" data-testid="ranking-focus-toolbar">
+        <div className="ranking-toolbar-left">
+          <div className="segmented-ranking-pills" role="tablist" aria-label={t("language")}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={language === "en"}
+              className={`ranking-pill-btn ${language === "en" ? "active" : ""}`}
+              disabled={saving || loading}
+              onClick={() => setLanguage("en")}
+            >
+              <span className="pill-flag">EN</span>
+              <span className="pill-title">{copy.en}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={language === "zh"}
+              className={`ranking-pill-btn ${language === "zh" ? "active" : ""}`}
+              disabled={saving || loading}
+              onClick={() => setLanguage("zh")}
+            >
+              <span className="pill-flag">ZH</span>
+              <span className="pill-title">{copy.zh}</span>
+            </button>
+          </div>
+          <label className="ranking-select-fallback" htmlFor={rankLangFallbackId}>
+            <span className="sr-only">{t("language")}</span>
             <select
+              id={rankLangFallbackId}
+              name="rankingLanguage"
+              tabIndex={-1}
+              value={language}
+              disabled={saving}
+              onChange={(e) => setLanguage(e.target.value)}
+            >
+              <option value="en">English</option>
+              <option value="zh">中文</option>
+            </select>
+          </label>
+        </div>
+
+        <div className="preference-group ranking-toolbar-controls">
+          <label htmlFor={rankIdentityId} className="ranking-inline-field">
+            <span className="sr-only">{copy.identity}</span>
+            <select
+              id={rankIdentityId}
+              name="rankingDisplayMode"
+              aria-label={copy.identity}
               disabled={disabled}
               value={preference?.displayMode ?? "anonymous"}
               onChange={(e) =>
@@ -938,8 +974,10 @@ export function Rankings() {
               <option value="named">{copy.named}</option>
             </select>
           </label>
-          <label className="check-label">
+          <label className="check-label" htmlFor={rankOptInId}>
             <input
+              id={rankOptInId}
+              name="rankingOptIn"
               type="checkbox"
               checked={preference?.optIn ?? false}
               disabled={disabled}
@@ -947,232 +985,136 @@ export function Rankings() {
             />
             <span>{t("optIn")}</span>
           </label>
-          {preference?.displayName && (
-            <span className="public-name-pill">
-              {copy.publicName}: <strong>{preference.displayName}</strong>
-            </span>
-          )}
         </div>
-        <button
-          type="button"
-          className="ranking-refresh-btn"
-          disabled={loading || saving}
-          onClick={() => {
-            setRows(null);
-            setLoading(true);
-            setRevision((n) => n + 1);
-          }}
-        >
-          <AppIcon name="refresh" size={15} />
-          <span>{copy.refresh}</span>
-        </button>
-      </div>
 
-      {personal && (
-        <section className="card rank-hero-strip" data-testid="personal-rank-strip">
-          <div>
-            <span className="tier-badge" data-tier={personal.tier}>
-              <AppIcon name="award" size={14} />
-              <span>{personal.tierLabel}</span>
-            </span>
-            <div style={{ marginTop: "8px", display: "flex", alignItems: "baseline", gap: "8px" }}>
-              <strong style={{ fontSize: "1.4rem", fontVariantNumeric: "tabular-nums" }}>
-                {personal.rating} Elo
-              </strong>
-              {personal.rank !== null && (
-                <small>#{personal.rank}</small>
-              )}
-            </div>
-            <div className="rank-progress-track" style={{ marginTop: "6px" }}>
-              <div className="rank-progress-fill" style={{ width: `${personal.progressPercent}%` }} />
-            </div>
-          </div>
-          <div style={{ display: "grid", gap: "6px" }}>
-            <span className="icon-chip">
-              <AppIcon name="trophy" tone="rose" size={14} />
-              <span>
+        <div className="ranking-toolbar-right">
+          {personal && (
+            <div className="ranking-inline-elo" data-testid="personal-rank-strip">
+              <span className="tier-badge" data-tier={personal.tier}>
+                <AppIcon name="award" size={13} />
+                <span>{personal.tierLabel}</span>
+              </span>
+              <strong className="ranking-inline-elo-num">{personal.rating} Elo</strong>
+              {personal.rank !== null && <small className="ranking-inline-rank">#{personal.rank}</small>}
+              <span className="ranking-inline-record">
                 {locale === "vi"
-                  ? `${personal.wins}T · ${personal.draws}H · ${personal.losses}B (${personal.winRate}%)`
+                  ? `${personal.wins}T/${personal.draws}H/${personal.losses}B`
                   : locale === "zh"
-                    ? `${personal.wins}胜 · ${personal.draws}平 · ${personal.losses}负 (${personal.winRate}%)`
-                    : `${personal.wins}W · ${personal.draws}D · ${personal.losses}L (${personal.winRate}%)`}
+                    ? `${personal.wins}胜/${personal.draws}平/${personal.losses}负`
+                    : `${personal.wins}W/${personal.draws}D/${personal.losses}L`}
               </span>
-            </span>
-            <span className="icon-chip">
-              <AppIcon name="flame" tone="rose" size={14} />
-              <span>
-                {locale === "vi" ? "Chuỗi thắng" : locale === "zh" ? "连胜" : "Streak"}: {personal.winStreak} ({locale === "vi" ? "tốt nhất" : locale === "zh" ? "最高" : "best"} {personal.bestStreak})
-              </span>
-            </span>
-          </div>
-          <div>
-            <small style={{ display: "block", marginBottom: "6px" }}>
-              {locale === "vi" ? "Phong độ gần đây" : locale === "zh" ? "近期战绩" : "Recent form"}
-            </small>
-            <div className="form-badges">
-              {personal.recentForm.length > 0 ? (
-                personal.recentForm.map((f, idx) => (
-                  <span key={idx} className={`form-chip form-${f}`}>
-                    {localizeFormChip(f, locale)}
-                  </span>
-                ))
-              ) : (
-                <small>—</small>
-              )}
             </div>
-          </div>
-        </section>
-      )}
+          )}
+          <button
+            type="button"
+            className="ranking-refresh-btn"
+            disabled={loading || saving}
+            onClick={() => {
+              setRows(null);
+              setLoading(true);
+              setRevision((n) => n + 1);
+            }}
+          >
+            <AppIcon name="refresh" size={15} />
+            <span>{copy.refresh}</span>
+          </button>
+        </div>
+      </div>
 
       <Alert>{error}</Alert>
       <LoadState loading={loading} error={loadError} />
       {!loading && displayPairs.length ? (
-        <>
-          <div className="podium-grid" aria-label="Top 3">
-            {displayPairs.slice(0, 3).map(({ row: r, ins }, idx) => {
-              const iconTone = idx === 0 ? "rose" : idx === 1 ? "sapphire" : "pearl";
-              return (
-                <article key={`podium-${r.name}-${idx}`} className="card podium-card">
-                  <div className="podium-card-head">
-                    <span className="icon-chip">
-                      <AppIcon name={idx === 0 ? "crown" : "medal"} tone={iconTone} size={15} />
-                      <span>#{idx + 1}</span>
-                    </span>
-                    {ins && (
-                      <span className="tier-badge" data-tier={ins.tier}>
-                        {ins.tierLabel}
-                      </span>
-                    )}
-                  </div>
-                  <strong style={{ fontSize: "1.05rem", overflowWrap: "anywhere" }}>{r.name}</strong>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-                    <span className="elo-pill">
-                      {ins
-                        ? `${ins.rating} Elo`
-                        : `${r.points} ${locale === "vi" ? "điểm" : locale === "zh" ? "分" : "pts"}`}
-                    </span>
-                    <small>
-                      {r.points} {locale === "vi" ? "điểm" : locale === "zh" ? "分" : "pts"} · {r.matches} {copy.matches}
-                    </small>
-                  </div>
-                  {ins && (
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
-                      <small>
-                        {locale === "vi"
-                          ? `${ins.wins}T-${ins.draws}H-${ins.losses}B`
-                          : locale === "zh"
-                            ? `${ins.wins}胜-${ins.draws}平-${ins.losses}负`
-                            : `${ins.wins}W-${ins.draws}D-${ins.losses}L`}
-                      </small>
-                      <div className="form-badges">
-                        {ins.recentForm.map((f, fi) => (
-                          <span key={fi} className={`form-chip form-${f}`}>
-                            {localizeFormChip(f, locale)}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </article>
-              );
-            })}
+        <div className="table-wrap ranking-table-wrap">
+          <div className="ranking-table-header">
+            <span className="caption-lang-badge">{language === "zh" ? "ZH · " + copy.zh : "EN · " + copy.en}</span>
+            <span>{copy.foundation}</span>
           </div>
-          <div className="table-wrap ranking-table-wrap">
-            <div className="ranking-table-header">
-              <span className="caption-lang-badge">{language === "zh" ? "ZH · " + copy.zh : "EN · " + copy.en}</span>
-              <span>{copy.foundation}</span>
-            </div>
-            <table className="ranking-table">
-              <caption className="sr-only">
-                {language === "zh" ? copy.zh : copy.en} · {copy.foundation}
-              </caption>
-              <thead>
-                <tr>
-                  <th className="th-rank">{copy.rank}</th>
-                  <th className="th-learner">{copy.learner}</th>
-                  <th className="th-points">{copy.points}</th>
-                  <th className="th-matches">{copy.matches}</th>
-                  <th className="th-tier">Elo</th>
-                  <th className="th-streak">
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
-                      {locale === "vi" ? "Chuỗi" : locale === "zh" ? "连胜" : "Streak"}
-                      <AppIcon name="flame" tone="rose" size={14} />
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {displayPairs.map(({ row: r, ins }, i) => {
-                  const isTop1 = i === 0;
-                  const isTop2 = i === 1;
-                  const isTop3 = i === 2;
-                  const streak = ins?.winStreak ?? 0;
-                  return (
-                    <tr
-                      key={`${r.name}-${i}`}
-                      className={`ranking-row ${isTop1 ? "top-1-gold" : isTop2 ? "top-2-silver" : isTop3 ? "top-3-bronze" : ""}`}
-                    >
-                      <td className="td-rank">
-                        {isTop1 ? (
-                          <span className="medal-badge gold-medal" title={locale === "vi" ? "Hạng 1" : locale === "zh" ? "第 1 名" : "1st Place"}>
-                            <span className="medal-icon">
-                              <AppIcon name="medal" tone="rose" size={15} />
-                            </span>
-                            <span className="medal-num">01</span>
-                          </span>
-                        ) : isTop2 ? (
-                          <span className="medal-badge silver-medal" title={locale === "vi" ? "Hạng 2" : locale === "zh" ? "第 2 名" : "2nd Place"}>
-                            <span className="medal-icon">
-                              <AppIcon name="medal" tone="sapphire" size={15} />
-                            </span>
-                            <span className="medal-num">02</span>
-                          </span>
-                        ) : isTop3 ? (
-                          <span className="medal-badge bronze-medal" title={locale === "vi" ? "Hạng 3" : locale === "zh" ? "第 3 名" : "3rd Place"}>
-                            <span className="medal-icon">
-                              <AppIcon name="medal" tone="pearl" size={15} />
-                            </span>
-                            <span className="medal-num">03</span>
-                          </span>
-                        ) : (
-                          <span className="standard-rank-num">{String(i + 1).padStart(2, "0")}</span>
-                        )}
-                      </td>
-                      <td className="td-learner">
-                        <div className="learner-name-cell">
-                          <span className="learner-name">{r.name}</span>
-                          {isTop1 && (
-                            <span className="crown-badge" title="Top 1">
-                              <AppIcon name="crown" tone="rose" size={15} />
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="td-points">
-                        <span className="points-val">{r.points.toLocaleString(locale)}</span>
-                      </td>
-                      <td className="td-matches">
-                        <span className="matches-val">{r.matches.toLocaleString(locale)}</span>
-                      </td>
-                      <td className="td-tier">
-                        <span className="elo-pill">{ins ? ins.rating : 1200}</span>
-                      </td>
-                      <td className="td-streak">
-                        <span className="streak-badge">
-                          <AppIcon name="flame" tone="crimson" size={14} />
-                          <span className="streak-days">{streak}</span>
+          <table className="ranking-table">
+            <caption className="sr-only">
+              {language === "zh" ? copy.zh : copy.en} · {copy.foundation}
+            </caption>
+            <thead>
+              <tr>
+                <th className="th-rank">{copy.rank}</th>
+                <th className="th-learner">{copy.learner}</th>
+                <th className="th-points">{copy.points}</th>
+                <th className="th-matches">{copy.matches}</th>
+                <th className="th-tier">Elo</th>
+                <th className="th-streak">
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "5px" }}>
+                    {locale === "vi" ? "Chuỗi" : locale === "zh" ? "连胜" : "Streak"}
+                    <AppIcon name="flame" tone="rose" size={14} />
+                  </span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayPairs.map(({ row: r, ins }, i) => {
+                const isTop1 = i === 0;
+                const isTop2 = i === 1;
+                const isTop3 = i === 2;
+                const streak = ins?.winStreak ?? 0;
+                return (
+                  <tr
+                    key={`${r.name}-${i}`}
+                    className={`ranking-row ${isTop1 ? "top-1-gold" : isTop2 ? "top-2-silver" : isTop3 ? "top-3-bronze" : ""}`}
+                  >
+                    <td className="td-rank">
+                      {isTop1 ? (
+                        <span className="medal-badge gold-medal" title={locale === "vi" ? "Hạng 1" : locale === "zh" ? "第 1 名" : "1st Place"}>
+                          <RankMedalSvg rank={1} />
+                          <span className="medal-num">1</span>
                         </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
+                      ) : isTop2 ? (
+                        <span className="medal-badge silver-medal" title={locale === "vi" ? "Hạng 2" : locale === "zh" ? "第 2 名" : "2nd Place"}>
+                          <RankMedalSvg rank={2} />
+                          <span className="medal-num">2</span>
+                        </span>
+                      ) : isTop3 ? (
+                        <span className="medal-badge bronze-medal" title={locale === "vi" ? "Hạng 3" : locale === "zh" ? "第 3 名" : "3rd Place"}>
+                          <RankMedalSvg rank={3} />
+                          <span className="medal-num">3</span>
+                        </span>
+                      ) : (
+                        <span className="standard-rank-num">{String(i + 1).padStart(2, "0")}</span>
+                      )}
+                    </td>
+                    <td className="td-learner">
+                      <div className="learner-name-cell">
+                        <span className="learner-name">{r.name}</span>
+                      </div>
+                    </td>
+                    <td className="td-points">
+                      <span className="points-val">{r.points.toLocaleString(locale)}</span>
+                    </td>
+                    <td className="td-matches">
+                      <span className="matches-val">{r.matches.toLocaleString(locale)}</span>
+                    </td>
+                    <td className="td-tier">
+                      <div className="ranking-elo-cell">
+                        <span className="ranking-elo-value">{ins ? ins.rating : 1200}</span>
+                        {ins?.tierLabel && (
+                          <span className="ranking-tier-tag" data-tier={ins.tier}>
+                            {ins.tierLabel}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="td-streak">
+                      <span className="streak-badge">
+                        <AppIcon name="flame" tone="crimson" size={14} />
+                        <span className="streak-days">{streak}</span>
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       ) : !loading && rows !== null ? (
         <Empty>{t("noRanking")}</Empty>
       ) : null}
-    </>
+    </div>
   );
 }

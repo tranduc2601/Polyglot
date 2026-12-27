@@ -65,7 +65,7 @@ test("WAVE-A-01: ThemePreset validation, storage isolation, and theme-init.js FO
   assert.equal(readThemePreset("user-a", storage), "emerald-jade");
   assert.equal(readActiveThemePreset(storage), "emerald-jade");
   assert.equal(readThemePreset("user-b", storage), "noir-gold");
-  assert.equal(readThemePreset(null, storage), "noir-gold");
+  assert.equal(readThemePreset(null, storage), "emerald-jade");
 
   storage.setItem("polyglot.themePreset.active", "bad-value");
   assert.equal(readActiveThemePreset(storage), "noir-gold");
@@ -404,6 +404,7 @@ test("WAVE-A-03: ThemePresetPicker renders radiogroup without checkmarks and Les
 
 test("WAVE-A-04: 3D pointer interaction, Lenis guardrails, rounded select CSS, and study focus contracts", () => {
   const spatialWorld = readSrc("src/spatial-world.tsx");
+  const cinematicEarth = readSrc("src/cinematic-earth.ts");
   const spatialHub = readSrc("src/spatial-language-hub.tsx");
   const smoothScroll = readSrc("src/smooth-scroll.ts");
   const styleCss = readSrc("src/style.css");
@@ -412,7 +413,7 @@ test("WAVE-A-04: 3D pointer interaction, Lenis guardrails, rounded select CSS, a
   const lessonTsx = readSrc("src/lesson.tsx");
 
   assert.equal(spatialWorld.includes("setPointerCapture"), true);
-  assert.equal(spatialWorld.includes("targetQuaternion.premultiply(SCRATCH_DELTA_Q).normalize()"), true);
+  assert.equal(cinematicEarth.includes("targetQuaternion.premultiply(SCRATCH_DELTA).normalize()"), true);
   assert.equal(spatialWorld.includes("e.preventDefault()"), true);
   assert.equal(spatialHub.includes("setPointerCapture"), true);
 

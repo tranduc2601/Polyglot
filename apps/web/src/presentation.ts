@@ -4,10 +4,22 @@ import { readStored } from "./storage.js";
 export const isPresentationMode = (value: unknown): value is PresentationMode =>
   value === "basic" || value === "cinematic";
 
-const key = (owner: string | null) =>
-  owner === null
-    ? "polyglot.presentation.guest"
-    : `polyglot.presentation.account.${owner}`;
+const GUEST_PRESENTATION_OWNER = "__guest__";
+const presentationMemoryByStorage = new WeakMap<
+  object,
+  Map<string, PresentationMode>
+>();
+const defaultPresentationMemory = new Map<string, PresentationMode>();
+
+function getPresentationMemory(storage?: object): Map<string, PresentationMode> {
+  if (!storage) return defaultPresentationMemory;
+  let map = presentationMemoryByStorage.get(storage);
+  if (!map) {
+    map = new Map<string, PresentationMode>();
+    presentationMemoryByStorage.set(storage, map);
+  }
+  return map;
+}
 
 function readPresentationValue(
   storageKey: string,
@@ -20,7 +32,16 @@ function readPresentationValue(
 export const readPresentationMode = (
   owner: string | null,
   storage?: Pick<Storage, "getItem">,
-): PresentationMode => readPresentationValue(key(owner), storage);
+): PresentationMode => {
+  const active = readPresentationValue("polyglot.presentation.active", storage);
+  const bucket = storage
+    ? presentationMemoryByStorage.get(storage)
+    : defaultPresentationMemory;
+  const keyName = owner === null ? GUEST_PRESENTATION_OWNER : owner;
+  const cached = bucket?.get(keyName);
+  if (isPresentationMode(cached)) return cached;
+  return owner === null ? active : "basic";
+};
 
 export const readActivePresentationMode = (
   storage?: Pick<Storage, "getItem">,
@@ -31,12 +52,21 @@ export function rememberPresentationMode(
   mode: PresentationMode,
   storage?: Pick<Storage, "setItem">,
 ) {
+  getPresentationMemory(storage).set(
+    owner === null ? GUEST_PRESENTATION_OWNER : owner,
+    mode,
+  );
   try {
     const target = storage ?? window.localStorage;
-    target.setItem(key(owner), mode);
     target.setItem("polyglot.presentation.active", mode);
-  } catch {
-    /* Mode changes still apply in-memory when browser storage is unavailable. */
+  } catch {}
+}
+
+export function clearAccountPresentationCache(): void {
+  for (const keyName of Array.from(defaultPresentationMemory.keys())) {
+    if (keyName !== GUEST_PRESENTATION_OWNER) {
+      defaultPresentationMemory.delete(keyName);
+    }
   }
 }
 

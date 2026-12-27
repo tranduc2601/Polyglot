@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useState,
 } from "react";
@@ -56,7 +57,13 @@ import { AccessibleModal } from "./accessible-modal.js";
 import { AppErrorBoundary } from "./error-boundary.js";
 import { Alert, LoadState, PageHeader, ValidatedForm } from "./ui.js";
 import { Pet2DStage } from "./pet-2d-stage.js";
-import { getPetAssetPaths } from "./pet-assets.js";
+import {
+  getEvolutionVisualMeta,
+  getPetAssetPaths,
+  PET_SPECIES_VISUAL,
+  resolvePetVisualMode,
+  type PetVisualMode,
+} from "./pet-assets.js";
 import {
   PET_EVOLUTION_TIERS,
   computeEvolutionTier,
@@ -415,6 +422,7 @@ function PetVectorArt({
   animatePulse = false,
   evolutionTier,
   interactive = false,
+  visualMode = "2d",
 }: {
   species: PetSpecies;
   stage: PetStage;
@@ -423,7 +431,52 @@ function PetVectorArt({
   animatePulse?: boolean;
   evolutionTier?: number;
   interactive?: boolean;
+  visualMode?: PetVisualMode;
 }) {
+  if (visualMode === "3d") {
+    const assets = getPetAssetPaths("3d", species, stage);
+    const vis = PET_SPECIES_VISUAL[species];
+    const tierMeta = getEvolutionVisualMeta(evolutionTier ?? 0);
+    const compact = size <= 130;
+    return (
+      <div
+        className={`pet-storybook-2d is-mood-${mood} is-stage-${stage} ${animatePulse ? "is-pulsing" : ""} ${interactive ? "is-interactive" : ""} ${compact ? "is-compact" : ""} ${tierMeta.mythic ? "is-mythic" : ""}`}
+        style={{
+          width: size,
+          height: size,
+          ["--pet-aura" as string]: vis.aura,
+          ["--pet-ring" as string]: vis.ring,
+          ["--pet-rim" as string]: vis.rim,
+          ["--pet-glow" as string]: vis.glow,
+          ["--pet-mote" as string]: vis.mote,
+          ["--pet-aura-opacity" as string]: String(tierMeta.auraOpacity),
+        }}
+        data-pet-species={species}
+        data-pet-stage={stage}
+        data-pet-mood={mood}
+        data-pet-visual-mode="3d"
+      >
+        <div className="pet-storybook-aura" aria-hidden="true" />
+        {!compact && <div className="pet-storybook-pedestal" aria-hidden="true" />}
+        <div className="pet-storybook-sprite-wrap">
+          <picture>
+            <source srcSet={assets.webp} type="image/webp" />
+            <img
+              className="pet-storybook-sprite"
+              src={assets.png}
+              alt=""
+              aria-hidden="true"
+              width={size}
+              height={size}
+              loading="eager"
+              decoding="async"
+              draggable={false}
+            />
+          </picture>
+        </div>
+      </div>
+    );
+  }
   return (
     <Pet2DStage
       species={species}
@@ -624,7 +677,11 @@ function MoodIcon({ mood }: { mood: PetMood }) {
   return <Heart size={16} weight="duotone" />;
 }
 
-export function PetCompanionPage() {
+export function PetCompanionPage({
+  initialSnapshot,
+}: {
+  initialSnapshot?: PetSnapshot;
+} = {}) {
   const {
     locale,
     user,
@@ -634,11 +691,14 @@ export function PetCompanionPage() {
     activeCourseLanguage,
     streakDays,
   } = useApp();
+  const petNameId = useId();
+  const extraPetNameId = useId();
   const copy = COPY[locale];
+  const petVisualMode = resolvePetVisualMode(presentationMode);
   const snapshotReq = useData<PetSnapshot>(user ? "/pet" : "", revision);
 
   const [overrideSnapshot, setOverrideSnapshot] = useState<PetSnapshot | null>(null);
-  const snapshot = overrideSnapshot ?? snapshotReq.data;
+  const snapshot = overrideSnapshot ?? snapshotReq.data ?? initialSnapshot ?? null;
 
   useEffect(() => {
     setOverrideSnapshot(null);
@@ -946,7 +1006,13 @@ export function PetCompanionPage() {
                     className={`pet-species-option ${active ? "is-selected" : ""}`}
                     onClick={() => setSelectedSpecies(sp)}
                   >
-                    <PetVectorArt species={sp} stage="hatchling" mood="thriving" size={96} />
+                    <PetVectorArt
+                      species={sp}
+                      stage="hatchling"
+                      mood="thriving"
+                      size={96}
+                      visualMode={petVisualMode}
+                    />
                     <div className="pet-species-meta">
                       <strong>{copy.species[sp].name}</strong>
                       <span>{copy.species[sp].trait}</span>
@@ -962,9 +1028,11 @@ export function PetCompanionPage() {
             </div>
 
             <div className="pet-adopt-form-row">
-              <label className="pet-name-field">
+              <label className="pet-name-field" htmlFor={petNameId}>
                 <span>{copy.nameLabel}</span>
                 <input
+                  id={petNameId}
+                  name="petName"
                   type="text"
                   required
                   minLength={1}
@@ -1140,6 +1208,7 @@ export function PetCompanionPage() {
                           size={268}
                           animatePulse={feedPulse > 0}
                           interactive
+                          visualMode={petVisualMode}
                         />
                       }
                     >
@@ -1165,6 +1234,7 @@ export function PetCompanionPage() {
                     size={276}
                     animatePulse={feedPulse > 0}
                     interactive
+                    visualMode={petVisualMode}
                   />
                 )}
                 {presentationMode === "cinematic" && webglFallback && (
@@ -1690,7 +1760,7 @@ export function PetCompanionPage() {
                     const isBlocked = !isOwned && activeLocked;
                     const selectable = !isOwned && !activeLocked;
                     const active = selectable && extraSpecies === sp;
-                    const portrait = getPetAssetPaths("3d", sp, "hatchling");
+                    const portrait = getPetAssetPaths(petVisualMode, sp, "hatchling");
                     return (
                       <button
                         key={sp}
@@ -1752,9 +1822,11 @@ export function PetCompanionPage() {
 
                 {canAdopt && (
                   <div className="pet-adopt-form-row">
-                    <label className="pet-name-field">
+                    <label className="pet-name-field" htmlFor={extraPetNameId}>
                       <span>{copy.nameLabel}</span>
                       <input
+                        id={extraPetNameId}
+                        name="extraPetName"
                         type="text"
                         required
                         minLength={1}

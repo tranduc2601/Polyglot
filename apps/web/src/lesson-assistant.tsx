@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Locale } from "../../../packages/contracts/index.js";
 import type {
@@ -39,6 +39,8 @@ export function StudyAssistant({
   contextError?: DisplayError;
   initialOpen?: boolean;
 }) {
+  const chatLangId = useId();
+  const chatQuestionId = useId();
   const copy = assistantCopy(locale),
     title = lessonMode ? copy.title : copy.globalTitle;
   const [open, setOpen] = useState(initialOpen),
@@ -543,9 +545,11 @@ export function StudyAssistant({
                     void ask();
                   }}
                 >
-                  <label className="chat-lang-label" title={copy.language}>
+                  <label className="chat-lang-label" htmlFor={chatLangId} title={copy.language}>
                     {copy.language}
                     <select
+                      id={chatLangId}
+                      name="assistantLanguage"
                       value={language}
                       onChange={(event) =>
                         setLanguage(event.target.value as Locale | "auto")
@@ -558,9 +562,11 @@ export function StudyAssistant({
                       <option value="zh">中文</option>
                     </select>
                   </label>
-                  <label className="chat-field-label">
+                  <label className="chat-field-label" htmlFor={chatQuestionId}>
                     {copy.question}
                     <textarea
+                      id={chatQuestionId}
+                      name="assistantQuestion"
                       ref={field}
                       required
                       maxLength={2000}

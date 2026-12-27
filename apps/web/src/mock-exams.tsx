@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { FolderOpen } from "./shell/phosphor-types.js";
 import { useApp } from "./context.js";
 import { AccessibleModal } from "./accessible-modal.js";
@@ -189,6 +189,8 @@ export function MockExamCatalog({
 }: {
   sourcePath?: string;
 }) {
+  const mockSearchId = useId();
+  const mockLangId = useId();
   const { locale, go } = useApp(),
     c = mockExamCopy(locale);
   let sourcePath = encoded;
@@ -243,29 +245,20 @@ export function MockExamCatalog({
       setBusy(false);
     }
   }
+  const readinessToggleLabel =
+    locale === "vi"
+      ? "Dự báo mức sẵn sàng & 3 bước kéo điểm"
+      : locale === "zh"
+        ? "考试就绪度预测与提分建议"
+        : "Exam Readiness Predictor & Lift Plan";
+
   return (
     <div className="mock-exam-catalog" style={stack}>
-      <header
-        className="page-heading"
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          flexWrap: "wrap",
-          gap: "16px 24px",
-          paddingBottom: "4px",
-        }}
-      >
-        <div style={{ display: "grid", gap: "6px", maxWidth: "62ch", minWidth: 0 }}>
-          <h1 style={{ margin: 0 }}>{c.title}</h1>
-          <p className="muted" style={{ margin: 0, lineHeight: 1.5 }}>
-            {c.intro}
-          </p>
-        </div>
+      <header className="page-heading mock-focus-header">
+        <h1 style={{ margin: 0 }}>{c.title}</h1>
         <button
           type="button"
           className="mock-library-btn"
-          style={{ alignSelf: "center" }}
           onClick={() => go("library")}
         >
           <FolderOpen size={16} weight="bold" aria-hidden="true" />
@@ -273,36 +266,42 @@ export function MockExamCatalog({
         </button>
       </header>
       {sourcePath && (
-        <p style={{ overflowWrap: "anywhere" }}>
+        <p style={{ overflowWrap: "anywhere", margin: 0 }}>
           {c.source}: {sourcePath}
         </p>
       )}
       <form
-        className="card mock-filter-bar"
+        className="focus-toolbar-bar mock-filter-bar"
         onSubmit={(event) => {
           event.preventDefault();
           setPage(1);
           setQ(draftQ.trim());
         }}
       >
-        <label>
-          {c.search}
+        <label className="mock-toolbar-search" htmlFor={mockSearchId}>
+          <span className="visually-hidden">{c.search}</span>
           <input
+            id={mockSearchId}
+            name="mockExamSearch"
+            type="search"
             maxLength={160}
             value={draftQ}
             placeholder={
               locale === "vi"
-                ? "Ví dụ: IELTS Reading, HSK 5..."
+                ? "Tìm đề thi (IELTS Reading, HSK 5...)"
                 : locale === "zh"
-                  ? "搜索题库，如 IELTS、HSK 5..."
-                  : "e.g. IELTS Reading, HSK 5..."
+                  ? "搜索题库（IELTS、HSK 5...）"
+                  : "Search mock exams (IELTS, HSK 5...)"
             }
             onChange={(event) => setDraftQ(event.target.value)}
           />
         </label>
-        <label>
-          {c.language}
+        <label className="mock-toolbar-lang" htmlFor={mockLangId}>
+          <span className="visually-hidden">{c.language}</span>
           <select
+            id={mockLangId}
+            name="mockExamLanguage"
+            aria-label={c.language}
             value={language}
             onChange={(event) => {
               setLanguage(event.target.value);
@@ -316,27 +315,17 @@ export function MockExamCatalog({
             <option value="trilingual">EN · 中文 · VI</option>
           </select>
         </label>
-        <button type="submit">
+        <button type="submit" className="mock-toolbar-submit">
           <AppIcon name="search" size={15} />
           <span>{c.search}</span>
         </button>
+        {data && (
+          <span className="mock-toolbar-count muted">
+            {data.total.toLocaleString(locale)} · {data.sourceCount} {c.source}
+          </span>
+        )}
       </form>
       <Alert>{error}</Alert>
-      {history && (
-        <ExamReadinessPanel
-          locale={locale}
-          mockResults={history.items
-            .filter((item) => item.result && typeof item.result.score === "number")
-            .map(
-              (item): ExamMockResultObservation => ({
-                skill: "reading",
-                scorePercent: item.result!.score!,
-                completedAt: item.expiresAt,
-                topic: item.form.sourcePath,
-              }),
-            )}
-        />
-      )}
       {error && (
         <button onClick={() => setReload((value) => value + 1)}>
           <AppIcon name="refresh" size={15} />
@@ -346,12 +335,6 @@ export function MockExamCatalog({
       {!data && !error && <p role="status">{c.loading}</p>}
       {data && (
         <>
-          <p className="icon-chip" style={{ width: "fit-content" }}>
-            <AppIcon name="layers" tone="sapphire" size={14} />
-            <span>
-              {data.total.toLocaleString(locale)} · {data.sourceCount} {c.source}
-            </span>
-          </p>
           <div className="mock-catalog-grid">
             {data.items.map((form) => (
               <article
@@ -399,7 +382,7 @@ export function MockExamCatalog({
               </article>
             ))}
           </div>
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
             <button
               disabled={page === 1 || busy}
               onClick={() => setPage((value) => value - 1)}
@@ -417,6 +400,29 @@ export function MockExamCatalog({
             </button>
           </div>
         </>
+      )}
+      {history && (
+        <details className="focus-secondary-drawer exam-readiness-drawer" data-testid="exam-readiness-drawer">
+          <summary className="clean-details-summary focus-secondary-summary">
+            <AppIcon name="chevron-right" size={14} className="details-chevron" />
+            <span>{readinessToggleLabel}</span>
+          </summary>
+          <div className="focus-secondary-body">
+            <ExamReadinessPanel
+              locale={locale}
+              mockResults={history.items
+                .filter((item) => item.result && typeof item.result.score === "number")
+                .map(
+                  (item): ExamMockResultObservation => ({
+                    skill: "reading",
+                    scorePercent: item.result!.score!,
+                    completedAt: item.expiresAt,
+                    topic: item.form.sourcePath,
+                  }),
+                )}
+            />
+          </div>
+        </details>
       )}
       {!!history?.items.length && (
         <section className="card" style={stack}>

@@ -244,6 +244,8 @@ export const ChineseInput = forwardRef<InputElement, ChineseInputProps>(
       <div className="pinyin-input">
         <Editor
           {...props}
+          id={props.id ?? `${id}-field`}
+          name={props.name ?? "chineseInput"}
           ref={(element: InputElement | null) => {
             input.current = element;
             if (typeof forwardedRef === "function") forwardedRef(element);

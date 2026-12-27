@@ -21,14 +21,20 @@ module.registerHooks({
   },
 });
 
-const { normalizeHashRoute, purgeClientPrivacyStorage } = (await import(
+const {
+  normalizeHashRoute,
+  purgeClientPrivacyStorage,
+  ANONYMOUS_DEVICE_STORAGE_ALLOWLIST,
+} = (await import(
   new URL("../apps/web/src/main.tsx", import.meta.url).href
 )) as {
   normalizeHashRoute: (raw: string) => string;
+  ANONYMOUS_DEVICE_STORAGE_ALLOWLIST?: ReadonlySet<string>;
   purgeClientPrivacyStorage: (
-    userId: string,
+    userId?: string | null,
     storage?: Pick<Storage, "length" | "key" | "removeItem">,
     idb?: Pick<IDBFactory, "deleteDatabase">,
+    sessionStore?: Pick<Storage, "length" | "key" | "removeItem">,
   ) => void;
 };
 const { AccountDeleteDisclosure } = (await import(
@@ -280,6 +286,98 @@ test("PROD-03B-G: Logout privacy purge deletes local IndexedDB databases and use
 
   const mainSrc = fs.readFileSync(path.join(ROOT, "apps/web/src/main.tsx"), "utf8");
   assert.ok(mainSrc.includes("purgeClientPrivacyStorage(activeUserId)"));
+});
+
+test("PROD-03B-H: Strict 1A anonymous allowlist sweeps all leaked userId polyglot keys without userId across localStorage and sessionStorage", () => {
+  assert.ok(
+    ANONYMOUS_DEVICE_STORAGE_ALLOWLIST instanceof Set,
+    "main.tsx must export canonical ANONYMOUS_DEVICE_STORAGE_ALLOWLIST Set",
+  );
+  for (const key of [
+    "polyglot.theme.active",
+    "polyglot.themePreset.active",
+    "polyglot.presentation.active",
+    "polyglot.locale",
+    "polyglot.motion3d",
+    "polyglot.cursor-trail",
+    "polyglot.sidebar_open",
+    "polyglot.spatial-audio.muted",
+    "polyglot.cookie-notice.v1",
+    "polyglot.auth.notebook-visit.v1",
+  ]) {
+    assert.ok(
+      ANONYMOUS_DEVICE_STORAGE_ALLOWLIST.has(key),
+      `ANONYMOUS_DEVICE_STORAGE_ALLOWLIST missing ${key}`,
+    );
+  }
+
+  const leakedLocalKeys = [
+    'polyglot.work:["0a928098-test"]',
+    'polyglot.work.["0a928098-test","lesson-1"]',
+    "polyglot.media.device:0a928098-test",
+    "polyglot.presentation.account:0a928098-test",
+    "polyglot.presentation.account.0a928098-test",
+    "polyglot.theme.account:0a928098-test",
+    "polyglot.theme.account.0a928098-test",
+    "polyglot.themePreset.account:0a928098-test",
+    "polyglot.themePreset.account.0a928098-test",
+    "polyglot_mini_quiz_passed:0a928098-test",
+    "polyglot_tour_state:0a928098-test",
+    "polyglot.vault.note.0a928098-test.doc1",
+  ];
+  const localMap = new Map<string, string>([
+    ...leakedLocalKeys.map((k): [string, string] => [k, "secret"]),
+    ["polyglot.theme.active", "dark"],
+    ["polyglot.locale", "vi"],
+    ["polyglot.cookie-notice.v1", "1"],
+    ["polyglot.auth.notebook-visit.v1", '{"hasAccount":true,"lastActiveAt":1}'],
+    ["other_app_key", "keep-me"],
+    ["tripp_chat_heads_v1", "third-party"],
+  ]);
+  const sessionMap = new Map<string, string>([
+    ["polyglot.last_placement_grade:0a928098-test", "B1"],
+    ["polyglot.mock-draft:0a928098-test:m1", "{}"],
+    ["polyglot.boot.hydrated.v1", "1"],
+    ["other_session_key", "keep-session"],
+  ]);
+  const wrap = (map: Map<string, string>): Pick<Storage, "length" | "key" | "removeItem"> => ({
+    get length() {
+      return map.size;
+    },
+    key(index: number) {
+      return Array.from(map.keys())[index] ?? null;
+    },
+    removeItem(key: string) {
+      map.delete(key);
+    },
+  });
+  const deletedDbs: string[] = [];
+  const fakeIdb: Pick<IDBFactory, "deleteDatabase"> = {
+    deleteDatabase(name: string) {
+      deletedDbs.push(name);
+      return {} as IDBOpenDBRequest;
+    },
+  };
+
+  purgeClientPrivacyStorage(null, wrap(localMap), fakeIdb, wrap(sessionMap));
+
+  for (const k of leakedLocalKeys) {
+    assert.equal(localMap.has(k), false, `Expected leaked key purged without userId: ${k}`);
+  }
+  assert.equal(localMap.get("polyglot.theme.active"), "dark");
+  assert.equal(localMap.get("polyglot.locale"), "vi");
+  assert.equal(localMap.get("polyglot.cookie-notice.v1"), "1");
+  assert.equal(localMap.get("other_app_key"), "keep-me");
+  assert.equal(localMap.get("tripp_chat_heads_v1"), "third-party");
+
+  assert.equal(sessionMap.has("polyglot.last_placement_grade:0a928098-test"), false);
+  assert.equal(sessionMap.has("polyglot.mock-draft:0a928098-test:m1"), false);
+  assert.equal(sessionMap.get("polyglot.boot.hydrated.v1"), "1");
+  assert.equal(sessionMap.get("other_session_key"), "keep-session");
+  assert.deepEqual(deletedDbs.sort(), ["polyglot-offline-srs", "polyglot.local-speaking"]);
+
+  const mainSrc = fs.readFileSync(path.join(ROOT, "apps/web/src/main.tsx"), "utf8");
+  assert.ok(mainSrc.includes("purgeClientPrivacyStorage(null)"));
 });
 
 test("PROD-04-A: AccountDeleteDisclosure renders across vi/en/zh with password, unchecked confirmation, disabled submit, and zero amber/XSS", () => {

@@ -202,3 +202,21 @@ test("spatial animation and physics systems withstand 10 continuous mount/unmoun
     }
   });
 });
+
+test("presentation storage 1A writes only anonymous active key and never persists userId account mirrors", () => {
+  const store = new Map<string, string>();
+  const storage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      store.set(k, v);
+    },
+  };
+  rememberPresentationMode("0a928098-user-id", "cinematic", storage);
+  assert.equal(readActivePresentationMode(storage), "cinematic");
+  assert.equal(readPresentationMode("0a928098-user-id", storage), "cinematic");
+  assert.deepEqual(Array.from(store.keys()), ["polyglot.presentation.active"]);
+  for (const k of store.keys()) {
+    assert.equal(k.includes("0a928098"), false);
+    assert.equal(k.includes("account"), false);
+  }
+});

@@ -116,13 +116,18 @@ test("Round 2 Web UI eliminates THREE.Clock, amber tokens, and CSS anti-patterns
   }
   const spatialWorld = await readFile(join(srcRoot, "spatial-world.tsx"), "utf8");
   const unifiedTopbar = await readFile(join(srcRoot, "shell", "UnifiedTopbar.tsx"), "utf8");
+  const settingsPage = await readFile(join(srcRoot, "study", "settings-page.tsx"), "utf8");
   assert.ok(
     spatialWorld.includes("<UnifiedTopbar") || spatialWorld.includes("<ThemePicker"),
     "SpatialWorld must include UnifiedTopbar or ThemePicker in 3D HUD",
   );
   assert.ok(
-    unifiedTopbar.includes("<ThemePicker"),
-    "UnifiedTopbar must include ThemePicker for 3D HUD",
+    unifiedTopbar.includes('data-testid="unified-theme-toggle"'),
+    "UnifiedTopbar must include unified-theme-toggle for 3D HUD",
+  );
+  assert.ok(
+    settingsPage.includes("<ThemePicker"),
+    "SettingsPage must retain 3-way ThemePicker",
   );
 });
 

@@ -175,13 +175,17 @@ test("3D-01, 3D-07 & 3D-08: Responsive globe framing, GPU cloth shader, merged b
   assert.ok(mobileDist > desktopDist * 1.4);
   assert.ok(mobileDist > 700);
 
+  const earthSource = readFileSync(join(WEB_SRC, "cinematic-earth.ts"), "utf8");
+  const sceneSource = readFileSync(join(WEB_SRC, "cinematic-scene.tsx"), "utf8");
   const worldSource = readFileSync(join(WEB_SRC, "spatial-world.tsx"), "utf8");
-  assert.ok(worldSource.includes("roughCtx.fillRect(0, 0, W, H);"));
-  assert.ok(worldSource.includes("flagMat.onBeforeCompile"));
-  assert.ok(worldSource.includes("buildBorderPositions("));
-  assert.ok(worldSource.includes("new ResizeObserver("));
+  assert.ok(earthSource.includes("roughCtx.fillRect(0, 0, W, H);"));
+  assert.equal(worldSource.includes("flagMat.onBeforeCompile"), false);
+  assert.ok(earthSource.includes("EARTH_BEACON_COUNTRIES"));
+  assert.ok(earthSource.includes("buildBorderPositions("));
+  assert.ok(sceneSource.includes("new ResizeObserver("));
   assert.equal(worldSource.includes("item.flagGeo.computeVertexNormals()"), false);
   assert.equal(worldSource.includes("renderer?.forceContextLoss()"), false);
+  assert.equal(sceneSource.includes("renderer?.forceContextLoss()"), false);
 
   const hubSource = readFileSync(
     join(WEB_SRC, "spatial-language-hub.tsx"),

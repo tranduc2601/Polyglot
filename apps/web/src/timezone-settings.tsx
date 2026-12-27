@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import type { User } from "../../../packages/contracts/index.js";
 import { api, ApiError } from "./api.js";
 import { AppIcon } from "./app-icons.js";
@@ -108,6 +108,7 @@ export const TIMEZONE_TEXT = {
 } as const;
 
 export function TimezoneSettings({ user, locale, onUpdateUser }: TimezoneSettingsProps) {
+  const tzSelectId = useId();
   const t = TIMEZONE_TEXT[locale] || TIMEZONE_TEXT.en;
   const currentTimezone = user.ianaTimezone || user.timezone || "Asia/Ho_Chi_Minh";
   const [selectedZone, setSelectedZone] = useState<string>(currentTimezone);
@@ -202,11 +203,12 @@ export function TimezoneSettings({ user, locale, onUpdateUser }: TimezoneSetting
         </strong>
       </div>
 
-      {/* Form to update timezone */}
       <form onSubmit={handleSave} style={{ display: "grid", gap: "10px" }}>
-        <label style={{ display: "grid", gap: "4px", fontSize: "12.5px", color: "var(--ink)" }}>
+        <label htmlFor={tzSelectId} style={{ display: "grid", gap: "4px", fontSize: "12.5px", color: "var(--ink)" }}>
           {t.selectLabel}
           <select
+            id={tzSelectId}
+            name="ianaTimezone"
             data-testid="timezone-select"
             value={selectedZone}
             onChange={(e) => {

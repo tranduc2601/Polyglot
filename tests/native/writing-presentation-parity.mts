@@ -161,7 +161,6 @@ try {
     await context.addInitScript(
       ({ initial, owner, language }) => {
         localStorage.setItem("polyglot.presentation.active", initial);
-        localStorage.setItem("polyglot.presentation.account." + owner, initial);
         localStorage.setItem("polyglot.locale", "en");
         localStorage.setItem(
           "polyglot.workshop." + JSON.stringify([owner, "preferences", ""]),

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import { SignOutIcon as SignOut } from "@phosphor-icons/react/dist/icons/SignOut";
 import type {
   Locale,
@@ -111,17 +111,8 @@ export function CursorTrailToggle({ locale }: { locale: Locale }) {
 
   return (
     <div
+      className="settings-cursor-trail-row"
       data-testid="settings-cursor-trail-row"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "12px",
-        padding: "10px 12px",
-        borderRadius: "var(--radius-md, 10px)",
-        border: "1px solid var(--border)",
-        marginTop: "10px",
-      }}
     >
       <div style={{ display: "grid", gap: "2px" }}>
         <strong style={{ fontSize: "0.95rem" }}>{copy.label}</strong>
@@ -147,6 +138,9 @@ export function CursorTrailToggle({ locale }: { locale: Locale }) {
 }
 
 export function AdminMfaSection({ locale }: { locale: Locale }) {
+  const enableCodeId = useId();
+  const disablePasswordId = useId();
+  const disableCodeId = useId();
   const [setupData, setSetupData] = useState<TotpSetupPayload | null>(null);
   const [enableCode, setEnableCode] = useState("");
   const [disablePassword, setDisablePassword] = useState("");
@@ -338,9 +332,11 @@ export function AdminMfaSection({ locale }: { locale: Locale }) {
             }}
           >
             <strong>{copy.enableHeading}</strong>
-            <label>
+            <label htmlFor={enableCodeId}>
               {copy.codeLabel}
               <input
+                id={enableCodeId}
+                name="adminMfaEnableCode"
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]{6}"
@@ -384,9 +380,11 @@ export function AdminMfaSection({ locale }: { locale: Locale }) {
             }}
           >
             <strong>{copy.disableHeading}</strong>
-            <label>
+            <label htmlFor={disablePasswordId}>
               {copy.passwordLabel}
               <input
+                id={disablePasswordId}
+                name="adminMfaDisablePassword"
                 type="password"
                 autoComplete="current-password"
                 required
@@ -396,9 +394,11 @@ export function AdminMfaSection({ locale }: { locale: Locale }) {
                 onChange={(e) => setDisablePassword(e.target.value)}
               />
             </label>
-            <label>
+            <label htmlFor={disableCodeId}>
               {copy.codeLabel}
               <input
+                id={disableCodeId}
+                name="adminMfaDisableCode"
                 type="text"
                 inputMode="numeric"
                 pattern="[0-9]{6}"
@@ -435,10 +435,14 @@ export function AdminMfaSection({ locale }: { locale: Locale }) {
 export function AccountDeleteDisclosure({
   locale,
   onDeleted,
+  embedded = false,
 }: {
   locale: Locale;
   onDeleted?: () => void;
+  embedded?: boolean;
 }) {
+  const deletePasswordId = useId();
+  const deleteConfirmId = useId();
   const [password, setPassword] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -478,7 +482,7 @@ export function AccountDeleteDisclosure({
   const canSubmit = !busy && confirmed && password.trim().length > 0;
   return (
     <section
-      className="card settings-danger-zone"
+      className={embedded ? "settings-danger-zone settings-danger-zone-embedded" : "card settings-danger-zone"}
       data-testid="settings-danger-zone"
     >
       <details
@@ -507,9 +511,10 @@ export function AccountDeleteDisclosure({
                 .finally(() => setBusy(false));
             }}
           >
-            <label className="settings-delete-field">
+            <label className="settings-delete-field" htmlFor={deletePasswordId}>
               <span>{copy.passwordLabel}</span>
               <input
+                id={deletePasswordId}
                 type="password"
                 name="deleteAccountPassword"
                 autoComplete="current-password"
@@ -520,8 +525,10 @@ export function AccountDeleteDisclosure({
                 data-testid="settings-delete-password"
               />
             </label>
-            <label className="settings-delete-confirm">
+            <label className="settings-delete-confirm" htmlFor={deleteConfirmId}>
               <input
+                id={deleteConfirmId}
+                name="deleteAccountConfirm"
                 type="checkbox"
                 checked={confirmed}
                 disabled={busy}
@@ -569,6 +576,9 @@ export function Settings({
     preferencesBusy,
     savePreferences,
   } = useApp();
+  const dobInputId = useId();
+  const currentPasswordId = useId();
+  const newPasswordId = useId();
   const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth ?? "");
   useEffect(() => {
     setDateOfBirth(user.dateOfBirth ?? "");
@@ -601,7 +611,7 @@ export function Settings({
     }
   };
   return (
-    <>
+    <div className="settings-page-shell" data-testid="settings-page-shell">
       <PageHeader title={t("settings")} />
       <section className="card settings-card">
         <h3>{user.name}</h3>
@@ -663,9 +673,11 @@ export function Settings({
               .finally(() => setSaving(false));
           }}
         >
-          <label>
+          <label htmlFor={dobInputId}>
             {t("dateOfBirth")}
             <input
+              id={dobInputId}
+              name="dateOfBirth"
               type="date"
               min="1900-01-01"
               max={new Date().toISOString().slice(0, 10)}
@@ -729,13 +741,13 @@ export function Settings({
           }}
           style={{ display: "grid", gap: "8px", maxWidth: "420px" }}
         >
-          <label>
+          <label htmlFor={currentPasswordId}>
             {locale === "vi" ? "Mật khẩu hiện tại" : locale === "zh" ? "当前密码" : "Current password"}
-            <input type="password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+            <input id={currentPasswordId} name="currentPassword" type="password" autoComplete="current-password" required value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
           </label>
-          <label>
+          <label htmlFor={newPasswordId}>
             {locale === "vi" ? "Mật khẩu mới (tối thiểu 10 ký tự)" : locale === "zh" ? "新密码（至少10位）" : "New password (min 10 chars)"}
-            <input type="password" required minLength={10} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+            <input id={newPasswordId} name="newPassword" type="password" autoComplete="new-password" required minLength={10} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
           </label>
           <button type="submit" disabled={pwBusy || newPassword.length < 10}>
             {locale === "vi" ? "Cập nhật mật khẩu" : locale === "zh" ? "更新密码" : "Update password"}
@@ -780,41 +792,47 @@ export function Settings({
       {user.role === "admin" && <AdminMfaSection locale={locale} />}
       <ProductFeedbackForm key={user.id} />
       <section
-        className="card settings-account-actions-card"
-        data-testid="settings-account-actions"
+        className="card settings-account-safety-card"
+        data-testid="settings-account-safety-card"
       >
-        <div className="settings-account-actions-meta">
-          <h3>
-            {locale === "vi"
-              ? "Phiên đăng nhập & Tài khoản"
-              : locale === "zh"
-                ? "账户会话"
-                : "Account Session"}
-          </h3>
-          <p className="muted">
-            {locale === "vi"
-              ? `Đang đăng nhập bằng ${user.email}. Đăng xuất để đóng phiên trên thiết bị này.`
-              : locale === "zh"
-                ? `当前登录账号：${user.email}。退出登录将结束当前设备会话。`
-                : `Signed in as ${user.email}. Log out to end your session on this device.`}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="settings-logout-btn"
-          data-testid="settings-logout-btn"
-          onClick={() => onLogout?.()}
+        <div
+          className="settings-account-actions-block"
+          data-testid="settings-account-actions"
         >
-          <SignOut size={16} weight="bold" aria-hidden="true" />
-          <span>
-            {locale === "vi" ? "Đăng xuất" : locale === "zh" ? "退出登录" : "Log out"}
-          </span>
-        </button>
+          <div className="settings-account-actions-meta">
+            <h3>
+              {locale === "vi"
+                ? "Phiên đăng nhập & Tài khoản"
+                : locale === "zh"
+                  ? "账户会话"
+                  : "Account Session"}
+            </h3>
+            <p className="muted">
+              {locale === "vi"
+                ? `Đang đăng nhập bằng ${user.email}. Đăng xuất để đóng phiên trên thiết bị này.`
+                : locale === "zh"
+                  ? `当前登录账号：${user.email}。退出登录将结束当前设备会话。`
+                  : `Signed in as ${user.email}. Log out to end your session on this device.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="settings-logout-btn"
+            data-testid="settings-logout-btn"
+            onClick={() => onLogout?.()}
+          >
+            <SignOut size={16} weight="bold" aria-hidden="true" />
+            <span>
+              {locale === "vi" ? "Đăng xuất" : locale === "zh" ? "退出登录" : "Log out"}
+            </span>
+          </button>
+        </div>
+        <AccountDeleteDisclosure
+          locale={locale}
+          embedded
+          onDeleted={onAccountDeleted ?? onLogout}
+        />
       </section>
-      <AccountDeleteDisclosure
-        locale={locale}
-        onDeleted={onAccountDeleted ?? onLogout}
-      />
-    </>
+    </div>
   );
 }

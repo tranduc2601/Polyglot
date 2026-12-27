@@ -27,16 +27,12 @@ async function openSettings(page: Page) {
   await dismissGuidedTour(page);
 }
 
-async function acceptSignupLegalModal(page: Page) {
-  const modal = page.getByTestId("auth-legal-modal");
-  await expect(modal).toBeVisible();
-  const body = page.getByTestId("auth-legal-modal-body");
-  await body.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
-  });
-  const acceptBtn = page.getByTestId("auth-legal-modal-accept");
-  await expect(acceptBtn).toBeEnabled();
-  await acceptBtn.click();
+async function acceptSignupLegalConsent(page: Page) {
+  const checkbox = page.getByTestId("auth-signup-legal-checkbox");
+  await expect(checkbox).toBeVisible();
+  if (!(await checkbox.isChecked())) {
+    await checkbox.check();
+  }
 }
 
 async function signOut(page: Page, logoutLabel: string) {
@@ -130,10 +126,10 @@ for (const copy of [
       .click();
     await expect(page.getByRole("alert")).toHaveText(copy.invalidBirth);
     await page.getByLabel(copy.birth, { exact: true }).fill("2012-01-01");
+    await acceptSignupLegalConsent(page);
     await page
       .getByRole("button", { name: copy.register, exact: true })
       .click();
-    await acceptSignupLegalModal(page);
     await expect(
       page
         .getByTestId("basic-floating-dock")
@@ -145,10 +141,10 @@ for (const copy of [
     await signOut(page, copy.logout);
     await page.getByRole("tab", { name: copy.create, exact: true }).click();
     await fill();
+    await acceptSignupLegalConsent(page);
     await page
       .getByRole("button", { name: copy.register, exact: true })
       .click();
-    await acceptSignupLegalModal(page);
     await expect(page.getByRole("alert")).toHaveText(copy.duplicate);
   });
 
@@ -172,8 +168,8 @@ test("registration works at the numeric local address and preserves declared bir
     .getByLabel("Confirm password", { exact: true })
     .fill("browser-test-password");
   await page.getByLabel("Date of birth", { exact: true }).fill("2000-02-29");
+  await acceptSignupLegalConsent(page);
   await page.getByRole("button", { name: "Register", exact: true }).click();
-  await acceptSignupLegalModal(page);
   await expect(
     page
       .getByTestId("basic-floating-dock")
