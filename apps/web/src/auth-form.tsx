@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Locale, PresentationMode, ThemeMode, User } from "../../../packages/contracts/index.js";
 import { getBirthDateBounds, isValidBirthDate } from "../../../packages/contracts/age.js";
 import { errorMessage } from "../../../packages/contracts/errors.js";
@@ -13,6 +14,7 @@ import { Alert } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
 import { Moon, Sun } from "./shell/phosphor-types.js";
 import { resolveLampDarkActive } from "./book-hanging-lamp.js";
+import type { LegalPageDoc } from "./legal-pages.js";
 import {
   MOBILE_PAGE_TURN_ANIMATION_MS,
   MOBILE_PAGE_TURN_SETTLE_MS,
@@ -48,6 +50,245 @@ import {
 } from "./book-page-turner.js";
 
 export const GUEST_LANDING_ROUTE = "courses" as const;
+
+const AUTH_TAB_ROLE = "tab" as const;
+
+export type AuthLegalTab = "terms" | "privacy";
+
+export interface AuthLegalModalProps {
+  open: boolean;
+  locale: Locale;
+  activeTab: AuthLegalTab;
+  scrolledToBottom: boolean;
+  doc?: LegalPageDoc | null;
+  onTabChange: (tab: AuthLegalTab) => void;
+  onReachBottom: () => void;
+  onAccept: () => void;
+  onClose: () => void;
+}
+
+export function AuthLegalModal({
+  open,
+  locale,
+  activeTab,
+  scrolledToBottom,
+  doc: providedDoc,
+  onTabChange,
+  onReachBottom,
+  onAccept,
+  onClose,
+}: AuthLegalModalProps) {
+  const t = translator(locale);
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const [loadedDoc, setLoadedDoc] = useState<LegalPageDoc | null>(null);
+  const onCloseRef = useRef(onClose);
+  const onReachBottomRef = useRef(onReachBottom);
+  onCloseRef.current = onClose;
+  onReachBottomRef.current = onReachBottom;
+
+  useEffect(() => {
+    if (!open || providedDoc) return;
+    let cancelled = false;
+    void import("./legal-pages.js").then((m) => {
+      if (!cancelled) {
+        setLoadedDoc(m.getLegalDocument(activeTab, locale));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, activeTab, locale, providedDoc]);
+
+  const doc = providedDoc ?? loadedDoc;
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    dialog.focus();
+    const getFocusable = () =>
+      Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.getClientRects().length > 0);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const items = getFocusable();
+      if (!items.length) {
+        e.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      if (e.shiftKey) {
+        if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !doc || typeof window === "undefined") return;
+    const body = bodyRef.current;
+    if (!body) return;
+    body.scrollTop = 0;
+    const rafId = window.requestAnimationFrame(() => {
+      if (
+        body.clientHeight > 0 &&
+        body.scrollHeight > 0 &&
+        body.scrollHeight <= body.clientHeight + 16
+      ) {
+        onReachBottomRef.current();
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [open, activeTab, doc]);
+
+  if (!open) return null;
+  const content = (
+    <div
+      className="auth-legal-modal-backdrop"
+      data-testid="auth-legal-modal-backdrop"
+      data-backdrop-dismiss="false"
+    >
+      <div
+        ref={dialogRef}
+        className="auth-legal-modal"
+        data-testid="auth-legal-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
+        <div className="auth-legal-modal-header">
+          <h2 id={titleId} className="auth-legal-modal-title">
+            {t("legalModalTitle")}
+          </h2>
+          <button
+            type="button"
+            className="auth-legal-modal-close"
+            data-testid="auth-legal-modal-close"
+            aria-label={t("legalModalClose")}
+            title={t("legalModalClose")}
+            onClick={onClose}
+          >
+            <AppIcon name="close" size={18} aria-hidden="true" />
+          </button>
+        </div>
+        <div
+          className="auth-legal-modal-tabs"
+          role="group"
+          aria-label={t("legalModalTabsLabel")}
+        >
+          <button
+            type="button"
+            className={`auth-legal-modal-tab${activeTab === "terms" ? " is-active" : ""}`}
+            data-testid="auth-legal-modal-tab-terms"
+            aria-pressed={activeTab === "terms"}
+            onClick={() => onTabChange("terms")}
+          >
+            {t("signupLegalTerms")}
+          </button>
+          <button
+            type="button"
+            className={`auth-legal-modal-tab${activeTab === "privacy" ? " is-active" : ""}`}
+            data-testid="auth-legal-modal-tab-privacy"
+            aria-pressed={activeTab === "privacy"}
+            onClick={() => onTabChange("privacy")}
+          >
+            {t("signupLegalPrivacy")}
+          </button>
+        </div>
+        <div
+          ref={bodyRef}
+          className="auth-legal-modal-body"
+          data-testid="auth-legal-modal-body"
+          tabIndex={0}
+          onScroll={(e) => {
+            if (!doc) return;
+            const el = e.currentTarget;
+            if (el.scrollTop + el.clientHeight >= el.scrollHeight - 16) {
+              onReachBottom();
+            }
+          }}
+        >
+          {doc ? (
+            <>
+              <div className="auth-legal-modal-doc-head">
+                <h3>{doc.title}</h3>
+                <p>{doc.subtitle}</p>
+              </div>
+              {doc.sections.map((section) => (
+                <section key={section.heading} className="auth-legal-modal-section">
+                  <h4>{section.heading}</h4>
+                  {section.paragraphs?.map((para, idx) => (
+                    <p key={idx}>{para}</p>
+                  ))}
+                  {section.bullets && (
+                    <ul>
+                      {section.bullets.map((item, idx) => (
+                        <li key={idx}>{item}</li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              ))}
+            </>
+          ) : (
+            <p className="auth-legal-modal-loading">{t("loading")}</p>
+          )}
+        </div>
+        <div className="auth-legal-modal-footer">
+          {!scrolledToBottom && (
+            <p
+              className="auth-legal-modal-scroll-hint"
+              data-testid="auth-legal-modal-scroll-hint"
+            >
+              {t("legalModalScrollHint")}
+            </p>
+          )}
+          <button
+            type="button"
+            className="primary auth-legal-modal-accept"
+            data-testid="auth-legal-modal-accept"
+            disabled={!scrolledToBottom}
+            onClick={onAccept}
+          >
+            {t("legalModalAccept")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(content, document.body);
+  }
+  return content;
+}
 
 export type AuthFieldErrorCode =
   | "INVALID_EMAIL"
@@ -893,9 +1134,6 @@ function AuthMobileInteriorPreview({
         className="auth-mobile-interior-header is-preview"
         data-testid="auth-mobile-preview-header"
       >
-        <span className="auth-mobile-cover-back-btn is-preview" aria-hidden="true">
-          <AppIcon name="book" size={18} aria-hidden="true" />
-        </span>
         <span className="auth-mobile-interior-mark" aria-hidden="true">
           polyglot<span className="auth-mobile-cover-dot">.</span>
         </span>
@@ -997,6 +1235,7 @@ export function Auth({
   presentationMode = "basic",
   onModeChange,
   onTryGuest,
+  initialLegalModalTab = null,
 }: {
   locale: Locale;
   onUser: (u: User) => void;
@@ -1006,6 +1245,7 @@ export function Auth({
   presentationMode?: PresentationMode;
   onModeChange?: (isRegister: boolean) => void;
   onTryGuest?: () => void;
+  initialLegalModalTab?: AuthLegalTab | null;
 }) {
   const t = translator(locale);
   const errorId = useId();
@@ -1137,6 +1377,12 @@ export function Auth({
   const [fieldError, setFieldError] = useState<AuthFieldErrorCode | null>(null);
   const [error, setError] = useState<DisplayError>("");
   const [busy, setBusy] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<AuthLegalTab | null>(
+    initialLegalModalTab,
+  );
+  const [legalAccepted, setLegalAccepted] = useState(false);
+  const [legalScrolledToBottom, setLegalScrolledToBottom] = useState(false);
+  const [pendingSignupAfterAccept, setPendingSignupAfterAccept] = useState(false);
   const activeTurnstileSiteKey = resolveTurnstileSiteKey(turnstileSiteKey);
 
   const clearConfirmTimer = () => {
@@ -1654,6 +1900,10 @@ export function Auth({
     setTurnstileToken("");
     setFieldError(null);
     setError("");
+    setLegalModalTab(null);
+    setLegalAccepted(false);
+    setLegalScrolledToBottom(false);
+    setPendingSignupAfterAccept(false);
     if (changed) onModeChange?.(nextRegister);
   };
 
@@ -1997,6 +2247,111 @@ export function Auth({
     }
   };
 
+  const submitAuthRequest = () => {
+    if (busy) return;
+    setBusy(true);
+    setFieldError(null);
+    setMfaError(null);
+    setError("");
+    const trimmedTurnstile = turnstileToken.trim() || undefined;
+    const trimmedTotp = mfaRequired ? totpCode.trim() || undefined : undefined;
+    const payload = register
+      ? {
+          name,
+          email: email.trim(),
+          password,
+          uiLocale: locale,
+          dateOfBirth,
+          turnstileToken: trimmedTurnstile,
+        }
+      : {
+          email: email.trim(),
+          password,
+          totpCode: trimmedTotp,
+        };
+    const request =
+      typeof payload.dateOfBirth === "string"
+        ? registerAccount(payload)
+        : loginAccount(payload);
+    request
+      .then((r) => {
+        clearConfirmTimer();
+        writeNotebookVisitMarker();
+        setNotebookVisitState("returning-recent");
+        authDraft = {
+          register: false,
+          name: "",
+          email: "",
+          dateOfBirth: "",
+        };
+        setPassword("");
+        setConfirmPassword("");
+        setShowPassword(false);
+        setShowConfirmPassword(false);
+        setConfirmBlurred(false);
+        setConfirmMismatchReady(false);
+        setSubmitted(false);
+        setMfaRequired(false);
+        setTotpCode("");
+        setMfaError(null);
+        setTurnstileToken("");
+        setFieldError(null);
+        setLegalAccepted(false);
+        setLegalScrolledToBottom(false);
+        setLegalModalTab(null);
+        setPendingSignupAfterAccept(false);
+        onUser(r.user);
+      })
+      .catch((err) => {
+        if (
+          !register &&
+          err instanceof ApiError &&
+          (err.code === "MFA_REQUIRED" || err.code === "INVALID_MFA_CODE")
+        ) {
+          setMfaRequired(true);
+          setMfaError(err.code);
+          if (err.code === "INVALID_MFA_CODE") setTotpCode("");
+          setFieldError(null);
+          setError("");
+        } else if (err instanceof ApiError && isAuthFieldErrorCode(err.code)) {
+          setFieldError(err.code);
+          setError("");
+        } else {
+          setFieldError(null);
+          setError(err);
+        }
+      })
+      .finally(() => setBusy(false));
+  };
+
+  const openLegalModal = (tab: AuthLegalTab, submitAfter: boolean) => {
+    setLegalScrolledToBottom(legalAccepted);
+    setPendingSignupAfterAccept(submitAfter);
+    setLegalModalTab(tab);
+  };
+
+  const handleLegalTabChange = (tab: AuthLegalTab) => {
+    setLegalModalTab(tab);
+    if (!legalAccepted) {
+      setLegalScrolledToBottom(false);
+    }
+  };
+
+  const handleLegalAccept = () => {
+    const shouldSubmit = pendingSignupAfterAccept;
+    setLegalAccepted(true);
+    setLegalModalTab(null);
+    setPendingSignupAfterAccept(false);
+    if (shouldSubmit && register) {
+      submitAuthRequest();
+    }
+  };
+
+  const handleLegalClose = () => {
+    setLegalModalTab(null);
+    setPendingSignupAfterAccept(false);
+  };
+
   const authCopy = AUTH_EXPERIENCE_COPY[locale];
   const isBasicBook = presentationMode !== "cinematic";
   const activeTurnGeom = lastGeomRef.current;
@@ -2044,18 +2399,18 @@ export function Auth({
       onPointerDown={handleStagePointerDown}
     >
       {isBasicBook && <AuthFolioOrbitalMotif layer="static" />}
+      {isBasicBook && mobileBookOpen && (
+        <button
+          type="button"
+          className="auth-mobile-spine-close-strip"
+          data-testid="auth-mobile-spine-close"
+          aria-label={t("mobileReturnToCover")}
+          title={t("mobileReturnToCover")}
+          onClick={handleMobileCloseCover}
+        />
+      )}
       {isBasicBook && (
         <div className="auth-mobile-interior-header" data-testid="auth-mobile-interior-header">
-          <button
-            type="button"
-            className="auth-mobile-cover-back-btn"
-            data-testid="auth-mobile-return-cover"
-            aria-label={t("mobileReturnToCover")}
-            title={t("mobileReturnToCover")}
-            onClick={handleMobileCloseCover}
-          >
-            <AppIcon name="book" size={18} aria-hidden="true" />
-          </button>
           <span className="auth-mobile-interior-mark" aria-hidden="true">
             polyglot<span className="auth-mobile-cover-dot">.</span>
           </span>
@@ -2067,7 +2422,8 @@ export function Auth({
       <div className="tabs auth-tabs-glass" role="tablist">
         <button
           type="button"
-          aria-pressed={!register}
+          role={AUTH_TAB_ROLE}
+          aria-selected={!register}
           className={!register ? "selected" : ""}
           onClick={() => switchMode(false)}
         >
@@ -2076,7 +2432,8 @@ export function Auth({
         </button>
         <button
           type="button"
-          aria-pressed={register}
+          role={AUTH_TAB_ROLE}
+          aria-selected={register}
           className={register ? "selected" : ""}
           onClick={() => switchMode(true)}
         >
@@ -2124,75 +2481,13 @@ export function Auth({
             setError("");
             return;
           }
-          setBusy(true);
-          setFieldError(null);
-          setMfaError(null);
-          setError("");
-          const trimmedTurnstile = turnstileToken.trim() || undefined;
-          const trimmedTotp = mfaRequired ? totpCode.trim() || undefined : undefined;
-          const payload = register
-            ? {
-                name,
-                email: email.trim(),
-                password,
-                uiLocale: locale,
-                dateOfBirth,
-                turnstileToken: trimmedTurnstile,
-              }
-            : {
-                email: email.trim(),
-                password,
-                totpCode: trimmedTotp,
-              };
-          const request =
-            typeof payload.dateOfBirth === "string"
-              ? registerAccount(payload)
-              : loginAccount(payload);
-          request
-            .then((r) => {
-              clearConfirmTimer();
-              writeNotebookVisitMarker();
-              setNotebookVisitState("returning-recent");
-              authDraft = {
-                register: false,
-                name: "",
-                email: "",
-                dateOfBirth: "",
-              };
-              setPassword("");
-              setConfirmPassword("");
-              setShowPassword(false);
-              setShowConfirmPassword(false);
-              setConfirmBlurred(false);
-              setConfirmMismatchReady(false);
-              setSubmitted(false);
-              setMfaRequired(false);
-              setTotpCode("");
-              setMfaError(null);
-              setTurnstileToken("");
-              setFieldError(null);
-              onUser(r.user);
-            })
-            .catch((err) => {
-              if (
-                !register &&
-                err instanceof ApiError &&
-                (err.code === "MFA_REQUIRED" || err.code === "INVALID_MFA_CODE")
-              ) {
-                setMfaRequired(true);
-                setMfaError(err.code);
-                if (err.code === "INVALID_MFA_CODE") setTotpCode("");
-                setFieldError(null);
-                setError("");
-              } else if (err instanceof ApiError && isAuthFieldErrorCode(err.code)) {
-                setFieldError(err.code);
-                setError("");
-              } else {
-                setFieldError(null);
-                setError(err);
-              }
-            })
-            .finally(() => setBusy(false));
+          if (register && !legalAccepted) {
+            setFieldError(null);
+            setError("");
+            openLegalModal("terms", true);
+            return;
+          }
+          submitAuthRequest();
         }}
       >
         <div className={register ? "auth-signup-row" : "auth-field-stack"}>
@@ -2474,6 +2769,10 @@ export function Auth({
               href="#terms"
               className="auth-signup-legal-link"
               data-testid="auth-signup-terms-link"
+              onClick={(e) => {
+                e.preventDefault();
+                openLegalModal("terms", false);
+              }}
             >
               {t("signupLegalTerms")}
             </a>
@@ -2482,10 +2781,23 @@ export function Auth({
               href="#privacy"
               className="auth-signup-legal-link"
               data-testid="auth-signup-privacy-link"
+              onClick={(e) => {
+                e.preventDefault();
+                openLegalModal("privacy", false);
+              }}
             >
               {t("signupLegalPrivacy")}
             </a>
             {t("signupLegalSuffix")}
+            {legalAccepted && (
+              <span
+                className="auth-signup-legal-accepted"
+                data-testid="auth-signup-legal-accepted"
+              >
+                <AppIcon name="check-circle" size={12} aria-hidden="true" />
+                <span>{t("legalModalAcceptedBadge")}</span>
+              </span>
+            )}
           </p>
         )}
         {onTryGuest && !isBasicBook && (
@@ -2759,7 +3071,7 @@ export function Auth({
         </nav>
       )}
     </div>
-    {isBasicBook && !mobileBookOpen && (
+    {isBasicBook && (!mobileBookOpen || mobileTurnSession?.kind === "close-cover") && (
       <div
         className="auth-mobile-cover-guest-wrap"
         data-testid="auth-mobile-cover-guest-wrap"
@@ -2776,6 +3088,16 @@ export function Auth({
         </button>
       </div>
     )}
+    <AuthLegalModal
+      open={legalModalTab !== null}
+      locale={locale}
+      activeTab={legalModalTab ?? "terms"}
+      scrolledToBottom={legalScrolledToBottom}
+      onTabChange={handleLegalTabChange}
+      onReachBottom={() => setLegalScrolledToBottom(true)}
+      onAccept={handleLegalAccept}
+      onClose={handleLegalClose}
+    />
     </>
   );
 }

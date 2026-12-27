@@ -27,6 +27,18 @@ async function openSettings(page: Page) {
   await dismissGuidedTour(page);
 }
 
+async function acceptSignupLegalModal(page: Page) {
+  const modal = page.getByTestId("auth-legal-modal");
+  await expect(modal).toBeVisible();
+  const body = page.getByTestId("auth-legal-modal-body");
+  await body.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const acceptBtn = page.getByTestId("auth-legal-modal-accept");
+  await expect(acceptBtn).toBeEnabled();
+  await acceptBtn.click();
+}
+
 async function signOut(page: Page, logoutLabel: string) {
   await dismissGuidedTour(page);
   const dock = page.getByTestId("basic-floating-dock");
@@ -86,7 +98,7 @@ for (const copy of [
     const email = `localized-${copy.locale}-${Date.now()}@example.invalid`;
     await page.goto("/");
     await page.getByLabel("Ngôn ngữ giao diện").selectOption(copy.locale);
-    await page.getByRole("button", { name: copy.create, exact: true }).click();
+    await page.getByRole("tab", { name: copy.create, exact: true }).click();
     async function fill() {
       await page
         .getByLabel(copy.name, { exact: true })
@@ -121,6 +133,7 @@ for (const copy of [
     await page
       .getByRole("button", { name: copy.register, exact: true })
       .click();
+    await acceptSignupLegalModal(page);
     await expect(
       page
         .getByTestId("basic-floating-dock")
@@ -130,11 +143,12 @@ for (const copy of [
     expect(current.dateOfBirth).toBe("2012-01-01");
     expect(current.ageAssurance).toBe("unverified");
     await signOut(page, copy.logout);
-    await page.getByRole("button", { name: copy.create, exact: true }).click();
+    await page.getByRole("tab", { name: copy.create, exact: true }).click();
     await fill();
     await page
       .getByRole("button", { name: copy.register, exact: true })
       .click();
+    await acceptSignupLegalModal(page);
     await expect(page.getByRole("alert")).toHaveText(copy.duplicate);
   });
 
@@ -146,7 +160,7 @@ test("registration works at the numeric local address and preserves declared bir
   await page.goto(base.origin);
   await page.getByLabel("Ngôn ngữ giao diện").selectOption("en");
   await page
-    .getByRole("button", { name: "Create account", exact: true })
+    .getByRole("tab", { name: "Create account", exact: true })
     .click();
   await page.getByLabel("Display name").fill("Browser signup");
   const email = `auth-browser-${Date.now()}@example.invalid`;
@@ -159,6 +173,7 @@ test("registration works at the numeric local address and preserves declared bir
     .fill("browser-test-password");
   await page.getByLabel("Date of birth", { exact: true }).fill("2000-02-29");
   await page.getByRole("button", { name: "Register", exact: true }).click();
+  await acceptSignupLegalModal(page);
   await expect(
     page
       .getByTestId("basic-floating-dock")

@@ -1560,13 +1560,21 @@ test("UX-AUTH-14-A: TC-06..TC-09 mobile fixed-color hardcover 1A, book-bottom do
     assert.ok(coverHtml.includes('data-testid="auth-mobile-ribbons"'));
     assert.ok(coverHtml.includes('data-testid="auth-mobile-ribbon-login"'));
     assert.ok(coverHtml.includes('data-testid="auth-mobile-ribbon-signup"'));
-    assert.ok(coverHtml.includes('data-testid="auth-mobile-return-cover"'));
     assert.ok(coverHtml.includes(`aria-label="${expectedRibbons[locale].login}"`));
     assert.ok(coverHtml.includes(`title="${expectedRibbons[locale].login}"`));
     assert.ok(coverHtml.includes(`aria-label="${expectedRibbons[locale].signup}"`));
     assert.ok(coverHtml.includes(`title="${expectedRibbons[locale].signup}"`));
-    assert.ok(coverHtml.includes(`aria-label="${expectedRibbons[locale].back}"`));
-    assert.ok(coverHtml.includes(`title="${expectedRibbons[locale].back}"`));
+    const openInteriorHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        initialRegister: false,
+        onUser: () => {},
+      }),
+    );
+    assert.ok(openInteriorHtml.includes('data-testid="auth-mobile-spine-close"'));
+    assert.ok(openInteriorHtml.includes(`aria-label="${expectedRibbons[locale].back}"`));
+    assert.ok(openInteriorHtml.includes(`title="${expectedRibbons[locale].back}"`));
     assert.equal(coverHtml.includes("POLYGLOT · EDITION"), false);
     assert.equal(coverHtml.includes("EN · 中文 · VI"), false);
     assert.equal(coverHtml.includes("Một chút mỗi ngày."), false);
@@ -1751,4 +1759,127 @@ test("UX-AUTH-15-A: TC-10..TC-13 mobile flip parity, Signup legal notice vi/en/z
   assert.ok(cookieCheckboxMatch, "Expected cookie-ui-prefs-checkbox <input> in cookie-consent.tsx");
   assert.match(cookieCheckboxMatch[0], /\bid="[^"]+"/);
   assert.match(cookieCheckboxMatch[0], /\bname="[^"]+"/);
+});
+
+test("UX-AUTH-16-A: desktop tablist ARIA roles, mobile hardcover label parity, quiet spine close strip, >=10 legal sections, and scroll-gated signup legal modal", async () => {
+  const authFull = authMod as unknown as {
+    Auth: React.ComponentType<{
+      locale: Locale;
+      onUser: (u: User) => void;
+      initialRegister?: boolean;
+      presentationMode?: PresentationMode;
+      initialLegalModalTab?: "terms" | "privacy" | null;
+    }>;
+    AuthLegalModal?: React.ComponentType<{
+      open: boolean;
+      locale: Locale;
+      activeTab: "terms" | "privacy";
+      scrolledToBottom: boolean;
+      doc?: { title: string; subtitle: string; sections: ReadonlyArray<{ heading: string }> } | null;
+      onTabChange: (tab: "terms" | "privacy") => void;
+      onReachBottom: () => void;
+      onAccept: () => void;
+      onClose: () => void;
+    }>;
+  };
+  const legalMod = (await import(
+    new URL("../apps/web/src/legal-pages.tsx", import.meta.url).href
+  )) as {
+    LegalPages: React.ComponentType<{ page: "privacy" | "terms" | "cookies" | "credits"; locale: Locale }>;
+    getLegalDocument?: (page: "privacy" | "terms" | "cookies" | "credits", locale: Locale) => {
+      title: string;
+      subtitle: string;
+      sections: ReadonlyArray<{ heading: string }>;
+    };
+  };
+  const authSrc = readFileSync(join(WEB_SRC, "auth-form.tsx"), "utf8");
+  const css = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+
+  for (const locale of ["vi", "en", "zh"] as Locale[]) {
+    const loginHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        initialRegister: false,
+        onUser: () => {},
+      }),
+    );
+    const tablistMatch = loginHtml.match(/<div[^>]*role="tablist"[^>]*>([\s\S]*?)<\/div>/);
+    assert.ok(tablistMatch, `Expected role="tablist" for ${locale}`);
+    const tabButtons = tablistMatch[1]!.match(/<button\b[^>]*>/g) ?? [];
+    assert.equal(tabButtons.length, 2, `Expected 2 tab buttons inside tablist for ${locale}`);
+    for (const btn of tabButtons) {
+      assert.ok(btn.includes('role="tab"'), `Tab button (${locale}) missing role="tab": ${btn}`);
+      assert.match(btn, /aria-selected="(?:true|false)"/, `Tab button (${locale}) missing aria-selected: ${btn}`);
+      assert.equal(btn.includes("aria-pressed="), false, `Tab button (${locale}) must not set aria-pressed on role="tab"`);
+    }
+
+    const coverHtml = renderToStaticMarkup(
+      React.createElement(authFull.Auth, {
+        locale,
+        presentationMode: "basic",
+        onUser: () => {},
+      }),
+    );
+    const hardcoverMatch = coverHtml.match(/<div[^>]*data-testid="auth-mobile-hardcover"[^>]*>/);
+    assert.ok(hardcoverMatch, `Expected auth-mobile-hardcover for ${locale}`);
+    const ariaMatch = hardcoverMatch[0].match(/aria-label="([^"]+)"/);
+    assert.ok(ariaMatch && ariaMatch[1]!.toLowerCase().includes("polyglot."), `Hardcover aria-label (${locale}) must include "polyglot.": ${hardcoverMatch[0]}`);
+
+    assert.equal(loginHtml.includes("auth-mobile-cover-back-btn"), false, `Visible return-to-cover icon button must be removed (${locale})`);
+    assert.ok(loginHtml.includes('data-testid="auth-mobile-spine-close"'), `Quiet left-spine edge trigger must render on open interior (${locale})`);
+    const spineMatch = loginHtml.match(/<button[^>]*data-testid="auth-mobile-spine-close"[^>]*>([\s\S]*?)<\/button>/);
+    assert.ok(spineMatch);
+    assert.equal(spineMatch[1]!.includes("<svg"), false, `Spine edge close trigger (${locale}) must have zero visible icon`);
+
+    assert.equal(typeof legalMod.getLegalDocument, "function", "legal-pages.tsx must export getLegalDocument");
+    const termsDoc = legalMod.getLegalDocument!("terms", locale);
+    const privacyDoc = legalMod.getLegalDocument!("privacy", locale);
+    assert.ok(termsDoc.sections.length >= 10, `Terms (${locale}) must have >= 10 sections, got ${termsDoc.sections.length}`);
+    assert.ok(privacyDoc.sections.length >= 10, `Privacy (${locale}) must have >= 10 sections, got ${privacyDoc.sections.length}`);
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(renderToStaticMarkup(React.createElement(legalMod.LegalPages, { page: "terms", locale }))), false);
+
+    assert.equal(typeof authFull.AuthLegalModal, "function", "auth-form.tsx must export AuthLegalModal");
+    const lockedModalHtml = renderToStaticMarkup(
+      React.createElement(authFull.AuthLegalModal!, {
+        open: true,
+        locale,
+        activeTab: "terms",
+        scrolledToBottom: false,
+        doc: termsDoc,
+        onTabChange: () => {},
+        onReachBottom: () => {},
+        onAccept: () => {},
+        onClose: () => {},
+      }),
+    );
+    assert.ok(lockedModalHtml.includes('role="dialog"'), `Legal modal (${locale}) must render role="dialog"`);
+    assert.ok(lockedModalHtml.includes('aria-modal="true"'), `Legal modal (${locale}) must render aria-modal="true"`);
+    assert.ok(lockedModalHtml.includes('data-testid="auth-legal-modal-close"'), `Legal modal (${locale}) must render explicit X close button`);
+    assert.ok(lockedModalHtml.includes('data-testid="auth-legal-modal-scroll-hint"'), `Legal modal (${locale}) must render scroll hint when locked`);
+    const acceptLocked = lockedModalHtml.match(/<button[^>]*data-testid="auth-legal-modal-accept"[^>]*>/);
+    assert.ok(acceptLocked && acceptLocked[0].includes("disabled"), `Legal modal (${locale}) Accept button must be disabled before scroll`);
+    assert.equal(FORBIDDEN_WARM_HEX_RE.test(lockedModalHtml), false);
+
+    const unlockedModalHtml = renderToStaticMarkup(
+      React.createElement(authFull.AuthLegalModal!, {
+        open: true,
+        locale,
+        activeTab: "privacy",
+        scrolledToBottom: true,
+        doc: privacyDoc,
+        onTabChange: () => {},
+        onReachBottom: () => {},
+        onAccept: () => {},
+        onClose: () => {},
+      }),
+    );
+    const acceptUnlocked = unlockedModalHtml.match(/<button[^>]*data-testid="auth-legal-modal-accept"[^>]*>/);
+    assert.ok(acceptUnlocked && !acceptUnlocked[0].includes("disabled"), `Legal modal (${locale}) Accept button must enable once scrolled to bottom`);
+  }
+
+  assert.equal(css.includes(".auth-mobile-cover-back-btn"), false, "CSS must remove obsolete .auth-mobile-cover-back-btn");
+  assert.ok(css.includes(".auth-mobile-spine-close-strip"), "CSS must define quiet .auth-mobile-spine-close-strip");
+  assert.ok(css.includes(".auth-legal-modal"), "CSS must style .auth-legal-modal");
+  assert.ok(authSrc.includes("data-backdrop-dismiss=\"false\""), "Legal modal backdrop must explicitly forbid backdrop-click dismissal");
 });
