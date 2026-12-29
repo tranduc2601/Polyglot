@@ -29,7 +29,7 @@ test("identity: changing birth date and UI locale independently preserves both",
       authorization: `Bearer ${signAssertion(inspected.json().data.principal, secret)}`,
     };
     const updated = await Promise.all(
-      [{ dateOfBirth: "2001-04-03" }, { uiLocale: "zh" }].map((payload) =>
+      [{ themeMode: "dark" }, { uiLocale: "zh" }].map((payload) =>
         app.inject({
           method: "PATCH",
           url: "/v1/me/preferences",
@@ -39,9 +39,18 @@ test("identity: changing birth date and UI locale independently preserves both",
       ),
     );
     updated.forEach((r) => assert.equal(r.statusCode, 200));
+    const birthLocked = await app.inject({
+      method: "PATCH",
+      url: "/v1/me/preferences",
+      headers,
+      payload: { dateOfBirth: "2001-04-03" },
+    });
+    assert.equal(birthLocked.statusCode, 403);
+    assert.equal(birthLocked.json().error.code, "BIRTH_DATE_LOCKED");
     const current = (await app.inject({ url: "/v1/me", headers })).json().data;
-    assert.equal(current.dateOfBirth, "2001-04-03");
+    assert.equal(current.dateOfBirth, "2000-01-01");
     assert.equal(current.uiLocale, "zh");
+    assert.equal(current.themeMode, "dark");
     assert.equal(current.ageAssurance, "unverified");
     assert.equal(
       (

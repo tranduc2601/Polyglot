@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, useId } from "react";
+import React, { Suspense, lazy, startTransition, useEffect, useMemo, useRef, useState, useId } from "react";
 import {
   api,
   useData,
@@ -28,7 +28,9 @@ import {
   classifyVaultFormat,
   estimateVaultReadMinutes,
 } from "../../../packages/contracts/vault-reader.js";
-import { VaultActiveReader } from "./vault-active-reader.js";
+const VaultActiveReader = lazy(() =>
+  import("./vault-active-reader.js").then((m) => ({ default: m.VaultActiveReader })),
+);
 import {
   formatVaultDisplayTitle,
   formatVaultCardTitleCase,
@@ -521,10 +523,14 @@ export function Library() {
     });
   }
 
-  // --- Legacy Saved Resources State (Preserves All Automated Tests) ---
   const [revision, setRevision] = useState(0);
+  const [savedReady, setSavedReady] = useState(false);
   const [pinnedIds, setPinnedIds] = useState<Set<string>>(new Set());
-  const saved = useData<{ id: string; metadata: LegacyResource }[]>("/library", revision);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSavedReady(true), 160);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const saved = useData<{ id: string; metadata: LegacyResource }[]>(savedReady ? "/library" : "", revision);
 
   const searchController = useRef<AbortController | null>(null);
   const detailController = useRef<AbortController | null>(null);
@@ -547,7 +553,6 @@ export function Library() {
     [],
   );
 
-  // Hydrate server reading progress + guided discovery shelves when signed in
   useEffect(() => {
     if (!user?.id) {
       setVaultRecs(null);
@@ -555,30 +560,33 @@ export function Library() {
     }
     const controller = new AbortController();
     const recLang = courseLang === "zh" || courseLang === "vi" ? courseLang : "en";
-    void getVaultProgress(controller.signal)
-      .then((res) => {
-        if (controller.signal.aborted || !alive.current) return;
-        const pctMap: Record<string, number> = {};
-        const secMap: Record<string, number> = {};
-        for (const item of res.items) {
-          pctMap[item.resourceId] = item.percent;
-          secMap[item.resourceId] = item.sectionIndex;
-        }
-        setReadProgress((prev) => ({ ...prev, ...pctMap }));
-        setServerSections((prev) => ({ ...prev, ...secMap }));
-      })
-      .catch(() => {
-        // Guest or offline: keep local progress quietly
-      });
-    void getVaultRecommendations(recLang, controller.signal)
-      .then((res) => {
-        if (controller.signal.aborted || !alive.current) return;
-        setVaultRecs(res);
-      })
-      .catch(() => {
-        // Ignore on 401 or degraded 503
-      });
-    return () => controller.abort();
+    const runHydration = () => {
+      if (controller.signal.aborted || !alive.current) return;
+      void getVaultProgress(controller.signal)
+        .then((res) => {
+          if (controller.signal.aborted || !alive.current) return;
+          const pctMap: Record<string, number> = {};
+          const secMap: Record<string, number> = {};
+          for (const item of res.items) {
+            pctMap[item.resourceId] = item.percent;
+            secMap[item.resourceId] = item.sectionIndex;
+          }
+          setReadProgress((prev) => ({ ...prev, ...pctMap }));
+          setServerSections((prev) => ({ ...prev, ...secMap }));
+        })
+        .catch(() => {});
+      void getVaultRecommendations(recLang, controller.signal)
+        .then((res) => {
+          if (controller.signal.aborted || !alive.current) return;
+          setVaultRecs(res);
+        })
+        .catch(() => {});
+    };
+    const timer = window.setTimeout(runHydration, 120);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [user?.id, courseLang]);
 
   // Execute Vault Query
@@ -623,11 +631,13 @@ export function Library() {
 
       if (controller.signal.aborted) return;
       if (result && Array.isArray(result.items)) {
-        setVaultResources(result.items);
-        setTotalCount(result.total);
-        setPageCount(Math.max(1, result.pageCount));
-        setIsUnauthorized(false);
-        setDegradedFallback(false);
+        startTransition(() => {
+          setVaultResources(result.items);
+          setTotalCount(result.total);
+          setPageCount(Math.max(1, result.pageCount));
+          setIsUnauthorized(false);
+          setDegradedFallback(false);
+        });
       }
     } catch (err: unknown) {
       if (controller.signal.aborted) return;
@@ -1319,13 +1329,13 @@ export function Library() {
             <Compass size={22} weight="fill" />
           </div>
           <div className="auth-notice-content">
-            <h4>
+            <h2 className="vault-auth-notice-title">
               {locale === "vi"
                 ? "Đang duyệt ở chế độ Tài liệu mẫu (Khách / Guest Mode)"
                 : locale === "zh"
                   ? "当前处于范例资源浏览模式（访客模式）"
                   : "Browsing in Curated Sample Mode (Guest Mode)"}
-            </h4>
+            </h2>
             <p>
               {locale === "vi"
                 ? "Đăng nhập để mở khóa toàn bộ kho bài đọc đối chiếu tam ngữ Anh - Trung - Việt và lưu tài liệu vào lộ trình học hàng ngày."
@@ -1415,7 +1425,7 @@ export function Library() {
                 </span>
               </div>
 
-              <h3 className="vault-card-title">{displayTitle}</h3>
+              <h2 className="vault-card-title">{displayTitle}</h2>
               <p className="vault-card-excerpt">{displayExcerpt}</p>
 
               <div className="vault-card-actions">
@@ -1638,6 +1648,14 @@ export function Library() {
                   <p>{c.loadingDetail}</p>
                 </div>
               ) : detailData ? (
+                <Suspense
+                  fallback={
+                    <div className="drawer-loading-state">
+                      <CircleNotch size={24} weight="bold" className="spinning-sparkle" aria-hidden="true" />
+                      <p>{c.loadingDetail}</p>
+                    </div>
+                  }
+                >
                 <VaultActiveReader
                   detail={detailData}
                   cleanMarkdown={cleanDetailMarkdown}
@@ -1702,6 +1720,7 @@ export function Library() {
                     }
                   }}
                 />
+                </Suspense>
               ) : null}
             </div>
         </AccessibleModal>

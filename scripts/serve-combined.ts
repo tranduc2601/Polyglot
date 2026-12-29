@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, realpathSync } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
@@ -73,13 +74,16 @@ const STATIC_MIME_TYPES: Record<string, string> = {
   ".glb": "model/gltf-binary",
 };
 
-const IMMUTABLE_PREFIXES = ["/assets/", "/fonts/"];
+const IMMUTABLE_PREFIXES = ["/assets/", "/fonts/", "/textures/"];
 const NO_FALLBACK_PREFIXES = [
   "/assets/",
   "/fonts/",
+  "/textures/",
   "/audio/",
   "/audio-compressed/",
 ];
+const STATIC_COMPRESS_CACHE_MAX_ENTRIES = 64;
+const STATIC_COMPRESS_CACHE_MAX_BYTES = 16 * 1024 * 1024;
 const RESERVED_PREFIXES = ["/api", "/health", "/readyz", "/metrics"];
 const STATIC_COMPRESSIBLE_CTYPE_RE =
   /json|text\/(?:plain|html|css|xml)|javascript|svg\+xml|application\/xml/i;
@@ -228,6 +232,136 @@ function installStaticWebHandler(
   const realCompressedAudioRoot = existsSync(rawCompressedAudioDir)
     ? realpathSync(rawCompressedAudioDir)
     : null;
+  let audioIndexState: {
+    sig: string;
+    byKey: Map<string, unknown>;
+  } | null = null;
+  let audioIndexLoading: Promise<Map<string, unknown> | null> | null = null;
+  const getAudioLookupMap = async (): Promise<Map<string, unknown> | null> => {
+    if (!realAudioRoot) return null;
+    const manifestPath = join(realAudioRoot, "manifest.json");
+    let fileStat;
+    try {
+      fileStat = await stat(manifestPath);
+      if (!fileStat.isFile()) return null;
+    } catch {
+      return null;
+    }
+    const sig = `${fileStat.mtimeMs}:${fileStat.size}`;
+    if (audioIndexState && audioIndexState.sig === sig) {
+      return audioIndexState.byKey;
+    }
+    if (!audioIndexLoading) {
+      audioIndexLoading = readFile(manifestPath, "utf8")
+        .then((raw) => {
+          const parsed = JSON.parse(raw) as {
+            schemaVersion?: unknown;
+            assets?: unknown;
+          };
+          const byKey = new Map<string, unknown>();
+          if (parsed?.schemaVersion === 1 && Array.isArray(parsed.assets)) {
+            for (const item of parsed.assets) {
+              if (!item || typeof item !== "object") continue;
+              const rec = item as { language?: unknown; text?: unknown };
+              if (
+                (rec.language === "en" ||
+                  rec.language === "zh" ||
+                  rec.language === "vi") &&
+                typeof rec.text === "string"
+              ) {
+                const normalized = rec.text.normalize("NFC").trim();
+                const digest = createHash("sha256")
+                  .update(normalized, "utf8")
+                  .digest("hex");
+                const key = `${rec.language}:${digest}`;
+                if (!byKey.has(key)) byKey.set(key, item);
+              }
+            }
+          }
+          audioIndexState = { sig, byKey };
+          return byKey;
+        })
+        .catch(() => null)
+        .finally(() => {
+          audioIndexLoading = null;
+        });
+    }
+    return audioIndexLoading;
+  };
+  let compressedIndexState: {
+    sig: string;
+    variants: Record<string, unknown>;
+  } | null = null;
+  let compressedIndexLoading: Promise<Record<string, unknown> | null> | null =
+    null;
+  const getCompressedVariantsMap = async (): Promise<Record<
+    string,
+    unknown
+  > | null> => {
+    if (!realCompressedAudioRoot) return null;
+    const manifestPath = join(
+      realCompressedAudioRoot,
+      "audio-compressed-manifest.json",
+    );
+    let fileStat;
+    try {
+      fileStat = await stat(manifestPath);
+      if (!fileStat.isFile()) return null;
+    } catch {
+      return null;
+    }
+    const sig = `${fileStat.mtimeMs}:${fileStat.size}`;
+    if (compressedIndexState && compressedIndexState.sig === sig) {
+      return compressedIndexState.variants;
+    }
+    if (!compressedIndexLoading) {
+      compressedIndexLoading = readFile(manifestPath, "utf8")
+        .then((raw) => {
+          const parsed = JSON.parse(raw) as { variants?: unknown };
+          const variants =
+            parsed?.variants &&
+            typeof parsed.variants === "object" &&
+            !Array.isArray(parsed.variants)
+              ? (parsed.variants as Record<string, unknown>)
+              : {};
+          compressedIndexState = { sig, variants };
+          return variants;
+        })
+        .catch(() => null)
+        .finally(() => {
+          compressedIndexLoading = null;
+        });
+    }
+    return compressedIndexLoading;
+  };
+  const staticCompressCache = new Map<
+    string,
+    { body: Buffer; encoding: "br" | "gzip" | null }
+  >();
+  let staticCompressCacheBytes = 0;
+  const setStaticCompressCache = (
+    key: string,
+    entry: { body: Buffer; encoding: "br" | "gzip" | null },
+  ) => {
+    if (entry.body.byteLength > STATIC_COMPRESS_CACHE_MAX_BYTES) return;
+    const prev = staticCompressCache.get(key);
+    if (prev) {
+      staticCompressCacheBytes -= prev.body.byteLength;
+      staticCompressCache.delete(key);
+    }
+    while (
+      staticCompressCache.size >= STATIC_COMPRESS_CACHE_MAX_ENTRIES ||
+      staticCompressCacheBytes + entry.body.byteLength > STATIC_COMPRESS_CACHE_MAX_BYTES
+    ) {
+      const oldestKey = staticCompressCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldest = staticCompressCache.get(oldestKey);
+      staticCompressCache.delete(oldestKey);
+      if (oldest) staticCompressCacheBytes -= oldest.body.byteLength;
+    }
+    staticCompressCache.set(key, entry);
+    staticCompressCacheBytes += entry.body.byteLength;
+  };
 
   const applySecurityHeaders = (reply: import("fastify").FastifyReply) => {
     for (let i = 0; i < securityHeaders.length; i++) {
@@ -300,6 +434,69 @@ function installStaticWebHandler(
       return sendIndex();
     }
 
+    if (decodedPath === "/audio/lookup") {
+      const params = new URLSearchParams(qIdx === -1 ? "" : rawUrl.slice(qIdx + 1));
+      const lang = (params.get("language") ?? "").toLowerCase();
+      const digest = (params.get("textSha256") ?? "").toLowerCase();
+      if (
+        (lang !== "en" && lang !== "zh" && lang !== "vi") ||
+        !/^[a-f0-9]{64}$/.test(digest)
+      ) {
+        reply.header("cache-control", "no-store");
+        return reply.status(400).send({
+          error: {
+            code: "INVALID_AUDIO_LOOKUP",
+            message: "Invalid audio lookup parameters.",
+            requestId: request.id,
+          },
+        });
+      }
+      const index = await getAudioLookupMap();
+      if (!index) return sendNotFound();
+      const match = index.get(`${lang}:${digest}`);
+      const payload = Buffer.from(
+        JSON.stringify({ schemaVersion: 1, assets: match ? [match] : [] }),
+        "utf8",
+      );
+      reply.header("content-type", "application/json; charset=utf-8");
+      reply.header("cache-control", "no-cache");
+      reply.header("content-length", String(payload.byteLength));
+      if (request.method === "HEAD") return reply.status(200).send();
+      return reply.status(200).send(payload);
+    }
+
+    if (decodedPath === "/audio-compressed/lookup") {
+      const params = new URLSearchParams(qIdx === -1 ? "" : rawUrl.slice(qIdx + 1));
+      const src = params.get("src") ?? "";
+      if (!/^\/audio\/(?:en|zh|vi)\/[a-f0-9]{64}\.wav$/.test(src)) {
+        reply.header("cache-control", "no-store");
+        return reply.status(400).send({
+          error: {
+            code: "INVALID_AUDIO_LOOKUP",
+            message: "Invalid compressed audio lookup parameter.",
+            requestId: request.id,
+          },
+        });
+      }
+      const variants = await getCompressedVariantsMap();
+      if (!variants) return sendNotFound();
+      const variant = Object.prototype.hasOwnProperty.call(variants, src)
+        ? variants[src]
+        : undefined;
+      const payload = Buffer.from(
+        JSON.stringify({
+          schemaVersion: 1,
+          variants: variant ? { [src]: variant } : {},
+        }),
+        "utf8",
+      );
+      reply.header("content-type", "application/json; charset=utf-8");
+      reply.header("cache-control", "no-cache");
+      reply.header("content-length", String(payload.byteLength));
+      if (request.method === "HEAD") return reply.status(200).send();
+      return reply.status(200).send(payload);
+    }
+
     const tryServeFromRoot = async (baseRoot: string, relativeSubpath: string) => {
       const candidate = resolve(baseRoot, relativeSubpath);
       if (candidate === baseRoot || !candidate.startsWith(`${baseRoot}${sep}`)) return false;
@@ -338,26 +535,28 @@ function installStaticWebHandler(
           const encoding = pickStaticEncoding(request.headers["accept-encoding"]);
           if (encoding) {
             if (fileStat.size <= STATIC_COMPRESS_INLINE_MAX_BYTES) {
-              const rawBuf = await readFile(realCandidate);
-              const compressed =
-                encoding === "br"
-                  ? await staticBrotliAsync(rawBuf, STATIC_BROTLI_OPTS)
-                  : await staticGzipAsync(rawBuf, STATIC_GZIP_OPTS);
-              if (compressed.byteLength < rawBuf.byteLength) {
-                reply.header("content-encoding", encoding);
-                reply.header("content-length", String(compressed.byteLength));
-                if (request.method === "HEAD") {
-                  void reply.status(200).send();
-                } else {
-                  void reply.status(200).send(compressed);
-                }
-                return true;
+              const cacheKey = `${realCandidate}:${fileStat.mtimeMs}:${fileStat.size}:${encoding}`;
+              let cached = staticCompressCache.get(cacheKey);
+              if (!cached) {
+                const rawBuf = await readFile(realCandidate);
+                const compressed =
+                  encoding === "br"
+                    ? await staticBrotliAsync(rawBuf, STATIC_BROTLI_OPTS)
+                    : await staticGzipAsync(rawBuf, STATIC_GZIP_OPTS);
+                cached =
+                  compressed.byteLength < rawBuf.byteLength
+                    ? { body: compressed, encoding }
+                    : { body: rawBuf, encoding: null };
+                setStaticCompressCache(cacheKey, cached);
               }
-              reply.header("content-length", String(rawBuf.byteLength));
+              if (cached.encoding) {
+                reply.header("content-encoding", cached.encoding);
+              }
+              reply.header("content-length", String(cached.body.byteLength));
               if (request.method === "HEAD") {
                 void reply.status(200).send();
               } else {
-                void reply.status(200).send(rawBuf);
+                void reply.status(200).send(cached.body);
               }
               return true;
             }

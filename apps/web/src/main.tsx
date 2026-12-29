@@ -32,9 +32,9 @@ const KeyboardShortcutsModal = lazy(() =>
 );
 import { ToastViewport } from "./toast.js";
 const StudyAssistant = lazy(() =>
-  Promise.all([import("./learning-tools.css"), import("./lesson-assistant.js")]).then(
-    ([, m]) => ({ default: m.StudyAssistant }),
-  ),
+  import("./lesson-assistant.js").then((m) => ({
+    default: m.StudyAssistant,
+  })),
 );
 const GuidedTour = lazy(() =>
   import("./guided-tour.js").then((m) => ({ default: m.GuidedTour })),
@@ -165,6 +165,7 @@ import {
 import {
   COOKIE_NOTICE_STORAGE_KEY,
   CookieConsentBanner,
+  readCookieConsent,
 } from "./cookie-consent.js";
 import { leaveActiveExam } from "./exam-session.js";
 import { applyRouteSeo } from "./seo.js";
@@ -204,10 +205,9 @@ const MockExamWorkspace = lazy(() =>
 const LessonPage = lazy(() =>
   Promise.all([
     import("./learning-tools.css"),
-    import("./exam-focus.css"),
     import("./media-controls.css"),
     import("./lesson.js"),
-  ]).then(([, , , m]) => ({ default: m.LessonPage })),
+  ]).then(([, , m]) => ({ default: m.LessonPage })),
 );
 const CourseCheckpointPage = lazy(() =>
   Promise.all([
@@ -725,6 +725,18 @@ export function NetworkStatusBanner({
   );
 }
 
+let initialSessionProbePromise: ReturnType<typeof fetchSession> | null =
+  typeof window !== "undefined" ? fetchSession() : null;
+
+function consumeInitialSessionProbe(signal: AbortSignal) {
+  if (initialSessionProbePromise) {
+    const pending = initialSessionProbePromise;
+    initialSessionProbePromise = null;
+    return pending;
+  }
+  return fetchSession(signal);
+}
+
 function App() {
   const [examMode, setExamModeState] = useState(false);
   const [examMeta, setExamMeta] = useState<{
@@ -744,7 +756,7 @@ function App() {
   const [studyFocus, setStudyFocus] = useState(false);
   const viewParam = new URLSearchParams(location.search).get("view");
   const basicRecovery = viewParam === "basic";
-  const cinematicRequested = viewParam === "cinematic" && detectWebGLSupport();
+  const cinematicRequested = viewParam === "cinematic";
   const [locale, setLocale] = useState<Locale>(() => {
     let saved: string | null = null;
     try {
@@ -893,6 +905,9 @@ function App() {
       return false;
     }
   });
+  const [cookieAcknowledged, setCookieAcknowledged] = useState<boolean>(
+    () => readCookieConsent() !== null,
+  );
   const [networkStatus, setNetworkStatus] = useState<{
     reconnecting: boolean;
     maintenance: boolean;
@@ -965,6 +980,22 @@ function App() {
     setOnboardingMode(readOnboardingMode(user?.id ?? null));
     setCompletedZeroStartLessons(0);
   }, [user?.id, booting]);
+  useEffect(() => {
+    if (booting || !cinematicRequested || presentationMode !== "cinematic") return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      if (!detectWebGLSupport()) {
+        setPresentationMode("basic");
+        paintPresentationMode("basic");
+        rememberPresentationMode(user?.id ?? null, "basic");
+      }
+    }, 1600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [booting, cinematicRequested, presentationMode, user?.id]);
   useLayoutEffect(() => {
     if (booting) return;
     const media = matchMedia("(prefers-color-scheme: dark)"),
@@ -976,6 +1007,11 @@ function App() {
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, [themeMode, themePreset, booting]);
+  useEffect(() => {
+    if (examMode || page === "placement") {
+      void import("./exam-focus.css");
+    }
+  }, [examMode, page]);
   useEffect(() => {
     setStudyFocus(false);
   }, [page]);
@@ -1108,8 +1144,8 @@ function App() {
     setBooting(true);
     setBootError("");
     reportLoadingProgress("app", repeat ? 0.6 : 0.18, "session", true);
-    fetchSession(controller.signal)
-      .then((session) => {
+    consumeInitialSessionProbe(controller.signal)
+      .then(async (session) => {
         if (controller.signal.aborted) return;
         if (session.authenticated && session.user) {
           const u = session.user;
@@ -1127,6 +1163,9 @@ function App() {
         account.current = null;
         setUser(null);
         purgeClientPrivacyStorage(null);
+        if (!LEGAL_PAGE_SET.has(page) && !isGuestRouteAllowed(page)) {
+          await import("./auth-experience.css").catch(() => {});
+        }
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -1564,8 +1603,11 @@ function App() {
     ],
   );
   useEffect(() => {
+    if (booting) return;
     if (!user) {
-      void import("./auth-experience.css");
+      if (!LEGAL_PAGE_SET.has(page) && !isGuestShellActive) {
+        void import("./auth-experience.css");
+      }
       return;
     }
     const id = setTimeout(() => {
@@ -1573,7 +1615,7 @@ function App() {
       void import("./daily-study-plan.js");
     }, 250);
     return () => clearTimeout(id);
-  }, [user?.id]);
+  }, [booting, user?.id, page, isGuestShellActive]);
 
   const handleSkipToMain = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -1787,11 +1829,21 @@ function App() {
             />
             {!user && (
               <Suspense fallback={null}>
-                <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+                <StudyAssistant
+                  scope={null}
+                  explanation={locale}
+                  locale={locale}
+                  publicMode
+                  onEnsureStyles={() => void import("./learning-tools.css")}
+                />
               </Suspense>
             )}
             <ToastViewport locale={locale} />
-            <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
+            <CookieConsentBanner
+              locale={locale}
+              onNavigateLegal={() => go("cookies")}
+              onChange={() => setCookieAcknowledged(true)}
+            />
           </AppErrorBoundary>
         </AppContext.Provider>
       </>
@@ -1918,10 +1970,20 @@ function App() {
           </main>
         </div>
         <Suspense fallback={null}>
-          <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+          <StudyAssistant
+            scope={null}
+            explanation={locale}
+            locale={locale}
+            publicMode
+            onEnsureStyles={() => void import("./learning-tools.css")}
+          />
         </Suspense>
         <ToastViewport locale={locale} />
-        <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
+        <CookieConsentBanner
+          locale={locale}
+          onNavigateLegal={() => go("cookies")}
+          onChange={() => setCookieAcknowledged(true)}
+        />
       </div>
       </>
     );
@@ -2282,6 +2344,13 @@ function App() {
               </button>
             </div>
           )}
+          {!examMode && (
+            <CookieConsentBanner
+              locale={locale}
+              onNavigateLegal={() => go("cookies")}
+              onChange={() => setCookieAcknowledged(true)}
+            />
+          )}
           <main id="main-content" tabIndex={-1}>
             {isGuest && (
               <GuestUnsavedBanner
@@ -2346,7 +2415,7 @@ function App() {
               <KeyboardShortcutsModal locale={locale} examMode={examMode} />
             </Suspense>
           </AppErrorBoundary>
-          {!isGuest && !examMode && !studyFocus && (
+          {!isGuest && !examMode && !studyFocus && cookieAcknowledged && (
             <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="guided-tour">
               <Suspense fallback={null}>
                 <GuidedTour
@@ -2390,9 +2459,6 @@ function App() {
           </Suspense>
         )}
         <ToastViewport locale={locale} />
-        {!examMode && (
-          <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
-        )}
       </div>
       </AppContext.Provider>
     </>
@@ -2400,6 +2466,16 @@ function App() {
 }
 const rootElement = typeof document !== "undefined" ? document.getElementById("root") : null;
 if (rootElement) {
+  const initialHash = typeof location !== "undefined" ? location.hash.slice(1).toLowerCase() : "";
+  if (initialHash.startsWith("lesson/")) {
+    void import("./learning-tools.css");
+    void import("./media-controls.css");
+    void import("./lesson.js");
+  } else if (initialHash === "library" || initialHash.startsWith("library/")) {
+    void import("./learning-tools.css");
+    void import("./vault-route.css");
+    void import("./library.js");
+  }
   registerPolyglotWebMcp();
   createRoot(rootElement).render(
     <AppErrorBoundary label="root">

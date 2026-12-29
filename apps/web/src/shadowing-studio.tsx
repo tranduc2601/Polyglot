@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Locale } from "../../../packages/contracts/index.js";
 import {
   activeAudioToken,
-  findAudioSample,
   type AudioAsset,
 } from "../../../packages/contracts/audio.js";
 import {
@@ -20,8 +19,8 @@ import {
   type ToneComparisonResult,
 } from "../../../packages/contracts/pitch-tracker.js";
 import {
-  loadAudioCatalog,
-  loadCompressedAudioManifest,
+  lookupAudioSample,
+  lookupCompressedAudioVariant,
   readVerifiedAudioAsset,
   resolveAudioAsset,
   textDigest,
@@ -290,20 +289,21 @@ export function ShadowingStudio({
       }
       try {
         const cleanPhrase = spokenPhrase.normalize("NFC").trim();
-        const [digest, catalog, compressedManifest] = await Promise.all([
+        const [digest, sample] = await Promise.all([
           textDigest(cleanPhrase),
-          loadAudioCatalog(),
-          loadCompressedAudioManifest(),
+          lookupAudioSample(cleanPhrase, effectiveAudioLocale, ac.signal),
         ]);
         if (!active) return;
-        const sample = findAudioSample(catalog, cleanPhrase, effectiveAudioLocale);
         if (!sample) {
           setVerifiedAsset(null);
           setVerifiedAudioUrl("");
           setActiveTokenIndex(-1);
           return;
         }
-        const resolved = await resolveAudioAsset(sample, digest, ac.signal);
+        const [resolved, compressedManifest] = await Promise.all([
+          resolveAudioAsset(sample, digest, ac.signal),
+          lookupCompressedAudioVariant(sample.src, ac.signal),
+        ]);
         const verified = await readVerifiedAudioAsset(
           resolved,
           compressedManifest,

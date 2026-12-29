@@ -1,11 +1,9 @@
-import { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamFullscreenNotice, useExamFullscreen } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
-import { ExamReviewPanel } from "./exam-review.js";
 import { installExamSession, flushExamEvents } from "./exam-session.js";
-import { OwnedAssessmentResultReview } from "./assessment-result.js";
 import { examFeedbackCopy } from "./exam-feedback-copy.js";
 import { readingParagraphs } from "./assessment-passage.js";
 import { DialogueLine, playDialogueSpeech } from "./dialogue-speech.js";
@@ -27,6 +25,27 @@ const ShadowingStudio = lazy(() =>
 const ClickToMineText = lazy(() =>
   import("./click-to-mine.js").then((m) => ({ default: m.ClickToMineText })),
 );
+const SpeechPractice = lazy(() =>
+  import("./speech.js").then((m) => ({ default: m.SpeechPractice })),
+);
+const LearningUnitView = lazy(() =>
+  import("./learning-unit.js").then((m) => ({ default: m.LearningUnitView })),
+);
+const AssessmentWorkspace = lazy(() =>
+  import("./assessment-workspace.js").then((m) => ({ default: m.AssessmentWorkspace })),
+);
+const MorphemeInspectorModal = lazy(() =>
+  import("./morpheme-inspector-modal.js").then((m) => ({ default: m.MorphemeInspectorModal })),
+);
+const ExamReviewPanel = lazy(() =>
+  import("./exam-review.js").then((m) => ({ default: m.ExamReviewPanel })),
+);
+const OwnedAssessmentResultReview = lazy(() =>
+  import("./assessment-result.js").then((m) => ({ default: m.OwnedAssessmentResultReview })),
+);
+const ChineseInput = lazy(() =>
+  import("./chinese-input.js").then((m) => ({ default: m.ChineseInput })),
+);
 import type {
   Course,
   Lesson,
@@ -38,20 +57,14 @@ import type {
 } from "../../../packages/contracts/index.js";
 import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
 import { readMinedCards, saveMinedCards } from "./click-to-mine.js";
-import { api, useData, getNotes, saveNote, deleteNote, type DisplayError } from "./api.js";
+import { api, ApiError, useData, getNotes, saveNote, deleteNote, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Alert, Badge, ValidatedForm } from "./ui.js";
-import { SpeechPractice } from "./speech.js";
 import { AudioSample } from "./audio-sample.js";
-import { ChineseInput } from "./chinese-input.js";
-import { LearningUnitView } from "./learning-unit.js";
 import { unitCopy } from "./unit-copy.js";
 import { LessonNavigation, focusLessonSection } from "./lesson-navigation.js";
-import {
-  AssessmentWorkspace,
-  type AttemptFormProps,
-} from "./assessment-workspace.js";
+import type { AttemptFormProps } from "./assessment-workspace.js";
 import { assessmentCopy } from "./assessment-copy.js";
 import {
   ChineseScriptVariantSwitch,
@@ -59,7 +72,6 @@ import {
   useChineseScriptVariant,
 } from "./chinese-script-variants.js";
 import { AccessibleModal } from "./accessible-modal.js";
-import { MorphemeInspectorModal } from "./morpheme-inspector-modal.js";
 import type {
   PlacementPreparation,
   PlacementPreview,
@@ -83,6 +95,86 @@ export function resolveLessonTargetLang(
   return "en";
 }
 
+function DeferredLessonSection({
+  forceMount,
+  minHeight = 240,
+  fallback,
+  children,
+}: {
+  forceMount?: boolean;
+  minHeight?: number;
+  fallback?: ReactNode;
+  children: ReactNode;
+}) {
+  const [mounted, setMounted] = useState(
+    () => typeof window === "undefined" || Boolean(forceMount),
+  );
+  const hostRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (forceMount && !mounted) {
+      setMounted(true);
+    }
+  }, [forceMount, mounted]);
+
+  useEffect(() => {
+    if (mounted) return;
+    if (typeof window === "undefined") {
+      setMounted(true);
+      return;
+    }
+    const node = hostRef.current;
+    if (typeof IntersectionObserver !== "undefined" && node) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            setMounted(true);
+            observer.disconnect();
+          }
+        },
+        { rootMargin: "40px 0px", threshold: 0.01 },
+      );
+      observer.observe(node);
+      return () => observer.disconnect();
+    }
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === "function") {
+      const idleId = win.requestIdleCallback(() => setMounted(true), { timeout: 2500 });
+      return () => win.cancelIdleCallback?.(idleId);
+    }
+    const timer = window.setTimeout(() => setMounted(true), 2200);
+    return () => window.clearTimeout(timer);
+  }, [mounted]);
+
+  if (mounted) {
+    return <>{children}</>;
+  }
+  return (
+    <div
+      ref={hostRef}
+      className="lesson-deferred-slot"
+      data-lesson-deferred="true"
+      style={{ minHeight: `${minHeight}px` }}
+    >
+      {fallback ?? null}
+    </div>
+  );
+}
+
+const missingLessonPaths = new Set<string>();
+
+function rememberMissingLessonPath(path: string) {
+  if (!path) return;
+  if (missingLessonPaths.size >= 64) {
+    const first = missingLessonPaths.values().next().value;
+    if (first) missingLessonPaths.delete(first);
+  }
+  missingLessonPaths.add(path);
+}
+
 export function LessonPage({
   lessonId,
   courseId,
@@ -93,13 +185,21 @@ export function LessonPage({
   const { t, locale, go, refresh, revision, user, isGuest, setExamMode, studyFocus, setStudyFocus } = useApp();
   const [inspectingTerm, setInspectingTerm] = useState<string | null>(null);
   const [revealReadingInPractice, setRevealReadingInPractice] = useState(false);
+  const [revealDeferredSections, setRevealDeferredSections] = useState(false);
   const [activeStudioTab, setActiveStudioTab] = useState<"dictation" | "shadowing" | "mine">("dictation");
   const [guestPhonetics, setGuestPhonetics] = useState(true);
   const [guestExplain, setGuestExplain] = useState<Locale>(locale);
   const [scriptVariant] = useChineseScriptVariant();
+  const [retryLookupBump, setRetryLookupBump] = useState(0);
+  const prevAuthKeyRef = useRef<string>(isGuest ? "guest" : (user?.id ?? "anon"));
+  const currentAuthKey = isGuest ? "guest" : (user?.id ?? "anon");
+  if (prevAuthKeyRef.current !== currentAuthKey) {
+    prevAuthKeyRef.current = currentAuthKey;
+    missingLessonPaths.clear();
+  }
   const guestSampleCourseId =
     isGuest && lessonId ? resolveGuestSampleCourseForLesson(lessonId) : null;
-  const lessonPath =
+  const rawLessonPath =
     isGuest && guestSampleCourseId
       ? `/courses/${encodeURIComponent(guestSampleCourseId)}/sample-lesson`
       : isGuest
@@ -109,7 +209,30 @@ export function LessonPage({
           : courseId
             ? `/courses/${encodeURIComponent(courseId)}`
             : "";
-  const state = useData<Lesson>(lessonPath);
+  const lookupCacheKey = `${currentAuthKey}:${rawLessonPath}`;
+  const skippedKnownMissing = Boolean(rawLessonPath) && missingLessonPaths.has(lookupCacheKey);
+  const lessonPath = skippedKnownMissing ? "" : rawLessonPath;
+  const rawState = useData<Lesson>(lessonPath, retryLookupBump);
+  useEffect(() => {
+    if (
+      rawLessonPath &&
+      rawState.error instanceof ApiError &&
+      rawState.error.status === 404
+    ) {
+      rememberMissingLessonPath(lookupCacheKey);
+    }
+  }, [rawLessonPath, lookupCacheKey, rawState.error]);
+  const state = skippedKnownMissing
+    ? {
+        data: null,
+        error: new ApiError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học."),
+        loading: false,
+        onRetry: () => {
+          missingLessonPaths.delete(lookupCacheKey);
+          setRetryLookupBump((n) => n + 1);
+        },
+      }
+    : rawState;
   const enrolled = useData<Enrollment[]>(!isGuest && user ? "/enrollments" : "", revision);
   const courseDetail = useData<Course & { lessons?: LessonSummary[] }>(
     !courseId && state.data?.courseId ? `/courses/${encodeURIComponent(state.data.courseId)}` : "",
@@ -130,17 +253,22 @@ export function LessonPage({
   };
   useEffect(() => () => resolveLeaveConfirm(false), []);
   useEffect(() => {
-    if (isGuest || !user?.id || !lessonId) return;
+    if (isGuest || !user?.id || !lessonId || !state.data) return;
     const ac = new AbortController();
-    getNotes("lesson", lessonId, ac.signal)
-      .then((rows) => {
-        if (!ac.signal.aborted && rows[0]) {
-          setNoteText(rows[0].content);
-        }
-      })
-      .catch(() => {});
-    return () => ac.abort();
-  }, [user?.id, lessonId]);
+    const timer = window.setTimeout(() => {
+      getNotes("lesson", lessonId, ac.signal)
+        .then((rows) => {
+          if (!ac.signal.aborted && rows[0]) {
+            setNoteText(rows[0].content);
+          }
+        })
+        .catch(() => {});
+    }, 220);
+    return () => {
+      window.clearTimeout(timer);
+      ac.abort();
+    };
+  }, [user?.id, lessonId, isGuest, Boolean(state.data)]);
   const [attempt, setAttempt] = useState<Attempt | null>(null),
     [result, setResult] = useState<Grade | null>(null),
     [unaccepted, setUnaccepted] = useState(false),
@@ -198,6 +326,9 @@ export function LessonPage({
   useEffect(() => {
     setRevealReadingInPractice(false);
   }, [attempt?.id]);
+  useEffect(() => {
+    setRevealDeferredSections(false);
+  }, [lessonId]);
   const leaveHandler = useRef<() => Promise<boolean>>(async () => false);
   leaveHandler.current = async () => {
     if (!attempt) return false;
@@ -351,7 +482,7 @@ export function LessonPage({
     }
   }
   useEffect(() => {
-    if (isGuest || (!courseId && !lessonId)) {
+    if (isGuest || (!courseId && !lessonId) || (!courseId && !state.data)) {
       setBusy(false);
       setRecovering(false);
       return;
@@ -392,7 +523,7 @@ export function LessonPage({
       controller.abort();
       placementRequest.current?.abort();
     };
-  }, [courseId, lessonId, isGuest]);
+  }, [courseId, lessonId, isGuest, Boolean(state.data)]);
   if (isGuest && !guestSampleCourseId) {
     return (
       <GuestAccountGate
@@ -491,7 +622,10 @@ export function LessonPage({
           )}
           {!recovering && !assessment && (
             <>
-              <LessonNavigation lesson={state.data} />
+              <LessonNavigation
+                lesson={state.data}
+                onRevealSection={() => setRevealDeferredSections(true)}
+              />
               {!isGuest && lessonId && user?.id && (
                 <div className="lesson-quick-notes-wrap" style={{ marginBottom: "12px" }}>
                   <button
@@ -818,49 +952,73 @@ export function LessonPage({
                 </div>
                 )}
               </section>
-              <SpeechPractice lessonId={state.data.id} />
+              <DeferredLessonSection forceMount={revealDeferredSections} minHeight={120}>
+                <Suspense fallback={<p className="muted">{t("loading")}</p>}>
+                  <SpeechPractice lessonId={state.data.id} />
+                </Suspense>
+              </DeferredLessonSection>
             </div>
           )}
           {!recovering && !assessment && state.data.unit && (
-            <div className="lesson-phonetic-bar" style={{ flexWrap: "wrap", gap: 8, minWidth: 0 }}>
-              <button
-                type="button"
-                className={`phonetic-toggle-pill ${showPhonetics ? "active" : ""}`}
-                style={{ flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}
-                aria-pressed={showPhonetics}
-                disabled={!enrollment || enrolled.loading || savingPhonetics}
-                onClick={() => void togglePhonetics(!showPhonetics)}
-              >
-                <span className="phonetic-toggle-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
-                  <AppIcon name="keyboard" size={14} tone="cyan" />
-                </span>
-                <span>
-                  {locale === "vi"
-                    ? "Hiện IPA / Pinyin khi luyện"
-                    : locale === "zh"
-                      ? "练习时显示拼音/音标"
-                      : "Show IPA / Pinyin when practicing"}
-                </span>
-                <span className={`phonetic-toggle-indicator ${showPhonetics ? "on" : "off"}`} style={{ flexShrink: 0 }}>
-                  {showPhonetics ? "ON" : "OFF"}
-                </span>
-              </button>
-              {state.data.audioLocale.startsWith("zh") && (
-                <ChineseScriptVariantSwitch locale={locale} />
-              )}
-            </div>
-          )}
-          {!recovering && !assessment && state.data.unit && (
-            <LearningUnitView
-              lesson={state.data}
-              explanation={explain}
-              secondary={secondary}
-              showPinyin={showPhonetics}
-              showPhonetics={showPhonetics}
-              language={
-                enrollment?.language ?? state.data.audioLocale.split("-")[0]!
+            <DeferredLessonSection
+              forceMount={revealDeferredSections}
+              minHeight={360}
+              fallback={
+                <section
+                  id="lesson-objectives"
+                  data-lesson-section
+                  tabIndex={-1}
+                  className="card"
+                >
+                  <h2>{unitCopy(locale).objectives}</h2>
+                  <ul>
+                    {(state.data.unit.objectives ?? []).map((objective, i) => (
+                      <li key={i}>{text(objective, explain)}</li>
+                    ))}
+                  </ul>
+                </section>
               }
-            />
+            >
+              <div className="lesson-phonetic-bar" style={{ flexWrap: "wrap", gap: 8, minWidth: 0 }}>
+                <button
+                  type="button"
+                  className={`phonetic-toggle-pill ${showPhonetics ? "active" : ""}`}
+                  style={{ flexWrap: "wrap", minWidth: 0, maxWidth: "100%" }}
+                  aria-pressed={showPhonetics}
+                  disabled={!enrollment || enrolled.loading || savingPhonetics}
+                  onClick={() => void togglePhonetics(!showPhonetics)}
+                >
+                  <span className="phonetic-toggle-icon" aria-hidden="true" style={{ display: "inline-flex", alignItems: "center" }}>
+                    <AppIcon name="keyboard" size={14} tone="cyan" />
+                  </span>
+                  <span>
+                    {locale === "vi"
+                      ? "Hiện IPA / Pinyin khi luyện"
+                      : locale === "zh"
+                        ? "练习时显示拼音/音标"
+                        : "Show IPA / Pinyin when practicing"}
+                  </span>
+                  <span className={`phonetic-toggle-indicator ${showPhonetics ? "on" : "off"}`} style={{ flexShrink: 0 }}>
+                    {showPhonetics ? "ON" : "OFF"}
+                  </span>
+                </button>
+                {state.data.audioLocale.startsWith("zh") && (
+                  <ChineseScriptVariantSwitch locale={locale} />
+                )}
+              </div>
+              <Suspense fallback={<p className="muted">{t("loading")}</p>}>
+                <LearningUnitView
+                  lesson={state.data}
+                  explanation={explain}
+                  secondary={secondary}
+                  showPinyin={showPhonetics}
+                  showPhonetics={showPhonetics}
+                  language={
+                    enrollment?.language ?? state.data.audioLocale.split("-")[0]!
+                  }
+                />
+              </Suspense>
+            </DeferredLessonSection>
           )}
           {!recovering && !assessment && state.data && (
             <section
@@ -912,37 +1070,42 @@ export function LessonPage({
                       role="tab"
                       aria-selected={activeStudioTab === tabId}
                       className={`studio-tab-btn ${activeStudioTab === tabId ? "is-active" : ""}`}
-                      onClick={() => setActiveStudioTab(tabId)}
+                      onClick={() => {
+                        setRevealDeferredSections(true);
+                        setActiveStudioTab(tabId);
+                      }}
                     >
                       {tabLabel}
                     </button>
                   ))}
                 </div>
               </div>
-              <Suspense fallback={<p className="muted">{t("loading")}</p>}>
-                {activeStudioTab === "dictation" ? (
-                  <DictationStudio
-                    locale={locale}
-                    language={state.data.audioLocale.startsWith("zh") ? "zh" : state.data.audioLocale.startsWith("vi") ? "vi" : "en"}
-                    lesson={state.data}
-                  />
-                ) : activeStudioTab === "shadowing" ? (
-                  <ShadowingStudio
-                    locale={locale}
-                    language={state.data.audioLocale.startsWith("zh") ? "zh" : state.data.audioLocale.startsWith("vi") ? "vi" : "en"}
-                    lessonText={state.data.text}
-                    audioLocale={state.data.audioLocale}
-                  />
-                ) : (
-                  <ClickToMineText
-                    userId={user.id}
-                    text={state.data.text}
-                    language={state.data.audioLocale.startsWith("zh") ? "zh" : state.data.audioLocale.startsWith("vi") ? "vi" : "en"}
-                    sourceTitle={text(state.data.title, locale)}
-                    locale={locale}
-                  />
-                )}
-              </Suspense>
+              <DeferredLessonSection forceMount={revealDeferredSections} minHeight={260}>
+                <Suspense fallback={<p className="muted">{t("loading")}</p>}>
+                  {activeStudioTab === "dictation" ? (
+                    <DictationStudio
+                      locale={locale}
+                      language={state.data.audioLocale.startsWith("zh") ? "zh" : state.data.audioLocale.startsWith("vi") ? "vi" : "en"}
+                      lesson={state.data}
+                    />
+                  ) : activeStudioTab === "shadowing" ? (
+                    <ShadowingStudio
+                      locale={locale}
+                      language={state.data.audioLocale.startsWith("zh") ? "zh" : state.data.audioLocale.startsWith("vi") ? "vi" : "en"}
+                      lessonText={state.data.text}
+                      audioLocale={state.data.audioLocale}
+                    />
+                  ) : (
+                    <ClickToMineText
+                      userId={user.id}
+                      text={state.data.text}
+                      language={state.data.audioLocale.startsWith("zh") ? "zh" : state.data.audioLocale.startsWith("vi") ? "vi" : "en"}
+                      sourceTitle={text(state.data.title, locale)}
+                      locale={locale}
+                    />
+                  )}
+                </Suspense>
+              </DeferredLessonSection>
             </section>
           )}
           {!recovering && !courseId && !attempt && !result && (
@@ -1068,7 +1231,9 @@ export function LessonPage({
               {result.integrity && <p>{examFeedbackCopy(locale).switches}: <strong>{result.integrity.tabSwitchCount} / 3</strong></p>}
               <h2>{result.score}%</h2>
               {attempt?.mode !== "practice" && (
-                <ExamReviewPanel resourceId={result.attemptId} />
+                <Suspense fallback={null}>
+                  <ExamReviewPanel resourceId={result.attemptId} />
+                </Suspense>
               )}
               {attempt?.mode !== "practice" && (
                 <ExamObservationSummary
@@ -1092,7 +1257,11 @@ export function LessonPage({
               <p>
                 {result.correct} / {result.total}
               </p>
-              {attempt?.mode === "placement" && <OwnedAssessmentResultReview result={result} locale={locale} />}
+              {attempt?.mode === "placement" && (
+                <Suspense fallback={null}>
+                  <OwnedAssessmentResultReview result={result} locale={locale} />
+                </Suspense>
+              )}
               {attempt?.mode !== "placement" && !result.review?.length && (result.feedback ?? []).map((f) => (
                 <p key={f.questionId}>
                   <Badge>{t(f.correct ? "correct" : "incorrect")}</Badge>{" "}
@@ -1147,12 +1316,14 @@ export function LessonPage({
         </>
       )}
       {inspectingTerm && (
-        <MorphemeInspectorModal
-          term={inspectingTerm}
-          locale={locale}
-          secondaryLocale={secondary || "en"}
-          onClose={() => setInspectingTerm(null)}
-        />
+        <Suspense fallback={null}>
+          <MorphemeInspectorModal
+            term={inspectingTerm}
+            locale={locale}
+            secondaryLocale={secondary || "en"}
+            onClose={() => setInspectingTerm(null)}
+          />
+        </Suspense>
       )}
       <AccessibleModal
         open={leaveConfirmOpen}
@@ -1177,7 +1348,9 @@ export function LessonPage({
 export function AttemptForm(props: AttemptFormProps) {
   return props.attempt.mode === "placement" ||
     props.attempt.scope === "course-checkpoint" ? (
-    <AssessmentWorkspace key={props.draftKey} {...props} />
+    <Suspense fallback={<p className="muted">...</p>}>
+      <AssessmentWorkspace key={props.draftKey} {...props} />
+    </Suspense>
   ) : (
     <LessonAttemptForm {...props} />
   );
@@ -1397,23 +1570,25 @@ function LessonAttemptForm({
               ))}
             </div>
           ) : (
-            <ChineseInput
-              enabled={(targetLanguage ?? attempt.language) === "zh"}
-              showHelp={attempt.mode === "practice"}
-              locale={locale}
-              aria-label={q.prompt}
-              autoComplete="off"
-              value={answers[q.id] ?? ""}
-              onCompositionStart={() => setComposing(true)}
-              onCompositionEnd={(e) => {
-                const value = e.currentTarget.value;
-                setComposing(false);
-                setAnswers((a) => ({ ...a, [q.id]: value }));
-              }}
-              onChange={(e) =>
-                setAnswers((a) => ({ ...a, [q.id]: e.target.value }))
-              }
-            />
+            <Suspense fallback={<input aria-label={q.prompt} value={answers[q.id] ?? ""} readOnly />}>
+              <ChineseInput
+                enabled={(targetLanguage ?? attempt.language) === "zh"}
+                showHelp={attempt.mode === "practice"}
+                locale={locale}
+                aria-label={q.prompt}
+                autoComplete="off"
+                value={answers[q.id] ?? ""}
+                onCompositionStart={() => setComposing(true)}
+                onCompositionEnd={(e) => {
+                  const value = e.currentTarget.value;
+                  setComposing(false);
+                  setAnswers((a) => ({ ...a, [q.id]: value }));
+                }}
+                onChange={(e) =>
+                  setAnswers((a) => ({ ...a, [q.id]: e.target.value }))
+                }
+              />
+            </Suspense>
           )}
         </fieldset>
       ))}

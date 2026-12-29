@@ -187,9 +187,9 @@ export function TimezoneSettings({ user, locale, onUpdateUser }: TimezoneSetting
     >
       <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
         <AppIcon name="clock" tone="sapphire" size={20} />
-        <h4 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--ink)" }}>
+        <h3 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--ink)" }}>
           {t.title}
-        </h4>
+        </h3>
       </div>
       <p style={{ margin: 0, fontSize: "12.5px", lineHeight: "1.5", color: "var(--muted)" }}>
         {t.subtitle}

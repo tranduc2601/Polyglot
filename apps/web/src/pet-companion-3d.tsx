@@ -196,6 +196,7 @@ export function PetCompanion3D({
   const prevMoodRef = useRef<PetMood>(mood);
   const prevFeedRef = useRef<number>(feedPulse);
   const reactionTimerRef = useRef<number | null>(null);
+  const contextLostTimerRef = useRef<number | null>(null);
   const resetAnimRef = useRef<{
     elapsed: number;
     duration: number;
@@ -487,15 +488,27 @@ export function PetCompanion3D({
       attributeFilter: ["data-theme", "data-3d-modal-open"],
     });
 
-    const handleContextLost = (ev: Event) => {
-      ev.preventDefault();
-      loopRef.current?.setPaused(true);
+    const triggerContextFallback = () => {
+      contextLostTimerRef.current = null;
       setWebglFailed(true);
       setLoadStatus("fallback");
       onContextLost?.();
     };
+    const handleContextLost = (ev: Event) => {
+      ev.preventDefault();
+      loopRef.current?.setPaused(true);
+      if (contextLostTimerRef.current !== null) {
+        window.clearTimeout(contextLostTimerRef.current);
+      }
+      contextLostTimerRef.current = window.setTimeout(triggerContextFallback, 4500);
+    };
     const handleContextRestored = () => {
+      if (contextLostTimerRef.current !== null) {
+        window.clearTimeout(contextLostTimerRef.current);
+        contextLostTimerRef.current = null;
+      }
       setWebglFailed(false);
+      setLoadStatus("loading");
       setRecoveryKey((k) => k + 1);
     };
     canvas.addEventListener("webglcontextlost", handleContextLost, false);
@@ -594,6 +607,10 @@ export function PetCompanion3D({
     controls.addEventListener("change", onControlChange);
 
     return () => {
+      if (contextLostTimerRef.current !== null) {
+        window.clearTimeout(contextLostTimerRef.current);
+        contextLostTimerRef.current = null;
+      }
       loopRef.current = null;
       loop.dispose();
       controls.removeEventListener("start", onControlStart);

@@ -610,11 +610,12 @@ export function Settings({
       setExportBusy(false);
     }
   };
+  const dobLocked = Boolean(user.dateOfBirth);
   return (
     <div className="settings-page-shell" data-testid="settings-page-shell">
       <PageHeader title={t("settings")} />
       <section className="card settings-card">
-        <h3>{user.name}</h3>
+        <h2>{user.name}</h2>
         <p>{user.email}</p>
         <div className="settings-pickers">
           {themeMode && changeTheme && (
@@ -648,12 +649,12 @@ export function Settings({
           onUpdateUser={updateUser}
         />
         <VoiceProfilePicker locale={locale} />
-        <h3>{t("ageNotice")}</h3>
+        <h2>{t("ageNotice")}</h2>
         <form
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (saving) return;
+            if (saving || dobLocked) return;
             setMessage("");
             if (!isValidBirthDate(dateOfBirth)) {
               setMessage(
@@ -682,27 +683,30 @@ export function Settings({
               min="1900-01-01"
               max={new Date().toISOString().slice(0, 10)}
               value={dateOfBirth}
-              readOnly={user.ageAssurance === "verified"}
-              aria-readonly={user.ageAssurance === "verified"}
+              readOnly={dobLocked}
+              aria-readonly={dobLocked}
               onChange={(event) => {
-                if (user.ageAssurance !== "verified") {
+                if (!dobLocked) {
                   setDateOfBirth(event.target.value);
                 }
               }}
               required
             />
           </label>
-          {user.ageAssurance === "verified" && (
-            <small style={{ display: "block", color: "var(--muted)", marginTop: "4px" }}>
+          {dobLocked && (
+            <small
+              data-testid="settings-dob-locked-note"
+              style={{ display: "block", color: "var(--muted)", marginTop: "4px" }}
+            >
               {locale === "vi"
-                ? "Ngày sinh đã xác minh và khóa thay đổi để bảo vệ an toàn tài khoản."
+                ? "Ngày sinh đã được ghi nhận và khóa thay đổi để bảo vệ an toàn độ tuổi."
                 : locale === "zh"
-                  ? "已核验的出生日期已锁定，不可直接修改。"
-                  : "Verified date of birth is locked for account assurance."}
+                  ? "出生日期在注册后已锁定，以保障年龄安全规则。"
+                  : "Date of birth is locked after registration for age-safety assurance."}
             </small>
           )}
           <div className="action-row">
-            <button className="primary" disabled={saving}>
+            <button className="primary" disabled={saving || dobLocked}>
               {saving ? t("loading") : t("save")}
             </button>
             <button
@@ -723,7 +727,7 @@ export function Settings({
         <Alert>{message}</Alert>
       </section>
       <section className="card settings-security-card" data-testid="settings-security-section" style={{ display: "grid", gap: "12px", marginTop: "14px" }}>
-        <h3>{locale === "vi" ? "Bảo mật tài khoản & Xuất dữ liệu" : locale === "zh" ? "账户安全与数据导出" : "Account Security & Data Export"}</h3>
+        <h2>{locale === "vi" ? "Bảo mật tài khoản & Xuất dữ liệu" : locale === "zh" ? "账户安全与数据导出" : "Account Security & Data Export"}</h2>
         <form
           onSubmit={(ev) => {
             ev.preventDefault();
@@ -800,13 +804,13 @@ export function Settings({
           data-testid="settings-account-actions"
         >
           <div className="settings-account-actions-meta">
-            <h3>
+            <h2>
               {locale === "vi"
                 ? "Phiên đăng nhập & Tài khoản"
                 : locale === "zh"
                   ? "账户会话"
                   : "Account Session"}
-            </h3>
+            </h2>
             <p className="muted">
               {locale === "vi"
                 ? `Đang đăng nhập bằng ${user.email}. Đăng xuất để đóng phiên trên thiết bị này.`

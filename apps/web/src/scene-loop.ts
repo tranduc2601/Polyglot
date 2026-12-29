@@ -42,12 +42,13 @@ export function createSceneLoop(
 ) {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame: number | null = null;
+  let throttleTimer: number | null = null;
   let disposed = false;
   let visible = true;
   let lastTime: number | null = null;
   let staticMode = Boolean(options.static);
   let paused = Boolean(options.paused);
-  const minFrameMs = options.maxFps && options.maxFps > 0 ? 1000 / options.maxFps : 0;
+  let minFrameMs = options.maxFps && options.maxFps > 0 ? 1000 / options.maxFps : 0;
   const isReduced = () => {
     const pref = readMotion3dPreference();
     if (pref === "on") return false;
@@ -56,17 +57,37 @@ export function createSceneLoop(
   };
   const cancel = () => {
     if (frame !== null) cancelAnimationFrame(frame);
+    if (throttleTimer !== null) window.clearTimeout(throttleTimer);
     frame = null;
+    throttleTimer = null;
     lastTime = null;
+  };
+  const scheduleNext = (delayMs: number) => {
+    if (disposed || paused || document.hidden || !visible || frame !== null || throttleTimer !== null) return;
+    if (delayMs >= 24) {
+      throttleTimer = window.setTimeout(() => {
+        throttleTimer = null;
+        invalidate();
+      }, Math.ceil(delayMs));
+    } else {
+      invalidate();
+    }
   };
   const invalidate = () => {
     if (disposed || paused || document.hidden || !visible || frame !== null) return;
+    if (throttleTimer !== null) {
+      window.clearTimeout(throttleTimer);
+      throttleTimer = null;
+    }
     frame = requestAnimationFrame((time) => {
       frame = null;
       if (disposed || paused || document.hidden || !visible) return;
-      if (minFrameMs > 0 && lastTime !== null && time - lastTime < minFrameMs) {
-        if (!isReduced() && !staticMode && !paused) invalidate();
-        return;
+      if (minFrameMs > 0 && lastTime !== null) {
+        const remaining = minFrameMs - (time - lastTime);
+        if (remaining > 1) {
+          if (!isReduced() && !staticMode && !paused) scheduleNext(remaining);
+          return;
+        }
       }
       const delta =
         lastTime === null
@@ -75,7 +96,9 @@ export function createSceneLoop(
       lastTime = time;
       const reduced = isReduced();
       render(reduced || staticMode, delta);
-      if (!reduced && !staticMode && !paused) invalidate();
+      if (!reduced && !staticMode && !paused) {
+        scheduleNext(minFrameMs);
+      }
     });
   };
   const refresh = () => {
@@ -107,6 +130,12 @@ export function createSceneLoop(
     setPaused(next: boolean) {
       if (paused === next) return;
       paused = next;
+      refresh();
+    },
+    setMaxFps(next?: number) {
+      const nextMinMs = next && next > 0 ? 1000 / next : 0;
+      if (Math.abs(minFrameMs - nextMinMs) < 0.01) return;
+      minFrameMs = nextMinMs;
       refresh();
     },
     dispose() {

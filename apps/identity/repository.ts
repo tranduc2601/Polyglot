@@ -626,8 +626,8 @@ export async function createIdentityRepository(
         if (!current)
           throw new AppError(401, "SESSION_EXPIRED", "Phiên đăng nhập đã hết hạn.");
         const birthChanging = input.dateOfBirth !== undefined && input.dateOfBirth !== current.date_of_birth;
-        if (birthChanging && current.age_assurance === "verified") {
-          throw new AppError(409, "BIRTH_DATE_LOCKED", "Ngày sinh đã được xác minh và khóa thay đổi.");
+        if (birthChanging && current.date_of_birth) {
+          throw new AppError(403, "BIRTH_DATE_LOCKED", "Ngày sinh đã được ghi nhận và khóa thay đổi.");
         }
         const changing = zone !== undefined && zone !== ianaTimezone(current.timezone);
         if (changing) {

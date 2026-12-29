@@ -665,9 +665,9 @@ const messages: Record<string, readonly [string, string, string]> = {
     "请选择1900年至今天之间的有效出生日期。",
   ],
   BIRTH_DATE_LOCKED: [
-    "Ngày sinh đã được xác minh và khóa thay đổi.",
-    "Your verified date of birth is locked and cannot be changed here.",
-    "已核验的出生日期已锁定，无法直接修改。",
+    "Ngày sinh đã được ghi nhận và khóa thay đổi để bảo vệ an toàn độ tuổi.",
+    "Date of birth is locked after registration for age-safety assurance.",
+    "出生日期在注册后已锁定，以保障年龄安全规则。",
   ],
   INVALID_CREDENTIALS: [
     "Email hoặc mật khẩu chưa đúng.",

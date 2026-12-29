@@ -288,10 +288,10 @@ export function MockExamCatalog({
             value={draftQ}
             placeholder={
               locale === "vi"
-                ? "Tìm đề thi (IELTS Reading, HSK 5...)"
+                ? "Tìm đề (IELTS, HSK...)"
                 : locale === "zh"
-                  ? "搜索题库（IELTS、HSK 5...）"
-                  : "Search mock exams (IELTS, HSK 5...)"
+                  ? "搜索题库（IELTS、HSK...）"
+                  : "Search tests (IELTS, HSK...)"
             }
             onChange={(event) => setDraftQ(event.target.value)}
           />

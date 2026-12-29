@@ -1,5 +1,6 @@
 import {
   audioAlignment,
+  findAudioSample,
   type AudioAsset,
 } from "../../../packages/contracts/audio.js";
 import {
@@ -223,9 +224,100 @@ async function readBytes(
 
 let audioCatalogPromise: Promise<unknown> | undefined;
 let compressedAudioManifestPromise: Promise<CompressedAudioManifest | null> | undefined;
+const audioSampleLookupCache = new Map<string, Promise<AudioAsset | null>>();
+const compressedVariantLookupCache = new Map<
+  string,
+  Promise<CompressedAudioManifest | null>
+>();
 
 export function resetCompressedAudioManifestCacheForTests(): void {
   compressedAudioManifestPromise = undefined;
+  compressedVariantLookupCache.clear();
+}
+
+export async function lookupAudioSample(
+  text: string,
+  locale: string,
+  signal?: AbortSignal,
+): Promise<AudioAsset | null> {
+  const language = locale.toLowerCase().split("-")[0];
+  if (language !== "zh" && language !== "en" && language !== "vi") return null;
+  const normalized = text.normalize("NFC").trim();
+  if (!normalized) return null;
+  const digest = await textDigest(normalized);
+  if (signal?.aborted) return null;
+  const cacheKey = `${language}:${digest}`;
+  let pending = audioSampleLookupCache.get(cacheKey);
+  if (!pending) {
+    pending = (async () => {
+      try {
+        const lookupUrl = resolveCdnAssetUrl(
+          `/audio/lookup?language=${encodeURIComponent(language)}&textSha256=${encodeURIComponent(digest)}`,
+        );
+        const response = await fetch(lookupUrl, {
+          cache: "no-cache",
+          signal: AbortSignal.timeout(5000),
+        });
+        if (response.ok) {
+          const payload = (await response.json()) as unknown;
+          return findAudioSample(payload, text, locale);
+        }
+      } catch {}
+      const catalog = await loadAudioCatalog();
+      return findAudioSample(catalog, text, locale);
+    })().catch((err) => {
+      audioSampleLookupCache.delete(cacheKey);
+      throw err;
+    });
+    audioSampleLookupCache.set(cacheKey, pending);
+  }
+  return pending;
+}
+
+export function lookupCompressedAudioVariant(
+  src: string,
+  signal?: AbortSignal,
+): Promise<CompressedAudioManifest | null> {
+  if (!/^\/audio\/(?:en|zh|vi)\/[a-f0-9]{64}\.wav$/.test(src)) {
+    return loadCompressedAudioManifest();
+  }
+  let pending = compressedVariantLookupCache.get(src);
+  if (!pending) {
+    pending = (async () => {
+      try {
+        const lookupUrl = resolveCdnAssetUrl(
+          `/audio-compressed/lookup?src=${encodeURIComponent(src)}`,
+        );
+        const response = await fetch(lookupUrl, {
+          cache: "no-cache",
+          signal: signal
+            ? AbortSignal.any([signal, AbortSignal.timeout(5000)])
+            : AbortSignal.timeout(5000),
+        });
+        if (response.ok) {
+          const parsed = (await response.json()) as unknown;
+          if (
+            parsed &&
+            typeof parsed === "object" &&
+            !Array.isArray(parsed) &&
+            typeof (parsed as { variants?: unknown }).variants === "object" &&
+            (parsed as { variants?: unknown }).variants !== null &&
+            !Array.isArray((parsed as { variants?: unknown }).variants)
+          ) {
+            return parsed as CompressedAudioManifest;
+          }
+        }
+      } catch {
+        if (signal?.aborted) return null;
+      }
+      return loadCompressedAudioManifest();
+    })().catch(() => {
+      compressedVariantLookupCache.delete(src);
+      return null;
+    });
+    compressedVariantLookupCache.set(src, pending);
+  }
+  return pending;
 }
 
 /**

@@ -182,10 +182,10 @@
   position: fixed;
   left: 16px;
   right: auto;
-  bottom: 16px;
+  bottom: 84px;
   z-index: 220;
-  width: min(390px, calc(100vw - 32px));
-  max-width: 390px;
+  width: min(360px, calc(100vw - 32px));
+  max-width: 360px;
   margin-inline: 0;
   padding: 12px 14px;
   border-radius: 16px;
@@ -196,6 +196,20 @@
   color: #F8FAFC;
   box-shadow: 0 18px 44px rgba(2, 6, 23, 0.42);
   box-sizing: border-box;
+}
+
+.app-shell .workspace > .cookie-consent-banner {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  z-index: 25;
+  width: calc(100% - 24px);
+  max-width: 1120px;
+  margin: 8px auto 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.22);
 }
 
 :root[data-theme="light"] .cookie-consent-banner {
@@ -324,17 +338,44 @@
   .cookie-consent-banner {
     left: 8px;
     right: 8px;
-    bottom: 76px;
+    bottom: calc(126px + env(safe-area-inset-bottom));
     width: auto;
     max-width: none;
-    padding: 12px;
+    padding: 10px 12px;
   }
-  .cookie-consent-actions,
+  .app-shell .workspace > .cookie-consent-banner {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: calc(100% - 16px);
+    max-width: calc(100% - 16px);
+    margin: 6px auto 0;
+    padding: 10px 12px;
+  }
+  .cookie-consent-copy {
+    flex: 1 1 100%;
+  }
+  .cookie-consent-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .cookie-policy-link {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 4px 2px;
+  }
   .guest-banner-actions {
     width: 100%;
   }
   .cookie-accept-btn,
-  .cookie-pref-btn,
+  .cookie-pref-btn {
+    width: 100%;
+    min-width: 0;
+  }
   .guest-banner-cta,
   .guest-banner-login-btn {
     flex: 1 1 auto;

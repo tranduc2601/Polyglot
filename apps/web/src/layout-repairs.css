@@ -4,6 +4,81 @@ html, body {
   overflow-x: clip;
 }
 
+.app-shell .workspace > main#main-content {
+  min-height: 100vh !important;
+  min-height: 100dvh !important;
+}
+
+.dashboard-pet-chip-slot {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dashboard-pet-chip {
+  min-height: 38px;
+  line-height: 1.25;
+}
+
+.dashboard-wayfinding-slot {
+  min-height: 280px;
+}
+
+.lesson-layout > section + section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
+
+.lesson-deferred-slot {
+  min-height: 240px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 480px;
+}
+
+.app-shell .workspace > .presentation-recovery-notice,
+.app-shell .workspace > .presentation-recovery-notice.notice-info,
+.app-shell .workspace > .presentation-recovery-notice.notice-warning {
+  position: fixed !important;
+  top: auto !important;
+  bottom: calc(96px + env(safe-area-inset-bottom)) !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  z-index: 160;
+  width: min(560px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+  animation: none !important;
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.28);
+}
+
+@media (max-width: 640px) {
+  .app-shell .workspace > .presentation-recovery-notice,
+  .app-shell .workspace > .presentation-recovery-notice.notice-info,
+  .app-shell .workspace > .presentation-recovery-notice.notice-warning {
+    position: fixed !important;
+    top: auto !important;
+    bottom: calc(126px + env(safe-area-inset-bottom)) !important;
+    left: 12px !important;
+    right: 12px !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px) !important;
+    margin: 0 !important;
+    padding: 8px 12px !important;
+    font-size: 0.8125rem !important;
+    box-sizing: border-box !important;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
+    animation: none !important;
+  }
+}
+
 body {
   position: relative;
   background-color: var(--page);
