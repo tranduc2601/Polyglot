@@ -273,16 +273,64 @@ export function createBackpressureGuard(options: BackpressureOptions = {}) {
 }
 
 /** Attaches Backpressure load shedding globally on Fastify (always bypassing `/health/*` probes). */
+export const HEALTH_BYPASS_PATHS = new Set([
+  "/health",
+  "/health/live",
+  "/health/ready",
+  "/healthz",
+  "/readyz",
+]);
+
+function parseBoundedIntEnv(
+  raw: string | undefined,
+  min: number,
+  max: number,
+): number | undefined {
+  if (raw === undefined || raw.trim() === "") return undefined;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
+  return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+
+export function resolveBackpressureOptions(
+  overrides: BackpressureOptions | undefined,
+  env: NodeJS.ProcessEnv = process.env,
+  context?: { isEmbeddedDb?: boolean },
+): BackpressureOptions {
+  const rawMonitor = env.EVENT_LOOP_LAG_MONITOR_ENABLED?.trim().toLowerCase();
+  const monitorDisabled = rawMonitor === "false" || rawMonitor === "0";
+  const lagShedMs = parseBoundedIntEnv(env.EVENT_LOOP_LAG_SHED_MS, 5, 60000);
+  const heapMb = parseBoundedIntEnv(env.MAX_HEAP_MB, 1, 65536);
+  const retryAfterSec = parseBoundedIntEnv(env.LOAD_SHED_RETRY_AFTER_SEC, 1, 300);
+  const enableLoopMonitor = !monitorDisabled;
+  const shedOnLoopLag = monitorDisabled
+    ? false
+    : lagShedMs !== undefined
+      ? true
+      : context?.isEmbeddedDb !== true;
+  return {
+    enableLoopMonitor,
+    shedOnLoopLag,
+    maxHeapBytes: (heapMb ?? 1536) * 1024 * 1024,
+    ...(lagShedMs !== undefined ? { maxEventLoopLagMs: lagShedMs } : {}),
+    ...(retryAfterSec !== undefined ? { retryAfterSeconds: retryAfterSec } : {}),
+    ...overrides,
+  };
+}
+
 export function installBackpressureGuard(
   app: FastifyInstance,
   options: BackpressureOptions = {},
+  context?: { env?: NodeJS.ProcessEnv; isEmbeddedDb?: boolean },
 ) {
-  const guard = createBackpressureGuard(options);
+  const guard = createBackpressureGuard(
+    resolveBackpressureOptions(options, context?.env, context),
+  );
   const activeReleases = new WeakMap<object, () => void>();
 
   app.addHook("onRequest", async (request, reply) => {
     const rawPath = (request.raw.url ?? request.url).split("?")[0] ?? "/";
-    if (rawPath === "/health/live" || rawPath === "/health/ready" || rawPath === "/healthz") {
+    if (HEALTH_BYPASS_PATHS.has(rawPath)) {
       return;
     }
     const gate = guard.tryEnter();

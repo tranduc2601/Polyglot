@@ -1,5 +1,10 @@
 import { Transform } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import {
+  hasSuspiciousEdgeProbe,
+  hasUnsafeRequestPath,
+} from "../../packages/runtime/edge-security.js";
+import { HEALTH_BYPASS_PATHS } from "../../packages/runtime/runtime-safety.js";
 import { AppError } from "../../packages/runtime/security.js";
 import {
   applyRateLimitHeaders,
@@ -64,6 +69,21 @@ const GROUP_MEDIA_3_RE = /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/audio$/;
 const GROUP_MEDIA_4_RE = /\/observations(?:\/|$)/;
 const SESSION_COOKIE_RE = /(?:^|;\s*)polyglot_session=[^;\s]+/;
 const DIGITS_ONLY_RE = /^\d+$/;
+const STATIC_RATE_LIMIT_EXEMPT_PREFIXES = [
+  "/assets/",
+  "/textures/",
+  "/pets/",
+  "/strokes/",
+  "/fonts/",
+  "/favicons/",
+] as const;
+
+function isIpRateLimitExemptPath(normPath: string): boolean {
+  return (
+    HEALTH_BYPASS_PATHS.has(normPath) ||
+    STATIC_RATE_LIMIT_EXEMPT_PREFIXES.some((prefix) => normPath.startsWith(prefix))
+  );
+}
 
 function isSimpleCleanPath(path: string): boolean {
   const len = path.length;
@@ -247,8 +267,22 @@ export function installGatewayShield(
     release(request);
   };
   app.addHook("onRequest", async (request, reply) => {
+    const rawUrl = request.raw.url ?? request.url;
+    if (hasUnsafeRequestPath(rawUrl) || hasSuspiciousEdgeProbe(rawUrl)) {
+      throw new AppError(400, "INVALID_INPUT", "Invalid request path or query.");
+    }
     const normPath = normalizePath(request.url);
-    const group = gatewayGroupFromNormalized(normPath, request.method);
+    const verb = request.method.toUpperCase();
+    const group = gatewayGroupFromNormalized(normPath, verb);
+    const routeBodyLimit = group === "media" ? 1_400_000 : group === "telemetry" ? 4096 : 262_144;
+    const length = request.headers["content-length"];
+    if (length !== undefined && (!DIGITS_ONLY_RE.test(length) || Number(length) > routeBodyLimit))
+      throw new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds the route limit.");
+    if (request.headers["content-encoding"] && request.headers["content-encoding"] !== "identity")
+      throw new AppError(415, "INVALID_INPUT", "Compressed request bodies are not supported.");
+    if ((verb === "GET" || verb === "HEAD") && isIpRateLimitExemptPath(normPath)) {
+      return;
+    }
     const policy = policies[group];
     const isBotPath = PUBLIC_BOT_THROTTLED_RE.test(normPath);
     const ua = typeof request.headers["user-agent"] === "string" ? request.headers["user-agent"].trim() : "";
@@ -278,12 +312,6 @@ export function installGatewayShield(
       applyRateLimitHeaders(reply, ipResult);
       if (!ipResult.allowed) deny(reply, ipResult.retryAfterSeconds);
     }
-    const routeBodyLimit = group === "media" ? 1_400_000 : group === "telemetry" ? 4096 : 262_144;
-    const length = request.headers["content-length"];
-    if (length !== undefined && (!DIGITS_ONLY_RE.test(length) || Number(length) > routeBodyLimit))
-      throw new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds the route limit.");
-    if (request.headers["content-encoding"] && request.headers["content-encoding"] !== "identity")
-      throw new AppError(415, "INVALID_INPUT", "Compressed request bodies are not supported.");
     if (
       active >= 256 ||
       groups[group] >= policy.concurrent ||

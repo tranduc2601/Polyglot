@@ -153,6 +153,27 @@ export function computeMigrationChecksum(sql: string): string {
 }
 
 /** Builds tuned `pg.Pool` options with bounded pool size, statement/lock timeouts, and SSL/mTLS. */
+function isNeonPoolerUrl(postgresUrl: string): boolean {
+  try {
+    const host = new URL(postgresUrl).hostname.toLowerCase();
+    return host.includes("-pooler.") && host.endsWith(".neon.tech");
+  } catch {
+    return false;
+  }
+}
+
+function parseBoundedMs(
+  raw: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed <= 0) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+
 export function buildPgPoolConfig(options: {
   name: string;
   postgresUrl: string;
@@ -164,25 +185,45 @@ export function buildPgPoolConfig(options: {
     Number.isSafeInteger(rawPoolMax) && rawPoolMax >= 1 && rawPoolMax <= 50
       ? rawPoolMax
       : 10;
-  const rawStmtMs = Number(env.DB_STATEMENT_TIMEOUT_MS ?? 10000);
-  const statementTimeout =
-    Number.isSafeInteger(rawStmtMs) && rawStmtMs >= 1000 && rawStmtMs <= 60000
-      ? rawStmtMs
-      : 10000;
+  const statementTimeout = parseBoundedMs(
+    env.DB_STATEMENT_TIMEOUT_MS,
+    10000,
+    1000,
+    60000,
+  );
+  const idleTimeoutMillis = parseBoundedMs(
+    env.DB_IDLE_TIMEOUT_MS,
+    30000,
+    1000,
+    300000,
+  );
+  const neonPooler = isNeonPoolerUrl(options.postgresUrl);
+  const rawKeepAlive = env.DB_KEEPALIVE_ENABLED?.trim().toLowerCase();
+  const keepAlive =
+    rawKeepAlive === "false" || rawKeepAlive === "0"
+      ? false
+      : rawKeepAlive === "true" || rawKeepAlive === "1"
+        ? true
+        : !neonPooler;
   const ssl = buildPostgresSslConfig(env);
+  const startupTimeouts = neonPooler
+    ? {}
+    : {
+        statement_timeout: statementTimeout,
+        lock_timeout: 5000,
+        idle_in_transaction_session_timeout: 15000,
+      };
 
   return {
     connectionString: options.postgresUrl,
     max,
     maxUses: 7500,
-    idleTimeoutMillis: 30000,
+    idleTimeoutMillis,
     connectionTimeoutMillis: 5000,
-    statement_timeout: statementTimeout,
-    lock_timeout: 5000,
-    query_timeout: statementTimeout + 2000,
-    keepAlive: true,
-    idle_in_transaction_session_timeout: 15000,
+    query_timeout: neonPooler ? statementTimeout : statementTimeout + 2000,
+    keepAlive,
     application_name: `polyglot-${options.name}`.slice(0, 63),
+    ...startupTimeouts,
     ...(ssl ? { ssl } : {}),
   };
 }

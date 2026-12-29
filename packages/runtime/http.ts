@@ -150,10 +150,8 @@ export function createService(
       dbQueries: 0,
     });
   });
-  const backpressureGuard = installBackpressureGuard(app, {
-    enableLoopMonitor: true,
-    shedOnLoopLag: db?.mode !== "embedded",
-    ...options.backpressure,
+  const backpressureGuard = installBackpressureGuard(app, options.backpressure, {
+    isEmbeddedDb: db?.mode === "embedded",
   });
   installEdgeWaf(app, { stripExternalHeaders: options.stripExternalHeaders });
   app.setErrorHandler((error, request, reply) => {
