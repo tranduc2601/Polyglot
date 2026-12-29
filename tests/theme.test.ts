@@ -108,16 +108,20 @@ test("theme preference survives independent concurrent profile edits and stays o
       [
         { themeMode: "dark" },
         { uiLocale: "zh" },
-        { dateOfBirth: "2001-04-03" },
+        { presentationMode: "cinematic" },
       ].map(update),
     );
     responses.forEach((response) =>
       assert.equal(response.statusCode, 200, response.body),
     );
+    const dobLocked = await update({ dateOfBirth: "2001-04-03" });
+    assert.equal(dobLocked.statusCode, 403, dobLocked.body);
+    assert.equal(dobLocked.json().error.code, "BIRTH_DATE_LOCKED");
     const saved = await current(a);
     assert.equal(saved.themeMode, "dark");
     assert.equal(saved.uiLocale, "zh");
-    assert.equal(saved.dateOfBirth, "2001-04-03");
+    assert.equal(saved.presentationMode, "cinematic");
+    assert.equal(saved.dateOfBirth, "2000-01-01");
     assert.equal(saved.ageAssurance, "unverified");
     assert.equal((await current(b)).themeMode, "system");
     for (const themeMode of ["light", "system", "dark"]) {

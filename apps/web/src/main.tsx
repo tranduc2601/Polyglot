@@ -165,6 +165,7 @@ import {
 import {
   COOKIE_NOTICE_STORAGE_KEY,
   CookieConsentBanner,
+  readCookieConsent,
 } from "./cookie-consent.js";
 import { leaveActiveExam } from "./exam-session.js";
 import { applyRouteSeo } from "./seo.js";
@@ -204,10 +205,9 @@ const MockExamWorkspace = lazy(() =>
 const LessonPage = lazy(() =>
   Promise.all([
     import("./learning-tools.css"),
-    import("./exam-focus.css"),
     import("./media-controls.css"),
     import("./lesson.js"),
-  ]).then(([, , , m]) => ({ default: m.LessonPage })),
+  ]).then(([, , m]) => ({ default: m.LessonPage })),
 );
 const CourseCheckpointPage = lazy(() =>
   Promise.all([
@@ -905,6 +905,9 @@ function App() {
       return false;
     }
   });
+  const [cookieAcknowledged, setCookieAcknowledged] = useState<boolean>(
+    () => readCookieConsent() !== null,
+  );
   const [networkStatus, setNetworkStatus] = useState<{
     reconnecting: boolean;
     maintenance: boolean;
@@ -1004,6 +1007,11 @@ function App() {
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, [themeMode, themePreset, booting]);
+  useEffect(() => {
+    if (examMode || page === "placement") {
+      void import("./exam-focus.css");
+    }
+  }, [examMode, page]);
   useEffect(() => {
     setStudyFocus(false);
   }, [page]);
@@ -1831,7 +1839,11 @@ function App() {
               </Suspense>
             )}
             <ToastViewport locale={locale} />
-            <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
+            <CookieConsentBanner
+              locale={locale}
+              onNavigateLegal={() => go("cookies")}
+              onChange={() => setCookieAcknowledged(true)}
+            />
           </AppErrorBoundary>
         </AppContext.Provider>
       </>
@@ -1967,7 +1979,11 @@ function App() {
           />
         </Suspense>
         <ToastViewport locale={locale} />
-        <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
+        <CookieConsentBanner
+          locale={locale}
+          onNavigateLegal={() => go("cookies")}
+          onChange={() => setCookieAcknowledged(true)}
+        />
       </div>
       </>
     );
@@ -2328,6 +2344,13 @@ function App() {
               </button>
             </div>
           )}
+          {!examMode && (
+            <CookieConsentBanner
+              locale={locale}
+              onNavigateLegal={() => go("cookies")}
+              onChange={() => setCookieAcknowledged(true)}
+            />
+          )}
           <main id="main-content" tabIndex={-1}>
             {isGuest && (
               <GuestUnsavedBanner
@@ -2392,7 +2415,7 @@ function App() {
               <KeyboardShortcutsModal locale={locale} examMode={examMode} />
             </Suspense>
           </AppErrorBoundary>
-          {!isGuest && !examMode && !studyFocus && (
+          {!isGuest && !examMode && !studyFocus && cookieAcknowledged && (
             <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="guided-tour">
               <Suspense fallback={null}>
                 <GuidedTour
@@ -2436,9 +2459,6 @@ function App() {
           </Suspense>
         )}
         <ToastViewport locale={locale} />
-        {!examMode && (
-          <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
-        )}
       </div>
       </AppContext.Provider>
     </>
@@ -2446,6 +2466,16 @@ function App() {
 }
 const rootElement = typeof document !== "undefined" ? document.getElementById("root") : null;
 if (rootElement) {
+  const initialHash = typeof location !== "undefined" ? location.hash.slice(1).toLowerCase() : "";
+  if (initialHash.startsWith("lesson/")) {
+    void import("./learning-tools.css");
+    void import("./media-controls.css");
+    void import("./lesson.js");
+  } else if (initialHash === "library" || initialHash.startsWith("library/")) {
+    void import("./learning-tools.css");
+    void import("./vault-route.css");
+    void import("./library.js");
+  }
   registerPolyglotWebMcp();
   createRoot(rootElement).render(
     <AppErrorBoundary label="root">

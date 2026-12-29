@@ -1413,6 +1413,7 @@ td:first-child {
 .settings-card {
   max-width: 650px;
 }
+.settings-card h2,
 .settings-card h3 {
   margin-top: 25px;
 }

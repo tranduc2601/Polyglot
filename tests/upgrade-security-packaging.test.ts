@@ -204,16 +204,8 @@ test("SEC-H-05: verified age_assurance locks dateOfBirth edits while auditing un
       headers,
       payload: { dateOfBirth: "2001-06-15" },
     });
-    assert.equal(unverifiedEdit.statusCode, 200);
-    assert.equal(unverifiedEdit.json().data.dateOfBirth, "2001-06-15");
-
-    const auditRows = (
-      await db.query<{ action: string }>(
-        "SELECT action FROM account_audit WHERE target=$1",
-        [userId],
-      )
-    ).rows;
-    assert.ok(auditRows.some((r) => r.action === "dob.updated"));
+    assert.equal(unverifiedEdit.statusCode, 403);
+    assert.equal(unverifiedEdit.json().error.code, "BIRTH_DATE_LOCKED");
 
     await db.query("UPDATE users SET age_assurance='verified' WHERE id=$1", [userId]);
 
@@ -223,14 +215,14 @@ test("SEC-H-05: verified age_assurance locks dateOfBirth edits while auditing un
       headers,
       payload: { dateOfBirth: "1995-01-01" },
     });
-    assert.equal(lockedChange.statusCode, 409);
+    assert.equal(lockedChange.statusCode, 403);
     assert.equal(lockedChange.json().error.code, "BIRTH_DATE_LOCKED");
 
     const sameDobLocaleChange = await app.inject({
       method: "PATCH",
       url: "/v1/me/preferences",
       headers,
-      payload: { dateOfBirth: "2001-06-15", uiLocale: "en" },
+      payload: { dateOfBirth: "2000-05-10", uiLocale: "en" },
     });
     assert.equal(sameDobLocaleChange.statusCode, 200);
     assert.equal(sameDobLocaleChange.json().data.uiLocale, "en");

@@ -5483,6 +5483,9 @@ html:root .unified-topbar .spatial-hud-controls :is(.header-icon-btn, .icon-sele
 }
 
 @media (max-width: 440px) {
+  .basic-floating-dock {
+    bottom: calc(8px + env(safe-area-inset-bottom)) !important;
+  }
   .basic-floating-dock .basic-floating-dock-pill .basic-dock-item {
     width: 36px !important;
     min-width: 36px !important;
@@ -6676,6 +6679,12 @@ html:root:root body .auth-panel-controls .theme-picker-cord-wrap > button.light-
   .ranking-focus-toolbar.ranking-preference-card {
     padding: 8px 10px !important;
     gap: 8px !important;
+  }
+
+  .mock-toolbar-search input {
+    font-size: 0.875rem !important;
+    text-overflow: ellipsis !important;
+    padding-inline: 10px !important;
   }
 
   .mock-toolbar-lang,

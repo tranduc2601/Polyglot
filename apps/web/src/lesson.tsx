@@ -3,9 +3,7 @@ import { requestExamFullscreen } from "./exam-fullscreen.js";
 import { ExamFullscreenNotice, useExamFullscreen } from "./exam-fullscreen-notice.js";
 import { useExamObservation } from "./use-exam-observation.js";
 import { ExamObservationSummary } from "./exam-observation-summary.js";
-import { ExamReviewPanel } from "./exam-review.js";
 import { installExamSession, flushExamEvents } from "./exam-session.js";
-import { OwnedAssessmentResultReview } from "./assessment-result.js";
 import { examFeedbackCopy } from "./exam-feedback-copy.js";
 import { readingParagraphs } from "./assessment-passage.js";
 import { DialogueLine, playDialogueSpeech } from "./dialogue-speech.js";
@@ -39,6 +37,15 @@ const AssessmentWorkspace = lazy(() =>
 const MorphemeInspectorModal = lazy(() =>
   import("./morpheme-inspector-modal.js").then((m) => ({ default: m.MorphemeInspectorModal })),
 );
+const ExamReviewPanel = lazy(() =>
+  import("./exam-review.js").then((m) => ({ default: m.ExamReviewPanel })),
+);
+const OwnedAssessmentResultReview = lazy(() =>
+  import("./assessment-result.js").then((m) => ({ default: m.OwnedAssessmentResultReview })),
+);
+const ChineseInput = lazy(() =>
+  import("./chinese-input.js").then((m) => ({ default: m.ChineseInput })),
+);
 import type {
   Course,
   Lesson,
@@ -50,12 +57,11 @@ import type {
 } from "../../../packages/contracts/index.js";
 import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
 import { readMinedCards, saveMinedCards } from "./click-to-mine.js";
-import { api, useData, getNotes, saveNote, deleteNote, type DisplayError } from "./api.js";
+import { api, ApiError, useData, getNotes, saveNote, deleteNote, type DisplayError } from "./api.js";
 import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Alert, Badge, ValidatedForm } from "./ui.js";
 import { AudioSample } from "./audio-sample.js";
-import { ChineseInput } from "./chinese-input.js";
 import { unitCopy } from "./unit-copy.js";
 import { LessonNavigation, focusLessonSection } from "./lesson-navigation.js";
 import type { AttemptFormProps } from "./assessment-workspace.js";
@@ -126,7 +132,7 @@ function DeferredLessonSection({
             observer.disconnect();
           }
         },
-        { rootMargin: "240px 0px", threshold: 0.01 },
+        { rootMargin: "40px 0px", threshold: 0.01 },
       );
       observer.observe(node);
       return () => observer.disconnect();
@@ -136,10 +142,10 @@ function DeferredLessonSection({
       cancelIdleCallback?: (id: number) => void;
     };
     if (typeof win.requestIdleCallback === "function") {
-      const idleId = win.requestIdleCallback(() => setMounted(true), { timeout: 1500 });
+      const idleId = win.requestIdleCallback(() => setMounted(true), { timeout: 2500 });
       return () => win.cancelIdleCallback?.(idleId);
     }
-    const timer = window.setTimeout(() => setMounted(true), 1200);
+    const timer = window.setTimeout(() => setMounted(true), 2200);
     return () => window.clearTimeout(timer);
   }, [mounted]);
 
@@ -158,6 +164,17 @@ function DeferredLessonSection({
   );
 }
 
+const missingLessonPaths = new Set<string>();
+
+function rememberMissingLessonPath(path: string) {
+  if (!path) return;
+  if (missingLessonPaths.size >= 64) {
+    const first = missingLessonPaths.values().next().value;
+    if (first) missingLessonPaths.delete(first);
+  }
+  missingLessonPaths.add(path);
+}
+
 export function LessonPage({
   lessonId,
   courseId,
@@ -173,9 +190,16 @@ export function LessonPage({
   const [guestPhonetics, setGuestPhonetics] = useState(true);
   const [guestExplain, setGuestExplain] = useState<Locale>(locale);
   const [scriptVariant] = useChineseScriptVariant();
+  const [retryLookupBump, setRetryLookupBump] = useState(0);
+  const prevAuthKeyRef = useRef<string>(isGuest ? "guest" : (user?.id ?? "anon"));
+  const currentAuthKey = isGuest ? "guest" : (user?.id ?? "anon");
+  if (prevAuthKeyRef.current !== currentAuthKey) {
+    prevAuthKeyRef.current = currentAuthKey;
+    missingLessonPaths.clear();
+  }
   const guestSampleCourseId =
     isGuest && lessonId ? resolveGuestSampleCourseForLesson(lessonId) : null;
-  const lessonPath =
+  const rawLessonPath =
     isGuest && guestSampleCourseId
       ? `/courses/${encodeURIComponent(guestSampleCourseId)}/sample-lesson`
       : isGuest
@@ -185,7 +209,30 @@ export function LessonPage({
           : courseId
             ? `/courses/${encodeURIComponent(courseId)}`
             : "";
-  const state = useData<Lesson>(lessonPath);
+  const lookupCacheKey = `${currentAuthKey}:${rawLessonPath}`;
+  const skippedKnownMissing = Boolean(rawLessonPath) && missingLessonPaths.has(lookupCacheKey);
+  const lessonPath = skippedKnownMissing ? "" : rawLessonPath;
+  const rawState = useData<Lesson>(lessonPath, retryLookupBump);
+  useEffect(() => {
+    if (
+      rawLessonPath &&
+      rawState.error instanceof ApiError &&
+      rawState.error.status === 404
+    ) {
+      rememberMissingLessonPath(lookupCacheKey);
+    }
+  }, [rawLessonPath, lookupCacheKey, rawState.error]);
+  const state = skippedKnownMissing
+    ? {
+        data: null,
+        error: new ApiError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học."),
+        loading: false,
+        onRetry: () => {
+          missingLessonPaths.delete(lookupCacheKey);
+          setRetryLookupBump((n) => n + 1);
+        },
+      }
+    : rawState;
   const enrolled = useData<Enrollment[]>(!isGuest && user ? "/enrollments" : "", revision);
   const courseDetail = useData<Course & { lessons?: LessonSummary[] }>(
     !courseId && state.data?.courseId ? `/courses/${encodeURIComponent(state.data.courseId)}` : "",
@@ -206,17 +253,22 @@ export function LessonPage({
   };
   useEffect(() => () => resolveLeaveConfirm(false), []);
   useEffect(() => {
-    if (isGuest || !user?.id || !lessonId) return;
+    if (isGuest || !user?.id || !lessonId || !state.data) return;
     const ac = new AbortController();
-    getNotes("lesson", lessonId, ac.signal)
-      .then((rows) => {
-        if (!ac.signal.aborted && rows[0]) {
-          setNoteText(rows[0].content);
-        }
-      })
-      .catch(() => {});
-    return () => ac.abort();
-  }, [user?.id, lessonId]);
+    const timer = window.setTimeout(() => {
+      getNotes("lesson", lessonId, ac.signal)
+        .then((rows) => {
+          if (!ac.signal.aborted && rows[0]) {
+            setNoteText(rows[0].content);
+          }
+        })
+        .catch(() => {});
+    }, 220);
+    return () => {
+      window.clearTimeout(timer);
+      ac.abort();
+    };
+  }, [user?.id, lessonId, isGuest, Boolean(state.data)]);
   const [attempt, setAttempt] = useState<Attempt | null>(null),
     [result, setResult] = useState<Grade | null>(null),
     [unaccepted, setUnaccepted] = useState(false),
@@ -430,7 +482,7 @@ export function LessonPage({
     }
   }
   useEffect(() => {
-    if (isGuest || (!courseId && !lessonId)) {
+    if (isGuest || (!courseId && !lessonId) || (!courseId && !state.data)) {
       setBusy(false);
       setRecovering(false);
       return;
@@ -471,7 +523,7 @@ export function LessonPage({
       controller.abort();
       placementRequest.current?.abort();
     };
-  }, [courseId, lessonId, isGuest]);
+  }, [courseId, lessonId, isGuest, Boolean(state.data)]);
   if (isGuest && !guestSampleCourseId) {
     return (
       <GuestAccountGate
@@ -1179,7 +1231,9 @@ export function LessonPage({
               {result.integrity && <p>{examFeedbackCopy(locale).switches}: <strong>{result.integrity.tabSwitchCount} / 3</strong></p>}
               <h2>{result.score}%</h2>
               {attempt?.mode !== "practice" && (
-                <ExamReviewPanel resourceId={result.attemptId} />
+                <Suspense fallback={null}>
+                  <ExamReviewPanel resourceId={result.attemptId} />
+                </Suspense>
               )}
               {attempt?.mode !== "practice" && (
                 <ExamObservationSummary
@@ -1203,7 +1257,11 @@ export function LessonPage({
               <p>
                 {result.correct} / {result.total}
               </p>
-              {attempt?.mode === "placement" && <OwnedAssessmentResultReview result={result} locale={locale} />}
+              {attempt?.mode === "placement" && (
+                <Suspense fallback={null}>
+                  <OwnedAssessmentResultReview result={result} locale={locale} />
+                </Suspense>
+              )}
               {attempt?.mode !== "placement" && !result.review?.length && (result.feedback ?? []).map((f) => (
                 <p key={f.questionId}>
                   <Badge>{t(f.correct ? "correct" : "incorrect")}</Badge>{" "}
@@ -1512,23 +1570,25 @@ function LessonAttemptForm({
               ))}
             </div>
           ) : (
-            <ChineseInput
-              enabled={(targetLanguage ?? attempt.language) === "zh"}
-              showHelp={attempt.mode === "practice"}
-              locale={locale}
-              aria-label={q.prompt}
-              autoComplete="off"
-              value={answers[q.id] ?? ""}
-              onCompositionStart={() => setComposing(true)}
-              onCompositionEnd={(e) => {
-                const value = e.currentTarget.value;
-                setComposing(false);
-                setAnswers((a) => ({ ...a, [q.id]: value }));
-              }}
-              onChange={(e) =>
-                setAnswers((a) => ({ ...a, [q.id]: e.target.value }))
-              }
-            />
+            <Suspense fallback={<input aria-label={q.prompt} value={answers[q.id] ?? ""} readOnly />}>
+              <ChineseInput
+                enabled={(targetLanguage ?? attempt.language) === "zh"}
+                showHelp={attempt.mode === "practice"}
+                locale={locale}
+                aria-label={q.prompt}
+                autoComplete="off"
+                value={answers[q.id] ?? ""}
+                onCompositionStart={() => setComposing(true)}
+                onCompositionEnd={(e) => {
+                  const value = e.currentTarget.value;
+                  setComposing(false);
+                  setAnswers((a) => ({ ...a, [q.id]: value }));
+                }}
+                onChange={(e) =>
+                  setAnswers((a) => ({ ...a, [q.id]: e.target.value }))
+                }
+              />
+            </Suspense>
           )}
         </fieldset>
       ))}

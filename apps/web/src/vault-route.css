@@ -1586,8 +1586,8 @@ html[data-presentation-mode="cinematic"] .smart-vault-container .vault-resource-
   display: none !important;
 }
 
-html[data-presentation-mode="cinematic"] .smart-vault-container .vault-resource-card :is(h3, .badge, .vault-format-tag, .vault-card-title),
-.smart-vault-container .vault-resource-card :is(h3, .badge, .vault-format-tag, .vault-card-title) {
+html[data-presentation-mode="cinematic"] .smart-vault-container .vault-resource-card :is(h2, h3, .badge, .vault-format-tag, .vault-card-title),
+.smart-vault-container .vault-resource-card :is(h2, h3, .badge, .vault-format-tag, .vault-card-title) {
   transform: none !important;
 }
 
@@ -1751,5 +1751,9 @@ html[data-presentation-mode="cinematic"] .smart-vault-container .vault-resource-
   .smart-vault-container .smart-vault-grid .vault-resource-card {
     padding: 14px 16px !important;
     gap: 10px !important;
+  }
+  .smart-vault-container .smart-vault-grid > .vault-resource-card:nth-child(n + 4) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 230px;
   }
 }

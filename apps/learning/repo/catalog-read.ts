@@ -9,7 +9,7 @@ import {
   type LessonSearchHit,
   type LessonSearchResponse,
 } from "../../../packages/contracts/multilingual-search.js";
-import { courses, publicLesson, type ContentLesson } from "../content.js";
+import { courses, publicLesson, vietnameseLessons, zeroStartLessons, type ContentLesson } from "../content.js";
 import { courseDescription } from "../course-description.js";
 import { effectiveRelease, releaseLessons } from "../curriculum-releases.js";
 import { courseAccessState, isZeroStartCourse, requireCourseAccess } from "../course-access.js";
@@ -190,15 +190,18 @@ export function createCatalogReadHandlers(deps: {
         throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy bài học mẫu công khai cho khóa học này.");
       }
       const release = await effectiveRelease(readClient, courseId, undefined);
-      if (!release) {
+      if (release) {
+        const units = await releaseLessons(readClient, release.id);
+        const first = units[0];
+        if (first) return publicLesson(first);
+      }
+      const fallback = [...zeroStartLessons, ...vietnameseLessons].find(
+        (lesson) => lesson.courseId === courseId,
+      );
+      if (!fallback) {
         throw new AppError(404, "COURSE_NOT_FOUND", "Không tìm thấy khóa học.");
       }
-      const units = await releaseLessons(readClient, release.id);
-      const first = units[0];
-      if (!first) {
-        throw new AppError(404, "LESSON_NOT_FOUND", "Không tìm thấy bài học.");
-      }
-      return publicLesson(first);
+      return publicLesson(fallback);
     },
     async searchLessons(
       input: { q?: string; language?: string; limit?: number },
