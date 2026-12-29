@@ -74,11 +74,19 @@ const STATIC_MIME_TYPES: Record<string, string> = {
   ".glb": "model/gltf-binary",
 };
 
-const IMMUTABLE_PREFIXES = ["/assets/", "/fonts/", "/textures/"];
+const IMMUTABLE_PREFIXES = [
+  "/assets/",
+  "/fonts/",
+  "/textures/",
+  "/pets/",
+  "/strokes/",
+];
 const NO_FALLBACK_PREFIXES = [
   "/assets/",
   "/fonts/",
   "/textures/",
+  "/pets/",
+  "/strokes/",
   "/audio/",
   "/audio-compressed/",
 ];
@@ -510,7 +518,8 @@ function installStaticWebHandler(
         reply.header("content-type", contentType);
         if (
           decodedPath === "/audio/manifest.json" ||
-          decodedPath === "/audio-compressed/audio-compressed-manifest.json"
+          decodedPath === "/audio-compressed/audio-compressed-manifest.json" ||
+          decodedPath === "/pets/models/manifest.json"
         ) {
           reply.header("cache-control", "no-cache");
         } else if (
