@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, Locale } from "../../../packages/contracts/index.js";
-import { findAudioSample, type AudioAsset } from "../../../packages/contracts/audio.js";
+import type { AudioAsset } from "../../../packages/contracts/audio.js";
 import {
   gradeDictationAttempt,
   segmentAlignmentIntoSentences,
@@ -11,8 +11,8 @@ import {
 import { createMinedCard, upsertMinedCard } from "../../../packages/contracts/sentence-mining.js";
 import { useApp } from "./context.js";
 import {
-  loadAudioCatalog,
-  loadCompressedAudioManifest,
+  lookupAudioSample,
+  lookupCompressedAudioVariant,
   readVerifiedAudioAsset,
   resolveAudioAsset,
   textDigest,
@@ -125,19 +125,20 @@ export function DictationStudio({
       }
       try {
         const clean = sourceText.normalize("NFC").trim();
-        const [digest, catalog, compressedManifest] = await Promise.all([
+        const [digest, match] = await Promise.all([
           textDigest(clean),
-          loadAudioCatalog(),
-          loadCompressedAudioManifest(),
+          lookupAudioSample(clean, audioLocale, ac.signal),
         ]);
         if (!active) return;
-        const match = findAudioSample(catalog, clean, audioLocale);
         if (!match) {
           setVerifiedAsset(null);
           setVerifiedUrl("");
           return;
         }
-        const resolved = await resolveAudioAsset(match, digest, ac.signal);
+        const [resolved, compressedManifest] = await Promise.all([
+          resolveAudioAsset(match, digest, ac.signal),
+          lookupCompressedAudioVariant(match.src, ac.signal),
+        ]);
         const verified = await readVerifiedAudioAsset(
           resolved,
           compressedManifest,

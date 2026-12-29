@@ -329,12 +329,29 @@
     max-width: none;
     padding: 12px;
   }
-  .cookie-consent-actions,
+  .cookie-consent-copy {
+    flex: 1 1 100%;
+  }
+  .cookie-consent-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+  .cookie-policy-link {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 4px 2px;
+  }
   .guest-banner-actions {
     width: 100%;
   }
   .cookie-accept-btn,
-  .cookie-pref-btn,
+  .cookie-pref-btn {
+    width: 100%;
+    min-width: 0;
+  }
   .guest-banner-cta,
   .guest-banner-login-btn {
     flex: 1 1 auto;

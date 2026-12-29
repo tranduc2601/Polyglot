@@ -9,11 +9,12 @@ import {
  */
 export function sanitizeNightCityLightsTexture(
   source: Texture,
+  maxWidth = 1024,
 ): CanvasTexture | null {
   const img = source.image as HTMLImageElement | HTMLCanvasElement | undefined;
   if (!img || typeof document === "undefined") return null;
-  const w = 1024;
-  const h = 512;
+  const w = Math.max(256, Math.min(1024, Math.round(maxWidth)));
+  const h = Math.max(128, Math.round(w / 2));
   const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;

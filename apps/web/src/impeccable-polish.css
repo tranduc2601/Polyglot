@@ -6058,7 +6058,7 @@ body:has(.vault-drawer-overlay) .workspace .global-assistant-dock .assistant-pan
 
 :root[data-presentation-mode="basic"] main#main-content {
   flex: 1 0 auto !important;
-  min-height: 0 !important;
+  min-height: 100dvh !important;
   padding-bottom: 36px !important;
 }
 

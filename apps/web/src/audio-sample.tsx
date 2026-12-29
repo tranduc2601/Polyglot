@@ -3,14 +3,13 @@ import type { Lesson } from "../../../packages/contracts/index.js";
 import {
   activeAudioToken,
   audioAlignment,
-  findAudioSample,
   type AudioAlignment,
   type AudioAsset,
 } from "../../../packages/contracts/audio.js";
 import { useApp } from "./context.js";
 import {
-  loadAudioCatalog,
-  loadCompressedAudioManifest,
+  lookupAudioSample,
+  lookupCompressedAudioVariant,
   readVerifiedAudioAsset,
   resolveAudioAsset,
   textDigest,
@@ -388,10 +387,12 @@ export function AudioSample({
     setFailed(false);
     setSeconds(0);
     if (reader.current) reader.current.scrollTop = 0;
-    void Promise.all([loadAudioCatalog(), textDigest(sourceText)])
-      .then(async ([data, digest]) => {
+    void Promise.all([
+      lookupAudioSample(sourceText, lesson.audioLocale, resolving.signal),
+      textDigest(sourceText),
+    ])
+      .then(async ([selected, digest]) => {
         if (!active) return;
-        const selected = findAudioSample(data, sourceText, lesson.audioLocale);
         const found = selected
           ? await resolveAudioAsset(selected, digest, resolving.signal)
           : null;
@@ -599,7 +600,10 @@ export function AudioSample({
     setBuffering(true);
     try {
       if (!prepared.current) {
-        const compressedManifest = await loadCompressedAudioManifest();
+        const compressedManifest = await lookupCompressedAudioVariant(
+          asset.src,
+          controller.signal,
+        );
         if (controller.signal.aborted) return;
         const verified = await readVerifiedAudioAsset(
           asset,

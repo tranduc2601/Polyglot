@@ -1,4 +1,4 @@
-import React, { Component, Suspense, lazy, type ReactNode } from "react";
+import React, { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import type { Locale } from "../../../packages/contracts/index.js";
 import type { SpatialWorldProps } from "./spatial-world.js";
 import type { SpatialLanguageHubProps } from "./spatial-language-hub.js";
@@ -81,6 +81,33 @@ export function SpatialWorld(props: SpatialWorldProps) {
 }
 
 export function CinematicScene(props: React.ComponentProps<typeof Scene>) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    let raf1: number | null = null;
+    let raf2: number | null = null;
+    let timerId: number | null = null;
+    raf1 = window.requestAnimationFrame(() => {
+      raf1 = null;
+      raf2 = window.requestAnimationFrame(() => {
+        raf2 = null;
+        const isNarrow = Math.min(window.innerWidth, window.innerHeight) <= 820;
+        const isHero = props.variant === "auth" || props.variant === "spatial-home";
+        const delayMs = isNarrow ? (isHero ? 1250 : 1550) : 160;
+        timerId = window.setTimeout(() => {
+          timerId = null;
+          if (!cancelled) setReady(true);
+        }, delayMs);
+      });
+    });
+    return () => {
+      cancelled = true;
+      if (raf1 !== null) window.cancelAnimationFrame(raf1);
+      if (raf2 !== null) window.cancelAnimationFrame(raf2);
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, []);
+  if (!ready) return null;
   return (
     <SceneBoundary>
       <Suspense fallback={null}>

@@ -704,26 +704,29 @@ function PetVitalChip() {
   const { t, locale, user, go, revision } = useApp();
   const petReq = useData<PetSnapshot>(user ? "/pet" : "", revision);
   const snapshot = petReq.data;
-  if (!snapshot) return null;
 
   return (
-    <button
-      type="button"
-      className="dashboard-pet-chip"
-      data-testid="dashboard-pet-chip"
-      onClick={() => go("pet")}
-    >
-      <PawPrint size={16} weight="duotone" />
-      <span>
-        {snapshot.adopted && snapshot.pet
-          ? `${snapshot.pet.petName} · ${snapshot.pet.hunger}% · ${snapshot.pet.bondXp} XP`
-          : locale === "vi"
-            ? "Nhận nuôi bạn đồng hành"
-            : locale === "zh"
-              ? "领养学习伙伴"
-              : t("pet")}
-      </span>
-    </button>
+    <div className="dashboard-pet-chip-slot">
+      {snapshot && (
+        <button
+          type="button"
+          className="dashboard-pet-chip"
+          data-testid="dashboard-pet-chip"
+          onClick={() => go("pet")}
+        >
+          <PawPrint size={16} weight="duotone" />
+          <span>
+            {snapshot.adopted && snapshot.pet
+              ? `${snapshot.pet.petName} · ${snapshot.pet.hunger}% · ${snapshot.pet.bondXp} XP`
+              : locale === "vi"
+                ? "Nhận nuôi bạn đồng hành"
+                : locale === "zh"
+                  ? "领养学习伙伴"
+                  : t("pet")}
+          </span>
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -787,10 +790,12 @@ export function Dashboard() {
       >
         <PetVitalChip />
       </PageHeader>
-      <LoadState {...state} />
-      <WayfindingDashboard />
       <DirectActionDeck state={state} catalog={catalog} />
+      <div className="dashboard-wayfinding-slot">
+        <WayfindingDashboard />
+      </div>
       <DailyStudyPlan hidePlacementRecs />
+      <LoadState {...state} />
       {state.data && (
         <details className="home-secondary-details" data-testid="home-stats-details">
           <summary className="home-details-summary">

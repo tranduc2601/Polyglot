@@ -182,6 +182,7 @@ function createCountryFocusQuaternion(lat: number, lng: number): Quaternion {
 
 export interface CinematicEarthOptions {
   onAssetsReady?: () => void;
+  mobile?: boolean;
 }
 
 export function createCinematicEarth(
@@ -271,6 +272,7 @@ export function createCinematicEarth(
     textures.push(texture);
     return null;
   };
+  const mobileDetail = Boolean(options?.mobile);
   const EARTH_RADIUS = 7.2;
   const earthMat = new MeshStandardMaterial({
     color: new Color(0x1d4e89),
@@ -281,14 +283,17 @@ export function createCinematicEarth(
     emissiveIntensity: isLightTheme() ? 0.06 : 0.62,
   });
   group.visible = true;
-  const earth = new Mesh(new SphereGeometry(EARTH_RADIUS, 72, 48), earthMat);
+  const earth = new Mesh(
+    new SphereGeometry(EARTH_RADIUS, mobileDetail ? 40 : 72, mobileDetail ? 28 : 48),
+    earthMat,
+  );
   group.add(earth);
   const cloudUniforms = {
     uMap: { value: null as Texture | null },
     uOpacity: { value: 0.44 },
   };
   const cloudLayer = new Mesh(
-    new SphereGeometry(7.26, 56, 36),
+    new SphereGeometry(7.26, mobileDetail ? 28 : 56, mobileDetail ? 20 : 36),
     new ShaderMaterial({
       uniforms: cloudUniforms,
       vertexShader: `
@@ -323,7 +328,19 @@ export function createCinematicEarth(
   );
   cloudLayer.visible = false;
   group.add(cloudLayer);
-  load(
+  const loadWithFallback = (
+    primaryName: string,
+    fallbackName: string,
+    color: boolean,
+    onReady: (tex: Texture) => void,
+    onFinalError?: () => void,
+  ) => {
+    load(primaryName, color, onReady, () => {
+      load(fallbackName, color, onReady, onFinalError);
+    });
+  };
+  loadWithFallback(
+    "earth-blue-marble.webp",
     "earth-blue-marble.jpg",
     true,
     (loaded) => {
@@ -339,11 +356,12 @@ export function createCinematicEarth(
       invalidate();
     },
   );
-  load("earth-topology.png", false, (loaded) => {
+  loadWithFallback("earth-topology.webp", "earth-topology.png", false, (loaded) => {
     earthMat.bumpMap = loaded;
     earthMat.needsUpdate = true;
   });
-  load(
+  loadWithFallback(
+    "earth-water.webp",
     "earth-water.png",
     false,
     (loaded) => {
@@ -359,21 +377,25 @@ export function createCinematicEarth(
       }
     },
   );
-  load("earth-night.jpg", true, (loaded) => {
-    const sanitized = sanitizeNightCityLightsTexture(loaded);
-    if (sanitized) {
-      textures.push(sanitized);
-      earthMat.emissiveMap = sanitized;
-      earthMat.emissiveIntensity = isLightTheme() ? 0.06 : 0.62;
-      earthMat.needsUpdate = true;
-    }
+  loadWithFallback("earth-night.webp", "earth-night.jpg", true, (loaded) => {
+    window.setTimeout(() => {
+      if (disposed) return;
+      const sanitized = sanitizeNightCityLightsTexture(loaded, mobileDetail ? 256 : 1024);
+      if (sanitized) {
+        textures.push(sanitized);
+        earthMat.emissiveMap = sanitized;
+        earthMat.emissiveIntensity = isLightTheme() ? 0.06 : 0.62;
+        earthMat.needsUpdate = true;
+        invalidate();
+      }
+    }, 0);
   });
-  load("earth-clouds.png", false, (loaded) => {
+  loadWithFallback("earth-clouds.webp", "earth-clouds.png", false, (loaded) => {
     cloudUniforms.uMap.value = loaded;
     cloudLayer.visible = true;
   });
   const atmosphere = new Mesh(
-    new SphereGeometry(7.42, 56, 36),
+    new SphereGeometry(7.42, mobileDetail ? 28 : 56, mobileDetail ? 20 : 36),
     new ShaderMaterial({
       uniforms: { rimColor: { value: new Color(0x38bdf8) } },
       vertexShader: `
@@ -402,7 +424,7 @@ export function createCinematicEarth(
   );
   group.add(atmosphere);
   const outerAtmosphere = new Mesh(
-    new SphereGeometry(7.68, 48, 32),
+    new SphereGeometry(7.68, mobileDetail ? 24 : 48, mobileDetail ? 16 : 32),
     new ShaderMaterial({
       uniforms: { rimColor: { value: new Color(0x60a5fa) } },
       vertexShader: `

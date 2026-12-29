@@ -29,6 +29,7 @@ export function StudyAssistant({
   locked: routeLocked = false,
   contextError,
   initialOpen = false,
+  onEnsureStyles,
 }: {
   scope: AssistantScope | null;
   explanation: Locale;
@@ -38,6 +39,7 @@ export function StudyAssistant({
   locked?: boolean;
   contextError?: DisplayError;
   initialOpen?: boolean;
+  onEnsureStyles?: () => void;
 }) {
   const chatLangId = useId();
   const chatQuestionId = useId();
@@ -80,6 +82,11 @@ export function StudyAssistant({
     setLoading(!publicMode);
     setOpen(true);
   };
+  useEffect(() => {
+    if (open || !publicMode) {
+      onEnsureStyles?.();
+    }
+  }, [open, publicMode, onEnsureStyles]);
   useEffect(() => {
     active.current = true;
     const reset = () => {

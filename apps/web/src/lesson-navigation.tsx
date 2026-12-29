@@ -10,7 +10,13 @@ export function focusLessonSection(target: HTMLElement | null) {
   target?.scrollIntoView({ block: "start", behavior: "instant" });
 }
 
-export function LessonNavigation({ lesson }: { lesson: Lesson }) {
+export function LessonNavigation({
+  lesson,
+  onRevealSection,
+}: {
+  lesson: Lesson;
+  onRevealSection?: (sectionId: string) => void;
+}) {
   const { locale, user } = useApp();
   const c = learnerCopy(locale),
     unit = unitCopy(locale);
@@ -83,6 +89,23 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
 
   const resumeLabel = entries.find(([id]) => id === savedSection)?.[1];
 
+  const jumpToSection = (sectionId: string) => {
+    onRevealSection?.(sectionId);
+    const scrollToTarget = () => {
+      const target = document.getElementById(sectionId);
+      const disclosure = target?.closest("details");
+      if (disclosure) disclosure.open = true;
+      focusLessonSection(target);
+    };
+    if (document.getElementById(sectionId)) {
+      scrollToTarget();
+    } else if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(() => requestAnimationFrame(scrollToTarget));
+    } else {
+      setTimeout(scrollToTarget, 0);
+    }
+  };
+
   return (
     <nav className="lesson-contents lesson-step-bar" aria-label={c.contents}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", flexWrap: "wrap" }}>
@@ -94,10 +117,7 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
             data-testid="lesson-resume-section"
             onClick={() => {
               setActiveId(savedSection);
-              const target = document.getElementById(savedSection);
-              const disclosure = target?.closest("details");
-              if (disclosure) disclosure.open = true;
-              focusLessonSection(target);
+              jumpToSection(savedSection);
               setSavedSection(null);
             }}
           >
@@ -117,10 +137,7 @@ export function LessonNavigation({ lesson }: { lesson: Lesson }) {
               try {
                 localStorage.setItem(storageKey, id);
               } catch {}
-              const target = document.getElementById(id),
-                disclosure = target?.closest("details");
-              if (disclosure) disclosure.open = true;
-              focusLessonSection(target);
+              jumpToSection(id);
             }}
           >
             {index + 1}. {label}

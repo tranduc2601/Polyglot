@@ -32,9 +32,9 @@ const KeyboardShortcutsModal = lazy(() =>
 );
 import { ToastViewport } from "./toast.js";
 const StudyAssistant = lazy(() =>
-  Promise.all([import("./learning-tools.css"), import("./lesson-assistant.js")]).then(
-    ([, m]) => ({ default: m.StudyAssistant }),
-  ),
+  import("./lesson-assistant.js").then((m) => ({
+    default: m.StudyAssistant,
+  })),
 );
 const GuidedTour = lazy(() =>
   import("./guided-tour.js").then((m) => ({ default: m.GuidedTour })),
@@ -725,6 +725,18 @@ export function NetworkStatusBanner({
   );
 }
 
+let initialSessionProbePromise: ReturnType<typeof fetchSession> | null =
+  typeof window !== "undefined" ? fetchSession() : null;
+
+function consumeInitialSessionProbe(signal: AbortSignal) {
+  if (initialSessionProbePromise) {
+    const pending = initialSessionProbePromise;
+    initialSessionProbePromise = null;
+    return pending;
+  }
+  return fetchSession(signal);
+}
+
 function App() {
   const [examMode, setExamModeState] = useState(false);
   const [examMeta, setExamMeta] = useState<{
@@ -744,7 +756,7 @@ function App() {
   const [studyFocus, setStudyFocus] = useState(false);
   const viewParam = new URLSearchParams(location.search).get("view");
   const basicRecovery = viewParam === "basic";
-  const cinematicRequested = viewParam === "cinematic" && detectWebGLSupport();
+  const cinematicRequested = viewParam === "cinematic";
   const [locale, setLocale] = useState<Locale>(() => {
     let saved: string | null = null;
     try {
@@ -965,6 +977,22 @@ function App() {
     setOnboardingMode(readOnboardingMode(user?.id ?? null));
     setCompletedZeroStartLessons(0);
   }, [user?.id, booting]);
+  useEffect(() => {
+    if (booting || !cinematicRequested || presentationMode !== "cinematic") return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+      if (!detectWebGLSupport()) {
+        setPresentationMode("basic");
+        paintPresentationMode("basic");
+        rememberPresentationMode(user?.id ?? null, "basic");
+      }
+    }, 1600);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [booting, cinematicRequested, presentationMode, user?.id]);
   useLayoutEffect(() => {
     if (booting) return;
     const media = matchMedia("(prefers-color-scheme: dark)"),
@@ -1108,8 +1136,8 @@ function App() {
     setBooting(true);
     setBootError("");
     reportLoadingProgress("app", repeat ? 0.6 : 0.18, "session", true);
-    fetchSession(controller.signal)
-      .then((session) => {
+    consumeInitialSessionProbe(controller.signal)
+      .then(async (session) => {
         if (controller.signal.aborted) return;
         if (session.authenticated && session.user) {
           const u = session.user;
@@ -1127,6 +1155,9 @@ function App() {
         account.current = null;
         setUser(null);
         purgeClientPrivacyStorage(null);
+        if (!LEGAL_PAGE_SET.has(page) && !isGuestRouteAllowed(page)) {
+          await import("./auth-experience.css").catch(() => {});
+        }
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -1564,8 +1595,11 @@ function App() {
     ],
   );
   useEffect(() => {
+    if (booting) return;
     if (!user) {
-      void import("./auth-experience.css");
+      if (!LEGAL_PAGE_SET.has(page) && !isGuestShellActive) {
+        void import("./auth-experience.css");
+      }
       return;
     }
     const id = setTimeout(() => {
@@ -1573,7 +1607,7 @@ function App() {
       void import("./daily-study-plan.js");
     }, 250);
     return () => clearTimeout(id);
-  }, [user?.id]);
+  }, [booting, user?.id, page, isGuestShellActive]);
 
   const handleSkipToMain = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -1787,7 +1821,13 @@ function App() {
             />
             {!user && (
               <Suspense fallback={null}>
-                <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+                <StudyAssistant
+                  scope={null}
+                  explanation={locale}
+                  locale={locale}
+                  publicMode
+                  onEnsureStyles={() => void import("./learning-tools.css")}
+                />
               </Suspense>
             )}
             <ToastViewport locale={locale} />
@@ -1918,7 +1958,13 @@ function App() {
           </main>
         </div>
         <Suspense fallback={null}>
-          <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+          <StudyAssistant
+            scope={null}
+            explanation={locale}
+            locale={locale}
+            publicMode
+            onEnsureStyles={() => void import("./learning-tools.css")}
+          />
         </Suspense>
         <ToastViewport locale={locale} />
         <CookieConsentBanner locale={locale} onNavigateLegal={() => go("cookies")} />
