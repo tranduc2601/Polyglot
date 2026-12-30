@@ -95,6 +95,364 @@ const NO_FALLBACK_PREFIXES = [
 const STATIC_COMPRESS_CACHE_MAX_ENTRIES = 64;
 const STATIC_COMPRESS_CACHE_MAX_BYTES = 16 * 1024 * 1024;
 const RESERVED_PREFIXES = ["/api", "/health", "/readyz", "/metrics"];
+const CANONICAL_SITE_ORIGIN = "https://polyglot.study";
+const ORIGIN_REWRITE_FILES = new Set([
+  "/robots.txt",
+  "/sitemap.xml",
+  "/llms.txt",
+  "/llms-full.txt",
+]);
+const LONG_LIVED_PUBLIC_FILES = new Set([
+  "/site.webmanifest",
+  "/manifest.webmanifest",
+  "/og-cover.png",
+  "/og-cover.svg",
+  "/apple-touch-icon.png",
+  "/favicon.ico",
+  "/favicon.svg",
+  "/favicon-32x32.png",
+  "/favicon-dark.png",
+  "/favicon-light.png",
+  "/icon-192.png",
+  "/icon-512.png",
+]);
+const LOCAL_ONLY_HOSTNAMES = new Set([
+  "localhost",
+  "127.0.0.1",
+  "::1",
+  "[::1]",
+  "0.0.0.0",
+]);
+
+interface PrebuiltStaticPayload {
+  contentType: string;
+  cacheControl: string;
+  raw: Buffer;
+  br: Buffer | null;
+  gzip: Buffer | null;
+}
+
+interface StaticGuideSpec {
+  path: string;
+  title: string;
+  description: string;
+  h1: string;
+  summary: string;
+  courseName: string;
+  courseLanguage: string | readonly string[];
+  educationalLevel: string;
+  rows: ReadonlyArray<readonly [string, string, string]>;
+  faqs: ReadonlyArray<readonly [string, string]>;
+}
+
+const STATIC_GUIDES: readonly StaticGuideSpec[] = [
+  {
+    path: "/guides/english-cefr",
+    title: "English CEFR A0–C2 Self-Study Guide — Polyglot",
+    description:
+      "Structured CEFR A0–C2 English guide covering IPA phonetics, Opus listening and shadowing, FSRS vocabulary retention, and timed IELTS, VSTEP, and Cambridge mocks.",
+    h1: "English Self-Study Guide (CEFR A0–C2)",
+    summary:
+      "Polyglot organizes English mastery from CEFR A0 phonics through C2 academic fluency using progressive lessons, IPA phonetics cues, compressed Opus listening clips, FSRS spaced repetition, and timed mock exams.",
+    courseName: "English Self-Study Track (CEFR A0–C2)",
+    courseLanguage: "en",
+    educationalLevel: "CEFR A0–C2",
+    rows: [
+      ["A0–A2 Foundation", "High-frequency grammar, everyday dialogues, IPA phoneme drills", "Opus audio shadowing, guided typing recall, diagnostic placement"],
+      ["B1–B2 Independent", "Workplace reading, structured listening, essay templates", "Timed VSTEP and Cambridge mocks, FSRS vocabulary decks"],
+      ["C1–C2 Mastery", "Academic discourse, nuanced syntax, contrastive phrasing", "Timed IELTS mock tests, Smart Topic Vault dossiers, Mistake Clinic"],
+    ],
+    faqs: [
+      [
+        "How does Polyglot calibrate English CEFR levels?",
+        "Learners take a four-skill diagnostic covering reading, typing, listening, and speaking evidence so the adaptive study plan assigns lessons matched to CEFR A0–C2 readiness.",
+      ],
+      [
+        "Which standardized English mock exams are included?",
+        "Polyglot offers server-timed IELTS, VSTEP, and Cambridge practice exams paired with a Mistake Clinic that replays missed questions in context.",
+      ],
+    ],
+  },
+  {
+    path: "/guides/chinese-hsk",
+    title: "Mandarin Chinese HSK 0–9 Self-Study Guide — Polyglot",
+    description:
+      "Structured HSK 0–9 Mandarin Chinese guide covering tones, Pinyin, Sino-Vietnamese cognates, Hanzi stroke order, Opus audio clips, and timed HSK practice exams.",
+    h1: "Mandarin Chinese Self-Study Guide (HSK 0–9)",
+    summary:
+      "Polyglot teaches Mandarin Chinese from HSK 0 tone awareness through HSK 9 advanced literacy with Pinyin pitch contours, Simplified and Traditional script awareness, Sino-Vietnamese cognates, and dedicated Hanzi stroke coaching.",
+    courseName: "Mandarin Chinese Self-Study Track (HSK 0–9)",
+    courseLanguage: "zh",
+    educationalLevel: "HSK 0–9",
+    rows: [
+      ["HSK 0–2 Foundation", "Four tones, Pinyin initials and finals, core radicals", "Stroke-by-stroke Hanzi canvas, Opus tone listening, Pinyin IME basics"],
+      ["HSK 3–6 Intermediate", "Compound grammar, Sino-Vietnamese cognates, multi-paragraph reading", "FSRS vocabulary arena, dictation studio, timed HSK mock exams"],
+      ["HSK 7–9 Advanced", "Formal register, idioms, technical and academic dossiers", "Smart Topic Vault trilingual dossiers, contrastive syntax review, Elo arena"],
+    ],
+    faqs: [
+      [
+        "Does Polyglot support both Simplified and Traditional Hanzi awareness?",
+        "Yes. Lessons highlight core Simplified forms alongside Traditional script awareness and Sino-Vietnamese cognate roots for Vietnamese and English learners.",
+      ],
+      [
+        "How are Mandarin tones practiced on Polyglot?",
+        "Learners pair pitch-contour visualizers and sagittal vocal-tract cues with native-speed Opus audio clips for shadowing and dictation.",
+      ],
+    ],
+  },
+  {
+    path: "/guides/hanzi-writing",
+    title: "Hanzi Stroke-Order Handwriting & Pinyin IME Guide — Polyglot",
+    description:
+      "Learn how Polyglot separates interactive Hanzi stroke-order handwriting on SVG canvases from Pinyin system IME typing drills for accurate Chinese literacy.",
+    h1: "Hanzi Stroke-Order Handwriting & Pinyin IME Guide",
+    summary:
+      "Polyglot keeps Chinese handwriting and typing as separate, complementary skill tracks so learners build authentic character-stroke memory without losing real-world keyboard fluency.",
+    courseName: "Hanzi Stroke-Order & Pinyin IME Studio",
+    courseLanguage: ["zh", "en", "vi"],
+    educationalLevel: "HSK 0–9",
+    rows: [
+      ["Stroke-Order Canvas", "Interactive SVG stroke validation for direction, order, and radical structure", "Touch, stylus, or mouse input with guided outlines and blind recall"],
+      ["System IME Typing", "Committed Pinyin-to-Hanzi selection using native desktop or mobile IMEs", "Separates phonetic retrieval speed from manual penmanship"],
+      ["Retention Loop", "Missed characters automatically schedule into Mistake Clinic and FSRS queues", "Reinforces recognition, pronunciation, typing, and handwriting together"],
+    ],
+    faqs: [
+      [
+        "Why does Polyglot separate typing and handwriting?",
+        "Typing measures Pinyin-to-character recognition speed via system IME, whereas handwriting verifies exact stroke sequence and spatial structure on canvas.",
+      ],
+      [
+        "Can I practice Hanzi writing on both mobile touchscreens and desktop?",
+        "Yes. The interactive stroke canvas supports touch, stylus, and mouse input down to 320px mobile viewports.",
+      ],
+    ],
+  },
+  {
+    path: "/guides/methodology",
+    title: "FSRS Spaced Repetition, 6,103 Opus Audio & Trilingual Methodology — Polyglot",
+    description:
+      "Technical overview of Polyglot pedagogy: independent vi/en/zh layers, FSRS spaced repetition, 6,103 Opus audio clips, Mistake Clinic, and privacy-first Elo rankings.",
+    h1: "Polyglot Learning Methodology: FSRS, 6,103 Opus Audio & Trilingual Parity",
+    summary:
+      "Updated December 30, 2026. Polyglot combines independent Vietnamese, English, and Chinese language layers with FSRS spaced repetition, 6,103 compressed Opus audio clips, Mistake Clinic remediation, and privacy-preserving Elo rankings.",
+    courseName: "Trilingual Contrastive & Spaced-Repetition Methodology",
+    courseLanguage: ["vi", "en", "zh"],
+    educationalLevel: "CEFR A0–C2 & HSK 0–9",
+    rows: [
+      ["Language Independence", "UI locale (vi/en/zh), explanation language, and target course stay decoupled", "Study Mandarin with Vietnamese or English explanations without changing UI"],
+      ["Audio Corpus", "6,103 compressed Opus audio clips served with long-lived edge caching", "Powers listening, dictation, and shadowing drills at zero external API cost"],
+      ["Memory & Arena", "FSRS spaced repetition, Mistake Clinic, and language-partitioned Elo matchmaking", "Strict opt-in public rankings with anonymous aliases by default"],
+    ],
+    faqs: [
+      [
+        "How many audio clips are included in the Polyglot corpus?",
+        "Polyglot ships 6,103 compressed Opus audio clips spanning English and Mandarin listening, dictation, and shadowing prompts.",
+      ],
+      [
+        "How does Polyglot protect learner privacy on leaderboards?",
+        "Public standings are strictly opt-in and default to server-generated anonymous aliases while anti-farm decay keeps Elo matchmaking fair.",
+      ],
+    ],
+  },
+];
+
+export function resolvePublicWebOrigin(
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  const raw = env.WEB_ORIGIN?.trim();
+  if (!raw) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "https:") return null;
+  if (parsed.username || parsed.password) return null;
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    LOCAL_ONLY_HOSTNAMES.has(host) ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return null;
+  }
+  return parsed.origin;
+}
+
+function prebuildCompressedPayload(
+  raw: Buffer,
+  contentType: string,
+  cacheControl: string,
+): PrebuiltStaticPayload {
+  const brCandidate = brotliCompressSync(raw, STATIC_BROTLI_OPTS);
+  const gzipCandidate = gzipSync(raw, STATIC_GZIP_OPTS);
+  return {
+    contentType,
+    cacheControl,
+    raw,
+    br: brCandidate.byteLength < raw.byteLength ? brCandidate : null,
+    gzip: gzipCandidate.byteLength < raw.byteLength ? gzipCandidate : null,
+  };
+}
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function renderStaticGuideHtml(spec: StaticGuideSpec, siteOrigin: string): string {
+  const canonicalUrl = `${siteOrigin}${spec.path}`;
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": ["Organization", "EducationalOrganization"],
+        "@id": `${siteOrigin}/#organization`,
+        name: "Polyglot",
+        alternateName: "Polyglot — Học Tiếng Anh & Tiếng Trung",
+        url: `${siteOrigin}/`,
+        sameAs: ["https://github.com/tranduc2601/Polyglot"],
+      },
+      {
+        "@type": "Course",
+        "@id": `${canonicalUrl}#course`,
+        name: spec.courseName,
+        description: spec.description,
+        url: canonicalUrl,
+        inLanguage: spec.courseLanguage,
+        educationalLevel: spec.educationalLevel,
+        dateModified: "2026-12-30",
+        provider: { "@id": `${siteOrigin}/#organization` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": `${canonicalUrl}#breadcrumb`,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Polyglot Home", item: `${siteOrigin}/` },
+          { "@type": "ListItem", position: 2, name: spec.h1, item: canonicalUrl },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        "@id": `${canonicalUrl}#faq`,
+        mainEntity: spec.faqs.map(([q, a]) => ({
+          "@type": "Question",
+          name: q,
+          acceptedAnswer: { "@type": "Answer", text: a },
+        })),
+      },
+    ],
+  }).replaceAll("<", "\\u003c");
+
+  const tableRows = spec.rows
+    .map(
+      ([col1, col2, col3]) =>
+        `<tr><td>${escapeHtmlText(col1)}</td><td>${escapeHtmlText(col2)}</td><td>${escapeHtmlText(col3)}</td></tr>`,
+    )
+    .join("");
+  const faqItems = spec.faqs
+    .map(
+      ([q, a]) =>
+        `<h3>${escapeHtmlText(q)}</h3><p>${escapeHtmlText(a)}</p>`,
+    )
+    .join("");
+  const siblingLinks = STATIC_GUIDES.map(
+    (g) =>
+      `<li><a href="${g.path}">${escapeHtmlText(g.h1)}</a></li>`,
+  ).join("");
+
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>${escapeHtmlText(spec.title)}</title>
+    <meta name="description" content="${escapeHtmlText(spec.description)}" />
+    <meta name="robots" content="index, follow" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="canonical" href="${canonicalUrl}" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Polyglot" />
+    <meta property="og:title" content="${escapeHtmlText(spec.title)}" />
+    <meta property="og:description" content="${escapeHtmlText(spec.description)}" />
+    <meta property="og:url" content="${canonicalUrl}" />
+    <meta property="og:image" content="${siteOrigin}/og-cover.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${escapeHtmlText(spec.title)}" />
+    <meta name="twitter:description" content="${escapeHtmlText(spec.description)}" />
+    <meta name="twitter:image" content="${siteOrigin}/og-cover.png" />
+    <script type="application/ld+json">${jsonLd}</script>
+    <style>
+      :root { color-scheme: light dark; --bg: #f4f7fb; --fg: #0f172a; --muted: #475569; --card: #ffffff; --border: #cbd5e1; --accent: #e11d48; }
+      @media (prefers-color-scheme: dark) { :root { --bg: #050811; --fg: #f8fafc; --muted: #94a3b8; --card: #0b1222; --border: #1e293b; --accent: #fb7185; } }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--fg); line-height: 1.65; }
+      main { max-width: 860px; margin: 0 auto; padding: 28px 18px 56px; }
+      nav.top { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 24px; font-size: 0.95rem; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      h1 { font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.25; margin: 0 0 12px; }
+      h2 { font-size: 1.25rem; margin: 28px 0 12px; }
+      h3 { font-size: 1.02rem; margin: 18px 0 6px; }
+      p { margin: 0 0 12px; color: var(--muted); }
+      .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 14px; margin: 16px 0; }
+      table { width: 100%; border-collapse: collapse; min-width: 280px; font-size: 0.94rem; }
+      th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+      th { color: var(--fg); font-weight: 700; }
+      tr:last-child td { border-bottom: 0; }
+      ul.links { display: grid; gap: 8px; padding-left: 20px; }
+      .cta { display: inline-flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+      .cta a { padding: 10px 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav class="top" aria-label="Breadcrumb">
+        <a href="/">Polyglot Home</a>
+        <a href="/#courses">Courses</a>
+        <a href="/#library">Smart Topic Vault</a>
+      </nav>
+      <article>
+        <h1>${escapeHtmlText(spec.h1)}</h1>
+        <p>${escapeHtmlText(spec.summary)}</p>
+        <p>Updated <time datetime="2026-12-30">December 30, 2026</time>.</p>
+        <h2>Structured Progression Overview</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Stage / Layer</th>
+                <th scope="col">Core Focus</th>
+                <th scope="col">Tools &amp; Verification</th>
+              </tr>
+            </thead>
+            <tbody>${tableRows}</tbody>
+          </table>
+        </div>
+        <h2>Frequently Asked Questions</h2>
+        ${faqItems}
+        <div class="cta">
+          <a href="/#courses">Open Courses Workspace</a>
+          <a href="/#library">Explore Smart Topic Vault</a>
+          <a href="/">Launch Polyglot App</a>
+        </div>
+      </article>
+      <section>
+        <h2>All Polyglot Study Guides</h2>
+        <ul class="links">${siblingLinks}</ul>
+      </section>
+    </main>
+  </body>
+</html>`;
+}
 const STATIC_COMPRESSIBLE_CTYPE_RE =
   /json|text\/(?:plain|html|css|xml)|javascript|svg\+xml|application\/xml/i;
 const STATIC_BR_RE = /\bbr\b/;
@@ -228,13 +586,55 @@ function installStaticWebHandler(
   const indexPath = join(webRoot, "index.html");
   if (!existsSync(indexPath)) return false;
   const realWebRoot = realpathSync(webRoot);
-  const indexBuffer = readFileSync(indexPath);
+  const publicOrigin = resolvePublicWebOrigin(env);
+  const effectiveOrigin = publicOrigin ?? CANONICAL_SITE_ORIGIN;
+  const rewriteOriginText = (text: string): string =>
+    publicOrigin && publicOrigin !== CANONICAL_SITE_ORIGIN
+      ? text.replaceAll(CANONICAL_SITE_ORIGIN, publicOrigin)
+      : text;
+  const indexBuffer = Buffer.from(
+    rewriteOriginText(readFileSync(indexPath, "utf8")),
+    "utf8",
+  );
   const indexBrCandidate = brotliCompressSync(indexBuffer, STATIC_BROTLI_OPTS);
   const indexGzipCandidate = gzipSync(indexBuffer, STATIC_GZIP_OPTS);
   const indexBr =
     indexBrCandidate.byteLength < indexBuffer.byteLength ? indexBrCandidate : null;
   const indexGzip =
     indexGzipCandidate.byteLength < indexBuffer.byteLength ? indexGzipCandidate : null;
+  const staticGuidePayloads = new Map<string, PrebuiltStaticPayload>();
+  for (const guide of STATIC_GUIDES) {
+    const htmlBuf = Buffer.from(renderStaticGuideHtml(guide, effectiveOrigin), "utf8");
+    staticGuidePayloads.set(
+      guide.path,
+      prebuildCompressedPayload(
+        htmlBuf,
+        "text/html; charset=utf-8",
+        "public, max-age=3600, stale-while-revalidate=86400",
+      ),
+    );
+  }
+  const rewrittenDiscoveryPayloads = new Map<string, PrebuiltStaticPayload>();
+  if (publicOrigin && publicOrigin !== CANONICAL_SITE_ORIGIN) {
+    for (const fileRoute of ORIGIN_REWRITE_FILES) {
+      const diskPath = join(realWebRoot, fileRoute.slice(1));
+      if (!existsSync(diskPath)) continue;
+      const ext = extname(diskPath).toLowerCase();
+      const contentType = STATIC_MIME_TYPES[ext] ?? "text/plain; charset=utf-8";
+      const rewrittenBuf = Buffer.from(
+        rewriteOriginText(readFileSync(diskPath, "utf8")),
+        "utf8",
+      );
+      rewrittenDiscoveryPayloads.set(
+        fileRoute,
+        prebuildCompressedPayload(
+          rewrittenBuf,
+          contentType,
+          "public, max-age=3600, stale-while-revalidate=86400",
+        ),
+      );
+    }
+  }
   const rawAudioDir = env.POLYGLOT_AUDIO_DIR?.trim() || resolve("apps/web/public/audio");
   const rawCompressedAudioDir =
     env.POLYGLOT_COMPRESSED_AUDIO_DIR?.trim() || resolve("apps/web/public/audio-compressed");
@@ -440,8 +840,39 @@ function installStaticWebHandler(
       return reply.status(200).send(body);
     };
 
+    const sendPrebuilt = (payload: PrebuiltStaticPayload) => {
+      reply.header("content-type", payload.contentType);
+      reply.header("cache-control", payload.cacheControl);
+      appendVaryAcceptEncoding(reply);
+      const encoding = pickStaticEncoding(request.headers["accept-encoding"]);
+      const body =
+        encoding === "br" && payload.br
+          ? payload.br
+          : encoding === "gzip" && payload.gzip
+            ? payload.gzip
+            : payload.raw;
+      if (body === payload.br) {
+        reply.header("content-encoding", "br");
+      } else if (body === payload.gzip) {
+        reply.header("content-encoding", "gzip");
+      }
+      reply.header("content-length", String(body.byteLength));
+      if (request.method === "HEAD") return reply.status(200).send();
+      return reply.status(200).send(body);
+    };
+
     if (decodedPath === "/" || decodedPath === "/index.html") {
       return sendIndex();
+    }
+
+    const guidePayload = staticGuidePayloads.get(decodedPath);
+    if (guidePayload) {
+      return sendPrebuilt(guidePayload);
+    }
+
+    const rewrittenPayload = rewrittenDiscoveryPayloads.get(decodedPath);
+    if (rewrittenPayload) {
+      return sendPrebuilt(rewrittenPayload);
     }
 
     if (decodedPath === "/audio/lookup") {
@@ -534,6 +965,13 @@ function installStaticWebHandler(
         } else if (decodedPath === "/sw.js") {
           reply.header("cache-control", "no-cache, must-revalidate");
           reply.header("cdn-cache-control", "no-store");
+        } else if (
+          LONG_LIVED_PUBLIC_FILES.has(decodedPath) ||
+          decodedPath.startsWith("/favicons/")
+        ) {
+          reply.header("cache-control", "public, max-age=604800, stale-while-revalidate=86400");
+        } else if (ORIGIN_REWRITE_FILES.has(decodedPath)) {
+          reply.header("cache-control", "public, max-age=3600, stale-while-revalidate=86400");
         } else {
           reply.header("cache-control", "public, max-age=3600");
         }

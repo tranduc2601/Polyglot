@@ -3288,26 +3288,18 @@ main#main-content:focus:not(:focus-visible) {
   }
 }
 
-/* Native Orbital Glass Spinner & Oklab Shimmer Skeleton Loaders */
-@property --loader-angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
 @keyframes loaderSpin {
   to {
-    --loader-angle: 360deg;
     transform: rotate(360deg);
   }
 }
 
 @keyframes skeletonShimmer {
   from {
-    background-position-x: 150%;
+    transform: translateX(-100%);
   }
   to {
-    background-position-x: -50%;
+    transform: translateX(100%);
   }
 }
 
@@ -3356,7 +3348,7 @@ progress.loading-spinner {
   border: 3px solid transparent;
   background:
     padding-box linear-gradient(transparent 0 0),
-    border-box conic-gradient(from var(--loader-angle), transparent 18%, var(--accent) 72%, var(--focus) 100%);
+    border-box conic-gradient(from 0deg, transparent 18%, var(--accent) 72%, var(--focus) 100%);
   background-clip: padding-box, border-area;
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
   mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
@@ -3405,14 +3397,22 @@ progress.loading-spinner::-moz-progress-bar {
 @media (prefers-reduced-motion: no-preference) {
   .app-loader-skeleton-card,
   .load-state-skeleton .skeleton-line {
+    position: relative;
+    overflow: hidden;
+  }
+  .app-loader-skeleton-card::after,
+  .load-state-skeleton .skeleton-line::after {
+    content: "";
+    position: absolute;
+    inset: 0;
     background: linear-gradient(
       90deg,
-      var(--sk-base) 0%,
-      var(--sk-hi) 42%,
-      var(--sk-base) 84%
+      transparent 0%,
+      var(--sk-hi) 50%,
+      transparent 100%
     );
-    background-size: 200% 100%;
     animation: skeletonShimmer 1.6s linear infinite;
+    pointer-events: none;
   }
 }
 
@@ -3424,7 +3424,7 @@ progress.loading-spinner::-moz-progress-bar {
 
 @media (forced-colors: active) {
   progress.loading-spinner {
-    background: conic-gradient(from var(--loader-angle), transparent 22%, CanvasText 100%);
+    background: conic-gradient(from 0deg, transparent 22%, CanvasText 100%);
     -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
     mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
   }
