@@ -15,7 +15,7 @@ import { translator } from "../apps/web/src/i18n.js";
 
 const WEB_SRC = join(process.cwd(), "apps", "web", "src");
 
-test("R3-01: SpatialDock keeps is-subroute class on sub-routes and renders all 5 primary tabs + Menu consistently with home", async () => {
+test("R3-01: SpatialDock keeps is-subroute class on sub-routes and renders all 4 primary tabs + Practice More consistently with home", async () => {
   const dockModulePath = "../apps/web/src/spatial-dock.js";
   const { SpatialDock } = (await import(dockModulePath)) as {
     SpatialDock: React.ComponentType<any>;
@@ -30,7 +30,7 @@ test("R3-01: SpatialDock keeps is-subroute class on sub-routes and renders all 5
   );
   assert.equal(homeHtml.includes("is-subroute"), false);
   const homePillSection = homeHtml.slice(homeHtml.indexOf('class="spatial-control-pill"'));
-  for (const label of ["Overview", "Courses", "Companion", "Workshop", "Library", "Menu"]) {
+  for (const label of ["Overview", "Courses", "Grammar", "Review", "Practice More"]) {
     assert.ok(homePillSection.includes(label), `Missing home dock label: ${label}`);
   }
   assert.ok(homePillSection.includes("spatial-dock-divider"));
@@ -45,7 +45,7 @@ test("R3-01: SpatialDock keeps is-subroute class on sub-routes and renders all 5
   );
   assert.ok(subRouteHtml.includes("is-subroute"));
   const subPillSection = subRouteHtml.slice(subRouteHtml.indexOf('class="spatial-control-pill"'));
-  for (const label of ["Overview", "Courses", "Companion", "Workshop", "Library", "Menu"]) {
+  for (const label of ["Overview", "Courses", "Grammar", "Review", "Practice More"]) {
     assert.ok(subPillSection.includes(label), `Missing sub-route dock label: ${label}`);
   }
   assert.ok(subPillSection.includes("spatial-dock-divider"));
