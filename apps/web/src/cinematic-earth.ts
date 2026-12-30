@@ -618,6 +618,7 @@ export function createCinematicEarth(
   let focusCountry: EarthBeaconCountry = "en";
   let hoveredCountry: EarthBeaconCountry | null = null;
   let autoRotate = true;
+  let focusHoldRemaining = 0;
   let authMode: CinematicAuthMode = "";
   let authInputFocused = false;
   let authAngularImpulse = 0;
@@ -637,12 +638,13 @@ export function createCinematicEarth(
       targetTiltX = 0;
     }
     if (isSpatialHome) {
-      autoRotate = false;
       const def = EARTH_BEACON_COUNTRIES[focusCountry];
       targetQuaternion.copy(createCountryFocusQuaternion(def.lat, def.lng));
+      focusHoldRemaining = 0.65;
     } else {
-      autoRotate = true;
+      focusHoldRemaining = 0;
     }
+    autoRotate = true;
   };
 
   const applyFraming = (aspect: number, variant: CinematicEarthVariant, immediate = false) => {
@@ -673,10 +675,14 @@ export function createCinematicEarth(
       applyFraming(lastAspect, variant, false);
       invalidate();
     },
-    setFocusCountry(country: EarthBeaconCountry, holdStill = true) {
+    setFocusCountry(country: EarthBeaconCountry, holdStill = false) {
       focusCountry = country;
       if (activeVariant === "spatial-home") {
-        if (holdStill) autoRotate = false;
+        if (holdStill) {
+          autoRotate = false;
+        } else {
+          focusHoldRemaining = 0.65;
+        }
         const def = EARTH_BEACON_COUNTRIES[country];
         targetQuaternion.copy(createCountryFocusQuaternion(def.lat, def.lng));
       }
@@ -791,8 +797,13 @@ export function createCinematicEarth(
       const tiltLerp = reducedMotion ? 1 : 1 - Math.exp(-4.6 * safeDelta);
       currentTiltX += (desiredTilt - currentTiltX) * tiltLerp;
 
-      if (autoRotate && !reducedMotion) {
-        const baseSpin = 0.12 * (1 - 0.58 * calmFactor);
+      if (focusHoldRemaining > 0) {
+        focusHoldRemaining = reducedMotion ? 0 : Math.max(0, focusHoldRemaining - safeDelta);
+      }
+
+      if (autoRotate && !reducedMotion && focusHoldRemaining <= 0) {
+        const baseSpin =
+          (activeVariant === "spatial-home" ? 0.055 : 0.12) * (1 - 0.58 * calmFactor);
         const angularVel = baseSpin + (activeVariant === "auth" ? authAngularImpulse : 0);
         SCRATCH_QY.setFromAxisAngle(AXIS_Y, angularVel * safeDelta);
         targetQuaternion.premultiply(SCRATCH_QY).normalize();
@@ -810,7 +821,9 @@ export function createCinematicEarth(
         SCRATCH_QX.setFromAxisAngle(AXIS_X, currentTiltX);
         group.quaternion.premultiply(SCRATCH_QX);
       }
-      cloudLayer.rotation.y = elapsed * 0.045;
+      if (!reducedMotion) {
+        cloudLayer.rotation.y += safeDelta * 0.045;
+      }
 
       const isSpatialHome = activeVariant === "spatial-home";
       for (const [code, line] of Object.entries(highlightBorders) as Array<

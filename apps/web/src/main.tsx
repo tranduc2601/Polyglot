@@ -966,13 +966,17 @@ function App() {
     paintThemePreset(nextPreset);
     rememberThemePreset(user?.id ?? null, nextPreset);
 
-    const nextPresentation = basicRecovery
+    const desiredPresentation = basicRecovery
       ? "basic"
       : cinematicRequested
         ? "cinematic"
         : user && isPresentationMode(user.presentationMode)
           ? user.presentationMode
           : readPresentationMode(user?.id ?? null);
+    const nextPresentation: PresentationMode =
+      desiredPresentation === "cinematic" && !detectWebGLSupport()
+        ? "basic"
+        : desiredPresentation;
     setPresentationMode(nextPresentation);
     paintPresentationMode(nextPresentation);
     rememberPresentationMode(user?.id ?? null, nextPresentation);
@@ -980,22 +984,6 @@ function App() {
     setOnboardingMode(readOnboardingMode(user?.id ?? null));
     setCompletedZeroStartLessons(0);
   }, [user?.id, booting]);
-  useEffect(() => {
-    if (booting || !cinematicRequested || presentationMode !== "cinematic") return;
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      if (cancelled) return;
-      if (!detectWebGLSupport()) {
-        setPresentationMode("basic");
-        paintPresentationMode("basic");
-        rememberPresentationMode(user?.id ?? null, "basic");
-      }
-    }, 1600);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [booting, cinematicRequested, presentationMode, user?.id]);
   useLayoutEffect(() => {
     if (booting) return;
     const media = matchMedia("(prefers-color-scheme: dark)"),
@@ -1144,19 +1132,69 @@ function App() {
     setBooting(true);
     setBootError("");
     reportLoadingProgress("app", repeat ? 0.6 : 0.18, "session", true);
+    const initialCinematicIntent =
+      !basicRecovery &&
+      (cinematicRequested || readActivePresentationMode() === "cinematic");
+    const earlyPreloadTasks: Promise<unknown>[] = [];
+    if (initialCinematicIntent && detectWebGLSupport()) {
+      void import("./cinematic-scene.js").catch(() => {});
+      earlyPreloadTasks.push(
+        import("./cinematic-runtime.js")
+          .then((mod) => {
+            loadedCinematicRuntime = mod;
+          })
+          .catch(() => {}),
+      );
+    }
     consumeInitialSessionProbe(controller.signal)
       .then(async (session) => {
         if (controller.signal.aborted) return;
-        if (session.authenticated && session.user) {
-          const u = session.user;
-          reportLoadingProgress("app", 0.72, "hydrate", true);
-          account.current = u;
-          setUser(u);
-          setLocale(
-            ["vi", "en", "zh"].includes(u.uiLocale)
-              ? (u.uiLocale as Locale)
-              : "en",
+        const resolvedUser = session.authenticated && session.user ? session.user : null;
+        const resolvedLocale: Locale =
+          resolvedUser && ["vi", "en", "zh"].includes(resolvedUser.uiLocale)
+            ? (resolvedUser.uiLocale as Locale)
+            : locale;
+        const desiredPresentation: PresentationMode = basicRecovery
+          ? "basic"
+          : cinematicRequested
+            ? "cinematic"
+            : resolvedUser && isPresentationMode(resolvedUser.presentationMode)
+              ? resolvedUser.presentationMode
+              : readPresentationMode(resolvedUser?.id ?? null);
+        let settledPresentation: PresentationMode = desiredPresentation;
+        if (desiredPresentation === "cinematic" && !detectWebGLSupport()) {
+          settledPresentation = "basic";
+          setRecoveryNotice({
+            type: "warning",
+            text:
+              resolvedLocale === "vi"
+                ? "Trình duyệt hoặc thiết bị chưa hỗ trợ WebGL/3D. Hệ thống tự động duy trì chế độ Cơ bản (Basic)."
+                : resolvedLocale === "zh"
+                  ? "当前环境未检测到 WebGL/3D 硬件加速支持。已自动保留基础模式 (Basic)。"
+                  : "WebGL/3D hardware acceleration is not supported. Retaining Basic mode.",
+          });
+        }
+        paintPresentationMode(settledPresentation);
+        setPresentationMode(settledPresentation);
+        rememberPresentationMode(resolvedUser?.id ?? null, settledPresentation);
+
+        const preloadTasks: Promise<unknown>[] = [...earlyPreloadTasks];
+        if (settledPresentation === "cinematic" && !loadedCinematicRuntime) {
+          void import("./cinematic-scene.js").catch(() => {});
+          preloadTasks.push(
+            import("./cinematic-runtime.js")
+              .then((mod) => {
+                loadedCinematicRuntime = mod;
+              })
+              .catch(() => {}),
           );
+        }
+        if (resolvedUser) {
+          reportLoadingProgress("app", 0.72, "hydrate", true);
+          account.current = resolvedUser;
+          setUser(resolvedUser);
+          setLocale(resolvedLocale);
+          if (preloadTasks.length > 0) await Promise.all(preloadTasks);
           return;
         }
         reportLoadingProgress("app", 0.75, "hydrate", true);
@@ -1164,8 +1202,9 @@ function App() {
         setUser(null);
         purgeClientPrivacyStorage(null);
         if (!LEGAL_PAGE_SET.has(page) && !isGuestRouteAllowed(page)) {
-          await import("./auth-experience.css").catch(() => {});
+          preloadTasks.push(import("./auth-experience.css").catch(() => {}));
         }
+        if (preloadTasks.length > 0) await Promise.all(preloadTasks);
       })
       .catch((err) => {
         if (controller.signal.aborted) return;

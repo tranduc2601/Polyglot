@@ -6289,8 +6289,8 @@ html:root:root body .auth-panel-controls .theme-picker-cord-wrap > button.light-
   width: 36px !important;
   min-width: 36px !important;
   max-width: 36px !important;
-  height: 60px !important;
-  min-height: 60px !important;
+  height: 46px !important;
+  min-height: 46px !important;
   padding: 0 !important;
   margin: 0 !important;
   border: 0 !important;
@@ -6696,5 +6696,15 @@ html:root:root body .auth-panel-controls .theme-picker-cord-wrap > button.light-
   .mock-toolbar-count {
     margin-left: 0 !important;
     white-space: normal !important;
+  }
+}
+
+@media (max-width: 768px) {
+  html:root .app-shell:not(.exam-focus):not(.study-focus) .workspace {
+    padding-bottom: calc(136px + env(safe-area-inset-bottom)) !important;
+  }
+
+  html:root .app-shell:not(.exam-focus):not(.study-focus) .app-footer {
+    margin-bottom: 16px !important;
   }
 }
