@@ -128,6 +128,9 @@ export async function migrateLearningCore(
     LEARNING_BOOT_SENTINEL_VERSION,
   );
   if (recordedSentinel === bootFingerprint) {
+    await db.query(
+      "INSERT INTO lesson_revisions(lesson_id,version,content) SELECT l.id,l.version,l.content FROM lessons l WHERE NOT EXISTS (SELECT 1 FROM lesson_revisions r WHERE r.lesson_id=l.id AND r.version=l.version) ON CONFLICT(lesson_id,version) DO NOTHING",
+    );
     return;
   }
   await db.migrate(
