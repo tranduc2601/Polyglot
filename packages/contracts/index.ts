@@ -5,6 +5,7 @@ import type {
   FourSkillPlacement,
   PlacementBreakdown,
   PlacementRecommendation,
+  Skill,
 } from "./types.js";
 import type {
   CheckpointAttemptMetadata,
@@ -18,6 +19,7 @@ export type {
   FourSkillPlacement,
   PlacementBreakdown,
   PlacementRecommendation,
+  Skill,
 } from "./types.js";
 export type {
   SupplementalLessonSummary,
@@ -42,8 +44,6 @@ export interface UserPreferences {
   themeMode?: ThemeMode;
   presentationMode?: PresentationMode;
 }
-export type Skill =
-  "reading" | "listening" | "speaking" | "typing" | "handwriting";
 export interface User {
   id: string;
   name: string;
@@ -221,6 +221,25 @@ export interface Ticket {
   expiresAt?: string;
   matchId?: string;
 }
+export type {
+  GrammarDrillKind,
+  GrammarExample,
+  GrammarLanguage,
+  GrammarLevel,
+  GrammarLocalizedText,
+  GrammarMicroDrill,
+  GrammarMistake,
+  GrammarPoint,
+  GrammarValidationResult,
+} from "./grammar.js";
+export {
+  GRAMMAR_DRILL_KINDS,
+  GRAMMAR_LANGUAGES,
+  GRAMMAR_LEVELS,
+  evaluateGrammarDrill,
+  normalizeGrammarAnswer,
+  validateGrammarPoint,
+} from "./grammar.js";
 export interface HelpResponse {
   answer: string;
   source: "curriculum" | "remote_ai";

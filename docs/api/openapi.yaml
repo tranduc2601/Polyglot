@@ -66,6 +66,100 @@ components:
             - message
       required:
         - error
+    GrammarPointItem:
+      type: object
+      required:
+        - id
+        - version
+        - language
+        - level
+        - lessonIds
+        - pattern
+        - formula
+        - explanation
+        - examples
+        - commonMistakes
+        - microDrills
+      properties:
+        id:
+          type: string
+        version:
+          type: integer
+        language:
+          type: string
+        level:
+          type: string
+        lessonIds:
+          type: array
+          items:
+            type: string
+        pattern:
+          type: string
+        formula:
+          type: string
+        explanation:
+          type: object
+        contrastiveNote:
+          type: object
+        examples:
+          type: array
+          items:
+            type: object
+        commonMistakes:
+          type: array
+          items:
+            type: object
+        microDrills:
+          type: array
+          items:
+            type: object
+    GrammarListResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - version
+            - count
+            - items
+          properties:
+            version:
+              type: integer
+            count:
+              type: integer
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/GrammarPointItem"
+    GrammarDetailResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          $ref: "#/components/schemas/GrammarPointItem"
+    LessonGrammarResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - lessonId
+            - count
+            - items
+          properties:
+            lessonId:
+              type: string
+            count:
+              type: integer
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/GrammarPointItem"
     AuthRegisterRequest: 
       type: object
       required: 
@@ -10069,6 +10163,136 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/grammar":
+    get:
+      tags:
+        - Learning
+      operationId: learning_get_grammar
+      summary: "List structured grammar points with optional language and level filters"
+      x-source-file: apps/learning/app.ts
+      x-internal-path: /v1/grammar
+      parameters:
+        - name: language
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - en
+              - zh
+              - vi
+        - name: level
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - A0
+              - A1
+              - A2
+              - B1
+              - B2
+              - C1
+              - C2
+              - HSK0
+              - HSK1
+              - HSK2
+              - HSK3
+              - HSK4
+              - HSK5
+              - HSK6
+              - HSK7-9
+      responses:
+        200:
+          description: Success
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GrammarListResponse"
+        400:
+          description: "Validation or contract error"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        429:
+          description: "Rate limit or daily quota exceeded"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+  "/api/v1/grammar/{id}":
+    get:
+      tags:
+        - Learning
+      operationId: learning_get_grammar_id
+      summary: "Get a single structured grammar point by id"
+      x-source-file: apps/learning/app.ts
+      x-internal-path: "/v1/grammar/:id"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        200:
+          description: Success
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GrammarDetailResponse"
+        400:
+          description: "Validation or contract error"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        404:
+          description: "Resource not found"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        429:
+          description: "Rate limit or daily quota exceeded"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+  "/api/v1/lessons/{id}/grammar":
+    get:
+      tags:
+        - Learning
+      operationId: learning_get_lessons_id_grammar
+      summary: "List ordered grammar points linked to a lesson"
+      x-source-file: apps/learning/app.ts
+      x-internal-path: "/v1/lessons/:id/grammar"
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        200:
+          description: Success
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/LessonGrammarResponse"
+        400:
+          description: "Validation or contract error"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        429:
+          description: "Rate limit or daily quota exceeded"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
   "/api/v1/courses":
     get:
       tags: 

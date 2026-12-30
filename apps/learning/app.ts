@@ -30,6 +30,17 @@ import {
   requireRole,
   stringSchema,
 } from "../../packages/runtime/http.js";
+import {
+  GRAMMAR_LANGUAGES,
+  GRAMMAR_LEVELS,
+  type GrammarLanguage,
+  type GrammarLevel,
+} from "../../packages/contracts/grammar.js";
+import {
+  getGrammarPointById,
+  getGrammarPointsForLesson,
+  listGrammarPoints,
+} from "./grammar/index.js";
 import { createLearningRepository } from "./repository.js";
 import { createProductiveWorkRepository } from "./productive-work.js";
 import type { SaveProductiveWork } from "../../packages/contracts/productive-work.js";
@@ -222,11 +233,60 @@ export async function createLearningApp({
     if (
       /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|adaptive-preferences|adaptive|content-quality|work|time|pet|analytics|streak|notes|me)(?:[/?]|$)/.test(
         request.url,
-      )
+      ) &&
+      !/^\/v1\/lessons\/[^/]+\/grammar(?:[/?]|$)/.test(request.url)
     )
       reply.header("cache-control", "private, no-store");
     return payload;
   });
+  app.get<{
+    Querystring: { language?: GrammarLanguage; level?: GrammarLevel };
+  }>(
+    "/v1/grammar",
+    {
+      schema: {
+        querystring: objectSchema(
+          {
+            language: { type: "string", enum: [...GRAMMAR_LANGUAGES] },
+            level: { type: "string", enum: [...GRAMMAR_LEVELS] },
+          },
+          [],
+        ),
+      },
+    },
+    async (request, reply) => {
+      const items = listGrammarPoints({
+        language: request.query.language,
+        level: request.query.level,
+      });
+      reply.header("cache-control", "public, max-age=300, stale-while-revalidate=3600");
+      return {
+        data: {
+          version: 1,
+          count: items.length,
+          items,
+        },
+      };
+    },
+  );
+  app.get<{ Params: { id: string } }>(
+    "/v1/grammar/:id",
+    {
+      schema: {
+        params: objectSchema({
+          id: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{2,80}$" },
+        }),
+      },
+    },
+    async (request, reply) => {
+      const point = getGrammarPointById(request.params.id);
+      if (!point) {
+        throw new AppError(404, "LESSON_NOT_FOUND", "Grammar point not found.");
+      }
+      reply.header("cache-control", "public, max-age=300, stale-while-revalidate=3600");
+      return { data: point };
+    },
+  );
   app.get("/v1/courses", async (request) => ({
       data: request.headers.authorization
         ? await repository.catalog(principalOf(request, secret))
@@ -502,6 +562,27 @@ export async function createLearningApp({
       request.headers.authorization ? principalOf(request, secret) : undefined,
     ),
   }));
+  app.get<{ Params: { id: string } }>(
+    "/v1/lessons/:id/grammar",
+    {
+      schema: {
+        params: objectSchema({
+          id: { type: "string", pattern: "^[a-z0-9][a-z0-9-]{1,80}$" },
+        }),
+      },
+    },
+    async (request, reply) => {
+      const items = getGrammarPointsForLesson(request.params.id);
+      reply.header("cache-control", "public, max-age=300, stale-while-revalidate=3600");
+      return {
+        data: {
+          lessonId: request.params.id,
+          count: items.length,
+          items,
+        },
+      };
+    },
+  );
   app.get<{ Params: { id: string; version: number } }>(
     "/v1/lessons/:id/versions/:version",
     {

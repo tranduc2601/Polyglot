@@ -10,6 +10,9 @@ export interface PlacementPreview {
   timingPolicyRevision: string;
 }
 
+export type Skill =
+  "reading" | "listening" | "speaking" | "typing" | "handwriting";
+
 export type PlacementSkill = "listening" | "reading" | "writing" | "speaking";
 
 export interface SkillAssessment {

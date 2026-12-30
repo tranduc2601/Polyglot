@@ -1,4 +1,4 @@
-import type { Skill } from "./index.js";
+import type { Skill } from "./types.js";
 
 const TRADITIONAL_TO_SIMPLIFIED: Record<string, string> = {
   語: "语", 學: "学", 習: "习", 問: "问", 說: "说", 話: "话", 讀: "读", 寫: "写",
