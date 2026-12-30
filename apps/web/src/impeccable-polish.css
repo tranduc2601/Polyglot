@@ -6698,3 +6698,13 @@ html:root:root body .auth-panel-controls .theme-picker-cord-wrap > button.light-
     white-space: normal !important;
   }
 }
+
+@media (max-width: 768px) {
+  html:root .app-shell:not(.exam-focus):not(.study-focus) .workspace {
+    padding-bottom: calc(136px + env(safe-area-inset-bottom)) !important;
+  }
+
+  html:root .app-shell:not(.exam-focus):not(.study-focus) .app-footer {
+    margin-bottom: 16px !important;
+  }
+}

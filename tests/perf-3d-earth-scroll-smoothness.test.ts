@@ -175,3 +175,56 @@ test("3D-SMOOTH-07: LightPullCord keeps compact hang clearance above Guest banne
     }
   }
 });
+
+test("3D-SMOOTH-08: index.html enforces AEO meta description length and static root h1/h2 FAQ, and mobile CSS clears app-footer above floating dock", () => {
+  const indexHtml = fs.readFileSync(path.join(WEB_DIR, "index.html"), "utf8");
+  const polishCss = fs.readFileSync(path.join(WEB_SRC, "impeccable-polish.css"), "utf8");
+
+  const descMatch = indexHtml.match(
+    /<meta\s+name="description"\s+content="([^"]+)"\s*\/>/i,
+  );
+  assert.ok(descMatch, "index.html must include <meta name=\"description\" content=\"...\" />");
+  const descText = descMatch[1]!.trim();
+  assert.ok(
+    descText.length >= 120 && descText.length <= 160,
+    `meta description must be 120..160 chars, found ${descText.length}`,
+  );
+
+  const rootMatch = indexHtml.match(/<div id="root">([\s\S]*?)<\/div>/);
+  assert.ok(rootMatch, "index.html must contain <div id=\"root\">");
+  const rootHtml = rootMatch[1]!;
+  const h1Count = (rootHtml.match(/<h1\b/gi) ?? []).length;
+  const h2Count = (rootHtml.match(/<h2\b/gi) ?? []).length;
+  assert.equal(h1Count, 1, `Static #root must contain strictly 1 <h1>, found ${h1Count}`);
+  assert.ok(h2Count >= 2, `Static #root must contain >= 2 <h2> sections, found ${h2Count}`);
+
+  for (const question of [
+    "What languages does Polyglot support?",
+    "How does Polyglot teach Chinese characters and pronunciation?",
+    "How do ranked matches and leaderboard privacy work?",
+  ]) {
+    assert.ok(
+      rootHtml.includes(question),
+      `Static #root FAQ must include JSON-LD question: ${question}`,
+    );
+  }
+
+  const mobileClearanceMatch = polishCss.match(
+    /@media\s*\(max-width:\s*768px\)\s*\{[\s\S]*?\.app-shell:not\(\.exam-focus\):not\(\.study-focus\)\s+\.workspace[\s\S]*?\.app-shell:not\(\.exam-focus\):not\(\.study-focus\)\s+\.app-footer[\s\S]*?\}\s*\}/,
+  );
+  assert.ok(
+    mobileClearanceMatch,
+    "impeccable-polish.css must define @media (max-width: 768px) footer/workspace bottom clearance for .app-shell:not(.exam-focus):not(.study-focus)",
+  );
+  const block = mobileClearanceMatch[0]!;
+  assert.match(
+    block,
+    /padding-bottom:\s*calc\(\d+px\s*\+\s*env\(safe-area-inset-bottom\)\)\s*!important;/,
+    "Mobile clearance rule must reserve safe-area-aware bottom padding on .workspace",
+  );
+  assert.match(
+    block,
+    /margin-bottom:\s*(?:\d+px|calc\([^)]+\))\s*!important;/,
+    "Mobile clearance rule must enforce bottom margin on .app-footer",
+  );
+});
