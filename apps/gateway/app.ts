@@ -33,9 +33,9 @@ import {
 import type { FastifyRequest } from "fastify";
 
 const ETAG_CACHEABLE_GET_RE =
-  /^\/api\/v1\/(?:courses|capabilities|tutor\/product-help|lessons\/search)(?:$|\?)/;
+  /^\/api\/v1\/(?:courses|capabilities|tutor\/product-help|lessons\/search|grammar(?:\/[^/?]+)?|lessons\/[^/?]+\/grammar)(?:$|\?)/;
 const PUBLIC_CACHEABLE_CONTROL_RE =
-  /^\/api\/v1\/(?:courses|tutor\/product-help|lessons\/search)(?:$|\?)/;
+  /^\/api\/v1\/(?:courses|tutor\/product-help|lessons\/search|grammar(?:\/[^/?]+)?|lessons\/[^/?]+\/grammar)(?:$|\?)/;
 const EMPTY_RETRY_STATUSES: ReadonlySet<number> = new Set();
 const STRIPPED_SSE_HEADERS: ReadonlySet<string> = new Set([
   "content-length",
@@ -61,6 +61,8 @@ const IDENTITY_AUTH_RE = /^\/v1\/auth\/(?:login|register)(?:\/|$)/;
 const SPEAKING_PLACE_RE = /^\/v1\/attempts\/[^/]+\/placement\/speaking$/;
 const MOCK_PATH_RE = /^\/v1\/mock-(?:exams|attempts)(?:\/|$)/;
 const PUBLIC_COURSES_RE = /^\/courses(?:\/|$)/;
+const PUBLIC_GRAMMAR_RE = /^\/grammar(?:\/[^/]+)?$/;
+const PUBLIC_LESSON_GRAMMAR_RE = /^\/lessons\/[^/]+\/grammar$/;
 const PUBLIC_LESSON_RE = /^\/lessons\/[^/]+$/;
 const ADMIN_PATH_RE = /^\/admin(?:\/|$)/;
 const COURSES_OR_LESSONS_RE = /^\/(?:courses|lessons)(?:\/|$)/;
@@ -1099,6 +1101,8 @@ export function createGatewayApp(options: {
     const isPublic =
       request.method === "GET" &&
       (PUBLIC_COURSES_RE.test(canonicalPathname) ||
+        PUBLIC_GRAMMAR_RE.test(canonicalPathname) ||
+        PUBLIC_LESSON_GRAMMAR_RE.test(canonicalPathname) ||
         canonicalPathname === "/lessons/search" ||
         PUBLIC_LESSON_RE.test(canonicalPathname) ||
         canonicalPathname === "/tutor/product-help");

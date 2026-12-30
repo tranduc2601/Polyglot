@@ -221,6 +221,25 @@ export interface Ticket {
   expiresAt?: string;
   matchId?: string;
 }
+export type {
+  GrammarDrillKind,
+  GrammarExample,
+  GrammarLanguage,
+  GrammarLevel,
+  GrammarLocalizedText,
+  GrammarMicroDrill,
+  GrammarMistake,
+  GrammarPoint,
+  GrammarValidationResult,
+} from "./grammar.js";
+export {
+  GRAMMAR_DRILL_KINDS,
+  GRAMMAR_LANGUAGES,
+  GRAMMAR_LEVELS,
+  evaluateGrammarDrill,
+  normalizeGrammarAnswer,
+  validateGrammarPoint,
+} from "./grammar.js";
 export interface HelpResponse {
   answer: string;
   source: "curriculum" | "remote_ai";
