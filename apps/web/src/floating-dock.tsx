@@ -16,6 +16,7 @@ import {
   SHELL_PRIMARY_DOCK_ITEMS,
   SHELL_SECONDARY_ROUTE_SET,
   resolveDockRouteLabel,
+  resolvePracticeMoreLabel,
   usePetAttentionCount,
 } from "./shell/dock-config.js";
 
@@ -53,7 +54,12 @@ export function FloatingGlassDock({
   const [menuOpen, setMenuOpen] = useState(false);
   const dockRef = useRef<HTMLElement>(null);
   const popoverId = useId();
-  const normalizedPage = !page || page === "dashboard" ? "home" : page;
+  const normalizedPage =
+    !page || page === "dashboard"
+      ? "home"
+      : page === "study" || page === "study-plan" || page === "daily-study-plan"
+        ? "srs"
+        : page;
   const secondaryActive = SHELL_SECONDARY_ROUTE_SET.has(normalizedPage);
   const petAttention = usePetAttentionCount();
 
@@ -84,8 +90,7 @@ export function FloatingGlassDock({
 
   const dockLabel =
     locale === "vi" ? "Thanh điều hướng nổi" : locale === "zh" ? "悬浮导航栏" : "Floating navigation bar";
-  const moreLabel =
-    locale === "vi" ? "Thêm" : locale === "zh" ? "更多" : "More";
+  const moreLabel = resolvePracticeMoreLabel(locale);
   const lookupLabel =
     locale === "vi" ? "Tra cứu nhanh (Ctrl+K)" : locale === "zh" ? "快捷搜索 (Ctrl+K)" : "Quick lookup (Ctrl+K)";
 
@@ -151,6 +156,9 @@ export function FloatingGlassDock({
                 >
                   <Icon size={SHELL_POPOVER_ICON_SIZE} weight={active ? "fill" : "bold"} aria-hidden="true" />
                   <span>{text}</span>
+                  {route === "pet" && petAttention > 0 && (
+                    <span className="dock-attention-dot" data-testid="dock-pet-attention" aria-hidden="true" />
+                  )}
                 </button>
               );
             })}
@@ -228,7 +236,7 @@ export function FloatingGlassDock({
             <button
               key={route}
               type="button"
-              className={`basic-dock-item ${active ? "active" : ""}`}
+              className={active ? "basic-dock-item active" : "basic-dock-item"}
               aria-current={active ? "page" : undefined}
               aria-label={label}
               title={label}
@@ -251,6 +259,7 @@ export function FloatingGlassDock({
         <button
           type="button"
           className={`basic-dock-item basic-dock-more-btn ${secondaryActive || menuOpen ? "active" : ""}`}
+          data-testid="dock-practice-more-btn"
           aria-expanded={menuOpen}
           aria-controls={popoverId}
           aria-label={moreLabel}
@@ -258,6 +267,9 @@ export function FloatingGlassDock({
           onClick={() => setMenuOpen((prev) => !prev)}
         >
           <MenuIcon size={SHELL_DOCK_ICON_SIZE} weight={menuOpen ? "fill" : "bold"} aria-hidden="true" />
+          {petAttention > 0 && (
+            <span className="dock-attention-dot" data-testid="dock-more-pet-attention" aria-hidden="true" />
+          )}
           <span className="basic-dock-label">{moreLabel}</span>
         </button>
       </div>

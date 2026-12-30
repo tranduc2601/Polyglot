@@ -12,18 +12,18 @@ import { translator } from "./i18n.js";
 import { spatialAudio } from "./spatial-audio.js";
 import { unlockAllFeaturesLabel } from "./onboarding-state.js";
 import {
-  SHELL_ALL_DOCK_ITEMS,
   SHELL_DOCK_ICON_SIZE,
   SHELL_MENU_ICON,
   SHELL_POPOVER_ICON_SIZE,
+  SHELL_POPOVER_SECONDARY_ITEMS,
   SHELL_PRIMARY_DOCK_ITEMS,
+  SHELL_SECONDARY_ROUTE_SET,
   resolveDockRouteLabel,
+  resolvePracticeMoreLabel,
   usePetAttentionCount,
 } from "./shell/dock-config.js";
 
-const PRIMARY_SPATIAL_TABS = SHELL_PRIMARY_DOCK_ITEMS.map((item) =>
-  item[0] === "pet" ? (["pet", "pet", PawPrint] as const) : item,
-);
+const PRIMARY_SPATIAL_TABS = SHELL_PRIMARY_DOCK_ITEMS;
 
 const MenuIcon = SHELL_MENU_ICON;
 
@@ -55,7 +55,14 @@ export function SpatialDock({
   const widgetRef = useRef<HTMLElement>(null);
   const menuId = useId();
   const menuLabel = locale === "vi" ? "Điều hướng không gian" : locale === "zh" ? "空间导航" : "Spatial navigation";
-  const normalizedPage = !page || page === "dashboard" ? "home" : page;
+  const practiceMoreLabel = resolvePracticeMoreLabel(locale);
+  const normalizedPage =
+    !page || page === "dashboard"
+      ? "home"
+      : page === "study" || page === "study-plan" || page === "daily-study-plan"
+        ? "srs"
+        : page;
+  const secondaryActive = SHELL_SECONDARY_ROUTE_SET.has(normalizedPage);
   const isHomeRoute = normalizedPage === "home";
 
   function closeMenu() {
@@ -119,7 +126,7 @@ export function SpatialDock({
         inert={!isOpen}
       >
         <div className="moon-menu-header">
-          <span className="moon-menu-title">Polyglot</span>
+          <span className="moon-menu-title">{practiceMoreLabel}</span>
           <button
             type="button"
             className="moon-menu-close-btn"
@@ -131,7 +138,7 @@ export function SpatialDock({
         </div>
 
         <div className="moon-menu-items">
-          {SHELL_ALL_DOCK_ITEMS
+          {SHELL_POPOVER_SECONDARY_ITEMS
             .filter(
               ([route]) =>
                 !(
@@ -145,6 +152,7 @@ export function SpatialDock({
               (route === "exams" && normalizedPage === "mock-exams") ||
               (route === "mock-exams" && normalizedPage === "exams");
             const textLabel = resolveDockRouteLabel(route, labelKey, locale, t);
+            const RenderedIcon = route === "pet" ? PawPrint : Icon;
             return (
               <button
                 key={route}
@@ -160,9 +168,12 @@ export function SpatialDock({
                 aria-current={isActive ? "page" : undefined}
               >
                 <span className="moon-item-icon">
-                  <Icon size={SHELL_POPOVER_ICON_SIZE} weight={isActive ? "fill" : "bold"} aria-hidden="true" />
+                  <RenderedIcon size={SHELL_POPOVER_ICON_SIZE} weight={isActive ? "fill" : "bold"} aria-hidden="true" />
                 </span>
                 <span className="moon-item-label">{textLabel}</span>
+                {route === "pet" && petAttention > 0 && (
+                  <span className="dock-attention-dot" data-testid="spatial-pet-attention" aria-hidden="true" />
+                )}
                 {isActive && <span className="moon-item-active-dot" />}
               </button>
             );
@@ -311,17 +322,22 @@ export function SpatialDock({
         <span className="spatial-dock-divider" aria-hidden="true" />
         <button
           type="button"
-          className={`celestial-moon-button ${isOpen ? "active" : ""}`}
+          className={`celestial-moon-button ${secondaryActive || isOpen ? "active" : ""}`}
+          data-testid="spatial-practice-more-btn"
           onClick={() => {
             spatialAudio.playClickSound();
             setIsOpen(!isOpen);
           }}
           aria-expanded={isOpen}
           aria-controls={menuId}
-          aria-label={menuLabel}
-          title={menuLabel}
+          aria-label={practiceMoreLabel}
+          title={practiceMoreLabel}
         >
-          <MenuIcon size={SHELL_DOCK_ICON_SIZE} weight={isOpen ? "fill" : "bold"} aria-hidden="true" /><span>{locale === "zh" ? "导航" : "Menu"}</span>
+          <MenuIcon size={SHELL_DOCK_ICON_SIZE} weight={isOpen ? "fill" : "bold"} aria-hidden="true" />
+          {petAttention > 0 && (
+            <span className="dock-attention-dot" data-testid="spatial-more-pet-attention" aria-hidden="true" />
+          )}
+          <span>{practiceMoreLabel}</span>
         </button>
       </div>
     </nav>

@@ -35,6 +35,8 @@ function makeDockIcon(name: AppIconName): DockIconComponent {
 
 const HomeIcon = makeDockIcon("home");
 const BookOpenIcon = makeDockIcon("book-open");
+const GrammarIcon = makeDockIcon("layers");
+const ReviewIcon = makeDockIcon("cards");
 const PawPrintIcon = makeDockIcon("paw-print");
 const PencilLineIcon = makeDockIcon("pencil");
 const FolderOpenIcon = makeDockIcon("folder-open");
@@ -48,15 +50,17 @@ export const SHELL_MENU_ICON: DockIconComponent = makeDockIcon("squares-four");
 export const SHELL_PRIMARY_DOCK_ITEMS: readonly DockTabSpec[] = [
   ["home", "home", HomeIcon],
   ["courses", "courses", BookOpenIcon],
-  ["pet", "pet", PawPrintIcon],
-  ["workshop", "games", PencilLineIcon],
-  ["library", "library", FolderOpenIcon],
+  ["grammar", "reading", GrammarIcon],
+  ["srs", "review", ReviewIcon],
 ];
 
 export const SHELL_SECONDARY_DOCK_ITEMS: readonly DockTabSpec[] = [
+  ["library", "library", FolderOpenIcon],
+  ["workshop", "games", PencilLineIcon],
   ["practice", "practice", UsersIcon],
-  ["history", "history", HistoryIcon],
   ["rankings", "ranking", TrophyIcon],
+  ["pet", "pet", PawPrintIcon],
+  ["history", "history", HistoryIcon],
   ["settings", "settings", SettingsIcon],
 ];
 
@@ -66,19 +70,14 @@ export const SHELL_POPOVER_SECONDARY_ITEMS: readonly DockTabSpec[] = [
 ];
 
 export const SHELL_ALL_DOCK_ITEMS: readonly DockTabSpec[] = [
-  ["home", "home", HomeIcon],
-  ["courses", "courses", BookOpenIcon],
-  ["pet", "pet", PawPrintIcon],
-  ["practice", "practice", UsersIcon],
-  ["workshop", "games", PencilLineIcon],
-  ["library", "library", FolderOpenIcon],
-  ["exams", "examGoal", ExamIcon],
-  ["history", "history", HistoryIcon],
-  ["rankings", "ranking", TrophyIcon],
-  ["settings", "settings", SettingsIcon],
+  ...SHELL_PRIMARY_DOCK_ITEMS,
+  ...SHELL_POPOVER_SECONDARY_ITEMS,
 ];
 
 export const SHELL_SECONDARY_ROUTE_SET = new Set([
+  "library",
+  "workshop",
+  "pet",
   "mock-exams",
   "exams",
   "practice",
@@ -88,12 +87,32 @@ export const SHELL_SECONDARY_ROUTE_SET = new Set([
   "admin",
 ]);
 
+export function resolvePracticeMoreLabel(locale: Locale): string {
+  if (locale === "vi") return "Luyện thêm";
+  if (locale === "zh") return "更多练习";
+  return "Practice More";
+}
+
 export function resolveDockRouteLabel(
   route: string,
   labelKey: CopyKey,
   locale: Locale,
   t: (key: CopyKey) => string,
 ): string {
+  if (route === "grammar") {
+    return locale === "vi"
+      ? "Ngữ pháp"
+      : locale === "zh"
+        ? "语法"
+        : "Grammar";
+  }
+  if (route === "srs") {
+    return locale === "vi"
+      ? "Ôn tập"
+      : locale === "zh"
+        ? "复习"
+        : "Review";
+  }
   if (route === "workshop") {
     return locale === "vi"
       ? "Xưởng viết"

@@ -6,6 +6,7 @@ export type GuestRouteAccess = "public" | "auth-screen" | "auth-required";
 
 export const GUEST_PUBLIC_ROUTES = new Set<string>([
   "courses",
+  "grammar",
   "lesson",
   "workshop",
   "privacy",
@@ -269,7 +270,7 @@ export function GuestAccountGate({
         <AppIcon name="shield" size={15} tone="cyan" />
         <span>{copy.eyebrow}</span>
       </span>
-      <h2>{copy.title}</h2>
+      <h1 className="guest-gate-title">{copy.title}</h1>
       <p>{copy.body}</p>
       <div className="guest-gate-actions">
         <button

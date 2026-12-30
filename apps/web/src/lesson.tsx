@@ -62,6 +62,7 @@ import { useApp } from "./context.js";
 import { text } from "./i18n.js";
 import { PageHeader, LoadState, Alert, Badge, ValidatedForm } from "./ui.js";
 import { AudioSample } from "./audio-sample.js";
+import { GrammarSpotlight } from "./grammar-spotlight.js";
 import { unitCopy } from "./unit-copy.js";
 import { LessonNavigation, focusLessonSection } from "./lesson-navigation.js";
 import type { AttemptFormProps } from "./assessment-workspace.js";
@@ -187,6 +188,7 @@ export function LessonPage({
   const [revealReadingInPractice, setRevealReadingInPractice] = useState(false);
   const [revealDeferredSections, setRevealDeferredSections] = useState(false);
   const [activeStudioTab, setActiveStudioTab] = useState<"dictation" | "shadowing" | "mine">("dictation");
+  const [activeLessonStep, setActiveLessonStep] = useState<"input" | "grammar" | "output" | "fluency">("input");
   const [guestPhonetics, setGuestPhonetics] = useState(true);
   const [guestExplain, setGuestExplain] = useState<Locale>(locale);
   const [scriptVariant] = useChineseScriptVariant();
@@ -622,9 +624,99 @@ export function LessonPage({
           )}
           {!recovering && !assessment && (
             <>
+              <div
+                className="hybrid-stepper"
+                data-testid="lesson-four-step-stepper"
+                role="tablist"
+                aria-label={
+                  locale === "vi"
+                    ? "4 bước học tập trung"
+                    : locale === "zh"
+                      ? "4 步专注学习流程"
+                      : "4-Step Focused Lesson Flow"
+                }
+                onKeyDown={(e) => {
+                  const order = ["input", "grammar", "output", "fluency"] as const;
+                  const idx = order.indexOf(activeLessonStep);
+                  if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    const next = order[(idx + 1) % order.length]!;
+                    setActiveLessonStep(next);
+                    if (next === "output") setRevealDeferredSections(true);
+                  } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    const prev = order[(idx - 1 + order.length) % order.length]!;
+                    setActiveLessonStep(prev);
+                    if (prev === "output") setRevealDeferredSections(true);
+                  }
+                }}
+              >
+                {(
+                  [
+                    [
+                      "input",
+                      locale === "vi"
+                        ? "1. Input"
+                        : locale === "zh"
+                          ? "1. 输入 Input"
+                          : "1. Input",
+                    ],
+                    [
+                      "grammar",
+                      locale === "vi"
+                        ? "2. Ngữ pháp"
+                        : locale === "zh"
+                          ? "2. 语法 Grammar"
+                          : "2. Grammar",
+                    ],
+                    [
+                      "output",
+                      locale === "vi"
+                        ? "3. Thực hành"
+                        : locale === "zh"
+                          ? "3. 输出 Output"
+                          : "3. Output",
+                    ],
+                    [
+                      "fluency",
+                      locale === "vi"
+                        ? "4. Lưu loát"
+                        : locale === "zh"
+                          ? "4. 流利 Fluency"
+                          : "4. Fluency",
+                    ],
+                  ] as const
+                ).map(([stepId, stepLabel]) => (
+                  <button
+                    key={stepId}
+                    type="button"
+                    role="tab"
+                    data-testid={`lesson-step-tab-${stepId}`}
+                    className={`hybrid-step-tab ${activeLessonStep === stepId ? "is-active" : ""}`}
+                    aria-selected={activeLessonStep === stepId}
+                    onClick={() => {
+                      setActiveLessonStep(stepId);
+                      if (stepId === "output") setRevealDeferredSections(true);
+                    }}
+                  >
+                    {stepLabel}
+                  </button>
+                ))}
+              </div>
               <LessonNavigation
                 lesson={state.data}
-                onRevealSection={() => setRevealDeferredSections(true)}
+                onRevealSection={(sectionId) => {
+                  setRevealDeferredSections(true);
+                  if (sectionId === "lesson-reading") {
+                    setActiveLessonStep("input");
+                  } else if (sectionId === "lesson-grammar-spotlight") {
+                    setActiveLessonStep("grammar");
+                  } else if (sectionId === "lesson-questions") {
+                    setActiveLessonStep("fluency");
+                  } else {
+                    setActiveLessonStep("output");
+                  }
+                }}
               />
               {!isGuest && lessonId && user?.id && (
                 <div className="lesson-quick-notes-wrap" style={{ marginBottom: "12px" }}>
@@ -708,7 +800,11 @@ export function LessonPage({
           {recovering ? (
             <p>{t("loading")}</p>
           ) : assessment ? null : (
-            <div className="lesson-layout">
+            <div
+              className="lesson-layout"
+              hidden={!attempt && !result && activeLessonStep !== "input"}
+              data-lesson-step-panel="input"
+            >
               <section
                 id="lesson-reading"
                 data-lesson-section
@@ -959,9 +1055,26 @@ export function LessonPage({
               </DeferredLessonSection>
             </div>
           )}
+          {!recovering && !assessment && state.data && (
+            <div
+              hidden={!attempt && !result && activeLessonStep !== "grammar"}
+              data-lesson-step-panel="grammar"
+            >
+              <GrammarSpotlight
+                lessonId={state.data.id}
+                language={lessonTargetLang}
+                locale={locale}
+                onOpenHub={(gid) => go(gid ? `grammar/${gid}` : "grammar")}
+              />
+            </div>
+          )}
           {!recovering && !assessment && state.data.unit && (
+            <div
+              hidden={!attempt && !result && activeLessonStep !== "output"}
+              data-lesson-step-panel="output"
+            >
             <DeferredLessonSection
-              forceMount={revealDeferredSections}
+              forceMount={revealDeferredSections || activeLessonStep === "output"}
               minHeight={360}
               fallback={
                 <section
@@ -1019,11 +1132,13 @@ export function LessonPage({
                 />
               </Suspense>
             </DeferredLessonSection>
+            </div>
           )}
           {!recovering && !assessment && state.data && (
             <section
               id="lesson-active-practice"
               data-lesson-section
+              hidden={!attempt && !result && activeLessonStep !== "output"}
               tabIndex={-1}
               className="card active-practice-section"
             >
@@ -1109,7 +1224,11 @@ export function LessonPage({
             </section>
           )}
           {!recovering && !courseId && !attempt && !result && (
-            isGuest ? (
+            <div
+              hidden={activeLessonStep !== "fluency"}
+              data-lesson-step-panel="fluency"
+            >
+            {isGuest ? (
               <GuestLessonSignInPrompt
                 locale={locale}
                 onSignIn={() => go("login")}
@@ -1135,7 +1254,44 @@ export function LessonPage({
               </button>
               {busy && <span role="status">{t("loading")}</span>}
             </div>
-            )
+            )}
+            </div>
+          )}
+          {!recovering && !assessment && !attempt && !result && (
+            <div className="hybrid-step-footer" data-testid="lesson-step-footer">
+              <button
+                type="button"
+                className="secondary-btn"
+                data-testid="lesson-step-prev"
+                disabled={activeLessonStep === "input"}
+                onClick={() => {
+                  const order = ["input", "grammar", "output", "fluency"] as const;
+                  const idx = order.indexOf(activeLessonStep);
+                  if (idx > 0) setActiveLessonStep(order[idx - 1]!);
+                }}
+              >
+                <AppIcon name="arrow-left" size={15} />
+                <span>{locale === "vi" ? "Bước trước" : locale === "zh" ? "上一步" : "Previous"}</span>
+              </button>
+              <button
+                type="button"
+                className="primary"
+                data-testid="lesson-step-next"
+                disabled={activeLessonStep === "fluency"}
+                onClick={() => {
+                  const order = ["input", "grammar", "output", "fluency"] as const;
+                  const idx = order.indexOf(activeLessonStep);
+                  if (idx < order.length - 1) {
+                    const next = order[idx + 1]!;
+                    setActiveLessonStep(next);
+                    if (next === "output") setRevealDeferredSections(true);
+                  }
+                }}
+              >
+                <span>{locale === "vi" ? "Bước tiếp theo" : locale === "zh" ? "下一步" : "Next Step"}</span>
+                <AppIcon name="arrow-right" size={15} />
+              </button>
+            </div>
           )}
           {attempt && !result && (
             <>

@@ -40,6 +40,11 @@ import type {
   RecommenderGuardrailSummary,
   RecommenderLanguage,
 } from "../../../packages/contracts/self-evolving-recommender.js";
+import type {
+  GrammarLanguage,
+  GrammarLevel,
+  GrammarPoint,
+} from "../../../packages/contracts/grammar.js";
 export type DisplayError = string | Error;
 export class ApiError extends Error {
   constructor(
@@ -1018,5 +1023,49 @@ export const sendRecommendationFeedback = (
     "/recommendations/feedback",
     "POST",
     input,
+    signal,
+  );
+
+export interface GrammarListPayload {
+  version: number;
+  count: number;
+  items: GrammarPoint[];
+}
+
+export interface LessonGrammarPayload {
+  lessonId: string;
+  count: number;
+  items: GrammarPoint[];
+}
+
+export const getGrammarPoints = (
+  filter?: { language?: GrammarLanguage; level?: GrammarLevel },
+  signal?: AbortSignal,
+) => {
+  const params = new URLSearchParams();
+  if (filter?.language) params.set("language", filter.language);
+  if (filter?.level) params.set("level", filter.level);
+  const qs = params.toString();
+  return api<GrammarListPayload>(
+    qs ? `/grammar?${qs}` : "/grammar",
+    "GET",
+    undefined,
+    signal,
+  );
+};
+
+export const getGrammarPoint = (id: string, signal?: AbortSignal) =>
+  api<GrammarPoint>(
+    `/grammar/${encodeURIComponent(id)}`,
+    "GET",
+    undefined,
+    signal,
+  );
+
+export const getLessonGrammar = (lessonId: string, signal?: AbortSignal) =>
+  api<LessonGrammarPayload>(
+    `/lessons/${encodeURIComponent(lessonId)}/grammar`,
+    "GET",
+    undefined,
     signal,
   );
