@@ -118,10 +118,12 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
     let lastPointerTime = 0;
     let lastTouchTime = 0;
     let colorCursor = 0;
+    let isAwake = false;
     const particles: StarParticle[] = [];
     const trail: TrailPoint[] = [];
 
     const resize = () => {
+      if (!isAwake) return;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = Math.max(window.innerWidth, canvas.clientWidth || 0);
       height = Math.max(window.innerHeight, canvas.clientHeight || 0);
@@ -151,6 +153,22 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
       }
+    };
+
+    const sleepCanvas = () => {
+      stopLoop();
+      clearCanvas();
+      isAwake = false;
+      canvas.style.visibility = "hidden";
+      if (canvas.width !== 0) canvas.width = 0;
+      if (canvas.height !== 0) canvas.height = 0;
+    };
+
+    const wakeCanvas = () => {
+      if (isAwake) return;
+      isAwake = true;
+      canvas.style.visibility = "visible";
+      resize();
     };
 
     const spawnStar = (
@@ -214,7 +232,7 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
     const tick = (now: number) => {
       rafId = 0;
       if (!enabled || document.hidden || isBookDraggingActive()) {
-        clearCanvas();
+        sleepCanvas();
         return;
       }
 
@@ -335,13 +353,13 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
       if (particles.length > 0 || trail.length > 1) {
         rafId = requestAnimationFrame(tick);
       } else {
-        trail.length = 0;
-        lastTime = 0;
+        sleepCanvas();
       }
     };
 
     const ensureLoop = () => {
       if (!rafId && enabled && !document.hidden) {
+        wakeCanvas();
         lastTime = performance.now();
         rafId = requestAnimationFrame(tick);
       }
@@ -350,8 +368,7 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
     const handleMove = (x: number, y: number) => {
       if (!enabled || document.hidden) return;
       if (isBookDraggingActive()) {
-        stopLoop();
-        clearCanvas();
+        sleepCanvas();
         return;
       }
       const palette = lightNow ? LIGHT_COLORS : DARK_COLORS;
@@ -424,8 +441,7 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
     const applyEnabledState = (nextEnabled: boolean) => {
       enabled = nextEnabled;
       if (!enabled) {
-        stopLoop();
-        clearCanvas();
+        sleepCanvas();
       }
     };
 
@@ -448,8 +464,13 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
 
     const onVisibilityChange = () => {
       if (!enabled || document.hidden) {
-        stopLoop();
-        clearCanvas();
+        sleepCanvas();
+      }
+    };
+
+    const onScrollOrWheel = () => {
+      if (isAwake || rafId) {
+        sleepCanvas();
       }
     };
 
@@ -458,8 +479,7 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
         ? new MutationObserver(() => {
             lightNow = isLightThemeActive();
             if (isBookDraggingActive()) {
-              stopLoop();
-              clearCanvas();
+              sleepCanvas();
             }
           })
         : null;
@@ -484,8 +504,10 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
         : null;
     resizeObserver?.observe(document.documentElement);
 
-    resize();
+    sleepCanvas();
     window.addEventListener("resize", resize, { passive: true });
+    window.addEventListener("scroll", onScrollOrWheel, { passive: true });
+    window.addEventListener("wheel", onScrollOrWheel, { passive: true });
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("mousemove", onMouseMove, { passive: true });
     window.addEventListener("touchstart", onTouchStart, { passive: true });
@@ -494,12 +516,13 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
     document.addEventListener("visibilitychange", onVisibilityChange);
 
     return () => {
-      stopLoop();
-      clearCanvas();
+      sleepCanvas();
       themeObserver?.disconnect();
       colorSchemeMedia?.removeEventListener?.("change", onColorSchemeChange);
       resizeObserver?.disconnect();
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", onScrollOrWheel);
+      window.removeEventListener("wheel", onScrollOrWheel);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("touchstart", onTouchStart);
@@ -520,6 +543,7 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
         width: "100vw",
         height: "100vh",
         pointerEvents: "none",
+        visibility: "hidden",
         zIndex: 2147483000,
       }}
     />

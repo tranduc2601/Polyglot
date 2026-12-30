@@ -3029,8 +3029,8 @@ html:root body .unified-topbar button.light-pull-cord-btn {
   width: 36px !important;
   min-width: 36px !important;
   max-width: 36px !important;
-  height: 60px !important;
-  min-height: 60px !important;
+  height: 46px !important;
+  min-height: 46px !important;
   padding: 0 !important;
   margin: 0 !important;
   border: none !important;
@@ -3095,9 +3095,9 @@ html:root body .unified-topbar button.light-pull-cord-btn:active {
 html:root body .theme-picker-cord-wrap > button.light-pull-cord-btn .light-pull-cord-svg,
 html:root body .unified-topbar button.light-pull-cord-btn .light-pull-cord-svg {
   width: 44px !important;
-  height: 72px !important;
+  height: 58px !important;
   min-width: 44px !important;
-  min-height: 72px !important;
+  min-height: 58px !important;
   overflow: visible !important;
   display: block !important;
   pointer-events: none !important;
@@ -3125,10 +3125,19 @@ html:root body .unified-topbar button.light-pull-cord-btn:focus-visible .light-p
   pointer-events: none;
   z-index: 4;
   overflow: hidden;
+  contain: strict;
 }
 
 :root[data-theme="light"][data-presentation-mode="basic"] .light-sunbeam-overlay {
   opacity: 0.45;
+}
+
+:root[data-theme="light"][data-presentation-mode="basic"] .light-sunbeam-halo,
+:root[data-theme="light"][data-presentation-mode="basic"] .light-sunbeam-core,
+:root[data-theme="light"][data-presentation-mode="basic"] .light-sunbeam-ray {
+  filter: none;
+  animation: none;
+  will-change: auto;
 }
 
 .light-sunbeam-halo {

@@ -93,9 +93,9 @@ let earthInstanceCounter = 0;
 function resolveTargetMaxFps(variant: CinematicSceneVariant, isMobile: boolean): number {
   const isHeroVariant = variant === "auth" || variant === "spatial-home";
   if (isHeroVariant) {
-    return isMobile ? 24 : 60;
+    return isMobile ? 30 : 60;
   }
-  return isMobile ? 1 : 4;
+  return isMobile ? 12 : 20;
 }
 
 interface CinematicSceneProps {
@@ -161,7 +161,7 @@ export function CinematicScene({
   useEffect(() => {
     focusCountryRef.current = focusCountry;
     zoomOffsetRef.current = 0;
-    earthRef.current?.setFocusCountry(focusCountry, true);
+    earthRef.current?.setFocusCountry(focusCountry, false);
     loopRef.current?.invalidate();
   }, [focusCountry]);
 
@@ -247,6 +247,8 @@ export function CinematicScene({
       domElement.style.left = "0";
       domElement.style.pointerEvents = "none";
       domElement.style.zIndex = "0";
+      domElement.style.contain = "strict";
+      domElement.style.transform = "translateZ(0)";
       domElement.style.opacity = "0";
       domElement.style.transition = "opacity 220ms ease-out";
 
@@ -373,7 +375,7 @@ export function CinematicScene({
       });
       warmupTimer = window.setTimeout(runShaderWarmup, 4500);
       earthRef.current = earth;
-      earth.setFocusCountry(focusCountryRef.current, true);
+      earth.setFocusCountry(focusCountryRef.current, false);
       earth.resize(width / height, variantRef.current);
       earth.setAuthMode(authModeRef.current);
       earth.setAuthInputFocused(authInputFocusedRef.current);
@@ -386,7 +388,7 @@ export function CinematicScene({
           focusCountry(code) {
             focusCountryRef.current = code;
             zoomOffsetRef.current = 0;
-            earth.setFocusCountry(code, true);
+            earth.setFocusCountry(code, false);
             loop.invalidate();
           },
           addDeltaRotation(dx, dy) {
@@ -597,10 +599,7 @@ export function CinematicScene({
     const scheduleMount = () => {
       mountRaf = window.requestAnimationFrame(() => {
         mountRaf = null;
-        mountTimer = window.setTimeout(() => {
-          mountTimer = null;
-          void mountWebGLScene();
-        }, 16);
+        void mountWebGLScene();
       });
     };
     scheduleMount();

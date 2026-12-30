@@ -17,7 +17,7 @@ interface VerletNode {
 
 const NODE_COUNT = 8;
 const ANCHOR_Y = 3;
-const SEG_LEN = 5.4;
+const SEG_LEN = 3.4;
 const REST_END_Y = ANCHOR_Y + (NODE_COUNT - 1) * SEG_LEN;
 const PULL_THRESHOLD = 14;
 const MAX_PULL = 32;
@@ -472,8 +472,8 @@ export const LightPullCord = React.memo(function LightPullCord({
     >
       <svg
         width="44"
-        height="72"
-        viewBox="-22 0 44 72"
+        height="58"
+        viewBox="-22 0 44 58"
         fill="none"
         className="light-pull-cord-svg"
         aria-hidden="true"

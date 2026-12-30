@@ -203,7 +203,7 @@ export function SpatialWorld({
   const [osReducedMotion, setOsReducedMotion] = useState(() =>
     typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
   );
-  const [autoSpinEnabled, setAutoSpinEnabled] = useState(false);
+  const [autoSpinEnabled, setAutoSpinEnabled] = useState(true);
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -259,7 +259,6 @@ export function SpatialWorld({
 
   const selectCountry = (c: LearningCountry) => {
     setActiveCountry(c);
-    setAutoSpinEnabled(false);
     app?.setActiveCourseLanguage?.(c);
     earthControllerRef?.current?.focusCountry(c);
     spatialAudio.playShockwaveSound();

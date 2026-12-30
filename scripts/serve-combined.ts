@@ -599,6 +599,9 @@ function installStaticWebHandler(
       }
     };
 
+    if (decodedPath === "/manifest.webmanifest") {
+      if (await tryServeFromRoot(realWebRoot, "site.webmanifest")) return reply;
+    }
     const relPath = decodedPath.replace(/^\/+/, "");
     if (await tryServeFromRoot(realWebRoot, relPath)) return reply;
     if (realAudioRoot && decodedPath.startsWith("/audio/")) {
