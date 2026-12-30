@@ -17,6 +17,8 @@ import type { FastifyInstance } from "fastify";
 import {
   openDatabase,
   parseReadReplicaUrls,
+  resolveMigrationDatabaseUrl,
+  shouldSkipStartupMigrations,
   type Database,
 } from "../packages/runtime/database.js";
 import {
@@ -739,6 +741,8 @@ export async function startCombinedServer(
       options.sharedEmbeddedDb ??
       (resolvedDataDir === null || !existsSync(join(resolvedDataDir, "identity")));
 
+    const skipMigrations = shouldSkipStartupMigrations(env);
+    const migrationPostgresUrl = resolveMigrationDatabaseUrl(env);
     for (const service of DOMAIN_SERVICES) {
       const target = dbTargets[service];
       if (target.postgresUrl) {
@@ -751,6 +755,12 @@ export async function startCombinedServer(
             ...(target.readReplicaUrls.length
               ? { readPostgresUrls: target.readReplicaUrls }
               : {}),
+            ...(!skipMigrations &&
+            migrationPostgresUrl &&
+            migrationPostgresUrl !== target.postgresUrl
+              ? { migrationPostgresUrl }
+              : {}),
+            skipMigrations,
           });
           pgByKey.set(key, db);
           openedDbs.add(db);
@@ -761,6 +771,7 @@ export async function startCombinedServer(
           sharedEmbedded = await openDatabase({
             name: "combined",
             ...(resolvedDataDir ? { dataDir: resolvedDataDir } : {}),
+            skipMigrations,
           });
           openedDbs.add(sharedEmbedded);
         }
@@ -769,6 +780,7 @@ export async function startCombinedServer(
         const db = await openDatabase({
           name: service,
           ...(resolvedDataDir ? { dataDir: resolvedDataDir } : {}),
+          skipMigrations,
         });
         openedDbs.add(db);
         serviceDbs[service] = db;

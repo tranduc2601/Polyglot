@@ -1,4 +1,12 @@
-import type { Database } from "../../../packages/runtime/database.js";
+import { stat } from "node:fs/promises";
+import {
+  computeMigrationChecksum,
+  isSkipStartupMigrations,
+  readSchemaMigrationChecksum,
+  verifySkipStartupMigrations,
+  writeSchemaMigrationSentinel,
+  type Database,
+} from "../../../packages/runtime/database.js";
 import {
   courses,
   lessons,
@@ -18,6 +26,41 @@ import { migratePlacementEvidence } from "../placement-evidence.js";
 import { installVaultLessons } from "../vault-lessons.js";
 import { migrateStreaks } from "../streak.js";
 import { migratePet } from "../pet.js";
+
+const LEARNING_BOOT_SENTINEL_VERSION = "learning-boot-sentinel-v1";
+const LEARNING_BOOT_SCHEMA_TAG = "learning-boot-v1";
+const VAULT_LESSONS_URL = new URL("../../../data/vault/lessons.json", import.meta.url);
+
+let cachedBaseSeedHash: string | undefined;
+
+function getBaseSeedHash(): string {
+  if (!cachedBaseSeedHash) {
+    cachedBaseSeedHash = computeMigrationChecksum(
+      JSON.stringify({
+        schema: LEARNING_BOOT_SCHEMA_TAG,
+        courses,
+        lessons,
+        zeroStartCourses,
+        vietnameseCourses,
+        annotatedZeroStartLessons,
+        annotatedVietnameseLessons,
+        seededLessonRevisions,
+      }),
+    );
+  }
+  return cachedBaseSeedHash;
+}
+
+async function learningBootstrapChecksum(zeroStartEnabled: boolean): Promise<string> {
+  let vaultSig = "absent";
+  try {
+    const info = await stat(VAULT_LESSONS_URL);
+    vaultSig = `${info.size}:${Math.trunc(info.mtimeMs)}`;
+  } catch {}
+  return computeMigrationChecksum(
+    `${getBaseSeedHash()}:${zeroStartEnabled ? "1" : "0"}:${vaultSig}`,
+  );
+}
 
 export async function installZeroStartCourses(db: Database) {
   const bootCourses = [...zeroStartCourses, ...vietnameseCourses];
@@ -72,6 +115,21 @@ export async function migrateLearningCore(
   db: Database,
   zeroStartOptions: { enabled: boolean },
 ) {
+  if (isSkipStartupMigrations(db)) {
+    await verifySkipStartupMigrations(db, [
+      "learning-001",
+      "learning-streak-freezes-idx-001",
+    ]);
+    return;
+  }
+  const bootFingerprint = await learningBootstrapChecksum(zeroStartOptions.enabled);
+  const recordedSentinel = await readSchemaMigrationChecksum(
+    db,
+    LEARNING_BOOT_SENTINEL_VERSION,
+  );
+  if (recordedSentinel === bootFingerprint) {
+    return;
+  }
   await db.migrate(
     "learning-001",
     `
@@ -258,5 +316,10 @@ export async function migrateLearningCore(
   await db.migrate(
     "learning-streak-freezes-idx-001",
     "CREATE INDEX IF NOT EXISTS learning_streak_freezes_updated_idx ON learning_streak_freezes(updated_at DESC);",
+  );
+  await writeSchemaMigrationSentinel(
+    db,
+    LEARNING_BOOT_SENTINEL_VERSION,
+    bootFingerprint,
   );
 }

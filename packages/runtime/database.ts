@@ -52,6 +52,7 @@ const TRANSIENT_CONN_CODES = new Set([
   "08001",
   "08003",
   "08006",
+  "ECONNABORTED",
   "ECONNRESET",
   "EPIPE",
 ]);
@@ -59,7 +60,60 @@ const TRANSIENT_CONN_CODES = new Set([
 function isTransientConnError(err: unknown): boolean {
   if (!err || typeof err !== "object") return false;
   const code = (err as { code?: unknown }).code;
-  return typeof code === "string" && TRANSIENT_CONN_CODES.has(code);
+  if (typeof code === "string" && TRANSIENT_CONN_CODES.has(code)) return true;
+  const message = (err as { message?: unknown }).message;
+  return (
+    typeof message === "string" &&
+    /\b(?:ECONNABORTED|ECONNRESET|EPIPE|Connection terminated unexpectedly)\b/i.test(
+      message,
+    )
+  );
+}
+
+function isUndefinedTableError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  return (err as { code?: unknown }).code === "42P01";
+}
+
+export function shouldSkipStartupMigrations(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  const raw = env.POLYGLOT_SKIP_STARTUP_MIGRATIONS?.trim().toLowerCase();
+  return raw === "1" || raw === "true";
+}
+
+export function resolveMigrationDatabaseUrl(
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  const direct = env.DATABASE_DIRECT_URL?.trim();
+  if (direct) return direct;
+  const migration = env.MIGRATION_DATABASE_URL?.trim();
+  if (migration) return migration;
+  return undefined;
+}
+
+export async function withTransientDbRetry<T>(
+  work: () => Promise<T>,
+  options: { maxAttempts?: number; baseDelayMs?: number } = {},
+): Promise<T> {
+  const maxAttempts = Math.max(1, Math.min(5, Math.trunc(options.maxAttempts ?? 3)));
+  const baseDelayMs = Math.max(0, Math.min(5000, Math.trunc(options.baseDelayMs ?? 150)));
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      return await work();
+    } catch (err) {
+      lastError = err;
+      if (!isTransientConnError(err) || attempt >= maxAttempts) {
+        throw err;
+      }
+      const delayMs = baseDelayMs * 2 ** (attempt - 1);
+      if (delayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, delayMs));
+      }
+    }
+  }
+  throw lastError;
 }
 
 /** Identifies read-only SQL statements safe to dispatch to read standbys without row locks. */
@@ -295,7 +349,99 @@ function sqlPreviewOf(sql: string): string {
 const migrationPresenceByClient = new WeakMap<object, Map<string, boolean>>();
 const readClientByDb = new WeakMap<Database, SqlClient>();
 const migrationTableChecksByDb = new WeakMap<Database, number>();
+const skipStartupMigrationsByDb = new WeakMap<Database, boolean>();
+const appliedMigrationsByDb = new WeakMap<Database, Map<string, string>>();
+const preloadMigrationsByDb = new WeakMap<Database, () => Promise<boolean>>();
 const runtimeRequire = createRequire(import.meta.url);
+
+export function isSkipStartupMigrations(db: Database): boolean {
+  return skipStartupMigrationsByDb.get(db) === true;
+}
+
+export async function readSchemaMigrationChecksum(
+  db: Database,
+  version: string,
+): Promise<string | null> {
+  const preload = preloadMigrationsByDb.get(db);
+  if (preload) {
+    const hasTable = await preload();
+    if (!hasTable) return null;
+    return appliedMigrationsByDb.get(db)?.get(version) ?? null;
+  }
+  try {
+    const row = (
+      await db.query<{ checksum: string }>(
+        "SELECT checksum FROM schema_migrations WHERE version=$1",
+        [version],
+      )
+    ).rows[0];
+    return row?.checksum ?? null;
+  } catch (err) {
+    if (isUndefinedTableError(err)) return null;
+    throw err;
+  }
+}
+
+export async function writeSchemaMigrationSentinel(
+  db: Database,
+  version: string,
+  checksum: string,
+): Promise<void> {
+  await withTransientDbRetry(() =>
+    db.query(
+      "INSERT INTO schema_migrations(version,checksum,applied_at) VALUES ($1,$2,now()) ON CONFLICT(version) DO UPDATE SET checksum=EXCLUDED.checksum,applied_at=EXCLUDED.applied_at",
+      [version, checksum],
+    ),
+  );
+  appliedMigrationsByDb.get(db)?.set(version, checksum);
+  migrationPresenceByClient.get(db)?.set(version, true);
+}
+
+export async function verifySkipStartupMigrations(
+  db: Database,
+  requiredVersions: readonly string[] = [],
+): Promise<void> {
+  const preload = preloadMigrationsByDb.get(db);
+  if (preload) {
+    const hasTable = await preload();
+    if (!hasTable) {
+      throw new Error(
+        "POLYGLOT_SKIP_STARTUP_MIGRATIONS is enabled, but schema_migrations table is missing.",
+      );
+    }
+    const applied = appliedMigrationsByDb.get(db);
+    for (const version of requiredVersions) {
+      if (!applied?.has(version)) {
+        throw new Error(
+          `POLYGLOT_SKIP_STARTUP_MIGRATIONS is enabled, but required migration ${version} is not applied.`,
+        );
+      }
+    }
+    return;
+  }
+  try {
+    const rows = (
+      await withTransientDbRetry(() =>
+        db.query<{ version: string }>("SELECT version FROM schema_migrations"),
+      )
+    ).rows;
+    const versions = new Set(rows.map((r) => r.version));
+    for (const version of requiredVersions) {
+      if (!versions.has(version)) {
+        throw new Error(
+          `POLYGLOT_SKIP_STARTUP_MIGRATIONS is enabled, but required migration ${version} is not applied.`,
+        );
+      }
+    }
+  } catch (err) {
+    if (isUndefinedTableError(err)) {
+      throw new Error(
+        "POLYGLOT_SKIP_STARTUP_MIGRATIONS is enabled, but schema_migrations table is missing.",
+      );
+    }
+    throw err;
+  }
+}
 
 let embeddedFsBundlePromise: Promise<Blob> | undefined;
 let embeddedTemplatePromise:
@@ -454,15 +600,22 @@ export async function openDatabase(options: {
   dataDir?: string;
   postgresUrl?: string;
   readPostgresUrls?: readonly string[];
+  migrationPostgresUrl?: string;
+  skipMigrations?: boolean;
 }): Promise<Database> {
   const appliedMigrations = new Map<string, string>();
   const migrationPresence = new Map<string, boolean>();
+  const skipMigrations = options.skipMigrations ?? shouldSkipStartupMigrations(process.env);
   let migrationsTableReady = false;
+  let migrationsPreloaded = false;
+  let preloadPromise: Promise<boolean> | undefined;
+  let migrationPool: pg.Pool | undefined;
   const rawSlowMs = Number(process.env.DB_SLOW_QUERY_MS ?? 250);
   const slowQueryMs = Number.isFinite(rawSlowMs) && rawSlowMs >= 10 ? rawSlowMs : 250;
   let query: SqlClient["query"];
   let exec: SqlClient["exec"];
   let transaction: Database["transaction"];
+  let migrationTransaction: Database["transaction"] | undefined;
   let close: Database["close"];
   let poolStats: Database["poolStats"];
   let queryRead: Database["queryRead"] | undefined;
@@ -574,8 +727,11 @@ export async function openDatabase(options: {
       migrationPresenceByClient.set(client, migrationPresence);
       return client;
     };
-    transaction = async (work) => {
-      const connection = await pool.connect();
+    const runTxOnPool = async <T>(
+      targetPool: pg.Pool,
+      work: (tx: SqlClient) => Promise<T>,
+    ): Promise<T> => {
+      const connection = await targetPool.connect();
       const onClientError = (err: Error) => {
         logDbEvent("error", "db_tx_client_error", options.name, { message: err.message });
       };
@@ -601,11 +757,41 @@ export async function openDatabase(options: {
         connection.release(releaseError);
       }
     };
+    transaction = (work) => runTxOnPool(pool, work);
+    if (
+      options.migrationPostgresUrl &&
+      options.migrationPostgresUrl !== options.postgresUrl &&
+      !skipMigrations
+    ) {
+      migrationTransaction = async (work) => {
+        if (!migrationPool) {
+          const directConfig = buildPgPoolConfig({
+            name: `${options.name}-migrate`,
+            postgresUrl: options.migrationPostgresUrl!,
+          });
+          migrationPool = new pg.Pool({
+            ...directConfig,
+            max: 1,
+            idleTimeoutMillis: 5000,
+          });
+          migrationPool.on("error", (err) => {
+            logDbEvent("error", "db_migration_idle_error", options.name, {
+              message: err.message,
+            });
+          });
+        }
+        return runTxOnPool(migrationPool, work);
+      };
+    }
     let closed = false;
     close = async () => {
       if (closed) return;
       closed = true;
-      await Promise.allSettled([pool.end(), ...replicaPools.map((rp) => rp.end())]);
+      await Promise.allSettled([
+        pool.end(),
+        ...(migrationPool ? [migrationPool.end()] : []),
+        ...replicaPools.map((rp) => rp.end()),
+      ]);
     };
   } else {
     let embedded: PGlite;
@@ -687,6 +873,39 @@ export async function openDatabase(options: {
       await embedded.close();
     };
   }
+  const preloadMigrations = async (): Promise<boolean> => {
+    if (migrationsTableReady) return true;
+    if (migrationsPreloaded) return false;
+    if (!preloadPromise) {
+      preloadPromise = (async () => {
+        try {
+          const rows = (
+            await withTransientDbRetry(() =>
+              query<{ version: string; checksum: string }>(
+                "SELECT version, checksum FROM schema_migrations",
+              ),
+            )
+          ).rows;
+          for (const row of rows) {
+            appliedMigrations.set(row.version, row.checksum);
+            migrationPresence.set(row.version, true);
+          }
+          migrationsTableReady = true;
+          migrationsPreloaded = true;
+          return true;
+        } catch (err) {
+          if (isUndefinedTableError(err)) {
+            migrationsPreloaded = true;
+            return false;
+          }
+          throw err;
+        } finally {
+          preloadPromise = undefined;
+        }
+      })();
+    }
+    return preloadPromise;
+  };
   const db: Database = {
     mode: options.postgresUrl ? "postgres" : "embedded",
     query,
@@ -703,6 +922,14 @@ export async function openDatabase(options: {
         throw new Error(`Invalid migration version identifier: ${version}`);
       }
       const checksum = computeMigrationChecksum(sql);
+      if (!migrationsTableReady && (!migrationsPreloaded || skipMigrations)) {
+        const hasTable = await preloadMigrations();
+        if (skipMigrations && !hasTable) {
+          throw new Error(
+            "POLYGLOT_SKIP_STARTUP_MIGRATIONS is enabled, but schema_migrations table is missing.",
+          );
+        }
+      }
       const cached = appliedMigrations.get(version);
       if (cached !== undefined) {
         if (cached !== checksum) {
@@ -710,52 +937,63 @@ export async function openDatabase(options: {
         }
         return;
       }
-      await transaction(async (tx) => {
-        if (options.postgresUrl) {
-          await advisoryLock(tx, "postgres", 734510);
-          await tx.query("SET LOCAL statement_timeout = '120000'");
-          await tx.query("SET LOCAL lock_timeout = '15000'");
-        }
-        if (!migrationsTableReady) {
-          migrationTableChecksByDb.set(
-            db,
-            (migrationTableChecksByDb.get(db) ?? 0) + 1,
-          );
-          const hasMigrationsTable =
-            (
-              await tx.query(
-                "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='schema_migrations'",
-              )
-            ).rows.length > 0;
-          if (!hasMigrationsTable) {
-            await tx.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
-            version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+      if (skipMigrations) {
+        throw new Error(
+          `POLYGLOT_SKIP_STARTUP_MIGRATIONS is enabled, but required migration ${version} is not applied.`,
+        );
+      }
+      const runTx = migrationTransaction ?? transaction;
+      await withTransientDbRetry(() =>
+        runTx(async (tx) => {
+          if (options.postgresUrl) {
+            await advisoryLock(tx, "postgres", 734510);
+            await tx.query("SET LOCAL statement_timeout = '120000'");
+            await tx.query("SET LOCAL lock_timeout = '15000'");
           }
-        }
-        const prior = (
-          await tx.query<{ checksum: string }>(
-            "SELECT checksum FROM schema_migrations WHERE version=$1",
-            [version],
-          )
-        ).rows[0];
-        if (prior) {
-          if (prior.checksum !== checksum)
-            throw new Error(`Migration checksum mismatch for ${version}`);
+          if (!migrationsTableReady) {
+            migrationTableChecksByDb.set(
+              db,
+              (migrationTableChecksByDb.get(db) ?? 0) + 1,
+            );
+            const hasMigrationsTable =
+              (
+                await tx.query(
+                  "SELECT 1 FROM information_schema.tables WHERE table_schema='public' AND table_name='schema_migrations'",
+                )
+              ).rows.length > 0;
+            if (!hasMigrationsTable) {
+              await tx.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
+              version TEXT PRIMARY KEY, checksum TEXT NOT NULL, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);
+            }
+          }
+          const prior = (
+            await tx.query<{ checksum: string }>(
+              "SELECT checksum FROM schema_migrations WHERE version=$1",
+              [version],
+            )
+          ).rows[0];
+          if (prior) {
+            if (prior.checksum !== checksum)
+              throw new Error(`Migration checksum mismatch for ${version}`);
+            appliedMigrations.set(version, checksum);
+            migrationPresence.set(version, true);
+            return;
+          }
+          await tx.exec(sql);
+          await tx.query(
+            "INSERT INTO schema_migrations(version,checksum) VALUES ($1,$2)",
+            [version, checksum],
+          );
           appliedMigrations.set(version, checksum);
           migrationPresence.set(version, true);
-          return;
-        }
-        await tx.exec(sql);
-        await tx.query(
-          "INSERT INTO schema_migrations(version,checksum) VALUES ($1,$2)",
-          [version, checksum],
-        );
-        appliedMigrations.set(version, checksum);
-        migrationPresence.set(version, true);
-      });
+        }),
+      );
       migrationsTableReady = true;
     },
   };
   migrationPresenceByClient.set(db, migrationPresence);
+  skipStartupMigrationsByDb.set(db, skipMigrations);
+  appliedMigrationsByDb.set(db, appliedMigrations);
+  preloadMigrationsByDb.set(db, preloadMigrations);
   return db;
 }

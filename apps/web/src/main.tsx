@@ -2466,6 +2466,18 @@ function App() {
 }
 const rootElement = typeof document !== "undefined" ? document.getElementById("root") : null;
 if (rootElement) {
+  window.addEventListener("vite:preloadError", (event) => {
+    try {
+      const key = "polyglot:chunk-reload-ts";
+      const last = Number(sessionStorage.getItem(key) || "0");
+      const now = Date.now();
+      if (!last || now - last > 15_000) {
+        sessionStorage.setItem(key, String(now));
+        event.preventDefault();
+        window.location.reload();
+      }
+    } catch {}
+  });
   const initialHash = typeof location !== "undefined" ? location.hash.slice(1).toLowerCase() : "";
   if (initialHash.startsWith("lesson/")) {
     void import("./learning-tools.css");

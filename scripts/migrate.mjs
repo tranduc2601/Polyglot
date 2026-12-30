@@ -37,16 +37,21 @@ async function importPlatformModule(relPath) {
 }
 
 async function applyDomainMigrations(service, url, dataDir) {
-  const { openDatabase } = await importPlatformModule("packages/runtime/database");
+  const { openDatabase, resolveMigrationDatabaseUrl } = await importPlatformModule("packages/runtime/database");
   const secret =
     resolveEnvOrFile("INTERNAL_SECRET") ||
     "polyglot-migrate-only-secret-0123456789abcdef0123456789abcdef";
   const examObservationsEnabled =
     process.env.EXAM_OBSERVATIONS_ENABLED === "1" ||
     process.env.EXAM_OBSERVATIONS_ENABLED === "true";
+  const directMigrationUrl = resolveMigrationDatabaseUrl(process.env);
   const db = await openDatabase({
     name: url ? service : `migrate-only-${service}`,
     ...(url ? { postgresUrl: url } : dataDir ? { dataDir: resolve(dataDir) } : {}),
+    ...(url && directMigrationUrl && directMigrationUrl !== url
+      ? { migrationPostgresUrl: directMigrationUrl }
+      : {}),
+    skipMigrations: false,
   });
   try {
     if (service === "identity") {

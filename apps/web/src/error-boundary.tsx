@@ -14,12 +14,29 @@ interface AppErrorBoundaryState {
   error: Error | null;
 }
 
+const CHUNK_ERROR_RE =
+  /(?:Failed to fetch dynamically imported module|Unable to preload CSS|Loading (?:CSS )?chunk|ChunkLoadError|importing a module script failed)/i;
+
+export function isChunkLoadError(error: unknown): boolean {
+  if (!error) return false;
+  const name =
+    typeof error === "object" && "name" in error
+      ? String((error as { name?: unknown }).name ?? "")
+      : "";
+  const message =
+    typeof error === "object" && "message" in error
+      ? String((error as { message?: unknown }).message ?? "")
+      : String(error);
+  return CHUNK_ERROR_RE.test(`${name} ${message}`);
+}
+
 function errorBoundaryCopy(locale: Locale = "en") {
   if (locale === "vi") {
     return {
       title: "Đã xảy ra sự cố hiển thị",
       hint: "Thành phần này gặp lỗi ngoài ý muốn. Bạn có thể thử tải lại phần này mà không mất tiến độ.",
       retry: "Thử lại",
+      reload: "Tải lại trang",
     };
   }
   if (locale === "zh") {
@@ -27,12 +44,14 @@ function errorBoundaryCopy(locale: Locale = "en") {
       title: "界面渲染出现异常",
       hint: "该模块遇到意外错误。您可以重试加载此区域，当前学习进度不会丢失。",
       retry: "重试",
+      reload: "刷新页面",
     };
   }
   return {
     title: "Something went wrong",
     hint: "This section hit an unexpected error. You can retry loading it without losing your session.",
     retry: "Try again",
+    reload: "Reload page",
   };
 }
 
@@ -76,10 +95,17 @@ export class AppErrorBoundary extends Component<
     this.setState({ error: null });
   };
 
+  private handleReload = () => {
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    }
+  };
+
   render() {
     if (!this.state.error) return this.props.children;
     if (this.props.fallback !== undefined) return this.props.fallback;
     const copy = errorBoundaryCopy(this.props.locale);
+    const chunkFailure = isChunkLoadError(this.state.error);
     return (
       <section
         className={this.props.inline ? "card error-boundary-inline" : "card error-boundary-panel"}
@@ -100,10 +126,15 @@ export class AppErrorBoundary extends Component<
         <p className="muted" style={{ margin: 0 }}>
           {copy.hint}
         </p>
-        <div>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <button type="button" className="btn btn-secondary" onClick={this.handleReset}>
             {copy.retry}
           </button>
+          {chunkFailure && (
+            <button type="button" className="btn btn-primary" onClick={this.handleReload}>
+              {copy.reload}
+            </button>
+          )}
         </div>
       </section>
     );
