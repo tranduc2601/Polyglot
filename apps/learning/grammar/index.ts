@@ -4,11 +4,15 @@ import type {
   GrammarPoint,
 } from "../../../packages/contracts/grammar.js";
 import { EN_FOUNDATION_GRAMMAR } from "./en-foundation.js";
+import { EN_INTERMEDIATE_GRAMMAR } from "./en-intermediate.js";
 import { ZH_FOUNDATION_GRAMMAR } from "./zh-foundation.js";
+import { ZH_INTERMEDIATE_GRAMMAR } from "./zh-intermediate.js";
 
 export const GRAMMAR_POINTS: readonly GrammarPoint[] = Object.freeze([
   ...EN_FOUNDATION_GRAMMAR,
+  ...EN_INTERMEDIATE_GRAMMAR,
   ...ZH_FOUNDATION_GRAMMAR,
+  ...ZH_INTERMEDIATE_GRAMMAR,
 ]);
 
 const GRAMMAR_BY_ID = new Map<string, GrammarPoint>(

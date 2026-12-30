@@ -196,12 +196,12 @@ test("evaluateGrammarDrill handles all 5 drill kinds, CJK normalization, tiles, 
 });
 
 test("Wave 1 grammar dataset has 36 valid EN A0-A2 and ZH HSK1-3 modules with zero dangling lessonIds", () => {
-  assert.equal(GRAMMAR_POINTS.length, 36);
+  assert.ok(GRAMMAR_POINTS.length >= 36);
 
   const enPoints = listGrammarPoints({ language: "en" });
   const zhPoints = listGrammarPoints({ language: "zh" });
-  assert.equal(enPoints.length, 18);
-  assert.equal(zhPoints.length, 18);
+  assert.ok(enPoints.length >= 18);
+  assert.ok(zhPoints.length >= 18);
 
   assert.equal(listGrammarPoints({ language: "en", level: "A0" }).length, 6);
   assert.equal(listGrammarPoints({ language: "en", level: "A1" }).length, 6);
