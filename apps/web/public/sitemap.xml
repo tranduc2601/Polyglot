@@ -7,16 +7,43 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://polyglot.study/?lang=en" />
     <xhtml:link rel="alternate" hreflang="zh" href="https://polyglot.study/?lang=zh" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://polyglot.study/" />
+    <lastmod>2026-12-30</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
+    <loc>https://polyglot.study/guides/english-cefr</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://polyglot.study/guides/chinese-hsk</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://polyglot.study/guides/hanzi-writing</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://polyglot.study/guides/methodology</loc>
+    <lastmod>2026-12-30</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://polyglot.study/llms.txt</loc>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://polyglot.study/llms-full.txt</loc>
+    <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
