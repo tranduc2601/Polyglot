@@ -1,0 +1,53 @@
+{
+  "polyglot-pre-edit": {
+    "PreToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/hook-pre-edit.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "polyglot-pre-command": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/hook-pre-command.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "polyglot-post-edit": {
+    "PostToolUse": [
+      {
+        "matcher": "write_file|edit_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/hook-post-edit.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "polyglot-stop-gate": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./scripts/hook-stop-gate.mjs",
+        "timeout": 25
+      }
+    ]
+  }
+}

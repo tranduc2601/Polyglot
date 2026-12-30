@@ -71,6 +71,7 @@ const SESSION_COOKIE_RE = /(?:^|;\s*)polyglot_session=[^;\s]+/;
 const DIGITS_ONLY_RE = /^\d+$/;
 const STATIC_RATE_LIMIT_EXEMPT_PREFIXES = [
   "/assets/",
+  "/audio-compressed/",
   "/textures/",
   "/pets/",
   "/strokes/",

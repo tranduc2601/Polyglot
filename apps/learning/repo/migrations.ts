@@ -1,4 +1,12 @@
-import type { Database } from "../../../packages/runtime/database.js";
+import { stat } from "node:fs/promises";
+import {
+  computeMigrationChecksum,
+  isSkipStartupMigrations,
+  readSchemaMigrationChecksum,
+  verifySkipStartupMigrations,
+  writeSchemaMigrationSentinel,
+  type Database,
+} from "../../../packages/runtime/database.js";
 import {
   courses,
   lessons,
@@ -18,6 +26,41 @@ import { migratePlacementEvidence } from "../placement-evidence.js";
 import { installVaultLessons } from "../vault-lessons.js";
 import { migrateStreaks } from "../streak.js";
 import { migratePet } from "../pet.js";
+
+const LEARNING_BOOT_SENTINEL_VERSION = "learning-boot-sentinel-v1";
+const LEARNING_BOOT_SCHEMA_TAG = "learning-boot-v1";
+const VAULT_LESSONS_URL = new URL("../../../data/vault/lessons.json", import.meta.url);
+
+let cachedBaseSeedHash: string | undefined;
+
+function getBaseSeedHash(): string {
+  if (!cachedBaseSeedHash) {
+    cachedBaseSeedHash = computeMigrationChecksum(
+      JSON.stringify({
+        schema: LEARNING_BOOT_SCHEMA_TAG,
+        courses,
+        lessons,
+        zeroStartCourses,
+        vietnameseCourses,
+        annotatedZeroStartLessons,
+        annotatedVietnameseLessons,
+        seededLessonRevisions,
+      }),
+    );
+  }
+  return cachedBaseSeedHash;
+}
+
+async function learningBootstrapChecksum(zeroStartEnabled: boolean): Promise<string> {
+  let vaultSig = "absent";
+  try {
+    const info = await stat(VAULT_LESSONS_URL);
+    vaultSig = `${info.size}:${Math.trunc(info.mtimeMs)}`;
+  } catch {}
+  return computeMigrationChecksum(
+    `${getBaseSeedHash()}:${zeroStartEnabled ? "1" : "0"}:${vaultSig}`,
+  );
+}
 
 export async function installZeroStartCourses(db: Database) {
   const bootCourses = [...zeroStartCourses, ...vietnameseCourses];
@@ -68,10 +111,70 @@ export async function installZeroStartCourses(db: Database) {
   await db.transaction(preserveExistingCurricula);
 }
 
+async function applySeededLessonRevisions(tx: Pick<Database, "query">) {
+  for (const { before, after } of seededLessonRevisions) {
+    await tx.query(
+      "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3) ON CONFLICT(lesson_id,version) DO NOTHING",
+      [before.id, before.version, JSON.stringify(before)],
+    );
+    const original = JSON.stringify(before);
+    const eligible = await tx.query(
+      `SELECT l.id FROM lessons l JOIN lesson_revisions r ON r.lesson_id=l.id AND r.version=l.version
+       WHERE l.id=$1 AND l.version=$2 AND l.content=$3::jsonb AND r.content=l.content AND r.actor IS NULL
+       AND NOT EXISTS (SELECT 1 FROM lesson_revisions later WHERE later.lesson_id=l.id AND later.version>l.version)
+       FOR UPDATE OF l`,
+      [before.id, before.version, original],
+    );
+    if (!eligible.rows.length) continue;
+    await tx.query(
+      "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3)",
+      [after.id, after.version, JSON.stringify(after)],
+    );
+    await tx.query("UPDATE lessons SET version=$2,content=$3 WHERE id=$1", [
+      after.id,
+      after.version,
+      JSON.stringify(after),
+    ]);
+  }
+}
+
 export async function migrateLearningCore(
   db: Database,
   zeroStartOptions: { enabled: boolean },
 ) {
+  if (isSkipStartupMigrations(db)) {
+    await verifySkipStartupMigrations(db, [
+      "learning-001",
+      "learning-streak-freezes-idx-001",
+    ]);
+    return;
+  }
+  const bootFingerprint = await learningBootstrapChecksum(zeroStartOptions.enabled);
+  const recordedSentinel = await readSchemaMigrationChecksum(
+    db,
+    LEARNING_BOOT_SENTINEL_VERSION,
+  );
+  if (recordedSentinel === bootFingerprint) {
+    await db.query(
+      "INSERT INTO lesson_revisions(lesson_id,version,content) SELECT l.id,l.version,l.content FROM lessons l WHERE NOT EXISTS (SELECT 1 FROM lesson_revisions r WHERE r.lesson_id=l.id AND r.version=l.version) ON CONFLICT(lesson_id,version) DO NOTHING",
+    );
+    if (seededLessonRevisions.length > 0) {
+      const pending = await db.query(
+        `SELECT 1 FROM lessons l
+         JOIN UNNEST($1::text[], $2::integer[]) AS s(id, version) ON s.id=l.id AND s.version=l.version
+         WHERE NOT EXISTS (SELECT 1 FROM lesson_revisions later WHERE later.lesson_id=l.id AND later.version>l.version)
+         LIMIT 1`,
+        [
+          seededLessonRevisions.map((item) => item.before.id),
+          seededLessonRevisions.map((item) => item.before.version),
+        ],
+      );
+      if (pending.rows.length > 0) {
+        await db.transaction(applySeededLessonRevisions);
+      }
+    }
+    return;
+  }
   await db.migrate(
     "learning-001",
     `
@@ -177,30 +280,7 @@ export async function migrateLearningCore(
     await tx.query(
       "INSERT INTO lesson_revisions(lesson_id,version,content) SELECT id,version,content FROM lessons ON CONFLICT(lesson_id,version) DO NOTHING",
     );
-    for (const { before, after } of seededLessonRevisions) {
-      await tx.query(
-        "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3) ON CONFLICT(lesson_id,version) DO NOTHING",
-        [before.id, before.version, JSON.stringify(before)],
-      );
-      const original = JSON.stringify(before);
-      const eligible = await tx.query(
-        `SELECT l.id FROM lessons l JOIN lesson_revisions r ON r.lesson_id=l.id AND r.version=l.version
-         WHERE l.id=$1 AND l.version=$2 AND l.content=$3::jsonb AND r.content=l.content AND r.actor IS NULL
-         AND NOT EXISTS (SELECT 1 FROM lesson_revisions later WHERE later.lesson_id=l.id AND later.version>l.version)
-         FOR UPDATE OF l`,
-        [before.id, before.version, original],
-      );
-      if (!eligible.rows.length) continue;
-      await tx.query(
-        "INSERT INTO lesson_revisions(lesson_id,version,content) VALUES($1,$2,$3)",
-        [after.id, after.version, JSON.stringify(after)],
-      );
-      await tx.query("UPDATE lessons SET version=$2,content=$3 WHERE id=$1", [
-        after.id,
-        after.version,
-        JSON.stringify(after),
-      ]);
-    }
+    await applySeededLessonRevisions(tx);
   });
   if (zeroStartOptions.enabled) await installZeroStartCourses(db);
   await installVaultLessons(db);
@@ -258,5 +338,10 @@ export async function migrateLearningCore(
   await db.migrate(
     "learning-streak-freezes-idx-001",
     "CREATE INDEX IF NOT EXISTS learning_streak_freezes_updated_idx ON learning_streak_freezes(updated_at DESC);",
+  );
+  await writeSchemaMigrationSentinel(
+    db,
+    LEARNING_BOOT_SENTINEL_VERSION,
+    bootFingerprint,
   );
 }

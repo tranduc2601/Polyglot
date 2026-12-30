@@ -1,4 +1,4 @@
-const CACHE_VERSION = "polyglot-shell-v4";
+const CACHE_VERSION = "polyglot-shell-v5";
 const STATIC_FILES = new Set([
   "/",
   "/index.html",
@@ -101,24 +101,45 @@ self.addEventListener("fetch", (event) => {
 
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(
-      caches.match(request).then((cached) => {
+      caches.match(request).then(async (cached) => {
         if (cached) return cached;
-        return fetch(request)
-          .then((res) => {
-            if (res.ok && res.type === "basic") {
+        let lastRes = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetch(request);
+            if (
+              res.status === 200 &&
+              res.ok &&
+              (res.type === "basic" || res.type === "default")
+            ) {
               const copy = res.clone();
               void caches.open(CACHE_VERSION).then(async (c) => {
                 await c.put(request, copy);
                 const keys = await c.keys();
-                const assetKeys = keys.filter((k) => new URL(k.url).pathname.startsWith("/assets/"));
+                const assetKeys = keys.filter((k) =>
+                  new URL(k.url).pathname.startsWith("/assets/"),
+                );
                 for (let i = 0; i < assetKeys.length - 80; i++) {
                   await c.delete(assetKeys[i]);
                 }
               });
+              return res;
+            }
+            lastRes = res;
+            if ((res.status === 502 || res.status === 503) && attempt === 0) {
+              await new Promise((r) => setTimeout(r, 300));
+              continue;
             }
             return res;
-          })
-          .catch(() => new Response("Offline", { status: 503, statusText: "Offline" }));
+          } catch {
+            lastRes = null;
+            if (attempt === 0) {
+              await new Promise((r) => setTimeout(r, 300));
+              continue;
+            }
+          }
+        }
+        return lastRes || new Response("Offline", { status: 503, statusText: "Offline" });
       }),
     );
     return;
