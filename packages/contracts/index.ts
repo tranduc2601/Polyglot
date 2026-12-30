@@ -5,6 +5,7 @@ import type {
   FourSkillPlacement,
   PlacementBreakdown,
   PlacementRecommendation,
+  Skill,
 } from "./types.js";
 import type {
   CheckpointAttemptMetadata,
@@ -18,6 +19,7 @@ export type {
   FourSkillPlacement,
   PlacementBreakdown,
   PlacementRecommendation,
+  Skill,
 } from "./types.js";
 export type {
   SupplementalLessonSummary,
@@ -42,8 +44,6 @@ export interface UserPreferences {
   themeMode?: ThemeMode;
   presentationMode?: PresentationMode;
 }
-export type Skill =
-  "reading" | "listening" | "speaking" | "typing" | "handwriting";
 export interface User {
   id: string;
   name: string;
