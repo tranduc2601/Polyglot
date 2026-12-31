@@ -1,7 +1,7 @@
 import React from "react";
 import type { Locale, PresentationMode } from "../../../packages/contracts/index.js";
-import { translator } from "./i18n.js";
-import { AppIcon } from "./app-icons.js";
+import { coreTranslator } from "./core-i18n.js";
+import { CoreIcon } from "./core-icons.js";
 
 export function PresentationPicker({
   locale,
@@ -18,7 +18,7 @@ export function PresentationPicker({
 }) {
   const isCinematic = mode === "cinematic";
   const nextMode: PresentationMode = isCinematic ? "basic" : "cinematic";
-  const t = translator(locale);
+  const t = coreTranslator(locale);
 
   const basicOptionText =
     locale === "vi"
@@ -57,7 +57,7 @@ export function PresentationPicker({
       disabled={disabled}
       onClick={() => void onChange(nextMode)}
     >
-      <AppIcon
+      <CoreIcon
         name="cube"
         size={18}
         className="picker-icon"

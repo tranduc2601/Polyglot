@@ -3,7 +3,7 @@ import type { Locale } from "../../../packages/contracts/index.js";
 import type { SpatialWorldProps } from "./spatial-world.js";
 import type { SpatialLanguageHubProps } from "./spatial-language-hub.js";
 import { useApp } from "./context.js";
-import { translator } from "./i18n.js";
+import { coreTranslator } from "./core-i18n.js";
 import { detectWebGLSupport } from "./presentation.js";
 import { AppLoader } from "./ui.js";
 
@@ -51,7 +51,7 @@ const recovery = {
 } satisfies Record<Locale, string>;
 
 export function SpatialWorld(props: SpatialWorldProps) {
-  const label = translator(props.locale)("loading");
+  const label = coreTranslator(props.locale)("loading");
   const fallback = (
     <AppLoader variant="fullscreen" label={label}>
       <button
@@ -98,7 +98,7 @@ export function CinematicScene(props: React.ComponentProps<typeof Scene>) {
 
 export function SpatialLanguageHub(props: SpatialLanguageHubProps) {
   const { locale } = useApp();
-  const t = translator(locale);
+  const t = coreTranslator(locale);
   return (
     <SceneBoundary fallback={<p role="status">{unavailable[locale]}</p>}>
       <Suspense fallback={<AppLoader variant="route" label={t("loading")} />}>
