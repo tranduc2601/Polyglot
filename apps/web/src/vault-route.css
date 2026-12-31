@@ -1356,10 +1356,9 @@ html:root .vault-reader-tag-select select,
 .vault-drawer-panel .safe-blockquote {
   margin: 1.2em 0 !important;
   padding: 12px 16px !important;
-  border: 0 !important;
-  border-left: 2px solid rgba(56, 189, 248, 0.72) !important;
-  border-radius: 0 10px 10px 0 !important;
-  background: rgba(56, 189, 248, 0.06) !important;
+  border: 1px solid rgba(56, 189, 248, 0.28) !important;
+  border-radius: 10px !important;
+  background: rgba(56, 189, 248, 0.08) !important;
   color: #cbd5e1 !important;
 }
 
@@ -1464,7 +1463,14 @@ html:root .vault-reader-tag-select select,
 .smart-vault-container .vault-focus-toolbar .instant-search-box {
   flex: 1 1 240px !important;
   min-width: 0 !important;
-  max-width: none !important;
+  max-width: 480px !important;
+  min-height: 40px !important;
+  height: 40px !important;
+}
+
+.smart-vault-container .vault-focus-toolbar .instant-search-box input {
+  min-height: 40px !important;
+  height: 40px !important;
 }
 
 .smart-vault-container .vault-primary-switcher {
@@ -1477,6 +1483,7 @@ html:root .vault-reader-tag-select select,
 
 .smart-vault-container .vault-primary-lang-select {
   min-height: 40px !important;
+  height: 40px !important;
   max-width: 176px !important;
 }
 
@@ -1486,6 +1493,7 @@ html:root .vault-reader-tag-select select,
   justify-content: center !important;
   gap: 6px !important;
   min-height: 40px !important;
+  height: 40px !important;
   padding: 0 14px !important;
   border-radius: 12px !important;
   border: 1px solid var(--border) !important;
@@ -1720,6 +1728,7 @@ html[data-presentation-mode="cinematic"] .smart-vault-container .vault-resource-
 
   .smart-vault-container .vault-focus-toolbar .instant-search-box {
     flex: 1 1 100% !important;
+    max-width: 100% !important;
   }
 
   .smart-vault-container .vault-primary-switcher {

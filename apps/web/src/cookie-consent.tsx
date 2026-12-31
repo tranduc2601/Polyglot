@@ -202,7 +202,7 @@ export function CookieConsentBanner({
           </button>
           <button
             type="button"
-            className="primary cookie-accept-btn"
+            className="cookie-accept-btn"
             data-testid="cookie-accept-essential"
             onClick={() => commit(true)}
           >

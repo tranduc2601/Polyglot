@@ -4092,10 +4092,10 @@ article.card.mock-exam-card button.primary:hover {
    4. Product Feedback (product-feedback.tsx)
    -------------------------------------------------------------------------- */
 .product-feedback {
-  background: linear-gradient(135deg, rgba(15, 23, 42, 0.85) 0%, rgba(30, 41, 59, 0.70) 100%) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  backdrop-filter: blur(20px) !important;
-  border: 1px solid rgba(56, 189, 248, 0.25) !important;
+  background: rgba(11, 18, 34, 0.86) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(148, 163, 184, 0.22) !important;
   border-radius: 18px !important;
   padding: 24px !important;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45) !important;
@@ -4105,13 +4105,21 @@ article.card.mock-exam-card button.primary:hover {
   display: flex !important;
   justify-content: flex-end !important;
   font-size: 12px !important;
-  color: #94A3B8 !important;
+  color: var(--text-secondary, #CBD5E1) !important;
   margin-top: 4px !important;
 }
 
+:root[data-theme="light"] .feedback-char-counter {
+  color: #475569 !important;
+}
+
 .feedback-char-counter .near-limit {
-  color: #F43F5E !important;
+  color: #FDA4AF !important;
   font-weight: 700 !important;
+}
+
+:root[data-theme="light"] .feedback-char-counter .near-limit {
+  color: #BE123C !important;
 }
 
 .feedback-list {
@@ -6680,11 +6688,11 @@ article.card.mock-exam-card button.primary:hover {
 .living-flame-container .flame-streak-number {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
   font-weight: 800 !important;
-  color: #F43F5E !important;
+  color: #FCA5A5 !important;
   font-size: 1.15em !important;
   line-height: 1 !important;
   letter-spacing: -0.02em !important;
-  text-shadow: 0 0 10px rgba(244, 63, 94, 0.45);
+  text-shadow: 0 0 10px rgba(252, 165, 165, 0.36);
 }
 
 .living-flame-container .flame-streak-label {

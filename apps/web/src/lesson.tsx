@@ -540,7 +540,49 @@ export function LessonPage({
   }
   return (
     <>
-      <LoadState {...state} />
+      {!state.loading && !state.data && state.error ? (
+        <section
+          className="card lesson-error-card"
+          data-testid="lesson-error-card"
+          role="region"
+          aria-live="polite"
+        >
+          <h1>
+            {locale === "vi"
+              ? "Không tìm thấy bài học"
+              : locale === "zh"
+                ? "未找到该课程"
+                : "Lesson unavailable"}
+          </h1>
+          <Alert>{state.error}</Alert>
+          <div className="lesson-error-actions">
+            {state.onRetry && (
+              <button
+                type="button"
+                className="primary"
+                data-testid="lesson-error-retry-btn"
+                onClick={state.onRetry}
+              >
+                {t("retry")}
+              </button>
+            )}
+            <button
+              type="button"
+              className="secondary-btn"
+              data-testid="lesson-error-back-courses-btn"
+              onClick={() => go("courses")}
+            >
+              {locale === "vi"
+                ? "Quay lại Khóa học"
+                : locale === "zh"
+                  ? "返回课程列表"
+                  : "Back to Courses"}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <LoadState {...state} />
+      )}
       {error && (
         <div ref={errorNode} tabIndex={-1}>
           <Alert>{error}</Alert>
@@ -734,6 +776,8 @@ export function LessonPage({
                   {noteOpen && (
                     <div className="card" style={{ marginTop: "8px", padding: "12px", display: "grid", gap: "8px" }} data-testid="lesson-notes-panel">
                       <textarea
+                        id={`lesson-quick-notes-${lessonId}`}
+                        name="lessonQuickNotes"
                         rows={3}
                         maxLength={4000}
                         value={noteText}
@@ -874,9 +918,11 @@ export function LessonPage({
                 <div className="lesson-bento-grid">
                   <div className="explanation-panel">
                   <div className="explanation-header-bar">
-                    <label className="explanation-select-label">
+                    <label className="explanation-select-label" htmlFor={`lesson-explain-locale-${lessonId}`}>
                       {t("explanation")}
                       <select
+                        id={`lesson-explain-locale-${lessonId}`}
+                        name="lessonExplanationLocale"
                         aria-label={t("explanation")}
                         value={explain}
                         onChange={(e) => {
@@ -924,9 +970,11 @@ export function LessonPage({
                             </button>
                           ))}
                       </div>
-                      <label className="visually-hidden">
+                      <label className="visually-hidden" htmlFor={`lesson-parallel-locale-${lessonId}`}>
                         {t("parallel")}
                         <select
+                          id={`lesson-parallel-locale-${lessonId}`}
+                          name="lessonParallelLocale"
                           aria-label={t("parallel")}
                           value={secondary}
                           onChange={(e) => setSecondary(e.target.value)}
@@ -1726,7 +1774,7 @@ function LessonAttemptForm({
               ))}
             </div>
           ) : (
-            <Suspense fallback={<input aria-label={q.prompt} value={answers[q.id] ?? ""} readOnly />}>
+            <Suspense fallback={<input id={`attempt-fallback-${q.id}`} name={`attempt_${q.id}`} aria-label={q.prompt} value={answers[q.id] ?? ""} readOnly />}>
               <ChineseInput
                 enabled={(targetLanguage ?? attempt.language) === "zh"}
                 showHelp={attempt.mode === "practice"}

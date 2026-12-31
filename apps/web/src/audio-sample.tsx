@@ -1,4 +1,4 @@
-import React, { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
+import React, { Fragment, memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Lesson } from "../../../packages/contracts/index.js";
 import {
   activeAudioToken,
@@ -281,6 +281,8 @@ export function AudioSample({
 }) {
   const { t } = useApp(),
     audio = useRef<HTMLAudioElement>(null);
+  const speedSelectId = useId();
+  const positionRangeId = useId();
   const reader = useRef<HTMLDivElement>(null);
   const [asset, setAsset] = useState<AudioAsset | null>(null);
   const [alignment, setAlignment] = useState<AudioAlignment | null>(null);
@@ -734,6 +736,8 @@ export function AudioSample({
               {t("replayAudio")}
             </button>
             <select
+              id={speedSelectId}
+              name="audioPlaybackSpeed"
               aria-label={t("audioSpeed")}
               value={rate}
               onChange={(e) => {
@@ -751,6 +755,8 @@ export function AudioSample({
             </select>
             {(asset || (preferDialogueTts && turnSpans.length > 0)) && (
               <input
+                id={positionRangeId}
+                name="audioPlaybackPosition"
                 className="audio-position"
                 type="range"
                 aria-label={t("audioPosition")}

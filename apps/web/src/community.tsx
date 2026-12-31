@@ -974,17 +974,6 @@ export function Rankings() {
               <option value="named">{copy.named}</option>
             </select>
           </label>
-          <label className="check-label" htmlFor={rankOptInId}>
-            <input
-              id={rankOptInId}
-              name="rankingOptIn"
-              type="checkbox"
-              checked={preference?.optIn ?? false}
-              disabled={disabled}
-              onChange={(e) => void save({ optIn: e.target.checked })}
-            />
-            <span>{t("optIn")}</span>
-          </label>
         </div>
 
         <div className="ranking-toolbar-right">
@@ -1018,6 +1007,20 @@ export function Rankings() {
             <AppIcon name="refresh" size={15} />
             <span>{copy.refresh}</span>
           </button>
+        </div>
+
+        <div className="ranking-optin-row">
+          <label className="check-label" htmlFor={rankOptInId}>
+            <input
+              id={rankOptInId}
+              name="rankingOptIn"
+              type="checkbox"
+              checked={preference?.optIn ?? false}
+              disabled={disabled}
+              onChange={(e) => void save({ optIn: e.target.checked })}
+            />
+            <span>{t("optIn")}</span>
+          </label>
         </div>
       </div>
 
@@ -1113,7 +1116,9 @@ export function Rankings() {
           </table>
         </div>
       ) : !loading && rows !== null ? (
-        <Empty>{t("noRanking")}</Empty>
+        <div className="card rankings-empty-card">
+          <Empty>{t("noRanking")}</Empty>
+        </div>
       ) : null}
     </div>
   );

@@ -1003,6 +1003,7 @@ export function PetCompanionPage({
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    data-species={sp}
                     className={`pet-species-option ${active ? "is-selected" : ""}`}
                     onClick={() => setSelectedSpecies(sp)}
                   >
@@ -1769,6 +1770,7 @@ export function PetCompanionPage({
                         aria-checked={active}
                         aria-disabled={!selectable}
                         disabled={!selectable}
+                        data-species={sp}
                         className={`pet-species-option pet-adopt-card ${active ? "is-selected" : ""} ${isOwned ? "is-owned" : ""} ${isBlocked ? "is-locked" : ""}`}
                         onClick={() => {
                           if (selectable) setExtraSpecies(sp);

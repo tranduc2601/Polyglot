@@ -48,9 +48,11 @@ function WritingChoices(props: {
   return (
     <div id="lesson-writing" data-lesson-section tabIndex={-1}>
       {tasks.length > 1 && (
-        <label>
+        <label htmlFor={`lesson-writing-target-${props.lesson.id}`}>
           {c.target}
           <select
+            id={`lesson-writing-target-${props.lesson.id}`}
+            name="lessonWritingTarget"
             aria-label={c.target}
             value={selected}
             onChange={(event) => {
@@ -513,6 +515,8 @@ function FreeSentencePractice({
         </div>
       )}
       <textarea
+        id={`lesson-free-writing-${lesson.id}`}
+        name="lessonFreeWriting"
         rows={3}
         value={draft}
         onChange={(e) => updateDraft(e.target.value)}

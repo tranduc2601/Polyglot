@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { FolderOpen } from "./shell/phosphor-types.js";
 import { useApp } from "./context.js";
 import { AccessibleModal } from "./accessible-modal.js";
-import { Alert, PageHeader } from "./ui.js";
+import { Alert, AppLoader, PageHeader } from "./ui.js";
 import { SafeMarkdown, parseInlineTokens } from "./safe-markdown.js";
 import {
   listMockExams,
@@ -325,15 +325,22 @@ export function MockExamCatalog({
           </span>
         )}
       </form>
-      <Alert>{error}</Alert>
       {error && (
-        <button onClick={() => setReload((value) => value + 1)}>
-          <AppIcon name="refresh" size={15} />
-          <span>{c.retry}</span>
-        </button>
+        <section className="card mock-exam-empty-card" data-testid="mock-exam-empty-card">
+          <Alert>{error}</Alert>
+          <button type="button" onClick={() => setReload((value) => value + 1)}>
+            <AppIcon name="refresh" size={15} />
+            <span>{c.retry}</span>
+          </button>
+        </section>
       )}
-      {!data && !error && <p role="status">{c.loading}</p>}
-      {data && (
+      {!data && !error && <AppLoader variant="route" label={c.loading} />}
+      {data && data.items.length === 0 && (
+        <section className="card mock-exam-empty-card" data-testid="mock-exam-empty-card">
+          <p role="status">{c.unavailable}</p>
+        </section>
+      )}
+      {data && data.items.length > 0 && (
         <>
           <div className="mock-catalog-grid">
             {data.items.map((form) => (

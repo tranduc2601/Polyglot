@@ -17,7 +17,7 @@ interface VerletNode {
 
 const NODE_COUNT = 8;
 const ANCHOR_Y = 3;
-const SEG_LEN = 3.4;
+const SEG_LEN = 2.2;
 const REST_END_Y = ANCHOR_Y + (NODE_COUNT - 1) * SEG_LEN;
 const PULL_THRESHOLD = 14;
 const MAX_PULL = 32;

@@ -630,7 +630,7 @@ export function SpatialWorld({
                 <span className="capsule-flag-code">{activeCountryData.flagCode}</span>
               </span>
               <div className="capsule-heading-meta">
-                <h2 className="capsule-country-title">{activeCountryData.langName}</h2>
+                <h1 className="capsule-country-title spatial-home-title">{activeCountryData.langName}</h1>
                 <span className="capsule-country-sub">{activeCountryData.headline}</span>
               </div>
             </div>
@@ -721,23 +721,30 @@ export function SpatialWorld({
         </aside>
       ) : (
         <main id="main-content" tabIndex={-1} style={{ display: "contents" }}>
-          <button
-            type="button"
-            className="spatial-course-toggle-pill"
-            data-testid="spatial-course-toggle-pill"
-            data-liquid-glass="pill"
-            onClick={() => setCourseCapsuleOpen(true)}
-            title={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
-            aria-label={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
+          <section
+            className="spatial-home-entry-card"
+            data-testid="spatial-home-entry-card"
+            onClick={(e) => e.stopPropagation()}
           >
-            <span className="pill-flag">{activeCountryData.beaconLabel}</span>
-            <span className="pill-title">
-              {(locale === "vi" ? "BÀI HỌC" : locale === "zh" ? "课程" : "LESSON")}: {activeCountryData.langName}
-            </span>
-            <span className="pill-indicator">
-              <Compass size={14} weight="fill" aria-hidden="true" />
-            </span>
-          </button>
+            <h1 className="spatial-home-title">{activeCountryData.langName}</h1>
+            <button
+              type="button"
+              className="spatial-course-toggle-pill"
+              data-testid="spatial-course-toggle-pill"
+              data-liquid-glass="pill"
+              onClick={() => setCourseCapsuleOpen(true)}
+              title={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
+              aria-label={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
+            >
+              <span className="pill-flag">{activeCountryData.beaconLabel}</span>
+              <span className="pill-title">
+                {(locale === "vi" ? "BÀI HỌC" : locale === "zh" ? "课程" : "LESSON")}: {activeCountryData.langName}
+              </span>
+              <span className="pill-indicator">
+                <Compass size={14} weight="fill" aria-hidden="true" />
+              </span>
+            </button>
+          </section>
         </main>
       )}
 
