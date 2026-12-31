@@ -147,7 +147,6 @@ test("ARCH-GUARD-04: package.json lint:arch and CI deslop-please gate are wired"
   assert.match(ciYml, /--allow\s+\.deslop-please\.allow/);
 
   const allowPath = path.join(REPO_ROOT, ".deslop-please.allow");
-  if (fs.existsSync(allowPath)) {
-    assert.ok(fs.statSync(allowPath).size > 0, ".deslop-please.allow must be non-empty when present");
-  }
+  assert.equal(fs.existsSync(allowPath), true, ".deslop-please.allow must exist");
+  assert.ok(fs.statSync(allowPath).size > 0, ".deslop-please.allow must be non-empty");
 });
