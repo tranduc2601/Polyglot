@@ -10,6 +10,21 @@ export function resolveTheme(
     ? "dark"
     : "light";
 }
+
+export function resolveLampDarkActive(themeMode: ThemeMode): boolean {
+  if (themeMode === "dark") return true;
+  if (themeMode === "light") return false;
+  if (typeof document !== "undefined") {
+    const attr = document.documentElement.dataset.theme;
+    if (attr === "dark") return true;
+    if (attr === "light") return false;
+  }
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches
+  );
+}
 const GUEST_THEME_OWNER = "__guest__";
 const themeMemoryByStorage = new WeakMap<object, Map<string, ThemeMode>>();
 const defaultThemeMemory = new Map<string, ThemeMode>();
@@ -55,18 +70,29 @@ export function rememberTheme(
     target.setItem("polyglot.theme.active", mode);
   } catch {}
 }
+const PRESET_THEME_COLOR: Record<ThemePreset, { dark: string; light: string }> = {
+  "noir-gold": { dark: "#060608", light: "#FAFAFA" },
+  "obsidian-navy": { dark: "#050811", light: "#F7F3EC" },
+  "emerald-jade": { dark: "#060F0D", light: "#F3FAF7" },
+  "sapphire-ivory": { dark: "#090C14", light: "#F5F4FA" },
+};
+
+function syncThemeColorMeta(presetRaw: string | undefined, resolvedTheme: "light" | "dark"): void {
+  const preset: ThemePreset = isThemePreset(presetRaw) ? presetRaw : DEFAULT_THEME_PRESET;
+  const color = PRESET_THEME_COLOR[preset][resolvedTheme];
+  if (color) {
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", color);
+  }
+}
+
 export function paintTheme(mode: ThemeMode, systemDark: boolean) {
   const root = document.documentElement,
     resolved = resolveTheme(mode, systemDark);
-  root.dataset.theme = resolved;
-  root.dataset.themeMode = mode;
-  root.style.colorScheme = resolved;
+  if (root.dataset.theme !== resolved) root.dataset.theme = resolved;
+  if (root.dataset.themeMode !== mode) root.dataset.themeMode = mode;
+  if (root.style.colorScheme !== resolved) root.style.colorScheme = resolved;
   root.style.removeProperty("background-color");
-  const color = getComputedStyle(root).getPropertyValue("--page").trim();
-  if (color)
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", color);
+  syncThemeColorMeta(root.dataset.themePreset, resolved);
 }
 
 export const THEME_PRESETS = [
@@ -146,12 +172,8 @@ export function clearAccountThemeCache(): void {
 
 export function paintThemePreset(preset: ThemePreset): void {
   const root = document.documentElement;
-  root.dataset.themePreset = preset;
+  if (root.dataset.themePreset !== preset) root.dataset.themePreset = preset;
   root.style.removeProperty("background-color");
-  const color = getComputedStyle(root).getPropertyValue("--page").trim();
-  if (color) {
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", color);
-  }
+  const resolved = root.dataset.theme === "light" ? "light" : "dark";
+  syncThemeColorMeta(preset, resolved);
 }

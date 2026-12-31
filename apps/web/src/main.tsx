@@ -1,4 +1,3 @@
-import { startExamDevToolsGuard } from "./exam-devtools-guard.js";
 import React, {
   Suspense,
   lazy,
@@ -59,7 +58,6 @@ import type {
   UserPreferences,
 } from "../../../packages/contracts/index.js";
 import { api, clearApiReadCache, fetchSession, type DisplayError } from "./api.js";
-import { registerPolyglotWebMcp } from "./webmcp.js";
 import { translator, type CopyKey } from "./i18n.js";
 import { AppContext, type AppContextValue } from "./context.js";
 import { AppErrorBoundary } from "./error-boundary.js";
@@ -117,7 +115,6 @@ const GrammarHub = lazy(() =>
     ([, m]) => ({ default: m.GrammarHub }),
   ),
 );
-import { ThemePicker } from "./theme-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
 import {
   isThemeMode,
@@ -154,13 +151,17 @@ import type {
   EarthBeaconCountry,
   HoveredBeaconOverlay,
 } from "./cinematic-scene.js";
-import { LightPullCord } from "./shell/LightPullCord.js";
+const LightPullCord = lazy(() =>
+  import("./shell/LightPullCord.js").then((m) => ({ default: m.LightPullCord })),
+);
 import { Auth, AuthShowcase, AuthThemeToggle, GUEST_LANDING_ROUTE } from "./auth-form.js";
 import {
   NOTEBOOK_VISIT_STORAGE_KEY,
   resolveBookSpreadLayout,
 } from "./book-page-turner.js";
-import { HangingBookLamp } from "./book-hanging-lamp.js";
+const HangingBookLamp = lazy(() =>
+  import("./book-hanging-lamp.js").then((m) => ({ default: m.HangingBookLamp })),
+);
 import {
   GuestAccountGate,
   GuestUnsavedBanner,
@@ -173,15 +174,21 @@ import {
   readCookieConsent,
 } from "./cookie-consent.js";
 import { leaveActiveExam } from "./exam-session.js";
-import { applyRouteSeo } from "./seo.js";
-import { registerPolyglotServiceWorker } from "./pwa-register.js";
 import "./fonts.css";
 import "./style.css";
-import "./layout-repairs.css";
-import "./physics-320px-hardening.css";
-import "./specificity-theme-repair.css";
-import "./impeccable-polish.css";
 import "./guest-cookie.css";
+
+let workspaceStylesPromise: Promise<unknown> | null = null;
+function ensureWorkspaceStyles(): Promise<unknown> {
+  if (!workspaceStylesPromise) {
+    workspaceStylesPromise = import("./layout-repairs.css")
+      .then(() => import("./physics-320px-hardening.css"))
+      .then(() => import("./specificity-theme-repair.css"))
+      .then(() => import("./impeccable-polish.css"))
+      .catch(() => {});
+  }
+  return workspaceStylesPromise;
+}
 
 const MistakeClinicPage = lazy(() =>
   Promise.all([
@@ -282,9 +289,49 @@ function scrollPageToTop() {
   scrollToTopImmediate();
 }
 import { AppIcon, type AppIconName } from "./app-icons.js";
-import { UnifiedTopbar } from "./shell/UnifiedTopbar.js";
-import { StarCursorTrail } from "./shell/StarCursorTrail.js";
-import { LightSunbeamOverlay } from "./shell/LightSunbeamOverlay.js";
+const UnifiedTopbar = lazy(() =>
+  import("./shell/UnifiedTopbar.js").then((m) => ({ default: m.UnifiedTopbar })),
+);
+const StarCursorTrail = lazy(() =>
+  import("./shell/StarCursorTrail.js").then((m) => ({ default: m.StarCursorTrail })),
+);
+const LightSunbeamOverlay = lazy(() =>
+  import("./shell/LightSunbeamOverlay.js").then((m) => ({ default: m.LightSunbeamOverlay })),
+);
+
+function DeferredEffects() {
+  const [mountTrail, setMountTrail] = useState(false);
+  const [mountSunbeam, setMountSunbeam] = useState(false);
+  useEffect(() => {
+    const finePointer =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const onPointer = (event: PointerEvent) => {
+      if (event.pointerType !== "touch") {
+        setMountTrail(true);
+      }
+    };
+    if (finePointer) {
+      window.addEventListener("pointermove", onPointer, { passive: true, once: true });
+    }
+    const timer = window.setTimeout(() => {
+      setMountSunbeam(true);
+    }, 300);
+    return () => {
+      window.clearTimeout(timer);
+      if (finePointer) {
+        window.removeEventListener("pointermove", onPointer);
+      }
+    };
+  }, []);
+  return (
+    <Suspense fallback={null}>
+      {mountSunbeam ? <LightSunbeamOverlay /> : null}
+      {mountTrail ? <StarCursorTrail /> : null}
+    </Suspense>
+  );
+}
 
 function prefersReducedMotion(): boolean {
   return (
@@ -735,6 +782,15 @@ export function NetworkStatusBanner({
 let initialSessionProbePromise: ReturnType<typeof fetchSession> | null =
   typeof window !== "undefined" ? fetchSession() : null;
 
+let initialAuthCssPromise: Promise<unknown> | null = null;
+if (typeof window !== "undefined") {
+  const bootHash = normalizeHashRoute(location.hash.slice(1).split("#")[0] || "home");
+  const bootPage = bootHash.split("/").filter(Boolean)[0] || "home";
+  if (!LEGAL_PAGE_SET.has(bootPage) && !isGuestRouteAllowed(bootPage)) {
+    initialAuthCssPromise = import("./auth-experience.css").catch(() => {});
+  }
+}
+
 function consumeInitialSessionProbe(signal: AbortSignal) {
   if (initialSessionProbePromise) {
     const pending = initialSessionProbePromise;
@@ -778,13 +834,23 @@ function App() {
           : "en";
   });
   const t = translator(locale);
-  const [user, setUser] = useState<User | null>(null),
-    [booting, setBooting] = useState(true),
-    [bootError, setBootError] = useState<DisplayError>(""),
-    [bootAttempt, setBootAttempt] = useState(0),
-    [path, setPath] = useState(() =>
+  const [path, setPath] = useState(() =>
       normalizeHashRoute(location.hash.slice(1).split("#")[0] || "home"),
     ),
+    [user, setUser] = useState<User | null>(null),
+    [booting, setBooting] = useState(() => {
+      if (typeof window === "undefined") return true;
+      const bootPage = normalizeHashRoute(location.hash.slice(1).split("#")[0] || "home").split("/").filter(Boolean)[0] || "home";
+      const hasSessionHint = typeof document !== "undefined" && /(?:^|;\s*)polyglot_csrf=/.test(document.cookie || "");
+      const cinematicIntent = !basicRecovery && (cinematicRequested || readActivePresentationMode() === "cinematic");
+      const guestFlag = (() => { try { return sessionStorage.getItem("polyglot.guest-exploring") === "1"; } catch { return false; } })();
+      if (!hasSessionHint && !cinematicIntent && !guestFlag && !LEGAL_PAGE_SET.has(bootPage) && !isGuestRouteAllowed(bootPage)) {
+        return false;
+      }
+      return true;
+    }),
+    [bootError, setBootError] = useState<DisplayError>(""),
+    [bootAttempt, setBootAttempt] = useState(0),
     [revision, setRevision] = useState(0),
     [error, setError] = useState<DisplayError>(""),
     [streakDays, setStreakDays] = useState(0);
@@ -1018,14 +1084,25 @@ function App() {
       attemptKind === "mock"
         ? `/mock-attempts/${encodeURIComponent(attemptId)}/devtools-signal`
         : `/attempts/${encodeURIComponent(attemptId)}/devtools-signal`;
-    return startExamDevToolsGuard({
-      attemptId,
-      attemptKind,
-      presentationMode,
-      report: async (payload) => {
-        await api(endpoint, "POST", payload);
-      },
-    });
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    void import("./exam-devtools-guard.js")
+      .then((mod) => {
+        if (cancelled) return;
+        cleanup = mod.startExamDevToolsGuard({
+          attemptId,
+          attemptKind,
+          presentationMode,
+          report: async (payload) => {
+            await api(endpoint, "POST", payload);
+          },
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      cleanup?.();
+    };
   }, [examMode, examMeta?.attemptId, examMeta?.attemptKind, presentationMode]);
   useEffect(() => {
     if (booting) return;
@@ -1136,7 +1213,7 @@ function App() {
   useEffect(() => {
     const controller = new AbortController();
     const repeat = isRepeatVisitFastPath();
-    setBooting(true);
+    if (bootAttempt > 0) setBooting(true);
     setBootError("");
     reportLoadingProgress("app", repeat ? 0.6 : 0.18, "session", true);
     const initialCinematicIntent =
@@ -1198,6 +1275,7 @@ function App() {
         }
         if (resolvedUser) {
           reportLoadingProgress("app", 0.72, "hydrate", true);
+          preloadTasks.push(ensureWorkspaceStyles());
           account.current = resolvedUser;
           setUser(resolvedUser);
           setLocale(resolvedLocale);
@@ -1209,7 +1287,11 @@ function App() {
         setUser(null);
         purgeClientPrivacyStorage(null);
         if (!LEGAL_PAGE_SET.has(page) && !isGuestRouteAllowed(page)) {
-          preloadTasks.push(import("./auth-experience.css").catch(() => {}));
+          preloadTasks.push(
+            initialAuthCssPromise ?? import("./auth-experience.css").catch(() => {}),
+          );
+        } else {
+          preloadTasks.push(ensureWorkspaceStyles());
         }
         if (preloadTasks.length > 0) await Promise.all(preloadTasks);
       })
@@ -1315,10 +1397,17 @@ function App() {
     } catch {}
   }, [locale]);
   useEffect(() => {
-    void registerPolyglotServiceWorker();
+    const timer = window.setTimeout(() => {
+      void import("./pwa-register.js")
+        .then((mod) => mod.registerPolyglotServiceWorker())
+        .catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(timer);
   }, []);
   useEffect(() => {
-    applyRouteSeo(page, routeId, locale);
+    void import("./seo.js")
+      .then((mod) => mod.applyRouteSeo(page, routeId, locale))
+      .catch(() => {});
   }, [page, routeId, locale]);
   async function savePreferences(patch: UserPreferences) {
     if (!user) return;
@@ -1653,9 +1742,12 @@ function App() {
     if (!user) {
       if (!LEGAL_PAGE_SET.has(page) && !isGuestShellActive) {
         void import("./auth-experience.css");
+      } else {
+        void ensureWorkspaceStyles();
       }
       return;
     }
+    void ensureWorkspaceStyles();
     const id = setTimeout(() => {
       void import("./study.js");
       void import("./daily-study-plan.js");
@@ -1901,12 +1993,14 @@ function App() {
       <>
         {persistentEarthNode}
         <div className="auth-layout" data-auth-mode={presentationMode}>
-        {presentationMode !== "cinematic" && (
-          <HangingBookLamp
-            themeMode={themeMode}
-            locale={locale}
-            onToggleTheme={stableChangeTheme}
-          />
+        {presentationMode !== "cinematic" && !isMobileViewport && (
+          <Suspense fallback={null}>
+            <HangingBookLamp
+              themeMode={themeMode}
+              locale={locale}
+              onToggleTheme={stableChangeTheme}
+            />
+          </Suspense>
         )}
         <a
           href="#main-content"
@@ -1925,12 +2019,14 @@ function App() {
                 onChange={stableChangeTheme}
                 disabled={pendingPreferences > 0}
               />
-              <LightPullCord
-                locale={locale}
-                themeMode={themeMode}
-                onChangeTheme={stableChangeTheme}
-                disabled={pendingPreferences > 0}
-              />
+              <Suspense fallback={null}>
+                <LightPullCord
+                  locale={locale}
+                  themeMode={themeMode}
+                  onChangeTheme={stableChangeTheme}
+                  disabled={pendingPreferences > 0}
+                />
+              </Suspense>
             </div>
           ) : (
             <AuthThemeToggle
@@ -2333,6 +2429,7 @@ function App() {
           </div>
         </aside>
         <div className="workspace" data-sidebar={isSidebarOpen ? "open" : "closed"}>
+          <Suspense fallback={null}>
           <UnifiedTopbar
             className="topbar dynamic-glass-bar"
             locale={locale}
@@ -2383,6 +2480,7 @@ function App() {
             }
             localeSelectSlot={localeSelectControl}
           />
+          </Suspense>
           <NetworkStatusBanner
             locale={locale}
             reconnecting={networkStatus.reconnecting}
@@ -2416,11 +2514,13 @@ function App() {
           )}
           <main id="main-content" tabIndex={-1}>
             {isGuest && (
-              <GuestUnsavedBanner
-                locale={locale}
-                onSignIn={() => openAuthRoute("login")}
-                onSignUp={() => openAuthRoute("signup")}
-              />
+              <Suspense fallback={null}>
+                <GuestUnsavedBanner
+                  locale={locale}
+                  onSignIn={() => openAuthRoute("login")}
+                  onSignUp={() => openAuthRoute("signup")}
+                />
+              </Suspense>
             )}
             <Alert onDismiss={() => setError("")}>{error}</Alert>
             <div className="route-stage-view" key={page}>
@@ -2437,6 +2537,8 @@ function App() {
               className="app-footer-links"
               aria-label={locale === "vi" ? "Pháp lý và ghi công" : locale === "zh" ? "法律与致谢" : "Legal and attributions"}
             >
+              <a href="/about">{locale === "vi" ? "Giới thiệu" : locale === "zh" ? "关于" : "About"}</a>
+              <a href="/contact">{locale === "vi" ? "Liên hệ" : locale === "zh" ? "联系" : "Contact"}</a>
               <a href="#privacy">{locale === "vi" ? "Quyền riêng tư" : locale === "zh" ? "隐私" : "Privacy"}</a>
               <a href="#terms">{locale === "vi" ? "Điều khoản" : locale === "zh" ? "条款" : "Terms"}</a>
               <a href="#cookies">Cookie</a>
@@ -2551,12 +2653,15 @@ if (rootElement) {
     void import("./vault-route.css");
     void import("./library.js");
   }
-  registerPolyglotWebMcp();
+  if (typeof navigator !== "undefined" && "modelContext" in navigator) {
+    void import("./webmcp.js")
+      .then((mod) => mod.registerPolyglotWebMcp())
+      .catch(() => {});
+  }
   createRoot(rootElement).render(
     <AppErrorBoundary label="root">
       <App />
-      <LightSunbeamOverlay />
-      <StarCursorTrail />
+      <DeferredEffects />
     </AppErrorBoundary>,
   );
 }

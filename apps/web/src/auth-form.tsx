@@ -13,7 +13,7 @@ import { translator } from "./i18n.js";
 import { Alert } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
 import { Moon, Sun } from "./shell/phosphor-types.js";
-import { resolveLampDarkActive } from "./book-hanging-lamp.js";
+import { resolveLampDarkActive } from "./theme.js";
 import type { LegalPageDoc } from "./legal-pages.js";
 import {
   MOBILE_DRAG_INTENT_MIN_PX,

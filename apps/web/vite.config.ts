@@ -38,7 +38,7 @@ function nonBlockingEntryCss(): Plugin {
   return {
     name: "polyglot-non-blocking-entry-css",
     apply: "build",
-    transformIndexHtml(html) {
+    transformIndexHtml(html, ctx) {
       let transformed = false;
       const updated = html.replace(
         /<link\s+rel="stylesheet"\s+crossorigin\s+href="(\/assets\/index-[^"]+\.css)">/g,
@@ -51,10 +51,20 @@ function nonBlockingEntryCss(): Plugin {
         },
       );
       if (!transformed) return updated;
-      return updated.replace(
-        "</head>",
-        `    <script defer src="/assets/async-css.js"></script>\n  </head>`,
+      const bundleKeys = ctx?.bundle ? Object.keys(ctx.bundle) : [];
+      const authCssAsset = bundleKeys.find((key) =>
+        /^assets\/auth-experience-[^/]+\.css$/.test(key),
       );
+      const preloadTags = [
+        `<link rel="preload" as="font" type="font/woff2" href="/fonts/lora-400-700-normal-latin.woff2" crossorigin>`,
+        ...(authCssAsset
+          ? [
+              `<link rel="stylesheet" media="print" data-async-css="1" crossorigin href="/${authCssAsset}">`,
+            ]
+          : []),
+        `<script defer src="/assets/async-css.js"></script>`,
+      ].join("\n    ");
+      return updated.replace("</head>", `    ${preloadTags}\n  </head>`);
     },
     closeBundle() {
       const assetsDir = join(DIST_WEB_ROOT, "assets");

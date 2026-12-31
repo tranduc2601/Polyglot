@@ -488,18 +488,18 @@ export function CinematicScene({
       let currentLookY = initialCameraFraming.lookAtY;
 
       const animate = (reducedMotion: boolean, delta: number) => {
-        if (!reducedMotion) {
-          elapsed += Math.min(delta, 0.1);
+        if (!staticModeRef.current) {
+          elapsed += Math.min(delta, 0.1) * (reducedMotion ? 0.38 : 1);
         }
-        const currentElapsed = reducedMotion ? 0 : elapsed;
+        const currentElapsed = staticModeRef.current ? 0 : elapsed;
         if (reducedMotion) {
-          mouseX = targetMouseX;
-          mouseY = targetMouseY;
+          mouseX = 0;
+          mouseY = 0;
+        } else {
+          const damping = 1 - Math.exp(-3 * delta);
+          mouseX += (targetMouseX - mouseX) * damping;
+          mouseY += (targetMouseY - mouseY) * damping;
         }
-
-        const damping = reducedMotion ? 1 : 1 - Math.exp(-3 * delta);
-        mouseX += (targetMouseX - mouseX) * damping;
-        mouseY += (targetMouseY - mouseY) * damping;
 
         starField.rotation.y = currentElapsed * 0.024;
         starField.rotation.x = mouseY * 0.08;
@@ -569,6 +569,7 @@ export function CinematicScene({
         static: staticModeRef.current,
         paused: document.documentElement.dataset["3dModalOpen"] === "true",
         maxFps: resolveTargetMaxFps(variantRef.current, isMobile, false),
+        continuousOnReducedMotion: true,
       });
       loopRef.current = loop;
 

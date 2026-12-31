@@ -7,8 +7,8 @@
    ========================================================================== */
 
 :root {
-  --font-sans: "Be Vietnam Pro", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
-  --font-display: "Lora", "Be Vietnam Pro", "Cambria", "Noto Serif", "PingFang SC", serif;
+  --font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+  --font-display: "Lora", "Lora Fallback", "Be Vietnam Pro", "Be Vietnam Pro Fallback", "Cambria", "Noto Serif", "PingFang SC", serif;
 }
 
 body,
@@ -7515,6 +7515,10 @@ html[data-presentation-mode="cinematic"][data-theme="light"] :is(.grammar-hub-to
     padding: 16px !important;
   }
 
+  .settings-page-shell .theme-preset-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   :is(.practice-queue-card, .room-card) {
     padding: 16px !important;
   }
@@ -7543,6 +7547,10 @@ html[data-presentation-mode="cinematic"][data-theme="light"] :is(.grammar-hub-to
 
 .settings-page-shell {
   padding-bottom: calc(120px + env(safe-area-inset-bottom));
+}
+
+.settings-page-shell .theme-preset-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .settings-page-shell :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {

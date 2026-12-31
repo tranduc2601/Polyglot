@@ -3763,6 +3763,12 @@ html[data-presentation-mode="cinematic"]:not([data-theme="light"]) body::after {
   opacity: 0.25;
   background: radial-gradient(ellipse 65% 55% at 76% 58%, var(--orb-a, rgba(29, 78, 216, 0.14)) 0%, var(--orb-b, rgba(17, 27, 48, 0.35)) 48%, transparent 76%);
 }
+html[data-presentation-mode="cinematic"]:not([data-theme="light"]) body:has(.app-shell)::after {
+  opacity: 0;
+}
+html[data-presentation-mode="cinematic"]:not([data-theme="light"]) body:has(.app-shell)::before {
+  opacity: 0.32;
+}
 html[data-presentation-mode="cinematic"][data-theme="light"] body::after {
   content: "";
   position: fixed;

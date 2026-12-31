@@ -38,7 +38,12 @@ export function setMotion3dPreference(pref: Motion3dPreference): void {
 export function createSceneLoop(
   canvas: HTMLElement,
   render: (reducedMotion: boolean, deltaSeconds: number) => void,
-  options: { static?: boolean; paused?: boolean; maxFps?: number } = {},
+  options: {
+    static?: boolean;
+    paused?: boolean;
+    maxFps?: number;
+    continuousOnReducedMotion?: boolean;
+  } = {},
 ) {
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame: number | null = null;
@@ -48,13 +53,20 @@ export function createSceneLoop(
   let lastTime: number | null = null;
   let staticMode = Boolean(options.static);
   let paused = Boolean(options.paused);
+  const continuousOnReducedMotion = Boolean(options.continuousOnReducedMotion);
   let minFrameMs = options.maxFps && options.maxFps > 0 && options.maxFps < 60 ? 1000 / options.maxFps : 0;
+  const isHardStopped = () => {
+    const pref = readMotion3dPreference();
+    return pref === "off" || staticMode;
+  };
   const isReduced = () => {
     const pref = readMotion3dPreference();
     if (pref === "on") return false;
     if (pref === "off") return true;
     return motion.matches;
   };
+  const shouldContinue = (reduced: boolean) =>
+    !paused && !isHardStopped() && (!reduced || continuousOnReducedMotion);
   const cancel = () => {
     if (frame !== null) cancelAnimationFrame(frame);
     if (throttleTimer !== null) window.clearTimeout(throttleTimer);
@@ -85,7 +97,7 @@ export function createSceneLoop(
       if (minFrameMs > 0 && lastTime !== null) {
         const remaining = minFrameMs - (time - lastTime);
         if (remaining > 4) {
-          if (!isReduced() && !staticMode && !paused) scheduleNext(remaining);
+          if (shouldContinue(isReduced())) scheduleNext(remaining);
           return;
         }
       }
@@ -96,7 +108,7 @@ export function createSceneLoop(
       lastTime = time;
       const reduced = isReduced();
       render(reduced || staticMode, delta);
-      if (!reduced && !staticMode && !paused) {
+      if (shouldContinue(reduced)) {
         scheduleNext(minFrameMs);
       }
     });

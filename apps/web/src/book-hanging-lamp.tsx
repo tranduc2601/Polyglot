@@ -1,5 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from "react";
 import type { Locale, ThemeMode } from "../../../packages/contracts/index.js";
+import { resolveLampDarkActive } from "./theme.js";
+export { resolveLampDarkActive };
 
 export const LAMP_RETRACTED_Y = -124;
 export const LAMP_SETTLED_Y = 0;
@@ -16,21 +18,6 @@ export interface LampPhysicsState {
   theta: number;
   omega: number;
   light: number;
-}
-
-export function resolveLampDarkActive(themeMode: ThemeMode): boolean {
-  if (themeMode === "dark") return true;
-  if (themeMode === "light") return false;
-  if (typeof document !== "undefined") {
-    const attr = document.documentElement.dataset.theme;
-    if (attr === "dark") return true;
-    if (attr === "light") return false;
-  }
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches
-  );
 }
 
 export function createInitialLampState(
