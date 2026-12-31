@@ -25,6 +25,34 @@ function removeStorageKeysByPrefix(
   for (const key of matched) storage.removeItem(key);
 }
 
+const FloatingGlassDock = lazy(() =>
+  import("./floating-dock.js").then((m) => ({ default: m.FloatingGlassDock })),
+);
+const GlobalLookupPalette = lazy(() =>
+  import("./global-lookup-palette.js").then((m) => ({
+    default: m.GlobalLookupPalette,
+  })),
+);
+const KeyboardShortcutsModal = lazy(() =>
+  import("./shortcuts-modal.js").then((m) => ({
+    default: m.KeyboardShortcutsModal,
+  })),
+);
+const GuidedTour = lazy(() =>
+  import("./guided-tour.js").then((m) => ({ default: m.GuidedTour })),
+);
+const SpatialPortalButton = lazy(() =>
+  import("./spatial-portal.js").then((m) => ({
+    default: m.SpatialPortalButton,
+  })),
+);
+const PetCompanionPage = lazy(() =>
+  Promise.all([
+    import("./learning-tools.css"),
+    import("./pet-route.css"),
+    import("./pet.js"),
+  ]).then(([, , m]) => ({ default: m.PetCompanionPage })),
+);
 const LazyToastViewport = lazy(() =>
   import("./toast.js").then((m) => ({ default: m.ToastViewport })),
 );
@@ -2365,6 +2393,50 @@ function App() {
   }
   const isGuest = !user;
   const shellUser = user ?? guestContextUser;
+  const notFound = (
+    <section className="not-found-stage" data-testid="route-not-found-stage">
+      <div className="card not-found-card" data-testid="route-not-found-card" role="status">
+        <div className="not-found-badge" aria-hidden="true">
+          <ShellIcon name="compass" size={18} strokeWidth={2} />
+          <span>404</span>
+        </div>
+        <h1>
+          {locale === "vi"
+            ? "Không tìm thấy trang"
+            : locale === "zh"
+              ? "未找到页面"
+              : "Page not found"}
+        </h1>
+        <p className="not-found-desc">
+          {locale === "vi"
+            ? "Liên kết này không tồn tại hoặc đã được thay đổi. Bạn có thể quay về trang chính hoặc khám phá danh sách khóa học."
+            : locale === "zh"
+              ? "该页面链接不存在或已变更。您可以返回首页或继续浏览全部课程。"
+              : "This page does not exist or may have moved. Head back home or explore available courses."}
+        </p>
+        <div className="not-found-actions">
+          <button
+            type="button"
+            className="primary"
+            data-testid="not-found-home-btn"
+            onClick={() => go("home")}
+          >
+            <ShellIcon name="home" size={16} strokeWidth={2} aria-hidden="true" />
+            <span>{t("home")}</span>
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            data-testid="not-found-courses-btn"
+            onClick={() => go("courses")}
+          >
+            <ShellIcon name="graduation-cap" size={16} strokeWidth={2} aria-hidden="true" />
+            <span>{t("courses")}</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
   let content: React.ReactNode;
   if (!user && page === "grammar") {
     content = <GrammarHub key={`guest:${routeId ?? "index"}`} id={routeId} />;
@@ -2372,6 +2444,9 @@ function App() {
     switch (page) {
       case "grammar":
         content = <GrammarHub key={`${user.id}:${routeId ?? "index"}`} id={routeId} />;
+        break;
+      case "pet":
+        content = <PetCompanionPage key={user.id} />;
         break;
       case "library":
         content = <Library initialTab={routeId === "my-docs" ? "my-docs" : "vault"} />;
@@ -2385,11 +2460,11 @@ function App() {
             path={path}
             locale={locale}
             isGuestAllowed={isGuestRouteAllowed(page)}
-            t={t}
+            notFound={notFound}
             go={go}
             openAuthRoute={openAuthRoute}
             handleLogout={handleLogout}
-            handleAccountDeleted={handleAccountDeleted}
+            onAccountDeleted={handleAccountDeleted}
           />
         );
     }
@@ -2402,11 +2477,11 @@ function App() {
         path={path}
         locale={locale}
         isGuestAllowed={isGuestRouteAllowed(page)}
-        t={t}
+        notFound={notFound}
         go={go}
         openAuthRoute={openAuthRoute}
         handleLogout={handleLogout}
-        handleAccountDeleted={handleAccountDeleted}
+        onAccountDeleted={handleAccountDeleted}
       />
     );
   }
@@ -2656,33 +2731,76 @@ function App() {
               <a href="#credits">{locale === "vi" ? "Ghi công" : locale === "zh" ? "致谢" : "Credits"}</a>
             </nav>
           </footer>
-          <Suspense fallback={null}>
-            <WorkspaceAssistantDock
-              examMode={examMode}
-              studyFocus={studyFocus}
-              presentationMode={presentationMode}
-              page={page}
-              path={path}
-              isGuest={isGuest}
-              locale={locale}
-              shellUserId={shellUser.id}
-              guestAssistant={
+          {!examMode && !studyFocus && (
+            <div className="global-assistant-dock">
+              {presentationMode === "cinematic" && page === "spatial-phonetics" && (
                 <Suspense fallback={null}>
-                  <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+                  <SpatialPortalButton className="spatial-portal-floating" />
                 </Suspense>
+              )}
+              <Suspense fallback={null}>
+                <WorkspaceAssistantDock
+                  path={path}
+                  isGuest={isGuest}
+                  locale={locale}
+                  shellUserId={shellUser.id}
+                  guestAssistant={
+                    <Suspense fallback={null}>
+                      <StudyAssistant scope={null} explanation={locale} locale={locale} publicMode />
+                    </Suspense>
+                  }
+                />
+              </Suspense>
+            </div>
+          )}
+          <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="lookup-palette">
+            <Suspense fallback={null}>
+              <GlobalLookupPalette
+                locale={locale}
+                examMode={examMode}
+                userId={shellUser.id}
+                onNavigate={go}
+              />
+              <KeyboardShortcutsModal locale={locale} examMode={examMode} />
+            </Suspense>
+          </AppErrorBoundary>
+          {!isGuest && !examMode && !studyFocus && cookieAcknowledged && (
+            <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="guided-tour">
+              <Suspense fallback={null}>
+                <GuidedTour
+                  userId={shellUser.id}
+                  page={page || "home"}
+                  locale={locale}
+                  examMode={examMode}
+                  studyFocus={studyFocus}
+                />
+              </Suspense>
+            </AppErrorBoundary>
+          )}
+        </div>
+        {!examMode && !studyFocus && presentationMode === "basic" && (
+          <Suspense fallback={null}>
+            <FloatingGlassDock
+              page={page || "home"}
+              go={go}
+              user={shellUser}
+              isGuest={isGuest}
+              onLogout={handleLogout}
+              onOpenAuth={() => openAuthRoute("login")}
+              locale={locale}
+              onOpenLookup={() =>
+                window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"))
               }
             />
           </Suspense>
-        </div>
+        )}
         <Suspense fallback={null}>
           <WorkspaceOverlays
             locale={locale}
             examMode={examMode}
             studyFocus={studyFocus}
             isGuest={isGuest}
-            cookieAcknowledged={cookieAcknowledged}
             page={page}
-            shellUser={shellUser}
             user={user}
             presentationMode={presentationMode}
             go={go}

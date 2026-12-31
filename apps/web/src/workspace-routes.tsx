@@ -1,10 +1,8 @@
 import React, { Suspense, lazy } from "react";
 import type { Locale, PresentationMode, User } from "../../../packages/contracts/index.js";
-import type { CopyKey } from "./i18n.js";
 import type { LegalPageId } from "./legal-pages.js";
 import { AppErrorBoundary } from "./error-boundary.js";
 import { Alert } from "./ui.js";
-import { AppIcon } from "./app-icons.js";
 
 const Dashboard = lazy(() =>
   Promise.all([
@@ -118,13 +116,6 @@ const Admin = lazy(() =>
     import("./admin.js"),
   ]).then(([, , m]) => ({ default: m.Admin })),
 );
-const PetCompanionPage = lazy(() =>
-  Promise.all([
-    import("./learning-tools.css"),
-    import("./pet-route.css"),
-    import("./pet.js"),
-  ]).then(([, , m]) => ({ default: m.PetCompanionPage })),
-);
 const LegalPages = lazy(() =>
   import("./legal-pages.js").then((m) => ({ default: m.LegalPages })),
 );
@@ -137,85 +128,9 @@ const GuestUnsavedBanner = lazy(() =>
 const GlobalAssistant = lazy(() =>
   import("./global-assistant.js").then((m) => ({ default: m.GlobalAssistant })),
 );
-const FloatingGlassDock = lazy(() =>
-  import("./floating-dock.js").then((m) => ({ default: m.FloatingGlassDock })),
-);
-const GlobalLookupPalette = lazy(() =>
-  import("./global-lookup-palette.js").then((m) => ({
-    default: m.GlobalLookupPalette,
-  })),
-);
-const KeyboardShortcutsModal = lazy(() =>
-  import("./shortcuts-modal.js").then((m) => ({
-    default: m.KeyboardShortcutsModal,
-  })),
-);
-const GuidedTour = lazy(() =>
-  import("./guided-tour.js").then((m) => ({ default: m.GuidedTour })),
-);
-const SpatialPortalButton = lazy(() =>
-  import("./spatial-portal.js").then((m) => ({
-    default: m.SpatialPortalButton,
-  })),
-);
 const SpatialDock = lazy(() =>
   import("./spatial-dock.js").then((m) => ({ default: m.SpatialDock })),
 );
-
-export function WorkspaceNotFound({
-  locale,
-  t,
-  go,
-}: {
-  locale: Locale;
-  t: (key: CopyKey) => string;
-  go: (next: string) => void;
-}) {
-  return (
-    <section className="not-found-stage" data-testid="route-not-found-stage">
-      <div className="card not-found-card" data-testid="route-not-found-card" role="status">
-        <div className="not-found-badge" aria-hidden="true">
-          <AppIcon name="compass" size={18} strokeWidth={2} />
-          <span>404</span>
-        </div>
-        <h1>
-          {locale === "vi"
-            ? "Không tìm thấy trang"
-            : locale === "zh"
-              ? "未找到页面"
-              : "Page not found"}
-        </h1>
-        <p className="not-found-desc">
-          {locale === "vi"
-            ? "Liên kết này không tồn tại hoặc đã được thay đổi. Bạn có thể quay về trang chính hoặc khám phá danh sách khóa học."
-            : locale === "zh"
-              ? "该页面链接不存在或已变更。您可以返回首页或继续浏览全部课程。"
-              : "This page does not exist or may have moved. Head back home or explore available courses."}
-        </p>
-        <div className="not-found-actions">
-          <button
-            type="button"
-            className="primary"
-            data-testid="not-found-home-btn"
-            onClick={() => go("home")}
-          >
-            <AppIcon name="home" size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{t("home")}</span>
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            data-testid="not-found-courses-btn"
-            onClick={() => go("courses")}
-          >
-            <AppIcon name="graduation-cap" size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{t("courses")}</span>
-          </button>
-        </div>
-      </div>
-    </section>
-  );
-}
 
 export function WorkspaceGuestBanner({
   locale,
@@ -244,11 +159,11 @@ export function WorkspaceRouteContent({
   path,
   locale,
   isGuestAllowed,
-  t,
+  notFound,
   go,
   openAuthRoute,
   handleLogout,
-  handleAccountDeleted,
+  onAccountDeleted,
 }: {
   user: User | null;
   page: string;
@@ -256,13 +171,12 @@ export function WorkspaceRouteContent({
   path: string;
   locale: Locale;
   isGuestAllowed: boolean;
-  t: (key: CopyKey) => string;
+  notFound: React.ReactNode;
   go: (next: string) => void;
   openAuthRoute: (mode: "login" | "signup") => void;
   handleLogout: () => void;
-  handleAccountDeleted: () => void;
+  onAccountDeleted: () => void;
 }) {
-  const notFound = <WorkspaceNotFound locale={locale} t={t} go={go} />;
   if (!user) {
     if (!isGuestAllowed) {
       return (
@@ -284,7 +198,7 @@ export function WorkspaceRouteContent({
       );
     }
     if (page === "lesson") {
-      return routeId ? <LessonPage key={`guest:${path}`} lessonId={routeId} /> : notFound;
+      return routeId ? <LessonPage key={`guest:${path}`} lessonId={routeId} /> : <>{notFound}</>;
     }
     if (page === "workshop") {
       return <Workshop />;
@@ -297,7 +211,7 @@ export function WorkspaceRouteContent({
     ) {
       return <LegalPages page={page as LegalPageId} locale={locale} />;
     }
-    return notFound;
+    return <>{notFound}</>;
   }
 
   switch (page) {
@@ -314,24 +228,22 @@ export function WorkspaceRouteContent({
     case "mock-exams":
       return <MockExamCatalog key={`${user.id}:${routeId ?? "all"}`} sourcePath={routeId} />;
     case "mock-attempt":
-      return routeId ? <MockExamWorkspace key={`${user.id}:${routeId}`} id={routeId} /> : notFound;
+      return routeId ? <MockExamWorkspace key={`${user.id}:${routeId}`} id={routeId} /> : <>{notFound}</>;
     case "courses":
       return routeId ? (
         <CoursePage key={`${user.id}:${routeId}`} id={routeId} />
       ) : (
         <Catalog key={user.id} />
       );
-    case "pet":
-      return <PetCompanionPage key={user.id} />;
     case "lesson":
-      return routeId ? <LessonPage key={`${user.id}:${path}`} lessonId={routeId} /> : notFound;
+      return routeId ? <LessonPage key={`${user.id}:${path}`} lessonId={routeId} /> : <>{notFound}</>;
     case "placement":
-      return routeId ? <LessonPage key={`${user.id}:${path}`} courseId={routeId} /> : notFound;
+      return routeId ? <LessonPage key={`${user.id}:${path}`} courseId={routeId} /> : <>{notFound}</>;
     case "checkpoint":
       return routeId ? (
         <CourseCheckpointPage key={`${user.id}:${routeId}`} courseId={routeId} />
       ) : (
-        notFound
+        <>{notFound}</>
       );
     case "practice":
       return <Practice />;
@@ -345,7 +257,7 @@ export function WorkspaceRouteContent({
       return (
         <Settings
           onLogout={handleLogout}
-          onAccountDeleted={handleAccountDeleted}
+          onAccountDeleted={onAccountDeleted}
         />
       );
     case "privacy":
@@ -356,53 +268,34 @@ export function WorkspaceRouteContent({
     case "admin":
       return user.role === "learner" ? <Alert>403</Alert> : <Admin key={user.id} />;
     default:
-      return notFound;
+      return <>{notFound}</>;
   }
 }
 
 export function WorkspaceAssistantDock({
-  examMode,
-  studyFocus,
-  presentationMode,
-  page,
   path,
   isGuest,
   locale,
   shellUserId,
   guestAssistant,
 }: {
-  examMode: boolean;
-  studyFocus: boolean;
-  presentationMode: PresentationMode;
-  page: string;
   path: string;
   isGuest: boolean;
   locale: Locale;
   shellUserId: string;
   guestAssistant: React.ReactNode;
 }) {
-  if (examMode || studyFocus) return null;
+  if (isGuest) return <>{guestAssistant}</>;
   return (
-    <div className="global-assistant-dock">
-      {presentationMode === "cinematic" && page === "spatial-phonetics" && (
-        <Suspense fallback={null}>
-          <SpatialPortalButton className="spatial-portal-floating" />
-        </Suspense>
-      )}
-      {isGuest ? (
-        guestAssistant
-      ) : (
-        <AppErrorBoundary locale={locale} resetKey={shellUserId} inline label="global-assistant">
-          <Suspense fallback={null}>
-            <GlobalAssistant
-              key={shellUserId}
-              path={path === "library/my-docs" ? "library" : path}
-              locale={locale}
-            />
-          </Suspense>
-        </AppErrorBoundary>
-      )}
-    </div>
+    <AppErrorBoundary locale={locale} resetKey={shellUserId} inline label="global-assistant">
+      <Suspense fallback={null}>
+        <GlobalAssistant
+          key={shellUserId}
+          path={path === "library/my-docs" ? "library" : path}
+          locale={locale}
+        />
+      </Suspense>
+    </AppErrorBoundary>
   );
 }
 
@@ -411,9 +304,7 @@ export function WorkspaceOverlays({
   examMode,
   studyFocus,
   isGuest,
-  cookieAcknowledged,
   page,
-  shellUser,
   user,
   presentationMode,
   go,
@@ -424,70 +315,25 @@ export function WorkspaceOverlays({
   examMode: boolean;
   studyFocus: boolean;
   isGuest: boolean;
-  cookieAcknowledged: boolean;
   page: string;
-  shellUser: User;
   user: User | null;
   presentationMode: PresentationMode;
   go: (next: string) => void;
   handleLogout: () => void;
   openAuthRoute: (mode: "login" | "signup") => void;
 }) {
+  if (examMode || studyFocus || presentationMode !== "cinematic") return null;
   return (
-    <>
-      <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="lookup-palette">
-        <Suspense fallback={null}>
-          <GlobalLookupPalette
-            locale={locale}
-            examMode={examMode}
-            userId={shellUser.id}
-            onNavigate={go}
-          />
-          <KeyboardShortcutsModal locale={locale} examMode={examMode} />
-        </Suspense>
-      </AppErrorBoundary>
-      {!isGuest && !examMode && !studyFocus && cookieAcknowledged && (
-        <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="guided-tour">
-          <Suspense fallback={null}>
-            <GuidedTour
-              userId={shellUser.id}
-              page={page || "home"}
-              locale={locale}
-              examMode={examMode}
-              studyFocus={studyFocus}
-            />
-          </Suspense>
-        </AppErrorBoundary>
-      )}
-      {!examMode && !studyFocus && presentationMode === "basic" && (
-        <Suspense fallback={null}>
-          <FloatingGlassDock
-            page={page || "home"}
-            go={go}
-            user={shellUser}
-            isGuest={isGuest}
-            onLogout={handleLogout}
-            onOpenAuth={() => openAuthRoute("login")}
-            locale={locale}
-            onOpenLookup={() =>
-              window.dispatchEvent(new CustomEvent("polyglot:open-lookup-palette"))
-            }
-          />
-        </Suspense>
-      )}
-      {!examMode && !studyFocus && presentationMode === "cinematic" && (
-        <Suspense fallback={null}>
-          <SpatialDock
-            page={page || "home"}
-            go={go}
-            user={user ?? undefined}
-            onLogout={isGuest ? undefined : handleLogout}
-            onOpenAuth={isGuest ? () => openAuthRoute("login") : undefined}
-            locale={locale}
-            presentationMode={presentationMode}
-          />
-        </Suspense>
-      )}
-    </>
+    <Suspense fallback={null}>
+      <SpatialDock
+        page={page || "home"}
+        go={go}
+        user={user ?? undefined}
+        onLogout={isGuest ? undefined : handleLogout}
+        onOpenAuth={isGuest ? () => openAuthRoute("login") : undefined}
+        locale={locale}
+        presentationMode={presentationMode}
+      />
+    </Suspense>
   );
 }
