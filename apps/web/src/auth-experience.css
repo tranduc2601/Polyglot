@@ -1702,11 +1702,11 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
   font-size: 14px !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-field-label input:not([type="checkbox"]),
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-password-field input,
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"],
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]),
-html:root:root:root body .auth-layout .auth-preview-input {
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-field-label input:not([type="checkbox"]),
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-password-field input,
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-dob-label input[type="date"],
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]),
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-preview-input {
   display: block !important;
   width: 100% !important;
   min-height: 0 !important;
@@ -1740,8 +1740,8 @@ html:root:root:root body .auth-layout .auth-preview-input {
   text-overflow: ellipsis !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-password-field input,
-html:root:root:root body .auth-layout .auth-preview-input-pw {
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-password-field input,
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-preview-input-pw {
   padding: 6px 42px 10px 2px !important;
 }
 
@@ -1765,8 +1765,8 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-f
   opacity: 1 !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus,
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus-visible {
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus,
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus-visible {
   border-top: 0 !important;
   border-left: 0 !important;
   border-right: 0 !important;
@@ -1776,7 +1776,7 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-f
   box-shadow: 0 2px 0 0 var(--auth-book-rule-focus), 0 6px 12px -4px var(--auth-book-rule-focus-glow) !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]) {
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]) {
   border-top: 0 !important;
   border-left: 0 !important;
   border-right: 0 !important;
@@ -1784,8 +1784,8 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-f
   border-radius: 0 !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]):focus,
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]):focus-visible {
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]):focus,
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]):focus-visible {
   box-shadow: 0 2px 0 0 var(--auth-book-rule-invalid) !important;
 }
 
@@ -3143,7 +3143,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     margin-bottom: 2px !important;
   }
   .auth-layout .cookie-consent-copy p {
-    font-size: 11.5px !important;
+    font-size: 12px !important;
     line-height: 1.35 !important;
   }
   .auth-layout .cookie-consent-actions {
@@ -3439,7 +3439,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     overflow-y: auto !important;
   }
   .auth-layout .cookie-consent-title {
-    font-size: 11.5px !important;
+    font-size: 12px !important;
     line-height: 1.25 !important;
   }
   .auth-layout .cookie-consent-copy p {
@@ -3450,7 +3450,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     min-height: 34px !important;
     height: 34px !important;
     padding: 0 12px !important;
-    font-size: 11.5px !important;
+    font-size: 12px !important;
     white-space: nowrap !important;
   }
   .auth-layout .cookie-policy-link {

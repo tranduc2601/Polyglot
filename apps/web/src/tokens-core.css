@@ -262,38 +262,47 @@ textarea {
   border: 0 !important;
 }
 
-.skip-link:focus:not(:focus-visible) {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
-}
-
-.skip-link:focus-visible {
+.visually-hidden.skip-link,
+.skip-link {
   position: fixed !important;
   top: 12px !important;
   left: 12px !important;
   width: auto !important;
   height: auto !important;
   clip: auto !important;
+  overflow: visible !important;
   margin: 0 !important;
   padding: 8px 14px !important;
   border-radius: 999px !important;
-  background: rgba(15, 23, 42, 0.78) !important;
-  color: #F8FAFC !important;
-  border: 1px solid rgba(148, 163, 184, 0.36) !important;
-  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
-  backdrop-filter: blur(14px) saturate(140%) !important;
+  border: 1px solid transparent !important;
   font-size: 13px !important;
   font-weight: 600 !important;
   line-height: 1.25 !important;
   text-decoration: none !important;
   z-index: 9999 !important;
+  transform: translateY(-160px) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.visually-hidden.skip-link:focus:not(:focus-visible),
+.skip-link:focus:not(:focus-visible) {
+  transform: translateY(-160px) !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  border: 1px solid transparent !important;
+}
+
+.visually-hidden.skip-link:focus-visible,
+.skip-link:focus-visible {
+  transform: translateY(0) !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  background: rgba(15, 23, 42, 0.78) !important;
+  color: #F8FAFC !important;
+  border-color: rgba(148, 163, 184, 0.36) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%) !important;
+  backdrop-filter: blur(14px) saturate(140%) !important;
   outline: 2px solid #38BDF8 !important;
   outline-offset: 2px !important;
   box-shadow: 0 10px 26px rgba(2, 6, 23, 0.32) !important;
@@ -754,8 +763,17 @@ html:root:root:root:root:root[data-theme="dark"] body .auth-layout {
   }
 }
 
+.theme-picker-cord-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
 html:root body .theme-picker-cord-wrap > button.light-pull-cord-btn,
 html:root body .unified-topbar button.light-pull-cord-btn {
+  position: absolute !important;
   top: calc(100% - 2px) !important;
   left: 50% !important;
   transform: translate(-50%, 0) !important;

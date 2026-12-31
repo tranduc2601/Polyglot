@@ -3607,8 +3607,6 @@ html .celestial-moon-menu {
   touch-action: pan-y;
   scrollbar-gutter: stable;
 }
-html .celestial-moon-menu .moon-nav-item,
-html .celestial-moon-menu .moon-item-label,
 html .celestial-moon-menu .moon-menu-title,
 html .celestial-moon-menu .moon-auth-btn {
   white-space: nowrap;
@@ -6594,7 +6592,7 @@ html:root[data-presentation-mode="cinematic"] .spatial-hud-topbar.unified-topbar
 :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu,
 :root[data-presentation-mode="cinematic"] .celestial-moon-widget.open .celestial-moon-menu,
 :root[data-presentation-mode="cinematic"] .celestial-moon-widget .celestial-moon-menu.active {
-  width: min(352px, calc(100vw - 24px)) !important;
+  width: min(376px, calc(100vw - 24px)) !important;
 }
 
 .moon-menu-items {
@@ -6618,6 +6616,19 @@ html:root[data-presentation-mode="cinematic"] .spatial-hud-topbar.unified-topbar
   font-size: 13px !important;
   line-height: 1.25 !important;
   box-sizing: border-box !important;
+}
+
+:root[data-presentation-mode="cinematic"] .celestial-moon-menu .moon-menu-items .moon-item-label {
+  white-space: normal !important;
+  overflow-wrap: break-word !important;
+  word-break: normal !important;
+  line-height: 1.25 !important;
+  min-width: 0 !important;
+}
+
+:root[data-presentation-mode="cinematic"] .celestial-moon-menu .moon-menu-items .moon-item-active-dot {
+  flex-shrink: 0 !important;
+  margin-left: auto !important;
 }
 
 .moon-menu-items > .moon-nav-item:last-child:nth-child(odd) {
