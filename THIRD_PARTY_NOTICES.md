@@ -24,6 +24,7 @@ Versions and licenses verified from `package.json` and installed `node_modules/*
 | `react` | `19.3.1` | MIT | Meta Platforms, Inc. (`https://react.dev/`) |
 | `react-dom` | `19.3.1` | MIT | Meta Platforms, Inc. (`https://react.dev/`) |
 | `three` | `0.186.1` | MIT | mrdoob (`https://threejs.org/`) |
+| `unpdf` | `3.1.1` | MIT | Johann Schopplich (`https://github.com/unjs/unpdf`) |
 
 ### Apache License 2.0 (`Apache-2.0`)
 

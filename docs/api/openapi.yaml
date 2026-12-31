@@ -160,6 +160,92 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/GrammarPointItem"
+    UserDocListResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - title
+              - sourceFormat
+              - language
+              - charCount
+              - sectionCount
+              - vocabCount
+              - quizCount
+              - attemptCount
+    UserDocDetailResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - id
+            - title
+            - sourceFormat
+            - language
+            - charCount
+            - sections
+            - vocabulary
+            - quizQuestions
+            - writingPack
+            - attempts
+    UserDocQuizSubmitResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - attemptId
+            - score
+            - correct
+            - total
+            - items
+    UserDocWritingSubmitResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - attemptId
+            - kind
+            - score
+            - matchedKeywords
+            - missingKeywords
+            - feedback
+    UserDocPushSrsResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - pushed
+            - skipped
+            - totalSelected
+            - itemIds
+    UserDocDeleteResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: object
+          required:
+            - deleted
+            - id
     AuthRegisterRequest: 
       type: object
       required: 
@@ -17496,6 +17582,432 @@ paths:
                 $ref: "#/components/schemas/InternalServerErrorEnvelope"
         "503":
           description: "Service unavailable, circuit open, or overloaded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/user-docs":
+    get:
+      tags:
+        - "Learning"
+      operationId: "learning_get_user_docs"
+      summary: "List owned personal study documents (metadata only)"
+      x-source-file: "apps/learning/user-docs.ts"
+      x-internal-path: "/v1/user-docs"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      responses:
+        "200":
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDocListResponse"
+        "401":
+          description: "Authentication required or session expired"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+    post:
+      tags:
+        - "Learning"
+      operationId: "learning_post_user_docs"
+      summary: "Create personal study document from pasted text"
+      x-source-file: "apps/learning/user-docs.ts"
+      x-internal-path: "/v1/user-docs"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: "object"
+              required:
+                - "text"
+              additionalProperties: false
+              properties:
+                title:
+                  type: "string"
+                  maxLength: 120
+                text:
+                  type: "string"
+                  minLength: 1
+                  maxLength: 120000
+                language:
+                  type: "string"
+                  enum:
+                    - "en"
+                    - "zh"
+                    - "auto"
+      responses:
+        "201":
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDocDetailResponse"
+        "400":
+          description: "Validation error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "401":
+          description: "Authentication required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "409":
+          description: "Document limit reached"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "No extractable text"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "Rate limit exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/user-docs/upload":
+    post:
+      tags:
+        - "Learning"
+      operationId: "learning_post_user_docs_upload"
+      summary: "Upload binary .txt, .md, .pdf, or .docx document (max 15 MiB)"
+      x-source-file: "apps/learning/user-docs.ts"
+      x-internal-path: "/v1/user-docs/upload"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      parameters:
+        - name: "x-doc-filename"
+          in: "header"
+          required: true
+          schema:
+            type: "string"
+        - name: "x-doc-title"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+        - name: "x-doc-language"
+          in: "header"
+          required: false
+          schema:
+            type: "string"
+            enum:
+              - "en"
+              - "zh"
+              - "auto"
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: "string"
+              format: "binary"
+      responses:
+        "201":
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDocDetailResponse"
+        "400":
+          description: "Invalid document format"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "401":
+          description: "Authentication required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "409":
+          description: "Document limit reached"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: "Payload exceeds 15 MiB"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: "No extractable text"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "429":
+          description: "Extraction busy or rate limit exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/user-docs/{id}":
+    get:
+      tags:
+        - "Learning"
+      operationId: "learning_get_user_docs_by_id"
+      summary: "Get owned personal study document without quiz answer keys"
+      x-source-file: "apps/learning/user-docs.ts"
+      x-internal-path: "/v1/user-docs/:id"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      responses:
+        "200":
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDocDetailResponse"
+        "401":
+          description: "Authentication required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "404":
+          description: "Document not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+    delete:
+      tags:
+        - "Learning"
+      operationId: "learning_delete_user_docs_by_id"
+      summary: "Delete owned personal study document and attempts"
+      x-source-file: "apps/learning/user-docs.ts"
+      x-internal-path: "/v1/user-docs/:id"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      responses:
+        "200":
+          description: "Deleted"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDocDeleteResponse"
+        "401":
+          description: "Authentication required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "404":
+          description: "Document not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/user-docs/{id}/quiz-submit":
+    post:
+      tags:
+        - "Learning"
+      operationId: "learning_post_user_docs_by_id_quiz_submit"
+      summary: "Submit quiz answers for server-side grading"
+      x-source-file: "apps/learning/user-docs.ts"
+      x-internal-path: "/v1/user-docs/:id/quiz-submit"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      responses:
+        "200":
+          description: "Graded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDocQuizSubmitResponse"
+        "401":
+          description: "Authentication required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "404":
+          description: "Document not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/user-docs/{id}/writing-submit":
+    post:
+      tags:
+        - "Learning"
+      operationId: "learning_post_user_docs_by_id_writing_submit"
+      summary: "Submit dictation or summary response for deterministic rubric grading"
+      x-source-file: "apps/learning/user-docs.ts"
+      x-internal-path: "/v1/user-docs/:id/writing-submit"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      responses:
+        "200":
+          description: "Graded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDocWritingSubmitResponse"
+        "401":
+          description: "Authentication required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "404":
+          description: "Document not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/user-docs/{id}/push-srs":
+    post:
+      tags:
+        - "Learning"
+      operationId: "learning_post_user_docs_by_id_push_srs"
+      summary: "Idempotently push extracted vocabulary to FSRS-5 review queue"
+      x-source-file: "apps/learning/user-docs.ts"
+      x-internal-path: "/v1/user-docs/:id/push-srs"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      responses:
+        "200":
+          description: "Pushed"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDocPushSrsResponse"
+        "401":
+          description: "Authentication required"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "404":
+          description: "Document not found"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable"
           content:
             application/json:
               schema:

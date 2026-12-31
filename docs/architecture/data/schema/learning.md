@@ -1,22 +1,22 @@
 ---
 status: active
 owner: architecture
-last_verified: 2026-12-19
+last_verified: 2026-12-31
 ---
 
-# Physical Schema — Domain `learning` (63 bảng)
+# Physical Schema — Domain `learning` (65 bảng)
 
 > **Sinh tự động 100% từ PostgreSQL/PGlite catalog** (`pg_attribute`, `pg_constraint`, `pg_index`, `pg_trigger`) qua `npx tsx scripts/introspect-schema.ts --write-docs`. Không sửa tay các bảng bên dưới.
 
 - **Phạm vi:** Giáo trình, học tập, FSRS-5, Mistake Clinic, Placement, Checkpoint, Mock Exam, Recommender, Vault, Pet
-- **Tổng số bảng:** 63 | **Non-constraint Index:** 58 | **Trigger:** 10
+- **Tổng số bảng:** 65 | **Non-constraint Index:** 61 | **Trigger:** 10
 - **Quay lại:** [Tổng quan Kiến trúc Dữ liệu](../overview.md) | [Cổng Data Model](../../data-model.md)
 
 ## 1. Data Dictionary (Cột & Ràng buộc thực tế từ DDL)
 
 ### `activity_events`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -65,7 +65,7 @@ last_verified: 2026-12-19
 
 ### `content_audit`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -143,7 +143,7 @@ last_verified: 2026-12-19
 
 ### `courses`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -233,7 +233,7 @@ last_verified: 2026-12-19
 
 ### `daily_credits`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -245,7 +245,7 @@ last_verified: 2026-12-19
 
 ### `enrollments`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -268,7 +268,7 @@ last_verified: 2026-12-19
 
 ### `languages`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -326,7 +326,7 @@ last_verified: 2026-12-19
 
 ### `learner_timezones`
 
-- **Trạng thái:** Legacy Cache | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Legacy Cache | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -349,7 +349,7 @@ last_verified: 2026-12-19
 
 ### `learning_attempts`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -510,7 +510,7 @@ last_verified: 2026-12-19
 
 ### `learning_notes`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -628,7 +628,7 @@ last_verified: 2026-12-19
 
 ### `learning_results`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -750,7 +750,7 @@ last_verified: 2026-12-19
 
 ### `learning_streak_freezes`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -838,7 +838,7 @@ last_verified: 2026-12-19
 
 ### `lesson_revisions`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -852,7 +852,7 @@ last_verified: 2026-12-19
 
 ### `lessons`
 
-- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -919,7 +919,7 @@ last_verified: 2026-12-19
 
 ### `review_items`
 
-- **Trạng thái:** Legacy | **Nguồn SQL:** `apps/learning/repository.ts`
+- **Trạng thái:** Legacy | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
 
 | Cột | Kiểu | Null | Mặc định |
 |---|---|---|---|
@@ -946,6 +946,46 @@ last_verified: 2026-12-19
 | `created_at` | `TIMESTAMPTZ` | NOT NULL | `now()` |
 
 - **Ràng buộc:** `PRIMARY KEY (id)`; `UNIQUE (user_id, share_day)`
+
+### `user_study_doc_attempts`
+
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
+
+| Cột | Kiểu | Null | Mặc định |
+|---|---|---|---|
+| `id` | `UUID` | NOT NULL | — |
+| `doc_id` | `UUID` | NOT NULL | — |
+| `user_id` | `UUID` | NOT NULL | — |
+| `kind` | `TEXT` | NOT NULL | — |
+| `score` | `INTEGER` | NOT NULL | — |
+| `submission` | `JSONB` | NOT NULL | `'{}'::jsonb` |
+| `feedback` | `JSONB` | NOT NULL | `'{}'::jsonb` |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | `now()` |
+
+- **Ràng buộc:** `CHECK (kind = ANY (ARRAY['quiz'::text, 'dictation'::text, 'summary'::text]))`; `CHECK (score >= 0 AND score <= 100)`; `FOREIGN KEY (doc_id) REFERENCES user_study_documents(id) ON DELETE CASCADE`; `PRIMARY KEY (id)`
+
+### `user_study_documents`
+
+- **Trạng thái:** Active | **Nguồn SQL:** `apps/learning/repo/migrations.ts`
+
+| Cột | Kiểu | Null | Mặc định |
+|---|---|---|---|
+| `id` | `UUID` | NOT NULL | — |
+| `user_id` | `UUID` | NOT NULL | — |
+| `title` | `TEXT` | NOT NULL | — |
+| `source_format` | `TEXT` | NOT NULL | — |
+| `source_filename` | `TEXT` | NULL | — |
+| `language` | `TEXT` | NOT NULL | — |
+| `char_count` | `INTEGER` | NOT NULL | — |
+| `cleaned_text` | `TEXT` | NOT NULL | — |
+| `sections` | `JSONB` | NOT NULL | `'[]'::jsonb` |
+| `vocabulary` | `JSONB` | NOT NULL | `'[]'::jsonb` |
+| `quiz_questions` | `JSONB` | NOT NULL | `'[]'::jsonb` |
+| `writing_pack` | `JSONB` | NOT NULL | `'{}'::jsonb` |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL | `now()` |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL | `now()` |
+
+- **Ràng buộc:** `CHECK (char_count > 0 AND char_count <= 120000)`; `CHECK (language = ANY (ARRAY['en'::text, 'zh'::text]))`; `CHECK (source_format = ANY (ARRAY['txt'::text, 'md'::text, 'pdf'::text, 'docx'::text, 'paste'::text]))`; `PRIMARY KEY (id)`
 
 ### `vault_course_lessons`
 
@@ -978,7 +1018,7 @@ last_verified: 2026-12-19
 - **Ràng buộc:** `FOREIGN KEY (attempt_id) REFERENCES learning_attempts(id)`; `FOREIGN KEY (lesson_id, lesson_version) REFERENCES lesson_revisions(lesson_id, version)`; `PRIMARY KEY (user_id, lesson_id, lesson_version)`; `UNIQUE (attempt_id)`
 
 
-## 2. Danh mục Index (58 non-constraint indexes — giữ nguyên biểu thức & `WHERE`)
+## 2. Danh mục Index (61 non-constraint indexes — giữ nguyên biểu thức & `WHERE`)
 
 | Bảng | Tên Index | Kiểu | Biểu thức cột | Điều kiện lọc (`WHERE`) |
 |---|---|---|---|---|
@@ -1039,6 +1079,9 @@ last_verified: 2026-12-19
 | `pet_mission_progress` | `pet_mission_user_period` | BTREE | `user_id, period_key` | — |
 | `review_items` | `review_items_user_due_idx` | BTREE | `user_id, due_at` | — |
 | `review_items` | `review_owner_course_due_idx` | BTREE | `user_id, course_id, due_at` | — |
+| `user_study_doc_attempts` | `user_study_doc_attempts_doc_user_idx` | BTREE | `doc_id, user_id, created_at DESC` | — |
+| `user_study_doc_attempts` | `user_study_doc_attempts_user_created_idx` | BTREE | `user_id, created_at DESC` | — |
+| `user_study_documents` | `user_study_documents_user_created_idx` | BTREE | `user_id, created_at DESC, id DESC` | — |
 | `vault_course_lessons` | `vault_course_lesson_id` | BTREE | `lesson_id, lesson_version` | — |
 
 ## 3. Triggers PostgreSQL (10)
@@ -1056,7 +1099,7 @@ last_verified: 2026-12-19
 | `learning_results` | `immutable_checkpoint_result` | `CREATE TRIGGER immutable_checkpoint_result BEFORE DELETE OR UPDATE ON learning_results FOR EACH ROW EXECUTE FUNCTION protect_checkpoint_result()` |
 | `lesson_revisions` | `immutable_released_lesson_revision` | `CREATE TRIGGER immutable_released_lesson_revision BEFORE DELETE OR UPDATE ON lesson_revisions FOR EACH ROW EXECUTE FUNCTION protect_released_lesson_revision()` |
 
-## 4. Biểu đồ phụ thuộc Khóa ngoại (Physical FK Graph — 31 cạnh)
+## 4. Biểu đồ phụ thuộc Khóa ngoại (Physical FK Graph — 32 cạnh)
 
 Mũi tên `cha --> con` thể hiện bảng cha phải tồn tại trước khi chèn bảng con, và khi xóa phải xóa bảng con trước bảng cha.
 
@@ -1093,4 +1136,5 @@ flowchart LR
   lesson_revisions --> vault_course_lessons
   lesson_revisions --> vault_lesson_completions
   lessons --> vault_course_lessons
+  user_study_documents --> user_study_doc_attempts
 ```

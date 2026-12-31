@@ -82,6 +82,12 @@ export async function eraseLearningUserData(db: Database, userId: string) {
     if (await hasTable("learning_notes")) {
       await tx.query("DELETE FROM learning_notes WHERE user_id=$1", [userId]);
     }
+    if (await hasTable("user_study_doc_attempts")) {
+      await tx.query("DELETE FROM user_study_doc_attempts WHERE user_id=$1", [userId]);
+    }
+    if (await hasTable("user_study_documents")) {
+      await tx.query("DELETE FROM user_study_documents WHERE user_id=$1", [userId]);
+    }
     if (await hasTable("learning_onboarding_profiles")) {
       await tx.query("DELETE FROM learning_onboarding_profiles WHERE user_id=$1", [userId]);
     }

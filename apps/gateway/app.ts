@@ -59,6 +59,8 @@ const LEARNING_HEAVY_3_RE = /^\/v1\/courses\/[^/]+\/checkpoint\/attempts(?:\/|$)
 const COMMUNITY_RT_RE = /^\/v1\/rooms\/[^/]+\/(?:events|media)(?:\/|$)/;
 const IDENTITY_AUTH_RE = /^\/v1\/auth\/(?:login|register)(?:\/|$)/;
 const SPEAKING_PLACE_RE = /^\/v1\/attempts\/[^/]+\/placement\/speaking$/;
+const USER_DOC_UPLOAD_RE = /^\/v1\/user-docs\/upload$/;
+const USER_DOC_UPLOAD_MAX_BYTES = 15 * 1024 * 1024;
 const MOCK_PATH_RE = /^\/v1\/mock-(?:exams|attempts)(?:\/|$)/;
 const PUBLIC_COURSES_RE = /^\/courses(?:\/|$)/;
 const PUBLIC_GRAMMAR_RE = /^\/grammar(?:\/[^/]+)?$/;
@@ -423,15 +425,20 @@ export function createGatewayApp(options: {
     const timeoutMs =
       service === "tutor" && isTutorAiPath(pathname)
         ? 30000
-        : service === "learning" && SPEAKING_PLACE_RE.test(pathname)
-          ? 20000
-          : service === "learning" && MOCK_PATH_RE.test(pathname)
-            ? 10000
-            : 5000;
+        : service === "learning" && USER_DOC_UPLOAD_RE.test(pathname)
+          ? 30000
+          : service === "learning" && SPEAKING_PLACE_RE.test(pathname)
+            ? 20000
+            : service === "learning" && MOCK_PATH_RE.test(pathname)
+              ? 10000
+              : 5000;
     const outHeaders: Record<string, string> = { ...headers };
     if (request) outHeaders["x-request-id"] = request.id;
-    let serializedBody: string | undefined;
-    if (body !== undefined) {
+    let serializedBody: string | Uint8Array | undefined;
+    if (Buffer.isBuffer(body)) {
+      outHeaders["content-type"] = outHeaders["content-type"] ?? "application/octet-stream";
+      serializedBody = new Uint8Array(body.buffer, body.byteOffset, body.byteLength);
+    } else if (body !== undefined) {
       outHeaders["content-type"] = "application/json";
       serializedBody = JSON.stringify(body);
     }
@@ -443,7 +450,7 @@ export function createGatewayApp(options: {
           signal: clientSignal,
           redirect: "error",
           headers: outHeaders,
-          ...(serializedBody === undefined ? {} : { body: serializedBody }),
+          ...(serializedBody === undefined ? {} : { body: serializedBody as BodyInit }),
         },
         {
           timeoutMs,
@@ -1009,6 +1016,86 @@ export function createGatewayApp(options: {
       };
     },
   );
+  const rawDocUploads = new WeakMap<FastifyRequest, Buffer>();
+  void app.register(async (uploadScope) => {
+    uploadScope.addContentTypeParser(
+      "application/octet-stream",
+      { parseAs: "buffer", bodyLimit: USER_DOC_UPLOAD_MAX_BYTES },
+      (request, body, done) => {
+        if (!Buffer.isBuffer(body)) {
+          done(new AppError(400, "INVALID_DOCUMENT_FORMAT", "Binary payload required."));
+          return;
+        }
+        rawDocUploads.set(request, body);
+        done(null, undefined);
+      },
+    );
+    uploadScope.post(
+      "/api/v1/user-docs/upload",
+      { bodyLimit: USER_DOC_UPLOAD_MAX_BYTES },
+      async (request, reply) => {
+        const token = sessionToken(request.headers.cookie);
+        if (!token) {
+          rawDocUploads.delete(request);
+          throw new AppError(401, "UNAUTHENTICATED", "Vui lòng đăng nhập.");
+        }
+        const { principal, sessionProof } = await inspect(token, request);
+        await shield.user(request, reply, principal.userId);
+        const context = contexts.get(request)!;
+        const authorization = `Bearer ${signAssertion(
+          {
+            ...principal,
+            deviceFingerprint: context.deviceFingerprint,
+            ipFingerprint: context.ipFingerprint,
+            ...(context.freshDevice ? { freshDevice: true } : {}),
+          },
+          options.secret,
+          undefined,
+          sessionProof ? { sessionProof } : undefined,
+        )}`;
+        const raw = rawDocUploads.get(request);
+        const localeHeader =
+          typeof request.headers["accept-language"] === "string"
+            ? request.headers["accept-language"]
+            : "vi";
+        const headers: Record<string, string> = {
+          "accept-language": localeHeader,
+          authorization,
+          "content-type": "application/octet-stream",
+        };
+        for (const name of ["x-doc-filename", "x-doc-title", "x-doc-language"] as const) {
+          const val = request.headers[name];
+          if (typeof val === "string") headers[name] = val;
+        }
+        const controller = new AbortController();
+        const disconnected = () => {
+          if (!reply.raw.writableEnded) controller.abort();
+        };
+        reply.raw.once("close", disconnected);
+        try {
+          if (!raw) {
+            throw new AppError(400, "INVALID_DOCUMENT_FORMAT", "Binary payload required.");
+          }
+          const response = await callRaw(
+            "learning",
+            "/v1/user-docs/upload",
+            "POST",
+            raw,
+            headers,
+            controller.signal,
+            request,
+          );
+          if (response.status === 429 && response.retryAfter && RETRY_AFTER_RE.test(response.retryAfter)) {
+            reply.header("retry-after", response.retryAfter);
+          }
+          return reply.status(response.status).type(response.contentType).send(response.rawBody);
+        } finally {
+          rawDocUploads.delete(request);
+          reply.raw.removeListener("close", disconnected);
+        }
+      },
+    );
+  });
   app.all<{ Params: { "*": string } }>("/api/v1/*", async (request, reply) => {
     const path = request.url.slice("/api/v1".length);
     const qIdx = path.indexOf("?");

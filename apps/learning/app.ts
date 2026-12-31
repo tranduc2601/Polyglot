@@ -81,6 +81,7 @@ import { registerSrsRoutes } from "./srs.js";
 import { registerMistakeClinicRoutes } from "./mistake-clinic.js";
 import { registerPetRoutes } from "./pet.js";
 import { registerExamDevToolsRoutes } from "./exam-devtools.js";
+import { registerUserDocsRoutes } from "./user-docs.js";
 import { preloadWritingCharacterIndex } from "./writing-drills.js";
 
 export async function createLearningApp({
@@ -169,6 +170,7 @@ export async function createLearningApp({
     },
   });
   await registerSrsRoutes(app, db, secret);
+  await registerUserDocsRoutes(app, db, secret);
   await registerMistakeClinicRoutes(app, db, secret);
   await registerPetRoutes(app, db, secret);
   await registerExamDevToolsRoutes(app, db, secret, services?.identity);
@@ -231,7 +233,7 @@ export async function createLearningApp({
   );
   app.addHook("onSend", async (request, reply, payload) => {
     if (
-      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|adaptive-preferences|adaptive|content-quality|work|time|pet|analytics|streak|notes|me)(?:[/?]|$)/.test(
+      /^\/v1\/(?:admin\/)?(courses|lessons|enrollments|attempts|history|review|srs|clinic|dashboard|study-plan|learning-policy|adaptive-preferences|adaptive|content-quality|work|time|pet|analytics|streak|notes|user-docs|me)(?:[/?]|$)/.test(
         request.url,
       ) &&
       !/^\/v1\/lessons\/[^/]+\/grammar(?:[/?]|$)/.test(request.url)

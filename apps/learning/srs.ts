@@ -104,12 +104,12 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
     const result: SrsCard[] = [];
     const seen = new Set<string>();
     const appendMinedCards = async () => {
-      if ((courseId !== undefined && courseId !== "vault-mined") || lessonId !== undefined) {
+      if ((courseId !== undefined && courseId !== "vault-mined" && courseId !== "user-doc") || lessonId !== undefined) {
         return;
       }
       const minedRows = (
         await client.query<{ card: SrsCard }>(
-          "SELECT card FROM learning_srs_cards WHERE user_id=$1 AND course_id='vault-mined' ORDER BY last_reviewed_at DESC LIMIT 200",
+          "SELECT card FROM learning_srs_cards WHERE user_id=$1 AND course_id IN ('vault-mined','user-doc') ORDER BY last_reviewed_at DESC LIMIT 200",
           [principal.userId],
         )
       ).rows;
@@ -119,7 +119,7 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
         result.push(row.card);
       }
     };
-    if (courseId === "vault-mined") {
+    if (courseId === "vault-mined" || courseId === "user-doc") {
       await appendMinedCards();
       return result;
     }
