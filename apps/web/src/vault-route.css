@@ -1467,9 +1467,9 @@ html:root .vault-reader-tag-select select,
 }
 
 .library-subtab-btn.is-active {
-  background: #2563eb;
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+  background: var(--accent);
+  color: var(--on-ink);
+  box-shadow: 0 2px 8px var(--accent-soft);
 }
 
 :root[data-presentation-mode="cinematic"] .library-subtabs {

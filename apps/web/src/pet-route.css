@@ -1111,8 +1111,9 @@
 }
 
 html:root[data-presentation-mode="cinematic"] main#main-content section.pet-page > .page-heading {
-  width: fit-content !important;
-  max-width: min(760px, 100%) !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
   padding: 12px 18px !important;
   border-radius: 18px !important;
   background: rgba(8, 13, 26, 0.74) !important;

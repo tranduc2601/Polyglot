@@ -946,11 +946,11 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
   font-size: 14px !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-field-label input:not([type="checkbox"]),
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-password-field input,
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"],
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]),
-html:root:root:root body .auth-layout .auth-preview-input {
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-field-label input:not([type="checkbox"]),
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-password-field input,
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-dob-label input[type="date"],
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]),
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-preview-input {
   display: block !important;
   width: 100% !important;
   min-height: 0 !important;
@@ -984,8 +984,8 @@ html:root:root:root body .auth-layout .auth-preview-input {
   text-overflow: ellipsis !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-password-field input,
-html:root:root:root body .auth-layout .auth-preview-input-pw {
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-password-field input,
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-preview-input-pw {
   padding: 6px 42px 10px 2px !important;
 }
 

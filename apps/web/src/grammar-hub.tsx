@@ -193,6 +193,7 @@ export function GrammarHubView({
               <AppIcon name="search" size={16} />
               <input
                 id={searchId}
+                name="grammarSearch"
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

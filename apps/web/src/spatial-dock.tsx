@@ -178,10 +178,7 @@ export function SpatialDock({
                 <span className="moon-item-icon">
                   <RenderedIcon size={SHELL_POPOVER_ICON_SIZE} weight={isActive ? "fill" : "bold"} aria-hidden="true" />
                 </span>
-                <span
-                  className="moon-item-label"
-                  style={isActive ? { paddingRight: "14px", overflow: "hidden", textOverflow: "ellipsis" } : undefined}
-                >
+                <span className="moon-item-label">
                   {textLabel}
                 </span>
                 {route === "pet" && petAttention > 0 && (

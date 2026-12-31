@@ -703,6 +703,37 @@ html[data-presentation-mode="cinematic"] .auth-showcase-grid {
   }
 }
 
+html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]) {
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  border-radius: 12px !important;
+  background: rgba(15, 23, 42, 0.42) !important;
+  padding: 8px 14px !important;
+  color: #F8FAFC !important;
+}
+
+html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .auth-form.auth-card-liquid .auth-password-field input {
+  padding-right: 42px !important;
+}
+
+html:root:root:root:root:root[data-presentation-mode="cinematic"][data-theme="light"] body .auth-layout[data-auth-mode="cinematic"] .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]) {
+  border-color: rgba(15, 23, 42, 0.18) !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  color: #0F172A !important;
+}
+
+html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]) {
+  border: 1.5px solid var(--auth-book-rule-invalid) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.22) !important;
+}
+
+html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]):focus,
+html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .auth-form.auth-card-liquid .auth-liquid-form input[aria-invalid="true"]:not([type="checkbox"]):focus-visible {
+  border: 1.5px solid var(--auth-book-rule-invalid) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 0 0 3px rgba(251, 113, 133, 0.34) !important;
+}
+
 @media (max-width: 380px) {
 .auth-showcase-card-wide {
     flex-direction: column;

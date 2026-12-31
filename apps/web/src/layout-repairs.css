@@ -3407,10 +3407,16 @@ details[open] .toggle-chevron {
 }
 
 .chat-header-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border-radius: 50%;
   object-fit: cover;
+  background: var(--accent);
+  color: var(--on-ink, #ffffff);
   border: 1.5px solid var(--border);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
 }

@@ -396,7 +396,7 @@ export function StudyAssistant({
           <header className="chat-header">
             <div className="chat-header-info">
               <span className="chat-header-avatar" aria-hidden="true">
-                <AppIcon name="message" size={18} color="#FFFFFF" />
+                <AppIcon name="message" size={18} color="currentColor" />
               </span>
               <div className="chat-header-meta">
                 <h2>{title}</h2>

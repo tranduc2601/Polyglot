@@ -1589,6 +1589,7 @@ main#main-content {
     flex-wrap: wrap !important;
     gap: 4px !important;
     padding: 4px !important;
+    border-radius: 16px !important;
   }
   .course-language-picker button {
     flex: 0 0 auto !important;
@@ -2809,13 +2810,13 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
 
 :root[data-theme="light"] .pet-3d-action-btn:hover {
   background: rgba(255, 255, 255, 0.98);
-  border-color: rgba(37, 99, 235, 0.45);
+  border-color: var(--accent-border);
 }
 
 :root[data-theme="light"] .pet-3d-action-btn.is-active {
-  color: #ffffff;
-  background: #2563eb;
-  border-color: #2563eb;
+  color: var(--on-ink);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 :root[data-theme="light"] button.mini-pill.active,
@@ -5613,6 +5614,32 @@ main#main-content:focus-visible:not([data-programmatic-focus="true"]) {
   padding-bottom: calc(152px + env(safe-area-inset-bottom)) !important;
 }
 
+.assistant-panel,
+body > .assistant-panel,
+html:root .workspace .global-assistant-dock .assistant-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  bottom: 76px !important;
+  max-height: min(680px, calc(100dvh - 96px)) !important;
+  z-index: 1200 !important;
+}
+
+.assistant-panel .chat-header {
+  padding: 9px 14px !important;
+  flex-shrink: 0 !important;
+}
+
+.assistant-panel .assistant-messages.chat-messages-viewport {
+  flex: 1 1 0 !important;
+  min-height: 72px !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  padding: 12px 14px !important;
+  gap: 10px !important;
+}
+
 @media (max-width: 820px) {
   html:root .topbar.dynamic-glass-bar.unified-topbar,
   html:root[data-presentation-mode="cinematic"] .topbar.dynamic-glass-bar.unified-topbar {
@@ -5637,6 +5664,12 @@ main#main-content:focus-visible:not([data-programmatic-focus="true"]) {
     z-index: 260 !important;
   }
 
+  html:root body:has(.cookie-consent-banner) .workspace .global-assistant-dock .assistant-bubble,
+  :root body:has(.cookie-consent-banner) .workspace .global-assistant-dock .assistant-bubble,
+  html[data-presentation-mode="cinematic"] body:has(.cookie-consent-banner) .workspace .global-assistant-dock .assistant-bubble {
+    bottom: calc(196px + env(safe-area-inset-bottom)) !important;
+  }
+
   html:root .workspace .global-assistant-dock .assistant-bubble svg,
   html[data-presentation-mode="cinematic"] .workspace .global-assistant-dock .assistant-bubble svg {
     width: 20px !important;
@@ -5645,34 +5678,30 @@ main#main-content:focus-visible:not([data-programmatic-focus="true"]) {
     min-height: 20px !important;
   }
 
-  html:root .workspace .global-assistant-dock .assistant-panel {
+  html:root .workspace .global-assistant-dock .assistant-panel,
+  body > .assistant-panel,
+  .assistant-panel {
     top: auto !important;
-    bottom: calc(122px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(74px + env(safe-area-inset-bottom)) !important;
     right: 10px !important;
-    max-height: calc(100dvh - 140px) !important;
+    max-height: calc(100dvh - 88px - env(safe-area-inset-bottom)) !important;
     z-index: 1200 !important;
   }
-}
 
-.assistant-panel,
-body > .assistant-panel,
-html:root .workspace .global-assistant-dock .assistant-panel {
-  bottom: 76px !important;
-  max-height: min(680px, calc(100dvh - 96px)) !important;
-  z-index: 1200 !important;
-}
+  .assistant-panel .chat-prompt-chips {
+    flex-wrap: wrap !important;
+    overflow-x: visible !important;
+    flex-shrink: 0 !important;
+  }
 
-.assistant-panel .chat-header {
-  padding: 9px 14px !important;
-}
+  .assistant-panel .chat-prompt-chip {
+    flex-shrink: 0 !important;
+    white-space: nowrap !important;
+  }
 
-.assistant-panel .assistant-messages.chat-messages-viewport {
-  flex: 1 1 auto !important;
-  min-height: 240px !important;
-  height: auto !important;
-  max-height: none !important;
-  padding: 12px 14px !important;
-  gap: 10px !important;
+  .assistant-panel .chat-form {
+    flex-shrink: 0 !important;
+  }
 }
 
 .assistant-panel .chat-prompt-chips {
@@ -7454,7 +7483,7 @@ html:root:root body .auth-panel-controls .theme-picker-cord-wrap > button.light-
   padding: 8px 16px;
 }
 
-html[data-presentation-mode="cinematic"] :is(.grammar-hub-toolbar, .grammar-hub-card, .grammar-spotlight-card, .lesson-error-card, .focus-secondary-summary, .grammar-hub-shell > .page-heading) {
+html[data-presentation-mode="cinematic"] :is(.grammar-hub-toolbar, .grammar-hub-card, .grammar-spotlight-card, .lesson-error-card, .focus-secondary-summary, .grammar-hub-shell > .page-heading, .mock-exam-catalog > .page-heading) {
   background: rgba(11, 18, 34, 0.86);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   backdrop-filter: blur(12px) saturate(140%);
@@ -7462,7 +7491,8 @@ html[data-presentation-mode="cinematic"] :is(.grammar-hub-toolbar, .grammar-hub-
   color: #F8FAFC;
 }
 
-html:root[data-presentation-mode="cinematic"] main#main-content .grammar-hub-shell > .page-heading {
+html:root[data-presentation-mode="cinematic"] main#main-content .grammar-hub-shell > .page-heading,
+html:root[data-presentation-mode="cinematic"] main#main-content .mock-exam-catalog > .page-heading {
   padding: 12px 18px !important;
   border-radius: 16px !important;
   background: rgba(11, 18, 34, 0.86) !important;
@@ -7472,21 +7502,24 @@ html:root[data-presentation-mode="cinematic"] main#main-content .grammar-hub-she
   color: #F8FAFC !important;
 }
 
-html:root[data-presentation-mode="cinematic"] main#main-content .grammar-hub-shell > .page-heading p {
+html:root[data-presentation-mode="cinematic"] main#main-content .grammar-hub-shell > .page-heading p,
+html:root[data-presentation-mode="cinematic"] main#main-content .mock-exam-catalog > .page-heading p {
   color: #E2E8F0 !important;
 }
 
-html:root[data-presentation-mode="cinematic"][data-theme="light"] main#main-content .grammar-hub-shell > .page-heading {
+html:root[data-presentation-mode="cinematic"][data-theme="light"] main#main-content .grammar-hub-shell > .page-heading,
+html:root[data-presentation-mode="cinematic"][data-theme="light"] main#main-content .mock-exam-catalog > .page-heading {
   background: rgba(255, 255, 255, 0.92) !important;
   border-color: rgba(15, 23, 42, 0.16) !important;
   color: #0F172A !important;
 }
 
-html:root[data-presentation-mode="cinematic"][data-theme="light"] main#main-content .grammar-hub-shell > .page-heading p {
+html:root[data-presentation-mode="cinematic"][data-theme="light"] main#main-content .grammar-hub-shell > .page-heading p,
+html:root[data-presentation-mode="cinematic"][data-theme="light"] main#main-content .mock-exam-catalog > .page-heading p {
   color: #1E293B !important;
 }
 
-html[data-presentation-mode="cinematic"][data-theme="light"] :is(.grammar-hub-toolbar, .grammar-hub-card, .grammar-spotlight-card, .lesson-error-card, .focus-secondary-summary, .grammar-hub-shell > .page-heading) {
+html[data-presentation-mode="cinematic"][data-theme="light"] :is(.grammar-hub-toolbar, .grammar-hub-card, .grammar-spotlight-card, .lesson-error-card, .focus-secondary-summary, .grammar-hub-shell > .page-heading, .mock-exam-catalog > .page-heading) {
   background: rgba(255, 255, 255, 0.92);
   border-color: rgba(15, 23, 42, 0.16);
   color: #0F172A;

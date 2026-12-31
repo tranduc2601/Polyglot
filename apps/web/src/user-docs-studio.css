@@ -93,16 +93,18 @@
 .uds-btn.primary,
 .uds-tab-btn.is-active,
 .uds-mode-btn.is-active {
-  background: #2563eb;
-  border-color: #2563eb;
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-ink);
+  box-shadow: 0 2px 8px var(--accent-soft);
 }
 
-:root[data-presentation-mode="cinematic"] .uds-btn.primary {
-  background: #2563eb !important;
-  border-color: #2563eb !important;
-  color: #ffffff !important;
+:root[data-presentation-mode="cinematic"] .uds-btn.primary,
+:root[data-presentation-mode="cinematic"] .uds-tab-btn.is-active,
+:root[data-presentation-mode="cinematic"] .uds-mode-btn.is-active {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: var(--on-ink) !important;
 }
 
 .uds-file-picker {
