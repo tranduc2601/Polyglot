@@ -21,6 +21,7 @@ type Group =
   | "catalog"
   | "gamification"
   | "heavy"
+  | "docupload"
   | "media"
   | "ai"
   | "devtools"
@@ -35,6 +36,7 @@ const policies: Record<Group, { ip: Policy; user: Policy; concurrent: number }> 
   catalog: { ip: { burst: 120, perSecond: 2 }, user: { burst: 120, perSecond: 2 }, concurrent: 48 },
   gamification: { ip: { burst: 60, perSecond: 2 }, user: { burst: 30, perSecond: 1 }, concurrent: 24 },
   heavy: { ip: { burst: 120, perSecond: 2 }, user: { burst: 60, perSecond: 1 }, concurrent: 48 },
+  docupload: { ip: { burst: 10, perSecond: 0.2 }, user: { burst: 6, perSecond: 0.1 }, concurrent: 4 },
   media: { ip: { burst: 48, perSecond: 0.8 }, user: { burst: 24, perSecond: 0.4 }, concurrent: 12 },
   ai: { ip: { burst: 12, perSecond: 12 / 300 }, user: { burst: 6, perSecond: 6 / 300 }, concurrent: 8 },
   devtools: { ip: { burst: 15, perSecond: 0.25 }, user: { burst: 8, perSecond: 0.1 }, concurrent: 16 },
@@ -61,6 +63,7 @@ const GROUP_FORMS_POST_RE = /^\/api\/v1\/mock-exams\/[^/]+\/attempts(?:\/|$)/;
 const GROUP_DEVTOOLS_RE = /^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/devtools-signal$/;
 const GROUP_TELEMETRY_RE = /^\/api\/v1\/client-errors$/;
 const GROUP_HEAVY_RE = /^\/api\/v1\/(?:vault|mock-exams|mock-attempts|lessons\/search|library\/(?:search|save))(?:\/|$)/;
+const GROUP_DOCUPLOAD_RE = /^\/api\/v1\/user-docs\/upload\/?$/;
 const GROUP_AI_1_RE = /^\/api\/v1\/tutor\/(?:chat|help)(?:\/|$)/;
 const GROUP_AI_2_RE = /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/translate$/;
 const GROUP_MEDIA_1_RE = /^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|handwriting|writing)$/;
@@ -139,6 +142,7 @@ function gatewayGroupFromNormalized(path: string, method?: string): Group {
   if (GROUP_DEVTOOLS_RE.test(path)) return "devtools";
   if (GROUP_TELEMETRY_RE.test(path)) return "telemetry";
   if (GROUP_HEAVY_RE.test(path)) return "heavy";
+  if ((!verb || verb === "POST") && GROUP_DOCUPLOAD_RE.test(path)) return "docupload";
   if (GROUP_AI_1_RE.test(path) || GROUP_AI_2_RE.test(path)) return "ai";
   if (
     GROUP_MEDIA_1_RE.test(path) ||
@@ -176,11 +180,15 @@ export function classifyGatewayActor(
   return "user";
 }
 
-export function gatewayBodyLimit(url: string) {
-  const group = gatewayGroup(url);
+function bodyLimitForGroup(group: Group): number {
+  if (group === "docupload") return 15 * 1024 * 1024;
   if (group === "media") return 1_400_000;
   if (group === "telemetry") return 4096;
   return 262_144;
+}
+
+export function gatewayBodyLimit(url: string, method?: string) {
+  return bodyLimitForGroup(gatewayGroup(url, method));
 }
 
 export class TokenBuckets {
@@ -213,6 +221,7 @@ export function installGatewayShield(
         catalog: new TokenBuckets(),
         gamification: new TokenBuckets(),
         heavy: new TokenBuckets(),
+        docupload: new TokenBuckets(),
         media: new TokenBuckets(),
         ai: new TokenBuckets(),
         devtools: new TokenBuckets(),
@@ -235,6 +244,7 @@ export function installGatewayShield(
     catalog: 0,
     gamification: 0,
     heavy: 0,
+    docupload: 0,
     media: 0,
     ai: 0,
     devtools: 0,
@@ -275,7 +285,7 @@ export function installGatewayShield(
     const normPath = normalizePath(request.url);
     const verb = request.method.toUpperCase();
     const group = gatewayGroupFromNormalized(normPath, verb);
-    const routeBodyLimit = group === "media" ? 1_400_000 : group === "telemetry" ? 4096 : 262_144;
+    const routeBodyLimit = bodyLimitForGroup(group);
     const length = request.headers["content-length"];
     if (length !== undefined && (!DIGITS_ONLY_RE.test(length) || Number(length) > routeBodyLimit))
       throw new AppError(413, "PAYLOAD_TOO_LARGE", "Request body exceeds the route limit.");
@@ -337,12 +347,8 @@ export function installGatewayShield(
     }
     const state = requests.get(request);
     const limit = state
-      ? state.group === "media"
-        ? 1_400_000
-        : state.group === "telemetry"
-          ? 4096
-          : 262_144
-      : gatewayBodyLimit(request.url);
+      ? bodyLimitForGroup(state.group)
+      : gatewayBodyLimit(request.url, request.method);
     const bounded = new Transform({ transform(chunk: Buffer, _encoding, next) {
       bounded.receivedEncodedLength += chunk.length;
       if (bounded.receivedEncodedLength > limit)

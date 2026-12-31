@@ -6,7 +6,7 @@ last_verified: 2026-12-19
 
 # Cổng Kiến trúc Dữ liệu (Data Architecture Hub)
 
-Tài liệu này là điểm vào chính của toàn bộ kiến trúc dữ liệu Polyglot Platform (**4 DB domain độc lập** gồm **116 bảng domain** + **13 bảng hạ tầng `packages/runtime/`** = **129 bảng**, **60 cột JSONB**, **128 non-constraint index**, **14 trigger PL/pgSQL**).
+Tài liệu này là điểm vào chính của toàn bộ kiến trúc dữ liệu Polyglot Platform (**4 DB domain độc lập** gồm **118 bảng domain** + **13 bảng hạ tầng `packages/runtime/`** = **131 bảng**, **66 cột JSONB**, **131 non-constraint index**, **14 trigger PL/pgSQL**).
 
 Toàn bộ Physical Schema (cột, kiểu, ràng buộc, index đầy đủ `WHERE` predicate và trigger) được **sinh tự động 100% từ PostgreSQL/PGlite catalog** bằng `npx tsx scripts/introspect-schema.ts --write-docs` và đối chiếu tự động trong `npm run docs:check`.
 
@@ -28,11 +28,11 @@ Toàn bộ Physical Schema (cột, kiểu, ràng buộc, index đầy đủ `WHE
 | Domain | Số bảng | Cột JSONB | Non-constraint Index | Triggers | Liên kết |
 |---|---:|---:|---:|---:|---|
 | `identity` | 9 | 0 | 13 | 0 | [schema/identity.md](data/schema/identity.md) |
-| `learning` | 63 | 40 | 58 | 10 | [schema/learning.md](data/schema/learning.md) |
+| `learning` | 65 | 46 | 61 | 10 | [schema/learning.md](data/schema/learning.md) |
 | `community` | 30 | 8 | 36 | 1 | [schema/community.md](data/schema/community.md) |
 | `tutor` | 14 | 5 | 13 | 0 | [schema/tutor.md](data/schema/tutor.md) |
 | `runtime` | 13 | 7 | 8 | 3 | [schema/runtime.md](data/schema/runtime.md) |
-| **Tổng cộng** | **129** | **60** | **128** | **14** | Sinh bởi `scripts/introspect-schema.ts` |
+| **Tổng cộng** | **131** | **66** | **131** | **14** | Sinh bởi `scripts/introspect-schema.ts` |
 
 ## 3. Lệnh tái tạo & kiểm định tự động
 

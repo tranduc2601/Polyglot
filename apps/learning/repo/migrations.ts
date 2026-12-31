@@ -28,7 +28,7 @@ import { migrateStreaks } from "../streak.js";
 import { migratePet } from "../pet.js";
 
 const LEARNING_BOOT_SENTINEL_VERSION = "learning-boot-sentinel-v1";
-const LEARNING_BOOT_SCHEMA_TAG = "learning-boot-v1";
+const LEARNING_BOOT_SCHEMA_TAG = "learning-boot-v2";
 const VAULT_LESSONS_URL = new URL("../../../data/vault/lessons.json", import.meta.url);
 
 let cachedBaseSeedHash: string | undefined;
@@ -338,6 +338,40 @@ export async function migrateLearningCore(
   await db.migrate(
     "learning-streak-freezes-idx-001",
     "CREATE INDEX IF NOT EXISTS learning_streak_freezes_updated_idx ON learning_streak_freezes(updated_at DESC);",
+  );
+  await db.migrate(
+    "learning-user-docs-001",
+    `
+    CREATE TABLE IF NOT EXISTS user_study_documents (
+      id UUID PRIMARY KEY,
+      user_id UUID NOT NULL,
+      title TEXT NOT NULL,
+      source_format TEXT NOT NULL CHECK (source_format IN ('txt','md','pdf','docx','paste')),
+      source_filename TEXT,
+      language TEXT NOT NULL CHECK (language IN ('en','zh')),
+      char_count INTEGER NOT NULL CHECK (char_count > 0 AND char_count <= 120000),
+      cleaned_text TEXT NOT NULL,
+      sections JSONB NOT NULL DEFAULT '[]',
+      vocabulary JSONB NOT NULL DEFAULT '[]',
+      quiz_questions JSONB NOT NULL DEFAULT '[]',
+      writing_pack JSONB NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS user_study_documents_user_created_idx ON user_study_documents(user_id, created_at DESC, id DESC);
+    CREATE TABLE IF NOT EXISTS user_study_doc_attempts (
+      id UUID PRIMARY KEY,
+      doc_id UUID NOT NULL REFERENCES user_study_documents(id) ON DELETE CASCADE,
+      user_id UUID NOT NULL,
+      kind TEXT NOT NULL CHECK (kind IN ('quiz','dictation','summary')),
+      score INTEGER NOT NULL CHECK (score BETWEEN 0 AND 100),
+      submission JSONB NOT NULL DEFAULT '{}',
+      feedback JSONB NOT NULL DEFAULT '{}',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+    CREATE INDEX IF NOT EXISTS user_study_doc_attempts_doc_user_idx ON user_study_doc_attempts(doc_id, user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS user_study_doc_attempts_user_created_idx ON user_study_doc_attempts(user_id, created_at DESC);
+    `,
   );
   await writeSchemaMigrationSentinel(
     db,

@@ -174,6 +174,8 @@ const copy = {
       "Kết nối tạm gián đoạn — đang tự động kết nối lại, bạn không cần tải lại trang…",
     networkMaintenance:
       "Hệ thống đang bảo trì ngắn. Vui lòng chờ trong giây lát trước khi thử lại.",
+    myDocs: "Tài liệu của tôi",
+    vaultLibraryTab: "Kho học liệu",
   },
   en: {
     audioConsent:
@@ -348,6 +350,8 @@ const copy = {
       "Connection interrupted — reconnecting automatically, no need to refresh…",
     networkMaintenance:
       "The service is undergoing brief maintenance. Please wait a moment before trying again.",
+    myDocs: "My Docs",
+    vaultLibraryTab: "Library",
   },
   zh: {
     audioConsent: "我同意将本次录音发送给发音评估服务，录音不会保存到账户。",
@@ -513,6 +517,8 @@ const copy = {
     speechUnavailable: "尚未连接发音评估服务。请听示范练习，目前没有发音分数。",
     networkReconnecting: "连接暂时中断，正在自动重连，无需刷新页面…",
     networkMaintenance: "系统正在短暂维护中，请稍候片刻再试。",
+    myDocs: "我的资料",
+    vaultLibraryTab: "资料库",
   },
 };
 export type CopyKey = keyof typeof copy.vi;

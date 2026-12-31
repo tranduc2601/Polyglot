@@ -1440,6 +1440,64 @@ html:root .vault-reader-tag-select select,
   flex-wrap: wrap;
 }
 
+.library-subtabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft, var(--surface));
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.library-subtab-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 14px;
+  min-height: 36px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.library-subtab-btn.is-active {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+}
+
+:root[data-presentation-mode="cinematic"] .library-subtabs {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.32);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+:root[data-theme="light"][data-presentation-mode="cinematic"] .library-subtabs {
+  background: rgba(255, 253, 249, 0.88);
+  border-color: rgba(36, 34, 31, 0.16);
+}
+
+@media (max-width: 420px) {
+  .library-subtabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .library-subtab-btn {
+    flex: 1 1 0;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    text-align: center;
+  }
+}
+
 .smart-vault-container .vault-focus-toolbar {
   display: flex !important;
   flex-direction: column !important;

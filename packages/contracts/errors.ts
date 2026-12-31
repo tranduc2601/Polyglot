@@ -1039,6 +1039,31 @@ const messages: Record<string, readonly [string, string, string]> = {
     "Bot verification failed. Please retry.",
     "人机验证未通过，请重试。",
   ],
+  INVALID_DOCUMENT_FORMAT: [
+    "Định dạng tài liệu không hợp lệ hoặc không được hỗ trợ.",
+    "Unsupported or invalid document format.",
+    "文档格式无效或不支持。",
+  ],
+  DOCUMENT_NO_EXTRACTABLE_TEXT: [
+    "Không trích xuất được văn bản từ tài liệu (có thể là PDF dạng ảnh quét chưa có OCR).",
+    "No extractable text found in document (it may be a scanned image-only PDF without OCR).",
+    "未能从文档中提取文本（可能是无 OCR 的扫描图片 PDF）。",
+  ],
+  USER_DOC_LIMIT_REACHED: [
+    "Bạn đã đạt giới hạn tối đa 20 tài liệu học cá nhân.",
+    "Maximum 20 personal study documents reached.",
+    "已达到最多 20 份个人学习文档的上限。",
+  ],
+  USER_DOC_NOT_FOUND: [
+    "Không tìm thấy tài liệu học này.",
+    "Study document not found.",
+    "未找到该学习文档。",
+  ],
+  USER_DOC_BUSY: [
+    "Hệ thống đang xử lý tài liệu khác. Hãy thử lại sau ít giây.",
+    "Document extraction is busy. Please retry shortly.",
+    "文档解析繁忙，请稍后重试。",
+  ],
 };
 
 export function errorMessage(code: string, locale: Locale): string {

@@ -38,6 +38,7 @@ Các trường tiêu chuẩn:
 |---:|---|---|---|---|
 | `400` | `AI_ENDPOINT_NOT_ALLOWED` | `runtime, tutor` | Lỗi nghiệp vụ/hệ thống HTTP 400 (ai endpoint not allowed). | Không retry |
 | `400` | `CHECKPOINT_MODE_INVALID` | `learning` | Hãy chọn hình thức làm bài hợp lệ. | Không retry |
+| `422` | `DOCUMENT_NO_EXTRACTABLE_TEXT` | `learning` | Không trích xuất được văn bản từ tài liệu (có thể là PDF dạng ảnh quét chưa có OCR). | Không retry |
 | `400/409` | `DUPLICATE_QUESTION` | `learning` | Mã câu hỏi bị trùng. | Không retry |
 | `400` | `FEEDBACK_MESSAGE_INVALID` | `identity` | Enter 10–4000 characters. | Không retry |
 | `400` | `FEEDBACK_PAGE_INVALID` | `identity` | Choose a page in this application. | Không retry |
@@ -47,6 +48,7 @@ Các trường tiêu chuẩn:
 | `400` | `INVALID_ANSWER_REVISION` | `learning` | Phiên bản đáp án không hợp lệ. | Không retry |
 | `400` | `INVALID_BIRTH_DATE` | `identity` | Ngày sinh chưa hợp lệ. | Không retry |
 | `400` | `INVALID_CHECKPOINT_ANSWER` | `learning` | Hãy chọn một đáp án thuộc bài kiểm tra này. | Không retry |
+| `400` | `INVALID_DOCUMENT_FORMAT` | `learning` | Định dạng tài liệu không hợp lệ hoặc không được hỗ trợ. | Không retry |
 | `400/405/415` | `INVALID_INPUT` | `gateway, identity, learning, runtime, tutor` | Compressed request bodies are not supported. | Không retry |
 | `400` | `INVALID_PHONETIC_ANNOTATION` | `learning` | Phiên âm không khớp văn bản, vị trí từ hoặc phiên bản nguồn. | Không retry |
 | `400` | `INVALID_TARGET` | `community` | Chỉ báo cáo người đã tham gia phòng này. | Không retry |
@@ -114,6 +116,7 @@ Các trường tiêu chuẩn:
 | `404` | `ROOM_NOT_FOUND` | `community` | Không tìm thấy phòng. | Không retry |
 | `404` | `SESSION_NOT_FOUND` | `identity` | Session not found. | Không retry |
 | `404` | `SRS_ITEM_NOT_FOUND` | `learning` | Review item is not available in your unlocked lessons. | Không retry |
+| `404` | `USER_DOC_NOT_FOUND` | `learning` | Không tìm thấy tài liệu học này. | Không retry |
 | `404` | `VAULT_RESOURCE_NOT_FOUND` | `learning` | Không tìm thấy học liệu. | Không retry |
 | `404` | `WORK_TASK_NOT_FOUND` | `learning, tutor` | Không tìm thấy nhiệm vụ luyện tập. | Không retry |
 
@@ -201,6 +204,7 @@ Các trường tiêu chuẩn:
 | `409` | `STREAK_FREEZE_EMPTY` | `learning` | No streak shields available. | Không retry |
 | `409` | `UPGRADE_ACTIVE_ATTEMPT` | `learning` | Hãy hoàn thành hoặc hủy lượt làm bài đang mở trước khi đổi giáo trình. | Không retry |
 | `409` | `UPGRADE_REPLAY_MISMATCH` | `learning` | Yêu cầu nâng cấp đã đổi nội dung. | Không retry |
+| `409` | `USER_DOC_LIMIT_REACHED` | `learning` | Bạn đã đạt giới hạn tối đa 20 tài liệu học cá nhân. | Không retry |
 | `409` | `VAULT_VERSION_CONFLICT` | `learning` | Phiên bản bài học mở rộng đã tồn tại. | Không retry |
 | `409` | `VERSION_CONFLICT` | `learning` | Phiên bản bài đã thay đổi. Hãy duyệt lại. | Không retry |
 | `409` | `WORK_CONFLICT` | `learning` | Bài đã được lưu ở nơi khác. Giữ bản nháp này và tải bản trên server trước khi sửa tiếp. | Không retry |
@@ -236,6 +240,7 @@ Các trường tiêu chuẩn:
 | `429` | `SPEECH_LIMIT` | `learning, tutor` | Đã hết hạn mức chấm phát âm trong ngày. | Chờ `Retry-After` |
 | `429` | `SPEECH_RATE` | `tutor` | Hãy chờ một phút rồi thử lại. | Chờ `Retry-After` |
 | `429` | `TIMEZONE_CHANGE_COOLDOWN` | `identity` | Timezone changes are limited to once every30days. | Chờ `Retry-After` |
+| `429` | `USER_DOC_BUSY` | `learning` | Hệ thống đang xử lý tài liệu khác. Hãy thử lại sau ít giây. | Chờ `Retry-After` |
 | `429` | `WORK_SAVE_LIMIT` | `learning` | Đã đạt giới hạn lưu trong ngày. Hãy thử lại ngày mai. | Chờ `Retry-After` |
 | `429` | `WS_RATE_LIMITED` | `runtime` | Message rate limit exceeded. | Chờ `Retry-After` |
 
