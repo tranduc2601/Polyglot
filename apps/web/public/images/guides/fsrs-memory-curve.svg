@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280" width="760" height="280" role="img" aria-labelledby="t2 d2">
+  <title id="t2">FSRS-5 Memory Stability Curve</title>
+  <desc id="d2">Comparison between unreviewed exponential decay and FSRS-5 19-parameter spaced reviews triggered near 90 percent recall probability.</desc>
+  <rect width="760" height="280" rx="16" fill="#0b1222" stroke="#1e293b" stroke-width="2"/>
+  <text x="36" y="40" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="700">FSRS-5 DSR Memory Stability Curve (0.90 Target)</text>
+  <text x="36" y="61" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">19 parameters benchmarked on ~1.7B Anki reviews (FSRS-Anki-2k) · Tunable 0.80 to 0.97</text>
+  <line x1="76" y1="226" x2="710" y2="226" stroke="#334155" stroke-width="1.5"/>
+  <line x1="76" y1="86" x2="76" y2="226" stroke="#334155" stroke-width="1.5"/>
+  <line x1="76" y1="114" x2="710" y2="114" stroke="#fb7185" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="68" y="92" text-anchor="end" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="10.5">100%</text>
+  <text x="68" y="118" text-anchor="end" fill="#fb7185" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700">90%</text>
+  <text x="68" y="160" text-anchor="end" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="10.5">60%</text>
+  <text x="68" y="226" text-anchor="end" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="10.5">0%</text>
+  <path d="M76 88 Q 160 152, 260 182 T 560 212 L 700 218" fill="none" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>
+  <path d="M76 88 Q 112 96, 146 114 L 146 88 Q 212 95, 276 114 L 276 88 Q 386 94, 488 114 L 488 88 Q 600 92, 700 104" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linejoin="round"/>
+  <circle cx="146" cy="114" r="4.5" fill="#2dd4bf"/>
+  <circle cx="276" cy="114" r="4.5" fill="#2dd4bf"/>
+  <circle cx="488" cy="114" r="4.5" fill="#2dd4bf"/>
+  <text x="146" y="135" text-anchor="middle" fill="#2dd4bf" font-family="system-ui,sans-serif" font-size="10.5" font-weight="600">Review 1</text>
+  <text x="276" y="135" text-anchor="middle" fill="#2dd4bf" font-family="system-ui,sans-serif" font-size="10.5" font-weight="600">Review 2</text>
+  <text x="488" y="135" text-anchor="middle" fill="#2dd4bf" font-family="system-ui,sans-serif" font-size="10.5" font-weight="600">Review 3</text>
+  <rect x="442" y="164" width="258" height="48" rx="8" fill="#111c33" stroke="#1e293b"/>
+  <line x1="458" y1="181" x2="484" y2="181" stroke="#38bdf8" stroke-width="2.6"/>
+  <text x="492" y="185" fill="#e2e8f0" font-family="system-ui,sans-serif" font-size="11">FSRS-5 adaptive recall curve</text>
+  <line x1="458" y1="199" x2="484" y2="199" stroke="#475569" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="492" y="203" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">No review (forgetting curve)</text>
+  <text x="76" y="250" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Day 0</text>
+  <text x="210" y="250" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Day 3</text>
+  <text x="360" y="250" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Day 10</text>
+  <text x="515" y="250" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Day 28</text>
+  <text x="676" y="250" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Day 60+</text>
+</svg>

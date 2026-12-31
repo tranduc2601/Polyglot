@@ -163,11 +163,16 @@ export function createGatewayApp(options: {
       clientErrors: () => ({ ...clientErrorCounts }),
     },
     readinessCheck: async () => {
+      const parsedTimeout = Number(process.env.POLYGLOT_READINESS_TIMEOUT_MS);
+      const readinessTimeoutMs =
+        Number.isFinite(parsedTimeout) && parsedTimeout >= 1000 && parsedTimeout <= 15000
+          ? Math.round(parsedTimeout)
+          : 3500;
       const checks = await Promise.all(
         Object.entries(options.services).map(async ([svc, base]) => {
           if (!base) return [svc, false] as const;
           const response = await fetch(`${base}/health/ready`, {
-            signal: AbortSignal.timeout(1500),
+            signal: AbortSignal.timeout(readinessTimeoutMs),
             redirect: "error",
           });
           return [svc, response.ok] as const;

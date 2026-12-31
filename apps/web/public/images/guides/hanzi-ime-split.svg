@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280" width="760" height="280" role="img" aria-labelledby="t4 d4">
+  <title id="t4">Hanzi Writing vs Pinyin IME Dual Skill Architecture</title>
+  <desc id="d4">Two independent Chinese skill tracks feeding separate scores into FSRS-5 review: SVG stroke-order canvas and native system Pinyin IME typing.</desc>
+  <rect width="760" height="280" rx="16" fill="#0b1222" stroke="#1e293b" stroke-width="2"/>
+  <text x="36" y="40" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="700">Dual Mandarin Skill Tracks: Strokes vs Pinyin IME</text>
+  <text x="36" y="61" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">Polyglot scores handwriting and typing apart so neither skill masks the other</text>
+  <rect x="36" y="88" width="290" height="122" rx="12" fill="#111c33" stroke="#2dd4bf" stroke-width="1.5"/>
+  <text x="56" y="114" fill="#2dd4bf" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700">TRACK A · HANDWRITING</text>
+  <text x="56" y="140" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16" font-weight="700">SVG Stroke-Order Canvas</text>
+  <text x="56" y="164" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11.5">Local vector median grading</text>
+  <text x="56" y="184" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Order, direction, and balance (320px+)</text>
+  <rect x="434" y="88" width="290" height="122" rx="12" fill="#111c33" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="454" y="114" fill="#38bdf8" font-family="system-ui,sans-serif" font-size="11.5" font-weight="700">TRACK B · TYPING</text>
+  <text x="454" y="140" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16" font-weight="700">System Pinyin IME</text>
+  <text x="454" y="164" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11.5">Native OS keyboard selection</text>
+  <text x="454" y="184" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Sound recall and phrase speed</text>
+  <rect x="352" y="128" width="56" height="42" rx="8" fill="#1e293b" stroke="#fb7185"/>
+  <text x="380" y="147" text-anchor="middle" fill="#fb7185" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700">SPLIT</text>
+  <text x="380" y="161" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="10">STATS</text>
+  <path d="M181 210v20h150m248-20v20H429" fill="none" stroke="#475569" stroke-width="1.8"/>
+  <rect x="276" y="218" width="208" height="38" rx="10" fill="#172038" stroke="#818cf8"/>
+  <text x="380" y="241" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="12" font-weight="700">FSRS-5 &amp; Mistake Clinic</text>
+</svg>

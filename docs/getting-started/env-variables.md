@@ -18,6 +18,8 @@ Quy tắc bảo mật chung: không commit tệp `.env` lên Git, không nhúng 
 | `HOST` | Không | Tùy chọn | Tùy chọn | Địa chỉ lắng nghe của service trong `scripts/service.ts` (mặc định `127.0.0.1` ở local, `0.0.0.0` trong container). |
 | `PORT` | Không | Tùy chọn | Bắt buộc | Cổng chạy từng service (mặc định: gateway `4100`, identity `4101`, learning `4102`, community `4103`, tutor `4104`) hoặc cổng duy nhất của chế độ gộp 1 tiến trình `npm run start:combined` (`scripts/serve-combined.ts`, mặc định `4100`). |
 | `POLYGLOT_SERVE_WEB` | Không | `1` | `1` (chế độ gộp) | Bật/tắt phục vụ tĩnh `dist/web/` kèm SPA fallback `index.html` trực tiếp từ `scripts/serve-combined.ts` (mặc định bật; đặt `0` hoặc `false` để chỉ phục vụ `/api/v1/*` và `/health/*`). |
+| `POLYGLOT_READINESS_TIMEOUT_MS` | Không | `3500` | Tùy chọn (`1000..15000`) | Thời gian chờ (ms) cho kiểm tra `/health/ready` ở Gateway (`apps/gateway/app.ts`) và bộ gom coalescer trong `scripts/serve-combined.ts` (mặc định `3500`, kẹp biên `1000..15000`). |
+| `INDEXNOW_KEY` | Có | Không | Tùy chọn | Khóa xác minh IndexNow (`8..128` ký tự chữ, số hoặc `-`) để `scripts/serve-combined.ts` phục vụ `/<key>.txt` (trả `404` nếu bỏ trống hoặc sai định dạng) và `scripts/ping-indexnow.mjs` gửi thông báo URL. |
 | `WEB_ORIGIN` | Không | Tùy chọn | Bắt buộc | Origin chính của frontend (local mặc định cổng `5173` trên `localhost`). |
 | `CORS_ALLOWED_ORIGINS` | Không | Tùy chọn | Bắt buộc | Danh sách origin được phép gọi API, ngăn cách bằng dấu phẩy. |
 | `TRUST_PROXY_CIDRS` | Không | Tùy chọn | Bắt buộc (sau proxy) | Dải CIDR của reverse proxy (Nginx/Load Balancer) được tin cậy để đọc IP thật của client. |

@@ -44,10 +44,10 @@ test("PROD-07A-2: every local woff2 URL in fonts.css exists on disk with valid w
   const mainTsx = fs.readFileSync(path.join(ROOT, "apps/web/src/main.tsx"), "utf8");
 
   const fontsIdx = mainTsx.indexOf('import "./fonts.css"');
-  const styleIdx = mainTsx.indexOf('import "./style.css"');
-  const layoutIdx = mainTsx.indexOf('import "./layout-repairs.css"');
-  const physicsIdx = mainTsx.indexOf('import "./physics-320px-hardening.css"');
-  const repairIdx = mainTsx.indexOf('import "./specificity-theme-repair.css"');
+  const styleIdx = mainTsx.indexOf('import("./style.css")');
+  const layoutIdx = mainTsx.indexOf('import("./layout-repairs.css")');
+  const physicsIdx = mainTsx.indexOf('import("./physics-320px-hardening.css")');
+  const repairIdx = mainTsx.indexOf('import("./specificity-theme-repair.css")');
   assert.ok(fontsIdx >= 0 && styleIdx > fontsIdx, "main.tsx must import ./fonts.css before ./style.css");
   assert.ok(layoutIdx > styleIdx && physicsIdx > layoutIdx && repairIdx > physicsIdx, "CSS cascade order must be preserved");
 

@@ -108,8 +108,8 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
     let enabled = readCursorTrailEnabled();
     let lightNow = isLightThemeActive();
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
-    let width = Math.max(window.innerWidth, canvas.clientWidth || 0);
-    let height = Math.max(window.innerHeight, canvas.clientHeight || 0);
+    let width = window.innerWidth;
+    let height = window.innerHeight;
     let rafId = 0;
     let lastTime = 0;
     let lastMoveX = -999;
@@ -125,8 +125,8 @@ export const StarCursorTrail = React.memo(function StarCursorTrail() {
     const resize = () => {
       if (!isAwake) return;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = Math.max(window.innerWidth, canvas.clientWidth || 0);
-      height = Math.max(window.innerHeight, canvas.clientHeight || 0);
+      width = window.innerWidth;
+      height = window.innerHeight;
       const nextW = Math.max(0, Math.floor(width * dpr));
       const nextH = Math.max(0, Math.floor(height * dpr));
       if (canvas.width !== nextW || canvas.height !== nextH) {

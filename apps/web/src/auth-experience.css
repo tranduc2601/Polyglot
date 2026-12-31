@@ -438,6 +438,65 @@ html:root:root:root:root:root[data-presentation-mode="cinematic"][data-theme="li
     padding: 4px 8px !important;
     font-size: 12.5px !important;
   }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) {
+    padding: 48px 10px calc(168px + env(safe-area-inset-bottom)) !important;
+    gap: 6px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-panel-controls.header-controls {
+    top: 6px !important;
+    right: 10px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) main#main-content.auth-panel {
+    max-height: calc(100dvh - 222px - env(safe-area-inset-bottom)) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding: 10px 12px !important;
+    gap: 4px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-cinematic-brand .wordmark {
+    font-size: 0.9rem !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-cinematic-brand .auth-cinematic-tagline {
+    font-size: 1.18rem !important;
+    line-height: 1.18 !important;
+    margin: 0 !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .tabs.auth-tabs-glass {
+    margin: 0 0 6px 0 !important;
+    padding: 3px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-field-stack {
+    gap: 6px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-liquid-form {
+    gap: 8px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-liquid-form input:not([type="checkbox"]) {
+    height: 36px !important;
+    padding-top: 4px !important;
+    padding-bottom: 6px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-liquid-form .auth-submit-btn {
+    min-height: 40px !important;
+    margin-top: 4px !important;
+    padding: 4px 6px 4px 18px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-cinematic-guest-footer {
+    margin-top: 4px !important;
+    padding-top: 6px !important;
+    padding-right: 0 !important;
+  }
 }
 
 .auth-glass-chip {
@@ -1038,7 +1097,7 @@ html[data-theme="dark"] .auth-bookplate-main .wordmark {
 
 html:not([data-presentation-mode="cinematic"]) .auth-story-editorial h1,
 .auth-bookplate-preview-title {
-  font-family: "Lora", Georgia, serif !important;
+  font-family: "Lora", "Lora Fallback", Georgia, serif !important;
   font-size: clamp(1.65rem, 2.45vw, 2.15rem) !important;
   font-weight: 600 !important;
   line-height: 1.18 !important;
@@ -1150,7 +1209,7 @@ html[data-theme="dark"] .auth-toc-row:hover {
 }
 
 .auth-toc-numeral {
-  font-family: "Lora", Georgia, serif;
+  font-family: "Lora", "Lora Fallback", Georgia, serif;
   font-weight: 700;
   min-width: 24px;
   color: #475569;
@@ -1215,7 +1274,7 @@ html[data-theme="dark"] .auth-study-note-item {
 }
 
 .auth-study-note-index {
-  font-family: "Lora", Georgia, serif;
+  font-family: "Lora", "Lora Fallback", Georgia, serif;
   font-size: 12px;
   font-weight: 700;
   color: #475569;
@@ -1465,7 +1524,7 @@ html:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basi
 }
 
 html:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-header h2 {
-  font-family: "Lora", Georgia, serif !important;
+  font-family: "Lora", "Lora Fallback", Georgia, serif !important;
   font-size: 1.42rem !important;
   font-weight: 800 !important;
   line-height: 1.25 !important;
@@ -2015,7 +2074,7 @@ html[data-theme="dark"] .auth-legal-modal-header {
 
 .auth-legal-modal-title {
   margin: 0;
-  font-family: "Lora", Georgia, serif;
+  font-family: "Lora", "Lora Fallback", Georgia, serif;
   font-size: 1.12rem;
   font-weight: 700;
   line-height: 1.3;
@@ -2120,7 +2179,7 @@ html[data-theme="dark"] .auth-legal-modal-doc-head {
 
 .auth-legal-modal-doc-head h3 {
   margin: 0;
-  font-family: "Lora", Georgia, serif;
+  font-family: "Lora", "Lora Fallback", Georgia, serif;
   font-size: 1.08rem;
   color: inherit;
 }
@@ -2478,7 +2537,7 @@ html[data-theme="dark"] .auth-book-curl-reveal-folio.is-left {
 }
 
 .auth-preview-heading {
-  font-family: "Lora", Georgia, serif !important;
+  font-family: "Lora", "Lora Fallback", Georgia, serif !important;
   font-size: 1.42rem !important;
   font-weight: 800 !important;
   text-align: center !important;
@@ -3263,6 +3322,8 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     overflow-x: clip !important;
   }
   .auth-layout .assistant-bubble {
+    position: fixed !important;
+    z-index: 230 !important;
     bottom: calc(14px + env(safe-area-inset-bottom)) !important;
     right: 12px !important;
     top: auto !important;
@@ -3271,25 +3332,63 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     height: 40px !important;
   }
   .auth-layout:has(.cookie-consent-banner) .assistant-bubble {
-    bottom: calc(124px + env(safe-area-inset-bottom)) !important;
+    position: fixed !important;
+    z-index: 230 !important;
+    bottom: calc(120px + env(safe-area-inset-bottom)) !important;
     right: 12px !important;
     top: auto !important;
     left: auto !important;
     width: 40px !important;
     height: 40px !important;
   }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-form.auth-card-liquid.auth-mobile-book-shell[data-mobile-book-open="true"] {
+    --mobile-book-min-h: 390px !important;
+    --mobile-page-padding: 10px 14px 12px 20px !important;
+    min-height: 390px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-header {
+    margin-bottom: 8px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-mobile-interior-header {
+    margin-bottom: 6px !important;
+    padding-bottom: 6px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-submit-btn {
+    margin-top: 4px !important;
+  }
+  .auth-layout:has(.cookie-consent-banner) .auth-panel-controls.header-controls {
+    padding: 2px 4px 0 !important;
+  }
+  .auth-layout:has(.cookie-consent-banner) .auth-cinematic-brand {
+    margin-bottom: 4px !important;
+  }
+  .auth-layout:has(.cookie-consent-banner) .auth-form.auth-card-liquid {
+    padding: 14px 12px !important;
+  }
+  .auth-layout:has(.cookie-consent-banner) .tabs.auth-tabs-glass {
+    margin-bottom: 12px !important;
+  }
+  .auth-layout:has(.cookie-consent-banner) .auth-liquid-form {
+    gap: 10px !important;
+  }
+  .auth-layout:has(.cookie-consent-banner) .auth-cinematic-guest-footer {
+    padding-right: 56px !important;
+  }
+  .auth-layout:has(.cookie-consent-banner) {
+    padding-bottom: calc(168px + env(safe-area-inset-bottom)) !important;
+  }
   .auth-layout .cookie-consent-banner {
     position: fixed !important;
     left: 8px !important;
     right: 8px !important;
-    bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(6px + env(safe-area-inset-bottom)) !important;
     transform: none !important;
     width: auto !important;
     max-width: none !important;
     max-height: 110px !important;
     overflow: hidden !important;
     margin: 0 !important;
-    padding: 8px 10px !important;
+    padding: 6px 10px !important;
     border-radius: 12px !important;
     z-index: 220 !important;
   }
@@ -3298,18 +3397,23 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     overflow-y: auto !important;
   }
   .auth-layout .cookie-consent-title {
-    font-size: 12px !important;
+    font-size: 11.5px !important;
+    line-height: 1.25 !important;
   }
   .auth-layout .cookie-consent-copy p {
     display: none !important;
   }
   .auth-layout .cookie-pref-btn,
   .auth-layout .cookie-accept-btn {
-    min-height: 36px !important;
-    height: 36px !important;
-    padding: 4px 8px !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    padding: 0 12px !important;
     font-size: 11.5px !important;
     white-space: nowrap !important;
+  }
+  .auth-layout .cookie-policy-link {
+    padding: 2px 8px !important;
+    font-size: 11.5px !important;
   }
   .auth-book-spread[data-auth-spread="basic"] {
     display: flex !important;
@@ -3556,7 +3660,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     box-sizing: border-box;
   }
   .auth-mobile-cover-wordmark {
-    font-family: "Lora", Georgia, serif;
+    font-family: "Lora", "Lora Fallback", Georgia, serif;
     font-size: 2.15rem;
     font-weight: 700;
     letter-spacing: -0.025em;
@@ -3669,7 +3773,7 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     z-index: 2;
   }
   .auth-mobile-interior-mark {
-    font-family: "Lora", Georgia, serif;
+    font-family: "Lora", "Lora Fallback", Georgia, serif;
     font-size: 0.96rem;
     font-weight: 700;
     line-height: 22px;
@@ -3920,5 +4024,216 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
   }
   .auth-guest-cta-btn {
     width: 100%;
+  }
+}
+
+.auth-panel-controls.header-controls {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+}
+
+.auth-panel-controls :is(.header-icon-btn, .icon-select-control) {
+  position: relative !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 9999px !important;
+  flex-shrink: 0 !important;
+  box-shadow: none !important;
+}
+
+.auth-panel-controls .icon-select-control .picker-label {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  pointer-events: none !important;
+  flex-shrink: 0 !important;
+}
+
+.auth-panel-controls .icon-select-control select {
+  position: absolute !important;
+  inset: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: transparent !important;
+  caret-color: transparent !important;
+  text-indent: -9999px !important;
+  overflow: hidden !important;
+  cursor: pointer !important;
+}
+
+.auth-panel-controls .theme-picker-segmented {
+  min-height: 34px !important;
+  height: 34px !important;
+  padding: 3px !important;
+  gap: 2px !important;
+  flex-shrink: 0 !important;
+}
+
+.auth-panel-controls .theme-segment-btn {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  box-shadow: none !important;
+  border: 1px solid transparent !important;
+}
+
+.auth-field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.auth-password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.auth-password-toggle {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.auth-inline-error {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 2px 0 0;
+  color: #FB7185;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme="light"] .auth-inline-error {
+  color: #BE123C;
+}
+
+.auth-error-slot {
+  min-height: 24px;
+}
+
+.auth-error-slot:empty {
+  min-height: 0;
+}
+
+@media (max-width: 860px) {
+  html:root:root:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) {
+    padding: 4px 10px calc(168px + env(safe-area-inset-bottom)) !important;
+    gap: 4px !important;
+  }
+  .auth-layout:has(.cookie-consent-banner) .auth-panel-controls.header-controls {
+    margin-bottom: 2px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-form.auth-card-liquid.auth-mobile-book-shell[data-mobile-book-open="false"] {
+    --mobile-book-min-h: 330px !important;
+    height: 330px !important;
+    min-height: 330px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-form.auth-card-liquid.auth-mobile-book-shell[data-mobile-book-open="true"] {
+    --mobile-book-min-h: 300px !important;
+    --mobile-page-padding: 8px 14px 10px 20px !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 289px - env(safe-area-inset-bottom)) !important;
+    height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-book-leaf-stage {
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-ribbons .auth-mobile-ribbon {
+    height: 28px !important;
+    min-height: 28px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-ribbons .auth-mobile-ribbon.is-lower {
+    height: 32px !important;
+    min-height: 32px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-cover-guest-wrap {
+    margin-top: 26px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-guest-link {
+    min-height: 30px !important;
+    padding: 4px 10px !important;
+    font-size: 12.5px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-folio-orbital-motif {
+    display: none !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-mobile-interior-header {
+    margin-bottom: 4px !important;
+    padding-bottom: 4px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-header {
+    margin-bottom: 6px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-header h2 {
+    font-size: 1.25rem !important;
+    line-height: 1.2 !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .tabs.auth-tabs-glass {
+    margin-bottom: 8px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-liquid-form {
+    gap: 8px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] :is(.auth-field-label, .auth-field-group) {
+    gap: 3px !important;
+  }
+  html:root:root:root body .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-form.auth-card-liquid.auth-mobile-book-shell[data-mobile-book-open="true"] .auth-liquid-form input:not([type="checkbox"]) {
+    height: 36px !important;
+    padding-top: 4px !important;
+    padding-bottom: 6px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-submit-btn {
+    margin-top: 4px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-liquid-form.is-signup .auth-submit-btn {
+    width: calc(100% - 50px) !important;
+    align-self: flex-start !important;
   }
 }

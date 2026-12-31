@@ -218,7 +218,7 @@ export function SpatialWorld({
     };
   }, []);
 
-  const motionActive = autoSpinEnabled && (motionPref === "on" || (motionPref === "auto" && !osReducedMotion));
+  const motionActive = autoSpinEnabled && motionPref !== "off";
   const toggle3dMotion = () => {
     const nextSpin = !autoSpinEnabled;
     setAutoSpinEnabled(nextSpin);

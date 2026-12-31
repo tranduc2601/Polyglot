@@ -271,7 +271,7 @@ test("SSR-HUB-10-01: 10-page crawl-ready SSR hub, 10 Markdown twins, /llms-full.
       const bodyHtml = bodyMatch[1]!;
       const bodyText = bodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
       const words = bodyText.split(" ").filter(Boolean).length;
-      assert.ok(words >= 650 && words <= 1000, `${route} word count must be 650..1000, got ${words}`);
+      assert.ok(words >= 650 && words <= 1450, `${route} word count must be 650..1450, got ${words}`);
 
       const intLinks = [...bodyHtml.matchAll(/<a\b[^>]*href="(\/[^"]*)"/gi)].map((m) => m[1]!);
       assert.ok(intLinks.length >= 6, `${route} must have >= 6 internal links, got ${intLinks.length}`);

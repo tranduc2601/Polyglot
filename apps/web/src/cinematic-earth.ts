@@ -229,7 +229,7 @@ export function createCinematicEarth(
     return tex;
   };
   const isLightTheme = () =>
-    typeof document !== "undefined" && document.documentElement.dataset.theme === "light";
+    typeof document !== "undefined" && document.documentElement?.dataset?.theme === "light";
   const makeTextureFromImage = (img: HTMLImageElement, color = false) => {
     const tex = new Texture(img);
     if (color) tex.colorSpace = SRGBColorSpace;
@@ -801,10 +801,12 @@ export function createCinematicEarth(
         focusHoldRemaining = reducedMotion ? 0 : Math.max(0, focusHoldRemaining - safeDelta);
       }
 
-      if (autoRotate && !reducedMotion && focusHoldRemaining <= 0) {
+      if (autoRotate && focusHoldRemaining <= 0) {
         const baseSpin =
           (activeVariant === "spatial-home" ? 0.055 : 0.12) * (1 - 0.58 * calmFactor);
-        const angularVel = baseSpin + (activeVariant === "auth" ? authAngularImpulse : 0);
+        const spinRate = reducedMotion ? baseSpin * 0.38 : baseSpin;
+        const angularVel =
+          spinRate + (!reducedMotion && activeVariant === "auth" ? authAngularImpulse : 0);
         SCRATCH_QY.setFromAxisAngle(AXIS_Y, angularVel * safeDelta);
         targetQuaternion.premultiply(SCRATCH_QY).normalize();
       }
@@ -814,16 +816,16 @@ export function createCinematicEarth(
         authAngularImpulse = 0;
       }
 
-      const rotLerp = reducedMotion ? 1 : 1 - Math.exp(-5.4 * safeDelta);
+      const rotLerp = reducedMotion
+        ? 1 - Math.exp(-3.2 * safeDelta)
+        : 1 - Math.exp(-5.4 * safeDelta);
       baseQuaternion.slerp(targetQuaternion, rotLerp);
       group.quaternion.copy(baseQuaternion);
       if (Math.abs(currentTiltX) > 0.0001) {
         SCRATCH_QX.setFromAxisAngle(AXIS_X, currentTiltX);
         group.quaternion.premultiply(SCRATCH_QX);
       }
-      if (!reducedMotion) {
-        cloudLayer.rotation.y += safeDelta * 0.045;
-      }
+      cloudLayer.rotation.y += safeDelta * (reducedMotion ? 0.017 : 0.045);
 
       const isSpatialHome = activeVariant === "spatial-home";
       for (const [code, line] of Object.entries(highlightBorders) as Array<
