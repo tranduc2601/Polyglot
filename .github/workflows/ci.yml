@@ -56,6 +56,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: deslop-please-baseline
+          include-hidden-files: true
           path: |
             /tmp/.deslop-please.allow
             /tmp/deslop-baseline.json
