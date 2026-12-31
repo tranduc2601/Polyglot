@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import * as THREE from "three";
@@ -258,4 +258,111 @@ test("PERF-PSI-01: entry CSS splits workspace sheets dynamically, theme paint av
   assert.ok(styleCss.includes("ascent-override:"));
   assert.ok(styleCss.includes("descent-override:"));
   assert.ok(styleCss.includes('"Be Vietnam Pro Fallback"'));
+});
+
+test("UI-AUTH320-02: mobile 320px Auth bounds card containers above chat trigger and cookie banner with >=10px clearance in 3D and 2D", () => {
+  const authCss = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+  const auth3dPath = join(WEB_SRC, "auth-3d-cinematic.css");
+  const auth2dPath = join(WEB_SRC, "auth-2d-book.css");
+  const authCorePath = join(WEB_SRC, "auth-core.css");
+
+  assert.equal(existsSync(authCorePath), true, "auth-core.css must exist");
+  assert.equal(existsSync(auth3dPath), true, "auth-3d-cinematic.css must exist");
+  assert.equal(existsSync(auth2dPath), true, "auth-2d-book.css must exist");
+
+  const authCoreCss = readFileSync(authCorePath, "utf8");
+  const auth3dCss = readFileSync(auth3dPath, "utf8");
+  const auth2dCss = readFileSync(auth2dPath, "utf8");
+
+  for (const [name, css] of [
+    ["auth-experience.css", authCss],
+    ["auth-3d-cinematic.css", auth3dCss],
+  ] as const) {
+    assert.match(
+      css,
+      /\.auth-layout\[data-auth-mode="cinematic"\]:has\(\.cookie-consent-banner\)\s+main#main-content\.auth-panel\s*\{[^}]*max-height:\s*calc\(100dvh\s*-\s*(?:20[0-9]|21[0-9]|22[0-9])px\s*-\s*env\(safe-area-inset-bottom\)\)/s,
+      `${name} must cap 3D mobile Auth panel height above floating chat bubble when cookie banner is visible`,
+    );
+  }
+
+  for (const [name, css] of [
+    ["auth-experience.css", authCss],
+    ["auth-2d-book.css", auth2dCss],
+  ] as const) {
+    assert.match(
+      css,
+      /\.auth-layout\[data-auth-mode="basic"\]:has\(\.cookie-consent-banner\)\s+\.auth-form\.auth-card-liquid\.auth-mobile-book-shell\[data-mobile-book-open="true"\]\s*\{[^}]*max-height:\s*calc\(100dvh\s*-\s*(?:26[0-9]|27[0-9]|28[0-9])px\s*-\s*env\(safe-area-inset-bottom\)\)/s,
+      `${name} must cap 2D mobile open book shell height so book, ribbons, and guest CTA clear chat trigger`,
+    );
+  }
+
+  assert.match(
+    authCoreCss,
+    /\.auth-layout:has\(\.cookie-consent-banner\)\s+\.assistant-bubble\s*\{[^}]*bottom:\s*calc\((?:11[2-9]|120)px\s*\+\s*env\(safe-area-inset-bottom\)\)/s,
+    "auth-core.css must position floating chat trigger cleanly above mobile cookie banner",
+  );
+});
+
+test("UI-COOKIE320-01: mobile <=420px cookie banner gives Cookie policy full row and >=10px horizontal padding on action buttons with zero clipping", () => {
+  const guestCss = readFileSync(join(WEB_SRC, "guest-cookie.css"), "utf8");
+  assert.match(
+    guestCss,
+    /@media\s*\(max-width:\s*420px\)\s*\{[\s\S]*?\.cookie-consent-actions\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    "guest-cookie.css must place Preferences and Accept essential in a balanced 2-col grid at <=420px",
+  );
+  assert.match(
+    guestCss,
+    /@media\s*\(max-width:\s*420px\)\s*\{[\s\S]*?\.cookie-policy-link\s*\{[^}]*grid-column:\s*1\s*\/\s*-1[^}]*padding:\s*\d+px\s+(?:8|9|10|12)px/,
+    "guest-cookie.css must give .cookie-policy-link its own row with >=8px horizontal padding at <=420px",
+  );
+  assert.match(
+    guestCss,
+    /@media\s*\(max-width:\s*420px\)\s*\{[\s\S]*?\.cookie-pref-btn,\s*\.cookie-accept-btn\s*\{[^}]*padding:\s*(?:0|4px|6px)\s+(?:10|12)px/,
+    "guest-cookie.css must preserve >=10px horizontal padding on cookie action buttons at <=420px",
+  );
+});
+
+test("PERF-PSI-02: cold entry CSS/JS splits tokens-core, 2D vs 3D Auth stylesheets, and defers 2D book & workspace code off initial bundle", () => {
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  const viteSrc = readFileSync(join(process.cwd(), "apps", "web", "vite.config.ts"), "utf8");
+  const tokensPath = join(WEB_SRC, "tokens-core.css");
+
+  assert.equal(existsSync(tokensPath), true, "tokens-core.css must exist");
+  assert.ok(mainSrc.includes('import "./tokens-core.css";'), "main.tsx must statically import ./tokens-core.css");
+  assert.equal(mainSrc.includes('import "./style.css";'), false, "main.tsx must not statically import full ./style.css");
+  assert.ok(mainSrc.includes('import("./style.css")'), "ensureWorkspaceStyles must dynamically import ./style.css");
+  assert.ok(mainSrc.includes('import("./auth-core.css")'), "main.tsx must load ./auth-core.css");
+  assert.ok(mainSrc.includes('import("./auth-3d-cinematic.css")'), "main.tsx must lazy-load ./auth-3d-cinematic.css for 3D Auth");
+  assert.ok(mainSrc.includes('import("./auth-2d-book.css")'), "main.tsx must lazy-load ./auth-2d-book.css for 2D Auth");
+  assert.equal(
+    mainSrc.includes('from "./book-page-turner.js"'),
+    false,
+    "main.tsx must not statically import 2D book-page-turner.js onto the cold 3D entry bundle",
+  );
+  assert.equal(
+    mainSrc.includes('import { discardAccountObservations } from "./exam-outbox.js";'),
+    false,
+    "exam-outbox.js must be dynamically imported only during session purge",
+  );
+  assert.ok(
+    viteSrc.includes("assets\\/auth-core-") && !viteSrc.includes("assets\\/auth-experience-"),
+    "vite.config.ts must preload lean auth-core CSS instead of full auth-experience CSS",
+  );
+
+  const forbiddenAmber = /#(F59E0B|D97706|FBBF24|FCD34D)/i;
+  for (const file of ["tokens-core.css", "auth-core.css", "auth-2d-book.css", "auth-3d-cinematic.css"]) {
+    const css = readFileSync(join(WEB_SRC, file), "utf8");
+    assert.equal(forbiddenAmber.test(css), false, `Forbidden amber token in ${file}`);
+    assert.equal(css.includes("/" + "*") || css.includes("*" + "/"), false, `Zero comments allowed in ${file}`);
+    const lines = css.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      if (/^\s*backdrop-filter\s*:/.test(lines[i]!)) {
+        assert.match(
+          lines[i - 1] ?? "",
+          /^\s*-webkit-backdrop-filter\s*:/,
+          `${file}:${i + 1} must precede backdrop-filter with -webkit-backdrop-filter`,
+        );
+      }
+    }
+  }
 });

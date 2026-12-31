@@ -53,10 +53,16 @@ function nonBlockingEntryCss(): Plugin {
       if (!transformed) return updated;
       const bundleKeys = ctx?.bundle ? Object.keys(ctx.bundle) : [];
       const authCssAsset = bundleKeys.find((key) =>
-        /^assets\/auth-experience-[^/]+\.css$/.test(key),
+        /^assets\/auth-core-[^/]+\.css$/.test(key),
+      );
+      const authFormAsset = bundleKeys.find((key) =>
+        /^assets\/auth-form-[^/]+\.js$/.test(key),
       );
       const preloadTags = [
         `<link rel="preload" as="font" type="font/woff2" href="/fonts/lora-400-700-normal-latin.woff2" crossorigin>`,
+        ...(authFormAsset
+          ? [`<link rel="modulepreload" crossorigin href="/${authFormAsset}">`]
+          : []),
         ...(authCssAsset
           ? [
               `<link rel="stylesheet" media="print" data-async-css="1" crossorigin href="/${authCssAsset}">`,

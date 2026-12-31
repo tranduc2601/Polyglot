@@ -438,6 +438,65 @@ html:root:root:root:root:root[data-presentation-mode="cinematic"][data-theme="li
     padding: 4px 8px !important;
     font-size: 12.5px !important;
   }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) {
+    padding: 48px 10px calc(168px + env(safe-area-inset-bottom)) !important;
+    gap: 6px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-panel-controls.header-controls {
+    top: 6px !important;
+    right: 10px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) main#main-content.auth-panel {
+    max-height: calc(100dvh - 222px - env(safe-area-inset-bottom)) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    padding: 10px 12px !important;
+    gap: 4px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-cinematic-brand .wordmark {
+    font-size: 0.9rem !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-cinematic-brand .auth-cinematic-tagline {
+    font-size: 1.18rem !important;
+    line-height: 1.18 !important;
+    margin: 0 !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .tabs.auth-tabs-glass {
+    margin: 0 0 6px 0 !important;
+    padding: 3px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-field-stack {
+    gap: 6px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-liquid-form {
+    gap: 8px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-liquid-form input:not([type="checkbox"]) {
+    height: 36px !important;
+    padding-top: 4px !important;
+    padding-bottom: 6px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-liquid-form .auth-submit-btn {
+    min-height: 40px !important;
+    margin-top: 4px !important;
+    padding: 4px 6px 4px 18px !important;
+  }
+
+  html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-cinematic-guest-footer {
+    margin-top: 4px !important;
+    padding-top: 6px !important;
+    padding-right: 0 !important;
+  }
 }
 
 .auth-glass-chip {
@@ -3263,6 +3322,8 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     overflow-x: clip !important;
   }
   .auth-layout .assistant-bubble {
+    position: fixed !important;
+    z-index: 230 !important;
     bottom: calc(14px + env(safe-area-inset-bottom)) !important;
     right: 12px !important;
     top: auto !important;
@@ -3271,7 +3332,9 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     height: 40px !important;
   }
   .auth-layout:has(.cookie-consent-banner) .assistant-bubble {
-    bottom: calc(116px + env(safe-area-inset-bottom)) !important;
+    position: fixed !important;
+    z-index: 230 !important;
+    bottom: calc(120px + env(safe-area-inset-bottom)) !important;
     right: 12px !important;
     top: auto !important;
     left: auto !important;
@@ -3318,14 +3381,14 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     position: fixed !important;
     left: 8px !important;
     right: 8px !important;
-    bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(6px + env(safe-area-inset-bottom)) !important;
     transform: none !important;
     width: auto !important;
     max-width: none !important;
     max-height: 110px !important;
     overflow: hidden !important;
     margin: 0 !important;
-    padding: 8px 10px !important;
+    padding: 6px 10px !important;
     border-radius: 12px !important;
     z-index: 220 !important;
   }
@@ -3334,18 +3397,23 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
     overflow-y: auto !important;
   }
   .auth-layout .cookie-consent-title {
-    font-size: 12px !important;
+    font-size: 11.5px !important;
+    line-height: 1.25 !important;
   }
   .auth-layout .cookie-consent-copy p {
     display: none !important;
   }
   .auth-layout .cookie-pref-btn,
   .auth-layout .cookie-accept-btn {
-    min-height: 36px !important;
-    height: 36px !important;
-    padding: 4px 8px !important;
+    min-height: 34px !important;
+    height: 34px !important;
+    padding: 0 12px !important;
     font-size: 11.5px !important;
     white-space: nowrap !important;
+  }
+  .auth-layout .cookie-policy-link {
+    padding: 2px 8px !important;
+    font-size: 11.5px !important;
   }
   .auth-book-spread[data-auth-spread="basic"] {
     display: flex !important;
@@ -4087,19 +4155,49 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
 }
 
 @media (max-width: 860px) {
+  html:root:root:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) {
+    padding: 4px 10px calc(168px + env(safe-area-inset-bottom)) !important;
+    gap: 4px !important;
+  }
   .auth-layout:has(.cookie-consent-banner) .auth-panel-controls.header-controls {
-    margin-bottom: 4px !important;
+    margin-bottom: 2px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-form.auth-card-liquid.auth-mobile-book-shell[data-mobile-book-open="false"] {
+    --mobile-book-min-h: 330px !important;
+    height: 330px !important;
+    min-height: 330px !important;
   }
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-form.auth-card-liquid.auth-mobile-book-shell[data-mobile-book-open="true"] {
-    --mobile-book-min-h: 340px !important;
+    --mobile-book-min-h: 300px !important;
     --mobile-page-padding: 8px 14px 10px 20px !important;
     margin-top: 0 !important;
     margin-bottom: 0 !important;
     min-height: 0 !important;
+    max-height: calc(100dvh - 289px - env(safe-area-inset-bottom)) !important;
     height: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
   }
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-book-leaf-stage {
     min-height: 0 !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-ribbons .auth-mobile-ribbon {
+    height: 28px !important;
+    min-height: 28px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-ribbons .auth-mobile-ribbon.is-lower {
+    height: 32px !important;
+    min-height: 32px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-cover-guest-wrap {
+    margin-top: 26px !important;
+  }
+  html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-guest-link {
+    min-height: 30px !important;
+    padding: 4px 10px !important;
+    font-size: 12.5px !important;
   }
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-folio-orbital-motif {
     display: none !important;

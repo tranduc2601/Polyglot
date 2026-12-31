@@ -10,8 +10,20 @@ import React, {
 } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { discardAccountObservations } from "./exam-outbox.js";
-import { discardAccountReviewRequests } from "./exam-review-pending.js";
+
+const NOTEBOOK_VISIT_STORAGE_KEY = "polyglot.auth.notebook-visit.v1";
+
+function removeStorageKeysByPrefix(
+  storage: Pick<Storage, "length" | "key" | "removeItem">,
+  prefix: string,
+) {
+  const matched: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (key && key.startsWith(prefix)) matched.push(key);
+  }
+  for (const key of matched) storage.removeItem(key);
+}
 
 const GlobalAssistant = lazy(() =>
   import("./global-assistant.js").then((m) => ({ default: m.GlobalAssistant })),
@@ -154,34 +166,44 @@ import type {
 const LightPullCord = lazy(() =>
   import("./shell/LightPullCord.js").then((m) => ({ default: m.LightPullCord })),
 );
-import { Auth, AuthShowcase, AuthThemeToggle, GUEST_LANDING_ROUTE } from "./auth-form.js";
 import {
-  NOTEBOOK_VISIT_STORAGE_KEY,
-  resolveBookSpreadLayout,
-} from "./book-page-turner.js";
+  AuthCinematicForm,
+  AuthThemeToggle,
+  GUEST_LANDING_ROUTE,
+} from "./auth-cinematic-form.js";
+const BasicAuth = lazy(() =>
+  import("./auth-form.js").then((m) => ({ default: m.Auth })),
+);
+const AuthShowcase = lazy(() =>
+  import("./auth-form.js").then((m) => ({ default: m.AuthShowcase })),
+);
 const HangingBookLamp = lazy(() =>
   import("./book-hanging-lamp.js").then((m) => ({ default: m.HangingBookLamp })),
 );
 import {
-  GuestAccountGate,
-  GuestUnsavedBanner,
   createGuestContextUser,
   isGuestRouteAllowed,
-} from "./guest-mode.js";
+} from "./guest-route-utils.js";
+const GuestAccountGate = lazy(() =>
+  import("./guest-mode.js").then((m) => ({ default: m.GuestAccountGate })),
+);
+const GuestUnsavedBanner = lazy(() =>
+  import("./guest-mode.js").then((m) => ({ default: m.GuestUnsavedBanner })),
+);
 import {
   COOKIE_NOTICE_STORAGE_KEY,
   CookieConsentBanner,
   readCookieConsent,
 } from "./cookie-consent.js";
-import { leaveActiveExam } from "./exam-session.js";
 import "./fonts.css";
-import "./style.css";
+import "./tokens-core.css";
 import "./guest-cookie.css";
 
 let workspaceStylesPromise: Promise<unknown> | null = null;
 function ensureWorkspaceStyles(): Promise<unknown> {
   if (!workspaceStylesPromise) {
-    workspaceStylesPromise = import("./layout-repairs.css")
+    workspaceStylesPromise = import("./style.css")
+      .then(() => import("./layout-repairs.css"))
       .then(() => import("./physics-320px-hardening.css"))
       .then(() => import("./specificity-theme-repair.css"))
       .then(() => import("./impeccable-polish.css"))
@@ -299,6 +321,47 @@ const LightSunbeamOverlay = lazy(() =>
   import("./shell/LightSunbeamOverlay.js").then((m) => ({ default: m.LightSunbeamOverlay })),
 );
 
+function DeferredPublicAssistant({ locale }: { locale: Locale }) {
+  const [activated, setActivated] = useState(false);
+  useEffect(() => {
+    const onOpen = () => setActivated(true);
+    window.addEventListener("polyglot.open-assistant", onOpen, { once: true });
+    return () => window.removeEventListener("polyglot.open-assistant", onOpen);
+  }, []);
+  if (activated) {
+    return (
+      <Suspense fallback={null}>
+        <StudyAssistant
+          scope={null}
+          explanation={locale}
+          locale={locale}
+          publicMode
+          initialOpen
+          onEnsureStyles={() => void import("./learning-tools.css")}
+        />
+      </Suspense>
+    );
+  }
+  const label =
+    locale === "vi"
+      ? "Mở trợ lý học tập"
+      : locale === "zh"
+        ? "打开学习助手"
+        : "Open study assistant";
+  return (
+    <button
+      type="button"
+      className="assistant-bubble"
+      aria-label={label}
+      aria-expanded={false}
+      aria-controls="lesson-assistant"
+      onClick={() => setActivated(true)}
+    >
+      <AppIcon name="message" size={24} color="currentColor" aria-hidden="true" />
+    </button>
+  );
+}
+
 function DeferredEffects() {
   const [mountTrail, setMountTrail] = useState(false);
   const [mountSunbeam, setMountSunbeam] = useState(false);
@@ -317,7 +380,7 @@ function DeferredEffects() {
     }
     const timer = window.setTimeout(() => {
       setMountSunbeam(true);
-    }, 300);
+    }, 1200);
     return () => {
       window.clearTimeout(timer);
       if (finePointer) {
@@ -514,8 +577,9 @@ export function purgeClientPrivacyStorage(
     if (!target) return;
     try {
       if (userId) {
-        discardAccountObservations(target, userId);
-        discardAccountReviewRequests(target, userId);
+        const encoded = encodeURIComponent(userId);
+        removeStorageKeysByPrefix(target, `polyglot.exam-observation.${encoded}.`);
+        removeStorageKeysByPrefix(target, `polyglot.exam-review.${encoded}:`);
         discardAccountVaultNotes(target, userId);
       }
       const keysToRemove: string[] = [];
@@ -787,7 +851,19 @@ if (typeof window !== "undefined") {
   const bootHash = normalizeHashRoute(location.hash.slice(1).split("#")[0] || "home");
   const bootPage = bootHash.split("/").filter(Boolean)[0] || "home";
   if (!LEGAL_PAGE_SET.has(bootPage) && !isGuestRouteAllowed(bootPage)) {
-    initialAuthCssPromise = import("./auth-experience.css").catch(() => {});
+    const bootView = new URLSearchParams(location.search).get("view");
+    const bootMode =
+      bootView === "basic"
+        ? "basic"
+        : bootView === "cinematic"
+          ? "cinematic"
+          : readActivePresentationMode();
+    initialAuthCssPromise = Promise.all([
+      import("./auth-core.css"),
+      bootMode === "cinematic"
+        ? import("./auth-3d-cinematic.css")
+        : Promise.all([import("./auth-2d-book.css"), import("./auth-form.js")]),
+    ]).catch(() => {});
   }
 }
 
@@ -1165,7 +1241,10 @@ function App() {
     }
     setError("");
     if (targetRoute === routeRef.current && !sectionAnchor) return;
-    void leaveActiveExam()
+    const leavePromise = examMode
+      ? import("./exam-session.js").then((m) => m.leaveActiveExam())
+      : Promise.resolve(true);
+    void leavePromise
       .then((allowed) => {
         if (!allowed) return;
         const applyNav = () => {
@@ -1739,12 +1818,17 @@ function App() {
   );
   useEffect(() => {
     if (booting) return;
+    if (!user && !LEGAL_PAGE_SET.has(page) && !isGuestShellActive) {
+      void import("./auth-core.css");
+      void (presentationMode !== "cinematic" && presentationMode !== "basic"
+        ? import("./auth-experience.css")
+        : presentationMode === "cinematic"
+          ? import("./auth-3d-cinematic.css")
+          : import("./auth-2d-book.css"));
+      return;
+    }
     if (!user) {
-      if (!LEGAL_PAGE_SET.has(page) && !isGuestShellActive) {
-        void import("./auth-experience.css");
-      } else {
-        void ensureWorkspaceStyles();
-      }
+      void ensureWorkspaceStyles();
       return;
     }
     void ensureWorkspaceStyles();
@@ -1753,7 +1837,7 @@ function App() {
       void import("./daily-study-plan.js");
     }, 250);
     return () => clearTimeout(id);
-  }, [booting, user?.id, page, isGuestShellActive]);
+  }, [booting, user?.id, page, isGuestShellActive, presentationMode]);
 
   const handleSkipToMain = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -1884,8 +1968,9 @@ function App() {
     window.dispatchEvent(new Event("polyglot.account-leaving"));
     try {
       clearApiReadCache();
-      discardAccountObservations(localStorage, activeUserId);
-      discardAccountReviewRequests(localStorage, activeUserId);
+      const encoded = encodeURIComponent(activeUserId);
+      removeStorageKeysByPrefix(localStorage, `polyglot.exam-observation.${encoded}.`);
+      removeStorageKeysByPrefix(localStorage, `polyglot.exam-review.${encoded}:`);
       discardAccountVaultNotes(localStorage, activeUserId);
       purgeClientPrivacyStorage(activeUserId);
       sessionStorage.removeItem("polyglot.last_placement_grade");
@@ -1988,7 +2073,7 @@ function App() {
     );
   }
   if (!user && !isGuestShellActive) {
-    const bookSpreadLayout = resolveBookSpreadLayout(effectiveAuthRegister);
+    const bookFormSide = effectiveAuthRegister ? "left" : "right";
     return (
       <>
         {persistentEarthNode}
@@ -2066,16 +2151,32 @@ function App() {
         <div
           className="auth-book-spread"
           data-auth-spread={presentationMode}
-          data-book-form-side={bookSpreadLayout.formSide}
+          data-book-form-side={bookFormSide}
         >
           {presentationMode !== "cinematic" && (
-            <AuthShowcase
-              locale={locale}
-              presentationMode={presentationMode}
-              isRegister={effectiveAuthRegister}
-              onTryGuest={enterGuestMode}
-              showGlassChip={false}
-            />
+            <Suspense
+              fallback={
+                <div className="auth-story" data-showcase-mode="basic">
+                  <div className="auth-story-editorial" data-spread-folio={effectiveAuthRegister ? "notes" : "contents"}>
+                    <div className="auth-bookplate-main">
+                      <a className="wordmark" href="#login">
+                        polyglot<span className="pill-dot dot-crimson" aria-hidden="true" />
+                      </a>
+                      <h1>{t("welcome")}</h1>
+                      <p className="auth-bookplate-subtitle">{t("intro")}</p>
+                    </div>
+                  </div>
+                </div>
+              }
+            >
+              <AuthShowcase
+                locale={locale}
+                presentationMode={presentationMode}
+                isRegister={effectiveAuthRegister}
+                onTryGuest={enterGuestMode}
+                showGlassChip={false}
+              />
+            </Suspense>
           )}
           <main id="main-content" tabIndex={-1} className="auth-panel">
             <div className="auth-cinematic-brand">
@@ -2093,33 +2194,61 @@ function App() {
               reconnecting={networkStatus.reconnecting}
               maintenance={networkStatus.maintenance}
             />
-            <Auth
-              locale={locale}
-              initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
-              presentationMode={presentationMode}
-              onTryGuest={enterGuestMode}
-              onInputFocusChange={setAuthInputFocused}
-              onModeChange={(isReg) => {
-                setAuthRegisterMode(isReg);
-                if (isAuthPage) go(isReg ? "signup" : "login");
-              }}
-              onUser={(u) => {
-                setAuthInputFocused(false);
-                setAuthRegisterMode(false);
-                handleAuthenticatedUser(u);
-              }}
-            />
+            {presentationMode === "cinematic" ? (
+              <AuthCinematicForm
+                locale={locale}
+                initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
+                onTryGuest={enterGuestMode}
+                onInputFocusChange={setAuthInputFocused}
+                onModeChange={(isReg) => {
+                  setAuthRegisterMode(isReg);
+                  if (isAuthPage) go(isReg ? "signup" : "login");
+                }}
+                onUser={(u) => {
+                  setAuthInputFocused(false);
+                  setAuthRegisterMode(false);
+                  handleAuthenticatedUser(u);
+                }}
+              />
+            ) : (
+              <Suspense
+                fallback={
+                  <div
+                    className="auth-form auth-card-liquid auth-mobile-book-shell"
+                    data-auth-presentation="basic"
+                    data-mobile-book-open="false"
+                  >
+                    <div className="auth-mobile-hardcover" aria-hidden="true">
+                      <div className="auth-mobile-cover-face">
+                        <span className="auth-mobile-cover-wordmark">
+                          polyglot<span className="auth-mobile-cover-dot">.</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                }
+              >
+                <BasicAuth
+                  locale={locale}
+                  initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
+                  presentationMode={presentationMode}
+                  onTryGuest={enterGuestMode}
+                  onInputFocusChange={setAuthInputFocused}
+                  onModeChange={(isReg) => {
+                    setAuthRegisterMode(isReg);
+                    if (isAuthPage) go(isReg ? "signup" : "login");
+                  }}
+                  onUser={(u) => {
+                    setAuthInputFocused(false);
+                    setAuthRegisterMode(false);
+                    handleAuthenticatedUser(u);
+                  }}
+                />
+              </Suspense>
+            )}
           </main>
         </div>
-        <Suspense fallback={null}>
-          <StudyAssistant
-            scope={null}
-            explanation={locale}
-            locale={locale}
-            publicMode
-            onEnsureStyles={() => void import("./learning-tools.css")}
-          />
-        </Suspense>
+        <DeferredPublicAssistant locale={locale} />
         <ToastViewport locale={locale} />
         <CookieConsentBanner
           locale={locale}
