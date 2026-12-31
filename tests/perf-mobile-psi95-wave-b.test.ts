@@ -59,13 +59,32 @@ test("WAVEB-COLD-LCP-01: index.html mounts non-destructive mobile cold shell out
   assert.equal(viteSrc.includes("onload="), false, "vite.config.ts must never emit inline onload handlers");
 });
 
-test("WAVEB-BUNDLE-CEILING-01: built dist/web/assets/index-*.js stays strictly <= 82,000 bytes", () => {
+test("WAVEB-BUNDLE-CEILING-01: built dist/web/assets/index-*.js stays strictly <= 82,000 bytes", async () => {
   const assetsDir = join(ROOT, "dist", "web", "assets");
-  assert.equal(existsSync(assetsDir), true, "dist/web/assets must exist");
-  const entryJs = readdirSync(assetsDir).find((f) => /^index-[^/]+\.js$/.test(f));
-  assert.ok(entryJs, "Missing dist/web/assets/index-*.js");
-  const size = statSync(join(assetsDir, entryJs)).size;
-  assert.ok(size <= 82_000, `Cold entry ${entryJs} is ${size} bytes; expected <= 82,000 bytes`);
+  let size = 0;
+  let label = "";
+  if (existsSync(assetsDir)) {
+    const entryJs = readdirSync(assetsDir).find((f) => /^index-[^/]+\.js$/.test(f));
+    assert.ok(entryJs, "Missing dist/web/assets/index-*.js");
+    label = entryJs;
+    size = statSync(join(assetsDir, entryJs)).size;
+  } else {
+    const { build } = await import("vite");
+    const output = await build({
+      configFile: join(WEB_DIR, "vite.config.ts"),
+      logLevel: "silent",
+      build: { write: false },
+    });
+    const outputs = Array.isArray(output) ? output : [output];
+    const chunks = outputs.flatMap((o) => ("output" in o ? o.output : []));
+    const entryChunk = chunks.find(
+      (item) => item.type === "chunk" && /^assets\/index-[^/]+\.js$/.test(item.fileName),
+    );
+    assert.ok(entryChunk && entryChunk.type === "chunk", "Missing in-memory built assets/index-*.js chunk");
+    label = entryChunk.fileName;
+    size = Buffer.byteLength(entryChunk.code, "utf8");
+  }
+  assert.ok(size <= 82_000, `Cold entry ${label} is ${size} bytes; expected <= 82,000 bytes`);
 });
 
 test("WAVEB-SSR-A11Y-IMPECCABLE-01: SSR guide pages underline inline links, cap prose measure, and remove side-tab border-left", () => {
