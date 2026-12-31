@@ -366,3 +366,142 @@ test("PERF-PSI-02: cold entry CSS/JS splits tokens-core, 2D vs 3D Auth styleshee
     }
   }
 });
+
+test("UI-AUTH-DESKTOP-COOKIE-01: desktop >=1024px Auth cookie banner clears left 3D Auth glass panel, 2D open book, and bottom-right chat bubble without overlap", () => {
+  const auth3dCss = readFileSync(join(WEB_SRC, "auth-3d-cinematic.css"), "utf8");
+  const auth2dCss = readFileSync(join(WEB_SRC, "auth-2d-book.css"), "utf8");
+  const authExpCss = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+
+  for (const [name, css] of [
+    ["auth-3d-cinematic.css", auth3dCss],
+    ["auth-experience.css", authExpCss],
+  ] as const) {
+    assert.match(
+      css,
+      /@media\s*\(min-width:\s*1024px\)\s*\{[\s\S]*?\.auth-layout\[data-auth-mode="cinematic"\]\s+\.cookie-consent-banner\s*\{[^}]*left:\s*auto\s*!important;[^}]*right:\s*(?:9[0-9]|10[0-4])px\s*!important;[^}]*transform:\s*none\s*!important;[^}]*max-width:\s*calc\(100vw\s*-\s*clamp\(20px,\s*3\.6vw,\s*48px\)\s*-\s*440px\s*-\s*11[2-9]px\)\s*!important;/s,
+      `${name} must anchor desktop >=1024px 3D Auth cookie banner cleanly between the 440px Auth panel and bottom-right chat bubble`,
+    );
+  }
+
+  assert.match(
+    auth2dCss,
+    /\.auth-layout\[data-auth-mode="basic"\]:has\(\.cookie-consent-banner\)\s*\{[^}]*padding:\s*14px\s+20px\s+(?:9[6-9]|10[0-9]|11[0-9])px\s*!important;/s,
+    "auth-2d-book.css must reserve >=96px bottom padding on desktop Basic 2D Auth when cookie banner is visible",
+  );
+});
+
+test("PERF-MOBILE-LCP95-01: cold Auth eliminates Slow 4G font preload contention, pre-links 2D Auth CSS asynchronously without 3D waste, and removes heavy static entry imports", () => {
+  const indexHtml = readFileSync(join(process.cwd(), "apps", "web", "index.html"), "utf8");
+  const viteSrc = readFileSync(join(process.cwd(), "apps", "web", "vite.config.ts"), "utf8");
+  const mainSrc = readFileSync(join(WEB_SRC, "main.tsx"), "utf8");
+  const pickerSrc = readFileSync(join(WEB_SRC, "presentation-picker.tsx"), "utf8");
+
+  const fontPreloads = [...indexHtml.matchAll(/<link\b[^>]*rel="preload"[^>]*as="font"[^>]*>/gi)].map((m) => m[0]!);
+  assert.ok(fontPreloads.length >= 2, "index.html must preserve >= 2 local font preloads");
+  for (const tag of fontPreloads) {
+    assert.match(
+      tag,
+      /\bfetchpriority="low"/i,
+      `index.html font preload must use fetchpriority="low" to avoid starving entry JS over HTTP/1.1: ${tag}`,
+    );
+  }
+  assert.ok(
+    indexHtml.includes('class="auth-mobile-cold-shell" aria-hidden="true"') &&
+      indexHtml.includes(".auth-mobile-cold-shell{display:none}"),
+    "index.html must provide a zero-CLS mobile pre-hydration hardcover shell hidden on desktop",
+  );
+  assert.equal(
+    viteSrc.includes("lora-400-700-normal-latin.woff2"),
+    false,
+    "vite.config.ts must not high-priority preload 39KB Lora font ahead of entry JS",
+  );
+  assert.ok(
+    viteSrc.includes("assets\\/auth-2d-book-") && viteSrc.includes('data-auth-mode="basic"'),
+    "vite.config.ts must emit mode-gated async CSS link for auth-2d-book CSS to remove serial JS->CSS waterfall hop",
+  );
+  assert.equal(
+    /import\s*\{[^}]*\bAuthCinematicForm\b[^}]*\}\s*from\s*"\.\/auth-cinematic-form\.js"/.test(mainSrc),
+    false,
+    "main.tsx must lazy-load AuthCinematicForm off the cold Basic 2D entry bundle",
+  );
+  assert.equal(
+    pickerSrc.includes("./shell/phosphor-types.js"),
+    false,
+    "presentation-picker.tsx must use lightweight AppIcon instead of Phosphor Cube in the cold entry bundle",
+  );
+});
+
+test("UI-AUTH-FORM-REGRESSION-01: cold Auth CSS restores flex column form rhythm, full-width password inputs, clean toggle styling, and 3D signup column parity", () => {
+  const authCoreCss = readFileSync(join(WEB_SRC, "auth-core.css"), "utf8");
+  const auth2dCss = readFileSync(join(WEB_SRC, "auth-2d-book.css"), "utf8");
+  const auth3dCss = readFileSync(join(WEB_SRC, "auth-3d-cinematic.css"), "utf8");
+  const authExpCss = readFileSync(join(WEB_SRC, "auth-experience.css"), "utf8");
+
+  for (const [name, css] of [
+    ["auth-core.css", authCoreCss],
+    ["auth-experience.css", authExpCss],
+  ] as const) {
+    assert.match(
+      css,
+      /\.auth-liquid-form\s*\{[^}]*display:\s*flex[^}]*flex-direction:\s*column/s,
+      `${name} must declare display: flex; flex-direction: column on .auth-liquid-form so vertical gap applies without layout-repairs.css`,
+    );
+    assert.match(
+      css,
+      /\.auth-field-label\s*\{[^}]*margin:\s*0\b/s,
+      `${name} must reset label margin: 0 on .auth-field-label to avoid uneven tokens-core label spacing`,
+    );
+    assert.match(
+      css,
+      /\.auth-password-field\s*\{[^}]*display:\s*flex[^}]*width:\s*100%[^}]*min-width:\s*0/s,
+      `${name} must keep .auth-password-field as full-width flex row`,
+    );
+    assert.match(
+      css,
+      /\.auth-password-field\s+input\s*\{[^}]*flex:\s*1\s+1\s+auto[^}]*width:\s*100%[^}]*min-width:\s*0/s,
+      `${name} must stretch .auth-password-field input to 100% width matching Email input`,
+    );
+    assert.match(
+      css,
+      /\.auth-password-toggle\s*\{[^}]*box-shadow:\s*none[^}]*-webkit-backdrop-filter:\s*none[^}]*backdrop-filter:\s*none/s,
+      `${name} must strip base button shadow and backdrop-filter from .auth-password-toggle`,
+    );
+    assert.match(
+      css,
+      /\.tabs\.auth-tabs-glass\s*\{[^}]*display:\s*flex[^}]*width:\s*100%/s,
+      `${name} must keep .tabs.auth-tabs-glass full width in cold Auth`,
+    );
+  }
+
+  for (const [name, css] of [
+    ["auth-2d-book.css", auth2dCss],
+    ["auth-experience.css", authExpCss],
+  ] as const) {
+    assert.match(
+      css,
+      /\.auth-layout\[data-auth-mode="basic"\]\s+\.auth-liquid-form\s*\{[^}]*display:\s*flex\s*!important;[^}]*flex-direction:\s*column\s*!important;[^}]*gap:\s*(?:1[2-9]|2\d)px\s*!important;/s,
+      `${name} must enforce flex-column layout and >=12px vertical gap on Desktop 2D Basic Book .auth-liquid-form`,
+    );
+    assert.match(
+      css,
+      /\.auth-mobile-book-shell\[data-mobile-book-open="true"\]\s+\.auth-liquid-form\s*\{[^}]*gap:\s*(?:1[0-9]|2\d)px\s*!important;/s,
+      `${name} must keep >=10px vertical gap in Mobile 2D open book .auth-liquid-form`,
+    );
+    assert.match(
+      css,
+      /@media\s*\(max-width:\s*520px\)\s*\{[\s\S]*?\.auth-layout\[data-auth-mode="basic"\]\s+\.auth-liquid-form\.is-signup[\s\S]*?gap:\s*(?:1[0-9]|2\d)px\s*!important;/s,
+      `${name} must keep >=10px vertical gap in Mobile 2D Create account .auth-liquid-form.is-signup`,
+    );
+  }
+
+  for (const [name, css] of [
+    ["auth-3d-cinematic.css", auth3dCss],
+    ["auth-experience.css", authExpCss],
+  ] as const) {
+    assert.match(
+      css,
+      /\.auth-layout\[data-auth-mode="cinematic"\]\s+\.auth-signup-row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s,
+      `${name} must stack 3D Cinematic .auth-signup-row to 1 column so Password and Confirm Password match Email width`,
+    );
+  }
+});

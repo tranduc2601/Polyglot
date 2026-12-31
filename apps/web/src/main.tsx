@@ -167,10 +167,14 @@ const LightPullCord = lazy(() =>
   import("./shell/LightPullCord.js").then((m) => ({ default: m.LightPullCord })),
 );
 import {
-  AuthCinematicForm,
   AuthThemeToggle,
   GUEST_LANDING_ROUTE,
-} from "./auth-cinematic-form.js";
+} from "./auth-theme-toggle.js";
+const AuthCinematicForm = lazy(() =>
+  import("./auth-cinematic-form.js").then((m) => ({
+    default: m.AuthCinematicForm,
+  })),
+);
 const BasicAuth = lazy(() =>
   import("./auth-form.js").then((m) => ({ default: m.Auth })),
 );
@@ -858,11 +862,18 @@ if (typeof window !== "undefined") {
         : bootView === "cinematic"
           ? "cinematic"
           : readActivePresentationMode();
+    const isColdMobile =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(max-width: 820px)").matches &&
+      bootPage !== "login" &&
+      bootPage !== "signup";
     initialAuthCssPromise = Promise.all([
       import("./auth-core.css"),
       bootMode === "cinematic"
         ? import("./auth-3d-cinematic.css")
-        : Promise.all([import("./auth-2d-book.css"), import("./auth-form.js")]),
+        : isColdMobile
+          ? import("./auth-2d-book.css")
+          : Promise.all([import("./auth-2d-book.css"), import("./auth-form.js")]),
     ]).catch(() => {});
   }
 }
@@ -938,6 +949,9 @@ function App() {
   const [hoveredBeacon, setHoveredBeacon] = useState<HoveredBeaconOverlay | null>(null);
   const [authRegisterMode, setAuthRegisterMode] = useState(
     () => page === "signup",
+  );
+  const [mobileAuthTarget, setMobileAuthTarget] = useState<"login" | "signup" | null>(
+    () => (page === "signup" ? "signup" : page === "login" ? "login" : null),
   );
   const [authInputFocused, setAuthInputFocused] = useState(false);
   useEffect(() => {
@@ -1484,9 +1498,12 @@ function App() {
     return () => window.clearTimeout(timer);
   }, []);
   useEffect(() => {
-    void import("./seo.js")
-      .then((mod) => mod.applyRouteSeo(page, routeId, locale))
-      .catch(() => {});
+    const timer = window.setTimeout(() => {
+      void import("./seo.js")
+        .then((mod) => mod.applyRouteSeo(page, routeId, locale))
+        .catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(timer);
   }, [page, routeId, locale]);
   async function savePreferences(patch: UserPreferences) {
     if (!user) return;
@@ -2153,7 +2170,7 @@ function App() {
           data-auth-spread={presentationMode}
           data-book-form-side={bookFormSide}
         >
-          {presentationMode !== "cinematic" && (
+          {presentationMode !== "cinematic" && !isMobileViewport && (
             <Suspense
               fallback={
                 <div className="auth-story" data-showcase-mode="basic">
@@ -2195,21 +2212,107 @@ function App() {
               maintenance={networkStatus.maintenance}
             />
             {presentationMode === "cinematic" ? (
-              <AuthCinematicForm
-                locale={locale}
-                initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
-                onTryGuest={enterGuestMode}
-                onInputFocusChange={setAuthInputFocused}
-                onModeChange={(isReg) => {
-                  setAuthRegisterMode(isReg);
-                  if (isAuthPage) go(isReg ? "signup" : "login");
-                }}
-                onUser={(u) => {
-                  setAuthInputFocused(false);
-                  setAuthRegisterMode(false);
-                  handleAuthenticatedUser(u);
-                }}
-              />
+              <Suspense fallback={null}>
+                <AuthCinematicForm
+                  locale={locale}
+                  initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
+                  onTryGuest={enterGuestMode}
+                  onInputFocusChange={setAuthInputFocused}
+                  onModeChange={(isReg) => {
+                    setAuthRegisterMode(isReg);
+                    if (isAuthPage) go(isReg ? "signup" : "login");
+                  }}
+                  onUser={(u) => {
+                    setAuthInputFocused(false);
+                    setAuthRegisterMode(false);
+                    handleAuthenticatedUser(u);
+                  }}
+                />
+              </Suspense>
+            ) : isMobileViewport && mobileAuthTarget === null && !isAuthPage ? (
+              <>
+                <div
+                  className="auth-form auth-card-liquid auth-mobile-book-shell"
+                  data-auth-presentation="basic"
+                  data-mobile-book-open="false"
+                  onPointerEnter={() => void import("./auth-form.js")}
+                  onPointerDown={() => void import("./auth-form.js")}
+                >
+                  <div
+                    className="auth-mobile-hardcover"
+                    data-testid="auth-mobile-hardcover"
+                    role="button"
+                    tabIndex={0}
+                    aria-label={t("mobileOpenNotebook")}
+                    onClick={() => setMobileAuthTarget("login")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setMobileAuthTarget("login");
+                      }
+                    }}
+                  >
+                    <div className="auth-mobile-cover-spine" aria-hidden="true" />
+                    <div className="auth-mobile-cover-edges" aria-hidden="true" />
+                    <div className="auth-mobile-cover-face">
+                      <div
+                        className="auth-mobile-cover-wordmark"
+                        data-testid="auth-mobile-cover-wordmark"
+                      >
+                        polyglot<span className="auth-mobile-cover-dot">.</span>
+                      </div>
+                    </div>
+                  </div>
+                  <nav
+                    className="auth-mobile-ribbons"
+                    data-testid="auth-mobile-ribbons"
+                    aria-label={t("mobileRibbonsNavLabel")}
+                  >
+                    <button
+                      type="button"
+                      className="auth-mobile-ribbon is-login is-lower is-inviting"
+                      data-testid="auth-mobile-ribbon-login"
+                      aria-label={t("mobileRibbonLogin")}
+                      title={t("mobileRibbonLogin")}
+                      onClick={() => setMobileAuthTarget("login")}
+                    >
+                      <span className="auth-mobile-ribbon-sheen" aria-hidden="true" />
+                      <AppIcon name="sign-in" size={15} className="auth-mobile-ribbon-icon" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="auth-mobile-ribbon is-signup"
+                      data-testid="auth-mobile-ribbon-signup"
+                      aria-label={t("mobileRibbonSignup")}
+                      title={t("mobileRibbonSignup")}
+                      onClick={() => setMobileAuthTarget("signup")}
+                    >
+                      <span className="auth-mobile-ribbon-sheen" aria-hidden="true" />
+                      <AppIcon name="user" size={15} className="auth-mobile-ribbon-icon" aria-hidden="true" />
+                    </button>
+                  </nav>
+                </div>
+                <div
+                  className="auth-mobile-cover-guest-wrap"
+                  data-testid="auth-mobile-cover-guest-wrap"
+                >
+                  <button
+                    type="button"
+                    className="auth-mobile-guest-link is-cover-margin"
+                    data-testid="auth-mobile-guest-link"
+                    onClick={enterGuestMode}
+                  >
+                    <span>
+                      {locale === "vi"
+                        ? "Trải nghiệm không cần đăng nhập"
+                        : locale === "zh"
+                          ? "免登录立即体验"
+                          : "Explore without signing in"}
+                    </span>
+                    <span className="auth-bookplate-arrow" aria-hidden="true">→</span>
+                  </button>
+                </div>
+              </>
             ) : (
               <Suspense
                 fallback={
@@ -2220,9 +2323,9 @@ function App() {
                   >
                     <div className="auth-mobile-hardcover" aria-hidden="true">
                       <div className="auth-mobile-cover-face">
-                        <span className="auth-mobile-cover-wordmark">
+                        <div className="auth-mobile-cover-wordmark">
                           polyglot<span className="auth-mobile-cover-dot">.</span>
-                        </span>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2230,7 +2333,13 @@ function App() {
               >
                 <BasicAuth
                   locale={locale}
-                  initialRegister={page === "signup" ? true : page === "login" ? false : undefined}
+                  initialRegister={
+                    page === "signup" || mobileAuthTarget === "signup"
+                      ? true
+                      : page === "login" || mobileAuthTarget === "login"
+                        ? false
+                        : undefined
+                  }
                   presentationMode={presentationMode}
                   onTryGuest={enterGuestMode}
                   onInputFocusChange={setAuthInputFocused}

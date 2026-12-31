@@ -28,8 +28,8 @@
     <link rel="describedby" type="text/markdown" href="/llms.txt" title="LLMs Markdown Index" />
     <link rel="alternate" type="text/markdown" href="/about.md" title="About Polyglot (Markdown)" />
     <link rel="alternate" type="text/markdown" href="/contact.md" title="Contact Polyglot (Markdown)" />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-400-normal-vietnamese.woff2" crossorigin />
-    <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-400-normal-latin.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-400-normal-vietnamese.woff2" fetchpriority="low" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-400-normal-latin.woff2" fetchpriority="low" crossorigin />
     <link rel="manifest" href="/site.webmanifest" />
     <link
       rel="icon"
@@ -96,7 +96,10 @@
       .polyglot-boot-pct{font-size:.85rem;font-weight:700;color:var(--accent)}
       .polyglot-boot-progress{width:100%;height:8px;border:0;border-radius:9999px;overflow:clip}
       .polyglot-boot-phase{font-size:.8rem;color:var(--muted)}
+      @font-face{font-family:"Lora Fallback";font-display:swap;src:local("Georgia"),local("Times New Roman"),local("Liberation Serif");size-adjust:107%;ascent-override:95%;descent-override:24%;line-gap-override:0%}
       .auth-layout{min-height:100dvh;display:grid;background:var(--bg);color:var(--ink)}
+      .auth-mobile-cold-shell{display:none}
+      @media(max-width:860px){.auth-mobile-cold-shell{display:grid;place-items:start center;min-height:100dvh;padding:44px 10px 168px;background:var(--bg)}.auth-mobile-cold-cover{position:relative;display:flex;align-items:center;justify-content:center;width:min(352px,calc(100% - 4px));height:330px;border-radius:6px 14px 14px 6px;background:linear-gradient(145deg,#1c2b45 0%,#162238 48%,#111b2e 100%);border:1px solid rgba(226,232,240,.12);box-shadow:0 22px 44px rgba(15,23,42,.24);padding:0 22px 18px 34px}.auth-mobile-cover-wordmark{display:block;font-family:"Lora","Lora Fallback",Georgia,serif;font-size:2.15rem;font-weight:700;letter-spacing:-.025em;line-height:1.1;color:#F1F5F9;text-shadow:0 1px 2px rgba(2,6,23,.45)}.auth-mobile-cover-dot{color:#E11D48}}
     </style>
     <script type="application/ld+json">
       {
@@ -481,6 +484,11 @@
           <address>Author: Tran Minh Duc. Updated: <time datetime="2026-12-30">2026-12-30</time>. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="https://github.com/tranduc2601/Polyglot" rel="noopener noreferrer">GitHub</a> · <a href="/rss.xml">RSS</a></address>
         </footer>
       </article>
+      <section class="auth-mobile-cold-shell" aria-hidden="true">
+        <span class="auth-mobile-cold-cover">
+          <span class="auth-mobile-cover-wordmark">polyglot<span class="auth-mobile-cover-dot">.</span></span>
+        </span>
+      </section>
     </div>
     <noscript>
       <main style="max-width: 720px; margin: 40px auto; padding: 24px; font-family: system-ui, sans-serif; line-height: 1.6;">

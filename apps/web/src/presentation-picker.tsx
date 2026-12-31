@@ -1,7 +1,7 @@
 import React from "react";
-import { Cube } from "./shell/phosphor-types.js";
 import type { Locale, PresentationMode } from "../../../packages/contracts/index.js";
 import { translator } from "./i18n.js";
+import { AppIcon } from "./app-icons.js";
 
 export function PresentationPicker({
   locale,
@@ -57,9 +57,9 @@ export function PresentationPicker({
       disabled={disabled}
       onClick={() => void onChange(nextMode)}
     >
-      <Cube
+      <AppIcon
+        name="cube"
         size={18}
-        weight="bold"
         className="picker-icon"
         aria-hidden="true"
       />

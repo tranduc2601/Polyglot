@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useId, useRef, useState } from "react";
-import type { Locale, ThemeMode, User } from "../../../packages/contracts/index.js";
+import type { Locale, User } from "../../../packages/contracts/index.js";
 import { getBirthDateBounds, isValidBirthDate } from "../../../packages/contracts/age.js";
 import { errorMessage } from "../../../packages/contracts/errors.js";
 import {
@@ -11,10 +11,7 @@ import {
 import { translator } from "./i18n.js";
 import { Alert } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
-import { Moon, Sun } from "./shell/phosphor-types.js";
-import { resolveLampDarkActive } from "./theme.js";
-
-export const GUEST_LANDING_ROUTE = "courses" as const;
+export { AuthThemeToggle, GUEST_LANDING_ROUTE } from "./auth-theme-toggle.js";
 
 type AuthLegalTab = "terms" | "privacy";
 
@@ -80,42 +77,6 @@ function getSubmitValidationError({
     return "INVALID_BIRTH_DATE";
   }
   return null;
-}
-
-export function AuthThemeToggle({
-  locale,
-  mode,
-  onChange,
-  disabled,
-}: {
-  locale: Locale;
-  mode: ThemeMode;
-  onChange: (value: "light" | "dark") => void | Promise<void>;
-  disabled?: boolean;
-}) {
-  const t = translator(locale);
-  const isDark = resolveLampDarkActive(mode);
-  const label = isDark ? t("switchToLightMode") : t("switchToDarkMode");
-
-  return (
-    <button
-      type="button"
-      className="header-icon-btn auth-theme-toggle-btn"
-      data-testid="auth-theme-toggle"
-      data-theme-icon={isDark ? "moon" : "sun"}
-      aria-label={label}
-      title={label}
-      aria-pressed={isDark}
-      disabled={disabled}
-      onClick={() => void onChange(isDark ? "light" : "dark")}
-    >
-      {isDark ? (
-        <Moon size={18} weight="bold" aria-hidden="true" />
-      ) : (
-        <Sun size={18} weight="bold" aria-hidden="true" />
-      )}
-    </button>
-  );
 }
 
 export function AuthCinematicForm({

@@ -213,22 +213,32 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid input:-webkit-
 
 html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-password-toggle {
   right: 2px !important;
-  bottom: 2px !important;
-  top: auto !important;
-  transform: none !important;
+  top: 50% !important;
+  bottom: auto !important;
+  transform: translateY(-50%) !important;
   width: 36px !important;
   height: 36px !important;
   min-width: 36px !important;
   min-height: 36px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
   border-radius: 8px !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 
 html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-password-toggle:hover {
-  transform: none !important;
+  transform: translateY(-50%) !important;
+  background: rgba(148, 163, 184, 0.16) !important;
+  box-shadow: none !important;
 }
 
 html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-password-toggle:active {
-  transform: scale(0.95) !important;
+  transform: translateY(-50%) scale(0.95) !important;
 }
 
 html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-dob-label input[type="date"] {
@@ -831,7 +841,7 @@ html:has(.auth-layout)::view-transition-new(*) {
 @media (max-width: 520px) {
 .auth-signup-row {
     grid-template-columns: minmax(0, 1fr);
-    gap: 5px;
+    gap: 10px;
   }
 }
 
@@ -903,10 +913,44 @@ html:has(.auth-layout)::view-transition-new(*) {
   border: 1px solid transparent !important;
 }
 
+.tabs.auth-tabs-glass {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.tabs.auth-tabs-glass button {
+  flex: 1 1 0%;
+}
+
+.auth-liquid-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  position: relative;
+  z-index: 1;
+}
+
+.auth-field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: left;
+}
+
 .auth-field-group {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  width: 100%;
+  min-width: 0;
   text-align: left;
 }
 
@@ -918,9 +962,25 @@ html:has(.auth-layout)::view-transition-new(*) {
   min-width: 0;
 }
 
+.auth-form input:not([type="checkbox"]),
+.auth-field-label input:not([type="checkbox"]) {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.auth-password-field input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding-right: 44px;
+  box-sizing: border-box;
+}
+
 .auth-password-toggle {
   position: absolute;
-  right: 6px;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
   width: 36px;
@@ -928,13 +988,18 @@ html:has(.auth-layout)::view-transition-new(*) {
   min-width: 36px;
   min-height: 36px;
   padding: 0;
+  margin: 0;
   border: 0;
   border-radius: 10px;
   background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
   color: var(--muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -948,6 +1013,11 @@ html:has(.auth-layout)::view-transition-new(*) {
   font-weight: 500;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.auth-inline-error svg {
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 :root[data-theme="light"] .auth-inline-error {

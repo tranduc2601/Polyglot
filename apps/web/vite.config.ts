@@ -29,8 +29,10 @@ const AUDIO_MIME: Record<string, string> = {
 function nonBlockingEntryCss(): Plugin {
   const asyncCssScript = [
     "(()=>{",
+    "let cin=false;try{const v=new URLSearchParams(location.search).get('view');cin=v==='cinematic'||(v!=='basic'&&localStorage.getItem('polyglot.presentation.active')==='cinematic');}catch{}",
     "const a=(e)=>{if(e.media!=='all')e.media='all';};",
     "document.querySelectorAll('link[data-async-css=\"1\"]').forEach((e)=>{",
+    "if(e.dataset.authMode==='basic'&&cin)return;",
     "if(e.sheet){a(e);}else{e.addEventListener('load',()=>a(e),{once:true});e.addEventListener('error',()=>a(e),{once:true});}",
     "});",
     "})();",
@@ -55,17 +57,18 @@ function nonBlockingEntryCss(): Plugin {
       const authCssAsset = bundleKeys.find((key) =>
         /^assets\/auth-core-[^/]+\.css$/.test(key),
       );
-      const authFormAsset = bundleKeys.find((key) =>
-        /^assets\/auth-form-[^/]+\.js$/.test(key),
+      const auth2dCssAsset = bundleKeys.find((key) =>
+        /^assets\/auth-2d-book-[^/]+\.css$/.test(key),
       );
       const preloadTags = [
-        `<link rel="preload" as="font" type="font/woff2" href="/fonts/lora-400-700-normal-latin.woff2" crossorigin>`,
-        ...(authFormAsset
-          ? [`<link rel="modulepreload" crossorigin href="/${authFormAsset}">`]
-          : []),
         ...(authCssAsset
           ? [
               `<link rel="stylesheet" media="print" data-async-css="1" crossorigin href="/${authCssAsset}">`,
+            ]
+          : []),
+        ...(auth2dCssAsset
+          ? [
+              `<link rel="stylesheet" media="print" data-async-css="1" data-auth-mode="basic" crossorigin href="/${auth2dCssAsset}">`,
             ]
           : []),
         `<script defer src="/assets/async-css.js"></script>`,
