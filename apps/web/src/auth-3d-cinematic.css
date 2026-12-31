@@ -335,7 +335,7 @@ html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-lay
   }
 
 html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .auth-field-stack {
-    gap: 8px !important;
+    gap: 10px !important;
   }
 
 html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .auth-cinematic-guest-footer {
@@ -383,7 +383,7 @@ html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-lay
   }
 
 html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-field-stack {
-    gap: 6px !important;
+    gap: 10px !important;
   }
 
 html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-liquid-form {

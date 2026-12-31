@@ -107,7 +107,7 @@ export interface AppIconProps extends React.SVGProps<SVGSVGElement> {
 const TONE_COLORS: Record<string, string> = {
   cyan: "#60A5FA",
   sapphire: "#60A5FA",
-  amber: "#F59E0B",
+  amber: "#E05A47",
   emerald: "#34D399",
   rose: "#F43F5E",
   crimson: "#E11D48",

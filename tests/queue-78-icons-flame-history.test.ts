@@ -37,7 +37,7 @@ test("QUEUE-78: AppIcon renders vector SVGs with 24x24 viewBox and specified str
     );
     assert.ok(markup.includes("<svg"), `Icon ${name} must render an SVG element`);
     assert.ok(markup.includes('viewBox="0 0 24 24"'), `Icon ${name} must have 24x24 viewBox`);
-    assert.ok(markup.includes('stroke="#F59E0B"'), `Icon ${name} must use amber tone color`);
+    assert.ok(markup.includes('stroke="#E05A47"'), `Icon ${name} must use archival coral tone color`);
     assert.ok(markup.includes(`app-icon-${name}`), `Icon ${name} must have app-icon-${name} class`);
     assert.ok(markup.includes('aria-hidden="true"'), `Icon ${name} must have aria-hidden="true"`);
   }

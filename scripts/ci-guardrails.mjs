@@ -33,10 +33,6 @@ const SECRET_RULES = [
 const TEXT_SCAN_EXT_RE = /\.(ts|tsx|mts|js|mjs|cjs|json|ya?ml|conf|sh|md)$/i;
 const AMBER_SCAN_EXT_RE = /\.(ts|tsx|js|jsx|css|svg|html)$/i;
 const BANNED_AMBER_HEX_RE = /#(?:F59E0B|D97706|B45309|FBBF24|FCD34D|FDE68A|FFFBEB)\b/gi;
-const LEGACY_AMBER_HEX_ALLOWLIST = new Map([
-  ["apps/web/src/app-icons.tsx", 1],
-  ["apps/web/src/living-flame-effect.tsx", 1],
-]);
 const LARGE_SOURCE_ALLOWLIST = new Set(["apps/learning/content.ts"]);
 const MAX_SOURCE_BYTES = 6 * 1024 * 1024;
 
@@ -53,8 +49,7 @@ export function scanBannedAmberHex(source, relPath) {
     return [];
   }
   const matches = source.match(BANNED_AMBER_HEX_RE) ?? [];
-  const allowed = LEGACY_AMBER_HEX_ALLOWLIST.get(normalized) ?? 0;
-  if (matches.length <= allowed) return [];
+  if (matches.length === 0) return [];
   return [`BANNED_AMBER_HEX: ${normalized} (${matches.join(", ")})`];
 }
 
