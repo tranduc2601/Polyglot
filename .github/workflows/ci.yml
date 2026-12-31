@@ -34,6 +34,32 @@ jobs:
             build-cache-${{ runner.os }}-
       - run: npm ci
       - run: npm run verify
+      - name: Architecture lint (deslop-please)
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          VER="v0.3.0"
+          TAR="deslop-please-x86_64-unknown-linux-musl-${VER}.tar.gz"
+          URL="https://github.com/deterministic-machines/deslop-please/releases/download/${VER}/${TAR}"
+          curl -fsSL --proto '=https' --max-time 30 "$URL" -o "/tmp/${TAR}"
+          curl -fsSL --proto '=https' --max-time 30 "${URL}.sha256" -o "/tmp/${TAR}.sha256"
+          (cd /tmp && sha256sum -c "${TAR}.sha256" && tar -xzf "${TAR}" deslop-please)
+          chmod 755 /tmp/deslop-please
+          if [ -f .deslop-please.allow ]; then
+            timeout 120 /tmp/deslop-please --lang ts --ignore wide-directory,long-file --allow .deslop-please.allow
+          else
+            timeout 120 /tmp/deslop-please --lang ts --ignore wide-directory,long-file --json > /tmp/deslop-baseline.json || true
+            timeout 120 /tmp/deslop-please --lang ts --ignore wide-directory,long-file --update-allow /tmp/.deslop-please.allow || true
+          fi
+      - name: Upload deslop-please baseline allowlist
+        if: hashFiles('.deslop-please.allow') == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: deslop-please-baseline
+          path: |
+            /tmp/.deslop-please.allow
+            /tmp/deslop-baseline.json
+          retention-days: 1
       - run: npm audit --omit=dev --audit-level=high
       - run: |
           node scripts/audit-infra-blueprints.mjs
