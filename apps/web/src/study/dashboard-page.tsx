@@ -14,7 +14,10 @@ import type {
   Grade,
 } from "../../../../packages/contracts/index.js";
 import type { StudyPlan } from "../../../../packages/contracts/study-plan.js";
+import type { GrammarPoint } from "../../../../packages/contracts/grammar.js";
 import {
+  getGrammarPoints,
+  getLessonGrammar,
   useData,
   type StudyAnalyticsPayload,
 } from "../api.js";
@@ -106,6 +109,33 @@ function DirectActionDeck({
     targetLessonId ? `/lessons/${encodeURIComponent(targetLessonId)}` : "",
     revision,
   );
+
+  const [grammarPreview, setGrammarPreview] = useState<GrammarPoint | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    const grammarLang = lang === "zh" ? "zh" : "en";
+    const load = async () => {
+      if (targetLessonId) {
+        try {
+          const res = await getLessonGrammar(targetLessonId, controller.signal);
+          if (!controller.signal.aborted && res.items.length > 0) {
+            setGrammarPreview(res.items[0]!);
+            return;
+          }
+        } catch {}
+      }
+      try {
+        const res = await getGrammarPoints({ language: grammarLang }, controller.signal);
+        if (!controller.signal.aborted) {
+          setGrammarPreview(res.items[0] ?? null);
+        }
+      } catch {
+        if (!controller.signal.aborted) setGrammarPreview(null);
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [targetLessonId, lang]);
 
   const [playingAudio, setPlayingAudio] = useState<string | null>(null);
   const cancelSpeechRef = useRef<(() => void) | null>(null);
@@ -234,6 +264,14 @@ function DirectActionDeck({
           : "Complete 1 reading and review 5 key words.";
 
   const activeCourse = catalog.data?.find((c) => c.id === enrollment?.courseId);
+  const completedCount = Array.isArray(enrollment?.completedLessons)
+    ? enrollment.completedLessons.length
+    : 0;
+  const totalLessonsCount = activeCourse?.lessonCount ?? 0;
+  const linearPct =
+    totalLessonsCount > 0
+      ? Math.min(100, Math.round((completedCount / totalLessonsCount) * 100))
+      : 0;
   const trackLevelLabel =
     activeCourse?.level || (lang === "zh" ? "HSK" : lang === "vi" ? "A0" : "CEFR");
   const trackBadgeLabel =
@@ -423,6 +461,7 @@ function DirectActionDeck({
     <section
       className="card glass-card direct-action-deck decluttered-deck"
       data-liquid-glass="slab"
+      data-testid="hybrid-linear-path-card"
       aria-label={locale === "zh" ? "一触即学工作站" : (locale === "vi" ? "Trạm học nhanh 1-chạm" : "1-Tap Direct Action Station")}
     >
       <div className="deck-header-row">
@@ -500,6 +539,31 @@ function DirectActionDeck({
         <div className="deck-compact-meta">
           <h2 className="deck-compact-title">{lessonTitle}</h2>
           <p className="deck-compact-sentence">{focusSentence}</p>
+          <div className="hybrid-linear-progress" data-testid="hybrid-linear-progress">
+            <div className="hybrid-linear-progress-meta">
+              <span>
+                {activeCourse
+                  ? text(activeCourse.title, locale)
+                  : locale === "vi"
+                    ? "Lộ trình hiện tại"
+                    : locale === "zh"
+                      ? "当前学习路径"
+                      : "Current Learning Track"}
+              </span>
+              <strong>
+                {totalLessonsCount > 0
+                  ? `${completedCount}/${totalLessonsCount} (${linearPct}%)`
+                  : locale === "vi"
+                    ? "Bước 1 sẵn sàng"
+                    : locale === "zh"
+                      ? "第 1 步就绪"
+                      : "Step 1 ready"}
+              </strong>
+            </div>
+            <div className="hybrid-linear-bar" role="progressbar" aria-valuenow={linearPct} aria-valuemin={0} aria-valuemax={100}>
+              <span className="hybrid-linear-bar-fill" style={{ width: `${Math.max(linearPct, 6)}%` }} />
+            </div>
+          </div>
         </div>
         <div className="deck-actions-row">
           <button
@@ -525,6 +589,31 @@ function DirectActionDeck({
           )}
         </div>
       </div>
+
+      {grammarPreview && (
+        <div className="hybrid-grammar-preview" data-testid="hybrid-grammar-preview">
+          <div className="hybrid-grammar-preview-copy">
+            <Badge>{grammarPreview.level}</Badge>
+            <strong>{grammarPreview.pattern}</strong>
+            <code className="hybrid-grammar-preview-formula">{grammarPreview.formula}</code>
+          </div>
+          <button
+            type="button"
+            className="mini-pill"
+            data-testid="hybrid-grammar-preview-cta"
+            onClick={() => go(`grammar/${grammarPreview.id}`)}
+          >
+            <span>
+              {locale === "vi"
+                ? "Xem ngữ pháp"
+                : locale === "zh"
+                  ? "查看语法"
+                  : "Grammar Spotlight"}
+            </span>
+            <ArrowRight size={14} weight="bold" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {priorityRecommendations.length > 0 && (
         <div
@@ -791,10 +880,26 @@ export function Dashboard() {
         <PetVitalChip />
       </PageHeader>
       <DirectActionDeck state={state} catalog={catalog} />
-      <div className="dashboard-wayfinding-slot">
-        <WayfindingDashboard />
-      </div>
-      <DailyStudyPlan hidePlacementRecs />
+      <details
+        className="home-secondary-details"
+        data-testid="home-secondary-tools-details"
+      >
+        <summary className="home-details-summary">
+          <span>
+            {locale === "vi"
+              ? "Lộ trình chi tiết & Ôn tập SRS hôm nay"
+              : locale === "zh"
+                ? "详细路线与今日 SRS 复习"
+                : "Detailed roadmap & Today's SRS review"}
+          </span>
+        </summary>
+        <div className="home-secondary-details-body">
+          <div className="dashboard-wayfinding-slot">
+            <WayfindingDashboard />
+          </div>
+          <DailyStudyPlan hidePlacementRecs />
+        </div>
+      </details>
       <LoadState {...state} />
       {state.data && (
         <details className="home-secondary-details" data-testid="home-stats-details">

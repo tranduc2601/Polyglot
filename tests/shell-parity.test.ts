@@ -127,8 +127,8 @@ test("SHELL-PARITY-02: Both main.tsx and spatial-world.tsx use UnifiedTopbar and
 
   assert.equal(dockConfig.SHELL_DOCK_ICON_SIZE, 20);
   assert.equal(dockConfig.SHELL_POPOVER_ICON_SIZE, 20);
-  assert.equal(dockConfig.SHELL_PRIMARY_DOCK_ITEMS.length, 5);
-  assert.equal(dockConfig.SHELL_SECONDARY_DOCK_ITEMS.length, 4);
+  assert.equal(dockConfig.SHELL_PRIMARY_DOCK_ITEMS.length, 4);
+  assert.equal(dockConfig.SHELL_SECONDARY_DOCK_ITEMS.length, 7);
   assert.ok(dockConfig.SHELL_MENU_ICON);
 
   const mainTsx = fs.readFileSync(path.join(WEB_SRC, "main.tsx"), "utf8");
@@ -187,7 +187,7 @@ test("SHELL-PARITY-02: Both main.tsx and spatial-world.tsx use UnifiedTopbar and
 
   for (const dockHtml of [spatialDockHtml, spatialCoursesDockHtml]) {
     const pillSection = dockHtml.slice(dockHtml.indexOf('data-testid="spatial-control-pill"'));
-    assert.equal((pillSection.match(/class="spatial-dock-tab/g) ?? []).length, 5);
+    assert.equal((pillSection.match(/class="spatial-dock-tab/g) ?? []).length, 4);
     assert.ok(pillSection.includes("spatial-dock-divider"));
     assert.ok(pillSection.includes("celestial-moon-button"));
     assert.ok(pillSection.includes('aria-current="page"'));

@@ -112,6 +112,11 @@ const DailyStudyPlan = lazy(() =>
     ([, m]) => ({ default: m.DailyStudyPlan }),
   ),
 );
+const GrammarHub = lazy(() =>
+  Promise.all([import("./learning-tools.css"), import("./grammar-hub.js")]).then(
+    ([, m]) => ({ default: m.GrammarHub }),
+  ),
+);
 import { ThemePicker } from "./theme-picker.js";
 import { PresentationPicker } from "./presentation-picker.js";
 import {
@@ -348,6 +353,8 @@ const PawPrintIcon: AppIconName = "paw-print";
 const navigation: [string, CopyKey, AppIconName][] = [
   ["home", "home", "home"],
   ["courses", "courses", "book-open"],
+  ["grammar", "reading", "layers"],
+  ["srs", "review", "cards"],
   ["pet", "pet", PawPrintIcon],
   ["practice", "practice", "users"],
   ["workshop", "games", "pencil"],
@@ -356,7 +363,7 @@ const navigation: [string, CopyKey, AppIconName][] = [
   ["rankings", "ranking", "trophy"],
   ["settings", "settings", "settings"],
 ];
-export const CINEMATIC_TOPBAR_ROUTES = new Set(["home", "courses", "pet", "library", "rankings"]);
+export const CINEMATIC_TOPBAR_ROUTES = new Set(["home", "courses", "grammar", "pet", "library", "rankings"]);
 
 const LANGUAGE_NAMES: Record<string, string> = {
   en: "English",
@@ -2092,6 +2099,8 @@ function App() {
       ) : (
         <Catalog key="guest" />
       );
+    } else if (page === "grammar") {
+      content = <GrammarHub key={`guest:${routeId ?? "index"}`} id={routeId} />;
     } else if (page === "lesson") {
       content = routeId ? (
         <LessonPage key={`guest:${path}`} lessonId={routeId} />
@@ -2137,6 +2146,9 @@ function App() {
       ) : (
         <Catalog key={user.id} />
       );
+      break;
+    case "grammar":
+      content = <GrammarHub key={`${user.id}:${routeId ?? "index"}`} id={routeId} />;
       break;
     case "pet":
       content = <PetCompanionPage key={user.id} />;
@@ -2253,7 +2265,19 @@ function App() {
                 onClick={() => go(route)}
               >
                 <AppIcon name={iconName} size={20} strokeWidth={2} aria-hidden="true" />
-                {t(label)}
+                {route === "grammar"
+                  ? locale === "vi"
+                    ? "Ngữ pháp"
+                    : locale === "zh"
+                      ? "语法"
+                      : "Grammar"
+                  : route === "srs"
+                    ? locale === "vi"
+                      ? "Ôn tập"
+                      : locale === "zh"
+                        ? "复习"
+                        : "Review"
+                    : t(label)}
               </button>
             ))}
             {beginnerDisclosureActive && (

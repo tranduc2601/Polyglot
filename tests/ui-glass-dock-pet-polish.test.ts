@@ -12,13 +12,13 @@ import { createPetMotionController } from "../apps/web/src/pet-3d-motion.js";
 
 const WEB_SRC = join(process.cwd(), "apps", "web", "src");
 
-test("UX5-01: FloatingGlassDock renders pill navigation, 5 core tabs, More popover trigger, and lookup integration", async () => {
+test("UX5-01: FloatingGlassDock renders pill navigation, 4 core tabs, Practice More popover trigger, and lookup integration", async () => {
   const { FloatingGlassDock } = (await import(
     new URL("../apps/web/src/floating-dock.tsx", import.meta.url).href
   )) as { FloatingGlassDock: React.ComponentType<any> };
   const html = renderToStaticMarkup(
     React.createElement(FloatingGlassDock, {
-      page: "pet",
+      page: "home",
       go: () => {},
       user: {
         id: "user-1",
@@ -213,7 +213,7 @@ test("UX5-08: Earth 3D background has zero blocking pseudo-veil and vivid sunlit
   assert.ok(earthSrc.includes("0xfff9f0"));
 });
 
-test("UX5-09: SpatialDock renders 5-tab + Menu Floating Tab Bar consistently on #home and sub-routes", async () => {
+test("UX5-09: SpatialDock renders 4-tab + Practice More Floating Tab Bar consistently on #home and sub-routes", async () => {
   const { SpatialDock } = (await import(
     new URL("../apps/web/src/spatial-dock.tsx", import.meta.url).href
   )) as { SpatialDock: React.ComponentType<any> };
@@ -227,7 +227,7 @@ test("UX5-09: SpatialDock renders 5-tab + Menu Floating Tab Bar consistently on 
     }),
   );
 
-  for (const label of ["Overview", "Courses", "Companion", "Workshop", "Library", "Menu"]) {
+  for (const label of ["Overview", "Courses", "Grammar", "Review", "Practice More"]) {
     assert.ok(homeHtml.includes(label), `Missing SpatialDock tab label: ${label}`);
   }
   assert.ok(homeHtml.includes("spatial-dock-divider"));
@@ -246,7 +246,7 @@ test("UX5-09: SpatialDock renders 5-tab + Menu Floating Tab Bar consistently on 
   assert.ok(subHtml.includes("is-subroute"));
   assert.ok(subHtml.includes('data-testid="spatial-control-pill"'));
   const subPill = subHtml.slice(subHtml.indexOf('data-testid="spatial-control-pill"'));
-  for (const label of ["Overview", "Courses", "Companion", "Workshop", "Library", "Menu"]) {
+  for (const label of ["Overview", "Courses", "Grammar", "Review", "Practice More"]) {
     assert.ok(subPill.includes(label), `Missing sub-route SpatialDock tab label: ${label}`);
   }
   assert.ok(subPill.includes("spatial-dock-divider"));

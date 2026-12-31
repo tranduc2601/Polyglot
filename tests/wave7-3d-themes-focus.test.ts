@@ -39,13 +39,17 @@ function makeContext(overrides: Partial<AppContextValue> = {}): AppContextValue 
 
 test("WAVE7-01: Cinematic 3D topbar limits quick routes to 5, preserves spatial portal, and includes Pet route in SpatialDock", () => {
   const mainTsx = readSrc("main.tsx");
-  assert.match(mainTsx, /CINEMATIC_TOPBAR_ROUTES\s*=\s*new Set\(\[\s*"home",\s*"courses",\s*"pet",\s*"library",\s*"rankings",?\s*\]\)/s);
+  assert.match(mainTsx, /CINEMATIC_TOPBAR_ROUTES\s*=\s*new Set\(\[\s*"home",\s*"courses",\s*"grammar",\s*"pet",\s*"library",\s*"rankings",?\s*\]\)/s);
   assert.match(mainTsx, /case\s+"pet":\s*content\s*=\s*<PetCompanionPage\s+key=\{user\.id\}\s*\/>/s);
   assert.match(mainTsx, /PawPrint/);
   assert.match(mainTsx, /spatial-portal-btn|SpatialPortalButton/);
 
   const dockTsx = readSrc("spatial-dock.tsx");
-  assert.match(dockTsx, /\["pet",\s*"pet",\s*PawPrint\]/);
+  const dockConfig = readSrc("shell/dock-config.ts");
+  assert.match(dockConfig, /SHELL_SECONDARY_DOCK_ITEMS[^;]*\["pet",\s*"pet",\s*PawPrintIcon\]/s);
+  assert.match(dockTsx, /from\s+"\.\/shell\/dock-config\.js"/);
+  assert.match(dockTsx, /SHELL_POPOVER_SECONDARY_ITEMS/);
+  assert.match(dockTsx, /route\s*===\s*"pet"\s*\?\s*PawPrint\s*:\s*Icon/);
   assert.match(dockTsx, /spatial-control-pill/);
 });
 
