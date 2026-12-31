@@ -31,8 +31,72 @@ const SECRET_RULES = [
 ];
 
 const TEXT_SCAN_EXT_RE = /\.(ts|tsx|mts|js|mjs|cjs|json|ya?ml|conf|sh|md)$/i;
+const AMBER_SCAN_EXT_RE = /\.(ts|tsx|js|jsx|css|svg|html)$/i;
+const BANNED_AMBER_HEX_RE = /#(?:F59E0B|D97706|B45309|FBBF24|FCD34D|FDE68A|FFFBEB)\b/gi;
+const LEGACY_AMBER_HEX_ALLOWLIST = new Map([
+  ["apps/web/src/app-icons.tsx", 1],
+  ["apps/web/src/living-flame-effect.tsx", 1],
+]);
 const LARGE_SOURCE_ALLOWLIST = new Set(["apps/learning/content.ts"]);
 const MAX_SOURCE_BYTES = 6 * 1024 * 1024;
+
+export function scanBannedAmberHex(source, relPath) {
+  const normalized = relPath.replaceAll("\\", "/");
+  const inScope =
+    normalized.startsWith("apps/web/src/") ||
+    normalized.startsWith("apps/web/public/images/");
+  if (!inScope) return [];
+  if (
+    normalized.startsWith("apps/web/src/tests/") ||
+    /\.(?:test|spec)\.[mc]?[jt]sx?$/i.test(normalized)
+  ) {
+    return [];
+  }
+  const matches = source.match(BANNED_AMBER_HEX_RE) ?? [];
+  const allowed = LEGACY_AMBER_HEX_ALLOWLIST.get(normalized) ?? 0;
+  if (matches.length <= allowed) return [];
+  return [`BANNED_AMBER_HEX: ${normalized} (${matches.join(", ")})`];
+}
+
+export function checkBackdropFilterPrefixOrder(cssText, relPath) {
+  const normalized = relPath.replaceAll("\\", "/");
+  const cleaned = cssText.replace(/\/\*[\s\S]*?\*\//g, (m) =>
+    m.replace(/[^\r\n]/g, " "),
+  );
+  const errors = [];
+  const tokens = cleaned.split(/([{};])/);
+  let lineNum = 1;
+  let prevProp = "";
+  for (const token of tokens) {
+    if (token === "{" || token === "}") {
+      prevProp = "";
+      continue;
+    }
+    if (token === ";") {
+      continue;
+    }
+    const leadingMatch = token.match(/^[\s\r\n]*/);
+    const leadingLines = leadingMatch
+      ? (leadingMatch[0].match(/\n/g) ?? []).length
+      : 0;
+    const declLine = lineNum + leadingLines;
+    const trimmed = token.trim();
+    const propMatch = trimmed.match(/^([a-zA-Z-]+)\s*:/);
+    if (propMatch) {
+      const prop = propMatch[1].toLowerCase();
+      if (prop === "backdrop-filter" && prevProp !== "-webkit-backdrop-filter") {
+        errors.push(
+          `CSS_BACKDROP_FILTER_ORDER: ${normalized}:${declLine} (require -webkit-backdrop-filter immediately before backdrop-filter)`,
+        );
+      }
+      prevProp = prop;
+    } else if (trimmed.length > 0) {
+      prevProp = "";
+    }
+    lineNum += (token.match(/\n/g) ?? []).length;
+  }
+  return errors;
+}
 
 function listTrackedFiles(root) {
   const raw = execFileSync("git", ["ls-files", "-z"], {
@@ -89,8 +153,22 @@ export async function runCiGuardrails(repoRoot = ".") {
       errors.push(`OVERSIZED_SOURCE_FILE: ${rel} (${(size / (1024 * 1024)).toFixed(2)} MiB > 6 MiB)`);
     }
 
-    if (!TEXT_SCAN_EXT_RE.test(rel) || size > MAX_SOURCE_BYTES) continue;
+    const needsAmberOrCssScan =
+      (rel.startsWith("apps/web/src/") || rel.startsWith("apps/web/public/images/")) &&
+      AMBER_SCAN_EXT_RE.test(rel) &&
+      size <= MAX_SOURCE_BYTES;
+    const needsTextScan = TEXT_SCAN_EXT_RE.test(rel) && size <= MAX_SOURCE_BYTES;
+    if (!needsTextScan && !needsAmberOrCssScan) continue;
     const text = readFileSync(abs, "utf8");
+
+    if (needsAmberOrCssScan) {
+      errors.push(...scanBannedAmberHex(text, rel));
+      if (rel.startsWith("apps/web/src/") && rel.endsWith(".css")) {
+        errors.push(...checkBackdropFilterPrefixOrder(text, rel));
+      }
+    }
+
+    if (!needsTextScan) continue;
     scannedSources += 1;
 
     // 3. Secret scan (skip fixtures and self)

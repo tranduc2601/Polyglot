@@ -20,6 +20,7 @@
     "docs:check": "node scripts/docs-check.mjs",
     "docs:schema:check": "tsx scripts/introspect-schema.ts --check",
     "guardrails": "node scripts/ci-guardrails.mjs",
+    "lint:arch": "deslop-please --lang ts --ignore wide-directory,long-file --allow .deslop-please.allow",
     "verify": "npm run guardrails && npm run docs:check && npm run audit:security && npm run typecheck && npm run build:server && npm run build",
     "prepare:strokes": "node scripts/prepare-strokes.mjs",
     "assets:sync": "node scripts/sync-assets.mjs",
