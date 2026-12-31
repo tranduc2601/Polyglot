@@ -3820,13 +3820,11 @@ progress.polyglot-boot-progress::-webkit-progress-bar {
 progress.polyglot-boot-progress::-webkit-progress-value {
   background: linear-gradient(90deg, var(--accent), var(--focus, var(--accent)));
   border-radius: 9999px;
-  transition: inline-size 180ms ease-out;
 }
 
 progress.polyglot-boot-progress::-moz-progress-bar {
   background: linear-gradient(90deg, var(--accent), var(--focus, var(--accent)));
   border-radius: 9999px;
-  transition: inline-size 180ms ease-out;
 }
 
 .polyglot-boot-phase {

@@ -141,8 +141,8 @@ html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-lay
   background: rgba(8, 13, 25, 0.44) !important;
   background-color: rgba(8, 13, 25, 0.44) !important;
   background-blend-mode: luminosity !important;
-  -webkit-backdrop-filter: blur(42px) saturate(165%) !important;
-  backdrop-filter: blur(42px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(145%) !important;
+  backdrop-filter: blur(16px) saturate(145%) !important;
   border: 0 !important;
   box-shadow: 0 22px 48px rgba(2, 6, 23, 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.16) !important;
   box-sizing: border-box !important;
@@ -166,8 +166,8 @@ html:root:root:root:root:root[data-presentation-mode="cinematic"][data-theme="li
   background: rgba(255, 255, 255, 0.74) !important;
   background-color: rgba(255, 255, 255, 0.74) !important;
   background-blend-mode: luminosity !important;
-  -webkit-backdrop-filter: blur(44px) saturate(175%) !important;
-  backdrop-filter: blur(44px) saturate(175%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
+  backdrop-filter: blur(16px) saturate(150%) !important;
   border: 0 !important;
   box-shadow: 0 18px 42px rgba(15, 23, 42, 0.11), inset 0 1px 1px rgba(255, 255, 255, 0.90) !important;
 }

@@ -1,20 +1,27 @@
 # Polyglot
 
-> Polyglot is a multilingual language-learning platform for English (CEFR A0–C2), Mandarin Chinese (HSK 0–9), and trilingual Vietnamese contrastive study, combining 6,103 Opus audio clips, stroke-by-stroke Hanzi handwriting, FSRS spaced repetition, phonetics visualizers, mock exams, and Elo-ranked practice.
+> Polyglot is a multilingual language-learning platform for English (CEFR A0–C2), Mandarin Chinese (HSK 0–9), and trilingual Vietnamese contrastive study, combining 6,103 Opus audio clips, 72 structured grammar points (36 EN A0–B2 + 36 ZH HSK 1–6), stroke-by-stroke Hanzi handwriting, FSRS-5 spaced repetition, phonetics visualizers, mock exams, and Elo-ranked practice.
 
 ## Core Modules
 - [Overview & 3D Earth Workspace](https://polyglot.study/): Dual Simple (2D) and Cinematic 3D presentation modes with Light/Dark/System themes.
 - [Courses & Placement](https://polyglot.study/#courses): Diagnostic reading/typing/listening/speaking placement and progressive CEFR/HSK lessons.
+- [Grammar Hub](https://polyglot.study/#grammar): 72 structured grammar modules across English CEFR A0–B2 and Mandarin HSK 1–6 with formulas, Wrong vs Right, and quick checks.
 - [Writing Studio & Game Arena](https://polyglot.study/#workshop): Hanzi stroke-order engine, system IME Chinese typing, trilingual contrastive studio, and 4-mode adaptive vocabulary arena.
 - [Smart Topic Vault](https://polyglot.study/#library): Domain-indexed multilingual dossiers across technology, business, science, idioms, and standardized exams.
 - [Mock Exams & Mistake Clinic](https://polyglot.study/#mock-exams): Timed standardized practice exams with structured error remediation.
 - [1:1 Practice & Elo Rankings](https://polyglot.study/#rankings): Skill-based Elo matchmaking (`Iron` through `Grandmaster`) with opt-in anonymous/named public standings.
 
-## Study Guides (Semantic SSR HTML)
-- [English CEFR A0–C2 Guide](https://polyglot.study/guides/english-cefr): Structured English curriculum, IPA phonetics, Opus listening/shadowing, and IELTS/VSTEP/Cambridge mock exam alignment.
-- [Mandarin Chinese HSK 0–9 Guide](https://polyglot.study/guides/chinese-hsk): Tonal foundations, Pinyin, Sino-Vietnamese cognates, and HSK 0–9 milestone progression.
-- [Hanzi Writing & IME Guide](https://polyglot.study/guides/hanzi-writing): Stroke-by-stroke SVG canvas handwriting separated from Pinyin system IME typing drills.
-- [Learning Methodology & FSRS Guide](https://polyglot.study/guides/methodology): Trilingual architecture, FSRS spaced repetition, 6,103 Opus audio corpus, and Mistake Clinic workflow.
+## Study & Reference Hub (10 SSR HTML Pages + Markdown Twins)
+- [About Polyglot](https://polyglot.study/about) ([Markdown](https://polyglot.study/about.md)): Platform mission, curriculum author, and open architecture overview.
+- [English CEFR A0–C2 Guide](https://polyglot.study/guides/english-cefr) ([Markdown](https://polyglot.study/guides/english-cefr.md)): Structured English curriculum, IPA phonetics, Opus listening/shadowing, and IELTS/VSTEP/Cambridge mock exam alignment.
+- [Mandarin Chinese HSK 0–9 Guide](https://polyglot.study/guides/chinese-hsk) ([Markdown](https://polyglot.study/guides/chinese-hsk.md)): Tonal foundations, Pinyin, Sino-Vietnamese cognates, and HSK 0–9 milestone progression.
+- [Hanzi Writing & IME Guide](https://polyglot.study/guides/hanzi-writing) ([Markdown](https://polyglot.study/guides/hanzi-writing.md)): Stroke-by-stroke SVG canvas handwriting separated from Pinyin system IME typing drills.
+- [Learning Methodology & FSRS-5 Guide](https://polyglot.study/guides/methodology) ([Markdown](https://polyglot.study/guides/methodology.md)): Trilingual architecture, FSRS-5 spaced repetition, 6,103 Opus audio corpus, and Mistake Clinic workflow.
+- [36 English Grammar Structures (A0–B2)](https://polyglot.study/guides/grammar-english) ([Markdown](https://polyglot.study/guides/grammar-english.md)): Complete catalog of 36 EN A0–B2 grammar modules with formulas and drills.
+- [36 Mandarin Chinese Grammar Structures (HSK 1–6)](https://polyglot.study/guides/grammar-chinese) ([Markdown](https://polyglot.study/guides/grammar-chinese.md)): Complete catalog of 36 ZH HSK 1–6 grammar modules with Pinyin and formulas.
+- [Learn English from Zero (A0–B1)](https://polyglot.study/guides/english-from-zero) ([Markdown](https://polyglot.study/guides/english-from-zero.md)): Practical beginner roadmap with 15-minute daily FSRS-5 habits.
+- [Learn Chinese from Zero (HSK 0–3)](https://polyglot.study/guides/chinese-from-zero) ([Markdown](https://polyglot.study/guides/chinese-from-zero.md)): Step-by-step Mandarin starter roadmap from tones and Pinyin to HSK 3.
+- [IELTS, VSTEP, Cambridge & HSK Exam Roadmap](https://polyglot.study/guides/ielts-hsk-roadmap) ([Markdown](https://polyglot.study/guides/ielts-hsk-roadmap.md)): 6-week timed mock exam and Mistake Clinic sprint plan.
 
 ## Legal & Policies
 - [Privacy Policy](/#legal/privacy): Data collection boundaries, session cookies, and learner privacy controls.
@@ -23,7 +30,7 @@
 - [Third-Party Credits & Licenses](/#legal/credits): Self-hosted SIL OFL 1.1 fonts (`Be Vietnam Pro`, `Lora`) and open-source attributions.
 
 ## API & Agent Boundaries
-- Public read-only catalog and help endpoints: `/api/v1/courses`, `/api/v1/lessons/search`, `/api/v1/tutor/product-help`.
+- Public read-only catalog and help endpoints: `/api/v1/courses`, `/api/v1/grammar`, `/api/v1/lessons/search`, `/api/v1/tutor/product-help`.
 - Authenticated and private endpoints are excluded from automated crawling via `robots.txt` (`Disallow: /api/`, `Disallow: /admin`), including `/api/v1/me`, `/api/v1/vault/`, `/api/v1/mock-attempts/`, and `/api/v1/admin/`.
 
 ## Detailed Reference

@@ -48,7 +48,7 @@ export function createSceneLoop(
   let lastTime: number | null = null;
   let staticMode = Boolean(options.static);
   let paused = Boolean(options.paused);
-  let minFrameMs = options.maxFps && options.maxFps > 0 ? 1000 / options.maxFps : 0;
+  let minFrameMs = options.maxFps && options.maxFps > 0 && options.maxFps < 60 ? 1000 / options.maxFps : 0;
   const isReduced = () => {
     const pref = readMotion3dPreference();
     if (pref === "on") return false;
@@ -84,7 +84,7 @@ export function createSceneLoop(
       if (disposed || paused || document.hidden || !visible) return;
       if (minFrameMs > 0 && lastTime !== null) {
         const remaining = minFrameMs - (time - lastTime);
-        if (remaining > 1) {
+        if (remaining > 4) {
           if (!isReduced() && !staticMode && !paused) scheduleNext(remaining);
           return;
         }
@@ -133,7 +133,7 @@ export function createSceneLoop(
       refresh();
     },
     setMaxFps(next?: number) {
-      const nextMinMs = next && next > 0 ? 1000 / next : 0;
+      const nextMinMs = next && next > 0 && next < 60 ? 1000 / next : 0;
       if (Math.abs(minFrameMs - nextMinMs) < 0.01) return;
       minFrameMs = nextMinMs;
       refresh();
