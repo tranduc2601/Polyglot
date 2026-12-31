@@ -40,7 +40,7 @@
   "dependencies": {
     "@electric-sql/pglite": "0.5.8",
     "@phosphor-icons/react": "2.1.10",
-    "fastify": "5.12.9",
+    "fastify": "5.12.10",
     "hanzi-writer": "3.7.3",
     "pg": "8.23.1",
     "react": "19.3.1",
