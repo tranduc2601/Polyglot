@@ -75,8 +75,9 @@ test("Wave 4 Gamification, Daily Arena Seed & Export formatting", () => {
   assert.ok(badges.every((b) => b.unlocked));
 
   const seed = dailyChallengeDateSeed(new Date("2026-12-16T08:00:00Z"));
-  const deckA = selectArenaDeck(starterArenaWords("vi", "en"), {}, 4, [], Date.now(), seed);
-  const deckB = selectArenaDeck(starterArenaWords("vi", "en"), {}, 4, [], Date.now(), seed);
+  const fixedNowMs = Date.UTC(2026, 11, 16, 8, 0, 0);
+  const deckA = selectArenaDeck(starterArenaWords("vi", "en"), {}, 4, [], fixedNowMs, seed);
+  const deckB = selectArenaDeck(starterArenaWords("vi", "en"), {}, 4, [], fixedNowMs, seed);
   assert.deepEqual(deckA.map((w) => w.term), deckB.map((w) => w.term));
 
   const tsv = formatSrsAsAnkiTsv([

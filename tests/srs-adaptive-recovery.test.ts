@@ -75,8 +75,13 @@ test("SRS deck activates Anti-Avalanche Recovery Mode for 60 overdue cards and l
     const wideItems = wideDeckRes.json().data.items as typeof baseItems;
     assert.ok(wideItems.length >= 60, `Need >= 60 candidate cards, got ${wideItems.length}`);
 
-    const fiveDaysAgo = new Date(Date.now() - 5 * 86_400_000).toISOString();
-    const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+    const timeRow = (
+      await db.query<{ five_days_ago: Date; ten_days_ago: Date }>(
+        "SELECT now() - interval '5 days' AS five_days_ago, now() - interval '10 days' AS ten_days_ago",
+      )
+    ).rows[0]!;
+    const fiveDaysAgo = timeRow.five_days_ago.toISOString();
+    const tenDaysAgo = timeRow.ten_days_ago.toISOString();
     for (let i = 0; i < 60; i++) {
       const c = wideItems[i]!;
       const cardJson = {

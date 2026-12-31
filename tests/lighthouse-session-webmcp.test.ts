@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -191,7 +192,7 @@ test("LH-SESSION-01: GET /api/v1/session returns 200 without console 401 while G
     });
     assert.equal(staleMe.status, 401);
 
-    const email = `lh-session-${Date.now()}@example.com`;
+    const email = `lh-session-${randomUUID()}@example.com`;
     const registerRes = await fetch(`${server.url}/api/v1/auth/register`, {
       method: "POST",
       headers: {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { advisoryLock, runRead, type Database } from "../../packages/runtime/database.js";
+import { advisoryLock, hasMigration, runRead, type Database } from "../../packages/runtime/database.js";
 import { withTransaction } from "../../packages/runtime/concurrency.js";
 import { AppError, hashJson } from "../../packages/runtime/security.js";
 import { objectSchema, principalOf, stringSchema } from "../../packages/runtime/http.js";
@@ -30,7 +30,38 @@ import {
 } from "./user-docs-generator.js";
 
 const HEADER_CTRL_RE = /[\u0000-\u001f\u007f]+/g;
+const USER_DOC_MAX_ATTEMPTS_PER_DOC = 100;
 const rawUploads = new WeakMap<FastifyRequest, Buffer>();
+
+async function recordBoundedAttempt(
+  db: Database,
+  attemptId: string,
+  docId: string,
+  userId: string,
+  kind: UserDocAttemptKind,
+  score: number,
+  submission: unknown,
+  feedback: unknown,
+): Promise<void> {
+  await withTransaction(db, async (tx) => {
+    await tx.query(
+      `INSERT INTO user_study_doc_attempts(id, doc_id, user_id, kind, score, submission, feedback)
+       VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb)`,
+      [attemptId, docId, userId, kind, score, JSON.stringify(submission), JSON.stringify(feedback)],
+    );
+    await tx.query(
+      `DELETE FROM user_study_doc_attempts
+       WHERE doc_id=$1 AND user_id=$2
+         AND id NOT IN (
+           SELECT id FROM user_study_doc_attempts
+           WHERE doc_id=$1 AND user_id=$2
+           ORDER BY created_at DESC, id DESC
+           LIMIT $3
+         )`,
+      [docId, userId, USER_DOC_MAX_ATTEMPTS_PER_DOC],
+    );
+  });
+}
 
 function safeHeaderString(raw: string | string[] | undefined, maxLen: number): string {
   const first = Array.isArray(raw) ? raw[0] : raw;
@@ -380,17 +411,15 @@ export async function registerUserDocsRoutes(
       }
       const graded = gradeQuizSubmission(docRow.quiz_questions, sanitizedAnswers);
       const attemptId = randomUUID();
-      await db.query(
-        `INSERT INTO user_study_doc_attempts(id, doc_id, user_id, kind, score, submission, feedback)
-         VALUES($1,$2,$3,'quiz',$4,$5::jsonb,$6::jsonb)`,
-        [
-          attemptId,
-          docRow.id,
-          principal.userId,
-          graded.score,
-          JSON.stringify({ answers: sanitizedAnswers }),
-          JSON.stringify({ correct: graded.correct, total: graded.total }),
-        ],
+      await recordBoundedAttempt(
+        db,
+        attemptId,
+        docRow.id,
+        principal.userId,
+        "quiz",
+        graded.score,
+        { answers: sanitizedAnswers },
+        { correct: graded.correct, total: graded.total },
       );
       return { data: { attemptId, ...graded } };
     },
@@ -426,18 +455,15 @@ export async function registerUserDocsRoutes(
       if (!docRow) throw new AppError(404, "USER_DOC_NOT_FOUND", "Study document not found.");
       const graded = gradeWritingSubmission(docRow.writing_pack, docRow.language, request.body);
       const attemptId = randomUUID();
-      await db.query(
-        `INSERT INTO user_study_doc_attempts(id, doc_id, user_id, kind, score, submission, feedback)
-         VALUES($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb)`,
-        [
-          attemptId,
-          docRow.id,
-          principal.userId,
-          request.body.kind,
-          graded.score,
-          JSON.stringify({ promptId: request.body.promptId ?? null, length: request.body.text.length }),
-          JSON.stringify(graded),
-        ],
+      await recordBoundedAttempt(
+        db,
+        attemptId,
+        docRow.id,
+        principal.userId,
+        request.body.kind,
+        graded.score,
+        { promptId: request.body.promptId ?? null, length: request.body.text.length },
+        graded,
       );
       return { data: { attemptId, kind: request.body.kind, ...graded } };
     },
@@ -537,13 +563,21 @@ export async function registerUserDocsRoutes(
     },
     async (request) => {
       const principal = principalOf(request, secret);
-      const deleted = await db.query<{ id: string }>(
-        "DELETE FROM user_study_documents WHERE id=$1 AND user_id=$2 RETURNING id",
-        [request.params.id, principal.userId],
-      );
-      if (deleted.rows.length === 0) {
-        throw new AppError(404, "USER_DOC_NOT_FOUND", "Study document not found.");
-      }
+      await withTransaction(db, async (tx) => {
+        const deleted = await tx.query<{ id: string }>(
+          "DELETE FROM user_study_documents WHERE id=$1 AND user_id=$2 RETURNING id",
+          [request.params.id, principal.userId],
+        );
+        if (deleted.rows.length === 0) {
+          throw new AppError(404, "USER_DOC_NOT_FOUND", "Study document not found.");
+        }
+        if (await hasMigration(tx, "learning-srs-001")) {
+          await tx.query(
+            "DELETE FROM learning_srs_cards WHERE user_id=$1 AND course_id='user-doc' AND lesson_id=$2",
+            [principal.userId, request.params.id],
+          );
+        }
+      });
       return { data: { deleted: true, id: request.params.id } };
     },
   );

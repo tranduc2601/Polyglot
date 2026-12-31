@@ -266,18 +266,21 @@ test("PET-LOCK-02: multi-pet roster bonus, 40% feeding spillover in 1 batched UP
     assert.equal(claimSprint.statusCode, 200);
     assert.equal(claimSprint.json().data.inventory.ink_biscuit, 2);
 
-    const fiveDaysAgo = new Date(Date.now() - 120 * 3_600_000).toISOString();
     await db.query(
       `UPDATE learner_pet_collection
-       SET hunger = 10, affinity = 55, vitals_at = $2, last_active_at = $2
+       SET hunger = 10, affinity = 55,
+           vitals_at = now() - interval '120 hours',
+           last_active_at = now() - interval '120 hours'
        WHERE user_id = $1 AND is_active = TRUE`,
-      [userId, fiveDaysAgo],
+      [userId],
     );
     await db.query(
       `UPDATE learner_pet_collection
-       SET hunger = 70, affinity = 70, vitals_at = $2, last_active_at = $2
+       SET hunger = 70, affinity = 70,
+           vitals_at = now() - interval '120 hours',
+           last_active_at = now() - interval '120 hours'
        WHERE user_id = $1 AND is_active = FALSE`,
-      [userId, fiveDaysAgo],
+      [userId],
     );
 
     const lockedSnap = await app.inject({ method: "GET", url: "/v1/pet", headers });
@@ -298,21 +301,33 @@ test("PET-LOCK-02: multi-pet roster bonus, 40% feeding spillover in 1 batched UP
     assert.equal(blockedFeed.statusCode, 423);
     assert.equal(blockedFeed.json().error.code, "PET_LOCKED");
 
-    const pastLockedAt = new Date(Date.now() - 48 * 3_600_000).toISOString();
-    const pastLockedUntil = new Date(Date.now() - 24 * 3_600_000).toISOString();
+    const clockRow = (
+      await db.query<{
+        now: Date;
+        today: string;
+        yesterday: string;
+        past_locked_at: Date;
+        past_locked_until: Date;
+      }>(
+        `SELECT now() AS now,
+                to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS today,
+                to_char((now() - interval '1 day') AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS yesterday,
+                now() - interval '48 hours' AS past_locked_at,
+                now() - interval '24 hours' AS past_locked_until`,
+      )
+    ).rows[0]!;
     await db.query(
       `UPDATE learner_pet_collection
        SET locked_at = $2, locked_until = $3, recovery_streak_days = 2, last_recovery_day = $4
        WHERE user_id = $1 AND is_active = TRUE`,
       [
         userId,
-        pastLockedAt,
-        pastLockedUntil,
-        new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+        clockRow.past_locked_at.toISOString(),
+        clockRow.past_locked_until.toISOString(),
+        clockRow.yesterday,
       ],
     );
-    const todayStr = new Date().toISOString().slice(0, 10);
-    await db.transaction((tx) => recordPetRecoveryStudyDay(tx, userId, todayStr, new Date()));
+    await db.transaction((tx) => recordPetRecoveryStudyDay(tx, userId, clockRow.today, clockRow.now));
 
     const unlockedSnap = await app.inject({ method: "GET", url: "/v1/pet", headers });
     assert.equal(unlockedSnap.statusCode, 200);

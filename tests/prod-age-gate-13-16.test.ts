@@ -305,7 +305,7 @@ test("end-to-end two-tier age gate: <13 blocked at signup, 14yo self-study allow
 });
 
 test("security: communityEligible is HMAC-bound in SessionProof, never leaks dateOfBirth, and preserves legacy undefined compatibility", async () => {
-  const nowMs = Date.now();
+  const nowMs = Date.UTC(2026, 11, 24, 12, 0, 0);
   const nowSec = Math.floor(nowMs / 1000);
   const teenPrincipal = {
     userId: randomUUID(),

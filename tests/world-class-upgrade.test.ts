@@ -97,23 +97,27 @@ test("Wave 3: FairScheduler holds active capacity until settled & releases clean
     releaseHold = r;
   });
 
+  let startedHold!: () => void;
+  const holdStarted = new Promise<void>((r) => {
+    startedHold = r;
+  });
   const p1 = scheduler.run(
     "user-1",
     async () => {
+      startedHold();
       await held;
       return "first";
     },
     { signal: ac.signal },
   );
 
-  await new Promise((r) => setTimeout(r, 10));
+  await holdStarted;
   ac.abort();
   await assert.rejects(p1, { code: "HELP_DEADLINE" });
 
-  // While p1's underlying promise is still in flight, slot stays accounted for
   assert.equal(scheduler.stats().active, 1);
   releaseHold();
-  await new Promise((r) => setTimeout(r, 15));
+  await new Promise((r) => setImmediate(r));
 
   // Once settled, slot & account ownership are cleanly released without double-decrement
   assert.equal(scheduler.stats().active, 0);

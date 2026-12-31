@@ -117,12 +117,13 @@ test("multi-pet adoption supports full 4/4 collection at egg stage, rejects dupl
       headers: lockedHeaders,
       payload: { species: "astra_fox", petName: "Sleepy" },
     });
-    const fiveDaysAgo = new Date(Date.now() - 120 * 3_600_000).toISOString();
     await db.query(
       `UPDATE learner_pet_collection
-       SET hunger = 10, affinity = 40, vitals_at = $2, last_active_at = $2
+       SET hunger = 10, affinity = 40,
+           vitals_at = now() - interval '120 hours',
+           last_active_at = now() - interval '120 hours'
        WHERE user_id = $1 AND is_active = TRUE`,
-      [lockedUser, fiveDaysAgo],
+      [lockedUser],
     );
     const blocked = await app.inject({
       method: "POST",

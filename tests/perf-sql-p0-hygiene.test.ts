@@ -269,12 +269,13 @@ test("perf-sql-p0: multi-pet hydratePetProfiles and recordPetRecoveryStudyDay ba
     assert.equal(adopt3.statusCode, 200);
     assert.equal(adopt3.json().data.pets.length, 3);
 
-    const fiveDaysAgo = new Date(Date.now() - 120 * 3_600_000).toISOString();
     await tracker.origQuery(
       `UPDATE learner_pet_collection
-       SET hunger = 10, affinity = 55, vitals_at = $2, last_active_at = $2
+       SET hunger = 10, affinity = 55,
+           vitals_at = now() - interval '120 hours',
+           last_active_at = now() - interval '120 hours'
        WHERE user_id = $1`,
-      [userId, fiveDaysAgo],
+      [userId],
     );
 
     tracker.reset();
@@ -301,12 +302,29 @@ test("perf-sql-p0: multi-pet hydratePetProfiles and recordPetRecoveryStudyDay ba
       "hydratePetProfiles must run 0 UPDATEs when no pet state changes",
     );
 
-    const now = new Date();
-    const studyDayYmd = now.toISOString().slice(0, 10);
-    const yesterdayYmd = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10);
-    const pastLockedAt = new Date(now.getTime() - 40 * 86_400_000).toISOString();
-    const pastLockedUntil = new Date(now.getTime() - 5 * 86_400_000).toISOString();
-    const futureLockedUntil = new Date(now.getTime() + 5 * 86_400_000).toISOString();
+    const dbTime = (
+      await tracker.origQuery<{
+        now: Date;
+        today: string;
+        yesterday: string;
+        past_locked_at: Date;
+        past_locked_until: Date;
+        future_locked_until: Date;
+      }>(
+        `SELECT now() AS now,
+                to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS today,
+                to_char((now() - interval '1 day') AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS yesterday,
+                now() - interval '40 days' AS past_locked_at,
+                now() - interval '5 days' AS past_locked_until,
+                now() + interval '5 days' AS future_locked_until`,
+      )
+    ).rows[0]!;
+    const now = dbTime.now;
+    const studyDayYmd = dbTime.today;
+    const yesterdayYmd = dbTime.yesterday;
+    const pastLockedAt = dbTime.past_locked_at.toISOString();
+    const pastLockedUntil = dbTime.past_locked_until.toISOString();
+    const futureLockedUntil = dbTime.future_locked_until.toISOString();
 
     await tracker.origQuery(
       `UPDATE learner_pet_collection

@@ -345,9 +345,14 @@ test("Pub/Sub subscribe and unsubscribe delivery via duplicate()", async () => {
   const pub = createRedisClient(`${SCHEME}127.0.0.1:${server.port}`, "pub");
   const sub = pub.duplicate("sub");
   const received: Array<{ channel: string; payload: string }> = [];
+  let onFirstMessage!: () => void;
+  const firstMessageReceived = new Promise<void>((resolve) => {
+    onFirstMessage = resolve;
+  });
   try {
     await sub.subscribe(["pg:rt:ch:room-1"], (channel, payload) => {
       received.push({ channel, payload });
+      onFirstMessage();
     });
 
     const delivered = await pub.cmd<number>(
@@ -357,7 +362,7 @@ test("Pub/Sub subscribe and unsubscribe delivery via duplicate()", async () => {
     );
     assert.equal(delivered, 1);
 
-    await new Promise<void>((resolve) => setTimeout(resolve, 25));
+    await firstMessageReceived;
     assert.equal(received.length, 1);
     assert.equal(received[0]?.channel, "pg:rt:ch:room-1");
     assert.equal(received[0]?.payload, JSON.stringify({ text: "Chào bạn! 你好!" }));
@@ -365,7 +370,8 @@ test("Pub/Sub subscribe and unsubscribe delivery via duplicate()", async () => {
     await sub.unsubscribe(["pg:rt:ch:room-1"]);
     const deliveredAfter = await pub.cmd<number>("PUBLISH", "pg:rt:ch:room-1", "ignored");
     assert.equal(deliveredAfter, 0);
-    await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    assert.equal(await pub.ping(), true);
+    await new Promise<void>((resolve) => setImmediate(resolve));
     assert.equal(received.length, 1);
   } finally {
     await sub.close();

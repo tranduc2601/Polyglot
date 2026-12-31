@@ -426,16 +426,31 @@ test("W2 P0-C: GET /api/v1/status coalesces concurrent requests and caches withi
   let identityReadyHits = 0;
   let learningReadyHits = 0;
 
+  let releaseHealth!: () => void;
+  const healthGate = new Promise<void>((r) => {
+    releaseHealth = r;
+  });
+  let identityEntered!: () => void;
+  const identityWaiting = new Promise<void>((r) => {
+    identityEntered = r;
+  });
+  let learningEntered!: () => void;
+  const learningWaiting = new Promise<void>((r) => {
+    learningEntered = r;
+  });
+
   const identity = Fastify();
   identity.get("/health/ready", async () => {
     identityReadyHits++;
-    await new Promise((r) => setTimeout(r, 40));
+    identityEntered();
+    await healthGate;
     return { status: "ready" };
   });
   const learning = Fastify();
   learning.get("/health/ready", async () => {
     learningReadyHits++;
-    await new Promise((r) => setTimeout(r, 40));
+    learningEntered();
+    await healthGate;
     return { status: "ready" };
   });
 
@@ -449,11 +464,12 @@ test("W2 P0-C: GET /api/v1/status coalesces concurrent requests and caches withi
   });
 
   try {
-    const concurrent = await Promise.all(
-      Array.from({ length: 8 }, () =>
-        gw.inject({ method: "GET", url: "/api/v1/status" }),
-      ),
+    const pending = Array.from({ length: 8 }, () =>
+      gw.inject({ method: "GET", url: "/api/v1/status" }),
     );
+    await Promise.all([identityWaiting, learningWaiting]);
+    releaseHealth();
+    const concurrent = await Promise.all(pending);
     assert.ok(concurrent.every((r) => r.statusCode === 200));
     assert.ok(concurrent.every((r) => r.json().data.healthy === true));
     assert.equal(identityReadyHits, 1);

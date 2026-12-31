@@ -2,7 +2,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { request as httpRequest } from "node:http";
-import { setTimeout as pause } from "node:timers/promises";
 import { createGatewayApp } from "../apps/gateway/app.js";
 import { createService } from "../packages/runtime/http.js";
 import { openDatabase } from "../packages/runtime/database.js";
@@ -19,6 +18,13 @@ test("W2 P2-A: gateway proxies SSE incrementally, propagates disconnect, release
   };
   const roomId = randomUUID();
   let upstreamAborted = 0;
+  const abortWaiters: Array<{ target: number; resolve: () => void }> = [];
+  const waitForAborts = (target: number) =>
+    upstreamAborted >= target
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          abortWaiters.push({ target, resolve });
+        });
   let sseConnections = 0;
   const activeStreams: Array<{ write: (chunk: string) => void; end: () => void }> = [];
 
@@ -59,6 +65,11 @@ test("W2 P2-A: gateway proxies SSE incrementally, propagates disconnect, release
       if (counted) return;
       counted = true;
       upstreamAborted += 1;
+      for (let i = abortWaiters.length - 1; i >= 0; i -= 1) {
+        if (upstreamAborted >= abortWaiters[i]!.target) {
+          abortWaiters.splice(i, 1)[0]!.resolve();
+        }
+      }
       const idx = activeStreams.indexOf(handle);
       if (idx >= 0) activeStreams.splice(idx, 1);
       if (!reply.raw.writableEnded) reply.raw.end();
@@ -84,6 +95,7 @@ test("W2 P2-A: gateway proxies SSE incrementally, propagates disconnect, release
       status: number;
       headers: Record<string, string | string[] | undefined>;
       chunks: string[];
+      waitForText: (needle: string) => Promise<void>;
       abort: () => void;
     }>((resolve, reject) => {
       const req = httpRequest(
@@ -91,16 +103,30 @@ test("W2 P2-A: gateway proxies SSE incrementally, propagates disconnect, release
         { headers: { cookie }, timeout: 3000 },
         (res) => {
           const chunks: string[] = [];
+          const chunkWaiters: Array<{ needle: string; resolve: () => void }> = [];
+          const waitForText = (needle: string) =>
+            chunks.join("").includes(needle)
+              ? Promise.resolve()
+              : new Promise<void>((resText) => {
+                  chunkWaiters.push({ needle, resolve: resText });
+                });
           res.setEncoding("utf8");
           let resolved = false;
           res.on("data", (chunk: string) => {
             chunks.push(chunk);
+            const joined = chunks.join("");
+            for (let i = chunkWaiters.length - 1; i >= 0; i -= 1) {
+              if (joined.includes(chunkWaiters[i]!.needle)) {
+                chunkWaiters.splice(i, 1)[0]!.resolve();
+              }
+            }
             if (!resolved) {
               resolved = true;
               resolve({
                 status: res.statusCode ?? 0,
                 headers: res.headers,
                 chunks,
+                waitForText,
                 abort: () => req.destroy(),
               });
             }
@@ -113,6 +139,7 @@ test("W2 P2-A: gateway proxies SSE incrementally, propagates disconnect, release
                 status: res.statusCode ?? 0,
                 headers: res.headers,
                 chunks,
+                waitForText,
                 abort: () => req.destroy(),
               });
             }
@@ -135,15 +162,11 @@ test("W2 P2-A: gateway proxies SSE incrementally, propagates disconnect, release
 
     assert.equal(activeStreams.length, 1);
     activeStreams[0]!.write("id: 2\nevent: msg\ndata: {\"text\":\"hi\"}\n\n");
-    for (let i = 0; i < 40 && !firstStream.chunks.join("").includes("event: msg"); i += 1) {
-      await pause(20);
-    }
+    await firstStream.waitForText("event: msg");
     assert.match(firstStream.chunks.join(""), /event: msg/);
 
     firstStream.abort();
-    for (let i = 0; i < 40 && upstreamAborted < 1; i += 1) {
-      await pause(25);
-    }
+    await waitForAborts(1);
     assert.equal(upstreamAborted, 1, "Client disconnect must abort upstream SSE request");
 
     for (let cycle = 0; cycle < 6; cycle += 1) {
@@ -173,9 +196,7 @@ test("W2 P2-A: gateway proxies SSE incrementally, propagates disconnect, release
       assert.equal(done, 200);
     }
 
-    for (let i = 0; i < 40 && upstreamAborted < 7; i += 1) {
-      await pause(25);
-    }
+    await waitForAborts(7);
     assert.equal(upstreamAborted, 7);
     assert.equal(sseConnections, 7);
 
