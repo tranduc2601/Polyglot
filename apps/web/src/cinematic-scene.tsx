@@ -90,12 +90,18 @@ export function getCinematicCameraFraming(
 
 let earthInstanceCounter = 0;
 
-function resolveTargetMaxFps(variant: CinematicSceneVariant, isMobile: boolean): number {
+const SCROLL_THROTTLE_IDLE_MS = 150;
+
+function resolveTargetMaxFps(
+  variant: CinematicSceneVariant,
+  isMobile: boolean,
+  isScrolling = false,
+): number {
   const isHeroVariant = variant === "auth" || variant === "spatial-home";
-  if (isHeroVariant) {
-    return isMobile ? 30 : 60;
+  if (!isHeroVariant && isScrolling) {
+    return isMobile ? 24 : 30;
   }
-  return isMobile ? 12 : 20;
+  return 60;
 }
 
 interface CinematicSceneProps {
@@ -138,6 +144,7 @@ export function CinematicScene({
   const earthRef = useRef<ReturnType<typeof createCinematicEarth> | null>(null);
   const loopRef = useRef<ReturnType<typeof createSceneLoop> | null>(null);
   const isMobileRef = useRef(false);
+  const isScrollingRef = useRef(false);
 
   onBeaconHoverRef.current = onBeaconHover;
 
@@ -154,7 +161,9 @@ export function CinematicScene({
     }
     earthRef.current?.setVariant(variant);
     loopRef.current?.setStatic(staticMode);
-    loopRef.current?.setMaxFps(resolveTargetMaxFps(variant, isMobileRef.current));
+    loopRef.current?.setMaxFps(
+      resolveTargetMaxFps(variant, isMobileRef.current, isScrollingRef.current),
+    );
     loopRef.current?.invalidate();
   }, [interactive, staticMode, variant]);
 
@@ -451,7 +460,9 @@ export function CinematicScene({
           camera.updateProjectionMatrix();
           earth.resize(w / h, variantRef.current);
           renderer?.setSize(w, h);
-          loop.setMaxFps(resolveTargetMaxFps(variantRef.current, isMobileRef.current));
+          loop.setMaxFps(
+            resolveTargetMaxFps(variantRef.current, isMobileRef.current, isScrollingRef.current),
+          );
           loop.invalidate();
         }
       });
@@ -528,6 +539,9 @@ export function CinematicScene({
         domElement.dataset.earthAuthMode = earth.getAuthMode();
         domElement.dataset.earthInputFocused = earth.isAuthInputFocused() ? "true" : "false";
         domElement.dataset.earthTiltX = earth.getTiltX().toFixed(4);
+        domElement.dataset.earthTargetFps = String(
+          resolveTargetMaxFps(variantRef.current, isMobileRef.current, isScrollingRef.current),
+        );
 
         renderer?.render(scene, camera);
 
@@ -554,9 +568,33 @@ export function CinematicScene({
       const loop = createSceneLoop(domElement, animate, {
         static: staticModeRef.current,
         paused: document.documentElement.dataset["3dModalOpen"] === "true",
-        maxFps: resolveTargetMaxFps(variantRef.current, isMobile),
+        maxFps: resolveTargetMaxFps(variantRef.current, isMobile, false),
       });
       loopRef.current = loop;
+
+      let scrollRestoreTimer: number | null = null;
+      const syncScrollThrottle = () => {
+        const isHeroVariant =
+          variantRef.current === "auth" || variantRef.current === "spatial-home";
+        if (isHeroVariant) return;
+        if (!isScrollingRef.current) {
+          isScrollingRef.current = true;
+          loop.setMaxFps(resolveTargetMaxFps(variantRef.current, isMobileRef.current, true));
+        }
+        if (scrollRestoreTimer !== null) {
+          window.clearTimeout(scrollRestoreTimer);
+        }
+        scrollRestoreTimer = window.setTimeout(() => {
+          scrollRestoreTimer = null;
+          if (!isScrollingRef.current) return;
+          isScrollingRef.current = false;
+          loop.setMaxFps(resolveTargetMaxFps(variantRef.current, isMobileRef.current, false));
+          loop.invalidate();
+        }, SCROLL_THROTTLE_IDLE_MS);
+      };
+      window.addEventListener("wheel", syncScrollThrottle, { passive: true });
+      window.addEventListener("scroll", syncScrollThrottle, { passive: true });
+      window.addEventListener("touchmove", syncScrollThrottle, { passive: true });
 
       const modalObserver = new MutationObserver(() => {
         loop.setPaused(document.documentElement.dataset["3dModalOpen"] === "true");
@@ -569,6 +607,14 @@ export function CinematicScene({
 
       cleanupScene = () => {
         disposed = true;
+        if (scrollRestoreTimer !== null) {
+          window.clearTimeout(scrollRestoreTimer);
+          scrollRestoreTimer = null;
+        }
+        isScrollingRef.current = false;
+        window.removeEventListener("wheel", syncScrollThrottle);
+        window.removeEventListener("scroll", syncScrollThrottle);
+        window.removeEventListener("touchmove", syncScrollThrottle);
         if (warmupTimer !== null) {
           window.clearTimeout(warmupTimer);
           warmupTimer = null;

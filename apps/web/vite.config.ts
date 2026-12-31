@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { cpSync, createReadStream, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import {
@@ -25,6 +25,44 @@ const AUDIO_MIME: Record<string, string> = {
   ".m4a": "audio/mp4",
   ".json": "application/json; charset=utf-8",
 };
+
+function nonBlockingEntryCss(): Plugin {
+  const asyncCssScript = [
+    "(()=>{",
+    "const a=(e)=>{if(e.media!=='all')e.media='all';};",
+    "document.querySelectorAll('link[data-async-css=\"1\"]').forEach((e)=>{",
+    "if(e.sheet){a(e);}else{e.addEventListener('load',()=>a(e),{once:true});e.addEventListener('error',()=>a(e),{once:true});}",
+    "});",
+    "})();",
+  ].join("");
+  return {
+    name: "polyglot-non-blocking-entry-css",
+    apply: "build",
+    transformIndexHtml(html) {
+      let transformed = false;
+      const updated = html.replace(
+        /<link\s+rel="stylesheet"\s+crossorigin\s+href="(\/assets\/index-[^"]+\.css)">/g,
+        (_match, href: string) => {
+          transformed = true;
+          return [
+            `<link rel="stylesheet" media="print" data-async-css="1" crossorigin href="${href}">`,
+            `<noscript><link rel="stylesheet" crossorigin href="${href}"></noscript>`,
+          ].join("\n    ");
+        },
+      );
+      if (!transformed) return updated;
+      return updated.replace(
+        "</head>",
+        `    <script defer src="/assets/async-css.js"></script>\n  </head>`,
+      );
+    },
+    closeBundle() {
+      const assetsDir = join(DIST_WEB_ROOT, "assets");
+      if (!existsSync(assetsDir)) return;
+      writeFileSync(join(assetsDir, "async-css.js"), asyncCssScript, "utf8");
+    },
+  };
+}
 
 function copyStaticPublicExceptAudio(): Plugin {
   return {
@@ -84,7 +122,7 @@ export default defineConfig({
   define: {
     __POLYGLOT_VERSION__: JSON.stringify(APP_VERSION),
   },
-  plugins: [react(), copyStaticPublicExceptAudio()],
+  plugins: [react(), copyStaticPublicExceptAudio(), nonBlockingEntryCss()],
   server: {
     headers: {
       ...runtimeSecurityHeaders,
@@ -115,7 +153,6 @@ export default defineConfig({
           if (id.includes("node_modules/three")) return "three-vendor";
           if (id.includes("node_modules/react")) return "react-vendor";
           if (id.includes("node_modules/hanzi-writer")) return "hanzi-vendor";
-          if (id.includes("node_modules/lenis")) return "lenis-vendor";
           return undefined;
         },
       },

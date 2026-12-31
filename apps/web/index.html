@@ -12,7 +12,7 @@
       name="robots"
       content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
     />
-    <meta name="author" content="Polyglot Learning Platform" />
+    <meta name="author" content="Tran Minh Duc — Polyglot Learning Platform" />
     <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F7FB" />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#050811" />
@@ -24,6 +24,8 @@
     <link rel="alternate" hreflang="x-default" href="https://polyglot.study/" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs Context" />
     <link rel="alternate" type="text/plain" href="/llms-full.txt" title="LLMs Full Reference" />
+    <link rel="describedby" type="text/markdown" href="/llms.txt" title="LLMs Markdown Index" />
+    <link rel="alternate" type="text/markdown" href="/about.md" title="About Polyglot (Markdown)" />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-400-normal-vietnamese.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/fonts/be-vietnam-pro-400-normal-latin.woff2" crossorigin />
     <link rel="manifest" href="/site.webmanifest" />
@@ -78,6 +80,22 @@
       content="Polyglot: tự học tiếng Anh (CEFR A0–C2) và tiếng Trung (HSK 0–9) với luyện viết chữ Hán từng nét, phát âm, kho học liệu tam ngữ và thi thử."
     />
     <meta name="twitter:image" content="https://polyglot.study/og-cover.png" />
+    <style>
+      :root{--bg:#FAFAFA;--surface:#FFFFFF;--ink:#0F172A;--muted:#475569;--border:rgba(15,23,42,.12);--accent:#E11D48;--focus:#0284C7}
+      @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#060608;--surface:#111522;--ink:#F8FAFC;--muted:#94A3B8;--border:rgba(255,255,255,.12);--accent:#FB7185;--focus:#38BDF8}}
+      :root[data-theme="dark"]{--bg:#060608;--surface:#111522;--ink:#F8FAFC;--muted:#94A3B8;--border:rgba(255,255,255,.12);--accent:#FB7185;--focus:#38BDF8}
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:"Be Vietnam Pro",system-ui,-apple-system,sans-serif}
+      .polyglot-boot-overlay{display:grid;place-items:center;padding:20px 14px;z-index:60}
+      .polyglot-boot-overlay.is-fullscreen{position:fixed;inset:0;min-height:100dvh;background:var(--bg)}
+      .polyglot-boot-card{width:min(320px,100%);display:grid;justify-items:center;gap:12px;padding:22px 20px;border-radius:20px;background:var(--surface);border:1px solid var(--border)}
+      .polyglot-boot-meta{display:flex;align-items:baseline;justify-content:space-between;width:100%;gap:8px}
+      .polyglot-boot-brand{font-size:.78rem;font-weight:800;letter-spacing:.16em;color:var(--ink)}
+      .polyglot-boot-pct{font-size:.85rem;font-weight:700;color:var(--accent)}
+      .polyglot-boot-progress{width:100%;height:8px;border:0;border-radius:9999px;overflow:clip}
+      .polyglot-boot-phase{font-size:.8rem;color:var(--muted)}
+      .auth-layout{min-height:100dvh;display:grid;background:var(--bg);color:var(--ink)}
+    </style>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -90,7 +108,17 @@
             "url": "https://polyglot.study/",
             "logo": "https://polyglot.study/favicon.svg",
             "sameAs": ["https://github.com/tranduc2601/Polyglot"],
+            "founder": { "@id": "https://polyglot.study/#founder" },
             "description": "Multilingual self-study platform specializing in English (CEFR A0–C2), Mandarin Chinese (HSK 0–9), and trilingual Vietnamese contrastive study."
+          },
+          {
+            "@type": "Person",
+            "@id": "https://polyglot.study/#founder",
+            "name": "Tran Minh Duc",
+            "jobTitle": "Creator & Curriculum Architect",
+            "url": "https://github.com/tranduc2601",
+            "sameAs": ["https://github.com/tranduc2601"],
+            "worksFor": { "@id": "https://polyglot.study/#organization" }
           },
           {
             "@type": "WebSite",
@@ -98,11 +126,38 @@
             "url": "https://polyglot.study/",
             "name": "Polyglot",
             "inLanguage": ["vi", "en", "zh"],
+            "datePublished": "2026-12-30",
             "dateModified": "2026-12-30",
             "publisher": {
               "@type": "Organization",
               "@id": "https://polyglot.study/#organization",
               "name": "Polyglot"
+            },
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": {
+                "@type": "EntryPoint",
+                "urlTemplate": "https://polyglot.study/#courses?q={search_term_string}"
+              },
+              "query-input": "required name=search_term_string"
+            }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://polyglot.study/#webpage",
+            "url": "https://polyglot.study/",
+            "name": "Polyglot — Học tiếng Anh & tiếng Trung mỗi ngày",
+            "inLanguage": ["vi", "en", "zh"],
+            "datePublished": "2026-12-30",
+            "dateModified": "2026-12-30",
+            "isPartOf": { "@id": "https://polyglot.study/#website" },
+            "about": { "@id": "https://polyglot.study/#organization" },
+            "author": { "@id": "https://polyglot.study/#founder" },
+            "primaryImageOfPage": {
+              "@type": "ImageObject",
+              "url": "https://polyglot.study/og-cover.png",
+              "width": 1200,
+              "height": 630
             }
           },
           {
@@ -122,10 +177,59 @@
             "featureList": [
               "CEFR A0–C2 English and HSK 0–9 Mandarin Chinese structured courses",
               "6,103 native-speed Opus audio clips for listening and shadowing",
+              "72 structured grammar points across English A0–B2 and Mandarin HSK 1–6",
               "Interactive Hanzi stroke-order handwriting canvas and Pinyin IME typing drills",
-              "FSRS spaced repetition vocabulary deck and 4-mode adaptive arena",
+              "FSRS-5 spaced repetition vocabulary deck and 4-mode adaptive arena",
               "Timed mock exams for IELTS, HSK, VSTEP, and Cambridge formats",
               "Elo skill-based matchmaking with opt-in anonymous leaderboard aliases"
+            ]
+          },
+          {
+            "@type": "SoftwareApplication",
+            "@id": "https://polyglot.study/#software",
+            "name": "Polyglot — Học Tiếng Anh & Tiếng Trung",
+            "url": "https://polyglot.study/",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Web, Android, iOS, Windows, macOS",
+            "dateModified": "2026-12-30",
+            "author": { "@id": "https://polyglot.study/#founder" },
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "HowTo",
+            "@id": "https://polyglot.study/#howto",
+            "name": "How to practice Hanzi stroke order and FSRS-5 daily routine on Polyglot",
+            "description": "A 15-minute daily routine combining Opus listening, Grammar Spotlight, SVG Hanzi stroke writing, Pinyin IME typing, and FSRS-5 spaced repetition.",
+            "totalTime": "PT15M",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "Listen and shadow Opus audio",
+                "text": "Play native-speed clips from the 6,103 Opus corpus with IPA or Pinyin pronunciation toggles."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "Review Grammar Spotlight",
+                "text": "Inspect one of the 72 structured EN/ZH grammar formulas and finish the quick-check drill."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "Trace Hanzi strokes and drill IME typing",
+                "text": "Write characters on the SVG stroke-order canvas and separately practice Pinyin system IME input."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 4,
+                "name": "Complete FSRS-5 spaced repetition",
+                "text": "Clear due FSRS-5 vocabulary and Mistake Clinic cards before memory decay."
+              }
             ]
           },
           {
@@ -144,20 +248,24 @@
             "@type": "Course",
             "@id": "https://polyglot.study/guides/english-cefr#course",
             "name": "English Self-Study Track (CEFR A0–C2)",
-            "description": "Progressive English reading, listening, IPA phonetics, speaking shadowing, and timed IELTS, VSTEP, and Cambridge mock exams across CEFR A0–C2.",
+            "description": "Progressive English reading, listening, 36 A0–B2 grammar modules, IPA phonetics, speaking shadowing, and timed IELTS, VSTEP, and Cambridge mock exams across CEFR A0–C2.",
             "url": "https://polyglot.study/guides/english-cefr",
             "inLanguage": "en",
             "educationalLevel": "CEFR A0–C2",
+            "datePublished": "2026-12-30",
+            "dateModified": "2026-12-30",
             "provider": { "@id": "https://polyglot.study/#organization" }
           },
           {
             "@type": "Course",
             "@id": "https://polyglot.study/guides/chinese-hsk#course",
             "name": "Mandarin Chinese Self-Study Track (HSK 0–9)",
-            "description": "Structured Mandarin tones, Pinyin, stroke-by-stroke Hanzi writing, system IME typing drills, and Sino-Vietnamese cognates across HSK 0–9.",
+            "description": "Structured Mandarin tones, Pinyin, 36 HSK 1–6 grammar modules, stroke-by-stroke Hanzi writing, system IME typing drills, and Sino-Vietnamese cognates across HSK 0–9.",
             "url": "https://polyglot.study/guides/chinese-hsk",
             "inLanguage": "zh",
             "educationalLevel": "HSK 0–9",
+            "datePublished": "2026-12-30",
+            "dateModified": "2026-12-30",
             "provider": { "@id": "https://polyglot.study/#organization" }
           },
           {
@@ -222,7 +330,7 @@
                 "name": "How does Polyglot schedule vocabulary reviews and audio practice?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Polyglot schedules retention drills with FSRS spaced repetition and pairs lessons with 6,103 compressed Opus audio clips for listening, dictation, and shadowing without external streaming fees."
+                  "text": "Polyglot schedules retention drills with FSRS-5 spaced repetition and pairs lessons with 6,103 compressed Opus audio clips for listening, dictation, and shadowing without external streaming fees."
                 }
               },
               {
@@ -232,26 +340,34 @@
                   "@type": "Answer",
                   "text": "Yes. Polyglot is free to use in web browsers across desktop and mobile viewports down to 320px width, offering independent Light, Dark, and System themes plus Basic 2D and Cinematic 3D workspace modes."
                 }
+              },
+              {
+                "@type": "Question",
+                "name": "How many structured grammar points does Polyglot Grammar Hub include?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Polyglot Grammar Hub includes 72 structured grammar points (36 English CEFR A0–B2 and 36 Mandarin Chinese HSK 1–6) with formula strips, Wrong-vs-Right fixes, and interactive quick checks."
+                }
               }
             ]
           }
         ]
       }
     </script>
-    <script src="/theme-init.js"></script>
+    <script defer src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root">
       <section class="sr-only visually-hidden" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0">
         <h1>Polyglot — Learn English (CEFR A0–C2) &amp; Mandarin Chinese (HSK 0–9)</h1>
+        <img src="/og-cover.png" width="1200" height="630" loading="lazy" decoding="async" style="display:none" alt="Polyglot trilingual English CEFR A0-C2 and Mandarin Chinese HSK 0-9 workspace" />
         <p>
-          Polyglot is a free trilingual self-study workspace built for learners studying English across CEFR A0–C2
-          and Mandarin Chinese across HSK 0–9 with Vietnamese, English, or Chinese explanations. The platform combines
-          6,103 Opus audio clips for listening and shadowing, interactive Hanzi stroke-order handwriting canvases,
-          FSRS spaced repetition reviews, timed standardized mock exams, Smart Topic Vault dossiers, and privacy-first
-          Elo ranked practice across both desktop and mobile browsers.
+          Polyglot is a free trilingual self-study platform for English (CEFR A0–C2) and Mandarin Chinese (HSK 0–9)
+          with Vietnamese, English, or Chinese explanations. Updated <time datetime="2026-12-30">December 30, 2026</time>,
+          it combines 6,103 Opus audio clips, 72 structured grammar points (36 EN A0–B2 + 36 ZH HSK 1–6), Hanzi
+          stroke-order canvases, FSRS-5 spaced repetition, timed mock exams, and opt-in Elo practice.
         </p>
-        <h2>English CEFR A0–C2 vs. Mandarin Chinese HSK 0–9 Comparison</h2>
+        <h2>How do English CEFR A0–C2 and Mandarin HSK 0–9 compare? / So sánh lộ trình Anh và Trung</h2>
         <table>
           <thead>
             <tr>
@@ -262,57 +378,60 @@
           </thead>
           <tbody>
             <tr>
-              <td>Proficiency Scope</td>
-              <td>CEFR A0 foundational phonics through C2 academic and professional fluency</td>
-              <td>HSK 0 tonal basics through HSK 9 advanced reading, composition, and discourse</td>
+              <td>Proficiency &amp; Grammar</td>
+              <td>CEFR A0–C2 progression with 36 structured A0–B2 grammar modules</td>
+              <td>HSK 0–9 progression with 36 structured HSK 1–6 grammar modules</td>
             </tr>
             <tr>
               <td>Script &amp; Phonetics</td>
-              <td>IPA transcription toggles, stress guidance, and vocal-tract articulation cues</td>
-              <td>Pinyin tone contours, stroke-by-stroke Hanzi handwriting, Simplified/Traditional awareness, and Sino-Vietnamese cognates</td>
+              <td>IPA transcription toggles, stress guidance, vocal-tract cues</td>
+              <td>Pinyin tone contours, SVG Hanzi stroke writing, Simplified/Traditional &amp; Hán-Việt</td>
             </tr>
             <tr>
-              <td>Audio &amp; Speaking</td>
-              <td>Subset of 6,103 compressed Opus audio clips for dictation and shadowing</td>
-              <td>Subset of 6,103 compressed Opus audio clips covering four tones and natural cadence</td>
-            </tr>
-            <tr>
-              <td>Memory &amp; Input</td>
-              <td>FSRS spaced repetition deck, 4-mode adaptive arena, and keyboard typing recall</td>
-              <td>FSRS spaced repetition deck, dedicated Hanzi stroke-order writing, and separate system IME typing drills</td>
+              <td>Audio &amp; Memory</td>
+              <td>6,103 compressed Opus clips + FSRS-5 spaced repetition + Mistake Clinic</td>
+              <td>6,103 compressed Opus clips + FSRS-5 spaced repetition + IME typing drills</td>
             </tr>
             <tr>
               <td>Assessment</td>
-              <td>Timed IELTS, VSTEP, and Cambridge mock exams plus Mistake Clinic remediation</td>
-              <td>Timed HSK mock exams, diagnostic placement, and contextual Mistake Clinic drills</td>
+              <td>Timed IELTS, VSTEP, and Cambridge mock exams</td>
+              <td>Timed HSK mock exams and privacy-first Elo arena</td>
             </tr>
           </tbody>
         </table>
-        <h2>Curriculum, Methodology &amp; Platform Architecture</h2>
+        <h2>How does Polyglot architecture stay fast and independent? / Kiến trúc học tập tam ngữ</h2>
         <p>
-          Updated <time datetime="2026-12-30">December 30, 2026</time>. Polyglot enforces three strictly independent
-          language dimensions so a learner can browse the interface in Vietnamese, read contrastive grammar explanations
-          in English or Vietnamese, and drill Mandarin Chinese or English target courses simultaneously. Typing and
-          handwriting remain separate skill tracks: typing evaluates committed keyboard or Pinyin IME strings, whereas
-          handwriting verifies exact stroke direction and order on interactive SVG canvases.
+          Polyglot keeps UI locale, explanation language, and course track independent while separating keyboard/IME
+          typing from Hanzi SVG stroke handwriting. Benchmarks follow the
+          <a href="https://www.coe.int/en/web/common-european-framework-reference-languages" rel="noopener noreferrer">Council of Europe CEFR Framework</a>
+          and open source specs live at the
+          <a href="https://github.com/tranduc2601/Polyglot" rel="noopener noreferrer">Polyglot GitHub Repository</a>.
         </p>
+        <h2>How to practice Hanzi stroke order and FSRS-5 daily routine on Polyglot?</h2>
         <p>
-          Every study session adapts through FSRS spaced repetition scheduling, four-skill placement diagnostics, and a
-          Mistake Clinic that replays missed prompts inside their original lesson context. Learners switch seamlessly
-          between Minimalist Basic 2D mode and Cinematic 3D Earth mode alongside Light, Dark, or System themes while
-          keeping active drafts intact. Source architecture and open specifications are published at the official
-          Polyglot GitHub repository.
+          Spend 15 focused minutes per day moving through four evidence-based steps: listen and shadow native-speed
+          sentences from the 6,103 Opus corpus with IPA or Pinyin cues; review one of the 72 EN/ZH formulas inside
+          Grammar Spotlight and pass its quick-check drill; practice SVG Hanzi stroke order separately from system
+          IME typing; and finish due FSRS-5 vocabulary and Mistake Clinic cards before memory decay. Learners toggle
+          between Basic 2D and Cinematic 3D Earth modes alongside Light, Dark, or System themes while keeping active
+          drafts intact.
         </p>
-        <h2>Study Guides</h2>
+        <h2>Study &amp; Reference Guides / Kho hướng dẫn tự học</h2>
         <nav aria-label="Study guides">
           <ul>
+            <li><a href="/about">About Polyglot</a></li>
             <li><a href="/guides/english-cefr">English CEFR A0–C2 Self-Study Guide</a></li>
             <li><a href="/guides/chinese-hsk">Mandarin Chinese HSK 0–9 Self-Study Guide</a></li>
             <li><a href="/guides/hanzi-writing">Hanzi Stroke-Order Handwriting &amp; Pinyin IME Guide</a></li>
-            <li><a href="/guides/methodology">FSRS Spaced Repetition, 6,103 Opus Audio &amp; Trilingual Methodology</a></li>
+            <li><a href="/guides/methodology">FSRS-5 Spaced Repetition &amp; 6,103 Opus Audio Methodology</a></li>
+            <li><a href="/guides/grammar-english">36 English Grammar Structures (A0–B2)</a></li>
+            <li><a href="/guides/grammar-chinese">36 Mandarin Chinese Grammar Structures (HSK 1–6)</a></li>
+            <li><a href="/guides/english-from-zero">Learn English from Zero (A0–B1)</a></li>
+            <li><a href="/guides/chinese-from-zero">Learn Chinese from Zero (HSK 0–3)</a></li>
+            <li><a href="/guides/ielts-hsk-roadmap">IELTS, VSTEP, Cambridge &amp; HSK Exam Roadmap</a></li>
           </ul>
         </nav>
-        <h2>Frequently Asked Questions</h2>
+        <h2>Frequently Asked Questions / Câu hỏi thường gặp</h2>
         <h3>What languages does Polyglot support?</h3>
         <p>Polyglot supports English (CEFR A0–C2), Mandarin Chinese (HSK 0–9 with Simplified and Traditional script awareness), and Vietnamese explanations, keeping UI locale, explanation language, and course track independent.</p>
         <h3>How does Polyglot teach Chinese characters and pronunciation?</h3>
@@ -320,9 +439,11 @@
         <h3>How do ranked matches and leaderboard privacy work?</h3>
         <p>Ranked matches pair learners by language and Elo rating with anti-farm decay, while public rankings remain strictly opt-in with server-generated anonymous aliases by default.</p>
         <h3>How does Polyglot schedule vocabulary reviews and audio practice?</h3>
-        <p>Polyglot schedules retention drills with FSRS spaced repetition and pairs lessons with 6,103 compressed Opus audio clips for listening, dictation, and shadowing without external streaming fees.</p>
+        <p>Polyglot schedules retention drills with FSRS-5 spaced repetition and pairs lessons with 6,103 compressed Opus audio clips for listening, dictation, and shadowing without external streaming fees.</p>
         <h3>Is Polyglot free and usable across desktop and mobile devices?</h3>
         <p>Yes. Polyglot is free to use in web browsers across desktop and mobile viewports down to 320px width, offering independent Light, Dark, and System themes plus Basic 2D and Cinematic 3D workspace modes.</p>
+        <h3>How many structured grammar points does Polyglot Grammar Hub include?</h3>
+        <p>Polyglot Grammar Hub includes 72 structured grammar points (36 English CEFR A0–B2 and 36 Mandarin Chinese HSK 1–6) with formula strips, Wrong-vs-Right fixes, and interactive quick checks.</p>
       </section>
     </div>
     <noscript>
@@ -330,16 +451,21 @@
         <h2>Polyglot — English (CEFR A0–C2) &amp; Mandarin Chinese (HSK 0–9) Curriculum</h2>
         <p>
           Polyglot is an interactive trilingual language-learning workspace supporting Vietnamese, English, and Mandarin
-          Chinese. Browser scripting powers live stroke canvases and audio playback, while static curriculum guides
-          remain directly readable below.
+          Chinese. Static curriculum and grammar guides remain directly readable below.
         </p>
         <section>
           <h3>Core Learning Guides</h3>
           <ul>
+            <li><a href="/about">About Polyglot</a></li>
             <li><a href="/guides/english-cefr">English CEFR A0–C2 Track &amp; Mock Exams</a></li>
             <li><a href="/guides/chinese-hsk">Mandarin Chinese HSK 0–9 Track &amp; Tones</a></li>
             <li><a href="/guides/hanzi-writing">Hanzi Stroke-Order Writing &amp; Phonetics</a></li>
-            <li><a href="/guides/methodology">FSRS Spaced Repetition &amp; 6,103 Opus Audio Methodology</a></li>
+            <li><a href="/guides/methodology">FSRS-5 Spaced Repetition &amp; 6,103 Opus Audio Methodology</a></li>
+            <li><a href="/guides/grammar-english">36 English Grammar Structures (A0–B2)</a></li>
+            <li><a href="/guides/grammar-chinese">36 Mandarin Chinese Grammar Structures (HSK 1–6)</a></li>
+            <li><a href="/guides/english-from-zero">Learn English from Zero</a></li>
+            <li><a href="/guides/chinese-from-zero">Learn Chinese from Zero</a></li>
+            <li><a href="/guides/ielts-hsk-roadmap">IELTS &amp; HSK Exam Roadmap</a></li>
           </ul>
         </section>
       </main>

@@ -305,10 +305,10 @@ export async function createIdentityRepository(
           [emailOnlyKey],
         ).then((r) => r.rows[0]!),
       ]);
-      if (ipAttempts.attempts > 20 || accountAttempts.attempts > 40) {
+      if (ipAttempts.attempts > 20 || accountAttempts.attempts > 20) {
         const retryAfterSeconds = Math.max(
           ipAttempts.attempts > 20 ? ipAttempts.seconds : 0,
-          accountAttempts.attempts > 40 ? accountAttempts.seconds : 0,
+          accountAttempts.attempts > 20 ? accountAttempts.seconds : 0,
         );
         throw new AppError(
           429,
