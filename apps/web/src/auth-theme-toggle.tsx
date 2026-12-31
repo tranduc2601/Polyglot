@@ -1,7 +1,7 @@
 import React from "react";
 import type { Locale, ThemeMode } from "../../../packages/contracts/index.js";
-import { translator } from "./i18n.js";
-import { AppIcon } from "./app-icons.js";
+import { coreTranslator } from "./core-i18n.js";
+import { CoreIcon } from "./core-icons.js";
 import { resolveLampDarkActive } from "./theme.js";
 
 export const GUEST_LANDING_ROUTE = "courses" as const;
@@ -17,7 +17,7 @@ export function AuthThemeToggle({
   onChange: (value: "light" | "dark") => void | Promise<void>;
   disabled?: boolean;
 }) {
-  const t = translator(locale);
+  const t = coreTranslator(locale);
   const isDark = resolveLampDarkActive(mode);
   const label = isDark ? t("switchToLightMode") : t("switchToDarkMode");
 
@@ -33,7 +33,7 @@ export function AuthThemeToggle({
       disabled={disabled}
       onClick={() => void onChange(isDark ? "light" : "dark")}
     >
-      <AppIcon name={isDark ? "moon" : "sun"} size={18} aria-hidden="true" />
+      <CoreIcon name={isDark ? "moon" : "sun"} size={18} aria-hidden="true" />
     </button>
   );
 }

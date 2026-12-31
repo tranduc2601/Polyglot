@@ -9,7 +9,7 @@ import {
 import { AppContext, useApp } from "./context.js";
 import type { Locale } from "../../../packages/contracts/index.js";
 import { ApiError, type DisplayError } from "./api.js";
-import { AppIcon } from "./app-icons.js";
+import { CoreIcon } from "./core-icons.js";
 
 type ErrorMessageFn = (code: string, locale: Locale) => string;
 let cachedErrorMessage: ErrorMessageFn | null = null;
@@ -113,7 +113,7 @@ export function Alert({
   return children ? (
     <div role="alert" className="alert" style={onDismiss ? { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" } : undefined}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
-        <AppIcon name="warning" tone="rose" size={16} />
+        <CoreIcon name="warning" tone="rose" size={16} />
         <span>{content}</span>
       </span>
       {onDismiss && (
@@ -123,7 +123,7 @@ export function Alert({
           aria-label="Dismiss alert"
           style={{ minWidth: 32, minHeight: 32, padding: "4px", borderRadius: "9999px" }}
         >
-          <AppIcon name="close" size={14} />
+          <CoreIcon name="close" size={14} />
         </button>
       )}
     </div>
@@ -183,7 +183,7 @@ export function Empty({ children }: { children: ReactNode }) {
   return (
     <div className="empty" style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>
       <span aria-hidden="true" style={{ display: "inline-flex" }}>
-        <AppIcon name="sparkles" size={18} />
+        <CoreIcon name="sparkles" size={18} />
       </span>
       <span>{children}</span>
     </div>

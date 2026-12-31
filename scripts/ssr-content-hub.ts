@@ -1537,11 +1537,13 @@ export function renderSsrHubHtml(
       nav.top, footer nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
       a { color: var(--accent); text-decoration: none; overflow-wrap: break-word; }
       a:hover { text-decoration: underline; }
-      nav.top a, footer nav a, .cta a, ul.links a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); font-weight: 600; font-size: 1rem; }
+      article a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+      nav.top a, footer nav a, .cta a, ul.links a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); font-weight: 600; font-size: 1rem; text-decoration: none; }
       h1 { font-size: clamp(1.55rem, 4.2vw, 2.2rem); line-height: 1.25; margin: 0 0 12px; overflow-wrap: break-word; }
       h2 { font-size: 1.25rem; line-height: 1.35; margin: 28px 0 10px; overflow-wrap: break-word; }
       h3 { font-size: 1.05rem; line-height: 1.4; margin: 18px 0 6px; overflow-wrap: break-word; }
       p { margin: 0 0 14px; color: var(--muted); font-size: 1rem; }
+      article p, article li { max-width: 68ch; text-wrap: pretty; }
       ul, ol { margin: 0 0 16px; padding-left: 22px; color: var(--muted); }
       li { margin-bottom: 6px; }
       figure { margin: 16px 0 20px; }
@@ -1556,7 +1558,7 @@ export function renderSsrHubHtml(
       .cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
       .meta-bar { font-size: 0.95rem; color: var(--muted); margin-bottom: 12px; }
       .lead { color: var(--fg); font-weight: 500; }
-      .key-takeaways { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; padding: 14px 16px; margin: 16px 0 20px; }
+      .key-takeaways { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin: 16px 0 20px; }
       .key-takeaways h2 { margin: 0 0 8px; font-size: 1.05rem; }
       .key-takeaways ul { margin: 0; padding-left: 20px; }
       figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
