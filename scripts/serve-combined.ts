@@ -101,8 +101,11 @@ const NO_FALLBACK_PREFIXES = [
 ];
 const STATIC_COMPRESS_CACHE_MAX_ENTRIES = 64;
 const STATIC_COMPRESS_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+const SSR_RESPONSE_CACHE_MAX_ENTRIES = 128;
 const RESERVED_PREFIXES = ["/api", "/health", "/readyz", "/metrics"];
 const CANONICAL_SITE_ORIGIN = "https://polyglot.study";
+const SSR_HUB_BY_PATH = new Map(SSR_HUB_PAGES.map((p) => [p.path, p]));
+const SSR_HUB_BY_MD_PATH = new Map(SSR_HUB_PAGES.map((p) => [`${p.path}.md`, p]));
 const ORIGIN_REWRITE_FILES = new Set([
   "/robots.txt",
   "/sitemap.xml",
@@ -132,23 +135,22 @@ const LOCAL_ONLY_HOSTNAMES = new Set([
   "0.0.0.0",
 ]);
 
-interface PrebuiltStaticPayload {
+interface CachedSsrEntry {
   contentType: string;
   cacheControl: string;
+  cdnCacheControl?: string;
   linkHeader?: string;
-  raw: Buffer;
-  br: Buffer | null;
-  gzip: Buffer | null;
+  etag: string;
+  body: Buffer;
+  encoding: "br" | "gzip" | null;
 }
 
-export function resolvePublicWebOrigin(
-  env: NodeJS.ProcessEnv = process.env,
-): string | null {
-  const raw = env.WEB_ORIGIN?.trim();
-  if (!raw) return null;
+function normalizeAllowedHttpsOrigin(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
   let parsed: URL;
   try {
-    parsed = new URL(raw);
+    parsed = new URL(trimmed);
   } catch {
     return null;
   }
@@ -166,22 +168,70 @@ export function resolvePublicWebOrigin(
   return parsed.origin;
 }
 
-function prebuildCompressedPayload(
+function buildAllowedOriginMap(env: NodeJS.ProcessEnv): Map<string, string> {
+  const map = new Map<string, string>();
+  const candidates = [
+    env.WEB_ORIGIN,
+    ...(env.CORS_ALLOWED_ORIGINS ?? "").split(","),
+  ];
+  for (const raw of candidates) {
+    const origin = normalizeAllowedHttpsOrigin(raw);
+    if (!origin) continue;
+    const host = new URL(origin).host.toLowerCase();
+    map.set(host, origin);
+  }
+  return map;
+}
+
+function pickRequestOrigin(
+  request: import("fastify").FastifyRequest,
+  allowedByHost: ReadonlyMap<string, string>,
+  fallbackOrigin: string,
+): string {
+  const forwarded = request.headers["x-forwarded-host"];
+  const rawForwarded = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+  const rawHost =
+    (typeof rawForwarded === "string" ? rawForwarded.split(",")[0] : undefined) ??
+    request.headers.host;
+  if (typeof rawHost === "string" && rawHost.trim()) {
+    const candidate = rawHost.trim().toLowerCase();
+    const matched = allowedByHost.get(candidate);
+    if (matched) return matched;
+  }
+  return fallbackOrigin;
+}
+
+function makeWeakFreeEtag(buf: Buffer): string {
+  return `"${createHash("sha256").update(buf).digest("base64url").slice(0, 22)}"`;
+}
+
+function compressForEncoding(
   raw: Buffer,
-  contentType: string,
-  cacheControl: string,
-  linkHeader?: string,
-): PrebuiltStaticPayload {
-  const brCandidate = brotliCompressSync(raw, STATIC_BROTLI_OPTS);
-  const gzipCandidate = gzipSync(raw, STATIC_GZIP_OPTS);
-  return {
-    contentType,
-    cacheControl,
-    ...(linkHeader ? { linkHeader } : {}),
-    raw,
-    br: brCandidate.byteLength < raw.byteLength ? brCandidate : null,
-    gzip: gzipCandidate.byteLength < raw.byteLength ? gzipCandidate : null,
-  };
+  encoding: "br" | "gzip" | null,
+): { body: Buffer; encoding: "br" | "gzip" | null } {
+  if (encoding === "br") {
+    const br = brotliCompressSync(raw, STATIC_BROTLI_OPTS);
+    if (br.byteLength < raw.byteLength) return { body: br, encoding: "br" };
+  }
+  if (encoding === "gzip") {
+    const gz = gzipSync(raw, STATIC_GZIP_OPTS);
+    if (gz.byteLength < raw.byteLength) return { body: gz, encoding: "gzip" };
+  }
+  return { body: raw, encoding: null };
+}
+
+function matchesIfNoneMatch(header: unknown, etag: string): boolean {
+  if (typeof header !== "string" || !header) return false;
+  return header
+    .split(",")
+    .map((part) => part.trim())
+    .some((part) => part === "*" || part === etag || part === `W/${etag}`);
+}
+
+export function resolvePublicWebOrigin(
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  return normalizeAllowedHttpsOrigin(env.WEB_ORIGIN);
 }
 
 const STATIC_COMPRESSIBLE_CTYPE_RE =
@@ -319,73 +369,87 @@ function installStaticWebHandler(
   const realWebRoot = realpathSync(webRoot);
   const publicOrigin = resolvePublicWebOrigin(env);
   const effectiveOrigin = publicOrigin ?? CANONICAL_SITE_ORIGIN;
-  const rewriteOriginText = (text: string): string =>
-    publicOrigin && publicOrigin !== CANONICAL_SITE_ORIGIN
-      ? text.replaceAll(CANONICAL_SITE_ORIGIN, publicOrigin)
-      : text;
-  const indexBuffer = Buffer.from(
-    rewriteOriginText(readFileSync(indexPath, "utf8")),
-    "utf8",
-  );
-  const indexBrCandidate = brotliCompressSync(indexBuffer, STATIC_BROTLI_OPTS);
-  const indexGzipCandidate = gzipSync(indexBuffer, STATIC_GZIP_OPTS);
-  const indexBr =
-    indexBrCandidate.byteLength < indexBuffer.byteLength ? indexBrCandidate : null;
-  const indexGzip =
-    indexGzipCandidate.byteLength < indexBuffer.byteLength ? indexGzipCandidate : null;
-  const staticGuidePayloads = new Map<string, PrebuiltStaticPayload>();
-  for (const page of SSR_HUB_PAGES) {
-    const htmlBuf = Buffer.from(renderSsrHubHtml(page, effectiveOrigin), "utf8");
-    const mdBuf = Buffer.from(renderSsrHubMarkdown(page, effectiveOrigin), "utf8");
-    staticGuidePayloads.set(
-      page.path,
-      prebuildCompressedPayload(
-        htmlBuf,
-        "text/html; charset=utf-8",
-        "public, max-age=86400, stale-while-revalidate=604800",
-        `</llms.txt>; rel="describedby"; type="text/markdown", <${page.path}.md>; rel="alternate"; type="text/markdown"`,
-      ),
-    );
-    staticGuidePayloads.set(
-      `${page.path}.md`,
-      prebuildCompressedPayload(
-        mdBuf,
-        "text/markdown; charset=utf-8",
-        "public, max-age=86400, stale-while-revalidate=604800",
-        `</llms.txt>; rel="describedby"; type="text/markdown", <${page.path}>; rel="canonical"; type="text/html"`,
-      ),
-    );
+  const allowedOriginByHost = buildAllowedOriginMap(env);
+  const rawIndexTemplate = readFileSync(indexPath, "utf8");
+  const rawDiscoveryTemplates = new Map<string, { contentType: string; raw: string }>();
+  for (const fileRoute of ORIGIN_REWRITE_FILES) {
+    if (fileRoute === "/llms-full.txt") continue;
+    const diskPath = join(realWebRoot, fileRoute.slice(1));
+    if (!existsSync(diskPath)) continue;
+    const ext = extname(diskPath).toLowerCase();
+    rawDiscoveryTemplates.set(fileRoute, {
+      contentType: STATIC_MIME_TYPES[ext] ?? "text/plain; charset=utf-8",
+      raw: readFileSync(diskPath, "utf8"),
+    });
   }
-  staticGuidePayloads.set(
-    "/llms-full.txt",
-    prebuildCompressedPayload(
-      Buffer.from(renderLlmsFullMarkdown(effectiveOrigin), "utf8"),
-      "text/plain; charset=utf-8",
-      "public, max-age=86400, stale-while-revalidate=604800",
-    ),
-  );
-  const rewrittenDiscoveryPayloads = new Map<string, PrebuiltStaticPayload>();
-  if (publicOrigin && publicOrigin !== CANONICAL_SITE_ORIGIN) {
-    for (const fileRoute of ORIGIN_REWRITE_FILES) {
-      if (fileRoute === "/llms-full.txt") continue;
-      const diskPath = join(realWebRoot, fileRoute.slice(1));
-      if (!existsSync(diskPath)) continue;
-      const ext = extname(diskPath).toLowerCase();
-      const contentType = STATIC_MIME_TYPES[ext] ?? "text/plain; charset=utf-8";
-      const rewrittenBuf = Buffer.from(
-        rewriteOriginText(readFileSync(diskPath, "utf8")),
-        "utf8",
-      );
-      rewrittenDiscoveryPayloads.set(
-        fileRoute,
-        prebuildCompressedPayload(
-          rewrittenBuf,
-          contentType,
-          "public, max-age=86400, stale-while-revalidate=604800",
-        ),
-      );
+  const ssrResponseCache = new Map<string, CachedSsrEntry>();
+  const getOrBuildSsrEntry = (
+    requestOrigin: string,
+    pathname: string,
+    encoding: "br" | "gzip" | null,
+  ): CachedSsrEntry | null => {
+    const cacheKey = `${requestOrigin}\0${pathname}\0${encoding ?? "identity"}`;
+    const cached = ssrResponseCache.get(cacheKey);
+    if (cached) {
+      ssrResponseCache.delete(cacheKey);
+      ssrResponseCache.set(cacheKey, cached);
+      return cached;
     }
-  }
+    const rewriteOrigin = (text: string): string =>
+      requestOrigin !== CANONICAL_SITE_ORIGIN
+        ? text.replaceAll(CANONICAL_SITE_ORIGIN, requestOrigin)
+        : text;
+    let raw: Buffer | null = null;
+    let contentType = "text/html; charset=utf-8";
+    let cacheControl = "public, max-age=86400, stale-while-revalidate=604800";
+    let cdnCacheControl: string | undefined;
+    let linkHeader: string | undefined;
+    if (pathname === "/" || pathname === "/index.html") {
+      raw = Buffer.from(rewriteOrigin(rawIndexTemplate), "utf8");
+      cacheControl = "no-cache, must-revalidate";
+      cdnCacheControl = "no-store";
+      linkHeader =
+        '</llms.txt>; rel="alternate"; type="text/plain", </llms.txt>; rel="describedby"; type="text/markdown", </llms-full.txt>; rel="alternate"; type="text/plain"';
+    } else if (SSR_HUB_BY_PATH.has(pathname)) {
+      const page = SSR_HUB_BY_PATH.get(pathname)!;
+      raw = Buffer.from(renderSsrHubHtml(page, requestOrigin), "utf8");
+      linkHeader = page.isContact
+        ? `</contact.md>; rel="describedby"; type="text/markdown", </contact.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="alternate"; type="text/plain"`
+        : `</llms.txt>; rel="describedby"; type="text/markdown", <${page.path}.md>; rel="alternate"; type="text/markdown"`;
+    } else if (SSR_HUB_BY_MD_PATH.has(pathname)) {
+      const page = SSR_HUB_BY_MD_PATH.get(pathname)!;
+      raw = Buffer.from(renderSsrHubMarkdown(page, requestOrigin), "utf8");
+      contentType = "text/markdown; charset=utf-8";
+      linkHeader = page.isContact
+        ? `</contact.md>; rel="describedby"; type="text/markdown", <${page.path}>; rel="canonical"; type="text/html"`
+        : `</llms.txt>; rel="describedby"; type="text/markdown", <${page.path}>; rel="canonical"; type="text/html"`;
+    } else if (pathname === "/llms-full.txt") {
+      raw = Buffer.from(renderLlmsFullMarkdown(requestOrigin), "utf8");
+      contentType = "text/plain; charset=utf-8";
+    } else if (rawDiscoveryTemplates.has(pathname)) {
+      const tpl = rawDiscoveryTemplates.get(pathname)!;
+      raw = Buffer.from(rewriteOrigin(tpl.raw), "utf8");
+      contentType = tpl.contentType;
+    }
+    if (!raw) return null;
+    const compressed = compressForEncoding(raw, encoding);
+    const entry: CachedSsrEntry = {
+      contentType,
+      cacheControl,
+      ...(cdnCacheControl ? { cdnCacheControl } : {}),
+      ...(linkHeader ? { linkHeader } : {}),
+      etag: makeWeakFreeEtag(compressed.body),
+      body: compressed.body,
+      encoding: compressed.encoding,
+    };
+    while (ssrResponseCache.size >= SSR_RESPONSE_CACHE_MAX_ENTRIES) {
+      const oldestKey = ssrResponseCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      ssrResponseCache.delete(oldestKey);
+    }
+    ssrResponseCache.set(cacheKey, entry);
+    return entry;
+  };
   const rawAudioDir = env.POLYGLOT_AUDIO_DIR?.trim() || resolve("apps/web/public/audio");
   const rawCompressedAudioDir =
     env.POLYGLOT_COMPRESSED_AUDIO_DIR?.trim() || resolve("apps/web/public/audio-compressed");
@@ -568,69 +632,48 @@ function installStaticWebHandler(
       return sendNotFound();
     }
 
+    const sendCachedSsr = (entry: CachedSsrEntry) => {
+      reply.header("content-type", entry.contentType);
+      reply.header("cache-control", entry.cacheControl);
+      if (entry.cdnCacheControl) {
+        reply.header("cdn-cache-control", entry.cdnCacheControl);
+      }
+      if (entry.linkHeader) {
+        reply.header("link", entry.linkHeader);
+      }
+      reply.header("etag", entry.etag);
+      appendVaryAcceptEncoding(reply);
+      if (matchesIfNoneMatch(request.headers["if-none-match"], entry.etag)) {
+        return reply.status(304).send();
+      }
+      if (entry.encoding) {
+        reply.header("content-encoding", entry.encoding);
+      }
+      reply.header("content-length", String(entry.body.byteLength));
+      if (request.method === "HEAD") return reply.status(200).send();
+      return reply.status(200).send(entry.body);
+    };
+
+    const requestOrigin = pickRequestOrigin(
+      request,
+      allowedOriginByHost,
+      effectiveOrigin,
+    );
+    const requestEncoding = pickStaticEncoding(request.headers["accept-encoding"]);
+    const ssrEntry = getOrBuildSsrEntry(
+      requestOrigin,
+      decodedPath,
+      requestEncoding,
+    );
+    if (ssrEntry) {
+      return sendCachedSsr(ssrEntry);
+    }
+
     const sendIndex = () => {
-      reply.header("content-type", "text/html; charset=utf-8");
-      reply.header("cache-control", "no-cache, must-revalidate");
-      reply.header("cdn-cache-control", "no-store");
-      reply.header(
-        "link",
-        '</llms.txt>; rel="alternate"; type="text/plain", </llms.txt>; rel="describedby"; type="text/markdown", </llms-full.txt>; rel="alternate"; type="text/plain"',
-      );
-      appendVaryAcceptEncoding(reply);
-      const encoding = pickStaticEncoding(request.headers["accept-encoding"]);
-      const body =
-        encoding === "br" && indexBr
-          ? indexBr
-          : encoding === "gzip" && indexGzip
-            ? indexGzip
-            : indexBuffer;
-      if (body === indexBr) {
-        reply.header("content-encoding", "br");
-      } else if (body === indexGzip) {
-        reply.header("content-encoding", "gzip");
-      }
-      reply.header("content-length", String(body.byteLength));
-      if (request.method === "HEAD") return reply.status(200).send();
-      return reply.status(200).send(body);
+      const entry = getOrBuildSsrEntry(requestOrigin, "/", requestEncoding);
+      if (entry) return sendCachedSsr(entry);
+      return sendNotFound();
     };
-
-    const sendPrebuilt = (payload: PrebuiltStaticPayload) => {
-      reply.header("content-type", payload.contentType);
-      reply.header("cache-control", payload.cacheControl);
-      if (payload.linkHeader) {
-        reply.header("link", payload.linkHeader);
-      }
-      appendVaryAcceptEncoding(reply);
-      const encoding = pickStaticEncoding(request.headers["accept-encoding"]);
-      const body =
-        encoding === "br" && payload.br
-          ? payload.br
-          : encoding === "gzip" && payload.gzip
-            ? payload.gzip
-            : payload.raw;
-      if (body === payload.br) {
-        reply.header("content-encoding", "br");
-      } else if (body === payload.gzip) {
-        reply.header("content-encoding", "gzip");
-      }
-      reply.header("content-length", String(body.byteLength));
-      if (request.method === "HEAD") return reply.status(200).send();
-      return reply.status(200).send(body);
-    };
-
-    if (decodedPath === "/" || decodedPath === "/index.html") {
-      return sendIndex();
-    }
-
-    const guidePayload = staticGuidePayloads.get(decodedPath);
-    if (guidePayload) {
-      return sendPrebuilt(guidePayload);
-    }
-
-    const rewrittenPayload = rewrittenDiscoveryPayloads.get(decodedPath);
-    if (rewrittenPayload) {
-      return sendPrebuilt(rewrittenPayload);
-    }
 
     if (decodedPath === "/audio/lookup") {
       const params = new URLSearchParams(qIdx === -1 ? "" : rawUrl.slice(qIdx + 1));

@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Allow: /about
+Allow: /contact
 Allow: /guides/
 Allow: /llms.txt
 Allow: /llms-full.txt
@@ -23,4 +24,3 @@ User-agent: Google-Extended
 Allow: /
 
 Sitemap: https://polyglot.study/sitemap.xml
-# AI Context: https://polyglot.study/llms.txt
