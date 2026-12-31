@@ -150,7 +150,7 @@ test("SEC-03: trusted-proxy gateway isolates identity login lockouts per forward
   });
   try {
     // User A fails 21 logins from IP 203.0.113.10 targeting victim@example.invalid
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < 11; i++) {
       await identity.inject({
         method: "POST",
         url: "/v1/auth/login",

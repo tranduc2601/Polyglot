@@ -9,7 +9,7 @@ COPY apps/identity ./apps/identity
 COPY apps/learning ./apps/learning
 COPY apps/community ./apps/community
 COPY apps/tutor ./apps/tutor
-COPY scripts/service.ts scripts/serve-combined.ts ./scripts/
+COPY scripts/service.ts scripts/serve-combined.ts scripts/ssr-content-hub.ts ./scripts/
 RUN npm run build:server -- --incremental false && \
     mkdir -p dist-server/apps/learning dist-server/packages/contracts && \
     cp -r apps/learning/checkpoint-banks dist-server/apps/learning/checkpoint-banks && \
