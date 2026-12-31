@@ -1,5 +1,6 @@
 import {
   useContext,
+  useEffect,
   useId,
   useState,
   type ComponentProps,
@@ -7,9 +8,22 @@ import {
 } from "react";
 import { AppContext, useApp } from "./context.js";
 import type { Locale } from "../../../packages/contracts/index.js";
-import { errorMessage } from "../../../packages/contracts/errors.js";
 import { ApiError, type DisplayError } from "./api.js";
 import { AppIcon } from "./app-icons.js";
+
+type ErrorMessageFn = (code: string, locale: Locale) => string;
+let cachedErrorMessage: ErrorMessageFn | null = null;
+let errorMessagePromise: Promise<ErrorMessageFn> | null = null;
+function loadErrorMessage(): Promise<ErrorMessageFn> {
+  if (cachedErrorMessage) return Promise.resolve(cachedErrorMessage);
+  if (!errorMessagePromise) {
+    errorMessagePromise = import("../../../packages/contracts/errors.js").then((m) => {
+      cachedErrorMessage = m.errorMessage;
+      return m.errorMessage;
+    });
+  }
+  return errorMessagePromise;
+}
 export function ValidatedForm({
   onSubmit,
   children,
@@ -75,13 +89,27 @@ export function Alert({
   onDismiss?: () => void;
 }) {
   const context = useContext(AppContext);
-  const content =
-    children instanceof Error
-      ? errorMessage(
+  const [, setErrorDictReady] = useState(Boolean(cachedErrorMessage));
+  const isErrorObj = children instanceof Error;
+  useEffect(() => {
+    if (!isErrorObj || cachedErrorMessage) return;
+    let active = true;
+    void loadErrorMessage().then(() => {
+      if (active) setErrorDictReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isErrorObj]);
+  const resolvedLocale = locale ?? context?.locale ?? "en";
+  const content = isErrorObj
+    ? cachedErrorMessage
+      ? cachedErrorMessage(
           (children as ApiError).code ?? "INTERNAL_ERROR",
-          locale ?? context?.locale ?? "en",
+          resolvedLocale,
         )
-      : children;
+      : children.message
+    : children;
   return children ? (
     <div role="alert" className="alert" style={onDismiss ? { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px" } : undefined}>
       <span style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}>

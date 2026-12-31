@@ -175,6 +175,9 @@ html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-lay
 }
 
 html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .tabs.auth-tabs-glass {
+  display: flex !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
   margin: 0 0 14px 0 !important;
   padding: 4px !important;
   border-radius: 9999px !important;
@@ -184,12 +187,18 @@ html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-lay
 }
 
 html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .tabs.auth-tabs-glass button {
+  flex: 1 1 0% !important;
   border-radius: 9999px !important;
   background: transparent !important;
   border: 1px solid transparent !important;
   color: rgba(226, 232, 240, 0.88) !important;
   box-shadow: none !important;
   font-weight: 600 !important;
+}
+
+html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .auth-signup-row {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 10px !important;
 }
 
 html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .tabs.auth-tabs-glass button.selected,
@@ -618,10 +627,33 @@ html[data-presentation-mode="cinematic"] .auth-book-page-curl {
 html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) main#main-content.auth-panel {
     padding-top: clamp(28px, 4vh, 48px) !important;
     padding-bottom: 72px !important;
+    max-height: calc(100dvh - 188px) !important;
   }
 
 html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) .auth-story {
     padding-bottom: 72px !important;
+  }
+}
+
+@media (min-width: 1024px) {
+html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .cookie-consent-banner {
+    left: auto !important;
+    right: 96px !important;
+    bottom: 14px !important;
+    transform: none !important;
+    width: min(640px, calc(100vw - clamp(20px, 3.6vw, 48px) - 440px - 116px)) !important;
+    max-width: calc(100vw - clamp(20px, 3.6vw, 48px) - 440px - 116px) !important;
+  }
+
+html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"] .cookie-consent-row {
+    flex-wrap: wrap !important;
+    gap: 8px 12px !important;
+  }
+
+html:root:root:root:root:root[data-presentation-mode="cinematic"] body .auth-layout[data-auth-mode="cinematic"]:has(.cookie-consent-banner) main#main-content.auth-panel {
+    padding-top: 24px !important;
+    padding-bottom: 22px !important;
+    max-height: calc(100dvh - 104px) !important;
   }
 }
 

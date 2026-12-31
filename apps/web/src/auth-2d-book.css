@@ -855,14 +855,16 @@ html:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basi
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form {
+  display: flex !important;
+  flex-direction: column !important;
   margin: 0 !important;
   padding: 0 !important;
   width: 100% !important;
-  gap: 10px !important;
+  gap: 14px !important;
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form .auth-error-slot:empty {
-  margin-top: -10px !important;
+  margin-top: -14px !important;
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-field-group {
@@ -890,11 +892,11 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup {
-  gap: 8px !important;
+  gap: 10px !important;
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-error-slot:empty {
-  margin-top: -8px !important;
+  margin-top: -10px !important;
 }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-field-group {
@@ -1300,12 +1302,12 @@ html[data-theme="dark"] .auth-preview-heading {
 .auth-preview-form {
   display: flex !important;
   flex-direction: column !important;
-  gap: 10px !important;
+  gap: 14px !important;
   width: 100% !important;
 }
 
 .auth-preview-form.is-signup {
-  gap: 8px !important;
+  gap: 10px !important;
 }
 
 .auth-preview-form .auth-field-group {
@@ -1825,11 +1827,11 @@ html[data-theme="dark"] .auth-book-page-curl.is-backward .auth-book-curl-fold {
 
 @media (min-width: 861px) {
 html:root:root:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) {
-    padding: 14px 20px 72px !important;
+    padding: 14px 20px 104px !important;
   }
 
 html:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-book-spread[data-auth-spread="basic"] {
-    height: min(560px, calc(100dvh - 88px)) !important;
+    height: min(560px, calc(100dvh - 128px)) !important;
   }
 }
 
@@ -2622,12 +2624,12 @@ html[data-theme="dark"] .auth-mobile-turn-face.is-paper-back {
 @media (max-width: 520px) {
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup,
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-preview-form.is-signup {
-    gap: 5px !important;
+    gap: 10px !important;
   }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-error-slot:empty,
   html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-preview-form.is-signup .auth-error-slot:empty {
-    margin-top: -5px !important;
+    margin-top: -10px !important;
   }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"] .auth-liquid-form.is-signup .auth-field-group,
@@ -2738,7 +2740,11 @@ html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-
   }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-liquid-form {
-    gap: 8px !important;
+    gap: 12px !important;
+  }
+
+html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] .auth-liquid-form .auth-error-slot:empty {
+    margin-top: -12px !important;
   }
 
 html:root:root:not([data-presentation-mode="cinematic"]) .auth-layout[data-auth-mode="basic"]:has(.cookie-consent-banner) .auth-mobile-book-shell[data-mobile-book-open="true"] :is(.auth-field-label, .auth-field-group) {
