@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { deflateRawSync } from "node:zlib";
 import { test } from "node:test";
 import { openDatabase } from "../packages/runtime/database.js";
@@ -682,6 +683,127 @@ test("user-docs: hides quiz answer keys, isolates BOLA, enforces 20-doc limit, g
       headers: { cookie: alice },
     });
     assert.equal(afterDel.statusCode, 404);
+  } finally {
+    await stack.close();
+  }
+});
+
+test("user-docs: reviews pushed user-doc and vault-mined SRS cards with BOLA isolation and exposes X-Doc-* CORS headers", async () => {
+  const stack = await setupStack("user-docs-srs-cors");
+  try {
+    const alice = await stack.register("srs-alice@example.invalid", "Alice SRS");
+    const bob = await stack.register("srs-bob@example.invalid", "Bob SRS");
+
+    const corsRes = await stack.gateway.inject({
+      method: "OPTIONS",
+      url: "/api/v1/user-docs/upload",
+      headers: { origin: ORIGIN },
+    });
+    assert.equal(corsRes.statusCode, 204, corsRes.body);
+    const allowHeaders = String(corsRes.headers["access-control-allow-headers"] ?? "");
+    assert.ok(allowHeaders.includes("X-Doc-Filename"), allowHeaders);
+    assert.ok(allowHeaders.includes("X-Doc-Title"), allowHeaders);
+    assert.ok(allowHeaders.includes("X-Doc-Language"), allowHeaders);
+
+    const createRes = await stack.gateway.inject({
+      method: "POST",
+      url: "/api/v1/user-docs",
+      headers: { cookie: alice, origin: ORIGIN },
+      payload: { title: "SRS Ecology", text: SAMPLE_EN, language: "en" },
+    });
+    assert.equal(createRes.statusCode, 201, createRes.body);
+    const created = createRes.json().data;
+    const docId: string = created.id;
+    const firstTerm: string = created.vocabulary[0].term;
+
+    const pushRes = await stack.gateway.inject({
+      method: "POST",
+      url: `/api/v1/user-docs/${docId}/push-srs`,
+      headers: { cookie: alice, origin: ORIGIN },
+      payload: { terms: [firstTerm] },
+    });
+    assert.equal(pushRes.statusCode, 200, pushRes.body);
+    const itemId: string = pushRes.json().data.itemIds[0];
+    assert.ok(itemId);
+
+    const reviewRes = await stack.gateway.inject({
+      method: "POST",
+      url: "/api/v1/srs/review",
+      headers: { cookie: alice, origin: ORIGIN },
+      payload: {
+        itemId,
+        courseId: "user-doc",
+        lessonId: docId,
+        rating: "good",
+        requestId: randomUUID(),
+      },
+    });
+    assert.equal(reviewRes.statusCode, 200, reviewRes.body);
+    const reviewed = reviewRes.json().data;
+    assert.equal(reviewed.itemId, itemId);
+    assert.equal(reviewed.courseId, "user-doc");
+    assert.equal(reviewed.lessonId, docId);
+    assert.equal(reviewed.reviewCount, 1);
+    assert.ok(reviewed.intervalDays >= 1);
+
+    const bolaReview = await stack.gateway.inject({
+      method: "POST",
+      url: "/api/v1/srs/review",
+      headers: { cookie: bob, origin: ORIGIN },
+      payload: {
+        itemId,
+        courseId: "user-doc",
+        lessonId: docId,
+        rating: "good",
+        requestId: randomUUID(),
+      },
+    });
+    assert.equal(bolaReview.statusCode, 404, bolaReview.body);
+    assert.equal(bolaReview.json().error.code, "SRS_ITEM_NOT_FOUND");
+
+    const mineRes = await stack.gateway.inject({
+      method: "POST",
+      url: "/api/v1/srs/cards/mine",
+      headers: { cookie: alice, origin: ORIGIN },
+      payload: {
+        term: "permeable",
+        meaning: "allowing liquids to pass through",
+        language: "en",
+        sourceId: "vault-ecology-1",
+      },
+    });
+    assert.equal(mineRes.statusCode, 200, mineRes.body);
+    const minedCard = mineRes.json().data.card;
+
+    const mineReview = await stack.gateway.inject({
+      method: "POST",
+      url: "/api/v1/srs/review",
+      headers: { cookie: alice, origin: ORIGIN },
+      payload: {
+        itemId: minedCard.itemId,
+        courseId: "vault-mined",
+        lessonId: minedCard.lessonId,
+        rating: "easy",
+        requestId: randomUUID(),
+      },
+    });
+    assert.equal(mineReview.statusCode, 200, mineReview.body);
+    assert.equal(mineReview.json().data.reviewCount, 1);
+
+    const realCourseReview = await stack.gateway.inject({
+      method: "POST",
+      url: "/api/v1/srs/review",
+      headers: { cookie: alice, origin: ORIGIN },
+      payload: {
+        itemId: "a".repeat(64),
+        courseId: "en-a0-survival",
+        lessonId: "en-a0-01",
+        rating: "good",
+        requestId: randomUUID(),
+      },
+    });
+    assert.equal(realCourseReview.statusCode, 409, realCourseReview.body);
+    assert.equal(realCourseReview.json().error.code, "ENROLLMENT_REQUIRED");
   } finally {
     await stack.close();
   }

@@ -45,6 +45,7 @@ const HistoryIcon = makeDockIcon("history");
 const TrophyIcon = makeDockIcon("trophy");
 const SettingsIcon = makeDockIcon("settings");
 const ExamIcon = makeDockIcon("exam");
+const MyDocsIcon = makeDockIcon("book");
 export const SHELL_MENU_ICON: DockIconComponent = makeDockIcon("squares-four");
 
 export const SHELL_PRIMARY_DOCK_ITEMS: readonly DockTabSpec[] = [
@@ -66,6 +67,7 @@ export const SHELL_SECONDARY_DOCK_ITEMS: readonly DockTabSpec[] = [
 
 export const SHELL_POPOVER_SECONDARY_ITEMS: readonly DockTabSpec[] = [
   ["exams", "examGoal", ExamIcon],
+  ["library/my-docs", "myDocs", MyDocsIcon],
   ...SHELL_SECONDARY_DOCK_ITEMS,
 ];
 
@@ -76,6 +78,7 @@ export const SHELL_ALL_DOCK_ITEMS: readonly DockTabSpec[] = [
 
 export const SHELL_SECONDARY_ROUTE_SET = new Set([
   "library",
+  "library/my-docs",
   "workshop",
   "pet",
   "mock-exams",

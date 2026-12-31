@@ -276,8 +276,9 @@ const Library = lazy(() =>
   Promise.all([
     import("./learning-tools.css"),
     import("./vault-route.css"),
+    import("./user-docs-studio.css"),
     import("./library.js"),
-  ]).then(([, , m]) => ({ default: m.Library })),
+  ]).then(([, , , m]) => ({ default: m.Library })),
 );
 const Workshop = lazy(() =>
   Promise.all([
@@ -495,6 +496,9 @@ export function normalizeHashRoute(raw: string): string {
   if (trimmed === "catalog") return "courses";
   if (trimmed.startsWith("catalog/")) {
     return `courses/${trimmed.slice("catalog/".length)}`;
+  }
+  if (trimmed === "library?tab=my-docs" || trimmed === "library/my-docs") {
+    return "library/my-docs";
   }
   if (trimmed === "exams") return "mock-exams";
   if (trimmed.startsWith("exams/")) {
@@ -2507,7 +2511,7 @@ function App() {
       content = <Workshop />;
       break;
     case "library":
-      content = <Library />;
+      content = <Library initialTab={routeId === "my-docs" ? "my-docs" : "vault"} />;
       break;
     case "history":
       content = <History />;
@@ -2799,7 +2803,7 @@ function App() {
                   <Suspense fallback={null}>
                     <GlobalAssistant
                       key={shellUser.id}
-                      path={path}
+                      path={path === "library/my-docs" ? "library" : path}
                       locale={locale}
                     />
                   </Suspense>

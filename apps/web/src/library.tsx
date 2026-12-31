@@ -31,6 +31,9 @@ import {
 const VaultActiveReader = lazy(() =>
   import("./vault-active-reader.js").then((m) => ({ default: m.VaultActiveReader })),
 );
+const UserDocsStudio = lazy(() =>
+  import("./user-docs-studio.js").then((m) => ({ default: m.UserDocsStudio })),
+);
 import {
   formatVaultDisplayTitle,
   formatVaultCardTitleCase,
@@ -424,7 +427,7 @@ const CURATED_FALLBACKS: VaultResource[] = [
   },
 ];
 
-export function Library() {
+export function Library({ initialTab = "vault" }: { initialTab?: "vault" | "my-docs" } = {}) {
   const {
     t,
     locale,
@@ -434,6 +437,14 @@ export function Library() {
     beginnerDisclosureActive,
     changeOnboardingMode,
   } = useApp();
+  const [activeLibraryTab, setActiveLibraryTab] = useState<"vault" | "my-docs">(initialTab);
+  useEffect(() => {
+    setActiveLibraryTab(initialTab);
+  }, [initialTab]);
+  const switchLibraryTab = (nextTab: "vault" | "my-docs") => {
+    setActiveLibraryTab(nextTab);
+    go(nextTab === "my-docs" ? "library/my-docs" : "library");
+  };
   const mineUserId = user?.id ?? "guest";
   const c = copy[locale] || copy.vi;
   const searchInputId = useId();
@@ -554,7 +565,7 @@ export function Library() {
   );
 
   useEffect(() => {
-    if (!user?.id) {
+    if (!user?.id || activeLibraryTab !== "vault") {
       setVaultRecs(null);
       return;
     }
@@ -587,7 +598,7 @@ export function Library() {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [user?.id, courseLang]);
+  }, [user?.id, courseLang, activeLibraryTab]);
 
   // Execute Vault Query
   async function fetchVault() {
@@ -713,13 +724,13 @@ export function Library() {
     }
   }
 
-  // Trigger search on filter change (debounced search term)
   useEffect(() => {
+    if (activeLibraryTab !== "vault") return;
     void fetchVault();
     return () => {
       searchController.current?.abort();
     };
-  }, [debouncedSearchTerm, activeCategory, activeLanguage, activeLevelGroup, activeFormat, maxReadMinutes, selectedSkills, page, beginnerDisclosureActive]);
+  }, [activeLibraryTab, debouncedSearchTerm, activeCategory, activeLanguage, activeLevelGroup, activeFormat, maxReadMinutes, selectedSkills, page, beginnerDisclosureActive]);
 
   // Reset page to 1 when filters change
   function updateFilter<T>(setter: (val: T) => void, val: T) {
@@ -937,10 +948,39 @@ export function Library() {
         <div className="vault-hero-top-row">
           <div className="vault-focus-heading-copy">
             <h1 className="vault-hero-title">{t("library")}</h1>
-            <span className="vault-focus-count">{c.foundStats(totalCount)}</span>
+            {activeLibraryTab === "vault" && (
+              <span className="vault-focus-count">{c.foundStats(totalCount)}</span>
+            )}
           </div>
-          {beginnerDisclosureActive && changeOnboardingMode && (
-            <div className="vault-focus-header-actions">
+          <div className="vault-focus-header-actions">
+            <div
+              className="library-subtabs"
+              role="tablist"
+              aria-label={t("library")}
+              data-testid="library-subtabs"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeLibraryTab === "vault"}
+                className={`library-subtab-btn ${activeLibraryTab === "vault" ? "is-active" : ""}`}
+                data-testid="library-tab-vault"
+                onClick={() => switchLibraryTab("vault")}
+              >
+                {t("vaultLibraryTab")}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeLibraryTab === "my-docs"}
+                className={`library-subtab-btn ${activeLibraryTab === "my-docs" ? "is-active" : ""}`}
+                data-testid="library-tab-my-docs"
+                onClick={() => switchLibraryTab("my-docs")}
+              >
+                {t("myDocs")}
+              </button>
+            </div>
+            {activeLibraryTab === "vault" && beginnerDisclosureActive && changeOnboardingMode && (
               <button
                 type="button"
                 className="vault-ribbon-sync-btn"
@@ -949,10 +989,24 @@ export function Library() {
               >
                 <span>{unlockAllFeaturesLabel(locale)}</span>
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       </header>
+
+      {activeLibraryTab === "my-docs" ? (
+        <Suspense
+          fallback={
+            <div className="drawer-loading-state" data-testid="user-docs-loading">
+              <CircleNotch size={24} weight="bold" className="spinning-sparkle" aria-hidden="true" />
+              <p>{t("loading")}</p>
+            </div>
+          }
+        >
+          <UserDocsStudio />
+        </Suspense>
+      ) : (
+        <>
 
       <section className="vault-filter-panel vault-focus-toolbar" data-testid="vault-focus-toolbar" aria-label="Vault Filters">
         <div className="vault-command-bar">
@@ -1799,6 +1853,8 @@ export function Library() {
           {isSearching ? t("loading") : t("search")}
         </button>
       </ValidatedForm>
+        </>
+      )}
     </div>
   );
 }

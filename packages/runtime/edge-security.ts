@@ -325,7 +325,7 @@ export function enforceEdgeCsrfAndCors(
     reply.header("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     reply.header(
       "access-control-allow-headers",
-      "Content-Type, Accept-Language, Idempotency-Key, X-Request-ID, X-Requested-With, X-CSRF-Token",
+      "Content-Type, Accept-Language, Idempotency-Key, X-Request-ID, X-Requested-With, X-CSRF-Token, X-Doc-Filename, X-Doc-Title, X-Doc-Language",
     );
     reply.header("access-control-max-age", "600");
     void reply.status(204).send();

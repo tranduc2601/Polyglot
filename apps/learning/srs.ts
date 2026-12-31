@@ -103,15 +103,26 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
   ): Promise<SrsCard[]> {
     const result: SrsCard[] = [];
     const seen = new Set<string>();
+    const isMinedCourse = courseId === "vault-mined" || courseId === "user-doc";
     const appendMinedCards = async () => {
-      if ((courseId !== undefined && courseId !== "vault-mined" && courseId !== "user-doc") || lessonId !== undefined) {
+      if ((courseId !== undefined && !isMinedCourse) || (!isMinedCourse && lessonId !== undefined)) {
         return;
       }
       const minedRows = (
-        await client.query<{ card: SrsCard }>(
-          "SELECT card FROM learning_srs_cards WHERE user_id=$1 AND course_id IN ('vault-mined','user-doc') ORDER BY last_reviewed_at DESC LIMIT 200",
-          [principal.userId],
-        )
+        isMinedCourse && lessonId !== undefined
+          ? await client.query<{ card: SrsCard }>(
+              "SELECT card FROM learning_srs_cards WHERE user_id=$1 AND course_id=$2 AND lesson_id=$3 ORDER BY last_reviewed_at DESC LIMIT 200",
+              [principal.userId, courseId, lessonId],
+            )
+          : isMinedCourse
+            ? await client.query<{ card: SrsCard }>(
+                "SELECT card FROM learning_srs_cards WHERE user_id=$1 AND course_id=$2 ORDER BY last_reviewed_at DESC LIMIT 200",
+                [principal.userId, courseId],
+              )
+            : await client.query<{ card: SrsCard }>(
+                "SELECT card FROM learning_srs_cards WHERE user_id=$1 AND course_id IN ('vault-mined','user-doc') ORDER BY last_reviewed_at DESC LIMIT 200",
+                [principal.userId],
+              )
       ).rows;
       for (const row of minedRows) {
         if (!row.card?.itemId || seen.has(row.card.itemId)) continue;
@@ -119,7 +130,7 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
         result.push(row.card);
       }
     };
-    if (courseId === "vault-mined" || courseId === "user-doc") {
+    if (isMinedCourse) {
       await appendMinedCards();
       return result;
     }
@@ -438,7 +449,9 @@ export async function registerSrsRoutes(app: FastifyInstance, db: Database, secr
         if (receipt.payload_hash !== fingerprint) throw new AppError(409, "IDEMPOTENCY_CONFLICT", "Request ID already used with another review.");
         return receipt.result;
       }
-      await ownedEnrollment(tx, principal.userId, input.courseId, true);
+      if (input.courseId !== "vault-mined" && input.courseId !== "user-doc") {
+        await ownedEnrollment(tx, principal.userId, input.courseId, true);
+      }
       const now = (await tx.query<{ now: Date }>("SELECT clock_timestamp() AS now")).rows[0]!.now;
       const item = (
         await cards(tx, principal, input.courseId, now, input.lessonId)

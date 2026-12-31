@@ -45,6 +45,14 @@ import type {
   GrammarLevel,
   GrammarPoint,
 } from "../../../packages/contracts/grammar.js";
+import type {
+  UserDocDetail,
+  UserDocLanguageInput,
+  UserDocPushSrsResult,
+  UserDocQuizSubmitResult,
+  UserDocSummary,
+  UserDocWritingSubmitResult,
+} from "../../../packages/contracts/user-docs.js";
 export type DisplayError = string | Error;
 export class ApiError extends Error {
   constructor(
@@ -338,6 +346,16 @@ async function runSingleAttempt<T>(
   }
 }
 
+function readCsrfToken(): string | undefined {
+  if (typeof document === "undefined") return undefined;
+  const raw = document.cookie || "";
+  const part = raw
+    .split(";")
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith("polyglot_csrf="));
+  return part ? decodeURIComponent(part.slice("polyglot_csrf=".length)) : undefined;
+}
+
 async function executeApiRequest<T>(
   path: string,
   method: string,
@@ -345,10 +363,12 @@ async function executeApiRequest<T>(
   signal?: AbortSignal,
   options?: ApiRequestOptions,
 ): Promise<T> {
+  const csrfToken = method !== "GET" && method !== "HEAD" ? readCsrfToken() : undefined;
   const headers: Record<string, string> = {
     "accept-language":
       typeof document !== "undefined" ? document.documentElement.lang || "en" : "en",
     "x-requested-with": "polyglot-web",
+    ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
     ...(body === undefined ? {} : { "content-type": "application/json" }),
     ...(options?.headers ?? {}),
     ...(options?.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
@@ -1066,6 +1086,105 @@ export const getLessonGrammar = (lessonId: string, signal?: AbortSignal) =>
   api<LessonGrammarPayload>(
     `/lessons/${encodeURIComponent(lessonId)}/grammar`,
     "GET",
+    undefined,
+    signal,
+  );
+
+export const listUserDocs = (signal?: AbortSignal) =>
+  api<UserDocSummary[]>("/user-docs", "GET", undefined, signal);
+
+export const getUserDoc = (id: string, signal?: AbortSignal) =>
+  api<UserDocDetail>(`/user-docs/${encodeURIComponent(id)}`, "GET", undefined, signal);
+
+export const createUserDocText = (
+  input: { title?: string; text: string; language?: UserDocLanguageInput },
+  signal?: AbortSignal,
+) => api<UserDocDetail>("/user-docs", "POST", input, signal);
+
+export async function uploadUserDocFile(
+  file: Blob,
+  meta: { filename: string; title?: string; language?: UserDocLanguageInput },
+  signal?: AbortSignal,
+): Promise<UserDocDetail> {
+  if (signal?.aborted) throw createAbortError(signal.reason);
+  const csrfToken = readCsrfToken();
+  const headers: Record<string, string> = {
+    "accept-language":
+      typeof document !== "undefined" ? document.documentElement.lang || "en" : "en",
+    "content-type": "application/octet-stream",
+    "x-requested-with": "polyglot-web",
+    "x-doc-filename": encodeURIComponent(meta.filename),
+    ...(meta.title?.trim() ? { "x-doc-title": encodeURIComponent(meta.title.trim()) } : {}),
+    ...(meta.language ? { "x-doc-language": meta.language } : {}),
+    ...(csrfToken ? { "x-csrf-token": csrfToken } : {}),
+  };
+  const response = await fetch("/api/v1/user-docs/upload", {
+    method: "POST",
+    credentials: "same-origin",
+    headers,
+    body: file,
+    signal,
+  });
+  let payload: { data?: UserDocDetail; error?: { code?: string; message?: string } } = {};
+  try {
+    payload = await response.json();
+  } catch {
+    throw new ApiError(response.status, "SERVICE_UNAVAILABLE", "Service unavailable");
+  }
+  if (!response.ok || !payload.data) {
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("polyglot.auth-expired", { detail: { path: "/user-docs/upload" } }));
+    }
+    throw new ApiError(
+      response.status,
+      payload.error?.code ?? "ERROR",
+      payload.error?.message ?? "Upload failed",
+    );
+  }
+  readCache.clear();
+  return payload.data;
+}
+
+export const gradeUserDocQuiz = (
+  id: string,
+  answers: Record<string, string | number>,
+  signal?: AbortSignal,
+) =>
+  api<UserDocQuizSubmitResult>(
+    `/user-docs/${encodeURIComponent(id)}/quiz-submit`,
+    "POST",
+    { answers },
+    signal,
+  );
+
+export const gradeUserDocWriting = (
+  id: string,
+  input: { kind: "dictation" | "summary"; promptId?: string; text: string },
+  signal?: AbortSignal,
+) =>
+  api<UserDocWritingSubmitResult>(
+    `/user-docs/${encodeURIComponent(id)}/writing-submit`,
+    "POST",
+    input,
+    signal,
+  );
+
+export const pushUserDocToSrs = (
+  id: string,
+  terms?: string[],
+  signal?: AbortSignal,
+) =>
+  api<UserDocPushSrsResult>(
+    `/user-docs/${encodeURIComponent(id)}/push-srs`,
+    "POST",
+    terms && terms.length > 0 ? { terms } : {},
+    signal,
+  );
+
+export const deleteUserDoc = (id: string, signal?: AbortSignal) =>
+  api<{ deleted: boolean; id: string }>(
+    `/user-docs/${encodeURIComponent(id)}`,
+    "DELETE",
     undefined,
     signal,
   );

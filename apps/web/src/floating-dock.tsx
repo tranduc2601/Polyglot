@@ -60,6 +60,9 @@ export function FloatingGlassDock({
       : page === "study" || page === "study-plan" || page === "daily-study-plan"
         ? "srs"
         : page;
+  const isMyDocsRoute =
+    typeof location !== "undefined" &&
+    (location.hash === "#library/my-docs" || location.hash === "#library?tab=my-docs");
   const secondaryActive = SHELL_SECONDARY_ROUTE_SET.has(normalizedPage);
   const petAttention = usePetAttentionCount();
 
@@ -139,15 +142,20 @@ export function FloatingGlassDock({
           <div className="basic-popover-grid">
             {visibleSecondaryItems.map(([route, labelKey, Icon]) => {
               const active =
-                normalizedPage === route ||
-                (route === "exams" && normalizedPage === "mock-exams") ||
-                (route === "mock-exams" && normalizedPage === "exams");
+                route === "library/my-docs"
+                  ? isMyDocsRoute
+                  : route === "library"
+                    ? normalizedPage === "library" && !isMyDocsRoute
+                    : normalizedPage === route ||
+                      (route === "exams" && normalizedPage === "mock-exams") ||
+                      (route === "mock-exams" && normalizedPage === "exams");
               const text = resolveDockRouteLabel(route, labelKey, locale, t);
               return (
                 <button
                   key={route}
                   type="button"
                   className={`basic-popover-item ${active ? "active" : ""}`}
+                  data-route={route}
                   aria-current={active ? "page" : undefined}
                   onClick={() => {
                     closeMenu();

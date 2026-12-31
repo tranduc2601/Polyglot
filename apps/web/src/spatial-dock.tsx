@@ -62,6 +62,9 @@ export function SpatialDock({
       : page === "study" || page === "study-plan" || page === "daily-study-plan"
         ? "srs"
         : page;
+  const isMyDocsRoute =
+    typeof location !== "undefined" &&
+    (location.hash === "#library/my-docs" || location.hash === "#library?tab=my-docs");
   const secondaryActive = SHELL_SECONDARY_ROUTE_SET.has(normalizedPage);
   const isHomeRoute = normalizedPage === "home";
 
@@ -148,9 +151,13 @@ export function SpatialDock({
             )
             .map(([route, labelKey, Icon]) => {
             const isActive =
-              normalizedPage === route ||
-              (route === "exams" && normalizedPage === "mock-exams") ||
-              (route === "mock-exams" && normalizedPage === "exams");
+              route === "library/my-docs"
+                ? isMyDocsRoute
+                : route === "library"
+                  ? normalizedPage === "library" && !isMyDocsRoute
+                  : normalizedPage === route ||
+                    (route === "exams" && normalizedPage === "mock-exams") ||
+                    (route === "mock-exams" && normalizedPage === "exams");
             const textLabel = resolveDockRouteLabel(route, labelKey, locale, t);
             const RenderedIcon = route === "pet" ? PawPrint : Icon;
             return (
@@ -158,6 +165,7 @@ export function SpatialDock({
                 key={route}
                 type="button"
                 className={`moon-nav-item ${isActive ? "active" : ""}`}
+                data-route={route}
                 onClick={() => {
                   spatialAudio.playClickSound();
                   go(route);
@@ -170,7 +178,12 @@ export function SpatialDock({
                 <span className="moon-item-icon">
                   <RenderedIcon size={SHELL_POPOVER_ICON_SIZE} weight={isActive ? "fill" : "bold"} aria-hidden="true" />
                 </span>
-                <span className="moon-item-label">{textLabel}</span>
+                <span
+                  className="moon-item-label"
+                  style={isActive ? { paddingRight: "14px", overflow: "hidden", textOverflow: "ellipsis" } : undefined}
+                >
+                  {textLabel}
+                </span>
                 {route === "pet" && petAttention > 0 && (
                   <span className="dock-attention-dot" data-testid="spatial-pet-attention" aria-hidden="true" />
                 )}
