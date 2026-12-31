@@ -776,6 +776,8 @@ export function LessonPage({
                   {noteOpen && (
                     <div className="card" style={{ marginTop: "8px", padding: "12px", display: "grid", gap: "8px" }} data-testid="lesson-notes-panel">
                       <textarea
+                        id={`lesson-quick-notes-${lessonId}`}
+                        name="lessonQuickNotes"
                         rows={3}
                         maxLength={4000}
                         value={noteText}
@@ -916,9 +918,11 @@ export function LessonPage({
                 <div className="lesson-bento-grid">
                   <div className="explanation-panel">
                   <div className="explanation-header-bar">
-                    <label className="explanation-select-label">
+                    <label className="explanation-select-label" htmlFor={`lesson-explain-locale-${lessonId}`}>
                       {t("explanation")}
                       <select
+                        id={`lesson-explain-locale-${lessonId}`}
+                        name="lessonExplanationLocale"
                         aria-label={t("explanation")}
                         value={explain}
                         onChange={(e) => {
@@ -966,9 +970,11 @@ export function LessonPage({
                             </button>
                           ))}
                       </div>
-                      <label className="visually-hidden">
+                      <label className="visually-hidden" htmlFor={`lesson-parallel-locale-${lessonId}`}>
                         {t("parallel")}
                         <select
+                          id={`lesson-parallel-locale-${lessonId}`}
+                          name="lessonParallelLocale"
                           aria-label={t("parallel")}
                           value={secondary}
                           onChange={(e) => setSecondary(e.target.value)}
@@ -1768,7 +1774,7 @@ function LessonAttemptForm({
               ))}
             </div>
           ) : (
-            <Suspense fallback={<input aria-label={q.prompt} value={answers[q.id] ?? ""} readOnly />}>
+            <Suspense fallback={<input id={`attempt-fallback-${q.id}`} name={`attempt_${q.id}`} aria-label={q.prompt} value={answers[q.id] ?? ""} readOnly />}>
               <ChineseInput
                 enabled={(targetLanguage ?? attempt.language) === "zh"}
                 showHelp={attempt.mode === "practice"}

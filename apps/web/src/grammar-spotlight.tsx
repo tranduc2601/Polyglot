@@ -126,6 +126,8 @@ export function GrammarQuickCheck({
                   }}
                 >
                   <input
+                    id={`grammar-drill-input-${drill.id}`}
+                    name={`grammarDrill_${drill.id}`}
                     type="text"
                     value={current}
                     onChange={(e) =>

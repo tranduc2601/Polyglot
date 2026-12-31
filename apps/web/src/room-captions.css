@@ -166,3 +166,11 @@
 :root[data-theme="light"] .practice-caption-settings p {
   color: var(--muted, #525866) !important;
 }
+
+.room-card .practice-caption-settings {
+  border: 0 !important;
+  border-top: 1px solid var(--border-subtle, var(--border)) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  padding: 12px 14px !important;
+}
