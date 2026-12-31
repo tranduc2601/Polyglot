@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280" width="760" height="280" role="img" aria-labelledby="t3 d3">
+  <title id="t3">CEFR A0-C2 and HSK 3.0 Progression Map</title>
+  <desc id="d3">Cumulative HSK 3.0 GF0025-2021 vocabulary targets up to 11,000 words aligned with English CEFR A0 to C2 and 72 Grammar Hub rules.</desc>
+  <rect width="760" height="280" rx="16" fill="#0b1222" stroke="#1e293b" stroke-width="2"/>
+  <text x="36" y="40" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="700">CEFR A0-C2 &amp; HSK 3.0 (GF0025-2021) Progression</text>
+  <text x="36" y="61" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">340 lessons · 72 grammar rules (36 EN A0-B2 + 36 ZH HSK 1-6) · 36 Vault dossiers · 58,923 exam items</text>
+  <text x="36" y="106" fill="#38bdf8" font-family="system-ui,sans-serif" font-size="12" font-weight="700">ENGLISH · CEFR</text>
+  <rect x="36" y="116" width="214" height="44" rx="8" fill="#0c2842" stroke="#38bdf8"/>
+  <text x="143" y="135" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700">A0-A2 Starter</text>
+  <text x="143" y="151" text-anchor="middle" fill="#bae6fd" font-family="system-ui,sans-serif" font-size="10.5">18 rules · IPA · Opus clips</text>
+  <rect x="260" y="116" width="224" height="44" rx="8" fill="#0f3149" stroke="#2dd4bf"/>
+  <text x="372" y="135" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700">B1-B2 Core</text>
+  <text x="372" y="151" text-anchor="middle" fill="#99f6e4" font-family="system-ui,sans-serif" font-size="10.5">18 rules · VSTEP / Cambridge</text>
+  <rect x="494" y="116" width="230" height="44" rx="8" fill="#1e2246" stroke="#818cf8"/>
+  <text x="609" y="135" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700">C1-C2 Advanced</text>
+  <text x="609" y="151" text-anchor="middle" fill="#c7d2fe" font-family="system-ui,sans-serif" font-size="10.5">Vault dossiers · IELTS mocks</text>
+  <text x="36" y="192" fill="#fb7185" font-family="system-ui,sans-serif" font-size="12" font-weight="700">MANDARIN · HSK 3.0 (11,000 OFFICIAL WORDS)</text>
+  <rect x="36" y="202" width="214" height="48" rx="8" fill="#2a1624" stroke="#fb7185"/>
+  <text x="143" y="222" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700">HSK 1-3 · 1,000 words</text>
+  <text x="143" y="239" text-anchor="middle" fill="#fecdd3" font-family="system-ui,sans-serif" font-size="10.5">+300 / +200 / +500 · 18 rules</text>
+  <rect x="260" y="202" width="224" height="48" rx="8" fill="#1f2544" stroke="#818cf8"/>
+  <text x="372" y="222" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700">HSK 4-6 · 5,400 total</text>
+  <text x="372" y="239" text-anchor="middle" fill="#c7d2fe" font-family="system-ui,sans-serif" font-size="10.5">+1,000 / +1,600 / +1,800 · 18 rules</text>
+  <rect x="494" y="202" width="230" height="48" rx="8" fill="#0d2f3a" stroke="#2dd4bf"/>
+  <text x="609" y="222" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="12.5" font-weight="700">HSK 7-9 · 11,000 total</text>
+  <text x="609" y="239" text-anchor="middle" fill="#99f6e4" font-family="system-ui,sans-serif" font-size="10.5">+5,600 formal words · essays</text>
+</svg>
