@@ -5462,19 +5462,15 @@ html:root[data-presentation-mode="cinematic"][data-theme="light"] body .spatial-
 }
 
 html[data-presentation-mode="cinematic"] .spatial-home-entry-card {
-  position: fixed;
-  bottom: calc(108px + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 95;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  max-width: calc(100vw - 24px);
+  display: contents;
 }
 
 html[data-presentation-mode="cinematic"] .spatial-home-entry-card .spatial-home-title {
+  position: fixed;
+  bottom: calc(168px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
   margin: 0;
   font-size: 0.84rem;
   font-weight: 700;
@@ -5485,6 +5481,8 @@ html[data-presentation-mode="cinematic"] .spatial-home-entry-card .spatial-home-
   border-radius: 9999px;
   background: rgba(11, 18, 34, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.24);
+  white-space: nowrap;
+  max-width: calc(100vw - 24px);
 }
 
 html[data-presentation-mode="cinematic"][data-theme="light"] .spatial-home-entry-card .spatial-home-title {
@@ -5495,12 +5493,12 @@ html[data-presentation-mode="cinematic"][data-theme="light"] .spatial-home-entry
 }
 
 html[data-presentation-mode="cinematic"] .spatial-course-toggle-pill {
-  position: relative !important;
+  position: fixed !important;
   top: auto !important;
-  bottom: auto !important;
-  left: auto !important;
+  bottom: calc(116px + env(safe-area-inset-bottom)) !important;
+  left: 50% !important;
   right: auto !important;
-  transform: none !important;
+  transform: translateX(-50%) !important;
   margin-inline: 0 !important;
   width: fit-content !important;
   max-width: calc(100vw - 24px) !important;
@@ -5591,6 +5589,10 @@ html[data-theme="light"] .earth-beacon-tooltip-code {
 }
 
 @media (max-width: 600px) {
+  html[data-presentation-mode="cinematic"] .spatial-home-entry-card .spatial-home-title {
+    bottom: calc(184px + env(safe-area-inset-bottom));
+  }
+
   html[data-presentation-mode="cinematic"] .spatial-course-toggle-pill {
     bottom: calc(132px + env(safe-area-inset-bottom)) !important;
     padding: 6px 12px !important;
