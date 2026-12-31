@@ -6680,11 +6680,11 @@ article.card.mock-exam-card button.primary:hover {
 .living-flame-container .flame-streak-number {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important;
   font-weight: 800 !important;
-  color: #F43F5E !important;
+  color: #FCA5A5 !important;
   font-size: 1.15em !important;
   line-height: 1 !important;
   letter-spacing: -0.02em !important;
-  text-shadow: 0 0 10px rgba(244, 63, 94, 0.45);
+  text-shadow: 0 0 10px rgba(252, 165, 165, 0.36);
 }
 
 .living-flame-container .flame-streak-label {

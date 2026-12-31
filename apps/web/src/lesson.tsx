@@ -540,7 +540,49 @@ export function LessonPage({
   }
   return (
     <>
-      <LoadState {...state} />
+      {!state.loading && !state.data && state.error ? (
+        <section
+          className="card lesson-error-card"
+          data-testid="lesson-error-card"
+          role="region"
+          aria-live="polite"
+        >
+          <h1>
+            {locale === "vi"
+              ? "Không tìm thấy bài học"
+              : locale === "zh"
+                ? "未找到该课程"
+                : "Lesson unavailable"}
+          </h1>
+          <Alert>{state.error}</Alert>
+          <div className="lesson-error-actions">
+            {state.onRetry && (
+              <button
+                type="button"
+                className="primary"
+                data-testid="lesson-error-retry-btn"
+                onClick={state.onRetry}
+              >
+                {t("retry")}
+              </button>
+            )}
+            <button
+              type="button"
+              className="secondary-btn"
+              data-testid="lesson-error-back-courses-btn"
+              onClick={() => go("courses")}
+            >
+              {locale === "vi"
+                ? "Quay lại Khóa học"
+                : locale === "zh"
+                  ? "返回课程列表"
+                  : "Back to Courses"}
+            </button>
+          </div>
+        </section>
+      ) : (
+        <LoadState {...state} />
+      )}
       {error && (
         <div ref={errorNode} tabIndex={-1}>
           <Alert>{error}</Alert>
