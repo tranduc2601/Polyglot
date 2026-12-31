@@ -36,7 +36,7 @@ function buildMaliciousTarZst(entryName: string, bodyText = "pwned\n"): Buffer {
     124,
   );
   Buffer.from(
-    Math.floor(Date.now() / 1000)
+    (1_767_225_600)
       .toString(8)
       .padStart(11, "0") + "\0",
     "ascii",

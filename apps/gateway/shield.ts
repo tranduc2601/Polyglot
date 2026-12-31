@@ -64,6 +64,7 @@ const GROUP_DEVTOOLS_RE = /^\/api\/v1\/(?:attempts|mock-attempts)\/[^/]+\/devtoo
 const GROUP_TELEMETRY_RE = /^\/api\/v1\/client-errors$/;
 const GROUP_HEAVY_RE = /^\/api\/v1\/(?:vault|mock-exams|mock-attempts|lessons\/search|library\/(?:search|save))(?:\/|$)/;
 const GROUP_DOCUPLOAD_RE = /^\/api\/v1\/user-docs\/upload\/?$/;
+const GROUP_FORMS_USERDOCS_RE = /^\/api\/v1\/user-docs(?:\/[^/]+(?:\/(?:quiz-submit|writing-submit|push-srs))?)?\/?$/;
 const GROUP_AI_1_RE = /^\/api\/v1\/tutor\/(?:chat|help)(?:\/|$)/;
 const GROUP_AI_2_RE = /^\/api\/v1\/tutor\/rooms\/[^/]+\/captions\/translate$/;
 const GROUP_MEDIA_1_RE = /^\/api\/v1\/attempts\/[^/]+\/placement\/(?:speaking|handwriting|writing)$/;
@@ -132,17 +133,18 @@ function gatewayGroupFromNormalized(path: string, method?: string): Group {
   const verb = method ? method.toUpperCase() : undefined;
   if (GROUP_AUTH_RE.test(path)) return "auth";
   if (GROUP_ADMIN_RE.test(path)) return "admin";
+  if ((!verb || verb === "POST") && GROUP_DOCUPLOAD_RE.test(path)) return "docupload";
   if (
     GROUP_FORMS_1_RE.test(path) ||
     GROUP_FORMS_2_RE.test(path) ||
     GROUP_FORMS_3_RE.test(path) ||
     GROUP_FORMS_4_RE.test(path) ||
-    (verb === "POST" && GROUP_FORMS_POST_RE.test(path))
+    (verb === "POST" && GROUP_FORMS_POST_RE.test(path)) ||
+    (verb && verb !== "GET" && verb !== "HEAD" && GROUP_FORMS_USERDOCS_RE.test(path))
   ) return "forms";
   if (GROUP_DEVTOOLS_RE.test(path)) return "devtools";
   if (GROUP_TELEMETRY_RE.test(path)) return "telemetry";
   if (GROUP_HEAVY_RE.test(path)) return "heavy";
-  if ((!verb || verb === "POST") && GROUP_DOCUPLOAD_RE.test(path)) return "docupload";
   if (GROUP_AI_1_RE.test(path) || GROUP_AI_2_RE.test(path)) return "ai";
   if (
     GROUP_MEDIA_1_RE.test(path) ||

@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { setTimeout as delay } from "node:timers/promises";
 import { createIdentityApp } from "../apps/identity/app.js";
 import {
   buildPgPoolConfig,
@@ -168,7 +167,7 @@ test("Phase 3 Distributed & Pessimistic Locks: mutual exclusion and tryOnly 409 
         withDistributedLock(db, "exam:lock:1", async () => {
           active += 1;
           maxActive = Math.max(maxActive, active);
-          await delay(10);
+          await new Promise<void>((r) => setImmediate(r));
           active -= 1;
         }),
       ),
@@ -223,6 +222,10 @@ test("Phase 3 Idempotency: parallel duplicate prevention, conflict 409, replay, 
     const gate = new Promise<void>((r) => {
       releaseWork = r;
     });
+    let enteredWork!: () => void;
+    const workEntered = new Promise<void>((r) => {
+      enteredWork = r;
+    });
     const first = executeExternalIdempotent(
       db,
       {
@@ -233,11 +236,12 @@ test("Phase 3 Idempotency: parallel duplicate prevention, conflict 409, replay, 
       },
       async () => {
         sideEffects += 1;
+        enteredWork();
         await gate;
         return { score: 100 };
       },
     );
-    await delay(30);
+    await workEntered;
     const secondPromise = executeExternalIdempotent(
       db,
       {

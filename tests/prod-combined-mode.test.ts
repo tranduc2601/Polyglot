@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -132,7 +133,7 @@ test("Combined single-process server serves SPA + strict security headers + full
     assert.equal(readyRes.status, 200);
 
     const password = "CombinedUser!2026#Safe";
-    const email = `combined-${Date.now()}@example.com`;
+    const email = `combined-${randomUUID()}@example.com`;
     const registerRes = await fetch(`${server.url}/api/v1/auth/register`, {
       method: "POST",
       headers: {

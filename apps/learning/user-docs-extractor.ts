@@ -21,6 +21,23 @@ const CONTROL_CHARS_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 const DANGEROUS_BLOCK_RE = /<(?:script|style|iframe|object|embed|svg)\b[^>]*>[\s\S]*?<\/(?:script|style|iframe|object|embed|svg)\s*>/gi;
 const DANGEROUS_TAG_RE = /<\/?(?:script|style|iframe|object|embed|svg|link|meta)\b[^>]*\/?>/gi;
 const DTD_OR_ENTITY_RE = /<!(?:DOCTYPE|ENTITY)\b/i;
+const USER_DOC_PDF_TIMEOUT_MS = 10_000;
+
+interface PdfPageLike {
+  getTextContent: () => Promise<{ items: Array<unknown> }>;
+  cleanup: () => void;
+}
+
+interface PdfProxyLike {
+  numPages: number;
+  getPage: (pageNumber: number) => Promise<PdfPageLike>;
+  loadingTask: { destroy: () => Promise<void> };
+}
+
+export interface ExtractUserDocumentOptions {
+  pdfTimeoutMs?: number;
+  loadPdf?: (data: Uint8Array) => Promise<PdfProxyLike>;
+}
 
 let activeExtractions = 0;
 
@@ -200,26 +217,51 @@ function extractDocxText(buf: Buffer): string {
   return sanitizeStudyText(decodeXmlEntities(withoutTags));
 }
 
-async function extractPdfText(buf: Buffer): Promise<string> {
+async function extractPdfText(buf: Buffer, options?: ExtractUserDocumentOptions): Promise<string> {
   if (buf.length < 5 || !buf.subarray(0, 5).equals(PDF_MAGIC)) throw invalidFormat();
-  const { getDocumentProxy } = await import("unpdf");
-  let pdf: Awaited<ReturnType<typeof getDocumentProxy>>;
+  const timeoutMs = Math.max(1, options?.pdfTimeoutMs ?? USER_DOC_PDF_TIMEOUT_MS);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      reject(new AppError(422, "DOCUMENT_NO_EXTRACTABLE_TEXT", "PDF extraction timed out."));
+    }, timeoutMs);
+    timer.unref?.();
+  });
+  const loader =
+    options?.loadPdf ??
+    (async (data: Uint8Array): Promise<PdfProxyLike> => {
+      const { getDocumentProxy } = await import("unpdf");
+      return (await getDocumentProxy(data)) as unknown as PdfProxyLike;
+    });
+  let pdf: PdfProxyLike | undefined;
   try {
-    pdf = await getDocumentProxy(new Uint8Array(buf));
-  } catch {
-    throw invalidFormat();
-  }
-  try {
+    const loadPromise = loader(new Uint8Array(buf));
+    loadPromise.then(
+      (loaded) => {
+        if (timedOut) {
+          void loaded.loadingTask.destroy().catch(() => {});
+        }
+      },
+      () => {},
+    );
+    try {
+      pdf = await Promise.race([loadPromise, deadline]);
+    } catch (err) {
+      if (err instanceof AppError) throw err;
+      throw invalidFormat();
+    }
     const pageLimit = Math.min(pdf.numPages, USER_DOC_MAX_PDF_PAGES);
     const parts: string[] = [];
     let accLen = 0;
     for (let pageNum = 1; pageNum <= pageLimit; pageNum++) {
-      const page = await pdf.getPage(pageNum);
+      const page = await Promise.race([pdf.getPage(pageNum), deadline]);
       try {
-        const content = await page.getTextContent();
+        const content = await Promise.race([page.getTextContent(), deadline]);
         const lines: string[] = [];
         for (const item of content.items) {
-          if ("str" in item && typeof item.str === "string" && item.str.length > 0) {
+          if (item && typeof item === "object" && "str" in item && typeof item.str === "string" && item.str.length > 0) {
             lines.push(item.str);
             if ("hasEOL" in item && item.hasEOL) lines.push("\n");
           }
@@ -245,13 +287,17 @@ async function extractPdfText(buf: Buffer): Promise<string> {
     }
     return cleaned;
   } finally {
-    await pdf.loadingTask.destroy();
+    if (timer !== undefined) clearTimeout(timer);
+    if (pdf) {
+      await pdf.loadingTask.destroy().catch(() => {});
+    }
   }
 }
 
 export async function extractUserDocumentText(
   bytes: Buffer,
   filename: string,
+  options?: ExtractUserDocumentOptions,
 ): Promise<{ format: UserDocUploadFormat; text: string }> {
   if (bytes.byteLength === 0) throw invalidFormat();
   if (bytes.byteLength > USER_DOC_MAX_BYTES) {
@@ -265,7 +311,7 @@ export async function extractUserDocumentText(
   try {
     let text: string;
     if (format === "pdf") {
-      text = await extractPdfText(bytes);
+      text = await extractPdfText(bytes, options);
     } else if (format === "docx") {
       text = extractDocxText(bytes);
       if (text.replace(/\s+/g, "").length === 0) {

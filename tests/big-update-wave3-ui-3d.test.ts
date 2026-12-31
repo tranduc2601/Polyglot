@@ -272,6 +272,10 @@ test("3D-14: disposeScene frees shadow maps and spatialAudio uses 0.18s cutoff f
 test("UI-06 & UI-08: api() coalesces concurrent identical GETs and fires polyglot.auth-expired on 401", async () => {
   let fetchCalls = 0;
   const expiredPaths: string[] = [];
+  let releaseCoalesceFetch!: () => void;
+  const coalesceGate = new Promise<void>((r) => {
+    releaseCoalesceFetch = r;
+  });
   await withGlobals(
     {
       document: { documentElement: { lang: "en" } },
@@ -298,7 +302,7 @@ test("UI-06 & UI-08: api() coalesces concurrent identical GETs and fires polyglo
             { status: 401, headers: { "content-type": "application/json" } },
           );
         }
-        await new Promise((r) => setTimeout(r, 15));
+        await coalesceGate;
         return new Response(JSON.stringify({ data: { ok: true, seq: fetchCalls } }), {
           status: 200,
           headers: { "content-type": "application/json" },
@@ -306,11 +310,11 @@ test("UI-06 & UI-08: api() coalesces concurrent identical GETs and fires polyglo
       },
     },
     async () => {
-      const [a, b, c] = await Promise.all([
-        api<{ ok: boolean }>("/study-plan"),
-        api<{ ok: boolean }>("/study-plan"),
-        api<{ ok: boolean }>("/study-plan"),
-      ]);
+      const p1 = api<{ ok: boolean }>("/study-plan");
+      const p2 = api<{ ok: boolean }>("/study-plan");
+      const p3 = api<{ ok: boolean }>("/study-plan");
+      releaseCoalesceFetch();
+      const [a, b, c] = await Promise.all([p1, p2, p3]);
       assert.equal(fetchCalls, 1, "Simultaneous identical GETs must coalesce to 1 fetch");
       assert.deepEqual(a, b);
       assert.deepEqual(b, c);

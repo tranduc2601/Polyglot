@@ -243,7 +243,7 @@ test("Phase 2 JWT Rotation & Reuse Detection: kid rotation, alg:none/confusion r
       k2: STRONG_SECRET_2,
     },
   });
-  const now = Math.floor(Date.now() / 1000);
+  const now = 1_767_225_600;
   const sub = randomUUID();
   const sid = randomUUID();
 

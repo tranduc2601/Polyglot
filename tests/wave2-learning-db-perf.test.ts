@@ -77,12 +77,27 @@ test("Vault concurrency bulkhead rejects overflow with 503 SERVICE_OVERLOADED + 
   const baseStore = createVaultStore({ root: fixture.root });
 
   const gates: Array<ReturnType<typeof deferred<void>>> = [];
+  const gateWaiters: Array<{ target: number; resolve: () => void }> = [];
+  const pushGate = (gate: ReturnType<typeof deferred<void>>) => {
+    gates.push(gate);
+    for (let i = gateWaiters.length - 1; i >= 0; i -= 1) {
+      if (gates.length >= gateWaiters[i]!.target) {
+        gateWaiters.splice(i, 1)[0]!.resolve();
+      }
+    }
+  };
+  const waitForGates = (target: number) =>
+    gates.length >= target
+      ? Promise.resolve()
+      : new Promise<void>((resolve) => {
+          gateWaiters.push({ target, resolve });
+        });
   let failNextSearch = false;
 
   const store: typeof baseStore = {
     async search(query) {
       const gate = deferred<void>();
-      gates.push(gate);
+      pushGate(gate);
       await gate.promise;
       if (failNextSearch) {
         failNextSearch = false;
@@ -92,7 +107,7 @@ test("Vault concurrency bulkhead rejects overflow with 503 SERVICE_OVERLOADED + 
     },
     async resource(id) {
       const gate = deferred<void>();
-      gates.push(gate);
+      pushGate(gate);
       await gate.promise;
       return baseStore.resource(id);
     },
@@ -108,39 +123,25 @@ test("Vault concurrency bulkhead rejects overflow with 503 SERVICE_OVERLOADED + 
     await app.close();
   });
 
-  const raceFast = <T>(p: Promise<T>, label: string) =>
-    Promise.race([
-      p,
-      new Promise<never>((_, rej) =>
-        setTimeout(() => rej(new Error(`Expected immediate rejection for ${label}`)), 200),
-      ),
-    ]);
-
   const userA = authHeader(randomUUID());
   const userB = authHeader(randomUUID());
   const userC = authHeader(randomUUID());
 
   const reqA1 = app.inject({ url: "/v1/vault?q=sample", headers: userA });
   const reqA2 = app.inject({ url: `/v1/vault/${fixture.id}`, headers: userA });
-  await new Promise((r) => setTimeout(r, 20));
+  await waitForGates(2);
   assert.equal(gates.length, 2);
 
-  const reqA3 = await raceFast(
-    app.inject({ url: "/v1/vault?q=sample", headers: userA }),
-    "per-account overflow",
-  );
+  const reqA3 = await app.inject({ url: "/v1/vault?q=sample", headers: userA });
   assert.equal(reqA3.statusCode, 503);
   assert.equal(reqA3.headers["retry-after"], "1");
   assert.equal(reqA3.json().error.code, "SERVICE_OVERLOADED");
 
   const reqB1 = app.inject({ url: `/v1/vault/${fixture.id}`, headers: userB });
-  await new Promise((r) => setTimeout(r, 20));
+  await waitForGates(3);
   assert.equal(gates.length, 3);
 
-  const reqC1 = await raceFast(
-    app.inject({ url: "/v1/vault?q=sample", headers: userC }),
-    "global overflow",
-  );
+  const reqC1 = await app.inject({ url: "/v1/vault?q=sample", headers: userC });
   assert.equal(reqC1.statusCode, 503);
   assert.equal(reqC1.headers["retry-after"], "1");
   assert.equal(reqC1.json().error.code, "SERVICE_OVERLOADED");
@@ -156,7 +157,7 @@ test("Vault concurrency bulkhead rejects overflow with 503 SERVICE_OVERLOADED + 
   assert.equal(resB1.statusCode, 200);
 
   const recovery = app.inject({ url: "/v1/vault?q=sample", headers: userA });
-  await new Promise((r) => setTimeout(r, 20));
+  await waitForGates(4);
   gates[3]!.resolve();
   const recoveryRes = await recovery;
   assert.equal(recoveryRes.statusCode, 200);

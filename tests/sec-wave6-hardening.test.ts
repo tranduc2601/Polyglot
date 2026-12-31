@@ -394,10 +394,9 @@ test("sec-wave6: batched learner_pet_collection updates scope WHERE clause by p.
     });
     assert.equal(adopt.statusCode, 200);
 
-    const oldDate = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
     await origQuery(
-      "UPDATE learner_pet_collection SET last_active_at = $1, vitals_at = $1, affinity = 1 WHERE user_id = $2",
-      [oldDate, userId],
+      "UPDATE learner_pet_collection SET last_active_at = now() - interval '10 days', vitals_at = now() - interval '10 days', affinity = 1 WHERE user_id = $1",
+      [userId],
     );
 
     capturedUpdates.length = 0;
@@ -411,9 +410,10 @@ test("sec-wave6: batched learner_pet_collection updates scope WHERE clause by p.
     assert.match(capturedUpdates[0]!.sql, /AND\s+p\.user_id\s*=\s*\$8\b/i);
     assert.equal(capturedUpdates[0]!.params[7], userId);
 
+    const dbNow = (await origQuery<{ now: Date }>("SELECT now() AS now")).rows[0]!.now;
     capturedUpdates.length = 0;
     await db.transaction(async (tx) => {
-      await recordPetRecoveryStudyDay(tx, userId, "2026-12-24", new Date());
+      await recordPetRecoveryStudyDay(tx, userId, "2026-12-24", dbNow);
     });
     assert.equal(capturedUpdates.length, 1);
     assert.match(capturedUpdates[0]!.sql, /AND\s+p\.user_id\s*=\s*\$6\b/i);

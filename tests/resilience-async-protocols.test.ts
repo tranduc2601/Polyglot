@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { setTimeout as delay } from "node:timers/promises";
 import { openDatabase } from "../packages/runtime/database.js";
 import { createService, getRequestContext, markRouteDeprecated } from "../packages/runtime/http.js";
 import { CircuitBreaker, resilientFetch } from "../packages/runtime/resilience.js";
@@ -165,15 +164,25 @@ test("Phase 5 Backpressure, Bounded LRU Cache, AsyncLocalStorage Isolation & Mem
   cacheClock += 150;
   assert.equal(cache.get("a"), undefined, "Expired entry evicted by monotonic TTL");
 
-  // Thread safety / AsyncLocalStorage isolation across concurrent async interleaving
+  let req1Entered!: () => void;
+  const req1Started = new Promise<void>((r) => {
+    req1Entered = r;
+  });
+  let req2Finished!: () => void;
+  const req2Done = new Promise<void>((r) => {
+    req2Finished = r;
+  });
   const observed = await Promise.all([
     runWithRequestContext({ requestId: "req-1", traceId: "tr-1", service: "id", startedAt: 0 }, async () => {
-      await delay(15);
+      req1Entered();
+      await req2Done;
       return getRequestContext()?.requestId;
     }),
     runWithRequestContext({ requestId: "req-2", traceId: "tr-2", service: "lr", startedAt: 0 }, async () => {
-      await delay(5);
-      return getRequestContext()?.requestId;
+      await req1Started;
+      const id = getRequestContext()?.requestId;
+      req2Finished();
+      return id;
     }),
   ]);
   assert.deepEqual(observed, ["req-1", "req-2"]);
@@ -281,9 +290,8 @@ test("Phase 5 Realtime Hub (WebSocket/SSE/Long-Polling) & Signed Webhooks Clock-
     assert.deepEqual(hub.sweepStale(), ["c2"]);
     assert.equal(hub.clientCount(), 0);
 
-    // Long polling wakes immediately when event is broadcast
     const waitPromise = hub.waitForChannelEvents("room:r2", { afterSeq: 0, timeoutMs: 2000 });
-    setTimeout(() => hub.broadcast("room:r2", "chat", { msg: "hello" }), 20);
+    setImmediate(() => hub.broadcast("room:r2", "chat", { msg: "hello" }));
     const polled = await waitPromise;
     assert.equal(polled.length, 1);
   } finally {

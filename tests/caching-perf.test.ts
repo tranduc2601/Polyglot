@@ -37,19 +37,23 @@ test("Phase 6 Cache: LRU eviction, monotonic TTL expiry, stampede coalescing, ta
 
   // Single-flight stampede coalescing: 10 concurrent callers invoke loader once
   let loaderCalls = 0;
-  const results = await Promise.all(
-    Array.from({ length: 10 }, () =>
-      cache.getOrSet(
-        "hot-catalog",
-        async () => {
-          loaderCalls += 1;
-          await new Promise((r) => setTimeout(r, 20));
-          return { version: loaderCalls };
-        },
-        { tags: ["catalog"] },
-      ),
+  let releaseLoader!: () => void;
+  const loaderGate = new Promise<void>((r) => {
+    releaseLoader = r;
+  });
+  const pending = Array.from({ length: 10 }, () =>
+    cache.getOrSet(
+      "hot-catalog",
+      async () => {
+        loaderCalls += 1;
+        await loaderGate;
+        return { version: loaderCalls };
+      },
+      { tags: ["catalog"] },
     ),
   );
+  releaseLoader();
+  const results = await Promise.all(pending);
   assert.equal(loaderCalls, 1);
   assert.ok(results.every((r) => r.version === 1));
   assert.ok(cache.stats().coalesced >= 9);

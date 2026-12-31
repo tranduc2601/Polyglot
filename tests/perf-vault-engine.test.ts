@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createService } from "../packages/runtime/http.js";
@@ -239,8 +239,9 @@ test("perf-vault: bounded detail LRU invalidates on mtime change and fails close
       "# Doc 0 Updated\nUpdated body content\nCorrect Answer: B\nLine 4",
       "utf8",
     );
-    const future = new Date(Date.now() + 5000);
-    await utimes(doc0Path, future, future);
+    const doc0Stat = await stat(doc0Path);
+    const futureSec = Math.ceil(doc0Stat.mtimeMs / 1000) + 5;
+    await utimes(doc0Path, futureSec, futureSec);
 
     const detail2 = await store.resource(firstItem.id);
     assert.ok(detail2.markdown.includes("Updated body content"));
