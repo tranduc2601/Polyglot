@@ -6,6 +6,7 @@ import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
+import { execFileSync } from "node:child_process";
 import * as combinedServer from "../scripts/serve-combined.js";
 
 function rawHttpGet(
@@ -392,4 +393,313 @@ test("AEO-GEO-95-03: SSR hub serves /contact, unique guide openings, E-E-A-T, ta
     await server.close();
     await rm(webDir, { recursive: true, force: true });
   }
+});
+
+function collectIdReferences(value: unknown, out: string[] = []): string[] {
+  if (!value || typeof value !== "object") return out;
+  if (Array.isArray(value)) {
+    for (const item of value) collectIdReferences(item, out);
+    return out;
+  }
+  const obj = value as Record<string, unknown>;
+  const keys = Object.keys(obj);
+  if (keys.length === 1 && keys[0] === "@id" && typeof obj["@id"] === "string") {
+    out.push(obj["@id"]);
+    return out;
+  }
+  for (const k of keys) {
+    if (k === "@id") continue;
+    collectIdReferences(obj[k], out);
+  }
+  return out;
+}
+
+function assertValidGraphIntegrity(graph: Array<Record<string, unknown>>, label: string): void {
+  const definedIds = new Set<string>();
+  for (const node of graph) {
+    if (typeof node["@id"] === "string") {
+      definedIds.add(node["@id"]);
+    }
+    assert.equal("aggregateRating" in node, false, `${label} must not fabricate aggregateRating`);
+    assert.equal("review" in node, false, `${label} must not fabricate review`);
+  }
+  const refs = collectIdReferences(graph);
+  assert.ok(refs.length >= 6, `${label} must cross-link >= 6 @id references, got ${refs.length}`);
+  for (const ref of refs) {
+    assert.ok(definedIds.has(ref), `${label} has broken @id reference: ${ref}`);
+  }
+}
+
+test("AEO-GEO-PASS2-01: index.html <= 38 KiB, Flesch >= 65, Key Facts, RSS link, unified @graph with SpeakableSpecification and zero broken @id refs", () => {
+  const html = fs.readFileSync(path.join(WEB_DIR, "index.html"), "utf8");
+  const rawBytes = Buffer.byteLength(html, "utf8");
+  assert.ok(rawBytes <= 38 * 1024, `index.html raw size must be <= 38 KiB, got ${rawBytes}`);
+  assert.match(
+    html,
+    /<link\b[^>]*rel="alternate"[^>]*type="application\/rss\+xml"[^>]*href="\/rss\.xml"/i,
+    "index.html missing RSS alternate link",
+  );
+  const rootMatch = html.match(/<div id="root">([\s\S]*?)<\/div>/);
+  assert.ok(rootMatch, "index.html missing #root");
+  const rootHtml = rootMatch[1]!;
+  for (const token of ["27,861", "36", "4,941", "58,923", "340", "72", "6,103", "GF0025-2021", "11,000", "FSRS-5", "$0"]) {
+    assert.ok(rootHtml.includes(token), `index.html #root missing verified metric ${token}`);
+  }
+  assert.match(rootHtml, /<address\b[\s\S]*?Tran Minh Duc[\s\S]*?\/about[\s\S]*?\/contact[\s\S]*?<\/address>/i, "index.html missing <address> author attribution");
+  const prose = extractProseParagraphs(rootHtml);
+  const score = fleschReadingEase(prose);
+  assert.ok(score >= 65, `index.html Flesch Reading Ease must be >= 65, got ${score.toFixed(1)}`);
+
+  const graph = extractJsonLdGraph(html);
+  assertValidGraphIntegrity(graph, "index.html");
+  assert.ok(hasSchemaType(graph, "Article"), "index.html JSON-LD missing Article node");
+  assert.ok(
+    graph.some((n) => typeof n["@id"] === "string" && n["@id"].endsWith("#author-tran-minh-duc")),
+    "index.html JSON-LD missing #author-tran-minh-duc anchor",
+  );
+  const speakableNode = graph.find((n) => {
+    const sp = n.speakable as Record<string, unknown> | undefined;
+    return sp && sp["@type"] === "SpeakableSpecification" && Array.isArray(sp.cssSelector) && sp.cssSelector.length >= 1;
+  });
+  assert.ok(speakableNode, "index.html JSON-LD missing SpeakableSpecification");
+});
+
+test("AEO-GEO-PASS2-02: SSR guides reach 1,150..1,450 words, Flesch >= 62, Key Takeaways, compact zero-amber SVG diagrams, and unified @graph with SpeakableSpecification", async () => {
+  const webDir = await createTempWebDir();
+  const origin = "https://pass2.polyglot.example";
+  const server = await combinedServer.startCombinedServer({
+    host: "127.0.0.1",
+    port: 0,
+    origin,
+    secret: "aeo-geo-pass2-test-secret-minimum-32-chars-0123456789abcdef",
+    dataDir: null,
+    webDir,
+    serveWeb: true,
+    internalCorpusEnabled: false,
+    sharedEmbeddedDb: true,
+    dbPoolMax: 2,
+    env: {
+      ...process.env,
+      WEB_ORIGIN: origin,
+    },
+  });
+
+  try {
+    const svgDir = path.join(PUBLIC_DIR, "images/guides");
+    assert.equal(fs.existsSync(svgDir), true, "apps/web/public/images/guides directory must exist");
+    const svgFiles = fs.readdirSync(svgDir).filter((f) => f.endsWith(".svg"));
+    assert.ok(svgFiles.length >= 3 && svgFiles.length <= 4, `Expected 3..4 SVG diagrams, got ${svgFiles.length}`);
+    for (const file of svgFiles) {
+      const fullPath = path.join(svgDir, file);
+      const stat = fs.statSync(fullPath);
+      assert.ok(stat.size > 200 && stat.size < 6144, `SVG ${file} must be < 6 KiB, got ${stat.size}`);
+      const content = fs.readFileSync(fullPath, "utf8");
+      assert.equal(/#(F59E0B|D97706|FBBF24|FCD34D)/i.test(content), false, `SVG ${file} contains banned amber color`);
+      assert.equal(/<!--|(^|[^:])\/\/|\/\*/.test(content), false, `SVG ${file} contains comments`);
+    }
+
+    for (const route of ALL_HUB_ROUTES) {
+      const res = await fetch(`${server.url}${route}`);
+      assert.equal(res.status, 200, `${route} must return 200`);
+      const html = await res.text();
+      assert.match(
+        html,
+        /<link\b[^>]*rel="alternate"[^>]*type="application\/rss\+xml"[^>]*href="\/rss\.xml"/i,
+        `${route} missing RSS alternate link`,
+      );
+      const graph = extractJsonLdGraph(html);
+      assertValidGraphIntegrity(graph, route);
+      assert.ok(hasSchemaType(graph, "Article"), `${route} missing Article schema`);
+      assert.ok(
+        graph.some((n) => typeof n["@id"] === "string" && n["@id"].endsWith("#author-tran-minh-duc")),
+        `${route} missing #author-tran-minh-duc anchor`,
+      );
+      assert.ok(
+        graph.some((n) => {
+          const sp = n.speakable as Record<string, unknown> | undefined;
+          return sp && sp["@type"] === "SpeakableSpecification" && Array.isArray(sp.cssSelector);
+        }),
+        `${route} missing SpeakableSpecification`,
+      );
+
+      if (route === "/about" || GUIDE_ROUTES.includes(route as (typeof GUIDE_ROUTES)[number])) {
+        const bodyHtml = html.match(/<body>([\s\S]*?)<\/body>/i)![1]!;
+        assert.match(bodyHtml, /class="key-takeaways"/, `${route} missing Key Takeaways section`);
+        const svgMatch = bodyHtml.match(/<img\b[^>]*src="(\/images\/guides\/[^"]+\.svg)"[^>]*>/i);
+        assert.ok(svgMatch, `${route} missing SVG diagram <img>`);
+        const imgTag = svgMatch[0]!;
+        assert.match(imgTag, /\bwidth="\d+"/i, `${route} SVG img missing explicit width`);
+        assert.match(imgTag, /\bheight="\d+"/i, `${route} SVG img missing explicit height`);
+        assert.match(imgTag, /\balt="[^"]{12,}"/i, `${route} SVG img missing descriptive alt`);
+        assert.match(imgTag, /\bloading="lazy"/i, `${route} SVG img missing loading="lazy"`);
+        assert.match(imgTag, /\bdecoding="async"/i, `${route} SVG img missing decoding="async"`);
+        const diskSvg = path.join(PUBLIC_DIR, svgMatch[1]!.slice(1));
+        assert.equal(fs.existsSync(diskSvg), true, `${route} references missing SVG ${diskSvg}`);
+
+        if (GUIDE_ROUTES.includes(route as (typeof GUIDE_ROUTES)[number])) {
+          const words = countWords(stripHtmlTags(bodyHtml));
+          assert.ok(words >= 1150 && words <= 1450, `${route} must have 1150..1450 words, got ${words}`);
+          const flesch = fleschReadingEase(extractProseParagraphs(bodyHtml));
+          assert.ok(flesch >= 62, `${route} Flesch Reading Ease must be >= 62, got ${flesch.toFixed(1)}`);
+        }
+      }
+    }
+  } finally {
+    await server.close();
+    await rm(webDir, { recursive: true, force: true });
+  }
+});
+
+test("AEO-GEO-PASS2-03: /rss.xml, /humans.txt, /.well-known/security.txt, IndexNow key route (200/404), and ping-indexnow.mjs --dry-run", async () => {
+  const validKey = "polyglot-indexnow-test-key-2026";
+  const origin = "https://syndicate.polyglot.example";
+  const webDir = await createTempWebDir();
+  const serverWithKey = await combinedServer.startCombinedServer({
+    host: "127.0.0.1",
+    port: 0,
+    origin,
+    secret: "aeo-geo-pass2-rss-secret-minimum-32-chars-0123456789abcdef",
+    dataDir: null,
+    webDir,
+    serveWeb: true,
+    internalCorpusEnabled: false,
+    sharedEmbeddedDb: true,
+    dbPoolMax: 2,
+    env: {
+      ...process.env,
+      WEB_ORIGIN: origin,
+      INDEXNOW_KEY: validKey,
+    },
+  });
+
+  try {
+    const rssRes = await fetch(`${serverWithKey.url}/rss.xml`);
+    assert.equal(rssRes.status, 200, "/rss.xml must return 200");
+    assert.match(rssRes.headers.get("content-type") ?? "", /application\/rss\+xml/i);
+    const rssXml = await rssRes.text();
+    assert.ok(rssXml.includes('<rss version="2.0"'), "/rss.xml must be RSS 2.0");
+    assert.ok(rssXml.includes(`href="${origin}/rss.xml" rel="self"`), "/rss.xml missing Atom self link with dynamic origin");
+    for (const route of ALL_HUB_ROUTES) {
+      assert.ok(rssXml.includes(`<link>${origin}${route}</link>`), `/rss.xml missing ${route}`);
+    }
+
+    const humansRes = await fetch(`${serverWithKey.url}/humans.txt`);
+    assert.equal(humansRes.status, 200, "/humans.txt must return 200");
+    const humansTxt = await humansRes.text();
+    assert.ok(humansTxt.includes("Tran Minh Duc"), "/humans.txt missing author");
+
+    const secRes = await fetch(`${serverWithKey.url}/.well-known/security.txt`);
+    assert.equal(secRes.status, 200, "/.well-known/security.txt must return 200");
+    const secTxt = await secRes.text();
+    assert.match(secTxt, /^Contact:\s+https:\/\//m, "security.txt missing HTTPS Contact");
+    assert.match(secTxt, /^Expires:\s+\d{4}-\d{2}-\d{2}T/m, "security.txt missing RFC 9116 Expires");
+    assert.ok(secTxt.includes(`${origin}/.well-known/security.txt`), "security.txt missing dynamic Canonical URL");
+
+    const keyRes = await fetch(`${serverWithKey.url}/${validKey}.txt`);
+    assert.equal(keyRes.status, 200, "valid INDEXNOW_KEY route must return 200");
+    assert.match(keyRes.headers.get("content-type") ?? "", /text\/plain/i);
+    assert.equal(await keyRes.text(), validKey, "INDEXNOW_KEY route must return exact key");
+
+    const badKeyRes = await fetch(`${serverWithKey.url}/wrong-indexnow-key-12345.txt`);
+    assert.equal(badKeyRes.status, 404, "non-matching key route must return 404");
+
+    const robotsRes = await fetch(`${serverWithKey.url}/robots.txt`);
+    const robotsTxt = await robotsRes.text();
+    for (const allowLine of ["Allow: /rss.xml", "Allow: /humans.txt", "Allow: /.well-known/security.txt", "Allow: /images/"]) {
+      assert.ok(robotsTxt.includes(allowLine), `robots.txt missing ${allowLine}`);
+    }
+  } finally {
+    await serverWithKey.close();
+  }
+
+  const serverNoKey = await combinedServer.startCombinedServer({
+    host: "127.0.0.1",
+    port: 0,
+    origin,
+    secret: "aeo-geo-pass2-nokey-secret-minimum-32-chars-0123456789abcd",
+    dataDir: null,
+    webDir,
+    serveWeb: true,
+    internalCorpusEnabled: false,
+    sharedEmbeddedDb: true,
+    dbPoolMax: 2,
+    env: {
+      ...process.env,
+      WEB_ORIGIN: origin,
+      INDEXNOW_KEY: "bad!",
+    },
+  });
+  try {
+    const res = await fetch(`${serverNoKey.url}/${validKey}.txt`);
+    assert.equal(res.status, 404, "unset or invalid INDEXNOW_KEY must return 404");
+  } finally {
+    await serverNoKey.close();
+    await rm(webDir, { recursive: true, force: true });
+  }
+
+  const pingPath = path.join(ROOT, "scripts/ping-indexnow.mjs");
+  assert.equal(fs.existsSync(pingPath), true, "scripts/ping-indexnow.mjs must exist");
+  const dryOut = execFileSync(process.execPath, [pingPath, "--dry-run"], {
+    env: {
+      ...process.env,
+      WEB_ORIGIN: origin,
+      INDEXNOW_KEY: validKey,
+    },
+    encoding: "utf8",
+  });
+  const payload = JSON.parse(dryOut) as {
+    host: string;
+    key: string;
+    keyLocation: string;
+    urlList: string[];
+  };
+  assert.equal(payload.host, "syndicate.polyglot.example");
+  assert.equal(payload.key, validKey);
+  assert.equal(payload.keyLocation, `${origin}/${validKey}.txt`);
+  assert.ok(Array.isArray(payload.urlList) && payload.urlList.length >= 12);
+  assert.ok(payload.urlList.includes(`${origin}/`));
+  assert.ok(payload.urlList.includes(`${origin}/contact`));
+});
+
+test("AEO-GEO-PASS2-04: createReadinessCoalescer dedupes concurrent probes, caches fresh ready state, avoids false 1.5s timeout, and returns failure when upstream truly fails", async () => {
+  const mod = combinedServer as unknown as {
+    createReadinessCoalescer?: (
+      probe: () => Promise<void>,
+      opts?: { ttlMs?: number; timeoutMs?: number },
+    ) => () => Promise<{ ok: boolean; latencyMs: number; cached: boolean; error?: string }>;
+  };
+  assert.equal(typeof mod.createReadinessCoalescer, "function", "serve-combined.ts must export createReadinessCoalescer");
+
+  let calls = 0;
+  let shouldFail = false;
+  let delayMs = 20;
+  const check = mod.createReadinessCoalescer!(
+    async () => {
+      calls += 1;
+      await new Promise((r) => setTimeout(r, delayMs));
+      if (shouldFail) throw new Error("upstream down");
+    },
+    { ttlMs: 200, timeoutMs: 300 },
+  );
+
+  const [r1, r2, r3] = await Promise.all([check(), check(), check()]);
+  assert.equal(calls, 1, "concurrent readiness checks must coalesce into 1 probe");
+  assert.equal(r1.ok, true);
+  assert.equal(r2.ok, true);
+  assert.equal(r3.ok, true);
+
+  const rCached = await check();
+  assert.equal(calls, 1, "fresh TTL window must serve cached ready state");
+  assert.equal(rCached.cached, true);
+
+  await new Promise((r) => setTimeout(r, 230));
+  shouldFail = true;
+  const rFail = await check();
+  assert.equal(calls, 2, "expired TTL must trigger fresh probe");
+  assert.equal(rFail.ok, false, "real persistent failure must return ok: false");
+
+  delayMs = 500;
+  shouldFail = false;
+  const rTimeout = await check();
+  assert.equal(rTimeout.ok, false, "probe exceeding timeoutMs must return ok: false");
 });

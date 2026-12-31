@@ -42,7 +42,10 @@ import { createGatewayApp } from "../apps/gateway/app.js";
 import { isInternalCorpusEnabled } from "../apps/learning/vault.js";
 import {
   SSR_HUB_PAGES,
+  renderHumansTxt,
   renderLlmsFullMarkdown,
+  renderRssXml,
+  renderSecurityTxt,
   renderSsrHubHtml,
   renderSsrHubMarkdown,
 } from "./ssr-content-hub.js";
@@ -104,6 +107,83 @@ const STATIC_COMPRESS_CACHE_MAX_BYTES = 16 * 1024 * 1024;
 const SSR_RESPONSE_CACHE_MAX_ENTRIES = 128;
 const RESERVED_PREFIXES = ["/api", "/health", "/readyz", "/metrics"];
 const CANONICAL_SITE_ORIGIN = "https://polyglot.study";
+const INDEXNOW_KEY_RE = /^[A-Za-z0-9-]{8,128}$/;
+const DEFAULT_READINESS_TTL_MS = 2500;
+const DEFAULT_READINESS_TIMEOUT_MS = 3500;
+const READINESS_PATHS = new Set(["/health/ready", "/readyz", "/health"]);
+
+export interface ReadinessCheckResult {
+  ok: boolean;
+  latencyMs: number;
+  cached: boolean;
+  error?: string;
+}
+
+export function resolveIndexNowKey(
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  const raw = env.INDEXNOW_KEY?.trim();
+  if (!raw || !INDEXNOW_KEY_RE.test(raw)) return null;
+  return raw;
+}
+
+export function resolveReadinessTimeoutMs(
+  env: NodeJS.ProcessEnv = process.env,
+): number {
+  const parsed = Number(env.POLYGLOT_READINESS_TIMEOUT_MS);
+  if (!Number.isFinite(parsed) || parsed < 1000 || parsed > 15000) {
+    return DEFAULT_READINESS_TIMEOUT_MS;
+  }
+  return Math.round(parsed);
+}
+
+export function createReadinessCoalescer(
+  probe: () => Promise<void>,
+  opts: { ttlMs?: number; timeoutMs?: number } = {},
+): () => Promise<ReadinessCheckResult> {
+  const ttlMs = opts.ttlMs ?? DEFAULT_READINESS_TTL_MS;
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_READINESS_TIMEOUT_MS;
+  let lastReadyAt = 0;
+  let lastLatencyMs = 0;
+  let inFlight: Promise<ReadinessCheckResult> | null = null;
+  return () => {
+    const now = Date.now();
+    if (ttlMs > 0 && lastReadyAt > 0 && now - lastReadyAt < ttlMs) {
+      return Promise.resolve({ ok: true, latencyMs: lastLatencyMs, cached: true });
+    }
+    if (inFlight) return inFlight;
+    const started = performance.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const run = Promise.race([
+      probe().then(() => {
+        const latencyMs = Math.round(performance.now() - started);
+        lastReadyAt = Date.now();
+        lastLatencyMs = latencyMs;
+        return { ok: true, latencyMs, cached: false } satisfies ReadinessCheckResult;
+      }),
+      new Promise<ReadinessCheckResult>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Readiness probe timeout")), timeoutMs);
+        timer.unref?.();
+      }),
+    ])
+      .catch((err: unknown): ReadinessCheckResult => {
+        lastReadyAt = 0;
+        const latencyMs = Math.round(performance.now() - started);
+        return {
+          ok: false,
+          latencyMs,
+          cached: false,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      })
+      .finally(() => {
+        if (timer) clearTimeout(timer);
+        inFlight = null;
+      });
+    inFlight = run;
+    return run;
+  };
+}
 const SSR_HUB_BY_PATH = new Map(SSR_HUB_PAGES.map((p) => [p.path, p]));
 const SSR_HUB_BY_MD_PATH = new Map(SSR_HUB_PAGES.map((p) => [`${p.path}.md`, p]));
 const ORIGIN_REWRITE_FILES = new Set([
@@ -369,6 +449,7 @@ function installStaticWebHandler(
   const realWebRoot = realpathSync(webRoot);
   const publicOrigin = resolvePublicWebOrigin(env);
   const effectiveOrigin = publicOrigin ?? CANONICAL_SITE_ORIGIN;
+  const indexNowKey = resolveIndexNowKey(env);
   const allowedOriginByHost = buildAllowedOriginMap(env);
   const rawIndexTemplate = readFileSync(indexPath, "utf8");
   const rawDiscoveryTemplates = new Map<string, { contentType: string; raw: string }>();
@@ -409,13 +490,13 @@ function installStaticWebHandler(
       cacheControl = "no-cache, must-revalidate";
       cdnCacheControl = "no-store";
       linkHeader =
-        '</llms.txt>; rel="alternate"; type="text/plain", </llms.txt>; rel="describedby"; type="text/markdown", </llms-full.txt>; rel="alternate"; type="text/plain"';
+        '</llms.txt>; rel="alternate"; type="text/plain", </llms.txt>; rel="describedby"; type="text/markdown", </llms-full.txt>; rel="alternate"; type="text/plain", </rss.xml>; rel="alternate"; type="application/rss+xml"';
     } else if (SSR_HUB_BY_PATH.has(pathname)) {
       const page = SSR_HUB_BY_PATH.get(pathname)!;
       raw = Buffer.from(renderSsrHubHtml(page, requestOrigin), "utf8");
       linkHeader = page.isContact
-        ? `</contact.md>; rel="describedby"; type="text/markdown", </contact.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="alternate"; type="text/plain"`
-        : `</llms.txt>; rel="describedby"; type="text/markdown", <${page.path}.md>; rel="alternate"; type="text/markdown"`;
+        ? `</contact.md>; rel="describedby"; type="text/markdown", </contact.md>; rel="alternate"; type="text/markdown", </llms.txt>; rel="alternate"; type="text/plain", </rss.xml>; rel="alternate"; type="application/rss+xml"`
+        : `</llms.txt>; rel="describedby"; type="text/markdown", <${page.path}.md>; rel="alternate"; type="text/markdown", </rss.xml>; rel="alternate"; type="application/rss+xml"`;
     } else if (SSR_HUB_BY_MD_PATH.has(pathname)) {
       const page = SSR_HUB_BY_MD_PATH.get(pathname)!;
       raw = Buffer.from(renderSsrHubMarkdown(page, requestOrigin), "utf8");
@@ -425,6 +506,18 @@ function installStaticWebHandler(
         : `</llms.txt>; rel="describedby"; type="text/markdown", <${page.path}>; rel="canonical"; type="text/html"`;
     } else if (pathname === "/llms-full.txt") {
       raw = Buffer.from(renderLlmsFullMarkdown(requestOrigin), "utf8");
+      contentType = "text/plain; charset=utf-8";
+    } else if (pathname === "/rss.xml") {
+      raw = Buffer.from(renderRssXml(requestOrigin), "utf8");
+      contentType = "application/rss+xml; charset=utf-8";
+    } else if (pathname === "/humans.txt") {
+      raw = Buffer.from(renderHumansTxt(requestOrigin), "utf8");
+      contentType = "text/plain; charset=utf-8";
+    } else if (pathname === "/.well-known/security.txt") {
+      raw = Buffer.from(renderSecurityTxt(requestOrigin), "utf8");
+      contentType = "text/plain; charset=utf-8";
+    } else if (indexNowKey && pathname === `/${indexNowKey}.txt`) {
+      raw = Buffer.from(indexNowKey, "utf8");
       contentType = "text/plain; charset=utf-8";
     } else if (rawDiscoveryTemplates.has(pathname)) {
       const tpl = rawDiscoveryTemplates.get(pathname)!;
@@ -1122,6 +1215,66 @@ export async function startCombinedServer(
       ...(rateLimitStore ? { rateLimitStore } : {}),
     });
 
+    const combinedSecurityHeaders = Object.entries(buildSecurityHeaders({ env }));
+    const readinessTimeoutMs = resolveReadinessTimeoutMs(env);
+    const checkCombinedReady = createReadinessCoalescer(
+      async () => {
+        const checks = await Promise.all(
+          Object.entries(serviceUrls).map(async ([svc, base]) => {
+            const response = await fetch(`${base}/health/ready`, {
+              signal: AbortSignal.timeout(readinessTimeoutMs),
+              redirect: "error",
+            });
+            return [svc, response.ok] as const;
+          }),
+        );
+        const down = checks.filter(([, ok]) => !ok).map(([svc]) => svc);
+        if (down.length > 0) {
+          throw new Error(`upstream readiness failed: ${down.join(", ")}`);
+        }
+      },
+      { ttlMs: DEFAULT_READINESS_TTL_MS, timeoutMs: readinessTimeoutMs },
+    );
+    gatewayApp.addHook("onRequest", async (request, reply) => {
+      if (request.method !== "GET" && request.method !== "HEAD") return;
+      const rawUrl = request.raw.url ?? request.url;
+      const qIdx = rawUrl.indexOf("?");
+      const pathname = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx);
+      if (!READINESS_PATHS.has(pathname)) return;
+      for (const [k, v] of combinedSecurityHeaders) reply.header(k, v);
+      reply.header("cache-control", "no-store");
+      const result = await checkCombinedReady();
+      if (result.ok) {
+        const payload = {
+          data: {
+            service: "gateway",
+            status: "ready",
+            latencyMs: result.latencyMs,
+            uptimeSeconds: Math.round(process.uptime()),
+            timestamp: new Date().toISOString(),
+            checks: { cached: result.cached },
+          },
+        };
+        if (request.method === "HEAD") return reply.status(200).send();
+        return reply.status(200).send(payload);
+      }
+      const errPayload = {
+        error: {
+          code: "NOT_READY",
+          message: "Service is not ready.",
+          requestId: request.id,
+        },
+        data: {
+          service: "gateway",
+          status: "degraded",
+          latencyMs: result.latencyMs,
+          timestamp: new Date().toISOString(),
+        },
+      };
+      if (request.method === "HEAD") return reply.status(503).send();
+      return reply.status(503).send(errPayload);
+    });
+
     const serveWebFlag = env.POLYGLOT_SERVE_WEB?.trim().toLowerCase();
     const shouldServeWeb =
       options.serveWeb ?? (serveWebFlag !== "0" && serveWebFlag !== "false");
@@ -1132,7 +1285,7 @@ export async function startCombinedServer(
         ? installStaticWebHandler(
             gatewayApp,
             webDir,
-            Object.entries(buildSecurityHeaders({ env })),
+            combinedSecurityHeaders,
             env,
           )
         : false;

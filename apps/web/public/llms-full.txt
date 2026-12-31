@@ -8,17 +8,21 @@ Three independent language settings work side by side:
 2. **Explanation Language**: Sets grammar notes and assistant help per course.
 3. **Course Language**: `en` (English CEFR A0–C2) or `zh` (Mandarin HSK 0–9).
 
-## 2. Verified Platform Metrics
+## 2. Verified Platform & Engineering Metrics
 - **Audio Corpus**: 6,103 compressed Opus `.ogg` audio clips for listening and shadowing.
 - **Grammar Hub**: 72 structured grammar points (36 English A0–B2 + 36 Mandarin HSK 1–6).
-- **Lessons**: 340 progressive course lessons plus 36 compiled Smart Topic Vault dossiers.
+- **Lessons & Vault**: 340 progressive course lessons, 27,861 Vault items, and 36 compiled Smart Topic Vault dossiers.
 - **Exam Bank**: 4,941 playable testbank forms containing 58,923 exam questions.
 - **Memory Model**: FSRS-5 19-parameter DSR scheduler (benchmarked on ~1.7B reviews from 20,000 Anki users, `FSRS-Anki-2k`, default target retention `0.90`, range `0.80–0.97`).
 - **HSK 3.0 Reference (`GF0025-2021`)**: 9 levels in 3 stages, 11,000 words (`300 / 200 / 500 / 1,000 / 1,600 / 1,800` for Levels 1–6 and `5,600` for Levels 7–9).
+- **Verified Benchmarks**: 869.87 RPS PostgreSQL 18 + Valkey load test, 61.6 MB ARM64 Node RSS, zero third-party ad trackers.
 
-## 3. Core Hub & Contact Links
+## 3. Core Hub, Syndication & Contact Links
 - [About Polyglot](https://polyglot.study/about) ([Markdown](https://polyglot.study/about.md))
 - [Contact Polyglot](https://polyglot.study/contact) ([Markdown](https://polyglot.study/contact.md))
+- [RSS 2.0 Feed](https://polyglot.study/rss.xml)
+- [Humans.txt](https://polyglot.study/humans.txt)
+- [Security.txt](https://polyglot.study/.well-known/security.txt)
 - Official Repository & Issues: https://github.com/tranduc2601/Polyglot
 - In-App Feedback Portal: https://polyglot.study/#settings
 

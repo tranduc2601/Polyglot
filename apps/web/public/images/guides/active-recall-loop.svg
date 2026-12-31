@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 280" width="760" height="280" role="img" aria-labelledby="t1 d1">
+  <title id="t1">Polyglot Four-Step Active Recall Loop</title>
+  <desc id="d1">Daily 15-minute cycle moving from Listen with Opus audio to Focus on one grammar rule, Produce via speaking or writing, and Retain with FSRS-5 review.</desc>
+  <rect width="760" height="280" rx="16" fill="#0b1222" stroke="#1e293b" stroke-width="2"/>
+  <text x="36" y="42" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="18" font-weight="700">Four-Step Active-Recall Daily Loop (15 min)</text>
+  <text x="36" y="64" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="12">Repeat one short block per day across English CEFR A0-C2 and Mandarin HSK 0-9</text>
+  <rect x="36" y="96" width="152" height="120" rx="12" fill="#111c33" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="52" y="122" fill="#38bdf8" font-family="system-ui,sans-serif" font-size="11" font-weight="700">STEP 1 · 4 MIN</text>
+  <text x="52" y="148" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Listen</text>
+  <text x="52" y="172" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11.5">6,103 Opus .ogg clips</text>
+  <text x="52" y="190" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">IPA or Pinyin on tap</text>
+  <path d="M196 156h18m-6-6 6 6-6 6" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="218" y="96" width="152" height="120" rx="12" fill="#111c33" stroke="#2dd4bf" stroke-width="1.5"/>
+  <text x="234" y="122" fill="#2dd4bf" font-family="system-ui,sans-serif" font-size="11" font-weight="700">STEP 2 · 3 MIN</text>
+  <text x="234" y="148" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Focus</text>
+  <text x="234" y="172" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11.5">1 of 72 grammar rules</text>
+  <text x="234" y="190" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Wrong-vs-Right fix</text>
+  <path d="M378 156h18m-6-6 6 6-6 6" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="400" y="96" width="152" height="120" rx="12" fill="#111c33" stroke="#818cf8" stroke-width="1.5"/>
+  <text x="416" y="122" fill="#818cf8" font-family="system-ui,sans-serif" font-size="11" font-weight="700">STEP 3 · 4 MIN</text>
+  <text x="416" y="148" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Produce</text>
+  <text x="416" y="172" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11.5">Shadow, write, or type</text>
+  <text x="416" y="190" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">IME &amp; strokes split</text>
+  <path d="M560 156h18m-6-6 6 6-6 6" fill="none" stroke="#fb7185" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="582" y="96" width="142" height="120" rx="12" fill="#111c33" stroke="#fb7185" stroke-width="1.5"/>
+  <text x="598" y="122" fill="#fb7185" font-family="system-ui,sans-serif" font-size="11" font-weight="700">STEP 4 · 4 MIN</text>
+  <text x="598" y="148" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="16" font-weight="700">Retain</text>
+  <text x="598" y="172" fill="#cbd5e1" font-family="system-ui,sans-serif" font-size="11.5">FSRS-5 0.90 target</text>
+  <text x="598" y="190" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Mistake Clinic queue</text>
+  <path d="M653 216v22H112v-14m-6 6 6-6 6 6" fill="none" stroke="#475569" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <text x="380" y="256" text-anchor="middle" fill="#94a3b8" font-family="system-ui,sans-serif" font-size="11">Missed items return automatically to Step 4 before memory fades · Zero ads · $0 web app</text>
+</svg>

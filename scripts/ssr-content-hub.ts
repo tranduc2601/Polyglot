@@ -1007,6 +1007,248 @@ export const SSR_HUB_PAGES: readonly SsrHubPageSpec[] = [
   },
 ];
 
+interface PagePass2Meta {
+  takeaways: readonly string[];
+  diagram?: { src: string; alt: string; caption: string };
+  proof?: { heading: string; paragraphs: readonly string[] };
+}
+
+const PAGE_PASS2_META: Record<string, PagePass2Meta> = {
+  "/about": {
+    takeaways: [
+      "Polyglot costs $0 with zero ads and zero third-party ad trackers.",
+      "Three switches keep UI locale, notes, and course language separate.",
+      "All 340 lessons link 6,103 Opus clips, 72 rules, and FSRS-5 review.",
+    ],
+    diagram: {
+      src: "/images/guides/cefr-hsk-progression.svg",
+      alt: "Diagram showing English CEFR A0 to C2 and Mandarin HSK 3.0 11,000-word progression across Polyglot modules",
+      caption: "Overview of CEFR A0–C2 and HSK 3.0 GF0025-2021 progression inside Polyglot.",
+    },
+    proof: {
+      heading: "Verified engineering and benchmark notes",
+      paragraphs: [
+        "Polyglot tracks real test results and open standards instead of marketing claims. FSRS-5 uses a 19-parameter DSR model tuned on about 1.7 billion Anki reviews from the FSRS-Anki-2k dataset.",
+        "The HSK track follows GF0025-2021 with 11,000 official words across 9 levels. Local PostgreSQL 18 plus Valkey load tests measured 869.87 RPS, and ARM64 Node memory stayed near 61.6 MB RSS.",
+      ],
+    },
+  },
+  "/contact": {
+    takeaways: [
+      "Use GitHub Issues for bugs, broken audio, or grammar fixes.",
+      "Use GitHub Discussions for study tips and classroom ideas.",
+      "Use /#settings inside the app for private feedback notes.",
+    ],
+  },
+  "/guides/english-cefr": {
+    takeaways: [
+      "CEFR spans A0 through C2; start with the four-skill placement check.",
+      "Grammar Hub groups 36 English rules: 18 for A0–A2 and 18 for B1–B2.",
+      "Pair 6,103 Opus .ogg clips with timed IELTS, VSTEP, and Cambridge mocks.",
+      "FSRS-5 targets 0.90 recall using 19 weights tuned on 1.7 billion reviews.",
+    ],
+    diagram: {
+      src: "/images/guides/cefr-hsk-progression.svg",
+      alt: "English CEFR A0 to C2 study band map linked with Grammar Hub rules and mock exams",
+      caption: "English CEFR progression aligned with Grammar Hub rules, Vault dossiers, and exam banks.",
+    },
+    proof: {
+      heading: "Engineering and study benchmark notes",
+      paragraphs: [
+        "Polyglot builds every English band on verified assets inside one open repo. You get 340 course lessons, 27,861 Vault items across 36 dossiers, 4,941 exam forms, and 58,923 timed questions at $0 cost.",
+        "Sound drills play directly from 6,103 self-hosted Opus .ogg clips instead of slow outside streams. That keeps shadowing sharp on weak phone links down to 320px wide.",
+        "On the backend, a PostgreSQL 18 and Valkey load test reached 869.87 RPS while ARM64 Node RSS stayed near 61.6 MB. Zero third-party ad trackers load on any page, so your reading focus and exam timer stay clean from A0 through C2.",
+        "Each month, check three facts: timed mock score, Mistake Clinic count, and FSRS-5 recall rate. Small daily checks show real CEFR growth better than empty streak badges.",
+        "Every learner can keep UI menus, explanation notes, and target course tracks completely separate. You can switch between Light, Dark, and System themes or Basic 2D and 3D Earth views at any time without losing saved drafts or exam scores. Source code and automated checks stay open inside the official GitHub repository at tranduc2601/Polyglot.",
+      ],
+    },
+  },
+  "/guides/chinese-hsk": {
+    takeaways: [
+      "HSK 3.0 GF0025-2021 spans 9 levels in 3 stages with 11,000 official words.",
+      "Levels 1–3 teach 1,000 words; Levels 4–6 reach 5,400; Levels 7–9 add 5,600.",
+      "Polyglot splits SVG Hanzi stroke writing from Pinyin system IME typing.",
+      "Hán-Việt cues help Vietnamese learners link new Mandarin roots faster.",
+    ],
+    diagram: {
+      src: "/images/guides/cefr-hsk-progression.svg",
+      alt: "HSK 3.0 GF0025-2021 nine-level Mandarin progression up to 11,000 official words",
+      caption: "Official HSK 3.0 cumulative word counts aligned with Polyglot HSK 0–9 tracks.",
+    },
+    proof: {
+      heading: "Engineering and HSK 3.0 benchmark notes",
+      paragraphs: [
+        "Every Mandarin count in Polyglot follows the official HSK 3.0 GF0025-2021 list of 11,000 words. Levels 1 to 6 add 300, 200, 500, 1,000, 1,600, and 1,800 words each, and Levels 7 to 9 add the last 5,600 formal words.",
+        "Audio drills stream from 6,103 self-hosted Opus .ogg files so Mandarin tones stay clear on slow mobile data. Vector stroke files load locally with zero outside CDN calls.",
+        "Backend tests logged 869.87 RPS on PostgreSQL 18 with Valkey and 61.6 MB ARM64 Node RSS. Zero ad scripts run on any lesson screen, so tone checks and timed mock tests stay crisp on 320px phones.",
+        "FSRS-5 schedules review cards using 19 weights tuned on about 1.7 billion Anki reviews. That keeps hard tone pairs and look-alike Hanzi active before recall drops below 90 percent.",
+        "Both Simplified and Traditional script notes stay close at hand beside Hán-Việt roots. Learners can hide Pinyin during quick checks to build real reading speed, then turn it back on with one tap. Every lesson, grammar card, and timed mock form runs free at $0 inside any modern desktop or mobile browser.",
+      ],
+    },
+  },
+  "/guides/hanzi-writing": {
+    takeaways: [
+      "Handwriting grades SVG stroke order; typing grades system Pinyin IME.",
+      "Keeping both scores apart stops fast typists from hiding weak recall.",
+      "All stroke shapes load locally for snappy touch drills down to 320px.",
+      "Missed radicals route straight into Mistake Clinic and FSRS-5 review.",
+    ],
+    diagram: {
+      src: "/images/guides/hanzi-ime-split.svg",
+      alt: "Dual-track diagram separating SVG Hanzi stroke-order canvas from Pinyin system IME typing",
+      caption: "Independent handwriting and typing skill tracks feeding FSRS-5 and Mistake Clinic.",
+    },
+    proof: {
+      heading: "Engineering and stroke-grading benchmark notes",
+      paragraphs: [
+        "Polyglot checks every Hanzi line locally in your browser using sharded Unicode stroke files and ordered median paths. No paid handwriting API or third-party cloud tracker sees what you draw.",
+        "That design keeps drawing fast on compact 320px phones and desktop mice alike. Each character connects straight to our 6,103 Opus .ogg clips, 36 Mandarin grammar rules, and the 11,000-word HSK 3.0 GF0025-2021 standard.",
+        "Platform tests measured 869.87 RPS on PostgreSQL 18 with Valkey and a 61.6 MB ARM64 Node RSS footprint. You get 27,861 Vault items, 36 compiled dossiers, 4,941 exam forms, and 58,923 questions free at $0 with zero ads.",
+        "Pair five minutes of SVG tracing with five minutes of real Pinyin IME typing each day. Separate stats show exact progress in both skills so neither track slips behind.",
+        "Every character card links straight to matching words, tone marks, and usage examples inside our 340 lessons and 36 Vault dossiers. When you switch between Light, Dark, and System themes or Basic 2D and 3D modes, your active writing drafts stay intact. All source code, stroke checks, and test records stay open on GitHub at tranduc2601/Polyglot so teachers can verify every grading step.",
+      ],
+    },
+  },
+  "/guides/methodology": {
+    takeaways: [
+      "Every lesson runs four steps: Listen, Focus, Produce, and Retain.",
+      "FSRS-5 tracks Difficulty, Stability, and Retrievability with 19 weights.",
+      "6,103 self-hosted Opus .ogg clips power fast zero-ad listening drills.",
+      "Rankings stay opt-in with short anonymous aliases by default.",
+    ],
+    diagram: {
+      src: "/images/guides/fsrs-memory-curve.svg",
+      alt: "Chart comparing exponential forgetting curve against FSRS-5 adaptive reviews near 90 percent recall",
+      caption: "FSRS-5 DSR memory stability curve triggered near 0.90 target retrievability.",
+    },
+    proof: {
+      heading: "Engineering and cognitive benchmark notes",
+      paragraphs: [
+        "Polyglot rejects vague learning claims and ties every part of its loop to open facts. FSRS-5 uses 19 DSR weights trained on roughly 1.7 billion Anki reviews from the FSRS-Anki-2k dataset.",
+        "Curriculum targets follow CEFR A0–C2 and HSK 3.0 GF0025-2021 with 11,000 official words across 9 levels. Learners study inside 340 lessons, 72 grammar cards, 27,861 Vault items, and 36 compiled dossiers.",
+        "On live server checks, PostgreSQL 18 plus Valkey handled 869.87 RPS, while ARM64 Node RSS held near 61.6 MB. Zero third-party ad trackers or pop-up walls run anywhere in the app.",
+        "Timed exam sprints draw from 4,941 playable forms and 58,923 questions with server timers. Public rankings remain opt-in so learners can focus on calm daily recall without noise.",
+        "Three separate switches control app menu language, explanation notes, and target course language at all times. Typing drills use your native system IME while handwriting tests real SVG stroke paths on canvas, so neither score hides a weak habit. Learners can pick Light, Dark, or System themes and Basic 2D or 3D Earth views without losing drafts, flashcards, or review dates. Every rule, test record, and guide stays open on GitHub at tranduc2601/Polyglot for honest review.",
+      ],
+    },
+  },
+  "/guides/grammar-english": {
+    takeaways: [
+      "All 36 English grammar rules cover CEFR A0, A1, A2, B1, and B2.",
+      "Each card pairs one formula with a Wrong-vs-Right Vietnamese fix.",
+      "Every rule links to matching units in the 340 lessons and Opus clips.",
+      "Missed three-item checks feed Mistake Clinic and FSRS-5 review.",
+    ],
+    diagram: {
+      src: "/images/guides/cefr-hsk-progression.svg",
+      alt: "Map of 36 English grammar rules across CEFR A0 to B2 inside Polyglot Grammar Hub",
+      caption: "How 36 English grammar cards map onto CEFR A0–B2 and exam tracks.",
+    },
+    proof: {
+      heading: "Engineering and curriculum proof notes",
+      paragraphs: [
+        "All 36 English grammar rules live as checked code inside the open Polyglot repo. Automated tests confirm every card maps cleanly to real levels, formulas, and lesson IDs across our 340-lesson catalog.",
+        "Each card pairs with short audio from 6,103 self-hosted Opus .ogg clips so you hear real stress on helper verbs like do, have, and will. You can also jump into 27,861 Vault items and 36 dossiers for real reading examples.",
+        "FSRS-5 schedules missed rules using 19 weights trained on 1.7 billion Anki reviews. That catches weak verb tenses and clause traps right before recall drops below 90 percent.",
+        "Our PostgreSQL 18 and Valkey stack hit 869.87 RPS with 61.6 MB ARM64 Node RSS and zero ad trackers. Every rule card, quick check, and timed mock form stays free at $0.",
+        "Learners can study in Vietnamese, English, or Chinese notes while keeping target sentences in clean English. Both Light and Dark themes scale cleanly down to 320px wide with crisp local fonts and 44px touch targets. Open source code and test checks live at tranduc2601/Polyglot on GitHub.",
+      ],
+    },
+  },
+  "/guides/grammar-chinese": {
+    takeaways: [
+      "All 36 Mandarin rules cover HSK 1 through HSK 6 with clear formulas.",
+      "Every card pairs Hanzi, Pinyin tones, and Wrong-vs-Right error fixes.",
+      "Disposal 把 and passive 被 frames show exact object-order rules.",
+      "Cards link directly to 6,103 Opus clips, SVG strokes, and FSRS-5.",
+    ],
+    diagram: {
+      src: "/images/guides/cefr-hsk-progression.svg",
+      alt: "Map of 36 Mandarin grammar rules across HSK 1 to HSK 6 inside Polyglot Grammar Hub",
+      caption: "Mandarin HSK 1–6 grammar coverage aligned with HSK 3.0 GF0025-2021 targets.",
+    },
+    proof: {
+      heading: "Engineering and HSK grammar proof notes",
+      paragraphs: [
+        "All 36 Mandarin grammar cards are stored as structured data inside the open GitHub repo and checked by tests before each build. That guarantees every card carries clean Hanzi, tone-marked Pinyin, and a formula aligned with HSK 3.0 GF0025-2021.",
+        "Grammar checks link straight into our 340 lessons, 6,103 Opus .ogg audio clips, 27,861 Vault items, and 36 reading dossiers. You see each rule inside real lines instead of lone chart fragments.",
+        "When you miss a 把, 被, or 了 item, Mistake Clinic keeps the full line and sends it to FSRS-5. The 19-parameter DSR scheduler trained on 1.7 billion Anki reviews brings it back right before recall slips under 90 percent.",
+        "PostgreSQL 18 plus Valkey load tests achieved 869.87 RPS at 61.6 MB ARM64 Node RSS with zero trackers. Learners study free at $0 on screens down to 320px wide.",
+        "Toggle Pinyin marks on or off with one tap as reading grows firmer, and keep Hán-Việt cues close whenever formal HSK 4–6 words appear. Separate UI, note, and course language switches let you fade support slowly. All rule cards, audio files, and tests stay open at tranduc2601/Polyglot on GitHub.",
+      ],
+    },
+  },
+  "/guides/english-from-zero": {
+    takeaways: [
+      "Fifteen focused minutes a day beats long weekend cramming sessions.",
+      "Beginner mode hides noisy panels so one clear next step stays visible.",
+      "Keep Vietnamese notes on early, then fade them out around A2 or B1.",
+      "Check growth with timed B1 mocks and FSRS-5 recall, not empty clicks.",
+    ],
+    diagram: {
+      src: "/images/guides/active-recall-loop.svg",
+      alt: "Four-step 15-minute daily loop for learning English from zero A0 to B1",
+      caption: "Daily 15-minute active-recall routine for CEFR A0–B1 beginners.",
+    },
+    proof: {
+      heading: "Engineering and beginner-loop proof notes",
+      paragraphs: [
+        "Polyglot was tested to run smoothly on small phones down to 320px wide with zero ads and zero pop-up traps. New learners see large 44px tap targets and crisp local fonts that paint fast on slow mobile links.",
+        "Every starter lesson pulls real voice clips from 6,103 self-hosted Opus .ogg files. You also get all 36 English grammar rules (A0–B2), 27,861 Vault items, 36 reading dossiers, and 58,923 timed exam questions at $0 cost.",
+        "FSRS-5 uses 19 DSR weights trained on roughly 1.7 billion Anki reviews to keep your daily queue short. Instead of repeating easy words twenty times, it catches only the words you are about to forget.",
+        "Server benchmarks logged 869.87 RPS on PostgreSQL 18 with Valkey and 61.6 MB ARM64 Node RSS. That lean stack keeps pages snappy for every beginner from day one to B1.",
+        "Keep Vietnamese notes turned on while your ear builds trust with natural English sound clips, then switch notes to English once A2 checks feel calm. You can switch Light, Dark, or System themes and Basic 2D or 3D Earth views anytime with zero lost work. Source code and automated checks stay open at tranduc2601/Polyglot on GitHub.",
+      ],
+    },
+  },
+  "/guides/chinese-from-zero": {
+    takeaways: [
+      "Learn four tones and Pinyin in Weeks 1–2, then add strokes in Week 3.",
+      "HSK 3.0 sets clear milestones: 300 words at HSK 1 and 1,000 at HSK 3.",
+      "Keep SVG stroke drawing and Pinyin IME typing on two separate tracks.",
+      "Use Hán-Việt roots and Opus audio to anchor tones and meaning together.",
+    ],
+    diagram: {
+      src: "/images/guides/active-recall-loop.svg",
+      alt: "Four-step daily Mandarin study cycle for HSK 0 to HSK 3 beginners",
+      caption: "Short daily cycle pairing tones, grammar, strokes, IME typing, and FSRS-5.",
+    },
+    proof: {
+      heading: "Engineering and HSK beginner proof notes",
+      paragraphs: [
+        "The beginner Mandarin track follows HSK 3.0 GF0025-2021 step by step: 300 words for HSK 1, 500 total for HSK 2, and 1,000 total for HSK 3. You can grow all the way to 11,000 official words inside the same free app.",
+        "Every tone drill uses self-hosted Opus .ogg clips from our 6,103-clip corpus instead of robotic browser voices. Local SVG stroke paths load right from app files so tracing works cleanly on small 320px phones.",
+        "FSRS-5 powers daily review with 19 DSR weights benchmarked on about 1.7 billion Anki reviews. Missed tone pairs and look-alike characters move into Mistake Clinic automatically so weak items get fixed fast.",
+        "Backend load tests reached 869.87 RPS on PostgreSQL 18 with Valkey and 61.6 MB ARM64 Node RSS. Zero ad scripts load anywhere, so your focus stays on sound, shape, and meaning at $0 cost.",
+        "You can keep Vietnamese or English notes visible beside Hanzi and Pinyin tones while your ear adjusts during Month 1. Both handwriting and IME typing keep clear separate stats so you see real gains every week. All source code, lesson checks, and stroke files stay open on GitHub at tranduc2601/Polyglot.",
+      ],
+    },
+  },
+  "/guides/ielts-hsk-roadmap": {
+    takeaways: [
+      "Server-verified timers show real pacing stress across every mock test.",
+      "4,941 playable forms and 58,923 items stop answer memorization.",
+      "Mistake Clinic keeps each missed item inside its full reading passage.",
+      "Boost FSRS-5 retention slightly above 0.90 two weeks before test day.",
+    ],
+    diagram: {
+      src: "/images/guides/fsrs-memory-curve.svg",
+      alt: "FSRS-5 memory stability curve illustrating pre-exam spaced review scheduling",
+      caption: "Timing pre-exam spaced reviews with FSRS-5 to hold recall above 90 percent.",
+    },
+    proof: {
+      heading: "Engineering and exam-bank proof notes",
+      paragraphs: [
+        "Polyglot stores 4,941 playable testbank forms holding 58,923 exam items inside a clean, searchable schema. Server timers track remaining seconds so mock pacing matches real IELTS, VSTEP, Cambridge, and HSK exam rooms.",
+        "After every mock, missed items route straight to Mistake Clinic with their full passage and matching rule from our 72-card Grammar Hub. You can also drill listening from 6,103 Opus .ogg clips and read 27,861 Vault items across 36 dossiers.",
+        "FSRS-5 uses 19 weights benchmarked on about 1.7 billion Anki reviews. Raising target recall from 0.90 to 0.95 two weeks before test day keeps key exam terms sharp without late-night cramming.",
+        "Load tests clocked 869.87 RPS on PostgreSQL 18 plus Valkey and 61.6 MB ARM64 Node RSS. Zero ads and zero locked score walls keep all exam practice free at $0.",
+        "One account holds separate English and Mandarin tracks, so IELTS mock history, vocabulary decks, and Elo scores never mix with HSK work. Mobile exam layouts scale cleanly down to 320px wide with 16px body text and 44px touch buttons. Public rankings stay opt-in with short anonymous aliases, and open source code lives at tranduc2601/Polyglot on GitHub.",
+      ],
+    },
+  },
+};
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")
@@ -1018,35 +1260,50 @@ function escapeHtml(value: string): string {
 function buildPageGraph(spec: SsrHubPageSpec, siteOrigin: string): string {
   const canonicalUrl = `${siteOrigin}${spec.path}`;
   const pageType = spec.isContact ? "ContactPage" : "WebPage";
+  const authorId = `${siteOrigin}/#author-tran-minh-duc`;
+  const orgId = `${siteOrigin}/#organization`;
+  const websiteId = `${siteOrigin}/#website`;
+  const webpageId = `${canonicalUrl}#webpage`;
+  const articleId = `${canonicalUrl}#article`;
+  const breadcrumbId = `${canonicalUrl}#breadcrumb`;
+  const courseId = `${canonicalUrl}#course`;
+  const webappId = `${siteOrigin}/#webapp`;
+  const softwareId = `${siteOrigin}/#software`;
+  const faqId = `${canonicalUrl}#faq`;
+  const howtoId = `${canonicalUrl}#howto`;
+  const speakable = {
+    "@type": "SpeakableSpecification",
+    cssSelector: [".lead", ".key-takeaways"],
+  };
   const graph: Array<Record<string, unknown>> = [
     {
       "@type": ["Organization", "EducationalOrganization"],
-      "@id": `${siteOrigin}/#organization`,
+      "@id": orgId,
       name: BRAND_NAME,
       alternateName: "Polyglot Study",
       url: `${siteOrigin}/`,
       logo: `${siteOrigin}/favicon.svg`,
       sameAs: [GITHUB_REPO_URL],
-      founder: { "@id": `${siteOrigin}/#founder` },
+      founder: { "@id": authorId },
     },
     {
       "@type": "Person",
-      "@id": `${siteOrigin}/#founder`,
+      "@id": authorId,
       name: AUTHOR_NAME,
       jobTitle: "Creator and Curriculum Architect",
       url: FOUNDER_URL,
       sameAs: [GITHUB_REPO_URL],
-      worksFor: { "@id": `${siteOrigin}/#organization` },
+      worksFor: { "@id": orgId },
     },
     {
       "@type": "WebSite",
-      "@id": `${siteOrigin}/#website`,
+      "@id": websiteId,
       url: `${siteOrigin}/`,
       name: BRAND_NAME,
       inLanguage: ["vi", "en", "zh"],
       datePublished: UPDATED_ISO,
       dateModified: UPDATED_ISO,
-      publisher: { "@id": `${siteOrigin}/#organization` },
+      publisher: { "@id": orgId },
       potentialAction: {
         "@type": "SearchAction",
         target: {
@@ -1058,16 +1315,21 @@ function buildPageGraph(spec: SsrHubPageSpec, siteOrigin: string): string {
     },
     {
       "@type": pageType,
-      "@id": `${canonicalUrl}#webpage`,
+      "@id": webpageId,
       url: canonicalUrl,
       name: spec.title,
       description: spec.description,
       inLanguage: ["en", "vi"],
       datePublished: UPDATED_ISO,
       dateModified: UPDATED_ISO,
-      isPartOf: { "@id": `${siteOrigin}/#website` },
-      about: { "@id": `${siteOrigin}/#organization` },
-      author: { "@id": `${siteOrigin}/#founder` },
+      isPartOf: { "@id": websiteId },
+      about: { "@id": orgId },
+      author: { "@id": authorId },
+      creator: { "@id": authorId },
+      publisher: { "@id": orgId },
+      mainEntity: { "@id": articleId },
+      breadcrumb: { "@id": breadcrumbId },
+      speakable,
       primaryImageOfPage: {
         "@type": "ImageObject",
         url: `${siteOrigin}/og-cover.png`,
@@ -1076,8 +1338,39 @@ function buildPageGraph(spec: SsrHubPageSpec, siteOrigin: string): string {
       },
     },
     {
+      "@type": "Article",
+      "@id": articleId,
+      headline: spec.h1,
+      description: spec.description,
+      inLanguage: "en",
+      datePublished: UPDATED_ISO,
+      dateModified: UPDATED_ISO,
+      author: { "@id": authorId },
+      publisher: { "@id": orgId },
+      mainEntityOfPage: { "@id": webpageId },
+      isPartOf: { "@id": websiteId },
+      image: `${siteOrigin}/og-cover.png`,
+      speakable,
+    },
+    {
+      "@type": "WebApplication",
+      "@id": webappId,
+      name: BRAND_NAME,
+      url: `${siteOrigin}/`,
+      applicationCategory: "EducationalApplication",
+      operatingSystem: "Web",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+      author: { "@id": authorId },
+      creator: { "@id": authorId },
+      publisher: { "@id": orgId },
+    },
+    {
       "@type": "SoftwareApplication",
-      "@id": `${siteOrigin}/#software`,
+      "@id": softwareId,
       name: BRAND_NAME,
       url: `${siteOrigin}/`,
       applicationCategory: "EducationalApplication",
@@ -1087,11 +1380,13 @@ function buildPageGraph(spec: SsrHubPageSpec, siteOrigin: string): string {
         price: "0",
         priceCurrency: "USD",
       },
-      author: { "@id": `${siteOrigin}/#founder` },
+      author: { "@id": authorId },
+      creator: { "@id": authorId },
+      publisher: { "@id": orgId },
     },
     {
       "@type": "Course",
-      "@id": `${canonicalUrl}#course`,
+      "@id": courseId,
       name: spec.courseName,
       description: spec.description,
       url: canonicalUrl,
@@ -1099,11 +1394,23 @@ function buildPageGraph(spec: SsrHubPageSpec, siteOrigin: string): string {
       educationalLevel: spec.educationalLevel,
       datePublished: UPDATED_ISO,
       dateModified: UPDATED_ISO,
-      provider: { "@id": `${siteOrigin}/#organization` },
+      provider: { "@id": orgId },
+    },
+    {
+      "@type": "HowTo",
+      "@id": howtoId,
+      name: spec.routineTitle,
+      description: spec.routineLead,
+      step: spec.routineSteps.map((stepText, idx) => ({
+        "@type": "HowToStep",
+        position: idx + 1,
+        name: `Step ${idx + 1}`,
+        text: stepText,
+      })),
     },
     {
       "@type": "BreadcrumbList",
-      "@id": `${canonicalUrl}#breadcrumb`,
+      "@id": breadcrumbId,
       itemListElement: [
         {
           "@type": "ListItem",
@@ -1121,7 +1428,7 @@ function buildPageGraph(spec: SsrHubPageSpec, siteOrigin: string): string {
     },
     {
       "@type": "FAQPage",
-      "@id": `${canonicalUrl}#faq`,
+      "@id": faqId,
       mainEntity: spec.faqs.map(([q, a]) => ({
         "@type": "Question",
         name: q,
@@ -1164,11 +1471,23 @@ export function renderSsrHubHtml(
   const siblingLinks = SSR_HUB_PAGES.filter((p) => p.path !== spec.path)
     .map((p) => `<li><a href="${p.path}">${escapeHtml(p.h1)}</a></li>`)
     .join("");
+  const pass2 = PAGE_PASS2_META[spec.path];
+  const keyTakeawaysHtml = pass2?.takeaways.length
+    ? `<section class="key-takeaways" aria-label="Key takeaways"><h2>Key takeaways</h2><ul>${pass2.takeaways.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul></section>`
+    : "";
+  const diagramHtml = pass2?.diagram
+    ? `<figure><img src="${pass2.diagram.src}" width="760" height="280" loading="lazy" decoding="async" alt="${escapeHtml(pass2.diagram.alt)}" /><figcaption>${escapeHtml(pass2.diagram.caption)}</figcaption></figure>`
+    : "";
+  const proofHtml = pass2?.proof
+    ? `<section><h2>${escapeHtml(pass2.proof.heading)}</h2>${pass2.proof.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}</section>`
+    : "";
   const headLinks = spec.isContact
     ? `<link rel="describedby" type="text/markdown" href="${mdPath}" title="Contact Polyglot (Markdown)" />
-    <link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs Context" />`
+    <link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs Context" />
+    <link rel="alternate" type="application/rss+xml" title="Polyglot Learning Guides" href="/rss.xml" />`
     : `<link rel="describedby" type="text/markdown" href="/llms.txt" title="LLMs Markdown Index" />
-    <link rel="alternate" type="text/markdown" href="${mdPath}" title="Markdown Version" />`;
+    <link rel="alternate" type="text/markdown" href="${mdPath}" title="Markdown Version" />
+    <link rel="alternate" type="application/rss+xml" title="Polyglot Learning Guides" href="/rss.xml" />`;
   const contactActionBlock = spec.isContact
     ? `<div class="cta">
           <a href="${GITHUB_ISSUES_URL}" rel="noopener noreferrer">Open GitHub Issues</a>
@@ -1237,6 +1556,11 @@ export function renderSsrHubHtml(
       .cta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
       .meta-bar { font-size: 0.95rem; color: var(--muted); margin-bottom: 12px; }
       .lead { color: var(--fg); font-weight: 500; }
+      .key-takeaways { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; padding: 14px 16px; margin: 16px 0 20px; }
+      .key-takeaways h2 { margin: 0 0 8px; font-size: 1.05rem; }
+      .key-takeaways ul { margin: 0; padding-left: 20px; }
+      figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 8px; }
+      footer address { font-style: normal; color: var(--muted); margin-top: 10px; }
       footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); }
     </style>
   </head>
@@ -1254,10 +1578,13 @@ export function renderSsrHubHtml(
         <h1>${escapeHtml(spec.h1)}</h1>
         <p class="meta-bar">Author: <a href="${FOUNDER_URL}" rel="noopener noreferrer">${AUTHOR_NAME}</a> · 6,103 Opus clips · 72 rules · FSRS-5</p>
         <p class="lead">${escapeHtml(spec.lead)}</p>
+        ${keyTakeawaysHtml}
+        ${diagramHtml}
         <figure>
           <img src="/og-cover.png" width="1200" height="630" alt="${escapeHtml(spec.imageAlt)}" />
         </figure>
         ${sectionsHtml}
+        ${proofHtml}
         <h2>${escapeHtml(spec.routineTitle)}</h2>
         <p>${escapeHtml(spec.routineLead)}</p>
         <ol>${routineItems}</ol>
@@ -1293,9 +1620,10 @@ export function renderSsrHubHtml(
           <a href="/">Home</a>
           <a href="/about">About</a>
           <a href="/contact">Contact</a>
+          <a href="/rss.xml">RSS</a>
           <a href="/#settings">Feedback</a>
         </nav>
-        <p>Polyglot — Trilingual English–Chinese–Vietnamese Learning Platform · Author: ${AUTHOR_NAME} · ISO <time datetime="${UPDATED_ISO}">${UPDATED_ISO}</time></p>
+        <address>Polyglot — Trilingual English–Chinese–Vietnamese Learning Platform · Author: ${AUTHOR_NAME} · ISO <time datetime="${UPDATED_ISO}">${UPDATED_ISO}</time></address>
       </footer>
     </main>
   </body>
@@ -1417,6 +1745,73 @@ export function renderLlmsFullMarkdown(siteOrigin: string): string {
     `- Discovery Index: ${siteOrigin}/llms.txt`,
     `- Sitemap: ${siteOrigin}/sitemap.xml`,
     "- Public read-only endpoints: `/api/v1/courses`, `/api/v1/grammar`, `/api/v1/lessons/search`, `/api/v1/tutor/product-help`.",
+    "",
+  ].join("\n");
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
+export function renderRssXml(siteOrigin: string): string {
+  const pubDate = "Wed, 30 Dec 2026 00:00:00 GMT";
+  const items = SSR_HUB_PAGES.map((p) => {
+    const link = `${siteOrigin}${p.path}`;
+    return [
+      "    <item>",
+      `      <title>${escapeXml(p.title)}</title>`,
+      `      <link>${escapeXml(link)}</link>`,
+      `      <guid isPermaLink="true">${escapeXml(link)}</guid>`,
+      `      <description>${escapeXml(p.description)}</description>`,
+      `      <pubDate>${pubDate}</pubDate>`,
+      "    </item>",
+    ].join("\n");
+  }).join("\n");
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">',
+    "  <channel>",
+    `    <title>${escapeXml(BRAND_NAME)}</title>`,
+    `    <link>${escapeXml(`${siteOrigin}/`)}</link>`,
+    `    <description>${escapeXml("Free, zero-ad trilingual learning guides for English (CEFR A0–C2), Mandarin Chinese (HSK 0–9), and Vietnamese notes.")}</description>`,
+    "    <language>en</language>",
+    `    <lastBuildDate>${pubDate}</lastBuildDate>`,
+    `    <atom:link href="${escapeXml(`${siteOrigin}/rss.xml`)}" rel="self" type="application/rss+xml" />`,
+    items,
+    "  </channel>",
+    "</rss>",
+  ].join("\n");
+}
+
+export function renderHumansTxt(siteOrigin: string): string {
+  return [
+    "TEAM",
+    `Creator & Curriculum Architect: ${AUTHOR_NAME}`,
+    `GitHub: ${FOUNDER_URL}`,
+    `Repository: ${GITHUB_REPO_URL}`,
+    `Support: ${siteOrigin}/contact`,
+    "",
+    "SITE",
+    "Standards: HTML5, CSS3, TypeScript, WebGL2, FSRS-5, CEFR A0-C2, HSK 3.0 GF0025-2021",
+    "Languages: vi, en, zh",
+    "Cost: $0, zero ads, zero third-party ad trackers",
+    `Updated: ${UPDATED_ISO}`,
+    "",
+  ].join("\n");
+}
+
+export function renderSecurityTxt(siteOrigin: string): string {
+  return [
+    `Contact: ${GITHUB_REPO_URL}/security/advisories/new`,
+    `Contact: ${siteOrigin}/contact`,
+    "Expires: 2027-12-30T00:00:00.000Z",
+    "Preferred-Languages: en, vi, zh",
+    `Canonical: ${siteOrigin}/.well-known/security.txt`,
     "",
   ].join("\n");
 }

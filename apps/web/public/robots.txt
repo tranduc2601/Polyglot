@@ -3,8 +3,12 @@ Allow: /
 Allow: /about
 Allow: /contact
 Allow: /guides/
+Allow: /images/
 Allow: /llms.txt
 Allow: /llms-full.txt
+Allow: /rss.xml
+Allow: /humans.txt
+Allow: /.well-known/security.txt
 Disallow: /api/
 Disallow: /admin
 

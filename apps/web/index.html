@@ -24,6 +24,7 @@
     <link rel="alternate" hreflang="x-default" href="https://polyglot.study/" />
     <link rel="alternate" type="text/plain" href="/llms.txt" title="LLMs Context" />
     <link rel="alternate" type="text/plain" href="/llms-full.txt" title="LLMs Full Reference" />
+    <link rel="alternate" type="application/rss+xml" title="Polyglot Learning Guides" href="/rss.xml" />
     <link rel="describedby" type="text/markdown" href="/llms.txt" title="LLMs Markdown Index" />
     <link rel="alternate" type="text/markdown" href="/about.md" title="About Polyglot (Markdown)" />
     <link rel="alternate" type="text/markdown" href="/contact.md" title="Contact Polyglot (Markdown)" />
@@ -109,12 +110,12 @@
             "url": "https://polyglot.study/",
             "logo": "https://polyglot.study/favicon.svg",
             "sameAs": ["https://github.com/tranduc2601/Polyglot"],
-            "founder": { "@id": "https://polyglot.study/#founder" },
-            "description": "Free trilingual self-study platform for English (CEFR A0–C2), Mandarin Chinese (HSK 0–9), and Vietnamese contrastive notes."
+            "founder": { "@id": "https://polyglot.study/#author-tran-minh-duc" },
+            "description": "Free zero-ad trilingual self-study platform for English (CEFR A0–C2), Mandarin Chinese (HSK 0–9, GF0025-2021), and Vietnamese contrastive notes."
           },
           {
             "@type": "Person",
-            "@id": "https://polyglot.study/#founder",
+            "@id": "https://polyglot.study/#author-tran-minh-duc",
             "name": "Tran Minh Duc",
             "jobTitle": "Creator and Curriculum Architect",
             "url": "https://github.com/tranduc2601",
@@ -153,12 +154,37 @@
             "dateModified": "2026-12-30",
             "isPartOf": { "@id": "https://polyglot.study/#website" },
             "about": { "@id": "https://polyglot.study/#organization" },
-            "author": { "@id": "https://polyglot.study/#founder" },
+            "author": { "@id": "https://polyglot.study/#author-tran-minh-duc" },
+            "creator": { "@id": "https://polyglot.study/#author-tran-minh-duc" },
+            "publisher": { "@id": "https://polyglot.study/#organization" },
+            "mainEntity": { "@id": "https://polyglot.study/#webapp" },
+            "breadcrumb": { "@id": "https://polyglot.study/#breadcrumb" },
+            "speakable": {
+              "@type": "SpeakableSpecification",
+              "cssSelector": ["#direct-answer", "#key-facts"]
+            },
             "primaryImageOfPage": {
               "@type": "ImageObject",
               "url": "https://polyglot.study/og-cover.png",
               "width": 1200,
               "height": 630
+            }
+          },
+          {
+            "@type": "Article",
+            "@id": "https://polyglot.study/#article",
+            "headline": "Polyglot — Trilingual English, Chinese & Vietnamese Learning Platform",
+            "description": "Free zero-ad platform with 340 lessons, 72 grammar points, 6,103 Opus clips, 4,941 exam forms, 58,923 questions, 27,861 Vault items, and FSRS-5.",
+            "inLanguage": "en",
+            "datePublished": "2026-12-30",
+            "dateModified": "2026-12-30",
+            "author": { "@id": "https://polyglot.study/#author-tran-minh-duc" },
+            "publisher": { "@id": "https://polyglot.study/#organization" },
+            "mainEntityOfPage": { "@id": "https://polyglot.study/#webpage" },
+            "image": "https://polyglot.study/og-cover.png",
+            "speakable": {
+              "@type": "SpeakableSpecification",
+              "cssSelector": ["#direct-answer", "#key-facts"]
             }
           },
           {
@@ -170,19 +196,22 @@
             "operatingSystem": "Web",
             "inLanguage": ["vi", "en", "zh"],
             "dateModified": "2026-12-30",
+            "author": { "@id": "https://polyglot.study/#author-tran-minh-duc" },
+            "creator": { "@id": "https://polyglot.study/#author-tran-minh-duc" },
+            "publisher": { "@id": "https://polyglot.study/#organization" },
             "offers": {
               "@type": "Offer",
               "price": "0",
               "priceCurrency": "USD"
             },
             "featureList": [
-              "CEFR A0–C2 English and HSK 0–9 Mandarin Chinese lessons",
-              "6,103 compressed Opus audio clips for listening and shadowing",
+              "340 CEFR A0–C2 English and HSK 0–9 Mandarin Chinese lessons",
+              "6,103 compressed Opus .ogg audio clips for listening and shadowing",
               "72 grammar points across English A0–B2 and Mandarin HSK 1–6",
+              "27,861 Vault items across 36 compiled Smart Topic Vault dossiers",
               "Hanzi stroke-order canvas and separate Pinyin IME typing drills",
-              "FSRS-5 spaced repetition deck and four-mode adaptive game arena",
-              "4,941 playable testbank forms with 58,923 timed exam questions",
-              "Opt-in Elo matchmaking with anonymous aliases by default"
+              "FSRS-5 19-parameter DSR spaced repetition scheduler",
+              "4,941 playable testbank forms with 58,923 timed exam questions"
             ]
           },
           {
@@ -193,7 +222,9 @@
             "applicationCategory": "EducationalApplication",
             "operatingSystem": "Web, Android, iOS, Windows, macOS",
             "dateModified": "2026-12-30",
-            "author": { "@id": "https://polyglot.study/#founder" },
+            "author": { "@id": "https://polyglot.study/#author-tran-minh-duc" },
+            "creator": { "@id": "https://polyglot.study/#author-tran-minh-duc" },
+            "publisher": { "@id": "https://polyglot.study/#organization" },
             "offers": {
               "@type": "Offer",
               "price": "0",
@@ -204,14 +235,14 @@
             "@type": "HowTo",
             "@id": "https://polyglot.study/#howto",
             "name": "How to study daily for 15 minutes on Polyglot",
-            "description": "A short daily loop that mixes Opus listening, grammar rules, Hanzi writing, IME typing, and FSRS-5 review.",
+            "description": "A daily four-step loop combining Opus listening, grammar rules, Hanzi writing, IME typing, and FSRS-5 review.",
             "totalTime": "PT15M",
             "step": [
               {
                 "@type": "HowToStep",
                 "position": 1,
                 "name": "Listen and shadow Opus audio",
-                "text": "Play short clips from the 6,103 Opus set and turn on IPA or Pinyin help."
+                "text": "Play short clips from the 6,103 Opus .ogg set and turn on IPA or Pinyin help."
               },
               {
                 "@type": "HowToStep",
@@ -249,7 +280,7 @@
             "@type": "Course",
             "@id": "https://polyglot.study/guides/english-cefr#course",
             "name": "English Self-Study Track (CEFR A0–C2)",
-            "description": "Step-by-step English lessons, 36 A0–B2 grammar rules, IPA sound cues, Opus audio, and timed IELTS, VSTEP, and Cambridge mock tests.",
+            "description": "English lessons, 36 A0–B2 grammar rules, IPA cues, Opus audio, and timed IELTS, VSTEP, and Cambridge mock tests.",
             "url": "https://polyglot.study/guides/english-cefr",
             "inLanguage": "en",
             "educationalLevel": "CEFR A0–C2",
@@ -261,10 +292,22 @@
             "@type": "Course",
             "@id": "https://polyglot.study/guides/chinese-hsk#course",
             "name": "Mandarin Chinese Self-Study Track (HSK 0–9)",
-            "description": "Mandarin tones, Pinyin, 36 HSK 1–6 grammar rules, Hanzi stroke writing, system IME typing, and Sino-Vietnamese word links.",
+            "description": "Mandarin tones, Pinyin, 36 HSK 1–6 grammar rules, Hanzi stroke writing, IME typing, and Sino-Vietnamese word links.",
             "url": "https://polyglot.study/guides/chinese-hsk",
             "inLanguage": "zh",
             "educationalLevel": "HSK 0–9",
+            "datePublished": "2026-12-30",
+            "dateModified": "2026-12-30",
+            "provider": { "@id": "https://polyglot.study/#organization" }
+          },
+          {
+            "@type": "Course",
+            "@id": "https://polyglot.study/guides/methodology#course",
+            "name": "FSRS-5 Spaced Repetition & Active Recall Track",
+            "description": "Side-by-side Vietnamese, English, and Chinese notes paired with FSRS-5 scheduling and timed mock tests.",
+            "url": "https://polyglot.study/guides/methodology",
+            "inLanguage": ["vi", "en", "zh"],
+            "educationalLevel": "CEFR A0–C2 & HSK 0–9",
             "datePublished": "2026-12-30",
             "dateModified": "2026-12-30",
             "provider": { "@id": "https://polyglot.study/#organization" }
@@ -287,14 +330,7 @@
               {
                 "@type": "ListItem",
                 "position": 3,
-                "item": {
-                  "@type": "Course",
-                  "name": "Trilingual Study and Mock Exam Track",
-                  "description": "Side-by-side Vietnamese, English, and Chinese notes paired with timed mock tests.",
-                  "url": "https://polyglot.study/guides/methodology",
-                  "provider": { "@id": "https://polyglot.study/#organization" },
-                  "inLanguage": ["vi", "en", "zh"]
-                }
+                "item": { "@id": "https://polyglot.study/guides/methodology#course" }
               }
             ]
           },
@@ -359,16 +395,20 @@
   </head>
   <body>
     <div id="root">
-      <section class="sr-only visually-hidden" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0">
+      <article class="sr-only visually-hidden" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0">
         <h1>Polyglot — Trilingual English, Chinese &amp; Vietnamese Learning Platform</h1>
         <img src="/og-cover.png" width="1200" height="630" loading="lazy" decoding="async" style="display:none" alt="Polyglot trilingual English CEFR A0-C2 and Mandarin Chinese HSK 0-9 workspace" />
-        <p>
-          Polyglot is a free, zero-ad web app for learning English (CEFR A0–C2) and Mandarin Chinese (HSK 0–9).
-          You can read help notes in Vietnamese, English, or Chinese while you study.
-          The site ships 6,103 Opus audio clips, 72 grammar points, 340 lessons, and 58,923 timed exam questions.
+        <p id="direct-answer">
+          Polyglot is a free, zero-ad web app for English (CEFR A0–C2) and Mandarin Chinese (HSK 0–9, GF0025-2021, 11,000 words) with Vietnamese notes. It ships 340 lessons, 72 grammar structures, 6,103 Opus .ogg clips, 4,941 testbank forms, 58,923 questions, 27,861 Vault items, 36 dossiers, and FSRS-5 review at $0.
         </p>
+        <ul id="key-facts">
+          <li><strong>Lessons &amp; Grammar:</strong> 340 lessons and 72 grammar structures (36 English, 36 Mandarin).</li>
+          <li><strong>Audio &amp; Vault:</strong> 6,103 Opus .ogg clips, 27,861 Vault items, and 36 compiled dossiers.</li>
+          <li><strong>Exam Bank:</strong> 4,941 playable forms with 58,923 timed exam questions.</li>
+          <li><strong>Memory &amp; Cost:</strong> FSRS-5 19-parameter DSR model and HSK 3.0 GF0025-2021 at $0 with zero ads.</li>
+        </ul>
         <h2>How do the English and Chinese tracks compare?</h2>
-        <p>This table compares the core scope, script tools, audio drills, and exams across both study tracks.</p>
+        <p>This table compares scope, scripts, audio drills, and exams across both core study tracks.</p>
         <table>
           <thead>
             <tr>
@@ -380,57 +420,48 @@
           <tbody>
             <tr>
               <td>Levels &amp; Rules</td>
-              <td>CEFR A0–C2 with 36 A0–B2 grammar rules</td>
-              <td>HSK 0–9 with 36 HSK 1–6 grammar rules</td>
+              <td>CEFR A0–C2 with 36 A0–B2 rules</td>
+              <td>HSK 0–9 (11,000 words) with 36 rules</td>
             </tr>
             <tr>
               <td>Script &amp; Sound</td>
-              <td>IPA marks, word stress cues, vocal guide</td>
-              <td>Pinyin tone charts, Hanzi stroke board, Hán-Việt</td>
+              <td>IPA marks, stress cues, vocal guide</td>
+              <td>Pinyin tones, Hanzi strokes, Hán-Việt</td>
             </tr>
             <tr>
               <td>Audio &amp; Memory</td>
-              <td>6,103 Opus clips plus FSRS-5 review</td>
-              <td>6,103 Opus clips, FSRS-5, and IME typing</td>
+              <td>6,103 Opus .ogg clips, FSRS-5 DSR</td>
+              <td>6,103 Opus .ogg clips, FSRS-5, IME</td>
             </tr>
             <tr>
               <td>Exam Practice</td>
-              <td>Timed IELTS, VSTEP, and Cambridge mocks</td>
-              <td>Timed HSK mocks and opt-in Elo arena</td>
+              <td>IELTS, VSTEP, and Cambridge mocks</td>
+              <td>HSK mocks and opt-in Elo arena</td>
             </tr>
           </tbody>
         </table>
-        <h2>How does the app stay fast and clear?</h2>
+        <h2>How does Polyglot keep daily study clear and fast?</h2>
         <p>
-          Menus, lesson notes, and target courses work as three separate switches. Typing drills stay separate from Hanzi stroke drawing so your brain builds clean habits.
+          Menus, note language, and target courses stay separate switches. Handwriting stays separate from Pinyin IME typing so each skill builds clean habits.
         </p>
         <p>
-          Level guides match the
-          <a href="https://www.coe.int/en/web/common-european-framework-reference-languages" rel="noopener noreferrer">Council of Europe CEFR Framework</a>.
-          Source code and test records stay open in the
-          <a href="https://github.com/tranduc2601/Polyglot" rel="noopener noreferrer">Polyglot GitHub Repository</a>.
-        </p>
-        <h2>How can you practice in 15 minutes a day?</h2>
-        <p>
-          A short daily loop beats long weekend cramming. Start with five minutes of audio shadowing from the 6,103 Opus clips. Next, read one grammar card and pass its quick quiz.
-        </p>
-        <p>
-          Spend three minutes on Hanzi strokes or Pinyin typing. Finish by clearing your due FSRS-5 cards inside the Mistake Clinic. You can switch between Basic 2D and 3D Earth views at any time without losing your work.
+          Bands match the <a href="https://www.coe.int/en/web/common-european-framework-reference-languages" rel="noopener noreferrer">Council of Europe CEFR Framework</a>.
+          Open code and tests live in the <a href="https://github.com/tranduc2601/Polyglot" rel="noopener noreferrer">Polyglot GitHub Repository</a>.
         </p>
         <h2>Where can you read full study guides?</h2>
         <nav aria-label="Study guides and site pages">
           <ul>
             <li><a href="/about">About Polyglot</a></li>
             <li><a href="/contact">Contact Polyglot</a></li>
-            <li><a href="/guides/english-cefr">English CEFR A0–C2 Self-Study Guide</a></li>
-            <li><a href="/guides/chinese-hsk">Mandarin Chinese HSK 0–9 Self-Study Guide</a></li>
-            <li><a href="/guides/hanzi-writing">Hanzi Stroke-Order and Pinyin IME Guide</a></li>
-            <li><a href="/guides/methodology">FSRS-5 and Opus Audio Methodology</a></li>
-            <li><a href="/guides/grammar-english">36 English Grammar Rules (A0–B2)</a></li>
-            <li><a href="/guides/grammar-chinese">36 Mandarin Grammar Rules (HSK 1–6)</a></li>
-            <li><a href="/guides/english-from-zero">Learn English from Zero (A0–B1)</a></li>
-            <li><a href="/guides/chinese-from-zero">Learn Chinese from Zero (HSK 0–3)</a></li>
-            <li><a href="/guides/ielts-hsk-roadmap">IELTS, VSTEP, Cambridge and HSK Roadmap</a></li>
+            <li><a href="/guides/english-cefr">English CEFR A0–C2 Guide</a></li>
+            <li><a href="/guides/chinese-hsk">Mandarin HSK 0–9 Guide</a></li>
+            <li><a href="/guides/hanzi-writing">Hanzi Writing and IME Guide</a></li>
+            <li><a href="/guides/methodology">FSRS-5 and Opus Methodology</a></li>
+            <li><a href="/guides/grammar-english">36 English Grammar Rules</a></li>
+            <li><a href="/guides/grammar-chinese">36 Mandarin Grammar Rules</a></li>
+            <li><a href="/guides/english-from-zero">Learn English from Zero</a></li>
+            <li><a href="/guides/chinese-from-zero">Learn Chinese from Zero</a></li>
+            <li><a href="/guides/ielts-hsk-roadmap">IELTS, VSTEP and HSK Roadmap</a></li>
           </ul>
         </nav>
         <h2>What do learners ask most often?</h2>
@@ -447,9 +478,9 @@
         <h3>How many grammar points are in Grammar Hub?</h3>
         <p>Grammar Hub includes 72 clear grammar rules in total. Half cover English from CEFR A0 to B2 with 36 rules. The other half cover Mandarin Chinese from HSK 1 to 6 with 36 rules, each showing a formula, error fixes, and quick checks.</p>
         <footer>
-          <p>Author: Tran Minh Duc. Release date: <time datetime="2026-12-30">2026-12-30</time>. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="https://github.com/tranduc2601/Polyglot" rel="noopener noreferrer">GitHub</a></p>
+          <address>Author: Tran Minh Duc. Updated: <time datetime="2026-12-30">2026-12-30</time>. <a href="/about">About</a> · <a href="/contact">Contact</a> · <a href="https://github.com/tranduc2601/Polyglot" rel="noopener noreferrer">GitHub</a> · <a href="/rss.xml">RSS</a></address>
         </footer>
-      </section>
+      </article>
     </div>
     <noscript>
       <main style="max-width: 720px; margin: 40px auto; padding: 24px; font-family: system-ui, sans-serif; line-height: 1.6;">

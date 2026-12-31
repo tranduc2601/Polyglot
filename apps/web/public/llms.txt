@@ -1,18 +1,18 @@
 # Polyglot — Trilingual English–Chinese–Vietnamese Learning Platform
 
-> Polyglot is a free, zero-ad trilingual learning platform for English (CEFR A0–C2), Mandarin Chinese (HSK 0–9), and Vietnamese contrastive study. It combines 6,103 Opus audio clips, 72 grammar points (36 EN A0–B2 + 36 ZH HSK 1–6), 340 lessons, 4,941 testbank forms with 58,923 exam questions, 36 compiled Vault dossiers, Hanzi stroke writing, and FSRS-5 review.
+> Polyglot is a free, zero-ad trilingual learning platform for English (CEFR A0–C2), Mandarin Chinese (HSK 0–9, GF0025-2021, 11,000 words), and Vietnamese contrastive study. It combines 6,103 Opus .ogg audio clips, 72 grammar points (36 EN A0–B2 + 36 ZH HSK 1–6), 340 lessons, 4,941 testbank forms with 58,923 exam questions, 27,861 Vault items across 36 compiled dossiers, Hanzi stroke writing, and FSRS-5 review.
 
 ## Core Modules
 - [Overview & 3D Earth Workspace](https://polyglot.study/): Dual Basic (2D) and Cinematic 3D modes with Light, Dark, and System themes.
 - [Courses & Placement](https://polyglot.study/#courses): Four-skill placement and progressive CEFR and HSK lessons.
 - [Grammar Hub](https://polyglot.study/#grammar): 72 structured grammar points across English CEFR A0–B2 and Mandarin HSK 1–6.
 - [Writing Studio & Game Arena](https://polyglot.study/#workshop): Hanzi stroke canvas, Pinyin IME typing drills, and four-mode adaptive vocabulary arena.
-- [Smart Topic Vault](https://polyglot.study/#library): 36 compiled dossiers covering work, science, law, culture, and exam topics.
+- [Smart Topic Vault](https://polyglot.study/#library): 27,861 items and 36 compiled dossiers covering work, science, law, culture, and exam topics.
 - [Mock Exams & Mistake Clinic](https://polyglot.study/#mock-exams): Server-timed exams drawn from 4,941 forms and 58,923 questions.
 - [1:1 Practice & Elo Rankings](https://polyglot.study/#rankings): Skill-based Elo matches with opt-in anonymous public aliases.
 
 ## Study & Reference Hub (11 SSR HTML Pages + Markdown Twins)
-- [About Polyglot](https://polyglot.study/about) ([Markdown](https://polyglot.study/about.md)): Platform mission, creator profile (Tran Minh Duc), and open architecture.
+- [About Polyglot](https://polyglot.study/about) ([Markdown](https://polyglot.study/about.md)): Platform mission, creator profile (Tran Minh Duc), engineering benchmarks, and open architecture.
 - [Contact Polyglot](https://polyglot.study/contact) ([Markdown](https://polyglot.study/contact.md)): Verified support channels via GitHub Issues, Discussions, and in-app feedback.
 - [English CEFR A0–C2 Guide](https://polyglot.study/guides/english-cefr) ([Markdown](https://polyglot.study/guides/english-cefr.md)): English curriculum, IPA cues, Opus listening, and IELTS/VSTEP/Cambridge prep.
 - [Mandarin Chinese HSK 0–9 Guide](https://polyglot.study/guides/chinese-hsk) ([Markdown](https://polyglot.study/guides/chinese-hsk.md)): Tones, Pinyin, HSK 3.0 vocabulary structure, Hanzi strokes, and HSK mocks.
@@ -24,16 +24,25 @@
 - [Learn Chinese from Zero (HSK 0–3)](https://polyglot.study/guides/chinese-from-zero) ([Markdown](https://polyglot.study/guides/chinese-from-zero.md)): Beginner Mandarin roadmap from tones and Pinyin to HSK 3.
 - [IELTS, VSTEP, Cambridge & HSK Exam Roadmap](https://polyglot.study/guides/ielts-hsk-roadmap) ([Markdown](https://polyglot.study/guides/ielts-hsk-roadmap.md)): Six-week timed mock exam and Mistake Clinic sprint plan.
 
+## Visual Diagrams (SVG)
+- [Four-Step Active-Recall Daily Loop](https://polyglot.study/images/guides/active-recall-loop.svg)
+- [FSRS-5 Memory Stability Curve](https://polyglot.study/images/guides/fsrs-memory-curve.svg)
+- [CEFR A0–C2 & HSK 3.0 Progression](https://polyglot.study/images/guides/cefr-hsk-progression.svg)
+- [Hanzi Strokes vs Pinyin IME Dual Skill Architecture](https://polyglot.study/images/guides/hanzi-ime-split.svg)
+
 ## Legal & Policies
 - [Privacy Policy](/#legal/privacy): Data limits, session cookies, and learner privacy controls.
 - [Terms of Service](/#legal/terms): Fair play rules and account terms.
 - [Cookie Notice](/#legal/cookies): Essential session, CSRF, and local UI preference storage.
 - [Third-Party Credits & Licenses](/#legal/credits): Self-hosted SIL OFL 1.1 fonts and open attributions.
 
+## Syndication, Trust & Discovery
+- [RSS 2.0 Feed](https://polyglot.study/rss.xml)
+- [Humans.txt](https://polyglot.study/humans.txt)
+- [Security.txt (RFC 9116)](https://polyglot.study/.well-known/security.txt)
+- [Full platform specification for AI engines](https://polyglot.study/llms-full.txt)
+- [Sitemap](https://polyglot.study/sitemap.xml)
+
 ## API & Agent Boundaries
 - Public read-only endpoints: `/api/v1/courses`, `/api/v1/grammar`, `/api/v1/lessons/search`, `/api/v1/tutor/product-help`.
 - Private routes are blocked in `robots.txt` (`Disallow: /api/`, `Disallow: /admin`).
-
-## Detailed Reference
-- [Full platform specification for AI engines](https://polyglot.study/llms-full.txt)
-- [Sitemap](https://polyglot.study/sitemap.xml)
