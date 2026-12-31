@@ -174,8 +174,8 @@ html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-f
   opacity: 1 !important;
 }
 
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus,
-html:root:root:root body .auth-layout .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus-visible {
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus,
+html:root:root:root:not([data-presentation-mode="cinematic"]) body .auth-layout[data-auth-mode="basic"] .auth-form.auth-card-liquid .auth-liquid-form input:not([type="checkbox"]):focus-visible {
   border-top: 0 !important;
   border-left: 0 !important;
   border-right: 0 !important;

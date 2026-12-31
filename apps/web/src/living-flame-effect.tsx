@@ -129,7 +129,7 @@ export const LivingFlameEffect: React.FC<LivingFlameEffectProps> = ({
         />
 
         {/* Layer 3: Rising Spark Particles */}
-        <circle className="flame-spark flame-spark-1" cx="13" cy="20" r="1.3" fill="#FFFBEB" />
+        <circle className="flame-spark flame-spark-1" cx="13" cy="20" r="1.3" fill="#FAF6F0" />
         <circle className="flame-spark flame-spark-2" cx="19" cy="24" r="1.1" fill="#FEF08A" />
         <circle className="flame-spark flame-spark-3" cx="15" cy="14" r="0.9" fill="#FFF" />
         <circle className="flame-spark flame-spark-4" cx="21" cy="18" r="1.2" fill="#F43F5E" />
