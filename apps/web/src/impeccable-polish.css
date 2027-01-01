@@ -2782,14 +2782,14 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
 
 .pet-3d-action-btn:hover {
   background: rgba(255, 255, 255, 0.16) !important;
-  border-color: rgba(232, 203, 133, 0.48) !important;
+  border-color: var(--accent-border) !important;
   transform: translateY(-1px);
 }
 
 .pet-3d-action-btn.is-active {
-  color: #0b1120 !important;
-  background: #e8cb85 !important;
-  border-color: #e8cb85 !important;
+  color: var(--on-ink) !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
 }
 
 .pet-3d-action-btn:focus-visible {
@@ -2803,20 +2803,20 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
 }
 
 :root[data-theme="light"] .pet-3d-action-btn {
-  color: #0f172a;
-  background: rgba(255, 255, 255, 0.84);
-  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
 }
 
 :root[data-theme="light"] .pet-3d-action-btn:hover {
-  background: rgba(255, 255, 255, 0.98);
-  border-color: var(--accent-border);
+  background: rgba(255, 255, 255, 0.98) !important;
+  border-color: var(--accent-border) !important;
 }
 
 :root[data-theme="light"] .pet-3d-action-btn.is-active {
-  color: var(--on-ink);
-  background: var(--accent);
-  border-color: var(--accent);
+  color: var(--on-ink) !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
 }
 
 :root[data-theme="light"] button.mini-pill.active,
@@ -3434,12 +3434,13 @@ progress.loading-spinner::-moz-progress-bar {
 .guided-tour-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 420;
+  z-index: 1450;
   background: rgba(6, 10, 22, 0.42);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  pointer-events: auto;
 }
 
 .guided-tour-highlight {
@@ -5325,12 +5326,32 @@ html:root .workspace .global-assistant-dock .assistant-panel {
 }
 
 .settings-delete-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
   cursor: pointer;
   font-weight: 700;
   color: var(--danger);
   list-style-position: outside;
-  padding: 4px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
   overflow-wrap: break-word;
+  position: relative;
+  z-index: 2;
+  pointer-events: auto;
+}
+
+.settings-delete-summary:hover {
+  background: var(--danger-bg);
+}
+
+.settings-age-notice {
+  margin: 14px 0 8px;
+  font-size: 0.9rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--muted);
 }
 
 .settings-delete-body {
@@ -6293,7 +6314,8 @@ body:has(.vault-drawer-overlay) .workspace .global-assistant-dock .assistant-pan
 }
 
 .settings-danger-zone-embedded .settings-delete-summary {
-  padding: 2px 0 !important;
+  padding: 10px 12px !important;
+  min-height: 44px !important;
   font-size: 0.92rem !important;
   line-height: 1.4 !important;
 }
@@ -7579,11 +7601,24 @@ html[data-presentation-mode="cinematic"][data-theme="light"] :is(.grammar-hub-to
 }
 
 .settings-page-shell {
-  padding-bottom: calc(120px + env(safe-area-inset-bottom));
+  padding-bottom: calc(164px + env(safe-area-inset-bottom));
+}
+
+.settings-page-shell .voice-profile-section .studio-chip,
+.settings-page-shell .voice-profile-section button {
+  min-height: 38px !important;
+  padding: 8px 14px !important;
+  line-height: 1.3 !important;
 }
 
 .settings-page-shell .theme-preset-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 480px) {
+  .settings-page-shell .theme-preset-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .settings-page-shell :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {

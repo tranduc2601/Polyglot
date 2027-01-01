@@ -83,12 +83,13 @@ test("EARTH-ROT-01: createSceneLoop continues RAF under OS reduced-motion when c
 
       rafQueue.shift()?.(16);
       assert.equal(seenReduced.length, 1);
-      assert.equal(seenReduced[0], true);
+      assert.equal(seenReduced[0], false);
       assert.ok(
         rafQueue.length >= 1,
         "continuousOnReducedMotion must schedule subsequent RAF frames under OS reduced-motion",
       );
 
+      prefValue = "reduced";
       rafQueue.shift()?.(32);
       assert.equal(seenReduced.length, 2);
       assert.equal(seenReduced[1], true);

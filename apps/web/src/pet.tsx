@@ -714,6 +714,7 @@ export function PetCompanionPage({
   const [webglFallback, setWebglFallback] = useState(false);
   const [previewTier, setPreviewTier] = useState<number | null>(null);
   const [petReaction, setPetReaction] = useState<string | null>(null);
+  const [feedNotice, setFeedNotice] = useState("");
   const [freezeState, setFreezeState] = useState<{ availableCount: number; activeToday?: boolean }>({ availableCount: 0 });
   const [freezing, setFreezing] = useState(false);
   const [adoptModalOpen, setAdoptModalOpen] = useState(false);
@@ -869,6 +870,7 @@ export function PetCompanionPage({
     setBusyAction(`feed:${foodKind}`);
     try {
       let currentSnapshot = snapshot;
+      let fedCount = 0;
       const maxLoops = Math.min(3, Math.max(1, count));
       for (let i = 0; i < maxLoops; i++) {
         if (i > 0 && (currentSnapshot?.inventory?.[foodKind] ?? 0) < 1) break;
@@ -876,9 +878,23 @@ export function PetCompanionPage({
           foodKind,
           requestId: crypto.randomUUID(),
         });
+        fedCount += 1;
         setOverrideSnapshot(currentSnapshot);
         setLastFedKind(foodKind);
         setFeedPulse((n) => n + 1);
+      }
+      if (fedCount > 0) {
+        const spec = FOOD_CATALOG[foodKind];
+        const foodLabel = spec.label[locale];
+        const hungerGain = spec.hungerDelta * fedCount;
+        const xpGain = spec.bondXpDelta * fedCount;
+        setFeedNotice(
+          locale === "vi"
+            ? `Đã cho ăn ${foodLabel}${fedCount > 1 ? ` ×${fedCount}` : ""}: +${hungerGain} độ no, +${xpGain} XP.`
+            : locale === "zh"
+              ? `已喂食 ${foodLabel}${fedCount > 1 ? ` ×${fedCount}` : ""}：+${hungerGain} 饱腹度，+${xpGain} XP。`
+              : `Fed ${foodLabel}${fedCount > 1 ? ` ×${fedCount}` : ""}: +${hungerGain} hunger, +${xpGain} XP.`,
+        );
       }
     } catch (err) {
       setActionError(err as DisplayError);
@@ -1497,7 +1513,17 @@ export function PetCompanionPage({
                     );
                   })}
                 </div>
-                <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginTop: "8px", alignItems: "center" }}>
+                {feedNotice && (
+                  <p
+                    className="pet-feed-feedback"
+                    role="status"
+                    aria-live="polite"
+                    data-testid="pet-feed-feedback"
+                  >
+                    {feedNotice}
+                  </p>
+                )}
+                <div className="pet-food-extras-row">
                   {FOOD_KINDS.filter((k) => (snapshot.inventory[k] ?? 0) >= 3).map((k) => (
                     <button
                       key={`x3-${k}`}
@@ -1651,7 +1677,7 @@ export function PetCompanionPage({
             <h2 style={{ margin: 0, fontSize: "1.05rem" }}>
               {locale === "vi" ? "Huy hiệu thành tích" : locale === "zh" ? "学习成就徽章" : "Achievement Badges"}
             </h2>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "8px" }}>
+            <div className="pet-achievements-grid" data-testid="pet-achievements-grid">
               {computeAchievements({
                 completedLessons: snapshot.pet.stage === "guardian" ? 10 : snapshot.pet.stage === "scholar" ? 5 : snapshot.pet.stage === "hatchling" ? 2 : 0,
                 studySessions: snapshot.missions.filter((m) => m.claimedAt).length,

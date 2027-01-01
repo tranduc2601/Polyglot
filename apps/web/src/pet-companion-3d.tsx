@@ -212,11 +212,14 @@ export function PetCompanion3D({
   const tierRef = useRef(resolvedTier);
   const autoRotateRef = useRef(false);
   const isPausedRef = useRef(false);
+  const onContextLostRef = useRef(onContextLost);
+  const interactionPlayingRef = useRef(false);
 
   speciesRef.current = species;
   stagePropRef.current = stage;
   moodRef.current = mood;
   tierRef.current = resolvedTier;
+  onContextLostRef.current = onContextLost;
 
   const rendererRef = useRef<WebGLRenderer | null>(null);
   const sceneRef = useRef<Scene | null>(null);
@@ -224,6 +227,7 @@ export function PetCompanion3D({
   const [loadStatus, setLoadStatus] = useState<LoadStatus>("loading");
   const [loadProgress, setLoadProgress] = useState<number>(10);
   const [loadPhase, setLoadPhase] = useState<LoadingPhase>("assets");
+  const [glbLoadCount, setGlbLoadCount] = useState(0);
   const [webglFailed, setWebglFailed] = useState(false);
   const [recoveryKey, setRecoveryKey] = useState(0);
   const [interactionCount, setInteractionCount] = useState(0);
@@ -257,13 +261,12 @@ export function PetCompanion3D({
     };
   }, []);
 
-  // 1. Check manifest availability cleanly (prevents 404 console errors for ungenerated GLBs)
   useEffect(() => {
     const targetKey = `${species}-${stage}`;
     if (!detectWebGLSupport()) {
       setWebglFailed(true);
       setLoadStatus("fallback");
-      onContextLost?.();
+      onContextLostRef.current?.();
       return;
     }
     const ac = new AbortController();
@@ -275,20 +278,19 @@ export function PetCompanion3D({
       }
     });
     return () => ac.abort();
-  }, [species, stage, onContextLost]);
+  }, [species, stage]);
 
   const isModelReadyForWebgl =
     !webglFailed &&
     availability !== null &&
     availability.available;
 
-  // 2. Initialize & maintain WebGL2 Studio Renderer + OrbitControls + Raycaster + Scene Loop
   useEffect(() => {
     if (!isModelReadyForWebgl) return;
     if (!detectWebGLSupport()) {
       setWebglFailed(true);
       setLoadStatus("fallback");
-      onContextLost?.();
+      onContextLostRef.current?.();
       return;
     }
 
@@ -324,7 +326,7 @@ export function PetCompanion3D({
       renderer?.dispose();
       setWebglFailed(true);
       setLoadStatus("fallback");
-      onContextLost?.();
+      onContextLostRef.current?.();
       return;
     }
 
@@ -422,6 +424,7 @@ export function PetCompanion3D({
           hits[0]?.point.clone() ?? new Vector3(0, modelHeight * 0.62, 0.35);
 
         const petRes = motion.triggerPet();
+        interactionPlayingRef.current = true;
         loadedRef.current?.playClip("pet");
         stageHandle.spawnBurst(
           burstPoint,
@@ -443,6 +446,7 @@ export function PetCompanion3D({
 
     const handleDoubleClick = () => {
       const trick = motion.triggerPlayTrick();
+      interactionPlayingRef.current = true;
       loadedRef.current?.playClip("play");
       const modelHeight = loadedRef.current?.height ?? 1.6;
       stageHandle.spawnBurst(new Vector3(0, modelHeight * 0.72, 0.25), "sparkle");
@@ -492,7 +496,7 @@ export function PetCompanion3D({
       contextLostTimerRef.current = null;
       setWebglFailed(true);
       setLoadStatus("fallback");
-      onContextLost?.();
+      onContextLostRef.current?.();
     };
     const handleContextLost = (ev: Event) => {
       ev.preventDefault();
@@ -516,7 +520,13 @@ export function PetCompanion3D({
 
     let elapsed = 0;
     const renderFrame = (reducedMotion: boolean, delta: number) => {
-      const pausedOrReduced = reducedMotion || isPausedRef.current;
+      const userActionActive =
+        interactionPlayingRef.current ||
+        autoRotateRef.current ||
+        resetAnimRef.current !== null ||
+        stageHandle.hasActiveTreat();
+      const pausedOrReduced =
+        isPausedRef.current || (reducedMotion && !userActionActive);
       const effectiveDelta = pausedOrReduced ? 0 : delta;
       if (!pausedOrReduced) {
         elapsed += delta;
@@ -525,6 +535,14 @@ export function PetCompanion3D({
         effectiveDelta,
         pausedOrReduced,
       );
+      if (
+        transform.action === "idle" &&
+        !stageHandle.hasActiveTreat() &&
+        !autoRotateRef.current &&
+        resetAnimRef.current === null
+      ) {
+        interactionPlayingRef.current = false;
+      }
       const pal = PET_SPECIES_3D_LIGHTING[speciesRef.current];
       const eyeSpec = loadedRef.current?.hasSkeletalAnimation
         ? null
@@ -594,6 +612,7 @@ export function PetCompanion3D({
       static: isPausedRef.current,
       paused: modalOpen,
       maxFps: 60,
+      continuousOnReducedMotion: true,
     });
     loopRef.current = loop;
 
@@ -651,9 +670,8 @@ export function PetCompanion3D({
         canvas.parentElement.removeChild(canvas);
       }
     };
-  }, [isModelReadyForWebgl, recoveryKey, onContextLost]);
+  }, [isModelReadyForWebgl, recoveryKey]);
 
-  // 3. Load normalized GLB when [species, stage] changes inside live WebGL stage
   useEffect(() => {
     if (!isModelReadyForWebgl) return;
     const stageHandle = stageRef.current;
@@ -661,13 +679,18 @@ export function PetCompanion3D({
     const motion = motionRef.current;
     if (!stageHandle || !uniforms || !motion) return;
 
+    const modelKey = `${species}-${stage}`;
+    if (loadedRef.current && prevModelKeyRef.current === modelKey) {
+      return;
+    }
+
     const seq = ++loadSeqRef.current;
     const ac = new AbortController();
+    setGlbLoadCount((c) => c + 1);
     setLoadStatus("loading");
     setLoadProgress(12);
     setLoadPhase("assets");
 
-    const modelKey = `${species}-${stage}`;
     const wasLoadedBefore = prevModelKeyRef.current !== null && prevModelKeyRef.current !== modelKey;
     const framing = getPet3DFramingSpec(species, stage);
 
@@ -802,8 +825,15 @@ export function PetCompanion3D({
     prevFeedRef.current = feedPulse;
 
     if (isModelReadyForWebgl && stageRef.current && motionRef.current) {
+      interactionPlayingRef.current = true;
+      if (isPausedRef.current) {
+        isPausedRef.current = false;
+        setIsPaused(false);
+        loopRef.current?.setStatic(false);
+      }
       showReaction("fed");
       stageRef.current.launchFoodTreat(lastFedKind ?? "star_kibble", () => {
+        interactionPlayingRef.current = true;
         motionRef.current?.triggerFeed();
         loadedRef.current?.playClip("eat");
         spatialAudio.playPetFeedSound();
@@ -823,6 +853,12 @@ export function PetCompanion3D({
     const motion = motionRef.current;
     const stageHandle = stageRef.current;
     if (!motion || !stageHandle) return;
+    interactionPlayingRef.current = true;
+    if (isPausedRef.current) {
+      isPausedRef.current = false;
+      setIsPaused(false);
+      loopRef.current?.setStatic(false);
+    }
     const res = motion.triggerPet();
     loadedRef.current?.playClip("pet");
     const h = loadedRef.current?.height ?? 1.6;
@@ -840,6 +876,12 @@ export function PetCompanion3D({
     const motion = motionRef.current;
     const stageHandle = stageRef.current;
     if (!motion || !stageHandle) return;
+    interactionPlayingRef.current = true;
+    if (isPausedRef.current) {
+      isPausedRef.current = false;
+      setIsPaused(false);
+      loopRef.current?.setStatic(false);
+    }
     const trick = motion.triggerPlayTrick();
     loadedRef.current?.playClip("play");
     const h = loadedRef.current?.height ?? 1.6;
@@ -854,8 +896,13 @@ export function PetCompanion3D({
     setAutoRotate((prev) => {
       const next = !prev;
       autoRotateRef.current = next;
-      if (next && isPaused) {
-        setIsPaused(false);
+      if (next) {
+        interactionPlayingRef.current = true;
+        if (isPausedRef.current) {
+          isPausedRef.current = false;
+          setIsPaused(false);
+          loopRef.current?.setStatic(false);
+        }
       }
       loopRef.current?.invalidate();
       return next;
@@ -866,6 +913,12 @@ export function PetCompanion3D({
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
     if (cam && ctrl) {
+      interactionPlayingRef.current = true;
+      if (isPausedRef.current) {
+        isPausedRef.current = false;
+        setIsPaused(false);
+        loopRef.current?.setStatic(false);
+      }
       const framing = getPet3DFramingSpec(speciesRef.current, stagePropRef.current);
       resetAnimRef.current = {
         elapsed: 0,
@@ -893,6 +946,7 @@ export function PetCompanion3D({
       data-testid="pet-3d-viewport"
       data-render-engine={renderEngine}
       data-model-status={loadStatus}
+      data-glb-load-count={glbLoadCount}
       data-interaction-count={interactionCount}
       data-auto-rotate={String(autoRotate)}
       data-paused={String(isPaused)}
