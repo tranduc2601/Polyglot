@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
@@ -117,11 +118,42 @@ export function applyTestbankErrata(
   return changed ? { ...form, questions } : form;
 }
 
+export function resolveDefaultTestbankRoot(
+  moduleUrl: string | URL = import.meta.url,
+  cwd = process.cwd(),
+): string {
+  const candidates = [
+    fileURLToPath(new URL("../../data/testbank/", moduleUrl)),
+    fileURLToPath(new URL("../../../data/testbank/", moduleUrl)),
+    join(cwd, "data", "testbank"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(join(candidate, "index.json"))) return candidate;
+  }
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return candidates[0]!;
+}
+
+export function resolveDefaultTestbankErrataPath(
+  moduleUrl: string | URL = import.meta.url,
+  cwd = process.cwd(),
+): string {
+  const candidates = [
+    fileURLToPath(new URL("../../data/testbank-errata/overlay.json", moduleUrl)),
+    fileURLToPath(new URL("../../../data/testbank-errata/overlay.json", moduleUrl)),
+    join(cwd, "data", "testbank-errata", "overlay.json"),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
+  }
+  return candidates[0]!;
+}
+
 export function createTestbankStore({
-  root = fileURLToPath(new URL("../../data/testbank/", import.meta.url)),
-  errataPath = fileURLToPath(
-    new URL("../../data/testbank-errata/overlay.json", import.meta.url),
-  ),
+  root = resolveDefaultTestbankRoot(),
+  errataPath = resolveDefaultTestbankErrataPath(),
 }: { root?: string; errataPath?: string | null } = {}) {
   let pending: Promise<IndexedCatalog> | undefined;
   let pendingErrata: Promise<TestbankErrataOverlay | null> | undefined;

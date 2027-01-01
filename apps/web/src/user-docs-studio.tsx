@@ -17,6 +17,7 @@ import { useApp } from "./context.js";
 import { Alert, Empty } from "./ui.js";
 import { AppIcon } from "./app-icons.js";
 import { playDialogueSpeech } from "./dialogue-speech.js";
+import { SafeMarkdown } from "./safe-markdown.js";
 import type { Locale } from "../../../packages/contracts/index.js";
 import type { SrsCard, SrsRating } from "../../../packages/contracts/srs.js";
 import {
@@ -828,14 +829,14 @@ export function UserDocsStudio({
           </div>
 
           {studioTab === "reader" && (
-            <div className="uds-reader-layout" data-testid="studio-panel-reader" style={{ marginTop: "16px" }}>
-              <div>
-                <div className="uds-chip-row" style={{ marginBottom: "12px" }}>
+            <div className="uds-reader-layout" data-testid="studio-panel-reader">
+              <div className="uds-reader-main">
+                <div className="uds-toc-rail" role="navigation" aria-label={activeDoc.title}>
                   {activeDoc.sections.map((sec, idx) => (
                     <button
                       key={sec.id}
                       type="button"
-                      className={`uds-btn ${idx === sectionIndex ? "primary" : ""}`}
+                      className={`uds-btn uds-toc-btn ${idx === sectionIndex ? "primary" : ""}`}
                       data-testid={`studio-section-btn-${idx}`}
                       onClick={() => setSectionIndex(idx)}
                     >
@@ -844,14 +845,16 @@ export function UserDocsStudio({
                   ))}
                 </div>
                 {activeSection && (
-                  <article className="uds-reader-column">
+                  <article className="uds-reader-column" data-testid="studio-reader-surface">
                     <h3>{activeSection.heading}</h3>
-                    <p>{activeSection.body}</p>
+                    <div className="uds-reader-markdown">
+                      <SafeMarkdown content={activeSection.body} />
+                    </div>
                   </article>
                 )}
               </div>
 
-              <div>
+              <aside className="uds-vocab-rail">
                 <div className="uds-action-row" style={{ justifyContent: "space-between", marginBottom: "10px" }}>
                   <strong>{c.tabCards} ({activeDoc.vocabulary.length})</strong>
                   <button
@@ -882,7 +885,7 @@ export function UserDocsStudio({
                     );
                   })}
                 </div>
-              </div>
+              </aside>
             </div>
           )}
 

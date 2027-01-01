@@ -29,6 +29,14 @@ const EN_STOPWORDS = new Set([
   "without", "also", "only", "even", "then", "there", "here", "these", "those", "them", "they",
   "she", "him", "does", "did", "doing", "done", "make", "made", "like", "well", "many", "much",
   "new", "old", "one", "two", "three", "first", "last", "next", "same", "own", "out", "off",
+  "pass", "passed", "fail", "failed", "verified", "unverified", "inferred", "exit", "code",
+  "tests", "test", "true", "false", "null", "undefined", "const", "return", "import", "export",
+  "async", "await", "function", "http", "https", "json", "stdout", "stderr", "error", "errors",
+  "status", "line", "lines", "file", "files", "path", "paths", "bash", "node", "pnpm", "vitest",
+  "playwright", "localhost", "port", "info", "warn", "warning", "debug", "todo", "none", "item",
+  "items", "data", "value", "type", "name", "string", "number", "boolean", "object", "array",
+  "void", "default", "class", "interface", "script", "scripts", "build", "dist", "server",
+  "client", "route", "routes", "check", "checks", "logs", "exitcode",
 ]);
 const ZH_STOPCHARS = new Set([
   "的", "了", "是", "在", "有", "不", "这", "那", "也", "和", "就", "都", "而", "及", "与", "着",
@@ -56,10 +64,43 @@ export function detectDocumentLanguage(text: string, hint: UserDocLanguageInput 
   return hanRatio >= 0.15 ? "zh" : "en";
 }
 
+const CODE_FENCE_BLOCK_RE = /```[\s\S]*?```/g;
+const INLINE_CODE_RE = /`[^`]*`/g;
+const URL_TOKEN_RE = /https?:\/\/\S+/gi;
+const FILE_PATH_TOKEN_RE = /(?:[A-Za-z]:\\|\.?\.?[\\/])?(?:[\w.-]+[\\/])+[\w.-]+/g;
+const HEX_TOKEN_RE = /\b[0-9a-f]{7,}\b/gi;
+const MD_LINK_RE = /\[([^\]]+)\]\([^)]*\)/g;
+const MD_DECOR_RE = /[*_`~#>|]+/g;
+
+function cleanSectionHeading(raw: string, fallback: string): string {
+  const cleaned = raw
+    .replace(MD_LINK_RE, "$1")
+    .replace(URL_TOKEN_RE, "")
+    .replace(MD_DECOR_RE, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return fallback;
+  if (cleaned.length <= 64) return cleaned;
+  const sliced = cleaned.slice(0, 64);
+  const lastSpace = sliced.lastIndexOf(" ");
+  return (lastSpace >= 28 ? sliced.slice(0, lastSpace) : sliced).trim();
+}
+
+function stripCodeAndPathsForVocab(text: string): string {
+  return text
+    .replace(CODE_FENCE_BLOCK_RE, " ")
+    .replace(INLINE_CODE_RE, " ")
+    .replace(URL_TOKEN_RE, " ")
+    .replace(FILE_PATH_TOKEN_RE, " ")
+    .replace(HEX_TOKEN_RE, " ")
+    .replace(MD_LINK_RE, "$1");
+}
+
 function splitSentences(text: string, language: UserDocLanguage): string[] {
-  const raw = text
+  const prose = stripCodeAndPathsForVocab(text);
+  const raw = prose
     .split(language === "zh" ? /(?<=[。！？；\n])/ : /(?<=[.!?\n])\s+/)
-    .map((s) => s.replace(/^#+/, "").trim())
+    .map((s) => s.replace(/^#+/, "").replace(/[*_`~]+/g, "").trim())
     .filter((s) => s.length > 0);
   const seen = new Set<string>();
   const out: string[] = [];
@@ -72,44 +113,117 @@ function splitSentences(text: string, language: UserDocLanguage): string[] {
   return out;
 }
 
+function countBodyWords(body: string, language: UserDocLanguage): number {
+  return language === "zh"
+    ? (body.match(HAN_CHAR_RE)?.length ?? body.length)
+    : body.split(/\s+/).filter(Boolean).length;
+}
+
 export function buildReadingSections(text: string, language: UserDocLanguage): UserDocReadingSection[] {
-  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l.length > 0);
-  const blocks: Array<{ heading: string; paragraphs: string[] }> = [];
-  let current: { heading: string; paragraphs: string[] } = { heading: "Section 1", paragraphs: [] };
-  for (const line of lines) {
-    const headingMatch = /^#{1,4}\s+(.+)$/.exec(line);
-    if (headingMatch) {
-      if (current.paragraphs.length > 0) blocks.push(current);
-      current = { heading: headingMatch[1]!.trim().slice(0, 120), paragraphs: [] };
-    } else {
-      current.paragraphs.push(line);
+  const rawLines = text.split("\n");
+  const blocks: Array<{ heading: string; lines: string[] }> = [];
+  let current: { heading: string; lines: string[] } = { heading: "Section 1", lines: [] };
+  let inCodeFence = false;
+
+  for (const rawLine of rawLines) {
+    const trimmed = rawLine.trim();
+    if (/^```/.test(trimmed)) {
+      inCodeFence = !inCodeFence;
+      current.lines.push(rawLine);
+      continue;
+    }
+    if (!inCodeFence) {
+      const headingMatch = /^#{1,4}\s+(.+)$/.exec(trimmed);
+      if (headingMatch) {
+        const nextHeading = cleanSectionHeading(
+          headingMatch[1]!,
+          `Section ${blocks.length + 1}`,
+        );
+        if (current.lines.some((l) => l.trim().length > 0)) {
+          blocks.push(current);
+        }
+        current = { heading: nextHeading, lines: [] };
+        continue;
+      }
+    }
+    if (trimmed.length > 0 || current.lines.length > 0) {
+      current.lines.push(rawLine);
     }
   }
-  if (current.paragraphs.length > 0) blocks.push(current);
+  if (current.lines.some((l) => l.trim().length > 0)) {
+    blocks.push(current);
+  }
+
+  const mergedBlocks: Array<{ heading: string; body: string }> = [];
+  for (const block of blocks) {
+    const body = block.lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    if (!body) continue;
+    const prev = mergedBlocks[mergedBlocks.length - 1];
+    if (prev && prev.heading.toLowerCase() === block.heading.toLowerCase()) {
+      prev.body = `${prev.body}\n\n${body}`;
+    } else {
+      mergedBlocks.push({ heading: block.heading, body });
+    }
+  }
 
   const sections: UserDocReadingSection[] = [];
-  let idx = 1;
-  for (const block of blocks) {
-    const sentences = splitSentences(block.paragraphs.join("\n"), language);
-    for (let i = 0; i < sentences.length && sections.length < 60; i += 3) {
-      const chunk = sentences.slice(i, i + 3).join(language === "zh" ? "" : " ").trim();
-      if (!chunk) continue;
-      const wordCount = language === "zh"
-        ? (chunk.match(HAN_CHAR_RE)?.length ?? chunk.length)
-        : chunk.split(/\s+/).filter(Boolean).length;
-      sections.push({
-        id: `sec-${idx}`,
-        heading: i === 0 ? block.heading : `${block.heading} (${Math.floor(i / 3) + 1})`,
-        body: chunk,
-        wordCount,
-      });
-      idx++;
+  const usedHeadingCounts = new Map<string, number>();
+  const pushSection = (rawHeading: string, body: string) => {
+    if (!body.trim() || sections.length >= 24) return;
+    const base = cleanSectionHeading(rawHeading, `Section ${sections.length + 1}`);
+    const key = base.toLowerCase();
+    const seenCount = usedHeadingCounts.get(key) ?? 0;
+    usedHeadingCounts.set(key, seenCount + 1);
+    const uniqueHeading = seenCount === 0 ? base : `${base} (${seenCount + 1})`;
+    sections.push({
+      id: `sec-${sections.length + 1}`,
+      heading: uniqueHeading,
+      body: body.trim(),
+      wordCount: countBodyWords(body, language),
+    });
+  };
+
+  if (mergedBlocks.length === 1) {
+    const single = mergedBlocks[0]!;
+    const sentences = splitSentences(single.body, language);
+    if (sentences.length >= 6 && !single.body.includes("```")) {
+      const chunkSize = Math.max(4, Math.ceil(sentences.length / Math.min(4, Math.ceil(sentences.length / 5))));
+      for (let i = 0; i < sentences.length && sections.length < 20; i += chunkSize) {
+        const chunk = sentences.slice(i, i + chunkSize).join(language === "zh" ? "" : " ").trim();
+        pushSection(single.heading, chunk);
+      }
+    } else {
+      pushSection(single.heading, single.body);
     }
-    if (sections.length >= 60) break;
+  } else {
+    for (const block of mergedBlocks) {
+      if (sections.length >= 24) break;
+      if (block.body.length <= 2400) {
+        pushSection(block.heading, block.body);
+        continue;
+      }
+      const paragraphs = block.body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+      let buffer = "";
+      for (const para of paragraphs) {
+        if (buffer && buffer.length + para.length + 2 > 2200) {
+          pushSection(block.heading, buffer);
+          buffer = para;
+        } else {
+          buffer = buffer ? `${buffer}\n\n${para}` : para;
+        }
+      }
+      if (buffer) pushSection(block.heading, buffer);
+    }
   }
+
   if (sections.length === 0 && text.trim().length > 0) {
-    const body = text.trim().slice(0, 800);
-    sections.push({ id: "sec-1", heading: "Section 1", body, wordCount: body.length });
+    const body = text.trim().slice(0, 1200);
+    sections.push({
+      id: "sec-1",
+      heading: "Section 1",
+      body,
+      wordCount: countBodyWords(body, language),
+    });
   }
   return sections;
 }
@@ -121,11 +235,13 @@ function findContextSentence(sentences: string[], term: string): string {
 }
 
 function extractEnglishVocab(text: string, sentences: string[]): UserDocVocabItem[] {
+  const prose = stripCodeAndPathsForVocab(text);
   const counts = new Map<string, { display: string; count: number }>();
-  for (const match of text.matchAll(EN_WORD_RE)) {
+  for (const match of prose.matchAll(EN_WORD_RE)) {
     const raw = match[0]!.replace(/^[-']+|[-']+$/g, "");
     const lower = raw.toLowerCase();
     if (lower.length < 4 || EN_STOPWORDS.has(lower)) continue;
+    if (/^[0-9a-f]{6,}$/.test(lower)) continue;
     const prev = counts.get(lower);
     if (prev) prev.count++;
     else counts.set(lower, { display: lower, count: 1 });

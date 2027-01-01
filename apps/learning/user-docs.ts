@@ -87,7 +87,10 @@ function defaultTitle(filename: string | null, text: string): string {
     const base = filename.replace(/\.[^.]+$/, "").trim();
     if (base) return base.slice(0, 120);
   }
-  const firstLine = text.split("\n").map((l) => l.replace(/^#+/, "").trim()).find(Boolean);
+  const firstLine = text
+    .split("\n")
+    .map((l) => l.replace(/^#+/, "").replace(/[*_`~]+/g, "").trim())
+    .find(Boolean);
   return (firstLine ?? "Study Document").slice(0, 120);
 }
 

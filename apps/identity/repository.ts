@@ -152,7 +152,7 @@ export async function createIdentityRepository(
     sessionId,
     ianaTimezone: row.timezone,
     timezoneRevision: row.timezone_revision,
-    communityEligible: isEligibleForCommunity(row.date_of_birth),
+    communityEligible: row.role === "admin" || isEligibleForCommunity(row.date_of_birth),
   });
   async function inspect(token: string) {
     const result = await db.query<UserRow & { session_id: string }>(
