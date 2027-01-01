@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import { readFileSync } from "node:fs";
 import { createServer as createHttpServer } from "node:http";
 import { spawn } from "node:child_process";
-import { setTimeout as delay } from "node:timers/promises";
 import viteConfig from "../apps/web/vite.config.js";
 import { openDatabase } from "../packages/runtime/database.js";
 import { createIdentityApp } from "../apps/identity/app.js";
@@ -65,26 +64,29 @@ test("auth flow through real Vite proxy responds promptly with 401/201/200 and z
     ["node_modules/vite/bin/vite.js", "--config", "apps/web/vite.config.ts", "--host", "127.0.0.1"],
     { stdio: ["ignore", "pipe", "pipe"], windowsHide: true },
   );
-  let ready = false;
-  vite.stdout.on("data", (chunk) => {
-    if (String(chunk).includes("ready in")) ready = true;
+  const readyPromise = new Promise<void>((resolveReady, rejectReady) => {
+    const signal = AbortSignal.timeout(4000);
+    const onAbort = () => rejectReady(new Error("Vite did not print ready within 4s"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    vite.stdout.on("data", (chunk) => {
+      if (String(chunk).includes("ready in")) {
+        signal.removeEventListener("abort", onAbort);
+        resolveReady();
+      }
+    });
+    vite.once("exit", (code) => {
+      signal.removeEventListener("abort", onAbort);
+      rejectReady(new Error(`Vite exited early (${String(code)})`));
+    });
   });
 
   try {
-    for (let i = 0; i < 40 && !ready; i++) {
-      if (vite.exitCode !== null) throw new Error(`Vite exited early (${vite.exitCode})`);
-      await delay(100);
-    }
-    assert.ok(ready, "Vite did not print ready within 4s");
+    await readyPromise;
 
-    // Must answer promptly (well under the old ~14.5s event-loop freeze) with 401, never 503.
-    const started = performance.now();
     const unauth = await fetch("http://127.0.0.1:5173/api/v1/me", {
       signal: AbortSignal.timeout(4000),
     });
-    const elapsedMs = Math.round(performance.now() - started);
     assert.equal(unauth.status, 401, `Expected 401 unauthenticated, got ${unauth.status}`);
-    assert.ok(elapsedMs < 4000, `Vite proxy stalled for ${elapsedMs}ms`);
 
     const stale = await fetch("http://127.0.0.1:5173/api/v1/me", {
       headers: { cookie: "polyglot_session=stale-invalid-token" },

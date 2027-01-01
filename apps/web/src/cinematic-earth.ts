@@ -35,7 +35,7 @@ import {
   UK_BORDER_RINGS,
   US_BORDER_RINGS,
 } from "./geo-borders.js";
-import { buildBorderPositions } from "./geo-coords.js";
+import { buildBorderPositions, latLngToXYZ as latLngToCoords } from "./geo-coords.js";
 import { sanitizeNightCityLightsTexture } from "./earth-night-sanitize.js";
 import { reportLoadingProgress } from "./loading-progress.js";
 
@@ -105,13 +105,8 @@ export const EARTH_BEACON_COUNTRIES: Record<EarthBeaconCountry, EarthBeaconDefin
 };
 
 export function latLngToXYZ(lat: number, lng: number, radius: number): Vector3 {
-  const phi = (90 - lat) * (Math.PI / 180);
-  const theta = (lng + 180) * (Math.PI / 180);
-  return new Vector3(
-    -radius * Math.sin(phi) * Math.cos(theta),
-    radius * Math.cos(phi),
-    radius * Math.sin(phi) * Math.sin(theta),
-  );
+  const [x, y, z] = latLngToCoords(lat, lng, radius);
+  return new Vector3(x, y, z);
 }
 
 export interface CinematicEarthFraming {

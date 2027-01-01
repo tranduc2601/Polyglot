@@ -65,7 +65,7 @@ const ZH_GRAMMAR_ROWS = summarizeGrammarByLevels(ZH_GRAMMAR, [
 export const SSR_HUB_PAGES: readonly SsrHubPageSpec[] = [
   {
     path: "/about",
-    title: "About Polyglot — Trilingual English, Chinese & Vietnamese App",
+    title: "About Polyglot — English, Chinese & Vietnamese Study App",
     description:
       "About Polyglot: free zero-ad platform for English CEFR A0–C2 and Mandarin HSK 0–9 with 6,103 Opus clips, 72 grammar points, 340 lessons, and FSRS-5.",
     h1: "About Polyglot — Trilingual Study Platform",
@@ -490,7 +490,7 @@ export const SSR_HUB_PAGES: readonly SsrHubPageSpec[] = [
   },
   {
     path: "/guides/methodology",
-    title: "FSRS-5 Spaced Repetition & Active Recall Methodology — Polyglot",
+    title: "FSRS-5 Spaced Repetition & Active Recall Guide — Polyglot",
     description:
       "How Polyglot runs FSRS-5 19-parameter spaced repetition, four-step active recall, 6,103 Opus audio clips, 72 grammar rules, and 58,923 exam questions.",
     h1: "Polyglot Learning Methodology: FSRS-5 & Active Recall",

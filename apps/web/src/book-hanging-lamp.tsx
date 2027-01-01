@@ -59,6 +59,7 @@ export function applyLampSwipeImpulse(
 export function computeLampSpotlightTransform(theta: number): {
   swayX: number;
   tiltDeg: number;
+  coneDeg: number;
 } {
   const clamped = Number.isFinite(theta)
     ? Math.max(-0.42, Math.min(0.42, theta))
@@ -67,6 +68,7 @@ export function computeLampSpotlightTransform(theta: number): {
   return {
     swayX: Number((-Math.sin(clamped) * 145).toFixed(1)),
     tiltDeg: Number((deg * 0.65).toFixed(2)),
+    coneDeg: Number(deg.toFixed(2)),
   };
 }
 
@@ -195,6 +197,8 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
   const assemblyRef = useRef<SVGGElement | null>(null);
   const bulbGlowRef = useRef<SVGCircleElement | null>(null);
   const spotlightRef = useRef<HTMLDivElement | null>(null);
+  const coneSvgRef = useRef<SVGSVGElement | null>(null);
+  const coneGroupRef = useRef<SVGGElement | null>(null);
   const rafRef = useRef(0);
   const cordRafRef = useRef(0);
   const lastTimeRef = useRef(0);
@@ -357,15 +361,25 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
     if (bulbGlowRef.current) {
       bulbGlowRef.current.setAttribute("opacity", (s.light * 0.92).toFixed(3));
     }
-    const { swayX, tiltDeg } = computeLampSpotlightTransform(s.theta);
+    const { swayX, tiltDeg, coneDeg } = computeLampSpotlightTransform(s.theta);
     if (spotlightRef.current) {
       spotlightRef.current.style.setProperty("--lamp-light", s.light.toFixed(3));
       spotlightRef.current.style.setProperty("--lamp-sway-x", `${swayX.toFixed(1)}px`);
       spotlightRef.current.style.setProperty("--lamp-tilt-deg", `${tiltDeg.toFixed(2)}deg`);
     }
+    if (coneSvgRef.current) {
+      coneSvgRef.current.style.setProperty("--lamp-light", s.light.toFixed(3));
+    }
+    if (coneGroupRef.current) {
+      coneGroupRef.current.setAttribute(
+        "transform",
+        `translate(600, ${s.y.toFixed(2)}) rotate(${coneDeg.toFixed(2)}, 0, 0)`,
+      );
+      coneGroupRef.current.dataset.coneAngle = coneDeg.toFixed(2);
+    }
     if (wrapperRef.current) {
       wrapperRef.current.style.setProperty("--lamp-light", s.light.toFixed(3));
-      wrapperRef.current.dataset.lampAngle = deg.toFixed(2);
+      wrapperRef.current.dataset.lampAngle = coneDeg.toFixed(2);
     }
   };
 
@@ -721,6 +735,7 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
         : "Pull or click cord to turn on hanging lamp and switch to dark mode";
 
   const initialTransform = `translate(110, ${(darkActive ? LAMP_SETTLED_Y : LAMP_RETRACTED_Y).toFixed(2)}) rotate(0, 0, 0)`;
+  const initialConeTransform = `translate(600, ${(darkActive ? LAMP_SETTLED_Y : LAMP_RETRACTED_Y).toFixed(2)}) rotate(0, 0, 0)`;
   const initialCordD = `M 0 3 Q 0 ${(CORD_REST_LEN * 0.54).toFixed(2)} 0 ${CORD_REST_LEN.toFixed(2)}`;
 
   return (
@@ -736,6 +751,60 @@ export const HangingBookLamp = React.memo(function HangingBookLamp({
         className="auth-lamp-spotlight"
         aria-hidden="true"
       />
+      <svg
+        ref={coneSvgRef}
+        className="auth-lamp-cone-svg"
+        data-testid="book-hanging-lamp-cone"
+        viewBox="0 0 1200 820"
+        width="1200"
+        height="820"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={`lampConeOuter-${uid}`} gradientUnits="userSpaceOnUse" x1="0" y1="59" x2="0" y2="720">
+            <stop offset="0%" stopColor="#FDFBF7" stopOpacity="0.26" />
+            <stop offset="22%" stopColor="#F8FAFC" stopOpacity="0.14" />
+            <stop offset="54%" stopColor="#E2E8F0" stopOpacity="0.055" />
+            <stop offset="80%" stopColor="#E2E8F0" stopOpacity="0.012" />
+            <stop offset="100%" stopColor="#E2E8F0" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id={`lampConeCore-${uid}`} gradientUnits="userSpaceOnUse" x1="0" y1="60" x2="0" y2="610">
+            <stop offset="0%" stopColor="#FDFBF7" stopOpacity="0.34" />
+            <stop offset="28%" stopColor="#F8FAFC" stopOpacity="0.15" />
+            <stop offset="62%" stopColor="#E2E8F0" stopOpacity="0.035" />
+            <stop offset="100%" stopColor="#E2E8F0" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id={`lampConeFade-${uid}`} gradientUnits="userSpaceOnUse" cx="0" cy="240" r="500">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+            <stop offset="60%" stopColor="#FFFFFF" stopOpacity="0.86" />
+            <stop offset="84%" stopColor="#FFFFFF" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          </radialGradient>
+          <mask id={`lampConeMask-${uid}`} maskUnits="userSpaceOnUse" x="-560" y="54" width="1120" height="720">
+            <rect x="-560" y="54" width="1120" height="720" fill={`url(#lampConeFade-${uid})`} />
+          </mask>
+          <filter id={`lampConeBlurOuter-${uid}`} x="-35%" y="-15%" width="170%" height="145%">
+            <feGaussianBlur stdDeviation="24" />
+          </filter>
+          <filter id={`lampConeBlurCore-${uid}`} x="-35%" y="-15%" width="170%" height="145%">
+            <feGaussianBlur stdDeviation="12" />
+          </filter>
+        </defs>
+        <g ref={coneGroupRef} data-cone-angle="0.00" transform={initialConeTransform}>
+          <g mask={`url(#lampConeMask-${uid})`}>
+            <polygon
+              points="-43,59 43,59 430,720 -430,720"
+              fill={`url(#lampConeOuter-${uid})`}
+              filter={`url(#lampConeBlurOuter-${uid})`}
+            />
+            <polygon
+              points="-26,60 26,60 230,610 -230,610"
+              fill={`url(#lampConeCore-${uid})`}
+              filter={`url(#lampConeBlurCore-${uid})`}
+            />
+          </g>
+        </g>
+      </svg>
       <button
         ref={lampBtnRef}
         type="button"

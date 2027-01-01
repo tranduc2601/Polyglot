@@ -36,27 +36,26 @@ function runCommandHook(
   command: string,
   stdinPayload: string | Record<string, unknown>,
   cwd = AGENTS_DIR,
-): { status: number | null; stdout: string; stderr: string; parsed: Record<string, unknown>; elapsedMs: number } {
+  timeout = 25000,
+): { status: number | null; stdout: string; stderr: string; parsed: Record<string, unknown> } {
   const parts = command.trim().split(/\s+/);
   const bin = parts[0] === "node" ? process.execPath : parts[0]!;
   const args = parts.slice(1);
   const input = typeof stdinPayload === "string" ? stdinPayload : JSON.stringify(stdinPayload);
-  const start = Date.now();
   const res = spawnSync(bin, args, {
     cwd,
     input,
     encoding: "utf8",
-    timeout: 25000,
+    timeout,
     windowsHide: true,
   });
-  const elapsedMs = Date.now() - start;
   assert.equal(res.error, undefined, `hook spawn failed: ${String(res.error)}`);
   assert.equal(res.status, 0, `expected exit 0, got ${String(res.status)} stderr=${res.stderr} stdout=${res.stdout}`);
   const trimmed = res.stdout.trim();
   const parsed = JSON.parse(trimmed) as Record<string, unknown>;
   assert.equal(typeof parsed, "object");
   assert.notEqual(parsed, null);
-  return { status: res.status, stdout: trimmed, stderr: res.stderr, parsed, elapsedMs };
+  return { status: res.status, stdout: trimmed, stderr: res.stderr, parsed };
 }
 
 function makeTempDir(prefix: string): string {
@@ -414,14 +413,18 @@ test("polyglot-stop-gate enforces executionNum cap, fast-path skip, continue on 
   const cfg = readHooksConfig();
   const cmd = cfg["polyglot-stop-gate"].Stop[0]!.command;
 
-  const capped = runCommandHook(cmd, {
-    hookEventName: "Stop",
-    continuationActive: true,
-    executionNum: 2,
-    cwd: REPO_ROOT,
-  });
+  const capped = runCommandHook(
+    cmd,
+    {
+      hookEventName: "Stop",
+      continuationActive: true,
+      executionNum: 2,
+      cwd: REPO_ROOT,
+    },
+    AGENTS_DIR,
+    3000,
+  );
   assert.deepEqual(capped.parsed, {});
-  assert.ok(capped.elapsedMs < 3000);
 
   const canceled = runCommandHook(cmd, {
     hookEventName: "Stop",
