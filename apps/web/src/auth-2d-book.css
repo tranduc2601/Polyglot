@@ -69,7 +69,8 @@ html:root:root:root:root:root[data-theme="dark"]:not([data-presentation-mode="ci
 }
 
 .auth-lamp-toggle-btn:hover,
-.auth-lamp-toggle-btn:active {
+.auth-lamp-toggle-btn:active,
+.auth-lamp-toggle-btn:focus-visible {
   background: transparent !important;
   background-color: transparent !important;
   background-image: none !important;

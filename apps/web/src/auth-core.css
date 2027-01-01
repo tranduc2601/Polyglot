@@ -129,13 +129,15 @@ html:root:not([data-theme="light"]) .auth-layout {
 }
 
 .auth-center-pull-cord-btn:hover,
-.auth-center-pull-cord-btn:active {
+.auth-center-pull-cord-btn:active,
+.auth-center-pull-cord-btn:focus-visible {
   background: transparent !important;
   background-color: transparent !important;
   background-image: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
+  transform: translate(-50%, 0) !important;
 }
 
 .auth-center-pull-cord-btn:active {

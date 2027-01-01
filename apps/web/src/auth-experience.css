@@ -753,7 +753,8 @@ html:root:root:root:root:root[data-theme="dark"]:not([data-presentation-mode="ci
 }
 
 .auth-lamp-toggle-btn:hover,
-.auth-lamp-toggle-btn:active {
+.auth-lamp-toggle-btn:active,
+.auth-lamp-toggle-btn:focus-visible {
   background: transparent !important;
   background-color: transparent !important;
   background-image: none !important;
@@ -819,13 +820,15 @@ html:root:root:root:root:root[data-theme="dark"]:not([data-presentation-mode="ci
 }
 
 .auth-center-pull-cord-btn:hover,
-.auth-center-pull-cord-btn:active {
+.auth-center-pull-cord-btn:active,
+.auth-center-pull-cord-btn:focus-visible {
   background: transparent !important;
   background-color: transparent !important;
   background-image: none !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
+  transform: translate(-50%, 0) !important;
 }
 
 .auth-center-pull-cord-btn:active {

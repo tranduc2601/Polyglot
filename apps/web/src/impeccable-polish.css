@@ -2634,8 +2634,8 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
   button.assistant-bubble {
     width: 38px !important;
     height: 38px !important;
-    right: max(10px, env(safe-area-inset-right)) !important;
-    bottom: calc(10px + env(safe-area-inset-bottom)) !important;
+    right: max(20px, env(safe-area-inset-right)) !important;
+    bottom: calc(20px + env(safe-area-inset-bottom)) !important;
   }
 }
 

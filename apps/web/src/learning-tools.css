@@ -3442,13 +3442,14 @@ article.card.mock-exam-card button.primary:hover {
 .segmented-history-pills {
   display: inline-flex !important;
   padding: 4px !important;
-  background: rgba(15, 23, 42, 0.75) !important;
+  background: rgba(15, 23, 42, 0.90) !important;
   -webkit-backdrop-filter: blur(16px) !important;
   backdrop-filter: blur(16px) !important;
-  border: 1px solid rgba(56, 189, 248, 0.25) !important;
+  border: 1px solid rgba(148, 163, 184, 0.28) !important;
   border-radius: 9999px !important;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
   gap: 4px !important;
+  flex-wrap: wrap !important;
 }
 
 .history-pill-btn {
@@ -3459,24 +3460,48 @@ article.card.mock-exam-card button.primary:hover {
   border: 1px solid transparent !important;
   border-radius: 9999px !important;
   background: transparent !important;
-  color: #94A3B8 !important;
+  color: #CBD5E1 !important;
   font-size: 14px !important;
   font-weight: 600 !important;
   cursor: pointer !important;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  transition: background-color 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .history-pill-btn:hover {
   color: #F8FAFC !important;
-  background: rgba(255, 255, 255, 0.05) !important;
+  background: rgba(255, 255, 255, 0.10) !important;
 }
 
-.history-pill-btn.active {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25) 0%, rgba(244, 63, 94, 0.20) 100%) !important;
-  border: 1px solid rgba(56, 189, 248, 0.45) !important;
-  color: #38BDF8 !important;
+.history-pill-btn.active,
+html:root[data-theme="dark"] .history-pill-btn.active {
+  background: #F1F5F9 !important;
+  border: 1px solid #FFFFFF !important;
+  color: #0F172A !important;
   font-weight: 700 !important;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.25) !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.35) !important;
+}
+
+html:root[data-theme="light"] .segmented-history-pills {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(15, 23, 42, 0.16) !important;
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.16) !important;
+}
+
+html:root[data-theme="light"] .history-pill-btn {
+  color: #334155 !important;
+}
+
+html:root[data-theme="light"] .history-pill-btn:hover {
+  color: #0F172A !important;
+  background: rgba(15, 23, 42, 0.08) !important;
+}
+
+html:root[data-theme="light"] .history-pill-btn.active {
+  background: #0F172A !important;
+  border: 1px solid #0F172A !important;
+  color: #F8FAFC !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.24) !important;
 }
 
 .history-select-fallback {

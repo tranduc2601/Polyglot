@@ -142,18 +142,18 @@ export const COUNTRIES_DATA = {
 function localizedCountryInfo(code: LearningCountry, locale: Locale) {
   const base = COUNTRIES_DATA[code];
   if (locale === "vi") {
-    if (code === "vi") return { ...base, name: "Việt Nam", langName: "Tiếng Việt", headline: "6 Thanh điệu F0, Ngữ âm & Hệ chữ Quốc Ngữ" };
-    if (code === "en") return { ...base, name: "Anh Quốc & Toàn cầu", langName: "English (Toàn cầu)", headline: "Khung tham chiếu Châu Âu CEFR A1 — C2" };
-    return { ...base, name: "Trung Quốc (中国)", langName: "Tiếng Trung (中文)", headline: "Hán tự, Pinyin thanh điệu & 214 Bộ thủ 3D" };
+    if (code === "vi") return { ...base, name: "Việt Nam", langName: "Tiếng Việt", shortLangName: "Tiếng Việt", headline: "6 Thanh điệu F0, Ngữ âm & Hệ chữ Quốc Ngữ" };
+    if (code === "en") return { ...base, name: "Anh Quốc & Toàn cầu", langName: "English (Toàn cầu)", shortLangName: "English", headline: "Khung tham chiếu Châu Âu CEFR A1 — C2" };
+    return { ...base, name: "Trung Quốc (中国)", langName: "Tiếng Trung (中文)", shortLangName: "中文", headline: "Hán tự, Pinyin thanh điệu & 214 Bộ thủ 3D" };
   }
   if (locale === "zh") {
-    if (code === "vi") return { ...base, name: "越南 (Việt Nam)", langName: "越南语 (Tiếng Việt)", headline: "6 声调 F0、语音与国语字体系" };
-    if (code === "en") return { ...base, name: "英国与全球", langName: "英语 (English)", headline: "欧洲 CEFR A1 — C2 分级体系" };
-    return { ...base, name: "中国", langName: "中文 (汉语)", headline: "汉字、拼音声调与 214 部首 3D" };
+    if (code === "vi") return { ...base, name: "越南 (Việt Nam)", langName: "越南语 (Tiếng Việt)", shortLangName: "越南语", headline: "6 声调 F0、语音与国语字体系" };
+    if (code === "en") return { ...base, name: "英国与全球", langName: "英语 (English)", shortLangName: "English", headline: "欧洲 CEFR A1 — C2 分级体系" };
+    return { ...base, name: "中国", langName: "中文 (汉语)", shortLangName: "中文", headline: "汉字、拼音声调与 214 部首 3D" };
   }
-  if (code === "vi") return { ...base, name: "Vietnam", langName: "Vietnamese", headline: "6 F0 Tones, Phonetics & Quốc Ngữ Script" };
-  if (code === "en") return { ...base, name: "United Kingdom & Global", langName: "English (Global)", headline: "CEFR A1 — C2 Proficiency Track" };
-  return { ...base, name: "China", langName: "Chinese (中文)", headline: "Hanzi, Pinyin Tones & 214 3D Radicals" };
+  if (code === "vi") return { ...base, name: "Vietnam", langName: "Vietnamese", shortLangName: "Tiếng Việt", headline: "6 F0 Tones, Phonetics & Quốc Ngữ Script" };
+  if (code === "en") return { ...base, name: "United Kingdom & Global", langName: "English (Global)", shortLangName: "English", headline: "CEFR A1 — C2 Proficiency Track" };
+  return { ...base, name: "China", langName: "Chinese (中文)", shortLangName: "中文", headline: "Hanzi, Pinyin Tones & 214 3D Radicals" };
 }
 
 export function SpatialWorld({
@@ -593,18 +593,25 @@ export function SpatialWorld({
           type="button"
           className="spatial-motion-resume-pill"
           data-testid="motion3d-resume-pill"
+          title={
+            locale === "vi"
+              ? "Hệ thống đang giảm hiệu ứng · Bật xoay Trái Đất & hạt"
+              : locale === "zh"
+                ? "系统开启了减弱动态效果 · 点击开启 3D 旋转"
+                : "Reduced motion is on · Play 3D rotation"
+          }
           onClick={(e) => {
             e.stopPropagation();
             toggle3dMotion();
           }}
         >
-          <Play size={13} weight="fill" />
+          <Play size={13} weight="fill" aria-hidden="true" />
           <span>
             {locale === "vi"
-              ? "Hệ thống đang giảm hiệu ứng · Bật xoay Trái Đất & hạt"
+              ? "Bật xoay 3D"
               : locale === "zh"
-                ? "系统开启了减弱动态效果 · 点击开启 3D 旋转"
-                : "Reduced motion is on · Play 3D rotation"}
+                ? "开启 3D"
+                : "Play 3D motion"}
           </span>
         </button>
       )}
@@ -721,42 +728,58 @@ export function SpatialWorld({
         </aside>
       ) : (
         <main id="main-content" tabIndex={-1} style={{ display: "contents" }}>
-          <section
-            className="spatial-home-entry-card"
-            data-testid="spatial-home-entry-card"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h1 className="spatial-home-title">{activeCountryData.langName}</h1>
-            <button
-              type="button"
-              className="spatial-course-toggle-pill"
-              data-testid="spatial-course-toggle-pill"
-              data-liquid-glass="pill"
-              onClick={() => setCourseCapsuleOpen(true)}
-              title={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
-              aria-label={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
-            >
-              <span className="pill-flag">{activeCountryData.beaconLabel}</span>
-              <span className="pill-title">
-                {(locale === "vi" ? "BÀI HỌC" : locale === "zh" ? "课程" : "LESSON")}: {activeCountryData.langName}
-              </span>
-              <span className="pill-indicator">
-                <Compass size={14} weight="fill" aria-hidden="true" />
-              </span>
-            </button>
-          </section>
+          <h1 className="spatial-home-title sr-only">{activeCountryData.langName}</h1>
         </main>
       )}
 
-      <SpatialDock
-        page="home"
-        go={onNavigate ?? ((route) => { if (route !== "home") openCanonicalAuth(); })}
-        user={user}
-        onLogout={onLogout}
-        onOpenAuth={openCanonicalAuth}
-        locale={locale}
-        presentationMode={presentationMode}
-      />
+      <div
+        className={`spatial-bottom-inline-row${courseCapsuleOpen ? " is-capsule-open" : ""}`}
+        data-testid="spatial-bottom-inline-row"
+      >
+        <SpatialDock
+          page="home"
+          go={onNavigate ?? ((route) => { if (route !== "home") openCanonicalAuth(); })}
+          user={user}
+          onLogout={onLogout}
+          onOpenAuth={openCanonicalAuth}
+          locale={locale}
+          presentationMode={presentationMode}
+        />
+        <div
+          className={`spatial-course-pill-slot${courseCapsuleOpen ? " is-collapsed" : ""}`}
+          data-testid="spatial-course-pill-slot"
+          aria-hidden={courseCapsuleOpen}
+          inert={courseCapsuleOpen}
+        >
+          <div className="spatial-course-pill-slot-inner">
+            <section
+              className="spatial-home-entry-card"
+              data-testid="spatial-home-entry-card"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                className="spatial-course-toggle-pill"
+                data-testid="spatial-course-toggle-pill"
+                data-liquid-glass="pill"
+                tabIndex={courseCapsuleOpen ? -1 : 0}
+                onClick={() => setCourseCapsuleOpen(true)}
+                title={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
+                aria-label={locale === "vi" ? `Mở lộ trình học ${activeCountryData.name}` : locale === "zh" ? `打开${activeCountryData.name}课程` : `Open ${activeCountryData.name} course`}
+              >
+                <span className="pill-flag">{activeCountryData.beaconLabel}</span>
+                <span className="pill-title">{activeCountryData.shortLangName}</span>
+                <span className="pill-action">
+                  {locale === "vi" ? "Bài học" : locale === "zh" ? "课程" : "Lessons"}
+                </span>
+                <span className="pill-indicator">
+                  <Compass size={14} weight="fill" aria-hidden="true" />
+                </span>
+              </button>
+            </section>
+          </div>
+        </div>
+      </div>
 
       {user && (
         <StudyAssistant
