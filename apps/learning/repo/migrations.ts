@@ -56,7 +56,19 @@ async function learningBootstrapChecksum(zeroStartEnabled: boolean): Promise<str
   try {
     const info = await stat(VAULT_LESSONS_URL);
     vaultSig = `${info.size}:${Math.trunc(info.mtimeMs)}`;
-  } catch {}
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code !== "ENOENT") {
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          event: "vault_lessons_stat_failed",
+          code: code ?? null,
+          errorName: err instanceof Error ? err.name : "UnknownError",
+        }),
+      );
+    }
+  }
   return computeMigrationChecksum(
     `${getBaseSeedHash()}:${zeroStartEnabled ? "1" : "0"}:${vaultSig}`,
   );

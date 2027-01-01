@@ -1,5 +1,6 @@
 import { hasMigration, type Database } from "../../packages/runtime/database.js";
 import {
+  UUID_SCHEMA,
   createService,
   authorizeRequests,
   identityValidator,
@@ -64,7 +65,7 @@ export async function createCommunityApp({
   app.addHook("onClose", async () => {
     await realtimeHub.close();
   });
-  const uuid = { type: "string", format: "uuid" };
+  const uuid = UUID_SCHEMA;
   const mediaStore = media.enabled
     ? await createCommunityMediaStore(db, {
         timezoneFor:

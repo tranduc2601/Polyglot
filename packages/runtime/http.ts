@@ -14,7 +14,7 @@ import type { Database } from "./database.js";
 import {
   AppError,
   constantTimeEqual,
-  extractVerifiedSessionProof,
+  matchesVerifiedSessionProof,
   signAssertion,
   verifyAssertion,
   type Principal,
@@ -607,33 +607,18 @@ export function identityValidator(
   }
 
   return async (p, requestId, authorizationHeader) => {
-    if (typeof authorizationHeader === "string" && authorizationHeader.startsWith("Bearer ")) {
-      const nowMs = Date.now();
-      const verified = extractVerifiedSessionProof(
-        authorizationHeader.slice(7),
-        secret,
-        Math.floor(nowMs / 1000),
-        nowMs,
-      );
-      if (
-        verified &&
-        verified.principal.userId === p.userId &&
-        verified.principal.sessionId === p.sessionId &&
-        verified.principal.role === p.role &&
-        verified.principal.ianaTimezone === p.ianaTimezone &&
-        verified.principal.timezoneRevision === p.timezoneRevision &&
-        verified.principal.communityEligible === p.communityEligible
-      ) {
-        if (consumedProofs.size >= 1024) pruneExpiredProofs(nowMs);
-        if (!consumedProofs.has(verified.proof.jti) && consumedProofs.size < MAX_CONSUMED_PROOFS) {
-          consumedProofs.set(verified.proof.jti, verified.proof.expMs);
-          return {
-            ...verified.principal,
-            ...(p.deviceFingerprint ? { deviceFingerprint: p.deviceFingerprint } : {}),
-            ...(p.ipFingerprint ? { ipFingerprint: p.ipFingerprint } : {}),
-            ...(p.freshDevice ? { freshDevice: p.freshDevice } : {}),
-          };
-        }
+    const nowMs = Date.now();
+    const verified = matchesVerifiedSessionProof(authorizationHeader, p, secret, nowMs);
+    if (verified) {
+      if (consumedProofs.size >= 1024) pruneExpiredProofs(nowMs);
+      if (!consumedProofs.has(verified.proof.jti) && consumedProofs.size < MAX_CONSUMED_PROOFS) {
+        consumedProofs.set(verified.proof.jti, verified.proof.expMs);
+        return {
+          ...verified.principal,
+          ...(p.deviceFingerprint ? { deviceFingerprint: p.deviceFingerprint } : {}),
+          ...(p.ipFingerprint ? { ipFingerprint: p.ipFingerprint } : {}),
+          ...(p.freshDevice ? { freshDevice: p.freshDevice } : {}),
+        };
       }
     }
     const key = `${p.sessionId}:${p.userId}:${p.role}:${p.communityEligible ?? ""}`;
@@ -721,6 +706,30 @@ export function requireRole(
 ): void {
   requireRoles(principal, role);
 }
+export const UUID_RE = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+export const UUID_SCHEMA = { type: "string", format: "uuid" } as const;
+
+export async function assertUpstreamServicesReady(
+  services: Record<string, string | undefined>,
+  timeoutMs: number,
+  fetchImpl: typeof fetch = globalThis.fetch,
+): Promise<void> {
+  const checks = await Promise.all(
+    Object.entries(services).map(async ([svc, base]) => {
+      if (!base) return [svc, false] as const;
+      const response = await fetchImpl(`${base}/health/ready`, {
+        signal: AbortSignal.timeout(timeoutMs),
+        redirect: "error",
+      });
+      return [svc, response.ok] as const;
+    }),
+  );
+  const down = checks.filter(([, ok]) => !ok).map(([svc]) => svc);
+  if (down.length > 0) {
+    throw new Error(`upstream readiness failed: ${down.join(", ")}`);
+  }
+}
+
 export const objectSchema = (
   properties: Record<string, unknown>,
   required = Object.keys(properties),

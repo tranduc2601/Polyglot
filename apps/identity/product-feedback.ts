@@ -7,6 +7,7 @@ import {
 } from "../../packages/runtime/idempotency.js";
 import { AppError, type Principal } from "../../packages/runtime/security.js";
 import {
+  UUID_SCHEMA,
   objectSchema,
   stringSchema,
   principalOf,
@@ -40,7 +41,7 @@ const view = (r: Row): ProductFeedback => ({
   revision: r.revision,
   createdAt: new Date(r.created_at).toISOString(),
 });
-const uuid = { type: "string", format: "uuid" };
+const uuid = UUID_SCHEMA;
 const route = (input?: string) => {
   if (input === undefined) return null;
   const path = input.trim().split(/[?#]/u)[0]!;

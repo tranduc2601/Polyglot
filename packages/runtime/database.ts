@@ -632,27 +632,34 @@ export async function openDatabase(options: {
       idle: pool.idleCount,
       waiting: pool.waitingCount,
     });
-    const runPoolQuery = async <T>(targetPool: pg.Pool, sql: string, parameters: unknown[] = []) => {
+    const executeTimedPoolQuery = async <T>(
+      target: Pick<pg.Pool | pg.PoolClient, "query">,
+      sql: string,
+      parameters: unknown[] = [],
+      recordSpan = true,
+    ) => {
       const started = performance.now();
-      const result = await targetPool.query(sql, parameters);
+      const result = await target.query(sql, parameters);
       const elapsedMs = performance.now() - started;
       recordRequestDbTime(elapsedMs);
-      recordTraceSpan({ name: "db.query", kind: "db", durationMs: elapsedMs, status: "ok" });
-      const durationMs = Math.round(elapsedMs);
-      if (durationMs >= slowQueryMs) {
-        logDbEvent("warn", "db_slow_query", options.name, {
-          durationMs,
-          sqlPreview: sqlPreviewOf(sql),
-        });
+      if (recordSpan) {
+        recordTraceSpan({ name: "db.query", kind: "db", durationMs: elapsedMs, status: "ok" });
+        const durationMs = Math.round(elapsedMs);
+        if (durationMs >= slowQueryMs) {
+          logDbEvent("warn", "db_slow_query", options.name, {
+            durationMs,
+            sqlPreview: sqlPreviewOf(sql),
+          });
+        }
       }
       return { rows: result.rows as T[], rowCount: result.rowCount ?? 0 };
     };
     query = async <T>(sql: string, parameters: unknown[] = []) => {
       try {
-        return await runPoolQuery<T>(pool, sql, parameters);
+        return await executeTimedPoolQuery<T>(pool, sql, parameters, true);
       } catch (err) {
         if (isReadOnlySql(sql) && isTransientConnError(err)) {
-          return runPoolQuery<T>(pool, sql, parameters);
+          return executeTimedPoolQuery<T>(pool, sql, parameters, true);
         }
         throw err;
       }
@@ -675,7 +682,7 @@ export async function openDatabase(options: {
       primary: { query },
       replicas: replicaPools.map((rPool) => ({
         query: <T>(sql: string, parameters: unknown[] = []) =>
-          runPoolQuery<T>(rPool, sql, parameters),
+          executeTimedPoolQuery<T>(rPool, sql, parameters, true),
       })),
       onFailover: (err, idx) => {
         logDbEvent("warn", "db_replica_failover", options.name, {
@@ -697,15 +704,8 @@ export async function openDatabase(options: {
         exec: async (sql) => {
           await connection.query(sql);
         },
-        query: async <T>(sql: string, parameters: unknown[] = []) => {
-          const started = performance.now();
-          const response = await connection.query(sql, parameters);
-          recordRequestDbTime(performance.now() - started);
-          return {
-            rows: response.rows as T[],
-            rowCount: response.rowCount ?? 0,
-          };
-        },
+        query: async <T>(sql: string, parameters: unknown[] = []) =>
+          executeTimedPoolQuery<T>(connection, sql, parameters, false),
         transaction: async (nestedWork) => {
           const savepoint = `sp_pg_${++seqRef.value}`;
           await connection.query(`SAVEPOINT ${savepoint}`);

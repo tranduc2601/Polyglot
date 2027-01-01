@@ -335,6 +335,33 @@ export function indexFieldTokensAndHanzi(
   }
 }
 
+function intersectHanPostings(data: IndexedCatalog, term: string): number[] | null {
+  const hanChars = extractHanChars(term);
+  if (hanChars.length === 0) return null;
+  const spans: { start: number; end: number }[] = [];
+  for (let i = 0; i < hanChars.length; i++) {
+    const cid = data.cjkIdByChar.get(hanChars[i]!);
+    if (cid === undefined) return null;
+    spans.push({ start: data.cjkOffsets[cid]!, end: data.cjkOffsets[cid + 1]! });
+  }
+  return intersectPoolSpans(data.cjkPool, spans);
+}
+
+function isStrictCandidateMatch(
+  idx: number,
+  allTokensStrictTarget: number,
+  strictCountArr: Uint16Array,
+  grpLen: number,
+  groupMasks: Uint8Array[],
+): boolean {
+  if (allTokensStrictTarget > 0 && strictCountArr[idx] === allTokensStrictTarget) return true;
+  if (grpLen === 0) return false;
+  for (let g = 0; g < grpLen; g++) {
+    if (groupMasks[g]![idx] === 0) return false;
+  }
+  return true;
+}
+
 function intersectPoolSpans(
   pool: Int32Array,
   spans: readonly { start: number; end: number }[],
@@ -566,20 +593,8 @@ function getGroupFieldMask(
   }
 
   for (const cjk of group.cjkTerms) {
-    const hanChars = extractHanChars(cjk);
-    if (hanChars.length > 0) {
-      const spans: { start: number; end: number }[] = [];
-      let missingChar = false;
-      for (let i = 0; i < hanChars.length; i++) {
-        const cid = data.cjkIdByChar.get(hanChars[i]!);
-        if (cid === undefined) {
-          missingChar = true;
-          break;
-        }
-        spans.push({ start: data.cjkOffsets[cid]!, end: data.cjkOffsets[cid + 1]! });
-      }
-      if (!missingChar) markArray(candMask, intersectPoolSpans(data.cjkPool, spans));
-    }
+    const docs = intersectHanPostings(data, cjk);
+    if (docs) markArray(candMask, docs);
   }
 
   const cg = getCompiledGroup(group);
@@ -671,22 +686,9 @@ function collectCandidates(
     const tokGen = data.scratchGen;
 
     if (ct.isHan) {
-      const hanChars = extractHanChars(ct.tok);
-      if (hanChars.length > 0) {
-        const spans: { start: number; end: number }[] = [];
-        let missingChar = false;
-        for (let i = 0; i < hanChars.length; i++) {
-          const cid = data.cjkIdByChar.get(hanChars[i]!);
-          if (cid === undefined) {
-            missingChar = true;
-            break;
-          }
-          spans.push({ start: data.cjkOffsets[cid]!, end: data.cjkOffsets[cid + 1]! });
-        }
-        if (!missingChar) {
-          const docs = intersectPoolSpans(data.cjkPool, spans);
-          for (let i = 0; i < docs.length; i++) touchTokenDoc(docs[i]!, tokGen, tokBit, true);
-        }
+      const docs = intersectHanPostings(data, ct.tok);
+      if (docs) {
+        for (let i = 0; i < docs.length; i++) touchTokenDoc(docs[i]!, tokGen, tokBit, true);
       }
       continue;
     }
@@ -1026,17 +1028,7 @@ export function executeVaultSearch(
     for (let c = 0; c < candCount; c++) {
       const idx = candList[c]!;
       if (!matchesIdx(idx)) continue;
-      let mayBeStrict = allTokensStrictTarget > 0 && strictCountArr[idx] === allTokensStrictTarget;
-      if (!mayBeStrict && grpLen > 0) {
-        mayBeStrict = true;
-        for (let g = 0; g < grpLen; g++) {
-          if (groupMasks[g]![idx] === 0) {
-            mayBeStrict = false;
-            break;
-          }
-        }
-      }
-      if (!mayBeStrict) continue;
+      if (!isStrictCandidateMatch(idx, allTokensStrictTarget, strictCountArr, grpLen, groupMasks)) continue;
       const res = scoreDocInline(idx);
       if (res < 0) {
         const sc = -res;
@@ -1050,17 +1042,7 @@ export function executeVaultSearch(
       for (let c = 0; c < candCount; c++) {
         const idx = candList[c]!;
         if (!matchesIdx(idx)) continue;
-        let mayBeStrict = allTokensStrictTarget > 0 && strictCountArr[idx] === allTokensStrictTarget;
-        if (!mayBeStrict && grpLen > 0) {
-          mayBeStrict = true;
-          for (let g = 0; g < grpLen; g++) {
-            if (groupMasks[g]![idx] === 0) {
-              mayBeStrict = false;
-              break;
-            }
-          }
-        }
-        if (mayBeStrict) continue;
+        if (isStrictCandidateMatch(idx, allTokensStrictTarget, strictCountArr, grpLen, groupMasks)) continue;
         const res = scoreDocInline(idx);
         if (res > 0) {
           fallbackPacked[fallbackLen++] = (PACKED_SCORE_OFFSET - res) * stride + idx;

@@ -210,11 +210,7 @@ export function createCatalogReadHandlers(deps: {
       const limit = Math.min(30, Math.max(1, input.limit ?? 12));
       const langFilter = input.language ?? null;
       const rawQ = input.q?.trim() ?? "";
-      const toHit = (
-        row: { course_id: string; course: Course; lesson: ContentLesson },
-        score: number,
-        strictMatch: boolean,
-      ): LessonSearchHit => ({
+      const toHitMeta = (row: { course_id: string; course: Course; lesson: ContentLesson }) => ({
         lessonId: row.lesson.id,
         courseId: row.course_id,
         courseTitle: row.course.title,
@@ -226,6 +222,13 @@ export function createCatalogReadHandlers(deps: {
         minutes: row.lesson.minutes,
         position: row.lesson.position,
         snippet: row.lesson.text.slice(0, 140),
+      });
+      const toHit = (
+        row: { course_id: string; course: Course; lesson: ContentLesson },
+        score: number,
+        strictMatch: boolean,
+      ): LessonSearchHit => ({
+        ...toHitMeta(row),
         score,
         strictMatch,
       });
@@ -353,19 +356,7 @@ export function createCatalogReadHandlers(deps: {
             primary,
             secondary,
             tags: tagsStr ? [tagsStr] : [],
-            hitMeta: {
-              lessonId: row.lesson.id,
-              courseId: row.course_id,
-              courseTitle: row.course.title,
-              courseLanguage: row.course.language,
-              courseLevel: row.course.level,
-              title: row.lesson.title,
-              skill: row.lesson.skill,
-              level: row.lesson.level,
-              minutes: row.lesson.minutes,
-              position: row.lesson.position,
-              snippet: row.lesson.text.slice(0, 140),
-            },
+            hitMeta: toHitMeta(row),
           };
           lessonSearchCache.set(key, entry);
           cachedDocs.set(key, entry);

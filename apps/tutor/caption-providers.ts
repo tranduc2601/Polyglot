@@ -12,6 +12,15 @@ import { scrubPiiForExternalAi } from "./ai-security.js";
 import { readProviderResponse } from "./provider-response.js";
 import { safeFetch } from "../../packages/runtime/ssrf.js";
 
+function isRecordObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isAssistantMessage(
+  item: unknown,
+): item is { type: "message"; role: "assistant"; content?: unknown } {
+  return isRecordObject(item) && item.type === "message" && item.role === "assistant";
+}
+
 export type CaptionProviders = {
   speech?: SpeechProvider;
   translate?: CaptionTranslator;
@@ -100,10 +109,10 @@ export async function createCaptionProviders(
       );
     await reserve(feature, units, limit, signal);
     try {
-      const result = (await readProviderResponse(work, signal, 24000)) as Record<string, any>;
+      const result = await readProviderResponse(work, signal, 24000);
       failures[feature] = 0;
       openUntil[feature] = 0;
-      return result;
+      return isRecordObject(result) ? result : null;
     } catch (error) {
       if (!signal.aborted && ++failures[feature] >= 3)
         openUntil[feature] = Date.now() + 30000;
@@ -197,28 +206,25 @@ export async function createCaptionProviders(
         !Array.isArray(result.output)
       )
         throw new Error("Caption translation incomplete");
-      const content = result.output
-        .filter(
-          (item: any) => item?.type === "message" && item.role === "assistant",
-        )
-        .flatMap((item: any) =>
-          Array.isArray(item.content) ? item.content : [],
-        );
+      const content: unknown[] = result.output
+        .filter(isAssistantMessage)
+        .flatMap((item) => (Array.isArray(item.content) ? item.content : []));
+      const firstItem = content[0];
       if (
         content.length !== 1 ||
-        content[0]?.type !== "output_text" ||
-        typeof content[0].text !== "string"
+        !isRecordObject(firstItem) ||
+        firstItem.type !== "output_text" ||
+        typeof firstItem.text !== "string"
       )
         throw new Error("Caption translation invalid");
-      let parsed;
+      let parsed: unknown;
       try {
-        parsed = JSON.parse(content[0].text);
+        parsed = JSON.parse(firstItem.text);
       } catch {
         throw new Error("Caption translation invalid");
       }
       if (
-        !parsed ||
-        Array.isArray(parsed) ||
+        !isRecordObject(parsed) ||
         Object.keys(parsed).length !== 1 ||
         typeof parsed.translation !== "string" ||
         !parsed.translation.trim() ||

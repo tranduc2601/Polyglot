@@ -265,7 +265,15 @@ export function createBackpressureGuard(options: BackpressureOptions = {}) {
       if (eld) {
         try {
           eld.disable();
-        } catch {}
+        } catch (err) {
+          console.warn(
+            JSON.stringify({
+              level: "warn",
+              event: "eld_disable_failed",
+              errorName: err instanceof Error ? err.name : "UnknownError",
+            }),
+          );
+        }
         eld = null;
       }
     },

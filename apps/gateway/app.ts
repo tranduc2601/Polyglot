@@ -4,7 +4,12 @@ import { promisify } from "node:util";
 import { brotliCompress, constants as zlibConstants, gzip } from "node:zlib";
 const brotliCompressAsync = promisify(brotliCompress);
 const gzipAsync = promisify(gzip);
-import { createService, objectSchema, stringSchema } from "../../packages/runtime/http.js";
+import {
+  assertUpstreamServicesReady,
+  createService,
+  objectSchema,
+  stringSchema,
+} from "../../packages/runtime/http.js";
 import {
   AppError,
   signAssertion,
@@ -179,20 +184,7 @@ export function createGatewayApp(options: {
         Number.isFinite(parsedTimeout) && parsedTimeout >= 1000 && parsedTimeout <= 15000
           ? Math.round(parsedTimeout)
           : 3500;
-      const checks = await Promise.all(
-        Object.entries(options.services).map(async ([svc, base]) => {
-          if (!base) return [svc, false] as const;
-          const response = await fetch(`${base}/health/ready`, {
-            signal: AbortSignal.timeout(readinessTimeoutMs),
-            redirect: "error",
-          });
-          return [svc, response.ok] as const;
-        }),
-      );
-      const down = checks.filter(([, ok]) => !ok).map(([svc]) => svc);
-      if (down.length > 0) {
-        throw new Error(`upstream readiness failed: ${down.join(", ")}`);
-      }
+      await assertUpstreamServicesReady(options.services, readinessTimeoutMs);
     },
   });
   const origins = createCorsOriginAllowlist({
@@ -795,7 +787,14 @@ export function createGatewayApp(options: {
         if (inspected.principal.role === "admin") {
           return;
         }
-      } catch {
+      } catch (err) {
+        request.log.debug(
+          {
+            event: "maintenance_admin_probe_failed",
+            errorName: err instanceof Error ? err.name : "UnknownError",
+          },
+          "maintenance admin probe failed",
+        );
       }
     }
     reply.header("retry-after", "60");
@@ -1422,7 +1421,15 @@ export function createGatewayApp(options: {
         let errorCode = "";
         try {
           errorCode = (JSON.parse(response.rawBody.toString("utf8")) as RemoteResponse).error?.code ?? "";
-        } catch {}
+        } catch (err) {
+          request.log.debug(
+            {
+              event: "upstream_429_json_parse_failed",
+              errorName: err instanceof Error ? err.name : "UnknownError",
+            },
+            "failed to parse upstream 429 body",
+          );
+        }
         if (BUSY_ERROR_CODES.has(errorCode))
           reply.header("retry-after", "1");
         if (response.retryAfter && RETRY_AFTER_RE.test(response.retryAfter))

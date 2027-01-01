@@ -350,3 +350,36 @@ export class AppError extends Error {
     super(message);
   }
 }
+
+export function failAppError(status: number, code: string, message: string): never {
+  throw new AppError(status, code, message);
+}
+
+export function matchesVerifiedSessionProof(
+  authorizationHeader: string | undefined,
+  expectedPrincipal: Principal,
+  secretOrSecrets: string | readonly string[],
+  nowMs = Date.now(),
+): { principal: Principal; proof: SessionProof } | null {
+  if (typeof authorizationHeader !== "string" || !authorizationHeader.startsWith("Bearer ")) {
+    return null;
+  }
+  const verified = extractVerifiedSessionProof(
+    authorizationHeader.slice(7),
+    secretOrSecrets,
+    Math.floor(nowMs / 1000),
+    nowMs,
+  );
+  if (
+    !verified ||
+    verified.principal.userId !== expectedPrincipal.userId ||
+    verified.principal.sessionId !== expectedPrincipal.sessionId ||
+    verified.principal.role !== expectedPrincipal.role ||
+    verified.principal.ianaTimezone !== expectedPrincipal.ianaTimezone ||
+    verified.principal.timezoneRevision !== expectedPrincipal.timezoneRevision ||
+    verified.principal.communityEligible !== expectedPrincipal.communityEligible
+  ) {
+    return null;
+  }
+  return verified;
+}

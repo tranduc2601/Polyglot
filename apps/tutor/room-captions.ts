@@ -3,10 +3,15 @@ import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import {
   AppError,
+  failAppError,
   signAssertion,
   type Principal,
 } from "../../packages/runtime/security.js";
-import { principalOf, objectSchema } from "../../packages/runtime/http.js";
+import {
+  UUID_SCHEMA,
+  principalOf,
+  objectSchema,
+} from "../../packages/runtime/http.js";
 import type { RedisClient } from "../../packages/runtime/redis.js";
 import {
   FairScheduler,
@@ -111,12 +116,10 @@ const initialConsent = (): Consent => ({
   sourceLanguage: "en",
   sequence: 0,
 });
-const fail = (status: number, code: string) =>
-  new AppError(
-    status,
-    code,
-    "Captions are unavailable or the session has changed.",
-  );
+const CAPTION_UNAVAILABLE_MESSAGE =
+  "Captions are unavailable or the session has changed.";
+const rejectCaption: (status: number, code: string) => never = (status, code) =>
+  failAppError(status, code, CAPTION_UNAVAILABLE_MESSAGE);
 
 export class MemoryRoomCaptionStore implements RoomCaptionStore {
   private readonly now: () => number;
@@ -205,7 +208,7 @@ export class MemoryRoomCaptionStore implements RoomCaptionStore {
   private room(id: string): Room {
     let value = this.rooms.get(id);
     if (!value) {
-      if (this.rooms.size >= this.roomLimit) throw fail(503, "CAPTIONS_BUSY");
+      if (this.rooms.size >= this.roomLimit) rejectCaption(503, "CAPTIONS_BUSY");
       value = {
         touched: this.now(),
         consent: new Map(),
@@ -231,7 +234,7 @@ export class MemoryRoomCaptionStore implements RoomCaptionStore {
     this.prune();
     const state = this.rooms.get(roomId)?.consent.get(speakerId);
     if (!state?.enabled || state.epoch !== epoch) {
-      throw fail(409, "CAPTION_EPOCH_CHANGED");
+      rejectCaption(409, "CAPTION_EPOCH_CHANGED");
     }
     return state;
   }
@@ -240,9 +243,9 @@ export class MemoryRoomCaptionStore implements RoomCaptionStore {
     this.prune();
     const key = `${userId}:${action}`;
     const prior = this.rates.get(key);
-    if (!prior && this.rates.size >= 4000) throw fail(503, "CAPTIONS_BUSY");
+    if (!prior && this.rates.size >= 4000) rejectCaption(503, "CAPTIONS_BUSY");
     const value = prior ?? { at: this.now(), count: 0 };
-    if (value.count >= limit) throw fail(429, "CAPTIONS_RATE_LIMIT");
+    if (value.count >= limit) rejectCaption(429, "CAPTIONS_RATE_LIMIT");
     value.count++;
     this.rates.set(key, value);
   }
@@ -274,7 +277,7 @@ export class MemoryRoomCaptionStore implements RoomCaptionStore {
       randomUUID();
     const key = `${roomId}:${userId}:${epoch}`;
     if (input.enabled && this.revoked.has(key)) {
-      throw fail(409, "CAPTION_EPOCH_CHANGED");
+      rejectCaption(409, "CAPTION_EPOCH_CHANGED");
     }
     if (!input.enabled) {
       this.addRevoked(userId, key, this.now() + IDLE_TTL_MS);
@@ -321,9 +324,9 @@ export class MemoryRoomCaptionStore implements RoomCaptionStore {
     sequence: number,
   ): Consent {
     this.prune();
-    if (!this.rooms.has(roomId)) throw fail(409, "CAPTION_CONSENT_REQUIRED");
+    if (!this.rooms.has(roomId)) rejectCaption(409, "CAPTION_CONSENT_REQUIRED");
     const consent = this.live(roomId, userId, epoch);
-    if (sequence <= consent.sequence) throw fail(409, "CAPTION_SEQUENCE");
+    if (sequence <= consent.sequence) rejectCaption(409, "CAPTION_SEQUENCE");
     return consent;
   }
 
@@ -334,7 +337,7 @@ export class MemoryRoomCaptionStore implements RoomCaptionStore {
     sequence: number,
   ): Consent {
     const consent = this.live(roomId, userId, epoch);
-    if (sequence <= consent.sequence) throw fail(409, "CAPTION_SEQUENCE");
+    if (sequence <= consent.sequence) rejectCaption(409, "CAPTION_SEQUENCE");
     consent.sequence = sequence;
     return consent;
   }
@@ -347,7 +350,7 @@ export class MemoryRoomCaptionStore implements RoomCaptionStore {
     caption: Caption,
   ): void {
     const consent = this.live(roomId, userId, epoch);
-    if (consent.sequence !== sequence) throw fail(409, "CAPTION_EPOCH_CHANGED");
+    if (consent.sequence !== sequence) rejectCaption(409, "CAPTION_EPOCH_CHANGED");
     const value = this.rooms.get(roomId)!;
     const prior = value.captions.get(userId);
     if (prior) {
@@ -371,7 +374,7 @@ export class MemoryRoomCaptionStore implements RoomCaptionStore {
     const caption = [...(value?.captions.values() ?? [])].find(
       (c) => c.id === captionId,
     );
-    if (!value || !caption) throw fail(404, "CAPTION_NOT_FOUND");
+    if (!value || !caption) rejectCaption(404, "CAPTION_NOT_FOUND");
     this.live(roomId, caption.speakerId, caption.epoch);
     const cachedText =
       targetLanguage === caption.sourceLanguage
@@ -579,7 +582,7 @@ export class RedisRoomCaptionStore implements RoomCaptionStore {
         [RATE_TTL_MS],
       ),
     );
-    if (count > limit) throw fail(429, "CAPTIONS_RATE_LIMIT");
+    if (count > limit) rejectCaption(429, "CAPTIONS_RATE_LIMIT");
   }
 
   async closeRoom(roomId: string, participants: readonly string[] = []): Promise<void> {
@@ -674,8 +677,8 @@ export class RedisRoomCaptionStore implements RoomCaptionStore {
         `${this.prefix}rev:${roomId}:${userId}:`,
       ],
     );
-    if (status === "REVOKED") throw fail(409, "CAPTION_EPOCH_CHANGED");
-    if (status === "BUSY") throw fail(503, "CAPTIONS_BUSY");
+    if (status === "REVOKED") rejectCaption(409, "CAPTION_EPOCH_CHANGED");
+    if (status === "BUSY") rejectCaption(503, "CAPTIONS_BUSY");
     return this.getSnapshot(roomId, userId, partnerId);
   }
 
@@ -691,13 +694,13 @@ export class RedisRoomCaptionStore implements RoomCaptionStore {
       roomId,
     );
     if (score === null || Number(score) + IDLE_TTL_MS <= this.now()) {
-      throw fail(409, "CAPTION_CONSENT_REQUIRED");
+      rejectCaption(409, "CAPTION_CONSENT_REQUIRED");
     }
     const consent = await this.readConsent(roomId, userId);
     if (!consent?.enabled || consent.epoch !== epoch) {
-      throw fail(409, "CAPTION_EPOCH_CHANGED");
+      rejectCaption(409, "CAPTION_EPOCH_CHANGED");
     }
-    if (sequence <= consent.sequence) throw fail(409, "CAPTION_SEQUENCE");
+    if (sequence <= consent.sequence) rejectCaption(409, "CAPTION_SEQUENCE");
     return consent;
   }
 
@@ -712,8 +715,8 @@ export class RedisRoomCaptionStore implements RoomCaptionStore {
       [this.consentKey(roomId)],
       [userId, epoch, sequence, IDLE_TTL_MS],
     );
-    if (reply === "EPOCH") throw fail(409, "CAPTION_EPOCH_CHANGED");
-    if (reply === "SEQ") throw fail(409, "CAPTION_SEQUENCE");
+    if (reply === "EPOCH") rejectCaption(409, "CAPTION_EPOCH_CHANGED");
+    if (reply === "SEQ") rejectCaption(409, "CAPTION_SEQUENCE");
     return JSON.parse(reply) as Consent;
   }
 
@@ -739,7 +742,7 @@ export class RedisRoomCaptionStore implements RoomCaptionStore {
         `${this.prefix}tr:`,
       ],
     );
-    if (reply !== "OK") throw fail(409, "CAPTION_EPOCH_CHANGED");
+    if (reply !== "OK") rejectCaption(409, "CAPTION_EPOCH_CHANGED");
   }
 
   async findCaptionForTranslation(
@@ -751,7 +754,7 @@ export class RedisRoomCaptionStore implements RoomCaptionStore {
   ): Promise<{ caption: Caption; cachedText?: string }> {
     const captions = await this.readCaptions(roomId, userId, partnerId);
     const caption = captions.find((c) => c.id === captionId);
-    if (!caption) throw fail(404, "CAPTION_NOT_FOUND");
+    if (!caption) rejectCaption(404, "CAPTION_NOT_FOUND");
     await this.assertLiveConsent(roomId, caption.speakerId, caption.epoch);
     if (targetLanguage === caption.sourceLanguage) {
       return { caption, cachedText: caption.text };
@@ -770,7 +773,7 @@ export class RedisRoomCaptionStore implements RoomCaptionStore {
   ): Promise<void> {
     const consent = await this.readConsent(roomId, speakerId);
     if (!consent?.enabled || consent.epoch !== epoch) {
-      throw fail(409, "CAPTION_EPOCH_CHANGED");
+      rejectCaption(409, "CAPTION_EPOCH_CHANGED");
     }
   }
 
@@ -807,7 +810,7 @@ export function communityCaptionAccess(
   secret: string,
 ) {
   return async (p: Principal, id: string): Promise<RoomAccess> => {
-    if (!base) throw fail(503, "CAPTIONS_UNAVAILABLE");
+    if (!base) rejectCaption(503, "CAPTIONS_UNAVAILABLE");
     try {
       const response = await fetch(
         `${base}/v1/matches/${encodeURIComponent(id)}`,
@@ -817,15 +820,15 @@ export function communityCaptionAccess(
           redirect: "error",
         },
       );
-      if (response.status === 404) throw fail(404, "ROOM_NOT_FOUND");
-      if (!response.ok) throw fail(503, "CAPTIONS_UNAVAILABLE");
+      if (response.status === 404) rejectCaption(404, "ROOM_NOT_FOUND");
+      if (!response.ok) rejectCaption(503, "CAPTIONS_UNAVAILABLE");
       const data = ((await response.json()) as { data: RoomAccess }).data;
       if (data.id !== id || typeof data.partnerId !== "string")
-        throw fail(503, "CAPTIONS_UNAVAILABLE");
+        rejectCaption(503, "CAPTIONS_UNAVAILABLE");
       return data;
     } catch (error) {
       if (error instanceof AppError) throw error;
-      throw fail(503, "CAPTIONS_UNAVAILABLE");
+      rejectCaption(503, "CAPTIONS_UNAVAILABLE");
     }
   };
 }
@@ -879,7 +882,7 @@ export function registerRoomCaptions(
     const match = await options.access(p, id);
     if (match.state !== "active" || match.mode !== "practice") {
       await store.closeRoom(id, [p.userId, match.partnerId]);
-      throw fail(409, "ROOM_CLOSED");
+      rejectCaption(409, "ROOM_CLOSED");
     }
     return match;
   }
@@ -894,9 +897,9 @@ export function registerRoomCaptions(
       },
     };
   }
-  const params = objectSchema({ id: { type: "string", format: "uuid" } });
+  const params = objectSchema({ id: UUID_SCHEMA });
   const language = { type: "string", enum: ["en", "zh", "vi"] };
-  const uuid = { type: "string", format: "uuid" };
+  const uuid = UUID_SCHEMA;
   const path = "/v1/tutor/rooms/:id/captions";
   app.get<{ Params: { id: string } }>(
     path,
@@ -965,7 +968,7 @@ export function registerRoomCaptions(
         input.sequence,
       );
       validateCaptionWav(input.wav);
-      if (!options.speech) throw fail(503, "CAPTIONS_UNAVAILABLE");
+      if (!options.speech) rejectCaption(503, "CAPTIONS_UNAVAILABLE");
       await store.checkRate(p.userId, "audio", 15);
       const disconnect = new AbortController();
       const close = () => {
@@ -1001,17 +1004,17 @@ export function registerRoomCaptions(
                 error.status === 429 &&
                 error.code === "CAPTIONS_RATE_LIMIT"
               )
-                throw fail(429, "CAPTIONS_RATE_LIMIT");
+                rejectCaption(429, "CAPTIONS_RATE_LIMIT");
               if (
                 error instanceof AppError &&
                 error.status === 422 &&
                 error.code === "SPEECH_UNCERTAIN"
               )
                 throw error;
-              throw fail(503, "CAPTIONS_UNAVAILABLE");
+              rejectCaption(503, "CAPTIONS_UNAVAILABLE");
             }
             await access(p, id);
-            if (signal.aborted) throw fail(409, "CAPTION_EPOCH_CHANGED");
+            if (signal.aborted) rejectCaption(409, "CAPTION_EPOCH_CHANGED");
             if (
               !result.transcript?.trim() ||
               result.transcript.length > 2000 ||
@@ -1019,7 +1022,7 @@ export function registerRoomCaptions(
               result.durationSeconds < 0.5 ||
               result.durationSeconds > 6
             )
-              throw fail(503, "CAPTIONS_UNAVAILABLE");
+              rejectCaption(503, "CAPTIONS_UNAVAILABLE");
             const caption: Caption = {
               id: randomUUID(),
               speakerId: p.userId,
@@ -1071,7 +1074,7 @@ export function registerRoomCaptions(
       const key = `${caption.id}:${target}`;
       let text = cachedText;
       if (text === undefined) {
-        if (!options.translate) throw fail(503, "CAPTIONS_UNAVAILABLE");
+        if (!options.translate) rejectCaption(503, "CAPTIONS_UNAVAILABLE");
         let pending = translating.get(key);
         if (!pending) {
           await store.checkRate(p.userId, "translate", 32);
@@ -1103,8 +1106,8 @@ export function registerRoomCaptions(
                     error.status === 429 &&
                     error.code === "CAPTIONS_RATE_LIMIT"
                   )
-                    throw fail(429, "CAPTIONS_RATE_LIMIT");
-                  throw fail(503, "CAPTIONS_UNAVAILABLE");
+                    rejectCaption(429, "CAPTIONS_RATE_LIMIT");
+                  rejectCaption(503, "CAPTIONS_UNAVAILABLE");
                 }
                 await access(p, id);
                 await store.assertLiveConsent(id, caption.speakerId, caption.epoch);
@@ -1112,9 +1115,9 @@ export function registerRoomCaptions(
                   signal.aborted ||
                   Date.parse(caption.createdAt) + CAPTION_TTL_MS <= now()
                 )
-                  throw fail(409, "CAPTION_EPOCH_CHANGED");
+                  rejectCaption(409, "CAPTION_EPOCH_CHANGED");
                 if (!translated?.trim() || translated.length > 4000)
-                  throw fail(503, "CAPTIONS_UNAVAILABLE");
+                  rejectCaption(503, "CAPTIONS_UNAVAILABLE");
                 await store.storeTranslation(
                   id,
                   caption,
@@ -1137,7 +1140,7 @@ export function registerRoomCaptions(
       }
       await store.assertLiveConsent(id, caption.speakerId, caption.epoch);
       if (Date.parse(caption.createdAt) + CAPTION_TTL_MS <= now())
-        throw fail(409, "CAPTION_EPOCH_CHANGED");
+        rejectCaption(409, "CAPTION_EPOCH_CHANGED");
       return { data: { captionId: caption.id, targetLanguage: target, text } };
     },
   );
@@ -1147,6 +1150,6 @@ export function validateCaptionWav(encoded: string) {
   try {
     return pcm16WavDuration(encoded, 6);
   } catch {
-    throw fail(400, "CAPTION_AUDIO_INVALID");
+    rejectCaption(400, "CAPTION_AUDIO_INVALID");
   }
 }

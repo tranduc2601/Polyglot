@@ -330,8 +330,18 @@ export async function registerRecommenderRoutes(
         try {
           await options.enrollZeroStart(principal, starterCourseId, goal);
           autoEnrolledCourseId = starterCourseId;
-        } catch {
-          // Ignore if already enrolled or fixture excludes starter course
+        } catch (err) {
+          const code = (err as { code?: string })?.code ?? null;
+          if (code !== "23505" && code !== "COURSE_NOT_FOUND" && code !== "ALREADY_ENROLLED") {
+            console.warn(
+              JSON.stringify({
+                level: "warn",
+                event: "recommender_zero_start_enroll_skipped",
+                code,
+                errorName: err instanceof Error ? err.name : "UnknownError",
+              }),
+            );
+          }
         }
       }
 
@@ -650,8 +660,18 @@ export async function registerRecommenderRoutes(
             resourceId: topDoc.id,
           });
         }
-      } catch {
-        // Vault may be absent in unit fixtures; skip vault candidate gracefully
+      } catch (err) {
+        const code = (err as { code?: string })?.code ?? null;
+        if (code !== "ENOENT" && code !== "VAULT_UNAVAILABLE" && code !== "42P01") {
+          console.warn(
+            JSON.stringify({
+              level: "warn",
+              event: "recommender_vault_candidate_skipped",
+              code,
+              errorName: err instanceof Error ? err.name : "UnknownError",
+            }),
+          );
+        }
       }
 
       const policy = normalizePolicyState(policyRow?.policy_json);
