@@ -1,13 +1,11 @@
 import React, { useContext, useEffect, useId, useRef, useState } from "react";
 import { MagnifyingGlassIcon as MagnifyingGlass } from "@phosphor-icons/react/dist/icons/MagnifyingGlass";
 import { SignOutIcon as SignOut } from "@phosphor-icons/react/dist/icons/SignOut";
-import { SparkleIcon as Sparkle } from "@phosphor-icons/react/dist/icons/Sparkle";
 import { SquaresFourIcon as SquaresFour } from "@phosphor-icons/react/dist/icons/SquaresFour";
 import { XIcon as X } from "@phosphor-icons/react/dist/icons/X";
 import type { Locale, User } from "../../../packages/contracts/index.js";
 import { AppContext } from "./context.js";
 import { translator } from "./i18n.js";
-import { unlockAllFeaturesLabel } from "./onboarding-state.js";
 import {
   SHELL_DOCK_ICON_SIZE,
   SHELL_MENU_ICON,
@@ -15,6 +13,7 @@ import {
   SHELL_POPOVER_SECONDARY_ITEMS,
   SHELL_PRIMARY_DOCK_ITEMS,
   SHELL_SECONDARY_ROUTE_SET,
+  prefetchRouteChunk,
   resolveDockRouteLabel,
   resolvePracticeMoreLabel,
   usePetAttentionCount,
@@ -44,12 +43,7 @@ export function FloatingGlassDock({
   onOpenLookup,
 }: FloatingGlassDockProps) {
   const appContext = useContext(AppContext);
-  const beginnerOnly = Boolean(appContext?.beginnerDisclosureActive);
-  const visibleSecondaryItems = beginnerOnly
-    ? SHELL_POPOVER_SECONDARY_ITEMS.filter(
-        ([route]) => route !== "rankings" && route !== "exams" && route !== "mock-exams",
-      )
-    : SHELL_POPOVER_SECONDARY_ITEMS;
+  const visibleSecondaryItems = SHELL_POPOVER_SECONDARY_ITEMS;
   const t = translator(locale);
   const [menuOpen, setMenuOpen] = useState(false);
   const dockRef = useRef<HTMLElement>(null);
@@ -69,6 +63,10 @@ export function FloatingGlassDock({
   const closeMenu = () => {
     setMenuOpen(false);
   };
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [page]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -112,23 +110,7 @@ export function FloatingGlassDock({
           aria-label={moreLabel}
         >
           <div className="basic-popover-head">
-            <div className="basic-popover-user">
-              <div className="avatar" aria-hidden="true">
-                {user.name.slice(0, 1).toUpperCase()}
-              </div>
-              <div className="basic-popover-user-meta">
-                <strong>{user.name}</strong>
-                <small>
-                  {user.role === "learner"
-                    ? locale === "vi"
-                      ? "Học viên"
-                      : locale === "zh"
-                        ? "学习者"
-                        : "Learner"
-                    : user.role}
-                </small>
-              </div>
-            </div>
+            <span className="basic-popover-title">{moreLabel}</span>
             <button
               type="button"
               className="basic-popover-close"
@@ -157,6 +139,8 @@ export function FloatingGlassDock({
                   className={`basic-popover-item ${active ? "active" : ""}`}
                   data-route={route}
                   aria-current={active ? "page" : undefined}
+                  onPointerEnter={() => prefetchRouteChunk(route)}
+                  onFocus={() => prefetchRouteChunk(route)}
                   onClick={() => {
                     closeMenu();
                     go(route);
@@ -189,7 +173,7 @@ export function FloatingGlassDock({
           <div className="basic-popover-footer">
             <button
               type="button"
-              className="basic-popover-utility"
+              className="basic-popover-lookup-row"
               data-testid="dock-lookup-trigger"
               onClick={() => {
                 closeMenu();
@@ -199,39 +183,45 @@ export function FloatingGlassDock({
               title={lookupLabel}
             >
               <MagnifyingGlass size={SHELL_POPOVER_ICON_SIZE} weight="bold" aria-hidden="true" />
+              <span>{lookupLabel}</span>
             </button>
-            {beginnerOnly && appContext?.changeOnboardingMode && (
+            <div className="basic-popover-user-row">
+              <div className="basic-popover-user">
+                <div className="avatar" aria-hidden="true">
+                  {user.name.slice(0, 1).toUpperCase()}
+                </div>
+                <div className="basic-popover-user-meta">
+                  <strong>{user.name}</strong>
+                  <small>
+                    {user.role === "learner"
+                      ? locale === "vi"
+                        ? "Học viên"
+                        : locale === "zh"
+                          ? "学习者"
+                          : "Learner"
+                      : user.role}
+                  </small>
+                </div>
+              </div>
               <button
                 type="button"
-                className="basic-popover-utility"
-                data-testid="dock-unlock-all-btn"
+                className="basic-popover-logout"
+                data-testid={isGuest ? "dock-signin-trigger" : "dock-logout-trigger"}
                 onClick={() => {
                   closeMenu();
-                  appContext.changeOnboardingMode?.("standard");
+                  if (isGuest) {
+                    onOpenAuth?.();
+                  } else {
+                    onLogout();
+                  }
                 }}
-                aria-label={unlockAllFeaturesLabel(locale)}
-                title={unlockAllFeaturesLabel(locale)}
+                aria-label={isGuest ? t("login") : t("logout")}
+                title={isGuest ? t("login") : t("logout")}
               >
-                <Sparkle size={SHELL_POPOVER_ICON_SIZE} weight="bold" aria-hidden="true" />
+                <SignOut size={SHELL_POPOVER_ICON_SIZE} weight="bold" aria-hidden="true" />
+                <span>{isGuest ? t("login") : t("logout")}</span>
               </button>
-            )}
-            <button
-              type="button"
-              className="basic-popover-logout"
-              data-testid={isGuest ? "dock-signin-trigger" : "dock-logout-trigger"}
-              onClick={() => {
-                closeMenu();
-                if (isGuest) {
-                  onOpenAuth?.();
-                } else {
-                  onLogout();
-                }
-              }}
-              aria-label={isGuest ? t("login") : t("logout")}
-              title={isGuest ? t("login") : t("logout")}
-            >
-              <SignOut size={SHELL_POPOVER_ICON_SIZE} weight="bold" aria-hidden="true" />
-            </button>
+            </div>
           </div>
         </div>
       )}
@@ -248,6 +238,8 @@ export function FloatingGlassDock({
               aria-current={active ? "page" : undefined}
               aria-label={label}
               title={label}
+              onPointerEnter={() => prefetchRouteChunk(route)}
+              onFocus={() => prefetchRouteChunk(route)}
               onClick={() => {
                 closeMenu();
                 go(route);

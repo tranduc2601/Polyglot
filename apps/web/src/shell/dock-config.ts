@@ -133,6 +133,60 @@ export function resolveDockRouteLabel(
   return t(labelKey);
 }
 
+const prefetchedRoutes = new Set<string>();
+
+export function prefetchRouteChunk(route: string): void {
+  const key = (route || "").split("/")[0] || "home";
+  if (prefetchedRoutes.has(key)) return;
+  prefetchedRoutes.add(key);
+  switch (key) {
+    case "home":
+    case "dashboard":
+      void import("../study/dashboard-page.js").catch(() => {});
+      break;
+    case "courses":
+      void import("../study/catalog-page.js").catch(() => {});
+      break;
+    case "grammar":
+      void import("../grammar-hub.js").catch(() => {});
+      break;
+    case "srs":
+    case "study":
+    case "study-plan":
+    case "daily-study-plan":
+      void import("../daily-study-plan.js").catch(() => {});
+      break;
+    case "library":
+      void import("../library.js").catch(() => {});
+      break;
+    case "exams":
+    case "mock-exams":
+      void import("../mock-exams.js").catch(() => {});
+      break;
+    case "workshop":
+      void import("../workshop.js").catch(() => {});
+      break;
+    case "practice":
+    case "rankings":
+      void import("../community.js").catch(() => {});
+      break;
+    case "pet":
+      void import("../pet.js").catch(() => {});
+      break;
+    case "history":
+      void import("../study/history-page.js").catch(() => {});
+      break;
+    case "settings":
+      void import("../study/settings-page.js").catch(() => {});
+      break;
+    case "clinic":
+      void import("../mistake-clinic.js").catch(() => {});
+      break;
+    default:
+      break;
+  }
+}
+
 export function usePetAttentionCount(): number {
   const [petAttention, setPetAttention] = useState<number>(() => {
     try {

@@ -35,6 +35,7 @@ export function GrammarHubView({
   locale,
   loading = false,
   error = "",
+  onRetry,
   onSelectPoint,
   onOpenLesson,
 }: {
@@ -43,6 +44,7 @@ export function GrammarHubView({
   locale: Locale;
   loading?: boolean;
   error?: string;
+  onRetry?: () => void;
   onSelectPoint: (point: GrammarPoint | null) => void;
   onOpenLesson: (lessonId: string) => void;
 }) {
@@ -112,8 +114,23 @@ export function GrammarHubView({
         </Badge>
       </PageHeader>
 
-      <LoadState loading={loading} error={error} />
-      {error && <Alert>{error}</Alert>}
+      <LoadState loading={loading} error="" />
+      {error && (
+        <div className="grammar-hub-error-bar" data-testid="grammar-hub-error-bar">
+          <Alert>{error}</Alert>
+          <button
+            type="button"
+            className="secondary-btn"
+            data-testid="grammar-hub-retry"
+            onClick={() => onRetry?.()}
+          >
+            <AppIcon name="refresh" size={15} />
+            <span>
+              {locale === "vi" ? "Thử lại" : locale === "zh" ? "重试" : "Retry"}
+            </span>
+          </button>
+        </div>
+      )}
 
       {selectedPoint ? (
         <div className="grammar-detail-view" data-testid="grammar-detail-view">
@@ -276,6 +293,7 @@ export function GrammarHub({ id }: { id?: string }) {
   const [detail, setDetail] = useState<GrammarPoint | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadRev, setReloadRev] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -296,7 +314,7 @@ export function GrammarHub({ id }: { id?: string }) {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, []);
+  }, [reloadRev]);
 
   useEffect(() => {
     if (!id) {
@@ -328,6 +346,7 @@ export function GrammarHub({ id }: { id?: string }) {
       locale={locale}
       loading={loading}
       error={error}
+      onRetry={() => setReloadRev((n) => n + 1)}
       onSelectPoint={(pt) => {
         if (pt) {
           setDetail(pt);

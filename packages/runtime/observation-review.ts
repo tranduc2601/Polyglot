@@ -47,15 +47,15 @@ export async function createObservationReviewStore(
   await db.migrate(
     options.migrationVersion,
     `
-  CREATE TABLE exam_observation_reviews (
+  CREATE TABLE IF NOT EXISTS exam_observation_reviews (
    resource_id UUID NOT NULL,user_id UUID NOT NULL,source_hash TEXT NOT NULL,
    state TEXT NOT NULL CHECK(state IN ('open','appealed','dismissed','clarified')),
    revision INTEGER NOT NULL CHECK(revision BETWEEN 1 AND 16),summary JSONB NOT NULL,
    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
    PRIMARY KEY(resource_id,user_id),FOREIGN KEY(resource_id,user_id) REFERENCES exam_observation_subjects(resource_id,user_id)
   );
-  CREATE INDEX exam_observation_reviews_queue ON exam_observation_reviews(updated_at DESC,resource_id,user_id);
-  CREATE TABLE exam_observation_review_actions (
+  CREATE INDEX IF NOT EXISTS exam_observation_reviews_queue ON exam_observation_reviews(updated_at DESC,resource_id,user_id);
+  CREATE TABLE IF NOT EXISTS exam_observation_review_actions (
    actor_id UUID NOT NULL,request_id UUID NOT NULL,resource_id UUID NOT NULL,user_id UUID NOT NULL,
    actor_role TEXT NOT NULL CHECK(actor_role IN ('learner','editor','admin')),
    action TEXT NOT NULL CHECK(action IN ('open','explain','dismiss','clarify')),note TEXT NOT NULL CHECK(length(note) BETWEEN 1 AND 2000),
@@ -63,17 +63,19 @@ export async function createObservationReviewStore(
    PRIMARY KEY(actor_id,request_id),UNIQUE(resource_id,user_id,revision),
    FOREIGN KEY(resource_id,user_id) REFERENCES exam_observation_reviews(resource_id,user_id)
   );
-  CREATE FUNCTION immutable_observation_review_action() RETURNS trigger LANGUAGE plpgsql AS $$
+  CREATE OR REPLACE FUNCTION immutable_observation_review_action() RETURNS trigger LANGUAGE plpgsql AS $$
    BEGIN RAISE EXCEPTION 'Observation review history is immutable'; END $$;
+  DROP TRIGGER IF EXISTS immutable_observation_review_history ON exam_observation_review_actions;
   CREATE TRIGGER immutable_observation_review_history BEFORE UPDATE OR DELETE ON exam_observation_review_actions
    FOR EACH ROW EXECUTE FUNCTION immutable_observation_review_action();
-  CREATE FUNCTION protect_observation_review_case() RETURNS trigger LANGUAGE plpgsql AS $$
+  CREATE OR REPLACE FUNCTION protect_observation_review_case() RETURNS trigger LANGUAGE plpgsql AS $$
    BEGIN
     IF ROW(NEW.resource_id,NEW.user_id,NEW.source_hash,NEW.summary,NEW.created_at)
        IS DISTINCT FROM ROW(OLD.resource_id,OLD.user_id,OLD.source_hash,OLD.summary,OLD.created_at)
        OR NEW.revision<>OLD.revision+1 THEN RAISE EXCEPTION 'Review source and revision are protected'; END IF;
     RETURN NEW;
    END $$;
+  DROP TRIGGER IF EXISTS protected_observation_review_case ON exam_observation_reviews;
   CREATE TRIGGER protected_observation_review_case BEFORE UPDATE ON exam_observation_reviews
    FOR EACH ROW EXECUTE FUNCTION protect_observation_review_case();
  `,

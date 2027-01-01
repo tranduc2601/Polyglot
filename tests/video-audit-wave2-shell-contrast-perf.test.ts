@@ -212,8 +212,8 @@ test("WAVE2-04: app-footer enforces link spacing, atomic theme switching avoids 
   );
   assert.match(
     layoutCss,
-    /\.app-shell\s+\.workspace\s*>\s*\.presentation-recovery-notice[\s\S]*?top:\s*76px\s*!important;[\s\S]*?bottom:\s*auto\s*!important;/,
-    "Mode switch notice must sit as compact top-right toast clear of Dock and Footer",
+    /\.app-shell\s+\.workspace\s*>\s*\.presentation-recovery-notice[\s\S]*?bottom:\s*24px\s*!important;[\s\S]*?left:\s*16px\s*!important;/,
+    "Mode switch notice must sit as compact bottom-left toast clear of Topbar, badge, Dock, and Footer",
   );
 });
 
@@ -278,8 +278,14 @@ test("WAVE2-05: #grammar filter bar stabilizes rows, #history/#srs enforce high 
     guidedTourTsx.includes('[data-testid="app-loader"]'),
     "GuidedTour must wait until active route loader finishes before appearing",
   );
+  const dockConfigSrc = readFileSync(join(WEB_SRC, "shell", "dock-config.ts"), "utf8");
+  assert.equal(
+    mainTsx.includes("prefetchCoreRoutes"),
+    false,
+    "main.tsx must disable bulk idle route prefetching",
+  );
   assert.ok(
-    mainTsx.includes("requestIdleCallback"),
-    "main.tsx must schedule post-hydration idle chunk prefetching",
+    dockConfigSrc.includes("export function prefetchRouteChunk("),
+    "dock-config.ts must provide targeted hover/focus route prefetching",
   );
 });

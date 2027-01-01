@@ -111,7 +111,7 @@ export function OnboardingWizard({
   const c = COPY[locale];
 
   const [language, setLanguage] = useState<RecommenderLanguage>(
-    initialProfile?.targetLanguage ?? "en",
+    initialProfile?.targetLanguage === "zh" ? "zh" : "en",
   );
   const [goal, setGoal] = useState<OnboardingGoal>(initialProfile?.goal ?? "daily");
   const [dailyMinutes, setDailyMinutes] = useState<number>(initialProfile?.dailyMinutes ?? 10);
@@ -164,7 +164,7 @@ export function OnboardingWizard({
       <div className="onboarding-step-block">
         <span className="onboarding-step-label">{c.stepLang}</span>
         <div className="onboarding-chip-row" role="radiogroup" aria-label={c.stepLang}>
-          {(["en", "zh", "vi"] as const).map((lang) => (
+          {(["en", "zh"] as const).map((lang) => (
             <button
               key={lang}
               type="button"

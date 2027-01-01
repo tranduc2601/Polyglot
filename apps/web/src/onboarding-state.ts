@@ -31,12 +31,12 @@ export function readOnboardingMode(
   storage: Pick<Storage, "getItem"> | null | undefined =
     typeof localStorage !== "undefined" ? localStorage : null,
 ): OnboardingMode {
-  if (!storage) return "zero_start";
+  if (!storage) return "standard";
   try {
     const raw = storage.getItem(onboardingStorageKey(userId));
-    return isOnboardingMode(raw) ? raw : "zero_start";
+    return isOnboardingMode(raw) ? raw : "standard";
   } catch {
-    return "zero_start";
+    return "standard";
   }
 }
 
@@ -49,9 +49,7 @@ export function writeOnboardingMode(
   if (!storage || !isOnboardingMode(mode)) return;
   try {
     storage.setItem(onboardingStorageKey(userId), mode);
-  } catch {
-    // Ignore storage quota or private browsing errors
-  }
+  } catch {}
 }
 
 export function countCompletedZeroStartLessons(
@@ -73,14 +71,11 @@ export function countCompletedZeroStartLessons(
   return completed.size;
 }
 
-export function isBeginnerDisclosureActive(input: {
+export function isBeginnerDisclosureActive(_input: {
   onboardingMode: OnboardingMode;
   completedZeroStartLessons: number;
 }): boolean {
-  return (
-    input.onboardingMode === "zero_start" &&
-    input.completedZeroStartLessons < ZERO_START_UNLOCK_THRESHOLD
-  );
+  return false;
 }
 
 export function disclosureVisibility(input: {

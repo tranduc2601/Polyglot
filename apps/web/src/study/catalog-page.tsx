@@ -19,7 +19,6 @@ import { learnerCopy } from "../learner-copy.js";
 import { AppIcon } from "../app-icons.js";
 import {
   countCompletedZeroStartLessons,
-  unlockAllFeaturesLabel,
 } from "../onboarding-state.js";
 import {
   courseLevelRank,
@@ -38,8 +37,6 @@ export function Catalog() {
     revision,
     activeCourseLanguage,
     setActiveCourseLanguage,
-    beginnerDisclosureActive,
-    changeOnboardingMode,
     setCompletedZeroStartLessons,
   } = useApp();
   const state = useData<Course[]>("/courses");
@@ -56,13 +53,13 @@ export function Catalog() {
   const [language, setLanguage] = useState(() => {
     if (
       activeCourseLanguage === "en" ||
-      activeCourseLanguage === "zh" ||
-      activeCourseLanguage === "vi"
+      activeCourseLanguage === "zh"
     ) {
       return activeCourseLanguage;
     }
     try {
-      return localStorage.getItem(`polyglot.catalog.${user.id}`) ?? "en";
+      const saved = localStorage.getItem(`polyglot.catalog.${user.id}`);
+      return saved === "zh" ? "zh" : "en";
     } catch {
       return "en";
     }
@@ -74,8 +71,9 @@ export function Catalog() {
   const [lessonSearchError, setLessonSearchError] = useState<DisplayError>("");
 
   useEffect(() => {
-    if (activeCourseLanguage && activeCourseLanguage !== language) {
-      setLanguage(activeCourseLanguage);
+    const normalized = activeCourseLanguage === "zh" ? "zh" : "en";
+    if (activeCourseLanguage && normalized !== language) {
+      setLanguage(normalized);
     }
   }, [activeCourseLanguage]);
 
@@ -112,7 +110,11 @@ export function Catalog() {
   }, [lessonQuery]);
 
   const languages = [
-    ...new Set(state.data?.map((course) => course.language) ?? []),
+    ...new Set(
+      (state.data ?? [])
+        .filter((course) => course.language !== "vi")
+        .map((course) => course.language),
+    ),
   ];
   const selected = languages.includes(language) ? language : languages[0];
   const searchPlaceholder =
@@ -360,16 +362,6 @@ export function Catalog() {
                         : "Start at your current band and pair core readings with listening, shadowing, active recall quizzes, and free sentence practice."}
                   </p>
                 </div>
-                {beginnerDisclosureActive && changeOnboardingMode && (
-                  <button
-                    type="button"
-                    className="secondary-btn"
-                    data-testid="catalog-unlock-all-btn"
-                    onClick={() => changeOnboardingMode("standard")}
-                  >
-                    {unlockAllFeaturesLabel(locale)}
-                  </button>
-                )}
               </div>
               <div className="mastery-path-steps">
                 {(state.data ?? [])

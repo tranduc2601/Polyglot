@@ -169,9 +169,21 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes("node_modules/three")) return "three-vendor";
-          if (id.includes("node_modules/react")) return "react-vendor";
-          if (id.includes("node_modules/hanzi-writer")) return "hanzi-vendor";
+          const normalized = id.replace(/\\/g, "/");
+          if (normalized.includes("node_modules/three")) return "three-vendor";
+          if (normalized.includes("node_modules/react")) return "react-vendor";
+          if (normalized.includes("node_modules/hanzi-writer")) return "hanzi-vendor";
+          if (/\/apps\/web\/src\/global-lookup-palette\.tsx$/.test(normalized)) {
+            return "lookup-tools";
+          }
+          if (
+            normalized.includes("node_modules/@phosphor-icons/") ||
+            /\/apps\/web\/src\/(shell\/UnifiedTopbar|floating-dock|shell\/dock-config|toast|shell\/LightPullCord|living-flame-effect|spatial-audio|shell\/LightSunbeamOverlay|workspace-routes|app-icons|phosphor-types|i18n|errors|storage|age|seo|pwa-register|cookie-consent|global-assistant|lesson-assistant|assistant-copy|shortcuts-modal|accessible-modal|dialogue-speech|dialog-light-dismiss|math|click-to-mine|sino-vietnamese-dictionary|chinese-script-variants|use-hanzi-dictionary|morpheme-graph|multilingual-search|study\/dashboard-page|daily-study-plan|study\/shared|achievements|unit-copy|checkpoint-copy|course-progress|learner-copy|learner-level-bar)\.(ts|tsx)$/.test(
+              normalized,
+            )
+          ) {
+            return "workspace-shell";
+          }
           return undefined;
         },
       },

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import type { Locale } from "../../../packages/contracts/index.js";
 import { AppIcon } from "./app-icons.js";
 import {
-  completeTour,
+  dismissAllTours,
   evaluateTourTrigger,
   readTourState,
   touchTourActivity,
@@ -264,7 +264,7 @@ export function GuidedTour({
   const finish = () => {
     if (userId && active) {
       dismissedSessionTours.add(`${userId}:${active.tourId}`);
-      const next = completeTour(readTourState(userId), active.tourId, page, Date.now());
+      const next = dismissAllTours(readTourState(userId), page, Date.now());
       writeTourState(userId, next);
     }
     setActive(null);

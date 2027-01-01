@@ -154,7 +154,12 @@ export function GlobalLookupPalette({
     };
   }, [examMode]);
 
-  // Viewport-clamped selection lookup pill
+const STUDY_LOOKUP_CONTAINER_SELECTOR =
+  '[data-lookup-scope="study"], .lesson-surface, .lesson-reader, .lesson-bento-grid, .grammar-spotlight-card, .grammar-detail-view, .vault-reader-body, .vault-detail-drawer, .safe-markdown-viewport, .user-docs-reader, [data-testid="click-to-mine-text"]';
+
+const EXCLUDED_LOOKUP_CHROME_SELECTOR =
+  "input, textarea, select, button, a, nav, header, footer, [contenteditable='true'], dialog, .settings-page-shell, .private-history-container, .practice-layout, .admin-workspace, .rankings-page-shell";
+
   useEffect(() => {
     if (typeof document === "undefined" || examMode) return;
     const updatePill = () => {
@@ -170,7 +175,11 @@ export function GlobalLookupPalette({
       const anchorNode = sel.anchorNode;
       const anchorEl =
         anchorNode instanceof HTMLElement ? anchorNode : anchorNode?.parentElement;
-      if (anchorEl?.closest("input, textarea, select, [contenteditable='true'], dialog")) {
+      if (
+        !anchorEl ||
+        anchorEl.closest(EXCLUDED_LOOKUP_CHROME_SELECTOR) ||
+        !anchorEl.closest(STUDY_LOOKUP_CONTAINER_SELECTOR)
+      ) {
         setSelectionPill(null);
         return;
       }

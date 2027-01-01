@@ -39,14 +39,14 @@ html, body {
 .app-shell .workspace > .presentation-recovery-notice.notice-info,
 .app-shell .workspace > .presentation-recovery-notice.notice-warning {
   position: fixed !important;
-  top: 76px !important;
-  bottom: auto !important;
-  left: auto !important;
-  right: 16px !important;
+  top: auto !important;
+  bottom: 24px !important;
+  left: 16px !important;
+  right: auto !important;
   transform: none !important;
   z-index: 340 !important;
   width: auto !important;
-  max-width: min(360px, calc(100vw - 24px)) !important;
+  max-width: min(320px, calc(100vw - 32px)) !important;
   margin: 0 !important;
   padding: 10px 14px !important;
   border-radius: 14px !important;

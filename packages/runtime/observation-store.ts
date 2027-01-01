@@ -81,12 +81,12 @@ export async function createObservationStore(
   await db.migrate(
     options.migrationVersion,
     `
-    CREATE TABLE exam_observation_subjects (
+    CREATE TABLE IF NOT EXISTS exam_observation_subjects (
       resource_id UUID NOT NULL,user_id UUID NOT NULL,source_hash TEXT NOT NULL,current_epoch UUID,
       event_count INTEGER NOT NULL DEFAULT 0 CHECK(event_count BETWEEN 0 AND 256),
       PRIMARY KEY(resource_id,user_id)
     );
-    CREATE TABLE exam_observation_epochs (
+    CREATE TABLE IF NOT EXISTS exam_observation_epochs (
       resource_id UUID NOT NULL,user_id UUID NOT NULL,session_epoch UUID NOT NULL,
       started_at TIMESTAMPTZ NOT NULL,lease_until TIMESTAMPTZ NOT NULL,ended_at TIMESTAMPTZ,
       reported_dropped INTEGER NOT NULL DEFAULT 0 CHECK(reported_dropped BETWEEN 0 AND 1000000),
@@ -95,7 +95,7 @@ export async function createObservationStore(
       FOREIGN KEY(resource_id,user_id) REFERENCES exam_observation_subjects(resource_id,user_id),
       CHECK(lease_until>=started_at AND (ended_at IS NULL OR ended_at>=started_at))
     );
-    CREATE TABLE exam_observation_events (
+    CREATE TABLE IF NOT EXISTS exam_observation_events (
       resource_id UUID NOT NULL,user_id UUID NOT NULL,session_epoch UUID NOT NULL,
       event_id UUID NOT NULL,sequence INTEGER NOT NULL CHECK(sequence BETWEEN 1 AND 1000000),
       input_hash TEXT NOT NULL,payload JSONB NOT NULL,clock_clamped BOOLEAN NOT NULL,
@@ -108,13 +108,14 @@ export async function createObservationStore(
   await db.migrate(
     options.migrationVersion + "-retention-001",
     `
-    CREATE TABLE exam_observation_retained_summaries (
+    CREATE TABLE IF NOT EXISTS exam_observation_retained_summaries (
       resource_id UUID NOT NULL,user_id UUID NOT NULL,source_hash TEXT NOT NULL,summary JSONB NOT NULL,
       retained_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),retained_by UUID NOT NULL,policy TEXT NOT NULL CHECK(policy='raw-90-days-v1'),
       PRIMARY KEY(resource_id,user_id),FOREIGN KEY(resource_id,user_id) REFERENCES exam_observation_subjects(resource_id,user_id)
     );
-    CREATE FUNCTION immutable_retained_observation_summary() RETURNS trigger LANGUAGE plpgsql AS $$
+    CREATE OR REPLACE FUNCTION immutable_retained_observation_summary() RETURNS trigger LANGUAGE plpgsql AS $$
       BEGIN RAISE EXCEPTION 'Retained observation summaries are immutable'; END $$;
+    DROP TRIGGER IF EXISTS immutable_retained_observation ON exam_observation_retained_summaries;
     CREATE TRIGGER immutable_retained_observation BEFORE UPDATE OR DELETE ON exam_observation_retained_summaries
       FOR EACH ROW EXECUTE FUNCTION immutable_retained_observation_summary();
   `,

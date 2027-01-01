@@ -779,14 +779,20 @@ export function Settings({
         <div data-testid="settings-sessions-list" style={{ display: "grid", gap: "6px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <strong>{locale === "vi" ? "Phiên đăng nhập hoạt động" : locale === "zh" ? "活跃登录会话" : "Active Sessions"}</strong>
-            <button type="button" className="mini-pill" onClick={() => setSessionRev((n) => n + 1)}>
-              {t("retry")}
+            <button
+              type="button"
+              className="mini-pill"
+              data-testid="settings-sessions-refresh"
+              onClick={() => setSessionRev((n) => n + 1)}
+            >
+              {locale === "vi" ? "Làm mới" : locale === "zh" ? "刷新会话" : "Refresh"}
             </button>
           </div>
           {(Array.isArray(sessions.data) ? sessions.data : []).map((s) => (
             <div key={s.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "6px 10px", borderRadius: "8px", border: "1px solid var(--border)" }}>
-              <span style={{ fontSize: "0.82rem" }}>
-                {s.userAgent || "Session"} · {new Date(s.createdAt).toLocaleString()} {s.current ? "(Current)" : ""}
+              <span style={{ fontSize: "0.84rem" }}>
+                {s.userAgent || (locale === "vi" ? "Phiên trình duyệt" : locale === "zh" ? "浏览器会话" : "Browser session")} · {new Date(s.createdAt).toLocaleString(locale === "vi" ? "vi-VN" : locale === "zh" ? "zh-CN" : "en-US")}
+                {s.current ? (locale === "vi" ? " (Phiên hiện tại)" : locale === "zh" ? "（当前会话）" : " (Current)") : ""}
               </span>
               {!s.current && (
                 <button
