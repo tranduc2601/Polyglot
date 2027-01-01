@@ -51,7 +51,15 @@ export async function checkDevStartup(
         )
           return true;
       }
-    } catch {}
+    } catch (err) {
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          event: "dev_preflight_probe_failed",
+          errorName: err instanceof Error ? err.name : "UnknownError",
+        }),
+      );
+    }
   }
   throw new Error(
     `Ports ${occupied.join(", ")} are already in use. Check the existing app before starting another instance. No running process was stopped.`,

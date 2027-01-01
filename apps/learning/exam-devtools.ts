@@ -94,6 +94,57 @@ export async function registerExamDevToolsRoutes(
 ) {
   await migrateExamDevTools(db);
 
+  async function upsertExamDevtoolsFlagTx(
+    tx: { query: Database["query"] },
+    attemptKind: "attempt" | "mock",
+    attemptId: string,
+    userId: string,
+    body: SignalBody,
+  ) {
+    const existingFlag = (
+      await tx.query<{
+        max_score: number;
+        signal_count: number;
+        flagged_for_review: boolean;
+        reasons: string[];
+      }>(
+        "SELECT max_score, signal_count, flagged_for_review, reasons FROM learning_exam_devtools_flags WHERE attempt_id=$1 FOR UPDATE",
+        [attemptId],
+      )
+    ).rows[0];
+    const nextMaxScore = Math.max(existingFlag?.max_score ?? 0, body.score);
+    const nextSignalCount = (existingFlag?.signal_count ?? 0) + 1;
+    const flaggedForReview = Boolean(
+      existingFlag?.flagged_for_review ||
+        body.flagged ||
+        body.score >= DEVTOOLS_FLAG_THRESHOLD,
+    );
+    const mergedReasons = Array.from(
+      new Set([...(existingFlag?.reasons ?? []), ...body.reasons]),
+    ).slice(0, 8);
+    await tx.query(
+      `INSERT INTO learning_exam_devtools_flags(attempt_id, attempt_kind, user_id, max_score, signal_count, flagged_for_review, reasons, certified_exam_score, updated_at)
+       VALUES($1, $2, $3, $4, 1, $5, $6::jsonb, FALSE, now())
+       ON CONFLICT (attempt_id) DO UPDATE SET
+         max_score=$4,
+         signal_count=$7,
+         flagged_for_review=$5,
+         reasons=$6::jsonb,
+         certified_exam_score=FALSE,
+         updated_at=now()`,
+      [
+        attemptId,
+        attemptKind,
+        userId,
+        nextMaxScore,
+        flaggedForReview,
+        JSON.stringify(mergedReasons),
+        nextSignalCount,
+      ],
+    );
+    return { flaggedForReview, maxScore: nextMaxScore, signalCount: nextSignalCount };
+  }
+
   async function recordSignal(
     attemptKind: "attempt" | "mock",
     attemptId: string,
@@ -116,61 +167,19 @@ export async function registerExamDevToolsRoutes(
         if (row.submitted_at || row.cancelled_at) {
           throw new AppError(409, "ATTEMPT_CLOSED", "Attempt is already closed.");
         }
-        const existingFlag = (
-          await tx.query<{
-            max_score: number;
-            signal_count: number;
-            flagged_for_review: boolean;
-            reasons: string[];
-          }>(
-            "SELECT max_score, signal_count, flagged_for_review, reasons FROM learning_exam_devtools_flags WHERE attempt_id=$1 FOR UPDATE",
-            [attemptId],
-          )
-        ).rows[0];
-
-        const nextMaxScore = Math.max(existingFlag?.max_score ?? 0, body.score);
-        const nextSignalCount = (existingFlag?.signal_count ?? 0) + 1;
-        const flaggedForReview = Boolean(
-          existingFlag?.flagged_for_review ||
-            body.flagged ||
-            body.score >= DEVTOOLS_FLAG_THRESHOLD,
-        );
-        const mergedReasons = Array.from(
-          new Set([...(existingFlag?.reasons ?? []), ...body.reasons]),
-        ).slice(0, 8);
-
-        await tx.query(
-          `INSERT INTO learning_exam_devtools_flags(attempt_id, attempt_kind, user_id, max_score, signal_count, flagged_for_review, reasons, certified_exam_score, updated_at)
-           VALUES($1, 'attempt', $2, $3, 1, $4, $5::jsonb, FALSE, now())
-           ON CONFLICT (attempt_id) DO UPDATE SET
-             max_score=$3,
-             signal_count=$6,
-             flagged_for_review=$4,
-             reasons=$5::jsonb,
-             certified_exam_score=FALSE,
-             updated_at=now()`,
-          [
-            attemptId,
-            userId,
-            nextMaxScore,
-            flaggedForReview,
-            JSON.stringify(mergedReasons),
-            nextSignalCount,
-          ],
-        );
-
+        const flag = await upsertExamDevtoolsFlagTx(tx, "attempt", attemptId, userId, body);
         const nextIntegrity: ExamIntegrity = {
           ...(row.exam_integrity ?? initialPlacementIntegrity()),
-          manualReviewRequired: flaggedForReview,
+          manualReviewRequired: flag.flaggedForReview,
           certifiedExamScore: false,
-          devtoolsMaxScore: nextMaxScore,
-          devtoolsSignalCount: nextSignalCount,
+          devtoolsMaxScore: flag.maxScore,
+          devtoolsSignalCount: flag.signalCount,
         };
         await tx.query(
           "UPDATE learning_attempts SET exam_integrity=$3 WHERE id=$1 AND user_id=$2",
           [attemptId, userId, JSON.stringify(nextIntegrity)],
         );
-        return { flaggedForReview, maxScore: nextMaxScore, signalCount: nextSignalCount };
+        return flag;
       }
 
       const mockRow = (
@@ -183,49 +192,7 @@ export async function registerExamDevToolsRoutes(
       if (mockRow.result) {
         throw new AppError(409, "ATTEMPT_CLOSED", "Mock attempt is already submitted.");
       }
-      const existingFlag = (
-        await tx.query<{
-          max_score: number;
-          signal_count: number;
-          flagged_for_review: boolean;
-          reasons: string[];
-        }>(
-          "SELECT max_score, signal_count, flagged_for_review, reasons FROM learning_exam_devtools_flags WHERE attempt_id=$1 FOR UPDATE",
-          [attemptId],
-        )
-      ).rows[0];
-
-      const nextMaxScore = Math.max(existingFlag?.max_score ?? 0, body.score);
-      const nextSignalCount = (existingFlag?.signal_count ?? 0) + 1;
-      const flaggedForReview = Boolean(
-        existingFlag?.flagged_for_review ||
-          body.flagged ||
-          body.score >= DEVTOOLS_FLAG_THRESHOLD,
-      );
-      const mergedReasons = Array.from(
-        new Set([...(existingFlag?.reasons ?? []), ...body.reasons]),
-      ).slice(0, 8);
-
-      await tx.query(
-        `INSERT INTO learning_exam_devtools_flags(attempt_id, attempt_kind, user_id, max_score, signal_count, flagged_for_review, reasons, certified_exam_score, updated_at)
-         VALUES($1, 'mock', $2, $3, 1, $4, $5::jsonb, FALSE, now())
-         ON CONFLICT (attempt_id) DO UPDATE SET
-           max_score=$3,
-           signal_count=$6,
-           flagged_for_review=$4,
-           reasons=$5::jsonb,
-           certified_exam_score=FALSE,
-           updated_at=now()`,
-        [
-          attemptId,
-          userId,
-          nextMaxScore,
-          flaggedForReview,
-          JSON.stringify(mergedReasons),
-          nextSignalCount,
-        ],
-      );
-      return { flaggedForReview, maxScore: nextMaxScore, signalCount: nextSignalCount };
+      return upsertExamDevtoolsFlagTx(tx, "mock", attemptId, userId, body);
     });
 
     await emitIdentityAudit(

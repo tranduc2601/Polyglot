@@ -31,6 +31,7 @@ import {
   AI_NO_TRAIN_ROBOTS_TAG,
   shouldSendNoAiRobotsTag,
 } from "../packages/runtime/ai-crawler-policy.js";
+import { assertUpstreamServicesReady } from "../packages/runtime/http.js";
 import { buildSecurityHeaders } from "../packages/runtime/security-headers.js";
 import { createRedisClientFromEnv } from "../packages/runtime/redis.js";
 import {
@@ -1233,21 +1234,7 @@ export async function startCombinedServer(
     const combinedSecurityHeaders = Object.entries(buildSecurityHeaders({ env }));
     const readinessTimeoutMs = resolveReadinessTimeoutMs(env);
     const checkCombinedReady = createReadinessCoalescer(
-      async () => {
-        const checks = await Promise.all(
-          Object.entries(serviceUrls).map(async ([svc, base]) => {
-            const response = await fetch(`${base}/health/ready`, {
-              signal: AbortSignal.timeout(readinessTimeoutMs),
-              redirect: "error",
-            });
-            return [svc, response.ok] as const;
-          }),
-        );
-        const down = checks.filter(([, ok]) => !ok).map(([svc]) => svc);
-        if (down.length > 0) {
-          throw new Error(`upstream readiness failed: ${down.join(", ")}`);
-        }
-      },
+      () => assertUpstreamServicesReady(serviceUrls, readinessTimeoutMs),
       { ttlMs: DEFAULT_READINESS_TTL_MS, timeoutMs: readinessTimeoutMs },
     );
     gatewayApp.addHook("onRequest", async (request, reply) => {

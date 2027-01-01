@@ -117,30 +117,7 @@ function matchesConstraints(entry: Entry, start: number, parsed: ReadingScratch)
   const markedTones = parsed.markedTones;
   const count = entry.sylCount;
   const extra = entry.sylExtra;
-  let offset = start;
-  if (!extra) {
-    let meta = entry.sylMeta;
-    for (let i = 0; i < count; i++) {
-      const sylLen = meta & 7;
-      const tone = (meta >> 3) & 7;
-      meta >>= 6;
-      const end = offset + sylLen;
-      for (let pos = offset + 1; pos < end; pos++) {
-        if (boundaries[pos] !== 0) return false;
-      }
-      const numbered = numberedTones[end]!;
-      if (numbered !== 0 && numbered !== tone) return false;
-      for (let pos = offset; pos < end; pos++) {
-        const marked = markedTones[pos]!;
-        if (marked !== 0 && marked !== tone) return false;
-      }
-      offset = end;
-    }
-    return true;
-  }
-  for (let i = 0; i < count; i++) {
-    const sylLen = extra[i * 2]!;
-    const tone = extra[i * 2 + 1]!;
+  const matchSyllable = (offset: number, sylLen: number, tone: number): boolean => {
     const end = offset + sylLen;
     for (let pos = offset + 1; pos < end; pos++) {
       if (boundaries[pos] !== 0) return false;
@@ -151,7 +128,25 @@ function matchesConstraints(entry: Entry, start: number, parsed: ReadingScratch)
       const marked = markedTones[pos]!;
       if (marked !== 0 && marked !== tone) return false;
     }
-    offset = end;
+    return true;
+  };
+  let offset = start;
+  if (!extra) {
+    let meta = entry.sylMeta;
+    for (let i = 0; i < count; i++) {
+      const sylLen = meta & 7;
+      const tone = (meta >> 3) & 7;
+      meta >>= 6;
+      if (!matchSyllable(offset, sylLen, tone)) return false;
+      offset += sylLen;
+    }
+    return true;
+  }
+  for (let i = 0; i < count; i++) {
+    const sylLen = extra[i * 2]!;
+    const tone = extra[i * 2 + 1]!;
+    if (!matchSyllable(offset, sylLen, tone)) return false;
+    offset += sylLen;
   }
   return true;
 }
@@ -402,52 +397,29 @@ export function createPinyinEngine(dictionary: string) {
         let accepted = 0;
         const entryLen = entries.length;
 
-        if (!hasConstraints) {
-          for (let ei = 0; ei < entryLen; ei++) {
-            const entry = entries[ei]!;
-            if (entry.dupText) continue;
-            if (!target) {
-              target = [];
-              paths[end + 1] = target;
-            }
-            for (let pi = 0; pi < prefixCount; pi++) {
-              const prefix = startPaths[pi]!;
-              target.push({
-                text: prefix.text + entry.text,
-                pinyin: prefix.pinyin
-                  ? prefix.pinyin + " " + entry.pinyin
-                  : entry.pinyin,
-                score: prefix.score + entry.cost,
-                consumed,
-              });
-            }
-            if (end + 1 > farthest) farthest = end + 1;
-            accepted++;
-            if (accepted >= entryCap) break;
+        for (let ei = 0; ei < entryLen; ei++) {
+          const entry = entries[ei]!;
+          if (!hasConstraints ? entry.dupText : !matchesConstraints(entry, start, readingScratch)) {
+            continue;
           }
-        } else {
-          for (let ei = 0; ei < entryLen; ei++) {
-            const entry = entries[ei]!;
-            if (!matchesConstraints(entry, start, readingScratch)) continue;
-            if (!target) {
-              target = [];
-              paths[end + 1] = target;
-            }
-            for (let pi = 0; pi < prefixCount; pi++) {
-              const prefix = startPaths[pi]!;
-              target.push({
-                text: prefix.text + entry.text,
-                pinyin: prefix.pinyin
-                  ? prefix.pinyin + " " + entry.pinyin
-                  : entry.pinyin,
-                score: prefix.score + entry.cost,
-                consumed,
-              });
-            }
-            if (end + 1 > farthest) farthest = end + 1;
-            accepted++;
-            if (accepted >= entryCap) break;
+          if (!target) {
+            target = [];
+            paths[end + 1] = target;
           }
+          for (let pi = 0; pi < prefixCount; pi++) {
+            const prefix = startPaths[pi]!;
+            target.push({
+              text: prefix.text + entry.text,
+              pinyin: prefix.pinyin
+                ? prefix.pinyin + " " + entry.pinyin
+                : entry.pinyin,
+              score: prefix.score + entry.cost,
+              consumed,
+            });
+          }
+          if (end + 1 > farthest) farthest = end + 1;
+          accepted++;
+          if (accepted >= entryCap) break;
         }
         if (target && target.length > beam * 8) {
           paths[end + 1] = unique(target, beam);

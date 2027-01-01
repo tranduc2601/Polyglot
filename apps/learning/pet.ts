@@ -676,6 +676,18 @@ async function buildPetSnapshot(
   };
 }
 
+export function normalizeValidatedPetName(rawName: string): string {
+  const cleanName = rawName.trim().replace(/\s+/g, " ");
+  if (
+    cleanName.length < 1 ||
+    cleanName.length > 32 ||
+    /[\u0000-\u001F\u007F]/.test(cleanName)
+  ) {
+    throw new AppError(400, "INVALID_INPUT", "Invalid pet name.");
+  }
+  return cleanName;
+}
+
 export async function registerPetRoutes(
   app: FastifyInstance,
   db: Database,
@@ -704,14 +716,7 @@ export async function registerPetRoutes(
     async (request, reply) => {
       const principal = principalOf(request, secret);
       reply.header("cache-control", "private, no-store");
-      const cleanName = request.body.petName.trim().replace(/\s+/g, " ");
-      if (
-        cleanName.length < 1 ||
-        cleanName.length > 32 ||
-        /[\u0000-\u001F\u007F]/.test(cleanName)
-      ) {
-        throw new AppError(400, "INVALID_INPUT", "Invalid pet name.");
-      }
+      const cleanName = normalizeValidatedPetName(request.body.petName);
 
       const data = await db.transaction(async (tx) => {
         const clock = await streakClock(tx, principal);
@@ -771,14 +776,7 @@ export async function registerPetRoutes(
     async (request, reply) => {
       const principal = principalOf(request, secret);
       reply.header("cache-control", "private, no-store");
-      const cleanName = request.body.petName.trim().replace(/\s+/g, " ");
-      if (
-        cleanName.length < 1 ||
-        cleanName.length > 32 ||
-        /[\u0000-\u001F\u007F]/.test(cleanName)
-      ) {
-        throw new AppError(400, "INVALID_INPUT", "Invalid pet name.");
-      }
+      const cleanName = normalizeValidatedPetName(request.body.petName);
 
       const data = await db.transaction(async (tx) => {
         await advisoryLock(tx, db.mode, `pet:${principal.userId}`);

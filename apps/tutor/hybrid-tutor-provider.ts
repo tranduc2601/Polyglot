@@ -109,6 +109,74 @@ export function createHybridTutorProvider(
   const ollamaUrl = options.ollamaUrl?.trim() || "";
   const ollamaModel = options.ollamaModel?.trim() || "qwen3:4b-instruct";
 
+  async function callGroqChat(
+    locale: Locale,
+    userContent: string,
+    reqSignal: AbortSignal,
+  ): Promise<string | undefined> {
+    const endpoint = assertAllowedRemoteAiUrl(GROQ_CHAT_URL).toString();
+    const data = (await readProviderResponse(
+      () =>
+        fetchFn(endpoint, {
+          method: "POST",
+          redirect: "error",
+          signal: reqSignal,
+          headers: {
+            authorization: `Bearer ${groqKey}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            model: groqModel,
+            max_tokens: 350,
+            temperature: 0.3,
+            messages: [
+              { role: "system", content: tutorInstructions(locale) },
+              { role: "user", content: userContent },
+            ],
+          }),
+        }),
+      reqSignal,
+      131072,
+    )) as { choices?: Array<{ message?: { content?: string } }> };
+    return data.choices?.[0]?.message?.content?.trim() || undefined;
+  }
+
+  async function callGeminiGenerate(
+    locale: Locale,
+    userContent: string,
+    reqSignal: AbortSignal,
+    scrubExternal: boolean,
+  ): Promise<string | undefined> {
+    const endpoint = assertAllowedRemoteAiUrl(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
+    ).toString();
+    const combined = `${tutorInstructions(locale)}\n\n${userContent}`;
+    const data = (await readProviderResponse(
+      () =>
+        fetchFn(endpoint, {
+          method: "POST",
+          redirect: "error",
+          signal: reqSignal,
+          headers: {
+            "x-goog-api-key": geminiKey,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: "user",
+                parts: [{ text: scrubExternal ? scrubPiiForExternalAi(combined) : combined }],
+              },
+            ],
+            generationConfig: { maxOutputTokens: 350 },
+          }),
+        }),
+      reqSignal,
+      131072,
+    )) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+    return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || undefined;
+  }
+
   async function answerDetailed(input: {
     lesson: Lesson;
     question: string;
@@ -180,31 +248,7 @@ export function createHybridTutorProvider(
       const reqSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
       await admitRemote(reqSignal);
       try {
-        const endpoint = assertAllowedRemoteAiUrl(GROQ_CHAT_URL).toString();
-        const data = (await readProviderResponse(
-          () =>
-            fetchFn(endpoint, {
-              method: "POST",
-              redirect: "error",
-              signal: reqSignal,
-              headers: {
-                authorization: `Bearer ${groqKey}`,
-                "content-type": "application/json",
-              },
-              body: JSON.stringify({
-                model: groqModel,
-                max_tokens: 350,
-                temperature: 0.3,
-                messages: [
-                  { role: "system", content: tutorInstructions(locale) },
-                  { role: "user", content: userPrompt },
-                ],
-              }),
-            }),
-          reqSignal,
-          131072,
-        )) as { choices?: Array<{ message?: { content?: string } }> };
-        const text = data.choices?.[0]?.message?.content?.trim();
+        const text = await callGroqChat(locale, userPrompt, reqSignal);
         if (text) {
           groqBreaker.recordSuccess();
           return { answer: text, source: "remote_ai", liveAI: true };
@@ -222,39 +266,7 @@ export function createHybridTutorProvider(
       const reqSignal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
       await admitRemote(reqSignal);
       try {
-        const endpoint = assertAllowedRemoteAiUrl(
-          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
-        ).toString();
-        const data = (await readProviderResponse(
-          () =>
-            fetchFn(endpoint, {
-              method: "POST",
-              redirect: "error",
-              signal: reqSignal,
-              headers: {
-                "x-goog-api-key": geminiKey,
-                "content-type": "application/json",
-              },
-              body: JSON.stringify({
-                contents: [
-                  {
-                    role: "user",
-                    parts: [
-                      {
-                        text: scrubPiiForExternalAi(
-                          `${tutorInstructions(locale)}\n\n${userPrompt}`,
-                        ),
-                      },
-                    ],
-                  },
-                ],
-                generationConfig: { maxOutputTokens: 350 },
-              }),
-            }),
-          reqSignal,
-          131072,
-        )) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        const text = await callGeminiGenerate(locale, userPrompt, reqSignal, true);
         if (text) {
           geminiBreaker.recordSuccess();
           return { answer: text, source: "remote_ai", liveAI: true };
@@ -330,31 +342,7 @@ export function createHybridTutorProvider(
         try {
           const reqSignal = doc.signal ? AbortSignal.any([doc.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000);
           await options.beforeRemoteRequest?.(reqSignal);
-          const endpoint = assertAllowedRemoteAiUrl(GROQ_CHAT_URL).toString();
-          const data = (await readProviderResponse(
-            () =>
-              fetchFn(endpoint, {
-                method: "POST",
-                redirect: "error",
-                signal: reqSignal,
-                headers: {
-                  authorization: `Bearer ${groqKey}`,
-                  "content-type": "application/json",
-                },
-                body: JSON.stringify({
-                  model: groqModel,
-                  max_tokens: 350,
-                  temperature: 0.3,
-                  messages: [
-                    { role: "system", content: tutorInstructions(doc.locale) },
-                    { role: "user", content: docPrompt },
-                  ],
-                }),
-              }),
-            reqSignal,
-            131072,
-          )) as { choices?: Array<{ message?: { content?: string } }> };
-          const text = data.choices?.[0]?.message?.content?.trim();
+          const text = await callGroqChat(doc.locale, docPrompt, reqSignal);
           if (text) {
             groqBreaker.recordSuccess();
             return { answer: text.slice(0, 4000), citations: [0] };
@@ -369,28 +357,7 @@ export function createHybridTutorProvider(
         try {
           const reqSignal = doc.signal ? AbortSignal.any([doc.signal, AbortSignal.timeout(10_000)]) : AbortSignal.timeout(10_000);
           await options.beforeRemoteRequest?.(reqSignal);
-          const endpoint = assertAllowedRemoteAiUrl(
-            `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
-          ).toString();
-          const data = (await readProviderResponse(
-            () =>
-              fetchFn(endpoint, {
-                method: "POST",
-                redirect: "error",
-                signal: reqSignal,
-                headers: {
-                  "x-goog-api-key": geminiKey,
-                  "content-type": "application/json",
-                },
-                body: JSON.stringify({
-                  contents: [{ role: "user", parts: [{ text: `${tutorInstructions(doc.locale)}\n\n${docPrompt}` }] }],
-                  generationConfig: { maxOutputTokens: 350 },
-                }),
-              }),
-            reqSignal,
-            131072,
-          )) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-          const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          const text = await callGeminiGenerate(doc.locale, docPrompt, reqSignal, false);
           if (text) {
             geminiBreaker.recordSuccess();
             return { answer: text.slice(0, 4000), citations: [0] };

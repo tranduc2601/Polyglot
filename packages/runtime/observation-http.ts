@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { createObservationStore } from "./observation-store.js";
 import type { createObservationReviewStore } from "./observation-review.js";
-import { objectSchema, principalOf, requireRole } from "./http.js";
+import { UUID_SCHEMA, objectSchema, principalOf, requireRole } from "./http.js";
 import { AppError, type Principal } from "./security.js";
 import {
   budgetLimitsFromEnv,
@@ -23,7 +23,7 @@ export function registerObservationRoutes(
     | null
   >,
 ) {
-  const uuid = { type: "string", format: "uuid" };
+  const uuid = UUID_SCHEMA;
   const params = objectSchema({ id: uuid });
   const queuePath =
     prefix === "/v1/attempts"

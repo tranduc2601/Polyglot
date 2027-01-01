@@ -178,8 +178,18 @@ export async function registerVaultProgressRoutes(
               completed: true,
               accuracy: 0.9,
             });
-          } catch {
-            // Optional cross-feature hook: non-fatal if recommender schema not initialized
+          } catch (err) {
+            const code = (err as { code?: string })?.code ?? null;
+            if (code !== "42P01") {
+              console.warn(
+                JSON.stringify({
+                  level: "warn",
+                  event: "vault_recommender_outcome_failed",
+                  code,
+                  errorName: err instanceof Error ? err.name : "UnknownError",
+                }),
+              );
+            }
           }
         }
         return {

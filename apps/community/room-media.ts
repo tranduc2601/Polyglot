@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Database, SqlClient } from "../../packages/runtime/database.js";
-import { AppError, type Principal } from "../../packages/runtime/security.js";
+import { failAppError, type Principal } from "../../packages/runtime/security.js";
+import { UUID_RE } from "../../packages/runtime/http.js";
 import {
   MEDIA_LIMITS,
   validMediaSignal,
@@ -48,17 +49,12 @@ type Recording = {
   decision_allowed: boolean | null;
   start_base_revision: number | null;
 };
-const fail = (code: string, status = 409): never => {
-  throw new AppError(status, code, "Room media is unavailable.");
-};
+function rejectRoomMedia(code: string, status = 409): never {
+  return failAppError(status, code, "Room media is unavailable.");
+}
 function uuid(value: string) {
-  if (
-    typeof value !== "string" ||
-    !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
-      value,
-    )
-  )
-    return fail("INVALID_INPUT", 400);
+  if (typeof value !== "string" || !UUID_RE.test(value))
+    return rejectRoomMedia("INVALID_INPUT", 400);
   return value.toLowerCase();
 }
 function canonical(signal: MediaSignal): MediaSignal {
@@ -127,9 +123,9 @@ export async function createCommunityRoomMediaStore(db: Database) {
           [room, owner],
         )
       ).rows[0];
-      if (!match) return fail("ROOM_NOT_FOUND", 404);
-      if (match.state === "offered") return fail("MEDIA_ROOM_NOT_ACTIVE");
-      if (match.state !== "active") return fail("MEDIA_ROOM_CLOSED");
+      if (!match) return rejectRoomMedia("ROOM_NOT_FOUND", 404);
+      if (match.state === "offered") return rejectRoomMedia("MEDIA_ROOM_NOT_ACTIVE");
+      if (match.state !== "active") return rejectRoomMedia("MEDIA_ROOM_CLOSED");
       await tx.query(
         "INSERT INTO community_room_media(room_id) VALUES($1) ON CONFLICT DO NOTHING",
         [room],
@@ -143,7 +139,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
       const at = (
         await tx.query<{ at: Date }>("SELECT clock_timestamp() AS at")
       ).rows[0]!.at;
-      if (+match.deadline <= +at) return fail("MEDIA_ROOM_CLOSED");
+      if (+match.deadline <= +at) return rejectRoomMedia("MEDIA_ROOM_CLOSED");
       if (
         (
           await tx.query(
@@ -152,7 +148,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
           )
         ).rows.length
       )
-        return fail("COMMUNITY_RESTRICTED", 403);
+        return rejectRoomMedia("COMMUNITY_RESTRICTED", 403);
       if (
         (
           await tx.query(
@@ -161,7 +157,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
           )
         ).rows.length
       )
-        return fail("PARTNER_BLOCKED");
+        return rejectRoomMedia("PARTNER_BLOCKED");
       await tx.query(
         "DELETE FROM community_room_media_signals WHERE room_id=$1 AND sequence IN (SELECT sequence FROM community_room_media_signals WHERE room_id=$1 AND expires_at<=$2 ORDER BY sequence LIMIT 32)",
         [room, at],
@@ -189,11 +185,11 @@ export async function createCommunityRoomMediaStore(db: Database) {
       db.query<{ at: Date }>("SELECT clock_timestamp() AS at"),
     ]);
     const match = matchRow.rows[0];
-    if (!match) return fail("ROOM_NOT_FOUND", 404);
-    if (match.state === "offered") return fail("MEDIA_ROOM_NOT_ACTIVE");
-    if (match.state !== "active") return fail("MEDIA_ROOM_CLOSED");
+    if (!match) return rejectRoomMedia("ROOM_NOT_FOUND", 404);
+    if (match.state === "offered") return rejectRoomMedia("MEDIA_ROOM_NOT_ACTIVE");
+    if (match.state !== "active") return rejectRoomMedia("MEDIA_ROOM_CLOSED");
     const at = atRow.rows[0]!.at;
-    if (+match.deadline <= +at) return fail("MEDIA_ROOM_CLOSED");
+    if (+match.deadline <= +at) return rejectRoomMedia("MEDIA_ROOM_CLOSED");
     const [restricted, blocked] = await Promise.all([
       db.query(
         "SELECT 1 FROM restrictions WHERE user_id=ANY($1::uuid[]) AND until_at>$2 LIMIT 1",
@@ -204,8 +200,8 @@ export async function createCommunityRoomMediaStore(db: Database) {
         [match.user_a, match.user_b],
       ),
     ]);
-    if (restricted.rows.length) return fail("COMMUNITY_RESTRICTED", 403);
-    if (blocked.rows.length) return fail("PARTNER_BLOCKED");
+    if (restricted.rows.length) return rejectRoomMedia("COMMUNITY_RESTRICTED", 403);
+    if (blocked.rows.length) return rejectRoomMedia("PARTNER_BLOCKED");
     const control = controlRow.rows[0] ?? { consent_revision: 0, signal_sequence: 0 };
     return work(db, { match, control, at });
   }
@@ -231,7 +227,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
       row.session_epoch !== uuid(epoch) ||
       row.auth_session_id !== uuid(p.sessionId)
     )
-      return fail("MEDIA_SESSION_ENDED");
+      return rejectRoomMedia("MEDIA_SESSION_ENDED");
     return row;
   }
   const peerId = (context: Context, p: Principal) =>
@@ -303,7 +299,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
   }
   function revision(value: number) {
     if (!Number.isSafeInteger(value) || value < 1 || value >= 2147483647)
-      return fail("MEDIA_CONSENT_CHANGED");
+      return rejectRoomMedia("MEDIA_CONSENT_CHANGED");
   }
   async function recordingFor(
     tx: SqlClient,
@@ -314,7 +310,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
   ) {
     const own = await owned(tx, p, context, epoch);
     const row = await recordingRow(tx, context, requestId);
-    if (!row) return fail("MEDIA_RECORDING_NOT_FOUND", 404);
+    if (!row) return rejectRoomMedia("MEDIA_RECORDING_NOT_FOUND", 404);
     if (
       !row.participants.some(
         (peer) =>
@@ -322,7 +318,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
           peer.sessionEpoch === own.session_epoch,
       )
     )
-      return fail("MEDIA_CONSENT_ENDED");
+      return rejectRoomMedia("MEDIA_CONSENT_ENDED");
     return row;
   }
   async function view(
@@ -385,12 +381,12 @@ export async function createCommunityRoomMediaStore(db: Database) {
       const requestId = uuid(input.requestId);
       revision(input.expectedRevision);
       if (input.kind !== "audio" && input.kind !== "video")
-        return fail("INVALID_INPUT", 400);
+        return rejectRoomMedia("INVALID_INPUT", 400);
       return locked(p, roomId, async (tx, context) => {
         const own = await owned(tx, p, context, sessionEpoch),
           peer = await session(tx, context.match.id, peerId(context, p));
         if (!peer || !active(peer, context.at))
-          return fail("MEDIA_PEER_CHANGED");
+          return rejectRoomMedia("MEDIA_PEER_CHANGED");
         const participants = [
           {
             userId: own.user_id,
@@ -417,11 +413,11 @@ export async function createCommunityRoomMediaStore(db: Database) {
               ),
             )
           )
-            return fail("IDEMPOTENCY_CONFLICT");
+            return rejectRoomMedia("IDEMPOTENCY_CONFLICT");
           return recordingView(tx, context, prior);
         }
         if (input.expectedRevision !== context.control.consent_revision)
-          return fail("MEDIA_CONSENT_CHANGED");
+          return rejectRoomMedia("MEDIA_CONSENT_CHANGED");
         const latest = await recordingRow(tx, context);
         if (
           latest &&
@@ -429,7 +425,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
             (await recordingView(tx, context, latest)).state,
           )
         )
-          return fail("MEDIA_RECORDING_BUSY");
+          return rejectRoomMedia("MEDIA_RECORDING_BUSY");
         const count = Number(
           (
             await tx.query<{ count: string }>(
@@ -439,7 +435,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
           ).rows[0]!.count,
         );
         if (count >= MEDIA_LIMITS.recordingRequestsPerAccount)
-          return fail("MEDIA_RECORDING_LIMIT", 429);
+          return rejectRoomMedia("MEDIA_RECORDING_LIMIT", 429);
         await tx.query(
           "UPDATE community_room_recording_requests SET state='stopped' WHERE room_id=$1 AND state IN ('requested','approved','recording')",
           [context.match.id],
@@ -477,7 +473,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
     ) {
       uuid(input.requestId);
       revision(input.expectedRevision);
-      if (typeof input.allow !== "boolean") return fail("INVALID_INPUT", 400);
+      if (typeof input.allow !== "boolean") return rejectRoomMedia("INVALID_INPUT", 400);
       return locked(p, roomId, async (tx, context) => {
         const row = await recordingFor(
           tx,
@@ -487,26 +483,26 @@ export async function createCommunityRoomMediaStore(db: Database) {
           input.requestId,
         );
         if (row.requester_id === uuid(p.userId))
-          return fail("MEDIA_RECORDING_NOT_PEER", 403);
+          return rejectRoomMedia("MEDIA_RECORDING_NOT_PEER", 403);
         if (row.decision_base_revision !== null) {
           if (
             row.decision_base_revision !== input.expectedRevision ||
             row.decision_allowed !== input.allow
           )
-            return fail("IDEMPOTENCY_CONFLICT");
+            return rejectRoomMedia("IDEMPOTENCY_CONFLICT");
           return recordingView(tx, context, row);
         }
         if (
           (await recordingView(tx, context, row)).state === "stopped" ||
           row.state === "denied"
         )
-          return fail("MEDIA_CONSENT_ENDED");
+          return rejectRoomMedia("MEDIA_CONSENT_ENDED");
         if (
           row.state !== "requested" ||
           row.revision !== input.expectedRevision ||
           input.expectedRevision !== context.control.consent_revision
         )
-          return fail("MEDIA_CONSENT_CHANGED");
+          return rejectRoomMedia("MEDIA_CONSENT_CHANGED");
         const participants = row.participants.map((peer) => ({
           ...peer,
           allowed: peer.userId === uuid(p.userId) ? input.allow : peer.allowed,
@@ -546,11 +542,11 @@ export async function createCommunityRoomMediaStore(db: Database) {
           input.requestId,
         );
         if (row.requester_id !== uuid(p.userId))
-          return fail("MEDIA_RECORDING_NOT_REQUESTER", 403);
+          return rejectRoomMedia("MEDIA_RECORDING_NOT_REQUESTER", 403);
         const grant = await recordingView(tx, context, row);
         if (grant.state === "stopped" || grant.state === "denied")
-          return fail("MEDIA_CONSENT_ENDED");
-        if (grant.state === "requested") return fail("MEDIA_CONSENT_PENDING");
+          return rejectRoomMedia("MEDIA_CONSENT_ENDED");
+        if (grant.state === "requested") return rejectRoomMedia("MEDIA_CONSENT_PENDING");
         if (
           !recordingGrantIsCurrent(
             grant,
@@ -562,17 +558,17 @@ export async function createCommunityRoomMediaStore(db: Database) {
             ),
           )
         )
-          return fail("MEDIA_CONSENT_ENDED");
+          return rejectRoomMedia("MEDIA_CONSENT_ENDED");
         if (row.start_base_revision !== null) {
           if (row.start_base_revision !== input.expectedRevision)
-            return fail("IDEMPOTENCY_CONFLICT");
+            return rejectRoomMedia("IDEMPOTENCY_CONFLICT");
           return grant;
         }
         if (
           row.revision !== input.expectedRevision ||
           input.expectedRevision !== context.control.consent_revision
         )
-          return fail("MEDIA_CONSENT_CHANGED");
+          return rejectRoomMedia("MEDIA_CONSENT_CHANGED");
         const current = await advanceRevision(tx, context);
         const updated = (
           await tx.query<Recording>(
@@ -632,9 +628,9 @@ export async function createCommunityRoomMediaStore(db: Database) {
           ),
         );
         if (own?.session_epoch === epoch) {
-          if (!active(own, context.at)) return fail("MEDIA_SESSION_ENDED");
+          if (!active(own, context.at)) return rejectRoomMedia("MEDIA_SESSION_ENDED");
           if (own.auth_session_id !== uuid(p.sessionId))
-            return fail("MEDIA_WRITER_BUSY");
+            return rejectRoomMedia("MEDIA_WRITER_BUSY");
           const renewed = (
             await tx.query<Session>(
               "UPDATE community_room_media_sessions SET lease_until=$3 WHERE room_id=$1 AND user_id=$2 RETURNING *",
@@ -651,10 +647,10 @@ export async function createCommunityRoomMediaStore(db: Database) {
             )
           ).rows.length
         )
-          return fail("MEDIA_SESSION_ENDED");
-        if (active(own, context.at)) return fail("MEDIA_WRITER_BUSY");
+          return rejectRoomMedia("MEDIA_SESSION_ENDED");
+        if (active(own, context.at)) return rejectRoomMedia("MEDIA_WRITER_BUSY");
         if (own && own.epochs_used >= 16)
-          return fail("MEDIA_SESSION_LIMIT", 429);
+          return rejectRoomMedia("MEDIA_SESSION_LIMIT", 429);
         await tx.query(
           "INSERT INTO community_room_media_epochs(room_id,user_id,session_epoch,created_at) VALUES($1,$2,$3,$4)",
           [context.match.id, p.userId, epoch, context.at],
@@ -684,7 +680,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
           own.session_epoch !== epoch ||
           own.auth_session_id !== uuid(p.sessionId)
         )
-          return fail("MEDIA_SESSION_ENDED");
+          return rejectRoomMedia("MEDIA_SESSION_ENDED");
         if (!own.closed) {
           await tx.query(
             "UPDATE community_room_media_sessions SET closed=true,lease_until=LEAST(lease_until,$3) WHERE room_id=$1 AND user_id=$2",
@@ -701,7 +697,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
       sessionEpoch: string,
       input: unknown,
     ) {
-      if (!validMediaSignal(input)) return fail("INVALID_INPUT", 400);
+      if (!validMediaSignal(input)) return rejectRoomMedia("INVALID_INPUT", 400);
       const signal = canonical(input);
       const digest = createHash("sha256")
         .update(JSON.stringify([uuid(sessionEpoch), signal]))
@@ -715,7 +711,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
           !active(peer, context.at) ||
           peer.session_epoch !== signal.toSessionEpoch
         )
-          return fail("MEDIA_PEER_CHANGED");
+          return rejectRoomMedia("MEDIA_PEER_CHANGED");
         const prior = (
           await tx.query<Receipt>(
             "SELECT payload_hash,sequence,received_at,expires_at FROM community_room_media_signal_receipts WHERE room_id=$1 AND sender_id=$2 AND sender_epoch=$3 AND request_id=$4",
@@ -724,7 +720,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
         ).rows[0];
         if (prior) {
           if (prior.payload_hash !== digest)
-            return fail("IDEMPOTENCY_CONFLICT");
+            return rejectRoomMedia("IDEMPOTENCY_CONFLICT");
           return receiptView(prior);
         }
         if (
@@ -732,7 +728,7 @@ export async function createCommunityRoomMediaStore(db: Database) {
           (signal.kind !== "candidate" &&
             own.description_count >= MEDIA_LIMITS.descriptionsPerEpoch)
         )
-          return fail("MEDIA_SIGNAL_LIMIT", 429);
+          return rejectRoomMedia("MEDIA_SIGNAL_LIMIT", 429);
         const sequence = (
           await tx.query<{ signal_sequence: number }>(
             "UPDATE community_room_media SET signal_sequence=signal_sequence+1 WHERE room_id=$1 RETURNING signal_sequence",
@@ -791,11 +787,11 @@ export async function createCommunityRoomMediaStore(db: Database) {
       after: number,
     ) {
       if (!Number.isSafeInteger(after) || after < 0 || after > 1000000)
-        return fail("INVALID_INPUT", 400);
+        return rejectRoomMedia("INVALID_INPUT", 400);
       return readOnlyContext(p, roomId, async (client, context) => {
         const own = await owned(client, p, context, sessionEpoch);
         if (after > context.control.signal_sequence)
-          return fail("INVALID_INPUT", 400);
+          return rejectRoomMedia("INVALID_INPUT", 400);
         const peer = await session(client, context.match.id, peerId(context, p));
         const rows =
           peer && active(peer, context.at)

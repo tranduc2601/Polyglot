@@ -70,15 +70,43 @@ export async function addFourSkillPlacement(
         durationSeconds: measured.seconds,
       };
     };
+    const logPlacementMediaSkip = (stage: string, err: unknown) => {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      const message = err instanceof Error ? err.message : "";
+      if (code === "ENOENT" || message === "Missing model") return;
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          event: "placement_media_unavailable",
+          stage,
+          code: code ?? null,
+          errorName: err instanceof Error ? err.name : "UnknownError",
+        }),
+      );
+    };
     try {
       audio = await verify(model);
-    } catch {}
+    } catch (err) {
+      logPlacementMediaSkip("listening", err);
+    }
     try {
       speakingAudio = await verify(speakingModel);
-    } catch {}
+    } catch (err) {
+      logPlacementMediaSkip("speaking", err);
+    }
     manifestSha256 = loaded.sha256;
-  } catch {
-    /* Missing model media is unassessed; it never becomes a fabricated listening score. */
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    if (code !== "ENOENT") {
+      console.warn(
+        JSON.stringify({
+          level: "warn",
+          event: "placement_manifest_unavailable",
+          code: code ?? null,
+          errorName: err instanceof Error ? err.name : "UnknownError",
+        }),
+      );
+    }
   }
   const passageId = `placement-listening-${language}`;
   const listening: ContentQuestion[] = !audio

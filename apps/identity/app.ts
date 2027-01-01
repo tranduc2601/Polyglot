@@ -12,8 +12,8 @@ import {
 import {
   AppError,
   constantTimeEqual,
-  extractVerifiedSessionProof,
   hashToken,
+  matchesVerifiedSessionProof,
   signSessionProof,
 } from "../../packages/runtime/security.js";
 import {
@@ -146,23 +146,10 @@ export async function createIdentityApp({
   authorizeRequests(app, internalSecrets as unknown as string, async (p, _requestId, authorizationHeader, request) => {
     const routePath = request?.routeOptions?.url ?? (request?.url ?? "").split("?")[0] ?? "";
     const requireLiveVerification = SENSITIVE_IDENTITY_ROUTE_RE.test(routePath);
-    if (!requireLiveVerification && typeof authorizationHeader === "string" && authorizationHeader.startsWith("Bearer ")) {
+    if (!requireLiveVerification) {
       const nowMs = Date.now();
-      const verified = extractVerifiedSessionProof(
-        authorizationHeader.slice(7),
-        internalSecrets,
-        Math.floor(nowMs / 1000),
-        nowMs,
-      );
-      if (
-        verified &&
-        verified.principal.userId === p.userId &&
-        verified.principal.sessionId === p.sessionId &&
-        verified.principal.role === p.role &&
-        verified.principal.ianaTimezone === p.ianaTimezone &&
-        verified.principal.timezoneRevision === p.timezoneRevision &&
-        verified.principal.communityEligible === p.communityEligible
-      ) {
+      const verified = matchesVerifiedSessionProof(authorizationHeader, p, internalSecrets, nowMs);
+      if (verified) {
         if (consumedIdentityProofs.size >= 512) pruneIdentityProofs(nowMs);
         if (
           !consumedIdentityProofs.has(verified.proof.jti) &&

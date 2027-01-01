@@ -228,7 +228,18 @@ export function createVaultStore({
               }
             }
           }
-        } catch {
+        } catch (err) {
+          const code = (err as NodeJS.ErrnoException)?.code ?? null;
+          if (code !== "ENOENT") {
+            console.warn(
+              JSON.stringify({
+                level: "warn",
+                event: "vault_cache_read_failed",
+                errorName: err instanceof Error ? err.name : "UnknownError",
+                code,
+              }),
+            );
+          }
         }
       }
 
@@ -347,7 +358,15 @@ export function createVaultStore({
         try {
           await writeFile(tmpPath, JSON.stringify(envelope), "utf8");
           await rename(tmpPath, cachePath);
-        } catch {
+        } catch (err) {
+          console.warn(
+            JSON.stringify({
+              level: "warn",
+              event: "vault_cache_write_failed",
+              errorName: err instanceof Error ? err.name : "UnknownError",
+              code: (err as NodeJS.ErrnoException)?.code ?? null,
+            }),
+          );
         }
       }
 

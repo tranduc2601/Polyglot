@@ -7,11 +7,16 @@ import {
 import { ianaTimezone } from "../../packages/runtime/iana-timezone.js";
 import { advisoryLock, type Database, type SqlClient } from "../../packages/runtime/database.js";
 import {
-  AppError,
+  failAppError,
   signAssertion,
   type Principal,
 } from "../../packages/runtime/security.js";
-import { objectSchema, principalOf } from "../../packages/runtime/http.js";
+import {
+  UUID_RE,
+  UUID_SCHEMA,
+  objectSchema,
+  principalOf,
+} from "../../packages/runtime/http.js";
 import {
   DEFAULT_MEDIA_PREFERENCES,
   MEDIA_LIMITS,
@@ -29,10 +34,10 @@ export interface CommunityMediaOptions {
   timezoneFor?: (principal: Principal) => Promise<string>;
   ice?: MediaIceOptions;
 }
-const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-const fail = (code: string, status = 409): never => {
-  throw new AppError(status, code, "Media preferences unavailable.");
-};
+const uuid = UUID_RE;
+function rejectMedia(code: string, status = 409): never {
+  return failAppError(status, code, "Media preferences unavailable.");
+}
 type PreferenceRow = { preferences: MediaPreferences; revision: number };
 type Day = {
   day: string;
@@ -83,10 +88,10 @@ export async function createCommunityMediaStore(
     const timezone = await options.timezoneFor(p);
     try {
       if (typeof timezone !== "string" || timezone.length > 80)
-        return fail("MEDIA_TIMEZONE_UNAVAILABLE", 503);
+        return rejectMedia("MEDIA_TIMEZONE_UNAVAILABLE", 503);
       new Intl.DateTimeFormat("en", { timeZone: timezone });
     } catch {
-      return fail("MEDIA_TIMEZONE_UNAVAILABLE", 503);
+      return rejectMedia("MEDIA_TIMEZONE_UNAVAILABLE", 503);
     }
     return timezone;
   }
@@ -131,7 +136,7 @@ export async function createCommunityMediaStore(
   return {
     room,
     async preferences(p: Principal, deviceId: string) {
-      if (!uuid.test(deviceId)) return fail("INVALID_INPUT", 400);
+      if (!uuid.test(deviceId)) return rejectMedia("INVALID_INPUT", 400);
       const timezone = await zone(p);
       return db.transaction(async (tx) => {
         const day = await dayAt(tx, timezone);
@@ -156,7 +161,7 @@ export async function createCommunityMediaStore(
         input.expectedRevision >= 2147483647 ||
         !validMediaPreferences(input.preferences)
       )
-        return fail("INVALID_INPUT", 400);
+        return rejectMedia("INVALID_INPUT", 400);
       const choices = input.preferences;
       const digest = createHash("sha256")
         .update(
@@ -183,12 +188,12 @@ export async function createCommunityMediaStore(
         ).rows[0];
         if (receipt) {
           if (receipt.payload_hash !== digest)
-            return fail("IDEMPOTENCY_CONFLICT");
+            return rejectMedia("IDEMPOTENCY_CONFLICT");
           return receipt.response;
         }
         const current = await preference(tx, p);
         if (current.revision !== input.expectedRevision)
-          return fail("MEDIA_PREFERENCES_CHANGED");
+          return rejectMedia("MEDIA_PREFERENCES_CHANGED");
         const withdrawingCamera = (current.preferences.sendCamera && !choices.sendCamera) ||
           (current.preferences.receiveCamera && !choices.receiveCamera);
         if (withdrawingCamera) {
@@ -204,7 +209,7 @@ export async function createCommunityMediaStore(
             )
           ).rows[0]!.count,
         );
-        if (count >= 128 && !withdrawingCamera) return fail("MEDIA_PREFERENCE_LIMIT", 429);
+        if (count >= 128 && !withdrawingCamera) return rejectMedia("MEDIA_PREFERENCE_LIMIT", 429);
         const saved = (
           await tx.query<PreferenceRow>(
             `INSERT INTO community_media_preferences(user_id,preferences,revision) VALUES($1,$2,1)
@@ -231,7 +236,7 @@ export async function createCommunityMediaStore(
         !uuid.test(input.deviceId) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(input.expectedDay)
       )
-        return fail("INVALID_INPUT", 400);
+        return rejectMedia("INVALID_INPUT", 400);
       const timezone = await zone(p);
       return db.transaction(async (tx) => {
         await accountLock(tx, p);
@@ -240,7 +245,7 @@ export async function createCommunityMediaStore(
           input.expectedDay !== day.day ||
           input.expectedTimezone !== timezone
         )
-          return fail("MEDIA_DAY_CHANGED");
+          return rejectMedia("MEDIA_DAY_CHANGED");
         await tx.query(
           "DELETE FROM community_media_warning_ack WHERE user_id=$1 AND expires_at<=$2",
           [p.userId, day.serverTime],
@@ -260,7 +265,7 @@ export async function createCommunityMediaStore(
           ).rows[0]!.count,
         );
         if (!prior && count >= MEDIA_LIMITS.devicesPerDay)
-          return fail("MEDIA_DEVICE_LIMIT", 429);
+          return rejectMedia("MEDIA_DEVICE_LIMIT", 429);
         await tx.query(
           `INSERT INTO community_media_warning_ack(user_id,device_id,day,timezone,expires_at) VALUES($1,$2,$3,$4,$5)
           ON CONFLICT(user_id,device_id) DO UPDATE SET day=EXCLUDED.day,timezone=EXCLUDED.timezone,expires_at=EXCLUDED.expires_at`,
@@ -281,7 +286,7 @@ export function identityMediaTimezone(
       try {
         return ianaTimezone(p.ianaTimezone);
       } catch {
-        return fail("AUTHORITY_UNAVAILABLE", 503);
+        return rejectMedia("AUTHORITY_UNAVAILABLE", 503);
       }
     }
     try {
@@ -290,7 +295,7 @@ export function identityMediaTimezone(
         signal: AbortSignal.timeout(1000),
         headers: { authorization: `Bearer ${signAssertion(p, secret)}` },
       });
-      if (!response.ok) return fail("AUTHORITY_UNAVAILABLE", 503);
+      if (!response.ok) return rejectMedia("AUTHORITY_UNAVAILABLE", 503);
       const payload = (await response.json()) as {
         data?: { id?: string; timezone?: string };
       };
@@ -298,10 +303,10 @@ export function identityMediaTimezone(
         payload.data?.id !== p.userId ||
         typeof payload.data.timezone !== "string"
       )
-        return fail("AUTHORITY_UNAVAILABLE", 503);
+        return rejectMedia("AUTHORITY_UNAVAILABLE", 503);
       return payload.data.timezone;
     } catch {
-      return fail("AUTHORITY_UNAVAILABLE", 503);
+      return rejectMedia("AUTHORITY_UNAVAILABLE", 503);
     }
   };
 }
@@ -315,9 +320,9 @@ export function registerCommunityMediaRoutes(
   ice?: MediaIceOptions,
 ) {
   const issueIce = createMediaIceIssuer(ice);
-  const uuidSchema = { type: "string", format: "uuid" };
+  const uuidSchema = UUID_SCHEMA;
   const available = async () =>
-    (await resolveStore()) ?? fail("MEDIA_UNAVAILABLE", 503);
+    (await resolveStore()) ?? rejectMedia("MEDIA_UNAVAILABLE", 503);
   const budget = createOperationBudget(
     "MEDIA_BUSY",
     budgetLimitsFromEnv("MEDIA"),
@@ -376,7 +381,7 @@ export function registerCommunityMediaRoutes(
           !validMediaPreferences(request.body?.preferences) ||
           !Number.isInteger(request.body?.expectedRevision)
         )
-          return fail("INVALID_INPUT", 400);
+          return rejectMedia("INVALID_INPUT", 400);
       },
       schema: {
         body: objectSchema({
@@ -436,7 +441,7 @@ export function registerCommunityMediaRoutes(
     body?: { expectedRevision?: unknown };
   }) => {
     if (!Number.isInteger(request.body?.expectedRevision))
-      return fail("INVALID_INPUT", 400);
+      return rejectMedia("INVALID_INPUT", 400);
   };
   type RecordingCommand = {
     sessionEpoch: string;
@@ -481,7 +486,7 @@ export function registerCommunityMediaRoutes(
       preValidation: async (request) => {
         await checkRevision(request);
         if (typeof request.body?.allow !== "boolean")
-          return fail("INVALID_INPUT", 400);
+          return rejectMedia("INVALID_INPUT", 400);
       },
       schema: {
         params,
@@ -613,7 +618,7 @@ export function registerCommunityMediaRoutes(
       bodyLimit: 128 * 1024,
       preValidation: async (request) => {
         if (!validMediaSignal(request.body?.signal))
-          return fail("INVALID_INPUT", 400);
+          return rejectMedia("INVALID_INPUT", 400);
       },
       schema: {
         params,
