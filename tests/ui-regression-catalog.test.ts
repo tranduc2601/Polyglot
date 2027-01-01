@@ -437,7 +437,7 @@ test("REG-17: 3A glowing beacons replace legacy 3D flags and 5A focuses country 
   assert.ok(spatialSrc.includes('data-testid="earth-beacon-tooltip"'), "SpatialWorld must render glass micro-label for hovered/focused beacon");
 });
 
-test("REG-18: 4A relocates spatial-course-toggle-pill cleanly above bottom SpatialDock", () => {
+test("REG-18: 4A and VID-26 place spatial-course-toggle-pill inline to the right of bottom SpatialDock in a centered row", () => {
   const spatialSrc = fs.readFileSync(path.join(WEB_SRC, "spatial-world.tsx"), "utf8");
   const cinematicCss = fs.readFileSync(path.join(WEB_SRC, "cinematic.css"), "utf8");
 
@@ -445,11 +445,16 @@ test("REG-18: 4A relocates spatial-course-toggle-pill cleanly above bottom Spati
     spatialSrc.includes("useState(false)"),
     "SpatialWorld must start with course capsule collapsed so bottom status pill and beacons are cleanly visible",
   );
+  assert.ok(
+    spatialSrc.includes('data-testid="spatial-bottom-inline-row"'),
+    "SpatialWorld must wrap SpatialDock and course trigger pill in spatial-bottom-inline-row",
+  );
   const pillIdx = cinematicCss.indexOf('html[data-presentation-mode="cinematic"] .spatial-course-toggle-pill {');
   assert.ok(pillIdx !== -1);
   const pillBlock = cinematicCss.slice(pillIdx, cinematicCss.indexOf("}", pillIdx) + 1);
   assert.ok(pillBlock.includes("top: auto !important;"), "spatial-course-toggle-pill must not float below topbar");
-  assert.ok(pillBlock.includes("bottom:"), "spatial-course-toggle-pill must anchor cleanly above bottom SpatialDock");
+  assert.ok(pillBlock.includes("bottom: auto !important;"), "spatial-course-toggle-pill must sit inline in the bottom row");
+  assert.ok(pillBlock.includes("height: 54px !important;"), "spatial-course-toggle-pill must match SpatialDock height");
 });
 
 test("REG-19: 3D Library hero header is borderless and transparent in Light and Dark matching 2D Basic", () => {

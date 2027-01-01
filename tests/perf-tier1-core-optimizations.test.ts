@@ -115,8 +115,13 @@ test("PERF-1A-05: main#main-content keeps 100dvh min-height, DirectActionDeck st
   );
   assert.match(
     cinematicCss,
-    /html\[data-presentation-mode="cinematic"\]\s+\.spatial-course-toggle-pill\s*\{[^}]*bottom:\s*calc\(116px\s*\+\s*env\(safe-area-inset-bottom\)\)\s*!important;/,
-    "spatial-course-toggle-pill must clear bottom dock to pass Lighthouse target-size A11y audit",
+    /html\[data-presentation-mode="cinematic"\]\s+\.spatial-bottom-inline-row\s*\{[^}]*bottom:\s*calc\(20px\s*\+\s*env\(safe-area-inset-bottom\)\)\s*!important;/,
+    "spatial-bottom-inline-row must anchor inline SpatialDock and course toggle pill cleanly at bottom",
+  );
+  assert.match(
+    cinematicCss,
+    /html\[data-presentation-mode="cinematic"\]\s+\.spatial-course-toggle-pill\s*\{[^}]*min-height:\s*54px\s*!important;/,
+    "spatial-course-toggle-pill must keep >= 44px touch target matching SpatialDock height",
   );
 
   const deckIdx = dashboardSrc.indexOf("<DirectActionDeck state={state} catalog={catalog} />");
