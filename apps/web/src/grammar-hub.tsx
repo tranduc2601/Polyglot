@@ -147,60 +147,62 @@ export function GrammarHubView({
             className="focus-toolbar-bar grammar-hub-toolbar"
             data-testid="grammar-hub-toolbar"
           >
-            <div className="grammar-lang-switcher" role="group" aria-label={locale === "vi" ? "Ngôn ngữ ngữ pháp" : locale === "zh" ? "语法语言" : "Grammar language"}>
-              <button
-                type="button"
-                className={`mini-pill ${langFilter === "all" ? "active" : ""}`}
-                data-testid="grammar-lang-all"
-                aria-pressed={langFilter === "all"}
-                onClick={() => {
-                  setLangFilter("all");
-                  setLevelFilter("all");
-                }}
-              >
-                {locale === "vi" ? "Tất cả" : locale === "zh" ? "全部" : "All"}
-              </button>
-              <button
-                type="button"
-                className={`mini-pill ${langFilter === "en" ? "active" : ""}`}
-                data-testid="grammar-lang-en"
-                aria-pressed={langFilter === "en"}
-                onClick={() => {
-                  setLangFilter("en");
-                  setLevelFilter("all");
-                }}
-              >
-                English
-              </button>
-              <button
-                type="button"
-                className={`mini-pill ${langFilter === "zh" ? "active" : ""}`}
-                data-testid="grammar-lang-zh"
-                aria-pressed={langFilter === "zh"}
-                onClick={() => {
-                  setLangFilter("zh");
-                  setLevelFilter("all");
-                }}
-              >
-                中文
-              </button>
-            </div>
+            <div className="grammar-toolbar-top-row">
+              <div className="grammar-lang-switcher" role="group" aria-label={locale === "vi" ? "Ngôn ngữ ngữ pháp" : locale === "zh" ? "语法语言" : "Grammar language"}>
+                <button
+                  type="button"
+                  className={`mini-pill ${langFilter === "all" ? "active" : ""}`}
+                  data-testid="grammar-lang-all"
+                  aria-pressed={langFilter === "all"}
+                  onClick={() => {
+                    setLangFilter("all");
+                    setLevelFilter("all");
+                  }}
+                >
+                  {locale === "vi" ? "Tất cả" : locale === "zh" ? "全部" : "All"}
+                </button>
+                <button
+                  type="button"
+                  className={`mini-pill ${langFilter === "en" ? "active" : ""}`}
+                  data-testid="grammar-lang-en"
+                  aria-pressed={langFilter === "en"}
+                  onClick={() => {
+                    setLangFilter("en");
+                    setLevelFilter("all");
+                  }}
+                >
+                  English
+                </button>
+                <button
+                  type="button"
+                  className={`mini-pill ${langFilter === "zh" ? "active" : ""}`}
+                  data-testid="grammar-lang-zh"
+                  aria-pressed={langFilter === "zh"}
+                  onClick={() => {
+                    setLangFilter("zh");
+                    setLevelFilter("all");
+                  }}
+                >
+                  中文
+                </button>
+              </div>
 
-            <div className="grammar-search-box">
-              <label htmlFor={searchId} className="visually-hidden">
-                {searchPlaceholder}
-              </label>
-              <AppIcon name="search" size={16} />
-              <input
-                id={searchId}
-                name="grammarSearch"
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={searchPlaceholder}
-                aria-label={searchPlaceholder}
-                data-testid="grammar-hub-search"
-              />
+              <div className="grammar-search-box">
+                <label htmlFor={searchId} className="visually-hidden">
+                  {searchPlaceholder}
+                </label>
+                <AppIcon name="search" size={16} />
+                <input
+                  id={searchId}
+                  name="grammarSearch"
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={searchPlaceholder}
+                  aria-label={searchPlaceholder}
+                  data-testid="grammar-hub-search"
+                />
+              </div>
             </div>
 
             <div className="grammar-level-pills" role="group" aria-label={locale === "vi" ? "Lọc cấp độ" : locale === "zh" ? "按等级筛选" : "Filter by level"}>

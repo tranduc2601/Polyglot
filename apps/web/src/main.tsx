@@ -356,7 +356,15 @@ function DeferredPublicAssistant({ locale }: { locale: Locale }) {
 function DeferredEffects() {
   const [mountTrail, setMountTrail] = useState(false);
   const [mountSunbeam, setMountSunbeam] = useState(false);
+  const [adminFlat, setAdminFlat] = useState(
+    () => typeof document !== "undefined" && document.documentElement.dataset.adminFlat === "true",
+  );
   useEffect(() => {
+    const syncAdminFlat = () => {
+      setAdminFlat(document.documentElement.dataset.adminFlat === "true");
+    };
+    window.addEventListener("polyglot:admin-flat", syncAdminFlat);
+    window.addEventListener("hashchange", syncAdminFlat);
     const finePointer =
       typeof window !== "undefined" &&
       typeof window.matchMedia === "function" &&
@@ -374,11 +382,14 @@ function DeferredEffects() {
     }, 1200);
     return () => {
       window.clearTimeout(timer);
+      window.removeEventListener("polyglot:admin-flat", syncAdminFlat);
+      window.removeEventListener("hashchange", syncAdminFlat);
       if (finePointer) {
         window.removeEventListener("pointermove", onPointer);
       }
     };
   }, []);
+  if (adminFlat) return null;
   return (
     <Suspense fallback={null}>
       {mountSunbeam ? <LightSunbeamOverlay /> : null}
@@ -1232,9 +1243,25 @@ function App() {
     return initSmoothScroll();
   }, [booting, presentationMode, user?.id, page, examMode, studyFocus]);
   useLayoutEffect(() => {
+    if (typeof document === "undefined") return;
+    if (page === "admin") {
+      document.documentElement.dataset.adminFlat = "true";
+    } else {
+      delete document.documentElement.dataset.adminFlat;
+    }
+    window.dispatchEvent(new Event("polyglot:admin-flat"));
+  }, [page]);
+  useEffect(() => {
+    if (!recoveryNotice || recoveryNotice.type !== "info") return;
+    const timer = window.setTimeout(() => {
+      setRecoveryNotice((current) => (current === recoveryNotice ? null : current));
+    }, 4500);
+    return () => window.clearTimeout(timer);
+  }, [recoveryNotice]);
+  useLayoutEffect(() => {
     if (booting) return;
     paintPresentationMode(presentationMode);
-    if (presentationMode === "cinematic") {
+    if (presentationMode === "cinematic" && page !== "admin") {
       let cancelled = false;
       let cleanup = () => {};
       const interactive =
@@ -1582,71 +1609,28 @@ function App() {
     const prefersDark =
       typeof matchMedia === "function" &&
       matchMedia("(prefers-color-scheme: dark)").matches;
-    const prevResolved = resolveTheme(previous, prefersDark);
-    const nextResolved = resolveTheme(next, prefersDark);
-    const commitTheme = () => {
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      root.dataset.themeSwitching = "true";
+      root.removeAttribute("data-theme-transition");
+      paintTheme(next, prefersDark);
+      rememberTheme(userId, next);
+      try {
+        flushSync(() => {
+          setThemeMode(next);
+        });
+      } catch {
+        setThemeMode(next);
+      }
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          delete root.dataset.themeSwitching;
+        }),
+      );
+    } else {
       paintTheme(next, prefersDark);
       rememberTheme(userId, next);
       setThemeMode(next);
-    };
-    let usedViewTransition = false;
-    if (
-      prevResolved !== nextResolved &&
-      typeof document !== "undefined" &&
-      !document.hidden &&
-      "startViewTransition" in document
-    ) {
-      const doc = document as Document & {
-        startViewTransition?: (cb: () => void) => {
-          updateCallbackDone?: Promise<void>;
-          ready?: Promise<void>;
-          finished?: Promise<void>;
-        };
-      };
-      if (typeof doc.startViewTransition === "function") {
-        const root = document.documentElement;
-        const direction = nextResolved === "light" ? "to-light" : "to-dark";
-        const cleanup = () => {
-          root.removeAttribute("data-theme-transition");
-          delete root.dataset.themeSwitching;
-        };
-        try {
-          root.dataset.themeSwitching = "true";
-          root.setAttribute("data-theme-transition", direction);
-          const transition = doc.startViewTransition(() => {
-            paintTheme(next, prefersDark);
-            rememberTheme(userId, next);
-            try {
-              flushSync(() => {
-                setThemeMode(next);
-              });
-            } catch {
-              setThemeMode(next);
-            }
-          });
-          usedViewTransition = true;
-          void transition?.updateCallbackDone?.catch(() => {});
-          void transition?.ready?.catch(() => {});
-          if (transition?.finished && typeof transition.finished.finally === "function") {
-            void transition.finished.catch(() => {}).finally(cleanup);
-          } else {
-            cleanup();
-          }
-        } catch {
-          cleanup();
-        }
-      }
-    }
-    if (!usedViewTransition) {
-      if (typeof document !== "undefined") {
-        document.documentElement.dataset.themeSwitching = "true";
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            delete document.documentElement.dataset.themeSwitching;
-          }),
-        );
-      }
-      commitTheme();
     }
     if (userId) {
       try {
@@ -1717,6 +1701,7 @@ function App() {
       }
       setRecoveryNotice(null);
     } else if (next === "basic") {
+      void import("./floating-dock.js").catch(() => {});
       const url = new URL(location.href);
       url.searchParams.set("view", "basic");
       history.replaceState(null, "", url);
@@ -1899,7 +1884,32 @@ function App() {
       void import("./study.js");
       void import("./daily-study-plan.js");
     }, 250);
-    return () => clearTimeout(id);
+    const prefetchCoreRoutes = () => {
+      void import("./floating-dock.js").catch(() => {});
+      void import("./workspace-routes.js").catch(() => {});
+      void import("./grammar-hub.js").catch(() => {});
+      void import("./library.js").catch(() => {});
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (handle: number) => void;
+    };
+    let idleHandle: number | null = null;
+    let fallbackTimer: number | null = null;
+    if (typeof win.requestIdleCallback === "function") {
+      idleHandle = win.requestIdleCallback(prefetchCoreRoutes, { timeout: 2200 });
+    } else {
+      fallbackTimer = window.setTimeout(prefetchCoreRoutes, 1200);
+    }
+    return () => {
+      clearTimeout(id);
+      if (idleHandle !== null && typeof win.cancelIdleCallback === "function") {
+        win.cancelIdleCallback(idleHandle);
+      }
+      if (fallbackTimer !== null) {
+        window.clearTimeout(fallbackTimer);
+      }
+    };
   }, [booting, user?.id, page, isGuestShellActive, presentationMode]);
 
   const handleSkipToMain = useCallback(
@@ -2010,7 +2020,7 @@ function App() {
       : "login"
     : "";
   const persistentEarthNode =
-    presentationMode === "cinematic" ? (
+    presentationMode === "cinematic" && page !== "admin" ? (
       isCanonicalAuthView ? (
         <CinematicScene
           key="persistent-cinematic-earth"

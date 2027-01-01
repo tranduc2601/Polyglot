@@ -588,7 +588,7 @@ export function SpatialWorld({
         );
       })()}
 
-      {osReducedMotion && motionPref === "auto" && (
+      {(motionPref === "off" || motionPref === "reduced") && (
         <button
           type="button"
           className="spatial-motion-resume-pill"

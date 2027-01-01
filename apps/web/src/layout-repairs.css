@@ -39,21 +39,23 @@ html, body {
 .app-shell .workspace > .presentation-recovery-notice.notice-info,
 .app-shell .workspace > .presentation-recovery-notice.notice-warning {
   position: fixed !important;
-  top: auto !important;
-  bottom: calc(96px + env(safe-area-inset-bottom)) !important;
-  left: 50% !important;
-  right: auto !important;
-  transform: translateX(-50%) !important;
-  z-index: 160;
-  width: min(560px, calc(100vw - 32px)) !important;
-  max-width: calc(100vw - 32px) !important;
+  top: 76px !important;
+  bottom: auto !important;
+  left: auto !important;
+  right: 16px !important;
+  transform: none !important;
+  z-index: 340 !important;
+  width: auto !important;
+  max-width: min(360px, calc(100vw - 24px)) !important;
   margin: 0 !important;
+  padding: 10px 14px !important;
+  border-radius: 14px !important;
   box-sizing: border-box !important;
   overflow-wrap: anywhere;
   word-break: break-word;
   white-space: normal;
   animation: none !important;
-  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.28);
+  box-shadow: 0 12px 32px rgba(2, 6, 23, 0.24);
 }
 
 @media (max-width: 640px) {
@@ -62,7 +64,7 @@ html, body {
   .app-shell .workspace > .presentation-recovery-notice.notice-warning {
     position: fixed !important;
     top: auto !important;
-    bottom: calc(126px + env(safe-area-inset-bottom)) !important;
+    bottom: calc(128px + env(safe-area-inset-bottom)) !important;
     left: 12px !important;
     right: 12px !important;
     transform: none !important;
@@ -3349,7 +3351,7 @@ details[open] .toggle-chevron {
   border-right-color: transparent !important;
 }
 
-.app-shell[data-sidebar="closed"] .workspace {
+html:not([data-presentation-mode="basic"]) .app-shell[data-sidebar="closed"] .workspace {
   margin-left: 0 !important;
   width: 100% !important;
   max-width: 100% !important;

@@ -1805,7 +1805,7 @@ function AccountStudyPlan({
       )}
       {state.data && !state.loading && !state.error && (
         <>
-          <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
+          <p className="srs-date-pill" data-testid="srs-date-pill">
             <time dateTime={state.data.day}>{state.data.day}</time> ·{" "}
             {state.data.timezone}
           </p>
@@ -1975,24 +1975,20 @@ function AccountStudyPlan({
       )}
     </section>
   );
-  return (
-    <>
-      {isRoute && (
-        <PageHeader
-          title={locale === "vi" ? "Ôn tập SRS & Kế hoạch ngày" : locale === "zh" ? "SRS 间隔复习与学习计划" : "SRS Review & Daily Study Plan"}
-          description={c.intro}
-        />
-      )}
-      {isRoute ? (
-        content
-      ) : (
-        <details className="home-secondary-details" data-testid="home-daily-plan-details">
-          <summary className="home-details-summary">
-            <span>{c.title}</span>
-          </summary>
-          <div className="home-secondary-details-body">{content}</div>
-        </details>
-      )}
-    </>
+  return isRoute ? (
+    <div className="srs-route-shell" data-testid="srs-route-shell">
+      <PageHeader
+        title={locale === "vi" ? "Ôn tập SRS & Kế hoạch ngày" : locale === "zh" ? "SRS 间隔复习与学习计划" : "SRS Review & Daily Study Plan"}
+        description={c.intro}
+      />
+      {content}
+    </div>
+  ) : (
+    <details className="home-secondary-details" data-testid="home-daily-plan-details">
+      <summary className="home-details-summary">
+        <span>{c.title}</span>
+      </summary>
+      <div className="home-secondary-details-body">{content}</div>
+    </details>
   );
 }

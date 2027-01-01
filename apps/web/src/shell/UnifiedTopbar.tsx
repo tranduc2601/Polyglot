@@ -40,6 +40,8 @@ export interface ShellIconSelectProps {
   title: string;
   icon: React.ReactNode;
   dataLang?: string;
+  dataPickerRole?: "study-language" | "ui-language";
+  badgeText?: string;
   children: React.ReactNode;
 }
 
@@ -48,16 +50,20 @@ export function ShellIconSelect({
   title,
   icon,
   dataLang,
+  dataPickerRole,
+  badgeText,
   children,
 }: ShellIconSelectProps) {
   return (
     <label
       className={`${className} picker-control icon-select-control`}
       data-lang={dataLang}
+      data-picker-role={dataPickerRole}
       title={title}
     >
       <span className="picker-label" aria-hidden="true">
         {icon}
+        {badgeText ? <span className="learning-lang-code">{badgeText}</span> : null}
       </span>
       {children}
     </label>
@@ -256,6 +262,12 @@ export function UnifiedTopbar({
         <ShellIconSelect
           className="learning-lang-picker"
           dataLang={activeCourseLanguage}
+          dataPickerRole="study-language"
+          badgeText={
+            activeCourseLanguage === "zh"
+              ? "中文"
+              : activeCourseLanguage.toUpperCase()
+          }
           title={learningTooltip}
           icon={
             <AppIcon
@@ -286,6 +298,7 @@ export function UnifiedTopbar({
       <div className="unified-topbar-controls glass-bar-controls header-controls spatial-hud-controls">
         <ShellIconSelect
           className="locale-picker"
+          dataPickerRole="ui-language"
           title={localeTooltip}
           icon={
             <AppIcon

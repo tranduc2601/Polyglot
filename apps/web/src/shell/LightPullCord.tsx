@@ -17,7 +17,7 @@ interface VerletNode {
 
 const NODE_COUNT = 8;
 const ANCHOR_Y = 2;
-const SEG_LEN = 1.45;
+const SEG_LEN = 1.15;
 const REST_END_Y = ANCHOR_Y + (NODE_COUNT - 1) * SEG_LEN;
 const PULL_THRESHOLD = 14;
 const MAX_PULL = 32;
@@ -430,13 +430,13 @@ export const LightPullCord = React.memo(function LightPullCord({
 
   const tasselGradId = `cord-tassel-${uid}`;
   const glowGradId = `cord-tassel-glow-${uid}`;
-  const cordBaseStroke = darkActive ? "#475569" : "#9F1239";
-  const cordBraidStroke = darkActive ? "#94A3B8" : "#BE123C";
-  const cordSheenStroke = darkActive ? "#CBD5E1" : "#FDA4AF";
-  const collarFill = darkActive ? "#64748B" : "#9F1239";
-  const collarRing = darkActive ? "#CBD5E1" : "#FB923C";
-  const fringeStroke = darkActive ? "#818CF8" : "#EA580C";
-  const fringeHiStroke = darkActive ? "#E2E8F0" : "#FED7AA";
+  const cordBaseStroke = darkActive ? "#475569" : "#64748B";
+  const cordBraidStroke = darkActive ? "#94A3B8" : "#94A3B8";
+  const cordSheenStroke = darkActive ? "#CBD5E1" : "#E2E8F0";
+  const collarFill = darkActive ? "#64748B" : "#475569";
+  const collarRing = darkActive ? "#CBD5E1" : "#94A3B8";
+  const fringeStroke = darkActive ? "#818CF8" : "#334155";
+  const fringeHiStroke = darkActive ? "#E2E8F0" : "#CBD5E1";
   const initialD = buildSmoothCordPath(createRestNodes());
 
   return (
@@ -480,14 +480,14 @@ export const LightPullCord = React.memo(function LightPullCord({
       >
         <defs>
           <linearGradient id={tasselGradId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor={darkActive ? "#E2E8F0" : "#FB923C"} />
-            <stop offset="52%" stopColor={darkActive ? "#A5B4FC" : "#EA580C"} />
-            <stop offset="100%" stopColor={darkActive ? "#818CF8" : "#9F1239"} />
+            <stop offset="0%" stopColor={darkActive ? "#E2E8F0" : "#CBD5E1"} />
+            <stop offset="52%" stopColor={darkActive ? "#A5B4FC" : "#64748B"} />
+            <stop offset="100%" stopColor={darkActive ? "#818CF8" : "#334155"} />
           </linearGradient>
           <radialGradient id={glowGradId} cx="50%" cy="50%" r="50%">
             <stop
               offset="0%"
-              stopColor={darkActive ? "rgba(129, 140, 248, 0.34)" : "rgba(251, 146, 60, 0.34)"}
+              stopColor={darkActive ? "rgba(129, 140, 248, 0.34)" : "rgba(56, 189, 248, 0.22)"}
             />
             <stop offset="100%" stopColor="rgba(0, 0, 0, 0)" />
           </radialGradient>
@@ -547,7 +547,7 @@ export const LightPullCord = React.memo(function LightPullCord({
           <path
             d="M -2.3 3.0 C -4.4 6.2 -5.2 9.1 -4.6 11.8 C -3.4 12.4 -2.2 11.8 -1.6 12.6 C -0.6 13.0 0.6 13.0 1.6 12.6 C 2.2 11.8 3.4 12.4 4.6 11.8 C 5.2 9.1 4.4 6.2 2.3 3.0 Z"
             fill={`url(#${tasselGradId})`}
-            stroke={darkActive ? "rgba(226, 232, 240, 0.52)" : "rgba(159, 18, 57, 0.36)"}
+            stroke={darkActive ? "rgba(226, 232, 240, 0.52)" : "rgba(71, 85, 105, 0.42)"}
             strokeWidth="0.6"
           />
           <path

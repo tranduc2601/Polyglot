@@ -187,12 +187,53 @@ export function GuidedTour({
     }
     const existing = readTourState(userId);
     const trigger = evaluateTourTrigger(existing, page, Date.now());
-    if (trigger && !dismissedSessionTours.has(`${userId}:${trigger.tourId}`)) {
+    if (!trigger || dismissedSessionTours.has(`${userId}:${trigger.tourId}`)) {
+      setActive(null);
+      if (existing) {
+        writeTourState(userId, touchTourActivity(existing, Date.now()));
+      }
+      return;
+    }
+    const isRouteReady = () => {
+      if (typeof document === "undefined") return true;
+      const main = document.getElementById("main-content");
+      if (!main) return true;
+      if (main.querySelector('[data-testid="app-loader"]')) return false;
+      return Boolean(main.querySelector("h1, h2, section, article, .vault-hero-header, .user-docs-studio"));
+    };
+    const activateNow = () => {
       setStepIndex(0);
       setActive(trigger);
-    } else if (existing) {
-      writeTourState(userId, touchTourActivity(existing, Date.now()));
+    };
+    if (isRouteReady()) {
+      activateNow();
+      return;
     }
+    setActive(null);
+    let cancelled = false;
+    let rafId = 0;
+    const check = () => {
+      if (cancelled) return;
+      if (isRouteReady()) {
+        observer?.disconnect();
+        activateNow();
+      }
+    };
+    const mainEl = typeof document !== "undefined" ? document.getElementById("main-content") : null;
+    const observer =
+      mainEl && typeof MutationObserver !== "undefined"
+        ? new MutationObserver(() => {
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(check);
+          })
+        : null;
+    observer?.observe(mainEl!, { childList: true, subtree: true });
+    rafId = requestAnimationFrame(check);
+    return () => {
+      cancelled = true;
+      if (rafId) cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
   }, [userId, page, examMode, studyFocus]);
 
   const steps = active ? (TOUR_STEPS[active.tourId] ?? TOUR_STEPS.welcome ?? []) : [];

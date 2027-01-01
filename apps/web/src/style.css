@@ -3352,51 +3352,6 @@ html:root body .unified-topbar button.light-pull-cord-btn:focus-visible .light-p
   view-transition-name: none;
 }
 
-:root[data-theme-transition]::view-transition-group(root) {
-  animation-duration: 520ms !important;
-}
-
-:root[data-theme-transition]::view-transition-old(root),
-:root[data-theme-transition]::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-}
-
-:root[data-theme-transition]::view-transition-old(root) {
-  z-index: 1;
-  animation: none !important;
-}
-
-:root[data-theme-transition]::view-transition-new(root) {
-  z-index: 9999;
-}
-
-:root[data-theme-transition="to-light"]::view-transition-new(root) {
-  animation: themeWipeToLight 520ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
-}
-
-:root[data-theme-transition="to-dark"]::view-transition-new(root) {
-  animation: themeWipeToDark 520ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
-}
-
-@keyframes themeWipeToLight {
-  from {
-    clip-path: circle(0% at 0% 0%);
-  }
-  to {
-    clip-path: circle(150% at 0% 0%);
-  }
-}
-
-@keyframes themeWipeToDark {
-  from {
-    clip-path: circle(0% at 100% 100%);
-  }
-  to {
-    clip-path: circle(150% at 100% 100%);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .light-sunbeam-halo,
   .light-sunbeam-core,
