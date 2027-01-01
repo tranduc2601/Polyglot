@@ -26,6 +26,10 @@ import {
   enforceEdgeCsrfAndCors,
 } from "../../packages/runtime/edge-security.js";
 import {
+  isAiBlockerExemptPath,
+  matchBlockedAiTrainingBot,
+} from "../../packages/runtime/ai-crawler-policy.js";
+import {
   assertTurnstileChallenge,
   isTurnstileEnabled,
   type TurnstileVerifier,
@@ -220,6 +224,23 @@ export function createGatewayApp(options: {
       reply.header(entry[0], entry[1]);
     }
     reply.header("cache-control", "no-store");
+    const rawUrl = request.raw.url ?? request.url;
+    const qIdx = rawUrl.indexOf("?");
+    const rawPathname = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx);
+    if (
+      !isAiBlockerExemptPath(rawPathname, request.method) &&
+      matchBlockedAiTrainingBot(request.headers["user-agent"])
+    ) {
+      reply.header("cdn-cache-control", "no-store");
+      appendVary(reply, "User-Agent");
+      return reply.status(403).send({
+        error: {
+          code: "AI_TRAINING_BLOCKED",
+          message: "Automated AI training and bulk scraping crawlers are not permitted.",
+          requestId: request.id,
+        },
+      });
+    }
     const preflightHandled = enforceEdgeCsrfAndCors(request, reply, {
       origins,
       secureCookies: options.secureCookies ?? false,
