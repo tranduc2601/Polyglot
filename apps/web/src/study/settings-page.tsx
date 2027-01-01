@@ -488,8 +488,14 @@ export function AccountDeleteDisclosure({
       <details
         className="settings-delete-disclosure"
         data-testid="settings-delete-disclosure"
+        data-no-tilt=""
       >
-        <summary className="settings-delete-summary">{copy.summary}</summary>
+        <summary
+          className="settings-delete-summary"
+          data-testid="settings-delete-summary"
+        >
+          {copy.summary}
+        </summary>
         <div className="settings-delete-body">
           <p className="settings-delete-warning">{copy.warning}</p>
           <form
@@ -649,7 +655,9 @@ export function Settings({
           onUpdateUser={updateUser}
         />
         <VoiceProfilePicker locale={locale} />
-        <h2>{t("ageNotice")}</h2>
+        <p className="settings-age-notice" data-testid="settings-age-notice">
+          {t("ageNotice")}
+        </p>
         <form
           noValidate
           onSubmit={(event) => {

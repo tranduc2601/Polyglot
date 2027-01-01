@@ -674,11 +674,73 @@ html:root[data-theme="light"] label.workshop-control-pill select,
 }
 
 .workshop-page {
-  padding-bottom: calc(156px + env(safe-area-inset-bottom)) !important;
+  padding-bottom: calc(164px + env(safe-area-inset-bottom)) !important;
 }
 
 .workshop-page .hanzi-controls {
-  padding-bottom: 20px !important;
+  padding-bottom: 12px !important;
+}
+
+.workshop-grid .workshop-panel-card {
+  overflow: hidden;
+  padding-bottom: 16px !important;
+}
+
+.workshop-grid .keyboard-overlay {
+  max-width: 100% !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  margin-bottom: 4px !important;
+}
+
+.workshop-grid .keyboard-overlay > div {
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.workshop-grid .hanzi-stroke-order {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 14px;
+  position: relative;
+  z-index: 2;
+}
+
+.workshop-grid .hanzi-stroke-order button {
+  position: relative;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 6px 10px;
+}
+
+.workshop-grid .hanzi-stroke-order button::before,
+.workshop-grid .hanzi-stroke-order button::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.workshop-grid .hanzi-stroke-order + p {
+  margin-top: 10px;
+  line-height: 1.5;
+  position: relative;
+  z-index: 1;
+}
+
+.arena-shell .arena-mode-pills,
+.arena-shell .arena-diff-pills {
+  gap: 8px;
+}
+
+.arena-shell .arena-mode-pills button,
+.arena-shell .arena-diff-pills button {
+  min-height: 38px !important;
+  padding: 8px 14px !important;
+  gap: 6px !important;
+  line-height: 1.3 !important;
 }
 
 .workshop-grid .hanzi-canvas,

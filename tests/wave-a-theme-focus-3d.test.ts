@@ -332,7 +332,7 @@ test("WAVE-A-03: ThemePresetPicker renders radiogroup without checkmarks and Les
       onChange: () => {},
     }),
   );
-  assert.equal(htmlVi.includes("Đen Trắng · Viền Vàng"), true);
+  assert.equal(htmlVi.includes("Giấy Ấm · Than Chì"), true);
   assert.equal(htmlVi.includes('data-preset="emerald-jade"'), true);
 
   const htmlZh = renderToStaticMarkup(

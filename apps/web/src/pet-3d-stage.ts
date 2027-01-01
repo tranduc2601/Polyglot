@@ -32,6 +32,7 @@ export interface PetSanctuaryStageHandle {
   setFraming(petHeight: number, contactShadowRadius: number): void;
   spawnBurst(worldPos: Vector3, kind: "heart" | "sparkle" | "evolve"): void;
   launchFoodTreat(foodKind: FoodKind, onImpact: () => void): void;
+  hasActiveTreat(): boolean;
   update(
     delta: number,
     elapsed: number,
@@ -394,13 +395,7 @@ export function createPetSanctuaryStage(
   let currentPetHeight = 1.68;
   let currentShadowRadius = 0.78;
 
-  const rebuildTierProps = (species: PetSpecies, tierIndex: number, isLight: boolean) => {
-    disposeScene(tierGroup);
-    while (tierGroup.children.length > 0) {
-      tierGroup.remove(tierGroup.children[0]!);
-    }
-    animatedProps = [];
-
+  const applyThemeLighting = (species: PetSpecies, tierIndex: number, isLight: boolean) => {
     const pal = PET_SPECIES_3D_LIGHTING[species];
     scene.environmentIntensity = isLight ? 0.56 : 0.44;
     hemi.color.setHex(isLight ? 0xffffff : 0xeaf2ff);
@@ -422,6 +417,17 @@ export function createPetSanctuaryStage(
     goldRingMat.color.setHex(pal.ringHex);
     sigilMat.opacity = tierIndex === 1 ? 0.88 : isLight ? 0.62 : 0.68;
     lowerDais.visible = tierIndex >= 6;
+  };
+
+  const rebuildTierProps = (species: PetSpecies, tierIndex: number, isLight: boolean) => {
+    disposeScene(tierGroup);
+    while (tierGroup.children.length > 0) {
+      tierGroup.remove(tierGroup.children[0]!);
+    }
+    animatedProps = [];
+
+    const pal = PET_SPECIES_3D_LIGHTING[species];
+    applyThemeLighting(species, tierIndex, isLight);
 
     const moteCounts = [3, 4, 5, 5, 6, 7, 8, 9, 10];
     const moteCount = moteCounts[Math.min(8, Math.max(0, tierIndex))]!;
@@ -597,16 +603,17 @@ export function createPetSanctuaryStage(
     petAnchor,
 
     setAppearance(species: PetSpecies, tierIndex: number, isLightTheme: boolean) {
-      if (
-        currentAppearance.species === species &&
-        currentAppearance.tierIndex === tierIndex &&
-        currentAppearance.isLightTheme === isLightTheme
-      ) {
+      const geometryChanged =
+        currentAppearance.species !== species ||
+        currentAppearance.tierIndex !== tierIndex;
+      if (!geometryChanged && currentAppearance.isLightTheme === isLightTheme) {
         return;
       }
       currentAppearance = { species, tierIndex, isLightTheme };
-      plinthMat.color.setHex(isLightTheme ? 0xe2e8f0 : 0x152042);
-      lowerDaisMat.color.setHex(isLightTheme ? 0xcbd5e1 : 0x0f172a);
+      if (!geometryChanged) {
+        applyThemeLighting(species, tierIndex, isLightTheme);
+        return;
+      }
       rebuildTierProps(species, tierIndex, isLightTheme);
     },
 
@@ -656,6 +663,10 @@ export function createPetSanctuaryStage(
       mesh.position.set(0.35, 0.48, 2.35);
       scene.add(mesh);
       activeTreat = { mesh, age: 0, duration: 0.48, onImpact };
+    },
+
+    hasActiveTreat() {
+      return activeTreat !== null;
     },
 
     update(

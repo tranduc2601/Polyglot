@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Locale } from "../../../packages/contracts/index.js";
 import { AppIcon } from "./app-icons.js";
 import {
@@ -9,6 +10,8 @@ import {
   writeTourState,
   type TourTrigger,
 } from "./tour-state.js";
+
+const dismissedSessionTours = new Set<string>();
 
 interface TourStep {
   selector?: string;
@@ -184,7 +187,7 @@ export function GuidedTour({
     }
     const existing = readTourState(userId);
     const trigger = evaluateTourTrigger(existing, page, Date.now());
-    if (trigger) {
+    if (trigger && !dismissedSessionTours.has(`${userId}:${trigger.tourId}`)) {
       setStepIndex(0);
       setActive(trigger);
     } else if (existing) {
@@ -219,6 +222,7 @@ export function GuidedTour({
 
   const finish = () => {
     if (userId && active) {
+      dismissedSessionTours.add(`${userId}:${active.tourId}`);
       const next = completeTour(readTourState(userId), active.tourId, page, Date.now());
       writeTourState(userId, next);
     }
@@ -271,7 +275,7 @@ export function GuidedTour({
           ? "快速引导"
           : "Quick Tour";
 
-  return (
+  const overlay = (
     <div
       className="guided-tour-backdrop"
       role="dialog"
@@ -302,7 +306,11 @@ export function GuidedTour({
           <button
             type="button"
             className="guided-tour-close"
-            onClick={finish}
+            data-testid="guided-tour-close"
+            onClick={(event) => {
+              event.stopPropagation();
+              finish();
+            }}
             aria-label={locale === "vi" ? "Bỏ qua hướng dẫn" : locale === "zh" ? "跳过引导" : "Skip tour"}
           >
             <AppIcon name="close" size={15} />
@@ -319,7 +327,10 @@ export function GuidedTour({
               <button
                 type="button"
                 className="guided-tour-btn"
-                onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setStepIndex((i) => Math.max(0, i - 1));
+                }}
               >
                 <AppIcon name="chevron-left" size={14} />
                 <span>{locale === "vi" ? "Trước" : locale === "zh" ? "上一步" : "Back"}</span>
@@ -328,7 +339,9 @@ export function GuidedTour({
             <button
               type="button"
               className="guided-tour-btn primary"
-              onClick={() => {
+              data-testid="guided-tour-dismiss"
+              onClick={(event) => {
+                event.stopPropagation();
                 if (stepIndex + 1 < steps.length) {
                   setStepIndex((i) => i + 1);
                 } else {
@@ -358,4 +371,9 @@ export function GuidedTour({
       </div>
     </div>
   );
+
+  if (typeof document !== "undefined" && document.body) {
+    return createPortal(overlay, document.body);
+  }
+  return overlay;
 }

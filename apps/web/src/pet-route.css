@@ -85,7 +85,7 @@
 }
 
 .pet-food-btn:disabled {
-  opacity: 0.72 !important;
+  opacity: 0.86 !important;
   border-style: dashed !important;
   background: transparent !important;
 }
@@ -94,7 +94,39 @@
 .pet-food-btn:disabled .pet-food-qty,
 .pet-food-btn:disabled .pet-food-stats,
 .pet-food-btn:disabled .pet-food-action {
-  color: var(--muted) !important;
+  color: var(--text-secondary, var(--ink)) !important;
+}
+
+.pet-feed-feedback {
+  margin: 10px 0 4px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-border, var(--border));
+  background: var(--accent-soft, var(--surface-muted));
+  color: var(--ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+:root[data-theme="light"] .pet-feed-feedback {
+  background: #edf4ff;
+  border-color: rgba(30, 64, 175, 0.28);
+  color: #0f172a;
+}
+
+:root:not([data-theme="light"]) .pet-feed-feedback {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: rgba(148, 163, 184, 0.42);
+  color: #f8fafc;
+}
+
+.pet-food-extras-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 10px;
 }
 
 .pet-food-action {
@@ -388,7 +420,7 @@
   position: absolute;
   pointer-events: none;
   border-radius: 32px;
-  border: 1.5px solid var(--pet-ring, #e8cb85);
+  border: 1.5px solid var(--pet-ring, var(--accent-border));
   opacity: 0.42;
 }
 
@@ -401,7 +433,7 @@
   inset: -16px;
   border-radius: 38px;
   border-style: dashed;
-  border-color: color-mix(in srgb, var(--pet-ring, #e8cb85) 58%, transparent);
+  border-color: color-mix(in srgb, var(--pet-ring, var(--accent)) 58%, transparent);
   animation: petRingOrbit 28s linear infinite;
 }
 
@@ -657,8 +689,8 @@
   font-size: 12px;
   font-weight: 600;
   color: #f8fafc;
-  background: rgba(15, 23, 42, 0.82);
-  border: 1px solid rgba(232, 203, 133, 0.45);
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid var(--accent-border, rgba(148, 163, 184, 0.45));
   box-shadow: 0 8px 20px -8px rgba(0, 0, 0, 0.55);
   white-space: nowrap;
 }
@@ -912,8 +944,8 @@
   margin-bottom: 12px;
   border-radius: 14px;
   font-size: 0.88rem;
-  border: 1px solid var(--border);
-  background: color-mix(in oklab, var(--warning, #ca8a04) 12%, var(--surface));
+  border: 1px solid var(--accent-border, var(--border));
+  background: color-mix(in oklab, var(--accent) 12%, var(--surface));
   color: var(--ink);
 }
 
@@ -1076,6 +1108,24 @@
 .pet-achievements-strip {
   box-shadow: none !important;
   border: 1px solid var(--border) !important;
+}
+
+.pet-achievements-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 16px;
+}
+
+@media (max-width: 899px) {
+  .pet-achievements-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 559px) {
+  .pet-achievements-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .pet-page {

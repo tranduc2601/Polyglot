@@ -1,4 +1,4 @@
-export type Motion3dPreference = "auto" | "on" | "off";
+export type Motion3dPreference = "auto" | "on" | "off" | "reduced";
 
 const MOTION3D_STORAGE_KEY = "polyglot.motion3d";
 
@@ -7,9 +7,8 @@ export function readMotion3dPreference(): Motion3dPreference {
     if (typeof window === "undefined") return "auto";
     const storage = window.localStorage;
     const raw = storage?.getItem?.(MOTION3D_STORAGE_KEY);
-    if (raw === "on" || raw === "off") return raw;
+    if (raw === "on" || raw === "off" || raw === "reduced") return raw;
   } catch {
-    /* Storage unavailable */
   }
   return "auto";
 }
@@ -24,7 +23,6 @@ export function setMotion3dPreference(pref: Motion3dPreference): void {
       }
     }
   } catch {
-    /* Ignore storage errors */
   }
   if (typeof document !== "undefined" && document.documentElement?.dataset) {
     if (pref === "auto") delete document.documentElement.dataset.motion3d;
@@ -45,7 +43,6 @@ export function createSceneLoop(
     continuousOnReducedMotion?: boolean;
   } = {},
 ) {
-  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let frame: number | null = null;
   let throttleTimer: number | null = null;
   let disposed = false;
@@ -61,9 +58,7 @@ export function createSceneLoop(
   };
   const isReduced = () => {
     const pref = readMotion3dPreference();
-    if (pref === "on") return false;
-    if (pref === "off") return true;
-    return motion.matches;
+    return pref === "off" || pref === "reduced";
   };
   const shouldContinue = (reduced: boolean) =>
     !paused && !isHardStopped() && (!reduced || continuousOnReducedMotion);
@@ -127,7 +122,6 @@ export function createSceneLoop(
     refresh();
   });
   observer.observe(canvas);
-  motion.addEventListener("change", refresh);
   document.addEventListener("visibilitychange", refresh);
   window.addEventListener("resize", invalidate, { passive: true });
   window.addEventListener("polyglot:motion3d-changed", refresh);
@@ -154,7 +148,6 @@ export function createSceneLoop(
       disposed = true;
       cancel();
       observer.disconnect();
-      motion.removeEventListener("change", refresh);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("resize", invalidate);
       window.removeEventListener("polyglot:motion3d-changed", refresh);
