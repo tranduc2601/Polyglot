@@ -89,7 +89,7 @@ export async function createCommunityApp({
       req.routeOptions?.url ?? (req.url ?? "").split("?")[0] ?? "";
     if (!COMMUNITY_PEER_ROUTE_RE.test(routePath)) return;
     const principal = principalOf(req, secret);
-    if (principal.communityEligible === false) {
+    if (principal.role !== "admin" && principal.communityEligible === false) {
       throw new AppError(
         403,
         "COMMUNITY_AGE_RESTRICTED",

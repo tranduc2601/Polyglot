@@ -93,7 +93,7 @@ export function Practice() {
   const practiceLangId = useId();
   const practiceChatInputId = useId();
   const practiceReportReasonId = useId();
-  const ageEligible = isEligibleForCommunity(user.dateOfBirth);
+  const ageEligible = user.role === "admin" || isEligibleForCommunity(user.dateOfBirth);
   const [ageRestricted, setAgeRestricted] = useState(!ageEligible);
   const [language, setLanguage] = useState<string | null>(() =>
     activeCourseLanguage === "zh" ? "zh" : "en",
@@ -311,10 +311,31 @@ export function Practice() {
           role="region"
           aria-live="polite"
           data-testid="community-age-restricted"
-          style={{ display: "grid", gap: "14px", maxWidth: "680px" }}
+          style={{
+            display: "grid",
+            gap: "14px",
+            maxWidth: "680px",
+            border: "1px solid var(--border)",
+            background: "var(--surface)",
+          }}
         >
-          <h2 style={{ display: "flex", alignItems: "center", gap: "8px", margin: 0 }}>
-            <AppIcon name="shield" tone="sapphire" size={20} />
+          <h2 style={{ display: "flex", alignItems: "center", gap: "10px", margin: 0, color: "var(--ink)" }}>
+            <span
+              aria-hidden="true"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "34px",
+                height: "34px",
+                borderRadius: "10px",
+                background: "rgba(3, 105, 161, 0.12)",
+                color: "var(--accent-text, #0369A1)",
+                flexShrink: 0,
+              }}
+            >
+              <AppIcon name="shield" tone="sapphire" size={18} />
+            </span>
             <span>{t("communityAgeRestrictedTitle")}</span>
           </h2>
           <p className="muted" style={{ margin: 0, lineHeight: 1.6 }}>

@@ -869,7 +869,7 @@ export function registerRoomCaptions(
     return payload;
   });
   async function access(p: Principal, id: string) {
-    if (p.communityEligible === false) {
+    if (p.role !== "admin" && p.communityEligible === false) {
       throw new AppError(
         403,
         "COMMUNITY_AGE_RESTRICTED",

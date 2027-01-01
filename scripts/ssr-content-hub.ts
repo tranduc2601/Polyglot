@@ -1442,6 +1442,24 @@ function buildPageGraph(spec: SsrHubPageSpec, siteOrigin: string): string {
   );
 }
 
+const CONTACT_LINK_RE =
+  /(?:https?:\/\/)?github\.com\/tranduc2601\/Polyglot\/(?:issues|discussions)\b|(?:https?:\/\/)?github\.com\/tranduc2601\/Polyglot\b|(?:https?:\/\/)?github\.com\/tranduc2601\b|\btranduc2601\/Polyglot\b|\/#settings\b/g;
+
+function formatContactHtmlText(value: string): string {
+  const escaped = escapeHtml(value);
+  return escaped.replace(CONTACT_LINK_RE, (token) => {
+    if (token === "/#settings") {
+      return '<a href="/#settings">/#settings</a>';
+    }
+    const href = token.startsWith("http://") || token.startsWith("https://")
+      ? token
+      : token.startsWith("github.com/")
+        ? `https://${token}`
+        : `https://github.com/${token}`;
+    return `<a href="${href}" rel="noopener noreferrer">${token}</a>`;
+  });
+}
+
 export function renderSsrHubHtml(
   spec: SsrHubPageSpec,
   siteOrigin: string,
@@ -1449,31 +1467,32 @@ export function renderSsrHubHtml(
   const canonicalUrl = `${siteOrigin}${spec.path}`;
   const mdPath = `${spec.path}.md`;
   const jsonLd = buildPageGraph(spec, siteOrigin);
+  const formatInline = spec.isContact ? formatContactHtmlText : escapeHtml;
   const sectionsHtml = spec.sections
     .map((s) => {
-      const paras = s.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("");
+      const paras = s.paragraphs.map((p) => `<p>${formatInline(p)}</p>`).join("");
       const bullets = s.bullets?.length
-        ? `<ul>${s.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>`
+        ? `<ul>${s.bullets.map((b) => `<li>${formatInline(b)}</li>`).join("")}</ul>`
         : "";
       return `<section><h2>${escapeHtml(s.heading)}</h2>${paras}${bullets}</section>`;
     })
     .join("");
-  const routineItems = spec.routineSteps.map((st) => `<li>${escapeHtml(st)}</li>`).join("");
+  const routineItems = spec.routineSteps.map((st) => `<li>${formatInline(st)}</li>`).join("");
   const tableRows = spec.rows
     .map(
       ([c1, c2, c3]) =>
-        `<tr><td>${escapeHtml(c1)}</td><td>${escapeHtml(c2)}</td><td>${escapeHtml(c3)}</td></tr>`,
+        `<tr><td>${escapeHtml(c1)}</td><td>${formatInline(c2)}</td><td>${formatInline(c3)}</td></tr>`,
     )
     .join("");
   const faqHtml = spec.faqs
-    .map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${escapeHtml(a)}</p>`)
+    .map(([q, a]) => `<h3>${escapeHtml(q)}</h3><p>${formatInline(a)}</p>`)
     .join("");
   const siblingLinks = SSR_HUB_PAGES.filter((p) => p.path !== spec.path)
     .map((p) => `<li><a href="${p.path}">${escapeHtml(p.h1)}</a></li>`)
     .join("");
   const pass2 = PAGE_PASS2_META[spec.path];
   const keyTakeawaysHtml = pass2?.takeaways.length
-    ? `<section class="key-takeaways" aria-label="Key takeaways"><h2>Key takeaways</h2><ul>${pass2.takeaways.map((t) => `<li>${escapeHtml(t)}</li>`).join("")}</ul></section>`
+    ? `<section class="key-takeaways" aria-label="Key takeaways"><h2>Key takeaways</h2><ul>${pass2.takeaways.map((t) => `<li>${formatInline(t)}</li>`).join("")}</ul></section>`
     : "";
   const diagramHtml = pass2?.diagram
     ? `<figure><img src="${pass2.diagram.src}" width="760" height="280" loading="lazy" decoding="async" alt="${escapeHtml(pass2.diagram.alt)}" /><figcaption>${escapeHtml(pass2.diagram.caption)}</figcaption></figure>`

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   api,
@@ -56,22 +56,23 @@ type PetSnapshotLite = {
   inventory: PetInventory;
 };
 
-type AdminTab =
+type AdminSectionId =
   | "overview"
-  | "languages"
-  | "content"
-  | "curriculum"
-  | "moderation"
-  | "exam-reviews"
-  | "feedback"
+  | "sandbox"
   | "accounts"
-  | "sandbox";
+  | "moderation"
+  | "content"
+  | "languages"
+  | "curriculum"
+  | "exam-reviews"
+  | "feedback";
 
 const ADMIN_COPY: Record<
   Locale,
   {
     overview: string;
     sandbox: string;
+    sandboxNav: string;
     privateNetBadge: string;
     subtitle: string;
     kpiLanguages: string;
@@ -94,21 +95,24 @@ const ADMIN_COPY: Record<
     foodStarKibble: string;
     foodInkBiscuit: string;
     foodPrismNectar: string;
-    openSection: string;
-    activeStatus: string;
+    navTitle: string;
+    lazyPlaceholder: string;
+    loadNow: string;
+    refreshSection: string;
   }
 > = {
   vi: {
     overview: "Tổng quan",
     sandbox: "Sandbox cá nhân",
+    sandboxNav: "Sandbox cá nhân ×9999",
     privateNetBadge: "Mạng riêng LAN / Tailnet",
-    subtitle: "Điều phối nội dung, kiểm duyệt và công cụ thử nghiệm riêng cho quản trị viên.",
+    subtitle: "Không gian quản trị phẳng một trang: điều phối tài khoản, kiểm duyệt, giáo trình và sandbox riêng.",
     kpiLanguages: "Ngôn ngữ",
     kpiCourses: "Khóa học",
     kpiReports: "Báo cáo mở",
     kpiAccounts: "Tài khoản",
-    quickActionsTitle: "Truy cập nhanh theo nhóm công việc",
-    quickActionsHint: "Chọn mục cần xử lý thay vì tải cùng lúc toàn bộ biểu mẫu.",
+    quickActionsTitle: "Đi tới nhanh theo khu vực",
+    quickActionsHint: "Cuộn trực tiếp hoặc chọn từ thanh điều hướng bên trái; dữ liệu nặng chỉ tải một lần khi tới mục.",
     restrictedTitle: "Khu vực quản trị đang bị giới hạn",
     restrictedBody: "Bảng điều khiển quản trị chỉ khả dụng khi truy cập qua mạng nội bộ (LAN hoặc Tailnet riêng) bằng tài khoản được phân quyền.",
     restrictedHint: "Truy cập từ Internet công khai tự động bị chặn ở tầng mạng để bảo vệ hệ thống.",
@@ -123,20 +127,23 @@ const ADMIN_COPY: Record<
     foodStarKibble: "Hạt Sao",
     foodInkBiscuit: "Bánh Mực",
     foodPrismNectar: "Mật Lăng Kính",
-    openSection: "Mở mục",
-    activeStatus: "Đang hoạt động",
+    navTitle: "Mục quản trị",
+    lazyPlaceholder: "Mục này tự động tải một lần khi bạn cuộn tới gần hoặc bấm nút bên dưới.",
+    loadNow: "Tải mục này",
+    refreshSection: "Làm mới",
   },
   en: {
     overview: "Overview",
     sandbox: "Personal Sandbox",
+    sandboxNav: "Personal Sandbox ×9999",
     privateNetBadge: "Private LAN / Tailnet",
-    subtitle: "Manage curriculum, moderation queues, and isolated admin testing tools.",
+    subtitle: "Flat one-page admin workspace for accounts, moderation, curriculum, and isolated sandbox tools.",
     kpiLanguages: "Languages",
     kpiCourses: "Courses",
     kpiReports: "Open reports",
     kpiAccounts: "Accounts",
-    quickActionsTitle: "Quick workspace navigation",
-    quickActionsHint: "Jump straight to the operational area you need without form clutter.",
+    quickActionsTitle: "Jump to workspace section",
+    quickActionsHint: "Scroll smoothly or use the sidebar; heavy sections fetch once when approached.",
     restrictedTitle: "Admin workspace unavailable",
     restrictedBody: "The administration console is restricted to private network access (local LAN or Tailnet) with an authorized account.",
     restrictedHint: "Public Internet requests to admin endpoints are blocked at the network layer.",
@@ -151,20 +158,23 @@ const ADMIN_COPY: Record<
     foodStarKibble: "Star Kibble",
     foodInkBiscuit: "Ink Biscuit",
     foodPrismNectar: "Prism Nectar",
-    openSection: "Open",
-    activeStatus: "Active",
+    navTitle: "Sections",
+    lazyPlaceholder: "This section loads automatically once when scrolled near or triggered below.",
+    loadNow: "Load section",
+    refreshSection: "Refresh",
   },
   zh: {
     overview: "总览",
     sandbox: "个人沙盒",
+    sandboxNav: "个人沙盒 ×9999",
     privateNetBadge: "私有局域网 / Tailnet",
-    subtitle: "管理课程内容、审核队列以及仅限管理员本人的隔离测试工具。",
+    subtitle: "扁平单页管理工作区：账户、审核、课程发布与管理员隔离沙盒集中浏览。",
     kpiLanguages: "语言",
     kpiCourses: "课程",
     kpiReports: "待处理举报",
     kpiAccounts: "账户",
-    quickActionsTitle: "按任务分组快速进入",
-    quickActionsHint: "直接进入所需工作区，避免首页堆叠复杂表单。",
+    quickActionsTitle: "快速跳转分组",
+    quickActionsHint: "向下滚动或点击左侧导航，重型分区仅在接近时加载一次。",
     restrictedTitle: "管理后台当前不可用",
     restrictedBody: "管理控制台仅限通过私有网络（本地局域网或 Tailnet）并使用授权账户访问。",
     restrictedHint: "来自公网的管理接口请求已在网络层自动拦截。",
@@ -179,8 +189,10 @@ const ADMIN_COPY: Record<
     foodStarKibble: "星辰干粮",
     foodInkBiscuit: "墨韵饼干",
     foodPrismNectar: "棱镜花蜜",
-    openSection: "打开",
-    activeStatus: "正常",
+    navTitle: "导航分组",
+    lazyPlaceholder: "此分区在滚动接近时自动加载一次，也可点击下方按钮立即加载。",
+    loadNow: "立即加载",
+    refreshSection: "刷新",
   },
 };
 
@@ -199,33 +211,91 @@ export function Admin() {
   const isAdmin = user.role === "admin";
   const preBlocked = !isStaff || adminNetworkAllowed === false;
 
-  const [tab, setTab] = useState<AdminTab>("overview");
-  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.documentElement.dataset.adminFlat = "true";
+    return () => {
+      delete document.documentElement.dataset.adminFlat;
+    };
+  }, []);
+
+  const navItems = useMemo(() => {
+    const items: Array<{
+      id: AdminSectionId;
+      label: string;
+      icon: "sparkles" | "rocket" | "user" | "shield" | "book-open" | "globe" | "layers" | "eye" | "message";
+      testId?: string;
+    }> = [
+      { id: "overview", label: copy.overview, icon: "sparkles", testId: "admin-tab-overview" },
+    ];
+    if (isAdmin) {
+      items.push(
+        { id: "sandbox", label: copy.sandboxNav, icon: "rocket", testId: "admin-tab-sandbox" },
+        { id: "accounts", label: t("accounts"), icon: "user" },
+        { id: "moderation", label: t("moderation"), icon: "shield" },
+      );
+    }
+    items.push(
+      { id: "content", label: t("content"), icon: "book-open" },
+      { id: "languages", label: t("languages"), icon: "globe" },
+      { id: "curriculum", label: curriculumCopy(locale).tabs, icon: "layers" },
+    );
+    if (isAdmin) {
+      items.push(
+        { id: "exam-reviews", label: observationReviewCopy(locale).queue, icon: "eye" },
+        { id: "feedback", label: feedbackCopy(locale).title, icon: "message" },
+      );
+    }
+    return items;
+  }, [copy.overview, copy.sandboxNav, isAdmin, locale, t]);
+
+  const [activeSection, setActiveSection] = useState<AdminSectionId>("overview");
+  const [activated, setActivated] = useState<Record<AdminSectionId, boolean>>({
+    overview: true,
+    sandbox: true,
+    accounts: false,
+    moderation: false,
+    content: true,
+    languages: true,
+    curriculum: false,
+    "exam-reviews": false,
+    feedback: false,
+  });
+
+  const [overviewRev, setOverviewRev] = useState(0);
+  const [sandboxRev, setSandboxRev] = useState(0);
+  const [accountsRev, setAccountsRev] = useState(0);
+  const [reportsRev, setReportsRev] = useState(0);
+  const [examReviewsRev, setExamReviewsRev] = useState(0);
+  const [feedbackRev, setFeedbackRev] = useState(0);
+
   const [error, setError] = useState<DisplayError>("");
   const [notice, setNotice] = useState("");
   const [sandboxBusy, setSandboxBusy] = useState(false);
   const [sandboxNotice, setSandboxNotice] = useState("");
   const [sandboxInventory, setSandboxInventory] = useState<PetInventory | null>(null);
 
+  const sectionRefs = useRef<Partial<Record<AdminSectionId, HTMLElement | null>>>({});
+
   const languages = useData<Language[]>(
     preBlocked ? "" : "/admin/languages",
-    revision,
+    overviewRev,
   );
   const courses = useData<{ id: string; content: Course; published: boolean }[]>(
     preBlocked ? "" : "/admin/courses",
-    revision,
-  );
-  const reports = useData<Report[]>(
-    !preBlocked && isAdmin ? "/admin/reports" : "",
-    revision,
-  );
-  const accounts = useData<(User & { status: string })[]>(
-    !preBlocked && isAdmin ? "/admin/accounts" : "",
-    revision,
+    overviewRev,
   );
   const petSnapshot = useData<PetSnapshotLite>(
-    !preBlocked && isAdmin && tab === "sandbox" ? "/pet" : "",
-    revision,
+    !preBlocked && isAdmin ? "/pet" : "",
+    sandboxRev,
+  );
+  const accounts = useData<(User & { status: string })[]>(
+    !preBlocked && isAdmin && activated.accounts ? "/admin/accounts" : "",
+    accountsRev,
+  );
+  const reports = useData<Report[]>(
+    !preBlocked && isAdmin && activated.moderation ? "/admin/reports" : "",
+    reportsRev,
   );
 
   useEffect(() => {
@@ -233,6 +303,60 @@ export function Admin() {
       setSandboxInventory(petSnapshot.data.inventory);
     }
   }, [petSnapshot.data]);
+
+  useEffect(() => {
+    if (preBlocked || typeof IntersectionObserver === "undefined") return;
+    const lazyIds: AdminSectionId[] = [
+      "accounts",
+      "moderation",
+      "curriculum",
+      "exam-reviews",
+      "feedback",
+    ];
+    const lazyObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = entry.target.getAttribute("data-admin-section") as AdminSectionId | null;
+          if (id) {
+            setActivated((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+          }
+          lazyObserver.unobserve(entry.target);
+        }
+      },
+      { rootMargin: "300px 0px", threshold: 0.01 },
+    );
+    for (const id of lazyIds) {
+      const node = sectionRefs.current[id];
+      if (node) lazyObserver.observe(node);
+    }
+
+    const spyObserver = new IntersectionObserver(
+      (entries) => {
+        let bestId: AdminSectionId | null = null;
+        let bestRatio = -1;
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const id = entry.target.getAttribute("data-admin-section") as AdminSectionId | null;
+          if (id && entry.intersectionRatio >= bestRatio) {
+            bestRatio = entry.intersectionRatio;
+            bestId = id;
+          }
+        }
+        if (bestId) setActiveSection(bestId);
+      },
+      { rootMargin: "-15% 0px -65% 0px", threshold: [0, 0.25, 0.5] },
+    );
+    for (const item of navItems) {
+      const node = sectionRefs.current[item.id];
+      if (node) spyObserver.observe(node);
+    }
+
+    return () => {
+      lazyObserver.disconnect();
+      spyObserver.disconnect();
+    };
+  }, [navItems, preBlocked]);
 
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -301,12 +425,30 @@ export function Admin() {
     );
   }
 
-  async function mutate(path: string, method: string, body: unknown) {
+  function activateSection(id: AdminSectionId) {
+    setActivated((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  }
+
+  function jumpToSection(id: AdminSectionId) {
+    activateSection(id);
+    setActiveSection(id);
+    const node = sectionRefs.current[id] ?? (typeof document !== "undefined" ? document.getElementById(`admin-sec-${id}`) : null);
+    node?.scrollIntoView({ behavior: "auto", block: "start" });
+  }
+
+  async function mutate(
+    path: string,
+    method: string,
+    body: unknown,
+    target: "overview" | "accounts" | "moderation" = "overview",
+  ) {
     setError("");
     setNotice("");
     try {
       await api(path, method, body);
-      setRevision((n) => n + 1);
+      if (target === "accounts") setAccountsRev((n) => n + 1);
+      else if (target === "moderation") setReportsRev((n) => n + 1);
+      else setOverviewRev((n) => n + 1);
       setNotice(t("save"));
       return true;
     } catch (e) {
@@ -323,7 +465,7 @@ export function Admin() {
       const result = await grantAdminSandboxPetFood();
       setSandboxInventory(result.inventory);
       setSandboxNotice(copy.sandboxSuccess);
-      setRevision((n) => n + 1);
+      setSandboxRev((n) => n + 1);
     } catch (e) {
       setError(e as Error);
     } finally {
@@ -331,15 +473,19 @@ export function Admin() {
     }
   }
 
-  const openReportsCount = (reports.data ?? []).filter(
-    (item) => item.state === "open",
-  ).length;
+  const openReportsCount = reports.data
+    ? reports.data.filter((item) => item.state === "open").length
+    : null;
   const currentFood: PetInventory = sandboxInventory ??
     petSnapshot.data?.inventory ?? {
       star_kibble: 0,
       ink_biscuit: 0,
       prism_nectar: 0,
     };
+
+  const setRef = (id: AdminSectionId) => (el: HTMLElement | null) => {
+    sectionRefs.current[id] = el;
+  };
 
   return (
     <div className="admin-workspace" data-testid="admin-workspace">
@@ -357,99 +503,6 @@ export function Admin() {
         </div>
       </div>
 
-      <nav className="admin-tabs-bar" aria-label={t("admin")}>
-        <div className="admin-tabs-track" role="group" aria-label={t("admin")}>
-          <button
-            type="button"
-            data-testid="admin-tab-overview"
-            aria-pressed={tab === "overview"}
-            className={tab === "overview" ? "selected" : ""}
-            onClick={() => setTab("overview")}
-          >
-            <AppIcon name="sparkles" size={15} />
-            <span>{copy.overview}</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={tab === "content"}
-            className={tab === "content" ? "selected" : ""}
-            onClick={() => setTab("content")}
-          >
-            <AppIcon name="book-open" size={15} />
-            <span>{t("content")}</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={tab === "languages"}
-            className={tab === "languages" ? "selected" : ""}
-            onClick={() => setTab("languages")}
-          >
-            <AppIcon name="globe" size={15} />
-            <span>{t("languages")}</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={tab === "curriculum"}
-            className={tab === "curriculum" ? "selected" : ""}
-            onClick={() => setTab("curriculum")}
-          >
-            <AppIcon name="layers" size={15} />
-            <span>{curriculumCopy(locale).tabs}</span>
-          </button>
-          {isAdmin && (
-            <>
-              <button
-                type="button"
-                aria-pressed={tab === "moderation"}
-                className={tab === "moderation" ? "selected" : ""}
-                onClick={() => setTab("moderation")}
-              >
-                <AppIcon name="shield" size={15} />
-                <span>{t("moderation")}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={tab === "exam-reviews"}
-                className={tab === "exam-reviews" ? "selected" : ""}
-                onClick={() => setTab("exam-reviews")}
-              >
-                <AppIcon name="eye" size={15} />
-                <span>{observationReviewCopy(locale).queue}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={tab === "feedback"}
-                className={tab === "feedback" ? "selected" : ""}
-                onClick={() => setTab("feedback")}
-              >
-                <AppIcon name="message" size={15} />
-                <span>{feedbackCopy(locale).title}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={tab === "accounts"}
-                className={tab === "accounts" ? "selected" : ""}
-                onClick={() => setTab("accounts")}
-              >
-                <AppIcon name="user" size={15} />
-                <span>{t("accounts")}</span>
-              </button>
-              <span className="admin-tab-divider" aria-hidden="true" />
-              <button
-                type="button"
-                data-testid="admin-tab-sandbox"
-                aria-pressed={tab === "sandbox"}
-                className={`admin-sandbox-tab ${tab === "sandbox" ? "selected" : ""}`}
-                onClick={() => setTab("sandbox")}
-              >
-                <AppIcon name="rocket" size={15} />
-                <span>{copy.sandbox}</span>
-              </button>
-            </>
-          )}
-        </div>
-      </nav>
-
       <Alert>{error}</Alert>
       {notice && (
         <div className="notice" role="status">
@@ -457,533 +510,749 @@ export function Admin() {
         </div>
       )}
 
-      {tab === "overview" && (
-        <div className="admin-overview-layout" data-testid="admin-overview-panel">
-          <div className="admin-kpi-grid">
-            <article className="admin-surface-panel admin-kpi-card">
-              <span className="admin-kpi-label">{copy.kpiLanguages}</span>
-              <strong className="admin-kpi-value">{languages.data?.length ?? "—"}</strong>
-            </article>
-            <article className="admin-surface-panel admin-kpi-card">
-              <span className="admin-kpi-label">{copy.kpiCourses}</span>
-              <strong className="admin-kpi-value">{courses.data?.length ?? "—"}</strong>
-            </article>
-            {isAdmin && (
-              <>
-                <article className="admin-surface-panel admin-kpi-card">
-                  <span className="admin-kpi-label">{copy.kpiReports}</span>
-                  <strong className="admin-kpi-value">{openReportsCount}</strong>
-                </article>
-                <article className="admin-surface-panel admin-kpi-card">
-                  <span className="admin-kpi-label">{copy.kpiAccounts}</span>
-                  <strong className="admin-kpi-value">{accounts.data?.length ?? "—"}</strong>
-                </article>
-              </>
-            )}
+      <div className="admin-onepage-layout">
+        <aside className="admin-sidebar" data-testid="admin-sidebar" aria-label={copy.navTitle}>
+          <div className="admin-sidebar-inner">
+            <span className="admin-sidebar-title">{copy.navTitle}</span>
+            <nav className="admin-sidebar-list" aria-label={t("admin")}>
+              {navItems.map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    data-testid={item.testId ?? `admin-nav-${item.id}`}
+                    aria-current={isActive ? "location" : undefined}
+                    aria-pressed={isActive}
+                    className={`admin-nav-btn${isActive ? " selected" : ""}`}
+                    onClick={() => jumpToSection(item.id)}
+                  >
+                    <AppIcon name={item.icon} size={15} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
           </div>
+        </aside>
 
-          <section className="admin-surface-panel admin-quick-panel">
-            <div className="admin-section-head">
-              <h2>{copy.quickActionsTitle}</h2>
-              <p>{copy.quickActionsHint}</p>
+        <div className="admin-onepage-main">
+          <section
+            id="admin-sec-overview"
+            ref={setRef("overview")}
+            data-admin-section="overview"
+            data-testid="admin-overview-panel"
+            className="admin-section-block"
+          >
+            <div className="admin-section-bar">
+              <h2>{copy.overview}</h2>
+              <button
+                type="button"
+                className="admin-refresh-btn"
+                onClick={() => setOverviewRev((n) => n + 1)}
+              >
+                {copy.refreshSection}
+              </button>
             </div>
-            <div className="admin-quick-grid">
-              <button
-                type="button"
-                className="admin-quick-card"
-                onClick={() => setTab("content")}
-              >
-                <AppIcon name="book-open" size={18} />
-                <div className="admin-quick-card-text">
-                  <strong>{t("content")}</strong>
-                  <span>{courses.data?.length ?? 0} {copy.kpiCourses.toLowerCase()}</span>
-                </div>
-              </button>
-              <button
-                type="button"
-                className="admin-quick-card"
-                onClick={() => setTab("languages")}
-              >
-                <AppIcon name="globe" size={18} />
-                <div className="admin-quick-card-text">
-                  <strong>{t("languages")}</strong>
-                  <span>{languages.data?.length ?? 0} {copy.kpiLanguages.toLowerCase()}</span>
-                </div>
-              </button>
+            <div className="admin-kpi-grid">
+              <article className="admin-surface-panel admin-kpi-card">
+                <span className="admin-kpi-label">{copy.kpiLanguages}</span>
+                <strong className="admin-kpi-value">{languages.data?.length ?? "—"}</strong>
+              </article>
+              <article className="admin-surface-panel admin-kpi-card">
+                <span className="admin-kpi-label">{copy.kpiCourses}</span>
+                <strong className="admin-kpi-value">{courses.data?.length ?? "—"}</strong>
+              </article>
               {isAdmin && (
                 <>
-                  <button
-                    type="button"
-                    className="admin-quick-card"
-                    onClick={() => setTab("moderation")}
-                  >
-                    <AppIcon name="shield" size={18} />
-                    <div className="admin-quick-card-text">
-                      <strong>{t("moderation")}</strong>
-                      <span>{openReportsCount} {copy.kpiReports.toLowerCase()}</span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    className="admin-quick-card"
-                    onClick={() => setTab("accounts")}
-                  >
-                    <AppIcon name="user" size={18} />
-                    <div className="admin-quick-card-text">
-                      <strong>{t("accounts")}</strong>
-                      <span>{accounts.data?.length ?? 0} {copy.kpiAccounts.toLowerCase()}</span>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    className="admin-quick-card admin-quick-card-sandbox"
-                    onClick={() => setTab("sandbox")}
-                  >
-                    <AppIcon name="rocket" size={18} />
-                    <div className="admin-quick-card-text">
-                      <strong>{copy.sandbox}</strong>
-                      <span>{copy.sandboxScopeBadge}</span>
-                    </div>
-                  </button>
+                  <article className="admin-surface-panel admin-kpi-card">
+                    <span className="admin-kpi-label">{copy.kpiReports}</span>
+                    <strong className="admin-kpi-value">{openReportsCount ?? "—"}</strong>
+                  </article>
+                  <article className="admin-surface-panel admin-kpi-card">
+                    <span className="admin-kpi-label">{copy.kpiAccounts}</span>
+                    <strong className="admin-kpi-value">{accounts.data?.length ?? "—"}</strong>
+                  </article>
                 </>
               )}
             </div>
-          </section>
-        </div>
-      )}
 
-      {isAdmin && tab === "sandbox" && (
-        <section
-          className="admin-surface-panel admin-sandbox-panel"
-          data-testid="admin-sandbox-panel"
-        >
-          <div className="admin-sandbox-head">
-            <div>
-              <h2>{copy.sandboxTitle}</h2>
-              <p className="admin-sandbox-subtitle">{copy.sandboxSubtitle}</p>
-            </div>
-            <span className="admin-sandbox-scope-pill">
-              <AppIcon name="user" size={14} />
-              <span>{copy.sandboxScopeBadge} · {user.email}</span>
-            </span>
-          </div>
-
-          <div className="admin-sandbox-inventory-grid">
-            <div className="admin-sandbox-stat">
-              <span className="admin-sandbox-stat-label">{copy.foodStarKibble}</span>
-              <strong
-                className="admin-sandbox-stat-value"
-                data-testid="sandbox-food-star_kibble"
-              >
-                {currentFood.star_kibble}
-              </strong>
-            </div>
-            <div className="admin-sandbox-stat">
-              <span className="admin-sandbox-stat-label">{copy.foodInkBiscuit}</span>
-              <strong
-                className="admin-sandbox-stat-value"
-                data-testid="sandbox-food-ink_biscuit"
-              >
-                {currentFood.ink_biscuit}
-              </strong>
-            </div>
-            <div className="admin-sandbox-stat">
-              <span className="admin-sandbox-stat-label">{copy.foodPrismNectar}</span>
-              <strong
-                className="admin-sandbox-stat-value"
-                data-testid="sandbox-food-prism_nectar"
-              >
-                {currentFood.prism_nectar}
-              </strong>
-            </div>
-          </div>
-
-          <div className="admin-sandbox-actions">
-            <button
-              type="button"
-              className="primary"
-              data-testid="sandbox-grant-pet-food-btn"
-              disabled={sandboxBusy}
-              onClick={() => void handleGrantPetFood()}
-            >
-              <AppIcon name="sparkles" size={16} />
-              <span>{sandboxBusy ? copy.sandboxGranting : copy.sandboxGrantBtn}</span>
-            </button>
-            <button
-              type="button"
-              className="admin-secondary-btn"
-              data-testid="sandbox-open-pet-btn"
-              onClick={() => go("pet")}
-            >
-              <span>{copy.sandboxOpenPet}</span>
-            </button>
-          </div>
-
-          {sandboxNotice && (
-            <div
-              className="notice admin-sandbox-notice"
-              role="status"
-              data-testid="sandbox-pet-food-status"
-            >
-              {sandboxNotice}
-            </div>
-          )}
-        </section>
-      )}
-
-      {isAdmin && tab === "exam-reviews" && (
-        <AdminObservationReviews key={user.id} />
-      )}
-
-      {tab === "curriculum" && (
-        <>
-          <LoadState {...courses} />
-          {courses.data && (
-            <AdminCurriculum key={user.id} courses={courses.data} />
-          )}
-        </>
-      )}
-
-      {isAdmin && tab === "feedback" && (
-        <AdminProductFeedback key={user.id} />
-      )}
-
-      {tab === "accounts" && isAdmin && (
-        <>
-          <LoadState {...accounts} />
-          <div className="table-wrap admin-table-wrap">
-            <table className="admin-glass-table">
-              <thead>
-                <tr>
-                  <th>{t("name")}</th>
-                  <th>{t("email")}</th>
-                  <th>{t("settings")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {accounts.data?.map((account) => (
-                  <tr key={account.id} className="admin-table-row">
-                    <td>
-                      <div className="account-info-col">
-                        <strong className="account-user-name">{account.name}</strong>
-                        <small className="account-role-status">
-                          {account.role} ·{" "}
-                          {t(
-                            account.status === "active"
-                              ? "accountActive"
-                              : "accountDisabled",
-                          )}
-                        </small>
+            <div className="admin-surface-panel admin-quick-panel">
+              <div className="admin-section-head">
+                <h3>{copy.quickActionsTitle}</h3>
+                <p>{copy.quickActionsHint}</p>
+              </div>
+              <div className="admin-quick-grid">
+                {navItems
+                  .filter((item) => item.id !== "overview")
+                  .map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`admin-quick-card${item.id === "sandbox" ? " admin-quick-card-sandbox" : ""}`}
+                      onClick={() => jumpToSection(item.id)}
+                    >
+                      <AppIcon name={item.icon} size={18} />
+                      <div className="admin-quick-card-text">
+                        <strong>{item.label}</strong>
                       </div>
-                    </td>
-                    <td className="account-email-cell">{account.email}</td>
-                    <td>
-                      {account.id !== user.id && (
-                        <button
-                          type="button"
-                          className="admin-action-btn"
-                          onClick={() =>
-                            void mutate(
-                              `/admin/accounts/${account.id}`,
-                              "PATCH",
-                              {
-                                status:
-                                  account.status === "active"
-                                    ? "disabled"
-                                    : "active",
-                              },
-                            )
-                          }
-                        >
-                          {t(
-                            account.status === "active"
-                              ? "disableAccount"
-                              : "enableAccount",
-                          )}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+                    </button>
+                  ))}
+              </div>
+            </div>
+          </section>
 
-      {tab === "languages" && (
-        <div className="admin-grid">
-          <section className="card admin-surface-panel">
-            <LoadState {...languages} />
-            {languages.data?.map((l) => (
+          {isAdmin && (
+            <section
+              id="admin-sec-sandbox"
+              ref={setRef("sandbox")}
+              data-admin-section="sandbox"
+              data-testid="admin-sandbox-panel"
+              className="admin-section-block admin-surface-panel admin-sandbox-panel"
+            >
+              <div className="admin-sandbox-head">
+                <div>
+                  <h2>{copy.sandboxTitle}</h2>
+                  <p className="admin-sandbox-subtitle">{copy.sandboxSubtitle}</p>
+                </div>
+                <div className="admin-section-bar-actions">
+                  <span className="admin-sandbox-scope-pill">
+                    <AppIcon name="user" size={14} />
+                    <span>{copy.sandboxScopeBadge} · {user.email}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="admin-refresh-btn"
+                    onClick={() => setSandboxRev((n) => n + 1)}
+                  >
+                    {copy.refreshSection}
+                  </button>
+                </div>
+              </div>
+
+              <div className="admin-sandbox-inventory-grid">
+                <div className="admin-sandbox-stat">
+                  <span className="admin-sandbox-stat-label">{copy.foodStarKibble}</span>
+                  <strong
+                    className="admin-sandbox-stat-value"
+                    data-testid="sandbox-food-star_kibble"
+                  >
+                    {currentFood.star_kibble}
+                  </strong>
+                </div>
+                <div className="admin-sandbox-stat">
+                  <span className="admin-sandbox-stat-label">{copy.foodInkBiscuit}</span>
+                  <strong
+                    className="admin-sandbox-stat-value"
+                    data-testid="sandbox-food-ink_biscuit"
+                  >
+                    {currentFood.ink_biscuit}
+                  </strong>
+                </div>
+                <div className="admin-sandbox-stat">
+                  <span className="admin-sandbox-stat-label">{copy.foodPrismNectar}</span>
+                  <strong
+                    className="admin-sandbox-stat-value"
+                    data-testid="sandbox-food-prism_nectar"
+                  >
+                    {currentFood.prism_nectar}
+                  </strong>
+                </div>
+              </div>
+
+              <div className="admin-sandbox-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  data-testid="sandbox-grant-pet-food-btn"
+                  disabled={sandboxBusy}
+                  onClick={() => void handleGrantPetFood()}
+                >
+                  <AppIcon name="sparkles" size={16} />
+                  <span>{sandboxBusy ? copy.sandboxGranting : copy.sandboxGrantBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  className="admin-secondary-btn"
+                  data-testid="sandbox-open-pet-btn"
+                  onClick={() => go("pet")}
+                >
+                  <span>{copy.sandboxOpenPet}</span>
+                </button>
+              </div>
+
+              {sandboxNotice && (
+                <div
+                  className="notice admin-sandbox-notice"
+                  role="status"
+                  data-testid="sandbox-pet-food-status"
+                >
+                  {sandboxNotice}
+                </div>
+              )}
+            </section>
+          )}
+
+          {isAdmin && (
+            <section
+              id="admin-sec-accounts"
+              ref={setRef("accounts")}
+              data-admin-section="accounts"
+              className="admin-section-block"
+            >
+              <div className="admin-section-bar">
+                <h2>{t("accounts")}</h2>
+                <button
+                  type="button"
+                  className="admin-refresh-btn"
+                  onClick={() => {
+                    activateSection("accounts");
+                    setAccountsRev((n) => n + 1);
+                  }}
+                >
+                  {copy.refreshSection}
+                </button>
+              </div>
+              {!activated.accounts ? (
+                <div className="admin-surface-panel admin-lazy-card">
+                  <p>{copy.lazyPlaceholder}</p>
+                  <button
+                    type="button"
+                    className="admin-secondary-btn"
+                    onClick={() => activateSection("accounts")}
+                  >
+                    {copy.loadNow}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <LoadState {...accounts} />
+                  <div className="table-wrap admin-table-wrap">
+                    <table className="admin-glass-table">
+                      <thead>
+                        <tr>
+                          <th>{t("name")}</th>
+                          <th>{t("email")}</th>
+                          <th>{t("settings")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {accounts.data?.map((account) => (
+                          <tr key={account.id} className="admin-table-row">
+                            <td>
+                              <div className="account-info-col">
+                                <strong className="account-user-name">{account.name}</strong>
+                                <small className="account-role-status">
+                                  {account.role} ·{" "}
+                                  {t(
+                                    account.status === "active"
+                                      ? "accountActive"
+                                      : "accountDisabled",
+                                  )}
+                                </small>
+                              </div>
+                            </td>
+                            <td className="account-email-cell">{account.email}</td>
+                            <td>
+                              {account.id !== user.id && (
+                                <button
+                                  type="button"
+                                  className="admin-action-btn"
+                                  onClick={() =>
+                                    void mutate(
+                                      `/admin/accounts/${account.id}`,
+                                      "PATCH",
+                                      {
+                                        status:
+                                          account.status === "active"
+                                            ? "disabled"
+                                            : "active",
+                                      },
+                                      "accounts",
+                                    )
+                                  }
+                                >
+                                  {t(
+                                    account.status === "active"
+                                      ? "disableAccount"
+                                      : "enableAccount",
+                                  )}
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {isAdmin && (
+            <section
+              id="admin-sec-moderation"
+              ref={setRef("moderation")}
+              data-admin-section="moderation"
+              className="admin-section-block"
+            >
+              <div className="admin-section-bar">
+                <h2>{t("moderation")}</h2>
+                <button
+                  type="button"
+                  className="admin-refresh-btn"
+                  onClick={() => {
+                    activateSection("moderation");
+                    setReportsRev((n) => n + 1);
+                  }}
+                >
+                  {copy.refreshSection}
+                </button>
+              </div>
+              {!activated.moderation ? (
+                <div className="admin-surface-panel admin-lazy-card">
+                  <p>{copy.lazyPlaceholder}</p>
+                  <button
+                    type="button"
+                    className="admin-secondary-btn"
+                    onClick={() => activateSection("moderation")}
+                  >
+                    {copy.loadNow}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <LoadState {...reports} />
+                  {reports.data?.length ? (
+                    reports.data.map((r) => (
+                      <article className="card report-card admin-surface-panel" key={r.id}>
+                        <Badge>{r.state}</Badge>
+                        <h3>{r.reason}</h3>
+                        <p className="mono">
+                          Reporter: {r.reporter}
+                          <br />
+                          Target: {r.target_id}
+                          <br />
+                          Room: {r.match_id}
+                        </p>
+                        <div className="action-row">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void mutate(
+                                `/admin/reports/${r.id}`,
+                                "PATCH",
+                                { state: "resolved" },
+                                "moderation",
+                              )
+                            }
+                          >
+                            {t("resolve")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void mutate(
+                                `/admin/reports/${r.id}`,
+                                "PATCH",
+                                { state: "dismissed" },
+                                "moderation",
+                              )
+                            }
+                          >
+                            {t("dismiss")}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void mutate(
+                                "/admin/restrictions",
+                                "POST",
+                                {
+                                  userId: r.target_id,
+                                  reason: `Report ${r.id}: ${r.reason}`,
+                                  hours: 24,
+                                },
+                                "moderation",
+                              )
+                            }
+                          >
+                            {t("restriction")} · 24h
+                          </button>
+                        </div>
+                      </article>
+                    ))
+                  ) : (
+                    <Empty>{t("moderation")}</Empty>
+                  )}
+                </>
+              )}
+            </section>
+          )}
+
+          <section
+            id="admin-sec-content"
+            ref={setRef("content")}
+            data-admin-section="content"
+            className="admin-section-block"
+          >
+            <div className="admin-section-bar">
+              <h2>{t("content")}</h2>
               <button
                 type="button"
-                className="language-row"
-                key={l.code}
-                onClick={() => {
-                  setSelected(l.code);
-                  setChecks(
-                    Object.fromEntries(
-                      ["curriculum", "translations", "audio", "assessment"].map(
-                        (k) => [k, l.readiness[k] === true],
-                      ),
-                    ),
-                  );
-                  setEvidence(
-                    typeof l.readiness.evidence === "string"
-                      ? l.readiness.evidence
-                      : "",
-                  );
-                }}
+                className="admin-refresh-btn"
+                onClick={() => setOverviewRev((n) => n + 1)}
               >
-                <strong>{l.name}</strong>
-                <Badge>
-                  {l.code} / {l.state}
-                </Badge>
+                {copy.refreshSection}
               </button>
-            ))}
-            <ValidatedForm
-              onSubmit={(e) => {
-                e.preventDefault();
-                void mutate("/admin/languages", "POST", { code, name });
-              }}
-            >
-              <h3>{t("addLanguage")}</h3>
-              <label>
-                {t("code")}
-                <input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  required
-                  pattern="[a-z]{2,3}(-[A-Za-z]{2,8})?"
-                />
-              </label>
-              <label>
-                {t("name")}
-                <input
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-              </label>
-              <button type="submit">{t("addLanguage")}</button>
-            </ValidatedForm>
-          </section>
-          {isAdmin && (
-            <section className="card admin-surface-panel">
-              <h2>
-                {t("readiness")} · {selected}
-              </h2>
-              <ValidatedForm
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void mutate(`/admin/languages/${selected}/readiness`, "PUT", {
-                    curriculum: !!checks.curriculum,
-                    translations: !!checks.translations,
-                    audio: !!checks.audio,
-                    assessment: !!checks.assessment,
-                    evidence,
-                  });
-                }}
-              >
-                {(
-                  ["curriculum", "translations", "audio", "assessment"] as const
-                ).map((k) => (
-                  <label className="check-label" key={k}>
-                    <input
-                      type="checkbox"
-                      checked={!!checks[k]}
-                      onChange={(e) =>
-                        setChecks((c) => ({ ...c, [k]: e.target.checked }))
-                      }
-                    />
-                    {t(k)}
-                  </label>
+            </div>
+            <div className="admin-grid">
+              <section className="card admin-surface-panel">
+                <h3>{t("courses")}</h3>
+                {courses.data?.map((c) => (
+                  <div className="saved-row" key={c.id}>
+                    <strong>{text(c.content.title, locale)}</strong>
+                    <Badge>
+                      {c.id} / {c.published ? "published" : "draft"}
+                    </Badge>
+                  </div>
                 ))}
+                <h3>{t("newCourse")}</h3>
+                <ValidatedForm
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    try {
+                      void mutate("/admin/courses", "POST", JSON.parse(courseJson));
+                    } catch (e) {
+                      setError(e as Error);
+                    }
+                  }}
+                >
+                  <label>
+                    {t("content")} (JSON import)
+                    <textarea
+                      className="code-editor"
+                      value={courseJson}
+                      onChange={(e) => setCourseJson(e.target.value)}
+                    />
+                  </label>
+                  <button type="submit">{t("newCourse")}</button>
+                </ValidatedForm>
+              </section>
+              <section className="card admin-surface-panel">
+                <h3>{t("editLesson")}</h3>
                 <label>
-                  {t("evidence")}
-                  <textarea
-                    required
-                    minLength={20}
-                    value={evidence}
-                    onChange={(e) => setEvidence(e.target.value)}
+                  {t("code")}
+                  <input
+                    value={lessonId}
+                    onChange={(e) => setLessonId(e.target.value)}
                   />
                 </label>
-                <button type="submit">{t("save")}</button>
-              </ValidatedForm>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void api<Lesson>(
+                      `/admin/lessons/${encodeURIComponent(lessonId)}`,
+                    )
+                      .then((l) => {
+                        setLessonJson(JSON.stringify(l, null, 2));
+                        setExpectedVersion(l.version);
+                      })
+                      .catch((e) => setError(e))
+                  }
+                >
+                  {t("refresh")}
+                </button>
+                <ValidatedForm
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    try {
+                      void mutate(
+                        `/admin/lessons/${encodeURIComponent(lessonId)}`,
+                        "PUT",
+                        { expectedVersion, lesson: JSON.parse(lessonJson) },
+                      ).then((saved) => {
+                        if (saved) setExpectedVersion((v) => v + 1);
+                      });
+                    } catch (e) {
+                      setError(e as Error);
+                    }
+                  }}
+                >
+                  <label>
+                    {t("content")} (JSON import)
+                    <textarea
+                      className="code-editor"
+                      value={lessonJson}
+                      onChange={(e) => setLessonJson(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    {t("version")}
+                    <input
+                      type="number"
+                      min={0}
+                      value={expectedVersion}
+                      onChange={(e) => setExpectedVersion(Number(e.target.value))}
+                    />
+                  </label>
+                  <button type="submit" className="primary">
+                    {t("save")}
+                  </button>
+                </ValidatedForm>
+              </section>
+            </div>
+          </section>
+
+          <section
+            id="admin-sec-languages"
+            ref={setRef("languages")}
+            data-admin-section="languages"
+            className="admin-section-block"
+          >
+            <div className="admin-section-bar">
+              <h2>{t("languages")}</h2>
               <button
                 type="button"
-                className="primary"
-                onClick={() =>
-                  void mutate(
-                    `/admin/languages/${selected}/publish`,
-                    "POST",
-                    {},
-                  )
-                }
+                className="admin-refresh-btn"
+                onClick={() => setOverviewRev((n) => n + 1)}
               >
-                {t("publish")}
+                {copy.refreshSection}
               </button>
+            </div>
+            <div className="admin-grid">
+              <section className="card admin-surface-panel">
+                <LoadState {...languages} />
+                {languages.data?.map((l) => (
+                  <button
+                    type="button"
+                    className="language-row"
+                    key={l.code}
+                    onClick={() => {
+                      setSelected(l.code);
+                      setChecks(
+                        Object.fromEntries(
+                          ["curriculum", "translations", "audio", "assessment"].map(
+                            (k) => [k, l.readiness[k] === true],
+                          ),
+                        ),
+                      );
+                      setEvidence(
+                        typeof l.readiness.evidence === "string"
+                          ? l.readiness.evidence
+                          : "",
+                      );
+                    }}
+                  >
+                    <strong>{l.name}</strong>
+                    <Badge>
+                      {l.code} / {l.state}
+                    </Badge>
+                  </button>
+                ))}
+                <ValidatedForm
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void mutate("/admin/languages", "POST", { code, name });
+                  }}
+                >
+                  <h3>{t("addLanguage")}</h3>
+                  <label>
+                    {t("code")}
+                    <input
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      required
+                      pattern="[a-z]{2,3}(-[A-Za-z]{2,8})?"
+                    />
+                  </label>
+                  <label>
+                    {t("name")}
+                    <input
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      required
+                    />
+                  </label>
+                  <button type="submit">{t("addLanguage")}</button>
+                </ValidatedForm>
+              </section>
+              {isAdmin && (
+                <section className="card admin-surface-panel">
+                  <h3>
+                    {t("readiness")} · {selected}
+                  </h3>
+                  <ValidatedForm
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void mutate(`/admin/languages/${selected}/readiness`, "PUT", {
+                        curriculum: !!checks.curriculum,
+                        translations: !!checks.translations,
+                        audio: !!checks.audio,
+                        assessment: !!checks.assessment,
+                        evidence,
+                      });
+                    }}
+                  >
+                    {(
+                      ["curriculum", "translations", "audio", "assessment"] as const
+                    ).map((k) => (
+                      <label className="check-label" key={k}>
+                        <input
+                          type="checkbox"
+                          checked={!!checks[k]}
+                          onChange={(e) =>
+                            setChecks((c) => ({ ...c, [k]: e.target.checked }))
+                          }
+                        />
+                        {t(k)}
+                      </label>
+                    ))}
+                    <label>
+                      {t("evidence")}
+                      <textarea
+                        required
+                        minLength={20}
+                        value={evidence}
+                        onChange={(e) => setEvidence(e.target.value)}
+                      />
+                    </label>
+                    <button type="submit">{t("save")}</button>
+                  </ValidatedForm>
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() =>
+                      void mutate(
+                        `/admin/languages/${selected}/publish`,
+                        "POST",
+                        {},
+                      )
+                    }
+                  >
+                    {t("publish")}
+                  </button>
+                </section>
+              )}
+            </div>
+          </section>
+
+          <section
+            id="admin-sec-curriculum"
+            ref={setRef("curriculum")}
+            data-admin-section="curriculum"
+            className="admin-section-block"
+          >
+            <div className="admin-section-bar">
+              <h2>{curriculumCopy(locale).tabs}</h2>
+              <button
+                type="button"
+                className="admin-refresh-btn"
+                onClick={() => {
+                  activateSection("curriculum");
+                  setOverviewRev((n) => n + 1);
+                }}
+              >
+                {copy.refreshSection}
+              </button>
+            </div>
+            {!activated.curriculum ? (
+              <div className="admin-surface-panel admin-lazy-card">
+                <p>{copy.lazyPlaceholder}</p>
+                <button
+                  type="button"
+                  className="admin-secondary-btn"
+                  onClick={() => activateSection("curriculum")}
+                >
+                  {copy.loadNow}
+                </button>
+              </div>
+            ) : (
+              <>
+                <LoadState {...courses} />
+                {courses.data && (
+                  <AdminCurriculum key={user.id} courses={courses.data} />
+                )}
+              </>
+            )}
+          </section>
+
+          {isAdmin && (
+            <section
+              id="admin-sec-exam-reviews"
+              ref={setRef("exam-reviews")}
+              data-admin-section="exam-reviews"
+              className="admin-section-block"
+            >
+              <div className="admin-section-bar">
+                <h2>{observationReviewCopy(locale).queue}</h2>
+                <button
+                  type="button"
+                  className="admin-refresh-btn"
+                  onClick={() => {
+                    activateSection("exam-reviews");
+                    setExamReviewsRev((n) => n + 1);
+                  }}
+                >
+                  {copy.refreshSection}
+                </button>
+              </div>
+              {!activated["exam-reviews"] ? (
+                <div className="admin-surface-panel admin-lazy-card">
+                  <p>{copy.lazyPlaceholder}</p>
+                  <button
+                    type="button"
+                    className="admin-secondary-btn"
+                    onClick={() => activateSection("exam-reviews")}
+                  >
+                    {copy.loadNow}
+                  </button>
+                </div>
+              ) : (
+                <AdminObservationReviews key={`${user.id}:${examReviewsRev}`} />
+              )}
+            </section>
+          )}
+
+          {isAdmin && (
+            <section
+              id="admin-sec-feedback"
+              ref={setRef("feedback")}
+              data-admin-section="feedback"
+              className="admin-section-block"
+            >
+              <div className="admin-section-bar">
+                <h2>{feedbackCopy(locale).title}</h2>
+                <button
+                  type="button"
+                  className="admin-refresh-btn"
+                  onClick={() => {
+                    activateSection("feedback");
+                    setFeedbackRev((n) => n + 1);
+                  }}
+                >
+                  {copy.refreshSection}
+                </button>
+              </div>
+              {!activated.feedback ? (
+                <div className="admin-surface-panel admin-lazy-card">
+                  <p>{copy.lazyPlaceholder}</p>
+                  <button
+                    type="button"
+                    className="admin-secondary-btn"
+                    onClick={() => activateSection("feedback")}
+                  >
+                    {copy.loadNow}
+                  </button>
+                </div>
+              ) : (
+                <AdminProductFeedback key={`${user.id}:${feedbackRev}`} />
+              )}
             </section>
           )}
         </div>
-      )}
-
-      {tab === "content" && (
-        <div className="admin-grid">
-          <section className="card admin-surface-panel">
-            <h2>{t("courses")}</h2>
-            {courses.data?.map((c) => (
-              <div className="saved-row" key={c.id}>
-                <strong>{text(c.content.title, locale)}</strong>
-                <Badge>
-                  {c.id} / {c.published ? "published" : "draft"}
-                </Badge>
-              </div>
-            ))}
-            <h3>{t("newCourse")}</h3>
-            <ValidatedForm
-              onSubmit={(e) => {
-                e.preventDefault();
-                try {
-                  void mutate("/admin/courses", "POST", JSON.parse(courseJson));
-                } catch (e) {
-                  setError(e as Error);
-                }
-              }}
-            >
-              <label>
-                {t("content")} (JSON import)
-                <textarea
-                  className="code-editor"
-                  value={courseJson}
-                  onChange={(e) => setCourseJson(e.target.value)}
-                />
-              </label>
-              <button type="submit">{t("newCourse")}</button>
-            </ValidatedForm>
-          </section>
-          <section className="card admin-surface-panel">
-            <h2>{t("editLesson")}</h2>
-            <label>
-              {t("code")}
-              <input
-                value={lessonId}
-                onChange={(e) => setLessonId(e.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() =>
-                void api<Lesson>(
-                  `/admin/lessons/${encodeURIComponent(lessonId)}`,
-                )
-                  .then((l) => {
-                    setLessonJson(JSON.stringify(l, null, 2));
-                    setExpectedVersion(l.version);
-                  })
-                  .catch((e) => setError(e))
-              }
-            >
-              {t("refresh")}
-            </button>
-            <ValidatedForm
-              onSubmit={(e) => {
-                e.preventDefault();
-                try {
-                  void mutate(
-                    `/admin/lessons/${encodeURIComponent(lessonId)}`,
-                    "PUT",
-                    { expectedVersion, lesson: JSON.parse(lessonJson) },
-                  ).then((saved) => {
-                    if (saved) setExpectedVersion((v) => v + 1);
-                  });
-                } catch (e) {
-                  setError(e as Error);
-                }
-              }}
-            >
-              <label>
-                {t("content")} (JSON import)
-                <textarea
-                  className="code-editor"
-                  value={lessonJson}
-                  onChange={(e) => setLessonJson(e.target.value)}
-                />
-              </label>
-              <label>
-                {t("version")}
-                <input
-                  type="number"
-                  min={0}
-                  value={expectedVersion}
-                  onChange={(e) => setExpectedVersion(Number(e.target.value))}
-                />
-              </label>
-              <button type="submit" className="primary">
-                {t("save")}
-              </button>
-            </ValidatedForm>
-          </section>
-        </div>
-      )}
-
-      {tab === "moderation" && isAdmin && (
-        <>
-          <LoadState {...reports} />
-          {reports.data?.length ? (
-            reports.data.map((r) => (
-              <article className="card report-card admin-surface-panel" key={r.id}>
-                <Badge>{r.state}</Badge>
-                <h3>{r.reason}</h3>
-                <p className="mono">
-                  Reporter: {r.reporter}
-                  <br />
-                  Target: {r.target_id}
-                  <br />
-                  Room: {r.match_id}
-                </p>
-                <div className="action-row">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void mutate(`/admin/reports/${r.id}`, "PATCH", {
-                        state: "resolved",
-                      })
-                    }
-                  >
-                    {t("resolve")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void mutate(`/admin/reports/${r.id}`, "PATCH", {
-                        state: "dismissed",
-                      })
-                    }
-                  >
-                    {t("dismiss")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void mutate("/admin/restrictions", "POST", {
-                        userId: r.target_id,
-                        reason: `Report ${r.id}: ${r.reason}`,
-                        hours: 24,
-                      })
-                    }
-                  >
-                    {t("restriction")} · 24h
-                  </button>
-                </div>
-              </article>
-            ))
-          ) : (
-            <Empty>{t("moderation")}</Empty>
-          )}
-        </>
-      )}
+      </div>
     </div>
   );
 }
