@@ -75,6 +75,7 @@ Các trường tiêu chuẩn:
 
 | HTTP | Mã lỗi (`code`) | Service nguồn | Ý nghĩa / Nguyên nhân | Chiến lược Retry |
 |---:|---|---|---|---|
+| `403` | `ADMIN_NETWORK_RESTRICTED` | `gateway, runtime` | Truy cập khu vực quản trị bị chặn ngoài mạng nội bộ (LAN hoặc Tailnet riêng). | Không retry |
 | `403` | `BOT_CHALLENGE_FAILED` | `gateway, identity, runtime` | Xác minh chống bot Turnstile không hợp lệ hoặc bị thiếu. | Không retry |
 | `403` | `COMMUNITY_AGE_RESTRICTED` | `community` | Tính năng ghép cặp và phòng 1:1 chỉ dành cho người học từ 16 tuổi trở lên. Học cá nhân vẫn sử dụng được. | Không retry |
 | `403` | `COMMUNITY_RESTRICTED` | `community` | Quyền cộng đồng đang bị hạn chế. Học cá nhân vẫn sử dụng được. | Không retry |

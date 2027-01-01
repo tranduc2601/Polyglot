@@ -15,6 +15,7 @@ export type AppContextValue = {
   t: (key: CopyKey) => string;
   user: User;
   isGuest?: boolean;
+  adminNetworkAllowed?: boolean;
   updateUser: (user: User) => void;
   go: (path: string) => void;
   refresh: () => void;

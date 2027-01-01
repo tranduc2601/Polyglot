@@ -170,7 +170,7 @@ export function FloatingGlassDock({
                 </button>
               );
             })}
-            {user.role !== "learner" && (
+            {user.role !== "learner" && appContext?.adminNetworkAllowed !== false && (
               <button
                 type="button"
                 className={`basic-popover-item ${normalizedPage === "admin" ? "active" : ""}`}

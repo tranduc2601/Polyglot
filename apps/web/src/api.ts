@@ -820,10 +820,21 @@ export const changeMyPassword = (
 export interface SessionProbe {
   authenticated: boolean;
   user: User | null;
+  adminNetworkAllowed?: boolean;
 }
 
 export const fetchSession = (signal?: AbortSignal) =>
   api<SessionProbe>("/session", "GET", undefined, signal);
+
+export const grantAdminSandboxPetFood = (signal?: AbortSignal) =>
+  api<{
+    grantedQuantity: number;
+    inventory: {
+      star_kibble: number;
+      ink_biscuit: number;
+      prism_nectar: number;
+    };
+  }>("/admin/sandbox/pet-food", "POST", {}, signal);
 
 export const deleteAccount = (password: string, signal?: AbortSignal) =>
   api<{ erased: boolean; userId: string; status: string }>(

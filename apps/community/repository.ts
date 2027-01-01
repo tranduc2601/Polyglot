@@ -674,6 +674,20 @@ export async function createCommunityRepository(db: Database) {
       serverTime: new Date().toISOString(),
     };
   }
+  let usersTablePresent = false;
+  async function hasUsersTable(client: Pick<Database, "query"> = db): Promise<boolean> {
+    if (usersTablePresent) return true;
+    const row = (
+      await client.query<{ reg: string | null }>(
+        "SELECT to_regclass('public.users')::text AS reg",
+      )
+    ).rows[0];
+    if (row?.reg) {
+      usersTablePresent = true;
+      return true;
+    }
+    return false;
+  }
   async function enqueue(
     tx: SqlClient,
     p: Principal,
@@ -718,9 +732,37 @@ export async function createCommunityRepository(db: Database) {
           ).rows[0]
         : undefined;
     const myRating = myRatingRow?.rating ?? INITIAL_RATING;
-    const peer = (
-      await tx.query<Ticket & { peer_rating?: number }>(
-        `SELECT q.id, q.user_id, q.mode, q.language, q.state, q.match_id, q.created_at, q.expires_at, COALESCE(rr.rating, $4) AS peer_rating FROM queue_tickets q
+    const excludeAdminRanked =
+      input.mode === "ranked" && (await hasUsersTable(tx));
+    const peer =
+      input.mode === "ranked" && p.role === "admin"
+        ? undefined
+        : (
+            await tx.query<Ticket & { peer_rating?: number }>(
+              excludeAdminRanked
+                ? `SELECT q.id, q.user_id, q.mode, q.language, q.state, q.match_id, q.created_at, q.expires_at, COALESCE(rr.rating, $4) AS peer_rating FROM queue_tickets q
+         LEFT JOIN ranking_ratings rr
+           ON rr.user_id=q.user_id
+           AND rr.language=COALESCE($3::text, q.language, 'en')
+           AND rr.ruleset='foundation-v1'
+         WHERE q.user_id<>$1
+           AND q.mode=$2
+           AND q.state='queued'
+           AND ($3::text IS NULL OR q.language IS NULL OR q.language=$3)
+           AND NOT EXISTS(SELECT 1 FROM users u WHERE u.id=q.user_id AND u.role='admin')
+           AND NOT EXISTS(SELECT 1 FROM restrictions r WHERE r.user_id=q.user_id AND r.until_at>now())
+           AND NOT EXISTS(SELECT 1 FROM matchmaking_device_cooldowns d WHERE d.device_fingerprint=q.device_fingerprint AND d.until_at>clock_timestamp())
+           AND NOT EXISTS(SELECT 1 FROM blocks b WHERE (b.user_id=$1 AND b.target_id=q.user_id) OR (b.user_id=q.user_id AND b.target_id=$1))
+           AND NOT EXISTS(SELECT 1 FROM match_safety_pairs sp WHERE sp.user_low=LEAST($1::uuid,q.user_id) AND sp.user_high=GREATEST($1::uuid,q.user_id))
+         ORDER BY
+           CASE WHEN $2='ranked' THEN
+             GREATEST(0, ABS(COALESCE(rr.rating, $4) - $4) - (120 + FLOOR(GREATEST(0, EXTRACT(EPOCH FROM (now() - q.created_at))) / 10) * 60))
+           ELSE 0 END ASC,
+           q.created_at ASC,
+           q.id ASC
+         LIMIT 1
+         FOR UPDATE OF q SKIP LOCKED`
+                : `SELECT q.id, q.user_id, q.mode, q.language, q.state, q.match_id, q.created_at, q.expires_at, COALESCE(rr.rating, $4) AS peer_rating FROM queue_tickets q
          LEFT JOIN ranking_ratings rr
            ON rr.user_id=q.user_id
            AND rr.language=COALESCE($3::text, q.language, 'en')
@@ -741,9 +783,9 @@ export async function createCommunityRepository(db: Database) {
            q.id ASC
          LIMIT 1
          FOR UPDATE OF q SKIP LOCKED`,
-        [p.userId, input.mode, input.language, myRating],
-      )
-    ).rows[0];
+              [p.userId, input.mode, input.language, myRating],
+            )
+          ).rows[0];
     if (peer) {
       const language = input.language ?? peer.language ?? "en";
       const avgRating = Math.round(
@@ -1318,34 +1360,38 @@ export async function createCommunityRepository(db: Database) {
       });
     },
     async ranking(language: string) {
-      return (
-        await runRead(
-          db,
-          "SELECT CASE WHEN p.display_mode='anonymous' THEN p.anonymous_label ELSE p.display_name END AS \"name\",s.points,s.matches FROM ranking_standings s JOIN ranking_preferences p ON p.user_id=s.user_id AND p.opt_in=true WHERE s.language=$1 AND s.ruleset='foundation-v1' ORDER BY s.points DESC,s.matches DESC,\"name\" ASC LIMIT 100",
-          [language],
-        )
-      ).rows;
+      const hasUsers = await hasUsersTable(db);
+      const sql = hasUsers
+        ? 'SELECT CASE WHEN p.display_mode=\'anonymous\' THEN p.anonymous_label ELSE p.display_name END AS "name",s.points,s.matches FROM ranking_standings s JOIN ranking_preferences p ON p.user_id=s.user_id AND p.opt_in=true WHERE s.language=$1 AND s.ruleset=\'foundation-v1\' AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id=s.user_id AND u.role=\'admin\') ORDER BY s.points DESC,s.matches DESC,"name" ASC LIMIT 100'
+        : 'SELECT CASE WHEN p.display_mode=\'anonymous\' THEN p.anonymous_label ELSE p.display_name END AS "name",s.points,s.matches FROM ranking_standings s JOIN ranking_preferences p ON p.user_id=s.user_id AND p.opt_in=true WHERE s.language=$1 AND s.ruleset=\'foundation-v1\' ORDER BY s.points DESC,s.matches DESC,"name" ASC LIMIT 100';
+      return (await runRead(db, sql, [language])).rows;
     },
     async rankingInsights(
       p: Principal,
       language: "en" | "zh",
     ): Promise<RankingInsightsResponse> {
-      const rows = (
-        await runRead<{
-          is_self: boolean;
-          name: string;
-          points: number;
-          matches: number;
-          rating: number;
-          wins: number;
-          draws: number;
-          losses: number;
-          win_streak: number;
-          best_streak: number;
-          recent_form: FormResult[];
-        }>(
-          db,
-          `SELECT
+      const hasUsers = await hasUsersTable(db);
+      const standingsSql = hasUsers
+        ? `SELECT
+             (s.user_id = $2) AS is_self,
+             CASE WHEN p.display_mode='anonymous' THEN p.anonymous_label ELSE p.display_name END AS "name",
+             s.points,
+             s.matches,
+             COALESCE(r.rating, $3)::integer AS rating,
+             COALESCE(r.wins, 0)::integer AS wins,
+             COALESCE(r.draws, 0)::integer AS draws,
+             COALESCE(r.losses, 0)::integer AS losses,
+             COALESCE(r.win_streak, 0)::integer AS win_streak,
+             COALESCE(r.best_streak, 0)::integer AS best_streak,
+             COALESCE(r.recent_form, '[]'::jsonb) AS recent_form
+           FROM ranking_standings s
+           JOIN ranking_preferences p ON p.user_id=s.user_id AND p.opt_in=true
+           LEFT JOIN ranking_ratings r ON r.language=s.language AND r.ruleset=s.ruleset AND r.user_id=s.user_id
+           WHERE s.language=$1 AND s.ruleset='foundation-v1'
+             AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id=s.user_id AND u.role='admin')
+           ORDER BY COALESCE(r.rating, $3) DESC, s.points DESC, s.matches DESC, "name" ASC
+           LIMIT 100`
+        : `SELECT
              (s.user_id = $2) AS is_self,
              CASE WHEN p.display_mode='anonymous' THEN p.anonymous_label ELSE p.display_name END AS "name",
              s.points,
@@ -1362,9 +1408,21 @@ export async function createCommunityRepository(db: Database) {
            LEFT JOIN ranking_ratings r ON r.language=s.language AND r.ruleset=s.ruleset AND r.user_id=s.user_id
            WHERE s.language=$1 AND s.ruleset='foundation-v1'
            ORDER BY COALESCE(r.rating, $3) DESC, s.points DESC, s.matches DESC, "name" ASC
-           LIMIT 100`,
-          [language, p.userId, INITIAL_RATING],
-        )
+           LIMIT 100`;
+      const rows = (
+        await runRead<{
+          is_self: boolean;
+          name: string;
+          points: number;
+          matches: number;
+          rating: number;
+          wins: number;
+          draws: number;
+          losses: number;
+          win_streak: number;
+          best_streak: number;
+          recent_form: FormResult[];
+        }>(db, standingsSql, [language, p.userId, INITIAL_RATING])
       ).rows;
 
       let selfRank: number | null = null;
@@ -1434,15 +1492,28 @@ export async function createCommunityRepository(db: Database) {
       const personalMatches = Number(
         standingRow?.matches ?? ratingRow?.matches ?? 0,
       );
-      if (selfRank === null && pref.optIn && (standingRow || ratingRow)) {
+      if (p.role === "admin") {
+        selfRank = null;
+      } else if (selfRank === null && pref.optIn && (standingRow || ratingRow)) {
         const personalName =
           pref.displayMode === "anonymous"
             ? pref.anonymousLabel ?? ""
             : pref.displayName;
-        const aheadRow = (
-          await runRead<{ ahead: string }>(
-            db,
-            `SELECT count(*)::text AS ahead
+        const aheadSql = hasUsers
+          ? `SELECT count(*)::text AS ahead
+             FROM ranking_standings s
+             JOIN ranking_preferences p2 ON p2.user_id=s.user_id AND p2.opt_in=true
+             LEFT JOIN ranking_ratings r ON r.language=s.language AND r.ruleset=s.ruleset AND r.user_id=s.user_id
+             WHERE s.language=$1 AND s.ruleset='foundation-v1' AND s.user_id<>$2
+               AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id=s.user_id AND u.role='admin')
+               AND (
+                 COALESCE(r.rating, $3) > $4
+                 OR (COALESCE(r.rating, $3) = $4 AND s.points > $5)
+                 OR (COALESCE(r.rating, $3) = $4 AND s.points = $5 AND s.matches > $6)
+                 OR (COALESCE(r.rating, $3) = $4 AND s.points = $5 AND s.matches = $6
+                     AND (CASE WHEN p2.display_mode='anonymous' THEN p2.anonymous_label ELSE p2.display_name END) < $7)
+               )`
+          : `SELECT count(*)::text AS ahead
              FROM ranking_standings s
              JOIN ranking_preferences p2 ON p2.user_id=s.user_id AND p2.opt_in=true
              LEFT JOIN ranking_ratings r ON r.language=s.language AND r.ruleset=s.ruleset AND r.user_id=s.user_id
@@ -1453,7 +1524,11 @@ export async function createCommunityRepository(db: Database) {
                  OR (COALESCE(r.rating, $3) = $4 AND s.points = $5 AND s.matches > $6)
                  OR (COALESCE(r.rating, $3) = $4 AND s.points = $5 AND s.matches = $6
                      AND (CASE WHEN p2.display_mode='anonymous' THEN p2.anonymous_label ELSE p2.display_name END) < $7)
-               )`,
+               )`;
+        const aheadRow = (
+          await runRead<{ ahead: string }>(
+            db,
+            aheadSql,
             [
               language,
               p.userId,
