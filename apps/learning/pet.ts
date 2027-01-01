@@ -6,6 +6,7 @@ import { utcDayKey } from "../../packages/runtime/iana-timezone.js";
 import {
   objectSchema,
   principalOf,
+  requireRole,
   stringSchema,
 } from "../../packages/runtime/http.js";
 import {
@@ -1427,6 +1428,57 @@ export async function registerPetRoutes(
           [principal.userId, requestId, fingerprint, JSON.stringify(result)],
         );
         return result;
+      });
+      return { data };
+    },
+  );
+
+  app.post(
+    "/v1/admin/sandbox/pet-food",
+    {
+      schema: {
+        body: objectSchema({}),
+      },
+    },
+    async (request, reply) => {
+      const principal = principalOf(request, secret);
+      requireRole(principal, "admin");
+      reply.header("cache-control", "private, no-store");
+      const grantedQuantity = 9999;
+
+      const data = await db.transaction(async (tx) => {
+        await advisoryLock(tx, db.mode, `pet:${principal.userId}`);
+        const clock = await streakClock(tx, principal);
+        await tx.query(
+          `INSERT INTO pet_food_inventory(user_id, food_kind, quantity)
+           SELECT $1, kind, $3
+           FROM UNNEST($2::text[]) AS kind
+           ON CONFLICT (user_id, food_kind)
+           DO UPDATE SET quantity = $3`,
+          [principal.userId, [...FOOD_KINDS], grantedQuantity],
+        );
+        const hasAudit = (
+          await tx.query<{ reg: string | null }>(
+            "SELECT to_regclass('public.account_audit')::text AS reg",
+          )
+        ).rows[0]?.reg;
+        if (hasAudit) {
+          await tx.query(
+            "INSERT INTO account_audit(id, actor, target, action) VALUES($1, $2, $3, $4)",
+            [
+              randomUUID(),
+              principal.userId,
+              principal.userId,
+              "admin.sandbox.pet_food_9999",
+            ],
+          );
+        }
+        const snapshot = await buildPetSnapshot(tx, principal, clock);
+        return {
+          grantedQuantity,
+          inventory: snapshot.inventory,
+          snapshot,
+        };
       });
       return { data };
     },

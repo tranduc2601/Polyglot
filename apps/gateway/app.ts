@@ -34,6 +34,11 @@ import {
   isTurnstileEnabled,
   type TurnstileVerifier,
 } from "../../packages/runtime/turnstile.js";
+import {
+  assertAdminNetworkAllowed,
+  evaluateAdminNetworkAccess,
+  isAdminApiPath,
+} from "../../packages/runtime/admin-network-guard.js";
 import type { FastifyRequest } from "fastify";
 
 const ETAG_CACHEABLE_GET_RE =
@@ -247,6 +252,9 @@ export function createGatewayApp(options: {
       enableHttps: options.enableHttps,
     });
     if (preflightHandled) return reply;
+    if (isAdminApiPath(normalizePath(request.url))) {
+      assertAdminNetworkAllowed(request);
+    }
     if (request.url.startsWith("/api/"))
       contexts.set(request, gatewayFingerprint(options.secret, request.ip, request.headers.cookie, options.secureCookies ?? false));
   });
@@ -825,7 +833,17 @@ export function createGatewayApp(options: {
       throw error;
     }
     await shield.user(request, reply, inspected.principal.userId);
-    return { data: { authenticated: true, user: inspected.user } };
+    const adminNetworkAllowed =
+      inspected.user.role !== "learner"
+        ? evaluateAdminNetworkAccess(request).allowed
+        : undefined;
+    return {
+      data: {
+        authenticated: true,
+        user: inspected.user,
+        ...(adminNetworkAllowed !== undefined ? { adminNetworkAllowed } : {}),
+      },
+    };
   });
   app.post<{
     Body: {

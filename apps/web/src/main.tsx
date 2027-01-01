@@ -924,6 +924,7 @@ function App() {
       normalizeHashRoute(location.hash.slice(1).split("#")[0] || "home"),
     ),
     [user, setUser] = useState<User | null>(null),
+    [adminNetworkAllowed, setAdminNetworkAllowed] = useState(true),
     [booting, setBooting] = useState(() => {
       if (typeof window === "undefined") return true;
       const bootPage = normalizeHashRoute(location.hash.slice(1).split("#")[0] || "home").split("/").filter(Boolean)[0] || "home";
@@ -1401,6 +1402,7 @@ function App() {
           );
           account.current = resolvedUser;
           setUser(resolvedUser);
+          setAdminNetworkAllowed(session.adminNetworkAllowed ?? true);
           setLocale(resolvedLocale);
           if (preloadTasks.length > 0) await Promise.all(preloadTasks);
           return;
@@ -1408,6 +1410,7 @@ function App() {
         reportLoadingProgress("app", 0.75, "hydrate", true);
         account.current = null;
         setUser(null);
+        setAdminNetworkAllowed(true);
         purgeClientPrivacyStorage(null);
         if (!LEGAL_PAGE_SET.has(page) && !isGuestRouteAllowed(page)) {
           preloadTasks.push(
@@ -1818,6 +1821,7 @@ function App() {
             t,
             user: user ?? guestContextUser,
             isGuest: !user,
+            adminNetworkAllowed,
             updateUser: (next) => {
               if (account.current?.id === next.id) {
                 account.current = next;
@@ -1852,6 +1856,7 @@ function App() {
       user,
       isGuestShellActive,
       guestContextUser,
+      adminNetworkAllowed,
       locale,
       go,
       refresh,
@@ -1915,6 +1920,15 @@ function App() {
     } catch {}
     setGuestMode(false);
     setUser(u);
+    if (u.role !== "learner") {
+      void fetchSession()
+        .then((probe) => {
+          setAdminNetworkAllowed(probe.adminNetworkAllowed ?? true);
+        })
+        .catch(() => {});
+    } else {
+      setAdminNetworkAllowed(true);
+    }
     setBootError("");
     setLocale(
       ["vi", "en", "zh"].includes(u.uiLocale) ? (u.uiLocale as Locale) : "en",
@@ -2002,7 +2016,7 @@ function App() {
           key="persistent-cinematic-earth"
           variant="auth"
           interactive
-          hidden={isLegalPage || page === "admin"}
+          hidden={isLegalPage}
           focusCountry={focusEarthCountry}
           authMode={cinematicAuthMode}
           authInputFocused={authInputFocused}
@@ -2014,7 +2028,7 @@ function App() {
           variant={showSpatialWorld ? "spatial-home" : workspaceSceneVariant}
           interactive={showSpatialWorld || (!examMode && !studyFocus)}
           staticMode={!showSpatialWorld && (examMode || studyFocus)}
-          hidden={isLegalPage || page === "admin"}
+          hidden={isLegalPage}
           focusCountry={focusEarthCountry}
           authMode=""
           authInputFocused={false}
@@ -2593,7 +2607,7 @@ function App() {
                 {unlockAllFeaturesLabel(locale)}
               </button>
             )}
-            {!isGuest && shellUser.role !== "learner" && (
+            {!isGuest && shellUser.role !== "learner" && adminNetworkAllowed && (
               <button
                 type="button"
                 className={page === "admin" ? "nav-item selected" : "nav-item"}
@@ -2784,7 +2798,7 @@ function App() {
               <KeyboardShortcutsModal locale={locale} examMode={examMode} />
             </Suspense>
           </AppErrorBoundary>
-          {!isGuest && !examMode && !studyFocus && cookieAcknowledged && (
+          {!isGuest && !examMode && !studyFocus && page !== "admin" && cookieAcknowledged && (
             <AppErrorBoundary locale={locale} resetKey={shellUser.id} inline label="guided-tour">
               <Suspense fallback={null}>
                 <GuidedTour

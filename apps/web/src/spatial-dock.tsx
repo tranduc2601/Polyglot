@@ -189,7 +189,7 @@ export function SpatialDock({
             );
           })}
 
-          {user && user.role !== "learner" && (
+          {user && user.role !== "learner" && app?.adminNetworkAllowed !== false && (
             <button
               type="button"
               className={`moon-nav-item ${page === "admin" ? "active" : ""}`}

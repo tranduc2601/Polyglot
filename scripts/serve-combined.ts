@@ -43,6 +43,11 @@ import { createLearningApp } from "../apps/learning/app.js";
 import { createCommunityApp } from "../apps/community/app.js";
 import { createTutorApp } from "../apps/tutor/app.js";
 import { createGatewayApp } from "../apps/gateway/app.js";
+import { normalizePath } from "../apps/gateway/shield.js";
+import {
+  assertAdminNetworkAllowed,
+  isAdminApiPath,
+} from "../packages/runtime/admin-network-guard.js";
 import { isInternalCorpusEnabled } from "../apps/learning/vault.js";
 import {
   SSR_HUB_PAGES,
@@ -1246,6 +1251,9 @@ export async function startCombinedServer(
       { ttlMs: DEFAULT_READINESS_TTL_MS, timeoutMs: readinessTimeoutMs },
     );
     gatewayApp.addHook("onRequest", async (request, reply) => {
+      if (isAdminApiPath(normalizePath(request.url))) {
+        assertAdminNetworkAllowed(request, env);
+      }
       if (request.method !== "GET" && request.method !== "HEAD") return;
       const rawUrl = request.raw.url ?? request.url;
       const qIdx = rawUrl.indexOf("?");

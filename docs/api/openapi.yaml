@@ -2070,6 +2070,51 @@ components:
           id: "00000000-0000-4000-8000-000000000001"
           status: "ok"
           updatedAt: "2026-12-19T09:00:00.000Z"
+    LearningPostAdminSandboxPetFoodRequest:
+      type: "object"
+      additionalProperties: false
+      properties: {}
+      example: {}
+    LearningPostAdminSandboxPetFoodResponse:
+      type: "object"
+      additionalProperties: false
+      required:
+        - "data"
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required:
+            - "grantedQuantity"
+            - "inventory"
+          properties:
+            grantedQuantity:
+              type: "integer"
+              example: 9999
+            inventory:
+              type: "object"
+              additionalProperties: false
+              required:
+                - "star_kibble"
+                - "ink_biscuit"
+                - "prism_nectar"
+              properties:
+                star_kibble:
+                  type: "integer"
+                  example: 9999
+                ink_biscuit:
+                  type: "integer"
+                  example: 9999
+                prism_nectar:
+                  type: "integer"
+                  example: 9999
+      example:
+        data:
+          grantedQuantity: 9999
+          inventory:
+            star_kibble: 9999
+            ink_biscuit: 9999
+            prism_nectar: 9999
     LearningGetAnalyticsStudyResponse:
       type: "object"
       additionalProperties: false
@@ -6138,6 +6183,9 @@ components:
                 role:
                   type: "string"
                   example: "learner"
+            adminNetworkAllowed:
+              type: "boolean"
+              example: true
                 uiLocale:
                   type: "string"
                   example: "vi"
@@ -8438,6 +8486,66 @@ paths:
                 $ref: "#/components/schemas/ValidationErrorEnvelope"
         "401":
           description: "Authentication required or session expired"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "429":
+          description: "Rate limit or daily quota exceeded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RateLimitErrorEnvelope"
+        "500":
+          description: "Internal server error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InternalServerErrorEnvelope"
+        "503":
+          description: "Service unavailable, circuit open, or overloaded"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceUnavailableErrorEnvelope"
+  "/api/v1/admin/sandbox/pet-food":
+    post:
+      tags:
+        - "Learning"
+      operationId: "learning_post_admin_sandbox_pet_food"
+      summary: "Grant 9999 personal sandbox pet food to authenticated admin (Learning)"
+      x-source-file: "apps/learning/pet.ts"
+      x-internal-path: "/v1/admin/sandbox/pet-food"
+      security:
+        - sessionCookie: []
+        - bearerJwt: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LearningPostAdminSandboxPetFoodRequest"
+      responses:
+        "200":
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LearningPostAdminSandboxPetFoodResponse"
+        "400":
+          description: "Validation or contract error"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorEnvelope"
+        "401":
+          description: "Authentication required or session expired"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthErrorEnvelope"
+        "403":
+          description: "Forbidden or restricted to private LAN/Tailnet"
           content:
             application/json:
               schema:
