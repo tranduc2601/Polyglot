@@ -63,8 +63,8 @@ html, body {
   .app-shell .workspace > .presentation-recovery-notice.notice-info,
   .app-shell .workspace > .presentation-recovery-notice.notice-warning {
     position: fixed !important;
-    top: 66px !important;
-    bottom: auto !important;
+    top: auto !important;
+    bottom: calc(128px + env(safe-area-inset-bottom)) !important;
     left: 12px !important;
     right: 12px !important;
     transform: none !important;

@@ -2847,6 +2847,11 @@ html:root[data-presentation-mode="cinematic"] .celestial-moon-widget.is-subroute
   gap: 14px 20px;
   opacity: 0.94;
 }
+html:root[data-presentation-mode="cinematic"] .app-footer {
+  margin: 24px auto 16px;
+  padding: 8px 18px;
+  gap: 14px 20px;
+}
 .app-footer-links {
   display: inline-flex;
   flex-wrap: wrap;

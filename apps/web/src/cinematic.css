@@ -3752,7 +3752,7 @@ html .hero-title { max-width: 24ch; width: 100%; text-wrap: balance; }
   background-attachment: scroll !important;
   min-height: 100dvh;
 }
-html[data-presentation-mode="cinematic"]:not([data-theme="light"]):not([data-admin-flat="true"]) body::after {
+html[data-presentation-mode="cinematic"]:not([data-theme="light"]) body::after {
   content: "";
   position: fixed;
   inset: 0;
@@ -6515,10 +6515,10 @@ html:root[data-presentation-mode="cinematic"] .spatial-hud-topbar.unified-topbar
   justify-content: center;
   width: fit-content;
   max-width: calc(100% - 24px);
-  margin: 24px auto 16px;
-  padding: 8px 18px;
+  margin: 16px auto 104px;
+  padding: 6px 16px;
   border-radius: 999px;
-  gap: 14px 20px;
+  gap: 10px 14px;
   font-size: 0.78rem;
   line-height: 1.35;
   box-sizing: border-box;
